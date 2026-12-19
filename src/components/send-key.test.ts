@@ -177,7 +177,7 @@ describe("an input method in the composer's menus", () => {
   });
 
   it("leaves it to the input method in the command menu too", () => {
-    render(createElement(Composer, { group: room, members: [bot] }));
+    render(createElement(Composer, { bot }));
     type(textarea(), "/go");
     for (const init of ime) {
       expect(press(textarea(), init).defaultPrevented, JSON.stringify(init)).toBe(false);

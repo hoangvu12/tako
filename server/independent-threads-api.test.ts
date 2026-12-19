@@ -11,6 +11,7 @@ import { launchVerificationServer, runControlDusk, type VerificationServer } fro
 import { handleToolCall, request } from "../scripts/mcp-server.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
+import { asTeamBot } from "./testing/team-bot.ts";
 
 describe("independent bot tasks through the isolated control surface", () => {
   let session: VerificationServer;
@@ -316,22 +317,23 @@ describe("independent bot tasks through the isolated control surface", () => {
     const chief = (await tool("create_bot", { name: "Room Chief", instance_id: "claude", model: models[0] })).bot;
     const peer = (await tool("create_bot", { name: "Room Peer", instance_id: "claude", model: models[1] })).bot;
     expect((await api("PATCH", `/api/bots/${peer.id}`, { approvalMode: "ask" })).status).toBe(200);
+    const peerSeat = (await asTeamBot(api, peer)).id;
     const created = await api("POST", "/api/groups", {
-      name: "Release room", memberIds: [chief.id, peer.id],
-      setup: { bulletin: "", defaultResponder: { kind: "member", botId: chief.id } },
+      name: "Release room", memberIds: [chief.id],
+      setup: { bulletin: "" },
     });
     expect(created.status).toBe(201);
     const room = created.body.group;
     expect((await api("POST", `/api/groups/${room.id}/messages`, { threadId: room.threadId, text: "Have the reviewer run the release checks." })).status).toBe(202);
     const token = agentsEnv((await dump(models[0])).mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
-    const sent = await internal(token, "POST", "/api/internal/coordinate-bots", { botIds: [peer.id], message: "RELEASE_CHECKS: run the release checks." });
+    const sent = await internal(token, "POST", "/api/internal/coordinate-bots", { botIds: [peerSeat], message: "RELEASE_CHECKS: run the release checks." });
     expect(sent.status).toBe(200);
     const requestId = sent.body.receipts[0].requestId;
     const handoff = () => readHandoffs(session.info.dataDir).find((node) => node.id === requestId);
-    expect(handoff()).toMatchObject({ groupId: room.id });
+    expect(handoff()).toMatchObject({ botId: peerSeat, threadId: expect.any(String) });
     writeFileSync(modelFile(models[0], "gate"), "finish");
     const unanswered = await permission(models[1], "unanswered-room", { command: "npm run release-check" });
-    await expect.poll(async () => (await api("GET", `/api/threads/${room.threadId}/messages?limit=100`)).body.messages
+    await expect.poll(async () => (await api("GET", `/api/threads/${handoff()!.threadId}/messages?limit=100`)).body.messages
       .some((message: any) => message.card?.requestId === "unanswered-room"), { timeout: 15_000 }).toBe(true);
     const expiry = join(session.info.dataDir, "expire-approvals");
     writeFileSync(expiry, "expire");
@@ -593,11 +595,10 @@ describe("independent bot tasks through the isolated control surface", () => {
 
   it("keeps a Group's profile model fixed while allowing independent idle task settings", async () => {
     const created = await tool("create_bot", { name: "Group model fixture", instance_id: "claude", model: models[0] });
-    const botId = created.bot.id;
-    const threadId = created.bot.activeTaskId;
+    const { id: botId, threadId } = await asTeamBot(api, created.bot);
     const group = (await api("POST", "/api/groups", { name: "Captured Group provider", memberIds: [botId] })).body.group;
     expect((await api("PATCH", `/api/groups/${group.id}/setup`, {
-      action: "complete", cwd: null, bulletin: "", defaultResponder: { kind: "member", botId },
+      action: "complete", cwd: null, bulletin: "",
     })).status).toBe(200);
     expect((await api("POST", `/api/groups/${group.id}/messages`, { text: "GROUP_MODEL_OWNER" })).status).toBe(202);
     await dump(models[0]);

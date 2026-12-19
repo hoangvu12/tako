@@ -358,9 +358,9 @@ describe("a room's chats", () => {
 
   it("make the room on My Cloud under this computer's ids, with each thread whole, three pages and more included", () => {
     const here = fresh();
-    const ava = here.createBot({ name: "Ava" }, { seedMessages: false });
-    const bo = here.createBot({ name: "Bo" }, { seedMessages: false });
-    const room = here.createGroup("Launch", [ava.id, bo.id], false, "Work", { bulletin: "Ship on Friday.", defaultResponder: { kind: "mentions" }, completed: true });
+    const ava = here.createBot({ name: "Ava", teamBot: true }, { seedMessages: false });
+    const bo = here.createBot({ name: "Bo", teamBot: true }, { seedMessages: false });
+    const room = here.createGroup("Launch", [ava.id, bo.id], false, "Work", { bulletin: "Ship on Friday.", completed: true });
     here.patchGroupTask(room.id, room.threadId, { title: "Plan", pinned: true });
     const pricing = here.createGroupTask(room.id, "Pricing", false)!;
     for (let i = 0; i < 2 * CHAT_ROWS_PAGE + 5; i++) (i % 2 ? answer : say)(here, room.threadId, `plan ${i}`, 10 + i);
@@ -373,7 +373,7 @@ describe("a room's chats", () => {
     cloud.deleteBot(bo.id);
     for (const page of [...plan.pages, ...prices.pages]) expect(take(cloud, [page]).accepted).toEqual([page.threadId]);
     const made = cloud.group(room.id)!;
-    expect(made).toMatchObject({ name: "Launch", memberIds: [ava.id], bulletin: "Ship on Friday.", section: "Work", defaultResponder: { kind: "mentions" } });
+    expect(made).toMatchObject({ name: "Launch", memberIds: [ava.id], bulletin: "Ship on Friday.", section: "Work" });
     expect(made.tasks!.map((task) => [task.threadId, task.title, Boolean(task.pinned)]).sort()).toEqual([[pricing.threadId, "Pricing", false], [room.threadId, "Plan", true]].sort());
     expect(shown(cloud, room.threadId)).toEqual(want.plan);
     expect(shown(cloud, pricing.threadId)).toEqual(want.prices);
@@ -409,8 +409,8 @@ describe("a room nobody wrote in yet", () => {
 
   it("is listed with its members beside the conversations, as no conversation of it is; a room with a row, and a bot-to-bot channel, are not", async () => {
     const store = fresh();
-    const ava = store.createBot({ name: "Ava" }, { seedMessages: false });
-    const bo = store.createBot({ name: "Bo" }, { seedMessages: false });
+    const ava = store.createBot({ name: "Ava", teamBot: true }, { seedMessages: false });
+    const bo = store.createBot({ name: "Bo", teamBot: true }, { seedMessages: false });
     const quiet = store.createGroup("Quiet", [ava.id, bo.id]);
     const spoken = store.createGroup("Spoken", [ava.id]);
     const later = store.createGroupTask(spoken.id, "Later", false)!;
@@ -424,8 +424,8 @@ describe("a room nobody wrote in yet", () => {
 
   it("is made on My Cloud from its thread sent with no rows, under this computer's ids, and taken", () => {
     const here = fresh();
-    const ava = here.createBot({ name: "Ava" }, { seedMessages: false });
-    const quiet = here.createGroup("Quiet", [ava.id], false, "Work", { bulletin: "Weekly.", defaultResponder: { kind: "mentions" }, completed: true });
+    const ava = here.createBot({ name: "Ava", teamBot: true }, { seedMessages: false });
+    const quiet = here.createGroup("Quiet", [ava.id], false, "Work", { bulletin: "Weekly.", completed: true });
     const page = chatPage({ store: here, dataDir: DATA_DIR }, quiet.threadId, 0, null)!;
     expect(page).toMatchObject({ rows: [], lastId: null, more: false });
     const cloud = cloudOf([]);

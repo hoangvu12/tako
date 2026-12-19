@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlDusk } from "../scripts/control-dusk.ts";
 import { rebuiltSessionNotice } from "./resume-recovery.ts";
+import { memberRunThreadId } from "./room-member-runs.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { connectMcp, type McpConnection } from "./testing/mounted-mcp.ts";
 
@@ -141,9 +142,10 @@ it("tells a room's coordinator that a teammate is past its weekly limit, with th
     const chief = (await control(["new-bot", "--name", "Tango", "--section", "Ops"])).bot;
     const pesto = (await control(["new-bot", "--name", "Pesto", "--section", "Ops"])).bot;
     const room = (await api("POST", "/api/groups", {
-      name: "Launch", memberIds: [chief.id, pesto.id], setup: { bulletin: "", defaultResponder: { kind: "member", botId: chief.id } },
+      name: "Launch", memberIds: [chief.id, pesto.id], setup: { bulletin: "" },
     })).group;
-    const resumed = await handOff(room.threadId, chief, pesto, () => api("POST", `/api/groups/${room.id}/messages`, { text: "Tango, have Pesto draft the launch note." }));
+    const [tango, pestoSeat] = (room.memberIds as string[]).map((id) => ({ id }));
+    const resumed = await handOff(memberRunThreadId(room.threadId, tango!.id), tango!, pestoSeat!, () => api("POST", `/api/groups/${room.id}/messages`, { text: "Tango, have Pesto draft the launch note." }));
     expect(resumed).toMatch(LIMIT_WITH_RESET);
     expect(resumed).not.toMatch(/\bquota\b|stop_sequence|update_required/);
   } finally {

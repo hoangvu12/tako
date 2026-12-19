@@ -12,7 +12,7 @@ import { freePortBlock } from "./testing/ports.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { PHONE_SECRET_INFO, phoneSecretAAD, type PhoneSecretContext } from "./phone-secret.ts";
 import { createTeamVpsFixture } from "../scripts/testing/team-vps-fixture.ts";
-import { SERVER_DIR, ROOT, FAKE_CLAUDE_CLI, TEST_CAPABILITY_KEY, mintTestCapability, chiefRoomRequest, readJsonFileWhenReady } from "./testing/http-fixture.ts";
+import { SERVER_DIR, ROOT, FAKE_CLAUDE_CLI, TEST_CAPABILITY_KEY, mintTestCapability, readJsonFileWhenReady } from "./testing/http-fixture.ts";
 
 const PHONE_SECRET_TEST_IDENTITY = {
   type: "duskbot:phone-secret-key",
@@ -365,6 +365,19 @@ describe("harness HTTP API", () => {
       holderThreadId = bot.threadId;
       expect((await isolatedApi("POST", "/api/team-computers", { requestId, name: "Park desktop", acknowledgeCost: true })).status).toBe(201);
       expect((await isolatedApi("PATCH", `/api/team-computers/${requestId}`, { section, acknowledgeSharedAccess: true })).status).toBe(200);
+      const roomBot = (await isolatedApi("POST", "/api/bots", {
+        name: "Park room speaker", section,
+        modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
+      })).body.bot;
+      const sourceBotId = roomBot.id;
+      const room = (await isolatedApi("POST", "/api/groups", {
+        name: "Park room", memberIds: [sourceBotId],
+        setup: { bulletin: "" },
+      })).body.group;
+      roomId = room.id;
+      roomBotId = room.memberIds[0];
+      await isolatedApi("DELETE", `/api/bots/${sourceBotId}`);
+      expect((await isolatedApi("PATCH", `/api/bots/${roomBotId}`, { section })).status).toBe(200);
       expect((await isolatedApi("POST", `/api/bots/${botId}/messages`, { text: "hold the desktop forever" })).status).toBe(202);
       await expect.poll(promptsOnParkBox, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
       const sibling = (await isolatedApi("POST", `/api/bots/${botId}/tasks`, { title: "Waiting sibling" })).body.task;
@@ -401,23 +414,12 @@ describe("harness HTTP API", () => {
       expect((await isolatedApi("POST", `/api/bots/${botId}/interrupt`, { threadId: holderThreadId })).status).toBe(200);
       await expect.poll(promptsOnParkBox, { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
 
-      const roomBot = (await isolatedApi("POST", "/api/bots", {
-        name: "Park room speaker", section,
-        modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
-      })).body.bot;
-      roomBotId = roomBot.id;
-      const room = (await isolatedApi("POST", "/api/groups", {
-        name: "Park room", memberIds: [roomBot.id],
-        setup: { bulletin: "", defaultResponder: { kind: "member", botId: roomBot.id } },
-      })).body.group;
-      roomId = room.id;
-
       const roomRows = () => readHandoffs(isolatedData).filter((node) => node.threadId === room.threadId)
         .map((node) => [node.botId, node.parentId ?? null, node.status, node.executions, node.continuation?.note ?? null]);
       expect((await isolatedApi("POST", `/api/groups/${room.id}/messages`, { text: "wait for the same occupied desktop" })).status).toBe(202);
       await expect.poll(async () => JSON.stringify((await isolatedApi("GET", `/api/threads/${room.threadId}/messages`)).body),
         { timeout: 8_000 }).toMatch(/Parked: it continues automatically when the computer is free/);
-      await expect.poll(roomRows, { timeout: 5_000 }).toEqual([[roomBot.id, null, "queued", 1, COMPUTER_FREE_NOTE]]);
+      await expect.poll(roomRows, { timeout: 5_000 }).toEqual([[roomBotId, null, "queued", 1, COMPUTER_FREE_NOTE]]);
       const roomMessages = (await isolatedApi("GET", `/api/threads/${room.threadId}/messages`)).body.messages;
       expect(roomMessages.filter((message: any) => message.tool?.ok === false && /Computer still busy|Parked/.test(message.tool.name))).toHaveLength(0);
       await expect.poll(async () => {
@@ -427,7 +429,7 @@ describe("harness HTTP API", () => {
 
       expect((await isolatedApi("POST", `/api/bots/${botId}/interrupt`, { threadId: sibling.threadId })).status).toBe(200);
       await expect.poll(promptsOnParkBox, { timeout: 10_000 }).toBeGreaterThanOrEqual(5);
-      await expect.poll(roomRows, { timeout: 5_000 }).toEqual([[roomBot.id, null, "running", 2, null]]);
+      await expect.poll(roomRows, { timeout: 5_000 }).toEqual([[roomBotId, null, "running", 2, null]]);
       expect(claudePrompts(join(isolatedHome, "desktop-prompts.jsonl")).at(-1)).toContain("Continue the task that parked waiting for it");
 
       expect((await isolatedApi("POST", `/api/bots/${botId}/messages`, { text: "wait past the ceiling a second time", threadId: siblingThreadId })).status).toBe(202);
@@ -442,7 +444,7 @@ describe("harness HTTP API", () => {
       await expect.poll(promptsOnParkBox, { timeout: 10_000 }).toBeGreaterThanOrEqual(7);
       await new Promise((resolve) => setTimeout(resolve, 3_000));
       expect(promptsOnParkBox()).toBe(7);
-      expect(roomRows()).toEqual([[roomBot.id, null, "cancelled", 2, null]]);
+      expect(roomRows()).toEqual([[roomBotId, null, "cancelled", 2, null]]);
       await expect.poll(async () => {
         const task = (await isolatedApi("GET", "/api/bots?messages=0")).body.bots
           .find((entry: any) => entry.id === botId)?.tasks.find((task: any) => task.threadId === siblingThreadId);
@@ -461,9 +463,9 @@ describe("harness HTTP API", () => {
       expect((await isolatedApi("POST", `/api/groups/${roomId}/messages`, { text: "park then stop this room" })).status).toBe(202);
       await expect.poll(async () => JSON.stringify((await isolatedApi("GET", `/api/threads/${room.threadId}/messages`)).body),
         { timeout: 8_000 }).toMatch(/park then stop this room[\s\S]*Parked: it continues automatically when the computer is free/);
-      await expect.poll(roomRows, { timeout: 5_000 }).toEqual([[roomBot.id, null, "cancelled", 2, null], [roomBot.id, null, "queued", 1, COMPUTER_FREE_NOTE]]);
+      await expect.poll(roomRows, { timeout: 5_000 }).toEqual([[roomBotId, null, "cancelled", 2, null], [roomBotId, null, "queued", 1, COMPUTER_FREE_NOTE]]);
       expect((await isolatedApi("POST", `/api/groups/${roomId}/interrupt`, {})).status).toBe(200);
-      await expect.poll(roomRows, { timeout: 5_000 }).toEqual([[roomBot.id, null, "cancelled", 2, null], [roomBot.id, null, "cancelled", 1, COMPUTER_FREE_NOTE]]);
+      await expect.poll(roomRows, { timeout: 5_000 }).toEqual([[roomBotId, null, "cancelled", 2, null], [roomBotId, null, "cancelled", 1, COMPUTER_FREE_NOTE]]);
       const beforeFreed = promptsOnParkBox();
       expect((await isolatedApi("POST", `/api/bots/${botId}/interrupt`, { threadId: siblingThreadId })).status).toBe(200);
       await new Promise((resolve) => setTimeout(resolve, 3_000));
@@ -478,180 +480,6 @@ describe("harness HTTP API", () => {
       await isolatedApi("POST", `/api/bots/${botId}/interrupt`, { threadId: siblingThreadId }).catch(() => undefined);
       if (stoppedThreadId) await isolatedApi("POST", `/api/bots/${botId}/interrupt`, { threadId: stoppedThreadId }).catch(() => undefined);
       await isolatedApi("DELETE", `/api/bots/${botId}`).catch(() => undefined);
-      await isolatedApi("PUT", "/api/config", { vps: { sshAlias: "", independentScreens: true } }).catch(() => undefined);
-      await waitForExit(isolatedChild, { signal: "SIGTERM" });
-      await removeTempDir(isolatedHome);
-    }
-    expectStoppedTestServerCleanly(isolatedChild, isolatedStderr);
-  }, 75_000);
-
-  it("routes a goal run around a member parked at the computer wait ceiling and never runs that step again", async () => {
-    const requestId = randomUUID();
-    const section = `Park goal machine ${requestId.slice(0, 8)}`;
-
-    const isolatedHome = mkdtempSync(join(tmpdir(), "dusk-computer-wait-goal-"));
-    const isolatedData = join(isolatedHome, ".duskbot");
-    const isolatedStatic = join(isolatedHome, "static");
-    const isolatedPort = await freePortBlock([0, 1]);
-    const leadReplies = [
-      [
-        "Parker should do the desktop work.",
-        '<dusk-goal>{"status":"continue",',
-        '"next":"Parker","instruction":"Use the shared desktop","detail":"Delegated to Parker"}</dusk-goal>',
-      ].join("\n"),
-      [
-        "The desktop stayed busy, so I finished without it.",
-        '<dusk-goal>{"status":"completed",',
-        '"detail":"Parker parked at the computer; the lead finished the goal directly."}</dusk-goal>',
-      ].join("\n"),
-    ];
-    mkdirSync(join(isolatedStatic, "assets"), { recursive: true });
-    mkdirSync(isolatedData, { recursive: true });
-    writeFileSync(join(isolatedStatic, "index.html"), "<!doctype html><title>Computer wait goal test</title>");
-    writeFileSync(join(isolatedStatic, "assets", "smoke.css"), "body{}");
-    writeFileSync(join(isolatedData, "config.json"), JSON.stringify({
-      instances: {
-        holder: {
-          driver: "claudeAgent",
-          displayName: "Fixture holder",
-          environment: { FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1", FAKE_CLAUDE_PROMPTS: join(isolatedHome, "desktop-prompts.jsonl") },
-          config: { cli: FAKE_CLAUDE_CLI },
-        },
-        lead: {
-          driver: "claudeAgent",
-          displayName: "Fixture lead",
-          environment: {
-            FAKE_CLAUDE_MODE: "happy",
-            FAKE_CLAUDE_REPLIES: JSON.stringify(leadReplies),
-            FAKE_CLAUDE_REPLY_STATE: join(isolatedHome, "lead-replies.txt"),
-          },
-          config: { cli: FAKE_CLAUDE_CLI },
-        },
-        worker: {
-          driver: "claudeAgent",
-          displayName: "Fixture worker",
-          environment: {
-            FAKE_CLAUDE_PROMPTS: join(isolatedHome, "desktop-prompts.jsonl"),
-            FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1",
-            FAKE_CLAUDE_MODE: "hang",
-          },
-          config: { cli: FAKE_CLAUDE_CLI },
-        },
-      },
-    }));
-    let isolatedStderr = "";
-    const isolatedChild = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
-      cwd: ROOT,
-      env: {
-        ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
-        ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-        HOME: isolatedHome,
-        USERPROFILE: isolatedHome,
-        DUSK_PORT: String(isolatedPort),
-        DUSK_WEBHOOK_PORT: String(isolatedPort + 1),
-        DUSK_STATIC_DIR: isolatedStatic,
-          DUSK_EXTRA_PATH: vps.localVm.binDir,
-        DUSK_VPS_DESKTOP: "cua",
-        DUSK_COMPUTER_WAIT_MAX_MS: "2000",
-        DUSK_COMPUTER_CALL_WAIT_MS: "500",
-      },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    isolatedChild.stderr!.on("data", (chunk) => (isolatedStderr += chunk));
-    const isolatedApi = async (method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> => {
-      const response = await fetch(`http://127.0.0.1:${isolatedPort}${path}`, {
-        method,
-        headers: body ? { "content-type": "application/json" } : undefined,
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      return { status: response.status, body: await response.json() };
-    };
-    const promptsOnGoalBox = () => {
-      return claudePrompts(join(isolatedHome, "desktop-prompts.jsonl")).length;
-    };
-    const goalCard = async () => {
-      const state = (await isolatedApi("GET", "/api/bots?messages=40")).body;
-      const room = state.groups.find((group: any) => group.id === roomId);
-      const card = room?.messages.find((message: any) => message.kind === "goal.run");
-      return { working: room?.working, card };
-    };
-    const parkedChips = async () => {
-      const state = (await isolatedApi("GET", "/api/bots?messages=40")).body;
-      const room = state.groups.find((group: any) => group.id === roomId);
-      return (room?.messages ?? []).filter((message: any) =>
-        typeof message.tool?.name === "string" && message.tool.name.startsWith("Computer still busy after "),
-      );
-    };
-    let holderBotId = "";
-    let holderThreadId = "";
-    let leadId = "";
-    let workerId = "";
-    let roomId = "";
-    try {
-      await waitForIsolatedServer(isolatedChild, isolatedPort, () => isolatedStderr);
-      expect((await isolatedApi("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", independentScreens: false } })).status).toBe(200);
-      const holder = (await isolatedApi("POST", "/api/bots", {
-        name: "Goal park holder", section,
-        modelSelection: { instanceId: "holder", model: "claude-sonnet-5" },
-      })).body.bot;
-      holderBotId = holder.id;
-      holderThreadId = holder.threadId;
-      const lead = (await isolatedApi("POST", "/api/bots", {
-        name: "Goal lead", section,
-        modelSelection: { instanceId: "lead", model: "claude-sonnet-5" },
-      })).body.bot;
-      leadId = lead.id;
-
-      expect((await isolatedApi("PATCH", `/api/bots/${leadId}`, { computer: "off" })).status).toBe(200);
-      expect((await isolatedApi("POST", "/api/team-computers", { requestId, name: "Goal park desktop", acknowledgeCost: true })).status).toBe(201);
-      expect((await isolatedApi("PATCH", `/api/team-computers/${requestId}`, { section, acknowledgeSharedAccess: true })).status).toBe(200);
-      expect((await isolatedApi("POST", `/api/bots/${holderBotId}/messages`, { text: "hold the desktop forever" })).status).toBe(202);
-      await expect.poll(promptsOnGoalBox, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
-      const worker = (await isolatedApi("POST", "/api/bots", {
-        name: "Parker", section,
-        modelSelection: { instanceId: "worker", model: "claude-sonnet-5" },
-      })).body.bot;
-      workerId = worker.id;
-      const room = (await isolatedApi("POST", "/api/groups", {
-        name: "Goal park room", memberIds: [leadId, workerId], section,
-        setup: { bulletin: "", defaultResponder: { kind: "member", botId: leadId } },
-      })).body.group;
-      roomId = room.id;
-      expect((await isolatedApi("POST", `/api/groups/${roomId}/messages`, {
-        text: "Finish the report using the shared desktop",
-        mode: "goal",
-      })).status).toBe(202);
-
-      const goalRows = () => readHandoffs(isolatedData).filter((node) => node.threadId === room.threadId)
-        .map((node) => [node.botId, node.parentId ?? null, node.status, node.executions, node.continuation?.note ?? null]);
-      await expect.poll(async () => {
-        const { working, card } = await goalCard();
-        return { working, status: card?.goalRun?.status, detail: card?.goalRun?.detail, turnCount: card?.goalRun?.turnCount, rows: goalRows() };
-      }, { timeout: 15_000 }).toEqual({
-        working: false,
-        status: "completed",
-        detail: "Parker parked at the computer; the lead finished the goal directly.",
-        turnCount: 3,
-        rows: [[leadId, null, "completed", 1, null], [workerId, null, "failed", 1, null], [leadId, null, "completed", 1, null]],
-      });
-      expect((await parkedChips()).length).toBe(1);
-      expect((await parkedChips()).every((message: any) => message.tool?.ok === true)).toBe(true);
-
-      await new Promise((resolve) => setTimeout(resolve, 3_000));
-      expect((await parkedChips()).length).toBe(1);
-
-      expect((await isolatedApi("POST", `/api/bots/${holderBotId}/interrupt`, { threadId: holderThreadId })).status).toBe(200);
-      await new Promise((resolve) => setTimeout(resolve, 3_000));
-      expect(promptsOnGoalBox(), "the holder, and the worker's one start: its parked step never runs again").toBe(2);
-      expect(goalRows()).toHaveLength(3);
-      expect((await goalCard()).working).toBe(false);
-    } finally {
-      await isolatedApi("POST", `/api/groups/${roomId}/interrupt`, {}).catch(() => undefined);
-      await isolatedApi("POST", `/api/bots/${holderBotId}/interrupt`, {}).catch(() => undefined);
-      await isolatedApi("POST", `/api/bots/${leadId}/interrupt`, {}).catch(() => undefined);
-      await isolatedApi("POST", `/api/bots/${workerId}/interrupt`, {}).catch(() => undefined);
-      await isolatedApi("DELETE", `/api/groups/${roomId}`).catch(() => undefined);
-      for (const botId of [holderBotId, leadId, workerId]) await isolatedApi("DELETE", `/api/bots/${botId}`).catch(() => undefined);
       await isolatedApi("PUT", "/api/config", { vps: { sshAlias: "", independentScreens: true } }).catch(() => undefined);
       await waitForExit(isolatedChild, { signal: "SIGTERM" });
       await removeTempDir(isolatedHome);
@@ -966,10 +794,6 @@ describe("harness HTTP API", () => {
         requireAvailableModel: true,
       })).body.bot;
       const direct = await createBot();
-      const channelOwner = await createBot();
-      const channelPeer = await createBot();
-      expect((await isolatedApi("PATCH", `/api/bots/${channelPeer.id}`, { chiefOfStaff: true })).status).toBe(200);
-      const roomChiefToken = await mintTestCapability(`http://127.0.0.1:${isolatedPort}`, channelPeer.id, channelPeer.threadId);
 
       const directOriginalThread = direct.threadId as string;
       const directAlternate = await isolatedApi("POST", `/api/bots/${direct.id}/tasks`, { title: "Alternate" });
@@ -977,19 +801,6 @@ describe("harness HTTP API", () => {
       expect((await isolatedApi(
         "POST",
         `/api/bots/${direct.id}/tasks/${directOriginalThread}`,
-      )).status).toBe(200);
-
-      const group = (await isolatedApi("POST", "/api/groups", {
-        name: "Credential ownership",
-        memberIds: [channelOwner.id, channelPeer.id],
-        setup: { bulletin: "", defaultResponder: { kind: "member", botId: channelOwner.id } },
-      })).body.group;
-      const groupOriginalThread = group.threadId as string;
-      const groupAlternate = await isolatedApi("POST", `/api/groups/${group.id}/tasks`, { title: "Alternate" });
-      expect(groupAlternate.status).toBe(201);
-      expect((await isolatedApi(
-        "POST",
-        `/api/groups/${group.id}/tasks/${groupOriginalThread}`,
       )).status).toBe(200);
 
       expect((await isolatedApi(
@@ -1004,19 +815,6 @@ describe("harness HTTP API", () => {
         const state = (await isolatedApi("GET", "/api/bots?messages=0")).body;
         return state.bots.find((bot: { id: string }) => bot.id === direct.id)?.busy;
       }).toBe(false);
-      expect((await isolatedApi("POST", `/api/groups/${group.id}/messages`, { text: "request a private key in the room" })).status).toBe(202);
-      await expect.poll(async () => (await isolatedApi("GET", "/api/bots?messages=0")).body.groups
-        .find((candidate: { id: string }) => candidate.id === group.id)?.busyBotId, { timeout: 10_000 }).toBe(channelOwner.id);
-      const groupRequest = await requestCredential(channelOwner.id, groupOriginalThread);
-      expect((await isolatedApi("POST", `/api/groups/${group.id}/interrupt`, {})).status).toBe(200);
-      await expect.poll(async () => {
-        const state = (await isolatedApi("GET", "/api/bots?messages=0")).body;
-        return {
-          working: state.groups.find((candidate: { id: string }) => candidate.id === group.id)?.working,
-          busy: state.bots.find((bot: { id: string }) => bot.id === channelOwner.id)?.busy,
-        };
-      }, { timeout: 10_000 }).toEqual({ working: false, busy: false });
-
       const state = (await isolatedApi("GET", "/api/bots?messages=20")).body;
       const directState = state.bots.find((bot: { id: string }) => bot.id === direct.id);
       const directCard = directState.messages.find(
@@ -1025,12 +823,8 @@ describe("harness HTTP API", () => {
       const directUser = directState.messages.find(
         (message: { role: string; text?: string }) => message.role === "user" && message.text === "request a private key",
       );
-      const groupCard = state.groups
-        .find((candidate: { id: string }) => candidate.id === group.id).messages
-        .find((message: { id: string }) => message.id === groupRequest.messageId);
       expect(directCard?.secret?.requestKey).toEqual(expect.any(String));
       expect(directUser?.id).toEqual(expect.any(String));
-      expect(groupCard).toMatchObject({ from: { botId: channelOwner.id } });
 
       const deviceId = "paired-phone";
       const directEnvelope = await sealPhoneSecretForTest({
@@ -1043,16 +837,6 @@ describe("harness HTTP API", () => {
         target: "openaiImageApiKey",
         requestKey: directCard.secret.requestKey,
       }, "sk-test-direct");
-      const groupEnvelope = await sealPhoneSecretForTest({
-        version: 1,
-        keyId: PHONE_SECRET_TEST_IDENTITY.keyId,
-        deviceId,
-        botId: channelOwner.id,
-        threadId: groupOriginalThread,
-        messageId: groupRequest.messageId,
-        target: "openaiImageApiKey",
-        requestKey: groupCard.secret.requestKey,
-      }, "sk-test-channel");
       const provide = (botId: string, messageId: string, envelope: PhoneSecretContext) => fetch(
         `http://127.0.0.1:${isolatedPort}/api/bots/${botId}/secret-cards/${messageId}/provide`,
         {
@@ -1110,7 +894,6 @@ describe("harness HTTP API", () => {
       for (const name of readdirSync(isolatedGate)) rmSync(join(isolatedGate, name));
       provideRequests.push(...[
         provide(direct.id, directRequest.messageId, directEnvelope),
-        provide(channelOwner.id, groupRequest.messageId, groupEnvelope),
       ].map((request) => request.then((response) => {
         earlyProvisionStatuses.push(response.status);
         return response;
@@ -1121,7 +904,7 @@ describe("harness HTTP API", () => {
           earlyProvisionStatuses,
         }),
         { timeout: 20_000 },
-      ).toEqual({ started: 2, earlyProvisionStatuses: [] });
+      ).toEqual({ started: 1, earlyProvisionStatuses: [] });
 
       const expectLocked = async (result: Promise<{ status: number; body: any }>) => {
         const response = await result;
@@ -1142,29 +925,10 @@ describe("harness HTTP API", () => {
       await expectLocked(isolatedApi("DELETE", `/api/bots/${direct.id}/tasks/${directOriginalThread}`));
       await expectLocked(isolatedApi("DELETE", `/api/bots/${direct.id}`));
 
-      await expectLocked(isolatedApi("POST", `/api/groups/${group.id}/tasks`, { title: "Race" }));
-      await expectLocked(isolatedApi(
-        "POST",
-        `/api/groups/${group.id}/tasks/${groupAlternate.body.task.threadId}`,
-      ));
-      await expectLocked(isolatedApi("DELETE", `/api/groups/${group.id}/tasks/${groupOriginalThread}`));
-      await expectLocked(isolatedApi("PATCH", `/api/groups/${group.id}`, {
-        memberIds: [channelPeer.id],
-      }));
-      const chiefRosterChange = await chiefRoomRequest(`http://127.0.0.1:${isolatedPort}`, roomChiefToken, "manage-room", {
-        roomId: group.id, action: "set_members", memberIds: [channelOwner.id, channelPeer.id],
-      });
-      expect(chiefRosterChange.status).toBe(409);
-      expect(chiefRosterChange.body.error).toMatch(/securely saving a credential/i);
-      await expectLocked(isolatedApi("DELETE", `/api/groups/${group.id}`));
-      await expectLocked(isolatedApi("DELETE", `/api/bots/${channelOwner.id}`));
-      await expectLocked(isolatedApi("DELETE", `/api/bots/${channelPeer.id}`));
-
       writeFileSync(releaseFile, "release");
       const completed = await Promise.all(provideRequests);
       for (const response of completed) expect(response.status).toBe(200);
       expect(await completed[0]!.json()).toEqual({ provided: true, resumed: false });
-      expect(await completed[1]!.json()).toEqual({ provided: true, resumed: false });
 
       const exactRetry = await provide(direct.id, directRequest.messageId, directEnvelope);
       expect(exactRetry.status).toBe(200);

@@ -1,13 +1,13 @@
 import type { Ref } from "react";
 
 import { t } from "@/lib/i18n";
-import { responderShortLabel } from "@/lib/room-responder";
 import type { Bot, Group } from "@/state/store";
 import { groupUsageSummary } from "../GroupUsageChip";
 import { namedFolder } from "../RoomWorkingFolder";
 import { ModelSelectRow } from "../native/ModelSelectRow";
 import { UsageMeterRow } from "../native/UsageMeter";
 import { Card, ItemRow, NavRow, PanelSections } from "../bot-panel/rows";
+import { ContinueWithBotRow } from "./ContinueWithBot";
 import { RoomConversations } from "./RoomConversations";
 import type { RoomDialog } from "./RoomModals";
 
@@ -22,17 +22,11 @@ export interface RoomRowsProps {
   membersRef: Ref<HTMLButtonElement>;
 }
 
-/** Who answers, where the bots work, the room's brief and who is in it: the rows both Details and Advanced lead with. */
+/** Where the bots work, the room's brief and who is in it: the rows both Details and Advanced lead with. */
 export function RoomRows({ group, members, onOpen, onMembers, membersRef }: RoomRowsProps) {
   const folder = namedFolder(group.cwd);
   return (
     <>
-      <NavRow
-        data-panel-page="responder"
-        title={t("room.panel.whoResponds")}
-        value={responderShortLabel(group, members)}
-        onClick={() => onOpen("responder")}
-      />
       <NavRow
         data-panel-page="folder"
         title={t("room.folder.title")}
@@ -99,6 +93,7 @@ export function RoomDetailsTab(props: RoomRowsProps) {
     <PanelSections data-panel-tabpanel="details">
       <Card>
         <RoomRows {...props} />
+        {!props.group.dm && <ContinueWithBotRow group={props.group} members={props.members} />}
       </Card>
       <RoomConversations group={props.group} />
       {props.members.length > 0 && <ModelsCard group={props.group} members={props.members} onOpen={props.onOpen} />}

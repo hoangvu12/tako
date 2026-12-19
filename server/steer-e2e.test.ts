@@ -10,6 +10,7 @@ import { splitLaunchNote } from "./testing/launch-note.ts";
 import { withoutTurnClock } from "./testing/turn-clock-text.ts";
 import { workerPort } from "./testing/worker-port.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
+import { asTeamBot } from "./testing/team-bot.ts";
 
 /** The fake engine's echo of a turn as the person wrote it: without its clock line, or the reminder a later turn in the same session opens
  * with when its instructions changed (a first turn that used the browser pins the conversation to it). */
@@ -567,14 +568,14 @@ posixOnly("mid-turn steering e2e", () => {
 
   it("delivers a queued room burst's non-last image natively in the coalesced turn", async () => {
     rmSync(steerFinishGate, { force: true });
-    const created = (await api("POST", "/api/bots")).body.bot;
+    const created = await asTeamBot(api, (await api("POST", "/api/bots")).body.bot);
     await api("PATCH", `/api/bots/${created.id}`, {
       modelSelection: { instanceId: "claudeSteer", model: "claude-fake" },
     });
     const room = (await api("POST", "/api/groups", {
       name: "Burst image room",
       memberIds: [created.id],
-      setup: { bulletin: "", defaultResponder: { kind: "member", botId: created.id } },
+      setup: { bulletin: "" },
     })).body.group;
     const getGroup = async () =>
       (await api("GET", "/api/bots?messages=30")).body.groups.find((g: any) => g.id === room.id);
@@ -1091,14 +1092,14 @@ posixOnly("mid-turn steering e2e", () => {
   }, 40_000);
 
   it("a room steer folds the queued head into the running codex turn, and room Stop reports no SIGTERM", async () => {
-    const created = (await api("POST", "/api/bots")).body.bot;
+    const created = await asTeamBot(api, (await api("POST", "/api/bots")).body.bot);
     const instances = (await api("GET", "/api/instances")).body.instances;
     const model = instances.find((i: any) => i.instanceId === "codex").models.default;
     await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "codex", model } });
     const room = (await api("POST", "/api/groups", {
       name: "Steer room",
       memberIds: [created.id],
-      setup: { bulletin: "", defaultResponder: { kind: "member", botId: created.id } },
+      setup: { bulletin: "" },
     })).body.group;
     const getGroup = async () =>
       (await api("GET", "/api/bots?messages=30")).body.groups.find((g: any) => g.id === room.id);
@@ -1135,12 +1136,12 @@ posixOnly("mid-turn steering e2e", () => {
   }, 40_000);
 
   it("a room whose engine cannot steer keeps its queue, then drains after Stop", async () => {
-    const created = (await api("POST", "/api/bots")).body.bot;
+    const created = await asTeamBot(api, (await api("POST", "/api/bots")).body.bot);
     await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "acp", model: "fake-model" } });
     const room = (await api("POST", "/api/groups", {
       name: "Queue room",
       memberIds: [created.id],
-      setup: { bulletin: "", defaultResponder: { kind: "member", botId: created.id } },
+      setup: { bulletin: "" },
     })).body.group;
     const getGroup = async () =>
       (await api("GET", "/api/bots?messages=30")).body.groups.find((g: any) => g.id === room.id);
@@ -1171,14 +1172,14 @@ posixOnly("mid-turn steering e2e", () => {
   }, 40_000);
 
   it("a room steer keeps each burst line's own reply context in the fold", async () => {
-    const created = (await api("POST", "/api/bots")).body.bot;
+    const created = await asTeamBot(api, (await api("POST", "/api/bots")).body.bot);
     const instances = (await api("GET", "/api/instances")).body.instances;
     const model = instances.find((i: any) => i.instanceId === "codex").models.default;
     await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "codex", model } });
     const room = (await api("POST", "/api/groups", {
       name: "Reply burst room",
       memberIds: [created.id],
-      setup: { bulletin: "", defaultResponder: { kind: "member", botId: created.id } },
+      setup: { bulletin: "" },
     })).body.group;
     const getGroup = async () =>
       (await api("GET", "/api/bots?messages=30")).body.groups.find((g: any) => g.id === room.id);
@@ -1221,14 +1222,14 @@ posixOnly("mid-turn steering e2e", () => {
   }, 40_000);
 
   it("a queued room attachment refuses the fold and waits for a real turn", async () => {
-    const created = (await api("POST", "/api/bots")).body.bot;
+    const created = await asTeamBot(api, (await api("POST", "/api/bots")).body.bot);
     const instances = (await api("GET", "/api/instances")).body.instances;
     const model = instances.find((i: any) => i.instanceId === "codex").models.default;
     await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "codex", model } });
     const room = (await api("POST", "/api/groups", {
       name: "Attachment steer room",
       memberIds: [created.id],
-      setup: { bulletin: "", defaultResponder: { kind: "member", botId: created.id } },
+      setup: { bulletin: "" },
     })).body.group;
     const getGroup = async () =>
       (await api("GET", "/api/bots?messages=30")).body.groups.find((g: any) => g.id === room.id);
@@ -1271,12 +1272,12 @@ posixOnly("mid-turn steering e2e", () => {
 
   it("a room steer folds a queued attachment into the running Claude turn as native images", async () => {
     rmSync(steerFinishGate, { force: true });
-    const created = (await api("POST", "/api/bots")).body.bot;
+    const created = await asTeamBot(api, (await api("POST", "/api/bots")).body.bot);
     await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "claudeSteer", model: "claude-fake" } });
     const room = (await api("POST", "/api/groups", {
       name: "Image steer room",
       memberIds: [created.id],
-      setup: { bulletin: "", defaultResponder: { kind: "member", botId: created.id } },
+      setup: { bulletin: "" },
     })).body.group;
     const getGroup = async () =>
       (await api("GET", "/api/bots?messages=30")).body.groups.find((g: any) => g.id === room.id);

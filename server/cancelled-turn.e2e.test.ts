@@ -105,7 +105,7 @@ it("says in words that a turn nobody stopped was cut off, and retries the room r
 
     const { group } = await api("POST", "/api/groups", {
       name: "Stop room", memberIds: [bot.id],
-      setup: { bulletin: "", defaultResponder: { kind: "member", botId: bot.id } },
+      setup: { bulletin: "" },
     });
     await control(["send-channel", "--channel", group.id, "--text", "Say hello first."]);
     expect((await control(["wait", "--channel", group.id, "--timeout", "30"])).status).toBe("settled");
@@ -120,13 +120,13 @@ it("says in words that a turn nobody stopped was cut off, and retries the room r
     expect(room.some((message) => message.kind === "text" && message.text === CANCELLED)).toBe(false);
     const sent = room.find((message) => message.role === "user" && message.text?.includes("Read the brief."));
     const retry = roomRetryRequest(room, stoppedIndex);
-    expect(retry).toMatchObject({ messageId: sent.id, mode: "chat" });
+    expect(retry).toMatchObject({ messageId: sent.id });
     expect(retry!.text).toContain("Read the brief.");
     expect(retry!.text).toContain(`path="${brief}"`);
     expect(retry!.text).not.toContain("Say hello first.");
 
     const before = requests.length;
-    await api("POST", `/api/groups/${group.id}/messages`, { text: retry!.text, threadId: group.threadId, mode: retry!.mode });
+    await api("POST", `/api/groups/${group.id}/messages`, { text: retry!.text, threadId: group.threadId });
     await control(["wait", "--channel", group.id, "--timeout", "30"]);
     const resent = lastUser(requests.slice(before).at(-1)!);
     expect(resent).toContain("Read the brief.");

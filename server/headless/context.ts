@@ -68,7 +68,7 @@ export async function resolveTarget(ctx: VerbContext, positional: string | undef
   if (byId) return withTask({ type: bots.includes(byId) ? "bot" : "channel", id: byId.id, name: byId.name });
   const key = wanted.toLowerCase();
   const matches = [
-    ...(allow !== "channel" ? bots.filter((candidate) => String(candidate.name).trim().toLowerCase() === key).map((record) => ({ record, type: "bot" as const })) : []),
+    ...(allow !== "channel" ? bots.filter((candidate) => String(candidate.name).trim().toLowerCase() === key && !bots.some((source) => source.id === candidate.teamCopyOf)).map((record) => ({ record, type: "bot" as const })) : []),
     ...(allow !== "bot" ? rooms.filter((candidate) => String(candidate.name).trim().toLowerCase() === key).map((record) => ({ record, type: "channel" as const })) : []),
   ];
   if (matches.length === 0) {

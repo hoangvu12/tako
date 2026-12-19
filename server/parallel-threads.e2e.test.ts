@@ -414,10 +414,11 @@ describe("a Starter Cloud", () => {
 
   it("opens a job from a room, where it waits for the room's turn and starts by itself when that ends, never hanging behind it", async () => {
     await starter();
-    const { botId } = await botWithThreads(f, CLAUDE, 1);
-    const made = await f.api("POST", "/api/groups", { memberIds: [botId], name: "Ops room" });
+    const { botId: source } = await botWithThreads(f, CLAUDE, 1);
+    const made = await f.api("POST", "/api/groups", { memberIds: [source], name: "Ops room" });
     expect(made.status, JSON.stringify(made.body)).toBe(201);
-    const room = made.body.group as { id: string; threadId: string };
+    const room = made.body.group as { id: string; threadId: string; memberIds: string[] };
+    const botId = room.memberIds[0]!;
     const sent = await f.api("POST", `/api/groups/${room.id}/messages`, { threadId: room.threadId, text: "Parent job" });
     expect(sent.status, JSON.stringify(sent.body)).toBe(202);
     // a room's turn runs in the bot's own folder, so its turn is found by the bot's id

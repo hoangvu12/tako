@@ -20,7 +20,8 @@ export async function verifyTeamBackup(report: (event: unknown) => void = () => 
     assert.equal(doctor.ok, true);
     const { bot } = await command("new-bot", "--name", "Backup probe", "--section", "Original team") as { bot: { id: string } };
     await request(`/api/bots/${bot.id}`, { method: "PATCH", body: JSON.stringify({ chiefOfStaff: true }) }, url);
-    await post("/api/groups", { name: "Existing room", memberIds: [bot.id], section: "Original team" });
+    const { bot: member } = await command("new-bot", "--name", "Room probe", "--section", "Original team") as { bot: { id: string } };
+    await post("/api/groups", { name: "Existing room", memberIds: [member.id], section: "Original team" });
     const soul = "Keep the fixture's standing instructions. 🐭\n";
     await request(`/api/bots/${bot.id}/profile`, { method: "PATCH", body: JSON.stringify({ soul }) }, url);
     report({ command: "save standing instructions", botId: bot.id, soul });

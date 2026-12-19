@@ -40,6 +40,7 @@ import { TeamComputers } from "./team-computers.ts";
 import { allowsTool } from "../shared/tool-scope.ts";
 
 const selection = (): ModelSelection => ({ instanceId: "claude", model: "claude-sonnet-5" });
+const TEAM = { teamBot: true } as const;
 
 describe("Store", () => {
   beforeEach(() => {
@@ -148,17 +149,17 @@ describe("Store", () => {
     expect(allowsTool((restored as unknown as { toolScope: unknown }).toolScope, { kind: "native", name: "read" })).toBe(false);
   });
 
-  it("takes a deleted bot out of every room it was in and hands its lead role to the first member left", () => {
+  it("takes a deleted bot out of every room it was in", () => {
     const store = new Store(selection);
-    const [ada, ben, cleo] = [store.createBot({}), store.createBot({}), store.createBot({})];
+    const [ada, ben, cleo] = [store.createBot(TEAM), store.createBot(TEAM), store.createBot(TEAM)];
     const room = store.createGroup("Launch team", [ada.id, ben.id, cleo.id], false);
-    store.patchGroup(room.id, { defaultResponder: { kind: "member", botId: ben.id }, busyBotId: ben.id });
+    store.patchGroup(room.id, { busyBotId: ben.id });
     const pair = store.createGroup("Ada & Ben", [ada.id, ben.id], true);
     const changes: unknown[] = [];
     store.onChange((change) => changes.push(change));
 
     expect(store.deleteBot(ben.id)).toBe(true);
-    expect(store.group(room.id)).toMatchObject({ memberIds: [ada.id, cleo.id], defaultResponder: { kind: "member", botId: ada.id, leader: true } });
+    expect(store.group(room.id)).toMatchObject({ memberIds: [ada.id, cleo.id] });
     expect(store.group(room.id)?.turnStartedAt).toBeUndefined();
     expect(store.group(pair.id)?.memberIds).toEqual([ada.id, ben.id]);
     expect(changes).toContainEqual({ type: "group", groupId: room.id });
@@ -167,7 +168,7 @@ describe("Store", () => {
 
   it("finishes bot erasure if the room registry cannot persist, then repairs it on restart", () => {
     const store = new Store(selection);
-    const [ada, ben] = [store.createBot({}), store.createBot({})];
+    const [ada, ben] = [store.createBot(TEAM), store.createBot(TEAM)];
     const room = store.createGroup("Launch team", [ada.id, ben.id], false);
     const internals = store as unknown as { saveGroups: () => void };
     vi.spyOn(internals, "saveGroups").mockImplementationOnce(() => { throw new Error("fixture write failure"); });
@@ -182,7 +183,7 @@ describe("Store", () => {
 
   it("repairs rooms that still list a deleted bot when it starts", () => {
     const store = new Store(selection);
-    const [ada, cleo] = [store.createBot({}), store.createBot({})];
+    const [ada, cleo] = [store.createBot(TEAM), store.createBot(TEAM)];
     const room = store.createGroup("Launch team", [ada.id, cleo.id], false);
     const groupsFile = join(DATA_DIR, "groups.json");
     const saved = JSON.parse(readFileSync(groupsFile, "utf8"));
@@ -194,14 +195,14 @@ describe("Store", () => {
     writeFileSync(groupsFile, JSON.stringify(saved));
 
     const restarted = new Store(selection);
-    expect(restarted.group(room.id)).toMatchObject({ memberIds: [ada.id, cleo.id], defaultResponder: { kind: "member", botId: ada.id, leader: true } });
+    expect(restarted.group(room.id)).toMatchObject({ memberIds: [ada.id, cleo.id] });
     const persisted = JSON.parse(readFileSync(groupsFile, "utf8")).find((g: { id: string }) => g.id === room.id);
     expect(persisted.memberIds).toEqual([ada.id, cleo.id]);
   });
 
   it("never empties rooms when the bot list cannot be read", () => {
     const store = new Store(selection);
-    const [ada, cleo] = [store.createBot({}), store.createBot({})];
+    const [ada, cleo] = [store.createBot(TEAM), store.createBot(TEAM)];
     const room = store.createGroup("Launch team", [ada.id, cleo.id], false);
     const groupsFile = join(DATA_DIR, "groups.json");
     const before = readFileSync(groupsFile, "utf8");
@@ -287,7 +288,7 @@ describe("Store", () => {
     expect(restored.bot(bot.id)?.section).toBeUndefined();
     expect(restored.bot(archived.id)?.hidden).toBe(true);
     expect(restored.bot(archived.id)?.section).toBeUndefined();
-    expect(restored.group(room.id)).toMatchObject({ memberIds: [bot.id], threadId: room.threadId });
+    expect(restored.group(room.id)).toMatchObject({ memberIds: room.memberIds, threadId: room.threadId });
     expect(restored.group(room.id)?.section).toBeUndefined();
     expect([restored.messagesFor(bot.threadId), restored.messagesFor(room.threadId)]).toEqual(before);
     expect(restored.bot(chief.id)?.chiefOfStaff).toBe(true);
@@ -651,7 +652,7 @@ describe("Store", () => {
       const restored = new Store(selection);
       expect(restored.bot(bot.id)?.tasks?.[0].threadId).toBe(bot.threadId);
       expect(restored.group(group.id)?.tasks?.[0].threadId).toBe(group.threadId);
-      expect(restored.group(group.id)?.defaultResponder).toEqual({ kind: "member", botId: restored.group(group.id)!.memberIds[0] });
+      expect(restored.group(group.id)?.defaultResponder).toEqual({ kind: "everyone" });
       expect(restored.messagesFor(bot.threadId)).toEqual(botMessages);
       expect(restored.messagesFor(group.threadId)).toEqual(groupMessages);
       expect(JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"))[0].tasks).toHaveLength(1);
@@ -1035,22 +1036,6 @@ describe("Store", () => {
     expect(first.color).not.toBe(second.color);
   });
 
-  it("defaults a room to its first member as lead, keeps a chosen member, and hands the lead on when it leaves", () => {
-    const store = new Store(selection);
-    const first = store.createBot();
-    const second = store.createBot();
-    const group = store.createGroup("Team", [first.id, second.id]);
-
-    expect(group.defaultResponder).toEqual({ kind: "member", botId: first.id, leader: true });
-    store.patchGroup(group.id, { defaultResponder: { kind: "member", botId: first.id } });
-    expect(new Store(selection).group(group.id)?.defaultResponder).toEqual({ kind: "member", botId: first.id });
-    store.patchGroup(group.id, { memberIds: [second.id] });
-    expect(group.defaultResponder).toEqual({ kind: "member", botId: second.id });
-
-    const reloaded = new Store(selection);
-    expect(reloaded.group(group.id)?.defaultResponder).toEqual({ kind: "member", botId: second.id });
-  });
-
   it("persists a channel's context when it is created", () => {
     const store = new Store(selection);
     const bot = store.createBot();
@@ -1065,24 +1050,21 @@ describe("Store", () => {
     const bot = store.createBot();
     const channel = store.createGroup("Launch", [bot.id], false, "Work", {
       bulletin: "Ship carefully.",
-      defaultResponder: { kind: "mentions" },
       completed: true,
     });
 
     expect(channel).toMatchObject({
       bulletin: "Ship carefully.",
-      defaultResponder: { kind: "mentions" },
       setupSkippedAt: null,
     });
     expect(channel.setupCompletedAt).toEqual(expect.any(Number));
     expect(new Store(selection).group(channel.id)).toMatchObject({
       bulletin: "Ship carefully.",
-      defaultResponder: { kind: "mentions" },
       setupCompletedAt: channel.setupCompletedAt,
     });
   });
 
-  it("migrates old rooms on the old first-member default to everyone at once, once, and keeps other choices", () => {
+  it("moves every old room to everyone at once, whatever it was set to", () => {
     const store = new Store(selection);
     const first = store.createBot();
     const second = store.createBot();
@@ -1107,11 +1089,8 @@ describe("Store", () => {
     const reloaded = new Store(selection);
     expect(reloaded.group(unset.id)?.defaultResponder).toEqual({ kind: "everyone" });
     expect(reloaded.group(oldDefault.id)?.defaultResponder).toEqual({ kind: "everyone" });
-    expect(reloaded.group(chosen.id)?.defaultResponder).toEqual({ kind: "member", botId: second.id });
-    expect(reloaded.group(mentions.id)?.defaultResponder).toEqual({ kind: "mentions" });
-
-    reloaded.patchGroup(oldDefault.id, { defaultResponder: { kind: "member", botId: first.id } });
-    expect(new Store(selection).group(oldDefault.id)?.defaultResponder).toEqual({ kind: "member", botId: first.id });
+    expect(reloaded.group(chosen.id)?.defaultResponder).toEqual({ kind: "everyone" });
+    expect(reloaded.group(mentions.id)?.defaultResponder).toEqual({ kind: "everyone" });
   });
 
   it("files a member run's messages in its room conversation", () => {
@@ -2146,8 +2125,8 @@ describe("Store change stream", () => {
 
   it("group writes emit group events; a listener that throws never breaks the write", () => {
     const store = new Store(selection);
-    const a = store.createBot();
-    const b = store.createBot();
+    const a = store.createBot(TEAM);
+    const b = store.createBot(TEAM);
     const events = record(store);
     store.onChange(() => {
       throw new Error("bad listener");

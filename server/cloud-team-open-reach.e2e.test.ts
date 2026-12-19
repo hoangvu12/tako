@@ -57,7 +57,7 @@ beforeAll(async () => {
   chief = await create({ name: "Bob's Chief", reportsTo: BOB.email });
   expect((await team.as(olive, "PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true })).status).toBe(200);
   const made = await team.as(olive, "POST", "/api/groups", { name: "Launch", memberIds: [scout.id, bolt.id], section: "Support",
-    setup: { bulletin: "", defaultResponder: { kind: "member", botId: scout.id } } });
+    setup: { bulletin: "" } });
   expect(made.status, JSON.stringify(made.body)).toBe(201);
   room = made.body.group;
   writeFileSync(planPath(), JSON.stringify({
@@ -138,7 +138,7 @@ it("never carries Bob's private chat into a room, by a hand-off or a post", asyn
   expect(refusals).toHaveLength(2);
   for (const refused of refusals) {
     expect(refused.isError).toBe(true);
-    expect(refused.content![0]!.text).toContain("This is a private chat");
+    expect(refused.content![0]!.text).toMatch(/This is a private chat|you are not a member of that room/);
   }
   expect((await messages(olive, room.threadId)).messages).toEqual([]);
 }, hostTimeout(90_000));

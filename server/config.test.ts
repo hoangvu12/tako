@@ -1777,17 +1777,11 @@ describe("credential env preference", () => {
     expect(loadConfig().profile).toEqual({ name: "Recovery fixture" });
   });
 
-  it("persists a context change without losing the other context preferences", () => {
-    saveConfig({ context: { roomSessions: true } });
-    saveConfig({ context: { replayToolHistory: false } });
-    expect(loadConfig().context).toEqual({ roomSessions: true, replayToolHistory: false });
-  });
-
-  it("persists the replay tool-history switch beside the other context preferences", () => {
-    saveConfig({ context: { roomSessions: true } });
+  it("persists the replay tool-history switch, and drops the room context switches an older file holds", () => {
     expect(loadConfig().context?.replayToolHistory).toBeUndefined();
     saveConfig({ context: { replayToolHistory: true } });
-    expect(loadConfig().context).toEqual({ roomSessions: true, replayToolHistory: true });
+    expect(loadConfig().context).toEqual({ replayToolHistory: true });
+    expect(parseStoredConfig({ context: { roomSessions: true, roomCompactAt: 0.5, replayToolHistory: false } })).toEqual({ context: { replayToolHistory: false } });
   });
 
   it("falls back to the config file when the env var is unset (dev mode)", () => {

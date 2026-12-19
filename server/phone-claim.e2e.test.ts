@@ -51,7 +51,8 @@ const holdDirectTurn = async (botId: string, text: string) => {
 const holdRoomTurn = async (groupId: string, text: string) => {
   rmSync(dumpFile, { force: true });
   await api("POST", `/api/groups/${groupId}/messages`, { text });
-  return phoneSpec(await dump());
+  const turn: any = await dump();
+  expect(turn.mcpConfig?.mcpServers?.phone, "a room never gets the phone").toBeUndefined();
 };
 const noPhoneConflict = async (...botIds: string[]) => {
   const state = await api("GET", "/api/bots?messages=50");
@@ -189,7 +190,7 @@ describe("Lazy phone claim on the real server", () => {
       });
     });
   });
-  it("mounts the phone for trigger words on both turn paths without claiming it", async () => {
+  it("mounts the phone for trigger words in a person's chat, never in a room, without claiming it", async () => {
     rmSync(finishFile, { force: true });
     const holder = await makeBot("Android words holder");
     const holderSpec = await holdDirectTurn(holder.id, "help me review this android build log");

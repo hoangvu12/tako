@@ -11,6 +11,7 @@ import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { openSse } from "./testing/sse.ts";
+import { asTeamBot } from "./testing/team-bot.ts";
 
 // The ordinary turn is pinned first: a gate that suppressed everything would pass every quiet case.
 
@@ -74,6 +75,13 @@ const createBot = async (name: string, instanceId: string, model = "claude-sonne
   return patched.body.bot;
 };
 
+const createTeamBot = async (name: string, instanceId: string) => {
+  const seat = await asTeamBot(api, await createBot(name, instanceId));
+  const patched = await api("PATCH", `/api/bots/${seat.id}`, { notifications: true });
+  expect(patched.status).toBe(200);
+  return patched.body.bot;
+};
+
 const cleanup = async (groupIds: Array<string | undefined>, botIds: string[]) => {
   for (const groupId of groupIds) {
     if (groupId) await api("POST", `/api/groups/${groupId}/interrupt`, {}).catch(() => undefined);
@@ -110,13 +118,6 @@ beforeAll(async () => {
           FAKE_CLAUDE_MODE: "happy",
           FAKE_CLAUDE_REPLIES: JSON.stringify(Array.from({ length: 8 }, () => TAGGED_REPLY)),
         },
-        config: { cli: FAKE_CLAUDE },
-      },
-      // never finishes, so a bot is held mid-room long enough to ask for hands
-      stuck: {
-        driver: "claudeAgent",
-        displayName: "Stuck fixture",
-        environment: { FAKE_CLAUDE_MODE: "hang" },
         config: { cli: FAKE_CLAUDE },
       },
       // stops mid-turn to ask the person a question no rule may answer
@@ -197,13 +198,13 @@ describe("an ordinary turn still announces itself", () => {
 
 describe("a room turn belongs to the room", () => {
   it("leaves the speaking bot's own thread unread-free while the room lights up", async () => {
-    const bot = await createBot("Roomie", "quick");
+    const bot = await createTeamBot("Roomie", "quick");
     let roomId: string | undefined;
     try {
       const room = (await api("POST", "/api/groups", {
         name: "Standup",
         memberIds: [bot.id],
-        setup: { bulletin: "", defaultResponder: { kind: "everyone" } },
+        setup: { bulletin: "" },
       })).body.group;
       roomId = room.id;
       expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "status?" })).status).toBe(202);
@@ -222,67 +223,18 @@ describe("a room turn belongs to the room", () => {
       await cleanup([roomId], [bot.id]);
     }
   }, 40_000);
-
-  it("sends a sign-in request raised mid-room to the room, not to the bot's DM", async () => {
-    const bot = await createBot("Handsy", "stuck");
-    let roomId: string | undefined;
-    try {
-      // a sign-in needs a place to sign in on: this bot works in its built-in browser
-      expect((await api("PATCH", "/api/config", { features: { browser: true } })).status).toBe(200);
-      const placed = await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser" });
-      expect(placed.status, JSON.stringify(placed.body)).toBe(200);
-      const room = (await api("POST", "/api/groups", {
-        name: "War Room",
-        memberIds: [bot.id],
-        setup: { bulletin: "", defaultResponder: { kind: "everyone" } },
-      })).body.group;
-      roomId = room.id;
-      expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "take the wheel" })).status).toBe(202);
-      // the room must actually own the bot before it asks the person to sign in
-      await expect.poll(async () => (await groupState(room.id))?.busyBotId, { timeout: 20_000 }).toBe(bot.id);
-
-      const stream = await openSse(`${base}/api/events`);
-      try {
-        const asked = await api(
-          "POST",
-          "/api/internal/request-sign-in",
-          { site: "example.com", reason: "the login page wants a code" },
-          await capability(bot.id, room.threadId),
-        );
-        expect(asked.status).toBe(201);
-
-        const frame = await stream.until(
-          (candidate) => candidate.kind === "notify" && candidate.notification?.kind === "sign-in",
-          15_000,
-        );
-        expect(frame.notification).toMatchObject({
-          botId: bot.id,
-          threadId: room.threadId,
-          groupId: room.id,
-          title: "Handsy in War Room needs you to sign in to example.com",
-          body: "the login page wants a code",
-        });
-        expect(frame.notification.threadId).not.toBe(bot.threadId);
-      } finally {
-        stream.close();
-      }
-    } finally {
-      await api("PATCH", "/api/config", { features: { browser: false } }).catch(() => undefined);
-      await cleanup([roomId], [bot.id]);
-    }
-  }, 45_000);
 });
 
 describe("a reply that tags the person", () => {
   it("buzzes once from a room, as a mention that names the room", async () => {
-    const bot = await createBot("Tagger", "tagger");
+    const bot = await createTeamBot("Tagger", "tagger");
     let roomId: string | undefined;
     const stream = await openSse(`${base}/api/events`);
     try {
       const room = (await api("POST", "/api/groups", {
         name: "Spec Review",
         memberIds: [bot.id],
-        setup: { bulletin: "", defaultResponder: { kind: "everyone" } },
+        setup: { bulletin: "" },
       })).body.group;
       roomId = room.id;
       expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "where are we?" })).status).toBe(202);

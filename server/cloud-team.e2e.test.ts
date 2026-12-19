@@ -95,7 +95,7 @@ it("keeps every member's session across a restart, never sleeps, and exports for
   expect((await team.as(ada, "POST", "/api/bots", { name: "Nope" })).status).toBe(403);
 }, hostTimeout(90_000));
 
-let adaThread = "", roomId = "", roomThread = "";
+let adaThread = "", roomId = "", roomThread = "", roomSeat = "";
 
 it("a member's private chat with a team bot is hers alone", async () => {
   adaThread = await newThread(ada, "Ada and Scout");
@@ -121,9 +121,9 @@ it("a member's private chat with a team bot is hers alone", async () => {
 }, hostTimeout(120_000));
 
 it("both members see a room's turn and its answer", async () => {
-  const created = await team.as(owner, "POST", "/api/groups", { name: "Launch", memberIds: [bot.id], setup: { bulletin: "", defaultResponder: { kind: "everyone" } } });
+  const created = await team.as(owner, "POST", "/api/groups", { name: "Launch", memberIds: [bot.id], setup: { bulletin: "" } });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
-  roomId = created.body.group.id; roomThread = created.body.group.threadId;
+  roomId = created.body.group.id; roomThread = created.body.group.threadId; roomSeat = created.body.group.memberIds[0];
   await turn(ada, roomThread, "@Scout when do we launch?", roomId);
   for (const token of [ada, admin, cleo]) expect(JSON.stringify((await messages(token, roomThread)).body)).toContain("when do we launch");
   // Ben writes in the room too, and Ada sees his line.
@@ -184,9 +184,10 @@ it("sends a person's read of a room to their own streams only", async () => {
 
 it("recall never crosses: a room's conversation never surfaces in a private chat and a private chat never in the room", async () => {
   const search = async (threadId: string, q: string) => {
-    const token = await team.capability(bot.id, threadId);
+    const as = threadId === roomThread ? roomSeat : bot.id;
+    const token = await team.capability(as, threadId);
     // A bot's tools call the harness over loopback, with the turn's own bearer.
-    const answer = await fetch(`${team.base}/api/internal/session-search?fromBotId=${bot.id}&q=${encodeURIComponent(q)}`, { headers: { authorization: `Bearer ${token}` } });
+    const answer = await fetch(`${team.base}/api/internal/session-search?fromBotId=${as}&q=${encodeURIComponent(q)}`, { headers: { authorization: `Bearer ${token}` } });
     expect(answer.status).toBe(200);
     return await answer.json() as { hits: Array<{ threadId: string }> };
   };

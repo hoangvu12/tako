@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 
-import { mentionedBots, normalizeGroupDefaultResponder, roomResponders } from "./store.ts";
+import { mentionedBots, roomDefaultResponder, roomResponders } from "./store.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { workerPort } from "./testing/worker-port.ts";
@@ -66,22 +66,16 @@ describe("roomResponders", () => {
     { id: "milind", name: "Milind" },
   ];
 
-  it("routes an unmentioned message to the configured lead", () => {
-    expect(roomResponders("hello there", members, { kind: "member", botId: "atlas" })).toEqual([members[0]]);
-  });
-
-  it("lets explicit mentions override the configured lead", () => {
-    expect(roomResponders("@Milind take this", members, { kind: "member", botId: "atlas" })).toEqual([members[1]]);
-  });
-
-  it("supports everyone and mentions-only room policies", () => {
-    expect(roomResponders("hello", members, { kind: "everyone" })).toEqual(members);
-    expect(roomResponders("hello", members, { kind: "mentions" })).toEqual([]);
-    expect(roomResponders("@everyone hello", members, { kind: "mentions" })).toEqual(members);
+  it("gives every member a turn in a room, mentioned bots first, and only mentions in a bot pair", () => {
+    expect(roomResponders("hello", members, true)).toEqual(members);
+    expect(roomResponders("@Milind take this", members, true)).toEqual([members[1], members[0]]);
+    expect(roomResponders("hello", members, false)).toEqual([]);
+    expect(roomResponders("@Milind take this", members, false)).toEqual([members[1]]);
+    expect(roomResponders("@everyone hello", members, false)).toEqual(members);
   });
 
   it("applies the shared mention boundaries to everyone", () => {
-    const mentionsOnly = { kind: "mentions" } as const;
+    const mentionsOnly = false;
     expect(roomResponders("**@EVERYONE** hello", members, mentionsOnly)).toEqual(members);
     expect(roomResponders("【@everyone】 hello", members, mentionsOnly)).toEqual(members);
     expect(roomResponders("@everyone調査 hello", members, mentionsOnly)).toEqual([]);
@@ -90,7 +84,7 @@ describe("roomResponders", () => {
   });
 
   it("keeps bot-to-bot channels on their last-speaker routing", () => {
-    expect(normalizeGroupDefaultResponder({ kind: "everyone" }, members.map((member) => member.id), true)).toEqual({
+    expect(roomDefaultResponder(true)).toEqual({
       kind: "mentions",
     });
   });

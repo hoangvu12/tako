@@ -20,7 +20,6 @@ import type { PhoneSecretSubmissionRegistry } from "../phone-secret.ts";
 import { promptWithReply, type PersonName } from "../replies.ts";
 import { clientGroupPatchViolation, requestSource, type RequestAuth } from "../request-auth.ts";
 import { parseConversationTurnTimeout } from "../room-turn-timeout.ts";
-import type { RoutineManager } from "../routines.ts";
 import { acceptedSendMatch, parseSendId, sendFingerprint, type SendSequencer } from "../send-idempotency.ts";
 import type { SkillReview } from "../skill-review.ts";
 import type { BotRecord, GroupRecord, GroupTaskPatch, Message, Store } from "../store.ts";
@@ -46,7 +45,6 @@ export interface ChannelRouteDeps {
   userName(threadId: string): PersonName;
   /** The desktop app owns this server, so a loopback caller is its owner. */
   desktopManaged: boolean;
-  routines(): Pick<RoutineManager, "disableForGroup"> | null;
   broadcast(payload: Record<string, unknown>): void;
   actorKey(auth: RequestAuth & { kind: "session" }): string;
   threadStarters: Pick<ThreadStarters, "set">;
@@ -82,7 +80,6 @@ export interface ChannelRouteDeps {
     text: string,
     replyTo: Message | undefined,
     sendId: string | undefined,
-    channelMode: "chat" | "goal",
     queueId: undefined,
     options: { via?: "api"; sender?: ResolvedSender; trigger?: UsageTrigger; threadId?: string; mentions?: string[]; refs?: MessageRef[] },
   ): Message;
@@ -138,7 +135,6 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
     const own = (group: WireGroup) => deps.groupFor?.(auth, group) ?? group;
     let m: RegExpMatchArray | null = null;
-    const routines = deps.routines();
 
     m = path.match(/^\/api\/groups\/([\w-]+)\/tasks$/);
     if (m && method === "POST") {
@@ -311,7 +307,6 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
         clearTurnDigestState(threadId);
         skillReview.dropThread(threadId);
       }
-      routines!.disableForGroup(group.id);
       store.deleteGroup(group.id);
       rejectDeletedThreadSkillStages(stagedSkillCleanups);
       return json(res, 200, { ok: true });
@@ -328,12 +323,8 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
       if (!text) return json(res, 400, { error: "text required" });
       const group = store.group(m[1]);
       if (!group) return json(res, 404, { error: "no such group" });
-      if (body.mode !== undefined && body.mode !== "chat" && body.mode !== "goal") {
-        return json(res, 400, { error: "mode must be chat or goal" });
-      }
-      const channelMode: "chat" | "goal" = body.mode === "goal" ? "goal" : "chat";
-      if (group.dm && channelMode === "goal") {
-        return json(res, 400, { error: "goal mode is available in team channels, not bot-to-bot channels" });
+      if (body.mode !== undefined && body.mode !== "chat") {
+        return json(res, 400, { error: "a room takes chat messages only; it has no goal mode" });
       }
       if (body.threadId !== undefined && (typeof body.threadId !== "string" || !/^[\w-]+$/.test(body.threadId))) {
         return json(res, 400, { error: "threadId must be a task id" });
@@ -349,7 +340,6 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
         return json(res, 409, { error: "the channel switched tasks before it could receive the message" });
       }
       const referring = body.refs !== undefined && body.refs !== null;
-      if (referring && channelMode === "goal") return json(res, 400, { error: "a goal is a plain typed message" });
       const sources = referring ? deps.referenceSources?.(auth, threadId, group.memberIds) : undefined;
       if (referring && !sources) return json(res, 400, { error: "this server cannot point at chats, documents or files" });
       const referred = sources ? await checkRefs(body.refs, sources) : null;
@@ -367,13 +357,13 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
       }
       const receipt = await sendSequencer.run(
         sendId ? `group:${group.id}:${threadId}:${sendId}` : undefined,
-        sendFingerprint(text, replyTo?.id, channelMode),
+        sendFingerprint(text, replyTo?.id),
         async () => {
           if (sendId) {
             if (cancelledChatFollowup("channel", group.id, threadId, sendId)) {
               throw Object.assign(new Error("this queued sendId was cancelled; send a new message to try again"), { status: 409 });
             }
-            const accepted = acceptedSendMatch(store.messagesFor(threadId), sendId, text, replyTo?.id, channelMode);
+            const accepted = acceptedSendMatch(store.messagesFor(threadId), sendId, text, replyTo?.id);
             if (accepted.kind === "conflict") {
               throw Object.assign(new Error("sendId already belongs to another message"), { status: 409 });
             }
@@ -384,8 +374,7 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
             if (queued) {
               if (
                 queued.text !== text ||
-                queued.replyToId !== replyTo?.id ||
-                queued.mode !== channelMode
+                queued.replyToId !== replyTo?.id
               ) {
                 throw Object.assign(new Error("sendId already belongs to another message"), { status: 409 });
               }
@@ -406,14 +395,13 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
             ? sameNameRefusalForBots(text, members, mentions, current.name, "sent")
             : sameNameRefusal(text, members, mentions, conversationLanguage(threadId));
           if (sameName) throw Object.assign(new Error(sameName), { status: 409 });
-          if (channelMode === "chat") applyRoomHoldsFromMessage(current.id, text, mentions);
+          applyRoomHoldsFromMessage(current.id, text, mentions);
           const threadWorking = groupThreadIsWorking(current.id, threadId);
           const decision = admit("room", {}, { roomWorking: threadWorking, threadWorking });
           if (decision.action === "queue") {
             const queued = queueChannelMessage(current.id, threadId, text, {
               replyToId: replyTo?.id,
               sendId,
-              mode: channelMode,
               via,
               sender: messageSender(auth),
               trigger,
@@ -422,7 +410,7 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
             });
             return { ok: true as const, queued: true as const, queueId: queued.id, threadId };
           }
-          const message = startGroupTurn(current.id, text, replyTo, sendId, channelMode, undefined, { via, sender: messageSender(auth), trigger, threadId, mentions, refs });
+          const message = startGroupTurn(current.id, text, replyTo, sendId, undefined, { via, sender: messageSender(auth), trigger, threadId, mentions, refs });
           return { ok: true as const, threadId, message };
         },
       );
@@ -533,7 +521,6 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
           text: item.text,
           replyToId: item.replyToId,
           sendId: item.sendId,
-          channelMode: item.mode,
           queueId: item.id,
           via: item.via,
           steered: true,

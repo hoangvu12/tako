@@ -206,17 +206,18 @@ it("keeps the person's request on work a one-way notice's recipient hands on", (
 }), hostTimeout(60_000));
 
 it("keeps a room's framing on work a thread the bot opened on itself hands on, queued behind the room or at its limit", () => fixture(async (f) => {
-  f.plan[f.lead.id] = { reply: "LEAD_DONE" };
-  const room = (await f.cli("new-channel", "--name", "Exports", "--members", f.chief.id)).channel;
+  const room = (await f.cli("new-channel", "--name", "Exports", "--members", `${f.chief.id},${f.lead.id}`)).channel;
+  const [chief, lead] = room.memberIds.map((id: string) => ({ ...(id === room.memberIds[0] ? f.chief : f.lead), id }));
+  f.plan[lead.id] = { reply: "LEAD_DONE" };
   const round = async (ask: string, job: string) => {
-    f.plan[f.chief.id] = {
+    f.plan[chief.id] = {
       steps: [{ tool: "start_thread", arguments: { title: job, message: `${job} review the export` } }], reply: "Opened", resumeReply: "Done",
       byPrompt: [{ promptIncludes: `#${job} finished`, plan: { reply: "Read the result." } },
-        { promptIncludes: `${job} review the export`, plan: f.delegate(job.toLowerCase(), [f.lead], `${job}_BRIEF check the export`, { gateFile: f.gate(job) }) }],
+        { promptIncludes: `${job} review the export`, plan: f.delegate(job.toLowerCase(), [lead], `${job}_BRIEF check the export`, { gateFile: f.gate(job) }) }],
     };
     f.save();
     await f.cli("send-channel", "--channel", room.id, "--text", ask);
-    const handed = () => f.turns(f.lead.id).filter((turn: any) => f.prompt(turn).includes(`${job}_BRIEF`));
+    const handed = () => f.turns(lead.id).filter((turn: any) => f.prompt(turn).includes(`${job}_BRIEF`));
     await expect.poll(() => handed().length, { timeout: 30_000 }).toBe(1);
     f.open(f.gate(job));
     const results = async () => (await f.messages(room.activeTaskId)).filter((m: any) => m.text?.startsWith(`#${job} finished`)).map((m: any) => m.text.split("\n\n").at(-1));

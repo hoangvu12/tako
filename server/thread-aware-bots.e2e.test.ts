@@ -12,6 +12,7 @@ import { readHandoffs } from "./testing/handoff-rows.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { openSse } from "./testing/sse.ts";
 import { agentsEnv, connectMcp } from "./testing/mounted-mcp.ts";
+import { asTeamBot } from "./testing/team-bot.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(SERVER_DIR, "..");
@@ -73,7 +74,7 @@ const heldTurn = async (bot: { id: string; threadId: string }, text: string): Pr
 /** A held turn in a room the bot is alone in (made for it unless given); the room's thread is the gate key. */
 const heldRoomTurn = async (bot: { id: string; name: string }, text: string, room?: { id: string; name: string; threadId: string }) => {
   await expect.poll(async () => Boolean((await botState(bot.id))?.busy), { timeout: 15_000 }).toBe(false);
-  room ??= (await api("POST", "/api/groups", { name: `${bot.name}'s room`, memberIds: [bot.id], setup: { bulletin: "", defaultResponder: { kind: "member", botId: bot.id } } })).body.group as { id: string; name: string; threadId: string };
+  room ??= (await api("POST", "/api/groups", { name: `${bot.name}'s room`, memberIds: [bot.id], setup: { bulletin: "" } })).body.group as { id: string; name: string; threadId: string };
   rmSync(join(gates, `${room.threadId}.gate`), { force: true });
   rmSync(join(gates, `${room.threadId}.json`), { force: true });
   const sent = await api("POST", `/api/groups/${room.id}/messages`, { text, threadId: room.threadId });
@@ -118,6 +119,13 @@ const coordinated = async (headers: Record<string, string>, botId: string, messa
 const createBot = async (name: string, instanceId: string, model = "claude-sonnet-5") => {
   const created = (await api("POST", "/api/bots", {})).body.bot;
   const patched = await api("PATCH", `/api/bots/${created.id}`, { name, notifications: true, modelSelection: { instanceId, model } });
+  expect(patched.status).toBe(200);
+  return patched.body.bot;
+};
+
+const createTeamBot = async (name: string, instanceId: string) => {
+  const seat = await asTeamBot(api, await createBot(name, instanceId));
+  const patched = await api("PATCH", `/api/bots/${seat.id}`, { notifications: true });
   expect(patched.status).toBe(200);
   return patched.body.bot;
 };
@@ -228,7 +236,7 @@ afterAll(async () => {
 
 describe("start_thread on yourself", () => {
   it("opens a quiet thread from a room that runs like a person's message once the room's turn ends, or waits its turn", async () => {
-    const pm = await createBot("Pam", "gated");
+    const pm = await createTeamBot("Pam", "gated");
     try {
       const folder = (await api("POST", `/api/bots/${pm.id}/projects`, { name: "QA" })).body.project;
       const { room, token } = await heldRoomTurn(pm, "Plan the QA round.");
@@ -290,7 +298,7 @@ describe("start_thread on yourself", () => {
   }, 60_000);
 
   it("refuses a title that would not fit a row and a folder the bot does not have", async () => {
-    const bot = await createBot("Quin", "gated");
+    const bot = await createTeamBot("Quin", "gated");
     try {
       const { room, token } = await heldRoomTurn(bot, "Open separate checks.");
       const twoLines = await api("POST", "/api/internal/threads", { title: "two\nlines", message: "x" }, token);
@@ -312,7 +320,7 @@ describe("start_thread on yourself", () => {
   }, 60_000);
 
   it("opens the thread on the model the bot picks, refuses one it cannot use, and leaves teammates on their own", async () => {
-    const pm = await createBot("Pam", "gated");
+    const pm = await createTeamBot("Pam", "gated");
     const qa = await createBot("Quinn", "gated");
     const sonnet = { instanceId: "gated", model: "claude-sonnet-5" };
     const opus = { instanceId: "gated", model: "claude-opus-5" };
@@ -346,8 +354,8 @@ describe("start_thread on yourself", () => {
   }, 60_000);
 
   it("starts on the model the bot works on in the conversation it was opened from, never on its own chat's or a teammate's", async () => {
-    const pm = await createBot("Pam", "gated");
-    const qa = await createBot("Quinn", "gated");
+    const pm = await createTeamBot("Pam", "gated");
+    const qa = await createTeamBot("Quinn", "gated");
     const sonnet = { instanceId: "gated", model: "claude-sonnet-5" };
     const opus = { instanceId: "gated", model: "claude-opus-5" };
     try {

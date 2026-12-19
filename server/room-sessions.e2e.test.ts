@@ -1,11 +1,6 @@
 // Room sessions end to end, through the isolated launcher and the
 // repository's fake Claude: what each room turn's engine was launched with
 // and the exact text it received, counted by unique sentinels.
-//
-// The fake is a CLI new enough to promise strict resume (FAKE_CLAUDE_VERSION),
-// which is what makes a room turn eligible at all. The setting itself is
-// switched with PATCH /api/config: the fixture's environment is sealed, so
-// DUSK_ROOM_SESSIONS never reaches it (that override is unit-tested).
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -30,9 +25,9 @@ type Launch = { botId: string | null; pid: number; resume: string | null; sessio
 type Turn = { botId: string; pid: number; threadId: string; prompt: { message?: { content?: unknown } } };
 
 async function fixture(test: (f: Awaited<ReturnType<typeof build>>) => Promise<void>, env: NodeJS.ProcessEnv = {}, scripted = true) {
-  // A measured context far below the room's 90% threshold: Compact now needs
-  // a reading, and nothing compacts by itself. `scripted: false` runs the
-  // fake without the room plan, for the modes only its own turn loop plays.
+  // A measured context far below a full window, so nothing compacts by
+  // itself. `scripted: false` runs the fake without the room plan, for the
+  // modes only its own turn loop plays.
   const session = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_VERSION: "2.1.270", FAKE_CLAUDE_CONTEXT_TOKENS: "20000", ...env },
     undefined, undefined, undefined, { scripted });
   try {
@@ -96,8 +91,12 @@ async function build(session: Awaited<ReturnType<typeof launchVerificationServer
   const save = () => writeFileSync(planPath, JSON.stringify(plan));
   save();
   const bot = async (name: string) => (await control("new-bot", "--name", name) as { bot: Pick<WireBot, "id" | "name"> }).bot;
-  const room = async (name: string, members: Array<{ id: string }>) =>
-    (await control("new-channel", "--name", name, "--members", members.map((member) => member.id).join(",")) as { channel: Pick<WireGroup, "id"> & { activeTaskId: string } }).channel;
+  const room = async (name: string, members: Array<{ id: string }>) => {
+    const { channel } = await control("new-channel", "--name", name, "--members", members.map((member) => member.id).join(",")) as { channel: Pick<WireGroup, "id"> & { activeTaskId: string } };
+    const seated = ((await api("GET", "/api/bots?messages=0")).body as { groups: WireGroup[] }).groups.find((group) => group.id === channel.id)!.memberIds;
+    members.forEach((member, index) => { member.id = seated[index]!; });
+    return channel;
+  };
   const alive = (pid: number) => {
     try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; }
   };
@@ -107,8 +106,6 @@ async function build(session: Awaited<ReturnType<typeof launchVerificationServer
   const consumed = (botId: string) => jsonl(join(dataDir, `consumed-${botId}.jsonl`)).map((prompt) => ({ prompt }) as Pick<Turn, "prompt">);
   return {
     url, dataDir, control, api, plan, save, bot, room, launches, turns, consumed,
-    /** Switch `context.roomSessions`. */
-    roomSessions: async (on: boolean) => expect((await api("PATCH", "/api/config", { context: { roomSessions: on } })).status).toBe(200),
     /** What the member replies on its next turn (and every one after). */
     replies(botId: string, reply: string, more: Record<string, unknown> = {}) {
       plan[botId] = { reply, ...more };
@@ -160,35 +157,9 @@ const tail = (name: string) => `(Reply to the conversation above as ${name}. ${r
 /** A delta turn's text: the note, the lines, and the tail every room turn ends with. */
 const delta = (name: string, ...lines: string[]) => [NOTE, ...lines, "", tail(name)].join("\n");
 
-it("leaves a room turn exactly as it was while the setting is off", () => fixture(async (f) => {
-  const editor = await f.bot("Editor");
-  const bay = await f.room("Edit bay", [editor]);
-  f.replies(editor.id, "Intro cut. BRAVO_1");
-  await f.send(bay, "@Editor Cut the intro. ALPHA_1");
-  f.replies(editor.id, "Middle trimmed. DELTA_1");
-  await f.send(bay, "@Editor Trim the middle. CHARLIE_1");
-
-  const [first, second] = f.turns(editor.id);
-  // Every turn carries the room's recent transcript, the second on top of
-  // the warm session that already holds the first: main's behaviour.
-  expect(f.text(first)).toBe(`${PERSON}: "@Editor Cut the intro. ALPHA_1"\n\n${tail("Editor")}`);
-  expect(f.text(second)).toBe([
-    `${PERSON}: "@Editor Cut the intro. ALPHA_1"`,
-    "Editor: Intro cut. BRAVO_1",
-    digest("Editor", "Intro cut."),
-    `${PERSON}: "@Editor Trim the middle. CHARLIE_1"`,
-    "",
-    tail("Editor"),
-  ].join("\n"));
-  expect(second!.pid).toBe(first!.pid);
-  // One launch, on a session of its own: nothing was resumed by id.
-  expect(f.launches(editor.id)).toEqual([{ botId: editor.id, pid: first!.pid, resume: null, sessionId: expect.any(String), mode: "happy" }]);
-}), hostTimeout(60_000));
-
 it("sends a member's next turn only the new lines, in the same session", () => fixture(async (f) => {
   const editor = await f.bot("Editor");
   const bay = await f.room("Edit bay", [editor]);
-  await f.roomSessions(true);
   f.replies(editor.id, "Intro cut. BRAVO_2");
   await f.send(bay, "@Editor Cut the intro. ALPHA_2");
   f.replies(editor.id, "Middle trimmed. DELTA_2");
@@ -206,43 +177,33 @@ it("sends a member's next turn only the new lines, in the same session", () => f
   expect(f.launches(editor.id)).toHaveLength(1);
 }), hostTimeout(90_000));
 
-it("sends the whole window to a member whose turn follows another member's on the same engine", () => fixture(async (f) => {
+it("resumes a member's own session after another member's turn on the same engine, with only what it missed", () => fixture(async (f) => {
   const editor = await f.bot("Editor");
   const writer = await f.bot("Writer");
   const bay = await f.room("Edit bay", [editor, writer]);
-  await f.roomSessions(true);
   f.replies(editor.id, "Intro cut. BRAVO_3");
   f.replies(writer.id, "Call it Dawn. DELTA_3");
   await f.send(bay, "@Editor Cut the intro. ALPHA_3");
-  await f.send(bay, "@Writer Name the film. CHARLIE_3");
   f.replies(editor.id, "Title set. FOXTROT_3");
-  await f.send(bay, "@Editor Use that title. ECHO_3");
+  f.replies(writer.id, "Dawn it is. GOLF_3");
+  await f.send(bay, "@Editor Use the writer's title. ECHO_3");
 
-  // Claude keeps one process per thread, and the writer's turn took it: the
-  // editor is back on a new session with the whole window, as on main.
-  expect(f.turns(writer.id)).toHaveLength(1);
   const [, back] = f.turns(editor.id);
-  expect(f.text(back)).not.toContain(NOTE);
-  for (const sentinel of ["ALPHA_3", "BRAVO_3", "CHARLIE_3", "DELTA_3", "ECHO_3"]) expect(count(f.text(back), sentinel), sentinel).toBe(1);
-  const launches = f.launches(editor.id);
-  expect(launches.map((launch) => launch.resume)).toEqual([null, null]);
-  expect(launches[1]!.sessionId).not.toBe(launches[0]!.sessionId);
-  // Nobody was ever resumed by id, least of all into another member's session.
-  expect(f.launches(writer.id).map((launch) => launch.resume)).toEqual([null]);
-
-  // Its own next turn, with nobody in between, is a delta against that session.
-  f.replies(editor.id, "Credits done. HOTEL_3");
-  await f.send(bay, "@Editor Add the credits. GOLF_3");
-  const again = f.turns(editor.id)[2];
-  expect(f.text(again)).toBe(delta("Editor", digest("Editor", "Title set."), `${PERSON}: "@Editor Add the credits. GOLF_3"`));
-  expect(again!.pid).toBe(back!.pid);
-  expect(f.launches(editor.id)).toHaveLength(2);
+  expect(f.text(back)).toContain(NOTE);
+  for (const sentinel of ["ALPHA_3", "BRAVO_3"]) expect(count(f.text(back), sentinel), sentinel).toBe(0);
+  for (const sentinel of ["DELTA_3", "ECHO_3"]) expect(count(f.text(back), sentinel), sentinel).toBe(1);
+  const [, writerBack] = f.turns(writer.id);
+  for (const sentinel of ["ALPHA_3", "BRAVO_3", "DELTA_3"]) expect(count(f.text(writerBack), sentinel), sentinel).toBe(0);
+  for (const sentinel of ["ECHO_3", "FOXTROT_3"]) expect(count(f.text(writerBack), sentinel), sentinel).toBe(1);
+  for (const member of [editor, writer]) {
+    const [own, resumed] = f.launches(member.id);
+    expect(resumed?.resume ?? f.sessionOf(own), member.id).toBe(f.sessionOf(own));
+  }
 }), hostTimeout(90_000));
 
 it("sends the whole window after a failed turn and after a stopped one, and when the driver cannot reopen the session", () => fixture(async (f) => {
   const editor = await f.bot("Editor");
   const bay = await f.room("Edit bay", [editor]);
-  await f.roomSessions(true);
   f.replies(editor.id, "Intro cut. BRAVO_4");
   await f.send(bay, "@Editor Cut the intro. ALPHA_4");
   f.replies(editor.id, "Middle trimmed. DELTA_4");
@@ -311,7 +272,7 @@ it("gives a member a line posted while its turn ran once, in its next turn, unde
   const editor = await f.bot("Editor");
   const writer = await f.bot("Writer");
   const bay = await f.room("Edit bay", [editor, writer]);
-  await f.roomSessions(true);
+  f.replies(writer.id, "");
   f.replies(editor.id, "Intro cut. BRAVO_5");
   await f.send(bay, "@Editor Cut the intro. ALPHA_5");
 
@@ -323,6 +284,7 @@ it("gives a member a line posted while its turn ran once, in its next turn, unde
   f.replies(writer.id, "Posted.", { steps: [{ tool: "post_to_room", arguments: { group_id: bay.id, message: "Deploy status: green. POSTED_5" } }] });
   await f.control("send", "--bot", writer.id, "--text", "Post the deploy status in the Edit bay room.");
   expect(await f.control("wait", "--bot", writer.id, "--timeout", "40")).toMatchObject({ status: "settled" });
+  f.replies(writer.id, "");
   expect((await f.messages(bay.activeTaskId)).filter((message) => message.peerPost).map((message) => message.text)).toEqual(["Deploy status: green. POSTED_5"]);
   f.open(f.gate("editor"));
   expect(await f.control("wait", "--channel", bay.id, "--timeout", "40")).toMatchObject({ status: "settled" });
@@ -345,20 +307,18 @@ it("gives a member a line posted while its turn ran once, in its next turn, unde
     tail("Editor"),
   ]);
   expect(count(f.text(after), "POSTED_5")).toBe(1);
-  expect(after.pid).toBe(during.pid);
 
   // Once: the turn after that does not carry it again.
   f.replies(editor.id, "Exported. HOTEL_5");
   await f.send(bay, "@Editor Export it. GOLF_5");
   expect(f.text(f.turns(editor.id)[3])).toBe(delta("Editor", digest("Editor", "Outro tightened."), `${PERSON}: "@Editor Export it. GOLF_5"`));
-  // The writer never took a room turn, so the editor's session was never displaced.
-  expect(f.launches(editor.id)).toHaveLength(1);
+  const [own, ...back] = f.launches(editor.id);
+  for (const launch of back) expect(launch.resume).toBe(own!.sessionId);
 }), hostTimeout(120_000));
 
-it("leaves an engine that does not promise strict resume alone even with the setting on", () => fixture(async (f) => {
+it("leaves an engine that does not promise strict resume alone", () => fixture(async (f) => {
   const editor = await f.bot("Editor");
   const bay = await f.room("Edit bay", [editor]);
-  await f.roomSessions(true);
   f.replies(editor.id, "Intro cut. BRAVO_6");
   await f.send(bay, "@Editor Cut the intro. ALPHA_6");
   f.replies(editor.id, "Middle trimmed. DELTA_6");
@@ -381,7 +341,6 @@ it("leaves an engine that does not promise strict resume alone even with the set
 it("sends the whole window again after Claude Code compacted the member's session", () => fixture(async (f) => {
   const editor = await f.bot("Editor");
   const bay = await f.room("Edit bay", [editor]);
-  await f.roomSessions(true);
   await f.send(bay, "@Editor Cut the intro. ALPHA_7");
   await f.send(bay, "@Editor Trim the middle. CHARLIE_7");
   await f.send(bay, "@Editor Tighten the outro. ECHO_7");
@@ -390,8 +349,6 @@ it("sends the whole window again after Claude Code compacted the member's sessio
   expect(f.text(first)).toBe(`${PERSON}: "@Editor Cut the intro. ALPHA_7"\n\n${tail("Editor")}`);
   expect(f.text(second)).toContain(NOTE);
   expect(count(f.text(second), "ALPHA_7")).toBe(0);
-  // The session holds the CLI's summary now, not the room's lines: the next
-  // turn carries the whole window, as every turn does with the setting off.
   expect(f.text(third)).not.toContain(NOTE);
   for (const sentinel of ["ALPHA_7", "CHARLIE_7", "ECHO_7"]) expect(count(f.text(third), sentinel), sentinel).toBe(1);
   // No reset and no resume by id: the one warm process, as on main.

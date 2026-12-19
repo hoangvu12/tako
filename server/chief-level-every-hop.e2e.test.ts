@@ -3,11 +3,10 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlDusk } from "../scripts/control-dusk.ts";
-import { handleToolCall, request } from "../scripts/mcp-server.ts";
 
 // A Chief's level reached the teammate it handed work to and stopped there: Clive on Approve for me, Ada ran at auto,
 // and the work Ada handed Bea ran at Ask ("default").
-it("carries a Chief's level down every hop it hands out, in threads and in a room, and never an ordinary bot's", async () => {
+it("carries a Chief's level down every hop it hands out, in threads, and never an ordinary bot's", async () => {
   const fixture = await launchVerificationServer({}, undefined, undefined, undefined, { scripted: true });
   const { url, dataDir, logPath } = fixture.info;
   const planPath = join(dataDir, "room-plan.json");
@@ -24,8 +23,6 @@ it("carries a Chief's level down every hop it hands out, in threads and in a roo
     return result;
   };
   const cli = (...args: string[]) => runControlDusk([...args, "--url", url]) as Promise<any>;
-  const tool = (name: string, args: Record<string, unknown>) =>
-    handleToolCall(name, args, (path, options) => request(path, options, url)) as Promise<any>;
   const bots = async () => (await api("GET", "/api/bots")).bots as any[];
   const messages = async (threadId: string) => (await api("GET", `/api/threads/${threadId}/messages?limit=100`)).messages as any[];
   const unanswered = async (threadId: string) => (await messages(threadId)).filter(message => message.card && !message.card.answered && !message.card.dismissed);
@@ -83,29 +80,6 @@ it("carries a Chief's level down every hop it hands out, in threads and in a roo
     expect(ordinaryTurn.permissionMode).toBe("default");
     expect(await chips(ordinaryTurn.threadId)).toEqual(["Approve for me: handed on by Ada, from Clive, a Chief of Staff on Approve for me"]);
 
-    // The same chain inside a room. The room thread is shared, so nothing is patched onto it: each turn's level rides
-    // its hand-off back up to Clive.
-    const room = (await tool("create_channel", { name: "Operations room", member_ids: [chief.id, ada.id, bea.id] })).channel;
-    plan(chief.id,
-      { steps: [coordinate(ada.id, "room-ada", "Have Bea run the check here; do not run it yourself.")], reply: "Handed to Ada in the room." },
-      { reply: "Ada reported Bea's room result." });
-    plan(ada.id,
-      { steps: [coordinate(bea.id, "room-bea", "Run the check and report the result.")], reply: "Handed to Bea in the room." },
-      { reply: "Bea ran the room check." });
-    plan(bea.id, { reply: "Room check done." });
-    await cli("send-channel", "--channel", room.id, "--text", "@Clive Ask Ada to get Bea to run the check.");
-    await expect.poll(() => providerTurns().filter(turn => turn.botId === chief.id).length, { timeout: 30_000 }).toBe(4);
-    expect((await cli("wait", "--channel", room.id, "--timeout", "30")).status).toBe("settled");
-    const roomAda = turnOf(ada.id, 2);
-    const roomBea = turnOf(bea.id, 2);
-    expect(roomAda.threadId).toBe(room.activeTaskId);
-    expect(roomBea.threadId).toBe(room.activeTaskId);
-    expect(roomAda.permissionMode).toBe("auto");
-    expect(roomBea.permissionMode, "the second hop in a room runs at the Chief's level too").toBe("auto");
-    expect(await unanswered(room.activeTaskId)).toHaveLength(0);
-    const after = await bots();
-    expect(after.find(bot => bot.id === ada.id).approvalMode).toBe("ask");
-    expect(after.find(bot => bot.id === bea.id).approvalMode).toBe("ask");
     expect(readFileSync(logPath, "utf8")).not.toMatch(/ReferenceError|change listener threw|Unexpected extra fixture turn/);
   } finally {
     console.info(JSON.stringify({ logPath, providerTurns: providerTurns().map(turn => ({ botId: turn.botId, threadId: turn.threadId, permissionMode: turn.permissionMode })) }));

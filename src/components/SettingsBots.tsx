@@ -5,7 +5,6 @@ import { OwnerRecordNotice } from "./FromOwner";
 import { t } from "@/lib/i18n";
 import { startingTemplate, type BotDefaultsAnswer } from "@/lib/new-bot";
 import { type BotSettingsRow, type RoomSettingsRow, type SettingsBotTarget } from "@/lib/open-settings";
-import { responderShortLabel } from "@/lib/room-responder";
 import { shortPath } from "@/lib/short-path";
 import { api, BotEditorStore, useStore, type Bot, type Group, type ModelSelection } from "@/state/store";
 import { useManagedSkills } from "./bot-settings/SkillsSection";
@@ -21,7 +20,7 @@ import { Card, NavRow, SheetInSettings, SwitchRow, useSubPage } from "./ListRows
 import { effortLabel } from "./ModelPicker";
 import { effortLevelsFor } from "./model-picker-reasoning";
 import { ModelSelectRow } from "./native/ModelSelectRow";
-import { RoomAboutModal, RoomFolderModal, RoomInstructionsModal, RoomResponderModal } from "./room-panel/RoomModals";
+import { RoomAboutModal, RoomFolderModal, RoomInstructionsModal } from "./room-panel/RoomModals";
 import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { SettingsSelect } from "./SettingsSelect";
 import { DialogPane } from "./ui/GrokDialog";
@@ -40,7 +39,6 @@ const BOT_HINTS: Partial<Record<BotSettingsRow, () => string>> = {
 
 const ROOM_HINTS: Record<RoomSettingsRow, () => string> = {
   instructions: () => t("settings.bots.hint.roomInstructions"),
-  responder: () => t("settings.bots.hint.responder"),
   folder: () => t("settings.bots.hint.roomFolder"),
   about: () => t("settings.bots.hint.roomAbout"),
 };
@@ -50,7 +48,6 @@ export type BotsScope = "defaults" | `bot:${string}` | `group:${string}`;
 
 const ROOM_TITLE: Record<RoomSettingsRow, () => string> = {
   instructions: () => t("settings.bots.panel.roomPanelInstructions"),
-  responder: () => t("settings.bots.panel.roomPanelWhoResponds"),
   folder: () => t("settings.bots.panel.roomFolderTitle"),
   about: () => t("settings.bots.panel.roomPanelAbout"),
 };
@@ -246,19 +243,12 @@ function BotPage({ bot, page, onDone }: { bot: Bot; page: SheetPage; onDone: () 
   );
 }
 
-function useMembers(group: Group): Bot[] {
-  const { state } = useStore();
-  return group.memberIds.map((id) => state.bots.find((bot) => bot.id === id)).filter((bot): bot is Bot => Boolean(bot));
-}
-
 function RoomPage({ group, page, onDone }: { group: Group; page: RoomSettingsRow; onDone: () => void }) {
-  const members = useMembers(group);
   return (
     <SheetInSettings.Provider value={1}>
       <DialogPane.Provider value>
         <div data-room-page={page} className="contents">
           {page === "instructions" && <RoomInstructionsModal group={group} onClose={onDone} />}
-          {page === "responder" && <RoomResponderModal group={group} members={members} onClose={onDone} />}
           {page === "folder" && <RoomFolderModal group={group} onClose={onDone} />}
           {page === "about" && <RoomAboutModal group={group} onClose={onDone} />}
         </div>
@@ -273,10 +263,9 @@ function turnLimitLabel(minutes: number): string {
   return t("settings.bots.panel.roomPanelMinutes", { minutes });
 }
 
-/** A group chat's settings, the same rows: who answers, how long a turn may run, its instructions, folder and name. */
+/** A group chat's settings, the same rows: how long a turn may run, its instructions, folder and name. */
 function RoomRows({ group }: { group: Group }) {
   const { open } = useSubPage();
-  const members = useMembers(group);
   const limit = useConversationTurnLimit(group);
   const { capabilities } = useDesktopCapabilities();
   const row = (page: RoomSettingsRow, value?: string) => (
@@ -286,7 +275,6 @@ function RoomRows({ group }: { group: Group }) {
     <>
       <SettingsGroup label={t("settings.bots.panel.roomPanelSectionChat")} block="room-chat">
         <SettingsRows>
-          {row("responder", responderShortLabel(group, members))}
           <SettingRow title={t("settings.bots.panel.roomPanelTurnLimit")}>
             <SettingsSelect
               data-settings-select="turn-limit"

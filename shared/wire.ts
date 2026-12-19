@@ -379,6 +379,10 @@ export interface WireBot extends DefaultBotFields, BotAccessFields {
   pinnedMessageId?: string;
   /** The person's one Chief of Staff, who oversees and coordinates all their bots. */
   chiefOfStaff?: boolean;
+  /** A Team Bot, the only kind a group room seats: its own memory and workspace, none of the owner's personal memory or accounts. */
+  teamBot?: true;
+  /** The personal bot this Team Bot was copied from, with none of that bot's memory, chats or accounts. */
+  teamCopyOf?: string;
   /** Team Cloud only: the lowercased email of the member who created the bot (or moved it in). */
   createdBy?: string;
   /** Team Cloud only: the lowercased email of the member the bot reports to, whose inbox its questions, approvals,
@@ -628,10 +632,6 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   from?: { botId: string; name: string; color: string };
   /** Set on a room message a bot pushed in with post_to_room. */
   peerPost?: { unattended?: boolean };
-  /** A room reply whose speaker the decision model picked (an Auto room),
-   * with how sure it was. Absent on every other message; clients that do
-   * not know it ignore it. */
-  routedBy?: { provider: "jev" | "workersai" | "openrouter" | "gateway" | "dusk"; probability: number };
   /** On a conversational bot's user line: the picker label of the quick model its reply ran on. */
   quickModel?: string;
   /** On a "Sent to" hand-off row: the done_when the sender set, redacted, so the chip can show what counts as finished. */
