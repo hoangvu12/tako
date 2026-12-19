@@ -224,9 +224,9 @@ posixOnly("per-bot visibility on a shared workspace", () => {
     expect(ada.bots.find((bot: any) => bot.id === ids.hr).visibility).toBeUndefined();
 
     const boss = (await api("GET", "/api/bots?messages=0", undefined, BOSS)).body;
-    expect(boss.bots.map((bot: any) => bot.id).sort()).toEqual([...bobBots, ids.hr, ids.board].sort());
+    expect(boss.bots.map((bot: any) => bot.id).sort()).toEqual([...bobBots, ids.hr, ids.hrSeat, ids.board].sort());
     expect(boss.bots.find((bot: any) => bot.id === ids.board).visibility).toBe("admins");
-    expect((await api("GET", "/api/bots?messages=0")).body.bots).toHaveLength(bobBots.length + 2);
+    expect((await api("GET", "/api/bots?messages=0")).body.bots).toHaveLength(bobBots.length + 3);
   });
 
   it("answers a member's every route to a hidden bot, thread or room as not found", async () => {
