@@ -22,11 +22,7 @@ import {
   validateConnectorGrants,
 } from "./composio.ts";
 import { forgetProjectAuthConfigs } from "./composio-project.ts";
-import {
-  CONNECTOR_ALLOWED_TOOLS_ENV,
-  CONNECTOR_SERVICE_SLUGS_ENV,
-  parseConnectorServiceSlugsEnv,
-} from "./connector-advertisement.ts";
+import { CONNECTOR_ALLOWED_TOOLS_ENV } from "./connector-advertisement.ts";
 import type { ConnectorToolGrant } from "../shared/wire.ts";
 import { CURATED_CONNECTOR_SLUGS } from "../shared/connector-curated.ts";
 
