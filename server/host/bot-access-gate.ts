@@ -5,7 +5,7 @@
 import type { IncomingMessage } from "node:http";
 
 import { atLeast, type BotAccessLevel } from "../../shared/bot-access.ts";
-import { bodyThreadIds, memberLevel, pathSubject, type AccessBot, type ThreadOwner, type VisibleSet } from "../bot-visibility.ts";
+import { bodyThreadIds, pathSubject, type ThreadOwner, type VisibleSet } from "../bot-visibility.ts";
 import { onParsedBody } from "../harness/http.ts";
 import { personKey } from "../person-key.ts";
 import type { RequestAuth } from "../request-auth.ts";
@@ -86,34 +86,16 @@ export function createBotAccessGate(deps: BotAccessGateDeps) {
   };
 }
 
-type SetupCard = { profileRequest?: unknown; modelRequest?: unknown; skillRequest?: unknown; teamSetupRequest?: unknown; webhookRequest?: unknown; appTriggerRequest?: unknown; mcpRequest?: unknown };
-
-/** A card whose answer changes the bot itself (its instructions, model, skills, team, triggers, MCP servers) is answered
- * only by someone who can edit it; any other card by whoever may answer it. */
-export function setupCardRefusal(card: SetupCard | undefined, bot: { id: string; name: string } | undefined, level: (botId: string) => BotAccessLevel): string | null {
-  if (!card || !bot) return null;
-  const changesBot = card.profileRequest !== undefined || card.modelRequest !== undefined || card.skillRequest !== undefined ||
-    card.teamSetupRequest !== undefined || card.webhookRequest !== undefined || card.appTriggerRequest !== undefined || card.mcpRequest !== undefined;
-  return changesBot && !atLeast(level(bot.id), "edit") ? refusalFor(bot.name, "edit") : null;
-}
-
-/** A message another app relays for a person (the guarded route's onBehalfOf) needs that person to be able to chat with
- * the bot; one that names nobody is anyone in the team, so it needs everyone to be able to. */
-export function relayedSendRefusal(bot: AccessBot & { name: string }, email: string | undefined, admin: boolean): string | null {
-  if (admin || atLeast(memberLevel(bot, email), "chat")) return null;
-  return `${email ?? "Someone outside the people added"} can't chat with ${bot.name} here.`;
-}
-
 export interface BotAccessHostDeps {
   visibleFor(auth: RequestAuth): VisibleSet;
   /** index.ts's store, made after this host. */
-  store(): Pick<Store, "bot" | "group" | "botByThread" | "messagesFor">;
+  store(): Pick<Store, "bot" | "group">;
   routines(): Pick<RoutineManager, "listRoutines" | "listRuns"> | null;
   threadOwner(threadId: string): ThreadOwner | undefined;
   routineWriter(id: string): string | undefined;
 }
 
-/** What index.ts asks of levels: a session's level on a bot, the request gate, and the check a card's answer passes. */
+/** What index.ts asks of levels: a session's level on a bot and the request gate. */
 export function createBotAccessHost(deps: BotAccessHostDeps) {
   const levelOf = (auth: RequestAuth, botId: string): BotAccessLevel => deps.visibleFor(auth).level(botId);
   const accessRefusal = createBotAccessGate({
@@ -124,11 +106,5 @@ export function createBotAccessHost(deps: BotAccessHostDeps) {
     run: (id) => deps.routines()?.listRuns().find((one) => one.id === id),
     routineWriter: deps.routineWriter,
   });
-  function cardRefusal(auth: RequestAuth, threadId: string, requestId: string): string | null {
-    const store = deps.store();
-    const line = store.messagesFor(threadId).find((message) => message.card?.requestId === requestId);
-    if (!line?.card) return null;
-    return setupCardRefusal(line.card, store.bot(line.from?.botId ?? "") ?? store.botByThread(threadId) ?? undefined, (botId) => levelOf(auth, botId));
-  }
-  return { levelOf, accessRefusal, cardRefusal };
+  return { levelOf, accessRefusal };
 }
