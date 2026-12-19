@@ -1,20 +1,17 @@
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { runControlDusk } from "../scripts/control-dusk.ts";
 import type { MobilePairingResponse, MobileRedeemResponse } from "../shared/mobile-link.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { openSse } from "./testing/sse.ts";
+import { startFakeFcm } from "./testing/fake-fcm.ts";
 
 const POLL = { timeout: 30_000, interval: 250 };
 const FULL = "phone-full-0123456789";
 const CLIENT_ONLY = "phone-client-0123456789";
 const ON_BOTH = "phone-both-0123456789";
 
-type Pushed = { token: string; message: { id: string; kind: string; ids?: string } };
-const pushed: Pushed[] = [];
-let relay: Server;
+let fcm: Awaited<ReturnType<typeof startFakeFcm>>;
 let linked: LinkedServers;
 let serverA: LinkedServer;
 let serverB: LinkedServer;
@@ -33,20 +30,11 @@ async function phone(server: LinkedServer, token: string, scopes: string[]): Pro
 }
 
 const pushesTo = (token: string, kind: string, id: string) =>
-  pushed.filter((one) => one.token === token && one.message.kind === kind && (one.message.id === id || one.message.ids?.split(",").includes(id))).length;
+  fcm.pushes.filter((one) => one.token === token && one.data.kind === kind && (one.data.id === id || one.data.ids?.split(",").includes(id))).length;
 
 beforeAll(async () => {
-  relay = createServer((req, res) => {
-    let body = "";
-    req.on("data", (chunk) => { body += chunk; }).on("end", () => {
-      res.setHeader("content-type", "application/json");
-      if (req.method === "GET") return res.end(JSON.stringify({ services: ["fcm"], reads: true, badges: true }));
-      pushed.push(JSON.parse(body) as Pushed);
-      res.end(JSON.stringify({ outcome: "sent" }));
-    });
-  });
-  await new Promise<void>((resolve) => relay.listen(0, "127.0.0.1", resolve));
-  linked = await launchLinkedServers(["server-a", "server-b"], { env: { DUSK_PUSH_RELAY: `http://127.0.0.1:${(relay.address() as AddressInfo).port}` } });
+  fcm = await startFakeFcm();
+  linked = await launchLinkedServers(["server-a", "server-b"], { env: fcm.env });
   [serverA, serverB] = linked.servers as [LinkedServer, LinkedServer];
   expect((await api(serverA, "PUT", "/api/home", { home: serverA.id })).status).toBe(200);
   await phone(serverA, FULL, ["admin", "client"]);
@@ -57,7 +45,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await linked?.close();
-  relay?.close();
+  fcm?.close();
 }, 60_000);
 
 it("pushes a bot's notification on server B to server A's Full access phones once each, and reading it on A reads it on B and clears it on every phone", async () => {
@@ -87,7 +75,7 @@ it("pushes a bot's notification on server B to server A's Full access phones onc
     await expect.poll(() => pushesTo(ON_BOTH, "read", id), POLL).toBeGreaterThan(0);
 
     expect(pushesTo(ON_BOTH, kind, id)).toBe(1);
-    expect(pushed.filter((one) => one.token === CLIENT_ONLY)).toEqual([]);
+    expect(fcm.pushes.filter((one) => one.token === CLIENT_ONLY)).toEqual([]);
   } finally {
     live.close();
   }

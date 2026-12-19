@@ -5,7 +5,7 @@ import type { PushService } from "../../shared/mobile-link.ts";
 import { pushCategory, TURN_ACTIVITY_TYPE, type TurnActivityAttributes, type TurnActivityState } from "../../shared/phone-activity.ts";
 
 /** What a push carries: never a message body in the clear. The preview line goes sealed to the phone's own key, so only
- * that phone shows what was said; the relay, Apple and Google see who wrote. */
+ * that phone shows what was said; Apple and Google see who wrote. */
 export interface PushMessage {
   id: string;
   kind: string;
@@ -53,19 +53,12 @@ export type PushOutcome = "sent" | "gone" | "failed" | "refused" | "skipped";
 
 export interface PushSender {
   configured: readonly PushService[];
-  /** whether a push for this service leaves this server at all: its own keys, or a push relay */
-  delivers?(service: PushService): boolean;
   send(target: PushTarget, message: PushMessage): Promise<PushOutcome>;
   /** APNs only: the app icon's count and nothing else, no alert and no sound */
   sendBadge?(target: PushTarget, badge: number): Promise<PushOutcome>;
   /** APNs only; `target.token` is the activity's own token, or the push-to-start one */
   sendActivity?(target: PushTarget, push: ActivityPush): Promise<PushOutcome>;
-  /** where pushes leave from now: this server's own keys, and the relay with the services it says it has (null when it
-   * could not be asked) */
-  status?(): Promise<PushStatus>;
 }
-
-export interface PushStatus { own: PushService[]; relay: string | null; relayServices: PushService[] | null }
 
 /** The APNs body of a Live Activity push. */
 export function activityApnsBody(push: ActivityPush): object {
@@ -83,19 +76,6 @@ export function activityApnsBody(push: ActivityPush): object {
 
 /** One APNs or FCM request; a dead connection is dropped and the push tried once more on a new one. */
 export const SERVICE_TIMEOUT_MS = 6_000;
-/** The relay's answer: above its two tries of SERVICE_TIMEOUT_MS, so a slow push is not abandoned while it goes. */
-export const RELAY_TIMEOUT_MS = 20_000;
-
-/** How long a relay that said it has no keys for a service is left alone before it is asked again. */
-export const RELAY_RECHECK_MS = 30 * 60_000;
-
-/** DUSK_PUSH_RELAY: where a server with no APNs or FCM keys of its own sends pushes ("off" for nowhere); unset, `fallback` */
-export function pushRelayBase(env: NodeJS.ProcessEnv, fallback: string | null): string | null {
-  const value = env.DUSK_PUSH_RELAY?.trim().replace(/\/+$/, "");
-  if (value === "off") return null;
-  if (value) return /^https?:\/\/[^/\s]+$/.test(value) ? value : null;
-  return fallback;
-}
 
 function jwt(header: object, claims: object, key: KeyObject): string {
   const input = [header, claims].map((part) => Buffer.from(JSON.stringify(part)).toString("base64url")).join(".");
@@ -141,14 +121,12 @@ export function apnsReadBody(message: PushMessage): object {
 }
 
 /** APNs makes it the notification's identifier: a retried push replaces itself, and a read takes away exactly the ones it
- * names (the app matches this or the message's own id). APNs takes 64 bytes, so a longer id goes hashed, as the relay does. */
+ * names (the app matches this or the message's own id). APNs takes 64 bytes, so a longer id goes hashed. */
 export function apnsCollapseId(id: string): string {
   return id.length <= 64 ? id : createHash("sha256").update(id).digest("hex");
 }
 
-/** An iPhone's count only. The relay is sent it as a message of this kind, with placeholder ids, only when it says it
- * draws one (`badges` in GET /v1/push): an older relay would show it as a "New message" alert. */
-export const BADGE_KIND = "badge";
+/** An iPhone's count only. */
 export const badgeApnsBody = (badge: number): object => ({ aps: { badge } });
 
 /** The FCM message. An app that draws its own gets data only, which Android hands it even while it is closed; an older
@@ -175,8 +153,6 @@ export function createPushSender(env: NodeJS.ProcessEnv = process.env, deps: {
   now?: () => number;
   readFile?: (path: string) => string | Buffer;
   log?: (message: string) => void;
-  /** the push relay, asked at each send: it holds the app's own APNs and FCM keys */
-  relay?: () => string | null;
   /** SERVICE_TIMEOUT_MS */
   serviceTimeoutMs?: number;
 } = {}): PushSender {
@@ -324,107 +300,34 @@ export function createPushSender(env: NodeJS.ProcessEnv = process.env, deps: {
     return "failed";
   }
 
-  /** the relay sees the device token, the bot's name and the ids a tap opens; never a title or message text */
-  async function sendRelay(base: string, target: PushTarget, what: { message: Omit<PushMessage, "title" | "ids"> & { ids?: string } } | { activity: ActivityPush }): Promise<PushOutcome> {
-    const response = await fetch(`${base}/v1/push`, {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ service: target.service, token: target.token, ...(target.environment ? { environment: target.environment } : {}), ...(target.draws ? { draws: true } : {}), ...what }),
-      signal: AbortSignal.timeout(RELAY_TIMEOUT_MS),
-    });
-    const answer = await response.json().catch(() => null) as { outcome?: unknown; code?: unknown } | null;
-    if (response.status === 503 && answer?.code === "not_configured") {
-      lacking.set(`${base}\n${target.service}`, now());
-      if (!told.has(target.service)) {
-        told.add(target.service);
-        log(target.service === "fcm"
-          ? `mobile push: the push relay at ${base} has no FCM keys, so Android phones get notifications only while the app is open; set DUSK_FCM_SERVICE_ACCOUNT_FILE on this server (docs/phone-push.md)`
-          : `mobile push: the push relay at ${base} has no APNs keys, so iPhones get notifications only while the app is open; set DUSK_APNS_* on this server (docs/phone-push.md)`);
-      }
-      return "skipped";
-    }
-    if (!response.ok) return "failed";
-    return answer?.outcome === "sent" || answer?.outcome === "gone" || answer?.outcome === "refused" ? answer.outcome : "failed";
-  }
-
-  /** relay and service pairs the relay answered not_configured for, and when: asked again after RELAY_RECHECK_MS */
-  const lacking = new Map<string, number>();
-  const told = new Set<PushService>();
-  const relayLacks = (base: string, service: PushService) => {
-    const at = lacking.get(`${base}\n${service}`);
-    return at !== undefined && now() - at < RELAY_RECHECK_MS;
-  };
-  const relayFor = (service: PushService) => {
-    if (configured.includes(service)) return null;
-    const base = deps.relay?.() ?? null;
-    return base && !relayLacks(base, service) ? base : null;
-  };
-  /** what each relay says it sends besides alerts (`badges`, `reads`: an older one would show either as an alert), and
-   * when it was asked: asked again after RELAY_RECHECK_MS */
-  const relayKinds = new Map<string, { kinds: Promise<{ badges?: unknown; reads?: unknown } | null>; at: number }>();
-  const relayDraws = async (base: string, kind: "badges" | "reads"): Promise<boolean> => {
-    let known = relayKinds.get(base);
-    if (!known || now() - known.at >= RELAY_RECHECK_MS) {
-      const kinds = fetch(`${base}/v1/push`, { signal: AbortSignal.timeout(5_000) })
-        .then(async (response) => response.ok ? await response.json().catch(() => null) as { badges?: unknown; reads?: unknown } | null : null, () => null);
-      known = { kinds, at: now() };
-      relayKinds.set(base, known);
-    }
-    return (await known.kinds)?.[kind] === true;
-  };
   let warned = false;
   return {
     configured,
-    delivers: (service) => configured.includes(service) || relayFor(service) !== null,
     async sendBadge(target, badge) {
       const count = iconCount(badge);
-      if (target.service !== "apns" || count === undefined) return "skipped";
-      const relay = relayFor("apns");
+      if (target.service !== "apns" || count === undefined || !configured.includes("apns")) return "skipped";
       try {
-        if (configured.includes("apns")) return await sendApns(target, { type: "alert", priority: 5 }, badgeApnsBody(count));
-        if (!relay || !await relayDraws(relay, "badges")) return "skipped";
-        return await sendRelay(relay, target, { message: { id: BADGE_KIND, kind: BADGE_KIND, botId: BADGE_KIND, botName: "dusk bot", threadId: BADGE_KIND, badge: count } });
+        return await sendApns(target, { type: "alert", priority: 5 }, badgeApnsBody(count));
       } catch {
         return "failed";
       }
     },
     async send(target, message) {
-      const base = configured.includes(target.service) ? null : deps.relay?.() ?? null;
-      if (base && relayLacks(base, target.service)) return "skipped";
-      const relay = base;
-      if (!configured.length && !relay && !warned) {
+      if (!configured.length && !warned) {
         warned = true;
-        log("mobile push: no APNs or FCM credentials and no push relay on this server; phones get notifications only while the app is open");
+        log("mobile push: no APNs or FCM credentials on this server; phones get notifications only while the app is open");
       }
-      if (!configured.includes(target.service) && !relay) return "skipped";
+      if (!configured.includes(target.service)) return "skipped";
       try {
-        const { title: _title, ids, ...rest } = message;
-        const shown = { ...rest, ...(ids?.length ? { ids: ids.join(",") } : {}) };
-        const iphoneRead = target.service === "apns" && message.kind === READ_KIND;
-        if (relay) return iphoneRead && !await relayDraws(relay, "reads") ? "skipped" : await sendRelay(relay, target, { message: shown });
-        if (iphoneRead) return await sendApns(target, { type: "background" }, apnsReadBody(message));
+        if (target.service === "apns" && message.kind === READ_KIND) return await sendApns(target, { type: "background" }, apnsReadBody(message));
         return await (target.service === "apns" ? sendApns(target, { type: "alert", collapse: apnsCollapseId(message.id) }, apnsAlertBody(message)) : sendFcm(target, message));
       } catch {
         return "failed";
       }
     },
-    async status() {
-      const relay = deps.relay?.() ?? null;
-      let relayServices: PushService[] | null = null;
-      if (relay) {
-        try {
-          const response = await fetch(`${relay}/v1/push`, { signal: AbortSignal.timeout(5_000) });
-          const answer = await response.json().catch(() => null) as { services?: unknown } | null;
-          if (response.ok && Array.isArray(answer?.services)) relayServices = answer.services.filter((one): one is PushService => one === "apns" || one === "fcm");
-        } catch {}
-      }
-      return { own: [...configured], relay, relayServices };
-    },
     async sendActivity(target, activity) {
-      if (target.service !== "apns") return "skipped";
-      const relay = relayFor("apns");
-      if (!configured.includes("apns") && !relay) return "skipped";
+      if (target.service !== "apns" || !configured.includes("apns")) return "skipped";
       try {
-        if (relay) return await sendRelay(relay, target, { activity });
         return await sendApns(target, { type: "liveactivity", priority: activity.priority }, activityApnsBody(activity));
       } catch {
         return "failed";
