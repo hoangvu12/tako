@@ -108,7 +108,7 @@ export function InstructionsCard({ label, value, disabled, invalid, placeholder,
               onSave();
             }
           }}
-          className="block min-h-0 w-full flex-1 resize-none rounded-t-[12px] bg-transparent px-3 pb-2 pt-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink outline-none [scrollbar-width:thin] placeholder:text-ink/40 disabled:text-ink/68"
+          className="block min-h-0 w-full flex-1 resize-none rounded-t-[12px] bg-transparent px-3 pb-2 pt-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink outline-none placeholder:text-ink/40 disabled:text-ink/68"
         />
         <div className="flex min-h-11 shrink-0 items-center justify-end gap-3 py-1.5 pl-3 pr-1.5">
           {note && <span className="mr-auto text-[12px] leading-4 tabular-nums tracking-[0.01em] text-ink-secondary">{note}</span>}
