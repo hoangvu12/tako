@@ -117,7 +117,7 @@ describe("a background download", () => {
       });
       return new Response(stream, { status: range ? 206 : 200 });
     };
-    const store = new ModelStore({ dir, fetchImpl, files: [file], mirror: null });
+    const store = new ModelStore({ dir, fetchImpl, files: [file] });
     const background = store.ensure({ background: true });
     await new Promise((resolve) => setTimeout(resolve, 30));
     store.pauseBackground();
