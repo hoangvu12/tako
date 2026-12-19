@@ -10,7 +10,6 @@ import { firstStep, Onboarding } from "./Onboarding";
 import { typedCodeComplete } from "./code-field";
 import { redeemPairing } from "../connection/pair";
 import { MOBILE_LINK_VERSION, mobileLinkUrl, pairingQrLink, type MobileLinkPayload } from "../../../shared/mobile-link";
-import { sealLookup } from "../../../server/mobile/lookup";
 
 vi.mock("@/components/Avatar", () => ({ MausAvatar: () => createElement("span"), BotAvatar: () => createElement("span") }));
 // steps swap without waiting on exit animations, so each choice lands on its screen at once
@@ -111,25 +110,6 @@ it("leads with scanning your own computer, logging in to a dusk cloud next to it
   expect(code?.className).not.toContain("bg-ink");
   expect(entries().map((button) => button.textContent)).toEqual(["Scan a QR code", "Log in to dusk cloud", "Enter a code"]);
   expect(host.textContent).not.toContain("demo");
-});
-
-it("a typed code the relay never had says so, not expired, and offers logging in", async () => {
-  // a browser's /pair code from a cloud's settings was typed here and read as "That code expired"
-  fetcher.mockImplementation(async (input) => String(input).includes("/v1/lookups/") ? response({ error: "not found", code: "not_found" }, 404) : response({ v: 1, providers: [], signupOpen: true }));
-  await mount(onboarding());
-  await press("[data-entry=code]");
-  const field = host.querySelector<HTMLInputElement>("input")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "ABCD-EFGH-2345");
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await act(async () => { host.querySelector<HTMLFormElement>("form")!.requestSubmit(); });
-  for (let i = 0; i < 100 && !host.querySelector("[role=alert]"); i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
-  const alert = host.querySelector("[role=alert]")?.textContent ?? "";
-  expect(alert).toContain("We couldn't find that code");
-  expect(alert).not.toMatch(/expired/i);
-  await press("[data-failure-sign-in]");
-  expect(host.querySelector("[data-step]")?.getAttribute("data-step")).toBe("signin");
 });
 
 describe("a sign-in the Keychain kept through a delete and reinstall", () => {
@@ -429,11 +409,10 @@ describe("a dusk cloud's code from the desktop", () => {
     expect(host.querySelector("input[type=email]")).toBeNull();
   });
 
-  it("a computer's code still needs all 12", () => {
+  it("a code is complete only as 8 letters", () => {
     expect(typedCodeComplete("ABCD-EFGH")).toBe(true);
     expect(typedCodeComplete("ABCD-EFG2")).toBe(false);
-    expect(typedCodeComplete("ABCD-EFGH-JK")).toBe(false);
-    expect(typedCodeComplete("ABCD-EFGH-JK23")).toBe(true);
+    expect(typedCodeComplete("ABCD-EFG")).toBe(false);
   });
 });
 
@@ -537,7 +516,7 @@ describe("a signed-in desktop's QR signs the phone in as it pairs", () => {
     grant: { id: "grant-1", secret: "s3cret", expiresAt: Date.now() + 5 * 60_000 },
     via: [{ kind: "https", url: "https://mac.example.org" }],
   } as MobileLinkPayload;
-  const qr = pairingQrLink(mobileLinkUrl(linkPayload), null, { code: "WXYZQRST", email: "owner@example.com" });
+  const qr = pairingQrLink(mobileLinkUrl(linkPayload), { code: "WXYZQRST", email: "owner@example.com" });
   const owner = { id: "owner", email: "owner@example.com" };
   const phoneCalls = () => fetcher.mock.calls.filter(([input]) => String(input).endsWith("/api/cloud/app/sign-in/phone"));
   const scanning = () => ({ ...platform, camera: {
@@ -662,84 +641,6 @@ describe("linking always ends within its deadline", () => {
     expect(seen?.aborted ?? true).toBe(true);
     expect(onLinked).not.toHaveBeenCalled();
   });
-
-  it("a typed code's lookup and its pairing share the 15 s, never 15 s each", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const linkPayload = {
-      v: MOBILE_LINK_VERSION, workspace: { name: "Studio Mac", environmentId: "env-mac", kind: "mac" },
-      grant: { id: "grant-1", secret: "s3cret", expiresAt: Date.now() + 5 * 60_000 }, via: [{ kind: "https", url: "https://mac.example.org" }],
-    } as MobileLinkPayload;
-    const { sealed } = sealLookup("ABCDEFGHJKLM", linkPayload);
-    fetcher.mockImplementation(async (input) => {
-      if (!String(input).includes("/v1/lookups/")) return response({ v: 1, providers: [], signupOpen: true });
-      await new Promise((resolve) => setTimeout(resolve, 10_000));
-      return response({ sealed });
-    });
-    vi.mocked(redeemPairing).mockImplementationOnce(() => new Promise(() => {}) as never);
-    await mount(onboarding());
-    await press("[data-entry=code]");
-    const field = host.querySelector<HTMLInputElement>("input[autocomplete=one-time-code]")!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "ABCD-EFGH-JKLM");
-      field.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await act(async () => { host.querySelector<HTMLFormElement>("form")!.requestSubmit(); });
-    // the code's lookup id and the sealed answer use real crypto, which the fake clock does not wait for
-    await act(async () => { await vi.waitFor(() => expect(fetcher.mock.calls.some(([input]) => String(input).includes("/v1/lookups/"))).toBe(true)); });
-    await act(async () => { await vi.advanceTimersByTimeAsync(10_500); });
-    await act(async () => { await vi.waitFor(() => expect(vi.mocked(redeemPairing)).toHaveBeenCalled()); });
-    expect(host.querySelector("main")?.getAttribute("aria-busy")).toBe("true");
-    await act(async () => { await vi.advanceTimersByTimeAsync(4_600); });
-    expect(host.querySelector("main")?.getAttribute("aria-busy")).toBe("false");
-    expect(host.querySelector("[role=alert]")?.textContent).toContain("Can't reach your computer");
-  });
-});
-
-describe("typing a computer's code", () => {
-  const field = () => host.querySelector<HTMLInputElement>("input[autocomplete=one-time-code]")!;
-  const key = (text: string) => act(async () => {
-    const input = field();
-    const next = input.value + text;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, next);
-    input.setSelectionRange(next.length, next.length);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  const lookups = () => fetcher.mock.calls.filter(([input]) => String(input).includes("/v1/lookups/"));
-  const settle = async () => { for (let i = 0; i < 5; i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); }); };
-
-  it("adds the dashes as it goes, links by itself on the last character, once, and keeps the keyboard up", async () => {
-    fetcher.mockImplementation(async (input) => String(input).includes("/v1/lookups/") ? new Promise<Response>(() => {}) : response({ v: 1, providers: [], signupOpen: true }));
-    await mount(onboarding());
-    await press("[data-entry=code]");
-    for (const letter of "abcdefghjkl") await key(letter);
-    expect(field().value).toBe("ABCD-EFGH-JKL");
-    expect(field().selectionStart).toBe(13);
-    await settle();
-    expect(lookups()).toHaveLength(0);
-    await key("m");
-    await settle();
-    expect(field().value).toBe("ABCD-EFGH-JKLM");
-    expect(lookups()).toHaveLength(1);
-    expect(field().disabled, "a disabled field drops the keyboard").toBe(false);
-    expect(field().readOnly).toBe(true);
-    await act(async () => { host.querySelector<HTMLFormElement>("form")!.requestSubmit(); });
-    await key("n");
-    await settle();
-    expect(lookups(), "never sent twice").toHaveLength(1);
-  });
-
-  it("a pasted code in any form links at once", async () => {
-    fetcher.mockImplementation(async (input) => String(input).includes("/v1/lookups/") ? new Promise<Response>(() => {}) : response({ v: 1, providers: [], signupOpen: true }));
-    await mount(onboarding());
-    await press("[data-entry=code]");
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field(), "abcd efgh jklm");
-      field().dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    expect(field().value).toBe("ABCD-EFGH-JKLM");
-    await settle();
-    expect(lookups()).toHaveLength(1);
-  });
 });
 
 describe("a desktop's QR that signs the phone in asks which place opens", () => {
@@ -795,42 +696,5 @@ describe("a desktop's QR that signs the phone in asks which place opens", () => 
     await settle(() => onLinked.mock.calls.length > 0);
     expect(onLinked).toHaveBeenCalledWith(expect.objectContaining({ id: "linked" }), "session", "Studio Mac");
     expect(host.querySelector("[data-place-choice]")).toBeNull();
-  });
-
-  it("typing a computer's 12-character code from a signed-in desktop also signs the phone in and fetches its name and avatar", async () => {
-    const profile = { id: owner.id, email: owner.email, name: "Emi Rivera", avatarUrl: "https://lh3.googleusercontent.com/a/emi", avatar: "photo" };
-    const linkPayload: MobileLinkPayload = {
-      v: MOBILE_LINK_VERSION,
-      workspace: { name: "Studio Mac", environmentId: "env-mac", kind: "mac" },
-      grant: { id: "grant-typed", secret: "s3cret", expiresAt: Date.now() + 5 * 60_000 },
-      via: [{ kind: "https", url: "https://mac.example.org" }],
-      signIn: { code: "WXYZQRST", email: owner.email },
-    };
-    const { sealed } = sealLookup("ABCDEFGHJKLM", linkPayload);
-    fetcher.mockImplementation(async (input) => {
-      const url = String(input);
-      if (url.includes("/v1/lookups/")) return response({ sealed });
-      if (url.endsWith("/api/cloud/app/sign-in/phone")) {
-        return response({ cloudContractVersion: 1, accessToken: token, expiresAt: Date.now() + 60_000, device: { id: "phone" }, account: profile });
-      }
-      if (url.endsWith("/api/cloud/desktop/session")) return response({ clouds: [], teams: [], account: profile });
-      if (url.endsWith("/v1/app/computers")) return response({ v: 1, computers: [] });
-      return response({ v: 1, providers: [], signupOpen: true });
-    });
-    vi.mocked(redeemPairing).mockResolvedValueOnce({
-      record: { id: "linked-typed", environmentId: "env-mac", label: "Studio Mac", transport: "https", origin: "https://mac.example.org", sessionRef: "t", capabilities: { chat: true, uploads: true, computerView: true, computerControl: true, routines: true, settingsWrite: true, notifications: true, openOnDesktop: false }, addedAt: 1, lastUsedAt: 1 },
-      token: "session",
-    });
-    const onLinked = vi.fn();
-    await mount(onboarding({ onLinked }));
-    await press("[data-entry=code]");
-    const field = host.querySelector<HTMLInputElement>("input[autocomplete=one-time-code]")!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "ABCD-EFGH-JKLM");
-      field.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await settle(() => onLinked.mock.calls.length > 0);
-    expect(onLinked).toHaveBeenCalledWith(expect.objectContaining({ id: "linked-typed" }), "session", "Studio Mac");
-    expect(JSON.parse(secrets.get("dusk.account")!).account).toEqual(profile);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editCode, formatCode, fullCode } from "./code-field";
+import { editCode, formatCode } from "./code-field";
 
 /** types `keys` one at a time at the end, as a keyboard does */
 const typeAll = (keys: string) => [...keys].reduce((value, key) => editCode(value, value + key).value, "");
@@ -10,9 +10,9 @@ describe("the code field", () => {
   it("puts the dash in as the next group starts, upper case, letters and digits only", () => {
     expect(typeAll("abcd")).toBe("ABCD");
     expect(typeAll("abcde")).toBe("ABCD-E");
-    expect(typeAll("abcdefghjklm")).toBe("ABCD-EFGH-JKLM");
-    expect(typeAll("abcd efgh?jklm")).toBe("ABCD-EFGH-JKLM");
-    expect(typeAll("abcdefghjklmnp")).toBe("ABCD-EFGH-JKLM");
+    expect(typeAll("abcdefgh")).toBe("ABCD-EFGH");
+    expect(typeAll("abcd efgh?")).toBe("ABCD-EFGH");
+    expect(typeAll("abcdefghjk")).toBe("ABCD-EFGH");
   });
 
   it("keeps the caret at the end while typing, past the dash it added", () => {
@@ -20,8 +20,7 @@ describe("the code field", () => {
   });
 
   it("takes a paste with or without dashes or spaces, in any case", () => {
-    for (const pasted of ["abcdefghjklm", "ABCD-EFGH-JKLM", "abcd efgh jklm", " AbCd-eFgH jKlM \n"]) expect(editCode("", pasted).value).toBe("ABCD-EFGH-JKLM");
-    expect(editCode("", "abcd efgh").value).toBe("ABCD-EFGH");
+    for (const pasted of ["abcdefgh", "ABCD-EFGH", "abcd efgh", " AbCd-eFgH \n"]) expect(editCode("", pasted).value).toBe("ABCD-EFGH");
   });
 
   it("backspace at the end takes the dash with the character after it", () => {
@@ -35,15 +34,13 @@ describe("the code field", () => {
   });
 
   it("an edit in the middle keeps the caret where the character went", () => {
-    // X typed at ABCD|-EFGH
-    expect(editCode("ABCD-EFGH", "ABCDX-EFGH", 5)).toEqual({ value: "ABCD-XEFG-H", caret: 6 });
+    // X typed at ABCD|-EFG
+    expect(editCode("ABCD-EFG", "ABCDX-EFG", 5)).toEqual({ value: "ABCD-XEFG", caret: 6 });
     // B deleted in A|CD-EFGH
     expect(editCode("ABCD-EFGH", "ACD-EFGH", 1)).toEqual({ value: "ACDE-FGH", caret: 1 });
   });
 
-  it("is full only with all 12", () => {
-    expect(fullCode("ABCD-EFGH-JKL")).toBeNull();
-    expect(fullCode("ABCD-EFGH-JKLM")).toBe("ABCDEFGHJKLM");
+  it("formats a pasted code without dashes", () => {
     expect(formatCode("abcdefgh")).toBe("ABCD-EFGH");
   });
 });

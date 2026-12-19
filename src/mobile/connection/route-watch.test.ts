@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { ROUTE_CHECK_MS, ROUTE_STUCK_MS, sameRoute, watchRoute } from "./route-watch";
-import type { RelayChannel } from "../transport/relay";
 
 function rig(options: { heardAt?: number | null; online?: boolean; visible?: boolean } = {}) {
   let now = 0;
@@ -77,10 +76,7 @@ describe("a phone stuck on a route that went away", () => {
   });
 
   it("tells the same way to the place from another one", () => {
-    const channel = {} as RelayChannel;
     expect(sameRoute({ kind: "bearer", origin: "http://192.168.1.20:8810", token: "t" }, { kind: "bearer", origin: "http://192.168.1.20:8810", token: "t" })).toBe(true);
     expect(sameRoute({ kind: "bearer", origin: "http://192.168.1.20:8810", token: "t" }, { kind: "bearer", origin: "http://macbook.local:8810", token: "t" })).toBe(false);
-    expect(sameRoute({ kind: "relay", channel, token: "t" }, { kind: "bearer", origin: "https://vps.example", token: "t" })).toBe(false);
-    expect(sameRoute({ kind: "relay", channel, token: "t" }, { kind: "relay", channel, token: "t" })).toBe(true);
   });
 });

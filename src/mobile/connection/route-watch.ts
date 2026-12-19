@@ -41,6 +41,5 @@ export function watchRoute(watch: RouteWatch): () => void {
 
 /** the same way to the place: a new transport over it would only drop the one that works as well */
 export function sameRoute(a: PhoneTransport, b: PhoneTransport): boolean {
-  if (a.kind === "relay" || b.kind === "relay") return a.kind === b.kind;
   return a.origin === b.origin;
 }

@@ -1,13 +1,9 @@
-import { createCipheriv, hkdfSync, randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mobileLinkUrl, pairingFromPayload, type MobileLinkPayload, type MobilePairingPayload, type MobileRedeemResponse } from "../../../shared/mobile-link";
 import type { MobilePlatform } from "../platform";
 import { connectToWorkspace, createConnectionStore, PlaceGoneError } from "./connections";
-import { LINK_DEADLINE_MS, linkDeadline, PairError, pairError, pairingLinkIsNewer, parseTypedPairing, readScanned, redeemPairing, relaySecrets, resolveTypedCode } from "./pair";
+import { LINK_DEADLINE_MS, linkDeadline, PairError, pairError, pairingLinkIsNewer, parseTypedPairing, readScanned, redeemPairing } from "./pair";
 import { MOBILE_LINK_VERSION, pairingQrLink, universalSignInLink } from "../../../shared/mobile-link";
-import * as relay from "../transport/relay";
-import * as linkCrypto from "../transport/link-crypto";
-import { createRelaySecrets, UnsupportedCryptoError } from "../transport/link-crypto";
 import { installAbortSignalAny } from "../abort-any";
 import { registerPushForConnection } from "./push";
 import { outboxKey } from "./active";
@@ -117,11 +113,10 @@ describe("pairing exchange", () => {
     expect(record.capabilities).toMatchObject({ routines: true, computerControl: true, notifications: false });
   });
 
-  it("refuses relay, invalid and expired payloads without contacting a server", async () => {
+  it("refuses invalid and expired payloads without contacting a server", async () => {
     const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);
     const { platform } = fakePlatform();
-    await expect(redeemPairing({ ...payload, transport: "relay" }, platform)).rejects.toEqual(new PairError("relay-unavailable"));
     await expect(redeemPairing({ ...payload, expiresAt: Date.now() - 11 * 60_000 }, platform)).rejects.toMatchObject({ code: "expired" });
     await expect(redeemPairing({ ...payload, origin: "https://workspace.test/path" }, platform)).rejects.toMatchObject({ code: "invalid" });
     await expect(redeemPairing({ ...payload, credential: "placeholder" }, platform)).rejects.toMatchObject({ code: "invalid" });
@@ -159,19 +154,17 @@ describe("connection storage", () => {
   });
 });
 
-const grantRoute = { kind: "relay", base: "https://relay.test", channel: "abcdefghij", token: "grant-token", key: Buffer.alloc(32, 3).toString("base64url") } as const;
 function v2Payload(): MobileLinkPayload {
   return {
     v: 2, workspace: { name: "Studio", environmentId: "studio", kind: "vps" },
     grant: { id: "grant-id", secret: credential, expiresAt: Date.now() + 60_000 },
-    via: [{ kind: "https", url: "https://workspace.test" }, grantRoute],
+    via: [{ kind: "https", url: "https://workspace.test" }],
   };
 }
 function v2Answer(): MobileRedeemResponse {
   return {
     token: "dusk_sess_test", workspace: { name: "Studio", environmentId: "studio", kind: "vps" }, scopes: ["client", "admin"],
-    device: { id: "device-1", name: "Test phone", platform: "ios", createdAt: 1, lastSeenAt: 1, expiresAt: 1000, relay: true, push: null },
-    relay: { base: "https://relay.test", channel: "klmnopqrst", agentPub: Buffer.alloc(32, 7).toString("base64url") },
+    device: { id: "device-1", name: "Test phone", platform: "ios", createdAt: 1, lastSeenAt: 1, expiresAt: 1000, push: null },
   };
 }
 
@@ -186,44 +179,28 @@ describe("v2 pairing", () => {
     expect(pairingLinkIsNewer("not a link")).toBe(false);
   });
 
-  it("accepts the deep link and normalized hostless codes", () => {
+  it("accepts the deep link, and a bare code is no pairing", () => {
     const source = v2Payload();
     expect(parseTypedPairing(mobileLinkUrl(source))).toEqual(pairingFromPayload(source));
-    for (const code of ["abcd-efgh-2345", "ABCD EFGH 2345", "abcdefgh2345"]) expect(parseTypedPairing(code)).toEqual({ kind: "code", code: "ABCDEFGH2345" });
+    for (const code of ["abcd-efgh-2345", "ABCD EFGH 2345", "abcdefgh2345"]) expect(parseTypedPairing(code)).toBeNull();
   });
 
-  it("resolves a typed code using Node-produced HKDF/AES lookup vectors", async () => {
-    const source = v2Payload();
-    const code = "ABCDEFGH2345";
-    const id = Buffer.from(hkdfSync("sha256", code, "omb-mobile-v1", "lookup", 16)).toString("hex");
-    const key = Buffer.from(hkdfSync("sha256", code, "omb-mobile-v1", "seal", 32));
-    const iv = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", key, iv);
-    cipher.setAAD(Buffer.from(id));
-    const sealed = Buffer.concat([iv, cipher.update(JSON.stringify(source)), cipher.final(), cipher.getAuthTag()]).toString("base64url");
-    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => response({ sealed }));
+  it("drops a relay route from a link and pairs over its https address", async () => {
+    const withRelay = { ...v2Payload(), via: [{ kind: "relay", base: "https://relay.example", channel: "abcdefghij", token: "t", key: "k".repeat(43) }, ...v2Payload().via] } as unknown as MobileLinkPayload;
+    const pairing = parseTypedPairing(mobileLinkUrl(withRelay)) as MobilePairingPayload;
+    expect(pairing.via).toEqual([{ kind: "https", url: "https://workspace.test" }]);
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => response(v2Answer()));
     vi.stubGlobal("fetch", fetcher);
-    expect(await resolveTypedCode("abcd-efgh 2345", "https://relay.test")).toEqual(pairingFromPayload(source));
-    expect(fetcher.mock.calls[0][0]).toBe(`https://relay.test/v1/lookups/${id}`);
+    const { record } = await redeemPairing(pairing, fakePlatform().platform);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["https://workspace.test/api/mobile/redeem"]);
+    expect(record).toMatchObject({ transport: "https", origin: "https://workspace.test" });
   });
 
-  it("maps missing lookups to an unknown code, not an expired one, and unsupported crypto to a clear error", async () => {
-    // a /pair code made for a browser has no lookup at all: "expired" sent people to make the same wrong code again
-    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => response({}, 404)));
-    await expect(resolveTypedCode("ABCDEFGH2345")).rejects.toMatchObject({ code: "unknown" });
-    vi.stubGlobal("crypto", {});
-    await expect(resolveTypedCode("ABCDEFGH2345")).rejects.toMatchObject({ code: "unsupported" });
-  });
-
-  it("persists an attempt and its relay keys before sending, then reuses both after a lost reply", async () => {
+  it("persists an attempt before sending, then reuses it after a lost reply", async () => {
     const { platform, preferences, secrets } = fakePlatform();
     const source = pairingFromPayload(v2Payload());
-    const channel = { request: vi.fn().mockRejectedValue(new TypeError("offline")), close: vi.fn() };
-    vi.spyOn(relay, "open").mockReturnValue(channel);
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => {
-      const id = preferences.get("dusk.mobile.attempt.grant-id");
-      expect(id).toBeTruthy();
-      expect(secrets.has(`relay.${id}`)).toBe(true);
+      expect(preferences.get("dusk.mobile.attempt.grant-id")).toBeTruthy();
       throw new TypeError("lost response");
     });
     vi.stubGlobal("fetch", fetcher);
@@ -234,17 +211,15 @@ describe("v2 pairing", () => {
     const second = JSON.parse(String(fetcher.mock.calls[1][1]?.body));
     expect(second).toEqual(first);
     expect(first).toMatchObject({ secret: credential, device: { name: "Test phone", platform: "ios", app: "test" } });
-    expect(first.relay.verifier).toMatch(/^[a-f0-9]{64}$/);
-    expect(result.record).toMatchObject({ id: first.attemptId, transport: "https", origin: "https://workspace.test", environmentId: "studio", label: "Studio", deviceId: "device-1", relay: v2Answer().relay, via: source.via, capabilities: { settingsWrite: true, notifications: true } });
-    expect(JSON.stringify([...preferences.values()])).not.toContain(first.relay.pub);
-    expect(channel.close).toHaveBeenCalledOnce();
+    expect(fetcher.mock.calls[1][0]).toBe("https://workspace.test/api/mobile/redeem");
+    expect(result.record).toMatchObject({ id: first.attemptId, transport: "https", origin: "https://workspace.test", environmentId: "studio", label: "Studio", deviceId: "device-1", via: source.via, capabilities: { settingsWrite: true, notifications: true } });
+    expect(secrets.size).toBe(0);
   });
 
   it("sends this install's own id with every pairing, the same one each time, kept in its preferences", async () => {
     const { platform, preferences } = fakePlatform();
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => response(v2Answer()));
     vi.stubGlobal("fetch", fetcher);
-    vi.spyOn(relay, "open").mockReturnValue({ request: vi.fn().mockRejectedValue(new TypeError("offline")), close: vi.fn() });
     await redeemPairing(pairingFromPayload(v2Payload()), platform);
     await redeemPairing(pairingFromPayload({ ...v2Payload(), grant: { ...v2Payload().grant, id: "grant-two" } }), platform);
     const [first, second] = fetcher.mock.calls.map((call) => JSON.parse(String(call[1]?.body)).device.install);
@@ -257,7 +232,6 @@ describe("v2 pairing", () => {
     const { platform, preferences } = fakePlatform();
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => response(v2Answer()));
     vi.stubGlobal("fetch", fetcher);
-    vi.spyOn(relay, "open").mockReturnValue({ request: vi.fn().mockRejectedValue(new TypeError("offline")), close: vi.fn() });
     const slow = Date.now() - 60 * 60_000;
     const late = pairingFromPayload({ ...v2Payload(), grant: { ...v2Payload().grant, issuedAt: slow, expiresAt: slow + 10 * 60_000 } });
     expect(late.issuedAt).toBe(slow);
@@ -269,99 +243,28 @@ describe("v2 pairing", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it("falls back to grant relay and records the device channel", async () => {
-    const channel = { request: vi.fn().mockImplementation(async () => response(v2Answer())), close: vi.fn() };
-    const opened = vi.spyOn(relay, "open").mockReturnValue(channel);
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
-    const { record } = await redeemPairing(pairingFromPayload(v2Payload()), fakePlatform().platform);
-    expect(record.transport).toBe("relay");
-    expect(record.origin).toBeUndefined();
-    expect(record.relay).toEqual(v2Answer().relay);
-    expect(opened).toHaveBeenCalledWith(grantRoute.base, grantRoute.channel, grantRoute.token, expect.any(Uint8Array));
-    expect(channel.request.mock.calls[0].slice(0, 2)).toEqual(["POST", "/api/mobile/redeem"]);
-    expect(channel.close).toHaveBeenCalledOnce();
-  });
-
-  it("asks the relay once more when the desktop answered before its device channel was open, so the phone can reach it off wi-fi", async () => {
-    const late = { ...v2Answer(), relay: undefined };
-    const channel = { request: vi.fn().mockImplementationOnce(async () => response(late)).mockImplementationOnce(async () => response(v2Answer())), close: vi.fn() };
-    vi.spyOn(relay, "open").mockReturnValue(channel);
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
-    const { record, token } = await redeemPairing(pairingFromPayload(v2Payload()), fakePlatform().platform);
-    expect(record.relay).toEqual(v2Answer().relay);
-    expect(token).toBe("dusk_sess_test");
-    expect(channel.request).toHaveBeenCalledTimes(2);
-    expect(channel.request.mock.calls[1][3]).toEqual(channel.request.mock.calls[0][3]);
-
-    const stillLate = { request: vi.fn().mockImplementationOnce(async () => response(late)).mockRejectedValueOnce(new TypeError("dropped")), close: vi.fn() };
-    vi.spyOn(relay, "open").mockReturnValue(stillLate);
-    const kept = await redeemPairing(pairingFromPayload(v2Payload()), fakePlatform().platform);
-    expect(kept.record).toMatchObject({ transport: "relay", deviceId: "device-1", relay: { base: grantRoute.base, channel: grantRoute.channel } });
-    expect(stillLate.close).toHaveBeenCalledOnce();
-  });
-
-  it("on mobile data starts the relay within seconds while the computer's Wi-Fi and https addresses never answer, so a pairing the computer took is never cut off", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      const lan = { kind: "companion", url: "http://192.168.1.20:8810", net: "lan", priority: 0 } as const;
-      const tailnet = { kind: "companion", url: "http://100.64.0.2:8810", net: "tailnet", priority: 1 } as const;
-      const source = { ...v2Payload(), via: [lan, tailnet, { kind: "https", url: "https://workspace.test" }, grantRoute] } as MobileLinkPayload;
-      const silent = vi.fn<typeof fetch>((_url, init) => new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))));
-      vi.stubGlobal("fetch", silent);
-      const channel = { request: vi.fn(async () => response(v2Answer())), close: vi.fn() };
-      const opened = vi.spyOn(relay, "open").mockReturnValue(channel);
-      const pairing = redeemPairing(pairingFromPayload(source), fakePlatform().platform);
-      await vi.waitFor(() => expect(silent).toHaveBeenCalled());
-      await vi.advanceTimersByTimeAsync(2_000);
-      expect(opened).toHaveBeenCalledOnce();
-      const { record } = await pairing;
-      expect(record).toMatchObject({ transport: "relay", relay: v2Answer().relay });
-      expect(silent).toHaveBeenCalledTimes(3);
-      for (const call of silent.mock.calls) expect(call[1]?.signal?.aborted).toBe(true);
-    } finally { vi.useRealTimers(); }
-  });
-
   it("stops on the first HTTP answer, including a refusal", async () => {
-    const opened = vi.spyOn(relay, "open");
-    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => response({}, 401)));
-    await expect(redeemPairing(pairingFromPayload(v2Payload()), fakePlatform().platform)).rejects.toMatchObject({ code: "refused" });
-    expect(opened).not.toHaveBeenCalled();
+    const source = { ...v2Payload(), via: [{ kind: "https", url: "https://workspace.test" }, { kind: "companion", url: "http://mac.test:8810", net: "lan", priority: 1 }] } as MobileLinkPayload;
+    const fetcher = vi.fn().mockImplementation(async () => response({}, 401));
+    vi.stubGlobal("fetch", fetcher);
+    await expect(redeemPairing(pairingFromPayload(source), fakePlatform().platform)).rejects.toMatchObject({ code: "refused" });
+    expect(fetcher).toHaveBeenCalledOnce();
   });
 
-  it("goes on to the relay when a server's https address answers 5xx (a Cloudflare tunnel that is not connected)", async () => {
-    const channel = { request: vi.fn(async () => response(v2Answer())), close: vi.fn() };
-    vi.spyOn(relay, "open").mockReturnValue(channel);
+  it("goes on to the next route when a server's https address answers 5xx (a Cloudflare tunnel that is not connected)", async () => {
+    const source = { ...v2Payload(), via: [{ kind: "https", url: "https://workspace.test" }, { kind: "companion", url: "http://mac.test:8810", net: "lan", priority: 1 }] } as MobileLinkPayload;
     for (const status of [502, 530]) {
-      vi.stubGlobal("fetch", vi.fn(async () => new Response("error code: 1033", { status })));
-      const { record } = await redeemPairing(pairingFromPayload(v2Payload()), fakePlatform().platform);
-      expect(record.transport).toBe("relay");
+      vi.stubGlobal("fetch", vi.fn(async (url: string) => url.startsWith("https://workspace.test") ? new Response("error code: 1033", { status }) : response(v2Answer())));
+      const { record } = await redeemPairing(pairingFromPayload(source), fakePlatform().platform);
+      expect(record.transport).toBe("companion");
     }
-    vi.spyOn(relay, "open").mockReturnValue({ request: vi.fn(async () => response({}, 502)), close: vi.fn() });
-    await expect(redeemPairing(pairingFromPayload(v2Payload()), fakePlatform().platform)).rejects.toMatchObject({ code: "unreachable" });
-  });
-
-  it("still offers the relay keys when WebCrypto has no X25519 (Chromium before 133)", async () => {
-    vi.spyOn(crypto.subtle, "generateKey").mockRejectedValue(new Error("not supported"));
-    const fetcher = vi.fn().mockImplementation(async () => response(v2Answer()));
-    vi.stubGlobal("fetch", fetcher);
-    await redeemPairing(pairingFromPayload(v2Payload()), fakePlatform().platform);
-    expect(Buffer.from(JSON.parse(fetcher.mock.calls[0][1].body).relay.pub, "base64url")).toHaveLength(32);
-  });
-
-  it("keeps direct pairing available when no relay keys can be made and refuses relay-only pairing", async () => {
-    vi.spyOn(linkCrypto, "createRelaySecrets").mockRejectedValue(new UnsupportedCryptoError());
-    const answer = { ...v2Answer(), relay: undefined };
-    const fetcher = vi.fn().mockImplementation(async () => response(answer));
-    vi.stubGlobal("fetch", fetcher);
-    const { record } = await redeemPairing(pairingFromPayload(v2Payload()), fakePlatform().platform);
-    expect(record.transport).toBe("https");
-    expect(JSON.parse(fetcher.mock.calls[0][1].body)).not.toHaveProperty("relay");
-    await expect(redeemPairing(pairingFromPayload({ ...v2Payload(), via: [grantRoute] }), fakePlatform().platform)).rejects.toMatchObject({ code: "unsupported" });
+    vi.stubGlobal("fetch", vi.fn(async () => response({}, 502)));
+    await expect(redeemPairing(pairingFromPayload(source), fakePlatform().platform)).rejects.toMatchObject({ code: "unreachable" });
   });
 
   it("uses the native companion route with limited capabilities, push included", async () => {
     const source = { ...v2Payload(), via: [{ kind: "companion", url: "http://mac.test:8810", net: "lan", priority: 1 }] } as MobileLinkPayload;
-    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => response({ ...v2Answer(), scopes: ["client"], relay: undefined })));
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => response({ ...v2Answer(), scopes: ["client"] })));
     const { record } = await redeemPairing(pairingFromPayload(source), fakePlatform().platform);
     expect(record).toMatchObject({ transport: "companion", origin: "http://mac.test:8810", capabilities: { chat: true, computerView: true, computerControl: false, routines: false, notifications: true, settingsWrite: false } });
   });
@@ -375,40 +278,22 @@ describe("workspace reconnect", () => {
     return { ...fixture, ...result };
   }
 
-  it("tries routes in order, derives the device key and never reuses grant secrets", async () => {
-    const { record, token, platform, secrets } = await saved();
-    const agent = await createRelaySecrets();
-    record.relay!.agentPub = agent.pub;
-    const channel = { request: vi.fn().mockImplementation(async () => response({})), close: vi.fn() };
-    const opened = vi.spyOn(relay, "open").mockReturnValue(channel);
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
-    const transport = await connectToWorkspace(record, token, platform, new AbortController().signal);
-    expect(transport).toEqual({ kind: "relay", channel, token });
-    expect(opened.mock.calls[0][1]).toBe(record.relay!.channel);
-    expect(opened.mock.calls[0][2]).toBe(JSON.parse(secrets.get(`relay.${record.id}`)!).token);
-    expect(opened.mock.calls[0][2]).not.toBe(grantRoute.token);
-    expect(channel.request.mock.calls[0].slice(0, 3)).toEqual(["GET", "/api/auth/session", { Authorization: `Bearer ${token}` }]);
-  });
-
   it("treats a 401 on any route as revoked and stops fallback", async () => {
     const { record, token, platform } = await saved();
-    const opened = vi.spyOn(relay, "open");
-    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => response({}, 401)));
+    record.via = [{ kind: "https", url: "https://workspace.test" }, { kind: "companion", url: "http://mac.test:8810", net: "lan", priority: 1 }];
+    const fetcher = vi.fn().mockImplementation(async () => response({}, 401));
+    vi.stubGlobal("fetch", fetcher);
     await expect(connectToWorkspace(record, token, platform, new AbortController().signal)).rejects.toMatchObject({ code: "refused" });
-    expect(opened).not.toHaveBeenCalled();
+    expect(fetcher).toHaveBeenCalledOnce();
   });
 
-  it("tries a computer's wi-fi first, and a phone paired over the relay goes on to it when the companion never saw it", async () => {
+  it("walks past a relay route an older pairing saved", async () => {
     const { record, token, platform } = await saved();
-    const agent = await createRelaySecrets();
-    record.relay!.agentPub = agent.pub;
-    record.via = [record.via!.find((route) => route.kind === "relay")!, { kind: "companion", url: "http://mac.test:8810", net: "lan", priority: 1 }];
-    const channel = { request: vi.fn().mockImplementation(async () => response({})), close: vi.fn() };
-    vi.spyOn(relay, "open").mockReturnValue(channel);
-    const fetched = vi.fn().mockImplementation(async () => response({}, 401));
-    vi.stubGlobal("fetch", fetched);
-    expect(await connectToWorkspace(record, token, platform, new AbortController().signal)).toEqual({ kind: "relay", channel, token });
-    expect(fetched.mock.calls[0][0]).toBe("http://mac.test:8810/api/auth/session");
+    record.via = [{ kind: "relay", base: "https://relay.example", channel: "abcdefghij", token: "t", key: "k".repeat(43) } as unknown as NonNullable<typeof record.via>[number], { kind: "https", url: "https://workspace.test" }];
+    const fetcher = vi.fn().mockImplementation(async () => response({}));
+    vi.stubGlobal("fetch", fetcher);
+    expect(await connectToWorkspace(record, token, platform, new AbortController().signal)).toEqual({ kind: "bearer", origin: "https://workspace.test", token });
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["https://workspace.test/api/auth/session"]);
   });
 
   it.each([403, 404])("accepts HTTP %s from a companion after pairing has validated the token", async (status) => {
@@ -434,18 +319,6 @@ describe("workspace reconnect", () => {
     vi.stubGlobal("fetch", fetcher);
     await expect(connectToWorkspace(record, token, platform, new AbortController().signal)).rejects.toMatchObject({ code: "refused" });
     expect(fetcher).toHaveBeenCalledOnce();
-  });
-
-  it("a relay that no longer has this phone's channel means removed, and a relay it cannot reach means offline", async () => {
-    const { record, token, platform } = await saved();
-    record.relay!.agentPub = (await createRelaySecrets()).pub;
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
-    const channel = { request: vi.fn().mockRejectedValue(new relay.RelayGoneError()), close: vi.fn() };
-    vi.spyOn(relay, "open").mockReturnValue(channel);
-    await expect(connectToWorkspace(record, token, platform, new AbortController().signal)).rejects.toMatchObject({ code: "refused" });
-    expect(channel.close).toHaveBeenCalledOnce();
-    channel.request.mockRejectedValue(new Error("relay request timed out"));
-    await expect(connectToWorkspace(record, token, platform, new AbortController().signal)).rejects.toMatchObject({ code: "unreachable" });
   });
 
   it("opens a dusk cloud whose edge says it sleeps instead of calling it unreachable: no read could ever wake it", async () => {
@@ -494,14 +367,6 @@ describe("workspace reconnect", () => {
     expect(hung).toHaveLength(2);
   });
 
-  it("removes relay keys with a saved connection", async () => {
-    const { record, token, platform, secrets } = await saved();
-    const store = createConnectionStore(platform);
-    await store.save(record, token);
-    await store.remove(record.id);
-    expect(secrets.has(`relay.${record.id}`)).toBe(false);
-  });
-
   function deletedShelves() {
     const deleted: string[] = [];
     vi.stubGlobal("indexedDB", { deleteDatabase(name: string) {
@@ -541,7 +406,7 @@ describe("workspace reconnect", () => {
     const { record, token, platform, preferences } = await saved();
     deletedShelves();
     const store = createConnectionStore(platform);
-    const cloud = { ...record, transport: "https" as const, origin: "https://old.dusk.bot", environmentId: "env-cloud", relay: undefined, via: undefined };
+    const cloud = { ...record, transport: "https" as const, origin: "https://old.dusk.bot", environmentId: "env-cloud", via: undefined };
     await store.save(cloud, token);
     preferences.set(outboxKey(cloud.id), "[\"held\"]");
     const moved = { ...cloud, id: `${cloud.id}-moved`, sessionRef: `token.${cloud.id}-moved`, origin: "https://new.dusk.bot" };
@@ -629,11 +494,11 @@ describe("the app's own scanner reads every qr the desktop, the site or an older
   const v2 = mobileLinkUrl({
     v: MOBILE_LINK_VERSION, workspace: { name: "Studio", environmentId: "env_1", kind: "mac" },
     grant: { id: "g1", secret: "s3cret", expiresAt: 1_900_000_000_000 },
-    via: [{ kind: "relay", base: "https://link.dusk.bot", channel: "abcdefghij", token: "tok_1", key: "k".repeat(43) }],
+    via: [{ kind: "https", url: "https://studio.example" }],
   });
 
   it("pairs from this computer's qr, an older desktop's https qr and the bare duskbot:// link alike", () => {
-    for (const text of [pairingQrLink(v2, "QWER-TYPL-KMNB"), pairingQrLink(v2, null), `https://dusk.bot/m/pair#${v2.split("?")[1]}&c=QWERTYPLKMNB`, v2, ` ${v2} `]) {
+    for (const text of [pairingQrLink(v2), `https://dusk.bot/m/pair#${v2.split("?")[1]}&c=QWERTYPLKMNB`, `${v2}&c=QWERTYPLKMNB`, v2, ` ${v2} `]) {
       expect(readScanned(text), text).toMatchObject({ kind: "pair", payload: { v: 2, credential: "s3cret", grantId: "g1" } });
     }
   });
@@ -649,17 +514,16 @@ describe("the app's own scanner reads every qr the desktop, the site or an older
     expect(readScanned(universalSignInLink(null))).toEqual({ kind: "signin", email: "" });
   });
 
-  it("a cloud qr with a code, or 8 typed letters, is a dusk cloud log in by code; 12 is still a computer's", () => {
+  it("a cloud qr with a code, or 8 typed letters, is a dusk cloud log in by code; 12 are nothing", () => {
     expect(readScanned(universalSignInLink("owner@example.test", "ABCD-EFGH"))).toEqual({ kind: "signin", email: "owner@example.test", code: "ABCDEFGH" });
     expect(readScanned("abcd-efgh")).toEqual({ kind: "account", code: "ABCDEFGH" });
     expect(readScanned(" ABCD EFGH ")).toEqual({ kind: "account", code: "ABCDEFGH" });
-    expect(readScanned("ABCD-EFGH-JKLM")).toEqual({ kind: "code", code: "ABCDEFGHJKLM" });
+    expect(readScanned("ABCD-EFGH-JKLM")).toBeNull();
   });
 
-  it("knows the store qr, takes a typed code, and refuses anything else", () => {
+  it("knows the store qr and refuses anything else", () => {
     expect(readScanned("https://apps.apple.com/app/id6834725640")).toEqual({ kind: "store" });
     expect(readScanned("https://dusk.bot/download")).toEqual({ kind: "store" });
-    expect(readScanned("qwer-typl-kmnb")).toEqual({ kind: "code", code: "QWERTYPLKMNB" });
     for (const text of ["https://dusk.bot/m/pair?m=x", "https://evil.example/m/pair#m=x", "https://dusk.bot/pricing", "hello", ""]) expect(readScanned(text), text).toBeNull();
   });
 });
@@ -684,7 +548,6 @@ describe("a link attempt never spins forever", () => {
 
 describe("why a pairing failed", () => {
   const lan = { kind: "companion", url: "http://192.168.1.20:8810", net: "lan", priority: 0 } as const;
-  const android = () => { const fake = fakePlatform(); fake.platform.kind = "android"; return fake; };
 
   it("tells a missing page API apart from a network failure", () => {
     expect(pairError(new TypeError("AbortSignal.any is not a function")).code).toBe("unsupported");
@@ -707,17 +570,6 @@ describe("why a pairing failed", () => {
     } finally { Object.defineProperty(AbortSignal, "any", { value: native, writable: true, configurable: true }); }
   });
 
-  it("keeps the relay's \"unsupported\" when a route tried after it only could not be reached", async () => {
-    vi.spyOn(linkCrypto, "createRelaySecrets").mockRejectedValue(new UnsupportedCryptoError());
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const opened = vi.spyOn(relay, "open");
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
-    // on Android the relay goes before the computer's wi-fi address, which is tried last
-    const source = pairingFromPayload({ ...v2Payload(), via: [lan, { kind: "https", url: "https://workspace.test" }, grantRoute] });
-    await expect(redeemPairing(source, android().platform)).rejects.toMatchObject({ code: "unsupported" });
-    expect(opened).not.toHaveBeenCalled();
-  });
-
   it("still says unreachable on a web page, whose companion route is never usable", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
@@ -727,17 +579,5 @@ describe("why a pairing failed", () => {
     const source = pairingFromPayload({ ...v2Payload(), via: [lan, { kind: "https", url: "https://workspace.test" }] });
     await expect(redeemPairing(source, fake.platform)).rejects.toMatchObject({ code: "unreachable" });
     await expect(redeemPairing(pairingFromPayload({ ...v2Payload(), via: [lan] }), fake.platform)).rejects.toMatchObject({ code: "unsupported" });
-  });
-});
-
-describe("relay keys", () => {
-  it("makes new keys when the saved ones are damaged, so linking this phone again can always work", async () => {
-    const { platform, secrets } = fakePlatform();
-    for (const damaged of ["not json", "null", "{\"priv\":1}"]) {
-      secrets.set("relay.place-1", damaged);
-      const keys = await relaySecrets(platform, "place-1");
-      expect(typeof keys.priv === "string" && typeof keys.pub === "string" && typeof keys.token === "string").toBe(true);
-      expect(JSON.parse(secrets.get("relay.place-1")!)).toEqual(keys);
-    }
   });
 });

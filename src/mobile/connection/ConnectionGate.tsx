@@ -16,7 +16,7 @@ import { installTransport, type PhoneTransport } from "../transport/transport";
 import type { OnboardingStart } from "../onboarding/Onboarding";
 import { SignInOffer } from "../account/SignInOffer";
 import { connectToWorkspace, createConnectionStore, openLastRoute, PlaceGoneError } from "./connections";
-import { LINK_DEADLINE_MS, linkDeadline, PairError, parseTypedPairing, relaySecrets, type TypedPairing } from "./pair";
+import { LINK_DEADLINE_MS, linkDeadline, PairError, parseTypedPairing, type TypedPairing } from "./pair";
 import { ActiveConnection } from "./active";
 import { TranscriptShelfScope } from "@/state/transcript-scope";
 import { dropSavedStart, forgetTranscriptShelf, preloadSavedStart, settledOrLate } from "@/state/transcript-cache";
@@ -136,33 +136,33 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
         // at launch the route that worked last time carries the app at once, and the session check runs beside it; a
         // retry (a refused request, Try again) always checks first, so a session that ended never mounts the app again
         const early = attempt === 0 ? (await Promise.all([openLastRoute(active.record, active.token, platform), settledOrLate(saved, SAVED_START_WAIT_MS)]))[0] : null;
-        if (stopped) { if (early?.kind === "relay") early.channel.close(); return; }
+        if (stopped) return;
         const ready = () => setState((s) => s.kind === "ready" && s.id === active.record.id ? s : { kind: "ready", id: active.record.id });
         if (early) {
           if (saved?.value) contentComing();
-          uninstall.current = installTransport(early, retry);
+          uninstall.current = installTransport(early);
           route.current = early;
           ready();
         }
         try {
           const transport = await connectToWorkspace(active.record, active.token, platform, controller.signal, early ?? undefined);
-          if (stopped) { if (transport !== early && transport.kind === "relay") transport.channel.close(); return; }
+          if (stopped) return;
           if (!early || !sameRoute(transport, early)) {
             uninstall.current?.();
-            uninstall.current = installTransport(transport, retry);
+            uninstall.current = installTransport(transport);
             route.current = transport;
             if (early) retryLiveEventsNow({ redial: true });
           }
           if (transport.asleep) markCloudAsleep();
           ready();
           void store.touch(active.record.id).catch(() => {});
-          void learnRoutes(active.record, transport, store.setRoutes, fetch, () => relaySecrets(platform, active.record.id));
+          void learnRoutes(active.record, transport, store.setRoutes);
         } catch (error) {
           if (stopped) return;
           dropSavedStart(active.record.id);
           if (early) { uninstall.current?.(); uninstall.current = null; route.current = null; }
           if (error instanceof PairError && error.code === "refused") {
-            // a refusal is not a removal (a server starting up, a relay that lost its channels): the link stays, the phone
+            // a refusal is not a removal (a server starting up): the link stays, the phone
             // opens another saved place it has not seen refused, and only the person removes a link
             refused.current.add(active.record.id);
             const others = (await store.list().catch(() => [])).filter((record) => record.id !== active.record.id);
@@ -207,23 +207,19 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
       onNetworkChange: platform.onNetworkChange && ((listener) => platform.onNetworkChange!(() => { retryLiveEventsNow({ redial: true }); listener(); })),
       rewalk: async () => {
         const active = await store.active();
-        // a relay link already follows its tunnel from node to node, and a second one on the same channel would race it
         if (!active || active.record.id !== readyId || (active.record.via?.length ?? 0) < 2 || route.current?.kind !== "bearer" || controller.signal.aborted) return;
         const found = await connectToWorkspace(active.record, active.token, platform, controller.signal);
         const current = route.current;
-        if (controller.signal.aborted || found.asleep || !current || sameRoute(found, current)) {
-          if (found.kind === "relay") found.channel.close();
-          return;
-        }
+        if (controller.signal.aborted || found.asleep || !current || sameRoute(found, current)) return;
         uninstall.current?.();
-        uninstall.current = installTransport(found, retry);
+        uninstall.current = installTransport(found);
         route.current = found;
         retryLiveEventsNow({ redial: true });
-        void learnRoutes(active.record, found, store.setRoutes, fetch, () => relaySecrets(platform, active.record.id));
+        void learnRoutes(active.record, found, store.setRoutes);
       },
     });
     return () => { controller.abort(); stop(); };
-  }, [readyId, store, platform, retry]);
+  }, [readyId, store, platform]);
 
   // the place's edge said its dusk cloud was deleted: connecting again finds that out and shows it, final
   useEffect(() => (state.kind === "ready" ? onCloudGone(retry) : undefined), [state.kind, retry]);
@@ -294,7 +290,7 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
       const detail: unknown = (event as CustomEvent).detail;
       if (typeof detail !== "string") return;
       const parsed = parseTypedPairing(detail);
-      if (parsed && !("kind" in parsed)) {
+      if (parsed) {
         const carried = pairSignIn(detail) ?? parsed.signIn ?? null;
         setIncoming({ payload: parsed, ...(carried ? { signIn: carried } : {}), sequence: ++sequence.current });
       }
@@ -326,10 +322,10 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
     cancelAttempt.current?.();
     cancelAttempt.current = null;
     uninstall.current?.();
-    uninstall.current = installTransport(transport, retry);
+    uninstall.current = installTransport(transport);
     route.current = transport;
     if (transport.asleep) markCloudAsleep();
-    void learnRoutes(record, transport, store.setRoutes, fetch, () => relaySecrets(platform, record.id));
+    void learnRoutes(record, transport, store.setRoutes);
     resetSessionEnded();
     // the system's own notifications question, over the screen, right as the link is made
     if (platform.native) void registerPushForConnection(platform, { prompt: true });
