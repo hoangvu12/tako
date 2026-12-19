@@ -21,7 +21,6 @@ const code = ts.transpileModule([
   // noteTeammatesLeftRunning lives in host/person-stop.ts now and is stubbed below, so the two interrupts are one slice.
   section("async function interruptDirectThread(", "async function interruptAllDirectThreads("),
   section("function releaseTurnResources(", "async function bindTurnComputer("),
-  section("async function stopCompanyInstances(", "async function persistProviderInstance("),
 ].join("\n"), { compilerOptions: { target: ts.ScriptTarget.ESNext } }).outputText;
 const reloadProvidersCode = ts.transpileModule(
   section("/** The engine a bot's process in a conversation runs on", "// Config writes replace the engines they change."),
@@ -54,15 +53,15 @@ function fixture(kind: "direct" | "group", threadIds = ["first"]) {
   const stopAwaiting: string[] = [], patched: Array<[string, string, object]> = [];
   const stoppedCards: string[] = [];
   for (const threadId of threadIds) {
-    const bot = { id: threadId, busy: true, modelSelection: { instanceId: "company" } };
+    const bot = { id: threadId, busy: true, modelSelection: { instanceId: "old" } };
     bots.set(threadId, bot); tasks.set(threadId, { threadId, busy: true });
-    owners.set(threadId, { threadId, generation: `company-${threadId}` });
-    generations.set(threadId, `company-${threadId}`);
+    owners.set(threadId, { threadId, generation: `old-${threadId}` });
+    generations.set(threadId, `old-${threadId}`);
     if (kind === "direct") directBots.set(threadId, bot);
-    else { speakers.set(threadId, { botId: threadId, name: "Company turn" }); groups.set(threadId, { id: threadId, busyBotId: threadId }); }
+    else { speakers.set(threadId, { botId: threadId, name: "Old turn" }); groups.set(threadId, { id: threadId, busyBotId: threadId }); }
     vmLeases.set(threadId, {}); approvals.add(threadId); screens.add(threadId); watched.add(threadId);
-    autoVmClaims.set(threadId, { owner: { threadId, generation: `company-${threadId}` } });
-    yourComputerAsks.set(threadId, `company-${threadId}`);
+    autoVmClaims.set(threadId, { owner: { threadId, generation: `old-${threadId}` } });
+    yourComputerAsks.set(threadId, `old-${threadId}`);
     started.set(threadId, deferred()); interrupted.set(threadId, deferred());
   }
   const context = vm.createContext({
@@ -114,14 +113,13 @@ function fixture(kind: "direct" | "group", threadIds = ["first"]) {
     settleDirectFollowup: (generation: string) => settled.push(generation),
   });
   context.runningTurnInstance = (bot: Bot) => context.registry.get(bot.modelSelection.instanceId);
-  vm.runInContext(code, context, { filename: "index.ts (Company cleanup ownership fixture)" });
+  vm.runInContext(code, context, { filename: "index.ts (turn cleanup fixture)" });
   return {
     bots, tasks, groups, owners, directBots, speakers, vmLeases, approvals, screens, watched,
     autoVmClaims, yourComputerAsks,
     interruptCalls, cancelled, revoked, messages, settled, detached, roomStops, causes,
     directRequestOwners, stopAwaiting, patched,
     context,
-    stop: () => context.stopCompanyInstances(["company"]) as Promise<void>,
     interrupt: (threadId: string) => context.interruptDirectThread(threadId, threadId) as Promise<void>,
     park: (threadId: string) => context.interruptParkedTurn(threadId, threadId) as Promise<void>,
     started: (threadId: string) => started.get(threadId)!.promise,
@@ -149,97 +147,15 @@ function expectPersonalResources(f: ReturnType<typeof fixture>, threadId: string
   expect(f.messages).not.toContain(threadId);
 }
 
-it("preserves a personal direct turn started while a slower Company sibling is stopping", async () => {
-  const f = fixture("direct", ["first", "slow"]);
-  const stopping = f.stop();
-  await Promise.all([f.started("first"), f.started("slow")]);
-  f.finish("first");
-  // Let the first thread's interrupt finish while the batch's second adapter stays pending.
-  for (let count = 0; count < 5; count++) await Promise.resolve();
-  f.replace("first");
-  f.finish("slow"); await stopping;
-  expectPersonalResources(f, "first");
-  expect(f.directBots.get("first")?.modelSelection.instanceId).toBe("personal");
-  expect(f.tasks.get("first")?.busy).toBe(true);
-  expect(f.tasks.get("slow")?.busy).toBe(false);
-  expect(f.owners.has("slow")).toBe(false);
-  expect(f.settled).toContain("company-first");
-  expect(f.detached).toEqual(["company"]);
-});
-
 it("interruptDirectThread cannot close a replacement generation's approval after awaiting its adapter", async () => {
   const f = fixture("direct"), interrupted = f.interrupt("first");
   await f.started("first"); f.replace("first"); f.finish("first"); await interrupted;
   expectPersonalResources(f, "first");
 });
 
-it("preserves a group replacement's speaker, resources and busy state after the old interrupt resolves", async () => {
-  const f = fixture("group"), stopping = f.stop();
-  await f.started("first"); f.replace("first");
-  const speaker = f.speakers.get("first");
-  f.finish("first"); await stopping;
-  expectPersonalResources(f, "first");
-  expect(f.speakers.get("first")).toBe(speaker);
-  expect(f.groups.get("first")?.busyBotId).toBe("first");
-  expect(f.bots.get("first")?.busy).toBe(true);
-});
-
-it("skips a later snapshot entry replaced while an earlier group interrupt is pending", async () => {
-  const f = fixture("group", ["first", "later"]), stopping = f.stop();
-  await f.started("first"); f.replace("later"); f.finish("first"); await stopping;
-  expectPersonalResources(f, "later");
-  expect(f.interruptCalls).toEqual(["first"]);
-  expect(f.cancelled).toEqual(["first"]);
-  expect(f.revoked).toEqual(["first"]);
-  expect(f.speakers.get("later")?.name).toBe("Personal turn");
-});
-
-it("stops a Company room turn with the cause, not as the person's Stop", async () => {
-  const f = fixture("group"), stopping = f.stop();
-  await f.started("first"); f.finish("first"); await stopping;
-  expect(f.roomStops).toEqual([{ threadId: "first", status: "stopped", detail: "turn interrupted: the Company connection changed", byHarness: true }]);
-});
-
-it("notes the Company cause for each direct turn before interrupting it", async () => {
-  const f = fixture("direct", ["first", "second"]), stopping = f.stop();
-  await Promise.all([f.started("first"), f.started("second")]); f.finish("first"); f.finish("second"); await stopping;
-  expect(f.causes).toEqual(["first", "second"].map(threadId => ({ threadId, cause: "turn interrupted: the Company connection changed", interrupted: false })));
-});
-
-it("also fences group resource-generation changes when the speaker object is unchanged", async () => {
-  const f = fixture("group"), stopping = f.stop();
-  await f.started("first"); f.replace("first", false); f.finish("first"); await stopping;
-  expectPersonalResources(f, "first");
-  expect(f.speakers.has("first")).toBe(true);
-  expect(f.groups.get("first")?.busyBotId).toBe("first");
-});
-
-for (const kind of ["direct", "group"] as const) {
-  it(`still releases the original ${kind} turn when no replacement has claimed it`, async () => {
-    const f = fixture(kind), stopping = f.stop();
-    await f.started("first"); f.finish("first"); await stopping;
-    expect(f.owners.has("first")).toBe(false);
-    expect(f.vmLeases.has("first")).toBe(false);
-    expect(f.autoVmClaims.has("first")).toBe(false);
-    expect(f.yourComputerAsks.has("first")).toBe(false);
-    expect(f.approvals.has("first")).toBe(false);
-    expect(f.watched.has("first")).toBe(false);
-    if (kind === "direct") {
-      expect(f.directBots.has("first")).toBe(false);
-      expect(f.tasks.get("first")?.busy).toBe(false);
-      expect(f.messages).toEqual(["first"]);
-    } else {
-      expect(f.speakers.has("first")).toBe(false);
-      expect(f.groups.get("first")?.busyBotId).toBe(null);
-      expect(f.bots.get("first")?.busy).toBe(false);
-    }
-    expect(f.detached).toEqual(["company"]);
-  });
-}
-
 it("interruptParkedTurn ends the engine's turn without stopping the request or its teammates", async () => {
   const f = fixture("direct");
-  f.directRequestOwners.set("first", { messageId: "m1", stopped: false, generations: new Set(["company-first"]) });
+  f.directRequestOwners.set("first", { messageId: "m1", stopped: false, generations: new Set(["old-first"]) });
   const parked = f.park("first");
   await f.started("first"); f.finish("first"); await parked;
   expect(f.interruptCalls).toEqual(["first"]);
@@ -251,7 +167,7 @@ it("interruptParkedTurn ends the engine's turn without stopping the request or i
   expect(f.patched).toEqual([]);
 
   const g = fixture("direct");
-  g.directRequestOwners.set("first", { messageId: "m1", stopped: false, generations: new Set(["company-first"]) });
+  g.directRequestOwners.set("first", { messageId: "m1", stopped: false, generations: new Set(["old-first"]) });
   const stopped = g.interrupt("first");
   await g.started("first"); g.finish("first"); await stopped;
   expect(g.directRequestOwners.get("first")).toMatchObject({ stopped: true });
@@ -263,16 +179,6 @@ it("interruptParkedTurn cannot close a replacement generation's approval after a
   const f = fixture("direct"), parked = f.park("first");
   await f.started("first"); f.replace("first"); f.finish("first"); await parked;
   expectPersonalResources(f, "first");
-});
-
-it("quitting disposes Company instances without interrupting turns or writing connection-changed cards", async () => {
-  const f = fixture("direct");
-  f.context.companyShutdown = true;
-  await f.stop();
-  expect(f.interruptCalls).toEqual([]);
-  expect(f.messages).toEqual([]);
-  expect(f.detached).toEqual(["company"]);
-  expect(f.tasks.get("first")?.busy).toBe(true);
 });
 
 function reloadFixture() {
