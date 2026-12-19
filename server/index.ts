@@ -9096,7 +9096,7 @@ async function beginTurn(
       // "@Bob" is the teammate Bob (or the writer themselves), never a bot that shares the name.
       const tagged = integrations.agents
         ? mentionedBots(withoutPersonTags(providerText, [...personTagNames(cfg.profile?.name), ...teamMessages.people().flatMap((one) => one.tags)],
-          store.bots.filter((one) => !one.hidden).map((one) => one.name)), sectionPeers, opts?.mentions)
+          store.bots.filter((one) => !one.hidden).map((one) => one.name)), sectionPeers.filter((peer) => !sectionPeers.some((source) => source.id === peer.teamCopyOf)), opts?.mentions)
         : [];
       const coordinationPrompt = chiefLevel(bot)
         ? chiefOfStaffSystemPrompt(bot.id, store.bots, Boolean(integrations.agents))

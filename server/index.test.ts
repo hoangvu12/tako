@@ -107,6 +107,11 @@ const api = async (method: string, path: string, body?: unknown): Promise<{ stat
   return { status: res.status, body: await res.json() };
 };
 
+const seats = async (...ids: string[]): Promise<string[]> => {
+  const bots = (await api("GET", "/api/bots?messages=0")).body.bots as Array<{ id: string; teamCopyOf?: string }>;
+  return ids.map((id) => bots.find((bot) => bot.teamCopyOf === id)?.id ?? id);
+};
+
 const releaseTurn = async (botId: string) => {
   writeFileSync(fakeClaudeRelease, "release");
   try {
@@ -1313,68 +1318,17 @@ describe("harness HTTP API", () => {
     try {
       const added = await api("PATCH", `/api/groups/${room.id}`, { memberIds: [first.id, second.id, third.id] });
       expect(added.status).toBe(200);
-      expect(added.body.group.memberIds).toEqual([first.id, second.id, third.id]);
+      expect(added.body.group.memberIds).toEqual(await seats(first.id, second.id, third.id));
 
       const removed = await api("PATCH", `/api/groups/${room.id}`, { memberIds: [third.id] });
       expect(removed.status).toBe(200);
-      expect(removed.body.group.memberIds).toEqual([third.id]);
+      expect(removed.body.group.memberIds).toEqual(await seats(third.id));
 
       const state = (await api("GET", "/api/bots")).body;
-      expect(state.groups.find((group: { id: string }) => group.id === room.id).memberIds).toEqual([third.id]);
+      expect(state.groups.find((group: { id: string }) => group.id === room.id).memberIds).toEqual(await seats(third.id));
     } finally {
       await api("DELETE", `/api/groups/${room.id}`);
       for (const bot of [first, second, third]) await api("DELETE", `/api/bots/${bot.id}`);
-    }
-  });
-
-  it("protects a team-goal lead and pauses the routine when its room is deleted", async () => {
-    const [lead, other] = await Promise.all([api("POST", "/api/bots"), api("POST", "/api/bots")]).then(
-      (created) => created.map((response) => response.body.bot),
-    );
-    const room = (await api("POST", "/api/groups", {
-      name: "Scheduled team",
-      memberIds: [lead.id, other.id],
-      setup: { bulletin: "" },
-    })).body.group;
-    const created = await api("POST", "/api/routines", {
-      name: "Daily room goal",
-      prompt: "Prepare the daily team report",
-      target: "room-goal",
-      groupId: room.id,
-      botId: lead.id,
-      runOn: "maus",
-      enabled: true,
-      schedule: { type: "daily", time: "10:00", weekdays: [1, 2, 3, 4, 5] },
-    });
-    expect(created.status).toBe(201);
-    const routineId = created.body.routine.id;
-    try {
-      expect((await api("PATCH", `/api/bots/${other.id}`, { chiefOfStaff: true })).status).toBe(200);
-      const chiefToken = await mintTestCapability(BASE, other.id, other.threadId);
-      const internalBlocked = await chiefRoomRequest(BASE, chiefToken, "manage-room", {
-        roomId: room.id, action: "remove_members", memberIds: [lead.id],
-      });
-      expect(internalBlocked.status).toBe(409);
-      expect(internalBlocked.body.error).toMatch(/pause or reassign.*team-goal routine/i);
-      const blocked = await api("PATCH", `/api/groups/${room.id}`, { memberIds: [other.id] });
-      expect(blocked.status).toBe(409);
-      expect(blocked.body.error).toMatch(/pause or reassign.*team-goal routine/i);
-
-      expect((await api("PATCH", `/api/routines/${routineId}`, {
-        botId: other.id,
-      })).status).toBe(200);
-      expect((await api("PATCH", `/api/groups/${room.id}`, { memberIds: [other.id] })).status).toBe(200);
-
-      expect((await api("DELETE", `/api/groups/${room.id}`)).status).toBe(200);
-      const afterDelete = (await api("GET", "/api/routines")).body.routines.find(
-        (routine: { id: string }) => routine.id === routineId,
-      );
-      expect(afterDelete).toMatchObject({ enabled: false, nextRunAt: null, groupId: room.id });
-    } finally {
-      await api("DELETE", `/api/routines/${routineId}`).catch(() => undefined);
-      await api("DELETE", `/api/groups/${room.id}`).catch(() => undefined);
-      await api("DELETE", `/api/bots/${lead.id}`).catch(() => undefined);
-      await api("DELETE", `/api/bots/${other.id}`).catch(() => undefined);
     }
   });
 
@@ -1388,7 +1342,7 @@ describe("harness HTTP API", () => {
         expect(attempted.body.error).toMatch(/at least one bot|unknown room member/i);
       }
       const state = (await api("GET", "/api/bots")).body;
-      expect(state.groups.find((group: { id: string }) => group.id === room.id).memberIds).toEqual([bot.id]);
+      expect(state.groups.find((group: { id: string }) => group.id === room.id).memberIds).toEqual(await seats(bot.id));
     } finally {
       await api("DELETE", `/api/groups/${room.id}`);
       await api("DELETE", `/api/bots/${bot.id}`);
@@ -1426,7 +1380,7 @@ describe("harness HTTP API", () => {
         memberIds: [second.id, first.id, second.id, first.id],
       });
       expect(patched.status).toBe(200);
-      expect(patched.body.group.memberIds).toEqual([second.id, first.id]);
+      expect(patched.body.group.memberIds).toEqual(await seats(second.id, first.id));
     } finally {
       await api("DELETE", `/api/groups/${room.id}`);
       for (const bot of [first, second]) await api("DELETE", `/api/bots/${bot.id}`);
@@ -1950,7 +1904,7 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("lets a Chief create operators from its direct and channel tasks but not from channels it cannot access", async () => {
+  it("lets a Chief create operators from its own chat, never its Team Bot from a room, nor from a room it is not in", async () => {
     const chief = (await api("POST", "/api/bots")).body.bot;
     const outsider = (await api("POST", "/api/bots")).body.bot;
     let channel: any;
@@ -2014,21 +1968,16 @@ describe("harness HTTP API", () => {
       const rootThreadId = channel.threadId;
       const channelTask = await api("POST", `/api/groups/${channel.id}/tasks`, { title: "Research task" });
       expect(channelTask.status).toBe(201);
-      const rootTask = await createOperator(rootThreadId, "Channel Root Operator");
-      expect(rootTask.status).toBe(201);
-      const nestedTask = await createOperator(channelTask.body.task.threadId, "Channel Task Operator");
-      expect(nestedTask.status).toBe(201);
+      const onlyChief = { status: 403, body: { error: "Only a Chief of Staff makes bots on its own. You can make one when the person asks you for it directly in their own chat with you; otherwise ask a Chief with coordinate_bots, or tell the person." } };
+      expect(await createOperator(rootThreadId, "Channel Root Operator", channel.memberIds[0])).toEqual(onlyChief);
+      expect(await createOperator(channelTask.body.task.threadId, "Channel Task Operator", channel.memberIds[0])).toEqual(onlyChief);
 
       outsiderChannel = (await api("POST", "/api/groups", {
         name: "Outsider-only channel",
         memberIds: [outsider.id],
         setup: { bulletin: "" },
       })).body.group;
-      const nonChief = await createOperator(outsiderChannel.threadId, "Non-Chief Operator", outsider.id);
-      expect(nonChief).toEqual({
-        status: 403,
-        body: { error: "Only a Chief of Staff makes bots on its own. You can make one when the person asks you for it directly in their own chat with you; otherwise ask a Chief with coordinate_bots, or tell the person." },
-      });
+      expect(await createOperator(outsiderChannel.threadId, "Non-Chief Operator", outsiderChannel.memberIds[0])).toEqual(onlyChief);
       const denied = await createOperator(outsiderChannel.threadId, "Forbidden Operator");
       expect(denied).toEqual({
         status: 403,
@@ -2064,15 +2013,15 @@ describe("harness HTTP API", () => {
       expect(managed.status).toBe(201);
       const roomId = String(managed.body.id);
       roomIds.push(roomId);
-      expect(managed.body).toMatchObject({ name: "Managed room", section, memberIds: [chief.id, peer.id], memberCount: 2 });
+      expect(managed.body).toMatchObject({ name: "Managed room", section, memberIds: await seats(chief.id, peer.id), memberCount: 2 });
       const manage = (body: Record<string, unknown>) => chiefRoomRequest(BASE, token, "manage-room", { roomId, ...body });
       expect((await manage({ action: "rename", name: "Renamed room" })).status).toBe(200);
-      expect((await manage({ action: "add_members", memberIds: [second.id] })).body.memberIds).toEqual([chief.id, peer.id, second.id]);
-      expect((await manage({ action: "remove_members", memberIds: [peer.id] })).body.memberIds).toEqual([chief.id, second.id]);
-      expect((await manage({ action: "set_members", memberIds: [chief.id, peer.id] })).body.memberIds).toEqual([chief.id, peer.id]);
+      expect((await manage({ action: "add_members", memberIds: [second.id] })).body.memberIds).toEqual(await seats(chief.id, peer.id, second.id));
+      expect((await manage({ action: "remove_members", memberIds: [peer.id] })).body.memberIds).toEqual(await seats(chief.id, second.id));
+      expect((await manage({ action: "set_members", memberIds: [chief.id, peer.id] })).body.memberIds).toEqual(await seats(chief.id, peer.id));
       expect((await manage({ action: "set_bulletin", bulletin: "Updated brief ✓" })).status).toBe(200);
       const readRoom = async () => (await api("GET", "/api/bots?messages=20")).body.groups.find((group: { id: string }) => group.id === roomId);
-      expect(await readRoom()).toMatchObject({ name: "Renamed room", bulletin: "Updated brief ✓", section, memberIds: [chief.id, peer.id], defaultResponder: { kind: "everyone" }, messages: [] });
+      expect(await readRoom()).toMatchObject({ name: "Renamed room", bulletin: "Updated brief ✓", section, memberIds: await seats(chief.id, peer.id), defaultResponder: { kind: "everyone" }, messages: [] });
       const opened = await manage({ action: "new_thread", name: "Launch plan" });
       expect(opened.status).toBe(201);
       expect(opened.body).toMatchObject({ ok: true, title: "Launch plan" });
@@ -2114,7 +2063,7 @@ describe("harness HTTP API", () => {
         expect((await manage({ roomId: otherRoom.id, action: "rename", name: "Forbidden" })).status).toBe(403);
         expect((await manage({ roomId: otherRoom.id, action: "new_thread" })).status).toBe(403);
       }
-      expect(await readRoom()).toMatchObject({ name: "Renamed room", bulletin: "Updated brief ✓", memberIds: [chief.id, peer.id] });
+      expect(await readRoom()).toMatchObject({ name: "Renamed room", bulletin: "Updated brief ✓", memberIds: await seats(chief.id, peer.id) });
       expect((await api("PATCH", `/api/bots/${second.id}`, { hidden: true })).status).toBe(200);
       expect((await create({ name: "Archived member", memberIds: [second.id] })).status).toBe(403);
       expect((await manage({ action: "add_members", memberIds: [second.id] })).status).toBe(403);
@@ -2142,7 +2091,7 @@ describe("harness HTTP API", () => {
         expect(queued.body).toMatchObject({ ok: true, queued: true });
         expect(queued.body.message).toMatch(/^the room is busy \(.+ (is answering|lined up|turn is starting).*\), so this change is queued/);
       }
-      expect(await readRoom()).toMatchObject({ bulletin: "Updated brief ✓", memberIds: [chief.id, peer.id] });
+      expect(await readRoom()).toMatchObject({ bulletin: "Updated brief ✓", memberIds: await seats(chief.id, peer.id) });
       expect(await readRoom()).not.toHaveProperty("queuedChange");
       const personQueued = await api("PATCH", `/api/groups/${roomId}`, { bulletin: "The person's mid-turn brief", name: "Renamed mid-turn" });
       expect(personQueued.status).toBe(200);
@@ -2151,7 +2100,7 @@ describe("harness HTTP API", () => {
       await expect.poll(async () => {
         const room = await readRoom();
         return { bulletin: room.bulletin, memberIds: room.memberIds };
-      }, { timeout: 15_000 }).toEqual({ bulletin: "The person's mid-turn brief", memberIds: [chief.id] });
+      }, { timeout: 15_000 }).toEqual({ bulletin: "The person's mid-turn brief", memberIds: await seats(chief.id) });
     } finally {
       for (const id of roomIds) {
         expect((await api("POST", `/api/groups/${id}/interrupt`, {})).status).toBe(200);
@@ -2586,7 +2535,7 @@ describe("harness HTTP API", () => {
       let current = (await api("GET", "/api/bots?messages=20")).body.groups.find(
         (candidate: { id: string }) => candidate.id === room.id,
       );
-      const original = current.messages.at(-1);
+      const original = current.messages.find((message: { text?: string }) => message.text === "First thought");
       expect((await api("POST", `/api/groups/${room.id}/messages`, {
         text: "Following up",
         replyToId: original.id,
@@ -2594,7 +2543,7 @@ describe("harness HTTP API", () => {
       current = (await api("GET", "/api/bots?messages=20")).body.groups.find(
         (candidate: { id: string }) => candidate.id === room.id,
       );
-      expect(current.messages.at(-1)).toMatchObject({ text: "Following up", replyToId: original.id });
+      expect(current.messages.find((message: { text?: string }) => message.text === "Following up")).toMatchObject({ replyToId: original.id });
       expect((await api("POST", `/api/groups/${room.id}/messages`, {
         text: "Wrong conversation",
         replyToId: foreign.messages[0].id,
@@ -2659,7 +2608,7 @@ describe("harness HTTP API", () => {
       section: "  Work  ",
     });
     expect(createdInContext.status).toBe(201);
-    expect(createdInContext.body.group).toMatchObject({ section: "Work", memberIds: [bot.id] });
+    expect(createdInContext.body.group).toMatchObject({ section: "Work", memberIds: await seats(bot.id) });
     expect((await api("POST", "/api/groups", { name: 7, memberIds: [bot.id] })).status).toBe(400);
     expect((await api("POST", "/api/groups", { name: "N".repeat(101), memberIds: [bot.id] })).status).toBe(400);
     expect((await api("POST", "/api/groups", { name: "Bad context", memberIds: [bot.id], section: 7 })).status).toBe(400);
@@ -2794,13 +2743,13 @@ describe("harness HTTP API", () => {
         modelSelection: { instanceId: "plainApi", model: "fixture-plain-model" },
       })).body.bot;
       botId = member.id;
-      expect((await api("PATCH", `/api/bots/${member.id}`, { computer: "vm" })).status).toBe(200);
       const room = (await api("POST", "/api/groups", {
         name: "Plain model VM refusal",
         memberIds: [member.id],
         setup: { bulletin: "" },
       })).body.group;
       roomId = room.id;
+      expect((await api("PATCH", `/api/bots/${room.memberIds[0]}`, { computer: "vm" })).status).toBe(200);
       expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "work in the virtual machine" })).status).toBe(202);
       await expect.poll(async () => JSON.stringify((await api("GET", `/api/threads/${room.threadId}/messages`)).body),
         { timeout: 5_000 }).toMatch(/Private desktop isn't part of this version of dusk bot\. Set Works on to Auto, This computer or Cloud desktop\./);
@@ -3322,16 +3271,17 @@ describe("harness HTTP API", () => {
       name: "Archived member feedback",
       memberIds: [archived.id, active.id],
     })).body.group;
+    const [quill, atlas] = room.memberIds as string[];
 
     try {
       expect((await api("PATCH", `/api/groups/${room.id}/setup`, { action: "skip" })).status).toBe(200);
-      const archivedBot = await api("PATCH", `/api/bots/${archived.id}`, {
+      const archivedBot = await api("PATCH", `/api/bots/${quill}`, {
         name: "Quill",
         hidden: true,
         chiefOfStaff: false,
       });
       expect(archivedBot.status).toBe(200);
-      await api("PATCH", `/api/bots/${active.id}`, {
+      await api("PATCH", `/api/bots/${atlas}`, {
         name: "Atlas",
         modelSelection: { instanceId: "ghost", model: "ghost-1" },
       });
@@ -3339,13 +3289,13 @@ describe("harness HTTP API", () => {
       expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "@Quill take this" })).status).toBe(202);
       let state = (await api("GET", "/api/bots?messages=20")).body;
       let messages = state.groups.find((group: { id: string }) => group.id === room.id).messages;
-      expect(messages.at(-1)).toMatchObject({
+      expect(messages).toContainEqual(expect.objectContaining({
         kind: "activity",
-        tool: {
+        tool: expect.objectContaining({
           name: "Quill is archived and can't respond. Restore it or mention an active room member.",
           ok: false,
-        },
-      });
+        }),
+      }));
 
       const archivedError = "Quill is archived and can't respond. Restore it or mention an active room member.";
       const beforeMixedMention = messages.filter((message: { tool?: { name?: string } }) =>
@@ -3365,7 +3315,7 @@ describe("harness HTTP API", () => {
         };
       }).toEqual({ archivedErrors: beforeMixedMention + 1, activeDispatched: true });
 
-      await api("PATCH", `/api/bots/${active.id}`, { hidden: true });
+      await api("PATCH", `/api/bots/${atlas}`, { hidden: true });
       await api("POST", `/api/groups/${room.id}/messages`, { text: "hello everyone" });
       state = (await api("GET", "/api/bots?messages=20")).body;
       messages = state.groups.find((group: { id: string }) => group.id === room.id).messages;

@@ -63,7 +63,7 @@ it("a move carries every room that can go, one nobody wrote in yet too, and its 
   expect(report.gaps?.rooms, "every room that can go is there").toEqual([]);
   expect(report.gaps?.conversations).toEqual([]);
   expect(report.chats.filter((entry) => entry.missing || entry.unstamped || entry.path === "broken")).toEqual([]);
-  expect(report.ok).toBe(true);
+  expect(report.ok, JSON.stringify(report).slice(0, 4000)).toBe(true);
   const there = await roomIds(onCloud);
   expect(there).toEqual(expect.arrayContaining([launch.id, quiet.id, team.id]));
   expect(there, "removed on My Cloud stays removed; a room with no bot that goes is never made").not.toContain(gone.id);

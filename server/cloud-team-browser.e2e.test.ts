@@ -41,7 +41,7 @@ const stub = REAL_BROWSER ? null : (() => {
 let fx: CloudSendFixture, team: CloudTeamFixture;
 let owner = "", admin = "", ada = "", cleo = "";
 let bot: { id: string; mainThreadId: string };
-let adaThread = "", cleoThread = "", roomId = "", roomThread = "";
+let adaThread = "", cleoThread = "", roomId = "", roomThread = "", roomSeat = "";
 
 beforeAll(async () => {
   fx = await launchCloudSendFixture({ onePasswordToken: `ops_fake-team-${randomBytes(8).toString("hex")}`, team: { id: "team-acme-1", name: "Acme", engine: ENGINE, ...(stub ? { env: { DUSK_AGENT_BROWSER_PATH: stub.engine } } : {}) } });
@@ -62,7 +62,7 @@ beforeAll(async () => {
   cleoThread = await opened(cleo, "Cleo and Scout");
   const room = await team.as(owner, "POST", "/api/groups", { name: "Launch", memberIds: [bot.id], setup: { bulletin: "" } });
   expect(room.status, JSON.stringify(room.body)).toBe(201);
-  roomId = room.body.group.id; roomThread = room.body.group.threadId;
+  roomId = room.body.group.id; roomThread = room.body.group.threadId; roomSeat = room.body.group.memberIds[0];
 }, hostTimeout(120_000));
 
 afterAll(async () => {
@@ -106,7 +106,7 @@ it.skipIf(!stub || process.platform === "win32")("drives each member's private c
   await quietTurn(cleo, cleoThread, "Hello from Cleo.");
   await quietTurn(admin, roomThread, "Hello, group.", roomId);
   await quietTurn(owner, bot.mainThreadId, "Hello, team.");
-  expect(new Set(stub!.sessions().filter((name) => name.startsWith("bot-"))), "one browser per audience, the team's being the bot's own").toEqual(new Set([ADA, CLEO, ROOM, TEAM]));
+  expect(new Set(stub!.sessions().filter((name) => name.startsWith("bot-"))), "one browser per audience, the team's being the bot's own").toEqual(new Set([ADA, CLEO, ROOM, TEAM, ROOM.replace(bot.id, roomSeat)]));
   // A view opens the browser of the conversation it is opened from, for whoever may read it.
   const before = stub!.sessions().length;
   for (const [token, threadId] of [[admin, cleoThread], [cleo, cleoThread], [ada, undefined]] as const) await liveView(token, threadId);

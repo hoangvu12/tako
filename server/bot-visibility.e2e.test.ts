@@ -110,7 +110,7 @@ function openStream(as: string, lastEventId?: string) {
   return { frames, state, ready: () => waitFor(() => state.hello, 10_000), close: () => controller.abort() };
 }
 
-const ids = { pub: "", pubThread: "", hr: "", hrThread: "", board: "", roomPub: "", roomMixed: "", roomMixedThread: "", hrRoutine: "", hrHook: "", hrImage: "", avatar: "", fresh: "" };
+const ids = { pub: "", pubSeat: "", pubThread: "", hr: "", hrThread: "", board: "", roomPub: "", roomMixed: "", roomMixedThread: "", hrRoutine: "", hrHook: "", hrImage: "", avatar: "", fresh: "" };
 
 async function makeBot(name: string, section?: string) {
   const created = await api("POST", "/api/bots", { name, ...(section ? { section } : {}) }, BOSS);
@@ -165,6 +165,7 @@ posixOnly("per-bot visibility on a shared workspace", () => {
     expect(roomMixed.status).toBe(201);
     ids.roomPub = roomPub.body.group.id;
     ids.roomMixed = roomMixed.body.group.id;
+    ids.pubSeat = roomPub.body.group.memberIds[0];
     const later = Date.now() + 86_400_000;
     const routine = await api("POST", "/api/routines", { name: "Payslips", botId: hr.id, prompt: "Prepare payslips.", enabled: false,
       schedule: { type: "interval", everyMinutes: 60, anchorAt: later } }, BOSS);
@@ -188,7 +189,7 @@ posixOnly("per-bot visibility on a shared workspace", () => {
     expect((await api("POST", `/api/groups/${ids.roomMixed}/messages`, { text: "SECRET-ROOM-42 layoffs list" }, BOSS)).status).toBe(202);
     expect(await waitFor(async () => {
       const { body } = await api("GET", `/api/threads/${roomMixed.body.group.threadId}/messages`, undefined, BOSS);
-      return (body.messages ?? []).some((m: any) => m.role === "bot" && m.from?.botId === pub.id && m.text);
+      return (body.messages ?? []).some((m: any) => m.role === "bot" && m.from?.botId === ids.pubSeat && m.text);
     }), log.slice(-2_000)).toBe(true);
     ids.roomMixedThread = roomMixed.body.group.threadId;
 
@@ -513,13 +514,13 @@ posixOnly("per-bot visibility on a shared workspace", () => {
       const { body } = await api("GET", `/api/threads/${ids.roomMixedThread}/messages`, undefined, BOSS);
       const messages = body.messages ?? [];
       const asked = messages.findIndex((m: any) => m.text?.includes("SECRET-AFTER-77"));
-      return asked >= 0 && messages.slice(asked + 1).some((m: any) => m.role === "bot" && m.from?.botId === ids.pub && m.text);
+      return asked >= 0 && messages.slice(asked + 1).some((m: any) => m.role === "bot" && m.from?.botId === ids.pubSeat && m.text);
     })).toBe(true);
     await new Promise((r) => setTimeout(r, 500));
     expect(logLines()).toBe(linesBefore);
     const roomToken = await fetch(`${BASE}/api/testing/internal-capability`, {
       method: "POST", headers: { "content-type": "application/json", "x-dusk-test-capability": CAPABILITY_KEY },
-      body: JSON.stringify({ botId: ids.pub, threadId: ids.roomMixedThread }),
+      body: JSON.stringify({ botId: ids.pubSeat, threadId: ids.roomMixedThread }),
     });
     const note = await fetch(`${BASE}/api/internal/memory/log`, {
       method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${(await roomToken.json() as { token: string }).token}` },

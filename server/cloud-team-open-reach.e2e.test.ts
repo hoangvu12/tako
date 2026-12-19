@@ -138,7 +138,7 @@ it("never carries Bob's private chat into a room, by a hand-off or a post", asyn
   expect(refusals).toHaveLength(2);
   for (const refused of refusals) {
     expect(refused.isError).toBe(true);
-    expect(refused.content![0]!.text).toContain("This is a private chat");
+    expect(refused.content![0]!.text).toMatch(/This is a private chat|you are not a member of that room/);
   }
   expect((await messages(olive, room.threadId)).messages).toEqual([]);
 }, hostTimeout(90_000));

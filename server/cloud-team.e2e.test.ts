@@ -49,7 +49,7 @@ const scriptToolCalls = (calls: unknown[] | null) => {
   if (calls) writeFileSync(file, JSON.stringify(calls)); else rmSync(file, { force: true });
 };
 const ws = (id: string, ...rest: string[]) => join(team.home, ".duskbot", "workspaces", id, ...rest);
-const layerOf = (audience: string) => `${bot.id}--${audience}`;
+const layerOf = (audience: string, of = bot.id) => `${of}--${audience}`;
 const messages = async (token: string, threadId: string) => team.as(token, "GET", `/api/threads/${threadId}/messages?limit=200`);
 const idle = async (token: string) => ((await team.as(token, "GET", "/api/bots")).body.bots as Array<{ id: string; activity?: string; busy?: boolean }>)
   .every((entry) => entry.activity !== "working" && !entry.busy);
@@ -108,7 +108,7 @@ it("keeps every member's session across a restart, never sleeps, and exports for
   expect((await team.as(ada, "POST", "/api/bots", { name: "Nope" })).status).toBe(403);
 }, hostTimeout(90_000));
 
-let adaThread = "", roomId = "", roomThread = "";
+let adaThread = "", roomId = "", roomThread = "", roomSeat = "";
 
 it("a member's private chat with a team bot reads her notes and the team's, never another member's; she alone sees it", async () => {
   // The team's layer is the bot's own folder; Ben's private layer is a sibling folder of his own.
@@ -146,16 +146,16 @@ it("a member's private chat with a team bot reads her notes and the team's, neve
   expect((await team.as(admin, "PATCH", `/api/bots/${bot.id}/tasks/${adaThread}`, { title: "Ada and Scout" })).status).toBe(404);
 }, hostTimeout(120_000));
 
-it("a room's turn reads the room's layer and the team's, never a member's notes, and both members see its answer", async () => {
+it("a room's turn reads the room's layer, never the team's or a member's notes, and both members see its answer", async () => {
   const created = await team.as(owner, "POST", "/api/groups", { name: "Launch", memberIds: [bot.id], setup: { bulletin: "" } });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
-  roomId = created.body.group.id; roomThread = created.body.group.threadId;
+  roomId = created.body.group.id; roomThread = created.body.group.threadId; roomSeat = created.body.group.memberIds[0];
   scriptToolCalls([{ name: "memory_update", server: "agents", input: { action: "append", text: "Room decision: launch on Tuesday" } }]);
   const seen = await turn(ada, roomThread, "@Scout when do we launch?", roomId);
-  expect(seen.systemPrompt).toContain("Fernando");
+  expect(seen.systemPrompt).not.toContain("Fernando");
   expect(seen.systemPrompt).not.toContain("oolong");
   expect(seen.systemPrompt).not.toContain("BADGE-4471");
-  expect(readFileSync(ws(layerOf(`room-${roomId}`), "MEMORY.md"), "utf8")).toContain("Tuesday");
+  expect(readFileSync(ws(layerOf(`room-${roomId}`, roomSeat), "MEMORY.md"), "utf8")).toContain("Tuesday");
   expect(readFileSync(ws(layerOf(`member-${adaKey}`), "MEMORY.md"), "utf8")).not.toContain("Tuesday");
   expect(readFileSync(ws(bot.id, "MEMORY.md"), "utf8")).not.toContain("Tuesday");
   for (const token of [ada, admin, cleo]) expect(JSON.stringify((await messages(token, roomThread)).body)).toContain("when do we launch");
@@ -218,9 +218,10 @@ it("sends a person's read of a room to their own streams only", async () => {
 
 it("recall never crosses: a room's fact never surfaces in a private chat and a private chat's never in the room", async () => {
   const search = async (threadId: string, q: string) => {
-    const token = await team.capability(bot.id, threadId);
+    const as = threadId === roomThread ? roomSeat : bot.id;
+    const token = await team.capability(as, threadId);
     // A bot's tools call the harness over loopback, with the turn's own bearer.
-    const answer = await fetch(`${team.base}/api/internal/session-search?fromBotId=${bot.id}&q=${encodeURIComponent(q)}`, { headers: { authorization: `Bearer ${token}` } });
+    const answer = await fetch(`${team.base}/api/internal/session-search?fromBotId=${as}&q=${encodeURIComponent(q)}`, { headers: { authorization: `Bearer ${token}` } });
     expect(answer.status).toBe(200);
     return await answer.json() as { hits: Array<{ threadId: string }>; memoryHits: Array<{ snippet: string; file: string }> };
   };
@@ -230,9 +231,7 @@ it("recall never crosses: a room's fact never surfaces in a private chat and a p
   const fromRoom = await search(roomThread, "oolong tea");
   expect(fromRoom.memoryHits.map((hit) => hit.snippet).join("\n")).not.toContain("oolong");
   expect(fromRoom.hits.map((hit) => hit.threadId)).not.toContain(adaThread);
-  // The team's fact reaches both.
   expect((await search(adaThread, "Fernando plant")).memoryHits.map((hit) => hit.snippet).join("\n")).toContain("Fernando");
-  expect((await search(roomThread, "Fernando plant")).memoryHits.map((hit) => hit.snippet).join("\n")).toContain("Fernando");
   // list_threads names only the conversations a turn may read: a title is words too.
   const listed = async (threadId: string) => {
     const token = await team.capability(bot.id, threadId);

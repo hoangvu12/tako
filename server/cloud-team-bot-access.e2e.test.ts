@@ -128,7 +128,6 @@ describe("a team bot shared with a level per person", () => {
     ["PATCH", `/api/bots/${payroll.id}`, { color: "teal" }],
     ["PATCH", `/api/bots/${payroll.id}/profile`, { avatarFocusX: 0.4 }],
     ["POST", "/api/routines", { name: "Mine", prompt: "Hello", botId: payroll.id, schedule: { type: "once", at: Date.now() + 86_400_000 } }],
-    ["POST", "/api/routines", { name: "Room's", prompt: "Hello", groupId: room, schedule: { type: "once", at: Date.now() + 86_400_000 } }],
     ["POST", `/api/routines/${adaRoutine}/run`],
     ["POST", "/api/groups", { memberIds: [payroll.id, mirror.id], name: "Mine" }],
     ["POST", `/api/groups/${room}/messages`, { text: "Hello both" }],

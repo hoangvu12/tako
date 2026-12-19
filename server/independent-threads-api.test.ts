@@ -331,10 +331,10 @@ describe("independent bot tasks through the isolated control surface", () => {
     expect(sent.status).toBe(200);
     const requestId = sent.body.receipts[0].requestId;
     const handoff = () => readHandoffs(session.info.dataDir).find((node) => node.id === requestId);
-    expect(handoff()).toMatchObject({ groupId: room.id });
+    expect(handoff()).toMatchObject({ botId: peerSeat, threadId: expect.any(String) });
     writeFileSync(modelFile(models[0], "gate"), "finish");
     const unanswered = await permission(models[1], "unanswered-room", { command: "npm run release-check" });
-    await expect.poll(async () => (await api("GET", `/api/threads/${room.threadId}/messages?limit=100`)).body.messages
+    await expect.poll(async () => (await api("GET", `/api/threads/${handoff()!.threadId}/messages?limit=100`)).body.messages
       .some((message: any) => message.card?.requestId === "unanswered-room"), { timeout: 15_000 }).toBe(true);
     const expiry = join(session.info.dataDir, "expire-approvals");
     writeFileSync(expiry, "expire");

@@ -112,11 +112,19 @@ describe("a long conversation, carried in pages by the move", () => {
 
   it("a room goes with its chats: My Cloud makes it under the same ids, and a thread of three pages and more arrives whole", async () => {
     // Ro has nothing but its greeting: a bot in a room still goes, since the room's chats need it.
-    const ro = await newBot("Ro");
-    const room = (await heavy.local("POST", "/api/groups", { name: "Launch", memberIds: [ro.id], setup: { bulletin: "Ship on Friday." } })).body.group as { id: string; threadId: string };
-    for (let i = 0; i < 2 * 300 + 10; i++) {
-      expect((await heavy.local("POST", `/api/groups/${room.id}/messages`, { text: `Note ${i} for the launch.`, threadId: room.threadId })).status).toBeLessThan(300);
-    }
+    const source = await newBot("Ro");
+    const backup = (await heavy.local("POST", "/api/teams/export", { format: "backup", name: "Fixture" })).body;
+    const member = backup.bots.find((candidate: { key: string }) => candidate.key === source.id);
+    const notes = Array.from({ length: 2 * 300 + 10 }, (_, i) => ({ id: `n${i}`, role: "user", text: `Note ${i} for the launch.`, at: 1_700_000_000_000 + i, parentId: i ? `n${i - 1}` : null }));
+    const imported = await heavy.local("POST", "/api/teams/import", {
+      ...backup, bots: [member], routines: [],
+      groups: [{ key: "launch", name: "Launch", dm: false, bulletin: "Ship on Friday.", memberIds: [member.key], defaultResponder: { kind: "everyone" }, activeTask: "main",
+        tasks: [{ key: "main", title: "Launch", createdAt: 1_700_000_000_000, activeLeafId: notes.at(-1)!.id, messages: notes }] }],
+    });
+    expect(imported.status, JSON.stringify(imported.body)).toBe(201);
+    expect((await heavy.local("DELETE", `/api/bots/${source.id}`)).status).toBeLessThan(300);
+    const ro = imported.body.bots[0] as { id: string };
+    const room = imported.body.groups[0] as { id: string; threadId: string };
     expect((await history(heavy.local, room.threadId)).stored).toBeGreaterThan(2 * 300);
     expect((await sendAll()).result.failed).toEqual([]);
     expect((await heavy.onCloud("GET", "/api/bots?messages=0")).body.groups.find((entry: { id: string }) => entry.id === room.id))
