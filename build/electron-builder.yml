@@ -1,13 +1,13 @@
 appId: bot.dusk.app
-productName: Dusk Bot
+productName: Takodachi
 copyright: Copyright © 2026 dusk bot
-artifactName: DuskBot-${version}-${arch}.${ext}
+artifactName: Takodachi-${version}-${arch}.${ext}
 
 protocols:
-  - name: Dusk Bot package install
+  - name: Takodachi package install
     schemes: [duskbot]
   # links made before the rename (chat history, notifications) still open the app; electron/legacy-names.mjs reads them
-  - name: Dusk Bot links from before the rename
+  - name: Takodachi links from before the rename
     schemes: [openmausbot]
 
 publish: null
@@ -138,7 +138,7 @@ mac:
     NSSpeechRecognitionUsageDescription: Your voice is transcribed on this Mac to type messages for you.
     NSAccessibilityUsageDescription: Accessibility is used when you let a bot control this Mac.
     NSScreenCaptureUsageDescription: Screen Recording lets bots see this Mac before acting.
-    NSAppleEventsUsageDescription: Automation lets dusk bot open Terminal and lets bots control the apps you allow.
+    NSAppleEventsUsageDescription: Automation lets Takodachi open Terminal and lets bots control the apps you allow.
     NSDownloadsFolderUsageDescription: Downloads is checked for the notes file another AI saved for you (dusk-bot-notes.json), so it comes in by itself.
   # Notarization runs manually after the build (notarytool + staple),
   # mirroring the BlueyLite ship_release.sh flow.
@@ -152,7 +152,7 @@ dmg:
   # ${arch} is load-bearing: without it the x64 dmg silently overwrites
   # the arm64 one when both arches build (this section overrides both the
   # top-level and mac-level artifactName, so it must carry the arch itself)
-  artifactName: DuskBot-${version}-${arch}.dmg
+  artifactName: Takodachi-${version}-${arch}.dmg
   # x/y are icon centres in points, drawn around by build/dmg/render.mjs.
   # electron-builder 26.15.3 sets the window frame (title bar included) to
   # build/background.png's size and ignores dmg.window whenever a background is
@@ -168,8 +168,8 @@ dmg:
       path: /Applications
 
 win:
-  # the portable zip needs its own name: DuskBot-<version>-x64.zip is the intel mac's updater zip on the same release
-  artifactName: DuskBot-${version}-win-${arch}.${ext}
+  # the portable zip needs its own name: Takodachi-<version>-x64.zip is the intel mac's updater zip on the same release
+  artifactName: Takodachi-${version}-win-${arch}.${ext}
   target:
     - target: nsis
       arch: x64
@@ -193,17 +193,17 @@ win:
 nsis:
   # the app archive inside the installer is packed non-solid with a 1 MB dictionary (app-builder-lib 26
   # configureDifferentialAwareArchiveOptions), so files that did not change keep their bytes and an update fetches only
-  # what changed (electron/app-update-delta.mjs). it also writes DuskBot-<version>-setup.exe.blockmap, which nothing ships.
+  # what changed (electron/app-update-delta.mjs). it also writes Takodachi-<version>-setup.exe.blockmap, which nothing ships.
   differentialPackage: true
   # build/installerSidebar.bmp, uninstallerSidebar.bmp and installerHeader.bmp (node build/art/render.mjs) are picked up
   # by name, but electron-builder 26 shows them only on the assisted installer's pages; oneClick never draws them
   oneClick: true
   perMachine: false
-  shortcutName: Dusk Bot
+  shortcutName: Takodachi
   # Versioned, like the .dmg. The README's /latest/download/ button needs a
   # STABLE filename, so ship a second copy named DuskBot-setup.exe on the
   # release — the same trick as Dusk Bot.dmg beside DuskBot-${version}.dmg.
-  artifactName: DuskBot-${version}-setup.${ext}
+  artifactName: Takodachi-${version}-setup.${ext}
 
 linux:
   target:
