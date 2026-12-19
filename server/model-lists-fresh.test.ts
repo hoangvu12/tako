@@ -4,12 +4,21 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ModelCatalog, ProviderDriver, ProviderInstance } from "./contracts.ts";
-import { ProviderRegistry } from "./harness/registry.ts";
-import { DUSK_MODELS_REFRESH_MS, DuskModelCatalog } from "./model-catalog/dusk-models.ts";
-import { writeStartupModelCache } from "./startup-model-catalog.ts";
+import { MODEL_LISTS_FRESHEN_MS, ProviderRegistry } from "./harness/registry.ts";
+import { CATALOG_PICKER_MAX_AGE_MS, MODELS_DEV_URL, ModelCatalogStore } from "./model-catalog/catalog.ts";
+import { MODEL_CATALOG_SCHEMA, packCatalog, trimModelsDevCatalog } from "./model-catalog/trim.ts";
+import { refreshStaleModelLists, STARTUP_MODEL_CACHE_FRESH_MS, writeStartupModelCache } from "./startup-model-catalog.ts";
 
-const doc = (updatedAt: string) => ({ schema: 1, updatedAt, engines: { codex: { models: [{ id: "gpt-6.2-sol", label: "GPT-6.2 Sol" }] } } });
 const list = (...ids: string[]): ModelCatalog => ({ default: ids[0]!, options: ids.map((id) => ({ id, label: id })) });
+const modelsDev = (names: Record<string, string>) => ({
+  openai: { id: "openai", name: "OpenAI", env: [], models: Object.fromEntries(Object.entries(names).map(([id, name]) => [id, {
+    id, name, tool_call: true, modalities: { input: ["text"] }, release_date: "2026-11-01", limit: { context: 1_050_000 },
+  }])) },
+});
+const snapshotOf = (raw: unknown, updatedAt: number) => JSON.stringify({
+  schema: MODEL_CATALOG_SCHEMA, updatedAt: new Date(updatedAt).toISOString(), source: { name: "models.dev", url: MODELS_DEV_URL },
+  providers: packCatalog(trimModelsDevCatalog(raw)),
+});
 
 let dir = "";
 let seq = 0;
@@ -36,7 +45,7 @@ function engine(cli?: string) {
         displayName: input.displayName,
         enabled: input.enabled,
         get models() { return state.shown; },
-        modelCatalogKey: "codex",
+        modelCatalogKey: "openai",
         refreshModels: async () => {
           state.reads++;
           await Promise.resolve();
@@ -53,40 +62,40 @@ function engine(cli?: string) {
   return { state, driver, kind };
 }
 
-async function registryWith(options: { fetch?: typeof fetch; timer?: boolean; cli?: string; battery?: () => boolean } = {}) {
+async function registryWith(options: { fetch?: typeof fetch; timer?: boolean; cli?: string; battery?: () => boolean; now?: () => number } = {}) {
   const e = engine(options.cli);
-  const catalog = new DuskModelCatalog({
-    dataDir: dir, env: {}, log: () => {}, bundled: doc("2026-11-26T00:00:00Z"), random: () => 0.5,
-    fetch: options.fetch ?? ((async () => new Response(JSON.stringify(doc("2026-11-26T00:00:00Z")))) as typeof fetch),
+  const now = options.now ?? Date.now;
+  const catalog = new ModelCatalogStore({
+    dataDir: dir, env: {}, log: () => {}, openCodeCachePath: null, now,
+    readSnapshot: () => snapshotOf(modelsDev({ "gpt-6.2-sol": "GPT-6.2 Sol" }), now() - 10 * MODEL_LISTS_FRESHEN_MS),
+    fetch: options.fetch ?? ((async () => new Response(JSON.stringify(modelsDev({ "gpt-6.2-sol": "GPT-6.2 Sol" })))) as typeof fetch),
   });
   let changes = 0;
   const registry = new ProviderRegistry([e.driver], {
-    modelCatalog: catalog, npmAvailable: () => false, onModelsChanged: () => { changes++; }, onBattery: options.battery ?? (() => false),
-    ...(options.timer ? { modelCatalogDir: dir } : {}),
+    modelCatalog: catalog, freshenInBackground: options.timer, npmAvailable: () => false, onModelsChanged: () => { changes++; }, onBattery: options.battery ?? (() => false),
   });
   await registry.load({ [`${e.kind}-a`]: { driver: e.kind } });
   const ids = () => registry.get(`${e.kind}-a`)!.models.options.map((option) => option.id);
   const label = (id: string) => registry.get(`${e.kind}-a`)!.models.options.find((option) => option.id === id)?.label;
-  return { e, registry, catalog, ids, label, changes: () => changes };
+  return { e, registry, ids, label, changes: () => changes };
 }
 
 describe("model lists stay fresh", () => {
   it("shows a model new upstream after one refresh interval, named from its id, and announces the change once", async () => {
     vi.useFakeTimers();
-    const { e, registry, catalog, ids, label, changes } = await registryWith({ timer: true });
+    const { e, registry, ids, label, changes } = await registryWith({ timer: true });
     await vi.advanceTimersByTimeAsync(0);
     const readsAtStart = e.state.reads;
     e.state.upstream = list("gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra");
-    await vi.advanceTimersByTimeAsync(DUSK_MODELS_REFRESH_MS - 1);
+    await vi.advanceTimersByTimeAsync(MODEL_LISTS_FRESHEN_MS - 1);
     expect(ids()).not.toContain("gpt-6.3-astra");
     await vi.advanceTimersByTimeAsync(1);
     expect(e.state.reads).toBe(readsAtStart + 1);
     expect(ids()).toEqual(["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra"]);
     expect(label("gpt-6.3-astra")).toBe("GPT-6.3 Astra");
     expect(changes()).toBe(1);
-    await vi.advanceTimersByTimeAsync(DUSK_MODELS_REFRESH_MS * 1.2);
+    await vi.advanceTimersByTimeAsync(MODEL_LISTS_FRESHEN_MS * 2);
     expect(changes()).toBe(1);
-    catalog.stop();
     await registry.disposeAll();
   });
 
@@ -116,11 +125,11 @@ describe("model lists stay fresh", () => {
   it("reads a list that starts the engine's CLI every 30 minutes in the background, sooner when asked, and not on battery", async () => {
     vi.useFakeTimers();
     let battery = false;
-    const { e, catalog, registry, ids } = await registryWith({ timer: true, cli: "fakecli", battery: () => battery });
+    const { e, registry, ids } = await registryWith({ timer: true, cli: "fakecli", battery: () => battery });
     await registry.freshenModelLists({ cliMaxAgeMs: 0 });
     const reads = e.state.reads;
     e.state.upstream = list("gpt-6.3-astra");
-    await vi.advanceTimersByTimeAsync(DUSK_MODELS_REFRESH_MS * 1.1);
+    await vi.advanceTimersByTimeAsync(MODEL_LISTS_FRESHEN_MS * 1.1);
     expect(e.state.reads).toBe(reads);
     // the picker opening: a CLI list over 2 minutes old is read again
     await registry.freshenModelLists({ httpMaxAgeMs: 60_000, cliMaxAgeMs: 2 * 60_000, minGapMs: 30_000 });
@@ -132,29 +141,44 @@ describe("model lists stay fresh", () => {
     await vi.advanceTimersByTimeAsync(40 * 60_000);
     expect(e.state.reads).toBe(reads + 1);
     battery = false;
-    await vi.advanceTimersByTimeAsync(DUSK_MODELS_REFRESH_MS * 1.2);
+    await vi.advanceTimersByTimeAsync(MODEL_LISTS_FRESHEN_MS * 1.2);
     expect(e.state.reads).toBe(reads + 2);
-    catalog.stop();
     await registry.disposeAll();
   });
 
-  it("asks dusk.bot with the last tag, and a 304 keeps the list and counts as fresh", async () => {
-    const seen: Array<string | null> = [];
+  it("asks models.dev again after an hour, or after five minutes when the picker opens, and renames the models it names", async () => {
     let now = Date.parse("2026-12-12T00:00:00Z");
-    const catalog = new DuskModelCatalog({
-      dataDir: dir, env: {}, log: () => {}, bundled: doc("2026-11-01T00:00:00Z"), now: () => now,
-      fetch: (async (_url: string, init?: RequestInit) => {
-        const tag = new Headers(init?.headers).get("if-none-match");
-        seen.push(tag);
-        return tag === 'W/"abc12345"' ? new Response(null, { status: 304 }) : new Response(JSON.stringify(doc("2026-12-12T00:00:00Z")), { headers: { etag: 'W/"abc12345"' } });
-      }) as typeof fetch,
-    });
-    expect(await catalog.refresh()).toBe("updated");
-    now += DUSK_MODELS_REFRESH_MS;
-    expect(await catalog.refresh()).toBe("unchanged");
-    expect(catalog.get().updatedAt).toBe("2026-12-12T00:00:00.000Z");
-    expect(seen).toEqual([null, 'W/"abc12345"']);
-    now += 1000;
-    expect(await catalog.refresh()).toBe("fresh");
+    let upstream = modelsDev({ "gpt-6.2-sol": "GPT-6.2 Sol" });
+    const asked: number[] = [];
+    const fetchMock = (async () => { asked.push(now); return new Response(JSON.stringify(upstream)); }) as typeof fetch;
+    const { registry, label, changes } = await registryWith({ fetch: fetchMock, now: () => now });
+    await registry.freshenModelLists();
+    expect(asked).toHaveLength(1);
+    upstream = modelsDev({ "gpt-6.2-sol": "GPT-6.2 Sol (Renamed)" });
+    now += CATALOG_PICKER_MAX_AGE_MS + 1;
+    await registry.freshenModelLists();
+    expect(asked).toHaveLength(1);
+    expect(label("gpt-6.2-sol")).toBe("GPT-6.2 Sol");
+    await registry.freshenModelLists({ catalogMaxAgeMs: CATALOG_PICKER_MAX_AGE_MS });
+    expect(asked).toHaveLength(2);
+    expect(label("gpt-6.2-sol")).toBe("GPT-6.2 Sol (Renamed)");
+    expect(changes()).toBe(1);
+    upstream = modelsDev({ "gpt-6.2-sol": "GPT-6.2 Sol" });
+    now += 60 * 60_000 + 1;
+    await registry.freshenModelLists();
+    expect(asked).toHaveLength(3);
+    expect(label("gpt-6.2-sol")).toBe("GPT-6.2 Sol");
+    await registry.disposeAll();
+  });
+
+  it("reads again only the lists last read over the freshness window ago", async () => {
+    const now = Date.now();
+    const shown: ModelCatalog = { default: "a", options: [{ id: "a", label: "A" }] };
+    writeStartupModelCache("stale-list", shown, { checkedAt: now - STARTUP_MODEL_CACHE_FRESH_MS - 1 });
+    writeStartupModelCache("fresh-list", shown, { checkedAt: now - 1000 });
+    const refreshed: string[] = [];
+    const instance = (instanceId: string) => ({ instanceId, refreshModels: async () => { refreshed.push(instanceId); if (instanceId === "never-read") throw new Error("cli failed"); } });
+    await refreshStaleModelLists([instance("stale-list"), instance("fresh-list"), instance("never-read"), { instanceId: "no-refresh" }, instance("after-a-failure")], now);
+    expect(refreshed).toEqual(["stale-list", "never-read", "after-a-failure"]);
   });
 });

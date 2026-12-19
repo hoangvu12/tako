@@ -95,6 +95,6 @@ export const GrokDriver: ProviderDriver<GrokConfig> = {
         incoming: ({ text, usage }) => ({ text, usage }),
       },
     });
-    return Object.assign(runtime, { modelCatalogKey: DRIVER_KIND });
+    return Object.assign(runtime, { modelCatalogKey: "xai" });
   },
 };

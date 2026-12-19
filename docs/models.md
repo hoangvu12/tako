@@ -152,7 +152,7 @@ names and order on top, so a new model shows up without an app release.
 - **Read again every few minutes.** Each list is saved per engine. A list
   older than 10 minutes is read again at start. While the server runs, a list
   that is one HTTP request (a provider's `GET /models`, xAI's) is read again
-  about every 5 minutes (with a little random spread), so a model new upstream
+  about every 5 minutes, so a model new upstream
   shows within about 10 minutes. A list that starts the engine's CLI (Codex's
   `model/list`, Antigravity, OpenCode) is read again every 30 minutes in the
   background, never while a Mac or Linux machine runs on battery, and right
@@ -215,42 +215,23 @@ names and order on top, so a new model shows up without an app release.
     back from is set aside for a day and tried again, and refused on its
     third strike. A timeout or a signed-out account is only tried again later.
   - Nothing is installed with under 2 GB free on the data disk.
-- **Turning Codex updates off, everywhere, from dusk.bot.** Add a `codex`
-  block to `server/model-catalog/dusk-models.json`, raise its `updatedAt`
-  (an older one loses to the copy built into the app), copy the file to
-  `apps/site/public/landing/releases/models.json`, and run
-  `apps/site/deploy.sh landing`. Every server reads it within about 5
-  minutes and acts on it at its next check (about 5 more):
-
-  ```json
-  "codex": { "auto": false, "max": "0.177.3", "min": "0.170.0", "blocked": ["0.177.2"] }
-  ```
-
-  The repo copy already carries `"codex": { "auto": true, "blocked": [] }`, so
-  turning updates off is one edit and one deploy. Until that copy is deployed,
-  dusk.bot's list has no `codex` block and updates are on (the switch fails
-  open by design). `"auto": false` stops every install and switch. `max` installs nothing
-  newer. `min` lifts a copy below it without waiting out the soak. A version
-  in `blocked` is never installed, and a server running it switches back to
-  the copy before it (or the person's own), even with `auto` false. Without
-  the block, updates are on. `DUSK_CODEX_AUTO_UPDATE=0` turns them off on one
-  server.
-- **Our catalog on top.** `server/model-catalog/dusk-models.json` names each
-  engine's models, and a model marked `"add": true` is offered even when the
-  engine's own list leaves it out (an engine CLI older than the model). A model
-  the engine lists that we have not named gets a clean name from its id
-  (`gpt-6.2-astra` → "GPT-6.2 Astra"). A ChatGPT plan sign-in and company
-  models keep exactly their own list.
-- **Updated from dusk.bot without a release.** The server fetches
-  `https://dusk.bot/releases/models.json` at start and about every 5 minutes,
-  sending back the last answer's tag so an unchanged list is a 304, keeps it
-  in `<data dir>/providers/model-providers/dusk-models.json`, and uses the
-  newer (by `updatedAt`) of that and the copy built into the app. To add a
-  model the same day: edit `server/model-catalog/dusk-models.json`, copy it to
-  `apps/site/public/landing/releases/models.json` (a test keeps them equal),
-  raise `updatedAt`, and deploy the site (`apps/site/deploy.sh landing`).
-  `DUSK_MODEL_CATALOG_URL` points at another https address;
-  `DUSK_DISABLE_MODEL_CATALOG_FETCH=1` turns the download off.
+- **Turning Codex updates off.** `DUSK_CODEX_AUTO_UPDATE=0` turns them off on
+  one server.
+- **Names from models.dev.** Claude, Codex, Grok, Gemini and Antigravity name
+  their models from the models.dev catalog (the provider named by the engine's
+  `modelCatalogKey`), and take its context window where the engine gives none.
+  A model models.dev does not know gets a clean name from its id
+  (`gpt-6.2-astra` → "GPT-6.2 Astra"). Claude also offers Anthropic's models
+  released after the newest one its built-in list holds, so a new model shows
+  up before the app's next release. A ChatGPT plan sign-in and company models
+  keep exactly their own list.
+- **Kept fresh.** The server reads `https://models.dev/api.json` at start and
+  again once its copy is over an hour old (checked every 5 minutes), sending
+  back the last answer's tag so an unchanged list is a 304. Opening a model
+  picker reads it again when the copy is over 5 minutes old. The copy lives in
+  `<data dir>/providers/model-providers/models-dev.json`; when models.dev cannot
+  be reached the last good copy (or the snapshot built into the app) stays in
+  use. `DUSK_DISABLE_MODEL_CATALOG_FETCH=1` turns the download off.
 
 ## Where a connection lives
 

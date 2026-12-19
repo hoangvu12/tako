@@ -15,6 +15,7 @@ import { removeAntigravityProfile } from "../drivers/antigravity-acp.ts";
 import { BUILT_IN_DRIVERS } from "../drivers/builtIn.ts";
 import { findCliCandidates, resetPathCache } from "../env-path.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
+import { CATALOG_PICKER_MAX_AGE_MS } from "../model-catalog/catalog.ts";
 import { checkEngine, type EngineCheck } from "../engine-check.ts";
 import type { ProviderAuthSessions } from "../provider-auth-sessions.ts";
 import { providerIconPatchSchema, withInstanceIcon } from "../provider-icon.ts";
@@ -25,6 +26,8 @@ import type { BusyFlag, ConfigStatus } from "./config.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 import { installFailureLog, installFailureReason, type InstallFailReason } from "../install-failure.ts";
 import { installProgress } from "../install-progress.ts";
+
+const PICKER_FRESHEN = { catalogMaxAgeMs: CATALOG_PICKER_MAX_AGE_MS, httpMaxAgeMs: 60_000, cliMaxAgeMs: 2 * 60_000, minGapMs: 30_000 };
 
 export interface InstanceRouteDeps {
   store: Pick<Store, "bots" | "tasks">;
@@ -117,13 +120,11 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       if (url.searchParams.get("fresh") === "1") registry.forgetSnapshots();
       return json(res, 200, { instances: await describeInstances() });
     }
-    // The app opened a model picker, came back to the front or back online: HTTP lists over a minute old and CLI lists over
-    // two are read again in the background, and a change arrives as a config event. At most one run per 30 seconds.
     if (method === "POST" && path === "/api/instances/refresh-models") {
       if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
         return json(res, 415, { error: "content-type must be application/json" });
       }
-      void registry.freshenModelLists?.({ httpMaxAgeMs: 60_000, cliMaxAgeMs: 2 * 60_000, minGapMs: 30_000 }).catch(() => {});
+      void registry.freshenModelLists?.(PICKER_FRESHEN).catch(() => {});
       return json(res, 202, { ok: true });
     }
     const companyMutation = /^\/api\/instances\/(company\.[\w.-]+)(?:\/|$)/.exec(path);
