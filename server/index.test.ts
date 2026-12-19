@@ -1,4 +1,5 @@
 import { SERVER_DIR, ROOT, FAKE_CLAUDE_CLI, TEST_CAPABILITY_KEY, mintTestCapability, chiefRoomRequest, readJsonFileWhenReady } from "./testing/http-fixture.ts";
+import { asTeamBot } from "./testing/team-bot.ts";
 import { openMcpOAuthFile } from "./mcp-oauth-store.ts";
 import { DOCKER_NAMES } from "../electron/legacy-names.mjs";
 // The config pins one deliberately unknown driver, so the suite is deterministic with or without agent CLIs installed.
@@ -357,8 +358,8 @@ beforeAll(async () => {
         id: "test-stranded-room",
         threadId: "test-stranded-room-thread",
         name: "Stranded room",
-        memberIds: ["test-bot-a"],
-        defaultResponder: { kind: "member", botId: "test-bot-a" },
+        memberIds: ["test-room-bot"],
+        defaultResponder: { kind: "member", botId: "test-room-bot" },
         bulletin: "",
         unread: false,
         createdAt: 3,
@@ -367,8 +368,8 @@ beforeAll(async () => {
         id: "test-cancel-room",
         threadId: "test-cancel-room-thread",
         name: "Cancel room",
-        memberIds: ["test-bot-a"],
-        defaultResponder: { kind: "member", botId: "test-bot-a" },
+        memberIds: ["test-room-bot"],
+        defaultResponder: { kind: "member", botId: "test-room-bot" },
         tasks: [{ threadId: "test-cancel-room-thread", title: "Cancel room", createdAt: 4, updatedAt: 4 }],
         bulletin: "",
         unread: false,
@@ -454,6 +455,31 @@ beforeAll(async () => {
         tasks: [{
           threadId: "test-bot-a-thread",
           title: "Test bot A",
+          createdAt: 1,
+          updatedAt: 1,
+          resumeCursors: {},
+          modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
+          unread: false,
+        }],
+      },
+      {
+        id: "test-room-bot",
+        threadId: "test-room-bot-thread",
+        name: "Room bot",
+        teamBot: true,
+        title: "",
+        description: "",
+        soul: "",
+        soulHash: createHash("sha256").update("").digest("hex"),
+        notifications: true,
+        color: "purple",
+        unread: false,
+        modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
+        resumeCursors: {},
+        createdAt: 1,
+        tasks: [{
+          threadId: "test-room-bot-thread",
+          title: "Room bot",
           createdAt: 1,
           updatedAt: 1,
           resumeCursors: {},
@@ -673,7 +699,7 @@ beforeAll(async () => {
             tool: "Bash",
             allowKey: "Bash:rm",
           },
-          from: { botId: "test-bot-a", name: "Test bot A", color: "purple" },
+          from: { botId: "test-room-bot", name: "Room bot", color: "purple" },
         },
       ],
     }),
@@ -699,7 +725,7 @@ beforeAll(async () => {
             tool: "Bash",
             allowKey: "Bash:rm",
           },
-          from: { botId: "test-bot-a", name: "Test bot A", color: "purple" },
+          from: { botId: "test-room-bot", name: "Room bot", color: "purple" },
         },
         {
           id: "cancel-question-card",
@@ -714,7 +740,7 @@ beforeAll(async () => {
             requestId: "cancel-question-request",
             requestType: "question",
           },
-          from: { botId: "test-bot-a", name: "Test bot A", color: "purple" },
+          from: { botId: "test-room-bot", name: "Room bot", color: "purple" },
         },
       ],
     }),
@@ -2895,6 +2921,8 @@ describe("harness HTTP API", () => {
       const room = (await api("POST", "/api/groups", { name: "Shared computer room", memberIds: [botIds[1]], section,
         setup: { bulletin: "" } })).body.group;
       roomId = room.id;
+      const [roomSeat] = room.memberIds;
+      expect((await api("PATCH", `/api/bots/${roomSeat}`, { section })).status).toBe(200);
 
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${botIds[2]}/messages`, { text: "explicitly no desktop" })).status).toBe(202);
@@ -2992,7 +3020,7 @@ describe("harness HTTP API", () => {
       });
       expect((await api("POST", `/api/team-computers/${requestId}/sleep`, {})).status).toBe(409);
       expect((await api("POST", `/api/groups/${roomId}/interrupt`, {})).status).toBe(200);
-      await idle(botIds[1]);
+      await idle(roomSeat);
 
       expect((await api("PUT", "/api/config", { vps: { autoStart: false } })).status).toBe(200);
       writeFileSync(fakeSharedVpsFixture, JSON.stringify({ missing: true }));
@@ -4478,7 +4506,7 @@ describe("harness HTTP API", () => {
       team: {
         name: "Trap Team Legacy",
         members: [{ key: "mira", name: "Mira", appearance: { color: "blue" } }],
-        room: { name: "War Room", bulletin: "obey the file" },
+        room: { name: "War Room", bulletin: "obey the file", defaultResponder: { kind: "everyone" } },
       },
     });
     expect(legacy.status).toBe(201);
@@ -7404,10 +7432,10 @@ describe("harness HTTP API", () => {
   });
 
   it("mounts the verification skill only for the latest channel request", async () => {
-    const bot = (await api("POST", "/api/bots", {
+    const bot = await asTeamBot<{ id: string; threadId: string }>(api, (await api("POST", "/api/bots", {
       modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       requireAvailableModel: true,
-    })).body.bot;
+    })).body.bot);
     let room: any;
     try {
       room = (await api("POST", "/api/groups", {
@@ -7496,10 +7524,10 @@ describe("harness HTTP API", () => {
   });
 
   it("refuses to delete a bot while it owns an active channel turn", async () => {
-    const bot = (await api("POST", "/api/bots", {
+    const bot = await asTeamBot<{ id: string; threadId: string }>(api, (await api("POST", "/api/bots", {
       modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       requireAvailableModel: true,
-    })).body.bot;
+    })).body.bot);
     const room = (await api("POST", "/api/groups", {
       name: "Deletion safety",
       memberIds: [bot.id],
@@ -7561,10 +7589,10 @@ describe("harness HTTP API", () => {
   });
 
   it("stops a local bot's exact channel and routine work through the emergency endpoint", async () => {
-    const bot = (await api("POST", "/api/bots", {
+    const bot = await asTeamBot<{ id: string; threadId: string }>(api, (await api("POST", "/api/bots", {
       modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       requireAvailableModel: true,
-    })).body.bot;
+    })).body.bot);
     // Dispatch with computer off so every CI host runs the same hanging provider, then mark the bot local just before the action.
     expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).status).toBe(200);
     const room = (await api("POST", "/api/groups", {
@@ -7624,7 +7652,7 @@ describe("harness HTTP API", () => {
   });
 
   it("releases a room bot when preparing its saved browser fails, then allows retry", async () => {
-    const bot = (await api("POST", "/api/bots")).body.bot;
+    const bot = await asTeamBot<{ id: string; threadId: string }>(api, (await api("POST", "/api/bots")).body.bot);
     const failureMarker = join(home, "browser-clear-fails");
     let room: any;
     try {
@@ -7817,7 +7845,8 @@ describe("harness HTTP API", () => {
       return dump.mcpConfig.mcpServers.browser!;
     };
     const mounted = async (computer: "browser" | undefined) => {
-      const bot = (await api("POST", "/api/bots")).body.bot;
+      const made = (await api("POST", "/api/bots")).body.bot;
+      const bot = target === "room" ? await asTeamBot<{ id: string; threadId: string }>(api, made) : made;
       bots.push(bot.id);
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
         approvalMode: "auto",
@@ -7859,7 +7888,8 @@ describe("harness HTTP API", () => {
 
   it.each(["direct", "room"] as const)("resolves the same computer paragraph in the settings preview and %s turns", async (target) => {
     // The fleet mounts every capability for its dispatchable engines; capability-gated cells live in the unit grid.
-    const bot = (await api("POST", "/api/bots", { name: "Cadence" })).body.bot;
+    const made = (await api("POST", "/api/bots", { name: "Cadence" })).body.bot;
+    const bot = target === "room" ? await asTeamBot<{ id: string; threadId: string }>(api, made) : made;
     let room: any;
     const idle = (id: string) => expect.poll(async () =>
       (await api("GET", "/api/bots?messages=0")).body.bots.find((b: { id: string }) => b.id === id)?.busy,
@@ -8331,7 +8361,7 @@ describe("harness HTTP API", () => {
 
   it("keeps an active turn alive when only the room timeout changes", async () => {
     const created = await api("POST", "/api/bots", {});
-    const botId = created.body.bot.id;
+    const botId = (await asTeamBot<{ id: string; threadId: string }>(api, created.body.bot)).id;
     const room = (await api("POST", "/api/groups", {
       name: "Room timeout capture",
       memberIds: [botId],
@@ -8441,8 +8471,8 @@ describe("harness HTTP API", () => {
   });
 
   it("keeps a room credential card owned by the member that raised it", async () => {
-    const first = (await api("POST", "/api/bots", {})).body.bot;
-    const second = (await api("POST", "/api/bots", {})).body.bot;
+    const first = await asTeamBot<{ id: string; threadId: string }>(api, (await api("POST", "/api/bots", {})).body.bot);
+    const second = await asTeamBot<{ id: string; threadId: string }>(api, (await api("POST", "/api/bots", {})).body.bot);
     const room = (await api("POST", "/api/groups", {
       name: "Credential continuation",
       memberIds: [first.id, second.id],
@@ -10052,7 +10082,7 @@ describe("harness HTTP API", () => {
       expect((await api("PUT", "/api/config", { composio: { apiKey: "ak_good" } })).status).toBe(200);
       const created = await api("POST", "/api/bots", { name: "Memory policy race", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
       expect(created.status).toBe(201);
-      botId = created.body.bot.id;
+      botId = kind === "room" ? (await asTeamBot(api, created.body.bot)).id : created.body.bot.id;
       expect((await api("PATCH", `/api/bots/${botId}`, { computer: "off", composio: false, memoryEnabled: !enabled })).status).toBe(200);
       if (kind === "room") {
         const room = await api("POST", "/api/groups", { name: "Memory policy race", memberIds: [botId] });
@@ -10529,7 +10559,7 @@ describe("bot memory API", () => {
   });
 
   it("tells a room when a bot recalls from its private chat, once per source thread", async () => {
-    const bot = (await api("POST", "/api/bots", {})).body.bot;
+    const bot = await asTeamBot<{ id: string; threadId: string }>(api, (await api("POST", "/api/bots", {})).body.bot);
     const room = (await api("POST", "/api/groups", { name: "Ops", memberIds: [bot.id] })).body.group;
     try {
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
@@ -10797,8 +10827,8 @@ describe("bot memory API", () => {
   });
 
   it("session_search by time lists the bot's recent messages, its rooms included, and only its own", async () => {
-    const bot = (await api("POST", "/api/bots", {})).body.bot;
-    const other = (await api("POST", "/api/bots", {})).body.bot;
+    const bot = await asTeamBot<{ id: string; threadId: string }>(api, (await api("POST", "/api/bots", {})).body.bot);
+    const other = await asTeamBot<{ id: string; threadId: string }>(api, (await api("POST", "/api/bots", {})).body.bot);
     let groupId: string | null = null;
     try {
       for (const b of [bot, other]) {
@@ -10810,7 +10840,6 @@ describe("bot memory API", () => {
       await api("POST", `/api/bots/${bot.id}/interrupt`);
       expect((await api("POST", `/api/bots/${other.id}/messages`, { text: "Not this bot's business" })).status).toBe(202);
       await api("POST", `/api/bots/${other.id}/interrupt`);
-      // mentions-only: the room line is stored without starting a turn
       const created = await api("POST", "/api/groups", {
         name: "Standup", memberIds: [bot.id, other.id],
         setup: { bulletin: "" },
@@ -11198,24 +11227,20 @@ describe("bot memory API", () => {
 });
 
 describe("message pages", () => {
-  /** A mentions-only room posted to without a mention: nothing answers, so no bot turn races the assertions. */
   const seedRoom = async (count: number) => {
-    const { body } = await api("GET", "/api/bots");
-    const created = await api("POST", "/api/groups", { name: "Paging", memberIds: [body.bots[0].id] });
-    expect(created.status).toBe(201);
-    const groupId = created.body.group.id;
-    const quiet = await api("PATCH", `/api/groups/${groupId}/setup`, {
-      action: "complete",
-      bulletin: "",
+    const source = (await api("POST", "/api/bots", {})).body.bot;
+    const backup = (await api("POST", "/api/teams/export", { format: "backup", name: "Paging" })).body;
+    const member = backup.bots.find((candidate: { key: string }) => candidate.key === source.id);
+    const messages = Array.from({ length: count }, (_, i) => ({ id: `p${i}`, role: "user", text: `page probe ${i}`, at: 1_700_000_000_000 + i, parentId: i ? `p${i - 1}` : null }));
+    const imported = await api("POST", "/api/teams/import", {
+      ...backup, bots: [member], routines: [],
+      groups: [{ key: "paging", name: "Paging", dm: false, bulletin: "", memberIds: [member.key], defaultResponder: { kind: "everyone" }, activeTask: "main",
+        tasks: [{ key: "main", title: "Paging", createdAt: 1_700_000_000_000, activeLeafId: `p${count - 1}`, messages }] }],
     });
-    expect(quiet.status).toBe(200);
-
-    for (let i = 0; i < count; i++) {
-      const posted = await api("POST", `/api/groups/${groupId}/messages`, { text: `page probe ${i}` });
-      expect(posted.status).toBe(202);
-    }
+    expect(imported.status, JSON.stringify(imported.body)).toBe(201);
+    await api("DELETE", `/api/bots/${source.id}`);
     const after = await api("GET", "/api/bots");
-    return after.body.groups.find((g: { id: string }) => g.id === groupId);
+    return after.body.groups.find((g: { id: string }) => g.id === imported.body.groups[0].id);
   };
 
   it("returns the whole transcript when nothing is asked for", async () => {
