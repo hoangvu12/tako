@@ -1,6 +1,6 @@
 ---
 name: dusk-app
-description: "Where things are in the dusk bot app, by its own labels, on desktop, web and phone. Read it before telling the person how to do something there."
+description: "Where things are in the Takodachi app, by its own labels, on desktop, web and phone. Read it before telling the person how to do something there."
 ---
 
 Quoted words are the app's labels. Give the steps from here; if a place is not here, say you can't confirm it.

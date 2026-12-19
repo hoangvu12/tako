@@ -52038,7 +52038,17 @@
       "startedWork.working.many": "bfdb352d0fe99337f4cf0ad70e84556479ec185069ef944c7a8b6be06e7a1dcf",
       "threads.elsewhere": "84a72b4d8eeaf23491aa49df15a1b2bfe9385543ac6b45126eec97bb55578e1a",
       "threads.hiddenLevels": "fec1e447e52b0e80a3f679016a54bcd2412d683dca1e4c8573536eaba096acf9",
-      "needsYou.title": "74b6abdf59690fdffec2059089487cd63658249da5301cbf065e9977518fbd8f"
+      "needsYou.title": "74b6abdf59690fdffec2059089487cd63658249da5301cbf065e9977518fbd8f",
+      "mascotColor.plum": "c8b2fae9f5dc3c52c4e223323f26f5c5e5726210c2da7f7cd3370bce461836a1",
+      "mascotColor.lavender": "60707cfeb40e2a665b352fd1618c7c84685856fdc4b7f5ebffc7987ade98df2f",
+      "mascotColor.indigo": "d81ab149e9771d94b85622a55cab77b4d9521e0579ad9abb46a4669d04c731c4",
+      "mascotColor.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
+      "mascotColor.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e",
+      "mobile.create.colour.plum": "c8b2fae9f5dc3c52c4e223323f26f5c5e5726210c2da7f7cd3370bce461836a1",
+      "mobile.create.colour.lavender": "60707cfeb40e2a665b352fd1618c7c84685856fdc4b7f5ebffc7987ade98df2f",
+      "mobile.create.colour.indigo": "d81ab149e9771d94b85622a55cab77b4d9521e0579ad9abb46a4669d04c731c4",
+      "mobile.create.colour.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
+      "mobile.create.colour.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e"
     },
     "pt-br": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
