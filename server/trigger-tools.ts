@@ -100,6 +100,27 @@ export function agentWebhook(webhook: WebhookTrigger, latestRun?: RoutineRun) {
   };
 }
 
+/** Runs failed in a row after which a routine needs fixing or removing. */
+export const FAILING_STREAK = 3;
+const UNDER_WAY: ReadonlySet<string> = new Set(["queued", "running", "waiting"]);
+
+/** Why one of a bot's routines needs tidying, as the bot reads it, or null: it keeps failing, it has nothing left to
+ * run, or another of its routines reads as the same job (said on the newer of the two). */
+export function tidyReason(routine: Routine, latestRun: RoutineRun | undefined, siblings: readonly Routine[]): string | null {
+  const streak = routine.failureStreak ?? 0;
+  if (streak >= FAILING_STREAK) {
+    const cause = latestRun?.error ? ` (${redactSecretsInText(latestRun.error).slice(0, 160)})` : "";
+    return `failed its last ${streak} runs${cause}: fix the cause with update, or delete it if it cannot work`;
+  }
+  if (latestRun && UNDER_WAY.has(latestRun.status)) return null;
+  if (routine.enabled && routine.nextRunAt === null && routine.schedule.type !== "limit_reset") return "nothing left to run: delete it";
+  if (!routine.enabled || routine.schedule.type === "once") return null;
+  const twin = siblings.find((other) => other.id !== routine.id && other.enabled && other.schedule.type !== "once" &&
+    other.createdAt <= routine.createdAt && similarJob(other, routine));
+  return twin ? `looks like the same job as "${redactSecretsInText(twin.name)}" (trigger_id ${twin.id}): if so, keep one, fold any difference into it with update and delete the other` : null;
+}
+
+
 function withAddress<T extends ReturnType<typeof agentRoutine>>(shown: T, linked: ReadonlyMap<string, string>, routineId: string): T {
   return [...linked.values()].includes(routineId) ? { ...shown, hasAddress: true } : shown;
 }
