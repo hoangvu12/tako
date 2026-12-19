@@ -36,8 +36,6 @@
   "apps/dashboard/src/pages/plan-billing.dom.test.ts": {"fake": 4},
   "apps/dashboard/src/pages/plan-sheet.dom.test.ts": {"fake": 4},
   "apps/dashboard/tracker/dusk.test.ts": {"markup": 4, "spy": 1},
-  "apps/link-service/test/docker-gate.test.mjs": {"source": 1},
-  "apps/link-service/test/installer.test.mjs": {"source": 1},
   "apps/site/seo/test/seo.test.mjs": {"markup": 4},
   "electron/diagnostics.test.mjs": {"source": 1},
   "electron/skin-overlay.test.mjs": {"source": 1},
