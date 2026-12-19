@@ -133,7 +133,7 @@ function itemsOf(layer: string, files: Record<string, string>, today: string, im
       items.push({ key: keyOf(path, entry.line, entry.raw), type: rule ? "behavior" : type, name: rule ? null : name, text, state,
         learnedAt: dayMs(entry.date), ...(rule ? { messageId: rules.get(factIdentity(entry.body)) } : {}) });
     }
-    const bodyStart = type === "profile" && name ? raw.length - topicBody(raw).length : 0;
+    const bodyStart = type === "profile" && name ? raw.indexOf(topicBody(raw)) : 0;
     let offset = 0;
     lines.forEach((line, index) => {
       const at = offset;

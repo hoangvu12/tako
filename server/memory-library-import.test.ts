@@ -6,7 +6,7 @@ import { DATA_DIR } from "./config.ts";
 import { keepImported } from "./import-distill.ts";
 import { memoryProjection, memoryUpdate } from "./memory-library-tools.ts";
 import { recordStandingRule, verifiedRules } from "./standing-rule-store.ts";
-import { applyLibraryImport, applyProfileImport, backupSealer, planLibraryImport, planProfileImport, restoreLegacy } from "./memory-library-import.ts";
+import { applyLibraryImport, applyProfileImport, backupSealer, importMemoryText, planLibraryImport, planProfileImport, restoreLegacy } from "./memory-library-import.ts";
 import { botScope, factsIn, forgetExact, insertFact, libraryGeneration, recallFacts, userScope } from "./memory-library.ts";
 import { closeMessageDb } from "./message-db.ts";
 import { workspaceDir, writeMemoryFile, writeMemoryLog, writeMemoryTopic, WORKSPACES_DIR } from "./workspace.ts";
@@ -111,6 +111,12 @@ it("holds notes brought over from another assistant for review instead of loadin
   keepImported("scout", "ChatGPT", ["- Runs a bakery in Porto"]);
   expect(factsIn([botScope("scout")])).toEqual([]);
   expect(factsIn([botScope("scout")], ["quarantine"]).map((fact) => fact.text).sort()).toEqual([expect.stringContaining("Has two cats"), expect.stringContaining("Runs a bakery in Porto")]);
+});
+
+it("keeps every line of a topic note given as plain prose, with or without a title", () => {
+  importMemoryText("quill", "memory/tone.md", "Warm.\n", "2026-06-01");
+  importMemoryText("quill", "memory/clients.md", "# Clients\n\nAcme pays on the 5th.\n", "2026-06-01");
+  expect(factsIn([botScope("quill")]).map((fact) => fact.text).sort()).toEqual(["Acme pays on the 5th.", "Warm."]);
 });
 
 it("keeps a rolled-back bot reading its old notes, and refuses changes until they come back into the library", () => {
