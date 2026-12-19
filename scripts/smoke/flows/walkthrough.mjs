@@ -116,7 +116,6 @@ async function cleanup(sections) {
   for (const section of sections) {
     const dir = sectionDir(section);
     const manifest = readJson(join(dir, "manifest.json"));
-    const report = readJson(join(dir, "flow", "report.json"));
     if (!section.account || !manifest?.email) continue;
     log(`cleanup: ${manifest.email}`);
     const result = await deleteTestAccount(manifest.email, dir).catch((error) => ({ outcome: `failed: ${error.message}`, clouds: [] }));
