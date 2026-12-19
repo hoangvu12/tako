@@ -42,7 +42,7 @@ export class WebSearchCache {
   }
 }
 
-export async function webSearchMany(body: unknown, client: ResearchClient | null, researchOff?: () => void, cache?: { store: WebSearchCache; credential: string }) {
+export async function webSearchMany(body: unknown, client: ResearchClient | null, cache?: { store: WebSearchCache; credential: string }) {
   if (!client) return { message: WEB_SEARCH_NOT_CONFIGURED };
   const input = inputSchema.safeParse(body);
   if (!input.success) throw new XResearchError("bad_input", "queries must contain 1 to 10 non-empty strings of at most 512 characters each.");
@@ -59,11 +59,7 @@ export async function webSearchMany(body: unknown, client: ResearchClient | null
         })),
         ...(cost ? { cost } : {}),
       };
-    } catch (error) {
-      if (error instanceof XResearchError && error.code === "off") {
-        researchOff?.();
-        return { query, results: [], error: WEB_SEARCH_NOT_CONFIGURED };
-      }
+    } catch {
       return { query, results: [], error: "Web search failed. Try again shortly." };
     }
   };
@@ -75,6 +71,5 @@ export async function webSearchMany(body: unknown, client: ResearchClient | null
     asked.set(query.toLowerCase(), answer);
     return answer;
   }));
-  if (results.every((answer) => answer.error === WEB_SEARCH_NOT_CONFIGURED)) return { message: WEB_SEARCH_NOT_CONFIGURED };
   return { results };
 }

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createAppTriggerHost } from "./app-trigger-host.ts";
+import { createTriggerInfoHost } from "./trigger-info-host.ts";
 import type { RoutineManager } from "./routines.ts";
 import { WebhookManager } from "./webhooks.ts";
 
@@ -17,12 +17,9 @@ function setup() {
   const poller = { id: "r1", botId: "scout", name: "Price watch", prompt: "Check the price.", enabled: true, schedule: { type: "interval", everyMinutes: 15, anchorAt: 0 }, nextRunAt: null };
   const routines = { listRoutines: () => [poller], listRuns: () => [] } as unknown as RoutineManager;
   const webhooks = new WebhookManager({ file: join(dir, "webhooks.json"), botState: () => "ready", enqueue: () => ({ id: "run" }), routinePrompt: (id) => (id === "r1" ? poller : null) });
-  const host = createAppTriggerHost({
-    file: join(dir, "app-triggers.json"),
-    store: { bot: (id) => bots[id], messagesFor: () => [], appendMessage: () => ({ id: "m" }), patchMessage: () => undefined },
-    connectionMode: () => "unavailable", access: () => null, connectedApps: async () => ({}),
-    routines: () => routines, webhooks, webhookBase: () => "https://home.example", botState: () => "ready", timeZone: () => "UTC",
-    visibleBot: () => true, emit: () => {}, audit: () => {},
+  const host = createTriggerInfoHost({
+    store: { bot: (id) => bots[id] },
+    routines: () => routines, webhooks, webhookBase: () => "https://home.example", timeZone: () => "UTC",
     bots: () => Object.values(bots),
     routineUsage: () => [
       { routineId: "r1", botId: "scout", name: "Price watch", week: { runs: 96, usd: 2, tokens: 1 }, month: { runs: 300, usd: 6, tokens: 1 } },
@@ -31,7 +28,7 @@ function setup() {
   });
   const call = async (path: string, context: { guestDriven?: boolean; outside?: boolean } = {}) => {
     let answer: { status: number; body: any } | null = null;
-    await host.internalRoutes({ from: bots.scout, threadId: "t1", ownsThread: () => true, guestDriven: context.guestDriven ?? false, outsideDriven: () => context.outside ?? false, canCommit: () => true, triggerTarget: async () => ({}), everywhere: async () => ({}) })({
+    await host.internalRoutes({ from: bots.scout, threadId: "t1", ownsThread: () => true, guestDriven: context.guestDriven ?? false, outsideDriven: () => context.outside ?? false, triggerTarget: async () => ({}), everywhere: async () => ({}) })({
       res: {} as never, url: new URL(`http://x${path}`), path: path.split("?")[0]!, method: "GET",
       json: ((_res: unknown, status: number, body: unknown) => { answer = { status, body }; }) as never,
     } as never);

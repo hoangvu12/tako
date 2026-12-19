@@ -24,7 +24,7 @@ describe("x_search router", () => {
     const treg = vi.fn(async () => { throw down(); });
     const web = vi.fn(async () => ({ ...list("5"), freshness: "days" as const, newestId: undefined }));
     const router = new XRouter({ providers: [provider("treg", { search: treg }), provider("websearch", { search: web })] });
-    const answer = await router.client({ ...call, credential: { token: "k", api: "https://t", included: false } }).search({ query: "q", sort: "latest", limit: 5 });
+    const answer = await router.client({ ...call, credential: { token: "k", api: "https://t" } }).search({ query: "q", sort: "latest", limit: 5 });
     expect(treg).toHaveBeenCalledOnce();
     expect(answer.posts.map((p) => p.id)).toEqual(["5"]);
   });

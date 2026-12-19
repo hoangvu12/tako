@@ -169,11 +169,10 @@ export function createComposioConnectRoutes(deps: {
   signedIn: (name: string, server: StoredRemoteMcpServer) => boolean;
   /** The server with its OAuth token on, or null when the sign-in is gone. */
   withToken: (name: string, server: StoredRemoteMcpServer) => Promise<RemoteMcpSpec | null>;
-  refusal: (slug: string) => string | null;
   manage?: typeof manageAppConnection;
   /** reads where Composio Connect signs in ahead of the press, so its page opens sooner */
   warm?: (url: string) => void;
-  /** each app's answer, so the workspace report can list the apps connected here */
+  /** each app's answer, for the connected-apps list on every device */
   noted?: (slug: string, status: AppConnection["status"]) => void;
 }): RouteHandler {
   return async ({ res, path, method, json }) => {
@@ -186,8 +185,6 @@ export function createComposioConnectRoutes(deps: {
     }
     const m = APP.exec(path);
     if (!m || (method !== "POST" && method !== "GET")) return PASS;
-    const refused = deps.refusal(m[1]!);
-    if (refused) return json(res, 403, { error: refused, code: "managed_policy" });
     const found = composioConnectServer(deps.servers());
     if (!found) return json(res, 409, { error: "Authorize Composio first.", code: "composio_connect_missing" });
     const spec = deps.signedIn(found.name, found.server) ? await deps.withToken(found.name, found.server) : null;

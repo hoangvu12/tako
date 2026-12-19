@@ -1,10 +1,8 @@
-// POST <DUSK_CLOUD_DECIDER_URL>/v1/extract, shared with Cloud's Admin through fixtures/extract-relay.json: change both
-// together. { seam, fields, input } → { values, model }. A request that breaks a rule here never goes through the
-// included token, and an answer that breaks one is malformed: a value is never taken on trust.
-import type { ExtractedValues, ExtractImage, ExtractInput, ExtractSeam, FieldSchema, FieldSpec, FieldType, FieldValue } from "./types.ts";
+// A request that breaks a rule here is never sent, and an answer that breaks one is malformed: a value is never taken on
+// trust.
+import type { ExtractedValues, ExtractImage, FieldSchema, FieldSpec, FieldType, FieldValue } from "./types.ts";
 import { FIELD_TYPES } from "./types.ts";
 
-export const EXTRACT_PATH = "/v1/extract";
 export const EXTRACT_LIMITS = {
   /** The JSON body with each image's base64 counted as empty: images have their own cap. */
   bodyBytesWithoutImages: 256 * 1024,
@@ -20,14 +18,13 @@ export const EXTRACT_LIMITS = {
   text: 200_000,
 } as const;
 export const IMAGE_MIMES: ReadonlySet<string> = new Set(["image/png", "image/jpeg", "image/webp"]);
-const SEAMS: ReadonlySet<string> = new Set<ExtractSeam>(["inboxTriage", "botExtract", "keyCheck"]);
 
 export const EXTRACT_KEY_CHECK = {
   fields: { ok: { type: "boolean", description: "Is this a connection check?" } } satisfies FieldSchema,
   input: { text: "dusk bot is checking that an extraction-model key works." },
 };
 
-/** The proactive inbox reads these from one email, and the relay takes inbox triage only with exactly these. */
+/** The proactive inbox reads these from one email. */
 export const INBOX_KINDS = ["personal", "work", "newsletter", "receipt", "notification", "marketing", "other"];
 export const INBOX_FIELDS: FieldSchema = {
   sender: { type: "string", description: "Who sent it: the person's or the company's name." },
@@ -92,20 +89,6 @@ export function extractRequestProblem(fields: unknown, input: unknown): string |
   return Buffer.byteLength(JSON.stringify(withoutImages)) <= EXTRACT_LIMITS.bodyBytesWithoutImages ? null : "the request is over 256 KB without its images";
 }
 
-const sameSchema = (fields: FieldSchema, expected: FieldSchema): boolean => JSON.stringify(fields) === JSON.stringify(expected);
-
-/** Whether Cloud's relay takes this request: the general rules, then the seam's own shape. */
-export function relayAcceptsExtract(seam: ExtractSeam, fields: FieldSchema, input: ExtractInput): boolean {
-  try {
-    if (!SEAMS.has(seam) || extractRequestProblem(fields, input) !== null) return false;
-    if (seam === "keyCheck") return sameSchema(fields, EXTRACT_KEY_CHECK.fields) && JSON.stringify(input) === JSON.stringify(EXTRACT_KEY_CHECK.input);
-    if (seam === "inboxTriage") return sameSchema(fields, INBOX_FIELDS) && !input.images && typeof input.text === "string" && input.text.length <= INBOX_TEXT_MAX;
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** One value of the field's type, or null; undefined when it is not. */
@@ -132,11 +115,3 @@ export function parseExtractValues(values: unknown, fields: FieldSchema): Extrac
   return out;
 }
 
-/** The relay's answer: { values, model }. */
-export function parseExtractResponse(body: unknown, fields: FieldSchema): { values: ExtractedValues; model?: string } | null {
-  if (!isRecord(body)) return null;
-  const values = parseExtractValues(body.values, fields);
-  if (!values) return null;
-  const model = typeof body.model === "string" && body.model.length <= 80 ? body.model : undefined;
-  return { values, ...(model ? { model } : {}) };
-}

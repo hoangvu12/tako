@@ -1,6 +1,5 @@
-// The paid route: scrapers through treg, with the person's own treg key or their plan's relay (server/x-research.ts).
-// Only for a person who holds one of those.
-import type { ServiceCredential } from "../included-services.ts";
+// The paid route: scrapers through treg with the person's own treg key. Only for a person who holds one.
+import type { ServiceCredential } from "../service-credentials.ts";
 import { createXClient, type XResearchClient } from "../x-research.ts";
 import { XSkip, type XCall, type XProvider } from "./types.ts";
 

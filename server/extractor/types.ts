@@ -1,5 +1,4 @@
-// The extraction model's typed contract: a field schema in, typed values out, from text or images. The same shape goes to
-// Cloud's relay (POST <relay>/v1/extract), so contract.ts checks it on both sides.
+// The extraction model's typed contract: a field schema in, typed values out, from text or images.
 import type { DeciderFailure, DeciderProvider } from "../decider/types.ts";
 
 export type FieldType = "string" | "number" | "date" | "boolean" | "enum";

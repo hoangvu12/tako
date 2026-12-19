@@ -10,21 +10,17 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { itemKey } from "../electron/cloud-send-parts.mjs";
 import type { CloudSendOutcome } from "../electron/cloud-send.mjs";
 import { launchCloudSendFixture, type CloudSendFixture } from "../scripts/testing/cloud-send-fixture.ts";
-import { startBrokerFake, type BrokerFake } from "./testing/broker-fake.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 
 const TOKEN = `ops_fake-kinds-${randomBytes(8).toString("hex")}`;
 const HOME_MODEL_KEY = `sk-fake-home-${randomBytes(8).toString("hex")}`;
-let broker: BrokerFake;
 let fx: CloudSendFixture;
 
 beforeAll(async () => {
-  broker = await startBrokerFake();
-  fx = await launchCloudSendFixture({ onePasswordToken: TOKEN, broker });
+  fx = await launchCloudSendFixture({ onePasswordToken: TOKEN });
 }, hostTimeout(90_000));
 afterAll(async () => {
   await fx?.close();
-  await broker?.close();
 });
 
 type Side = CloudSendFixture["local"];
@@ -64,7 +60,7 @@ let old: { id: string; threadId: string };
 let plan: { threadId: string };
 let room: { id: string; threadId: string };
 let project = "";
-let routineId = "", webhookId = "", appEventId = "";
+let routineId = "", webhookId = "";
 let webhookHere: { endpointId: string; secret: string };
 let finishedRun = "";
 let longRow = "";
@@ -134,7 +130,7 @@ it("a move carries the automations, files, memory, fields and skills, and its ch
   mkdirSync(join(dataDir("cloud"), "workspaces", nova.id), { recursive: true });
   writeFileSync(join(dataDir("cloud"), "workspaces", nova.id, "notes.md"), "Notes My Cloud wrote.\n");
 
-  // Automations: a routine naming this computer's folder with a finished run, a webhook and an app event.
+  // Automations: a routine naming this computer's folder with a finished run and a webhook.
   const routine = (await local("POST", "/api/routines", { name: "Morning report", prompt: `Read ${dataDir("desktop")}/workspaces/${nova.id}/notes.md and report.`,
     botId: nova.id, schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] }, durationMinutes: 15 })).body;
   routineId = (routine.routine ?? routine).id;
@@ -146,18 +142,12 @@ it("a move carries the automations, files, memory, fields and skills, and its ch
   const webhook = (await local("POST", "/api/webhooks", { name: "Orders", prompt: "File the order.", botId: nova.id })).body;
   webhookId = webhook.webhook.id;
   webhookHere = { endpointId: webhook.webhook.endpointId, secret: webhook.credential.secret };
-  broker.account(fx.desktopInstallation!.userId, "gmail");
-  const trigger = await local("POST", "/api/app-triggers", { botId: nova.id, name: "Invoices", prompt: "File the invoice.", app: "gmail", event: "GMAIL_NEW_GMAIL_MESSAGE" });
-  expect(trigger.status, JSON.stringify(trigger.body)).toBeLessThan(300);
-  appEventId = trigger.body.trigger.id;
 
   // A model on the home network, which stays here.
   expect((await local("PATCH", "/api/config", { openaiCompat: { key: HOME_MODEL_KEY, url: "http://192.168.1.20:11434/v1", model: "llama" } })).status).toBe(200);
 
   first = await fx.move();
   expect(first.result.failed, JSON.stringify(first.result.failed)).toEqual([]);
-  const triggersThere = async () => (await onCloud("GET", "/api/app-triggers")).body.triggers as Array<{ id: string; enabled: boolean }>;
-  expect(await triggersThere(), "an app event goes only when this computer lets go of it").toEqual([]);
   const final = await fx.move({ final: true });
   expect(final.result.failed, JSON.stringify(final.result.failed)).toEqual([]);
 
@@ -182,8 +172,6 @@ it("a move carries the automations, files, memory, fields and skills, and its ch
   expect(hookThere.endpointId).not.toBe(webhookHere.endpointId);
   expect(address.secret).not.toBe(webhookHere.secret);
   expect(address.endpointUrl.endsWith(`/hooks/${hookThere.endpointId}`)).toBe(true);
-  expect((await triggersThere()).find((entry) => entry.id === appEventId)).toMatchObject({ enabled: false });
-  expect(((await local("GET", "/api/app-triggers")).body.triggers as Array<{ id: string }>).map((entry) => entry.id), "this computer no longer collects it").not.toContain(appEventId);
 
   // Memory merged: every fact once.
   expect((await factsOf(onCloud, nova.id)).sort()).toEqual(["Acme pays on the 5th.", "Acme prefers email.", "Acme ships on Fridays."]);

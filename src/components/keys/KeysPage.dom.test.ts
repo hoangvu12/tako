@@ -30,7 +30,6 @@ vi.mock("@/lib/sealed-send", () => ({
   putConfig: (patch: unknown) => fx.api("/api/config", { method: "PUT", body: JSON.stringify(patch) }),
   sendSealed: (_purpose: unknown, _target: unknown, _values: unknown, send: (sealed: null) => unknown) => send(null),
 }));
-vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("@/lib/live-call-media", () => ({ dismissLiveNotice: vi.fn() }));
 
 // these cover live calls, which ship behind a switch that is off

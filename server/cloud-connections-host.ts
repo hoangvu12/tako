@@ -9,8 +9,7 @@ import { createConnectionPrompt } from "./cloud-connections-prompt.ts";
 import { createStayedNotices, type StayedNoticesDeps } from "./cloud-connections-stayed.ts";
 import { movedFrom } from "./cloud-send-arrived.ts";
 import * as composio from "./composio.ts";
-import { brokerAccess } from "./composio-broker-access.ts";
-import { adoptComposioShare, adoptOwnComposio, composioIdentity, composioShareCode } from "./composio-share.ts";
+import { adoptOwnComposio, composioIdentity } from "./composio-share.ts";
 import type { AppConfig } from "./config.ts";
 import type { EmailAccount } from "./email/store.ts";
 import type { ConnectionHandoffAnswer, ConnectionHandoffWhat } from "./login-handoff.ts";
@@ -48,8 +47,6 @@ export interface CloudConnectionsHostDeps {
   vault?(): VaultSources | null;
 }
 
-const managedService = (): boolean => { try { return brokerAccess() !== null; } catch { return false; } };
-
 export function createCloudConnectionsHost(deps: CloudConnectionsHostDeps) {
   const label = (process.env.DUSK_ENVIRONMENT_LABEL?.trim() || hostname()).slice(0, 120).trim() || "the person's computer";
   const computer: McpRunsOn = { environmentId: deps.environmentId, label };
@@ -78,10 +75,8 @@ export function createCloudConnectionsHost(deps: CloudConnectionsHostDeps) {
       ...(deps.ownHome ? { ownHome: deps.ownHome } : {}),
       ...(deps.cloudHome?.team ? { personalRefusal: (what: string) => personalConnectionRefusal(deps.cloudHome!.team!, what) } : {}),
       async list() {
-        return { computer, connections: await connections(), engines: await deps.engines().catch((): string[] => []), commands: programs(),
-          ...(deps.cloudHome === null && !managedService() ? { managedApps: false as const } : {}) };
+        return { computer, connections: await connections(), engines: await deps.engines().catch((): string[] => []), commands: programs() };
       },
-      adoptShare: adoptComposioShare,
       adoptOwn: (apiKey, userId) => adoptOwnComposio(deps.config(), apiKey, userId),
       composioConnected,
       adoptSignIn(name, record, replaces) {
@@ -94,8 +89,7 @@ export function createCloudConnectionsHost(deps: CloudConnectionsHostDeps) {
       ...(deps.email ? { adoptEmail: deps.email.adopt } : {}),
     }),
 
-    /** The private port's ask: one connection's secrets, a code for the person's Cloud to act as this computer's
-     * connected-apps account, or letting go of a sign-in that moved. */
+    /** The private port's ask: one connection's secrets, or letting go of a sign-in that moved. */
     async handoff(what: ConnectionHandoffWhat): Promise<ConnectionHandoffAnswer> {
       if (what.kind === "connector") {
         const sync = deps.connectorSync?.();
@@ -104,10 +98,6 @@ export function createCloudConnectionsHost(deps: CloudConnectionsHostDeps) {
       if (what.kind === "settings") {
         const sync = deps.settingsSync?.();
         return sync ? answerSettingsHandoff(sync, what) : { ok: false, error: "Settings are not ready on this computer yet." };
-      }
-      if (what.kind === "composio-share") {
-        try { return { ok: true, share: { code: await composioShareCode(what.for) } }; }
-        catch (error) { return { ok: false, error: error instanceof Error && error.message ? error.message.slice(0, 300) : "Connected apps could not be shared." }; }
       }
       if (what.kind === "vault") {
         const vault = deps.vault?.();

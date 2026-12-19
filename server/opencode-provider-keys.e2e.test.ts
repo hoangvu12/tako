@@ -151,9 +151,9 @@ it("saves keys for any OpenCode provider on a Cloud, shows only their names, and
 
 it("refuses a name dusk bot keeps, in one plain line, and saves nothing", async () => {
   const before = readFileSync(join(dataDir, "config.json"), "utf8");
-  const refused = await api("PUT", "/api/config", { opencodeGo: { providerKeys: { DUSK_CLOUD_VOICE_TOKEN: "x-token", VENICE_API_KEY: VENICE } } });
+  const refused = await api("PUT", "/api/config", { opencodeGo: { providerKeys: { DUSK_TTS_KEY: "x-token", VENICE_API_KEY: VENICE } } });
   expect(refused.status).toBe(400);
-  expect(refused.body.error).toBe("dusk bot keeps DUSK_CLOUD_VOICE_TOKEN for itself, so OpenCode can't be given it here. Put this key in opencode.json instead.");
+  expect(refused.body.error).toBe("dusk bot keeps DUSK_TTS_KEY for itself, so OpenCode can't be given it here. Put this key in opencode.json instead.");
   expect(readFileSync(join(dataDir, "config.json"), "utf8")).toBe(before);
   const opencodeKey = await api("PUT", "/api/config", { opencodeGo: { providerKeys: { OPENCODE_API_KEY: "zen" } } });
   expect(opencodeKey.status).toBe(400);

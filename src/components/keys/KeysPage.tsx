@@ -37,7 +37,7 @@ const SET_UP: ReadonlySet<KeyId> = new Set<KeyId>(["openaiCompat", "liveKey"]);
 function connected(entry: KeyEntry, config: ConfigStatus | null | undefined): boolean {
   if (entry.kind === "uses") return false;
   const saved = savedState(entry, config);
-  return saved.configured || saved.included === true;
+  return saved.configured;
 }
 
 /** A row of settings that aren't one key: its state on the quiet line, Set up opens them in a dialog. */

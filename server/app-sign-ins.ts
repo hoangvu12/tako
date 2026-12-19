@@ -1,7 +1,11 @@
 // App sign-ins handed out and not finished yet (a Composio link the person is signing in through). A dusk cloud that
 // sleeps when idle stays up while one is open (cloud power's `maintenance`), so the sign-in it handed back is not cut
-// off by an idle sleep a few minutes in, and the dashboard sees the app land once it is connected.
-import { appSlug } from "../shared/dashboard-protocol.ts";
+// off by an idle sleep a few minutes in.
+
+const APP_SLUG = /^[a-z0-9][a-z0-9_-]{0,79}$/;
+export function appSlug(input: unknown): string | null {
+  return typeof input === "string" && APP_SLUG.test(input.toLowerCase()) ? input.toLowerCase() : null;
+}
 
 /** How long one open sign-in holds the cloud up at most: Google's consent with a second factor fits well inside. */
 export const APP_SIGN_IN_HOLD_MS = 10 * 60_000;

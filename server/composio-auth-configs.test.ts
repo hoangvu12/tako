@@ -10,7 +10,6 @@ import {
   prepareConnectionAuthConfigs,
   prepareProjectSession,
   relayMcp,
-  setManagedBrokerAccess,
 } from "./composio.ts";
 import { forgetProjectAuthConfigs, noAuthConfigReason } from "./composio-project.ts";
 import { needsComposioAuthConfig } from "../shared/connector-availability.ts";
@@ -70,15 +69,6 @@ beforeAll(async () => {
     const apiKey = String(req.headers["x-api-key"] ?? "");
     calls.push({ method: req.method ?? "GET", path: url.pathname, apiKey, body });
 
-    if (url.pathname.startsWith("/broker/")) {
-      if (req.method === "POST" && url.pathname === "/broker/v1/connectors/xero/authorize") {
-        return json(res, 502, { error: NO_MANAGED_AUTH("xero") });
-      }
-      if (req.method === "POST" && url.pathname === "/broker/v1/mcp") {
-        return json(res, 200, toolResult(body.id, { successful: false, error: NO_MANAGED_AUTH("xero") }, true));
-      }
-      return json(res, 404, { error: "unknown broker route" });
-    }
     const mcp = url.pathname.match(/^\/mcp\/([\w-]+)$/);
     if (mcp && req.method === "POST") {
       const session = sessions.get(mcp[1]!);
@@ -157,7 +147,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  setManagedBrokerAccess(null);
 });
 
 const existingSession = (auth_configs: Record<string, string> = {}) => {
@@ -421,14 +410,12 @@ describe("custom auth configs made in the Composio dashboard", () => {
   });
 });
 
-describe("dusk bot's managed connected apps", () => {
-  const managed = {} as AppConfig;
+describe("connected apps with no Composio project key", () => {
+  const keyless = {} as AppConfig;
   const plainLine = "xero needs your own OAuth app. Add your Composio project key in Settings → Models → API keys; dusk bot then "
     + "uses your xero auth config from that project. Connect again.";
 
-  it("answers a toolkit that needs the person's own OAuth app with one plain line instead of Composio's error", async () => {
-    setManagedBrokerAccess({ url: `${origin}/broker`, token: "c".repeat(64) });
-    await expect(authorizeService(managed, "xero")).rejects.toMatchObject({ status: 409, message: plainLine });
+  it("answers an auth config the bot named with one plain line asking for the person's own key", async () => {
     // Connect apps reads these answers as "set it up on Composio" and opens the dashboard instead of a dead-end toast
     expect(needsComposioAuthConfig(plainLine)).toBe(true);
     expect(needsComposioAuthConfig(noAuthConfigReason("xero"))).toBe(true);
@@ -436,14 +423,9 @@ describe("dusk bot's managed connected apps", () => {
     expect(needsComposioAuthConfig("Composio would not use your xero auth config. Check it is enabled in your Composio project.")).toBe(false);
 
     const before = calls.length;
-    await expect(prepareConnectionAuthConfigs(managed, [{ slug: "xero", authConfigId: "ac_xero_newest" }]))
+    await expect(prepareConnectionAuthConfigs(keyless, [{ slug: "xero", authConfigId: "ac_xero_newest" }]))
       .rejects.toMatchObject({ status: 409, message: plainLine });
-    await expect(prepareConnectionAuthConfigs(managed, [{ slug: "xero" }])).resolves.toBeUndefined();
+    await expect(prepareConnectionAuthConfigs(keyless, [{ slug: "xero" }])).resolves.toBeUndefined();
     expect(calls.slice(before)).toEqual([]);
-
-    const reply = await callTool(managed, "XERO_LIST_INVOICES");
-    expect(reply.result.content[1]!.text).toContain("dusk bot's built-in connected apps cannot use. Tell the person: add their own Composio project key in Settings → Models → API keys");
-    expect(reply.result.content[1]!.text).toContain("dusk bot then picks that auth config up on its own");
-    expect(calls.slice(before).some((call) => call.path.startsWith("/api/"))).toBe(false);
   });
 });
