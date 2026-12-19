@@ -51,7 +51,7 @@ const SAMPLES: Record<string, string> = {
   accountId: "0123456789abcdef", address: "ada@example.com", app: "github", computerId: "0123456789ab", docId: "d_0123456789ab",
   flowId: "00000000-0000-4000-8000-000000000000", generation: "abcdefgh", handle: "0123456789abcdef0123456789abcdef", index: "0",
   packageId: "00000000-0000-4000-8000-000000000000", pageId: "abcdefghij0123456789", personId: "p_0123456789abcdefghijkl",
-  platform: "telegram", requestId: "abcdefghijklmnop", step: "step-000001.jpg",
+  platform: "telegram", requestId: "abcdefghijklmnop", step: "step-000001.jpg", taskKey: "PLA-1",
 };
 const samplePath = (path: string) => path.replace(/:([A-Za-z]+)/g, (_, name: string) => SAMPLES[name] ?? "x1");
 

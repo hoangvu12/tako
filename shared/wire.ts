@@ -486,10 +486,8 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
     foldedThroughId: string;
     tokensBefore: number;
     by: "person" | "harness"; awayHours?: number;
-    /** A session that started empty by itself: nothing folded is summarized. */
-    fresh?: "day" | "idle";
-    /** The person reset the conversation here: nothing before it reaches the bot, its searches or the chat. */
-    cleared?: true;
+    /** fresh: a session that started empty by itself, nothing folded is summarized. cleared: the person reset the conversation here, nothing before it reaches the bot, its searches or the chat. */
+    fresh?: "day" | "idle"; cleared?: true;
   };
   /** Renderers receive only the allowlisted /api/attachments URL. `file`
    * entries are opened through the message-scoped file route, never by path. */
