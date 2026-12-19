@@ -77,8 +77,3 @@ it("rechecks an already-awake selection when its configured target changes", asy
   draw({ target: "new" });
   await vi.waitFor(() => expect(dispatch).toHaveBeenCalledTimes(1));
 });
-  draw();
-  state("one", "starting");
-  state("one", "ready");
-  expect(dispatch).not.toHaveBeenCalled();
-});
