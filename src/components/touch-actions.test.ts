@@ -14,8 +14,6 @@ const styles = readFileSync(stylesPath, "utf8");
 
 // Keyed by file and a class-string snippet, so a stale entry fails instead of silently widening.
 const notActions: Array<{ file: string; snippet: string; why: string }> = [
-  { file: "components/CreateBotDialog.tsx", snippet: "group-hover/shape:opacity-12", why: "aria-hidden ring round a shape tile; the tile itself is the tap target and shows the chosen ring" },
-  { file: "components/bot-panel/AvatarEditorCard.tsx", snippet: "group-hover/shape:opacity-12", why: "aria-hidden ring round a shape tile; the tile itself is the tap target and shows the chosen ring" },
   { file: "components/ComputerPanel.tsx", snippet: "opacity-80", why: "already visible at 80% without hover" },
   { file: "components/ChatView.tsx", snippet: "-ml-2.5 w-0 shrink-0 text-ink-secondary", why: "decorative chevron in the Simple bot pill; the whole pill is the tap target" },
   { file: "components/SidebarArchived.tsx", snippet: "shrink-0 opacity-60 transition-opacity", why: "an archived bot's avatar, dimmed until hovered; the whole row is the tap target and already visible" },

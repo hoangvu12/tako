@@ -64,10 +64,8 @@ export type CloudBackend = "box" | "vps";
 /** A place a bot can act. `cloud` uses the user's own VPS. */
 export type Surface = "cloud" | "vm" | "local" | "browser";
 
-export const MAUS_COLOR_NAMES = [
-  "green", "blue", "red", "orange", "purple", "cyan", "pink",
-  "yellow", "teal", "coral", "brown", "silver", "chrome",
-] as const;
+export const MAUS_COLOR_NAMES = ["green", "blue", "red", "orange", "purple", "cyan", "pink", "yellow", "teal", "coral",
+  "brown", "silver", "chrome", "plum", "lavender", "indigo", "lime", "grey"] as const;
 export type MausColor = (typeof MAUS_COLOR_NAMES)[number];
 
 export function isMausColor(value: unknown): value is MausColor {
@@ -312,6 +310,8 @@ export interface WireBot extends DefaultBotFields, BotAccessFields {
   color: MausColor;
   mascotExpression?: MausExpression | null;
   mascotBody?: StoredBodyId | null;
+  /** The tako's accessory. Kept apart from mascotBody, which older versions validate strictly. Any value reads through takoLookId; absent draws plain. */
+  look?: string | null;
   /** Overrides both eyes and mouth. Absent or null preserves the body's default inks. */
   mascotFaceColor?: MascotFaceColor | null;
   /** App-owned attachment served as this bot's custom profile image;

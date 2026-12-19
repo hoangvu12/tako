@@ -469,7 +469,7 @@ describe("thread control placement", () => {
       message: "dusk bot can't use this computer yet — embedded host failed: Screen Recording required. Relaunch dusk bot after granting any missing macOS permission.",
     }));
     expect(screen).toContain("Open Screen Recording settings");
-    expect(screen).toContain(">Relaunch dusk bot<");
+    expect(screen).toContain(">Relaunch Takodachi<");
     expect(screen).not.toContain("Open Accessibility settings");
     fixture.localMessage = "Accessibility required";
     const accessibility = renderToStaticMarkup(createElement(ErrorRow, {

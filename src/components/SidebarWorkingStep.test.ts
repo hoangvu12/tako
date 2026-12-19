@@ -28,10 +28,10 @@ describe("a working row's one short word", () => {
     live.value = { ended: false, status: { activity: "web", itemId: "s1" } };
     const working = { ...bot, id: "b", color: "green" as const };
     const markup = renderToStaticMarkup(createElement(SidebarWorkingWord, { bot: working }));
-    expect(markup).not.toContain("data-working-mascot");
+    expect(markup).not.toContain("data-dusk-mark");
     expect(markup).toContain(">Searching</span>");
     expect(markup).not.toMatch(/status-pulse|…/);
-    expect(renderToStaticMarkup(createElement(SidebarWorkingWord, { bot: working, mascot: 20 }))).toContain("data-working-mascot");
+    expect(renderToStaticMarkup(createElement(SidebarWorkingWord, { bot: working, mascot: 20 }))).toContain("data-dusk-mark");
   });
 
   it("never truncates: every word it can say fits the narrowest sidebar, and it is never a fun word", () => {

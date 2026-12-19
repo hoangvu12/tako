@@ -91,8 +91,8 @@ describe("the working line", () => {
     render(busyBot([ask]));
     expect(line()).not.toBeNull();
     expect(statusLine()).toBe("Thinking");
-    expect(line()!.querySelector(".turn-status-mark [data-working-mascot]"), "the mascot before the word").not.toBeNull();
-    expect(line()!.querySelector("[data-dusk-mark]"), "no engine-drawn mark, so no dots").toBeNull();
+    expect(line()!.querySelector(".turn-status-mark [data-dusk-mark]"), "the mascot before the word").not.toBeNull();
+    expect(line()!.querySelector("[data-dusk-mark] circle"), "no dots").toBeNull();
     const row = line()!.firstElementChild as HTMLElement;
     expect([...row.classList]).toEqual(expect.arrayContaining(["h-9", "ps-2"]));
     expect(row.title).toMatch(/^Working · /);
@@ -119,8 +119,8 @@ describe("the working line", () => {
     engine({ type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
     render(busyBot([ask, reply], false));
     expect(host.querySelector(".turn-status-out"), "the line fades out, its mascot with it").not.toBeNull();
-    expect(host.querySelector('.turn-status-out [data-working-mascot]')).not.toBeNull();
-    expect(host.querySelector('[data-working-mascot][data-mood="done"]'), "no happy hop under the message").toBeNull();
+    expect(host.querySelector('.turn-status-out [data-dusk-mark]')).not.toBeNull();
+    expect(host.querySelector('[data-dusk-mark][data-state="happy"]'), "no happy hop under the message").toBeNull();
     act(() => void vi.advanceTimersByTime(STATUS_EXIT_MS));
     expect(line()).toBeNull();
   });
@@ -134,10 +134,10 @@ describe("the working line", () => {
     expect(line()).toBeNull();
     act(() => void vi.advanceTimersByTime(STATUS_MOUNT_MS.max - STATUS_MOUNT_MS.min + 60));
     expect(line(), "then the line, with its word").not.toBeNull();
-    expect(line()!.querySelector("[data-working-mascot]")).not.toBeNull();
+    expect(line()!.querySelector("[data-dusk-mark]")).not.toBeNull();
     expect(statusLine()).toBe("Thinking");
     act(() => void vi.advanceTimersByTime(STATUS_QUIET_MS.max + 1_500));
-    expect(line()!.querySelector("[data-dusk-mark]"), "never the dots").toBeNull();
+    expect(line()!.querySelector("[data-dusk-mark] circle"), "never the dots").toBeNull();
     expect(statusLine(), "words all along").not.toBe("");
   });
 
@@ -183,7 +183,7 @@ describe("the working line", () => {
     render(busyBot([ask]));
     act(() => void vi.advanceTimersByTime(STATUS_HOLD_MS));
     engine({ type: "content.delta", streamKind: "assistant_text", delta: "Hi" } as Partial<RuntimeEvent>);
-    expect(line()!.querySelector("[data-working-mascot]")).not.toBeNull();
+    expect(line()!.querySelector("[data-dusk-mark]")).not.toBeNull();
     expect(statusLine()).toBe("Writing");
   });
 

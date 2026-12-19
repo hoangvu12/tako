@@ -58,15 +58,15 @@ export function announceNewBot(dispatch: (action: Action) => void, bot: Bot, war
 /** A paired device may not read the host's New bot defaults: the host applies them to an empty request. Auto on this
  * computer needs the person's own OK, so a bot whose defaults ask for it starts on Ask. */
 async function createNewBot(section: string | undefined, bots: readonly Bot[], team: TeamPeople | null, request: typeof api,
-  look?: Extract<Action, { type: "newBot" }>["look"]) {
+  choices?: Extract<Action, { type: "newBot" }>["choices"]) {
   if (typeof window !== "undefined" && window.duskDesktop?.remoteClient?.active) {
     // the look rides in the create itself: a second request that failed would leave a default-looking bot behind
-    const named = look ? { name: look.name, settings: { color: look.color, mascotBody: look.mascotBody } } : {};
+    const named = choices ? { name: choices.name, look: choices.look, settings: { color: choices.color } } : {};
     const { bot } = await request<{ bot: Bot }>("/api/bots", { method: "POST", body: JSON.stringify({ greeting: false, ...(section === undefined ? {} : { section }), ...named }) });
     return { bot, warnings: [] as string[], startsOnAsk: false };
   }
   const template = startingTemplate(await readBotDefaults(request), true);
-  if (look) Object.assign(template.profile, look);
+  if (choices) Object.assign(template.profile, { name: choices.name, color: choices.color });
   template.profile.name = freeName(template.profile.name!.trim(), bots);
   if (section !== undefined) template.profile.section = section;
   const draft = new BotCreationDraft(template, () => {}, request);
@@ -74,7 +74,7 @@ async function createNewBot(section: string | undefined, bots: readonly Bot[], t
   if (startsOnAsk) draft.patch({ approvalMode: "ask" });
   const reportsTo = team ? reportsToFor(null, draft.bot.section, bots, team) ?? undefined : undefined;
   try {
-    return { ...await createConfiguredBot(draft, request, undefined, undefined, undefined, reportsTo), startsOnAsk };
+    return { ...await createConfiguredBot(draft, request, undefined, undefined, undefined, reportsTo, choices?.look), startsOnAsk };
   } finally {
     draft.dispose();
   }
@@ -87,7 +87,7 @@ export async function makeNewBot(action: Extract<Action, { type: "newBot" }>, bo
   const request = action.device ? onDevice(here, action.device) : here;
   let made: Awaited<ReturnType<typeof createNewBot>>;
   try {
-    made = await createNewBot(action.section, bots, currentTeamPeople(), request, action.look);
+    made = await createNewBot(action.section, bots, currentTeamPeople(), request, action.choices);
   } catch (cause) {
     if (isBotLimitRefusal(cause)) return;
     const message = t("newBot.failed", { error: cause instanceof Error ? cause.message : String(cause) });
