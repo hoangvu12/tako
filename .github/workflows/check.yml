@@ -14,15 +14,23 @@ on:
       command:
         description: Shell command run in the checkout after pnpm install
         required: true
+      os:
+        description: Runner to use
+        type: choice
+        options: [ubuntu-24.04, windows-latest]
+        default: ubuntu-24.04
 
 permissions:
   contents: read
 
 jobs:
   run:
-    name: ${{ inputs.ref }}
-    runs-on: ubuntu-24.04
+    name: ${{ inputs.ref }} (${{ inputs.os }})
+    runs-on: ${{ inputs.os }}
     timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
