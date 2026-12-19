@@ -930,7 +930,7 @@ describe("MCP OAuth through the local proxy", () => {
   });
 });
 
-describe("dusk bot's client metadata document", () => {
+describe("the client metadata document", () => {
   it("names itself as its own client id and lists only the fixed loopback redirect", () => {
     expect(MCP_CLIENT_METADATA.client_id).toBe(MCP_CLIENT_ID);
     expect(MCP_CLIENT_METADATA.redirect_uris).toEqual([MCP_CLIENT_METADATA_REDIRECT]);

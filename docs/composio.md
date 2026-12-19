@@ -59,8 +59,9 @@ rate limiting.
 
 `server/connectors/remote-mcp.ts` lists vendors' own MCP servers. They sign in with dynamic client registration, or,
 where a vendor registers nobody but supports OAuth client ID metadata documents (Railway, MongoDB Atlas, and Vercel,
-which admits only reviewed clients otherwise), with `https://dusk.bot/v1/oauth/mcp-client.json`: the account service
-serves it (`shared/mcp-client-metadata.ts`) and its only redirect is `http://127.0.0.1:47615/mcp-oauth/callback`. Run
+which admits only reviewed clients otherwise), with `https://hoangvu12.github.io/takodachi/oauth/mcp-client.json`: the
+fork's GitHub Pages serves it (`MCP_CLIENT_METADATA` in `shared/mcp-client-metadata.ts`) and its only redirect is
+`http://127.0.0.1:47615/mcp-oauth/callback`. Run
 `node --experimental-strip-types scripts/probe-remote-mcp.ts` to check every row live with no account.
 
 ## Your own Composio
