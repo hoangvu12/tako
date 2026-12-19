@@ -121,7 +121,7 @@ export async function reconcile(client: HeadlessClient, file: TeamFile, options:
   const fleet = async () => client.json<Rec>("/api/bots?messages=0");
   const findBot = (bots: Rec[], name: string, team?: string) => {
     const inTeam = (bot: Rec) => Number(team !== undefined && key(bot.section) === key(team));
-    return bots.filter((bot) => key(bot.name) === key(name)).sort((a, b) => inTeam(b) - inTeam(a) || Number(Boolean(a.hidden)) - Number(Boolean(b.hidden)))[0];
+    return bots.filter((bot) => !bot.teamCopyOf && key(bot.name) === key(name)).sort((a, b) => inTeam(b) - inTeam(a) || Number(Boolean(a.hidden)) - Number(Boolean(b.hidden)))[0];
   };
 
   if (file.engines.length) {
