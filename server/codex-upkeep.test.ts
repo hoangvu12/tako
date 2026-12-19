@@ -254,7 +254,7 @@ describe("codex upkeep: where and whether it runs", () => {
     back.running = "0.177.3";
     back.release = { version: "0.177.1", publishedAt: NOW - CODEX_SOAK_MS };
     await expect(codexUpkeepOnce(back)).resolves.toEqual({ result: "current", version: "0.177.3" });
-    const older = fake({ running: "0.160.0" });
+    const older = fake({ running: null });
     older.release = { version: "0.150.0", publishedAt: NOW - CODEX_SOAK_MS };
     await expect(codexUpkeepOnce(older)).resolves.toMatchObject({ result: "current" });
     expect(downloads(older)).toEqual([]);

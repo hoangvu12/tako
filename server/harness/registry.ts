@@ -78,7 +78,6 @@ export const SNAPSHOT_DEADLINE_MS = 60_000;
 export const SNAPSHOT_REUSE_MS = 3_000;
 /** How long the engine list people see answers from earlier reads before one is read again in the background. */
 export const ENGINE_LIST_REUSE_MS = 60_000;
-/** How often model lists and models.dev are looked at in the background; each is read again only once over its own age. */
 export const MODEL_LISTS_FRESHEN_MS = 5 * 60_000;
 const SNAPSHOT_DEADLINE_REASON = "This engine did not report its status within a minute. Check again in a moment.";
 
@@ -143,9 +142,7 @@ export class ProviderRegistry {
     drivers: readonly AnyProviderDriver[],
     options: {
       enginesBaseDir?: string; npmAvailable?: () => boolean; statusFile?: string; installStandalone?: InstallStandalone; installScript?: InstallScript;
-      /** models.dev's catalog, which names the models of engines with a `modelCatalogKey`. */
       modelCatalog?: Pick<ModelCatalogStore, "get" | "refresh">;
-      /** Refresh models.dev now, then it and stale engine lists every MODEL_LISTS_FRESHEN_MS. */
       freshenInBackground?: boolean;
       /** A model list changed in the background (a new model upstream): the app reads the engines again. */
       onModelsChanged?: () => void;
@@ -175,12 +172,6 @@ export class ProviderRegistry {
     schedule();
   }
 
-  /**
-   * models.dev's catalog and every engine list read again once over its age: models.dev after `catalogMaxAgeMs` (an hour
-   * by default), a cheap HTTP list (a provider's `/models`) after `httpMaxAgeMs`, one that starts the engine's CLI (Codex,
-   * Antigravity, OpenCode) after `cliMaxAgeMs`, and none of those with `skipCli`. True when a list changed, which is then
-   * announced. One run at a time (a caller joins the one running), and none within `minGapMs` of the last start.
-   */
   freshenModelLists(options: { catalogMaxAgeMs?: number; httpMaxAgeMs?: number; cliMaxAgeMs?: number; minGapMs?: number; skipCli?: boolean } = {}): Promise<boolean> {
     if (this.freshening) return this.freshening;
     const now = Date.now();
@@ -215,8 +206,6 @@ export class ProviderRegistry {
     }));
   }
 
-  /** The instance's `models` named from models.dev, on the instance itself so every decorator sees it; the same object
-   * back while neither the list nor the catalog changed, so a getter can call it on every read. */
   private nameModels(instance: ProviderInstance): void {
     const catalog = this.modelCatalog;
     const key = instance.modelCatalogKey;

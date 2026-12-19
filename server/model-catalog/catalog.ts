@@ -157,10 +157,9 @@ export class ModelCatalogStore {
     return this.memo;
   }
 
-  /** Skipped while the cache is under `maxAgeMs` old, unless `force`. Concurrent calls share one request. Never throws. */
-  refresh(options: { force?: boolean; maxAgeMs?: number } = {}): Promise<CatalogRefreshResult> {
+  refresh(options: { maxAgeMs?: number } = {}): Promise<CatalogRefreshResult> {
     if (this.fetchDisabled) return Promise.resolve("disabled");
-    this.inflight ??= this.fetchAndStore(options.force ? 0 : options.maxAgeMs ?? CATALOG_MAX_AGE_MS).finally(() => {
+    this.inflight ??= this.fetchAndStore(options.maxAgeMs ?? CATALOG_MAX_AGE_MS).finally(() => {
       this.inflight = undefined;
     });
     return this.inflight;

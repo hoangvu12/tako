@@ -1,7 +1,5 @@
 // Keeps the Codex CLI the engines run current, because ChatGPT lists a new model to Codex only from a CLI version on
-// (gpt-6.3-astra: codex-cli 0.177.1). Only where Codex is set up and signed in. A release is checked (provenance, integrity,
-// signatures), installed beside the build in use, probed, and switched to between turns; a build that then crashes or
-// keeps failing turns is switched back and never tried again.
+// (gpt-6.3-astra: codex-cli 0.177.1).
 import type { ProviderRegistry } from "./harness/registry.ts";
 import { onCodexRun, type CodexRun } from "./codex-launch-watch.ts";
 import { codexProbeEnv, probeCodexModels, probeCodexVersion, type CodexProbe } from "./codex-probe.ts";
@@ -131,9 +129,9 @@ async function upkeepOnce(deps: CodexUpkeepDeps): Promise<CodexUpkeepResult> {
   if (!latest) return { result: "failed" };
   const target = latest.version;
   const now = deps.now();
-  // Never below the supported floor or the copy the person had; never older than what runs now.
-  const floor = state.baseline && codexVersionBehind(CODEX_MIN_VERSION, state.baseline) ? state.baseline : CODEX_MIN_VERSION;
-  if (codexVersionBehind(target, floor) || (installed && !codexVersionBehind(installed, target))) {
+  const belowFloor = codexVersionBehind(target, CODEX_MIN_VERSION) || (state.baseline !== null && codexVersionBehind(target, state.baseline));
+  const alreadyCurrent = installed !== null && !codexVersionBehind(installed, target);
+  if (belowFloor || alreadyCurrent) {
     if (state.checked || state.staged) deps.save({ ...state, checked: null, staged: null });
     return { result: "current", version: installed };
   }
@@ -303,7 +301,6 @@ export function startCodexUpkeep(deps: CodexUpkeepDeps, timing: CodexUpkeepTimin
   return { stop: () => { stopped = true; unwatch(); if (timer) clearTimeout(timer); } };
 }
 
-/** On by default everywhere; DUSK_CODEX_AUTO_UPDATE=0 turns it off on this server. */
 export function codexAutoUpdateEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.DUSK_CODEX_AUTO_UPDATE !== "0";
 }

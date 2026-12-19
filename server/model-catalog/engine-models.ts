@@ -5,7 +5,6 @@ const isVersion = (token: string) => /^\d+(\.\d+)*$/.test(token);
 const WORDS: Record<string, string> = { gpt: "GPT", ai: "AI", oss: "OSS" };
 const DATED_SNAPSHOT = /-\d{8}$/;
 
-/** "gpt-6.2-astra" or "GPT-6.2-Astra" → "GPT-6.2 Astra"; "claude-opus-5-5" → "Claude Opus 5.5". A name with spaces is kept. */
 export function prettyModelLabel(label: string, id: string): string {
   const source = label.trim() || id;
   if (/\s/.test(source)) return source;
@@ -29,27 +28,28 @@ export function prettyModelLabel(label: string, id: string): string {
 
 const catalogLabel = (model: CatalogModel) => model.name.replace(/\s*\(latest\)$/iu, "") || model.id;
 
-/** The provider's models released after the newest one `listed` holds, in that one's family (`claude-`), newest first. */
-function releasedSince(listed: ReadonlySet<string>, provider: CatalogProvider): CatalogModel[] {
+function newestListed(listed: ReadonlySet<string>, provider: CatalogProvider): CatalogModel | undefined {
   let newest: CatalogModel | undefined;
   for (const id of listed) {
     const model = provider.models[id];
     if (model?.release_date && (!newest?.release_date || model.release_date > newest.release_date)) newest = model;
   }
+  return newest;
+}
+
+const familyOf = (id: string) => `${id.split("-")[0]}-`;
+
+function releasedSince(listed: ReadonlySet<string>, provider: CatalogProvider): CatalogModel[] {
+  const newest = newestListed(listed, provider);
   const since = newest?.release_date;
   if (!newest || !since) return [];
-  const family = `${newest.id.split("-")[0]}-`;
+  const family = familyOf(newest.id);
   return Object.values(provider.models)
     .filter((model) => model.release_date !== undefined && model.release_date > since && model.id.startsWith(family)
-      && !DATED_SNAPSHOT.test(model.id) && !listed.has(model.id))
+      && !DATED_SNAPSHOT.test(model.id))
     .sort((a, b) => b.release_date!.localeCompare(a.release_date!) || a.id.localeCompare(b.id));
 }
 
-/**
- * The engine's list with models.dev's names and context windows for the rows models.dev knows; other rows get a name
- * made from their id, and custom rows stay as they are. With `additions`, the provider's newer models in the family the
- * list leads with come first.
- */
 export function nameEngineModels(list: EngineModels, provider: CatalogProvider | undefined, additions: boolean): EngineModels {
   const options: EngineModels["options"] = list.options.map((option) => {
     if (option.custom) return option;

@@ -85,7 +85,7 @@ describe("nameEngineModels", () => {
 
   it("only names the rows when models.dev has no such provider", () => {
     expect(nameEngineModels(CLAUDE_LIST, undefined, true).options.map((option) => option.label))
-      .toEqual(["fable", "opus", "haiku", "Claude Mystery 1", "qwen (omlx)"]);
+      .toEqual(["Fable", "Opus", "Haiku", "Claude Mystery 1", "qwen (omlx)"]);
   });
 });
 

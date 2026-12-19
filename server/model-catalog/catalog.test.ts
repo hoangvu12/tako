@@ -222,7 +222,7 @@ describe("refresh", () => {
 
     const forced = harness();
     writeCache(forced.dataDir, doc(rawCatalog("cached", "c1"), NOW - HOUR));
-    await forced.store.refresh({ force: true });
+    await forced.store.refresh({ maxAgeMs: 0 });
     expect(forced.fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -326,10 +326,10 @@ describe("refresh", () => {
 
   it("is switched off by the environment and on managed or hosted installs", async () => {
     const byEnv = harness({ env: { [CATALOG_DISABLE_ENV]: "1" } });
-    await expect(byEnv.store.refresh({ force: true })).resolves.toBe("disabled");
+    await expect(byEnv.store.refresh({ maxAgeMs: 0 })).resolves.toBe("disabled");
     expect(byEnv.fetch).not.toHaveBeenCalled();
     const managed = harness({ fetchDisabled: true });
-    await expect(managed.store.refresh({ force: true })).resolves.toBe("disabled");
+    await expect(managed.store.refresh({ maxAgeMs: 0 })).resolves.toBe("disabled");
     expect(managed.fetch).not.toHaveBeenCalled();
     expect(managed.store.get().origin).toBe("snapshot");
   });

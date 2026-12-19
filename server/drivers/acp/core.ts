@@ -85,7 +85,6 @@ export interface AcpSupport {
   /** Omit for subscription CLIs. Custom-only CLIs have no first-party cloud catalog. */
   access?: "subscription" | "custom";
   models: ModelCatalog;
-  /** The models.dev provider that names its models (ProviderInstance.modelCatalogKey). */
   modelCatalogKey?: string;
   /** Effort levels the CLI accepts, ascending; omit when it has none. Static because describe()
    * runs before any session exists. */
