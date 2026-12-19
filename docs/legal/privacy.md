@@ -2,7 +2,7 @@
 
 Effective date: 12 November 2026. Last updated: 25 November 2026.
 
-dusk bot, the operator of the services (“dusk bot”, “we” or “us”), is the controller for personal data processed through the dusk bot services described here. You can contact privacy@dusk.bot about your information or this policy. Our website is dusk.bot. Our optional account dashboard is dusk.bot/dashboard. Our link service is link.dusk.bot.
+dusk bot, the operator of the services (“dusk bot”, “we” or “us”), is the controller for personal data processed through the dusk bot services described here. You can contact privacy@dusk.bot about your information or this policy. Our website is dusk.bot. Our optional account dashboard is dusk.bot/dashboard.
 
 Your computer, VPS, our account services and a dusk cloud desktop have different roles. Choosing a hosted desktop stores your bot content on that machine. That content is not part of account dashboard workspace reports.
 
