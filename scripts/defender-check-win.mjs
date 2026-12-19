@@ -422,7 +422,7 @@ async function pressStart() {
 }
 
 function appLog() {
-  const folder = path.join(process.env.APPDATA ?? "", "Dusk Bot", "logs");
+  const folder = path.join(process.env.APPDATA ?? "", "duskbot", "logs");
   const file = path.join(folder, "server.log");
   if (!existsSync(file)) return { file, present: false, lines: [] };
   for (const name of readdirSync(folder)) {
