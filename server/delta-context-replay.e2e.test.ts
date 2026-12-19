@@ -68,7 +68,7 @@ it("credits a replacement session only with its rebuild, and its return is woken
   await f.setMode();
   const recovery = f.prompt(f.turns().at(-1));
   expect(recovery).toContain("could not be resumed");
-  expect(count(recovery, "ROUND_ONE_RESULT_TOKEN")).toBe(0);
+  expect(count(recovery, "ROUND_ONE_RESULT_TOKEN")).toBe(1);
 
   const replacement = cursor(f);
   expect(replacement).not.toBe(original);
@@ -76,8 +76,8 @@ it("credits a replacement session only with its rebuild, and its return is woken
   expect(records).toHaveLength(1);
   expect(records[0].session).toBe(replacement);
   const order = await history();
-  expect(records[0].ids).not.toContain(resultMessage.id);
-  expect(order.indexOf(records[0].omitted)).toBeGreaterThanOrEqual(order.indexOf(resultMessage.id));
+  expect(records[0].omitted).toBeUndefined();
+  expect(order.indexOf(records[0].through)).toBeGreaterThanOrEqual(order.indexOf(resultMessage.id));
 
   await sourceWaiting(f);
   f.open(f.gate("r2"));
