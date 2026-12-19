@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 import { launchCloudSendFixture, type CloudSendFixture, type CloudTeamFixture } from "../scripts/testing/cloud-send-fixture.ts";
@@ -26,7 +27,15 @@ const turns = (): Array<{ planKey?: string }> => existsSync(`${planPath()}.evide
   ? readFileSync(`${planPath()}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
 const botsOf = async (token: string, messages = "") => (await team.as(token, "GET", `/api/bots${messages}`)).body.bots as Bot[];
 const ownDusk = async (token: string) => (await botsOf(token)).find((bot) => bot.defaultBot?.person)!;
-const layer = (bot: Bot, email: string) => dataDir("workspaces", `${bot.id}--member-${personKey({ id: "", email })}`, "MEMORY.md");
+function layerFacts(bot: Bot, email: string): string[] {
+  const db = new DatabaseSync(dataDir("messages.db"), { readOnly: true });
+  try {
+    return (db.prepare("SELECT f.text FROM library_facts f JOIN library_files l ON l.id = f.file_id WHERE l.scope = ?")
+      .all(`bot:${bot.id}--member-${personKey({ id: "", email })}`) as Array<{ text: string }>).map((row) => row.text);
+  } finally {
+    db.close();
+  }
+}
 const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : "");
 /** Everything a person can fetch about a bot and its main chat, in one string. */
 async function everything(token: string, bot: Bot): Promise<string> {
@@ -84,7 +93,7 @@ it("a Dusk made before this: at the next start its main chat becomes its person'
   await team.relaunch();
   olive = (await team.pair(OLIVE)).token!;
   ben = (await team.pair(BEN)).token!;
-  await expect.poll(() => read(layer(maus, BEN.email)), { timeout: 30_000 }).toContain(OLD_NOTE);
+  await expect.poll(() => layerFacts(maus, BEN.email).join("\n"), { timeout: 30_000 }).toContain(OLD_NOTE);
   expect(read(dataDir("workspaces", maus.id, "MEMORY.md"))).not.toContain(OLD_NOTE);
   expect(read(dataDir("memory-journal", `${maus.id}.ndjson`))).not.toContain(OLD_NOTE);
   expect((await ownDusk(ben)).tasks!.find((task) => task.threadId === maus.threadId)?.private).toBe(true);
