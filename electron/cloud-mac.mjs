@@ -286,11 +286,11 @@ export function createCloudMac(deps) {
     if (job.tool === "mac_screen_access") {
       const ready = { ok: true, result: { structured: { screenReady: true } } };
       if (deps.screen.available()) return { ...ready, result: { ...ready.result, text: "Computer control is already on here; the screen tools are on their way." } };
-      if (now() - accessAskedAt < ACCESS_ASK_MS) return { ok: true, result: { text: "Already asked on the Mac a moment ago: the person needs to allow dusk bot under Accessibility and Screen Recording there. Carry on without the screen until they have." } };
+      if (now() - accessAskedAt < ACCESS_ASK_MS) return { ok: true, result: { text: "Already asked on the Mac a moment ago: the person needs to allow Takodachi under Accessibility and Screen Recording there. Carry on without the screen until they have." } };
       accessAskedAt = now();
       const asked = await deps.screen.requestAccess?.().then(() => deps.screen.available(), () => false);
       return asked ? { ...ready, result: { ...ready.result, text: "Computer control is on now. The screen tools appear on your next turn." } }
-        : { ok: true, result: { text: "Asked on the Mac: the person needs to allow dusk bot under Accessibility and Screen Recording in System Settings there. Tell them, then carry on without the screen until they have." } };
+        : { ok: true, result: { text: "Asked on the Mac: the person needs to allow Takodachi under Accessibility and Screen Recording in System Settings there. Tell them, then carry on without the screen until they have." } };
     }
     if (job.tool === "mac_screen_tools") {
       try { return { ok: true, result: { text: JSON.stringify(await deps.screen.tools()) } }; }
