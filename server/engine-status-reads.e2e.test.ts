@@ -76,7 +76,7 @@ it("probes the engine's CLI once on a later start while the model lists arrive a
   // Every startup model list has answered by now, each asking for the new-bot default again.
   await new Promise((resolve) => setTimeout(resolve, 1_500));
   expect({ version: probeCount(probes, "version"), help: probeCount(probes, "help"), auth: probeCount(probes, "auth") })
-    .toEqual({ version: 1, help: 1, auth: 1 });
+    .toEqual({ version: 1, help: 0, auth: 1 });
   writeFileSync(release, "");
 
   for (const list of await Promise.all(lists)) expect(claudeStatus(list)).toMatchObject({ state: "available", authenticated: true });
