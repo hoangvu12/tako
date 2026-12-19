@@ -1,6 +1,6 @@
 // A send the person declined is final for its chat: the same content to the same place is refused, with no new card,
 // until the person asks for a send again in their own words. Every send path keys its content the same way here, so a
-// decline on an approval card stops the same send through the built-in email, phone, Slack or person tools as well as
+// decline on an approval card stops the same send through the built-in email, phone or person tools as well as
 // a connected app. The key is a hash: the content itself is never kept.
 import { createHash } from "node:crypto";
 

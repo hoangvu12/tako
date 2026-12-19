@@ -449,8 +449,6 @@ conversation (`--- quoted message ---`), and nothing inside can close the fence.
 - **Telegram and Discord**: the replied-to message (`reply_to_message`,
   `referenced_message`) is quoted in full above the person's words, as your
   earlier message or as a message from its sender.
-- **Slack**: a thread reply carries the thread (8,000 characters, newest first)
-  and always keeps the thread's opening message, the one the thread replies to.
 
 ## Routes
 

@@ -54,8 +54,6 @@ dusk cloud is a paid hosted, always-on computer for each customer. It runs on in
 
 Cloud desktop backups are encrypted with a key held by the account service. After your plan ends, your desktop is retained for 30 days and then deleted; we email you 7 days before. If you ask to delete it yourself, it is deleted 7 days after you confirm. Keep copies of information you need before that period expires. Do not rely on continued access after deletion.
 
-If you enable Wake for Slack, the account service holds your bot's Slack app-level token, sealed at rest, while the desktop sleeps. It also holds Slack events addressed to your bot, sealed to the desktop's key, for at most 24 hours. It never reads or logs event text. See the [privacy policy](privacy.md) for details.
-
 ## Your content and privacy
 
 Your content stays yours. These terms do not transfer ownership of your chats, files, prompts or other material to us. You authorise processing needed to provide the services you choose, including hosting your content on a dusk cloud desktop and carrying tool traffic for optional connected apps.

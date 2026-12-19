@@ -1,5 +1,5 @@
 // The built-in send tools as they reach the harness, for the declined-send rule (shared/declined-sends.ts): the
-// email and phone servers' tool calls, the bot's Slack tools and message_person. A connected app's send is checked in
+// email and phone servers' tool calls and message_person. A connected app's send is checked in
 // outbound-hold.ts and an engine's approval ask where it is raised.
 import { declinedSendRefusal, type SendRow } from "../../shared/declined-sends.ts";
 import { EMAIL_INTERNAL_MCP_PATH } from "../email/host.ts";
@@ -14,8 +14,6 @@ export function internalSend(path: string, body: unknown): { tool: string; args:
     const params = body.method === "tools/call" && isRecord(body.params) ? body.params : null;
     return params && typeof params.name === "string" ? { tool: params.name, args: params.arguments ?? {} } : null;
   }
-  const slack = /^\/api\/internal\/slack\/([a-z_]+)$/.exec(path);
-  if (slack) return { tool: `slack_${slack[1]!.replace(/^slack_/, "")}`, args: body };
   if (path === "/api/internal/people/message") return { tool: "message_person", args: body };
   return null;
 }
