@@ -1,13 +1,17 @@
+import { approvalModeFor } from "../shared/approval-mode.ts";
 import type { BotRecord, GroupRecord } from "./store.ts";
 
 export const TEAM_BOTS_SECTION = "Team Bots";
 
 type Source = Pick<BotRecord, "id" | "name" | "title" | "description" | "soul" | "color" | "mascotExpression" | "mascotBody" | "mascotFaceColor"
-  | "modelSelection" | "visibility" | "toolScope" | "createdBy" | "reportsTo">;
+  | "modelSelection" | "visibility" | "toolScope" | "createdBy" | "reportsTo" | "approvalMode" | "autoApprove" | "approvalGrant">;
 
-/** Security invariant: who the bot is, never what it knows or can sign in to: no memory, chats, connected apps, vault, browser profile or folder. */
+/** Security invariant: who the bot is, never what it knows or can sign in to: no memory, chats, connected apps, vault, browser
+ * profile or folder. It runs at its source's level or lower, never at the Full access a new bot starts with. */
 export function teamBotProfile(source: Source) {
+  const level = approvalModeFor(source);
   return {
+    approvalMode: level === "custom" ? "ask" as const : level,
     name: source.name, title: source.title, description: source.description, soul: source.soul ?? "", color: source.color,
     ...(source.mascotExpression ? { mascotExpression: source.mascotExpression } : {}),
     ...(source.mascotBody ? { mascotBody: source.mascotBody } : {}),

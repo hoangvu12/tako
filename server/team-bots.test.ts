@@ -37,6 +37,16 @@ describe("Team Bots in rooms", () => {
     expect(store.createGroup("pair", [nova.id], true).memberIds).toEqual([nova.id]);
   });
 
+  it("runs a Team Bot at its source's level, never at a new bot's Full access", async () => {
+    const store = await storeAt();
+    const levels = (["auto", "ask", "custom"] as const).map((approvalMode) => {
+      const bot = store.createBot({ name: `Bot ${approvalMode}` });
+      store.patchBot(bot.id, { approvalMode });
+      return store.bot(store.createGroup(`Room ${approvalMode}`, [bot.id]).memberIds[0]!)!.approvalMode;
+    });
+    expect(levels).toEqual(["auto", "ask", "ask"]);
+  });
+
   it("moves an existing room to a Team Bot copy on load, keeping its history and authors", async () => {
     const first = await storeAt();
     const nova = first.createBot({ name: "Nova" });
