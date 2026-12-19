@@ -173,7 +173,7 @@ export function TitleTooltips() {
     if (!tip || !measureRef.current) { setPlace(null); last.current = null; return; }
     const anchor = tip.el.getBoundingClientRect();
     const box = measureRef.current.getBoundingClientRect();
-    const below = anchor.bottom + GAP + box.height <= window.innerHeight - EDGE;
+    const below = tip.el.dataset.tipSide !== "top" && anchor.bottom + GAP + box.height <= window.innerHeight - EDGE;
     const top = below ? anchor.bottom + GAP : Math.max(EDGE, anchor.top - GAP - box.height);
     const left = Math.min(Math.max(EDGE, anchor.left + anchor.width / 2 - box.width / 2), window.innerWidth - EDGE - box.width);
     const side: Side = below ? "bottom" : "top";
