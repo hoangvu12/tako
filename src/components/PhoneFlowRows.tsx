@@ -4,7 +4,6 @@ import { PairingQr } from "./PairingQr";
 import { Check, Loader2, type GlyphIcon } from "../icons";
 import { t } from "@/lib/i18n";
 import { relayUnavailableMessage, useRelayPairing } from "@/lib/phone-relay";
-import { useStore } from "@/state/store";
 import type { PhoneSetupController } from "./PhoneSetupFlow";
 import { RowIcon } from "./ListRows";
 
@@ -12,7 +11,6 @@ const ROW = "flex min-h-12 flex-wrap items-center justify-between gap-x-5 gap-y-
 const LABEL = "min-w-0 flex-1 basis-48";
 const TITLE = "text-[13px] leading-[18px] tracking-[-0.08px] text-ink";
 const SECONDARY = "text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary";
-export const FIELD = "h-8 w-56 max-w-full rounded-[10px] border border-transparent bg-menu px-3 text-[13px] text-ink outline-none placeholder:text-ink-tertiary focus:border-transparent disabled:opacity-50";
 
 /** One Grok row: a label, an optional short line under it, and what sits on the right. */
 export function FlowRow({ title, detail, alert, icon, children }: { title: ReactNode; detail?: ReactNode; alert?: boolean; icon?: GlyphIcon; children?: ReactNode }) {
@@ -32,7 +30,7 @@ export const ErrorLine = ({ children }: { children: ReactNode }) => <p role="ale
 
 export const WifiRow = ({ c }: { c: PhoneSetupController }) => (
   <FlowRow title={t("settings.w6.phone.wifi")} detail={t("settings.w6.phone.wifiDetail")}>
-    <button type="button" disabled={c.busy || c.accountBusy} onClick={c.useLocal} className="ui-button">{t("settings.w6.phone.useWifi")}</button>
+    <button type="button" disabled={c.busy} onClick={c.useLocal} className="ui-button">{t("settings.w6.phone.useWifi")}</button>
   </FlowRow>
 );
 
@@ -42,9 +40,7 @@ export function AnywhereUnavailableRows({ c }: { c: PhoneSetupController }) {
     return (
       <>
         <FlowRow title={t("phone.relay.title")} detail={relayProblem}>
-          {c.relay?.status === "signed-out"
-            ? <RelaySignInButton />
-            : <button type="button" onClick={c.retryRelay} className="ui-button">{t("common.tryAgain")}</button>}
+          <button type="button" onClick={c.retryRelay} className="ui-button">{t("common.tryAgain")}</button>
           <button type="button" onClick={c.cancel} className="ui-button">{t("phone.back")}</button>
         </FlowRow>
         <WifiRow c={c} />
@@ -110,9 +106,4 @@ export function RelayPairingRows({ onCancel, onDone }: { onCancel: () => void; o
       )}
     </>
   );
-}
-
-function RelaySignInButton() {
-  const { dispatch } = useStore();
-  return <button type="button" onClick={() => dispatch({ type: "openCloudAdd", source: "app_settings", signIn: true })} className="ui-button">{t("phone.relay.signInAction")}</button>;
 }

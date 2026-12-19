@@ -21,20 +21,19 @@ describe("the phone companion's ports", () => {
         if (Math.abs(packagedHarness - devHarness) < 2) continue;
         const app = held(packagedHarness), mine = held(devHarness, dev);
         expect(new Set(mine).size).toBe(4);
-        expect(mine.slice(2)).not.toContain(8812);
         expect(app.filter((port) => mine.slice(2).includes(port))).toEqual([]);
       }
     }
     expect(companionPorts(8811, dev)).toEqual({ companion: 8822, control: 8823 });
-    expect(companionPorts(8799, dev)).toEqual({ companion: 8813, control: 8814 });
+    expect(companionPorts(8799, dev)).toEqual({ companion: 8812, control: 8813 });
   });
 });
 
 describe("the ports a companion launches on", () => {
-  it("move the control port past one a dev app's harness holds, never onto the webhook or the hosted origin", async () => {
-    const held = new Set([8811, 8813]);
+  it("move the control port past ports other programs hold", async () => {
+    const held = new Set([8811, 8812]);
     const taken = async (port) => held.has(port);
-    expect(await companionLaunchPorts(8799, { taken })).toEqual({ companion: 8810, control: 8814 });
+    expect(await companionLaunchPorts(8799, { taken })).toEqual({ companion: 8810, control: 8813 });
     expect(await companionLaunchPorts(8799, { taken: async () => false })).toEqual({ companion: 8810, control: 8811 });
   });
 });

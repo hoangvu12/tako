@@ -9,12 +9,10 @@ import {
   useState,
 } from "react";
 import { t } from "@/lib/i18n";
-import { cn } from "@/lib/cn";
 import { AlertTriangle, Check, Loader2, Zap } from "../icons";
 import { PairingQr } from "./PairingQr";
 import { phonePairingLink } from "../../shared/pairing-link";
 import {
-  companionPairingAddressText,
   companionPairingRoute,
   companionPairingRoutePin,
   companionPairingRoutePinAvailable,
@@ -27,7 +25,6 @@ import {
   claimPhonePairingAttempt,
   closePhonePairingIfOwned,
   completePhonePairingAttempt,
-  companionPairingMode,
   companionPairingOpenFailure,
   companionStartFailure,
   derivePhoneSetupPhase,
@@ -35,22 +32,17 @@ import {
   keepPhonePairingIfCurrent,
   invalidatePhonePairingAttempt,
   newlyPairedDeviceForFlow,
-  normalizePhoneSetupActionError,
-  phonePairingGate,
   phoneSetupBaseline,
   phoneSetupReducer,
   preparePhonePairingRoute,
   queuePhonePairingAttempt,
   releasePhonePairingAttempt,
-  secureAddressRequestLapsed,
   shouldArmPhoneSetupProvisioningTimeout,
-  shouldPrepareSecureAddress,
   startNonOverlappingPhoneSetupPoll,
   type PhoneSetupPhase,
   type PhonePairingAttemptLock,
   type PhonePairingAttemptQueue,
 } from "../lib/phone-setup";
-import type { CompanionAccountState } from "../types/duskDesktop";
 import {
   companionStateRefreshIsCurrent,
   mutateCompanionBridgeState,
@@ -60,7 +52,7 @@ import { ConnectionDetail } from "./ConnectionDetail";
 import { requireUserPresence } from "@/lib/user-presence";
 import { phoneRelayBridge, relayPairingUsable } from "@/lib/phone-relay";
 import type { PhoneRelayState } from "../types/duskDesktop";
-import { AnywhereUnavailableRows, ErrorLine, FIELD, FlowRow, RelayPairingRows, WifiRow } from "./PhoneFlowRows";
+import { AnywhereUnavailableRows, ErrorLine, FlowRow, RelayPairingRows } from "./PhoneFlowRows";
 
 export interface PhoneDevice {
   id: string;
@@ -104,11 +96,8 @@ export type CompanionBridge = {
   revoke: (deviceId: string) => Promise<CompanionState>;
 };
 
-type AccountBridge = NonNullable<NonNullable<Window["duskDesktop"]>["companionAccount"]>;
-type StateBridge<T> = { state: () => Promise<T> };
 // Functions, not constants: a message resolved at import time would keep the language the app booted in.
 const directPairingUnavailable = () => t("phone.error.directUnavailable");
-const protectedPairingUnavailable = () => t("phone.error.protectedUnavailable");
 
 interface OwnedCompanionPairingRoutePin extends CompanionPairingRoutePin {
   generation: number;
@@ -117,46 +106,13 @@ interface OwnedCompanionPairingRoutePin extends CompanionPairingRoutePin {
 
 interface PhonePairingRequest {
   routeMode: CompanionPairingRouteMode;
-  accountOverride?: CompanionAccountState | null;
   generation: number;
 }
 
 export { companionBridge };
 
-export const companionAccountBridge = (): AccountBridge | null =>
-  // SAFETY: Electron exposes only these account operations and never sends credentials to the renderer.
-  (globalThis as { duskDesktop?: { companionAccount?: AccountBridge } }).duskDesktop?.companionAccount ?? null;
-
-export const loadCompanionBridgeState = async (
-  companion: StateBridge<CompanionState> | null,
-  remote: StateBridge<CompanionAccountState> | null,
-): Promise<{ companion: CompanionState | null; account: CompanionAccountState | null }> => {
-  const [companionResult, accountResult] = await Promise.allSettled([
-    companion ? Promise.resolve().then(() => companion.state()) : Promise.resolve(null),
-    remote ? Promise.resolve().then(() => remote.state()) : Promise.resolve(null),
-  ]);
-  return {
-    companion: companionResult.status === "fulfilled" ? companionResult.value : null,
-    account: accountResult.status === "fulfilled" ? accountResult.value : null,
-  };
-};
-
-export const shouldHydrateCompanionEmail = (
-  userEdited: boolean,
-  account: CompanionAccountState,
-): boolean => !userEdited && Boolean(account.email);
-
-export const companionAccountActionError = (
-  account: CompanionAccountState | null,
-  actionError: string | null,
-): string | null => {
-  if (actionError) return actionError;
-  return account?.available && account.status === "signed-out" ? account.message ?? null : null;
-};
-
 export interface PhoneSetupController {
   state: CompanionState | null;
-  account: CompanionAccountState | null;
   /** this computer's relay to its phones; null in a build without one */
   relay: PhoneRelayState | null;
   /** the secure route is the relay: the pairing code reaches this computer from any network */
@@ -164,60 +120,39 @@ export interface PhoneSetupController {
   /** the relay's state was asked for at least once, so a null relay means this build has none */
   relayChecked: boolean;
   phase: PhoneSetupPhase;
-  email: string;
-  code: string;
-  codeSent: boolean;
   busy: boolean;
-  accountBusy: boolean;
   error: string | null;
-  accountError: string | null;
   pairingLink: string | null;
   secondsLeft: number;
   address: string | undefined;
   pairingPort: number;
-  addressText: string | undefined;
-  hostedReady: boolean;
   localFallback: boolean;
   tailscaleFallback: boolean;
   tailscaleAvailable: boolean;
   pairingExpired: boolean;
   setupTimedOut: boolean;
-  setEmail: (email: string) => void;
-  setCode: (code: string) => void;
-  changeEmail: () => void;
   start: () => void;
   useLocal: () => void;
   useTailscale: () => void;
   refreshTailscale: () => void;
-  requestCode: () => void;
-  verifyCode: () => void;
-  retryAccount: () => void;
   retryRelay: () => void;
   cancel: () => void;
   refreshCode: () => void;
   finish: () => void;
   act: (call: (companion: CompanionBridge) => Promise<CompanionState>) => Promise<void>;
-  accountAct: (call: (remote: AccountBridge) => Promise<CompanionAccountState>) => Promise<void>;
 }
 
-export function usePhoneSetupController(profileEmail = ""): PhoneSetupController {
+export function usePhoneSetupController(): PhoneSetupController {
   const [state, setState] = useState<CompanionState | null>(null);
-  const [account, setAccount] = useState<CompanionAccountState | null>(null);
   const [relay, setRelay] = useState<PhoneRelayState | null>(null);
   const [relayChecked, setRelayChecked] = useState(false);
-  const [email, setEmailState] = useState(profileEmail);
-  const [code, setCodeState] = useState("");
-  const [codeSent, setCodeSent] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [pairingBusy, setPairingBusy] = useState(false);
-  const [accountBusy, setAccountBusy] = useState(false);
   const [provisioning, setProvisioning] = useState(false);
   const [setupTimedOut, setSetupTimedOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [accountError, setAccountError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [flow, dispatchFlow] = useReducer(phoneSetupReducer, initialPhoneSetupFlowState);
-  const emailEdited = useRef(false);
   const pairingUiOwner = useRef<PhonePairingAttemptLock>({ generation: null });
   const pairingAttemptQueue = useRef<PhonePairingAttemptQueue<PhonePairingRequest>>({
     active: null,
@@ -263,19 +198,14 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
     if (loadInFlight.current) return loadInFlight.current;
     const refreshEpoch = companionMutationEpoch.current;
     const pending = (async () => {
-      const next = await loadCompanionBridgeState(companionBridge(), companionAccountBridge());
-      if (!mounted.current) return;
+      const companion = companionBridge();
+      const next = companion ? await companion.state().catch(() => null) : null;
       if (
-        next.companion
+        mounted.current
+        && next
         && companionStateRefreshIsCurrent(companionMutationEpoch, refreshEpoch)
       ) {
-        setState(next.companion);
-      }
-      if (next.account) {
-        setAccount(next.account);
-        if (shouldHydrateCompanionEmail(emailEdited.current, next.account)) {
-          setEmailState(next.account.email ?? "");
-        }
+        setState(next);
       }
     })().finally(() => {
       if (loadInFlight.current === pending) loadInFlight.current = null;
@@ -288,10 +218,6 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
     void load();
   }, [load]);
 
-  useEffect(() => {
-    if (!emailEdited.current && profileEmail) setEmailState(profileEmail);
-  }, [profileEmail]);
-
   const act = useCallback(async (call: (companion: CompanionBridge) => Promise<CompanionState>) => {
     const companion = companionBridge();
     if (!companion) return;
@@ -303,46 +229,15 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
         () => call(companion),
       );
       if (mounted.current) setState(next);
-    } catch (cause) {
-      if (mounted.current) setError(
-        normalizePhoneSetupActionError(
-          cause,
-          t("phone.error.remoteUpdate"),
-        ),
-      );
+    } catch {
+      if (mounted.current) setError(t("phone.error.remoteUpdate"));
     } finally {
       if (mounted.current) setActionBusy(false);
     }
   }, []);
 
-  const accountAct = useCallback(
-    async (call: (remote: AccountBridge) => Promise<CompanionAccountState>) => {
-      const remote = companionAccountBridge();
-      if (!remote) return;
-      setAccountBusy(true);
-      setAccountError(null);
-      try {
-        const next = await mutateCompanionBridgeState(
-          companionMutationEpoch,
-          () => call(remote),
-        );
-        if (!mounted.current) return;
-        setAccount(next);
-        await load();
-      } catch (cause) {
-        if (mounted.current) setAccountError(normalizePhoneSetupActionError(
-          cause,
-          t("phone.error.secureUpdate"),
-        ));
-      } finally {
-        if (mounted.current) setAccountBusy(false);
-      }
-    },
-    [load],
-  );
-
   const runPairingAttempt = useCallback(
-    async ({ routeMode, accountOverride, generation }: PhonePairingRequest) => {
+    async ({ routeMode, generation }: PhonePairingRequest) => {
       const finishAttempt = () => {
         if (releasePhonePairingAttempt(pairingUiOwner.current, generation) && mounted.current) {
           setPairingBusy(false);
@@ -401,22 +296,7 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
           dispatchFlow({ type: "reset" });
           return;
         }
-        const explicitRoute = routeMode !== "automatic";
-        const gate = phonePairingGate(accountOverride ?? account, started, explicitRoute);
-        const remote = companionAccountBridge();
-        const prepare = remote?.prepare && shouldPrepareSecureAddress(routeMode, gate, accountOverride ?? account)
-          ? remote.prepare
-          : null;
-        if (gate !== "open") {
-          setProvisioning(gate === "wait" || gate === "start");
-          if (prepare) {
-            const next = await mutateCompanionBridgeState(companionMutationEpoch, () => prepare());
-            if (isCurrent()) setAccount(next);
-          }
-          return;
-        }
-        if (prepare) void Promise.resolve().then(() => prepare()).catch(() => {});
-        if (explicitRoute && !companionPairingRoute(started, routeMode)) {
+        if (!companionPairingRoute(started, routeMode)) {
           setProvisioning(false);
           setError(routeMode === "tailscale"
             ? t("phone.error.tailscaleUnavailable")
@@ -464,9 +344,7 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
           setProvisioning(false);
           setError(pairingFailure ?? (routeMode === "local"
             ? directPairingUnavailable()
-            : routeMode === "tailscale"
-              ? t("phone.error.tailscaleUnavailable")
-              : protectedPairingUnavailable()));
+            : t("phone.error.tailscaleUnavailable")));
           dispatchFlow({ type: "reset" });
           return;
         }
@@ -482,20 +360,17 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
           type: "pairing-opened",
           deviceIds: paired.devices.map((device) => device.id),
         });
-      } catch (cause) {
+      } catch {
         if (!isCurrent()) return;
         publishPairingRoutePin(null);
         setProvisioning(false);
-        setError(normalizePhoneSetupActionError(
-          cause,
-          t("phone.error.pairingPrepare"),
-        ));
+        setError(t("phone.error.pairingPrepare"));
         dispatchFlow({ type: "reset" });
       } finally {
         finishAttempt();
       }
     },
-    [account, publishPairingRoutePin, state],
+    [publishPairingRoutePin, state],
   );
 
   useLayoutEffect(() => {
@@ -504,10 +379,9 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
 
   const openPairing = useCallback((
     routeMode: CompanionPairingRouteMode,
-    accountOverride?: CompanionAccountState | null,
-    generation = setupGeneration.current,
+    generation: number,
   ) => {
-    const request = { routeMode, accountOverride, generation };
+    const request = { routeMode, generation };
     const decision = queuePhonePairingAttempt(pairingAttemptQueue.current, request);
     if (decision === "duplicate") return;
     claimPhonePairingAttempt(pairingUiOwner.current, generation);
@@ -518,21 +392,12 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
   const startNow = useCallback(() => {
     const baseline = phoneSetupBaseline(state?.devices ?? null);
     if (!baseline) return;
-    const generation = ++setupGeneration.current;
+    setupGeneration.current += 1;
     dispatchFlow({ type: "start", deviceIds: baseline });
     setError(null);
-    setAccountError(null);
     setSetupTimedOut(false);
     loadRelay();
-    if (relayPairingUsable(relay) && phonePairingGate(account, state, false) !== "open") return;
-    if (
-      phonePairingGate(account, state, false) === "open"
-      || (account?.available && (account.status === "ready" || account.status === "connecting"))
-    ) {
-      setProvisioning(true);
-      void openPairing("automatic", account, generation);
-    }
-  }, [account, loadRelay, openPairing, relay, state]);
+  }, [loadRelay, state?.devices]);
 
   const useLocalNow = useCallback(() => {
     const baseline = phoneSetupBaseline(state?.devices ?? null);
@@ -544,8 +409,7 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
     dispatchFlow({ type: "use-local" });
     setProvisioning(true);
     setSetupTimedOut(false);
-    setAccountError(null);
-    void openPairing("local", undefined, generation);
+    void openPairing("local", generation);
   }, [flow.active, openPairing, state?.devices]);
 
   const useTailscaleNow = useCallback(() => {
@@ -558,8 +422,7 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
     dispatchFlow({ type: "use-tailscale" });
     setProvisioning(true);
     setSetupTimedOut(false);
-    setAccountError(null);
-    void openPairing("tailscale", undefined, generation);
+    void openPairing("tailscale", generation);
   }, [flow.active, openPairing, state?.devices]);
 
   // One OS check per pairing flow: it starts the flow, and Cancel or Done ends it, so the next flow asks again.
@@ -589,101 +452,7 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
     void act((companion) => companion.refreshTailscale());
   }, [act]);
 
-  const requestCode = useCallback(() => {
-    const remote = companionAccountBridge();
-    const normalized = email.trim().toLowerCase();
-    if (!remote || !normalized) return;
-    const generation = setupGeneration.current;
-    setAccountBusy(true);
-    setAccountError(null);
-    void remote
-      .requestCode(normalized)
-      .then((next) => {
-        if (!mounted.current || setupGeneration.current !== generation) return;
-        setAccount(next);
-        setCodeSent(true);
-      })
-      .catch((cause: unknown) => {
-        if (!mounted.current || setupGeneration.current !== generation) return;
-        setAccountError(
-          normalizePhoneSetupActionError(cause, t("phone.error.sendCode")),
-        );
-      })
-      .finally(() => {
-        if (mounted.current && setupGeneration.current === generation) setAccountBusy(false);
-      });
-  }, [email]);
-
-  const verifyCode = useCallback(() => {
-    const remote = companionAccountBridge();
-    const normalized = email.trim().toLowerCase();
-    if (!remote || code.length !== 8) return;
-    const generation = setupGeneration.current;
-    setAccountBusy(true);
-    setProvisioning(true);
-    setSetupTimedOut(false);
-    setAccountError(null);
-    void mutateCompanionBridgeState(
-      companionMutationEpoch,
-      () => remote.verifyCode(normalized, code),
-    )
-      .then(async (next) => {
-        if (!mounted.current || setupGeneration.current !== generation) return;
-        setAccount(next);
-        setCodeState("");
-        setCodeSent(false);
-        await openPairing("automatic", next, generation);
-      })
-      .catch((cause: unknown) => {
-        if (!mounted.current || setupGeneration.current !== generation) return;
-        setProvisioning(false);
-        setAccountError(
-          normalizePhoneSetupActionError(cause, t("phone.error.verifyCode")),
-        );
-      })
-      .finally(() => {
-        if (mounted.current && setupGeneration.current === generation) setAccountBusy(false);
-      });
-  }, [code, email, openPairing]);
-
-  const retryAccount = useCallback(() => {
-    const remote = companionAccountBridge();
-    if (!remote) return;
-    const baseline = flow.active ? phoneSetupBaseline(state?.devices ?? null) : null;
-    const generation = ++setupGeneration.current;
-    if (baseline) dispatchFlow({ type: "start", deviceIds: baseline });
-    setAccountBusy(true);
-    setProvisioning(true);
-    setSetupTimedOut(false);
-    setAccountError(null);
-    void mutateCompanionBridgeState(
-      companionMutationEpoch,
-      () => remote.retry(),
-    )
-      .then(async (next) => {
-        if (!mounted.current || setupGeneration.current !== generation) return;
-        setAccount(next);
-        if (flow.active) await openPairing("automatic", next, generation);
-        else {
-          await load();
-          if (mounted.current && setupGeneration.current === generation) setProvisioning(false);
-        }
-      })
-      .catch((cause: unknown) => {
-        if (!mounted.current || setupGeneration.current !== generation) return;
-        setProvisioning(false);
-        setAccountError(
-          normalizePhoneSetupActionError(cause, t("phone.error.restore")),
-        );
-      })
-      .finally(() => {
-        if (mounted.current && setupGeneration.current === generation) setAccountBusy(false);
-      });
-  }, [flow.active, load, openPairing, state?.devices]);
-
   const phase = derivePhoneSetupPhase(flow, {
-    accountStatus: account?.available ? account.status : "unavailable",
-    accountBusy,
     provisioning,
     provisioningTimedOut: setupTimedOut,
     pairingOpen: Boolean(
@@ -692,32 +461,19 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
     ),
   });
 
-  const onlyWifi = phase === "sign-in" && !account?.available && relayChecked && relay === null
+  const onlyWifi = phase === "choose-route" && relayChecked && relay === null
     && !flow.localFallback && !flow.tailscaleFallback;
   useEffect(() => {
     if (onlyWifi) entries.current.useLocalNow();
   }, [onlyWifi]);
 
-  const signingIn = phase === "sign-in";
+  const choosingRoute = phase === "choose-route";
   useEffect(() => {
-    if (!signingIn) return;
+    if (!choosingRoute) return;
     const refresh = () => loadRelay();
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
-  }, [loadRelay, signingIn]);
-
-  useEffect(() => {
-    if (
-      !flow.active
-      || flow.localFallback
-      || flow.tailscaleFallback
-      || !account
-      || (account.available && account.status !== "signed-out" && account.status !== "error")
-    ) {
-      return;
-    }
-    setProvisioning(false);
-  }, [account, flow.active, flow.localFallback, flow.tailscaleFallback]);
+  }, [choosingRoute, loadRelay]);
 
   useEffect(() => {
     if (!shouldArmPhoneSetupProvisioningTimeout(flow, {
@@ -730,7 +486,6 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
       invalidatePhonePairingAttempt(pairingAttemptQueue.current, timedOutGeneration);
       releasePhonePairingAttempt(pairingUiOwner.current, timedOutGeneration);
       setPairingBusy(false);
-      setAccountBusy(false);
       setProvisioning(false);
       setSetupTimedOut(true);
     }, PHONE_SETUP_PROVISIONING_TIMEOUT_MS);
@@ -759,7 +514,7 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
     setProvisioning(false);
     setSetupTimedOut(false);
     setError(tokenMatches
-      ? protectedPairingUnavailable()
+      ? t("phone.error.protectedUnavailable")
       : t("phone.error.codeChanged"));
     dispatchFlow({ type: "reset" });
 
@@ -785,25 +540,6 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
     if (device) dispatchFlow({ type: "paired", deviceName: device.name });
   }, [flow, state]);
 
-  useEffect(() => {
-    if (
-      !flow.active ||
-      flow.localFallback ||
-      flow.tailscaleFallback ||
-      flow.pairingAttempted ||
-      setupTimedOut ||
-      !state
-    ) {
-      return;
-    }
-    if (
-      phonePairingGate(account, state, false) === "open"
-      || (!provisioning && secureAddressRequestLapsed(account, state))
-    ) {
-      void openPairing("automatic");
-    }
-  }, [account, flow.active, flow.localFallback, flow.pairingAttempted, flow.tailscaleFallback, openPairing, provisioning, setupTimedOut, state]);
-
   const shouldPoll = flow.active || Boolean(state?.pairing);
   useEffect(() => {
     return startNonOverlappingPhoneSetupPoll(
@@ -815,11 +551,7 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
     );
   }, [load, shouldPoll]);
 
-  const pairingRouteMode: CompanionPairingRouteMode = flow.localFallback
-    ? "local"
-    : flow.tailscaleFallback
-      ? "tailscale"
-      : "automatic";
+  const pairingRouteMode: CompanionPairingRouteMode = flow.tailscaleFallback ? "tailscale" : "local";
   const pairingRoute = useMemo(
     () => {
       if (!state) return null;
@@ -866,63 +598,38 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
       );
     }
     setProvisioning(false);
-    setAccountBusy(false);
     setSetupTimedOut(false);
-    setCodeSent(false);
-    setCodeState("");
     dispatchFlow({ type: "reset" });
   }, [publishPairingRoutePin, state]);
 
   return {
     state,
-    account,
     relay,
-    relayPairing: flow.active && !flow.localFallback && !flow.tailscaleFallback && relayPairingUsable(relay)
-      && !state?.endpoints?.some((endpoint) => endpoint.kind === "hosted"),
+    relayPairing: flow.active && !flow.localFallback && !flow.tailscaleFallback && relayPairingUsable(relay),
     relayChecked,
     phase,
-    email,
-    code,
-    codeSent,
     busy: actionBusy || pairingBusy,
-    accountBusy,
     error,
-    accountError,
     pairingLink,
     secondsLeft: state?.pairing
       ? Math.max(0, Math.round((state.pairing.expiresAt - now) / 1000))
       : 0,
     address: pairingRoute?.address,
     pairingPort: pairingRoute?.port ?? state?.port ?? 8810,
-    addressText: pairingRoute ? companionPairingAddressText(pairingRoute) : undefined,
-    hostedReady: Boolean(state?.endpoints?.some((endpoint) => endpoint.kind === "hosted")),
     localFallback: flow.localFallback,
     tailscaleFallback: flow.tailscaleFallback,
     tailscaleAvailable: Boolean(state && companionPairingRoute(state, "tailscale")),
     pairingExpired: flow.pairingAttempted && !state?.pairing,
     setupTimedOut,
-    setEmail: (next) => {
-      emailEdited.current = true;
-      setEmailState(next);
-    },
-    setCode: (next) => setCodeState(next.replaceAll(/\D/g, "").slice(0, 8)),
-    changeEmail: () => {
-      setCodeState("");
-      setCodeSent(false);
-      setAccountError(null);
-    },
     start,
     useLocal,
     useTailscale,
     refreshTailscale,
-    requestCode,
-    verifyCode,
-    retryAccount,
     retryRelay: () => loadRelay("ready"),
     cancel,
     refreshCode: () => afterPresence(() => {
       const generation = ++setupGeneration.current;
-      void openPairing(pairingRouteMode, undefined, generation);
+      void openPairing(pairingRouteMode, generation);
     }),
     finish: () => {
       presence.current = "none";
@@ -936,7 +643,6 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
       dispatchFlow({ type: "reset" });
     },
     act,
-    accountAct,
   };
 }
 
@@ -947,18 +653,16 @@ export function phoneAccessStatus(state: CompanionState | null): string {
   return state.devices.length ? t("settings.w6.phone.paired", { count: state.devices.length }) : t("settings.w6.phone.on");
 }
 
-/** Settings' pairing rows: pair, sign in for the HTTPS route, wait, then the QR and its code. */
+/** Settings' pairing rows: pair, pick a route, wait, then the QR and its code. */
 export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupController }) {
   const c = controller;
-  const actionError = companionAccountActionError(c.account, c.accountError);
-  const canSubmitEmail = /^\S+@\S+\.\S+$/.test(c.email.trim());
   const manualCodeMode = phonePairingManualCodeMode(Boolean(c.state?.pairing), c.pairingLink);
 
   if (c.phase === "intro") {
     return (
       <>
         <FlowRow icon={Zap} title={t("settings.w6.phone.title")} detail={phoneAccessStatus(c.state)}>
-          <button type="button" data-phone-pairing-action onClick={c.start} disabled={!c.state || c.busy || c.accountBusy} className="ui-button">
+          <button type="button" data-phone-pairing-action onClick={c.start} disabled={!c.state || c.busy} className="ui-button">
             {c.state?.devices.length ? t("settings.w6.phone.pairAnother") : t("settings.w6.phone.pair")}
           </button>
         </FlowRow>
@@ -969,79 +673,18 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
 
   if (c.relayPairing) return <RelayPairingRows onCancel={c.cancel} onDone={c.finish} />;
 
-  if (c.phase === "sign-in" && !c.account?.available) return <AnywhereUnavailableRows c={c} />;
-
-  if (c.phase === "sign-in") {
-    const failed = c.account?.status === "error" || c.setupTimedOut;
-    const problem = c.setupTimedOut
-      ? t("phone.signIn.timedOut")
-      : failed ? c.account?.message ?? t("phone.signIn.failed") : null;
-    return (
-      <>
-        <FlowRow title={failed ? t("phone.signIn.attention") : t("phone.signIn.title")} detail={problem} alert={Boolean(c.setupTimedOut)}>
-          {failed && (
-            <button type="button" disabled={c.accountBusy} onClick={c.retryAccount} className="ui-button">
-              {c.accountBusy ? t("remote.account.retrying") : t("phone.signIn.retry")}
-            </button>
-          )}
-          <button type="button" onClick={c.cancel} className="ui-button">{t("phone.back")}</button>
-        </FlowRow>
-        {!failed && (
-          <>
-            <FlowRow title={<label htmlFor="phone-sign-in-email">{t("phone.signIn.email")}</label>}>
-              <input
-                id="phone-sign-in-email"
-                autoFocus
-                autoComplete="email"
-                inputMode="email"
-                value={c.email}
-                disabled={c.accountBusy || c.codeSent}
-                onChange={(event) => c.setEmail(event.target.value)}
-                onKeyDown={(event) => { if (event.key === "Enter" && !c.codeSent && canSubmitEmail) c.requestCode(); }}
-                placeholder="you@example.com"
-                className={FIELD}
-              />
-              {c.codeSent
-                ? <button type="button" disabled={c.accountBusy} onClick={c.changeEmail} className="ui-button">{t("settings.w6.phone.change")}</button>
-                : <button type="button" disabled={c.accountBusy || !canSubmitEmail} onClick={c.requestCode} className="ui-button">{c.accountBusy ? t("phone.signIn.working") : t("settings.w6.phone.sendCode")}</button>}
-            </FlowRow>
-            {c.codeSent && (
-              <FlowRow title={<label htmlFor="phone-sign-in-code">{t("settings.w6.phone.code")}</label>}>
-                <input
-                  id="phone-sign-in-code"
-                  autoFocus
-                  autoComplete="one-time-code"
-                  inputMode="numeric"
-                  value={c.code}
-                  disabled={c.accountBusy}
-                  onChange={(event) => c.setCode(event.target.value)}
-                  onKeyDown={(event) => { if (event.key === "Enter" && c.code.length === 8) c.verifyCode(); }}
-                  placeholder="12345678"
-                  className={cn(FIELD, "font-mono tracking-[0.18em] placeholder:tracking-normal")}
-                />
-                <button type="button" disabled={c.accountBusy || c.code.length !== 8} onClick={c.verifyCode} className="ui-button">
-                  {c.accountBusy ? t("phone.signIn.working") : t("settings.w6.phone.verify")}
-                </button>
-              </FlowRow>
-            )}
-          </>
-        )}
-        {actionError && <ErrorLine>{actionError}</ErrorLine>}
-        <WifiRow c={c} />
-      </>
-    );
-  }
+  if (c.phase === "choose-route") return <AnywhereUnavailableRows c={c} />;
 
   if (c.phase === "verifying") {
     return (
       <>
         <FlowRow
           title={<span className="inline-flex items-center gap-2"><Loader2 size={13} className="animate-spin text-ink-secondary" />
-            {c.localFallback ? t("phone.verifying.local") : c.tailscaleFallback ? t("phone.verifying.tailscale") : t("phone.verifying.secure")}</span>}
+            {c.tailscaleFallback ? t("phone.verifying.tailscale") : t("phone.verifying.local")}</span>}
         >
           <button type="button" onClick={c.cancel} className="ui-button">{t("common.cancel")}</button>
         </FlowRow>
-        {(c.error || c.accountError) && <ErrorLine>{c.error ?? c.accountError}</ErrorLine>}
+        {c.error && <ErrorLine>{c.error}</ErrorLine>}
       </>
     );
   }
@@ -1081,11 +724,8 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
         </FlowRow>
       )}
       {!c.pairingExpired && c.state?.pairing && c.address && (
-        <ConnectionDetail label={t("phone.code.address")} value={c.addressText ?? `${c.address}:${c.pairingPort}`} />
+        <ConnectionDetail label={t("phone.code.address")} value={`${c.address}:${c.pairingPort}`} />
       )}
     </>
   );
 }
-
-
-export { companionPairingMode };

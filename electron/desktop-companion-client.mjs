@@ -1,10 +1,8 @@
 // The device credential stays in Electron's encrypted document; this loopback relay injects the bearer and strips browser-only headers.
-import { LEGACY } from "./legacy-names.mjs";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { createServer } from "node:http";
 import { request as httpRequest } from "node:http";
-import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import path from "node:path";
 
@@ -42,28 +40,20 @@ const cleanLabel = (value, fallback) => {
   return label || fallback;
 };
 
-/** Only the control plane's `c-<32 hex>` names: any other name in those zones never receives a pairing code. Ship a new domain here first. */
-const MANAGED_COMPANION_HOSTNAME = new RegExp(`^c-[0-9a-f]{32}\\.(?:${["cloud.dusk.bot", ...LEGACY.companionHostSuffixes].map((host) => host.replaceAll(".", "\\.")).join("|")})$`);
-
-/** HTTPS, or a Tailscale MagicDNS name (WireGuard protects its HTTP); a LAN IP would put the long-lived bearer on Wi-Fi in plaintext. */
+/** Only a Tailscale MagicDNS name (WireGuard protects its HTTP); a LAN IP would put the long-lived bearer on Wi-Fi in plaintext. */
 export function normalizeDesktopCompanionEndpoint(value) {
   let raw = String(value ?? "").trim();
   if (!raw) return "";
-  if (!/^https?:\/\//i.test(raw)) {
-    raw = /\.ts\.net(?::\d+)?\/?$/i.test(raw) ? `http://${raw}` : `https://${raw}`;
-  }
+  if (!/^https?:\/\//i.test(raw)) raw = `http://${raw}`;
   let parsed;
   try {
     parsed = new URL(raw);
   } catch {
     return "";
   }
-  const hostname = parsed.hostname.toLowerCase();
-  const tailscaleHttp = parsed.protocol === "http:" && hostname.endsWith(".ts.net");
-  const managedHttps =
-    parsed.protocol === "https:" && MANAGED_COMPANION_HOSTNAME.test(hostname);
   if (
-    (!tailscaleHttp && !managedHttps) ||
+    parsed.protocol !== "http:" ||
+    !parsed.hostname.toLowerCase().endsWith(".ts.net") ||
     parsed.username ||
     parsed.password ||
     (parsed.pathname !== "" && parsed.pathname !== "/") ||
@@ -72,13 +62,12 @@ export function normalizeDesktopCompanionEndpoint(value) {
   ) {
     return "";
   }
-  if (tailscaleHttp && !parsed.port) parsed.port = "8810";
+  if (!parsed.port) parsed.port = "8810";
   const port = Number(parsed.port);
-  if (parsed.port && (!Number.isSafeInteger(port) || port < 1 || port > 65_535)) return "";
+  if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) return "";
   return parsed.origin;
 }
 
-export const normalizeTailscaleCompanionEndpoint = normalizeDesktopCompanionEndpoint;
 export function desktopCompanionAccess(credentials) {
   const stored = credentials?.[DESKTOP_COMPANION_FIELD];
   if (!stored || typeof stored !== "object" || Array.isArray(stored)) return null;
@@ -124,7 +113,7 @@ export async function pairDesktopCompanion({
 }) {
   const endpoint = normalizeDesktopCompanionEndpoint(rawEndpoint);
   if (!endpoint) {
-    throw new Error("Enter the Takodachi HTTPS companion address or full Tailscale name ending in .ts.net");
+    throw new Error("Enter the other computer's full Tailscale name, ending in .ts.net");
   }
   const code = String(rawCode ?? "").trim();
   if (!PAIRING_CODE.test(code)) throw new Error("Enter the six-digit code shown on the other computer");
@@ -227,7 +216,6 @@ export function desktopCompanionProxyTarget(endpoint, requestUrl) {
 
 export function proxyDesktopCompanionApi(req, res, access) {
   const target = desktopCompanionProxyTarget(access.endpoint, req.url);
-  const request = target.protocol === "https:" ? httpsRequest : httpRequest;
   const headers = {
     accept: String(req.headers.accept ?? "*/*"),
     authorization: `Bearer ${access.token}`,
@@ -236,7 +224,7 @@ export function proxyDesktopCompanionApi(req, res, access) {
     const value = req.headers[name];
     if (typeof value === "string") headers[name] = value;
   }
-  const upstream = request(target, { method: req.method, headers }, (remote) => {
+  const upstream = httpRequest(target, { method: req.method, headers }, (remote) => {
     upstream.setTimeout(0);
     const responseHeaders = {};
     for (const name of ["content-type", "content-length", "content-disposition", "cache-control"]) {
@@ -300,8 +288,7 @@ export function proxyDesktopCompanionUpgrade(req, socket, head, access, activeSo
   if (!target.pathname.startsWith("/vps-viewer/")) return socket.destroy();
   const headers = websocketHeaders(req, `Bearer ${access.token}`);
   if (!headers) return socket.destroy();
-  const request = target.protocol === "https:" ? httpsRequest : httpRequest;
-  const upstream = request(target, { method: "GET", headers });
+  const upstream = httpRequest(target, { method: "GET", headers });
   upstream.setTimeout(30_000, () => upstream.destroy(new Error("The remote viewer did not answer")));
   upstream.once("upgrade", (response, remote, remoteHead) => {
     upstream.setTimeout(0);

@@ -5,7 +5,7 @@ export const COMPANION_AUTOSTART_RETRY_DELAYS_MS = Object.freeze([5_000, 15_000,
 
 /**
  * Starts the companion, retrying a failed start after each delay while `wanted()` holds. Resolves with the last state;
- * a thrown error (a policy refusal) is never retried.
+ * a thrown error is never retried.
  */
 export async function startCompanionWithRetries({
   start,
@@ -29,13 +29,9 @@ export async function startCompanionWithRetries({
   return state;
 }
 
-/**
- * The start at launch: waits for `restored` (a saved organisation policy may turn remote access off), then starts with
- * retries. Never rejects: a refusal, or a policy that could not be restored, is logged as a skipped auto-start.
- */
-export function autoStartCompanion({ restored, log = () => {}, ...retry }) {
-  return Promise.resolve(restored)
-    .then(() => startCompanionWithRetries({ log, ...retry }))
+/** The start at launch, with retries. Never rejects: a thrown start is logged as a skipped auto-start. */
+export function autoStartCompanion({ log = () => {}, ...retry }) {
+  return startCompanionWithRetries({ log, ...retry })
     .catch((error) => {
       log(`companion auto-start skipped: ${error?.message ?? error}`);
       return null;

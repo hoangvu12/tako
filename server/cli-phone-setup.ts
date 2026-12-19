@@ -1,22 +1,13 @@
 // Phone onboarding only chooses a route; the caller starts, verifies and stops it, and mints or cancels its pairing code.
 import type { CliOptions } from "./cli.ts";
-import { SetupCancelled, type SetupIo } from "./cli-prompts.ts";
+import type { SetupIo } from "./cli-prompts.ts";
 
 export type PhoneKind = "ios" | "android";
 export interface PhoneSetupResult {
   options: CliOptions;
   phone?: PhoneKind;
 }
-export interface PhoneSetupDependencies {
-  /** May read saved tunnel credentials, but must not sign in or start a tunnel. */
-  accountReady?(options: CliOptions): boolean | Promise<boolean>;
-  login(options: CliOptions, io: SetupIo): Promise<number>;
-  /** False hides the managed HTTPS route; absent means offered. */
-  managedAvailable?(options: CliOptions): boolean | Promise<boolean>;
-}
-
 const ROUTE_LABELS = {
-  managed: "Managed HTTPS address: protected by pairing",
   tailscale: "Existing Tailscale, only your tailnet",
   existing: "Existing HTTPS address: advanced",
   back: "Back to phone choice",
@@ -45,27 +36,11 @@ export function normalizePhoneOrigin(raw: string): string | null {
 export async function runPhoneSetup(
   options: CliOptions,
   io: SetupIo,
-  deps: PhoneSetupDependencies,
 ): Promise<PhoneSetupResult> {
   const skip = (): PhoneSetupResult => ({ options });
   const selected = (phone: PhoneKind, route: Partial<CliOptions> = {}): PhoneSetupResult => ({
     options: { ...options, ...route, client: true, pair: true }, phone,
   });
-  const signIn = async (): Promise<boolean> => {
-    try {
-      if (await deps.accountReady?.(options)) {
-        io.log("Your saved dusk bot account can be reused. The connection will be checked when the server starts.");
-        return true;
-      }
-      io.log("Sign in to a dusk bot account using an emailed code. This is separate from your AI provider account.");
-      if (await deps.login(options, io) === 0) return true;
-    } catch (error) {
-      if (error instanceof SetupCancelled) throw error;
-      // Account errors can carry credentials or URLs: never echo them into terminal logs.
-    }
-    io.log("Phone access could not be prepared. Your AI provider setup is still saved; you can try phone setup later.");
-    return false;
-  };
   for (;;) {
     const device = await io.choose("Use dusk bot on your phone?", [
       "Skip for now",
@@ -74,7 +49,6 @@ export async function runPhoneSetup(
     ], 0);
     if (device === 0) return skip();
     const phone: PhoneKind = device === 1 ? "ios" : "android";
-    if (options.tunnel) return await signIn() ? selected(phone) : skip();
     if (options.tailscale) {
       io.log("Keep Tailscale connected on both this computer and your phone, on the same tailnet.");
       return selected(phone);
@@ -85,23 +59,16 @@ export async function runPhoneSetup(
       return selected(phone, { publicUrl: existing });
     }
     io.log("This server listens only on this computer. A localhost or LAN-IP link will not connect your phone.");
-    const routes: Route[] = [...((await deps.managedAvailable?.(options)) ?? true ? ["managed" as const] : []), "tailscale", "existing", "back", "skip"];
+    const routes: Route[] = ["tailscale", "existing", "back", "skip"];
     let back = false;
     while (!back) {
       const route = routes[await io.choose("How should your phone reach this computer?", routes.map((id) => ROUTE_LABELS[id]), routes.indexOf("skip"))];
       if (route === "skip") return skip();
       if (route === "back") { back = true; continue; }
-      if (route === "managed") {
-        io.log("This creates a public HTTPS endpoint through Cloudflare. Chat and settings require device pairing; the sign-in page and basic server identity are public.");
-        io.log("Starting it may download the Cloudflare connector. It stays active while dusk bot runs; stop dusk bot to close the connection.");
-        if (!await io.confirm("Allow this managed public endpoint and connector download?", false)) continue;
-        if (!await signIn()) return skip();
-        return selected(phone, { tunnel: true, tailscale: false, publicUrl: undefined });
-      }
       if (route === "tailscale") {
         io.log("Tailscale must already be installed and signed in on this computer and phone, with HTTPS certificates enabled for the tailnet.");
         if (!await io.confirm("Allow dusk bot to serve HTTPS to your tailnet while it runs?", false)) continue;
-        return selected(phone, { tailscale: true, tunnel: false, publicUrl: undefined });
+        return selected(phone, { tailscale: true, publicUrl: undefined });
       }
       io.log("Use an HTTPS reverse proxy you already configured for this server. Enter only its origin, without a password, pairing code, path, query or fragment.");
       const answer = await io.ask("Existing HTTPS address (Enter goes back): ");
@@ -112,7 +79,7 @@ export async function runPhoneSetup(
         continue;
       }
       io.log("This does not create a proxy or open a LAN listener. Its connection will be checked before pairing.");
-      return selected(phone, { publicUrl: origin, tunnel: false, tailscale: false });
+      return selected(phone, { publicUrl: origin, tailscale: false });
     }
   }
 }
