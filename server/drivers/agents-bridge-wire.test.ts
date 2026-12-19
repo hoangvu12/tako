@@ -292,7 +292,7 @@ describe("agents proxy tools/list golden with the tool bridge on", () => {
     expect(own.get(USE_TOOL)).toEqual({
       type: "object",
       additionalProperties: false,
-      properties: { name: { type: "string", description: expect.any(String) }, arguments: { type: "object", additionalProperties: true, description: expect.any(String) } },
+      properties: { name: { type: "string", description: expect.any(String) }, arguments: { type: "object", additionalProperties: true, description: expect.any(String) }, write_to_file: { type: "boolean", description: expect.any(String) } },
       required: ["name"],
     });
   });
