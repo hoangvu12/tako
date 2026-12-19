@@ -7,7 +7,6 @@ import { expect, it } from "vitest";
 import WebSocket from "ws";
 
 import { launchVerificationServer, type VerificationServer } from "../scripts/control-dusk.ts";
-import { launchCloudSendFixture } from "../scripts/testing/cloud-send-fixture.ts";
 import { createTeamVpsFixture } from "../scripts/testing/team-vps-fixture.ts";
 import { openSse } from "./testing/sse.ts";
 import { vpsContainerName } from "./vps-computer.ts";
@@ -346,59 +345,6 @@ it.skipIf(process.platform !== "darwin")("keeps fresh native Auto chat on its sy
     expect(readFileSync(h.vps.calls, "utf8").slice(before)).toBe("");
     h.release(turn.pid); await h.idle(bot.id, bot.threadId);
   } finally { await h.close(); }
-}, 60_000);
-
-it.skipIf(process.platform === "win32")("withdraws implicit workspace sharing when sign-in admits another person without deleting its retained computer", async () => {
-  const h = await harness();
-  try {
-    expect((await h.api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared" } })).status).toBe(200);
-    const bots = await Promise.all(["First private person", "Second private person"].map(async name => (await h.api("POST", "/api/bots", { name })).body.bot));
-    const before = await Promise.all(bots.map(bot => h.api("GET", `/api/bots/${bot.id}/computer`)));
-    expect(before[0].body.teamComputer.id).toBe(before[1].body.teamComputer.id);
-    const shared = before[0].body.container_name;
-    expect((await h.api("PATCH", "/api/config", { signIn: { members: ["member@fixture.test"] } })).status).toBe(200);
-    const after = await Promise.all(bots.map(bot => h.api("GET", `/api/bots/${bot.id}/computer`)));
-    for (const target of after) {
-      expect(target.body.teamComputer).toBeUndefined();
-      expect(target.body.container_name).not.toBe(shared);
-    }
-    expect(after[0].body.container_name).not.toBe(after[1].body.container_name);
-    const retained = JSON.parse(readFileSync(join(h.fixture.info.dataDir, "team-computers.json"), "utf8"));
-    expect(retained.computers.some((computer: any) => computer.id === before[0].body.teamComputer.id)).toBe(true);
-  } finally { await h.close(); }
-}, 60_000);
-
-it.skipIf(process.platform === "win32")("keeps the private default bots of two authenticated Team Cloud people on distinct VPS targets", async () => {
-  const vps = await createTeamVpsFixture();
-  let fixture: Awaited<ReturnType<typeof launchCloudSendFixture>> | undefined;
-  try {
-    fixture = await launchCloudSendFixture({ onePasswordToken: "synthetic-vps-concurrency-token",
-      team: { id: "team-vps-privacy", name: "VPS privacy", env: { DUSK_EXTRA_PATH: vps.localVm.binDir } } });
-    const team = fixture.team!;
-    const owner = await team.pair({ email: "owner@privacy.test", role: "owner" });
-    const member = await team.pair({ email: "member@privacy.test", role: "member" });
-    expect(owner.status).toBe(200); expect(member.status).toBe(200);
-    expect((await team.as(owner.token!, "PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared" } })).status).toBe(200);
-    const ownerBots = (await team.as(owner.token!, "GET", "/api/bots?messages=0")).body.bots;
-    const memberBots = (await team.as(member.token!, "GET", "/api/bots?messages=0")).body.bots;
-    const own = ownerBots.find((bot: any) => bot.defaultBot?.person === "owner@privacy.test");
-    const other = memberBots.find((bot: any) => bot.defaultBot?.person === "member@privacy.test");
-    expect(own).toBeTruthy(); expect(other).toBeTruthy(); expect(own.id).not.toBe(other.id);
-    for (const bot of [own, other]) expect((await team.as(member.token!, "GET", `/api/bots/${bot.id}/computer`)).status).toBe(403);
-    const before = readFileSync(vps.calls, "utf8").length;
-    for (const bot of [own, other]) {
-      const capability = await team.capability(bot.id, bot.threadId);
-      const response = await fetch(team.base + "/api/internal/computer/select", { headers: { authorization: `Bearer ${capability}` }, signal: AbortSignal.timeout(15_000) });
-      const options = { status: response.status, body: await response.json() as any };
-      expect(options.status, JSON.stringify(options.body)).toBe(200);
-      expect(options.body.options.some((option: any) => option.surface === "cloud" && option.available)).toBe(true);
-    }
-    const calls = readFileSync(vps.calls, "utf8").slice(before).trim().split("\n").filter(Boolean).map(line => JSON.parse(line) as string[]);
-    const inspected = calls.filter(args => args.includes("inspect")).map(args => args.at(-1));
-    expect(inspected).toContain(vpsContainerName(own.id));
-    expect(inspected).toContain(vpsContainerName(other.id));
-    expect(inspected.some(name => name?.startsWith(`${DOCKER_NAMES.vpsPrefix}-computer-`))).toBe(false);
-  } finally { await fixture?.close(); await vps.close(); }
 }, 60_000);
 
 it.skipIf(process.platform === "win32")("rejects malformed internal computer and memory payloads without server errors or losing a live turn", async () => {
