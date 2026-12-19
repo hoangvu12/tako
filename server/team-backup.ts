@@ -212,7 +212,9 @@ export function importTeamBackup(store: Store, routines: RoutineManager, input: 
       source.tasks.forEach((task, i) => restore(task, tasks[i].threadId));
     }
     for (const source of backup.groups) {
-      const group = store.createGroup(takeImportName(source.name, takenGroups), source.memberIds.map((id) => botIds.get(id)!), source.dm, sectionFor(source.section));
+      const memberIds = source.memberIds.map((id) => botIds.get(id)!);
+      if (!source.dm) for (const id of memberIds) store.patchBot(id, { teamBot: true });
+      const group = store.createGroup(takeImportName(source.name, takenGroups), memberIds, source.dm, sectionFor(source.section));
       groups.push(group);
       store.patchGroup(group.id, {
         bulletin: source.bulletin,

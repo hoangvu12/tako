@@ -23,7 +23,7 @@ import { autoCompactWindow } from "./drivers/claude.ts"; import { moveCodexModel
 import { RoomContextTracker, roomResetNote } from "./room-context.ts";
 import { createRoomTranscript } from "./host/room-transcript.ts";
 import { createRoomSessions } from "./host/room-sessions.ts";
-import { ROOM_WALL_REFUSAL, roomWallRefused, isGroupRoom } from "./room-wall.ts"; import { createGroupTools } from "./host/group-tools.ts";
+import { ROOM_WALL_REFUSAL, roomWallRefused, isGroupRoom } from "./room-wall.ts"; import { createGroupTools } from "./host/group-tools.ts"; import { seatsToMake } from "./team-bots.ts";
 import { ownerTurnRefusal, createCloudRoutineAuthors, ownerOnlyConversation } from "./cloud-owner-turns.ts"; import { createOwnHome } from "./own-home.ts"; import { createPlacesElsewhere } from "./places-elsewhere.ts"; import { createPlacesElsewhereRoutes } from "./routes/places-elsewhere.ts"; import { roomTurnFolder } from "./room-folder.ts"; import { cloudConnectedAppsBrokerUrl, startCloudHomeConnectedApps, stopCloudHomeConnectedApps } from "./cloud-connected-apps.ts"; import { createTeamConnectionsHost } from "./host/team-connections-host.ts"; import { createCloudOwnerTurns } from "./host/cloud-owner-turns.ts"; import { createTeamConnectionRoutes } from "./routes/team-connections.ts";
 import { STATUS_REPLY_TIMEOUT_MS } from "./runtime/status-reply.ts"; import { outputSchemaProblem } from "./runtime/output-check.ts"; import { createSubmitOutputRoutes } from "./routes/submit-output.ts"; import { createCoordinator, type ComposedTurn, type CoordinateBotsCall, type Coordinator, type HandoffOpener, type HandoffOptions, type HandoffView, type HostTurnResult } from "./coordinator.ts";
 import { queuedBehindPersonText, turnWaitedOnPerson, UnansweredApprovals } from "./waiting-on-person.ts";
@@ -3675,6 +3675,10 @@ function groupIsWorking(group: GroupRecord): boolean {
 }
 
 // Shared by the public and Chief room tools: authorization stays at each ingress.
+function refuseSeatsPastCap(memberIds: readonly string[]): void {
+  if (store.bots.length + seatsToMake(memberIds, store.bots) > MAX_WORKSPACE_BOTS) throw Object.assign(new Error(`this workspace is limited to ${MAX_WORKSPACE_BOTS} bots`), { status: 409 });
+}
+
 function createChannel(value: unknown): GroupRecord {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw Object.assign(new Error("channel must be a JSON object"), { status: 400 });
@@ -3686,6 +3690,7 @@ function createChannel(value: unknown): GroupRecord {
   const { memberIds } = roster;
   const audienceConflict = roomAudienceConflict(memberIds);
   if (audienceConflict) throw Object.assign(new Error(audienceConflict), { status: 400 });
+  refuseSeatsPastCap(memberIds);
   if (body.name !== undefined && typeof body.name !== "string") {
     throw Object.assign(new Error("channel name must be a string"), { status: 400 });
   }
@@ -3769,6 +3774,7 @@ function changeChannel(groupId: string, value: unknown, caller?: { botId: string
     if (!roster.ok) throw Object.assign(new Error(roster.error.replace("channel", "room")), { status: 400 });
     const audienceConflict = roomAudienceConflict(roster.memberIds, existing.memberIds);
     if (audienceConflict) throw Object.assign(new Error(audienceConflict), { status: 400 });
+    refuseSeatsPastCap(roster.memberIds);
     patch.memberIds = roster.memberIds;
   }
   if (Object.prototype.hasOwnProperty.call(body, "turnTimeoutMinutes")) {

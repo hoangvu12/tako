@@ -276,6 +276,7 @@ export async function reconcile(client: HeadlessClient, file: TeamFile, options:
   }
 
   const rooms: Rec[] = (current.groups ?? []).filter((group: Rec) => !group.dm);
+  const sourceOf = (id: string): string => (current.bots ?? []).find((bot: Rec) => bot.id === id)?.teamCopyOf ?? id;
   for (const room of file.rooms) {
     const memberIds = room.members.map((name) => botId(name) ?? (!options.apply && created.has(key(name)) ? `new:${name}` : undefined));
     const missing = room.members.filter((_name, index) => !memberIds[index]);
@@ -291,7 +292,7 @@ export async function reconcile(client: HeadlessClient, file: TeamFile, options:
     }
     const change: Rec = {};
     const words: string[] = [];
-    if (!sameSet(existing.memberIds ?? [], ids)) { change.member_ids = ids; words.push(`members → ${room.members.join(", ")}`); }
+    if (!sameSet((existing.memberIds ?? []).map(sourceOf), ids)) { change.member_ids = ids; words.push(`members → ${room.members.join(", ")}`); }
     if (team !== undefined && key(existing.section) !== key(team)) { change.section = team; words.push(`team → ${team}`); }
     if (room.brief !== undefined && String(existing.bulletin ?? "").trimEnd() !== room.brief.trimEnd()) { change.bulletin = room.brief.trimEnd(); words.push("brief changed"); }
     if (!words.length) { note("", "unchanged"); continue; }
@@ -392,7 +393,7 @@ export async function teamExportVerb(ctx: VerbContext): Promise<VerbOutcome> {
   const sections: string[] = (await client.json<Rec>("/api/sidebar-sections")).sections ?? [];
   for (const name of wanted) if (!sections.some((section) => key(section) === name)) throw usageError(`no team named "${name}"`);
   const inScope = (section: string | undefined) => !wanted.length || wanted.includes(key(section));
-  const bots: Rec[] = (fleet.bots ?? []).filter((bot: Rec) => !bot.hidden && inScope(bot.section));
+  const bots: Rec[] = (fleet.bots ?? []).filter((bot: Rec) => !bot.hidden && !bot.teamCopyOf && inScope(bot.section));
   const names = new Set<string>();
   for (const bot of bots) {
     if (names.has(key(bot.name))) throw new HeadlessError(`two bots are named "${bot.name}"; rename one before exporting`, EXIT.failed);
@@ -441,9 +442,10 @@ export async function teamExportVerb(ctx: VerbContext): Promise<VerbOutcome> {
     botEntries.push(entry);
   }
   const byId = new Map((fleet.bots ?? []).map((bot: Rec) => [bot.id, bot.name]));
+  const sourceName = (id: string) => byId.get((fleet.bots ?? []).find((bot: Rec) => bot.id === id)?.teamCopyOf ?? id) ?? id;
   const roomEntries = (fleet.groups ?? []).filter((group: Rec) => !group.dm && inScope(group.section)).map((group: Rec) => {
     return {
-      name: group.name, ...(group.section ? { team: group.section } : {}), members: (group.memberIds ?? []).map((id: string) => byId.get(id) ?? id),
+      name: group.name, ...(group.section ? { team: group.section } : {}), members: (group.memberIds ?? []).map(sourceName),
       ...(String(group.bulletin ?? "").trim() ? { brief: clean(String(group.bulletin), `room "${group.name}" brief`) } : {}),
     };
   });

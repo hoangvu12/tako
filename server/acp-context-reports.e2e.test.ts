@@ -107,7 +107,7 @@ it("does not start a room member on a fresh session because its engine reports a
   // 95%: above the 90% at which a room resets a member whose reading it trusts.
   reports(190_000);
   const bot = await acpBot("Editor");
-  const room = (await control("new-channel", "--name", "Edit bay", "--members", bot.id)).channel as { id: string; activeTaskId: string };
+  const room = (await control("new-channel", "--name", "Edit bay", "--members", bot.id)).channel as { id: string; activeTaskId: string; memberIds: string[] };
   const group = async () => (await api("GET", "/api/bots?messages=0")).body.groups.find((entry: any) => entry.id === room.id);
   const send = async (text: string) => {
     await control("send-channel", "--channel", room.id, "--text", `@Editor ${text}`);
@@ -119,7 +119,7 @@ it("does not start a room member on a fresh session because its engine reports a
   expect(messages.filter((message) => message.role === "bot" && message.kind === "text")).toHaveLength(2);
   expect(messages.filter((message) => message.kind === "activity" && /compacted/.test(message.tool?.name ?? ""))).toEqual([]);
   expect((await group()).memberContext ?? null).toBeNull();
-  expect((await api("POST", `/api/groups/${room.id}/members/${bot.id}/compact`, {})).status).toBe(409);
+  expect((await api("POST", `/api/groups/${room.id}/members/${room.memberIds[0]}/compact`, {})).status).toBe(409);
 }), 120_000);
 
 it("shows an agent's plan in the chat as activity only once plan lines are switched on", () => withAcpServer(async () => {

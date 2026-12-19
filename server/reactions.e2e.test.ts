@@ -209,10 +209,11 @@ it("in a room, gives the 👍 to the member that asked, by name", async () => {
   }) : [];
   try {
     const scout = (await api("POST", "/api/bots", { name: "Scout" }, 201)).bot;
-    const otter = (await api("POST", "/api/bots", { name: "Otter" }, 201)).bot;
+    const otterSource = (await api("POST", "/api/bots", { name: "Otter" }, 201)).bot;
     const room = (await api("POST", "/api/groups", {
-      name: "Launch", memberIds: [scout.id, otter.id], setup: { bulletin: "" },
+      name: "Launch", memberIds: [scout.id, otterSource.id], setup: { bulletin: "" },
     }, 201)).group;
+    const otter = { id: room.memberIds[1] as string };
     const transcript = async (): Promise<any[]> => (await api("GET", `/api/threads/${room.threadId}/messages`)).messages;
     const settled = (reply: string) => expect.poll(async () => {
       const working = (await api("GET", "/api/bots?messages=0")).groups.find((group: any) => group.id === room.id).working;

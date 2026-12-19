@@ -17,8 +17,8 @@ beforeEach(() => rmSync(DATA_DIR, { recursive: true, force: true }));
 
 function fixture(options: { busy?: boolean; roomWorking?: boolean } = {}) {
   const store = new Store(() => sonnet);
-  const scout = store.createBot({ name: "Scout" });
-  const otter = store.createBot({ name: "Otter" });
+  const scout = store.createBot({ name: "Scout", teamBot: true });
+  const otter = store.createBot({ name: "Otter", teamBot: true });
   const room = store.createGroup("Launch", [scout.id, otter.id]);
   const calls = { direct: [] as unknown[][], room: [] as unknown[][] };
   const deps: PersonReplyDeps = {

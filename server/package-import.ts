@@ -390,6 +390,7 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
 
     for (const room of pkg?.rooms ?? []) {
       const ids = room.members.map((key) => botIds.get(key)!);
+      for (const id of ids) store.patchBot(id, { teamBot: true });
       let created = store.createGroup(room.name, ids, false, section);
       createdGroups.push(created);
       created = store.patchGroup(created.id, {
@@ -467,6 +468,7 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
 
     if (!pkg && options.mode === "project" && importedBots.length > 0) {
       const roomName = options.room?.trim() || name;
+      for (const bot of importedBots) store.patchBot(bot.id, { teamBot: true });
       group = store.createGroup(roomName, importedBots.map((bot) => bot.id), false, section);
       createdGroups.push(group);
       if (options.cwd) {

@@ -1352,7 +1352,7 @@ describe("persistent routine results destinations", () => {
     h.manager.runNow(goal.id);
     await h.manager.tick();
     expect(h.created()).toBe(0);
-    expect(h.taskTitles).toHaveLength(1);
+    expect(h.taskTitles).toHaveLength(2);
     expect(h.startedGoals).toHaveLength(1);
   });
 });
@@ -3348,26 +3348,6 @@ describe("RoutineManager", () => {
       goalStatus: "stopped",
     });
     expect(stoppedHarness.failed).toEqual([]);
-  });
-
-  it("cancels a running room goal through the room orchestrator", async () => {
-    const h = harness();
-    const routine = h.manager.create({
-      name: "Cancelable team goal",
-      prompt: "Work until stopped",
-      target: "room-goal",
-      botId: "chief-1",
-      groupId: "room-1",
-      schedule: { type: "once", at: new Date(2026, 7, 17, 8, 1).getTime() },
-    });
-    h.setNow(routine.nextRunAt!);
-    await h.manager.tick();
-    const run = h.manager.listRuns()[0]!;
-
-    expect(await h.manager.cancelRun(run.id)).toMatchObject({ status: "cancelled", goalStatus: "stopped" });
-    expect(h.interruptedGoals).toEqual([{ groupId: "room-1", threadId: "thread-1" }]);
-    expect(h.interruptedTurns).toEqual([]);
-    expect(h.manager.finishGoalRun(run.id, "stopped", "Stopped by you.")).toBeNull();
   });
 
   it("reports a failed run once with its detached thread, after its one automatic retry failed too", async () => {

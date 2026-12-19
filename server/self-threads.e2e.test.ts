@@ -11,9 +11,9 @@ it("opens threads from a hand-off and from a thread it opened, and refuses the f
   const api = (path: string, body?: unknown, method = "POST") =>
     request(path, body === undefined ? {} : { method, body: JSON.stringify(body) }, session.info.url) as Promise<any>;
   try {
-    const asker = (await cli("new-bot", "--name", "Asker")).bot;
-    const books = (await cli("new-bot", "--name", "Books")).bot;
-    const room = (await cli("new-channel", "--name", "Ledgers", "--members", `${asker.id},${books.id}`)).channel;
+    const sources = [(await cli("new-bot", "--name", "Asker")).bot, (await cli("new-bot", "--name", "Books")).bot];
+    const room = (await cli("new-channel", "--name", "Ledgers", "--members", sources.map((bot) => bot.id).join(","))).channel;
+    const [asker, books] = room.memberIds.map((id: string) => ({ id }));
     const planPath = join(session.info.dataDir, "room-plan.json");
     const open = (title: string, message: string, expectError = false) => ({ tool: "start_thread", arguments: { title, message }, expectError });
     writeFileSync(planPath, JSON.stringify({

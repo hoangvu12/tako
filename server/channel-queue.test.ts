@@ -48,6 +48,7 @@ describe("channel queue", () => {
     });
     queueChannelMessage("group-a", "thread-a", "second follow-up", {
       sendId: "send_second_123456",
+      sender: { name: "Priya" },
     });
 
     drainChannelMessages(() => working, run);

@@ -40,6 +40,7 @@ import { TeamComputers } from "./team-computers.ts";
 import { allowsTool } from "../shared/tool-scope.ts";
 
 const selection = (): ModelSelection => ({ instanceId: "claude", model: "claude-sonnet-5" });
+const TEAM = { teamBot: true } as const;
 
 describe("Store", () => {
   beforeEach(() => {
@@ -150,7 +151,7 @@ describe("Store", () => {
 
   it("takes a deleted bot out of every room it was in", () => {
     const store = new Store(selection);
-    const [ada, ben, cleo] = [store.createBot({}), store.createBot({}), store.createBot({})];
+    const [ada, ben, cleo] = [store.createBot(TEAM), store.createBot(TEAM), store.createBot(TEAM)];
     const room = store.createGroup("Launch team", [ada.id, ben.id, cleo.id], false);
     store.patchGroup(room.id, { busyBotId: ben.id });
     const pair = store.createGroup("Ada & Ben", [ada.id, ben.id], true);
@@ -167,7 +168,7 @@ describe("Store", () => {
 
   it("finishes bot erasure if the room registry cannot persist, then repairs it on restart", () => {
     const store = new Store(selection);
-    const [ada, ben] = [store.createBot({}), store.createBot({})];
+    const [ada, ben] = [store.createBot(TEAM), store.createBot(TEAM)];
     const room = store.createGroup("Launch team", [ada.id, ben.id], false);
     const internals = store as unknown as { saveGroups: () => void };
     vi.spyOn(internals, "saveGroups").mockImplementationOnce(() => { throw new Error("fixture write failure"); });
@@ -182,7 +183,7 @@ describe("Store", () => {
 
   it("repairs rooms that still list a deleted bot when it starts", () => {
     const store = new Store(selection);
-    const [ada, cleo] = [store.createBot({}), store.createBot({})];
+    const [ada, cleo] = [store.createBot(TEAM), store.createBot(TEAM)];
     const room = store.createGroup("Launch team", [ada.id, cleo.id], false);
     const groupsFile = join(DATA_DIR, "groups.json");
     const saved = JSON.parse(readFileSync(groupsFile, "utf8"));
@@ -201,7 +202,7 @@ describe("Store", () => {
 
   it("never empties rooms when the bot list cannot be read", () => {
     const store = new Store(selection);
-    const [ada, cleo] = [store.createBot({}), store.createBot({})];
+    const [ada, cleo] = [store.createBot(TEAM), store.createBot(TEAM)];
     const room = store.createGroup("Launch team", [ada.id, cleo.id], false);
     const groupsFile = join(DATA_DIR, "groups.json");
     const before = readFileSync(groupsFile, "utf8");
@@ -287,7 +288,7 @@ describe("Store", () => {
     expect(restored.bot(bot.id)?.section).toBeUndefined();
     expect(restored.bot(archived.id)?.hidden).toBe(true);
     expect(restored.bot(archived.id)?.section).toBeUndefined();
-    expect(restored.group(room.id)).toMatchObject({ memberIds: [bot.id], threadId: room.threadId });
+    expect(restored.group(room.id)).toMatchObject({ memberIds: room.memberIds, threadId: room.threadId });
     expect(restored.group(room.id)?.section).toBeUndefined();
     expect([restored.messagesFor(bot.threadId), restored.messagesFor(room.threadId)]).toEqual(before);
     expect(restored.bot(chief.id)?.chiefOfStaff).toBe(true);
@@ -2124,8 +2125,8 @@ describe("Store change stream", () => {
 
   it("group writes emit group events; a listener that throws never breaks the write", () => {
     const store = new Store(selection);
-    const a = store.createBot();
-    const b = store.createBot();
+    const a = store.createBot(TEAM);
+    const b = store.createBot(TEAM);
     const events = record(store);
     store.onChange(() => {
       throw new Error("bad listener");

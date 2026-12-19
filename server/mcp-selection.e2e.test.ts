@@ -56,7 +56,7 @@ async function withFixture(mode: string, run: (helpers: {
   }
 }
 
-it("imports atomically and mounts the selected MCP servers in fresh direct and room sessions", async () => {
+it("imports atomically and mounts the selected MCP servers in fresh direct sessions, and none of the owner's in a room", async () => {
   await withFixture("happy", async ({ api, control, dump, clearDump }) => {
     const secret = "fixture-only-mcp-secret";
     const imported = await api("POST", "/api/mcp/servers/import", { json: JSON.stringify({ mcpServers: {
@@ -102,9 +102,9 @@ it("imports atomically and mounts the selected MCP servers in fresh direct and r
     clearDump();
     await control(["send-channel", "--channel", channel.id, "--text", "Reply once."]);
     const room = await dump();
-    expect(Object.keys(room.mcpConfig.mcpServers)).toContain("constructor");
+    expect(Object.keys(room.mcpConfig.mcpServers)).not.toContain("constructor");
     expect(Object.keys(room.mcpConfig.mcpServers)).not.toContain("notes");
-    expect(room.systemPrompt).toContain('an MCP server for you: "constructor"');
+    expect(room.systemPrompt).not.toContain("MCP server for you");
     expect((await control(["wait", "--channel", channel.id, "--timeout", "30"])).status).toBe("settled");
     await control(["messages", "--channel", channel.id, "--limit", "10"]);
   });
@@ -142,10 +142,11 @@ it("validates MCP grants, refuses live changes and client sessions, and rechecks
     clearDump();
     await control(["send-channel", "--channel", channel.id, "--text", "Stay active in the room."]);
     await dump();
-    expect((await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: ["notes"] }, { origin: url })).status).toBe(409);
+    const [seat] = channel.memberIds as string[];
+    expect((await api("PATCH", `/api/bots/${seat}`, { mcpServers: ["notes"] }, { origin: url })).status).toBe(409);
     await control(["interrupt", "--channel", channel.id]);
     await control(["wait", "--channel", channel.id, "--timeout", "30"]);
-    await expect.poll(async () => (await api("GET", "/api/bots?messages=0")).body.bots.find((row: Bot) => row.id === bot.id)?.busy).toBe(false);
+    await expect.poll(async () => (await api("GET", "/api/bots?messages=0")).body.bots.find((row: Bot) => row.id === seat)?.busy).toBe(false);
     const admin = await pair(["client", "admin"]);
     const body = JSON.stringify({ json: JSON.stringify({ late: command }) });
     let finishBody!: () => void;

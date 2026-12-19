@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { freePortBlock } from "./testing/ports.ts";
+import { asTeamBot } from "./testing/team-bot.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(SERVER_DIR, "..");
@@ -111,8 +112,8 @@ const holdBusy = async (botId: string, text: string) => {
 
 describe("the room wait cap", () => {
   it("skips a responder that stays busy past the cap is skipped with the bounded truth, and the next responder still runs", async () => {
-    const stuck = await createBot("Stuck", "hang");
-    const helper = await createBot("Chat helper", "helper");
+    const stuck = await asTeamBot(api, await createBot("Stuck", "hang"));
+    const helper = await asTeamBot(api, await createBot("Chat helper", "helper"));
     const room = (await api("POST", "/api/groups", {
       name: "Wait cap chat",
       memberIds: [stuck.id, helper.id],

@@ -12,6 +12,7 @@ import { readHandoffs } from "./testing/handoff-rows.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { openSse } from "./testing/sse.ts";
 import { agentsEnv, connectMcp } from "./testing/mounted-mcp.ts";
+import { asTeamBot } from "./testing/team-bot.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(SERVER_DIR, "..");
@@ -122,6 +123,13 @@ const createBot = async (name: string, instanceId: string, model = "claude-sonne
   return patched.body.bot;
 };
 
+const createTeamBot = async (name: string, instanceId: string) => {
+  const seat = await asTeamBot(api, await createBot(name, instanceId));
+  const patched = await api("PATCH", `/api/bots/${seat.id}`, { notifications: true });
+  expect(patched.status).toBe(200);
+  return patched.body.bot;
+};
+
 const cleanup = async (botIds: string[]) => {
   for (const botId of botIds) await api("POST", `/api/bots/${botId}/interrupt`, {}).catch(() => undefined);
   for (const botId of botIds) await api("DELETE", `/api/bots/${botId}`).catch(() => undefined);
@@ -228,7 +236,7 @@ afterAll(async () => {
 
 describe("start_thread on yourself", () => {
   it("opens a quiet thread from a room that runs like a person's message once the room's turn ends, or waits its turn", async () => {
-    const pm = await createBot("Pam", "gated");
+    const pm = await createTeamBot("Pam", "gated");
     try {
       const folder = (await api("POST", `/api/bots/${pm.id}/projects`, { name: "QA" })).body.project;
       const { room, token } = await heldRoomTurn(pm, "Plan the QA round.");
@@ -290,7 +298,7 @@ describe("start_thread on yourself", () => {
   }, 60_000);
 
   it("refuses a title that would not fit a row and a folder the bot does not have", async () => {
-    const bot = await createBot("Quin", "gated");
+    const bot = await createTeamBot("Quin", "gated");
     try {
       const { room, token } = await heldRoomTurn(bot, "Open separate checks.");
       const twoLines = await api("POST", "/api/internal/threads", { title: "two\nlines", message: "x" }, token);
@@ -312,7 +320,7 @@ describe("start_thread on yourself", () => {
   }, 60_000);
 
   it("opens the thread on the model the bot picks, refuses one it cannot use, and leaves teammates on their own", async () => {
-    const pm = await createBot("Pam", "gated");
+    const pm = await createTeamBot("Pam", "gated");
     const qa = await createBot("Quinn", "gated");
     const sonnet = { instanceId: "gated", model: "claude-sonnet-5" };
     const opus = { instanceId: "gated", model: "claude-opus-5" };
@@ -346,7 +354,7 @@ describe("start_thread on yourself", () => {
   }, 60_000);
 
   it("starts on the model the bot works on in the conversation it was opened from, never on its own chat's or a teammate's", async () => {
-    const pm = await createBot("Pam", "gated");
+    const pm = await createTeamBot("Pam", "gated");
     const qa = await createBot("Quinn", "gated");
     const sonnet = { instanceId: "gated", model: "claude-sonnet-5" };
     const opus = { instanceId: "gated", model: "claude-opus-5" };

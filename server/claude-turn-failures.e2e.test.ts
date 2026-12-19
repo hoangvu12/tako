@@ -143,7 +143,8 @@ it("tells a room's coordinator that a teammate is past its weekly limit, with th
     const room = (await api("POST", "/api/groups", {
       name: "Launch", memberIds: [chief.id, pesto.id], setup: { bulletin: "" },
     })).group;
-    const resumed = await handOff(room.threadId, chief, pesto, () => api("POST", `/api/groups/${room.id}/messages`, { text: "Tango, have Pesto draft the launch note." }));
+    const [tango, pestoSeat] = (room.memberIds as string[]).map((id) => ({ id }));
+    const resumed = await handOff(room.threadId, tango!, pestoSeat!, () => api("POST", `/api/groups/${room.id}/messages`, { text: "Tango, have Pesto draft the launch note." }));
     expect(resumed).toMatch(LIMIT_WITH_RESET);
     expect(resumed).not.toMatch(/\bquota\b|stop_sequence|update_required/);
   } finally {

@@ -114,7 +114,7 @@ describe("the Index on Home", () => {
     expect(onHome).toContain("Night watch");
     for (const text of [BULLETIN, ROOM_ABOUT]) expect(onHome).not.toContain(text);
     const row = (await linkCall(desktopD, serverA, "index-read", { after: 0, waitMs: 0 })).body.groups.find((one: { id: string }) => one.id === room.id);
-    expect(row).toMatchObject({ name: "Night watch", owner: laptopC.id, memberIds: [scout.id] });
+    expect(row).toMatchObject({ name: "Night watch", owner: laptopC.id, memberIds: room.memberIds });
     for (const field of ["bulletin", "description", "defaultResponder", "cwd"]) expect(row, field).not.toHaveProperty(field);
 
     const opened = await api(desktopD, "GET", `/api/groups/${room.id}`);

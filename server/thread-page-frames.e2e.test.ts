@@ -13,6 +13,9 @@ const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(SERVER_DIR, "..");
 /** Longer than one default page (50), so a page and the whole thread differ. */
 const LONG = 60;
+const longMessages = () => Array.from({ length: LONG }, (_, i) => ({
+  id: `m${i}`, role: i % 2 ? "bot" : "user", text: `message ${i}`, at: 1_700_000_000_000 + i, parentId: i ? `m${i - 1}` : null,
+}));
 
 describe("transcript pages on bot and room frames", () => {
   let home = "";
@@ -48,10 +51,7 @@ describe("transcript pages on bot and room frames", () => {
     const source = (await api("POST", "/api/bots", { name: "Long Source" })).body.bot;
     const backup = (await api("POST", "/api/teams/export", { format: "backup", name: "Fixture" })).body;
     const bot = backup.bots.find((candidate: { name: string }) => candidate.name === source.name);
-    const messages = Array.from({ length: LONG }, (_, i) => ({
-      id: `m${i}`, role: i % 2 ? "bot" : "user", text: `message ${i}`, at: 1_700_000_000_000 + i, parentId: i ? `m${i - 1}` : null,
-    }));
-    bot.tasks = [{ key: "long", title: "Long thread", createdAt: 1_700_000_000_000, activeLeafId: `m${LONG - 1}`, messages }];
+    bot.tasks = [{ key: "long", title: "Long thread", createdAt: 1_700_000_000_000, activeLeafId: `m${LONG - 1}`, messages: longMessages() }];
     bot.activeTask = "long";
     const imported = await api("POST", "/api/teams/import", { ...backup, bots: [bot], groups: [], routines: [] });
     expect(imported.status, JSON.stringify(imported.body)).toBe(201);
@@ -194,15 +194,19 @@ describe("transcript pages on bot and room frames", () => {
   });
 
   it("sends a room's page only when its open thread changes", async () => {
-    const member = (await api("POST", "/api/bots", { name: "Room Member" })).body.bot;
-    const created = await api("POST", "/api/groups", { name: "Paging", memberIds: [member.id] });
-    expect(created.status).toBe(201);
-    const room = created.body.group;
-    // mentions only, so no member answers the posts below
-    expect((await api("PATCH", `/api/groups/${room.id}/setup`, { action: "complete", defaultResponder: { kind: "mentions" }, bulletin: "" })).status).toBe(200);
-    for (let i = 0; i < LONG; i++) {
-      expect((await api("POST", `/api/groups/${room.id}/messages`, { text: `message ${i}` })).status).toBe(202);
-    }
+    const source = (await api("POST", "/api/bots", { name: "Room Member" })).body.bot;
+    const backup = (await api("POST", "/api/teams/export", { format: "backup", name: "Fixture" })).body;
+    const member = backup.bots.find((candidate: { name: string }) => candidate.name === source.name);
+    const imported = await api("POST", "/api/teams/import", {
+      ...backup, bots: [member], routines: [],
+      groups: [{
+        key: "paging", name: "Paging", dm: false, bulletin: "", memberIds: [member.key], defaultResponder: { kind: "everyone" }, activeTask: "main",
+        tasks: [{ key: "main", title: "Paging", createdAt: 1_700_000_000_000, activeLeafId: `m${LONG - 1}`, messages: longMessages() }],
+      }],
+    });
+    expect(imported.status, JSON.stringify(imported.body)).toBe(201);
+    expect((await api("DELETE", `/api/bots/${source.id}`)).status).toBe(200);
+    const room = imported.body.groups[0];
 
     let task: { threadId: string } | undefined;
     const opened = await framesFor("group", room.id, async () => {

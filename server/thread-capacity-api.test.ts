@@ -58,7 +58,17 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
   const botWithThreads = async (count: number) => {
     const created = await api("POST", "/api/bots", { name: "Capacity fixture", modelSelection: { instanceId: "claude", model } });
     expect(created.status).toBe(201);
-    const bot = created.body.bot;
+    return withThreads(created.body.bot, count);
+  };
+  const seatedWithThreads = async (count: number, name: string) => {
+    const source = (await api("POST", "/api/bots", { name: "Capacity fixture", modelSelection: { instanceId: "claude", model } })).body.bot;
+    const createdRoom = await api("POST", "/api/groups", { name, memberIds: [source.id], setup: { bulletin: "Answer briefly." } });
+    expect(createdRoom.status).toBe(201);
+    await api("DELETE", `/api/bots/${source.id}`);
+    const seat = (await api("GET", "/api/bots?messages=0")).body.bots.find((bot: any) => bot.id === createdRoom.body.group.memberIds[0]);
+    return { ...(await withThreads(seat, count)), room: createdRoom.body.group };
+  };
+  const withThreads = async (bot: any, count: number) => {
     const threads = [bot.threadId as string];
     for (let i = 1; i < count; i++) {
       const createdTask = await api("POST", `/api/bots/${bot.id}/tasks`, { title: `Capacity thread ${i + 1}` });
@@ -323,14 +333,7 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
   }, 90_000);
 
   it("holds routine runs behind an active group turn and starts them once it ends", async () => {
-    const { botId } = await botWithThreads(1);
-    const createdRoom = await api("POST", "/api/groups", {
-      name: "Routine gate room",
-      memberIds: [botId],
-      setup: { bulletin: "Answer briefly.", defaultResponder: { kind: "member", botId } },
-    });
-    expect(createdRoom.status).toBe(201);
-    const room = createdRoom.body.group;
+    const { botId, room } = await seatedWithThreads(1, "Routine gate room");
     const created = await api("POST", "/api/routines", {
       name: "Group gate probe",
       prompt: "Write the deferred digest.",
@@ -376,15 +379,8 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
   }, 120_000);
 
   it("starts a person's 1:1 turn while the same bot's room turn is still running", async () => {
-    const { botId, threads } = await botWithThreads(1);
+    const { botId, threads, room } = await seatedWithThreads(1, "Direct overlap room");
     const threadId = threads[0];
-    const createdRoom = await api("POST", "/api/groups", {
-      name: "Direct overlap room",
-      memberIds: [botId],
-      setup: { bulletin: "Answer briefly.", defaultResponder: { kind: "member", botId } },
-    });
-    expect(createdRoom.status).toBe(201);
-    const room = createdRoom.body.group;
     const roomWorking = async () =>
       (await api("GET", "/api/bots?messages=0")).body.groups.find((group: any) => group.id === room.id)?.working;
     try {
@@ -423,15 +419,8 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
 
   it("drains a person's queued message beside the bot's room turn, so a newer send cannot overtake it", async () => {
     await limit(1);
-    const { botId, threads } = await botWithThreads(3);
+    const { botId, threads, room } = await seatedWithThreads(3, "Queued overlap room");
     const [, first, second] = threads;
-    const createdRoom = await api("POST", "/api/groups", {
-      name: "Queued overlap room",
-      memberIds: [botId],
-      setup: { bulletin: "Answer briefly.", defaultResponder: { kind: "member", botId } },
-    });
-    expect(createdRoom.status).toBe(201);
-    const room = createdRoom.body.group;
     const roomWorking = async () =>
       (await api("GET", "/api/bots?messages=0")).body.groups.find((group: any) => group.id === room.id)?.working;
     try {

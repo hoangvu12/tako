@@ -12,6 +12,7 @@ import { handleToolCall, request } from "../scripts/mcp-server.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { memoryDate } from "./workspace.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
+import { asTeamBot } from "./testing/team-bot.ts";
 
 describe("independent bot tasks through the isolated control surface", () => {
   let session: VerificationServer;
@@ -323,9 +324,10 @@ describe("independent bot tasks through the isolated control surface", () => {
     });
     expect(created.status).toBe(201);
     const room = created.body.group;
+    const [, peerSeat] = room.memberIds;
     expect((await api("POST", `/api/groups/${room.id}/messages`, { threadId: room.threadId, text: "Have the reviewer run the release checks." })).status).toBe(202);
     const token = agentsEnv((await dump(models[0])).mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
-    const sent = await internal(token, "POST", "/api/internal/coordinate-bots", { botIds: [peer.id], message: "RELEASE_CHECKS: run the release checks." });
+    const sent = await internal(token, "POST", "/api/internal/coordinate-bots", { botIds: [peerSeat], message: "RELEASE_CHECKS: run the release checks." });
     expect(sent.status).toBe(200);
     const requestId = sent.body.receipts[0].requestId;
     const handoff = () => readHandoffs(session.info.dataDir).find((node) => node.id === requestId);
@@ -610,8 +612,7 @@ describe("independent bot tasks through the isolated control surface", () => {
 
   it("keeps a Group's profile model fixed while allowing independent idle task settings", async () => {
     const created = await tool("create_bot", { name: "Group model fixture", instance_id: "claude", model: models[0] });
-    const botId = created.bot.id;
-    const threadId = created.bot.activeTaskId;
+    const { id: botId, threadId } = await asTeamBot(api, created.bot);
     const group = (await api("POST", "/api/groups", { name: "Captured Group provider", memberIds: [botId] })).body.group;
     expect((await api("PATCH", `/api/groups/${group.id}/setup`, {
       action: "complete", cwd: null, bulletin: "",

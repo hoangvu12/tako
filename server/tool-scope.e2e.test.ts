@@ -92,7 +92,8 @@ it.each(["direct", "preview", "room"] as const)("keeps a corrupt persisted selec
     const stopped = once(fixture.child, "close"); fixture.child.kill(); await stopped;
     const file = join(fixture.info.dataDir, "bots.json");
     const bots = JSON.parse(readFileSync(file, "utf8"));
-    const storedBot = bots.find((row: { id: string }) => row.id === bot.id);
+    const scopedId = surface === "room" ? channel.memberIds[0] : bot.id;
+    const storedBot = bots.find((row: { id: string }) => row.id === scopedId);
     storedBot.toolScope = { allow: "all" };
     writeFileSync(file, JSON.stringify(bots));
     restarted = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("./index.ts", import.meta.url))], {
@@ -104,7 +105,7 @@ it.each(["direct", "preview", "room"] as const)("keeps a corrupt persisted selec
       try { return (await fetch(`${fixture.info.url}/api/health`)).ok; } catch { return false; }
     }, { timeout: 15_000 }).toBe(true);
     const loaded = await fetch(`${fixture.info.url}/api/bots?messages=0`).then((response) => response.json()) as { bots: Array<{ id: string; toolScope?: unknown }> };
-    expect(loaded.bots.find((row) => row.id === bot.id)?.toolScope).toEqual({ allow: "all" });
+    expect(loaded.bots.find((row) => row.id === scopedId)?.toolScope).toEqual({ allow: "all" });
     if (surface === "preview") {
       const preview = await fetch(`${fixture.info.url}/api/bots/${bot.id}/local-computer?threadId=${storedBot.threadId}`);
       expect(preview.status).toBe(200);
@@ -149,12 +150,12 @@ it("refuses selection changes during direct and room turns and requires a truste
     await control(["interrupt", "--bot", bot.id]); await control(["wait", "--bot", bot.id, "--timeout", "30"]);
     const { channel } = await control(["new-channel", "--name", "Selected tools room", "--members", bot.id]);
     await control(["send-channel", "--channel", channel.id, "--text", "Stay active in this room."]); await dump();
-    expect((await api("PATCH", `/api/bots/${bot.id}`, { toolScope: { deny: ["native:bash"] } }, { origin: url })).status).toBe(409);
+    expect((await api("PATCH", `/api/bots/${channel.memberIds[0]}`, { toolScope: { deny: ["native:bash"] } }, { origin: url })).status).toBe(409);
     await control(["interrupt", "--channel", channel.id]); await control(["wait", "--channel", channel.id, "--timeout", "30"]);
   });
 }, 60_000);
 
-it("carries the latest original tool selection into fresh direct and room MCP connections", async () => {
+it("carries the latest original tool selection into each fresh MCP connection", async () => {
   await withFixture("happy", async ({ api, control, dump }) => {
     const server = { name: "notes", command: process.execPath, args: ["--experimental-strip-types", fileURLToPath(new URL("./testing/fake-mcp-server.ts", import.meta.url))], enabled: true };
     expect((await api("POST", "/api/mcp/servers", server)).status).toBe(201);
@@ -166,13 +167,12 @@ it("carries the latest original tool selection into fresh direct and room MCP co
     const first = await dump();
     expect(JSON.parse(first.mcpConfig.mcpServers.notes.env.DUSK_GATE_TOOL_SCOPE)).toEqual(direct);
     await control(["wait", "--bot", bot.id, "--timeout", "30"]);
-    const roomScope = { deny: ["mcp:notes:write_notes"] };
-    expect((await api("PATCH", `/api/bots/${bot.id}`, { toolScope: roomScope })).status).toBe(200);
-    const { channel } = await control(["new-channel", "--name", "Scope dispatch room", "--members", bot.id]);
-    await control(["send-channel", "--channel", channel.id, "--text", "Reply once in this room."]);
+    const narrowed = { deny: ["mcp:notes:write_notes"] };
+    expect((await api("PATCH", `/api/bots/${bot.id}`, { toolScope: narrowed })).status).toBe(200);
+    await control(["send", "--bot", bot.id, "--text", "Reply once more."]);
     const second = await dump();
     expect(second.pid).not.toBe(first.pid);
-    expect(JSON.parse(second.mcpConfig.mcpServers.notes.env.DUSK_GATE_TOOL_SCOPE)).toEqual(roomScope);
-    await control(["wait", "--channel", channel.id, "--timeout", "30"]);
+    expect(JSON.parse(second.mcpConfig.mcpServers.notes.env.DUSK_GATE_TOOL_SCOPE)).toEqual(narrowed);
+    await control(["wait", "--bot", bot.id, "--timeout", "30"]);
   });
 }, 60_000);

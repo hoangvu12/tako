@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlDusk } from "../scripts/control-dusk.ts";
 
-it("keeps ordinary work out of setup and carries explicit bot defaults and file locations into rooms", async () => {
+it("keeps ordinary work out of setup and carries explicit bot defaults into rooms, where its Team copy works in a folder of its own", async () => {
   const fixture = await launchVerificationServer();
   const evidence: unknown[] = [{ fixture: fixture.info }];
   const control = async (args: string[]) => {
@@ -72,8 +72,10 @@ it("keeps ordinary work out of setup and carries explicit bot defaults and file 
     const shared = await room("Read the garden-plan.txt you made earlier and tell me its fixture code.");
     expect(shared.model).toBe(b);
     expect(shared.system).toContain("You look after the garden");
-    expect(shared.system).toContain(JSON.stringify(join(fixture.info.dataDir, "task-workspaces", bot.id)));
-    expect(shared.system).toContain(JSON.stringify(join(fixture.info.dataDir, "workspaces", bot.id)));
+    const [seat] = group.memberIds as string[];
+    expect(shared.system).toContain(JSON.stringify(join(fixture.info.dataDir, "task-workspaces", seat!)));
+    expect(shared.system).toContain(JSON.stringify(join(fixture.info.dataDir, "workspaces", seat!)));
+    expect(shared.system).not.toContain(JSON.stringify(join(fixture.info.dataDir, "workspaces", bot.id)));
     expect(readFileSync(oldFile, "utf8")).toContain("MOSS-42");
     const state = (await api("GET", "/api/bots")).bots.find((item: any) => item.id === bot.id);
     expect(state.modelSelection).toEqual(selection(b));

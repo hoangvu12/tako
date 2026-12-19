@@ -1010,6 +1010,12 @@ describe("harness HTTP API", () => {
     const records = join(dirname(sharedVps.localVm.binDir), "computers");
     for (const name of readdirSync(records)) rmSync(join(records, name));
     if (config.vps?.configured) await api("PUT", "/api/config", { vps: { sshAlias: "" } }).catch(() => undefined);
+    const left = (await api("GET", "/api/bots?messages=0")).body as { bots: Array<{ id: string; teamCopyOf?: string }>; groups: Array<{ memberIds: string[] }> };
+    for (const copy of left.bots) {
+      if (copy.teamCopyOf && !left.bots.some((bot) => bot.id === copy.teamCopyOf) && !left.groups.some((group) => group.memberIds.includes(copy.id))) {
+        await api("DELETE", `/api/bots/${copy.id}`);
+      }
+    }
   });
 
   it("reconciles durable working goal cards with scheduler truth after a restart", async () => {

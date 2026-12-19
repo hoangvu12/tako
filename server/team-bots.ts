@@ -29,6 +29,10 @@ export function teamBotProfile(source: Source) {
   };
 }
 
+export function seatsToMake(memberIds: readonly string[], bots: readonly Pick<BotRecord, "id" | "teamBot" | "teamCopyOf" | "hidden">[]): number {
+  return memberIds.filter((id) => !bots.some((bot) => (bot.id === id && bot.teamBot) || (bot.teamCopyOf === id && !bot.hidden))).length;
+}
+
 export function seatTeamBots(group: Pick<GroupRecord, "memberIds" | "holds" | "heldMessages">, teamBotFor: (id: string) => Pick<BotRecord, "id"> | null): boolean {
   const swap = new Map(group.memberIds.flatMap((id) => {
     const team = teamBotFor(id);

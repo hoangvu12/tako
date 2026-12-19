@@ -18,10 +18,11 @@ it("does not retarget a deleted room asker's late answer to the current speaker"
   let socket: Socket | undefined;
   console.log(`late-question source fixture: ${fixture.info.logPath}`);
   try {
-    const original = (await cli("new-bot", "--name", "Original asker")).bot;
-    expect((await api("PATCH", `/api/bots/${original.id}`, { approvalMode: "ask" })).status).toBe(200);
-    const current = (await cli("new-bot", "--name", "Current speaker")).bot;
-    const room = (await cli("new-channel", "--name", "Question source", "--members", `${original.id},${current.id}`)).channel;
+    const asker = (await cli("new-bot", "--name", "Original asker")).bot;
+    expect((await api("PATCH", `/api/bots/${asker.id}`, { approvalMode: "ask" })).status).toBe(200);
+    const speakerSource = (await cli("new-bot", "--name", "Current speaker")).bot;
+    const room = (await cli("new-channel", "--name", "Question source", "--members", `${asker.id},${speakerSource.id}`)).channel;
+    const [original, current] = room.memberIds.map((id: string) => ({ id }));
     const threadId = room.activeTaskId;
     const messages = async () => (await api("GET", `/api/threads/${threadId}/messages`)).body.messages as any[];
     const speaker = async () => (await api("GET", "/api/bots?messages=0")).body.groups
