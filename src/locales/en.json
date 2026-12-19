@@ -10616,6 +10616,7 @@
   "advanced.noResults": "No matches",
   "advanced.moreResults": "{count} more",
   "advanced.showAllLines": "Show all {count} lines",
+  "advanced.showLines": "Show {count} lines",
   "advanced.showLess": "Show less",
   "advanced.copyCommand": "Copy command",
   "advanced.copied": "Copied",
