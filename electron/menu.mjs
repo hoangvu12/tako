@@ -92,7 +92,7 @@ export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFr
     ] },
     { role: "windowMenu" },
     { role: "help", submenu: [
-      { label: "What's new", click: () => void shell.openExternal("https://github.com/hoangvu12/dusk-nightly/releases") },
+      { label: "What's new", click: () => void shell.openExternal("https://github.com/hoangvu12/takodachi/releases") },
       ...(onExportUsageLog ? [{ type: "separator" }, { label: "Export usage log…", click: () => onExportUsageLog() }] : []),
     ] },
   ];

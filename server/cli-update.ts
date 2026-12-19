@@ -17,7 +17,7 @@ import { LAUNCHD_LABEL, SYSTEMD_UNIT_NAME } from "./service-unit.ts";
 import { DESKTOP_RELEASE_KEYS, installKind, LINKED_MARKER, newerVersion, OFFICIAL_SERVER_IMAGE, RELEASES_PAGE, tracksOfficialLatest, verifiedDesktopRelease } from "./update-check.ts";
 
 export const RELEASE_FEED = `${RELEASES_PAGE}/download`;
-export const CHANGELOG_PAGE = "https://github.com/hoangvu12/dusk-nightly/releases";
+export const CHANGELOG_PAGE = "https://github.com/hoangvu12/takodachi/releases";
 export const SERVER_DOCS = "https://github.com/hoangvu12/takodachi/blob/main/docs/self-hosting.md";
 const ISSUES = "https://github.com/hoangvu12/takodachi";
 /** exit code of `update --check` (and of an `update` that did not install) when a newer release is out */

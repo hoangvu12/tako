@@ -31,7 +31,7 @@ export function installKind(input: {
   return "unknown";
 }
 
-export const RELEASES_PAGE = "https://github.com/hoangvu12/dusk-nightly/releases";
+export const RELEASES_PAGE = "https://github.com/hoangvu12/takodachi/releases";
 /** the signed desktop release manifest: `{ v: 1, signature: "r1.<kid>.<manifest>.<sig>" }`, written by scripts/release-manifest.ts */
 export const DESKTOP_MANIFEST_URL = `${RELEASES_PAGE}/download/feed/latest.json`;
 export const DESKTOP_DOWNLOAD_URL = RELEASES_PAGE;

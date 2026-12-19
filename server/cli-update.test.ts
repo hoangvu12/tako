@@ -153,7 +153,7 @@ describe("duskbot update for each install", () => {
       "  - zip files attach [31m in chat  https://github.com/hoangvu12/takodachi/pull/400",
       "  0.2.32",
       "  - faster startup",
-      "Full changelog: https://github.com/hoangvu12/dusk-nightly/releases",
+      "Full changelog: https://github.com/hoangvu12/takodachi/releases",
       "",
       `duskbot update downloads 0.2.33, checks it against the signed release and installs it into ${root.prefix}. Automatic updates are on: a server started with duskbot serve (or its service) installs new versions itself while no bot is working. duskbot update --no-auto turns them off.`,
     ].join("\n"));
@@ -315,9 +315,9 @@ describe("duskbot update for each install", () => {
     ["docker", ["/.dockerenv"], {}, "This server runs in a container and is updated from the host. In the folder with its compose file, run: docker compose pull dusk && docker compose up -d"],
     ["docker", ["/.dockerenv"], { DUSK_COMPOSE_IMAGE: "ghcr.io/duskbotai/duskbot:v0.2.31" }, "This server runs in a container pinned to ghcr.io/duskbotai/duskbot:v0.2.31. On the host, set DUSK_IMAGE to ghcr.io/duskbotai/duskbot:v0.2.33, then run: docker compose up -d"],
     ["podman", ["/run/.containerenv"], {}, "This server runs in a container and is updated from the host. In the folder with its compose file, run: podman compose pull dusk && podman compose up -d"],
-    ["desktop", [], { DUSK_DESKTOP_PARENT: "1" }, "The dusk bot app runs this server and updates it. Update the app, or get it from https://github.com/hoangvu12/dusk-nightly/releases"],
+    ["desktop", [], { DUSK_DESKTOP_PARENT: "1" }, "The dusk bot app runs this server and updates it. Update the app, or get it from https://github.com/hoangvu12/takodachi/releases"],
     ["git", [join(["", "srv", "duskbot", "dist-server"].join(sep), "..", ".git")], {}, `This server runs from a git checkout. In ${["", "srv", "duskbot"].join(sep)}, run: git pull && pnpm install && pnpm build:server, then restart the server.`],
-    ["unknown", [], {}, "Get the server package from https://github.com/hoangvu12/dusk-nightly/releases/tag/v0.2.33 and follow https://github.com/hoangvu12/takodachi/blob/main/docs/self-hosting.md"],
+    ["unknown", [], {}, "Get the server package from https://github.com/hoangvu12/takodachi/releases/tag/v0.2.33 and follow https://github.com/hoangvu12/takodachi/blob/main/docs/self-hosting.md"],
   ] as const)("%s: shows the news and the one step that updates it, and changes nothing", async (kind, markers, env, step) => {
     const p = probes({ markers: [...markers], env: { DUSK_RELEASE_FEED: FEED, DUSK_RELEASE_PUBLIC_KEYS: `${kid}:${x}`, ...env } });
     expect(detectInstall(p.value)).toBe(kind);
@@ -333,7 +333,7 @@ describe("duskbot update for each install", () => {
     expect(await runUpdate(args({ check: true, json: true }), p.value)).toBe(EXIT_UPDATE_AVAILABLE);
     expect(p.out).toHaveLength(1);
     expect(JSON.parse(p.out[0]!)).toEqual({
-      current: "0.2.31", latest: "0.2.33", available: true, install: "docker", changes: [], changelog: "https://github.com/hoangvu12/dusk-nightly/releases",
+      current: "0.2.31", latest: "0.2.33", available: true, install: "docker", changes: [], changelog: "https://github.com/hoangvu12/takodachi/releases",
       action: { kind: "command", command: "docker compose pull dusk && docker compose up -d", message: expect.stringContaining("docker compose pull dusk") },
     });
   });

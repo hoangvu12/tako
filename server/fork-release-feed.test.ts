@@ -10,7 +10,7 @@ import { releaseManifest } from "../scripts/release-manifest.ts";
 import { RELEASE_FEED, runUpdate, type UpdateProbes } from "./cli-update.ts";
 import { createUpdateChecker, DESKTOP_MANIFEST_URL, resetDesktopUpdateCacheForTests } from "./update-check.ts";
 
-const FORK = "https://github.com/hoangvu12/dusk-nightly/releases";
+const FORK = "https://github.com/hoangvu12/takodachi/releases";
 const RUNNING = "0.2.47-nightly.202612150300";
 const NEXT = "0.2.47-nightly.202612160300";
 

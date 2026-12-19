@@ -14,7 +14,7 @@ Object.defineProperty(window, "localStorage", { configurable: true, value: { get
 
 const android = { kind: "android", native: true, appVersion: "0.2.48-nightly.202612180204", openExternal: vi.fn(async () => {}) } as unknown as MobilePlatform;
 const newer = "0.2.48-nightly.202612190204";
-const ourApk = `https://github.com/hoangvu12/dusk-nightly/releases/download/v${newer}/DuskBot-Nightly-${newer}.apk`;
+const ourApk = `https://github.com/hoangvu12/takodachi/releases/download/v${newer}/DuskBot-Nightly-${newer}.apk`;
 const fetched: string[] = [];
 
 async function show(answers: { old: boolean; apk: boolean }) {
@@ -22,7 +22,7 @@ async function show(answers: { old: boolean; apk: boolean }) {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     fetched.push(url);
     if (url === "/.well-known/duskbot/environment") return Response.json({ capabilities: { api: 1, minMobile: answers.old ? 99 : 1 } });
-    if (url === "https://github.com/hoangvu12/dusk-nightly/releases/download/feed/latest.json") return Response.json({ v: 1, version: newer, ...(answers.apk ? { android: { version: newer, code: 507004, url: ourApk } } : {}) });
+    if (url === "https://github.com/hoangvu12/takodachi/releases/download/feed/latest.json") return Response.json({ v: 1, version: newer, ...(answers.apk ? { android: { version: newer, code: 507004, url: ourApk } } : {}) });
     return Response.json({ v: 1, version: "9.9.9", android: { version: "9.9.9", code: 999999, url: "https://github.com/DuskBotAI/duskbot-releases/releases/latest/download/DuskBot.apk" } });
   }));
   const host = document.createElement("div");

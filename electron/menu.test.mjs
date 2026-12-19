@@ -121,7 +121,7 @@ describe("buildApplicationMenu", () => {
     const help = build(platform).find((entry) => entry.role === "help");
     expect(help.submenu.map((entry) => entry.label)).toEqual(["What's new"]);
     for (const entry of help.submenu) entry.click?.();
-    expect(shell.openExternal.mock.calls.at(-1)?.[0]).toBe("https://github.com/hoangvu12/dusk-nightly/releases");
+    expect(shell.openExternal.mock.calls.at(-1)?.[0]).toBe("https://github.com/hoangvu12/takodachi/releases");
   });
 
   it.each(["darwin", "linux", "win32"])("makes text bigger with ⌘= or Ctrl+= as well as ⌘+, and smaller and back on %s", platform => {
