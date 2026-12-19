@@ -51,7 +51,8 @@ const holdDirectTurn = async (botId: string, text: string) => {
 const holdRoomTurn = async (groupId: string, text: string) => {
   rmSync(dumpFile, { force: true });
   await api("POST", `/api/groups/${groupId}/messages`, { text });
-  expect((await dump()).mcpConfig?.mcpServers?.phone, "a room never gets the phone").toBeUndefined();
+  const turn: any = await dump();
+  expect(turn.mcpConfig?.mcpServers?.phone, "a room never gets the phone").toBeUndefined();
 };
 const noPhoneConflict = async (...botIds: string[]) => {
   const state = await api("GET", "/api/bots?messages=50");
