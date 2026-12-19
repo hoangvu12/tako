@@ -1,5 +1,3 @@
-// Adding a place: dusk cloud, or a server of the person's own reached at an address it serves (main's
-// connectHostedWorkspace).
 import { useSyncExternalStore } from "react";
 import { RELEASES_PAGE } from "../../shared/release-notes";
 
@@ -56,19 +54,15 @@ export function pairingLink(address: string, code: string): { link: string } | {
   return withCode(url.origin, code);
 }
 
-/** False on a page this app's window shows from elsewhere (dusk cloud, a server) and while it is another computer's remote
- * client: a server of one's own is added only from this computer's own page. */
 export function thisComputerPage(): boolean {
   if (typeof window === "undefined" || window.duskDesktop?.remoteClient?.active) return false;
   return !(window.duskDesktop?.app && window.duskDesktop.app.ownPage === false);
 }
 
-/** The server package of this app's own release, installed with npm on the server. */
 export function serverInstallCommand(version: string): string {
   return `npm install -g ${RELEASES_PAGE}/download/v${version}/duskbot-${version}.tgz`;
 }
 
-/** Where the sheet opens: the first choice, or straight at a server of one's own. */
 export type PlaceSetupStart = "choose" | "server";
 let open: { start?: PlaceSetupStart } | null = null;
 const watchers = new Set<() => void>();

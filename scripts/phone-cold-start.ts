@@ -1,8 +1,3 @@
-// How long a phone app takes from launch to its chat list, and whether a bot's reply reaches it live, on an isolated
-// fixture: iPhone 1.2's own connection code (scripts/testing/shipped-phone.ts) and this tree's, against a computer whose
-// saved routes put ones that never answer (a secure access address, a tailnet name) ahead of its Wi-Fi address. The
-// live stream is asked the way the iPhone's web view asks it (a preflight, then a read with Origin capacitor://localhost)
-// of this tree's companion and of desktop 0.2.20's.
 //   node --experimental-strip-types scripts/phone-cold-start.ts
 // Everything listens on 127.0.0.1 and lives in temp folders; the person's app and data are never touched.
 import { execFileSync } from "node:child_process";

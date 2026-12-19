@@ -3669,7 +3669,7 @@ function startDemoUpdates() {
   appUpdater = createDemoUpdater({ flag, relaunch: relaunchAfterDesktopRemoteChange, onState: tellAppUpdate }); appUpdateMode = "self";
   appUpdater.start();
 }
-/* the notice reads the same policy and bucket as the updater, so a release the updater holds back is not told either */ function noticePolicy() { return createPolicyGuard({ bucket: () => storedBucket(path.join(app.getPath("userData"), "update-bucket.json")) }); }
+function noticePolicy() { return createPolicyGuard({ bucket: () => storedBucket(path.join(app.getPath("userData"), "update-bucket.json")) }); }
 function startAppUpdates(notice) {
   const updateDir = path.join(app.getPath("userData"), "app-update");
   const installedHere = () => (process.env.APPIMAGE ? swappedVersion(updateDir) === app.getVersion() : releaseFileNames(process.platform === "win32" ? `${app.getVersion()}-setup.exe` : `${app.getVersion()}-${process.arch}.zip`).some((name) => fs.existsSync(path.join(updateDir, name))));

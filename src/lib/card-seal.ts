@@ -27,7 +27,6 @@ const fromB64url = (text: string) => Uint8Array.from(atob(text.replace(/-/g, "+"
 
 const trusted = new Set<string>();
 
-/** Throws SealTrustError unless the server's identity signed this key. */
 export async function trustSealKey(key: CardSealKey): Promise<void> {
   const { identity, signature } = key;
   if (typeof identity !== "string" || typeof signature !== "string") throw new SealTrustError();

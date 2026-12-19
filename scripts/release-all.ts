@@ -1,7 +1,5 @@
 // publish once, everything updates (docs/releases-auto-update.md). Run on the Mac from a clean checkout of the release
-// tag after Release published v<version>: it stages the desktop rollout, puts the desktop build on dusk.bot, builds and
-// signs the dusk cloud home package and offers it to the canary clouds, watches them and the desktops' error rate, then
-// widens to every cloud and desktop.
+// tag after Release published v<version>.
 // Each step is recorded in release/auto/<version>.json, so a rerun goes on where it stopped; --dry-run changes nothing.
 //
 //   node scripts/release-all.ts 0.2.26 [--dry-run] [--now] [--canary <cloud id,...>] [--desktop-steps 10,50,100] [--watch 30] [--skip-build]

@@ -1,6 +1,3 @@
-// A notification seen on one device stays quiet on the others, on an isolated fixture with a fake FCM: a phone
-// paired and registered for Android push, a desktop that says where the person is, and real turns whose "done" is the
-// notification.
 //   node --experimental-strip-types scripts/notification-seen-once-e2e.ts
 import { spawn } from "node:child_process";
 

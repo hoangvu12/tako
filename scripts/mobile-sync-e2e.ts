@@ -1,6 +1,3 @@
-// Phone sync end to end against an isolated fixture (docs/verification/README.md): a fake phone pairs from the QR payload,
-// lists bots, sends and hears the reply on the event stream, uploads and downloads a file, opens a websocket, and is
-// refused once revoked, over the Mac companion path.
 //   node --experimental-strip-types scripts/mobile-sync-e2e.ts
 import { spawn } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";

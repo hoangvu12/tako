@@ -4,7 +4,6 @@
 // sealed, signed-in channel the relay uses. One rule for the server (server/screen-direct.ts) and the app
 // (src/lib/screen-direct.ts).
 
-/** Public STUN on both sides. */
 export const SCREEN_DIRECT_ICE_SERVERS: readonly string[] = ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"];
 
 /** Each data channel on a peer carries one thing; files can open their own label on the same peer later. */

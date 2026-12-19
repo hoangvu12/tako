@@ -1,9 +1,3 @@
-// The visual walkthrough: every user flow of the desktop app and its browser pages, step by step, as a brand-new person
-// meets them, on the current checkout. Each section is one of the flow smokes run with the recorder on (recorder.mjs):
-// a screenshot at every visible state change of the app's window (its normal size, light) and of each browser page, the
-// person's action and the time between steps under each, and a short video per surface. Then every test account it made
-// is deleted (its clouds with it), and index.html (plus index.pdf) is written.
-//
 // Sink addresses only (*@qa.dusk.test), Dodo TEST mode only, the smoke app only
 // through the never-visible shim, headless Chrome with a mock keychain. The owner's own app is checked untouched after.
 //

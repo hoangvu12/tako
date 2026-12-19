@@ -1,5 +1,3 @@
-// Add a place, without leaving where the person is: dusk cloud (the buying sheet), or a server of their own, installed
-// from the release and connected straight to its address with the link `duskbot pair` prints.
 import { useState, type FormEvent } from "react";
 import { Building2, Loader2, UserRound } from "../icons";
 import type { RailAddChoices } from "../../electron/cloud-rail.mjs";

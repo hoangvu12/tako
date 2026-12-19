@@ -1,5 +1,3 @@
-// This computer's own app while it has no bots and the person's live somewhere else: a dialog over the normal chat, once
-// per place, saying where they are and switching to that place (as its row on the places hub does).
 import { useCallback, useState, useSyncExternalStore } from "react";
 import type { ElsewherePlace } from "@/lib/bots-elsewhere";
 import { t } from "@/lib/i18n";
