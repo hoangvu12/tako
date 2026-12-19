@@ -21,7 +21,7 @@ vi.mock("react", async (original) => ({
 }));
 const store = vi.hoisted(() => ({ state: {} as Record<string, unknown>, dispatch: vi.fn(), api: vi.fn() }));
 vi.mock("@/state/store", () => ({ api: store.api, useStore: () => ({ state: store.state, dispatch: store.dispatch }) }));
-vi.mock("@/lib/analytics", () => ({ emailGateDone: () => false }));
+vi.mock("@/lib/email-gate", () => ({ emailGateDone: () => false }));
 // The gate's job is choosing; the flow itself has its own recipe.
 vi.mock("./WelcomeFlow", () => ({ WelcomeFlow: () => null }));
 vi.mock("@/components/Avatar", () => ({ MausAvatar: () => null }));
@@ -155,13 +155,6 @@ describe("who gets the welcome flow", () => {
     expect(panelOpens()).toEqual([]);
   });
 
-  it("leaves a dusk bot Cloud home's first run to its engine sign-in", () => {
-    vi.stubGlobal("window", REMOTE_PAGE);
-    expect(gate({ canSave: true, cloudHome: true }).tree).toBeNull();
-    store.state = { ...store.state, welcomeOpen: true };
-    expect(gate({ canSave: true, cloudHome: true }).tree?.type).toBe(WelcomeFlowScreen);
-  });
-
   it("adds nothing for a paired browser without admin scope", () => {
     const { tree, html } = gate({ canSave: false });
     expect(tree).toBeNull();
@@ -185,18 +178,6 @@ describe("who gets the welcome flow", () => {
     expect(gate(LOCAL_VIEWER).tree).toBeNull();
   });
 
-  it("steps aside for dusk cloud opened by the Cloud link, not for a normal visit there", () => {
-    vi.stubGlobal("window", LOCAL_PAGE);
-    store.state = { ...store.state, appSettingsOpen: true, appSettingsSection: "cloudAccount", appSettingsCloudLink: 0 };
-    expect(gate(LOCAL_VIEWER).tree).not.toBeNull();
-    store.state = { ...store.state, appSettingsCloudLink: 1 };
-    expect(gate(LOCAL_VIEWER).tree).toBeNull();
-    store.state = { ...store.state, appSettingsSection: "general" };
-    expect(gate(LOCAL_VIEWER).tree).not.toBeNull();
-    store.state = { ...store.state, appSettingsOpen: false, appSettingsSection: "cloudAccount" };
-    expect(gate(LOCAL_VIEWER).tree).not.toBeNull();
-  });
-
   it("forgets a welcome draft once the welcome is done, however it was finished", () => {
     vi.stubGlobal("window", LOCAL_PAGE);
     localStorage.setItem(WELCOME_DRAFT_KEY, "kept");
@@ -207,14 +188,6 @@ describe("who gets the welcome flow", () => {
     gate(LOCAL_VIEWER);
     for (const effect of fixture.effects) effect();
     expect(localStorage.getItem(WELCOME_DRAFT_KEY)).toBeNull();
-  });
-
-  it("steps aside while Settings is open on the organization sign-in it offers, and is back after", () => {
-    vi.stubGlobal("window", LOCAL_PAGE);
-    store.state = { ...store.state, appSettingsOpen: true, appSettingsSection: "organization" };
-    expect(gate(LOCAL_VIEWER).tree).toBeNull();
-    store.state = { ...store.state, appSettingsOpen: false };
-    expect(gate(LOCAL_VIEWER).tree?.type).toBe(WelcomeFlowScreen);
   });
 
   it("steps aside for the API keys its Open API keys opens, so Settings is not hidden under it", () => {

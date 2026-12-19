@@ -1,6 +1,6 @@
 // A throwaway InstaBox machine for the own-server flow: made, used over the exec API, always deleted. The key is the
 // preview one from the dusk env file (INSTABOX_API_KEY_PREVIEW, never printed). Cost: the smallest size, minutes long.
-import { envValue } from "../account.mjs";
+import { envValue } from "./lib.mjs";
 import { until } from "../app.mjs";
 
 const API = "https://api.instabox.sh";

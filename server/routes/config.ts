@@ -6,7 +6,6 @@ import { finalizeBrowserCleanupMutation, requireBrowserCleanupAcknowledged } fro
 import type { BrowserLive } from "../browser-live.ts";
 import type { BrowserRuntime } from "../browser-runtime.ts";
 import { vpsAliasResourceChangeError } from "../cloud-backend.ts";
-import { CLOUD_PERSONAL_REFUSAL } from "../cloud-owner.ts";
 import * as composio from "../composio.ts";
 import {
   browserProfilePartitionTarget,
@@ -29,12 +28,11 @@ import type { RequestAuth } from "../request-auth.ts";
 import type { CardSealer } from "../card-seal.ts";
 import { unsealConfig } from "../sealed-fields.ts";
 import type { JsonValue } from "../schema.ts";
-import { DECIDER_KEY_REJECTED, deciderIncludedHere, deciderPatchKey, deciderSavePatch, deciderSharedKeyUsable, type Decider } from "../decider/index.ts";
+import { DECIDER_KEY_REJECTED, deciderPatchKey, deciderSavePatch, deciderSharedKeyUsable, type Decider } from "../decider/index.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
 import { forgetKey } from "../key-rejections.ts";
 import type { ComputerIdleTimer } from "../computer-idle.ts";
 import { PROVIDER_KEY_KINDS } from "../provider-key-check.ts";
-import type { SessionRegistry } from "../sessions.ts";
 import { parseSkillMd } from "../skills.ts";
 import type { Store } from "../store.ts";
 import * as tts from "../tts/index.ts";
@@ -53,12 +51,9 @@ export type ModelSelectionCheck = { ok: true; selection: ModelSelection } | { ok
 export type ConfigStatus = Record<string, unknown>;
 
 export interface ConfigRouteDeps {
-  /** which config fields a change named, for usage signals: field names only, never values */
-  settingsChanged?(keys: string[]): void;
   store: Pick<Store, "bots" | "patchBot" | "clearVoiceSelections">;
   cfg: AppConfig;
   registry: Pick<ProviderRegistry, "get" | "forgetSnapshots">;
-  sessions: Pick<SessionRegistry, "revalidateEmailSessions">;
   browserCleanup: Pick<BrowserCleanupCoordinator, "hasPendingProfile" | "prepare" | "abort" | "commit" | "ensure">;
   browserLive: Pick<BrowserLive, "closeAll" | "closeForSession">;
   browserRuntime: Pick<BrowserRuntime, "heldBy">;
@@ -67,7 +62,6 @@ export interface ConfigRouteDeps {
   /** After browserEngine.engine changed: closes the viewers and the browsers the other engine ran. */
   browserEngineSwitched(): void;
   decider: Pick<Decider, "testKey">;
-  cloudHome: boolean;
   providerConfigs(): InstanceConfigMap;
   localVmIdleMs(): number;
   localVmIdles: { values(): Iterable<Pick<ComputerIdleTimer, "setIdleMs">> };
@@ -79,18 +73,13 @@ export interface ConfigRouteDeps {
   computerProviderConfigTransitions: Pick<Set<RemoteComputerProvider>, "add" | "delete">;
   managedVpsOwners(): vps.ManagedVpsOwner[];
   providerOperationConflict(provider: RemoteComputerProvider): string | null;
-  vpsSharingChanged(patch: Pick<Partial<AppConfig>, "signIn" | "vps">): boolean;
+  vpsSharingChanged(patch: Pick<Partial<AppConfig>, "vps">): boolean;
   perBotLocalVmCountForModeChange(): Promise<number | null>;
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
-  policyModelRefusal(instance: { instanceId: string; driverKind: string }): string | undefined;
   browserSessionSpec(binaryPath: string, session: string, profile: string | undefined): { command: string; env: Record<string, string> };
   configStatus(): ConfigStatus;
-  /** What this caller is shown: a client sees configured-or-not only; on a Team Cloud the profile is the caller's own. */
+  /** What this caller is shown: a client sees configured-or-not only. */
   configForAccess(status: ConfigStatus, auth: RequestAuth): unknown;
-  /** A Team Cloud only: Settings → Profile saves the signed-in person's own profile, never the server's. False: nobody
-   * signed in to save it for. */
-  ownProfile?(auth: RequestAuth, profile: { name?: string; avatarUrl?: string; aboutMe?: string }): boolean;
-  resyncOpenCodeProviderKeys(): void;
   revokeEngineCapabilities(engines: ReadonlySet<string>): void;
   reloadProviders(before: Record<string, unknown>): Promise<void>;
   broadcast(payload: Record<string, unknown>): void;
@@ -101,12 +90,12 @@ export interface ConfigRouteDeps {
 
 export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
   const {
-    store, cfg, registry, sessions, browserCleanup, browserLive, browserRuntime, usedBrowserSessions, decider,
-    closeBrowser, browserEngineSwitched, cloudHome: CLOUD_HOME, providerConfigs,
+    store, cfg, registry, browserCleanup, browserLive, browserRuntime, usedBrowserSessions, decider,
+    closeBrowser, browserEngineSwitched, providerConfigs,
     localVmIdleMs, localVmIdles, localVmActiveThreads, localVmLifecycleBusy, localVmImageBusy, localVmModeChangeBusy,
     providerConfigBusy, computerProviderConfigTransitions, managedVpsOwners, providerOperationConflict, vpsSharingChanged,
-    perBotLocalVmCountForModeChange, checkedModelSelection, policyModelRefusal, browserSessionSpec, configStatus,
-    configForAccess, resyncOpenCodeProviderKeys, revokeEngineCapabilities, reloadProviders, broadcast, drainQueuedSends, ownProfile, sealer,
+    perBotLocalVmCountForModeChange, checkedModelSelection, browserSessionSpec, configStatus,
+    configForAccess, revokeEngineCapabilities, reloadProviders, broadcast, drainQueuedSends, sealer,
   } = deps;
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
     // API keys are never echoed back: booleans only.
@@ -118,22 +107,8 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
       if (!opened.ok) return json(res, opened.status, opened.body);
       const body = opened.body;
       const patch = parseConfigPatch(body as JsonValue);
-      deps.settingsChanged?.(Object.keys(patch));
       if (patch.defaultModelSelection !== undefined || patch.newBotDefaults?.profile.modelSelection) patch.defaultModelChosen = true;
       else delete patch.defaultModelChosen;
-      if (patch.profile && ownProfile) {
-        // The address is the verified claim's; a profile names no other.
-        const { email: _email, ...own } = patch.profile;
-        if (!ownProfile(auth, own)) return json(res, 403, { error: "Sign in to this team to have a profile." });
-        delete patch.profile;
-        if (!Object.keys(patch).length) {
-          broadcast({ kind: "config", ...configStatus() });
-          return json(res, 200, configForAccess(configStatus(), auth));
-        }
-      }
-      if (CLOUD_HOME && (patch.signIn?.admins?.length || patch.signIn?.members?.length)) {
-        return json(res, 403, { error: CLOUD_PERSONAL_REFUSAL, code: "cloud_personal" });
-      }
       if (patch.newBotDefaults) {
         if (patch.newBotDefaults.profile.modelSelection) {
           const checked = checkedModelSelection(patch.newBotDefaults.profile.modelSelection);
@@ -150,13 +125,11 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         if (!checked.ok) return json(res, checked.status, { error: checked.error });
         const target = registry.get(checked.selection.instanceId)!;
         if (!target.enabled) return json(res, 400, { error: "Enable the backup engine before selecting it for recovery." });
-        const refusal = policyModelRefusal(target);
-        if (refusal) return json(res, 403, { error: refusal, code: "managed_policy" });
         patch.automaticRecovery.backup = checked.selection;
       }
       if (!Object.keys(patch).length) return json(res, 400, { error: "nothing to save" });
       if (patch.decider) {
-        const planned = deciderSavePatch(patch.decider, cfg.decider, { included: deciderIncludedHere(), shared: deciderSharedKeyUsable(cfg) });
+        const planned = deciderSavePatch(patch.decider, cfg.decider, { shared: deciderSharedKeyUsable(cfg) });
         if (!planned.ok) return json(res, 400, { error: planned.error });
         patch.decider = planned.patch;
       }
@@ -418,10 +391,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         for (const idle of localVmIdles.values()) idle.setIdleMs(localVmIdleMs());
       }
       let browserReferenceCleanupError: unknown = null;
-      if (patch.signIn !== undefined) {
-        sessions.revalidateEmailSessions();
-        resyncOpenCodeProviderKeys();
-      }
       if (disablingBuiltInBrowser) browserLive.closeAll();
       if (switchingBrowserEngine) browserEngineSwitched();
       for (const request of browserCleanupRequests) {

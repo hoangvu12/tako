@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appLinkFromUniversal, cleanPairSignIn, pairSignIn, MOBILE_LINK_VERSION, mobileLinkUrl, mobileLinkVersionOf, mobileOpenLink, parseMobileOpenLink, parseMobilePairingLink, parseSignInLink, pairingQrLink, universalSignInLink, type MobileLinkPayload } from "./mobile-link.ts";
+import { appLinkFromUniversal, MOBILE_LINK_VERSION, mobileLinkUrl, mobileLinkVersionOf, mobileOpenLink, parseMobileOpenLink, parseMobilePairingLink, pairingQrLink, type MobileLinkPayload } from "./mobile-link.ts";
 import { phonePairingLink } from "./pairing-link.ts";
 
 const token = `omb_pair_${"a".repeat(43)}`;
@@ -73,59 +73,8 @@ describe("mobile pairing link adapter", () => {
     expect(parseMobilePairingLink(`https://dusk.bot/m/pair?${mobileLinkUrl(payload).split("?")[1]}`)).toBeNull();
   });
 
-  it("a dusk cloud's qr opens the app's log in with the email filled in", () => {
-    const link = universalSignInLink("a+b@example.test");
-    expect(link).toBe("https://dusk.bot/m/signin#email=a%2Bb%40example.test");
-    expect(appLinkFromUniversal(link)).toBe("duskbot://signin?email=a%2Bb%40example.test");
-    expect(parseSignInLink(link)).toEqual({ email: "a+b@example.test" });
-    expect(parseSignInLink("duskbot://signin")).toEqual({ email: "" });
-    // the code's account service rides along, so a phone on the other one can follow it
-    expect(universalSignInLink("a@b.test", "ABCD-EFGH", "https://preview.dusk.bot")).toBe("https://dusk.bot/m/signin#c=ABCDEFGH&email=a%40b.test&s=preview");
-    expect(parseSignInLink(universalSignInLink("a@b.test", "ABCD-EFGH", "https://preview.dusk.bot"))).toEqual({ email: "a@b.test", code: "ABCDEFGH", service: "preview" });
-    expect(parseSignInLink(universalSignInLink("a@b.test", "ABCD-EFGH", "https://dusk.bot"))).toMatchObject({ service: "production" });
-    expect(universalSignInLink("a@b.test", null, "http://127.0.0.1:9000")).toBe("https://dusk.bot/m/signin#email=a%40b.test");
-    expect(parseSignInLink("duskbot://signin?s=elsewhere")).toEqual({ email: "" });
-    expect(parseSignInLink(universalSignInLink(null))).toEqual({ email: "" });
-    expect(parseSignInLink("duskbot://signin?email=not-an-email")).toEqual({ email: "" });
-    expect(appLinkFromUniversal("https://dusk.bot/m/signin?email=a@b.c"), "the email stays where no server sees it").toBeNull();
-    expect(parseSignInLink("duskbot://pair?m=x")).toBeNull();
-    expect(parseSignInLink("https://evil.example/m/signin#email=a@b.c")).toBeNull();
-  });
-
-  it("a signed-in desktop's pairing qr carries the account's sign-in beside the pairing", () => {
-    const link = pairingQrLink("duskbot://pair?m=abc", "ABCD-EFGH-JKLM", { code: "WXYZ-QRST", email: "o@b.test", serviceOrigin: "https://dusk.bot" });
-    expect(link).toBe("duskbot://pair?m=abc&c=ABCDEFGHJKLM&a=WXYZQRST&ae=o%40b.test&as=production");
-    expect(pairSignIn(link)).toEqual({ code: "WXYZQRST", email: "o@b.test", service: "production" });
-    expect(pairSignIn("https://dusk.bot/m/pair#m=abc&a=WXYZQRST&ae=o%40b.test")).toEqual({ code: "WXYZQRST", email: "o@b.test" });
-    const real = pairingQrLink(mobileLinkUrl(payload), null, { code: "WXYZQRST", email: "o@b.test" });
-    expect(parseMobilePairingLink(real), "apps that predate it still pair").toEqual(parseMobilePairingLink(mobileLinkUrl(payload)));
-    expect(pairSignIn(pairingQrLink("duskbot://pair?m=abc", null))).toBeNull();
-    const carried = cleanPairSignIn({ code: "wxyz-qrst", email: " o@b.test ", serviceOrigin: "https://preview.dusk.bot" });
-    expect(carried).toEqual({ code: "WXYZQRST", email: "o@b.test", service: "preview" });
-    const withSignIn = mobileLinkUrl({ ...payload, signIn: carried! });
-    expect(parseMobilePairingLink(withSignIn)?.signIn).toEqual(carried);
-    expect(pairSignIn(withSignIn)).toEqual(carried);
-  });
-
-  it("a dusk cloud's qr names the cloud it was drawn on, and only a dusk cloud's own address", () => {
-    const cloud = "https://d0123456789abcdef0123.dusk.bot";
-    const link = universalSignInLink("a@b.test", "ABCD-EFGH", "https://dusk.bot", cloud);
-    expect(parseSignInLink(link)).toEqual({ email: "a@b.test", code: "ABCDEFGH", service: "production", cloud });
-    expect(universalSignInLink("a@b.test", null, null, "https://evil.example")).toBe("https://dusk.bot/m/signin#email=a%40b.test");
-    expect(parseSignInLink(`duskbot://signin?email=a@b.test&o=${encodeURIComponent("https://evil.example")}`)).toEqual({ email: "a@b.test" });
-  });
-
-  it("a dusk cloud's qr with a desktop's code carries it beside the email, after the # where no server sees it", () => {
-    const link = universalSignInLink("a@example.test", "ABCD-EFGH");
-    expect(link).toBe("https://dusk.bot/m/signin#c=ABCDEFGH&email=a%40example.test");
-    expect(parseSignInLink(link)).toEqual({ email: "a@example.test", code: "ABCDEFGH" });
-    expect(parseSignInLink("duskbot://signin?c=abcdefgh")).toEqual({ email: "", code: "ABCDEFGH" });
-    expect(parseSignInLink("duskbot://signin?c=ABCD1234"), "never a code with digits").toEqual({ email: "" });
-    expect(parseSignInLink("duskbot://signin?c=ABCDEFGHJKLM"), "nor a computer's 12").toEqual({ email: "" });
-  });
-
   it("leaves every other address alone", () => {
-    for (const link of ["https://dusk.bot/", "https://dusk.bot/pricing", "https://dusk.bot/m/buy?x=1", "https://evil.example/m/open?bot=a", "http://dusk.bot/m/open?bot=a", "https://user@dusk.bot/m/open?bot=a", "duskbot://open?bot=a", "not a link"]) {
+    for (const link of ["https://dusk.bot/", "https://dusk.bot/pricing", "https://dusk.bot/m/buy?x=1", "https://dusk.bot/m/signin#email=a%40b.test", "https://evil.example/m/open?bot=a", "http://dusk.bot/m/open?bot=a", "https://user@dusk.bot/m/open?bot=a", "duskbot://open?bot=a", "not a link"]) {
       expect(appLinkFromUniversal(link)).toBeNull();
     }
   });

@@ -24,11 +24,6 @@ export const PEOPLE: readonly Action[] = [
   action("team.scout", "GET /api/teams/scout", "Suggest a team for a project folder", { cwd: z.string() }, { risk: "everyday" }),
   action("team.scout-directory", "GET /api/teams/scout/directory", "List a project folder for team suggestions", { cwd: z.string() }, { risk: "everyday" }),
   action("team.import-project", "POST /api/teams/import", "Create the suggested project team", { mode: z.literal("project"), cwd: z.string(), room: z.string().optional(), team: z.unknown() }, { risk: "approval", query: ["mode", "cwd", "room"] }),
-  action("org-library", "GET /api/org-library", "Browse my organization's library", {}, { risk: "everyday" }),
-  action("org-library.package", "GET /api/org-library/packages/:packageId", "See an organization package", {}, { risk: "everyday" }),
-  action("org-library.add", "POST /api/org-library/add", "Add an organization package", { id: z.string() }, { risk: "approval" }),
-  action("org-library.skills", "GET /api/org-library/skills", "See organization skills", {}, { risk: "everyday" }),
-  action("org-library.add-skill", "POST /api/org-library/skills", "Add an organization skill to a bot", { botId: z.string(), name: z.string() }, { risk: "everyday" }),
   action("team.export", "POST /api/teams/export", "Export the team as a template", { format: z.enum(["manifest", "package"]).optional(), botIds: z.array(z.string()).optional() }, { risk: "everyday" }),
   action("team.export-backup", "POST /api/teams/export", "Export a team backup with chats", { format: z.literal("backup"), botIds: z.array(z.string()).optional() }, { risk: "approval" }),
   action("team.share-setup", "POST /api/teams/export", "Share my new-bot setup to the library", { format: z.literal("package"), version: z.number(), kind: z.literal("library"), dryRun: z.boolean().optional() }, { risk: "approval" }),
@@ -53,6 +48,4 @@ export const PEOPLE: readonly Action[] = [
   action("live.set-provider", "PATCH /api/live/settings", "Choose the live call provider", { provider: z.string(), azureEndpoint: z.string().optional(), azureDeployment: z.string().optional() }, { risk: "approval" }),
   action("workspace.set-banner", "PUT /api/workspace/banner", "Set the workspace banner picture", { base64: z.string() }, { risk: "approval", body: "base64-field" }),
   action("workspace.remove-banner", "DELETE /api/workspace/banner", "Remove the workspace banner", {}, { risk: "approval" }),
-  action("dashboard.link", "POST /api/dashboard/link", "Connect this workspace to the account dashboard", {}, { risk: "approval" }),
-  action("dashboard.unlink", "DELETE /api/dashboard/link", "Disconnect from the account dashboard", {}, { risk: "approval" }),
 ];

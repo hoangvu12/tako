@@ -1,18 +1,26 @@
 // Shared harness of the flow smokes (scripts/smoke/flows/*.mjs): the isolated, invisible smoke app (../app.mjs) on a
 // profile of its own, steps that pass, fail or skip with a screenshot and a note, a friction list (what a new person
-// would trip on), and report.md / report.json. A flow signs in like a new person: the app's own account gate, with a
-// code read from the account service's test mailbox (../account.mjs), to a fresh <flow>-<time>@qa.dusk.test account on
-// preview. No real mail is ever sent.
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+// would trip on), and report.md / report.json.
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchSmokeApp, until } from "../app.mjs";
-import { PREVIEW_ORIGIN, TEST_MAIL_DOMAIN, testMailCode } from "../account.mjs";
 import { APP_SIZE, typedWords, walkthrough } from "./recorder.mjs";
 export { typedWords };
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+export function envValue(name, file = process.env.DUSK_ENV_FILE || join(homedir(), ".config", "duskbot", "dusk.env")) {
+  if (process.env[name]) return process.env[name];
+  if (!existsSync(file)) return null;
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    const match = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
+    if (match && match[1] === name) return match[2].replace(/^["']|["']$/g, "");
+  }
+  return null;
+}
+
 const js = (value) => JSON.stringify(value);
 
 export function flowArgs(name) {
@@ -21,27 +29,22 @@ export function flowArgs(name) {
   const root = resolve(option("--root", join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..")));
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
   const out = resolve(option("--out", join(root, ".dusk-scratch", "flows", `${stamp}-${name}`)));
-  // a new person each run unless told otherwise: a fresh profile and a fresh account
+  // a new person each run unless told otherwise: a fresh profile
   const profile = resolve(option("--profile", join(homedir(), ".cache", "dusk-smoke", "flows", `${name}-${stamp}`)));
-  const email = option("--email", `${name}-${stamp.slice(5, 16).replace(/[-T]/g, "")}@${TEST_MAIL_DOMAIN}`);
-  return { args, option, flag: (key) => args.includes(key), root, stamp, out, profile, email };
+  return { args, option, flag: (key) => args.includes(key), root, stamp, out, profile };
 }
 
-/**
- * The run: `step()` records, `friction()` notes, `report()` writes. `env` reaches the app (DUSK_CLOUD_ORIGIN is preview by
- * default, so the dev app shows the account gate and account features the installed app has).
- */
-export function createFlow({ name, title, root, out, profile, email, env = {} }) {
+/** The run: `step()` records, `friction()` notes, `report()` writes. `env` reaches the app. */
+export function createFlow({ name, title, root, out, profile, env = {} }) {
   mkdirSync(out, { recursive: true });
   const t0 = Date.now();
   const results = [], frictions = [], facts = {}, closers = [];
   let shots = 0;
-  walkthrough.setEmail(email);
   const flow = {
-    name, root, out, profile, email, facts, app: null,
+    name, root, out, profile, facts, app: null,
     log: (line) => console.log(`[${name} ${((Date.now() - t0) / 1000).toFixed(0).padStart(4)}s] ${line}`),
     async launch(extra = {}) {
-      flow.app = await launchSmokeApp({ root, profile, log: flow.log, env: { DUSK_CLOUD_ORIGIN: PREVIEW_ORIGIN, ...(walkthrough.enabled ? { DUSK_SMOKE_THEME: "light" } : {}), ...env, ...extra } });
+      flow.app = await launchSmokeApp({ root, profile, log: flow.log, env: { ...(walkthrough.enabled ? { DUSK_SMOKE_THEME: "light" } : {}), ...env, ...extra } });
       await flow.viewport(1280, 820);
       walkthrough.attachApp(flow.app);
       return flow.app;
@@ -98,23 +101,6 @@ export function createFlow({ name, title, root, out, profile, email, env = {} })
     viewport: (width, height = 820) => flow.app.send("Emulation.setDeviceMetricsOverride", { ...(walkthrough.enabled ? APP_SIZE : { width, height }), deviceScaleFactor: 1, mobile: false }),
     /** the system-browser links the app asked to open since `since` (recorded by the shim, never opened) */
     opened(since = 0) { return flow.app.events().filter((event) => event.kind === "open-external" && event.at >= since).map((event) => event.url); },
-    /** the account gate, as a new person meets it: email, the emailed code, in */
-    async signInAtGate() {
-      await flow.waitText(/sign in to dusk bot/i, "the account gate", { timeout: 120_000 });
-      await flow.evaluate(`document.querySelector("input[type=email], input")?.focus(); true`);
-      await flow.type(email);
-      const since = Date.now();
-      await flow.click("send code");
-      await flow.waitText(/8-digit code/i, "the code step");
-      let code = null;
-      for (let tries = 0; tries < 30 && !code; tries++) { await sleep(1_000); code = await testMailCode(email, since); }
-      if (!code) throw new Error("no sign-in code in the test mailbox within 30 seconds");
-      facts.codeSeconds = Math.round((Date.now() - since) / 1000);
-      await flow.evaluate(`document.querySelector("input")?.focus(); true`);
-      await flow.type(code);
-      await flow.waitFor(`!/sign in to dusk bot/i.test(document.body.innerText)`, "the gate to let the person in", 30_000);
-      return `${email}, code arrived in ${facts.codeSeconds}s`;
-    },
     /** sends "reply with just ok" in the open chat; "reply:<text>", or "said:<text>" when the bot answered with a problem */
     async chatOk(timeout = 180_000) {
       const marker = `walk ${Date.now().toString(36)}`;
@@ -131,7 +117,6 @@ export function createFlow({ name, title, root, out, profile, email, env = {} })
         return /\\bok\\b/i.test(after) ? "reply:" + after.slice(0, 80) : false;
       })()`, "the bot's reply", timeout);
     },
-    accountState: () => flow.evaluate(`window.duskDesktop?.cloudAccount?.state()`),
     async openSettings(section) {
       await flow.escape().catch(() => {});
       await sleep(300);
@@ -157,7 +142,7 @@ export function createFlow({ name, title, root, out, profile, email, env = {} })
       writeFileSync(join(out, "report.json"), `${JSON.stringify(json, null, 2)}\n`);
       const lines = [
         `# ${title}: ${ok ? "pass" : "FAIL"}`, "",
-        `${seconds}s, ${counts.pass} passed, ${counts.fail} failed, ${counts.skip} skipped. Account ${email}.`, "",
+        `${seconds}s, ${counts.pass} passed, ${counts.fail} failed, ${counts.skip} skipped.`, "",
         "| step | result | time | note | screenshot |", "| --- | --- | --- | --- | --- |",
         ...results.map((entry) => `| ${entry.title} | ${entry.status} | ${(entry.ms / 1000).toFixed(1)}s | ${entry.note.replace(/\|/g, "/")} | ${entry.shot ? entry.shot.split("/").pop() : ""} |`),
         "", "## friction", "", ...(frictions.length ? frictions.map((item) => `- (${item.kind}) ${item.where}: ${item.note}`) : ["- none noted"]),

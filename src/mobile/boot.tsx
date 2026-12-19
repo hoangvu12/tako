@@ -22,8 +22,6 @@ import { installSystemDialogs } from "@/lib/system-dialog";
 import { phoneControlCover } from "./control-cover";
 import { followSystemTextSize } from "./text-scale";
 import { PlatformContext, type MobilePlatform } from "./platform";
-import { AccountGate } from "./account/AccountGate";
-import { claimFreshInstall } from "./account/install";
 import { moveLegacyStorage } from "./legacy-storage";
 import { ConnectionGate } from "./connection/ConnectionGate";
 import { MobileApp } from "./MobileApp";
@@ -76,25 +74,22 @@ export function mountMobile(platform: MobilePlatform, firstPaint?: () => void | 
   const dark = document.documentElement.dataset.skin === THEME_SKINS.dark;
   platform.setStatusBar?.(dark ? "light" : "dark");
   document.title = productName();
-  // the install is claimed before anything this launch writes a preference, which would make a new install look like an
-  // update; what an earlier build kept under its old names moves before anything reads it
   // the launch screen fades over the first frame; what the native side draws over the page waits until it has gone
   const launchLeaves = () => { void Promise.resolve(firstPaint?.()).finally(() => setTimeout(noteLaunchScreenGone, LAUNCH_FADE_MS)); };
   if (!firstPaint) noteLaunchScreenGone();
   // the splash's own safety timer (3s) hides it even when nothing paints
   else setTimeout(noteLaunchScreenGone, 3_000 + LAUNCH_FADE_MS);
-  const storage = platform.native ? claimFreshInstall(platform).then(() => moveLegacyStorage(platform)).catch(() => {}) : null;
+  // what an earlier build kept under its old names moves before anything reads it
+  const storage = platform.native ? moveLegacyStorage(platform).catch(() => {}) : null;
   void Promise.all([storage, loadPageLanguage(), installHaptics(platform), installLiveActivitySetting(platform)]).then(() => {
     createRoot(document.getElementById("root")!).render(
       <StrictMode>
         {firstPaint ? <FirstPaint done={launchLeaves} /> : null}
         <PageBoundary>
           <PlatformContext value={platform}>
-            <AccountGate>
-              <ConnectionGate forcePair={params.has("pair")}>
-                <MobileApp />
-              </ConnectionGate>
-            </AccountGate>
+            <ConnectionGate forcePair={params.has("pair")}>
+              <MobileApp />
+            </ConnectionGate>
           </PlatformContext>
         </PageBoundary>
       </StrictMode>,

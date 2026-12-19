@@ -11,7 +11,6 @@ import { BotAvatar, MausAvatar } from "@/components/Avatar";
 import { MascotLoader, loaderRecentlyShown } from "@/components/MascotLoader";
 import { GroupAvatar, useGroupYou } from "@/components/GroupAvatar";
 import { UserFace } from "@/components/UserAvatar";
-import { useMobileAccount } from "./account/AccountGate";
 import { botPreview, groupPreview, lastPreviewable, sidebarPreviewMessages } from "@/components/sidebar-preview";
 import { SidebarWorkingWord } from "@/components/SidebarWorkingStep";
 import { OfflineAvatarMark } from "@/components/SidebarRowMarkers";
@@ -90,9 +89,7 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
   const failedCard = loadFailedCard(compat, live.place.kind, offline);
   const liveNotice = useSteadyNotice(live.notice);
   const you = useGroupYou();
-  const phone = useMobileAccount()?.account ?? null;
-  // the phone's own account first: its photo, else its drawn head; the desktop's profile otherwise
-  const face = phone ?? you?.face ?? null;
+  const face = you?.face ?? null;
   const faceKey = face ? `you:${face.id}:${face.avatar ?? ""}:${face.avatarUrl ?? ""}` : null;
   const faceTaken = usePictureTaken(faceKey ?? "");
   const faceRef = useRef<HTMLDivElement>(null);

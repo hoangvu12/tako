@@ -1,8 +1,5 @@
-// "Start fresh": resets dusk bot on this computer only. It signs this computer out, removes the AI keys saved here and,
-// at the next start, every bot, chat and file kept here, so the app comes back as a new install. Nothing outside this
-// computer is touched: the dusk bot account, its plan or trial, its dusk cloud computers and linked servers all stay
-// (a server or cloud is only forgotten here). Deleting the account, which cancels its plan, is its own action on the
-// website's account page, never part of this.
+// "Start fresh": resets dusk bot on this computer only. It removes the AI keys saved here and, at the next start, every
+// bot, chat and file kept here, so the app comes back as a new install. Linked servers stay (a server is only forgotten here).
 //
 // A step that fails never stops the rest; it is listed with a retry, and the person may finish without it.
 import nodeFs from "node:fs";
@@ -27,8 +24,6 @@ const errorText = (error) => String(error?.message ?? error ?? "failed").slice(0
 
 /**
  * @param {{
- *   account(): { email: string } | null,
- *   signOut(): Promise<void>,
  *   removeAiKeys(): Promise<void>,
  *   markLocal(): void,
  *   relaunch(): void,
@@ -45,12 +40,9 @@ export function createStartFresh(deps) {
   const view = () => ({ phase, steps: steps.map(({ run: _run, ...step }) => ({ ...step })) });
   const publish = () => { const next = view(); changed(next); return next; };
 
-  /** what would go, read fresh: the dialog's list and the run's steps. Only this computer's: a sign-out (the account
-   * itself stays), the AI keys and the local data. */
+  /** what would go, read fresh: the dialog's list and the run's steps. Only this computer's: the AI keys and the local data. */
   function plan() {
     const list = [];
-    const account = deps.account();
-    if (account) list.push({ id: "signout", kind: "signout", label: account.email, run: () => deps.signOut() });
     list.push({ id: "ai", kind: "ai", label: "", run: () => deps.removeAiKeys() });
     list.push({ id: "local", kind: "local", label: "", run: async () => {} });
     return list;

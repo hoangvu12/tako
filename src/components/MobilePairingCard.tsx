@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Apple, ChevronLeft, CircleAlert, Clock, Link, Smartphone } from "../icons";
 import { PairingQr } from "./PairingQr";
 
-import { cleanPairSignIn, pairingQrLink, universalSignInLink, type MobileDevice, type MobilePairingRequest, type MobilePairingResponse } from "../../shared/mobile-link";
-import type { CloudPhoneSignIn, CloudPlanBridge } from "../../electron/cloud-account.mjs";
+import { pairingQrLink, type MobileDevice, type MobilePairingRequest, type MobilePairingResponse } from "../../shared/mobile-link";
 import { companionBridge } from "@/lib/companion-bridge";
 import { desktopShowsOtherServer } from "@/lib/other-server";
-import { phoneRelayBridge, relayBeforePairing } from "@/lib/phone-relay";
+import { relayBeforePairing } from "@/lib/phone-relay";
 import { copyText, type CopyFeedback } from "@/lib/copy-text";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -17,7 +16,6 @@ import { haptic } from "../mobile/haptics";
 import { Card as RowsCard, ItemRow, NoteRow, reducedMotion, WIPE_MS } from "./ListRows";
 import { StoreMark } from "./ui/StoreMarks";
 import { PRIMARY, QUIET, TILE } from "./onboarding/FunnelSteps";
-import type { PairedDevice } from "./ServerPairingCard";
 import { friendlyError } from "@/lib/plain-error";
 import { ANDROID_APP_URL, storeUrl } from "../mobile/connection/phone-update";
 
@@ -30,11 +28,6 @@ export function platformLabelKey(platform: string) {
 export function newDeviceSince(before: readonly string[], after: readonly MobileDevice[]): MobileDevice | null {
   const known = new Set(before);
   return after.find((device) => !known.has(device.id)) ?? null;
-}
-
-/** a cloud's phones are its full-access sign-ins other than this window's own */
-export function cloudPhones(sessions: readonly PairedDevice[], current: string | null): PairedDevice[] {
-  return sessions.filter((session) => session.scopes.includes("admin") && session.id !== current);
 }
 
 const pill = "rounded-full bg-ink/5 px-2 py-0.5 text-[12px] leading-4 text-ink-secondary";
@@ -60,85 +53,34 @@ export const RENEW_BEFORE_MS = 60_000;
 /** silent swaps after the one the person asked for: about an hour with the screen open, then it ends and says so */
 export const AUTO_RENEWALS = 5;
 
-/** what the link screen shows: the qr's link, the typed code, and for a dusk cloud the account the code logs into */
-type Offer = { qr: string; code: string | null; expiresAt: number; email?: string };
+/** what the link screen shows: the qr's link and the typed code */
+type Offer = { qr: string; code: string | null; expiresAt: number };
 
-/** a dusk cloud's phone sign-in codes come from the desktop app's own account sign-in; a browser tab or an older app has none */
-function cloudCodeBridge(cloudHome: boolean): (Required<Pick<CloudPlanBridge, "phoneSignIn">> & Pick<CloudPlanBridge, "signIn">) | null {
-  if (!cloudHome || typeof window === "undefined") return null;
-  const bridge = window.duskDesktop?.cloudPlan;
-  return typeof bridge?.phoneSignIn === "function"
-    ? { phoneSignIn: bridge.phoneSignIn.bind(bridge), ...(typeof bridge.signIn === "function" ? { signIn: bridge.signIn.bind(bridge) } : {}) }
-    : null;
-}
-
-type AccountBridge = Required<Pick<CloudPlanBridge, "phoneSignIn" | "signIn" | "signedIn">>;
-
-/** how long main renews a phone sign-in code without asking again (electron/cloud-plan-ipc.mjs PHONE_SIGN_IN_RENEW_MS, 75 min), less a margin */
-const SIGN_IN_QUIET_MS = 70 * 60_000;
-
-/** The desktop app's own dusk bot account, for its phone QR: the QR shows only once this computer is signed in, and
- * carries a code that logs the phone in to the same account as it pairs. A browser tab, a remote server's page and an
- * older app have none. */
-export function desktopAccountBridge(remote: boolean, cloudHome: boolean): AccountBridge | null {
-  if (remote || cloudHome || typeof window === "undefined" || desktopShowsOtherServer()) return null;
-  const bridge = window.duskDesktop?.cloudPlan;
-  return typeof bridge?.phoneSignIn === "function" && typeof bridge.signIn === "function" && typeof bridge.signedIn === "function"
-    ? { phoneSignIn: bridge.phoneSignIn.bind(bridge), signIn: bridge.signIn.bind(bridge), signedIn: bridge.signedIn.bind(bridge) } : null;
-}
-
-/** waits before each retry of a code that could not be made, while a connection or the account service comes back */
+/** waits before each retry of a code that could not be made, while a connection comes back */
 export const MINT_RETRY_MS = [1_500, 4_000] as const;
 
-/** no account code for the phone right now: the link screen falls back to the qr that opens the app's email log in */
-class EmailLogInInstead extends Error {}
-class SignedOutHere extends Error {}
+/** why no phone can reach this workspace: a server needs its setup command, or this computer's phone access did not start */
+export type NoRoute = "server" | "computer";
 
-/** why no phone can reach this workspace: a server needs its setup command, this computer needs an account for the relay, or its phone access did not start */
-export type NoRoute = "server" | "sign-in" | "computer";
-
-export async function noRouteFix(remote: boolean): Promise<NoRoute> {
-  if (remote || typeof window === "undefined" || !window.duskDesktop || desktopShowsOtherServer()) return "server";
-  const relay = await phoneRelayBridge()?.state().catch(() => null);
-  return relay?.status === "signed-out" && typeof window.duskDesktop.cloudPlan?.signIn === "function" ? "sign-in" : "computer";
+export function noRouteFix(remote: boolean): NoRoute {
+  return remote || typeof window === "undefined" || !window.duskDesktop || desktopShowsOtherServer() ? "server" : "computer";
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const retryable = (cause: unknown) => !(cause instanceof EmailLogInInstead || cause instanceof SignedOutHere)
-  && !(cause instanceof ApiError && cause.status >= 400 && cause.status < 500);
+const retryable = (cause: unknown) => !(cause instanceof ApiError && cause.status >= 400 && cause.status < 500);
 
-export function MobilePairingCard({ remote, cloudHome = false, email, direct, children }: {
+export function MobilePairingCard({ remote, cloudHome = false, direct, children }: {
   remote: boolean;
-  /** a dusk cloud refuses phone codes (server/index.ts createMobileLink refusal): the iPhone app reaches it by signing in */
+  /** a dusk cloud refuses phone codes (server/index.ts createMobileLink refusal), so no phone links here */
   cloudHome?: boolean;
-  /** the account's email, filled in on the phone's sign-in */
-  email?: string;
   /** lays the pieces out; null when this workspace may not link phones */
   children?: (phone: PhoneParts | null) => ReactNode;
   /** the code at once, for either phone, with no linked phones or phone picker around it; Done after a link calls onDone */
   direct?: { onDone(): void };
 }) {
   const [devices, setDevices] = useState<MobileDevice[] | null>(null);
-  const [cloudSignIns, setCloudSignIns] = useState<PairedDevice[] | null>(null);
-  const signInsSeen = useRef(cloudSignIns);
-  signInsSeen.current = cloudSignIns;
   const [offer, setOffer] = useState<Offer | null>(null);
-  const cloudCodes = cloudCodeBridge(cloudHome);
-  const desktopAccount = useMemo(() => desktopAccountBridge(remote, cloudHome), [remote, cloudHome]);
-  // null while asked; false shows only the sign-in card
-  const [deskSignedIn, setDeskSignedIn] = useState<boolean | null>(desktopAccount ? null : true);
-  // the account's presence check is asked once a panel open: "approved" renews quietly, "declined" never asks again
-  // until the person taps Include sign-in, so nothing (a poll, a refocus, a renewal) can bring the sheet back by itself
-  const approval = useRef<"unasked" | "approved" | "declined">("unasked");
-  const approvedAt = useRef(0);
-  const firstGrant = useRef<CloudPhoneSignIn | null>(null);
-  const [signInDeclined, setSignInDeclined] = useState(false);
-  const plainQr = useRef(false);
-  const [signInAsk, setSignInAsk] = useState(false);
-  const codesInCloud = cloudCodes !== null;
-  // the account's email, once a code named it: kept for the linked phones row after the code is gone
-  const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -150,15 +92,12 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
   const [copied, setCopied] = useState<CopyFeedback>("idle");
   const [pairedName, setPairedName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [signInFix, setSignInFix] = useState(false);
   const [unreachable, setUnreachable] = useState<NoRoute | null>(null);
   const [commandCopied, setCommandCopied] = useState(false);
-  const [emailOnly, setEmailOnly] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const generation = useRef(0);
   const renewals = useRef(0);
   const baseline = useRef<string[] | null>(null);
-  const cloudBaseline = useRef<string[] | null>(null);
   const stepId = useId();
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
@@ -171,7 +110,7 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
       const body = await api<{ devices: MobileDevice[]; current: string | null }>("/api/mobile/devices");
       if (generation.current !== epoch) return;
       setDevices(body.devices);
-      if (!cloudHome) setFlow((at) => at === "loading" ? (body.devices.length && !direct ? "home" : start()) : at);
+      setFlow((at) => at === "loading" ? (body.devices.length && !direct ? "home" : start()) : at);
       if (baseline.current) {
         const added = newDeviceSince(baseline.current, body.devices);
         if (added) {
@@ -189,40 +128,16 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
         setHidden(true);
       } else {
         setError(friendlyError(cause, t("settings.mobile.error")));
-        if (!cloudHome) setFlow((at) => at === "loading" ? start() : at);
+        setFlow((at) => at === "loading" ? start() : at);
         haptic("error");
       }
-    }
-  }, [cloudHome]);
-
-  // a cloud's phone signs in with the account, so it shows up with the cloud's sign-ins
-  const loadCloudSignIns = useCallback(async (epoch: number) => {
-    try {
-      const body = await api<{ sessions?: PairedDevice[]; current?: string | null }>("/api/auth/sessions");
-      if (generation.current !== epoch) return;
-      const phones = cloudPhones(Array.isArray(body?.sessions) ? body.sessions : [], typeof body?.current === "string" ? body.current : null);
-      setCloudSignIns(phones);
-      setFlow((at) => at === "loading" ? (phones.length && !direct ? "home" : start()) : at);
-      if (cloudBaseline.current) {
-        const known = new Set(cloudBaseline.current);
-        const added = phones.find((session) => !known.has(session.id));
-        if (added) {
-          cloudBaseline.current = null;
-          setPairedName(added.label);
-          haptic("success");
-        }
-      }
-    } catch {
-      if (generation.current === epoch) setFlow((at) => at === "loading" ? start() : at);
     }
   }, []);
 
   useEffect(() => {
     const epoch = ++generation.current;
     baseline.current = null;
-    cloudBaseline.current = null;
     setDevices(null);
-    setCloudSignIns(null);
     setOffer(null);
     setHidden(false);
     setBusy(false);
@@ -230,28 +145,15 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
     setPairedName(null);
     setFlow("loading");
     setError(null);
-    setSignInFix(false);
-    setEmailOnly(false);
     moved.current = false;
     void loadDevices(epoch);
-    if (cloudHome) void loadCloudSignIns(epoch);
     return () => { generation.current += 1; };
-  }, [loadDevices, loadCloudSignIns, remote, cloudHome]);
+  }, [loadDevices, remote]);
 
   // the link screen makes its code as soon as it is up, the first time included
   useEffect(() => {
-    if (flow === "link" && deskSignedIn === true && !signInDeclined && ((codesInCloud && !emailOnly) || (!cloudHome && devices)) && !offer && !busy && pairedName === null && error === null) void create();
-  }, [flow, cloudHome, codesInCloud, devices, emailOnly, deskSignedIn, signInDeclined]);
-  const askSignedIn = useCallback(() => {
-    if (!desktopAccount) return;
-    void desktopAccount.signedIn().then((on) => setDeskSignedIn(on), () => setDeskSignedIn(true));
-  }, [desktopAccount]);
-  useEffect(() => {
-    if (!desktopAccount || flow !== "link") return;
-    askSignedIn();
-    window.addEventListener("focus", askSignedIn);
-    return () => window.removeEventListener("focus", askSignedIn);
-  }, [flow, askSignedIn, desktopAccount]);
+    if (flow === "link" && devices && !offer && !busy && pairedName === null && error === null) void create();
+  }, [flow, devices]);
 
   useEffect(() => {
     if (!offer) return;
@@ -263,19 +165,9 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
       await loadDevices(epoch);
       if (!cancelled) timer = setTimeout(() => void poll(), 2_000);
     };
-    // a cloud's phone shows up with its sign-ins, watched below
-    if (!cloudHome) timer = setTimeout(() => void poll(), 2_000);
+    timer = setTimeout(() => void poll(), 2_000);
     return () => { cancelled = true; clearTimeout(timer); clearInterval(clock); };
-  }, [loadDevices, offer, cloudHome]);
-
-  // on a cloud's link screen, watch for the phone's own sign-in
-  useEffect(() => {
-    if (!cloudHome || flow !== "link" || pairedName !== null) return;
-    const epoch = generation.current;
-    cloudBaseline.current = (signInsSeen.current ?? []).map((session) => session.id);
-    const poll = setInterval(() => void loadCloudSignIns(epoch), 3_000);
-    return () => { clearInterval(poll); cloudBaseline.current = null; };
-  }, [cloudHome, flow, pairedName, loadCloudSignIns]);
+  }, [loadDevices, offer]);
 
   // while the screen is up, a code is replaced before it ends; the old one keeps working until its own end
   useEffect(() => {
@@ -283,8 +175,8 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
     const epoch = generation.current;
     const timer = setTimeout(() => {
       renewals.current += 1;
-      void mint(true).then((body) => {
-        if (body && generation.current === epoch && linking.current) { setOffer(body); setNow(Date.now()); setCopied("idle"); }
+      void mint().then((body) => {
+        if (generation.current === epoch && linking.current) { setOffer(body); setNow(Date.now()); setCopied("idle"); }
       }).catch(() => {});
     }, Math.max(0, offer.expiresAt - RENEW_BEFORE_MS - Date.now()));
     return () => clearTimeout(timer);
@@ -292,45 +184,31 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
 
   /** One offer carries both the qr's link and the typed code; a live one is reused. */
   async function create(fresh = false) {
-    if (busy || (!codesInCloud && !devices)) return;
+    if (busy || !devices) return;
     setCopied("idle");
     if (!fresh && offer && offer.expiresAt > Date.now() && pairedName === null) return;
     const epoch = generation.current;
     setBusy(true);
     setError(null);
-    setSignInFix(false);
     setPairedName(null);
     setOffer(null);
     baseline.current = null;
     renewals.current = 0;
     try {
-      // a cloud's code, and a signed-in desktop's QR with its account code, are checked in the desktop app itself: its
-      // presence check stands for the pairing too, so the person is asked once
-      if (desktopAccount && !plainQr.current) {
-        const grant: CloudPhoneSignIn = await desktopAccount.phoneSignIn(approval.current === "approved").catch(() => ({ outcome: "failed" as const }));
-        if (generation.current !== epoch) return;
-        if (grant.outcome === "canceled") { approval.current = "declined"; setSignInDeclined(true); return; }
-        if (grant.outcome === "signed-out") { setDeskSignedIn(false); return; }
-        approval.current = "approved";
-        approvedAt.current = Date.now();
-        firstGrant.current = grant;
-      } else if (!codesInCloud && !(await requireUserPresence())) {
+      if (!(await requireUserPresence())) {
         // a check that did not pass (cancelled, failed or timed out) says so with another try, never a placeholder that waits
         if (generation.current === epoch) setError(t("settings.phone.notConfirmed"));
         return;
-      } else if (generation.current !== epoch) return;
+      }
+      if (generation.current !== epoch) return;
       const body = await mintWithRetries(epoch);
       if (!body || generation.current !== epoch) return;
-      if (!codesInCloud) baseline.current = (devices ?? []).map((device) => device.id);
+      baseline.current = (devices ?? []).map((device) => device.id);
       setOffer(body);
       setNow(Date.now());
     } catch (cause) {
       if (generation.current !== epoch) return;
-      if (cause instanceof EmailLogInInstead) { setEmailOnly(true); return; }
-      setSignInFix(cause instanceof SignedOutHere && Boolean(cloudCodes?.signIn));
-      const noRoute = cause instanceof ApiError && cause.body?.code === "unreachable" ? await noRouteFix(remote) : null;
-      if (generation.current !== epoch) return;
-      setUnreachable(noRoute);
+      setUnreachable(cause instanceof ApiError && cause.body?.code === "unreachable" ? noRouteFix(remote) : null);
       setError(friendlyError(cause, t("settings.mobile.error")));
       haptic("error");
     } finally {
@@ -338,36 +216,20 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
     }
   }
 
-  /** the first try is the person's (a cloud checks their presence for it); retries renew it, so nobody is asked twice */
   async function mintWithRetries(epoch: number): Promise<Offer | null> {
     for (let attempt = 0; ; attempt += 1) {
       try {
-        return await mint(attempt > 0 && codesInCloud);
+        return await mint();
       } catch (cause) {
         const wait = MINT_RETRY_MS[attempt];
-        if (wait === undefined || !retryable(cause)) {
-          if (codesInCloud && !(cause instanceof SignedOutHere)) throw new EmailLogInInstead();
-          throw cause;
-        }
+        if (wait === undefined || !retryable(cause)) throw cause;
         await pause(wait);
         if (generation.current !== epoch) return null;
       }
     }
   }
 
-  /** null: the person did not confirm it was them, so nothing is shown and nothing is said */
-  async function mint(renew: boolean): Promise<Offer | null> {
-    if (cloudCodes) {
-      const result = await cloudCodes.phoneSignIn(renew);
-      if (result.outcome === "code") {
-        setAccountEmail(result.email);
-        return { qr: universalSignInLink(result.email, result.code, result.service, typeof location === "undefined" ? null : location.origin), code: result.code, expiresAt: result.expiresAt, email: result.email };
-      }
-      if (result.outcome === "canceled") return null;
-      if (result.outcome === "signed-out") throw new SignedOutHere(t("settings.phone.cloudSignedOut"));
-      if (result.outcome === "failed") throw new Error(t("settings.mobile.error"));
-      throw new EmailLogInInstead();
-    }
+  async function mint(): Promise<Offer> {
     const request: MobilePairingRequest = {};
     const companion = remote ? null : companionBridge();
     if (companion) {
@@ -376,50 +238,25 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
       } catch {}
       await relayBeforePairing();
     }
-    let signIn: { code: string; email: string; serviceOrigin?: string | null; expiresAt: number } | null = null;
-    if (desktopAccount && !plainQr.current) {
-      // a renewal reuses this panel's approval while main still takes it, and drops the sign-in part after that
-      const quiet = renew && approval.current === "approved" && Date.now() - approvedAt.current < SIGN_IN_QUIET_MS;
-      const grant = renew ? (quiet ? await desktopAccount.phoneSignIn(true).catch(() => null) : null) : firstGrant.current;
-      firstGrant.current = null;
-      // a service that makes no phone codes yet (or a failed one) still pairs; the phone then logs in on its own
-      if (grant?.outcome === "code") { signIn = { code: grant.code, email: grant.email, serviceOrigin: grant.service ?? null, expiresAt: grant.expiresAt }; setAccountEmail(grant.email); }
-    }
-    const carried = signIn ? cleanPairSignIn(signIn) : null;
-    if (carried) request.signIn = carried;
     const body = await api<MobilePairingResponse>("/api/mobile/pairing", { method: "POST", body: JSON.stringify(request) });
-    return { qr: pairingQrLink(body.link, body.code, signIn), code: body.code, expiresAt: signIn ? Math.min(body.expiresAt, signIn.expiresAt) : body.expiresAt, ...(signIn ? { email: signIn.email } : {}) };
+    return { qr: pairingQrLink(body.link, body.code), code: body.code, expiresAt: body.expiresAt };
   }
 
   function pick(next: PhoneKind) {
     haptic("pick");
     setKind(next);
-    // signed out, the phone's card opens the app's own sign-in and goes on to its link page once that is done
-    if (desktopAccount && deskSignedIn !== true) {
-      void desktopAccount.signedIn().then(async (on) => {
-        if (!on) { setSignInAsk(true); await desktopAccount.signIn().catch(() => {}); on = await desktopAccount.signedIn().catch(() => false); setSignInAsk(false); }
-        setDeskSignedIn(on);
-        if (on) go("link");
-      }, () => go("link"));
-      return;
-    }
     go("link");
   }
 
   function go(to: Flow) {
     moved.current = true;
     setError(null);
-    setSignInFix(false);
     setPairedName(null);
     if (to === "home") setOffer(null);
     setFlow(to);
   }
 
-  const onSessionChanged = useCallback(() => {
-    const epoch = generation.current;
-    void loadDevices(epoch);
-    if (cloudHome) void loadCloudSignIns(epoch);
-  }, [cloudHome, loadDevices, loadCloudSignIns]);
+  const onSessionChanged = useCallback(() => void loadDevices(generation.current), [loadDevices]);
 
   async function remove(id: string) {
     const epoch = generation.current;
@@ -457,13 +294,12 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
     }
   }
 
-  if (hidden) return children ? <>{children(null)}</> : null;
+  if (hidden || cloudHome) return children ? <>{children(null)}</> : null;
   const expired = offer !== null && offer.expiresAt <= now;
   const linked = pairedName !== null;
   const groupedCode = offer?.code?.replace(/[^a-z0-9]/gi, "").match(/.{1,4}/g)?.join(" ");
-  const hasPhones = cloudHome ? (cloudSignIns?.length ?? 0) > 0 : (devices?.length ?? 0) > 0;
+  const hasPhones = (devices?.length ?? 0) > 0;
   const view = flow === "link" && linked ? "done" : flow;
-  const signInEmail = offer?.email ?? accountEmail ?? (email?.trim() || undefined);
   const failed = error !== null && offer === null && !busy;
 
   const heading = (live: boolean, title: ReactNode, sub?: ReactNode, linked = false) => (
@@ -531,8 +367,7 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
 
   const platformStep = (live: boolean) => (
     <div data-phone-choose="" className="flex flex-col items-center gap-6">
-      {heading(live, t("settings.phone.whichTitle"), t(cloudHome ? "settings.phone.whichSubCloud" : "settings.phone.whichSub"))}
-      {signInAsk && <p role="status" data-phone-log-in-first="" className="m-0 text-center text-[14px] leading-5 text-ink">{t("settings.phone.logInToConnect")}</p>}
+      {heading(live, t("settings.phone.whichTitle"), t("settings.phone.whichSub"))}
       <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">{phoneCard("ios")}{phoneCard("android")}</div>
     </div>
   );
@@ -594,11 +429,11 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
 
   // a code that could not be made, or ended, fills the card in place of its rows: one picture, one line, one way on
   const failedMark = <CircleAlert size={24} className="text-danger" />;
-  const notice = (art: ReactNode, line: ReactNode, action: string, attrs: Record<string, string>, role: "alert" | "status", onAction = () => void create(true)) => (
+  const notice = (art: ReactNode, line: ReactNode, action: string, attrs: Record<string, string>, role: "alert" | "status") => (
     <div {...attrs} className="flex w-full flex-1 flex-col items-center justify-center gap-3 text-center">
       {art}
       <p role={role} className="m-0 max-w-[300px] text-pretty text-[14px] leading-5 text-ink-secondary">{line}</p>
-      <button type="button" data-phone-new-code="" onClick={onAction} disabled={busy} className="ui-button ui-button-pill min-h-11">{action}</button>
+      <button type="button" data-phone-new-code="" onClick={() => void create(true)} disabled={busy} className="ui-button ui-button-pill min-h-11">{action}</button>
     </div>
   );
   // a server of the person's own with no relay and no HTTPS address: the way on is a command on that server
@@ -614,15 +449,9 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
       </div>
     </div>
   );
-  const signInForRelay = () => void window.duskDesktop?.cloudPlan?.signIn?.().then(() => create(true), () => {});
   const failedBlock = unreachable === "server" ? unreachableBlock
-    : unreachable === "sign-in" ? notice(failedMark, t("settings.phone.signInToPair"), t("phone.relay.signInAction"), { "data-pairing-failed": "" }, "alert", signInForRelay)
-    : unreachable === "computer" ? notice(failedMark, t("settings.phone.computerUnreachable"), t("settings.phone.tryAgain"), { "data-pairing-failed": "" }, "alert")
-    : notice(failedMark, error, t(signInFix ? "phone.relay.signInAction" : "settings.phone.tryAgain"), { "data-pairing-failed": "" }, "alert",
-    signInFix ? () => void cloudCodes?.signIn?.().finally(() => setSignInFix(false)) : undefined);
+    : notice(failedMark, unreachable === "computer" ? t("settings.phone.computerUnreachable") : error, t("settings.phone.tryAgain"), { "data-pairing-failed": "" }, "alert");
   const expiredBlock = notice(<Clock size={24} className="text-ink-secondary" />, t("settings.mobile.expired"), t("settings.mobile.newCode"), { "data-phone-expired": "" }, "status");
-
-  const offerTile = (label: string) => qrTile(offer?.qr ?? null, label);
 
   // one centred column: what this is, the card, then the two steps
   const column = (live: boolean, attrs: Record<string, string>, title: string, sub: ReactNode, body: ReactNode, second: ReactNode) => (
@@ -633,56 +462,13 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
     </div>
   );
 
-  const signInDesktop = () => void desktopAccount?.signIn().then(askSignedIn, () => {});
-  const includeSignIn = () => { approval.current = "unasked"; plainQr.current = false; setSignInDeclined(false); void create(true); };
-  const withoutSignIn = () => { plainQr.current = true; setSignInDeclined(false); void create(true); };
-  const declinedCard = (
-    <div data-phone-card="" className="flex min-h-[384px] w-full flex-col items-center rounded-[24px] bg-ink/[0.035] p-6">
-      <div data-phone-sign-in-declined="" className="flex w-full flex-1 flex-col items-center justify-center gap-3 text-center">
-        <Smartphone size={24} className="text-ink-secondary" />
-        <p role="status" className="m-0 max-w-[300px] text-pretty text-[14px] leading-5 text-ink-secondary">{t("settings.phone.signInDeclined")}</p>
-        <button type="button" data-phone-plain-qr="" onClick={withoutSignIn} className="ui-button ui-button-pill min-h-11">{t("settings.phone.plainQr")}</button>
-        <button type="button" data-phone-include-sign-in="" onClick={includeSignIn} className={quietButton}>{t("settings.phone.includeSignIn")}</button>
-      </div>
-    </div>
-  );
-  const signInCard = (
-    <div data-phone-card="" className="flex min-h-[384px] w-full flex-col items-center rounded-[24px] bg-ink/[0.035] p-6">
-      <div data-phone-sign-in-first="" className="flex w-full flex-1 flex-col items-center justify-center gap-3 text-center">
-        <Smartphone size={24} className="text-ink-secondary" />
-        <p role="status" className="m-0 max-w-[300px] text-pretty text-[14px] leading-5 text-ink-secondary">{t("settings.phone.signInFirst")}</p>
-        <button type="button" data-phone-sign-in="" onClick={signInDesktop} className="ui-button ui-button-pill min-h-11">{t("phone.relay.signInAction")}</button>
-      </div>
-    </div>
-  );
-  const localParts = (): { sub: ReactNode; body: ReactNode } => deskSignedIn === false
-    ? { sub: t("settings.phone.signInFirstSub"), body: signInCard }
-    : { sub: signInEmail && desktopAccount && !plainQr.current ? <span data-phone-account-as="" className="break-all">{t("settings.phone.cloudAs", { email: signInEmail })}</span> : t("settings.phone.whichSub"),
-      body: signInDeclined ? declinedCard : card(offerTile(t("settings.mobile.qr")), typed, <>{codeActions}{desktopAccount && plainQr.current && <><span aria-hidden="true" className="text-[13px] text-ink-tertiary">·</span><button type="button" data-phone-include-sign-in="" onClick={includeSignIn} className={quietButton}>{t("settings.phone.includeSignIn")}</button></>}</>, status(t("mobile.desktop.waiting"), countdown)) };
-  const localLink = (live: boolean) => {
-    const { sub, body } = localParts();
-    return column(live, { "data-phone-link": "" }, t(ios ? "settings.phone.linkIos" : "settings.phone.linkAndroid"), sub, body, t(ios ? "settings.phone.openIos" : "settings.phone.openAndroid"));
-  };
-
-  // a cloud from the desktop app: one qr and one letters-only code that log the phone in to the account, no email step
-  const cloudCodeCard = () => card(offerTile(t("settings.phone.cloudCodeQr")), typed, codeActions, status(t("settings.phone.waitingCloud"), countdown));
-  const cloudCodeLink = (live: boolean) => column(live, { "data-phone-cloud": "", "data-phone-cloud-code": "" }, t(ios ? "settings.phone.cloudIos" : "settings.phone.cloudAndroid"),
-    signInEmail && <span data-phone-cloud-as="" className="break-all">{t("settings.phone.cloudAs", { email: signInEmail })}</span>,
-    cloudCodeCard(), t(ios ? "settings.phone.openIos" : "settings.phone.openAndroid"));
-
-  // a cloud in a browser tab or an older app: no code to make, the qr opens the app at its dusk cloud log in with the email filled in
-  const cloudEmailCard = () => card(qrTile(universalSignInLink(signInEmail), t("settings.phone.cloudQr")),
-    signInEmail
-      ? <span data-phone-cloud-sign-in="" className="max-w-[320px] break-all text-[14px] leading-5 text-ink-secondary">{t("settings.phone.logInWith")} <span className="font-medium text-ink">{signInEmail}</span></span>
-      : <span className="max-w-[300px] text-pretty text-[13px] leading-[18px] text-ink-secondary">{t("settings.phone.cloudScanAny")}</span>,
-    <span data-phone-camera-hint="" className="text-pretty text-[13px] leading-[18px] text-ink-tertiary">{t(ios ? "settings.phone.cameraIos" : "settings.phone.cameraAndroid")}</span>,
-    status(t("settings.phone.waitingCloud"), null));
-  const cloudLink = (live: boolean) => codesInCloud && !emailOnly ? cloudCodeLink(live) : column(live, { "data-phone-cloud": "" }, t(ios ? "settings.phone.cloudIos" : "settings.phone.cloudAndroid"), undefined,
-    cloudEmailCard(), t("settings.phone.logInStep"));
+  const linkCard = () => card(qrTile(offer?.qr ?? null, t("settings.mobile.qr")), typed, codeActions, status(t("mobile.desktop.waiting"), countdown));
+  const localLink = (live: boolean) => column(live, { "data-phone-link": "" }, t(ios ? "settings.phone.linkIos" : "settings.phone.linkAndroid"), t("settings.phone.whichSub"),
+    linkCard(), t(ios ? "settings.phone.openIos" : "settings.phone.openAndroid"));
 
   const doneStep = (live: boolean) => (
     <div role={live ? "status" : undefined} data-phone-linked="" className="flex flex-col items-center gap-6">
-      {heading(live, cloudHome ? t("settings.phone.cloudLinked") : t("mobile.desktop.linked", { name: pairedName ?? "" }), t("mobile.desktop.linkedHint"), true)}
+      {heading(live, t("mobile.desktop.linked", { name: pairedName ?? "" }), t("mobile.desktop.linkedHint"), true)}
       <button type="button" data-primary="" onClick={() => (direct ? direct.onDone() : go("home"))} className={PRIMARY}>{t("common.done")}</button>
     </div>
   );
@@ -695,23 +481,19 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
     <div className="flex w-full flex-col gap-2 pb-2">
       {at === "link" ? backBar("platform") : at === "platform" ? backBar(hasPhones ? "home" : null) : null}
       <div className={cn("mx-auto w-full", at === "link" ? "max-w-[400px]" : "max-w-[560px]")}>
-        {at === "link" ? (cloudHome ? cloudLink : localLink)(live) : at === "platform" ? platformStep(live) : at === "done" ? doneStep(live) : loadingStep}
+        {at === "link" ? localLink(live) : at === "platform" ? platformStep(live) : at === "done" ? doneStep(live) : loadingStep}
       </div>
     </div>
   );
 
-  const top = view === "home" ? (cloudHome ? (
-    <RowsCard label={t("settings.phone.linkedTitle")} action={<LinkAnother onClick={() => go(start())} />}>
-      <ItemRow icon={Smartphone} title={t("settings.phone.cloudHome")} hint={signInEmail ? t("settings.phone.cloudHomeHint", { email: signInEmail }) : t("settings.phone.cloudHomeHintAny")} />
-    </RowsCard>
-  ) : null) : (
+  const top = view === "home" ? null : (
     <section aria-labelledby={stepId} data-phone-flow={view} className="flex w-full flex-col">
       {/* focus follows the swap onto the new page's heading */}
       <PhoneWipe at={view} layer={page} onSwap={() => requestAnimationFrame(() => { if (moved.current) stepHeading.current?.focus({ preventScroll: true }); })} />
     </section>
   );
 
-  const phones = view === "home" && !cloudHome ? (
+  const phones = view === "home" ? (
     <RowsCard label={t("settings.phone.linkedTitle")} action={<LinkAnother onClick={() => go(start())} />}>
       {(devices ?? []).length === 0 ? (
         <NoteRow>{t("remote.serverPairing.noDevices")}</NoteRow>
@@ -745,27 +527,19 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
     .phone-wipe-layer[data-wipe="fade"][data-wipe-out] { animation-name: dusk-fade-out; }
   `}</style>
   );
-  // the dialog's own description line: whose account the code logs in to, and so every place the phone gets
-  const directSub = () => {
-    const viaAccount = signInEmail && (cloudHome ? codesInCloud && !emailOnly : desktopAccount && !plainQr.current && deskSignedIn !== false);
-    if (viaAccount) return <span data-phone-account-as="" className="break-words">{t("sidebar.menu.connectPhone.everything", { email: signInEmail })}</span>;
-    return cloudHome ? (signInEmail ? t("settings.phone.cloudAs", { email: signInEmail }) : null) : localParts().sub;
-  };
   const directSteps = (failed && unreachable) ? null : (
     <ol data-phone-steps="any" className="m-0 mt-4 flex w-full list-none flex-col p-0 px-2">
       {step(1, t("settings.phone.getIos"), <span className="flex shrink-0 items-center gap-2">{appStoreBadge}{apkBadge(t("settings.phone.android"))}</span>)}
-      {step(2, t(cloudHome && !(codesInCloud && !emailOnly) ? "settings.phone.logInStep" : "settings.phone.openIos"))}
+      {step(2, t("settings.phone.openIos"))}
     </ol>
   );
   const directView = () => {
     if (view === "done") return doneStep(true);
     if (flow !== "link") return loadingStep;
-    const sub = directSub();
-    const body = cloudHome ? (codesInCloud && !emailOnly ? cloudCodeCard() : cloudEmailCard()) : localParts().body;
     return (
       <div data-phone-link="" data-phone-direct="" className="flex w-full flex-col">
-        {sub && <p className="m-0 mb-3 text-pretty text-[13px] leading-[18px] tracking-[-0.08px] text-ink/68">{sub}</p>}
-        {body}
+        <p className="m-0 mb-3 text-pretty text-[13px] leading-[18px] tracking-[-0.08px] text-ink/68">{t("settings.phone.whichSub")}</p>
+        {linkCard()}
         {directSteps}
       </div>
     );

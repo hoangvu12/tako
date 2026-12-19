@@ -49,8 +49,6 @@ export interface MobileLinkPayload {
    * it made the grant, so a phone can time the grant's lifetime on its own clock whatever either clock says. */
   grant: { id: string; secret: string; expiresAt: number; issuedAt?: number };
   via: MobileTransport[];
-  /** Optional desktop account sign-in carried inside a typed-code lookup or v2 link so pairing also logs the phone in. */
-  signIn?: PairSignIn;
 }
 
 /** POST /api/mobile/pairing, owner or admin only. `companion`: the Mac's sidecar addresses the desktop adds. */
@@ -58,8 +56,6 @@ export interface MobilePairingRequest {
   scopes?: ("admin" | "client")[];
   label?: string;
   companion?: CompanionEndpoint[];
-  /** Optional desktop account sign-in to seal into the typed-code lookup alongside the pairing payload. */
-  signIn?: PairSignIn;
   /** An https origin this workspace answers at that it may not know itself (`duskbot pair --public-url`); the server
    * puts it in the code only once that origin's descriptor names this workspace. */
   origin?: string;
@@ -254,13 +250,11 @@ export function parseMobilePayload(value: unknown): MobileLinkPayload | null {
   if (typeof grant.id !== "string" || typeof grant.secret !== "string" || !Number.isSafeInteger(grant.expiresAt)) return null;
   const via = mobileTransports(one.via);
   if (!via.length) return null;
-  const signIn = cleanPairSignIn(one.signIn);
   return {
     v: MOBILE_LINK_VERSION,
     workspace: { name: workspace.name.slice(0, 80), environmentId: typeof workspace.environmentId === "string" ? workspace.environmentId : null, kind: workspace.kind },
     grant: { id: grant.id, secret: grant.secret, expiresAt: grant.expiresAt, ...(Number.isSafeInteger(grant.issuedAt) && grant.issuedAt! <= grant.expiresAt ? { issuedAt: grant.issuedAt } : {}) },
     via,
-    ...(signIn ? { signIn } : {}),
   };
 }
 
@@ -298,8 +292,6 @@ export interface MobilePairingPayload {
   via?: MobileTransport[];
   grantId?: string;
   workspaceKind?: MobileLinkPayload["workspace"]["kind"];
-  /** Optional desktop account sign-in carried inside a typed-code lookup or v2 payload. */
-  signIn?: PairSignIn;
 }
 
 /** What the phone may do on this connection, from the server's answer, never guessed from the transport. */
@@ -333,8 +325,6 @@ export interface MobileConnectionRecord {
   capabilities: MobileCapabilities;
   /** Server identity pin (SPKI) recorded at pairing. */
   identityPin?: string;
-  /** The dusk bot account this place belongs to, as that account listed it while the phone was signed in to it. */
-  account?: { id: string; email: string };
   addedAt: number;
   lastUsedAt: number;
 }
@@ -372,7 +362,6 @@ export function pairingFromPayload(payload: MobileLinkPayload): MobilePairingPay
     via: payload.via,
     grantId: payload.grant.id,
     workspaceKind: payload.workspace.kind,
-    ...(payload.signIn ? { signIn: payload.signIn } : {}),
   };
 }
 
@@ -426,84 +415,18 @@ export function mobileOpenLink(target: MobileOpenTarget): string {
 /** The hosts whose `/m/` pages the phone app opens itself (the app's associated domains). */
 export const UNIVERSAL_LINK_HOSTS: readonly string[] = ["dusk.bot"];
 
-/** The account sign-in a signed-in desktop's pairing QR carries beside the pairing: its phone sign-in code (`a=`,
- * shared/account-api.ts PhoneSignInGrant), the account's email (`ae=`) and its service (`as=`). The phone logs in to that
- * account and pairs in one step; apps that predate it pair alone. */
-export type PairSignIn = { code: string; email: string; service?: SignInService };
-
 /** The desktop's one QR: `duskbot://pair?m=...&c=CODE`. A camera opens whichever dusk bot app is installed with it, as no
  * https link can for an app the link's site does not vouch for; `c` is the code to type instead. */
-export function pairingQrLink(deepLink: string, code: string | null, signIn?: { code: string; email: string; serviceOrigin?: string | null } | null): string {
+export function pairingQrLink(deepLink: string, code: string | null): string {
   let query = "";
   try { query = new URL(deepLink).search.slice(1); } catch {}
   const typed = code?.replace(/[^a-z0-9]/gi, "").toUpperCase();
-  const account = signIn?.code.replace(/[^a-z]/gi, "").toUpperCase();
-  const service = signIn?.serviceOrigin ? SIGN_IN_SERVICES[signIn.serviceOrigin] : undefined;
-  const fields = [query, ...(typed ? [`c=${typed}`] : []), ...(account && signIn?.email.trim() ? [`a=${account}`, `ae=${encodeURIComponent(signIn.email.trim())}`] : []),
-    ...(account && service ? [`as=${service}`] : [])].filter(Boolean);
+  const fields = [query, ...(typed ? [`c=${typed}`] : [])].filter(Boolean);
   return `duskbot://pair?${fields.join("&")}`;
 }
 
-/** Validates and normalizes a desktop account sign-in carried alongside a pairing offer, or returns null. */
-export function cleanPairSignIn(value: unknown): PairSignIn | null {
-  if (!value || typeof value !== "object") return null;
-  const input = value as Record<string, unknown>;
-  const code = typeof input.code === "string" ? input.code.replace(/[^a-z]/gi, "").toUpperCase() : "";
-  const email = typeof input.email === "string" ? input.email.trim() : "";
-  const service = input.service === "production" || input.service === "preview"
-    ? input.service
-    : typeof input.serviceOrigin === "string" ? SIGN_IN_SERVICES[input.serviceOrigin] : undefined;
-  if (!/^[A-Z]{8}$/.test(code) || email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(email)) return null;
-  return { code, email, ...(service ? { service } : {}) };
-}
-
-/** The account sign-in a pairing QR or link carries, or null for one without it. */
-export function pairSignIn(link: string): PairSignIn | null {
-  const app = appLinkFromUniversal(link) ?? link.trim();
-  let url: URL;
-  try { url = new URL(app); } catch { return null; }
-  if (url.protocol !== "duskbot:" || (url.hostname || url.pathname.replace(/^\/+/, "")) !== "pair") return null;
-  const fromQuery = cleanPairSignIn({ code: url.searchParams.get("a"), email: url.searchParams.get("ae"), service: url.searchParams.get("as") });
-  if (fromQuery) return fromQuery;
-  return parseMobileLink(app)?.signIn ?? null;
-}
-
-/** A dusk cloud's QR: `https://dusk.bot/m/signin#c=CODE&email=...`. `c`, a desktop's phone sign-in code
- * (shared/account-api.ts PhoneSignInGrant), logs the app in; without it the app opens its dusk cloud sign-in with the email
- * filled in, as an app too old to know `c` does. */
-/** The account service a sign-in link's code belongs to, as the link names it (`s=`): a code from one is unknown to the other. */
-export type SignInService = "production" | "preview";
-const SIGN_IN_SERVICES: Record<string, SignInService> = { "https://dusk.bot": "production", "https://preview.dusk.bot": "preview" };
-
-/** A dusk cloud's own address (`o=`): the cloud a QR drawn on it opens once the phone is logged in. */
-const CLOUD_ORIGIN = /^https:\/\/d[0-9a-f]{20}\.dusk\.bot$/;
-
-export function universalSignInLink(email?: string | null, code?: string | null, serviceOrigin?: string | null, cloudOrigin?: string | null): string {
-  const value = email?.trim(), typed = code?.replace(/[^a-z]/gi, "").toUpperCase();
-  const service = serviceOrigin ? SIGN_IN_SERVICES[serviceOrigin] : undefined;
-  const cloud = cloudOrigin && CLOUD_ORIGIN.test(cloudOrigin) ? cloudOrigin : undefined;
-  const fields = [...(typed ? [`c=${typed}`] : []), ...(value ? [`email=${encodeURIComponent(value)}`] : []), ...(service ? [`s=${service}`] : []),
-    ...(cloud ? [`o=${encodeURIComponent(cloud)}`] : [])];
-  return `https://${UNIVERSAL_LINK_HOSTS[0]}/m/signin${fields.length ? `#${fields.join("&")}` : ""}`;
-}
-
-/** `duskbot://signin?c=...&email=...` (or the https link it stands for): the email to sign in with ("" when it names none)
- * and the phone sign-in code it carries, if any. */
-export function parseSignInLink(link: string): { email: string; code?: string; service?: SignInService; cloud?: string } | null {
-  const app = appLinkFromUniversal(link) ?? link.trim();
-  let url: URL;
-  try { url = new URL(app); } catch { return null; }
-  if (url.protocol !== "duskbot:" || (url.hostname || url.pathname.replace(/^\/+/, "")) !== "signin") return null;
-  const email = (url.searchParams.get("email") ?? "").trim();
-  const code = (url.searchParams.get("c") ?? "").toUpperCase();
-  const service = url.searchParams.get("s");
-  const cloud = url.searchParams.get("o") ?? "";
-  return { email: email.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(email) ? email : "", ...(/^[A-Z]{8}$/.test(code) ? { code } : {}),
-    ...(service === "production" || service === "preview" ? { service } : {}), ...(CLOUD_ORIGIN.test(cloud) ? { cloud } : {}) };
-}
-
-/** `https://dusk.bot/m/open?...`, `https://dusk.bot/m/pair#...` and `https://dusk.bot/m/signin#...` as the `duskbot://`
- * link each stands for, or null for any other address. A pairing link carries its secret after the `#`, which a browser
+/** `https://dusk.bot/m/open?...` and `https://dusk.bot/m/pair#...` as the `duskbot://` link each stands for, or null for
+ * any other address. A pairing link carries its secret after the `#`, which a browser
  * never sends to the site. */
 export function appLinkFromUniversal(link: string): string | null {
   let url: URL;
@@ -515,7 +438,6 @@ export function appLinkFromUniversal(link: string): string | null {
     return `duskbot://open${query ? `?${query}` : ""}`;
   }
   if (url.pathname === "/m/pair" && fragment && !url.search) return `duskbot://pair?${fragment}`;
-  if (url.pathname === "/m/signin" && !url.search) return `duskbot://signin${fragment ? `?${fragment}` : ""}`;
   return null;
 }
 

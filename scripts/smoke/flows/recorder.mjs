@@ -63,7 +63,7 @@ function makeRecorder(dir) {
   mkdirSync(join(dir, "shots"), { recursive: true });
   mkdirSync(join(dir, "frames"), { recursive: true });
   const t0 = Date.now();
-  const meta = { section: process.env.DUSK_WALKTHROUGH_SECTION ?? null, startedAt: new Date(t0).toISOString(), email: null };
+  const meta = { section: process.env.DUSK_WALKTHROUGH_SECTION ?? null, startedAt: new Date(t0).toISOString() };
   const captures = [], warnings = [], steps = [], surfaces = new Map(), videos = [];
   let step = { id: "start", title: "starting", status: "running" }, shotCount = 0, finished = false;
 
@@ -182,7 +182,6 @@ function makeRecorder(dir) {
 
   const rec = {
     enabled: true, dir,
-    setEmail(email) { meta.email = email; save(); },
     set(key, value) { meta[key] = value; save(); },
     /** the flow's step: shots after this belong to it */
     step(id, title) { step = { id, title, status: "running", startedMs: Date.now() - t0 }; steps.push(step); save(); },

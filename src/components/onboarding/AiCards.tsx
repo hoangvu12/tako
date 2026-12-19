@@ -89,7 +89,7 @@ export function AiConnect({ tile, flow }: { tile: AiTile<InstanceInfo>; flow: Co
   );
 }
 
-function AiCard({ tile, connected, arrived, picked, suggested, found = false, disconnected = false, onPick, onManage }: { tile: AiTile<InstanceInfo>; connected: boolean; arrived: boolean; picked: boolean; suggested: boolean;
+function AiCard({ tile, connected, arrived, picked, found = false, disconnected = false, onPick, onManage }: { tile: AiTile<InstanceInfo>; connected: boolean; arrived: boolean; picked: boolean;
   /** connected here before and not now: it says so, and a press reconnects it */
   disconnected?: boolean;
   /** connected on arrival from what this computer already had: a soft green fill sets it apart */
@@ -122,12 +122,10 @@ function AiCard({ tile, connected, arrived, picked, suggested, found = false, di
         <span className="grid size-7 place-items-center"><TileMark tile={tile} size={26} /></span>
         <span className="flex max-w-full flex-col items-center">
           <span className="max-w-full truncate text-[13px] leading-[18px] text-ink">{label(tile)}</span>
-          {disconnected
-            ? <span className="flex max-w-full items-center gap-1.5 text-[12px] leading-4 text-ink-secondary">
-                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warning" />
-                <span className="truncate">{t("model.picker.disconnectedStatus")}</span>
-              </span>
-            : suggested && <span data-ai-on-computer="" className="max-w-full truncate text-[12px] leading-4 text-ink-tertiary">{t("funnel.ai.onComputer")}</span>}
+          {disconnected && <span className="flex max-w-full items-center gap-1.5 text-[12px] leading-4 text-ink-secondary">
+            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warning" />
+            <span className="truncate">{t("model.picker.disconnectedStatus")}</span>
+          </span>}
         </span>
       </button>
     </div>
@@ -170,12 +168,10 @@ export function connectedAiCards(instances: readonly InstanceInfo[]): AiTileId[]
 /** The grid of popular AIs and, under it, the pressed one's way in. `onMore`: the small link to every other provider and
  * API keys (the model directory). Nothing runs until a card is pressed. `onConnected`: called once when the AI pressed
  * here becomes connected. */
-export function AiCards({ onMore, className, onConnected, onManage, suggested = [], foundFirst = false, onMissing }: { tested: WelcomeAiNow | null; onMore?: () => void; className?: string;
+export function AiCards({ onMore, className, onConnected, onManage, foundFirst = false, onMissing }: { tested: WelcomeAiNow | null; onMore?: () => void; className?: string;
   onConnected?: (tile: AiTileId) => void;
   /** makes a connected card a button that opens its AI's accounts */
   onManage?: (instance: InstanceInfo) => void;
-  /** cards marked as used on the person's computer */
-  suggested?: readonly AiTileId[];
   /** the first run: the cards already connected when the grid opened lead it, tinted (the order holds while it is open) */
   foundFirst?: boolean;
   /** the first run and the Connect an AI dialog: all eight cards always show; one this server doesn't list calls this (it resolves once handled) */
@@ -243,7 +239,7 @@ export function AiCards({ onMore, className, onConnected, onManage, suggested = 
           <AiCard key={tile.id} tile={tile} connected={shown.has(tile.id)} arrived={!firstShown.has(tile.id)} picked={picked === tile.id}
             found={foundFirst && firstShown.has(tile.id)}
             disconnected={!shown.has(tile.id) && tile.candidates.some((one) => disconnectedAi(one, connectedBefore))}
-            suggested={suggested.includes(tile.id)} onPick={() => pick(tile)}
+            onPick={() => pick(tile)}
             onManage={onManage && (() => onManage(tile.instance))} />
         ) : <MissingCard key={tile.id} tile={tile} busy={restoring === tile.id} onPick={() => restore(tile.id)} />)}
       </div>

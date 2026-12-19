@@ -97,9 +97,6 @@ What each first-run surface depends on, and how it was checked:
 | Browser, hosted member (no admin scope) | No welcome flow; one dismissible note kept in browser storage; no first-conversation spotlights | `src/components/onboarding/WelcomeGate.test.ts` |
 | Browser, client-scope session on a server that is not hosted | Nothing new: the flow does not open itself (it could not be saved); Settings replay and spotlights as before | `src/components/onboarding/WelcomeGate.test.ts`, `src/lib/onboarding.test.ts` |
 
-`GET /api/auth/session` adds `hosted: true` for a session on a hosted
-workspace and is otherwise unchanged (`server/email-signin.test.ts`).
-
 On a fresh `ui launch` fixture, the recipe above still passed end to end
 through the new session check. In the same fixture browser, a client-scope
 paired session with the server's onboarding record reset got no welcome flow.
@@ -111,9 +108,7 @@ write, and the note stayed away after a reload. Connect an AI was mounted from t
 then connecting with the code, then connected. `begin` ran once, with the
 default Admin. Screenshots are in `.dusk-scratch/verify-evidence/onboarding/`.
 
-Not covered here: the real Electron preload bridge and a real Admin enrolment
-(see [organization connection](organization-settings.md), not rerun for this
-change), and a real hosted tenant's browser. The hosted beat set was rendered
+Not covered here: the real Electron preload bridge and a real hosted tenant's browser. The hosted beat set was rendered
 from a temporary preview entry, not reached through a hosted sign-in. The
 organization row now sits under Other ways on the first screen; its states are
 covered by the tests in the table.

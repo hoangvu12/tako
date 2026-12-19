@@ -19,7 +19,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), licenseFiles(repoRoot)],
   worker: { format: "es" },
   resolve: { alias: { "@": fileURLToPath(new URL("../../src", import.meta.url)) } },
-  define: { __APP_VERSION__: JSON.stringify(version), __DUSK_ERROR_DSN__: JSON.stringify(process.env.DUSK_ERROR_DSN ?? "") },
+  define: { __APP_VERSION__: JSON.stringify(version) },
   server: {
     host: "127.0.0.1",
     port: Number(process.env.DUSK_MOBILE_PORT) || 5320,

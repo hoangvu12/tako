@@ -60,16 +60,8 @@ checkout, AI, making.
 The phone app's first screen already offers signing in as one of its three ways in (scan, sign in, a code), and the web
 app is opened from an account or a server that is already signed in, so neither had the ordering problem.
 
-Usage events: the desktop's main process (`electron/product-events.mjs`) keeps and sends nothing until the app first
-signs in and drops any event from before that moment, so the hello's and a skipped sign-in's `onboarding_step` events
-never leave the computer; the phone sends nothing unless its switch was turned on.
-
 A first run saved on a screen that is gone (place, bring, phone, permissions) resumes on the AI choice
 (`knownBeat`, `resumeBeat`); `WELCOME_VERSION` is unchanged, so nobody who finished is asked again.
-
-Analytics: `onboarding_step` keeps its step ids (`welcome`, `ai`, and `account` / `checkout` / `making` where they
-show); `onboarding_ai` `{ action: connected | free | later }`; `onboarding_starter` `{ task: inboxSummary | today
-| week | price | research | own }` for what the first message was.
 
 ## Before (as shipped up to 2be8b8cbc)
 
@@ -127,23 +119,6 @@ there.
 - **No dead ends, easy back-out.** Every step before payment has Back. The browser step has Open the page again and Use
   this Mac instead. A browser that didn't open says so and offers the page again.
 - **Kind upsell.** dusk cloud is offered on the first screen and once on this Mac's sheet, never again in the run.
-
-## Analytics
-
-Sent through `track()` as `app_action` events while "Help improve dusk bot" is on. It is on by default in the desktop
-app (an opt-out); its one line sits at the foot of the place step, and Settings has it too (see `docs/analytics.md`):
-
-- `onboarding_step` `{ step, path?, ms? }`: each screen shown, the path (`mac` / `cloud`) once picked, and the time
-  spent on the screen before.
-- `onboarding_place` `{ choice: mac | cloud | server }`
-- `onboarding_mac_sheet` `{ action: open | mac | cloud | close }` (as before)
-- `onboarding_checkout` `{ action: open | again | mac | paid, outcome? }`
-- `onboarding_cloud` `{ action: bought }`
-- `onboarding_account` `{ action: signed_in | skipped }`
-- `onboarding_ai` `{ action: connected | free | later }`
-- `onboarding_permissions` `{ action: continue | later, granted }`: the Mac permissions step, last on this Mac, and how
-  many of Accessibility, Screen Recording and Notifications were on when the person left it.
-- `onboarding_completed` `{ reason, at, path? }`
 
 ## The account comes when something needs it
 

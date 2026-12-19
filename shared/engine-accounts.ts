@@ -7,7 +7,7 @@ const ADDED_ACCOUNTS = [
   { prefix: "antigravity-", driverKind: "antigravityAgent", provider: "Antigravity" },
 ] as const;
 
-type AccountEngine = { instanceId: string; driverKind: string; access?: string; readOnly?: boolean };
+type AccountEngine = { instanceId: string; driverKind: string; access?: string };
 
 /** The provider of an account added in Settings, from its id alone. */
 export function addedAccount(instanceId: string): { driverKind: string; provider: string } | undefined {
@@ -15,9 +15,9 @@ export function addedAccount(instanceId: string): { driverKind: string; provider
   return found && { driverKind: found.driverKind, provider: found.provider };
 }
 
-/** Whether an engine is a personal sign-in of a provider that can hold several, not an API key or a company AI. */
+/** Whether an engine is a personal sign-in of a provider that can hold several, not an API key. */
 export function isAccountEngine(engine: AccountEngine): boolean {
-  return !engine.readOnly && engine.access !== "api" && engine.access !== "custom"
+  return engine.access !== "api" && engine.access !== "custom"
     && ADDED_ACCOUNTS.some((family) => family.driverKind === engine.driverKind);
 }
 
@@ -31,12 +31,12 @@ export function accountsLike<T extends AccountEngine>(engines: readonly T[], ins
   return engines.filter((engine) => engine.driverKind === driverKind && isAccountEngine(engine)).sort((a, b) => added(a) - added(b));
 }
 
-type KeyEngine = { instanceId: string; access?: string; providerId?: string; readOnly?: boolean };
+type KeyEngine = { instanceId: string; access?: string; providerId?: string };
 
 /** The saved API keys of the provider a bot on `instanceId` runs on (two MiniMax keys, say), in the order they were
  * added; empty when that engine is not a saved key. */
 export function keysLike<T extends KeyEngine>(engines: readonly T[], instanceId: string): T[] {
   const providerId = engines.find((engine) => engine.instanceId === instanceId && engine.access === "api")?.providerId;
   if (!providerId) return [];
-  return engines.filter((engine) => !engine.readOnly && engine.access === "api" && engine.providerId === providerId);
+  return engines.filter((engine) => engine.access === "api" && engine.providerId === providerId);
 }

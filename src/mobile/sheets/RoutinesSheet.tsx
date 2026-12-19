@@ -1,4 +1,3 @@
-import { noteRoutineRun } from "@/lib/product-analytics";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BotAvatar } from "@/components/Avatar";
 import { WorkingDots } from "@/components/WorkingIndicator";
@@ -79,7 +78,6 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
         dispatch({ type: "routinePatched", routine: updated });
       } else if (action === "run") {
         const { run } = await api<{ run: RoutineRun }>(`${path}/run`, { method: "POST" });
-        noteRoutineRun(run.id, run.status);
         dispatch({ type: "routineRunPatched", run });
         setNotice(true);
       } else if (action === "duplicate") {

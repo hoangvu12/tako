@@ -1,7 +1,5 @@
-import { observePairing } from "@/lib/product-analytics";
-import { appLinkFromUniversal, parseSignInLink, DEFAULT_MOBILE_RELAY, MOBILE_LINK_VERSION, MOBILE_LOOKUP_SALT, mobileLinkVersionOf, pairingFromPayload, parseMobilePayload, parseMobilePairingLink, type MobileRedeemRequest, type MobileRedeemResponse, type MobileCapabilities, type MobileConnectionRecord, type MobilePairingPayload, type MobileTransport, type SignInService } from "../../../shared/mobile-link";
+import { appLinkFromUniversal, DEFAULT_MOBILE_RELAY, MOBILE_LINK_VERSION, MOBILE_LOOKUP_SALT, mobileLinkVersionOf, pairingFromPayload, parseMobilePayload, parseMobilePairingLink, type MobileRedeemRequest, type MobileRedeemResponse, type MobileCapabilities, type MobileConnectionRecord, type MobilePairingPayload, type MobileTransport } from "../../../shared/mobile-link";
 import { randomUuid } from "@/lib/random-uuid";
-import { cleanPhoneSignInCode } from "../../../shared/account-api";
 import type { MobilePlatform } from "../platform";
 import { createRelaySecrets, hex, parseRelaySecrets, hkdf, sha256hex, subtle, unbase64, unseal, UnsupportedCryptoError, utf8, type RelaySecrets } from "../transport/link-crypto";
 import { open as openRelay } from "../transport/relay";
@@ -56,17 +54,11 @@ export function isStoreLink(input: string): boolean {
   return /^https:\/\/(apps\.apple\.com|play\.google\.com)\//i.test(input.trim()) || /^https:\/\/dusk\.bot\/download\/?$/i.test(input.trim());
 }
 
-/** What a scanned qr is, whichever kind the desktop, the site or an older build drew: the https universal links and their
- * duskbot:// forms (a pairing, a dusk cloud log in), the old store qr, or a typed code. Null for anything else. */
-export type Scanned = { kind: "store" } | { kind: "signin"; email: string; code?: string; service?: SignInService; cloud?: string } | { kind: "pair"; payload: TypedPairing } | TypedCode
-  /** a desktop's dusk cloud code (8 letters): it logs the phone in to the account */
-  | { kind: "account"; code: string };
+/** What a scanned qr is, whichever kind the desktop or an older build drew: a pairing's https universal link or its
+ * duskbot:// form, the old store qr, or a typed code. Null for anything else. */
+export type Scanned = { kind: "store" } | { kind: "pair"; payload: TypedPairing } | TypedCode;
 export function readScanned(input: string): Scanned | null {
   if (isStoreLink(input)) return { kind: "store" };
-  const signIn = parseSignInLink(input);
-  if (signIn) return { kind: "signin", ...signIn };
-  const account = cleanPhoneSignInCode(input);
-  if (account) return { kind: "account", code: account };
   const parsed = parseTypedPairing(input);
   if (!parsed) return null;
   return "kind" in parsed ? parsed : { kind: "pair", payload: parsed };
@@ -355,6 +347,6 @@ async function redeemPairingResult(payload: MobilePairingPayload, platform: Mobi
   } catch (error) { throw pairError(error); }
 }
 
-export const resolveTypedCode = (code: string, relayBase = DEFAULT_MOBILE_RELAY) => observePairing(() => linkDeadline(resolveTypedCodeResult(code, relayBase)));
+export const resolveTypedCode = (code: string, relayBase = DEFAULT_MOBILE_RELAY) => linkDeadline(resolveTypedCodeResult(code, relayBase));
 export const redeemPairing = (payload: MobilePairingPayload, platform: MobilePlatform, signal?: AbortSignal) =>
-  observePairing(() => linkDeadline(redeemPairingResult(payload, platform, signal), LINK_DEADLINE_MS, signal));
+  linkDeadline(redeemPairingResult(payload, platform, signal), LINK_DEADLINE_MS, signal);

@@ -4,17 +4,9 @@ import { MascotLoader } from "@/components/MascotLoader";
 import { readSessionState } from "@/lib/session";
 import { resetSessionEnded, useSessionEnded } from "@/lib/session-ended";
 import { THEME_SKINS } from "@/lib/skins";
-import { pairSignIn, parseMobilePairingLink, parseSignInLink, type MobileConnectionRecord, type PairSignIn } from "../../../shared/mobile-link";
+import { parseMobilePairingLink, type MobileConnectionRecord } from "../../../shared/mobile-link";
 import { SecretsLocked, usePlatform, waitForFront } from "../platform";
-import { useMobileAccount } from "../account/AccountGate";
-import type { AccountPlaces } from "../account/account-client";
-import { enrollWorkspace } from "../account/enroll-workspace";
-import { linkedHere } from "../account/CloudPicker";
-import { placeKind } from "./connection-notice";
-import { followSignInService, takeHeldSignIn } from "../account/environment";
 import { installTransport, type PhoneTransport } from "../transport/transport";
-import type { OnboardingStart } from "../onboarding/Onboarding";
-import { SignInOffer } from "../account/SignInOffer";
 import { connectToWorkspace, createConnectionStore, openLastRoute, PlaceGoneError } from "./connections";
 import { LINK_DEADLINE_MS, linkDeadline, PairError, parseTypedPairing, relaySecrets, type TypedPairing } from "./pair";
 import { ActiveConnection } from "./active";
@@ -27,7 +19,6 @@ import { readOpenChat } from "../open-chat-restore";
 import { contentComing } from "../first-content";
 import { reportPresence } from "./presence";
 import { registerPushForConnection } from "./push";
-import { PausedPlace, usePausedPlace } from "./PausedPlace";
 import { Unreachable } from "./Unreachable";
 import { markCloudAsleep, noteCloudPageActivity, onCloudGone } from "@/lib/cloud-power";
 import { liveEventsHeardAt, retryLiveEventsNow } from "@/lib/live-events";
@@ -51,16 +42,6 @@ export function pairedButUnreachable(error: unknown): boolean {
   return !(error instanceof PairError && error.code === "refused");
 }
 
-/** which signed-in account lists this dusk cloud, the one in use asked first */
-async function cloudOwner(account: { accounts: { id: string; email: string }[]; places(accountId?: string): Promise<AccountPlaces | null> },
-  record: MobileConnectionRecord): Promise<{ id: string; email: string } | null> {
-  for (const one of account.accounts) {
-    const places = await account.places(one.id).catch(() => null);
-    if (places && [...places.clouds, ...places.teams].some((cloud) => linkedHere(cloud, [record]))) return { id: one.id, email: one.email };
-  }
-  return null;
-}
-
 /** The saved place to open when the one in use refused this phone: the last used of those not refused yet. */
 export function fallbackPlace(others: readonly MobileConnectionRecord[], refused: ReadonlySet<string>): MobileConnectionRecord | null {
   return [...others].filter((record) => !refused.has(record.id)).sort((a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0))[0] ?? null;
@@ -73,29 +54,16 @@ const opensOnFor = (place: string) => (list: SavedChatList) => savedSelection(li
 
 export function ConnectionGate({ children, forcePair }: { children: ReactNode; forcePair?: boolean }) {
   const platform = usePlatform();
-  const account = useMobileAccount();
-  const accountRef = useRef(account);
-  accountRef.current = account;
   const store = useMemo(() => createConnectionStore(platform), [platform]);
   const [state, setState] = useState<GateState>({ kind: "loading" });
-  const [incoming, setIncoming] = useState<{ payload: TypedPairing; signIn?: PairSignIn; sequence: number } | null>(null);
+  const [incoming, setIncoming] = useState<{ payload: TypedPairing; sequence: number } | null>(null);
   const [celebrate, setCelebrate] = useState<{ name: string; sequence: number } | null>(null);
   const [entered, setEntered] = useState(false);
   const [adding, setAdding] = useState(0);
-  // "dusk:sign-in" (Settings, signed out) opens the dusk cloud sign-in, "dusk:add-account" an empty one beside it
-  const [addingStep, setAddingStep] = useState<OnboardingStart>("welcome");
-  // a dusk cloud's qr opens the app at that sign-in, its email filled in
-  const [signInEmail, setSignInEmail] = useState<{ email: string; code?: string; cloud?: string; sequence: number } | null>(null);
   useEffect(() => {
-    const signIn = () => { setAddingStep("signin"); setAdding((n) => n + 1); };
-    const addPlace = () => { setAddingStep("welcome"); setAdding((n) => n + 1); };
-    const addAccount = () => { setSignInEmail(null); setAddingStep("addAccount"); setAdding((n) => n + 1); };
-    window.addEventListener("dusk:sign-in", signIn);
+    const addPlace = () => setAdding((n) => n + 1);
     window.addEventListener("dusk:add-place", addPlace);
-    window.addEventListener("dusk:add-account", addAccount);
-    return () => {
-      window.removeEventListener("dusk:sign-in", signIn); window.removeEventListener("dusk:add-place", addPlace); window.removeEventListener("dusk:add-account", addAccount);
-    };
+    return () => window.removeEventListener("dusk:add-place", addPlace);
   }, []);
   // the app never reads the shelf shared by every workspace again; it may still hold an unlinked one's chats
   useEffect(() => { if (platform.native) void forgetTranscriptShelf(null); }, [platform]);
@@ -245,63 +213,19 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
   // the app coming back is the person using it, also when the web view misses its visibilitychange
   useEffect(() => platform.onResume?.(() => noteCloudPageActivity()), [platform]);
 
-  // the account in use follows the place on screen: a dusk cloud opens with the account it belongs to, so Settings,
-  // pairing and enrollment speak for that account and never for another one signed in on the phone
-  const [placeAccount, setPlaceAccount] = useState<{ id: string; owner: string | null } | null>(null);
-  const tagged = useRef(new Set<string>());
-  useEffect(() => {
-    if (state.kind !== "ready" || state.id === "same-origin" || !account?.account) return;
-    const key = `${state.id}:${account.accounts.map((one) => one.id).sort().join(",")}`;
-    if (tagged.current.has(key)) return;
-    tagged.current.add(key);
-    const placeId = state.id;
-    void (async () => {
-      const record = (await store.list()).find((entry) => entry.id === placeId);
-      if (!record) return;
-      const owner = record.account && account.accounts.some((one) => one.id === record.account!.id) ? record.account : placeKind(record) === "cloud" ? await cloudOwner(account, record) : null;
-      if (owner && (record.account?.id !== owner.id || record.account.email !== owner.email)) await store.setAccount(record.id, owner);
-      if (owner && owner.id !== account.account?.id) await account.switchAccount(owner.id);
-      setPlaceAccount({ id: placeId, owner: owner?.id ?? record.account?.id ?? null });
-    })().catch(() => {});
-  }, [state, store, account]);
-
-  useEffect(() => {
-    const signedIn = account?.account;
-    if (state.kind !== "ready" || !signedIn || !account || placeAccount?.id !== state.id) return;
-    // Security invariant: a place another account owns is never enrolled into the account in use.
-    if (placeAccount.owner && placeAccount.owner !== signedIn.id) return;
-    void enrollWorkspace(platform, state.id, signedIn.id, account.enrollGrant);
-  }, [state, platform, account, placeAccount]);
-
   useEffect(() => {
     const receive = (url: string) => {
-      const signIn = parseSignInLink(url);
-      if (signIn && followSignInService(url, signIn.service, accountRef.current)) return true;
-      if (signIn) {
-        setIncoming(null);
-        setSignInEmail({ email: signIn.email, ...(signIn.code ? { code: signIn.code } : {}), ...(signIn.cloud ? { cloud: signIn.cloud } : {}), sequence: ++sequence.current });
-        setAddingStep("signin");
-        setAdding((n) => n + 1);
-        return true;
-      }
       const payload = parseMobilePairingLink(url);
-      const carried = payload ? (pairSignIn(url) ?? payload.signIn ?? null) : null;
-      if (carried?.service && followSignInService(url, carried.service, accountRef.current)) return true;
-      if (payload) setIncoming({ payload, ...(carried ? { signIn: carried } : {}), sequence: ++sequence.current });
+      if (payload) setIncoming({ payload, sequence: ++sequence.current });
       return Boolean(payload);
     };
     const customLink = (event: Event) => {
       const detail: unknown = (event as CustomEvent).detail;
       if (typeof detail !== "string") return;
       const parsed = parseTypedPairing(detail);
-      if (parsed && !("kind" in parsed)) {
-        const carried = pairSignIn(detail) ?? parsed.signIn ?? null;
-        setIncoming({ payload: parsed, ...(carried ? { signIn: carried } : {}), sequence: ++sequence.current });
-      }
+      if (parsed && !("kind" in parsed)) setIncoming({ payload: parsed, sequence: ++sequence.current });
     };
     const stop = platform.onAppUrl?.(receive);
-    const held = takeHeldSignIn();
-    if (held) receive(held);
     window.addEventListener("dusk:pair-link", customLink);
     return () => { stop?.(); window.removeEventListener("dusk:pair-link", customLink); };
   }, [platform]);
@@ -339,10 +263,8 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
     setCelebrate({ name, sequence: ++sequence.current });
     setState({ kind: "ready", id: record.id });
   }, [store, platform, retry]);
-  const keep = useCallback((record: MobileConnectionRecord, token: string) => store.save(record, token, { open: false }), [store]);
   const cancel = () => { ++sequence.current; setIncoming(null); };
   const switchTo = useCallback((id: string) => { void store.setActive(id).then(retry, retry); }, [store, retry]);
-  const openKept = useCallback((id: string) => { ++sequence.current; setIncoming(null); setAdding(0); switchTo(id); }, [switchTo]);
   const removeGone = useCallback((id: string, next: string | undefined) => {
     void store.remove(id).then(() => (next ? store.setActive(next) : undefined)).then(retry, retry);
   }, [store, retry]);
@@ -355,30 +277,25 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
     </Suspense>
   );
   const onboarding = state.kind !== "ready" || (forcePair && !entered);
-  const paused = usePausedPlace(state.kind === "offline" && !state.gone ? state.record : null);
   if (state.kind === "loading" && !incoming && !forcePair) return <div className="dusk-mobile flex size-full items-center justify-center bg-app"><MascotLoader naps={false} /></div>;
   if (state.kind === "offline" && !forcePair) {
-    const addPlace = () => { setAddingStep(account?.account ? "signin" : "welcome"); setAdding((n) => n + 1); };
-    if (!incoming && adding === 0 && paused) return <>{success}<PausedPlace paused={paused} onRetry={retry} onRemove={() => removeGone(state.record.id, state.others[0]?.id)} onAddPlace={addPlace} /></>;
+    const addPlace = () => setAdding((n) => n + 1);
     if (!incoming && adding === 0) return <>{success}<Unreachable record={state.record} others={state.others} attempts={state.attempts} trying={state.trying} gone={state.gone === true} refused={state.refused === true} onRetry={retry} onSwitch={switchTo} onRemove={() => removeGone(state.record.id, state.others[0]?.id)}
-      onLinkAgain={() => { setAddingStep("welcome"); setAdding((n) => n + 1); }}
-      onAddPlace={() => { setAddingStep(account?.account ? "signin" : "welcome"); setAdding((n) => n + 1); }} /></>;
-    return <>{success}<Suspense fallback={null}><Onboarding key={incoming ? `in-${incoming.sequence}` : `add-${adding}`} initial={incoming?.payload} initialSignIn={incoming?.signIn} startAtLink startAt={incoming ? undefined : addingStep} email={addingStep === "addAccount" ? undefined : signInEmail?.email} signInCode={incoming ? undefined : signInEmail?.code} signInCloud={incoming ? undefined : signInEmail?.cloud} onOpen={openKept} onLinked={linked} onKept={keep} onCancel={() => { cancel(); setAdding(0); }} /></Suspense></>;
+      onLinkAgain={addPlace} onAddPlace={addPlace} /></>;
+    return <>{success}<Suspense fallback={null}><Onboarding key={incoming ? `in-${incoming.sequence}` : `add-${adding}`} initial={incoming?.payload} startAtLink onLinked={linked} onCancel={() => { cancel(); setAdding(0); }} /></Suspense></>;
   }
   if (onboarding) {
-    return <>{success}<Suspense fallback={null}><Onboarding key={incoming?.sequence ?? signInEmail?.sequence ?? 0} initial={incoming?.payload} initialSignIn={incoming?.signIn} reason={state.kind === "pair" ? state.reason : null}
-      startAt={!incoming && signInEmail ? "signin" : undefined} email={signInEmail?.email} signInCode={incoming ? undefined : signInEmail?.code} signInCloud={incoming ? undefined : signInEmail?.cloud} onOpen={openKept} onLinked={linked} onKept={keep} onCancel={cancel} /></Suspense></>;
+    return <>{success}<Suspense fallback={null}><Onboarding key={incoming?.sequence ?? 0} initial={incoming?.payload} reason={state.kind === "pair" ? state.reason : null} onLinked={linked} onCancel={cancel} /></Suspense></>;
   }
   return (
     <>
       <ActiveConnection value={state.id}><TranscriptShelfScope value={state.id === "same-origin" ? null : state.id}><Fragment key={state.id}>{children}</Fragment></TranscriptShelfScope></ActiveConnection>
       {(incoming || adding > 0) && (
         <Suspense fallback={null}><div className="fixed inset-0 z-50">
-          <Onboarding key={incoming ? `in-${incoming.sequence}` : `add-${adding}`} initial={incoming?.payload} initialSignIn={incoming?.signIn} startAtLink startAt={incoming ? undefined : addingStep} email={addingStep === "addAccount" ? undefined : signInEmail?.email} signInCode={incoming ? undefined : signInEmail?.code} signInCloud={incoming ? undefined : signInEmail?.cloud} onOpen={openKept}
-            onLinked={linked} onKept={keep} onCancel={() => { cancel(); setAdding(0); }} />
+          <Onboarding key={incoming ? `in-${incoming.sequence}` : `add-${adding}`} initial={incoming?.payload} startAtLink
+            onLinked={linked} onCancel={() => { cancel(); setAdding(0); }} />
         </div></Suspense>
       )}
-      <SignInOffer paused={Boolean(celebrate || incoming || adding > 0)} />
       {success}
     </>
   );

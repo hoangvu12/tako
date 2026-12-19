@@ -1,29 +1,21 @@
-// Your own server, as a new person does it: a fresh account at the app's gate, the welcome's "use your own server", the
-// one install line pasted into a real Linux server (a throwaway InstaBox machine, deleted at the end whatever happens),
-// the app noticing the server by itself, sign-in skipped, "move everything here", and the app working from the server.
-//
-// --signed-out starts as a new person does now: no account, "use your own server" asks for one in the browser (the
-// website's sign-up and approval), and the line comes by itself after. It ends with a chat on the server.
+// Your own server, as a new person does it: a fresh app, the welcome's "use your own server", the one install line pasted
+// into a real Linux server (a throwaway InstaBox machine, deleted at the end whatever happens), the app noticing the server
+// by itself, sign-in skipped, "move everything here", the app working from the server, and a chat on the server.
 //
 // --orb NAME runs the line on an OrbStack machine on this Mac instead (made fresh with `orb create ubuntu:noble NAME`,
 // left for the caller to delete), as that machine's own user, the way a person pastes it over ssh. --installer FILE runs
 // that install.sh (a fix not on the link service yet) with the line's own session instead of the served one.
 //
-//   node scripts/smoke/flows/add-server.mjs [--out DIR] [--profile DIR] [--email ADDRESS] [--keep-vm] [--signed-out] [--orb NAME]
+//   node scripts/smoke/flows/add-server.mjs [--out DIR] [--profile DIR] [--keep-vm] [--orb NAME]
 import { execFile } from "node:child_process";
-import { join } from "node:path";
-import { until } from "../app.mjs";
 import { createFlow, flowArgs, runFlow, sleep, INSTALL_LINE, shellQuote } from "./lib.mjs";
 import { createVm, leftoverVms, removeVm } from "./instabox-vm.mjs";
 import { walkthrough } from "./recorder.mjs";
-import { accountLinkFrom, webAccountStep } from "./web-account.mjs";
 
-const { root, out, profile, email, stamp, flag, option } = flowArgs("srv");
+const { root, out, profile, stamp, flag, option } = flowArgs("srv");
 const orb = option("--orb");
 const installer = option("--installer");
-const signedOut = flag("--signed-out");
-// the app works signed out now; without --signed-out this flow starts from a signed-in account, at the sign-in an install can still require
-const flow = createFlow({ name: "add-server", title: `add your own server${signedOut ? ", signed out" : ""}`, root, out, profile, email, env: signedOut ? {} : { DUSK_REQUIRE_ACCOUNT: "1" } });
+const flow = createFlow({ name: "add-server", title: "add your own server", root, out, profile });
 const view = () => flow.evaluate(`window.duskDesktop?.vpsLink?.state()`);
 const screen = () => flow.evaluate(`document.querySelector("[data-vps-screen]")?.getAttribute("data-vps-screen") ?? null`);
 let vm = null;
@@ -36,12 +28,10 @@ function orbVm(name) {
 
 await runFlow(flow, async () => {
   try {
-    await flow.step("launch", signedOut ? "a fresh app, no account" : "a fresh app starts at the account gate", async () => {
+    await flow.step("launch", "a fresh app", async () => {
       await flow.launch();
-      await flow.waitText(signedOut ? /meet dusk bot|where should your bots live/i : /sign in to dusk bot/i, signedOut ? "the welcome" : "the account gate", { timeout: 120_000 });
+      await flow.waitText(/meet dusk bot|where should your bots live/i, "the welcome", { timeout: 120_000 });
     }, { critical: true });
-
-    if (!signedOut) await flow.step("sign-in", "signs in with an emailed code", () => flow.signInAtGate(), { critical: true });
 
     let line = null;
     await flow.step("install-line", "\"use your own server\" shows the one install line", async () => {
@@ -51,7 +41,6 @@ await runFlow(flow, async () => {
       await flow.click("get started", { timeout: 10_000 }).catch(() => {});
       const first = await flow.waitText(/pick the ai your bots think with|where should your bots live/i, "the first choice");
       const started = Date.now();
-      if (signedOut) await flow.clickSelector("[data-funnel-account-skip]", 5_000).catch(() => {});
       if (/where should your bots live/i.test(String(first ?? "")) || /where should your bots live/i.test(await flow.text())) {
         await flow.click("use your own server", { contains: true });
       } else {
@@ -69,16 +58,7 @@ await runFlow(flow, async () => {
         await flow.shot("connect-chooser");
         await flow.click("cloudflare tunnel", { contains: true });
       }
-      // signed out: linking needs the account, so the sign-in continues in the browser and the line comes by itself after
-      if (signedOut) {
-        const signIn = await flow.waitFor(`Boolean(document.querySelector('[data-install-phase="sign-in"]'))`, "the sign-in state", 20_000).catch(() => false);
-        if (signIn) {
-          const link = await until(() => accountLinkFrom(flow.opened(started)), { timeout: 30_000, what: "the browser sign-in for linking" });
-          const web = await webAccountStep(link, { email, log: flow.log, shot: (label) => join(out, `link-${label}.png`) });
-          flow.facts.linkWeb = web.steps;
-        }
-      }
-      line = await flow.waitText(INSTALL_LINE, "the install line", { timeout: signedOut ? 90_000 : 45_000 });
+      line = await flow.waitText(INSTALL_LINE, "the install line", { timeout: 90_000 });
       flow.facts.lineSeconds = Math.round((Date.now() - started) / 1000);
       return `ready in ${flow.facts.lineSeconds}s`;
     }, { critical: true });
@@ -184,7 +164,7 @@ await runFlow(flow, async () => {
       return `window on ${flow.facts.windowAt}; duskbot.service ${flow.facts.serverService}; bots: ${bots.join(", ")}`;
     });
 
-    if (signedOut || orb || walkthrough.enabled) await flow.step("server-chat", "the server's bots in the sidebar, and a chat on the server", async () => {
+    await flow.step("server-chat", "the server's bots in the sidebar, and a chat on the server", async () => {
       await flow.waitFor(`Boolean(document.querySelector('textarea[aria-label^="Message"]'))`, "the server's chat", 240_000).catch(async (error) => {
         flow.facts.serverPageLater = await flow.evaluate(`({ href: location.href, rootHtml: document.getElementById("root")?.innerHTML.slice(0, 400), text: document.body.innerText.slice(0, 300) })`).catch((e) => `error ${e.message}`);
         throw error;
@@ -198,7 +178,7 @@ await runFlow(flow, async () => {
     });
 
     // this Mac is online and in use: the server's chat must never say it is offline, also past the notice's checks
-    if (signedOut || walkthrough.enabled) await flow.step("mac-online", "the server's chat never says this Mac is offline", async () => {
+    await flow.step("mac-online", "the server's chat never says this Mac is offline", async () => {
       await sleep(130_000);
       flow.facts.egress = await flow.evaluate(`fetch("/api/computer/egress", { cache: "no-store" }).then((r) => r.ok ? r.json() : "status " + r.status).catch((e) => "error " + e.message)`);
       const agent = await vm.exec("journalctl -u 'dusk*' --since '-15 min' --no-pager 2>/dev/null | grep -i egress | tail -5", 30).catch(() => ({ stdout: "" }));

@@ -14,9 +14,8 @@ describe("ai consent", () => {
     expect(aiProviders([], instances)).toEqual([]);
   });
 
-  it("is per account and per linked computer", () => {
-    expect(consentKey("acct", "conn")).not.toBe(consentKey(null, "conn"));
-    expect(consentKey("acct", "conn")).not.toBe(consentKey("acct", "other"));
+  it("is per linked computer", () => {
+    expect(consentKey("conn")).not.toBe(consentKey("other"));
   });
 
   it("covers only the AIs the person saw named; a new one asks again", () => {

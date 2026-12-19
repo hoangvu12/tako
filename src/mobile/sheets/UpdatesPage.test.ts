@@ -25,7 +25,7 @@ describe("this phone's row", () => {
 });
 
 describe("the server's row", () => {
-  const docker = { current: "0.2.29", install: "docker" as const, available: true, latest: "0.2.31", releaseUrl: "https://github.com/DuskBotAI/duskbot/releases/tag/v0.2.31" };
+  const docker = { current: "0.2.29", install: "docker" as const, available: true, latest: "0.2.31", releaseUrl: "https://github.com/hoangvu12/takodachi/releases/tag/v0.2.31" };
 
   it("updates an owner's Compose server in one tap", () => {
     expect(serverRow({ state: "done", check: { ...docker, compose: { supported: true, automatic: false, phase: "idle" } } }))

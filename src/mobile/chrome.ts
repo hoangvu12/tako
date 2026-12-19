@@ -20,7 +20,7 @@ export function useSheetPushDepth(): number {
 }
 
 /** Who draws the bar, lowest first: the list, a chat over it, a sheet over both (then a page stacked inside the sheet,
- * then one pushed over that page), then the screens that cover everything (linking a computer, signing in) and the
+ * then one pushed over that page), then the screens that cover everything (linking a computer) and the
  * camera over those. */
 export const BAR_RANK = { home: 0, chat: 1, sheet: 2, sheetPage: 2.25, sheetPushed: 2.5, screen: 3, camera: 4 } as const;
 
