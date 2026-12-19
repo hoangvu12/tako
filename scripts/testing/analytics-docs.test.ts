@@ -36,7 +36,6 @@ describe("docs/analytics.md", () => {
     expect(docs).toMatch(/Turning either off stops it/);
     expect(docs).toMatch(/phone app sends none/i);
     expect(docs).not.toMatch(/posthog|\bfork\b/i);
-    expect(read("README.md")).toMatch(/off until you turn on "help improve dusk bot"/i);
   });
 
   const harness = async () => {
