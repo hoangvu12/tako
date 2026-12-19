@@ -198,7 +198,7 @@ describe("Local VM inventory UI", () => {
     }));
 
     expect(markup).toContain("Not managed");
-    expect(markup).toContain("This desktop wasn&#x27;t made by dusk bot.");
+    expect(markup).toContain("This desktop wasn&#x27;t made by Takodachi.");
     expect(markup).toContain("Remove it in Docker or Podman.");
     expect(markup).not.toContain(">Delete</button>");
     expect(markup).not.toContain("Container labels do not match");

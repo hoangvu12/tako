@@ -46,7 +46,7 @@ export interface TakoBot {
   destroy(): void;
 }
 
-interface Live { visible: boolean; draw(now: number): void }
+interface Live { visible: boolean; draw(now: number): boolean }
 
 const live = new Set<Live>();
 let raf = 0;
@@ -57,9 +57,13 @@ const seconds = () => performance.now() / 1000;
 
 function loop(ms: number) {
   raf = 0;
-  if (!live.size) return;
-  for (const one of live) if (one.visible) one.draw(ms / 1000);
-  raf = requestAnimationFrame(loop);
+  let moving = false;
+  for (const one of live) if (one.visible && one.draw(ms / 1000)) moving = true;
+  if (moving) raf = requestAnimationFrame(loop);
+}
+
+function wake() {
+  if (live.size) raf ||= requestAnimationFrame(loop);
 }
 
 function observe(el: Element, one: Live) {
@@ -68,6 +72,7 @@ function observe(el: Element, one: Live) {
     for (const entry of entries) {
       const owner = observed.get(entry.target);
       if (owner) owner.visible = entry.isIntersecting;
+      if (entry.isIntersecting) wake();
     }
   }, { rootMargin: "120px" });
   observed.set(el, one);
@@ -96,13 +101,14 @@ export function createTako(svg: SVGSVGElement, options: TakoOptions): TakoBot {
   const one: Live = {
     visible: true,
     draw(now) {
-      if (now - drawnAt < FRAME_SECONDS) return;
+      if (now - drawnAt < FRAME_SECONDS) return true;
       drawnAt = now;
       player.play(motionNow(now), now);
       const pose = player.frame(now, asked ?? noticed);
       const sinceBlink = (now - blinkAt) / BLINK_SECONDS;
       if (sinceBlink < 1) pose.open = Math.min(pose.open, Math.abs(2 * sinceBlink - 1));
       svg.innerHTML = takoMarkup(pose, paint);
+      return player.moving || sinceBlink < 1 || insideSince !== null;
     },
   };
 
@@ -112,6 +118,7 @@ export function createTako(svg: SVGSVGElement, options: TakoOptions): TakoBot {
   };
   const onPointer = (point: Point | null) => {
     const now = seconds();
+    wake();
     if (!point) { insideSince = null; noticed = null; return; }
     const box = boxNow(now);
     const inside = point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom;
@@ -123,25 +130,26 @@ export function createTako(svg: SVGSVGElement, options: TakoOptions): TakoBot {
   };
   const unwatch = watchPointer(onPointer);
   const settle = setInterval(() => {
-    if (noticed && seconds() - pointerMovedAt > ATTENTION.holdMs / 1000) noticed = null;
+    if (noticed && seconds() - pointerMovedAt > ATTENTION.holdMs / 1000) { noticed = null; wake(); }
   }, 400);
 
   live.add(one);
   observe(svg, one);
-  raf ||= requestAnimationFrame(loop);
+  wake();
 
   return {
     setState(next) {
       if (next === state) return;
       state = next;
       idleSince = seconds();
+      wake();
     },
-    react(kind) { player.react(kind, seconds()); idleSince = seconds(); },
-    poke() { player.react(POKES[Math.floor(Math.random() * POKES.length)]!, seconds()); idleSince = seconds(); },
-    blink() { blinkAt = seconds(); },
-    look(gaze) { asked = gaze; },
-    setPaint(next) { paint = next; drawnAt = -Infinity; },
-    setLife(next) { life = next; },
+    react(kind) { player.react(kind, seconds()); idleSince = seconds(); wake(); },
+    poke() { player.react(POKES[Math.floor(Math.random() * POKES.length)]!, seconds()); idleSince = seconds(); wake(); },
+    blink() { blinkAt = seconds(); wake(); },
+    look(gaze) { asked = gaze; wake(); },
+    setPaint(next) { paint = next; drawnAt = -Infinity; wake(); },
+    setLife(next) { life = next; wake(); },
     destroy() {
       unwatch();
       clearInterval(settle);

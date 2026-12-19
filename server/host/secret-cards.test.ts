@@ -47,8 +47,8 @@ describe("the card a bot asks for a key or secret with", () => {
     expect((await cards.requestCredential(bot, "ledger-main", { credentialId: "xaiApiKey" })).status).toBe(201);
     expect((await cards.requestCredential(bot, "ledger-main", { label: "Stripe-Testschlüssel", reason: "Für Testzahlungen.", delivery: "file" })).status).toBe(201);
     expect(lines.map((line) => line.text)).toEqual([
-      "Gib xAI API key sicher in dusk bot auf deinem Telefon oder Computer ein. Es wird nie in den Chat übernommen.",
-      "Gib Stripe-Testschlüssel sicher in dusk bot auf deinem Telefon oder Computer ein. Es wird nie in den Chat übernommen.",
+      "Gib xAI API key sicher in Takodachi auf deinem Telefon oder Computer ein. Es wird nie in den Chat übernommen.",
+      "Gib Stripe-Testschlüssel sicher in Takodachi auf deinem Telefon oder Computer ein. Es wird nie in den Chat übernommen.",
     ]);
     expect(lines[0]!.secret!.description).toBe("Used by the built-in Grok provider. Ledger kann es verwenden, aber nie auslesen.");
     expect(lines[1]!.secret!.description)

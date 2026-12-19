@@ -1,4 +1,4 @@
-import { TAKO_LOOK_IDS } from "../../shared/tako-looks";
+import { TAKO_LOOK_IDS, type TakoLookId } from "../../shared/tako-looks";
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +8,7 @@ import type { MemoryDoc } from "@/lib/memory";
 import type { Bot, BotSettingsSection, InstanceInfo } from "@/state/store";
 import type { ManagedSkill } from "./bot-settings/SkillsSection";
 import type { BotApps } from "./bot-settings/useBotApps";
-import { lookName } from "./LookGrid";
+import { LookGrid, lookName } from "./LookGrid";
 
 // Hook-by-call-order harness: component state survives between renders, effects never run, and handlers are read off
 // the element tree.
@@ -528,18 +528,20 @@ describe("the hero", () => {
 
 describe("the avatar editor", () => {
   const editor = (bot: Bot) => capture(() => AvatarEditorCard({ bot, activeState: "idle", onPatch: patch, onClose }));
+  const pickLook = (rendered: Rendered, look: TakoLookId) => (ofType(rendered, LookGrid)!.props.onPick as (id: TakoLookId) => void)(look);
 
   it("shows every look and the colours by name", () => {
     const bot = makeBot();
     const rendered = editor(bot);
-    expect([...rendered.html.matchAll(/aria-label="([^"]+) look"/g)].map((match) => match[1]))
+    const pressedLook = (html: string) => html.match(/aria-label="([^"]+) look" aria-pressed="true"/)?.[1];
+    expect([...rendered.html.matchAll(/aria-label="([^"]+) look" aria-pressed/g)].map((match) => match[1]))
       .toEqual(TAKO_LOOK_IDS.map(lookName));
     expect([...rendered.html.matchAll(/aria-label="([^"]+) character color"/g)].map((match) => match[1]))
       .toEqual(["Blue", "Cyan", "Teal", "Green", "Yellow", "Orange", "Coral", "Red", "Pink", "Purple", "Plum", "Lavender", "Indigo", "Lime", "Tako grey"]);
-    expect(find(rendered, "aria-label", "Plain look").props["aria-pressed"]).toBe(true);
-    expect(find(editor(makeBot({ look: "no-such-look" })), "aria-label", "Plain look").props["aria-pressed"]).toBe(true);
-    expect(find(editor(makeBot({ look: "wizard" })), "aria-label", "Wizard look").props["aria-pressed"]).toBe(true);
-    click(find(rendered, "aria-label", "Top hat look"));
+    expect(pressedLook(rendered.html)).toBe("Plain");
+    expect(pressedLook(editor(makeBot({ look: "no-such-look" })).html)).toBe("Plain");
+    expect(pressedLook(editor(makeBot({ look: "wizard" })).html)).toBe("Wizard");
+    pickLook(rendered, "top-hat");
     expect(patch).toHaveBeenLastCalledWith({ look: "top-hat" });
     click(find(rendered, "aria-label", "Blue character color"));
     expect(patch).toHaveBeenLastCalledWith({ color: "blue" });
@@ -548,7 +550,7 @@ describe("the avatar editor", () => {
 
   it("switches back to the mascot when a look is picked over a picture", () => {
     const bot = makeBot({ avatarUrl: "/api/attachments/cat.webp", avatarCrop: "circle" });
-    click(find(editor(bot), "aria-label", "Crown look"));
+    pickLook(editor(bot), "crown");
     expect(patch).toHaveBeenLastCalledWith({ look: "crown", avatarCrop: "mascot" });
   });
 

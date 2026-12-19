@@ -44,7 +44,7 @@ describe("BotProfileAvatarCard look picker", () => {
     const markup = renderCard(makeBot());
 
     expect(markup).toContain(">Character look<");
-    expect(markup.match(/aria-label="[^"]+ look"/g)).toHaveLength(TAKO_LOOK_IDS.length);
+    expect(markup.match(/aria-label="[^"]+ look" aria-pressed/g)).toHaveLength(TAKO_LOOK_IDS.length);
     expect(markup).toContain('aria-label="Top hat look"');
   });
 

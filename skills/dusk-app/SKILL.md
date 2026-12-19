@@ -20,7 +20,7 @@ Quoted words are the app's labels. Give the steps from here; if a place is not h
 - "Voice": "Speech to text".
 - "Artifacts": what bots made.
 - "Phone": "Link another phone", "Pair another computer", "Signed-in devices".
-- "Computer": "Where your bots live" ("Switch", "Add a cloud or your own server" > "Your own server" or "Already running dusk bot?", "Get dusk cloud", "Move your bots to dusk cloud"); "Computers" ("Add a computer" for SSH, "Add E2B"); "Advanced" > "Where bots work" ("Your computer": "Fast direct connection", "Route traffic through this computer", "Private desktop", "Let my cloud bots use this Mac" > "Let them use this Mac's screen"), "Connect from elsewhere" > "Connect to another computer", "Forget {name}", "Bring bots here from {name}", "Backups" > "Restore".
+- "Computer": "Where your bots live" ("Switch", "Add a cloud or your own server" > "Your own server" or "Already running Takodachi?", "Get dusk cloud", "Move your bots to dusk cloud"); "Computers" ("Add a computer" for SSH, "Add E2B"); "Advanced" > "Where bots work" ("Your computer": "Fast direct connection", "Route traffic through this computer", "Private desktop", "Let my cloud bots use this Mac" > "Let them use this Mac's screen"), "Connect from elsewhere" > "Connect to another computer", "Forget {name}", "Bring bots here from {name}", "Backups" > "Restore".
 - "Permissions": "Bot access", "Activity".
 - "Vault": "New item" > "Add login" / "1Password"; "Copy to…".
 - "Models": "Connect an AI"; "Your AI" (sign in, "Disconnect"); "Add a custom provider"; "More" > "API keys", "Slack workspace"; "Model for new bots".

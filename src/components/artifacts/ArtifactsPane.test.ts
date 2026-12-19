@@ -127,7 +127,7 @@ describe("the Artifacts pane", () => {
   it("in a browser, an unlinked server says where it gets linked", async () => {
     answer.mockResolvedValueOnce({ ok: false, reason: "link", artifacts: [] });
     const host = await mount();
-    expect(host.textContent).toContain("Open this server once in the dusk bot app");
+    expect(host.textContent).toContain("Open this server once in the Takodachi app");
     expect(host.querySelector("[data-artifacts-notice] button")!.textContent).toBe("Try again");
   });
 

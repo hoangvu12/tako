@@ -321,6 +321,7 @@ export function bridged(from: TakoPose, to: TakoPose, progress: number): TakoPos
 
 const GAZE_REACH = { x: 6, y: 4 };
 const GAZE_SETTLE_SECONDS = 0.12;
+const GAZE_STILL = 0.001;
 
 export class TakoPlayer {
   private motion: TakoMotionName;
@@ -342,6 +343,10 @@ export class TakoPlayer {
 
   get playing(): TakoMotionName {
     return this.motion;
+  }
+
+  get moving(): boolean {
+    return this.motion !== "logo" || this.bridgeFrom !== null || this.reaction !== null || this.gazeHold > GAZE_STILL;
   }
 
   play(motion: TakoMotionName, now: number): void {

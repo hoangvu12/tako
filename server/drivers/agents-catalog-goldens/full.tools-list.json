@@ -1241,7 +1241,12 @@
               "yellow",
               "teal",
               "coral",
-              "brown"
+              "brown",
+              "plum",
+              "lavender",
+              "indigo",
+              "lime",
+              "grey"
             ],
             "description": "Avatar colour."
           },
@@ -2991,7 +2996,12 @@
               "coral",
               "brown",
               "silver",
-              "chrome"
+              "chrome",
+              "plum",
+              "lavender",
+              "indigo",
+              "lime",
+              "grey"
             ]
           },
           "replyStyle": {

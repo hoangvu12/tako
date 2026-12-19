@@ -132,7 +132,7 @@ it("says in plain words that an engine saved with a driver this build lacks can'
   };
   const markup = renderToStaticMarkup(createElement(StoreProvider, null, createElement(EngineSetup, { instance: engine })));
   expect(markup).toContain("Saved by another version");
-  expect(markup).toContain("this version of dusk bot doesn’t know (“not-a-real-driver”)");
+  expect(markup).toContain("this version of Takodachi doesn’t know (“not-a-real-driver”)");
   expect(markup).not.toContain("unknown driver");
   expect(markup).not.toContain("isn’t ready");
 });

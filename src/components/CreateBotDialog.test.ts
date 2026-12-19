@@ -58,7 +58,7 @@ it("is Create New Bot: a name, the 49 looks, the colours, and Create only once n
   expect(dialog(), "it closes once the bot is made").toBeNull();
 });
 
-it("keeps the name, shape and colour and says why when the bot could not be made", () => {
+it("keeps the name, look and colour and says why when the bot could not be made", () => {
   flushSync(() => openCreateBot());
   type("Rex");
   flushSync(() => button("Wizard look").click());
@@ -67,7 +67,7 @@ it("keeps the name, shape and colour and says why when the bot could not be made
   expect(dialog()).not.toBeNull();
   expect(dialog()!.querySelector("[data-create-bot-error]")!.textContent).toBe("couldn't make a new bot: offline");
   expect(dialog()!.querySelector("input")!.value).toBe("Rex");
-  expect(button("Hearty character shape").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Wizard look").getAttribute("aria-pressed")).toBe("true");
   expect(button("Create").disabled, "it can be tried again").toBe(false);
 });
 
