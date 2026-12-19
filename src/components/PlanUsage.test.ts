@@ -93,7 +93,7 @@ describe("Plan usage presentation", () => {
   });
 });
 
-describe("Usage & billing in Simple mode", () => {
+describe("Usage in Simple mode", () => {
   const provider = (id: string, ok: boolean, used: number | null) => ({
     id, name: id, driver: id, plan: null, ok, error: null, extra: [],
     fiveHour: { available: false, remainingPercent: null, usedPercent: null, resetsAt: null },

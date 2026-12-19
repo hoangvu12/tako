@@ -82,13 +82,13 @@ describe("the sidebar's update spot", () => {
     expect(bridge.restart).toHaveBeenCalledTimes(1);
   });
 
-  it("a download that failed says so and offers dusk.bot, instead of trying again in silence", async () => {
+  it("a download that failed says so and offers the releases page, instead of trying again in silence", async () => {
     now = { ready: null, available: "0.2.7", progress: null, mode: "self" };
     bridge.download.mockImplementationOnce(async () => { tell({ ready: null, available: "0.2.7", progress: null, checking: false, failed: true, mode: "self" }); return null; });
     await mount();
     await act(async () => { spot()!.click(); });
     expect(spot()?.dataset.appUpdateState).toBe("failed");
-    expect(spot()?.textContent).toBe("Download from dusk.bot0.2.7");
+    expect(spot()?.textContent).toBe("Download from GitHub0.2.7");
     await act(async () => { spot()!.click(); });
     expect(bridge.open).toHaveBeenCalledTimes(1);
     expect(bridge.download).toHaveBeenCalledTimes(1);
