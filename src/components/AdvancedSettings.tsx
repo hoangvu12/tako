@@ -6,7 +6,7 @@ import { friendlyError } from "@/lib/plain-error";
 import type { LocaleKey } from "@/locales";
 import { ADVANCED_FEATURES, advancedModePatch, type AdvancedFeatureKey, type AdvancedGroup } from "../../shared/advanced-features";
 import { SettingRow, SettingsGroup, SettingsRows, Switch } from "./SettingsPrimitives";
-import type { SettingGlyphName } from "./ui/SettingGlyph";
+import type { IconName } from "./Icon";
 
 const GROUPS: ReadonlyArray<{ id: AdvancedGroup; label: LocaleKey }> = [
   { id: "see", label: "settings.advancedTab.group.see" },
@@ -14,15 +14,15 @@ const GROUPS: ReadonlyArray<{ id: AdvancedGroup; label: LocaleKey }> = [
   { id: "developer", label: "settings.advancedTab.group.developer" },
 ];
 
-const ROWS: Partial<Record<AdvancedFeatureKey, { icon: SettingGlyphName; title: LocaleKey; hint: LocaleKey }>> = {
+const ROWS: Partial<Record<AdvancedFeatureKey, { icon: IconName; title: LocaleKey; hint: LocaleKey }>> = {
   advancedSteps: { icon: "laptop", title: "settings.advancedTab.steps", hint: "settings.advancedTab.steps.hint" },
   advancedModelName: { icon: "sparkle", title: "settings.advancedTab.model", hint: "settings.advancedTab.model.hint" },
-  advancedTurnUsage: { icon: "droplet", title: "settings.advancedTab.usage", hint: "settings.advancedTab.usage.hint" },
+  advancedTurnUsage: { icon: "gauge", title: "settings.advancedTab.usage", hint: "settings.advancedTab.usage.hint" },
   advancedTurnTiming: { icon: "clock", title: "settings.advancedTab.timing", hint: "settings.advancedTab.timing.hint" },
-  advancedStopStep: { icon: "bolt", title: "settings.advancedTab.stopStep", hint: "settings.advancedTab.stopStep.hint" },
-  advancedStopInComposer: { icon: "phone", title: "settings.advancedTab.stopButton", hint: "settings.advancedTab.stopButton.hint" },
+  advancedStopStep: { icon: "lightning", title: "settings.advancedTab.stopStep", hint: "settings.advancedTab.stopStep.hint" },
+  advancedStopInComposer: { icon: "device-mobile", title: "settings.advancedTab.stopButton", hint: "settings.advancedTab.stopButton.hint" },
   advancedTrace: { icon: "server", title: "settings.advancedTab.trace", hint: "settings.advancedTab.trace.hint" },
-  acpPlanLines: { icon: "bubble", title: "settings.advancedTab.plans", hint: "settings.advancedTab.plans.hint" },
+  acpPlanLines: { icon: "chat-bubbles", title: "settings.advancedTab.plans", hint: "settings.advancedTab.plans.hint" },
 };
 
 /** The Advanced switches' state and saving, shared by the desktop's tab and the phone's page. */

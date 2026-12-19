@@ -102,7 +102,7 @@ describe("the card says what really stopped the reply", () => {
   it("a turn a restart cut says so, and Try again warns before it can repeat what already ran", async () => {
     const onRetry = vi.fn();
     const buttons = await show(failed("Interrupted by another dusk bot restart after resuming once; not resumed again. Some of its steps may already have taken effect."), onRetry);
-    expect(text()).toContain("dusk bot restarted while this was running");
+    expect(text()).toContain("Takodachi restarted while this was running");
     expect(labels(buttons)).toEqual(["Try again"]);
     await act(async () => buttons[0]!.click());
     expect(onRetry).not.toHaveBeenCalled();

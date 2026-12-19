@@ -1,5 +1,6 @@
 /** single words that keep their capital wherever they appear: other companies, their products, people, places, days */
 export const KEEP_WORDS: ReadonlySet<string> = new Set([
+  "Takodachi",
   // companies and products
   "Agentcard", "Android", "AssemblyAI", "Cartesia", "Deepgram", "Whisper", "Anthropic", "Antigravity", "Apple", "Azure", "Bionic", "Caddy", "Cerebras", "Chatterbox", "Chrome",
   "Claude", "Clef", "Cloudflare", "Codex", "Copilot", "Composio", "Cua", "Cursor", "Debian", "Discord", "Docker", "Dropbox", "Electron", "Entra", "Firefox",
@@ -60,7 +61,6 @@ function caseRun(text: string): string {
     .replace(WORD, caseWord);
 }
 
-/** Dusk writes its own words in lowercase; other companies' names keep the case they write them in. */
 export function brandCase(text: string): string {
   let out = "";
   let last = 0;
@@ -137,8 +137,6 @@ export function sentenceCase(text: string): string {
 export const QUOTED_BUTTONS: readonly string[] = ["Take over", "Take control", "Hand control back", "I'm done", "Skip", "Open", "Try again", "Manage subscription"];
 const QUOTED_BUTTON = new RegExp(`(?<![\\w'’])(?:${[...QUOTED_BUTTONS].sort((a, b) => b.length - a.length).map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\w'’])`, "g");
 
-/** the policy for one English entry: sentence case everywhere (labels, buttons, titles, messages), other companies' names keep
- * their own case, "dusk bot" and "dusk cloud" stay lowercase, and the fragments filled into another line stay lowercase */
 export function entryCase(key: string, value: string): string {
   if (EXEMPT_KEYS.some((pattern) => pattern.test(key))) return value;
   if (isFragment(key)) return brandCase(value);

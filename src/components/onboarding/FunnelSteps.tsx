@@ -7,7 +7,6 @@ import { t } from "@/lib/i18n";
 import { MausAvatar } from "../Avatar";
 import { usePrefersReducedMotion } from "../mascot-clock";
 import { Art, type ArtName } from "../ui/Art";
-import { PlaceArt, type PlaceArtName } from "../ui/PlaceArt";
 import { DEFAULT_BOT_NAME } from "@/lib/default-bot";
 import { MAC_TRAFFIC_LIGHT_CLEAR_X, useDesktopCapabilities } from "../DesktopCapabilities";
 
@@ -17,9 +16,6 @@ export const SECONDARY = "ui-button ui-button-pill ui-button-lg w-[288px] max-w-
 export const QUIET = "min-h-11 rounded-full px-3 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
 /** A tonal choice: a soft fill, no outline, a deeper fill on hover and while chosen. */
 export const TILE = "rounded-2xl bg-ink/[0.035] transition-[background-color,transform] duration-150 ease-[ease] hover:bg-ink/[0.06] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none motion-reduce:active:scale-100";
-
-// the brand's lilac, a shade deeper than the pastel so the mark reads on the light canvas
-export const BRAND_LILAC: [string, string, string] = ["#d0cefb", "#b99af2", "#d0cefb"];
 
 /** Back, and how far along the setup is, over every step but the first. */
 export function FunnelBar({ at, count, onBack }: { at: number; count: number; onBack: (() => void) | null }) {
@@ -108,10 +104,8 @@ export function StepFrame({ art, title, sub, children, footer, wide = false }: {
   );
 }
 
-/** Pixel art from either set, at the step's size. */
-export function StepArt({ art, place }: { art?: ArtName; place?: PlaceArtName }) {
-  if (place) return <PlaceArt name={place} size={60} className="place-mark" />;
-  return art ? <Art name={art} size="xl" className="place-mark h-16" /> : null;
+export function StepArt({ art }: { art: ArtName }) {
+  return <Art name={art} size="xl" className="place-mark h-16" />;
 }
 
 /** The hello. On a cloud the desktop app set up it greets the person by the name and picture that computer knows. */
@@ -119,7 +113,7 @@ export function WelcomeStep({ onStart, cloud }: { onStart: () => void; cloud?: {
   const reduced = usePrefersReducedMotion();
   const art = cloud?.picture
     ? <img src={cloud.picture} alt="" data-welcome-picture="" className="size-[72px] rounded-full object-cover" />
-    : <MausAvatar color="purple" gradient={BRAND_LILAC} size={72} state="excited" animated={!reduced} label={DEFAULT_BOT_NAME} />;
+    : <MausAvatar color="plum" size={72} state="excited" animated={!reduced} label={DEFAULT_BOT_NAME} />;
   return (
     <div className="flex min-h-full w-full flex-col">
       <StepFrame

@@ -23,8 +23,8 @@ const menuBar = screen.workArea.y;
 const now = Date.now();
 const min = 60_000;
 
-const make = (id: string, name: string, color: AmbientBot["color"], body: string, fields: Partial<AmbientBot> = {}): AmbientBot => ({
-  id, threadId: `t-${id}`, name, color, body, face: null, avatar: null, status: "idle", detail: "", line: "", at: now - 3 * 60 * min, unread: false, asks: 0,
+const make = (id: string, name: string, color: AmbientBot["color"], look: string, fields: Partial<AmbientBot> = {}): AmbientBot => ({
+  id, threadId: `t-${id}`, name, color, look, face: null, avatar: null, status: "idle", detail: "", line: "", at: now - 3 * 60 * min, unread: false, asks: 0,
   approval: null, waits: null, question: null, step: null, chat: CHATS[id] ?? [], ...fields,
 });
 const said = (...lines: Array<[AmbientMessage["from"], string]>): AmbientMessage[] => lines.map(([from, text], index) => ({ id: `c${index}`, from, text, at: now - (lines.length - index) * 4 * min }));
@@ -40,14 +40,14 @@ const CHATS: Record<string, AmbientMessage[]> = {
   wren: [],
 };
 const base: AmbientBot[] = [
-  make("nova", "Nova", "blue", "blob", { line: "Booked the 9:40 to Lisbon and sent the receipt." }),
-  make("quill", "Quill", "purple", "sparkle", { line: "Draft of the launch post is in your docs." }),
-  make("rivet", "Rivet", "orange", "hex", { line: "The footer is fixed and deployed." }),
-  make("tally", "Tally", "green", "clover", { line: "October spend is 12% under budget." }),
+  make("nova", "Nova", "blue", "plain", { line: "Booked the 9:40 to Lisbon and sent the receipt." }),
+  make("quill", "Quill", "purple", "wizard", { line: "Draft of the launch post is in your docs." }),
+  make("rivet", "Rivet", "orange", "headphones", { line: "The footer is fixed and deployed." }),
+  make("tally", "Tally", "green", "sprout", { line: "October spend is 12% under budget." }),
   make("echo", "Echo", "yellow", "star", { line: "Three new replies to your thread." }),
   make("juno", "Juno", "pink", "heart", { line: "Your flight checks in tomorrow at 7." }),
   make("lark", "Lark", "teal", "cloud", { line: "Inbox is sorted." }),
-  make("moss", "Moss", "cyan", "gem"),
+  make("moss", "Moss", "cyan", "crown"),
   make("wren", "Wren", "coral", "flower"),
 ];
 const set = (id: string, fields: Partial<AmbientBot>) => (bot: AmbientBot) => (bot.id === id ? { ...bot, ...fields } : bot);
@@ -136,7 +136,7 @@ function Desktop() {
     <div style={{ position: "relative", width: 1512, height: 982, overflow: "hidden", fontFamily: "-apple-system, system-ui, sans-serif", background: WALLPAPER }}>
       <div style={{ position: "absolute", inset: "0 0 auto 0", height: menuBar, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 18px",
         background: "rgb(30 24 40 / 0.28)", backdropFilter: "blur(30px)", color: "#f4f4f4", fontSize: 13, fontWeight: 500 }}>
-        <span style={{ display: "flex", gap: 20 }}><b>Dusk</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span></span>
+        <span style={{ display: "flex", gap: 20 }}><b>Takodachi</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span></span>
         <span style={{ display: "flex", gap: 16 }}><span>100%</span><span>Mon 9 Nov  10:40</span></span>
       </div>
       {!external && <div style={{ position: "absolute", top: 0, left: (1512 - 192) / 2, width: 192, height: 37, background: "#000", borderRadius: "0 0 10px 10px" }} />}

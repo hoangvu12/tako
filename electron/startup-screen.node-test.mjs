@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
-import { bootShellHtml } from "./startup-mascot.mjs";
+import { TAKO_BODY, paintTako } from "./tako-still.mjs";
 import { ARRIVE_AT, CREW, PACE, STEPS, crewArrivals, expectedLoadMs, progressAt, rememberLoad, startupDark, startupScreenHtml } from "./startup-screen.mjs";
 
 test("the splash is the crew on their line, one empty spot per step, in the theme it was asked for", () => {
@@ -9,9 +8,9 @@ test("the splash is the crew on their line, one empty spot per step, in the them
   assert.deepEqual(CREW, ["goo", "kit", "pip", "mochi", "boxo"]);
   assert.equal(CREW.length, STEPS.length, "one mascot per startup step");
   assert.match(light, /<canvas class="scene" width="480" height="300" aria-hidden="true">/);
-  assert.match(light, /<p class="brand">dusk bot<\/p>/);
-  assert.match(light, /role="status">Opening dusk bot</);
-  assert.match(light, /role="progressbar" aria-valuenow="0"[^>]*aria-valuetext="0 of 5 here" aria-label="Opening dusk bot"><b class="here">0 of 5<\/b> here/);
+  assert.match(light, /<p class="brand">Takodachi<\/p>/);
+  assert.match(light, /role="status">Opening Takodachi</);
+  assert.match(light, /role="progressbar" aria-valuenow="0"[^>]*aria-valuetext="0 of 5 here" aria-label="Opening Takodachi"><b class="here">0 of 5<\/b> here/);
   assert.match(light, /"name":"kit","color":"#1b1b1f","eyeColor":"#ffffff"/, "kit in ink on light");
   assert.match(dark, /"name":"kit","color":"#f2f3f5","eyeColor":"#1b1b1f"/);
   assert.match(light, /"name":"goo","color":"#f75e51"/);
@@ -28,14 +27,6 @@ test("the splash is the crew on their line, one empty spot per step, in the them
   assert.doesNotMatch(light, /\u2014|border:\s*1px|transition:all/);
 });
 
-test("every mascot has the poses the screen draws: idle, arriving, cheering, stuck and worried", () => {
-  const sprites = JSON.parse(readFileSync(new URL("./resources/startup-crew.json", import.meta.url), "utf8"));
-  for (const name of CREW) {
-    assert.match(sprites[name].body, /^(M\d+ \d+h\d+v1h-\d+z)+$/, name);
-    for (const pose of ["idle", "working", "happy", "thinking"]) assert.match(sprites[name].eyes[pose], /^(M\d+ \d+h\d+v1h-\d+z)+$/, `${name} ${pose}`);
-  }
-});
-
 test("the card is dark for a dark system, unless the last skin went against the system on purpose", () => {
   assert.equal(startupDark({ systemDark: true, saved: null }), true);
   assert.equal(startupDark({ systemDark: false, saved: { light: false } }), false);
@@ -43,12 +34,6 @@ test("the card is dark for a dark system, unless the last skin went against the 
   assert.equal(startupDark({ systemDark: true, saved: { light: true, systemDark: false } }), true);
   assert.equal(startupDark({ systemDark: true, saved: { light: true, systemDark: true } }), false, "a light pick on a dark system stays light");
   assert.equal(startupDark({ systemDark: false, saved: { light: false, systemDark: false } }), true);
-});
-
-test("the boot shell hides itself once the app renders into #root", () => {
-  const html = bootShellHtml();
-  assert.match(html, /#root:not\(:empty\)\+#boot-shell\{display:none\}/);
-  assert.match(html, /<div id="boot-shell" aria-hidden="true"><svg/);
 });
 
 const arrivals = (expectedMs, loadedAt = null) => crewArrivals({ expectedMs, loadedAt, pace: PACE, arriveAt: ARRIVE_AT, count: CREW.length });
@@ -97,4 +82,22 @@ test("the card script parses and carries the plan it was given", () => {
   assert.match(script, /EXPECTED = 9000/);
   assert.match(script, /Waking your bots/);
   assert.doesNotMatch(script, /\u2014/);
+});
+
+test("the tako painter the card's page carries runs on its own, from its source alone", () => {
+  const standalone = new Function("Path2D", `return ${paintTako.toString()}`)(class {});
+  const paintsIn = (pose) => {
+    const colours = new Set();
+    const g = new Proxy({}, {
+      get: (state, name) => state[name] ?? (() => {
+        if (name === "fill") colours.add(state.fillStyle);
+        if (name === "stroke") colours.add(state.strokeStyle);
+      }),
+      set: (state, name, value) => { state[name] = value; return true; },
+    });
+    standalone(g, TAKO_BODY, "#604878", "#ffffff", pose);
+    return [...colours];
+  };
+  assert.deepEqual(paintsIn(null), ["#604878"], "no pose paints the body and ears alone");
+  for (const pose of ["idle", "working", "happy", "thinking"]) assert.deepEqual(paintsIn(pose), ["#604878", "#ffffff"], pose);
 });

@@ -48,7 +48,7 @@ describe("update cards on the home list", () => {
   it("the newer-APK card is part of the list too, and closes for that version", async () => {
     const { host, root } = await show({ old: false, apk: true });
     const card = host.querySelector<HTMLElement>("[data-apk-update]");
-    expect(card?.textContent).toContain(`dusk bot ${newer} is out.`);
+    expect(card?.textContent).toContain(`Takodachi ${newer} is out.`);
     expect(card!.className).not.toMatch(/\b(fixed|absolute|sticky)\b|\bz-\d/);
     act(() => host.querySelector<HTMLButtonElement>('[aria-label="Not now"]')!.click());
     expect(host.querySelector("[data-apk-update]")).toBeNull();

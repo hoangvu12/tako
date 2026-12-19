@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { TAKO_BODY, paintTako } from './tako-still.mjs';
 
 /** How long a page that shows its own waiting mascot keeps the splash up before it takes over. */
 export const BOOT_SHELL_HANDOFF_MS = 600;
@@ -25,8 +26,6 @@ async function crossfade(win, splash) {
 const W = 480, H = 300;
 const resource = name => fileURLToPath(new URL(`./resources/${name}`, import.meta.url));
 const font = `data:font/woff2;base64,${readFileSync(resource("general-sans.woff2")).toString("base64")}`;
-/** The five mascots' pixel bodies on their 16 grid, one eye shape per pose. */
-const SPRITES = JSON.parse(readFileSync(resource("startup-crew.json"), "utf8"));
 
 export const THEMES = Object.freeze({
   light: Object.freeze({ bg: "#fafbfc", ink: "#1b1b1f", soft: "#5d5f68", track: "#1b1b1f12", ghost: "#1b1b1f0f", shadow: "#1b1b1f14", hover: "#1b1b1f0f", kitEyes: "#ffffff" }),
@@ -35,14 +34,13 @@ export const THEMES = Object.freeze({
 
 /** What each launch milestone (a startup trace mark) tells the person, in order. The first shows as the card opens. */
 export const STEPS = Object.freeze([
-  ["opening", "Opening dusk bot"],
+  ["opening", "Opening Takodachi"],
   ["credentials", "Unlocking your sign-ins"],
   ["server", "Starting your bots"],
   ["window", "Opening your workspace"],
   ["loaded", "Almost there"],
 ]);
 
-/** One mascot turns up per step, in this order; kit is drawn in ink so it follows the theme. */
 export const CREW = Object.freeze(["goo", "kit", "pip", "mochi", "boxo"]);
 const CREW_COLORS = { goo: "#f75e51", pip: "#286ef9", mochi: "#f12b93", boxo: "#fb7c01" };
 
@@ -115,7 +113,7 @@ export function startupDark({ systemDark, saved }) {
 
 export function startupScreenHtml({ dark = false, expectedMs = PACE.firstRunMs } = {}) {
   const t = dark ? THEMES.dark : THEMES.light;
-  const crew = CREW.map(name => ({ name, color: CREW_COLORS[name] ?? t.ink, eyeColor: CREW_COLORS[name] ? "#ffffff" : t.kitEyes, ...SPRITES[name] }));
+  const crew = CREW.map(name => ({ name, color: CREW_COLORS[name] ?? t.ink, eyeColor: CREW_COLORS[name] ? "#ffffff" : t.kitEyes }));
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="${dark ? "dark" : "light"}"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>dusk bot</title><style>
   @font-face{font-family:"General Sans";src:url("${font}") format("woff2");font-weight:200 700}
   :root{--bg:${t.bg};--ink:${t.ink};--soft:${t.soft};--track:${t.track};--hover:${t.hover};--ease-out:cubic-bezier(.23,1,.32,1)}
@@ -148,11 +146,11 @@ export function startupScreenHtml({ dark = false, expectedMs = PACE.firstRunMs }
   @media(prefers-reduced-motion:reduce){.scene,.txt{transition:none}}
   </style></head><body>
   <canvas class="scene" width="${W}" height="${H}" aria-hidden="true"></canvas>
-  <p class="brand">dusk bot</p>
+  <p class="brand">Takodachi</p>
   <button class="close" aria-label="Close" data-act="close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
   <main class="txt">
   <p class="line" role="status">${STEPS[0][1]}</p>
-  <div class="meta" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" aria-valuetext="0 of ${CREW.length} here" aria-label="Opening dusk bot"><b class="here">0 of ${CREW.length}</b> here<span class="pct">0%</span></div>
+  <div class="meta" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" aria-valuetext="0 of ${CREW.length} here" aria-label="Opening Takodachi"><b class="here">0 of ${CREW.length}</b> here<span class="pct">0%</span></div>
   <p class="detail"></p>
   <div class="actions"><button class="go" data-act="retry">Try again</button><button class="stop" data-act="quit">Quit</button></div>
   </main><script>${pageScript({ crew, ghost: t.ghost, shadow: t.shadow, track: t.track, expectedMs })}</script></body></html>`;
@@ -162,7 +160,7 @@ export function startupScreenHtml({ dark = false, expectedMs = PACE.firstRunMs }
 // the canvas redraws on animation frames only while someone is moving, otherwise a few times a second for the idle bob.
 const pageScript = ({ crew, ghost, shadow, track, expectedMs }) => `(() => {
   const CREW = ${JSON.stringify(crew)}, GHOST = ${JSON.stringify(ghost)}, SHADOW = ${JSON.stringify(shadow)}, TRACK = ${JSON.stringify(track)};
-  const W = ${W}, H = ${H}, S = 4, FLOOR = 178, HOP_MS = 600, CHEER_HOP = 260, CHEER_GAP = 60, PACE_TICK = 200;
+  const W = ${W}, H = ${H}, FLOOR = 178, HOP_MS = 600, CHEER_HOP = 260, CHEER_GAP = 60, PACE_TICK = 200;
   const PACE = ${JSON.stringify(PACE)}, ARRIVE_AT = ${JSON.stringify(ARRIVE_AT)}, WAIT_LINES = ${JSON.stringify(WAIT_LINES)}, EXPECTED = ${Math.round(expectedMs)};
   const crewArrivals = ${crewArrivals.toString()};
   const progressAt = ${progressAt.toString()};
@@ -172,20 +170,19 @@ const pageScript = ({ crew, ghost, shadow, track, expectedMs }) => `(() => {
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const canvas = document.querySelector('.scene'), dpr = Math.max(1, Math.round(devicePixelRatio || 1));
   canvas.width = W * dpr; canvas.height = H * dpr;
-  const g = canvas.getContext('2d'); g.scale(dpr, dpr); g.imageSmoothingEnabled = false;
-  const cells = d => { const out = []; for (const m of d.matchAll(/M(\\d+) (\\d+)h(\\d+)v1/g)) for (let i = 0; i < +m[3]; i++) out.push([+m[1] + i, +m[2]]); return out; };
+  const g = canvas.getContext('2d'); g.scale(dpr, dpr);
+  const paintTako = ${paintTako.toString()};
   const sprites = new Map();
-  // each pose is painted once into a 16px tile, then scaled up crisp
   const tile = (m, pose, fill) => {
     const key = m.name + pose + fill;
     if (sprites.has(key)) return sprites.get(key);
-    const c = document.createElement('canvas'); c.width = c.height = 16;
+    const c = document.createElement('canvas'); c.width = c.height = 64 * dpr;
     const x = c.getContext('2d');
-    x.fillStyle = fill; for (const [cx, cy] of cells(m.body)) x.fillRect(cx, cy, 1, 1);
-    if (pose) { x.fillStyle = m.eyeColor; for (const [cx, cy] of cells(m.eyes[pose] ?? m.eyes.idle)) x.fillRect(cx, cy, 1, 1); }
+    x.scale(64 * dpr / 80, 64 * dpr / 80); x.translate(40, 43);
+    paintTako(x, ${JSON.stringify(TAKO_BODY)}, fill, m.eyeColor, pose);
     sprites.set(key, c); return c;
   };
-  const ease = v => 1 - (1 - v) ** 3, snap = v => Math.round(v / S) * S;
+  const ease = v => 1 - (1 - v) ** 3;
   const slot = k => W / 2 + (k - (CREW.length - 1) / 2) * 78 - 32;
   const t0 = performance.now();
   let mood = 'idle', value = 0, cheerAt = 0, pinned = false, holding = false, over = false, loadedAt = null, ready = false, waitShown = -1, frame = 0, timer = 0;
@@ -220,7 +217,7 @@ const pageScript = ({ crew, ghost, shadow, track, expectedMs }) => `(() => {
       }
       const sx = Math.max(40, x + 8), sw = Math.min(W - 40, x + 56) - sx;
       if (sw > 0) { g.fillStyle = SHADOW; g.fillRect(sx, FLOOR, sw, 4); }
-      g.save(); g.translate(snap(x), snap(y));
+      g.save(); g.translate(x, y);
       if (flip) { g.translate(64, 0); g.scale(-1, 1); }
       if (squash) { g.translate(32, 64); g.scale(1.12, .88); g.translate(-32, -64); }
       g.drawImage(tile(m, pose, m.color), 0, 0, 64, 64);
