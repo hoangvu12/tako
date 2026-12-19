@@ -58,11 +58,11 @@ Bots also:
 
 Every build is on the [releases page](https://github.com/hoangvu12/dusk-nightly/releases). Take the newest one.
 
-**Windows 10 or 11, 64-bit.** Run the `-setup.exe` file. The builds are unsigned, so Windows may say it protected your PC: click **More info**, then **Run anyway**. A portable `.zip` is there too.
+**Windows 10 or 11, 64-bit.** Run `Takodachi-<version>-setup.exe`. The builds are unsigned, so Windows may say it protected your PC: click **More info**, then **Run anyway**. A portable `.zip` is there too. For a few releases you will also see a `DuskBot-<version>-setup.exe`: it is the same installer under its old name, kept so older installs can update.
 
 **Android.** Install the `.apk` from the same release, then scan the QR code the desktop app shows.
 
-**Linux server.** Put bots on a server and they keep working while your PC is off. With Node 24 or newer, download the `.tgz` file, then:
+**Linux server.** Put bots on a server and they keep working while your PC is off. With Node 24 or newer, download the `duskbot-<version>.tgz` file (the server keeps the `duskbot` command), then:
 
 ```sh
 npm install --global --prefix "$HOME/.local" ./duskbot-*.tgz
