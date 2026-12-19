@@ -9087,7 +9087,6 @@
   "settings.docs.followUp.hint": "Qué pasa con un mensaje que envías mientras un bot está ocupado.",
   "settings.docs.openAtLogin.hint": "Se abre en segundo plano al iniciar sesión en este ordenador.",
   "settings.docs.shortcuts.hint": "Todo lo que puedes hacer sin tocar el ratón.",
-  "settings.docs.vault.empty": "Aún no hay nada guardado",
   "settings.docs.vault.emptyBody": "Añade un inicio de sesión o guarda un secreto cuando un bot te lo pida. Los bots nunca ven su contenido.",
   "settings.docs.ws.title": "Dónde están tus bots",
   "settings.docs.ws.hint": "Este ordenador, tus nubes y tus servidores. Haz clic en uno para cambiar a él.",

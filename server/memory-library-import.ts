@@ -3,7 +3,6 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } f
 import { dirname, join, relative } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
-import { baseBotId, isLayerId } from "./audience.ts";
 import { decryptBrowserState, encryptBrowserState } from "./browser-sites.ts";
 import { parseGeneral } from "./general-memory.ts";
 import { factIdentity, isExpired, parseMemoryEntries, RULE_PREFIX, standingRule } from "./memory-entries.ts";
@@ -376,13 +375,6 @@ export function importLegacyMemory(deps: { dataDir: string; layers: readonly str
     else out.failed.push(`profile: ${applied.error}`);
   }
   return out;
-}
-
-export function memoryLayersOf(bots: readonly string[]): string[] {
-  const known = new Set(bots);
-  let names: string[] = [];
-  try { names = readdirSync(WORKSPACES_DIR); } catch {}
-  return [...bots, ...names.filter((name) => isLayerId(name) && known.has(baseBotId(name)))];
 }
 
 export function importMemoryText(layer: string, path: string, text: string, today: string): number {

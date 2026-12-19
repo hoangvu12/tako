@@ -3,6 +3,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { cloudHomePlaceRefusal, cloudPairingSignature, cloudRequestSignature } from "./cloud-home.ts";
@@ -142,7 +143,13 @@ it("never logs its credentials", () => {
 // Cloud homes are Linux; on Windows the data folder is itself a drive path.
 it.skipIf(process.platform === "win32")("rewrites the data folder of the computer it was moved from before anything reads it", () => {
   const dataDir = join(home, ".duskbot");
-  expect(readFileSync(join(dataDir, "workspaces", "moved", "MEMORY.md"), "utf8")).toBe(`The register is ${dataDir}/files/register.xlsx.\n`);
+  const db = new DatabaseSync(join(dataDir, "messages.db"), { readOnly: true });
+  try {
+    const texts = (db.prepare("SELECT f.text FROM library_facts f JOIN library_files l ON l.id = f.file_id WHERE l.scope = 'bot:moved'").all() as Array<{ text: string }>).map((row) => row.text);
+    expect(texts).toEqual([`The register is ${dataDir}/files/register.xlsx.`]);
+  } finally {
+    db.close();
+  }
   expect(JSON.parse(readFileSync(join(dataDir, ".backups", "last-restore.json"), "utf8")).pathsRewritten).toBe(true);
 });
 

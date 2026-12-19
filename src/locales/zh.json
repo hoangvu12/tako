@@ -7550,7 +7550,6 @@
   "settings.docs.followUp.hint": "机器人忙碌时你发送的消息会如何处理。",
   "settings.docs.openAtLogin.hint": "登录这台电脑时在后台静默打开。",
   "settings.docs.shortcuts.hint": "无需鼠标即可完成的所有操作。",
-  "settings.docs.vault.empty": "还没有保存任何内容",
   "settings.docs.vault.emptyBody": "添加登录信息，或在机器人请求时保存密钥。机器人永远看不到其中的内容。",
   "settings.docs.ws.title": "机器人的运行位置",
   "settings.docs.ws.hint": "这台电脑、你的 Cloud 和服务器。点击其中一个即可切换。",

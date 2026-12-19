@@ -9148,7 +9148,6 @@
   "settings.docs.followUp.hint": "Was mit einer Nachricht passiert, die du sendest, während ein Bot beschäftigt ist.",
   "settings.docs.openAtLogin.hint": "Öffnet sich unauffällig, wenn du dich an diesem Computer anmeldest.",
   "settings.docs.shortcuts.hint": "Alles, was du ohne Maus erledigen kannst.",
-  "settings.docs.vault.empty": "Noch nichts gespeichert",
   "settings.docs.vault.emptyBody": "Füge ein Login hinzu oder speichere ein Geheimnis, wenn ein Bot danach fragt. Bots sehen nie, was darin steht.",
   "settings.docs.ws.title": "Wo deine Bots leben",
   "settings.docs.ws.hint": "Dieser Computer, deine Clouds und deine Server. Klicke auf einen Eintrag, um dorthin zu wechseln.",

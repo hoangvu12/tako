@@ -6008,7 +6008,6 @@
   "settings.docs.followUp.hint": "機器人忙碌時你傳送的訊息會如何處理。",
   "settings.docs.openAtLogin.hint": "登入這台電腦時在背景靜默開啟。",
   "settings.docs.shortcuts.hint": "無需滑鼠即可完成的所有操作。",
-  "settings.docs.vault.empty": "還沒有儲存任何內容",
   "settings.docs.vault.emptyBody": "請新增登入資訊，或在機器人要求時儲存密鑰。機器人絕不會看到其中的內容。",
   "settings.docs.ws.title": "機器人的執行位置",
   "settings.docs.ws.hint": "這台電腦、你的 Cloud 和伺服器。點擊其中一個即可切換。",
