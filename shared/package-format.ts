@@ -226,6 +226,7 @@ const packageDocumentV1Schema = z.object({
         color: z.enum(MAUS_COLOR_NAMES, { error: "is not supported" }),
         mascotExpression: optionalText(80),
         mascotBody: optionalText(40),
+        look: optionalText(40),
       }),
       playbooks: z.array(key).max(40).optional(),
       skills: z.array(skillName).max(PACKAGE_V1_MAX_SKILLS).optional(),

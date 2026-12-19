@@ -1,5 +1,4 @@
 import type { StoredBodyId } from "./bot-body.ts";
-import type { TakoLookId } from "./tako-looks.ts";
 import type { MausColor, ModelSelection, Surface } from "./wire.ts";
 
 export interface TeamSetupFields {
@@ -12,7 +11,7 @@ export interface TeamSetupFields {
   /** Create only: the new bot's colour, pixel body and tako look. */
   color?: MausColor;
   mascotBody?: StoredBodyId | null;
-  look?: TakoLookId;
+  look?: string | null;
   /** Create only: the MCP servers its role needs; every other starts off for it. */
   mcpServers?: string[];
   /** Create only: where the new bot works, from the person's New bot defaults; never chosen by a bot. */

@@ -26,7 +26,7 @@ const fieldsSchema = z.object({
   cwd: z.string().optional(),
   color: z.enum(MAUS_COLOR_NAMES).optional(),
   mascotBody: z.string().nullable().optional(),
-  look: z.string().optional(),
+  look: z.string().nullable().optional(),
   mcpServers: z.array(z.string().min(1).max(76)).max(100).optional(),
   section: z.string().trim().max(60).refine(fitsOnOneLine).refine((value) => redactSecretsInText(value) === value, "Team names cannot contain credentials").optional(),
   modelSelection: z.object({ instanceId: z.string().trim().min(1), model: z.string().trim().min(1), effort: z.string().optional(), variant: z.string().optional() }).strict().optional(),
