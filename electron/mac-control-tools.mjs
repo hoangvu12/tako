@@ -244,7 +244,7 @@ export function createMacExecutor(options = {}) {
       const file = path.join(tmpdir(), `dusk-mac-${randomBytes(6).toString("hex")}.jpg`);
       try {
         try { await run("/usr/sbin/screencapture", ["-x", "-t", "jpg", file]); }
-        catch { throw new Error("macOS did not allow a screenshot: allow Dusk Bot under System Settings > Privacy & Security > Screen Recording"); }
+        catch { throw new Error("macOS did not allow a screenshot: allow Takodachi under System Settings > Privacy & Security > Screen Recording"); }
         await run("/usr/bin/sips", ["-Z", "1600", file]).catch(() => {});
         return { text: "screenshot of the main screen", image: { data: (await fsp.readFile(file)).toString("base64"), mimeType: "image/jpeg" } };
       } finally { await fsp.rm(file, { force: true }); }

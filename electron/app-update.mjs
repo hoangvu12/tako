@@ -136,9 +136,13 @@ export function newer(a, b) {
 }
 
 /** this arch's zip in a SHA256SUMS text: `{ name, sha256 }`, or null */
-export const zipIn = (sums, version, arch) => assetIn(sums, `DuskBot-${version}-${arch}.zip`);
+export const zipIn = (sums, version, arch) => releaseAsset(sums, `${version}-${arch}.zip`);
 /** the windows installer in a SHA256SUMS text: `{ name, sha256 }`, or null */
-export const setupIn = (sums, version) => assetIn(sums, `DuskBot-${version}-setup.exe`);
+export const setupIn = (sums, version) => releaseAsset(sums, `${version}-setup.exe`);
+
+const RELEASE_FILE_PREFIXES_NEWEST_FIRST = ["Takodachi", "DuskBot"];
+export const releaseFileNames = (afterPrefix) => RELEASE_FILE_PREFIXES_NEWEST_FIRST.map((prefix) => `${prefix}-${afterPrefix}`);
+export const releaseAsset = (sums, afterPrefix) => releaseFileNames(afterPrefix).map((name) => assetIn(sums, name)).find(Boolean) ?? null;
 
 /** `name` in a SHA256SUMS text: `{ name, sha256 }`, or null */
 export function assetIn(sums, name) {
@@ -326,8 +330,7 @@ export const setupSources = (version, name) => [zipUrl(version, name)];
 export function installerIn(sums, version, platform, { appImage = false } = {}) {
   const end = platform === "win32" ? "setup.exe" : platform === "linux" ? (appImage ? "x86_64.AppImage" : "amd64.deb") : null;
   if (!end) return null;
-  const name = `DuskBot-${version}-${end}`;
-  return String(sums).split("\n").some((line) => /^[0-9a-f]{64} {2}/.test(line.trim()) && line.trim().slice(66) === name) ? name : null;
+  return releaseAsset(sums, `${version}-${end}`)?.name ?? null;
 }
 
 export async function installerUrl(version, name, fetchImpl = fetch) {

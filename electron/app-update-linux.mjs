@@ -6,7 +6,7 @@
 import { accessSync, chmodSync, closeSync, constants, copyFileSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { assetIn, newer, zipUrl } from "./app-update.mjs";
+import { newer, releaseAsset, zipUrl } from "./app-update.mjs";
 import { hashOf } from "./app-update-download.mjs";
 
 /** what the updater left in its folder after a swap: `{ version }` */
@@ -18,7 +18,7 @@ export function swappedVersion(dir) {
 }
 
 /** the release's AppImage in a SHA256SUMS text: `{ name, sha256 }`, or null (only x64 AppImages are built) */
-export const appImageIn = (sums, version) => assetIn(sums, `DuskBot-${version}-x86_64.AppImage`);
+export const appImageIn = (sums, version) => releaseAsset(sums, `${version}-x86_64.AppImage`);
 export const appImageSources = (version, name) => [zipUrl(version, name)];
 
 const writableDir = (dir) => { try { accessSync(dir, constants.W_OK); return true; } catch { return false; } };

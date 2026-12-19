@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { blocksSources, createAppUpdater, DESKTOP_MANIFEST_URL, DOWNLOAD_PAGE, installerIn, installerUrl, justUpdated, LOOKUP_BACKOFF_MS, OFFLINE_CHECKS_BEFORE_FAILED, SLOW_UNPACKS_BEFORE_FAILED, quietNow, RELEASE_KEYS, SKEWED_IDLE_MS, storedBucket, sumsUrl, updatePlace, verifiedRelease, zipIn, zipUrl } from "./app-update.mjs";
+import { blocksSources, createAppUpdater, DESKTOP_MANIFEST_URL, DOWNLOAD_PAGE, installerIn, installerUrl, justUpdated, LOOKUP_BACKOFF_MS, OFFLINE_CHECKS_BEFORE_FAILED, SLOW_UNPACKS_BEFORE_FAILED, quietNow, RELEASE_KEYS, SKEWED_IDLE_MS, setupIn, storedBucket, sumsUrl, updatePlace, verifiedRelease, zipIn, zipUrl } from "./app-update.mjs";
 import { blockMap } from "./app-update-blocks.mjs";
 import { failReason, resumableDownload, UpdateError } from "./app-update-download.mjs";
 import { updateFailStage } from "./experience-relay.mjs";
@@ -408,6 +408,14 @@ test("Windows and Linux are given their own installer, or the releases page", as
   assert.equal(installerIn(`${"a".repeat(64)}  DuskBot-1.1.0-x86_64.AppImage\n`, "1.1.0", "linux", { appImage: true }), "DuskBot-1.1.0-x86_64.AppImage");
   assert.equal(installerIn(`${"a".repeat(64)}  DuskBot-1.1.0-amd64.deb\n`, "1.1.0", "linux", { appImage: true }), null);
   assert.equal(await installerUrl("1.1.0", null), DOWNLOAD_PAGE);
+});
+
+test("a release names its files Takodachi, and one from before the rename still reads as DuskBot", () => {
+  const both = `${"a".repeat(64)}  DuskBot-2.0.0-setup.exe\n${"b".repeat(64)}  Takodachi-2.0.0-setup.exe\n${"c".repeat(64)}  Takodachi-2.0.0-x86_64.AppImage\n`;
+  assert.deepEqual(setupIn(both, "2.0.0"), { name: "Takodachi-2.0.0-setup.exe", sha256: "b".repeat(64) });
+  assert.equal(installerIn(both, "2.0.0", "linux", { appImage: true }), "Takodachi-2.0.0-x86_64.AppImage");
+  assert.deepEqual(setupIn(`${"a".repeat(64)}  DuskBot-1.9.0-setup.exe\n`, "1.9.0"), { name: "DuskBot-1.9.0-setup.exe", sha256: "a".repeat(64) });
+  assert.equal(setupIn(`${"a".repeat(64)}  Other-2.0.0-setup.exe\n`, "2.0.0"), null);
 });
 
 test("verifiedRelease and zipIn read only what they vouch for", () => {
