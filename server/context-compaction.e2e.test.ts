@@ -86,13 +86,13 @@ it("a reset sends the bot nothing from before it, keeps every message stored, an
 }), 90_000);
 
 it("runs a room turn the model refuses as too long once more on a fresh session, and the room gets its reply", () => fixture(async f => {
-  const room = (await f.cli("new-channel", "--name", "Edit bay", "--members", f.bot.id)).channel as { id: string; activeTaskId: string };
+  const room = (await f.cli("new-channel", "--name", "Edit bay", "--members", f.bot.id)).channel as { id: string; activeTaskId: string; memberIds: string[] };
   for (const text of ["Cut the intro.", "Trim the middle.", "Tighten the outro."]) {
     await f.cli("send-channel", "--channel", room.id, "--text", `@Context probe ${text}`);
     expect((await f.cli("wait", "--channel", room.id, "--timeout", "60")).status).toBe("settled");
   }
   const messages = (await f.api(`/api/threads/${room.activeTaskId}/messages?limit=200`)).messages as any[];
-  expect(messages.filter(m => m.role === "bot" && m.kind === "text" && m.from?.botId === f.bot.id)).toHaveLength(3);
+  expect(messages.filter(m => m.role === "bot" && m.kind === "text" && m.from?.botId === room.memberIds[0])).toHaveLength(3);
   expect(messages.some(m => m.kind === "activity" && m.tool?.ok === false)).toBe(false);
   expect(messages.some(m => m.kind === "compaction")).toBe(false);
   expect(readdirSync(f.contextState)).toHaveLength(2);
