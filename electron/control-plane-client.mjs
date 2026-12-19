@@ -320,7 +320,7 @@ export function createControlPlaneClient({
     async startEmailSignIn(rawEmail, device) {
       const email = normalizeAccountEmail(rawEmail);
       if (!email) throw new ControlPlaneError("invalid_email");
-      const deviceName = stringValue(device?.name)?.trim().slice(0, 100) || "dusk bot server";
+      const deviceName = stringValue(device?.name)?.trim().slice(0, 100) || "Takodachi server";
       const platform = ["darwin", "win32", "linux"].includes(device?.platform) ? device.platform : "linux";
       const appVersion = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$/.test(device?.appVersion ?? "") ? device.appVersion : "0.0.0";
       const { payload } = await request("/api/cloud/app/sign-in/start", {

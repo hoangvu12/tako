@@ -23,7 +23,7 @@ export function createUpdateNotice({ request, notify, open, memory, held = async
         return null;
       }
       memory.write({ told: answer.latest });
-      notify({ title: `dusk bot ${answer.latest} is available`, body: "Click to download it.", click: () => open(answer.releaseUrl) });
+      notify({ title: `Takodachi ${answer.latest} is available`, body: "Click to download it.", click: () => open(answer.releaseUrl) });
       return answer.latest;
     } catch (error) {
       log(`update notice: check failed (${error instanceof Error ? error.message : String(error)})`);

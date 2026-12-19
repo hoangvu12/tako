@@ -432,7 +432,7 @@ describe("the install line", () => {
       const started = Date.now();
       const result = await sh(shell, `${installLine("http://127.0.0.1:9", "abcdefghij-abcdefghijklmnopqrstuvwxyz")} -s -- --cloudflare`);
       expect(result.code, shell).toBe(1);
-      expect(result.stderr, shell).toContain("dusk bot could not be downloaded. check the internet and paste the line again.");
+      expect(result.stderr, shell).toContain("Takodachi could not be downloaded. check the internet and paste the line again.");
       expect(result.stderr.match(/curl: \(7\)/g), shell).toHaveLength(5);
       expect(Date.now() - started, shell).toBeGreaterThanOrEqual(8000);
     }

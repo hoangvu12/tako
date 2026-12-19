@@ -111,7 +111,7 @@ export function createScreenDriver(deps) {
     /** One driver call; the MCP result, a failed one when it could not be made. */
     async call(name, args, signal) {
       const started = open();
-      if (!started) return failed("This computer's computer control is not on: turn it on in dusk bot on this computer.");
+      if (!started) return failed("This computer's computer control is not on: turn it on in Takodachi on this computer.");
       try { await started; } catch (error) { return failed(`The computer-control helper did not start: ${error?.message ?? error}`); }
       if (signal?.aborted) return failed("Stopped on this computer by the person. It did not run.");
       touch();

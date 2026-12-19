@@ -156,7 +156,7 @@ describe("a VPS that can't be paused by its owner yet", () => {
     await fx.main.start(fx.place.id);
     await until(fx, () => fx.main.view().stage === "failed", 400);
     expect(fx.main.view()).toMatchObject({ stage: "failed", route: "direct" });
-    expect(fx.main.view().error).toMatch(/Update dusk bot on Hetzner box/u);
+    expect(fx.main.view().error).toMatch(/Update Takodachi on Hetzner box/u);
     expect((await fx.vps("GET", "/api/move/freeze")).body.frozen).toBe(false);
   }, hostTimeout(240_000));
 });
