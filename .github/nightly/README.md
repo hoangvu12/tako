@@ -9,7 +9,7 @@ commits on top. The fork now goes its own way: upstream changes come in only
 when picked, with `.github/nightly/merge-upstream.sh`.
 
 dusk bot is licensed under the PolyForm Noncommercial License 1.0.0
-([LICENSE](../LICENSE)):
+([LICENSE](../../LICENSE)):
 
 > Required Notice: Copyright 2026 dusk bot. Commercial use requires a separate license: https://dusk.bot/license
 
