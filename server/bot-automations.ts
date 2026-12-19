@@ -1,5 +1,4 @@
-// A bot's schedules, webhooks, app events and waits live and die with it, however the bot is deleted.
-import type { AppTriggerManager } from "./app-triggers.ts";
+// A bot's schedules, webhooks and waits live and die with it, however the bot is deleted.
 import type { RoutineManager } from "./routines.ts";
 import type { WaitManager } from "./waits.ts";
 import type { WebhookManager } from "./webhooks.ts";
@@ -7,8 +6,6 @@ import type { WebhookManager } from "./webhooks.ts";
 interface Automations {
   routines: Pick<RoutineManager, "removeForBot" | "listRoutines" | "listRuns">;
   webhooks: Pick<WebhookManager, "removeForBot" | "list">;
-  /** App events: removing one also releases its watch on the connected-apps service. */
-  apps?: Pick<AppTriggerManager, "list" | "remove">;
   waits?: Pick<WaitManager, "removeForBot" | "owners">;
 }
 
@@ -24,17 +21,13 @@ function removeFor(botId: string, automations: Automations, movedOut: boolean): 
     // A save that fails here leaves an orphan that never runs; the next start removes it.
     try { remove(); } catch (error) { console.error(`automations: could not remove deleted bot ${botId}'s automations yet`, error); }
   }
-  if (movedOut) return;
-  for (const trigger of automations.apps?.list().filter((candidate) => candidate.botId === botId) ?? []) {
-    automations.apps!.remove(trigger.id).catch((error: unknown) => console.error(`automations: could not remove deleted bot ${botId}'s app event yet`, error));
-  }
 }
 
 /** Removes automations whose bot is already gone, then each deleted bot's from now on. With no bot loaded at all nothing
  * is removed at start, so an unreadable bots.json never reads as "every bot was deleted". */
 export function tieAutomationsToBots(store: Bots, automations: Automations, movedOut: (botId: string) => boolean): void {
   if (store.bots.length) {
-    const owners = [...automations.routines.listRoutines(), ...automations.routines.listRuns(), ...automations.webhooks.list(), ...automations.apps?.list() ?? []];
+    const owners = [...automations.routines.listRoutines(), ...automations.routines.listRuns(), ...automations.webhooks.list()];
     for (const botId of new Set([...owners.map((owner) => owner.botId), ...automations.waits?.owners() ?? []])) if (!store.bot(botId)) removeFor(botId, automations, movedOut(botId));
   }
   store.onChange((change) => {
