@@ -173,16 +173,16 @@ describe("desktop update check", () => {
 
 describe("changelog reader", () => {
   const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-  const list = { v: 1, releases: [{ version: "0.2.32", items: [{ text: "Check for updates on the phone", area: "phone" }] }] };
+  const list = [{ tag_name: "v0.2.32", body: "### Changes\n- Check for updates on the phone" }];
 
-  it("reads the changelog once an hour, and a missing one is no releases", async () => {
+  it("reads the release notes once an hour, and a missing list is no releases", async () => {
     let at = 0;
     const fetchImpl = vi.fn(async (_url: string) => answer(404, { error: "not found" }));
     const read = createChangelogReader({ fetch: fetchImpl as unknown as typeof fetch, now: () => at });
     expect(await read()).toEqual([]);
     expect(await read()).toEqual([]);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(fetchImpl.mock.calls[0]![0]).toBe("https://dusk.bot/releases/changelog.json");
+    expect(fetchImpl.mock.calls[0]![0]).toBe("https://api.github.com/repos/hoangvu12/takodachi/releases?per_page=30");
     at = 61 * 60_000;
     fetchImpl.mockImplementation(async (_url: string) => answer(200, list));
     expect((await read()).map((release) => release.version)).toEqual(["0.2.32"]);

@@ -1,9 +1,9 @@
-// What each release changed (apps/site/public/landing/releases/changelog.json, written at release time) and the parts of
-// latest.json the apps read to say a newer version exists. Both files are optional: a missing or odd one reads as empty.
+// What each release changed (the bullet lines of the fork's GitHub release notes) and the parts of latest.json the apps
+// read to say a newer version exists. Both are optional: a missing or odd answer reads as empty.
 
 import { compareVersions, RELEASE_VERSION } from "./update-guard.ts";
 
-export const CHANGELOG_URL = "https://dusk.bot/releases/changelog.json";
+export const GITHUB_RELEASES_URL = "https://api.github.com/repos/hoangvu12/takodachi/releases?per_page=30";
 export const RELEASES_PAGE = "https://github.com/hoangvu12/dusk-nightly/releases";
 export const LATEST_URL = `${RELEASES_PAGE}/download/feed/latest.json`;
 
@@ -19,6 +19,7 @@ const AREAS: readonly ReleaseArea[] = ["desktop", "phone", "server", "cli", "all
 export const RELEASE_KINDS: readonly ReleaseKind[] = ["new", "better", "fixed"];
 export const RELEASE_ICONS: readonly ReleaseIcon[] = ["spark", "bolt", "check", "cloud", "chat", "phone", "file", "photo", "key", "moon", "eraser", "bell", "eye"];
 const VERSION = /^\d+\.\d+\.\d+$/;
+const BULLET = /^[-*] +(.+)$/gm;
 const MAX_RELEASES = 60;
 const MAX_ITEMS = 40;
 
@@ -32,14 +33,14 @@ function count(value: unknown): number | undefined {
   return Number.isInteger(value) && (value as number) > 0 ? value as number : undefined;
 }
 
-/** the releases a changelog.json body lists, newest first; anything that is not one is dropped */
+/** the releases a `{ releases }` body lists, newest first; anything that is not one is dropped */
 export function parseChangelog(body: unknown): Release[] {
   const list = (body as { releases?: unknown } | null)?.releases;
   if (!Array.isArray(list)) return [];
   const releases: Release[] = [];
   for (const entry of list.slice(0, MAX_RELEASES)) {
-    const version = line((entry as { version?: unknown } | null)?.version, 20);
-    if (!version || !VERSION.test(version)) continue;
+    const version = line((entry as { version?: unknown } | null)?.version, 40);
+    if (!version || !RELEASE_VERSION.test(version)) continue;
     const raw = (entry as { items?: unknown }).items;
     const items: ReleaseItem[] = [];
     for (const item of Array.isArray(raw) ? raw.slice(0, MAX_ITEMS) : []) {
@@ -60,15 +61,20 @@ export function parseChangelog(body: unknown): Release[] {
     const title = line((entry as { title?: unknown }).title, 120);
     releases.push({ version, ...(date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? { date } : {}), ...(title ? { title } : {}), items });
   }
-  return releases.sort((a, b) => compareRelease(b.version, a.version));
+  return releases.sort((a, b) => compareVersions(b.version, a.version));
 }
 
-/** a vs b for plain x.y.z versions; anything else sorts first */
-export function compareRelease(a: string, b: string): number {
-  const parse = (value: string) => VERSION.test(value) ? value.split(".").map(Number) : [-1, -1, -1];
-  const left = parse(a), right = parse(b);
-  for (let i = 0; i < 3; i++) if (left[i] !== right[i]) return left[i]! - right[i]!;
-  return 0;
+interface GitHubRelease { tag_name?: unknown; name?: unknown; published_at?: unknown; body?: unknown }
+
+/** the releases the GitHub REST releases list holds, each change one bullet line of its notes */
+export function parseGitHubReleases(body: unknown): Release[] {
+  if (!Array.isArray(body)) return [];
+  return parseChangelog({ releases: body.map((release: GitHubRelease | null) => ({
+    version: typeof release?.tag_name === "string" ? release.tag_name.replace(/^v/, "") : null,
+    date: typeof release?.published_at === "string" ? release.published_at.slice(0, 10) : null,
+    title: release?.name,
+    items: typeof release?.body === "string" ? [...release.body.matchAll(BULLET)].map(([, text]) => ({ text })) : [],
+  })) });
 }
 
 /** the releases a surface shows, each keeping only its items for that surface (and "all"); empty releases go */
@@ -81,7 +87,7 @@ export function releasesFor(releases: readonly Release[], areas: readonly Releas
 
 /** the releases after `from` up to and including `to`: what an update from `from` to `to` brought */
 export function releasesBetween(releases: readonly Release[], from: string | null, to: string): Release[] {
-  return releases.filter((release) => compareRelease(release.version, to) <= 0 && (from === null || compareRelease(release.version, from) > 0));
+  return releases.filter((release) => compareVersions(release.version, to) <= 0 && (from === null || compareVersions(release.version, from) > 0));
 }
 
 /** latest.json's newer-app parts (the releases track adds them; missing = say nothing) */

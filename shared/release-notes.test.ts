@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RELEASES_PAGE, apkBehind, parseChangelog, parseLatestFeed, releasesBetween, releasesFor } from "./release-notes";
+import { RELEASES_PAGE, apkBehind, parseChangelog, parseGitHubReleases, parseLatestFeed, releasesBetween, releasesFor } from "./release-notes";
 
 const body = {
   v: 1,
@@ -39,6 +39,26 @@ describe("changelog.json", () => {
     expect(releasesBetween(releases, "0.2.30", "0.2.32").map((release) => release.version)).toEqual(["0.2.32", "0.2.31"]);
     expect(releasesBetween(releases, "0.2.31", "0.2.31")).toEqual([]);
     expect(releasesBetween(releases, null, "0.2.31").map((release) => release.version)).toEqual(["0.2.31", "0.2.30"]);
+  });
+});
+
+describe("GitHub release notes", () => {
+  it("reads each release's bullet lines as its changes, newest first, and drops the feed and empty releases", () => {
+    const releases = parseGitHubReleases([
+      { tag_name: "v0.2.49-nightly.202612180204", name: "Takodachi nightly", published_at: "2026-12-18T02:20:16Z", body: "Intro.\n\n### Changes\n- Zip attachments\n* Enter queues a message\n\n<!-- fingerprint: ab -->" },
+      { tag_name: "feed", body: "- The signed latest.json" },
+      { tag_name: "v0.2.49-nightly.202612190342", body: "- Phone pairing by QR\r\n- Faster  start" },
+      { tag_name: "v0.2.48", body: "No list here." },
+    ]);
+    expect(releases).toEqual([
+      { version: "0.2.49-nightly.202612190342", items: [{ text: "Phone pairing by QR", area: "all" }, { text: "Faster start", area: "all" }] },
+      { version: "0.2.49-nightly.202612180204", date: "2026-12-18", title: "Takodachi nightly", items: [{ text: "Zip attachments", area: "all" }, { text: "Enter queues a message", area: "all" }] },
+    ]);
+    expect(releasesBetween(releases, "0.2.49-nightly.202612180204", "0.2.49-nightly.202612190342").map((release) => release.version)).toEqual(["0.2.49-nightly.202612190342"]);
+  });
+
+  it("reads nothing from an answer that is not a list", () => {
+    for (const odd of [null, { message: "API rate limit exceeded" }, "x"]) expect(parseGitHubReleases(odd)).toEqual([]);
   });
 });
 

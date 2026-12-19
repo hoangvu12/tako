@@ -39,7 +39,6 @@ export function installUpdateFakes(params: URLSearchParams, own = "0.2.31") {
   window.fetch = (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const path = url.startsWith("http") ? new URL(url).pathname : url.split("?")[0];
-    if (url.startsWith("https://dusk.bot/releases/changelog.json")) return changelog ? json(changelog) : json({ error: "not found" }, 404);
     if (url.startsWith("https://dusk.bot/releases/latest.json")) return json(latest);
     if (path === "/.well-known/duskbot/environment" && params.get("old") === "1") return json({ version: own, capabilities: { api: 1, minMobile: 99 } });
     if (path === "/api/updates/check") return new Promise((done) => setTimeout(() => done(json(check)), 400));
