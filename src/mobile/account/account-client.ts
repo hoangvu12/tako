@@ -237,7 +237,7 @@ export function createMobileAccount({ platform, origin, fetch: requestFetch = gl
     if (next) await secrets.set(SECRET, JSON.stringify(next));
     else await secrets.remove(SECRET);
     await writeOthers([...keepBefore, ...kept]);
-    grant = next; iceCache = null; analytics();
+    grant = next; analytics();
     if (before && next && before.account.id === next.account.id && before.token !== next.token) void endSession(before.token);
   };
   const usable = (one: StoredGrant) => one.origin === origin && one.expiresAt > Date.now();
@@ -483,7 +483,7 @@ export function createMobileAccount({ platform, origin, fetch: requestFetch = gl
         outcome = "signed-out";
       }
       ++generation;
-      grant = null; attempt = null; iceCache = null; analytics();
+      grant = null; attempt = null; analytics();
       await Promise.all([secrets.remove(SECRET), secrets.remove(PENDING)]);
       await promote();
       return outcome;
