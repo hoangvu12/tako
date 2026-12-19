@@ -125,8 +125,6 @@ export function chatSinceBlock(routine: Pick<Routine, "id">, lines: readonly Cha
 }
 
 export interface RoutineChatGate {
-  /** A Team Cloud: a run never reads its teammates' chats into an automation's prompt. */
-  team?: boolean;
   /** Off a Cloud: nobody but the owner uses this workspace. */
   onePerson?(): boolean;
   /** Only on a Cloud home. */
@@ -136,10 +134,10 @@ export interface RoutineChatGate {
 }
 
 /** Security invariant: only the words of the person who owns the routine reach its runs, as the same chat would give them
- * if the run joined it (automation-destinations.ts runChat): never on a Team Cloud or a shared workspace, on a Cloud only
+ * if the run joined it (automation-destinations.ts runChat): never on a shared workspace, on a Cloud only
  * for a routine the owner wrote and a chat no guest wrote in, never a room. */
 export function readableRoutineChat(gate: RoutineChatGate, routine: Pick<Routine, "id" | "botId">, threadId: string): boolean {
-  if (gate.team || !gate.botChat(routine.botId, threadId)) return false;
+  if (!gate.botChat(routine.botId, threadId)) return false;
   if (gate.cloud) return gate.cloud.opener(routine.id) === gate.cloud.owner && gate.cloud.ownersChat(threadId);
   return gate.onePerson?.() ?? false;
 }

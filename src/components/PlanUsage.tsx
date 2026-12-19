@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { SIMPLE_CARD } from "./SettingsPrimitives";
 import { Card as RowsCard, ItemRow, NoteRow, rowCls } from "./ListRows";
-import { UsageSummaryCard } from "./CloudUsageMeter";
+import { UsageSummaryCard } from "./UsageSummaryCard";
 import { formatPlanSpend, type PlanSpend } from "@/lib/plan-spend";
 import { friendlyError } from "@/lib/plain-error";
 import { ArtState } from "./ui/Art";
@@ -229,7 +229,7 @@ export function PlanUsageSummary() {
   if (spending) {
     const name = providerLabel(spending.provider);
     const used = Math.round(Math.min(100, Math.max(0, spending.budget.usedPercent)));
-    return <UsageSummaryCard kind="plan" title={t("settings.simple.billing.monthlySpend", { provider: name })} usedPercent={used} label={`${name}: ${shareLine(used, display)}`}
+    return <UsageSummaryCard title={t("settings.simple.billing.monthlySpend", { provider: name })} usedPercent={used} label={`${name}: ${shareLine(used, display)}`}
       note={spending.budget.spend ? formatPlanSpend(spending.budget.spend) : null} />;
   }
   if (!busiest) {
@@ -239,7 +239,7 @@ export function PlanUsageSummary() {
   const when = formatResetDistance(busiest.provider.weekly.resetsAt, now);
   const name = providerLabel(busiest.provider);
   return (
-    <UsageSummaryCard kind="plan" title={t("settings.simple.billing.weekly", { provider: name })} usedPercent={percent} label={`${name}: ${shareLine(percent, display)}`}
+    <UsageSummaryCard title={t("settings.simple.billing.weekly", { provider: name })} usedPercent={percent} label={`${name}: ${shareLine(percent, display)}`}
       note={when ? t("planUsage.resetsIn", { when }) : null} />
   );
 }

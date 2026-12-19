@@ -94,11 +94,11 @@ export function upcomingOf(routines: readonly Due[], runs: readonly Run[], now: 
 type Started = Run & Pick<RoutineRun, "startedAt" | "timeoutMinutes" | "waitedMs" | "asked">;
 /** When this process's scheduler next has work: a routine's next run, or its checks once `checksFrom` has passed; a queued
  * run (now, or its retry); a started run reaching its time limit. `skip` leaves out routines whose target is gone. */
-export function schedulerDueOf<R extends Due>(routines: readonly R[], runs: readonly Started[], now: number, checksFrom: number, skip: (routine: R) => boolean = () => false, early?: (routine: R) => number): number | null {
+export function schedulerDueOf<R extends Due>(routines: readonly R[], runs: readonly Started[], now: number, checksFrom: number, skip: (routine: R) => boolean = () => false): number | null {
   let at = Infinity;
   for (const routine of routines) {
     if (!routine.enabled || skip(routine)) continue;
-    const next = Math.min(routine.nextRunAt == null ? Infinity : routine.nextRunAt - (early?.(routine) ?? 0), routine.checks ? routine.wakeAt ?? Infinity : Infinity);
+    const next = Math.min(routine.nextRunAt == null ? Infinity : routine.nextRunAt, routine.checks ? routine.wakeAt ?? Infinity : Infinity);
     if (next !== Infinity) at = Math.min(at, routine.checks ? Math.max(next, checksFrom) : next);
   }
   for (const run of runs) {

@@ -32,11 +32,8 @@ export interface ConnectionsAnswer {
 export type Adopted = { ok: true; outcome: "adopted" | "kept" } | { ok: false; status: number; error: string };
 
 export interface CloudConnectionRouteDeps {
-  /** Only a Cloud home takes connections, and a server of one person's own from that person's session (`ownHome`). */
-  cloudHome: boolean;
+  /** Only a server of one person's own takes connections, from that person's session. */
   ownHome?(auth: RequestAuth): boolean;
-  /** A Team Cloud: a person's own connections (a share, a sign-in) are refused with one plain line. */
-  personalRefusal?: (what: string) => string | null;
   list(): Promise<ConnectionsAnswer>;
   adoptOwn(apiKey: string, userId: string): Promise<ShareOutcome>;
   /** Which of these connected apps are connected here now. */
@@ -55,13 +52,11 @@ export function createCloudConnectionRoutes(deps: CloudConnectionRouteDeps): Rou
       if (method !== "GET") return json(res, 405, { error: "method not allowed" });
       return json(res, 200, await deps.list());
     }
-    if (!deps.cloudHome && deps.ownHome?.(auth) !== true) return json(res, 404, { error: "not found" });
+    if (deps.ownHome?.(auth) !== true) return json(res, 404, { error: "not found" });
     const signIn = SIGN_IN.exec(path);
     if (path !== "/api/cloud-connections/connected-apps" && path !== "/api/cloud-connections/email" && !signIn) return json(res, 404, { error: "not found" });
     if (method !== (path === "/api/cloud-connections/connected-apps" ? "POST" : "PUT")) return json(res, 405, { error: "method not allowed" });
     if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) return json(res, 415, { error: "content-type must be application/json" });
-    const refused = deps.personalRefusal?.(signIn ? signIn[1]! : path === "/api/cloud-connections/email" ? "Email" : "these apps");
-    if (refused) { req.resume(); return json(res, 403, { error: refused }); }
     const body = await readBody(req, 64 * 1024);
     const replaces = url.searchParams.get("replaces");
     if (replaces !== null && !DIGEST.test(replaces)) return json(res, 400, { error: "replaces is a sign-in's digest" });

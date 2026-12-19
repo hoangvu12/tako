@@ -200,13 +200,12 @@ describe("where handed reports land", () => {
     appendMessage(threadId: string, message: unknown) { this.lines.push({ threadId, message }); },
   };
 
-  it("uses the bot's main chat off a Cloud and a chat of its own on one", () => {
-    expect(routineChainHost({ store, mainThread: (id) => `main-${id}`, cloudHome: false }).handThread("b2")).toBe("main-b2");
-    expect(routineChainHost({ store, mainThread: (id) => `main-${id}`, cloudHome: true }).handThread("b2")).toBeUndefined();
+  it("uses the bot's main chat", () => {
+    expect(routineChainHost({ store, mainThread: (id) => `main-${id}` }).handThread("b2")).toBe("main-b2");
   });
 
   it("posts into a room only for a member bot", () => {
-    const host = routineChainHost({ store, mainThread: () => undefined, cloudHome: false });
+    const host = routineChainHost({ store, mainThread: () => undefined });
     host.postToRoom("g1", "b1", "hi");
     expect(store.lines).toEqual([{ threadId: "room-t", message: { role: "bot", kind: "text", text: "hi", from: { botId: "b1", name: "Pepper", color: "#f00" } } }]);
     expect(() => host.postToRoom("g1", "b2", "hi")).toThrow(/no longer in that room/);

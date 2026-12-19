@@ -11,7 +11,6 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { itemKey } from "../electron/cloud-send-parts.mjs";
 import { launchCloudSendFixture, type CloudSendFixture } from "../scripts/testing/cloud-send-fixture.ts";
-import { startBrokerFake, type BrokerFake } from "./testing/broker-fake.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { agentsEnv, connectMcp, type McpConnection } from "./testing/mounted-mcp.ts";
 
@@ -27,7 +26,6 @@ const ACCESS = `fake-access-${hex(8)}`, REFRESH = `fake-refresh-${hex(8)}`;
 const SECRETS = [TOKEN, PASSWORD, DODO_KEY, DOCS_TOKEN, CLIENT_SECRET, OPENROUTER_KEY, ACCESS, REFRESH];
 const LINEAR_URL = "https://mcp.linear.example.test/mcp";
 
-let broker: BrokerFake;
 let fx: CloudSendFixture;
 let signIns: Server;
 let tokenEndpoint = "";
@@ -40,8 +38,7 @@ beforeAll(async () => {
   release = join(scratch, "release");
   mkdirSync(join(scratch, "turns"));
   writeFileSync(release, "");
-  broker = await startBrokerFake();
-  fx = await launchCloudSendFixture({ onePasswordToken: TOKEN, broker, toolCalls: 36,
+  fx = await launchCloudSendFixture({ onePasswordToken: TOKEN, toolCalls: 36,
     cloudEngine: `process.env.FAKE_CLAUDE_MODE = "hang"; process.env.FAKE_CLAUDE_RELEASE = ${JSON.stringify(release)};
 if (process.argv[2] !== "--version") { process.env.FAKE_CLAUDE_DUMP = ${JSON.stringify(join(scratch, "turns"))} + "/" + process.pid + ".json"; process.env.FAKE_CLAUDE_TEXT_DUMP = ${JSON.stringify(join(scratch, "one-shot.json"))}; }` });
   signIns = createServer((req, res) => {
@@ -59,7 +56,6 @@ if (process.argv[2] !== "--version") { process.env.FAKE_CLAUDE_DUMP = ${JSON.str
 }, hostTimeout(90_000));
 afterAll(async () => {
   await fx?.close();
-  await broker?.close();
   await new Promise((resolve) => signIns?.close(resolve));
   if (scratch) rmSync(scratch, { recursive: true, force: true });
 });
@@ -175,8 +171,7 @@ it("a move carries everything, apps and keys first, and its check finds every ro
   expect((await local("POST", "/api/logins", { site: "accounts.example.test", username: "alice", password: PASSWORD, totp: "JBSWY3DPEHPK3PXP", bots: [ember.id] })).status).toBe(201);
   expect((await local("POST", "/api/logins/1password", { token: TOKEN })).status).toBe(200);
 
-  // Apps and keys: an MCP server's key and another's header token, a sign-in of its own, an AI key
-  // and the connected-apps account.
+  // Apps and keys: an MCP server's key and another's header token, a sign-in of its own and an AI key.
   for (const server of [
     { name: "dodo", command: "node", args: ["-e", "process.stdin.resume()"], env: { DODO_PAYMENTS_API_KEY: DODO_KEY } },
     { name: "docs", type: "http", url: "https://mcp.docs.example.test/mcp", headers: { Authorization: `Bearer ${DOCS_TOKEN}` } },
@@ -189,13 +184,12 @@ it("a move carries everything, apps and keys first, and its check finds every ro
   writeFileSync(desktopSignIns, JSON.stringify({ servers: { linear: { url: LINEAR_URL, state: "signed-in", clientId: "dusk-fixture-client", tokenAuth: "client_secret_post",
     tokenEndpoint, tokens: { access: ACCESS, refresh: REFRESH, expiresAt: Date.now() + 3_600_000 } } } }));
   expect((await local("PATCH", "/api/config", { openrouter: { key: OPENROUTER_KEY } })).status).toBe(200);
-  const gmail = broker.account(fx.desktopInstallation!.userId, "gmail");
 
   // The first pass: everything but the sign-in that refreshes itself, which stays here while this computer is home.
   const first = await fx.move();
   expect(first.result.failed).toEqual([]);
   expect(first.result.bots).toEqual(expect.arrayContaining(["Archie", "Ro", "Cleo", "Pip", "Ember"]));
-  expect(first.result.connections).toBeGreaterThanOrEqual(5);
+  expect(first.result.connections).toBeGreaterThanOrEqual(4);
   expect(fx.sessions.at(-1)).toEqual({ label: "Move to My Cloud", background: false });
   const linearThere = async () => (await onCloud("GET", "/api/mcp/servers")).body.servers.find((server: { name: string }) => server.name === "linear");
   expect((await linearThere()).auth).not.toBe("signed-in");
@@ -210,9 +204,6 @@ it("a move carries everything, apps and keys first, and its check finds every ro
   const kept = openMcpOAuthFile(desktopSignIns).servers.linear;
   expect(kept?.tokens?.refresh, "this computer let go of its refresh token").toBeUndefined();
   expect(kept?.lent, "and keeps the access token, lent by My Cloud").toBeDefined();
-  expect(broker.actingUser(broker.installationIds().find((id) => id !== fx.desktopInstallation!.id && broker.actingUser(id) === fx.desktopInstallation!.userId)!))
-    .toBe(fx.desktopInstallation!.userId);
-  expect((await onCloud("GET", "/api/connectors/connected")).body.services.gmail).toMatchObject({ connected: true, accounts: [expect.objectContaining({ id: gmail })] });
 
   const report = await fx.check();
   expect(everythingArrived(report)).toBe(true);

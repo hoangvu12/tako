@@ -279,10 +279,6 @@ and a turn outside a routine run are refused.
 pnpm exec vitest run server/routine-again.test.ts server/routines.test.ts -t "again"
 ```
 
-The `routine_done` usage signal counts each run once, when it finishes; a run
-that finished before the server started is not counted again when it is saved
-later (`server/routine-done-signal.test.ts`).
-
 ## Webhook signatures
 
 A webhook, a routine's own address included, can also require the sender's

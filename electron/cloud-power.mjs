@@ -31,8 +31,8 @@ export const providerPausePage = text => typeof text === "string" && PROVIDER_PA
 /** The edge's answer for a dusk cloud that was deleted: it never answers again. */
 export const goneAnswer = response => response?.status === 410 && readHeader(response.headers, CLOUD_POWER_HEADER) === "gone";
 
-/** `power()`: the Admin's last word (`{ state, since, sleeps }`) or null. `wanted()`: background work waits for My Cloud. */
-export function createCloudPowerGate({ power = () => null, wanted = () => true, now = Date.now, holdMs = ASLEEP_HOLD_MS, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+/** `power()`: the Admin's last word (`{ state, since, sleeps }`) or null. */
+export function createCloudPowerGate({ power = () => null, now = Date.now, holdMs = ASLEEP_HOLD_MS, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
   let held = null, timer = null, napping = new AbortController();
   const waiters = new Set();
   const release = () => {
@@ -56,8 +56,6 @@ export function createCloudPowerGate({ power = () => null, wanted = () => true, 
   return {
     asleep,
     changed,
-    /** Something waits for My Cloud to wake: the session is then read every 15 s. */
-    awaiting: () => asleep() && wanted(),
     /** Aborts when My Cloud falls asleep, for a call held open on it. */
     signal: () => napping.signal,
     /** My Cloud answered that it is going to sleep: held until the Admin reports a new power state (its `since`

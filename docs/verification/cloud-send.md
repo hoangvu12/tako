@@ -176,7 +176,7 @@ tests check:
 ## The offer: the first move waits for a yes
 
 ```sh
-node --test electron/cloud-move-offer.node-test.mjs electron/cloud-send.node-test.mjs electron/product-events.node-test.mjs
+node --test electron/cloud-move-offer.node-test.mjs electron/cloud-send.node-test.mjs
 pnpm exec vitest run src/components/CloudMoveOffer.dom.test.ts server/cloud-move-offer.e2e.test.ts
 node --experimental-strip-types scripts/verify-cloud-move.ts
 ```

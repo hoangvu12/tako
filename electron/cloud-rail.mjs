@@ -7,8 +7,7 @@
 // page anyone may have written, and would learn the names of the person's other places. A circle names a saved place by its id; main opens or removes only an id it listed itself, and
 // the Cloud it acts on is main's own word for that circle (`cloudId`, which the page never sees).
 import environments from "./environments.cjs";
-import { CHECKOUT_SOURCES } from "./cloud-account.mjs";
-import { cleanCloudListName, CLOUD_SWATCHES, cloudSetupProgress, cloudState, olderRelease, otherOwnClouds, ownCloud, signedInServers, stepProgress, swatchColor } from "./cloud-list.mjs";
+import { cloudSetupProgress, cloudState, olderRelease, otherOwnClouds, ownCloud, signedInServers, stepProgress, swatchColor } from "./cloud-list.mjs";
 import { machineSetup } from "./cloud-home.mjs";
 import { listedLook, placeLook, railPaint, SIGNED_IN } from "./place-look.mjs";
 import { withAccounts } from "./rail-accounts.mjs";
@@ -29,7 +28,7 @@ const machineProgress = machine => {
 
 /** One saved place as a circle: what it is, its colour (and who may change it from the rail) and how it is doing, from
  * the session's word for it. */
-function circle(entry, { activeId, mine, state, offers, cloudMoves }) {
+function circle(entry, { activeId, mine, state, offers }) {
   const connected = state?.status === "connected" ? state : null;
   const listed = connected?.clouds?.find(cloud => cloud.origin === entry.origin) ?? null;
   const kind = entry.origin === mine || entry.home || entry.cloud ? "cloud" : entry.team ? "team" : "server";
@@ -42,7 +41,7 @@ function circle(entry, { activeId, mine, state, offers, cloudMoves }) {
   return { id: entry.id, name: entry.name, color, kind, opens: true, ...(paint ? { paint } : {}), ...(entry.id === activeId ? { active: true } : {}),
     ...(progress !== null ? { progress } : {}), ...(problem ? { attention: true } : {}), ...(listed?.managed === false ? serverState(listed, connected?.latestVersion ?? null) : {}),
     ...(kind === "cloud" && cloudState(listed) === "ended" ? { ended: true } : {}), ...(listed?.removable && kind === "cloud" ? { removable: true, cloudId: listed.id } : {}), ...(kind === "server" ? { removable: true, forget: true } : {}),
-    ...(kind === "server" && offers(entry) ? { makeHome: true } : {}), ...(kind === "server" && cloudMoves(entry) ? { cloudMove: true } : {}) };
+    ...(kind === "server" && offers(entry) ? { makeHome: true } : {}) };
 }
 
 /** My Cloud's saved place that the verified session's list no longer has (its owner removed it from their list, or the Admin
@@ -59,12 +58,11 @@ const unlisted = (entry, { clouds, home, mine }) => Array.isArray(clouds) && (en
  * checkout or its setup), never an address. My Cloud's saved place leaves once the session's list doesn't have it (removed
  * from the list). Fewer than RAIL_MIN_PLACES places in all, This computer counted while it is one: no rail at all, the window
  * as it was, unless the person has a Cloud of their own: then its one circle is the rail, for the ＋ that buys another.
- * `offers(entry)`: a server connected by hand whose menu offers Make … my home (own-home-main.mjs). `cloudMoves(entry)`: a server
- * of the person's own whose menu offers moving it to dusk cloud (vps-cloud-move-main.mjs). `accounts`: the other accounts signed in on this
+ * `offers(entry)`: a server connected by hand whose menu offers Make … my home (own-home-main.mjs). `accounts`: the other accounts signed in on this
  * device, each with its places as they were kept: grouped by account after these (withAccounts).
- * @param {{ saved: { environments: any[], activeId: string }, home?: string | null, mine?: string | null, state?: any, offers?: (entry: any) => boolean, cloudMoves?: (entry: any) => boolean, accounts?: any[] }} input
+ * @param {{ saved: { environments: any[], activeId: string }, home?: string | null, mine?: string | null, state?: any, offers?: (entry: any) => boolean, accounts?: any[] }} input
  */
-export function railPlaces({ saved, home = null, mine = null, state = null, offers = () => false, cloudMoves = () => false, accounts = [] }) {
+export function railPlaces({ saved, home = null, mine = null, state = null, offers = () => false, accounts = [] }) {
   const connected = state?.status === "connected" ? state : null;
   const clouds = Array.isArray(connected?.clouds) ? connected.clouds : [];
   const order = entry => { const at = clouds.findIndex(cloud => cloud.origin === entry.origin); return at === -1 ? clouds.length : at; };
@@ -72,7 +70,7 @@ export function railPlaces({ saved, home = null, mine = null, state = null, offe
   const remote = saved.environments.filter(entry => entry.kind !== "local" && entry.origin && !(connected && unlisted(entry, { clouds: connected.clouds, home, mine })))
     .map((entry, index) => ({ entry, index }))
     .sort((a, b) => rank(a.entry) - rank(b.entry) || order(a.entry) - order(b.entry) || a.index - b.index)
-    .map(({ entry }) => circle(entry, { activeId: saved.activeId, mine, state: connected, offers, cloudMoves }));
+    .map(({ entry }) => circle(entry, { activeId: saved.activeId, mine, state: connected, offers }));
   const making = otherOwnClouds(clouds).filter(cloud => !cloud.origin && ["checkout", "setting_up"].includes(cloud.status))
     .map(cloud => ({ id: `${PENDING}${cloud.id}`, name: cloud.name, color: swatchColor(cloud.color), kind: "cloud", opens: true, progress: cloudSetupProgress(cloud) ?? 0,
       ...(cloud.status === "checkout" ? { waiting: true } : {}), cloudId: cloud.id }));
@@ -88,64 +86,21 @@ export function railPlaces({ saved, home = null, mine = null, state = null, offe
   return all.length < (clouds.some(ownCloud) ? 1 : RAIL_MIN_PLACES) ? [] : all;
 }
 
-/** What buying another Cloud looks like from a page: no account, address or checkout page, only what the sheet says. */
-export function addCloudView(state, offer) {
-  const connected = state?.status === "connected" ? state : null;
-  if (!connected) return { signedIn: false };
-  const clouds = Array.isArray(connected.clouds) ? connected.clouds : null;
-  const owned = clouds ? clouds.filter(ownCloud) : [];
-  const has = Boolean(connected.machine) || owned.length > 0;
-  const home = clouds?.find(cloud => cloud.primary) ?? null;
-  const adding = connected.adding ?? null, listed = adding ? clouds?.find(cloud => cloud.id === adding.cloudId) ?? null : null;
-  const status = !listed || listed.status === "checkout" ? "checkout" : ["ready", "offline"].includes(listed.status) && listed.origin ? "ready"
-    : listed.status === "setting_up" || listed.status === "ready" ? "setting_up" : "problem";
-  return {
-    signedIn: true, hasCloud: has, supported: Boolean(clouds),
-    canAdd: Boolean(clouds) && connected.addCloud?.canAdd !== false,
-    ...(connected.addCloud?.canAdd === false ? { blocked: connected.addCloud.blocked } : {}),
-    offer: offer ?? null, count: Math.max(owned.length, has ? 1 : 0),
-    ...(connected.organizations ? { organizations: { canAdd: connected.organizations.canAdd, count: connected.organizations.count, max: connected.organizations.max,
-      ...(connected.organizations.blocked ? { blocked: connected.organizations.blocked } : {}) } } : {}),
-    ...(home ? { home: { name: home.name, color: swatchColor(home.color) } } : {}),
-    ...(adding ? { adding: { name: adding.name, color: adding.color, tier: adding.tier, startedAt: adding.startedAt, status,
-      ...(listed && cloudSetupProgress(listed) !== null ? { progress: cloudSetupProgress(listed) } : {}), ...(adding.link ? { link: true } : {}), ...(adding.done ? { done: true } : {}) } } : {}),
-  };
-}
-
-/**
- * "“{name}” is ready", once per Cloud this app bought, unless its sheet shows it in the focused window; a click opens it.
- */
-export function createAddedCloudNotice({ Notification, focused, sheetOpen, open, shown = () => {} }) {
-  const announced = new Set();
-  return state => {
-    const adding = state?.status === "connected" ? state.adding : null;
-    const listed = adding && !adding.done ? state.clouds?.find(cloud => cloud.id === adding.cloudId) ?? null : null;
-    if (!listed || !["ready", "offline"].includes(listed.status) || !listed.origin || announced.has(adding.cloudId)) return false;
-    announced.add(adding.cloudId);
-    if ((focused() && sheetOpen()) || !Notification.isSupported()) return false;
-    const note = new Notification({ title: `“${listed.name}” is ready`, body: "Click to open it." });
-    note.on("click", () => open(adding.cloudId));
-    note.show();
-    shown();
-    return true;
-  };
-}
-
 const plain = value => (typeof value === "string" ? value : "");
 /** A circle as the rail's page sees it: never the Cloud's id or which account main switches to, which only main acts on. */
 const seen = ({ cloudId: _cloudId, account: _account, ...place }) => place;
-const CHOICES = Object.freeze(["cloud", "link", "address"]);
+const CHOICES = Object.freeze(["link", "address"]);
 
 /**
  * The rail's and ＋'s channels, each behind main's guard (`guard`: the window's page, or the rail's own). Only the rail's
- * page (`lists`) reads the list and opens a place; adding one and ＋'s buying sheet also run on a page `trusted` vouches
+ * page (`lists`) reads the list and opens a place; adding one also runs on a page `trusted` vouches
  * for (the rail's, or this computer's own). Any other page gets an empty list.
  * `places()` is railPlaces' list now; `open(id)` main's own switch; `add` the ＋ sheet's fixed actions; `account()` the
  * dusk cloud sign-in; `targets()` the pages told when something changed; `makeHome(id)` starts the move to a server
  * of the person's own (own-home-main.mjs `start`). `switchAccount(id)`: that account becomes the one in use (cloud-accounts.mjs).
  */
-export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, places, open, add, account, clipboard, openCloud, targets, makeHome = null, cloudMove = null, forget = null, switchAccount = null }) {
-  let sheetOpen = false, sent = "";
+export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, places, open, add, account, openCloud, targets, makeHome = null, forget = null, switchAccount = null }) {
+  let sent = "";
   const allowed = (channel, handler) => guard((event, ...args) => {
     if (!trusted(event)) throw new Error(`${channel} is only available in this app's window`);
     return handler(event, ...args);
@@ -155,12 +110,8 @@ export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, pla
     if (!lists(event)) throw new Error(`${channel} is only available in this app's window`);
     return handler(event, ...args);
   }));
-  const view = async () => addCloudView(account()?.state() ?? null, account() ? await account().offer().catch(() => null) : null);
-  // ＋'s choices: main's, and a new organization while this account runs a Team plan's organizations (unless the Admin has
-  // turned adding them off).
-  const choices = () => { const organizations = account()?.state().organizations; return { ...add.choices(), organization: Boolean(organizations) && organizations.blocked !== "off" }; };
-  ipcMain.handle("workspaces:places", guard((event) => (lists(event) ? { places: places().map(seen), add: choices() }
-    : { places: [], add: { cloud: false, link: false, address: false, organization: false } })));
+  ipcMain.handle("workspaces:places", guard((event) => (lists(event) ? { places: places().map(seen), add: add.choices() }
+    : { places: [], add: { link: false, address: false } })));
   // A Cloud the Admin is still making has no saved place: its own screen opens, by main's word for which Cloud it is.
   const opening = place => (place.id.startsWith(PENDING) ? openCloud(place.cloudId) : open(place.id));
   // A place of another account: that account becomes the one in use first, and nothing moves if it can't. By then the place is
@@ -200,12 +151,6 @@ export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, pla
     if (!place || !makeHome) throw new Error("That server can't be your bots' home now.");
     return makeHome(place.id);
   });
-  // Move to dusk cloud, from a server's menu: only a server main listed with it; main opens it and its move sheet.
-  listed("workspaces:cloud-move", (_event, id) => {
-    const place = places().find(entry => entry.id === plain(id) && entry.cloudMove);
-    if (!place || !cloudMove) throw new Error("That server can't move to dusk cloud from here.");
-    return cloudMove(place.id);
-  });
   // A link pasted on ＋'s sheet goes to main's own Connect dialog, which checks it and names its host before connecting.
   // This computer's own page adds too: its add-a-server sheet (the Server menu's Connect to a server…) has no rail to ask.
   handle("workspaces:add", (_event, choice, link) => {
@@ -213,50 +158,13 @@ export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, pla
     const pasted = choice === "link" ? plain(link).trim().slice(0, 4096) : "";
     return pasted ? add.run(choice, pasted) : add.run(choice);
   });
-  handle("cloud-add:state", () => view());
-  handle("cloud-add:start", async (_event, tier, name, color, source) => {
-    const client = account();
-    if (!client) throw new Error("Sign in to dusk cloud first.");
-    const plans = (await client.offer().catch(() => null))?.plans ?? [];
-    const cleanName = cleanCloudListName(plain(name)), swatch = CLOUD_SWATCHES.includes(color) ? color : null;
-    if (!plans.some(plan => plan.tier === plain(tier)) || !cleanName) throw new Error("Choose a plan and a name to continue.");
-    const result = await client.addCloud({ tier: plain(tier), interval: "month", name: cleanName, color: swatch, ...(CHECKOUT_SOURCES.includes(source) ? { source } : {}) });
-    return result.outcome === "blocked" ? { outcome: "blocked", blocked: result.blocked } : { outcome: result.outcome };
-  });
-  handle("cloud-add:organization", async (_event, name, color) => {
-    const client = account();
-    if (!client) throw new Error("Sign in to dusk cloud first.");
-    const cleanName = cleanCloudListName(plain(name)), swatch = CLOUD_SWATCHES.includes(color) ? color : null;
-    if (!cleanName) throw new Error("Give the organization a name to continue.");
-    const result = await client.addOrganization({ name: cleanName, color: swatch });
-    return result.outcome === "blocked" ? { outcome: "blocked", blocked: result.blocked } : { outcome: result.outcome };
-  });
-  handle("cloud-add:reopen", () => account()?.reopenAdd() ?? false);
-  handle("cloud-add:copy-link", () => {
-    const url = account()?.addLink() ?? null;
-    if (url) clipboard.writeText(url);
-    return Boolean(url);
-  });
-  handle("cloud-add:open", async () => {
-    const adding = account()?.state().adding;
-    if (!adding?.cloudId) throw new Error("There is no new Cloud to open.");
-    await openCloud(adding.cloudId);
-    account()?.addDone();
-  });
-  handle("cloud-add:interest", () => account()?.interest("another_cloud"));
-  handle("cloud-add:sheet", (event, on) => {
-    sheetOpen = on === true;
-    const page = event?.sender;
-    if (sheetOpen && typeof page?.once === "function") for (const done of ["did-navigate", "destroyed"]) page.once(done, () => { sheetOpen = false; });
-  });
   return {
     openPlace,
     removePlace,
-    sheetOpen: () => sheetOpen,
     /** The places or the sign-in changed: the rail's page and the window's page read them again (a signal only, never
      * the list). */
     changed() {
-      const key = JSON.stringify([places(), choices(), account()?.state().adding ?? null, account()?.state().addCloud ?? null]);
+      const key = JSON.stringify([places(), add.choices()]);
       if (key === sent) return;
       sent = key;
       for (const target of targets()) if (target && !target.isDestroyed()) target.send("workspaces:changed");

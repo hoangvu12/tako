@@ -8,7 +8,7 @@ export interface UsageReportInput {
   rows: ReadonlyArray<{ routineId: string; botId: string; name: string; week: UsagePeriod; month: UsagePeriod }>;
   /** The bots this turn may answer for, by id. */
   bots: ReadonlyMap<string, string>;
-  automations: ReadonlyArray<{ id: string; name: string; kind: "schedule" | "webhook" | "app_event"; everyMinutes?: number }>;
+  automations: ReadonlyArray<{ id: string; name: string; kind: "schedule" | "webhook"; everyMinutes?: number }>;
   /** A routine's address id to the routine it runs. */
   runsRoutine: ReadonlyMap<string, string>;
 }

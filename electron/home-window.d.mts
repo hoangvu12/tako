@@ -39,18 +39,11 @@ export interface HomeBridge {
   updating?: boolean;
   /** This computer's screen only, while My Cloud sleeps: the person typed, clicked or sent there (absent: an older app). */
   wake?(intent: "type" | "click" | "send", send?: HeldSend | null): Promise<HomeView>;
-  /** This computer's screen only: My Cloud's chats as last seen, or null. */
-  lastSeen?(): Promise<LastSeen | null>;
-  /** My Cloud's own page only: keeps its chats as last seen. */
-  saveLastSeen?(snapshot: LastSeen): Promise<boolean>;
   /** My Cloud's own page only: the message sent from the asleep screen, once. */
   takeHeld?(): Promise<HeldSend | null>;
 }
 
 export interface HeldSend { botId: string; threadId: string; text: string; sendId: string }
-export interface LastSeenMessage { id: string; role: "bot" | "user"; text: string; at: number }
-export interface LastSeenBot { id: string; threadId: string; name: string; color?: string; messages: LastSeenMessage[] }
-export interface LastSeen { bots: LastSeenBot[]; savedAt?: number }
 export declare function heldSend(input: unknown): HeldSend | null;
 
 export type Home = { kind: "computer" } | { kind: "cloud"; origin: string } | { kind: "signin"; other?: true };
@@ -125,8 +118,6 @@ export interface HomeWindow {
   renew(): Promise<void>;
   wake(intent: "type" | "click" | "send", send?: HeldSend | null): Promise<HomeView>;
   takeHeld(event: unknown): HeldSend | null;
-  lastSeen(): Promise<LastSeen | null>;
-  saveLastSeen(event: unknown, snapshot: unknown): Promise<boolean>;
   close(): void;
 }
 
@@ -162,8 +153,6 @@ export function createHomeWindow(deps: {
   timers?: Timers;
   hosts?(): { clearHostResolverCache(): Promise<void>; resolveHost(host: string, options?: { cacheUsage?: "allowed" | "staleAllowed" | "disallowed" }): Promise<{ endpoints: unknown[] }> } | null;
   readyStore?: { read(): unknown; write(value: unknown): void } | null;
-  /** My Cloud's chats as last seen (cloud-last-seen.mjs), for the asleep screen. */
-  lastSeen?: { read(origin: string): Promise<LastSeen | null>; write(origin: string, snapshot: unknown): Promise<boolean>; forget?(): Promise<void> } | null;
   log?(line: string): void;
 }): HomeWindow;
 

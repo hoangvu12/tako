@@ -1,20 +1,15 @@
-// Add a place, without leaving where the person is: dusk cloud (the buying sheet), or a server of their own, linked by one
+// Add a place, without leaving where the person is: a server of their own, linked by one
 // line (with the way it should be reached on the end) with its progress and anything it needs from the person shown live,
 // or a dusk bot already running somewhere, by its address and code.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Building2, ChevronRight, Loader2, UserRound } from "../icons";
+import { ChevronRight, Loader2 } from "../icons";
 import type { RailAddChoices } from "../../electron/cloud-rail.mjs";
-import { track } from "@/lib/analytics";
-import { sellsDuskCloud } from "@/lib/cloud-sales";
 import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { installChecklist, installPhase, pairingLink } from "@/lib/place-setup";
-import { usePlaces } from "@/lib/places";
 import { openExternalLink } from "@/lib/app-links";
 import { openAddVps, useVpsLink, vpsLinkAvailable, type VpsLinkAsk, type VpsLinkView } from "@/lib/vps-link";
-import { AddCloudFlow } from "./cloud-buy/AddCloudFlow";
-import { NewOrganization } from "./cloud-buy/NewOrganization";
 import { BackLink, Checklist, Heading, Tag } from "./cloud-buy/parts";
 import { Choice, RailSheet } from "./PlaceAddSheet";
 import { vpsProgress } from "./vps-link/progress";
@@ -47,63 +42,37 @@ export function wayLine(line: string, way: LineWay | undefined): string {
 }
 export const wayOf = (key: string): Way | undefined => WAYS.find((entry) => entry.key === key);
 
-export type PlaceSetupView = "choose" | "server" | "install" | "cloud" | "organization" | `way:${WayKey}`;
+export type PlaceSetupView = "choose" | "server" | "install" | `way:${WayKey}`;
 type View = PlaceSetupView;
 
 const ROW = "flex w-full min-w-0 items-center gap-3.5 rounded-[12px] bg-ink/[0.035] px-4 py-3 text-start transition-colors hover:bg-ink/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
-const QUIET = "-ms-1 inline-flex min-h-8 items-center gap-1.5 self-start rounded-full px-1 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
 const BODY = "flex flex-col gap-5 px-[30px] pb-[26px] pt-7";
 const INLINE = "flex flex-col gap-5";
-const depth = (view: View) => (view === "choose" ? 0 : view === "server" || view === "cloud" || view === "organization" ? 1 : 2);
+const depth = (view: View) => (view === "choose" ? 0 : view === "server" ? 1 : 2);
 
 /** The one sheet for adding a place, from the rail's ＋, the places hub, the switcher and Settings (it never reads the
- * app's store, so the window's own rail can draw it too). `choices`: main's offer for the rail (a new organization,
- * another account); `onBuy`: buying a first dusk cloud; `onServer`: the rail hands a server of one's own to the app
+ * app's store, so the window's own rail can draw it too). `choices`: main's offer for the rail;
+ * `onServer`: the rail hands a server of one's own to the app
  * window's sheet, which has the setup's whole flow; `connect`: a server of theirs signed in to their account but not
  * connected to this app yet; `start`: the screen it opens on. */
-export function PlaceSetup({ onClose, start, choices, onAccount, onBuy, onServer, connect }: {
-  onClose: () => void; start?: PlaceSetupView; choices?: RailAddChoices; onAccount?: () => void; onBuy?: () => void; onServer?: () => void; connect?: string;
+export function PlaceSetup({ onClose, start, choices, onServer, connect }: {
+  onClose: () => void; start?: PlaceSetupView; choices?: RailAddChoices; onServer?: () => void; connect?: string;
 }) {
-  const rail = usePlaces();
-  const canBuy = sellsDuskCloud() && (choices ? choices.cloud : Boolean(window.duskDesktop?.cloudAccount)) && window.duskDesktop?.remoteClient?.active !== true;
-  const organization = choices?.organization === true;
-  const account = choices?.account === true && Boolean(onAccount);
   const server = choices ? choices.link || choices.address === true : true;
-  const first = canBuy || organization || account || !server;
-  // a new organization as the only thing to add opens at once
-  const only = organization && !canBuy && !account && !server;
-  const [view, setViewNow] = useState<View>(start ?? (connect ? "way:address" : only ? "organization" : first ? "choose" : "server"));
-  const [wide, setWide] = useState(false);
+  const first = !server;
+  const [view, setViewNow] = useState<View>(start ?? (connect ? "way:address" : first ? "choose" : "server"));
   // which side the step came from, so it slides in from there
   const [from, setFrom] = useState<"next" | "back">("next");
   const setView = (next: View) => { setFrom(depth(next) < depth(view) ? "back" : "next"); setViewNow(next); };
-  const step = (kind: string) => { if (choices) track("rail_add", { step: kind }); };
-  const cloud = () => {
-    step("cloud");
-    // someone with a cloud already buys another one here; a first one is bought on this computer's own sheet
-    if (rail.places.some((place) => place.kind === "cloud")) { setView("cloud"); return; }
-    onClose();
-    onBuy?.();
-  };
-  const firstCloud = () => { onClose(); void window.duskDesktop?.workspaces?.add?.("cloud").catch(() => {}); };
   const back = (to: View) => () => setView(to);
   const fromServer = connect ? undefined : back("server");
-  return <RailSheet above wide={view === "cloud" && wide} focusKey={view} onClose={onClose}>
+  return <RailSheet above focusKey={view} onClose={onClose}>
     <div key={view} data-place-setup={view} data-from={from} className="place-step">
       {view === "choose" && <div className={BODY}>
         <Heading title={t("placeSetup.title")} />
         <div className="flex flex-col gap-3 sm:flex-row">
-          {canBuy && <Choice kind="cloud" art icon={<Icon name="cloud" size={24} className="text-ink-secondary" />} title={t("rail.buy")} sub={t("placeSetup.cloudSub")} tag={t("rail.recommended")} onClick={cloud} />}
-          {server && <Choice kind="server" art icon={<Icon name="server" size={24} className="text-ink-secondary" />} title={t("placeSetup.server")} sub={t("placeSetup.serverSub")} onClick={() => { step("server"); if (onServer) { onClose(); onServer(); } else setView("server"); }} />}
+          {server && <Choice kind="server" art icon={<Icon name="server" size={24} className="text-ink-secondary" />} title={t("placeSetup.server")} sub={t("placeSetup.serverSub")} onClick={() => { if (onServer) { onClose(); onServer(); } else setView("server"); }} />}
         </div>
-        {(organization || account) && <div className="-mt-1 flex flex-wrap gap-x-4">
-          {organization && <button type="button" data-place-add-choice="organization" className={QUIET} onClick={() => setView("organization")}>
-            <Building2 size={15} strokeWidth={1.5} aria-hidden="true" />{t("rail.org")}
-          </button>}
-          {account && <button type="button" data-place-add-choice="account" className={QUIET} onClick={() => onAccount!()}>
-            <UserRound size={15} strokeWidth={1.5} aria-hidden="true" />{t("accounts.add")}
-          </button>}
-        </div>}
       </div>}
       {view === "server" && <div className={BODY}>
         {first && <BackLink label={t("rail.back")} onClick={back("choose")} />}
@@ -112,8 +81,6 @@ export function PlaceSetup({ onClose, start, choices, onAccount, onBuy, onServer
       </div>}
       {view === "install" && <InstallSetup onBack={back("server")} onClose={onClose} />}
       {view.startsWith("way:") && <WaySetup way={wayOf(view.slice(4))!} title={connect ? t("rail.connectTitle", { name: connect }) : undefined} onBack={fromServer} onClose={onClose} />}
-      {view === "cloud" && <AddCloudFlow onClose={onClose} onFirstCloud={firstCloud} onWide={setWide} onBack={back("choose")} />}
-      {view === "organization" && <NewOrganization onClose={onClose} onBack={only ? null : back("choose")} />}
     </div>
   </RailSheet>;
 }
@@ -258,16 +225,6 @@ export function InstallSetup({ way, title: named, onBack, onClose }: { way?: Lin
   const steps3 = [t("placeSetup.steps.first"), t("placeSetup.steps.run"), t(way?.last ?? "placeSetup.steps.relay")];
   // in Settings the page's own title names the way, so only a change of state gets a heading
   const headed = Boolean(onBack) || stopped || phase === "done";
-
-  // not signed in to an account yet: the sign-in goes on in the browser, and the line appears here by itself after
-  if (shown.signIn) return <div className={onBack ? BODY : INLINE} data-install-phase="sign-in">
-    {onBack && <BackLink label={t("rail.back")} onClick={onBack} />}
-    <Heading title={t("continueBrowser.title")} sub={t("placeSetup.signInBrowser")} />
-    <div className="flex flex-wrap gap-2">
-      <button type="button" data-continue-open="" className="ui-button ui-button-primary" onClick={() => { void window.duskDesktop?.cloudAccount?.reopen().catch(() => {}); }}>{t("continueBrowser.open")}</button>
-      <button type="button" data-continue-cancel="" className="ui-button" onClick={() => { void window.duskDesktop?.cloudAccount?.cancel().catch(() => {}); void run(() => bridge.cancel()); onClose(); }}>{t("continueBrowser.cancel")}</button>
-    </div>
-  </div>;
 
   return <div className={onBack ? BODY : INLINE} data-install-phase={phase}>
     {onBack && <BackLink label={t("rail.back")} onClick={onBack} />}

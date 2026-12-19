@@ -5,7 +5,7 @@ import { AGENTS_MCP_ENV } from "./agents-mcp-env.ts";
 
 const conversation: AgentsConversation = {
   threadId: "thread", bot: { id: "bot" }, room: false, teamComputer: false,
-  host: { skillAuthoring: false, cloudHome: false, team: false, voiceNotes: false, x: false, research: false },
+  host: { skillAuthoring: false, voiceNotes: false, x: false, research: false },
 };
 
 function places(browser: boolean) {

@@ -6,7 +6,6 @@ import { readSavedStateOrEmpty, writeFileAtomic } from "../atomic.ts";
 import type { AutoChoice } from "../computers/auto-computer.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
-import type { AppTriggerManager } from "../app-triggers.ts";
 import type { RoutineManager } from "../routines.ts";
 import type { Store } from "../store.ts";
 import type { WebhookManager } from "../webhooks.ts";
@@ -20,7 +19,6 @@ export interface ReceiveDeps {
   store: Pick<Store, "ownBot" | "patchBot" | "deleteBot">;
   routines(): Pick<RoutineManager, "listRoutines" | "update"> | null;
   webhooks(): Pick<WebhookManager, "update"> | null;
-  appEvents(): Pick<AppTriggerManager, "update"> | null;
   sessions: SelfSessions;
   loopbackUrl: string;
   dataDir: string;
@@ -139,7 +137,6 @@ export function startReceiving(deps: ReceiveDeps): void {
     for (const key of deps.movedOut.get(bot)?.held ?? []) {
       const [kind, id] = key.split(":") as [string, string];
       if (kind === "webhook") deps.webhooks()?.update(id, { enabled: true });
-      else if (kind === "app-event") await deps.appEvents()?.update(id, { enabled: true });
     }
     const machineLeftBehind = computer?.computer === "local" || computer?.computer === "vm";
     deps.store.patchBot(bot, { movedTo: undefined, computer: machineLeftBehind ? undefined : computer?.computer, vpsAlias: computer?.vpsAlias });

@@ -228,7 +228,6 @@ export function routeOf(url, origin) {
  *   ownMove?(): { phase: string, name: string } | null,
  *   ownAway?(): boolean,
  *   log?(line: string): void,
- *   beforeOpen?(origin: string): Promise<unknown>,
  *   holdPaint?(load: () => Promise<unknown>): Promise<boolean>,
  * }} deps `ownMove()`: the move to a server of the person's own (own-home-main.mjs), whose freeze is never My Cloud's.
  * `ownAway()`: that move is done, so this computer's own view is the clean workspace.
@@ -246,12 +245,9 @@ export function createHomeWindow(deps) {
   const { journal, frozen, account, restored = async () => {}, window, ensureWindow, localOrigin, cookieFetch, power, go, showLocal, clean = null,
     remembered = () => null, remember = () => {}, left = () => {}, drop = (place) => { if (place.kind === "team") left(place.name); remember(null); },
     splash = () => null, lastInput = () => 0, publish = () => {}, rehomed = () => {}, versionEveryMs = VERSION_EVERY_MS, quietMs = QUIET_MS,
-    now = Date.now, timers = DEFAULT_TIMERS, hosts = () => null, readyStore = null, ownMove = () => null, ownAway = () => false, lastSeen = null, log = () => {},
+    now = Date.now, timers = DEFAULT_TIMERS, hosts = () => null, readyStore = null, ownMove = () => null, ownAway = () => false, log = () => {},
     /** where My Cloud opens (a path of its own, e.g. WELCOMED_ROUTE), or null for its home page */
     cloudRoute = null,
-    /** run once My Cloud's session is in the window's cookie and before the window moves there: its page then reads what
-     * this computer carried (cloud-welcome-carry.mjs) on its first load */
-    beforeOpen = async () => {},
     /** loads My Cloud from this computer's page with that page still on screen until My Cloud's has drawn
      * (paint-hold.mjs); false when it didn't draw in time */
     holdPaint = (load) => Promise.resolve(load()).then(() => true, () => true) } = deps;
@@ -610,11 +606,9 @@ export function createHomeWindow(deps) {
         }
       }
       // My Cloud signs in into the window's cookie first, so the window loads its page once, straight onto its own route
-      // (no sign-in page between), with what this computer carries already there
+      // (no sign-in page between)
       if (place.kind === "cloud") {
         if (grant && await redeem(origin, grant)) grant = null;
-        if (!wanted(token)) return;
-        if (!grant) await Promise.resolve(beforeOpen(origin)).catch(() => {});
         if (!wanted(token)) return;
       }
       // My Cloud opened before the move made it home is a saved server the window shows, as the Server menu opens one.
@@ -869,7 +863,6 @@ export function createHomeWindow(deps) {
       clearRetry(); clearRenewal();
       asked = null; naming = null; connecting = null; shown = null; opening = null; screen = null; status = null; wakeIntent = null; held = null; endWaking();
       away = away || (!keep && !shows(localOrigin()));
-      void lastSeen?.forget?.()?.catch?.(() => {});
     },
     /** A response the window got (Electron's webRequest): a 401 from the place's API means its session ended. */
     responded({ url, statusCode, webContentsId }) {
@@ -954,17 +947,6 @@ export function createHomeWindow(deps) {
       held = null;
       return message;
     },
-    /** My Cloud's chats as last seen, for the asleep screen; null without a snapshot (or for any other place). */
-    async lastSeen() {
-      const origin = cloudOrigin() ?? (asked ? readyCloudOrigin(state()) : null);
-      return origin && lastSeen ? await lastSeen.read(origin).catch(() => null) : null;
-    },
-    /** My Cloud's own page keeps its chats as last seen; any other page is refused. */
-    async saveLastSeen(event, snapshot) {
-      const origin = cloudOrigin() ?? readyCloudOrigin(state());
-      if (!origin || !lastSeen || !homePage(event) || otherPlace(shown) || originOf(event.senderFrame.url) !== origin) return false;
-      return lastSeen.write(origin, snapshot).catch(() => false);
-    },
     close() { opens++; clearRetry(); clearRenewal(); timers.clear(watcher); },
   };
 }
@@ -984,8 +966,6 @@ export function installHomeWindowIpc({ ipcMain, homeWindow, cloudPage }) {
   ipcMain.handle("home:sign-in", from("home:sign-in", (event) => screenPage(event) || cloudPage(event) === "cloud" || (homeWindow.homePage(event) && homeWindow.shown()?.kind === "own"), () => homeWindow.signIn()));
   ipcMain.handle("home:repair", from("home:repair", (event) => homeWindow.homePage(event), () => homeWindow.repair()));
   ipcMain.handle("home:wake", from("home:wake", screenPage, (intent, send) => homeWindow.wake(intent, send)));
-  ipcMain.handle("home:last-seen", from("home:last-seen", screenPage, () => homeWindow.lastSeen()));
-  ipcMain.handle("home:last-seen-save", (event, snapshot) => homeWindow.saveLastSeen(event, snapshot));
   ipcMain.handle("home:held", (event) => homeWindow.takeHeld(event));
   ipcMain.on("home:page", (event) => { try { event.returnValue = homeWindow.homePage(event); } catch { event.returnValue = false; } });
   ipcMain.on("home:updating", (event) => { try { event.returnValue = homeWindow.updating(event); } catch { event.returnValue = false; } });

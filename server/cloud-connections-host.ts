@@ -1,13 +1,10 @@
-// The one-time move of this computer's connections to the person's own Cloud, in one object: its routes
+// The one-time move of this computer's connections to a server of the person's own, in one object: its routes
 // (routes/cloud-connections.ts), the private port's answers to the desktop's main process (login-handoff.ts), and what
-// a bot on My Cloud is told about connections that need the person there (cloud-connections-prompt.ts).
+// a bot is told about connections that need the person (cloud-connections-prompt.ts).
 import { hostname } from "node:os";
-import { join } from "node:path";
 
 import { answerConnection, connectionFingerprints, launchersOnPath, listConnections, releaseConnection, signInDigest } from "./cloud-connections.ts";
 import { createConnectionPrompt } from "./cloud-connections-prompt.ts";
-import { createStayedNotices, type StayedNoticesDeps } from "./cloud-connections-stayed.ts";
-import { movedFrom } from "./cloud-send-arrived.ts";
 import * as composio from "./composio.ts";
 import { adoptOwnComposio, composioIdentity } from "./composio-share.ts";
 import type { AppConfig } from "./config.ts";
@@ -16,16 +13,13 @@ import type { ConnectionHandoffAnswer, ConnectionHandoffWhat } from "./login-han
 import type { McpOAuthManager } from "./mcp-oauth.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import { isRemoteMcpServer, parseStoredMcpServer, type McpRunsOn } from "./mcp-registry.ts";
-import { personalConnectionRefusal, type CloudTeam } from "./cloud-team.ts";
 import { createCloudConnectionRoutes } from "./routes/cloud-connections.ts";
 import { answerConnectorHandoff, type ConnectorSync } from "./connector-sync.ts";
 import { answerSettingsHandoff, type SettingsSync } from "./settings-sync.ts";
 import { answerVaultHandoff, vaultFingerprints, type VaultSources } from "./vault-move.ts";
 
 export interface CloudConnectionsHostDeps {
-  /** This server is the person's Cloud home, reached at this public origin. */
-  cloudHome: { publicOrigin: string; team?: CloudTeam | null } | null;
-  /** A server of one person's own takes that person's connections as a Cloud home does. */
+  /** A server of one person's own takes that person's connections. */
   ownHome?(auth: RequestAuth): boolean;
   config(): AppConfig;
   /** This server's own environment id: the computer a server that needs it is marked as running on. */
@@ -33,12 +27,8 @@ export interface CloudConnectionsHostDeps {
   mcpOAuth: Pick<McpOAuthManager, "authState" | "signInRecord" | "adopt" | "forget" | "keepAsLent">;
   /** The engines (instance ids) ready to run here now. */
   engines(): Promise<string[]>;
-  /** This server's data folder, where a Cloud home keeps the computer its bots moved from. */
-  dataDir?: string;
   /** The person's mailboxes: what a move carries, and what takes them on the Cloud they move to. */
   email?: { accounts(): readonly EmailAccount[]; adopt(accounts: unknown[]): { adopted: number; kept: number } };
-  /** How the person hears what stayed on their computer; a Cloud home only. */
-  stayedNotices?: Pick<StayedNoticesDeps, "bots" | "say" | "notify" | "language">;
   /** Connector sync, once it is made: what the desktop asks for it over the private port. */
   connectorSync?(): ConnectorSync | null;
   /** Settings sync, once it is made: the person's settings, secrets with them, over the private port only. */
@@ -56,9 +46,7 @@ export function createCloudConnectionsHost(deps: CloudConnectionsHostDeps) {
   const composioConnected = async (slugs: string[]) =>
     Object.fromEntries(Object.entries(await composio.connectionStatus(deps.config(), slugs)).map(([slug, state]) => [slug, state.connected]));
   const programs = () => (commands ??= launchersOnPath());
-  const prompt = createConnectionPrompt({ mcpServers: () => deps.config().mcpServers, mcpAuth, programs,
-    composioConnected, movedFrom: () => (deps.dataDir ? movedFrom(deps.dataDir)?.computer ?? null : null) }, deps.cloudHome?.publicOrigin ?? null);
-  const stayed = deps.cloudHome && deps.dataDir && deps.stayedNotices ? createStayedNotices({ ...deps.stayedNotices, origin: deps.cloudHome.publicOrigin, file: join(deps.dataDir, "connectors-stayed-told.json"), servers: () => deps.config().mcpServers, programs, mailConnected: () => (deps.email?.accounts().length ?? 0) > 0 }) : null;
+  const prompt = createConnectionPrompt({ mcpServers: () => deps.config().mcpServers, mcpAuth, composioConnected });
   const connections = async () => {
     const cfg = deps.config();
     return listConnections({ config: cfg, mcpAuth, composio: await composioIdentity(cfg).catch(() => null), email: () => deps.email?.accounts() ?? [] });
@@ -71,9 +59,7 @@ export function createCloudConnectionsHost(deps: CloudConnectionsHostDeps) {
       return { ...connectionFingerprints(nonce, sources()), ...(vault ? vaultFingerprints(nonce, vault) : {}) };
     },
     routes: createCloudConnectionRoutes({
-      cloudHome: deps.cloudHome !== null,
       ...(deps.ownHome ? { ownHome: deps.ownHome } : {}),
-      ...(deps.cloudHome?.team ? { personalRefusal: (what: string) => personalConnectionRefusal(deps.cloudHome!.team!, what) } : {}),
       async list() {
         return { computer, connections: await connections(), engines: await deps.engines().catch((): string[] => []), commands: programs() };
       },
@@ -118,8 +104,5 @@ export function createCloudConnectionsHost(deps: CloudConnectionsHostDeps) {
     },
 
     prompt,
-    /** What stayed on the person's computer: said when the move ends, and in the first conversation with each bot. */
-    moved: (language?: string): void => stayed?.moved(language),
-    personTurn: (bot: Parameters<NonNullable<typeof stayed>["personTurn"]>[0], threadId: string): void => stayed?.personTurn(bot, threadId),
   };
 }

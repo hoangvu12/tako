@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { cloudAsleep, cloudPaused, onCloudPower } from "@/lib/cloud-power";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
 
-import { endCloudHowTo, openServerMenu, useWorkspacePlace } from "./DesktopWorkspaceSwitcher";
+import { openServerMenu, useWorkspacePlace } from "./DesktopWorkspaceSwitcher";
 import { Icon, type IconName } from "./Icon";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 import { RECONNECTING_AFTER_MS } from "./LiveConnectionStrip";
@@ -32,7 +32,7 @@ function markPlaceDotSeen(): void {
   try { localStorage.setItem(DOT_SEEN, "1"); } catch { /* storage off: seen for this page only */ }
 }
 
-export function usePlaceStatus(waking: boolean): PlaceStatus {
+export function usePlaceStatus(): PlaceStatus {
   const { state } = useStore();
   const [paused, setPaused] = useState(cloudPaused);
   const [late, setLate] = useState(false);
@@ -53,7 +53,6 @@ export function usePlaceStatus(waking: boolean): PlaceStatus {
   }, [down]);
   // only the owner's own pause reads as asleep; a sleep we chose to save cost reads live, and its wake is quiet
   if (paused) return "asleep";
-  if (waking) return "online";
   return !network || (down && late && !cloudAsleep()) ? "offline" : "online";
 }
 
@@ -65,17 +64,17 @@ export function switchPlaceCommand(): (() => void) | null {
 /** Security: on a page a server connected by hand may have written, the list of places is main's native menu and the page
  * learns only the place it is on (cloud-rail.mjs); only this app's own page draws the list itself (PlaceMenu). */
 export function SidebarPlaceButton() {
-  const { state, dispatch } = useStore();
+  const { state } = useStore();
   const cloudHome = state.config?.cloudHome === true;
-  const place = useWorkspacePlace({ cloudHome, howTo: state.cloudHowTo, onMenuClosed: () => endCloudHowTo(dispatch) });
-  const status = usePlaceStatus(place.waking !== "");
+  const place = useWorkspacePlace({ cloudHome });
+  const status = usePlaceStatus();
   const [seen, setSeen] = useState(placeDotSeen);
   if (!place.bridge) return null;
   const openMenu = () => { if (!seen) { markPlaceDotSeen(); setSeen(true); } place.openMenu(); };
   const dot = status !== "online" || !seen;
   const kind = placeKind(place.current, { cloudHome, team: Boolean(state.config?.team) });
   const name = place.current?.name ?? (cloudHome ? state.config?.team?.name || t("cloudSetup.myCloud") : t("rail.thisComputer"));
-  const said = `${name} · ${t(WORD[status])}${place.onLine ? ` · ${place.onLine}` : ""}`;
+  const said = `${name} · ${t(WORD[status])}`;
   const title = place.current?.origin ? `${said} · ${place.current.origin}` : said;
   const face = <>
     <Icon name={ICON[kind]} size={16} />
@@ -84,7 +83,7 @@ export function SidebarPlaceButton() {
   if (place.bridge.menuRows && place.bridge.menuPick) {
     return <div data-sidebar-place data-place-kind={kind} data-place-status={status} className="relative flex">
       <PlaceMenu rows={place.bridge.menuRows} pick={place.bridge.menuPick} label={t("sidebar.switchServer", { name: said })} title={title}
-        howTo={state.cloudHowTo} onOpen={() => { if (!seen) { markPlaceDotSeen(); setSeen(true); } }} onClosed={() => { if (state.cloudHowTo) endCloudHowTo(dispatch); }} face={face} />
+        onOpen={() => { if (!seen) { markPlaceDotSeen(); setSeen(true); } }} face={face} />
     </div>;
   }
   const button = <div data-sidebar-place className="relative flex">
@@ -131,23 +130,18 @@ export function placeMenuItems(rows: WorkspaceMenuRow[], pick: (id: string) => P
 
 /** The list of places as this app's own menu, in the look of the sidebar's other menus. Main serves the rows' words and
  * kinds and runs the row picked; a page that is not this app's own never gets `menuRows` and keeps the native menu. */
-function PlaceMenu({ rows, pick, label, title, howTo = false, onOpen, onClosed, face }: {
-  rows: (options?: { from?: "howto" }) => Promise<WorkspaceMenuRow[]>;
+function PlaceMenu({ rows, pick, label, title, onOpen, face }: {
+  rows: () => Promise<WorkspaceMenuRow[]>;
   pick: (id: string) => Promise<void>;
   label: string;
   title: string;
-  /** Show me how pointed at this button: the rows carry its source, and closing the menu ends the tip */
-  howTo?: boolean;
   onOpen: () => void;
-  onClosed: () => void;
   face: React.ReactNode;
 }) {
   const [served, setServed] = useState<WorkspaceMenuRow[]>([]);
-  const load = useCallback(() => { void rows(howTo ? { from: "howto" } : undefined).then(setServed).catch(() => {}); }, [rows, howTo]);
+  const load = useCallback(() => { void rows().then(setServed).catch(() => {}); }, [rows]);
   useEffect(load, [load]);
-  // the menu reports itself closed on mount too; only a close after an open ends the tip
-  const opened = useRef(false);
   return <SidebarPopoverMenu grok items={placeMenuItems(served, pick)} ariaLabel={label} triggerLabel={label} triggerTitle={title}
     triggerTour="server-switcher" triggerClassName={cn(SIMPLE_TOP_BUTTON, "relative")}
-    onOpenChange={(open) => { if (open) { opened.current = true; onOpen(); load(); } else if (opened.current) { opened.current = false; onClosed(); } }} renderTrigger={() => face} />;
+    onOpenChange={(open) => { if (open) { onOpen(); load(); } }} renderTrigger={() => face} />;
 }

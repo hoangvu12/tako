@@ -199,8 +199,7 @@ const movedResult = () => ({ moved: 0, memory: 0, files: { sent: 0, kept: 0 }, c
  *   team?: { bot: string, name: string, label: string },
  *   bot?: string,
  * }} deps `open({ move: true })`: the move's session, which counts as someone using My Cloud. `engineWaitMs`: how long a
- * move waits for My Cloud to run the engines whose keys it just took. `local(route, { method })`: a change on this
- * computer's server (an app event My Cloud now collects). `space`: My Cloud's plan disk and the Admin's grow. `team`: a
+ * move waits for My Cloud to run the engines whose keys it just took. `space`: My Cloud's plan disk and the Admin's grow. `team`: a
  * move of this one bot into a team (team-move.mjs): only the bot, its skills, files, chats and routines go, under the
  * name the team gave it; never apps, keys, logins, settings or its notes about the person. `local` is then the bot's
  * own Cloud, and `label` names the person beside a file or bot of the same name. `bot`: a move of this one bot to another
@@ -256,13 +255,7 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     if (!response.ok) return null;
     return new Uint8Array(await response.arrayBuffer());
   }
-  async function localSend(method, route) {
-    if (!LOCAL_ROUTE.test(route) || method !== "DELETE") throw new CloudSendError("invalid", "Unsupported local request.");
-    const response = await local(route, { method });
-    await response.body?.cancel();
-    return { ok: response.ok, status: response.status };
-  }
-  const kinds = createMoveKinds({ localJson, localBytes, localSend, entry, persist, refusal, space, scoped,
+  const kinds = createMoveKinds({ localJson, localBytes, entry, persist, refusal, space, scoped,
     progress: (value) => { progress = value; publish(); } });
 
   async function readCloud() {
@@ -373,8 +366,7 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
 
   /** Every item that waits, and then the chats, over one owner session, always signed out; what My Cloud holds after. A
    * move's apps and keys go first, so the bots that follow find their engines; then the skills only a move carries, the
-   * bots, their memory and files, the chats with each conversation's settings, and last the automations, switched off. An
-   * app event goes only in the final pass, when this computer lets go of it. */
+   * bots, their memory and files, the chats with each conversation's settings, and last the automations, switched off. */
   async function sendItems(origin, mine, result, { keys, force, job, withChats }) {
     const move = job.reason === "move";
     const summaryRoute = move ? scoped("/api/cloud-send?move=1") : "/api/cloud-send";
@@ -392,8 +384,7 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
       settleCreating(origin, theirs);
       const planned = plan(origin, mine, theirs, force, { everything: move });
       const wanted = keys ? new Set(keys) : null;
-      const rows = pendingRows(planned).filter((row) => !wanted || wanted.has(row.key) || (row.bot && wanted.has(itemKey.bot(row.bot))))
-        .filter((row) => row.kind !== "app-event" || job.final);
+      const rows = pendingRows(planned).filter((row) => !wanted || wanted.has(row.key) || (row.bot && wanted.has(itemKey.bot(row.bot))));
       const total = rows.length;
       progress = total ? { done: 0, total } : null;
       publish();

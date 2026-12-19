@@ -2,11 +2,10 @@ import { useEffect, useState } from "react";
 import type { CloudSwatch } from "../../electron/cloud-list.mjs";
 import type { RailPlace, RailState } from "../../electron/cloud-rail.mjs";
 import type { PlaceColorOutcome } from "../../electron/place-look.mjs";
-import type { CloudRemoveOutcome } from "../../electron/cloud-account.mjs";
-import { ipcErrorText } from "@/lib/cloud-send";
+import { ipcErrorText } from "@/lib/plain-error";
 import { t } from "@/lib/i18n";
 
-const NONE: RailState = { places: [], add: { cloud: false, link: false, address: false } };
+const NONE: RailState = { places: [], add: { link: false, address: false } };
 let current: RailState = NONE;
 let started = false;
 const listeners = new Set<(state: RailState) => void>();
@@ -59,7 +58,9 @@ export async function recolorPlace(id: string, swatch: CloudSwatch | null): Prom
 
 /** Remove from list, from a circle's menu once the person said yes: main takes that Cloud off their list on the Admin, and
  * the circle goes with main's next list. An older app (no such channel) answers `unsupported`. */
-export async function removePlace(id: string): Promise<CloudRemoveOutcome> {
+export type PlaceRemoveOutcome = "removed" | "refused" | "gone" | "unsupported" | "failed";
+
+export async function removePlace(id: string): Promise<PlaceRemoveOutcome> {
   const remove = bridge()?.remove;
   if (!remove) return "unsupported";
   const answer = await remove(id).catch(() => null);
@@ -79,19 +80,6 @@ export async function makeHome(id: string): Promise<true | string> {
     return true;
   } catch (cause) {
     return ipcErrorText(cause) ?? t("rail.makeHomeFailed");
-  }
-}
-
-/** Move to dusk cloud, from a server's menu: main opens that server with its move sheet. True once it did, else main's
- * own words for why not. */
-export async function cloudMove(id: string): Promise<true | string> {
-  const open = bridge()?.cloudMove;
-  if (!open) return t("rail.cloudMoveFailed");
-  try {
-    await open(id);
-    return true;
-  } catch (cause) {
-    return ipcErrorText(cause) ?? t("rail.cloudMoveFailed");
   }
 }
 

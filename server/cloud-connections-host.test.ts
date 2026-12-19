@@ -18,11 +18,11 @@ const temp = () => { const dir = mkdtempSync(join(tmpdir(), "dusk-connections-ho
 const LINEAR = "https://mcp.linear.app/sse";
 const signIn = (access: string, refresh: string): McpOAuthRecord => ({ url: LINEAR, state: "signed-in", clientId: "client", tokenEndpoint: "https://linear.app/token", tokens: { access, refresh, expiresAt: 10 } });
 
-function host(cloudHome: boolean) {
+function host(ownHome: boolean) {
   const dir = temp();
   const config = { mcpServers: { linear: { type: "http", url: LINEAR, headers: {}, enabled: true }, dodo: { command: "npx", args: ["dodo"], env: {}, enabled: true } } } as unknown as AppConfig;
   const mcpOAuth = new McpOAuthManager({ file: join(dir, "mcp-oauth.json") });
-  const connections = createCloudConnectionsHost({ cloudHome: cloudHome ? { publicOrigin: "https://dusk-u-1.fly.dev" } : null, config: () => config,
+  const connections = createCloudConnectionsHost({ ownHome: () => ownHome, config: () => config,
     environmentId: "env-desktop-1", mcpOAuth, engines: async () => ["claude", "openrouter"] });
   async function call(method: string, path: string, body?: unknown, type = "application/json") {
     let status = 0, answered: unknown = null;
@@ -44,7 +44,7 @@ describe("a move's routes and private port", () => {
     expect(listed.status).toBe(200);
     expect(listed.body).toMatchObject({ computer: { environmentId: "env-desktop-1", label: expect.any(String) }, engines: ["claude", "openrouter"], commands: expect.any(Array),
       connections: [{ id: "mcp:linear", kind: "mcp" }, { id: "mcp:dodo", kind: "mcp", launcher: "npx" }] });
-    // Only a Cloud home takes connections.
+    // Only a server of the person's own takes connections.
     expect((await call("PUT", "/api/cloud-connections/mcp/linear/sign-in", signIn("a", "r"))).status).toBe(404);
     expect((await call("GET", "/api/cloud-send")).out).toBe(PASS);
   });
@@ -84,11 +84,9 @@ describe("a move's routes and private port", () => {
     expect(mcpOAuth.signInRecord("linear", LINEAR)?.tokens?.refresh).toBeUndefined();
   });
 
-  it("tells a bot on My Cloud with the link, and one on the person's computer that it is signed out right now", async () => {
-    const desktop = host(false), cloud = host(true);
-    cloud.mcpOAuth.markNeedsSignIn("linear", LINEAR);
+  it("tells a bot that a server it uses is signed out right now", async () => {
+    const desktop = host(false);
     desktop.mcpOAuth.markNeedsSignIn("linear", LINEAR);
-    expect(await cloud.connections.prompt({ id: "kiwi" })).toContain("linear (sign in here: https://dusk-u-1.fly.dev/?connect=mcp%3Alinear)");
     expect(await desktop.connections.prompt({ id: "kiwi" })).toBe(" Signed out right now: the MCP server linear. When a task needs one, tell the person in one line to sign in to it in dusk bot's Apps; do not try its tools until then.");
   });
 });

@@ -32,7 +32,6 @@ window.duskDesktop = {
   remoteClient: { active: false },
   getCapabilities: async () => ({}),
   onCapabilitiesChanged: () => () => {},
-  cloudAccount: {},
   vpsLink: {
     state: async () => linkView,
     onChange: (listener: (next: VpsLinkView) => void) => { listener(linkView); return () => {}; },
