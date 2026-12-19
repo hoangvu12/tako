@@ -19,23 +19,23 @@ export function serverPageAction(url) {
 
 /** Why the background server isn't up, in the person's words. */
 export const SERVER_FAILURES = Object.freeze({
-  ports: "Other apps are using every port dusk bot can open on.",
+  ports: "Other apps are using every port Takodachi can open on.",
   timeout: "Its background server didn't answer within a minute.",
   stopped: "Its background server stopped while it was starting.",
-  crashed: "Its background server kept stopping, so dusk bot paused it.",
+  crashed: "Its background server kept stopping, so Takodachi paused it.",
 });
 
 /** The page the main window shows while the background server isn't up: why, Try again, and a way to report it. */
 export function buildErrorPage({ reason = "timeout", logDir, starting = false }) {
   if (starting) {
-    return dataUrl(handoffPage({ title: "dusk bot", mood: "go", content: `<h1 role="status">Starting dusk bot again…</h1><p>This takes a few seconds.</p>` }));
+    return dataUrl(handoffPage({ title: "Takodachi", mood: "go", content: `<h1 role="status">Starting Takodachi again…</h1><p>This takes a few seconds.</p>` }));
   }
   const serverLogPath = path.join(logDir, "server.log");
   const why = SERVER_FAILURES[reason] ?? SERVER_FAILURES.timeout;
   return dataUrl(handoffPage({
-    title: "dusk bot couldn't start",
+    title: "Takodachi couldn't start",
     mood: "oops",
-    content: `<h1>dusk bot couldn't start</h1><p>${escapeHtml(why)} Your bots and chats are safe.</p>`
+    content: `<h1>Takodachi couldn't start</h1><p>${escapeHtml(why)} Your bots and chats are safe.</p>`
       + `<p class="go"><a href="${SERVER_PAGE_ACTIONS.retry}">Try again</a></p>`
       + `<p class="hint">Still stuck? <a href="${SERVER_PAGE_ACTIONS.report}">Report the problem</a> and we'll look into it. The details are in <code>${escapeHtml(serverLogPath)}</code></p>`,
   }));
@@ -80,7 +80,7 @@ export const RENDERER_CRASHES = new Set(["crashed", "oom", "launch-failed", "int
 export function windowCrashedPage(reopenUrl) {
   const escape = (value) => String(value).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   return dataUrl(handoffPage({
-    title: "dusk bot",
+    title: "Takodachi",
     mood: "oops",
     content: `<h1>This window tripped</h1><p>The window stopped drawing, but your bots kept running. Reopen it to pick up right where you were.</p><p class="go"><a href="${escape(reopenUrl)}">Reopen window</a></p>`,
   }));

@@ -7,7 +7,7 @@ import { goneAnswer } from "./cloud-power.mjs";
 const originOf = (value) => { try { return new URL(String(value)).origin; } catch { return null; } };
 
 /** The edge's own answer, made here for an origin already known to be gone. */
-export const goneResponse = () => new Response("This dusk bot was deleted.", { status: 410, headers: { "content-type": "text/plain; charset=utf-8", "x-dusk-cloud-power": "gone" } });
+export const goneResponse = () => new Response("This Takodachi was deleted.", { status: 410, headers: { "content-type": "text/plain; charset=utf-8", "x-dusk-cloud-power": "gone" } });
 
 export function createCloudGone({ log = () => {} } = {}) {
   const gone = new Set();

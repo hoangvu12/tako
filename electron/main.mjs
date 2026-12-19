@@ -1188,7 +1188,7 @@ async function runCompanyBackup(kind, input, scheduled = null) {
     const status = await localBackupStatus(proc);
     if (status.pendingRestore) {
       publishCompanyBackupState({ busy: false, pendingRestore: true });
-      throw new Error("Restart dusk bot to finish the pending restore before starting another backup operation.");
+      throw new Error("Restart Takodachi to finish the pending restore before starting another backup operation.");
     }
     if (status.busy) throw companyBackupDeferred();
     const transfers = createCompanyBackups({
@@ -1372,7 +1372,7 @@ async function startServerPackaged() {
       stranded: (candidate) => strandedServerOn(candidate, { execPath: process.execPath }),
       log: slog,
     });
-    if (busy.length && !told) { told = true; startupScreen?.status("Another app is using dusk bot's port, so it's opening on a free one"); }
+    if (busy.length && !told) { told = true; startupScreen?.status("Another app is using Takodachi's port, so it's opening on a free one"); }
     for (const taken of busy) skipped.add(taken);
     const started = await startServerOn(port);
     if (started.proc) {
@@ -1462,7 +1462,7 @@ function notifyDesktopViewer(open) {
 }
 
 function openDesktopViewer(owner, rawUrl, rawTitle, contextId) {
-  if (!owner || owner.isDestroyed()) throw new Error("The dusk bot window is unavailable");
+  if (!owner || owner.isDestroyed()) throw new Error("The Takodachi window is unavailable");
   const url = desktopViewerUrl(rawUrl);
   const titleCandidate = Object.prototype.toString.call(rawTitle) === "[object String]" ? rawTitle.trim() : "";
   const title = titleCandidate ? titleCandidate.slice(0, 80) : "Live desktop";
@@ -1554,7 +1554,7 @@ function openDesktopViewer(owner, rawUrl, rawTitle, contextId) {
 }
 
 function ensureDesktopWorkspace(owner) {
-  if (!owner || owner.isDestroyed()) throw new Error("The dusk bot window is unavailable");
+  if (!owner || owner.isDestroyed()) throw new Error("The Takodachi window is unavailable");
   if (desktopWorkspaceManager) {
     if (desktopWorkspaceOwner !== owner) {
       throw new Error("The two-desktop view belongs to another app window");
@@ -1793,7 +1793,7 @@ async function switchLocalEnvironmentTo(targetDir, targetId, quiet = false, { st
   const failedSwitch = () => {
     if (!quiet) dialog.showErrorBox(
       "Could not switch environments",
-      "dusk bot could not switch to that environment. The app log has the details.",
+      "Takodachi could not switch to that environment. The app log has the details.",
     );
     return { ok: false, error: "switch-failed" };
   };
@@ -2038,7 +2038,7 @@ async function connectHostedWorkspace(input, name) {
     throw new Error("Enter an HTTPS server address or a full pairing link. Keep the pairing code after #, not in the URL query.");
   }
   if (isThisAppsServer(link.origin, SERVER_PORT)) {
-    throw new Error("That link is this computer's own dusk bot; on your computer run ssh -N -L 8790:127.0.0.1:8799 you@your-server, then paste http://127.0.0.1:8790 with the code.");
+    throw new Error("That link is this computer's own Takodachi; on your computer run ssh -N -L 8790:127.0.0.1:8799 you@your-server, then paste http://127.0.0.1:8790 with the code.");
   }
   const host = new URL(link.origin).host;
   const { response } = await dialog.showMessageBox({
@@ -3404,7 +3404,7 @@ app.whenReady().then(async () => {
       persistEnvironments({ ...environmentsState, activeId: LOCAL_ID }, "unusable");
       dialog.showErrorBox(
         "The environment's folder is missing",
-        `${boot.missingDir} is not there anymore, so dusk bot came up on this computer's default data folder instead. Restore or remount that folder, then choose the environment again from the Server menu.`,
+        `${boot.missingDir} is not there anymore, so Takodachi came up on this computer's default data folder instead. Restore or remount that folder, then choose the environment again from the Server menu.`,
       );
     }
     bootDataDir = boot.dataDir === desktopDataDir() ? startFolder() : boot.dataDir;
@@ -3418,8 +3418,8 @@ app.whenReady().then(async () => {
       runningDataDir = bootDataDir;
     } catch (error) {
       dialog.showErrorBox(
-        "dusk bot could not start safely",
-        error?.message ?? "Another process is using this dusk bot data folder.",
+        "Takodachi could not start safely",
+        error?.message ?? "Another process is using this Takodachi data folder.",
       );
       app.quit();
       return;
@@ -3587,8 +3587,8 @@ app.whenReady().then(async () => {
             runningDataDir = desktopDataDir();
           } catch (error) {
             dialog.showErrorBox(
-              "dusk bot could not start safely",
-              error?.message ?? "Another process is using this dusk bot data folder.",
+              "Takodachi could not start safely",
+              error?.message ?? "Another process is using this Takodachi data folder.",
             );
             app.quit();
             return;
@@ -3597,12 +3597,12 @@ app.whenReady().then(async () => {
           if (retried) {
             dialog.showErrorBox(
               "The environment was unhealthy",
-              `dusk bot could not start on ${bootDataDir} and came up on this computer's default data folder instead. Choose that environment again from the Server menu once it is available.`,
+              `Takodachi could not start on ${bootDataDir} and came up on this computer's default data folder instead. Choose that environment again from the Server menu once it is available.`,
             );
           } else {
             dialog.showErrorBox(
-              "dusk bot could not start",
-              `dusk bot could not start on ${bootDataDir} or on this computer's default data folder. Check that both folders are readable, then start the app again.`,
+              "Takodachi could not start",
+              `Takodachi could not start on ${bootDataDir} or on this computer's default data folder. Check that both folders are readable, then start the app again.`,
             );
             app.quit();
           }

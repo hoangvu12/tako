@@ -9,7 +9,7 @@ const html = (url) => decodeURIComponent(url.slice("data:text/html;charset=utf-8
 test("server fails: the page says so in plain words with Try again and a way to report it", () => {
   for (const reason of Object.keys(SERVER_FAILURES)) {
     const page = html(buildErrorPage({ reason, logDir: "/Users/me/Library/Logs/dusk bot" }));
-    assert.match(page, /<h1>dusk bot couldn't start<\/h1>/);
+    assert.match(page, /<h1>Takodachi couldn't start<\/h1>/);
     assert.ok(page.includes(SERVER_FAILURES[reason].replace(/'/g, "&#39;")), reason);
     assert.ok(page.includes(`<a href="${SERVER_PAGE_ACTIONS.retry}">Try again</a>`));
     assert.ok(page.includes(`<a href="${SERVER_PAGE_ACTIONS.report}">Report the problem</a>`));
@@ -21,7 +21,7 @@ test("server fails: the page says so in plain words with Try again and a way to 
 test("an unknown reason reads as the timeout, and Try again shows a starting page", () => {
   assert.ok(html(buildErrorPage({ reason: "nope", logDir: "/l" })).includes(SERVER_FAILURES.timeout.replace(/'/g, "&#39;")));
   const starting = html(buildErrorPage({ starting: true, logDir: "/l" }));
-  assert.match(starting, /Starting dusk bot again…/);
+  assert.match(starting, /Starting Takodachi again…/);
   assert.doesNotMatch(starting, /Try again/);
 });
 
