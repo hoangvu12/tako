@@ -179,7 +179,6 @@ test("Windows: settle adds the hidden entry and rewrites an old one that opened 
   assert.deepEqual(off.items.get("dusk bot at login"), { args: [], enabled: false });
 });
 
-/** Windows after an update renamed the exe: Run entries still name the old exe, and `launchItems` lists only this one's. */
 function renamedWindowsApp(exe, entries) {
   const items = new Map(entries.map(({ name, path: target, args = [] }) => [name, { path: target, args }]));
   return {

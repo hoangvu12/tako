@@ -140,11 +140,9 @@ export const zipIn = (sums, version, arch) => releaseAsset(sums, `${version}-${a
 /** the windows installer in a SHA256SUMS text: `{ name, sha256 }`, or null */
 export const setupIn = (sums, version) => releaseAsset(sums, `${version}-setup.exe`);
 
-const RELEASE_FILE_PREFIXES = ["Takodachi", "DuskBot"];
-/** a release file's names, newest naming first: `tail` is what follows the prefix, as `1.2.3-setup.exe` */
-export const releaseFileNames = (tail) => RELEASE_FILE_PREFIXES.map((prefix) => `${prefix}-${tail}`);
-/** the first of `tail`'s release file names in a SHA256SUMS text: `{ name, sha256 }`, or null */
-export const releaseAsset = (sums, tail) => releaseFileNames(tail).map((name) => assetIn(sums, name)).find(Boolean) ?? null;
+const RELEASE_FILE_PREFIXES_NEWEST_FIRST = ["Takodachi", "DuskBot"];
+export const releaseFileNames = (afterPrefix) => RELEASE_FILE_PREFIXES_NEWEST_FIRST.map((prefix) => `${prefix}-${afterPrefix}`);
+export const releaseAsset = (sums, afterPrefix) => releaseFileNames(afterPrefix).map((name) => assetIn(sums, name)).find(Boolean) ?? null;
 
 /** `name` in a SHA256SUMS text: `{ name, sha256 }`, or null */
 export function assetIn(sums, name) {

@@ -168,7 +168,6 @@ dmg:
       path: /Applications
 
 win:
-  # the portable zip needs its own name: Takodachi-<version>-x64.zip is the intel mac's updater zip on the same release
   artifactName: Takodachi-${version}-win-${arch}.${ext}
   target:
     - target: nsis

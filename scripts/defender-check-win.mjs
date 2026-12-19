@@ -6,8 +6,6 @@
 // then pressed through the app's DevTools port. report.md says what Defender found, whether cua-driver-background.exe
 // runs and whether Start screen control worked; the run fails when any of those went wrong. It changes Defender's
 // settings and installs the app, so it runs only on a GitHub Windows runner.
-//
-//   node scripts/defender-check-win.mjs --installer release/Takodachi-<version>-setup.exe --out <folder> [--wait 120]
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
