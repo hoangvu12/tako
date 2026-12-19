@@ -12,7 +12,7 @@ export interface ThreadModelContext extends DefaultSelectionContext {
 }
 
 function canRunOn(engine: ThreadEngine | undefined, selection: ModelSelection, context: ThreadModelContext): engine is ThreadEngine {
-  return Boolean(engine?.enabled) && engine!.snapshot.state === "available" && context.refusal?.(engine!) === undefined &&
+  return Boolean(engine?.enabled) && engine!.snapshot.state === "available" &&
     context.allows?.(selection) !== false;
 }
 

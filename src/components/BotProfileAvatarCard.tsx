@@ -15,7 +15,7 @@ import { takoLookId } from "../../shared/tako-looks";
 import { LookGrid } from "./LookGrid";
 import { BotAvatar, MausAvatar } from "./Avatar";
 import { AvatarImageGenerator } from "./AvatarImageGenerator";
-import { AvatarFraming, OrganizationAvatarIcons, RESET_MASCOT_PATCH, useAvatarImage, type AvatarPatch } from "./avatar-editing";
+import { AvatarFraming, RESET_MASCOT_PATCH, useAvatarImage, type AvatarPatch } from "./avatar-editing";
 import { t } from "@/lib/i18n";
 import { MascotFaceColorPicker } from "./MascotFaceColorPicker";
 import { rowButtonCls, smallButtonCls } from "./ui/GrokDialog";
@@ -51,7 +51,6 @@ export function BotProfileAvatarCard({
       </div>
 
       <div className="px-3.5 pb-3.5 pt-1">
-        <OrganizationAvatarIcons busy={busy} onUpload={(file) => void upload(file)} />
         {crop !== "mascot" && bot.avatarUrl ? (
           <AvatarFraming bot={bot} disabled={busy} onPatch={onPatch} />
         ) : (

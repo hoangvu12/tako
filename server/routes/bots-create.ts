@@ -2,23 +2,20 @@ import { accessFromVisibility } from "../../shared/bot-access.ts";
 import { BOT_SHARING_OFF_ERROR, widensAccess } from "../../shared/bot-sharing.ts";
 import type { WireBot } from "../../shared/wire.ts";
 import { botSharingOn } from "../bot-sharing.ts";
-import type { BotLimit } from "../host/starter-bot-limit.ts";
 import { freshLook } from "../bot-look.ts";
 import { takeImportName } from "../../shared/import-name.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
 import { parseVisibility } from "../bot-visibility.ts";
-import type { createCloudRoutineAuthors } from "../cloud-owner-turns.ts";
 import type { AppConfig } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
 import { botMcpListError } from "../claude-code-mcp.ts";
 import { resolveBotCreationDefaults } from "../new-bot-defaults.ts";
-import { PRESET_UNAVAILABLE_MESSAGE, applyPresetToBot, presetOffered, type OrgInstallStatus, type PresetStore } from "../presets.ts";
+import { PRESET_UNAVAILABLE_MESSAGE, applyPresetToBot, type PresetStore } from "../presets.ts";
 import { adminOnlyBotSetting, clientBotPatchViolation, type RequestAuth } from "../request-auth.ts";
 import type { RoutineManager } from "../routines.ts";
 import { installOrgSkill, installSkill, parseSkillMd, setSkillEnabled } from "../skills.ts";
 import type { BotRecord, Store } from "../store.ts";
-import type { TeamPeople } from "../team-people.ts";
 import { memoryDate } from "../workspace.ts";
 import { importMemoryText } from "../memory-library-import.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -29,20 +26,13 @@ export interface BotCreateRouteDeps {
   store: Store;
   cfg: AppConfig;
   presetStore: Pick<PresetStore, "resolve">;
-  orgInstallStatuses(): ReadonlyMap<string, OrgInstallStatus>;
   desktopManaged: boolean;
   maxWorkspaceBots: number;
-  botLimit: Pick<BotLimit, "refusal">;
-  cloudOwnerKey: string | null;
-  cloudRoutineAuthors: ReturnType<typeof createCloudRoutineAuthors> | null;
   routines(): RoutineManager | null;
   storedAvatarExists(avatarUrl: string): boolean;
   defaultSelection(): Promise<ModelSelection>;
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
-  cloudOwnerSession(auth: RequestAuth): boolean;
   wireBot(bot: BotRecord): WireBot;
-  /** A Team Cloud: a new bot records who created it, and may name who it reports to. */
-  team?: { name: string; people: Pick<TeamPeople, "has"> } | null;
   /** Starts writing personal answers for a new bot's setup card; never awaited. */
   personaliseSetupCard?(bot: BotRecord): void;
 }
@@ -72,10 +62,9 @@ function askedSettings(body: Record<string, unknown>): Record<string, unknown> {
 
 export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
   const {
-    store, cfg, presetStore, orgInstallStatuses,
-    maxWorkspaceBots: MAX_WORKSPACE_BOTS, cloudOwnerKey: CLOUD_OWNER_KEY,
-    cloudRoutineAuthors,
-    storedAvatarExists, defaultSelection, checkedModelSelection, cloudOwnerSession, wireBot,
+    store, cfg, presetStore,
+    maxWorkspaceBots: MAX_WORKSPACE_BOTS,
+    storedAvatarExists, defaultSelection, checkedModelSelection, wireBot,
   } = deps;
   return async ({ req, res, path, method, auth, json, readBody }) => {
     const routines = deps.routines();
@@ -105,8 +94,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       if (body.preset !== undefined && (typeof body.preset !== "string" || !/^[\w-]{1,64}$/.test(body.preset))) {
         return json(res, 400, { error: "preset must be a preset id from New bot" });
       }
-      const resolvedPreset = typeof body.preset === "string" ? presetStore.resolve(body.preset) : null;
-      const preset = resolvedPreset && presetOffered(resolvedPreset.row, orgInstallStatuses()) ? resolvedPreset : null;
+      const preset = typeof body.preset === "string" ? presetStore.resolve(body.preset) : null;
       if (body.preset !== undefined && !preset) return json(res, 404, { error: PRESET_UNAVAILABLE_MESSAGE });
       body = { ...body, ...settings, name: settings.name };
       // Custom comes only through the desktop's private channel.
@@ -148,15 +136,6 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
           return json(res, 400, { error: "section must be at most 60 characters" });
         }
       }
-      const creator = auth.kind === "session" && auth.session.membershipAuthority === "team" ? auth.session.email : undefined;
-      let reportsTo: string | undefined;
-      if (body.reportsTo !== undefined && body.reportsTo !== null) {
-        if (!deps.team) return json(res, 400, { error: "Only a team's bots report to someone." });
-        if (typeof body.reportsTo !== "string" || !body.reportsTo.trim()) return json(res, 400, { error: "reportsTo must be an email" });
-        const email = body.reportsTo.trim().toLowerCase();
-        if (email !== creator?.toLowerCase() && !deps.team.people.has(email)) return json(res, 400, { error: `Choose someone in ${deps.team.name}.` });
-        reportsTo = email;
-      }
       let selection: ModelSelection;
       if (body.modelSelection === undefined) {
         selection = await defaultSelection();
@@ -169,9 +148,6 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       if (store.bots.length >= MAX_WORKSPACE_BOTS) {
         return json(res, 409, { error: `this workspace is limited to ${MAX_WORKSPACE_BOTS} bots` });
       }
-      // A bot with its own id is arriving from the person's other computer: a move never loses a bot to a plan's limit.
-      const overPlan = kept.id ? null : deps.botLimit.refusal();
-      if (overPlan) return json(res, 409, overPlan);
       // Apply the audience before creation can announce the bot to members.
       const created = body.visibility === undefined ? null : parseVisibility(body.visibility);
       if (created && !created.ok) return json(res, 400, { error: created.error });
@@ -187,7 +163,6 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       const bot = store.createBot({ ...profile.patch, ...(name === undefined ? {} : { name }), soul: settings.soul, section, modelSelection: selection,
         toolScope: settings.toolScope ?? undefined, color: settings.color ?? fresh?.color, mascotBody: settings.mascotBody ?? fresh?.mascotBody,
         ...(fresh ? { look: fresh.look } : {}),
-        ...(deps.team && creator ? { createdBy: creator } : {}), ...(reportsTo ? { reportsTo } : {}),
         ...(created?.ok ? { visibility: created.visibility } : {}) },
         // `greeting: false`: the chat starts empty, as Grok Bot's new chat is; the app's Create New Bot asks for that.
         kept.id ? { ...kept, seedMessages: false } : body.greeting === false ? { seedMessages: false } : {});
@@ -229,12 +204,9 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
             if ("error" in enabled) throw Object.assign(new Error(enabled.error), { status: 422 });
           }
         }
-        // On a Cloud home only the owner's devices create bots: its routines are theirs.
-        const ownersRoutines = CLOUD_OWNER_KEY && auth.kind === "session" && cloudOwnerSession(auth) ? CLOUD_OWNER_KEY : null;
         for (const routine of template.routines) {
           const created = routines!.create({ ...routine, botId: bot.id, enabled: false });
           createdRoutines.push({ id: created.id, enabled: routine.enabled !== false });
-          if (ownersRoutines) cloudRoutineAuthors?.wrote(created.id, ownersRoutines);
         }
       } catch (error) {
         for (const routine of createdRoutines) routines!.remove(routine.id);

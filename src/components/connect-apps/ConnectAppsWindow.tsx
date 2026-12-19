@@ -12,8 +12,6 @@ import { listLogins } from "@/lib/logins";
 import { connectorStatusMemory, preloadConnectedApps } from "@/lib/connected-apps";
 import { useMcpServers } from "@/lib/mcp-servers";
 import { HOSTED_MCP_APPS, type HostedConnections, type HostedMcpAppId } from "@/lib/hosted-mcp-apps";
-import { managedConnectorUnavailableReason } from "../../../shared/connector-availability";
-import { hasActiveConnection } from "@/lib/connector-status";
 import { skillsLibraryEnabled } from "@/lib/feature-flags";
 import type { SkillsLibrarySkillWire } from "../../../shared/wire";
 import { Icon } from "../Icon";
@@ -186,16 +184,11 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     return () => previous?.focus();
   }, []);
 
-  const policy = state.config?.managedPolicy;
-  const blocked = useCallback((slug: string) => policy?.apps && !policy.apps.allowAll && !policy.apps.allowlist.includes(slug)
-    ? t("policy.managedBy", { organization: policy.organizationName }) : null, [policy]);
-
   const cards = useMemo(() => new Map((connectors.cards ?? []).map((card) => [card.slug, card])), [connectors.cards]);
   const ready = (connectors.ready && remote.settled && mcpServers !== null) || waited;
   const entries = useMemo<AppEntry[]>(() => {
     const own = nativeEntries();
     const catalog = (connectors.cards ?? [])
-      .filter((card) => !managedConnectorUnavailableReason(connectors.mode, card.slug) || hasActiveConnection(connectors.status[card.slug]))
       .map((card): AppEntry => ({
         id: card.slug, kind: "composio", label: card.label, description: connectorDescription(card), categories: grokCategories(card.categories),
         icon: cardIcon(card), website: card.domain ?? undefined, keywords: card.slug,
@@ -216,7 +209,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     const covered = new Set(first.filter((entry) => (entry.kind === "token" || entry.id === GMAIL) && (entry.composio !== undefined || entry.aliases?.length) && tokens.status?.native[entry.id] !== true).map((entry) => entry.id));
     const merged = [...(covered.size ? mergeEntries([...own.filter((entry) => !covered.has(entry.id)), ...catalog, ...vendors]) : first), ...custom];
     return ready ? stableOrder(merged) : merged;
-  }, [connectors.cards, connectors.mode, connectors.status, remote, mcpServers, ready, tokens.status]);
+  }, [connectors.cards, remote, mcpServers, ready, tokens.status]);
   const serverOn = useMemo(() => new Map((mcpServers ?? []).map((server) => [`mcp:${server.name}`, server.enabled])), [mcpServers]);
   const remoteApps = useMemo(() => new Map(remote.apps.map((app) => [app.id, app])), [remote.apps]);
   // a merged row answers to every id it folds in, its own winning
@@ -309,7 +302,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const composioSlug = (entry: AppEntry) => entry.kind === "composio" ? entry.id : entry.composio;
   const composioPhase = (slug: string | undefined): ConnectorPhase | null => {
     const card = slug ? cards.get(slug) : undefined;
-    return card ? connectors.phaseOf(card, blocked(card.slug)) : null;
+    return card ? connectors.phaseOf(card) : null;
   };
   const phaseOf = (entry: AppEntry): ConnectorPhase | null => entry.kind === "composio" ? composioPhase(entry.id) : null;
   // composio not set up: the vendor's own server signs in with one click, so it is the row's way in
@@ -377,7 +370,6 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
         : { ...connect, label: t("connectors.action.retry"), onClick: () => void connectors.connect(entry.id) };
       case "setup": return { ...connect, label: t("common.checkAgain"), onClick: () => void connectors.connect(entry.id) };
       case "reconnect": return { kind: "button", label: t("connectors.action.reconnect"), onClick: () => void connectors.connect(entry.id, phase.account.alias, phase.account) };
-      case "unavailable": return { ...connect, disabled: true, title: phase.reason };
       default: return connect;
     }
   };
@@ -522,7 +514,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const composioLeads = (entry: AppEntry): boolean => {
     if (!hasOwnCard(entry)) return false;
     const phase = composioPhase(composioSlug(entry));
-    if (!phase || phase.kind === "unavailable") return false;
+    if (!phase) return false;
     return !(entry.oneClick === true && (entry.kind !== "token" || tokens.status?.native[entry.id] !== false));
   };
   const detailComposioLeads = detailEntry ? composioLeads(detailEntry) : false;
@@ -585,8 +577,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
         ways.push({ key: "composio", label: t("connectApps.way.composio"), connected: composioConnected(detailEntry),
           action: phase?.kind === "connecting" ? { ...connect, busy: true, onCancel: () => connectors.cancel(slug) }
             : phase?.kind === "continue" ? { ...connect, label: t("connectApps.via.openAgain"), pending: true, title: t("connectors.finishSetup"), onClick: () => connectors.resume(slug), onCancel: () => connectors.cancel(slug) }
-              : phase?.kind === "unavailable" ? { ...connect, disabled: true, title: phase.reason }
-                : { ...connect, disabled: !composioReady && window.duskDesktop?.remoteClient?.active === true } });
+              : { ...connect, disabled: !composioReady && window.duskDesktop?.remoteClient?.active === true } });
       }
       const model: AppPageModel = {
         entry: detailEntry,

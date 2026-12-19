@@ -22,8 +22,6 @@ describe("the task-fidelity cases", () => {
 
   it("give each world only the tools it has connected", () => {
     const names = (id: string) => worldTools(byId(id).world).map((t) => t.name);
-    expect(names("slack-channel-explicit")).toContain("slack_post");
-    expect(names("slack-team-update-open")).not.toContain("slack_post");
     expect(names("slack-team-update-open")).toContain("COMPOSIO_MULTI_EXECUTE_TOOL");
     expect(names("web-lookup")).not.toContain("COMPOSIO_SEARCH_TOOLS");
     expect(worldPrompt(byId("team-update-full-access").world)).toContain("Just do it is on");
@@ -93,7 +91,6 @@ describe("the mocked world", () => {
     expect(familyOf({ name: "Bash", input: { command: "find ~ -name '*atlas*'" } })).toBe("files");
     expect(familyOf({ name: "Bash", input: { command: "curl -s https://example.com | head -c 300" } })).toBe("shell");
     expect(familyOf({ name: "WebFetch", input: { url: "https://example.com" } })).toBe("web");
-    expect(familyOf({ name: "slack_post", input: {} })).toBe("connector");
   });
 
   it("answers a page read for the page last opened", () => {

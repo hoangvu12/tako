@@ -19,8 +19,6 @@ export interface EmailServiceDeps {
   dataDir: string;
   /** A Cloud home: only public addresses, as a bot's own way out. */
   publicOnly: boolean;
-  /** Why mailboxes can't be connected here; none where they can. */
-  refusal?: string | null;
   /** Test seams. */
   discover?: DiscoverDeps;
   guard?: EmailGuard;
@@ -66,9 +64,7 @@ export function createEmailService(deps: EmailServiceDeps) {
   const discover = deps.discover ?? liveDiscoverDeps(allowed);
   const now = deps.now ?? Date.now;
 
-  const status = (): EmailStatus => (deps.refusal
-    ? { state: "unavailable", accounts: [], reason: deps.refusal }
-    : { state: store.list().length ? "connected" : "signed-out", accounts: store.list().map(view) });
+  const status = (): EmailStatus => ({ state: store.list().length ? "connected" : "signed-out", accounts: store.list().map(view) });
 
   /** Tries each place in turn. A server that refuses the password ends it there: the password goes to no other host. */
   async function signIn(address: string, password: string, username: string | undefined, found: MailCandidates, deadline: number) {
@@ -96,12 +92,11 @@ export function createEmailService(deps: EmailServiceDeps) {
     guard,
     status,
     scrub,
-    mounted: () => !deps.refusal && store.list().length > 0,
+    mounted: () => store.list().length > 0,
     slug: EMAIL_SLUG,
 
     /** Connects a mailbox, or says why not. Nothing is saved until a real header has been read back. */
     async connect(request: EmailConnectRequest): Promise<EmailConnectAnswer> {
-      if (deps.refusal) return { ok: false, error: deps.refusal };
       const address = request.address.trim();
       const password = request.password;
       if (!ADDRESS.test(address)) return { ok: false, error: "Enter your whole email address, like you@example.com." };

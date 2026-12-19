@@ -15,7 +15,7 @@ export interface AgentsConversation {
   /** The bot works on its team's cloud computer, so it has no computer of its own to pick. */
   teamComputer: boolean;
   /** `x`: a research credential is held (a treg key or a plan's); `research`: research works for it too. */
-  host: { skillAuthoring: boolean; cloudHome: boolean; team: boolean; voiceNotes: boolean; x: boolean; research: boolean; slack?: boolean; devices?: boolean; browser?: boolean };
+  host: { skillAuthoring: boolean; voiceNotes: boolean; x: boolean; research: boolean; devices?: boolean; browser?: boolean };
   /** The engine's driver kind: it decides whether the engine searches and reads the web on its own. */
   engine?: string;
   /** The bot works on this Mac and macOS has not let dusk bot control its screen: request_screen_access is mounted. */
@@ -50,10 +50,9 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
     DUSK_TURN_DEPTH: String(turn.depth),
     DUSK_SKILL_AUTHORING_ENABLED: flag(host.skillAuthoring),
     DUSK_MEMORY_ENABLED: flag(bot.memoryEnabled !== false),
-    DUSK_READS_OTHER_CHATS: flag(bot.readsOtherChats !== false && !host.team && !conversation.room),
-    DUSK_CLOUD_HOME: flag(host.cloudHome), DUSK_TEAM_PEOPLE: flag(host.team), DUSK_ROOM: flag(conversation.room), ...(conversation.opened ? { DUSK_OPENED_THREAD: "1" } : {}),
+    DUSK_READS_OTHER_CHATS: flag(bot.readsOtherChats !== false && !conversation.room),
+    DUSK_ROOM: flag(conversation.room), ...(conversation.opened ? { DUSK_OPENED_THREAD: "1" } : {}),
     DUSK_VOICE_NOTES: flag(host.voiceNotes),
-    DUSK_SLACK: flag(host.slack === true),
     ...(host.devices ? { DUSK_DEVICES: "1" } : {}), ...(host.browser ? { DUSK_BUILT_IN_BROWSER: "1" } : {}),
     DUSK_X_RESEARCH: flag(host.x && bot.xResearch !== false),
     DUSK_RESEARCH: flag(host.x && host.research && bot.xResearch !== false),

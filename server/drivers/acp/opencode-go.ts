@@ -5,7 +5,6 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve as resolvePath, sep } from "node:path";
 
 import { ATTACHMENTS_DIR } from "../../attachments.ts";
-import { cloudHomeConfigured } from "../../cloud-home.ts";
 import { DATA_DIR, OPENCODE_PROVIDER_ENV } from "../../config.ts";
 import { decodeInjectId, hostApiKey, localHost, mergeLocalInject } from "../local-inject.ts";
 import { applyStandaloneSpawnEnv } from "../../engine-install.ts";
@@ -483,38 +482,6 @@ export function resetOpenCodeModelCache() {
   paidModels.clear();
 }
 
-/** Provider keys come from the server's env only when it is the person's own shell: never on a Cloud
- * home, managed desktop or open sign-in list, where every bot would bill the operator's key. */
-export function openCodeProviderKeysAllowed(state: {
-  cloudHome: boolean;
-  organisationManaged: boolean;
-  sharedSignIn: boolean;
-}): boolean {
-  return !state.cloudHome && !state.organisationManaged && !state.sharedSignIn;
-}
-
-let providerKeysAllowed = (): boolean => openCodeProviderKeysAllowed({
-  cloudHome: cloudHomeConfigured(),
-  organisationManaged: false,
-  sharedSignIn: false,
-});
-
-export function setOpenCodeProviderKeyPolicy(allowed: () => boolean): void {
-  providerKeysAllowed = allowed;
-}
-
-function withholdProviderKeysWhenManaged(
-  env: Record<string, string | undefined>,
-  _config: unknown,
-  _instanceId: string,
-  instanceEnvironment: Readonly<Record<string, string>>,
-): void {
-  if (providerKeysAllowed()) return;
-  for (const key of OPENCODE_PROVIDER_ENV) {
-    if (!Object.hasOwn(instanceEnvironment, key)) delete env[key];
-  }
-}
-
 function opencodeConfigDir(env: Record<string, string | undefined>): string {
   const home = env.HOME || env.USERPROFILE || homedir();
   return join(env.XDG_CONFIG_HOME || join(home, ".config"), "opencode");
@@ -800,7 +767,6 @@ function allowOwnedDirectories(env: Record<string, string | undefined>, botId: s
 export function describeOpenCodeAccountError(
   code: AccountErrorCode,
   model?: string,
-  where: { cloudHome: boolean } = { cloudHome: cloudHomeConfigured() },
 ): string {
   const provider = model && model.includes("/") ? model.slice(0, model.indexOf("/")) : "";
   const zen = provider === "opencode";
@@ -811,9 +777,7 @@ export function describeOpenCodeAccountError(
     case "invalid_credentials":
       return zen || go || !provider
         ? "OpenCode rejected its key, or has none for this model. Add or replace the OpenCode key in Settings → Models → API keys."
-        : where.cloudHome
-          ? `OpenCode's ${name} key is missing or was rejected. Save it under Keys for other OpenCode providers in Settings → Models → API keys.`
-          : `OpenCode's ${name} key for this model is missing or was rejected. Fix it with \`opencode auth login\`, or choose another model.`;
+        : `OpenCode's ${name} key for this model is missing or was rejected. Fix it with \`opencode auth login\`, or choose another model.`;
     case "insufficient_funds":
       return zen || !provider
         ? "Your OpenCode Zen balance has run out. Add credit at opencode.ai, or choose one of Zen's free models for this bot."
@@ -880,8 +844,7 @@ const support = (loadCatalog: OpenCodeCatalogLoader, ownAccess = new Map<string,
   // OpenCode 1.18.27's build agent lists 13 tools of its own (bash, read, edit, task, skill…); room for a newer CLI's.
   engineTools: 24,
   resolveTurnModel: (model, env) => model ? declareTypedOpenCodeModel(env, model) ?? ensureOpenCodeInjectModel(model, env) : model,
-  transformEnv: (env, config, instanceId, instanceEnvironment) => {
-    withholdProviderKeysWhenManaged(env, config, instanceId, instanceEnvironment);
+  transformEnv: (env, config) => {
     applyStandaloneSpawnEnv(OPENCODE_STANDALONE, env, config.cli);
   },
   spawnFingerprint: (env, config) => openCodeSpawnFingerprint(env, config.cli),

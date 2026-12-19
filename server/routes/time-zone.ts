@@ -5,11 +5,10 @@
 import { adoptSavedTimeZone, currentTimeZone, knownTimeZone, useTimeZone } from "../time-zone.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
-/** Whether this server takes its owner's zone from their app. A Cloud home always does. A self-hosted server does when
+/** Whether this server takes its owner's zone from their app. A self-hosted server does when
  * DUSK_ADOPT_TIME_ZONE=1 and TZ is unset, so a TZ the host sets wins. A desktop never does. Read it before
  * adoptSavedTimeZone, which writes TZ. */
-export function adoptsOwnerTimeZone({ cloudHome, desktop, env }: { cloudHome: boolean; desktop: boolean; env: NodeJS.ProcessEnv }): boolean {
-  if (cloudHome) return true;
+export function adoptsOwnerTimeZone({ desktop, env }: { desktop: boolean; env: NodeJS.ProcessEnv }): boolean {
   return !desktop && env.DUSK_ADOPT_TIME_ZONE === "1" && !env.TZ;
 }
 

@@ -99,7 +99,6 @@ async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>>
     store,
     routines: () => null,
     desktopManaged,
-    cloudHome: false,
     DirectSendRefused,
     acceptDirectSend: accept,
     directSendRefusal: (botId: string, thread: string) => (store.taskByThread(botId, thread) ? null : { status: 409, body: { error: "the bot switched tasks before it could receive the message" } }),
@@ -117,7 +116,6 @@ async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>>
     phoneSecretSubmissions: { hasThread: () => false },
     turnSelection: () => undefined,
     registry: { get: () => ({ instanceId: "claude", driverKind: "claudeAgent" }) },
-    policyModelRefusal: () => undefined,
     relayedReaction: (...args: Parameters<BotMessageRouteDeps["relayedReaction"]>) => { state.relayed.push(args); },
     fromPhone: () => state.fromPhone,
     notePhoneSend: (sendId: string) => { state.phoneSends.push(sendId); },
@@ -193,23 +191,14 @@ describe("truncating from a message", () => {
     expect(await truncateAt(bot.id, "missing", { threadId }, port)).toMatchObject({ status: 404 });
   });
 
-  it("keeps the first message, and on a team keeps lines someone else wrote after the cut", async () => {
+  it("keeps the first message", async () => {
     const { store, bot, threadId } = await fixture();
     store.replaceTranscript(threadId, [], null);
     const greeting = store.appendMessage(threadId, { role: "bot", kind: "text", text: "hi" });
     const mine = store.appendMessage(threadId, { role: "user", kind: "text", text: "mine" });
-    let port = (servers.at(-1)!.address() as AddressInfo).port;
+    const port = (servers.at(-1)!.address() as AddressInfo).port;
     expect(await truncateAt(bot.id, greeting.id, { threadId }, port)).toMatchObject({ status: 409 });
     expect(store.activePath(threadId)).toHaveLength(2);
-
-    const team = await fixture({ cloudHome: true, messageSender: () => ({ name: "Cara", id: "cara", member: true }) });
-    team.store.replaceTranscript(team.threadId, [], null);
-    team.store.appendMessage(team.threadId, { role: "bot", kind: "text", text: "hi" });
-    const caras = team.store.appendMessage(team.threadId, { role: "user", kind: "text", text: "cara's", sender: { name: "Cara", id: "cara" } });
-    team.store.appendMessage(team.threadId, { role: "user", kind: "text", text: "dan's", sender: { name: "Dan", id: "dan" } });
-    port = (servers.at(-1)!.address() as AddressInfo).port;
-    expect(await truncateAt(team.bot.id, caras.id, { threadId: team.threadId }, port)).toMatchObject({ status: 403 });
-    expect(team.store.activePath(team.threadId)).toHaveLength(3);
     expect(mine.parentId).toBe(greeting.id);
   });
 
@@ -225,18 +214,11 @@ describe("truncating from a message", () => {
 });
 
 describe("editing a message with no AI", () => {
-  it("says what a Send says on a team, and starts no turn", async () => {
-    const line = "Olive needs to connect an AI before bots can answer. I've told them.";
-    const { store, threadId, state, edit } = await fixture({ registry: { get: () => undefined }, noAiRefusal: () => Object.assign(new Error(line), { status: 409, code: "no_ai" }) });
-    const sent = store.appendMessage(threadId, { role: "user", kind: "text", text: "Hello" });
-    expect(await edit(sent.id, { threadId, text: "Hello again" })).toMatchObject({ status: 409, body: { error: line } });
-    expect(state.started).toEqual([]);
-  });
-
-  it("keeps its own words off a team", async () => {
-    const { store, threadId, edit } = await fixture({ registry: { get: () => undefined }, noAiRefusal: () => null });
+  it("says the model is unavailable, and starts no turn", async () => {
+    const { store, threadId, state, edit } = await fixture({ registry: { get: () => undefined } });
     const sent = store.appendMessage(threadId, { role: "user", kind: "text", text: "Hello" });
     expect((await edit(sent.id, { threadId, text: "Hello again" })).body.error).toContain("is unavailable");
+    expect(state.started).toEqual([]);
   });
 });
 

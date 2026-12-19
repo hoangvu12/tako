@@ -30,9 +30,9 @@ function startupFixture(overrides = {}) {
     app: { isPackaged: true, quit: () => events.push("quit") },
     cleanWorkspace: { marker: () => ({ frozen: false }) },
     hiddenStart: false, desktopRemoteAccess: null, desktopShutdownStarted: false,
-    pendingOrganizationEntry: false, pendingPackageInstallUrl: null, pendingChatLink: null,
-    cloudEntry: { pending: () => false }, secureCredentialState: { read: () => ({}) }, secureCredentials: {},
-    organizationRestartIntent: () => false, ownHome: { underWay: () => null }, oneHome: { away: () => false },
+    pendingPackageInstallUrl: null, pendingChatLink: null,
+    cloudEntry: { pending: () => false },
+    ownHome: { underWay: () => null }, oneHome: { away: () => false },
     homePlaces: { remembered: () => null }, environmentsState: {}, activeRemote: () => active,
     vpsLink: { view: () => link, readyServer: id => { events.push(`proxy:${id}`); return ready.promise; } },
     savedVpsStartupTarget, startPackagedAlongsideVps,
@@ -92,8 +92,8 @@ test("local boot failure leaves an opened saved VPS usable and records the failu
   assert.ok(!fixture.events.includes("quit"));
 });
 
-test("a queued organization action takes precedence over saved VPS startup", async () => {
-  const fixture = startupFixture({ pendingOrganizationEntry: true });
+test("a queued package install takes precedence over saved VPS startup", async () => {
+  const fixture = startupFixture({ pendingPackageInstallUrl: "duskbot://install?fixture" });
   await tick();
   assert.deepEqual(fixture.events, ["local-start"]);
   fixture.local.resolve(true);

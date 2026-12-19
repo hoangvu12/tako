@@ -1,4 +1,3 @@
-import { feature } from "./product-analytics";
 import { aiSendAllowed } from "./ai-consent-gate";
 // Its data channel may only send session.close; everything else about the call runs on the harness.
 import { useSyncExternalStore } from "react";
@@ -372,7 +371,6 @@ function applyServerCall(call: LiveCallState | null) {
 function goLiveWhenReady() {
   if (state.phase !== "starting" || !serverAttached || channel?.readyState !== "open") return;
   set({ phase: "live", startedAt: Date.now() });
-  feature("voice_used");
 }
 
 function endQuietly() {

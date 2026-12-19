@@ -18,7 +18,6 @@ import {
   MOBILE_PLATFORMS,
   NOT_PAIRED,
   PUSH_SERVICES,
-  cleanPairSignIn,
   mobileLinkUrl,
   mobileTransports,
   type MobileDevice,
@@ -33,7 +32,6 @@ import type { CompanionEndpoint } from "../../shared/pairing-link.ts";
 import { DESKTOP_PRESENCE_LEASE_MS, NOTIFY_GRACE_MS, type NotificationLogEntry, type NotifyPhoneState } from "../../shared/notification.ts";
 import { personKey } from "../person-key.ts";
 import { labelFromUserAgent, ownerOrAdmin, requestSource, type RequestAuth } from "../request-auth.ts";
-import { cloudPowerNow } from "../cloud-power.ts";
 import { formatPairingCode, type Scope, type SessionRegistry } from "../sessions.ts";
 import { postLookup } from "./lookup.ts";
 import { createDesktopHolds, type HeldPush } from "./desktop-holds.ts";
@@ -538,7 +536,6 @@ export function createMobileLink(deps: MobileLinkDeps) {
     if (!scopes.includes("client")) scopes.push("client");
     const label = typeof body.label === "string" && body.label.trim() ? body.label.trim().slice(0, 60) : "Phone";
     const companion = Array.isArray(body.companion) ? body.companion.slice(0, 16).map((one) => ({ ...(one as object), kind: "companion", net: (one as { kind?: unknown })?.kind })) : [];
-    const signIn = cleanPairSignIn(body.signIn);
     const named = body.origin === undefined ? null : await servesThisWorkspace(body.origin);
     if (body.origin !== undefined && !named) return { status: 409, body: { error: "That address does not answer as this workspace over HTTPS, so a phone could not use it.", code: "origin_unverified" } };
 
@@ -562,9 +559,8 @@ export function createMobileLink(deps: MobileLinkDeps) {
       return { status: 409, body: { error: "A phone cannot reach this workspace yet: turn on phone access or give it a public address first.", code: "unreachable" } };
     }
     const payload: MobileLinkPayload = { v: MOBILE_LINK_VERSION, workspace: workspace(), grant: { id: opened.id, secret: opened.credential, expiresAt: opened.expiresAt, issuedAt: now() }, via };
-    const lookupPayload: MobileLinkPayload = signIn ? { ...payload, signIn } : payload;
     const lookupBase = relay ? typedCodeRelay(relay.base) : deps.lookupRelay;
-    const typed = lookupBase && await postLookup(lookupBase, opened.code, lookupPayload, opened.expiresAt - now(), deps.fetch) ? formatPairingCode(opened.code) : null;
+    const typed = lookupBase && await postLookup(lookupBase, opened.code, payload, opened.expiresAt - now(), deps.fetch) ? formatPairingCode(opened.code) : null;
     const answer: MobilePairingResponse = { payload, link: mobileLinkUrl(payload), code: typed, expiresAt: opened.expiresAt };
     return { status: 200, body: answer };
   }
@@ -935,8 +931,6 @@ export function createMobileLink(deps: MobileLinkDeps) {
         const viewing = value.threadId ?? null;
         if (viewing !== null && (typeof viewing !== "string" || !/^[\w:.-]{1,128}$/.test(viewing))) { json(res, 400, { error: "threadId must be a conversation id or null" }); return true; }
         presence.report(device.id, value.away, viewing);
-        // the app open in the foreground on a Cloud home: the same hint as the desktop's focus, never someone using it
-        if (!value.away) cloudPowerNow()?.noteFocus?.();
         json(res, 200, { ok: true });
         return true;
       }

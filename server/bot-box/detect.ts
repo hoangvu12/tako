@@ -24,9 +24,9 @@ export interface DetectInput {
   which?: (name: string) => string | null;
 }
 
-/** A Cloud home (`home`, or the Team Cloud role `team`) boxes turns unless told not to. */
+/** A Team Cloud (`team`) boxes turns unless told not to. */
 export function cloudRole(env: Record<string, string | undefined>): boolean {
-  return env.DUSK_CLOUD_ROLE === "home" || env.DUSK_CLOUD_ROLE === "team";
+  return env.DUSK_CLOUD_ROLE === "team";
 }
 
 /** `DUSK_BOT_BOX`: unset (Cloud homes on, others off), 0/off, 1/on/bwrap, required (on, and a bot's turn that cannot be

@@ -181,8 +181,6 @@ Two switches that would change these answers, both off in the store build today:
 
 - **Crash reports** go out only when a build sets `DUSK_ERROR_DSN`; the store scripts do not. Turning it on adds
   Diagnostics: Crash Data.
-- **Product analytics** (`src/lib/product-analytics.ts`) is opt-in and the phone app has no switch for it, so it never
-  sends. Adding the switch adds Usage Data: Product Interaction.
 
 If the in-app branch adds "report this response" (guideline 1.2), the reported message is Other User Content, already
 declared. If it adds a name field to the account, add Contact Info: Name.

@@ -5,11 +5,10 @@ import type { LocaleKey } from "@/locales";
 import type { Action, AppSettingsSection } from "@/state/store";
 import type { IconName } from "@/components/Icon";
 
-export type AdvancedPage = "apps" | "team" | "data";
+export type AdvancedPage = "apps" | "data";
 
 export const ADVANCED_PAGES: ReadonlyArray<{ id: AdvancedPage; icon: IconName; sections: AppSettingsSection[] }> = [
   { id: "apps", icon: "plug", sections: ["apps", "skills", "builder", "experimental"] },
-  { id: "team", icon: "building", sections: ["organization", "people"] },
   { id: "data", icon: "database", sections: ["data", "backups"] },
 ];
 
@@ -28,7 +27,7 @@ export const SETTINGS_PANES: ReadonlyArray<{ id: SettingsPane; labelKey: LocaleK
   { id: "vault", labelKey: "settings.w6.pane.vault", icon: "vault", sections: ["logins"] },
   { id: "models", labelKey: "settings.pane.models", icon: "sparkle", sections: ["engines", "connections"] },
   { id: "bots", labelKey: "settings.pane.bots", icon: "robot", sections: ["bots"], rail: false },
-  { id: "usage", labelKey: "settings.pane.usage", icon: "chart-bars", sections: ["usage", "cloudAccount"] },
+  { id: "usage", labelKey: "settings.pane.usage", icon: "chart-bars", sections: ["usage"] },
   { id: "updates", labelKey: "settings.simple.page.updates", icon: "cloud-download", sections: ["updates", "about"] },
   { id: "advanced", labelKey: "settings.pane.advanced", icon: "sliders", sections: ["advanced", ...ADVANCED_PAGES.flatMap((page) => page.sections)] },
 ];
@@ -55,7 +54,7 @@ export function openSettings(target: SettingsPane | AdvancedPage | keyof typeof 
 }
 
 /** A row of a bot's settings on the Bots pane, each opening its page there; or a group chat's. */
-export type BotSettingsRow = "instructions" | "memory" | "skills" | "identity" | "tools" | "permissions" | "folder" | "where" | "backups" | "slack";
+export type BotSettingsRow = "instructions" | "memory" | "skills" | "identity" | "tools" | "permissions" | "folder" | "where" | "backups";
 export type RoomSettingsRow = "instructions" | "folder" | "about";
 
 export type SettingsBotTarget =

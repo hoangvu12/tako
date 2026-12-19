@@ -24,7 +24,6 @@ import { navigateThreadMenu } from "./BotProjects";
 import { LiveKeyNeeded } from "./LiveKeyNeeded";
 import { liveLineHeldElsewhere } from "./LiveCallBar";
 import { isRoutineApproval, isSkillApproval, pendingApprovals, spokenApprovalPrompt } from "./PendingApproval";
-import { callStarted } from "@/lib/product-events";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { callCapabilityHelp, type CallCapabilityHelp } from "@/lib/call-capability";
 import { browserListener, phoneListener, serverListeningReady, listensHere, speechBridge } from "@/lib/speech";
@@ -50,7 +49,6 @@ export type CallButtonPlacement = "header" | "composer" | "panel";
 /** `inverse` (phone composer): one of the pill's own 32 px controls, a plain glyph in the quiet ink, like its mic. */
 /** `live`: offer a Live call beside the built-in voice. */
 export function CallButton({ bot, placement = "header", fill, ink, inverse, live = true }: { bot: Bot; placement?: CallButtonPlacement; fill?: string; ink?: string; inverse?: boolean; live?: boolean }) {
-  const { state } = useStore();
   return (
     <CallTargetButton
       placement={placement}
@@ -64,7 +62,6 @@ export function CallButton({ bot, placement = "header", fill, ink, inverse, live
       setupBotId={bot.id}
       requireExplicitVoices={false}
       liveCapable={live}
-      onStart={(mode) => callStarted(state.instances, bot.modelSelection?.instanceId, mode)}
     />
   );
 }
@@ -77,7 +74,6 @@ export function CallTargetButton({
   setupBotId,
   requireExplicitVoices,
   liveCapable = false,
-  onStart,
   placement = "header",
   fill,
   ink = "#ffffff",
@@ -94,7 +90,6 @@ export function CallTargetButton({
   setupBotId?: string;
   requireExplicitVoices: boolean;
   liveCapable?: boolean;
-  onStart: (mode: CallMode) => void;
 }) {
   const { state, dispatch } = useStore();
   const { capabilities, ready: capabilitiesReady } = useDesktopCapabilities();
@@ -190,7 +185,6 @@ export function CallTargetButton({
     setHelpOpen(false);
     setMenuOpen(false);
     if (next === "live" && liveThreadId !== undefined) {
-      onStart("live");
       void startLiveCall({ botId: targetId, threadId: liveThreadId });
       return;
     }
@@ -199,7 +193,6 @@ export function CallTargetButton({
       return;
     }
     if (localVoice) primeDeviceVoice();
-    onStart("turns");
     startCall(targetId);
   };
 

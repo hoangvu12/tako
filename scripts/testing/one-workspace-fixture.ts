@@ -391,9 +391,8 @@ export async function launchHomeWorld(fx: CloudSendFixture, { chrome, ports, ver
     "workspaces:state": (event) => ({ ...environments.workspaceSummary(envState), ...(homeAlone() && homeRef!.homePage(event) ? { home: true } : {}) }),
     "workspaces:menu": () => null,
     "workspaces:line": () => homePlaces.line(),
-    "desktop-notices:state": () => ({ seen: [...NOTICES], cloud: false }),
+    "desktop-notices:state": () => ({ seen: [...NOTICES] }),
     "desktop-notices:seen": () => null,
-    "cloud-plan:state": () => ({ status: "paid", tier: "pro", home: true }),
     "cloud-send:notice": () => ({ ready: false, bots: [], updatedBots: [], skills: 0, logins: 0, onePassword: false, settings: 0, signature: "", dismissed: false, running: false, last: null, whole: null }),
     "perm:status": () => ({ mic: "unsupported", pageMic: "refused" }),
   };

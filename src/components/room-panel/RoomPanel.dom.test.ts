@@ -21,12 +21,11 @@ vi.mock("../DesktopCapabilities", async (importOriginal) => ({
   useDesktopCapabilities: () => ({ capabilities: { host: { homeDir: "/Users/ada" } }, ready: true }),
 }));
 vi.mock("../Avatar", () => ({ BotAvatar: () => null, MausAvatar: () => null }));
-vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("../bot-settings/useBotSettingsDerived", () => ({ useBotSettingsDerived: () => ({}) }));
 vi.mock("../bot-panel/ComputerTab", async () => {
   const { createElement: h } = await import("react");
-  return { ComputerTab: ({ bot, cloudFor }: { bot: Bot; cloudFor?: readonly Bot[] }) => h("span", { "data-panel-screen-of": "", "data-cloud-for": cloudFor?.map((one) => one.name).join(",") }, `${bot.name}'s screen`) };
+  return { ComputerTab: ({ bot }: { bot: Bot }) => h("span", { "data-panel-screen-of": "" }, `${bot.name}'s screen`) };
 });
 vi.mock("../native/ModelSelectRow", async () => {
   const { createElement: h } = await import("react");
@@ -174,13 +173,6 @@ describe("the tabs", () => {
     click($('[data-panel-tab="computer"]'));
     const screens = [...document.querySelectorAll("[data-room-screen]")].map((card) => card.querySelector("[data-panel-screen-of]")?.textContent);
     expect(screens).toEqual(["Desk Manager's screen", "Vendor Bench's screen", "Paperwork's screen", "Matcher's screen"]);
-  });
-
-  it("offer the move to the cloud once for the whole group, on the last member", () => {
-    render(room());
-    click($('[data-panel-tab="computer"]'));
-    const cloudFor = [...document.querySelectorAll("[data-room-screen] [data-cloud-for]")].map((card) => card.getAttribute("data-cloud-for"));
-    expect(cloudFor).toEqual(["", "", "", "Desk Manager,Vendor Bench,Paperwork,Matcher"]);
   });
 
   it("keep the turn limit and deleting the room on Advanced, deleting only once confirmed", () => {

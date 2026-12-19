@@ -82,8 +82,6 @@ export interface InterestsFile {
 export interface OffersDeps {
   store: Pick<Store, "bots" | "bot" | "tasks" | "taskByThread" | "messagesFor" | "appendMessage" | "patchMessage" | "patchTask" | "groupByThread">;
   dataDir: string;
-  /** A hosted team workspace or a Team Cloud: no suggestions there. */
-  team: boolean;
   frozen?: () => boolean;
   config: () => { language?: string; profile?: { aboutMe?: string }; features?: { suggestions?: boolean; suggestionsPerDay?: number } };
   /** The proactive bot (proactiveOwner): the one that keeps the goals and makes the passes. */
@@ -217,7 +215,6 @@ export function createOffers(deps: OffersDeps) {
   /** Why no suggestion may go out now, or null. */
   function blocked(): string | null {
     const cfg = deps.config();
-    if (deps.team) return "team";
     if (deps.frozen?.()) return "frozen";
     if (cfg.features?.suggestions === false) return "off";
     const owner = deps.owner();
@@ -474,7 +471,7 @@ export function createOffers(deps: OffersDeps) {
       return owner ? interestsOf(owner.id) : [];
     },
     start(): void {
-      if (timer || deps.team) return;
+      if (timer) return;
       timer = setInterval(() => {
         void tick().then((outcome) => { if (outcome.kind !== "skipped") log(`suggestions: pass ${outcome.kind}${"why" in outcome ? ` (${outcome.why})` : ""}`); })
           .catch((error: unknown) => log(`suggestions: pass failed: ${error instanceof Error ? error.message : String(error)}`));

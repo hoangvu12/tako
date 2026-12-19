@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import App from "../../src/App";
-import { setEmailGateDone } from "../../src/lib/analytics";
+import { setEmailGateDone } from "../../src/lib/email-gate";
 import { GROK_MOVE_NOTICE } from "../../src/lib/notices";
 import { applySkinChoice, readSkinChoice } from "../../src/lib/skins";
 import { applyChatWidth, readChatWidth } from "../../src/lib/chat-width";

@@ -11,14 +11,13 @@ import { launchCloudSendFixture, type CloudSendFixture } from "../scripts/testin
 import { hostTimeout } from "./testing/host-timeout.ts";
 
 const hex = (bytes: number) => randomBytes(bytes).toString("hex");
-const TEAM = { id: "team-settings", name: "Settings team" };
 
 let fx: CloudSendFixture;
 let vpsFx: CloudSendFixture;
 
 beforeAll(async () => {
   [fx, vpsFx] = await Promise.all([
-    launchCloudSendFixture({ onePasswordToken: `ops_fake-settings-${hex(8)}`, team: TEAM }),
+    launchCloudSendFixture({ onePasswordToken: `ops_fake-settings-${hex(8)}` }),
     launchCloudSendFixture({ onePasswordToken: `ops_fake-settings-vps-${hex(8)}` }),
   ]);
 }, hostTimeout(120_000));
@@ -97,7 +96,7 @@ it("what belongs to one computer stays there", async () => {
   expect(config.computerName ?? "").not.toBe("Studio Mac");
 }, hostTimeout(90_000));
 
-it("keys travel only over the person's own links, and a Team Cloud keeps no person's settings", async () => {
+it("keys travel only over the person's own links", async () => {
   const key = `sk-or-fake-${hex(16)}`;
   await save(fx.local, { openrouter: { key } });
   await level();
@@ -110,11 +109,6 @@ it("keys travel only over the person's own links, and a Team Cloud keeps no pers
   const anonymousValues = await fetch(`${fx.cloudBase}/api/settings-sync/values`, { method: "POST", headers: { ...fx.edge, "content-type": "application/json" }, body: JSON.stringify({ keys: ["openrouter.key"] }) });
   expect([401, 403]).toContain(anonymousValues.status);
   expect(await anonymousValues.text()).not.toContain(key);
-  // a Team Cloud: the person's settings are not kept there, by anyone
-  const admin = await fx.team!.pair({ email: "person@example.test", role: "owner" } as never);
-  expect(admin.token).toBeTruthy();
-  expect((await fx.team!.as(admin.token!, "GET", "/api/settings-sync")).status).toBe(404);
-  expect((await fx.team!.as(admin.token!, "PUT", "/api/settings-sync/values", { key: "language", value: "fr", at: Date.now() })).status).toBe(404);
   // listings carry digests, never a key, and no key reached a log
   expect(JSON.stringify((await fx.onCloud("GET", "/api/settings-sync")).body)).not.toContain(key);
   for (const logs of [fx.logs(), vpsFx.logs()]) expect(logs).not.toMatch(/sk-(ant|or)-fake-/u);

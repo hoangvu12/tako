@@ -1,5 +1,4 @@
-import { BellOff, Copy, Pencil, Pin, PinOff, RefreshCw, ShieldAlert, Square, Trash2, Volume2 } from "../icons";
-import { aiReportHandler } from "@/lib/ai-report";
+import { BellOff, Copy, Pencil, Pin, PinOff, RefreshCw, Square, Trash2, Volume2 } from "../icons";
 import { t } from "@/lib/i18n";
 import { copyMessage } from "@/lib/message-copy";
 import type { ConfigStatus, Group, Message, useStore } from "@/state/store";
@@ -96,8 +95,6 @@ export function useBotMessageMenu({
   items.push(...truncateItem(onTruncate));
   items.push(...pinItem(pin));
   if (onStopSending) items.push({ key: "stop-sending", icon: <BellOff {...ACTION_ICON} />, label: t("chat.stopSending"), onSelect: onStopSending });
-  const report = aiReportHandler();
-  if (report && text) items.push({ key: "report", icon: <ShieldAlert {...ACTION_ICON} />, label: t("chat.reportReply"), onSelect: () => report({ messageId, text }) });
   return items;
 }
 

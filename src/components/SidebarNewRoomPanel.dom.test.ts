@@ -8,7 +8,6 @@ import { initialState, type Bot } from "@/state/store";
 const dispatch = vi.fn();
 const bots = ["Pepper", "Quill", "Nova", "Rivet", "Moss"].map((name) => ({ id: name.toLowerCase(), name }) as Bot);
 vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), useStore: () => ({ state: { ...initialState, bots }, dispatch }) }));
-vi.mock("@/lib/analytics", () => ({ track: () => {} }));
 
 import { defaultGroupName, NewRoomPanel } from "./SidebarNewRoomPanel";
 

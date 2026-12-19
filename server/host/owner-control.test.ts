@@ -4,7 +4,7 @@ import { readOutsideContent } from "../memory-trust.ts";
 import { CONTROL_REFUSALS, ownerControlRefusal, type ControlTurn } from "./owner-control.ts";
 
 const ownersLine: ControlTurn = {
-  owned: true, team: false, cloudHome: false, cloudOwners: false, room: false, chatApp: false, guest: false, botApi: false,
+  owned: true, room: false, chatApp: false, guest: false, botApi: false,
   outsideDriven: false, fenced: false, handedOn: false, personStarted: true, routineRun: null, readOutside: false,
   writesInstructions: false,
 };
@@ -16,18 +16,15 @@ describe("who may change dusk through a bot", () => {
     for (const triggerSource of ["schedule", "startup", "manual"] as const) {
       expect(ownerControlRefusal(turn({ personStarted: false, routineRun: { triggerSource } })), triggerSource).toBeNull();
     }
-    expect(ownerControlRefusal(turn({ cloudHome: true, cloudOwners: true }))).toBeNull();
   });
 
-  it("refuses webhook, API and app-event runs, guests, Team Cloud members, chat apps, rooms and work another bot handed on", () => {
+  it("refuses webhook, API and app-event runs, guests, chat apps, rooms and work another bot handed on", () => {
     expect(ownerControlRefusal(turn({ personStarted: false, routineRun: { triggerSource: "webhook" } }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ personStarted: false, routineRun: { triggerSource: "api" } }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ outsideDriven: true }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ guest: true }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ botApi: true }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ fenced: true }))).toBe(CONTROL_REFUSALS.notOwner);
-    expect(ownerControlRefusal(turn({ cloudHome: true, cloudOwners: false }))).toBe(CONTROL_REFUSALS.notOwner);
-    expect(ownerControlRefusal(turn({ team: true }))).toBe(CONTROL_REFUSALS.team);
     expect(ownerControlRefusal(turn({ chatApp: true }))).toBe(CONTROL_REFUSALS.chatApp);
     expect(ownerControlRefusal(turn({ room: true }))).toBe(CONTROL_REFUSALS.room);
     expect(ownerControlRefusal(turn({ handedOn: true }))).toBe(CONTROL_REFUSALS.handedOn);

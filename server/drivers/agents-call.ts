@@ -37,7 +37,6 @@ import { callDocumentTool, DOCUMENT_TOOL_NAMES } from "./agents-document-tools.t
 import { callWaitTool, WAIT_TOOL_NAMES } from "./agents-wait-tools.ts";
 import { callJobTool, JOB_TOOL } from "./agents-job-tools.ts";
 import { callDuskTool, DUSK_TOOL_NAMES } from "./agents-dusk-tools.ts";
-import { callSlackTool, SLACK_TOOL_NAMES } from "./agents-slack-tools.ts";
 import { callPersonTool, PERSON_TOOL_NAMES } from "./agents-person-tools.ts";
 import { callProactiveTool, PROACTIVE_TOOL_NAMES } from "./agents-proactive-tools.ts";
 import { APP_SETTINGS_TOOL_NAMES, callAppSettingsTool } from "./agents-app-settings-tool.ts";
@@ -45,7 +44,6 @@ import { BOT_SETUP_TOOL_NAMES, callBotSetupTool } from "./agents-skill-tools.ts"
 import { AI_KEY_TOOL_NAMES, callAiKeyTool } from "./agents-ai-key-tool.ts";
 import { MANAGE_TOOL_NAMES, callManageTool } from "./agents-manage-tool.ts"; import { BOT_TOOL_NAMES, callBotTool } from "./agents-bot-tools.ts";
 import { callMessengerTool, MESSENGER_TOOL } from "./agents-messenger-tool.ts";
-import { callDevsTool, DEVS_TOOL_NAMES } from "./agents-devs-tools.ts";
 import { STATUS_TOOL } from "../../shared/turn-progress.ts";
 import { callStatusTool } from "./agents-status-tool.ts";
 import { callSendMessageTool, SEND_MESSAGE_TOOL } from "./agents-send-message-tool.ts";
@@ -282,10 +280,8 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (name === ASSIGNMENT_CONTROL_TOOL) return callAssignmentControl(args, context);
   if (DEVICE_TOOL_NAMES.has(name)) return callDeviceTool(name, args, context);
   if (DUSK_TOOL_NAMES.has(name)) return callDuskTool(name, args, context);
-  if (SLACK_TOOL_NAMES.has(name)) return callSlackTool(name, args, context);
   if (PERSON_TOOL_NAMES.has(name)) return callPersonTool(name, args, context);
   if (PROACTIVE_TOOL_NAMES.has(name)) return callProactiveTool(name, args, context);
-  if (DEVS_TOOL_NAMES.has(name)) return callDevsTool(name, args, context);
   if (APP_SETTINGS_TOOL_NAMES.has(name)) return callAppSettingsTool(name, args, context);
   if (BOT_SETUP_TOOL_NAMES.has(name)) return callBotSetupTool(name, args, context);
   if (AI_KEY_TOOL_NAMES.has(name)) return callAiKeyTool(name, args, context);

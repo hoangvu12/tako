@@ -77,9 +77,7 @@ Use only mapped, tested commands:
 - [Lists and quotes in the message box](composer-lists.md)
 - [The Inbox on every plan](inbox.md)
 - [Reactions](reactions.md)
-- [Slack bots: own apps, Socket Mode, threaded replies](slack-bots.md)
 - [SMS (Twilio) chat channel](sms.md)
-- [Email chat channel](email-chat.md)
 - [Task fidelity: right place, right route, draft first](task-fidelity.md)
 - [Browser bench: hard real-world pages through the real browser](browser-bench.md)
 - [Browser feel: frame rate and latency of the live view](browser-feel.md)
@@ -99,12 +97,10 @@ Use only mapped, tested commands:
 - [Qwen model route selection](qwen-models.md)
 - [Team backups](team-backups.md)
 - [Sharing a whole team](team-sharing.md)
-- [The organization library](org-library.md)
 - [Preset bots](presets.md)
 - [Teams and shared instructions](teams.md)
 - [Full workspace backups](workspace-backups.md)
 - [Optional company cloud backups](company-backups.md)
-- [Organization library: the desktop channel](desktop-library.md)
 - [Shared-workspace trust: loopback, card answerers, decision log](shared-workspace-trust.md)
 - [Shared-workspace governance: bot visibility and admin activity](shared-workspace-governance.md)
 - [Who can see, chat with and change each team bot](team-bot-access.md)
@@ -158,10 +154,9 @@ The [Whop fixture](whop.md) checks its one-click setup, cancellation, denied
 consent, discovery failures, reconnect and disconnect using that same registry
 and a synthetic provider, without accessing a real Whop account.
 
-The [X card fixture](x-connector.md) checks the Apps page's X card: a plan's
-included calls with the month's use, the person's own treg key (saved, tested,
-removed, used first) and a used-up month, against loopback stand-ins for treg
-and the relay.
+The [X card fixture](x-connector.md) checks the Apps page's X card: the
+person's own treg key saved, tested and removed, against a loopback stand-in
+for treg.
 
 The [Connected Apps OAuth fixture](connected-apps-oauth.md) checks blocked-popup
 recovery, safe authorization links and abandoned-account retries through real
@@ -172,10 +167,6 @@ real Settings connection component in disposable Electron windows.
 
 The [loading screen and tray smoke](startup-tray.md) checks the startup close
 button, hidden handoff, tray restore, and Quit in a disposable Electron profile.
-
-The [optional organization connection smoke](organization-settings.md) checks
-the real Settings panel and production desktop client against a synthetic
-Admin server, including cancellation, revocation and unchanged normal startup.
 
 The [personal Cloud account smoke](cloud-account.md) checks optional browser
 sign-in, server-verified Pro status and sign-out in a disposable Electron profile.
@@ -242,10 +233,6 @@ interaction in a disposable workspace.
 
 The [recent files fixture](computer-files.md) mounts the Files panel with synthetic
 digest rows and real message-scoped downloads from a disposable workspace.
-
-The [people invitation fixture](people.md) checks local workspace sign-in,
-roles and device revocation through the real HTTP API with a stubbed email
-service. It does not drive the People settings UI through `control-dusk`.
 
 The [sidebar fixture](sidebar.md) checks archive and delete confirmations, their
 default focus, keyboard wrapping and focus return against two disposable bots;

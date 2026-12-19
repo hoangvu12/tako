@@ -89,7 +89,6 @@ export function importOutcome(result: SetupImportResult): { line: string; notes:
   skipped([...(result.skills?.skipped ?? []), ...(result.tools?.skipped ?? [])], "failed", "onboarding.import.failed");
   if (result.skills?.filesLeftOut) notes.push(t("onboarding.import.filesLeftOut"));
   skipped(result.tools?.skipped, "limit", "onboarding.import.limit");
-  skipped(result.tools?.skipped, "policy", "onboarding.import.policy");
   skipped(result.tools?.skipped, "busy", "onboarding.import.busy");
   const leftOut = Boolean(result.skills?.skipped.length || result.tools?.skipped.length);
   if (parts.length) return { line: t("onboarding.import.added", { list: list(parts) }), notes, done: true };

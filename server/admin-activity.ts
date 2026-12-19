@@ -1,7 +1,6 @@
 // Who changed what on this server: one NDJSON file per UTC month under <data>/admin-activity, 0600, pruned by the decision
 // log's retention window. Values are redacted (credential-named keys and every headers/env value become "[hidden]") and
 // nothing is sent anywhere. Fire-and-forget: a full disk must not undo a setting that already took effect.
-import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { appendFile, mkdir } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -193,7 +192,6 @@ const pick = (source: unknown, paths: readonly string[]) =>
   Object.fromEntries(paths.map((path) => [path, valueAt(source, path) ?? null]));
 
 const CONFIG_CATEGORY: Record<string, AdminActivityCategory> = {
-  signIn: "people",
   budgets: "budget",
   billing: "budget",
   mcpServers: "mcp",
@@ -229,20 +227,11 @@ export const BOT_AUDIT_FIELDS = [
   "parkDirectMessages", "hidden", "modelSelection", "helperModel", "visibility",
 ] as const;
 
-/** A Team Cloud's bots are everyone's: who renamed one, recoloured it or changed its instructions is recorded too. */
-export const TEAM_BOT_AUDIT_FIELDS = [...BOT_AUDIT_FIELDS, "name", "title", "description", "soul", "color"] as const;
-
-export function botAuditSnapshot(bot: Record<string, unknown> | null | undefined, fields: readonly string[] = BOT_AUDIT_FIELDS): Record<string, unknown> | null {
+export function botAuditSnapshot(bot: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
   if (!bot) return null;
   // "everyone" and no field are one audience.
   const present = (field: string) => bot[field] !== undefined && !(field === "visibility" && bot[field] === "everyone");
-  return Object.fromEntries(fields.filter(present).map((field) => [field, field === "soul" ? textDigest(bot[field]) : structuredClone(bot[field])]));
-}
-
-/** Instructions may hold anything a person typed: the log keeps only that they changed. */
-function textDigest(value: unknown): { length: number; sha256: string } {
-  const text = String(value);
-  return { length: text.length, sha256: createHash("sha256").update(text).digest("hex").slice(0, 12) };
+  return Object.fromEntries(BOT_AUDIT_FIELDS.filter(present).map((field) => [field, structuredClone(bot[field])]));
 }
 
 export function botChangeRows(
@@ -250,10 +239,9 @@ export function botChangeRows(
   before: Record<string, unknown> | null,
   after: Record<string, unknown> | null,
   only?: readonly string[],
-  fields: readonly string[] = BOT_AUDIT_FIELDS,
 ): Array<Omit<AdminActionRow, "at" | "actor">> {
   if (!before || !after) return [];
-  const changed = fields.filter((field) => (!only || only.includes(field)) && stable(before[field]) !== stable(after[field]));
+  const changed = BOT_AUDIT_FIELDS.filter((field) => (!only || only.includes(field)) && stable(before[field]) !== stable(after[field]));
   const rows: Array<Omit<AdminActionRow, "at" | "actor">> = [];
   const bot = { kind: "bot", id: target.id, ...(target.name ? { name: target.name } : {}) };
   if (changed.includes("visibility")) {
@@ -266,24 +254,6 @@ export function botChangeRows(
   const rest = changed.filter((field) => field !== "visibility");
   if (rest.length) rows.push({ category: "bot", action: "bot.update", target: bot, changed: rest, before: pick(before, rest), after: pick(after, rest) });
   return rows;
-}
-
-
-export interface SignInLists {
-  admins: readonly string[];
-  members: readonly string[];
-}
-
-/** An email sign-in list that lets more than one person in: any member, a
- * second admin, or a whole @domain. */
-export function sharedSignIn(lists: SignInLists): boolean {
-  return lists.members.length > 0 || lists.admins.length > 1 || [...lists.admins, ...lists.members].some((entry) => entry.trim().startsWith("@"));
-}
-
-export function signInListsOf(config: unknown): SignInLists {
-  const signIn = isPlainObject(config) && isPlainObject(config.signIn) ? config.signIn : {};
-  const list = (value: unknown) => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : []);
-  return { admins: list(signIn.admins), members: list(signIn.members) };
 }
 
 

@@ -26,19 +26,15 @@ vi.mock("../DesktopCapabilities", () => ({
 }));
 vi.mock("../PlaceChip", () => ({
   usePlaceViews: () => ({
-    local: { policy: false, reachable: false, view: { line: "" } },
-    browser: { policy: true, reachable: true, view: { line: "" } },
-    cloud: { policy: true, reachable: true, view: { line: "" } },
-    vm: { policy: false, reachable: false, view: { line: "" } },
+    local: { offered: false, reachable: false, view: { line: "" } },
+    browser: { offered: true, reachable: true, view: { line: "" } },
+    cloud: { offered: true, reachable: true, view: { line: "" } },
+    vm: { offered: false, reachable: false, view: { line: "" } },
   }),
 }));
 vi.mock("@/lib/other-server", () => ({
   desktopShowsOtherServer: () => false,
   useOtherServerName: () => null,
-}));
-vi.mock("./CloudDesktop", () => ({
-  CloudDesktopListRow: () => null,
-  useCloudDesktop: () => null,
 }));
 vi.mock("./LocalBrowser", () => ({
   LocalBrowserSection: () => createElement("div", { "data-stub-local-browser": "true" }),

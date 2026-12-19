@@ -17,7 +17,6 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "darwin" }, localComputer: { available: true } }, ready: true }),
 }));
 vi.mock("./onboarding/ConnectAi", () => ({ ConnectAiDialog: () => createElement("div", { "data-connect-ai-dialog": "" }) }));
-vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 
 const { FailedReplyCard } = await import("./FailedReplyCard");
 const { trailingRows } = await import("@/lib/failed-reply");

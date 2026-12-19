@@ -23,7 +23,7 @@ import type { SessionRegistry } from "../sessions.ts";
 import type { Store } from "../store.ts";
 import type { BusyFlag, ConfigStatus } from "./config.ts";
 import { PASS, type RouteHandler } from "./table.ts";
-import { installFailureLog, installFailureReason, type InstallFailReason } from "../install-failure.ts";
+import { installFailureLog, installFailureReason } from "../install-failure.ts";
 import { installProgress } from "../install-progress.ts";
 
 export interface InstanceRouteDeps {
@@ -46,7 +46,6 @@ export interface InstanceRouteDeps {
   /** The server's tested-AI record (server/tested-ai.ts): a check there also settles the new-bot default. */
   checkInstance?(instance: ProviderInstance): Promise<EngineCheck>;
   /** This server is a dusk cloud: an address on the person's own computer or network is out of its reach. */
-  cloudHome?: boolean;
   /** Moves every bot, backup, conversation and default off a provider being disconnected; without it one in use stays. */
   releaseProvider?(instanceId: string): Promise<void>;
   /** Called when an engine finishes signing in or out so cached plan limits refresh promptly. */
@@ -54,8 +53,6 @@ export interface InstanceRouteDeps {
   /** Records the person's choice of a provider without reloading it: starting its sign-in here is that choice, so a
    * provider the app only found on this computer is no longer passed over for new bots and sends with no AI. */
   chooseProvider?(instanceId: string): void;
-  /** An engine install failed, with its reason code (never the error text): for the experience signal. */
-  installFailed?(instanceId: string, reason: InstallFailReason): void;
 }
 
 /** What a person may remove from Settings: accounts and endpoints they added. A built-in AI is found again on its own,
@@ -182,7 +179,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       providerConfigBusy.set(true);
       try {
         const instances = persistableInstanceConfigs(cfg);
-        const added = addEndpoint(instances, parsed.data, { cloudHome: deps.cloudHome === true });
+        const added = addEndpoint(instances, parsed.data);
         if ("error" in added) return json(res, 400, { error: added.error });
         await persistProviderInstance(added.instanceId, instances);
         return json(res, 201, { instanceId: added.instanceId, instances: await describeInstances() });
@@ -249,7 +246,6 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
           } catch (error) {
             const reason = installFailureReason(error);
             console.warn(installFailureLog(instanceId, reason, error));
-            deps.installFailed?.(instanceId, reason);
             throw Object.assign(error instanceof Error ? error : new Error(String(error)), { installReason: reason });
           } finally {
             const left = (installsRunning.get(instanceId) ?? 1) - 1;
@@ -306,9 +302,8 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
         }
         const body = await readBody(req, 4096);
         const flowId = typeof body?.flowId === "string" ? body.flowId : "";
-        const why = ["lost", "timeout", "retry"].includes(body?.why) ? body.why as "lost" | "timeout" | "retry" : "person";
         if (!flowId && body?.pending === true) await providerAuthSessions.abandon(instanceId, owner);
-        else await providerAuthSessions.cancel(instanceId, owner, flowId, why);
+        else await providerAuthSessions.cancel(instanceId, owner, flowId);
         return json(res, 200, { ok: true });
       } catch (error) {
         const requestedStatus = error && typeof error === "object" ? (error as { status?: unknown }).status : undefined;

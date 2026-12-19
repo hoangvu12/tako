@@ -11,8 +11,6 @@ import { threadTitleFrom, type Store, type TaskRecord } from "./store.ts";
 export interface AutomationDestinationDeps {
   store: Pick<Store, "bot" | "groupByThread" | "groupTaskByThread" | "roomThreadOf" | "taskByThread" | "tasks">;
   mainThread(botId: string): string | undefined;
-  /** A Team Cloud: a routine reports to the bot's shared chat, never into one person's chat a teammate could write it for. */
-  team?: boolean;
   /** Off a Cloud: nobody but the owner uses this workspace, so every routine and chat here is theirs. */
   onePerson?(): boolean;
   /** Only on a Cloud home. */
@@ -50,7 +48,7 @@ export function createAutomationDestinations(deps: AutomationDestinationDeps) {
   /** The open room conversation a routine was made in: its runs report there, as the bot promised in that room. */
   const sourceRoom = (routine: Pick<Routine, "id" | "botId" | "sourceThreadId">): string | undefined => {
     const bot = store.bot(routine.botId);
-    if (deps.team || !routine.sourceThreadId || !bot || bot.hidden || store.taskByThread(bot.id, routine.sourceThreadId)) return undefined;
+    if (!routine.sourceThreadId || !bot || bot.hidden || store.taskByThread(bot.id, routine.sourceThreadId)) return undefined;
     if (cloud && cloud.opener(routine.id) !== cloud.owner) return undefined;
     return openRoom(bot.id, routine.sourceThreadId);
   };
@@ -78,7 +76,7 @@ export function createAutomationDestinations(deps: AutomationDestinationDeps) {
       // where several people use one workspace, a routine keeps the chat it was given
       if (chosen && !chosen.routineRunId && !cloud && deps.onePerson && !deps.onePerson()) return { threadId: chosen.threadId };
       if (main && (!cloud || opener === cloud.owner)) return { threadId: main, main: true };
-      const own = !forceNew && !deps.team && bot && !bot.hidden && (!cloud || opener === cloud.owner) ? sourceChat(bot.id, routine.sourceThreadId) : undefined;
+      const own = !forceNew && bot && !bot.hidden && (!cloud || opener === cloud.owner) ? sourceChat(bot.id, routine.sourceThreadId) : undefined;
       if (own) return { threadId: own, main: true };
       if (chosen && !chosen.routineRunId) return { threadId: chosen.threadId };
       const threadId = cloud && opener !== CLOUD_OUTSIDE_KEY ? personsChat(routine.botId, opener!, routine.sourceThreadId) : undefined;
@@ -88,9 +86,9 @@ export function createAutomationDestinations(deps: AutomationDestinationDeps) {
      * made in; or undefined when it works apart and reports there.
      * Security invariant: a chat's lineage and level belong to its person, so a run joins it only where it is the owner's:
      * off a Cloud only while nobody else uses the workspace, on a Cloud for a routine the owner wrote and a chat no guest
-     * wrote in, never on a Team Cloud, and never for a run whose words came from outside (runWorksInChat). */
+     * wrote in, and never for a run whose words came from outside (runWorksInChat). */
     runChat(run: Pick<RoutineRun, "target" | "botId" | "routineId" | "triggerSource" | "eventSource" | "deliver" | "access" | "resultsThreadId" | "sourceThreadId">): string | undefined {
-      if (!runWorksInChat(run) || deps.team) return undefined;
+      if (!runWorksInChat(run)) return undefined;
       const bot = store.bot(run.botId);
       if (!bot || bot.hidden) return undefined;
       // a run that reports to an open room, or was started from one, stays apart and reports there

@@ -834,7 +834,7 @@ describe("the prompt of a bridged turn", () => {
   });
 
   it("names in its map only tools that turn's catalog offers, rooms included", () => {
-    for (const env of [{}, { DUSK_CHIEF_OF_STAFF: "1" }, { DUSK_ROOM: "1" }, { DUSK_CLOUD_HOME: "1" }, { DUSK_MEMORY_ENABLED: "0" }, { DUSK_DEVICES: "1" }]) {
+    for (const env of [{}, { DUSK_CHIEF_OF_STAFF: "1" }, { DUSK_ROOM: "1" }, { DUSK_MEMORY_ENABLED: "0" }, { DUSK_DEVICES: "1" }]) {
       const map = buildSystemPrompt("You are Kiwi.", "", parts, { env }).sections.find((section) => section.id === "tool-map")!.text;
       const named = map.match(/\b[a-z]+(?:_[a-z]+)+\b/g)!;
       const offered = new Set(availableTools(catalogProfileFromEnv(env)).map((tool) => tool.name));
@@ -845,7 +845,7 @@ describe("the prompt of a bridged turn", () => {
   });
 
   it("never names a tool the bridge may have hidden, so it cannot send a bot to call one directly", () => {
-    const everyTool = availableTools({ skillAuthoring: true, voiceNotes: true, cloudHome: false, chief: true, botId: WATCHER_OPTIONS_CARD_BOT_ID }).map((tool) => tool.name);
+    const everyTool = availableTools({ skillAuthoring: true, voiceNotes: true, chief: true, botId: WATCHER_OPTIONS_CARD_BOT_ID }).map((tool) => tool.name);
     expect(everyTool.length).toBeGreaterThan(BRIDGE_HOT_TOOL_NAMES.size);
     for (const tool of everyTool) expect(AGENTS_TOOL_BRIDGE_PROMPT, tool).not.toContain(tool);
   });

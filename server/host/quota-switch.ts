@@ -2,7 +2,6 @@ import type { ResolvedSender } from "../../shared/wire.ts";
 import type { InstanceConfigMap } from "../contracts.ts";
 import type { DataContext } from "../data-context.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
-import { resolveMacAsk } from "../mac-control/cloud-ask.ts";
 import { resolvePeerComms, type ApprovalBus } from "../peer-approval.ts";
 import { connectedOnly } from "../default-model-selection.ts";
 import { createQuotaSwitch, type QuotaRequest, type QuotaSwitchDeps } from "../quota-switch.ts";
@@ -14,7 +13,6 @@ export interface QuotaSwitchHostDeps extends Pick<QuotaSwitchDeps, "store" | "co
   registry: Pick<ProviderRegistry, "instances" | "access">;
   approvalBus: ApprovalBus;
   providerConfigs(): InstanceConfigMap;
-  policyModelRefusal(instance: { instanceId: string; driverKind: string }): string | undefined;
   checkedTaskModelSwitch(
     current: BotRecord, raw: unknown, updateBotDefault: boolean, resetApprovalToAsk: boolean, requireAvailableModel?: boolean,
   ): ReturnType<QuotaSwitchDeps["gate"]>;
@@ -31,7 +29,7 @@ export interface QuotaSwitchHostDeps extends Pick<QuotaSwitchDeps, "store" | "co
 
 export function createQuotaSwitchHost(deps: QuotaSwitchHostDeps) {
   const {
-    store, coordinator, registry, turnStops, approvalBus, providerConfigs, policyModelRefusal,
+    store, coordinator, registry, turnStops, approvalBus, providerConfigs,
     checkedTaskModelSwitch, threadBusy, directRequestOwners, startOrQueueDirectMessage, takeover, limitMode, hold, carryOn, language,
   } = deps;
 
@@ -39,7 +37,6 @@ export function createQuotaSwitchHost(deps: QuotaSwitchHostDeps) {
     store, coordinator, turnStops,
     registry: { instances: () => connectedOnly(registry.instances(), providerConfigs()) }, takeover, limitMode, hold, carryOn, language,
     access: instanceId => providerConfigs()[instanceId]?.access ?? registry.access(instanceId),
-    refusal: policyModelRefusal,
     gate: (thread, selection) => checkedTaskModelSwitch(thread, selection, false, false, true),
     busy: threadBusy,
     request: threadId => directRequestOwners.get(threadId),
@@ -47,9 +44,9 @@ export function createQuotaSwitchHost(deps: QuotaSwitchHostDeps) {
   });
 
   /** Settles a card the harness raised itself (a peer approval, a use-your-computer ask or a quota-switch offer); undefined for any other card. */
-  async function harnessCardOutcome(threadId: string, requestId: string, behavior: "allow" | "deny" | "answer", message: unknown, always = false): Promise<string | undefined> {
+  async function harnessCardOutcome(threadId: string, requestId: string, behavior: "allow" | "deny" | "answer", message: unknown): Promise<string | undefined> {
     if (!store.messagesFor(threadId).some(candidate => candidate.card?.requestId === requestId)) return undefined;
-    if (resolvePeerComms(approvalBus, requestId, behavior) || resolveYourComputerAsk(requestId, behavior) || resolveMacAsk(requestId, behavior, always) || deps.ownCards?.(requestId, behavior)) return behavior === "allow" ? "allowed-once" : "rejected";
+    if (resolvePeerComms(approvalBus, requestId, behavior) || resolveYourComputerAsk(requestId, behavior) || deps.ownCards?.(requestId, behavior)) return behavior === "allow" ? "allowed-once" : "rejected";
     return await quotaSwitch.answer(threadId, requestId, behavior, message) ?? undefined;
   }
 

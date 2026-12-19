@@ -1,5 +1,4 @@
 import { AnimatePresence } from "motion/react";
-import { directMessageSent, roomMessageSent } from "@/lib/product-events";
 import { cueMascot } from "./mascot-events";
 import { NoRecognizerNote, useComposerDictation } from "@/lib/use-composer-dictation";
 import { CARD_ACTION, ChatErrorCard } from "./ChatErrorBanner";
@@ -36,7 +35,7 @@ import {
   type FailedComposerSend,
 } from "@/lib/drafts";
 import { useOfferedComposerFiles } from "@/lib/composer-offers";
-import { DEVS_CHOICE, MentionMenu, teammateChoices, type MentionChoice } from "./MentionMenu"; import { useTeammates } from "@/state/team-people"; import { hiddenFromSidebar, useViewerEmail } from "@/lib/default-bot";
+import { MentionMenu, teammateChoices, type MentionChoice } from "./MentionMenu"; import { useTeammates } from "@/state/team-people"; import { hiddenFromSidebar, useViewerEmail } from "@/lib/default-bot";
 import { SlashCommandMenu } from "./SlashCommandMenu";
 import { MentionTextarea } from "./MentionTextarea";
 import { ComposerAttachments, ComposerAttachmentStrip, pathForFile } from "./ComposerAttachments"; import { ComposerFailedSends } from "./ComposerFailedSends"; import { AttachNoticeCard, PickProblemCard, useComposerFilePickers } from "./ComposerFilePickers";
@@ -408,7 +407,7 @@ export const Composer = memo(function Composer({
       : state.bots
           .filter((member) => member.id !== bot?.id && !member.hidden && !hiddenFromSidebar(member, viewer))
           .map((member) => ({ id: member.id, name: member.name, bot: member }));
-    return [...mentionChoicesForQuery([...pool, ...teammateChoices(teammates.people), DEVS_CHOICE], mention.query), ...refRows];
+    return [...mentionChoicesForQuery([...pool, ...teammateChoices(teammates.people)], mention.query), ...refRows];
   }, [mention, dismissedAt, state.bots, bot?.id, group, members, teammates, viewer, refRows]);
   const mentionEveryoneCount = (members ?? []).filter((member) => !member.hidden).length;
   const mentionPickerOpen = candidates.length > 0;
@@ -732,7 +731,6 @@ export const Composer = memo(function Composer({
         mentions: sentDraft.mentions, refs: refsForSend(sentDraft.refs),
         onError: () => restoreDraft(sentDraft), onSettled,
       });
-      roomMessageSent(effectiveChannelMode, busy);
     } else if (bot) {
       const points = effectiveChannelMode === "goal" ? null : takePointedChips(threadId);
       noteSendLaunch(sendId);
@@ -741,7 +739,6 @@ export const Composer = memo(function Composer({
         ...(points ? { pointed: points.pointed } : {}), ...(followUp ? { followUp } : {}),
         onError: () => { points?.restore(); restoreDraft(sentDraft); }, onSettled,
       });
-      directMessageSent(state.instances, bot.modelSelection?.instanceId, busy && (followUp !== "steer" || !canSteer));
     }
     setText("");
     setAttachments(attachments.filter(attachmentUnsent)); picks.clear(); refPicks.clear(); setAttachmentNotice(null);
@@ -976,8 +973,6 @@ export const Composer = memo(function Composer({
         <NotesWaitingLine botId={group ? undefined : bot?.id} />
         <QueuedComposerMessages
           items={queuedMessages}
-          oneThreadPerBot={state.config?.cloudStarter === true}
-          onSeePlans={() => dispatch({ type: "toggleAppSettings", open: true, section: "cloudAccount" })}
           onSteer={canSteerQueued ? steerQueued : undefined}
           steerInterrupts={!canSteer}
           steerMode={group ? "next" : "all"}

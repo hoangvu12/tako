@@ -29,8 +29,8 @@ export function installUpdateFakes(params: URLSearchParams, own = "0.2.31") {
   const check = server === "managed" ? { current: own, install: "managed", available: false }
     : server === "desktop" ? { current: own, install: "desktop", available: false }
     : server === "newer" ? { current: "0.2.32", install: "npm", available: false, latest: "0.2.32" }
-    : server === "behind" ? { current: "0.2.29", install: "docker", available: true, latest: own, releaseUrl: `https://github.com/DuskBotAI/duskbot/releases/tag/v${own}`, command: "docker compose pull dusk && docker compose up -d" }
-    : { current: own, install: "docker", available: false, latest: own, releaseUrl: `https://github.com/DuskBotAI/duskbot/releases/tag/v${own}`, command: "docker compose pull dusk && docker compose up -d" };
+    : server === "behind" ? { current: "0.2.29", install: "docker", available: true, latest: own, releaseUrl: `https://github.com/hoangvu12/takodachi/releases/tag/v${own}`, command: "docker compose pull dusk && docker compose up -d" }
+    : { current: own, install: "docker", available: false, latest: own, releaseUrl: `https://github.com/hoangvu12/takodachi/releases/tag/v${own}`, command: "docker compose pull dusk && docker compose up -d" };
   const changelog = params.get("changelog") === "0" ? null : SAMPLE_CHANGELOG;
   const feed = params.get("feed") ?? "behind";
   const latest = { v: 1, version: own, ...(feed === "missing" ? {} : { android: { version: feed === "behind" ? "1.2.12" : "1.2.9", code: feed === "behind" ? 13 : 10, url: "https://github.com/DuskBotAI/duskbot-releases/releases/download/v0.2.31/DuskBot.apk" } }) };

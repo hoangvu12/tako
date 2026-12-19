@@ -8,7 +8,7 @@ import { flushNativeLog } from "../drivers/native.ts";
 import { noteKeyAccepted, noteKeyRejected } from "../key-rejections.ts";
 import type { OutboundCounts } from "../outbound-counts.ts";
 import { loadPlanUsage, planAccountsFromInstances } from "../plan-usage.ts";
-import { tregProviderApi } from "../included-services.ts";
+import { tregProviderApi } from "../service-credentials.ts";
 import { PROVIDER_KEY_KINDS, providerBaseUrl, type ProviderKeyKind } from "../provider-key-check.ts";
 import { verifyProviderKey } from "../key-check.ts";
 import { checkTregKey } from "../research.ts";

@@ -17,7 +17,6 @@ vi.mock("@/state/store", async (importOriginal) => {
     dispatch: spies.dispatch,
   }) };
 });
-vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("@/lib/use-slash-skills", () => ({ useSlashSkills: () => [] }));
 vi.mock("./CallView", () => ({ CallButton: () => null }));

@@ -1,24 +1,20 @@
-import { useProductScreen } from "@/lib/product-analytics-app";
 import { useNoteConnectedAis } from "@/lib/ai-connected-before";
 import { useOwnerRecord } from "@/lib/owner-record";
 import { FromOwner } from "@/components/FromOwner";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, Menu } from "./icons";
 import { AnimatePresence } from "motion/react";
-import { CLOUD_LINK_SETTINGS, openBot, StoreProvider, useStore } from "@/state/store";
-import { SignInSheetHost } from "./components/SignInSheet";
-import { openSignIn } from "@/lib/sign-in-sheet";
+import { openBot, StoreProvider, useStore } from "@/state/store";
 
 import { nextShortcutBot, shortcutBots, shortcutTargets, shownBotIds, shownRowIds } from "@/lib/sidebar-shortcut-order";
 import { useWelcomeIncoming, useWelcomeViewer, WelcomeGate, welcomeSettledHere } from "@/components/onboarding/WelcomeGate";
 import { IslandIntroHost } from "@/components/onboarding/IslandIntroHost";
 import { CloudTimeZoneSync } from "@/components/CloudTimeZone";
 import { useWarmChatImages } from "@/components/use-warm-chat-images";
-import { cloudSignInDue, useBehindWelcome, type WelcomeViewer } from "@/lib/onboarding";
+import { useBehindWelcome, type WelcomeViewer } from "@/lib/onboarding";
 import { LiveCallHost } from "@/components/LiveCallHost";
 import { liveCallEnabled } from "@/lib/feature-flags";
 import { AmbientPublisher } from "@/ambient/AmbientPublisher";
-import { useAmbientAway } from "@/ambient/away";
 import { MacEmptyMain, useMacEmptyPrompt } from "@/components/MacEmptyMain";
 import { PlaceSetupHost } from "@/components/PlaceSetupHost";
 import { useMacEmpty } from "@/lib/bots-elsewhere";
@@ -34,19 +30,15 @@ import { usePhoneViewport } from "@/lib/phone-viewport";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/components/connect-apps";
 import {
-  BotSettingsDialog, CloudAddDialog, InboxPanel, KeyboardShortcutsModal,
+  BotSettingsDialog, InboxPanel, KeyboardShortcutsModal,
   preloadScreens, RemoteAgentSettingsPanel, RoomPanel, SettingsModal,
 } from "@/components/lazy-screens";
 import { useRoomPanelShown } from "@/lib/room-panel";
 import { WorkspaceBackupRecovery } from "@/components/WorkspaceBackupSettings";
 import { AppNotices } from "@/components/AppNotices";
 import { EgressFallbackNotice } from "@/components/EgressFallbackNotice";
-import { CloudAsleepStrip } from "@/components/CloudAsleepStrip";
-import { useCloudLastSeen, useHeldSend } from "@/lib/cloud-last-seen";
 import { LiveConnectionStrip } from "@/components/LiveConnectionStrip";
 import { ConfigFileStrip } from "@/components/ConfigFileStrip";
-import { CloudSendStrip } from "@/components/CloudSendStrip";
-import { CloudMoveOffer } from "@/components/CloudMoveOffer";
 import { HomeLine } from "@/components/HomeLine";
 import { useTeamChats } from "@/state/team-chats";
 import { needsYouVersion, useTeamPeopleLoader } from "@/state/team-people";
@@ -57,15 +49,8 @@ import { WindowCaptionButtons } from "@/components/WindowCaptionButtons";
 import { WindowFrameBar } from "@/components/WindowFrameBar";
 import { cn } from "@/lib/cn";
 import { NoEngines } from "@/components/NoEngines";
-import { CloudEngineSignIn } from "@/components/CloudEngineSignIn";
-import { CloudIntent } from "@/components/CloudIntent";
-import { cloudIntentDue, cloudIntentShown, useCloudIntent } from "@/lib/cloud-intent";
 import { AddVpsHost } from "@/components/vps-link/AddVpsHost";
-import { CloudMoveHost } from "@/components/bot-panel/CloudMoveHost";
 import { ComputerLingerHost } from "@/components/bot-panel/computer-linger";
-import { WelcomeKeeper } from "@/components/cloud-welcome/WelcomeKeeper";
-import { cloudFirstRun, cloudWelcomeVisible, useCloudWelcome } from "@/lib/cloud-welcome";
-import { engineReady } from "@/components/EngineLibrary";
 import { CommandPalette } from "@/components/CommandPalette";
 import { CreateBotDialog, openCreateBot } from "@/components/CreateBotDialog";
 import { NewDeviceThreadDialog } from "@/components/DeviceMenu";
@@ -76,8 +61,7 @@ import { botCycleStep, shouldOpenKeyboardShortcuts } from "@/lib/keyboard-shortc
 import { effectiveLanguage, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
 import { botUnreadCount, showBrowserUnread } from "@/lib/bot-unread";
 import { phonePairingSettingsAction, takePhonePairingRequest } from "@/lib/phone-pairing"; import { phoneAppEnabled } from "@/lib/feature-flags"; import { takeConnectRequest } from "@/lib/connect-link";
-import { useDesktopNotificationOpens, useExternalChatLinks } from "@/hooks/use-external-chat-links"; import { useNotesFromDownloads, useNotesReminder } from "@/components/NotesWaiting"; import { useSlackOAuthLinks } from "@/lib/slack-oauth-link";
-import { useReadShownChatOnFocus } from "@/hooks/use-read-shown-chat";
+import { useDesktopNotificationOpens, useExternalChatLinks } from "@/hooks/use-external-chat-links"; import { useNotesFromDownloads, useNotesReminder } from "@/components/NotesWaiting";import { useReadShownChatOnFocus } from "@/hooks/use-read-shown-chat";
 import { usePresence } from "@/hooks/use-presence";
 import { startDesktopPresence } from "@/lib/desktop-presence";
 import { useComputerPanelActivity } from "@/hooks/use-computer-panel-activity";
@@ -93,20 +77,10 @@ import { useDesktopOutbox } from "./state/desktop-outbox";
 import { lazyScreen } from "@/components/lazy-screen";
 
 const BotsElsewhere = lazyScreen("BotsElsewhere", async () => (await import("@/components/BotsElsewhere")).BotsElsewhere);
-const BotLimitPopup = lazyScreen("BotLimitPopup", async () => (await import("@/components/BotLimitPopup")).BotLimitPopup);
-const CloudHowTo = lazyScreen("CloudHowTo", async () => (await import("@/components/CloudHowTo")).CloudHowTo);
-const CloudSetup = lazyScreen("CloudSetup", async () => (await import("@/components/CloudSetup")).CloudSetup);
-const CloudWelcome = lazyScreen("CloudWelcome", async () => (await import("@/components/cloud-welcome/CloudWelcome")).CloudWelcome);
-const FeedbackHost = lazyScreen("FeedbackHost", async () => (await import("@/components/FeedbackDialog")).FeedbackHost);
-const LateCloudPlan = lazyScreen("LateCloudPlan", async () => (await import("@/components/onboarding/LateCloudPlan")).LateCloudPlan);
-const NotesAskHost = lazyScreen("NotesAskHost", async () => (await import("@/components/onboarding/NotesAskHost")).NotesAskHost);
-const RoutineCloudUpsell = lazyScreen("RoutineCloudUpsell", async () => (await import("@/components/RoutineCloudUpsell")).RoutineCloudUpsell);
 
 function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const { state, dispatch } = useStore();
   useDesktopOutbox();
-  useCloudLastSeen(state);
-  useHeldSend(state, dispatch);
   useTeamChats(state.config);
   const needsYou = needsYouVersion(state.bots, state.groups, state.notifications);
   useTeamPeopleLoader(state.config, needsYou);
@@ -133,16 +107,10 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     const connect = (computerId?: string | null) => (computerId ? open() : openPlaceSetup("server"));
     const url = new URL(window.location.href);
     const requestedSettings = url.searchParams.get("desktop-settings");
-    const cloud = ["cloud", "cloud-settings", "cloud-add", "cloud-add-howto"].includes(requestedSettings ?? "");
-    if (requestedSettings === "workspaces" || (requestedSettings === "organization" && window.duskDesktop.organization && !remoteClient) ||
-      (cloud && window.duskDesktop.cloudAccount && !remoteClient)) {
+    if (requestedSettings === "workspaces") {
       url.searchParams.delete("desktop-settings");
       window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-      if (requestedSettings === "organization") dispatch({ type: "toggleAppSettings", open: true, section: "organization" });
-      else if (requestedSettings === "cloud") dispatch(CLOUD_LINK_SETTINGS);
-      else if (requestedSettings === "cloud-settings") dispatch({ type: "toggleAppSettings", open: true, section: "cloudAccount" });
-      else if (requestedSettings === "cloud-add" || requestedSettings === "cloud-add-howto") dispatch({ type: "openCloudAdd", source: requestedSettings === "cloud-add" ? "app_menu" : "app_howto" });
-      else if (url.searchParams.has("share-computer")) open();
+      if (url.searchParams.has("share-computer")) open();
       else openPlaceSetup();
     }
     return window.duskDesktop.environments.onOpenSettings?.(connect);
@@ -164,7 +132,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     openConnectApps(connectAppsPageFor(state.pluginsSurface));
     dispatch({ type: "togglePlugins", open: false });
   }, [state.pluginsOpen, state.pluginsSurface, dispatch]);
-  useExternalChatLinks(state, dispatch); useDesktopNotificationOpens(state, dispatch); useSlackOAuthLinks();
+  useExternalChatLinks(state, dispatch); useDesktopNotificationOpens(state, dispatch);
   useNotesReminder();
   useNotesFromDownloads();
   usePresence(state, dispatch);
@@ -172,9 +140,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   usePageLanguage(effectiveLanguage(useLanguageChoice(), state.config?.language));
   const [paletteOpen, setPaletteOpen] = useState(false);
-  // Stays mounted once opened: a Cloud bought in it can arrive after the sheet is closed.
-  const cloudAddOpened = useRef(false);
-  cloudAddOpened.current ||= Boolean(state.cloudAdd);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const unreachable = useLoadGaveUp(state.loadFailed === true);
   const wakingLine = useWakingLine(state.loadWaking === true);
@@ -185,7 +150,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useOwnerRecord("bot", bot);
   const macFrom = useMacEmpty();
   const [macPrompt, dismissMacPrompt] = useMacEmptyPrompt(macFrom);
-  useProductScreen(state.appSettingsOpen ? "/settings" : state.pluginsOpen ? "/apps" : group ? "/rooms/:id" : bot ? (state.activeView === "files" ? "/bots/:id/files" : "/bots/:id") : "/", group?.id ?? bot?.id);
   useBrowserPanelReveal({ bot, active: state.activeView === "chat", panel: state.settingsOpen ? state.botSettingsSection ?? null : null, dispatch });
   useComputerPanelActivity({ bot, active: state.activeView === "chat", settingsOpen: state.settingsOpen, targetKey: `${bot?.vpsAlias}:${bot?.section}:${state.config?.vps?.sshAlias}:${state.config?.vps?.mode}:${state.config?.vps?.independentScreens}`, dispatch });
   const roomPanelOpen = useRoomPanelShown({ group, state, simple: !remoteClient });
@@ -198,23 +162,11 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     state.connected &&
     state.instances.length > 0 &&
     !state.instances.some((i) => i.snapshot.state === "available");
-  const cloudSignIn = cloudSignInDue(viewer, state, engineReady);
-  const cloudIntent = useCloudIntent();
-  const cloudAsk = cloudIntentShown(cloudIntentDue({
-    viewer, connected: state.connected, enginesKnown: state.instances.length > 0,
-    onboarding: state.config?.onboarding, reopened: false,
-  }), cloudIntent);
-  const cloudJobWaiting = Boolean(viewer?.cloudHome && viewer.canSave && cloudIntent.pending);
-  const welcome = useCloudWelcome();
-  const welcomeOnScreen = cloudWelcomeVisible({ viewer, connected: state.connected, enginesKnown: state.instances.length > 0, onboarding: state.config?.onboarding }, welcome)
-    && state.activeView === "chat";
   const welcomeIncoming = useWelcomeIncoming(viewer);
   // a device past its welcome sees its app after a moment, waking, rather than the cover until every bot answers
   const [returning] = useState(welcomeSettledHere);
   const coverGraceOver = useElapsed(BOOT_COVER_GRACE_MS);
   const behindWelcome = useBehindWelcome();
-  const firstRun = cloudFirstRun({ welcome: welcomeOnScreen, intent: cloudAsk, signIn: cloudSignIn || cloudJobWaiting });
-  useAmbientAway("cloud-first-run", Boolean(firstRun));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -267,7 +219,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
 
   useEffect(() => {
     if (!state.connected) return;
-    void preloadConnectedApps(false, true).catch(() => {}); // a background read: a reconnect is nobody using a Cloud home
+    void preloadConnectedApps(false, true).catch(() => {});
   }, [state.connected]);
 
   useEffect(() => preloadScreens(location.hostname, import.meta.env.DEV), []);
@@ -277,23 +229,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   }, [state.selectedId, bot?.threadId, group?.threadId, state.activeView, state.pluginsOpen, state.settingsOpen]);
 
   useEffect(() => {
-    return window.duskDesktop?.onOpenAppSettings?.(section => {
-      // signed out, any "sign in to dusk cloud" from main is the sign-in sheet right here, then what was asked for
-      const cloud = window.duskDesktop?.cloudAccount;
-      if ((section === "cloud" || section === "cloud-settings") && cloud?.continueInBrowser && !remoteClient) {
-        void cloud.state().then((state) => {
-          if (state.account && state.status === "connected") dispatch(section === "cloud" ? CLOUD_LINK_SETTINGS : { type: "toggleAppSettings", open: true, section: "cloudAccount" });
-          else openSignIn({ after: () => { if (section === "cloud") dispatch(CLOUD_LINK_SETTINGS); } });
-        }, () => openSignIn());
-        return;
-      }
-      dispatch((section === "cloud-add" || section === "cloud-add-howto") && window.duskDesktop?.cloudAccount && !remoteClient
-      ? { type: "openCloudAdd", source: section === "cloud-add" ? "app_menu" : "app_howto" }
-      : section === "cloud" && window.duskDesktop?.cloudAccount && !remoteClient
-        ? CLOUD_LINK_SETTINGS
-        : section === "cloud-settings" && (window.duskDesktop?.cloudAccount || window.duskDesktop?.cloudPlan) && !remoteClient
-          ? { type: "toggleAppSettings", open: true, section: "cloudAccount" }
-          : { type: "toggleAppSettings", open: true, ...(section === "organization" && window.duskDesktop?.organization && !remoteClient ? { section } : {}) });
+    return window.duskDesktop?.onOpenAppSettings?.(() => {
+      dispatch({ type: "toggleAppSettings", open: true });
     });
   }, [dispatch]);
 
@@ -330,19 +267,15 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const framed = windowFramed(capabilities);
   const pastLights = narrowPastLights(capabilities);
   const strips = <>
-    <CloudAsleepStrip />
     <LiveConnectionStrip connected={state.connected} hydrated={state.hydrated === true} />
     <ConfigFileStrip />
-    <CloudSendStrip cloudHome={state.config?.cloudHome === true} />
     <HomeLine />
     <AppNotices quiet={paletteOpen || drawerOpen} viewer={viewer} />
-    <RoutineCloudUpsell quiet={paletteOpen || drawerOpen || Boolean(firstRun)} />
     <EgressFallbackNotice />
   </>;
   return (
     <div className={cn("flex h-full flex-col", framed && "bg-frame")} style={pastLights}>
       <WindowFrameBar />
-      <BotLimitPopup />
       {!framed && <div data-notices-behind-welcome className="contents" {...behindWelcome}>{strips}</div>}
       <div className="relative flex min-h-0 flex-1">
       <button
@@ -369,13 +302,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
           menuButtonRef.current?.focus();
         }}
       />
-      {firstRun === "welcome" ? (
-        <CloudWelcome />
-      ) : firstRun === "intent" ? (
-        <CloudIntent />
-      ) : firstRun === "sign-in" ? (
-        <CloudEngineSignIn />
-      ) : noEngines ? (
+      {noEngines ? (
         <NoEngines />
       ) : group ? (
         <FromOwner key={group.id} group={group}><GroupView group={group} /></FromOwner>
@@ -384,7 +311,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       ) : (
         <AppEmptyMain loading={loading} notice={state.notice} say={wakingLine && t(wakingLine)} />
       )}
-      <AnimatePresence>{macPrompt && macFrom && !firstRun && !noEngines && <MacEmptyMain key="mac-empty-main" from={macFrom} onClose={dismissMacPrompt} />}</AnimatePresence>
+      <AnimatePresence>{macPrompt && macFrom && !noEngines && <MacEmptyMain key="mac-empty-main" from={macFrom} onClose={dismissMacPrompt} />}</AnimatePresence>
       {/* Sibling panels need distinct keys: two keyed `bot.id` collide in React's keyed reconciliation. */}
       {state.settingsOpen && bot && remoteClient && <RemoteAgentSettingsPanel bot={bot} />}
       <AnimatePresence custom={Boolean(overlayBot)}>
@@ -399,19 +326,11 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       </div>
       </div>
       <AnimatePresence>{state.appSettingsOpen && <SettingsModal key="settings" />}</AnimatePresence>
-      {cloudAddOpened.current && <CloudAddDialog />}
-      <BootCover busy={loading.busy && !bot && !group && !firstRun && !noEngines && !(returning && coverGraceOver)} hold={welcomeIncoming} first={loading.text === "app.loading.updating" ? t(loading.text) : undefined} say={wakingLine && t(wakingLine)} />
-      <CloudHowTo />
-      <CloudSetup viewer={viewer} welcomeShown={welcomeOnScreen} />
-      <WelcomeKeeper viewer={viewer} />
+      <BootCover busy={loading.busy && !bot && !group && !noEngines && !(returning && coverGraceOver)} hold={welcomeIncoming} first={loading.text === "app.loading.updating" ? t(loading.text) : undefined} say={wakingLine && t(wakingLine)} />
       <ConnectAppsHost />
       <AddVpsHost />
       <PlaceSetupHost />
-      <SignInSheetHost />
-      <FeedbackHost />
-      <CloudMoveHost />
       <ComputerLingerHost />
-      <CloudMoveOffer cloudHome={state.config?.cloudHome === true} />
       <AnimatePresence>
         {state.shortcutsOpen && (
           <KeyboardShortcutsModal
@@ -452,10 +371,8 @@ function Application({ children }: { children?: ReactNode }) {
           <Shell viewer={viewer} />
         </ThreadRefsProvider>
         <WelcomeGate viewer={viewer} />
-        <LateCloudPlan viewer={viewer} />
         <BotsElsewhere />
         <IslandIntroHost />
-        <NotesAskHost />
         <CloudTimeZoneSync viewer={viewer} />
         {liveCallEnabled() && <LiveCallHost />}
         <AmbientPublisher />

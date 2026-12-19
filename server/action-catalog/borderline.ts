@@ -16,5 +16,4 @@ export const BORDERLINE: Readonly<Record<string, { risk: Risk; why: string }>> =
   "config.set-browser-profiles": { risk: "approval", why: "One route creates, renames and deletes profiles, and a delete erases that profile's logins" },
   "pairing.cancel": { risk: "everyday", why: "Only narrows access, and a new code can be made" },
   "device.set-name": { risk: "everyday", why: "A rename is everyday, and doing it on another Device doesn't change that" },
-  "feedback.send": { risk: "approval", why: "Sends the person's words to the dusk team, outside their Devices" },
 };

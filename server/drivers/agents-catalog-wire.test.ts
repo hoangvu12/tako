@@ -44,9 +44,6 @@ function profiles(): Record<string, Profile> {
       }
     }
   }
-  for (const name of ["skills+voice", "skills+voice+non-chief"]) {
-    all[`${name}+cloud-home`] = { env: { ...all[name]!.env, DUSK_CLOUD_HOME: "1" } };
-  }
   // Research is on only with a treg key or a Cloud plan and the bot's switch; the fullest profile carries it.
   all["skills+voice+x"] = { env: { ...all["skills+voice"]!.env, DUSK_X_RESEARCH: "1", DUSK_RESEARCH: "1" } };
   all["skills+voice+x+team"] = { env: { ...all["skills+voice+x"]!.env, DUSK_TEAM_PEOPLE: "1" } };
@@ -85,8 +82,6 @@ const BUDGET_BASELINE: Record<string, number> = {
   "voice+non-chief": 87718,
   "skills+non-chief": 89889,
   "skills+voice+non-chief": 90685,
-  "skills+voice+cloud-home": 95137,
-  "skills+voice+non-chief+cloud-home": 89462,
   "skills+voice+x": 105165,
   "skills+voice+x+team": 105165,
   "default+legacy-switches": 94404,
@@ -197,7 +192,6 @@ describe("agents proxy tools/list golden", () => {
     const full = new Map([...toolsOf(wires["default+room"]!), ...toolsOf(wires[FULL]!)].map((tool) => [tool.name, JSON.stringify(tool)]));
     for (const [name, profile] of Object.entries(PROFILES)) {
       for (const tool of toolsOf(wires[name]!)) {
-        if (profile.env.DUSK_CLOUD_HOME === "1" && tool.name === "select_computer") continue;
         if (profile.env.DUSK_CHIEF_OF_STAFF === "0" && CHIEF_TARGET_TOOLS.includes(tool.name)) continue;
         if (profile.env.DUSK_DEFAULT_BOT === "1" && DUSK_TOOLS.includes(tool.name)) continue;
         expect(JSON.stringify(tool), `${name}: ${tool.name}`).toBe(full.get(tool.name));

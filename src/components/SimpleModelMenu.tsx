@@ -122,13 +122,6 @@ function MenuModel({ instance, row, provider, onPick, onToggleStar, reorderable 
 function GroupBody({ group, props, reorderable }: { group: MenuGroup; props: SimpleModelMenuProps; reorderable: boolean }) {
   const { instance, body } = group;
   switch (body.kind) {
-    case "policy":
-      return (
-        <div data-simple-policy className="flex flex-col gap-0.5 py-1 pl-8 pr-2">
-          <p className="text-[13px] leading-[18px] text-ink-secondary">{t("policy.managedBy", { organization: body.organization })}</p>
-          <p className="text-[12px] leading-4 text-ink-tertiary">{t(body.team ? "policy.teamModelBlocked" : "policy.modelBlocked", { organization: body.organization })}</p>
-        </div>
-      );
     case "setUp":
     case "signIn":
       // listed under Not connected instead (SimpleMenu.connect)
@@ -325,7 +318,7 @@ export function SimpleModelMenu(props: SimpleModelMenuProps) {
               aria-pressed="true"
               title={current.title}
               onClick={() => {
-                const setUp = current.warning && current.instance && !current.instance.policy && !current.blocked ? current.instance : undefined;
+                const setUp = current.warning && current.instance && !current.blocked ? current.instance : undefined;
                 if (setUp) props.onSetUp(setUp);
                 else props.onPickCurrent();
               }}
@@ -411,7 +404,7 @@ export function SimpleModelMenu(props: SimpleModelMenuProps) {
                     </Gutter>
                     <span className="min-w-0 truncate">{group.label}</span>
                   </div>
-                  {props.onDisconnect && !group.instance.policy && !group.instance.readOnly && (
+                  {props.onDisconnect && (
                     <button type="button" data-picker-disconnect={group.instance.instanceId}
                       aria-label={t("model.picker.disconnect", { name: group.provider })} title={t("model.picker.disconnect", { name: group.provider })}
                       onClick={() => props.onDisconnect!(group.instance, group.provider)}

@@ -36,6 +36,15 @@ export function surfaceOfComputerKind(kind: "box" | "vps" | "vm" | "local" | nul
   return kind;
 }
 
+export type ComputerKind = "thisComputer" | "localVm" | "box" | "vps";
+
+export function computerKindForResource(resource: string): ComputerKind | undefined {
+  if (resource === "computer:host") return "thisComputer";
+  if (resource.startsWith("computer:vm:")) return "localVm";
+  if (resource.startsWith("computer:box:") || resource.startsWith("computer:box-bot:")) return "box";
+  if (resource.startsWith("computer:vps:")) return "vps";
+}
+
 const NO_BROWSER_NOTE =
   " This bot is set to work in the built-in browser, but the built-in browser is switched off in App Settings, so you have no browser and no computer this turn: say so instead of guessing.";
 
@@ -157,16 +166,16 @@ export function computerToolsRefusal(toolScope: unknown, source: PlaceSource, bo
 export class PlaceUnavailableError extends Error {
   readonly place: Surface;
   readonly row: PlaceRow;
-  constructor(place: Surface, row: PlaceRow, cloudHome = false) {
-    super(placeRowText(row, cloudHome ? "my-cloud" : undefined));
+  constructor(place: Surface, row: PlaceRow) {
+    super(placeRowText(row));
     this.name = "PlaceUnavailableError";
     this.place = place;
     this.row = row;
   }
 }
 
-export function placeUnavailable(place: Surface, row: PlaceRow, cloudHome = false): PlaceUnavailableError {
-  return new PlaceUnavailableError(place, row, cloudHome);
+export function placeUnavailable(place: Surface, row: PlaceRow): PlaceUnavailableError {
+  return new PlaceUnavailableError(place, row);
 }
 
 export function surfaceLabel(surface: Surface): string {
@@ -214,28 +223,18 @@ const REPORT_BACK = "tell the bot that gave you this job which place you need an
 const SURFACE_AUTHORITY =
   ` For browser and computer tasks, use dusk bot's mounted browser/computer tools first: inspect the target, perform the action, and verify its result before claiming success. Discover deferred tools by their server/name when needed. Do not substitute the provider's own desktop, a shell-launched browser, or another automation path for the selected dusk bot surface. Ordinary code and file tasks may still use their normal tools. Announcing an action is not performing it. A request naming another place does not move these tools: this computer is the user's host, Local VM is an isolated desktop, the cloud computer is remote, and the built-in browser is a separate browser. If the requested place differs from the mounted one, ${ASK_TO_SWITCH}; never act on a different computer or describe a host window as a VM.`;
 
-/** A Cloud home cannot reach the person's own computer at all. */
-const UNREACHABLE_OWN = "the user's own computer cannot be reached from here";
-
-/** A Cloud home has neither this computer nor a Local VM; each pair rewrites one phrase of the wording above. */
-const CLOUD_HOME_WORDING: ReadonlyArray<readonly [string, string]> = [
-  ["this computer is the user's host, Local VM is an isolated desktop, the cloud computer is remote, and the built-in browser is a separate browser",
-    `the cloud computer is remote, the built-in browser is a separate browser, and ${UNREACHABLE_OWN}`],
-  [" or describe a host window as a VM", ""],
-];
-
 /** Built from what was actually mounted, never from the setting, so the model is only told about tools it can call.
  */
 export function surfacePrompt(
   mounted: MountedSurfaces,
-  opts: { pinned?: Surface | null; note?: string; canSelect?: boolean; cloudHome?: boolean; botOpened?: boolean;
+  opts: { pinned?: Surface | null; note?: string; canSelect?: boolean; botOpened?: boolean;
     /** The panel's Computer tab shows this host's built-in browser: the desktop app on this computer, never a server's or a cloud's. */
     browserInComputerTab?: boolean } = {},
 ): string {
   const reportBack = opts.botOpened && !opts.canSelect;
   const computer = mounted.computer ? surfaceLabel(mounted.computer) : null;
   let text = "";
-  if (mounted.computer === "local" && !opts.cloudHome) {
+  if (mounted.computer === "local") {
     text = mounted.browser
       ? ` Two surfaces are mounted this turn: the built-in browser (the browser server's agent_browser_* tools) and this computer (the computer server's tools). Web tasks → the built-in browser. Desktop apps → this computer tools. Pick one surface for a task and stay on it.${OWN_SHELL_HERE}${YOUR_COMPUTER_BESIDE_BROWSER}`
       : YOUR_COMPUTER_ALONE;
@@ -259,8 +258,7 @@ export function surfacePrompt(
     text += ` This conversation is pinned to ${surfaceLabel(opts.pinned)}; changing places requires ${opts.canSelect ? "select_computer or " : ""}the user's choice in ${PLACE_CONTROL}, not a different tool name.`;
   }
   if (opts.canSelect && !computer && !mounted.browser) text += " No computer or browser tools are mounted yet: select_computer connects them, and no screen work is done before that.";
-  if (mounted.browser) text += BROWSER_FIRST + (opts.browserInComputerTab === false || opts.cloudHome ? BROWSER_NOT_SHOWN : BROWSER_IN_COMPUTER_TAB);
+  if (mounted.browser) text += BROWSER_FIRST + (opts.browserInComputerTab === false ? BROWSER_NOT_SHOWN : BROWSER_IN_COMPUTER_TAB);
   if (computer || mounted.browser) text += " For online research, use the selected dusk bot browser when a search service is unavailable. A failed tool proves only that this attempt failed, not that every browser is unavailable. Inspect the current page after navigation; report a sign-in page, redirect or error as such. A completed model turn is not proof that the user's task succeeded.";
-  if (opts.cloudHome) for (const [desktop, cloudHome] of CLOUD_HOME_WORDING) text = text.replace(desktop, cloudHome);
   return text + (opts.note ?? "");
 }

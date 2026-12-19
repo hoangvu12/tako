@@ -52,7 +52,6 @@ function carriesOn(engines: readonly SelectableInstance[], from: Pick<ModelSelec
   return (pick: Backup, chosen: boolean): boolean => {
     const engine = engines.find((candidate) => candidate.instanceId === pick.instanceId);
     if (!engine || engine.instanceId === from.instanceId || engine.found || !pick.model.trim()) return false;
-    if (!chosen && context.company?.(engine.instanceId)) return false;
     if (!readyToRun(engine, context) || engine.snapshot.authenticated === false || options.held?.(engine.instanceId)) return false;
     if (engine.models.default !== pick.model && !engine.models.options.some((model) => model.id === pick.model)) return false;
     return !options.needsAsk?.(engine);

@@ -167,8 +167,7 @@ duskbot run "Room Lead" "Rehearse the launch of https://example.com" --export ./
 duskbot help run       # every verb: doctor, run, wait, send, export, events, team, engine, connect, mcp
 \`\`\`
 
-[Docs](https://dusk.bot/docs)
-· [Your own server](https://dusk.bot/docs/your-own-server)
+[Your own server](https://github.com/hoangvu12/takodachi/blob/main/docs/self-hosting.md)
 `,
 );
 console.log(`npm package assembled at ${out} (duskbot@${app.version})`);

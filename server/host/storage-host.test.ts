@@ -27,7 +27,7 @@ describe("the storage routes", () => {
     writeFileSync(join(dataDir, "messages.db"), "chats");
     const cleanComputers = vi.fn(async () => {});
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    const host = createStorageHost({ plan: { dataDir, home, systemTemp: join(home, "tmp") }, cloudHome: false, cleanComputers });
+    const host = createStorageHost({ plan: { dataDir, home, systemTemp: join(home, "tmp") }, cleanComputers });
 
     expect(await call(host.routes, "GET", "/api/bots")).toBe(PASS);
     const report = await call(host.routes, "GET", "/api/storage") as { status: number; body: StorageReport };
@@ -59,7 +59,7 @@ describe("the automatic clean and the report", () => {
     let clock = 1_000_000;
     const GIB = 1024 ** 3;
     let disk = { totalBytes: 320 * GIB, freeBytes: 16 * GIB, usedPercent: 95 };
-    const host = createStorageHost({ plan: { dataDir, home, systemTemp: join(home, "tmp") }, cloudHome: false, cleanComputers: async () => {}, disk: () => disk, now: () => clock });
+    const host = createStorageHost({ plan: { dataDir, home, systemTemp: join(home, "tmp") }, cleanComputers: async () => {}, disk: () => disk, now: () => clock });
     await host.watch();
     expect(existsSync(blob)).toBe(true);
     disk = { totalBytes: 20 * GIB, freeBytes: GIB / 2, usedPercent: 98 };

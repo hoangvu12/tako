@@ -9,8 +9,6 @@ export interface OneChatDeps {
   store: ChatStore;
   /** The bot's main chat among its threads, leaving out `apart`. */
   mainThread(botId: string, apart: ReadonlySet<string>): string | undefined;
-  /** A team's Cloud keeps each person's conversation apart from the team's chat, so it keeps the old threads. */
-  team: boolean;
   /** Security invariant: work from outside, or a Cloud guest's, may not reach (and so confine) the bot's own chat. */
   confined(fromThreadId: string, toThreadId: string): boolean;
 }
@@ -36,7 +34,7 @@ export function createOneChat(deps: OneChatDeps) {
    * thread, or the bot's chat is waiting on the sender's work (`waiting`: the threads up the sender's chain). */
   function home(botId: string, fromThreadId: string, thread: string, waiting: ReadonlySet<string>): TaskRecord | undefined {
     const bot = store.bots.find((one) => one.id === botId);
-    if (deps.team || !bot) return undefined;
+    if (!bot) return undefined;
     const threadId = deps.mainThread(botId, workThreads(bot));
     const task = threadId ? store.taskByThread(botId, threadId) : undefined;
     if (!task || task.archivedAt !== undefined || waiting.has(task.threadId) || deps.confined(fromThreadId, task.threadId)) return undefined;
@@ -46,7 +44,6 @@ export function createOneChat(deps: OneChatDeps) {
   /** Folds every work thread a teammate opened into the bot's main chat, by time, then removes it. A thread still in use,
    * or one that came from outside, stays for a later start. Rows are moved, never dropped. */
   function fold({ inUse, apart }: { inUse(threadId: string): boolean; apart(threadId: string): boolean }): number {
-    if (deps.team) return 0;
     let folded = 0;
     for (const bot of Array.from(store.bots)) {
       const work = workThreads(bot);

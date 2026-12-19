@@ -5,7 +5,7 @@ import { FolderModal } from "./FolderModal";
 import { InstructionsModal } from "./InstructionsModal";
 import { MemoryModal } from "./MemoryModal";
 import type { SheetPage } from "./panel-modal";
-import { IdentityModal, PermissionsModal, SlackModal, ToolsModal } from "./SectionModals";
+import { IdentityModal, PermissionsModal, ToolsModal } from "./SectionModals";
 import { SkillsModal } from "./SkillsModal";
 import { WhereModal } from "./WhereModal";
 
@@ -34,7 +34,5 @@ export function PanelModal({ page, bot, derived, onClose }: {
       return <WhereModal bot={bot} derived={derived} onClose={onClose} />;
     case "backups":
       return <BackupsModal bot={bot} derived={derived} onClose={onClose} />;
-    case "slack":
-      return <SlackModal bot={bot} onClose={onClose} />;
   }
 }

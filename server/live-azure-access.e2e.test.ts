@@ -151,16 +151,6 @@ it("on a self-hosted server with a sign-in list: an admin's session gets through
   expect(await s.start(botId, admin)).toEqual(THROUGH);
 }, 90_000);
 
-it("on a person's own Cloud: their session gets through, a bot's shell does not", async () => {
-  const s = await boot({ DUSK_CLOUD_ROLE: "home", ...CLOUD_ENV });
-  const owner = await s.signedSession();
-  const botId = await s.newBot(owner);
-  expect(await s.start(botId, owner)).toEqual(THROUGH);
-  expect(s.liveSessions()).toEqual([SESSIONS]);
-  expect(await s.start(botId)).toMatchObject({ status: 403, body: { error: expect.stringContaining("may only use the service routes") } });
-  expect(s.liveSessions()).toHaveLength(1);
-}, 90_000);
-
 it("on a Team Cloud: a Super admin and an Admin get through; a User is refused in plain words, on the app or their phone, and a bot's shell does not get through", async () => {
   const s = await boot({ DUSK_CLOUD_ROLE: "team", DUSK_CLOUD_TEAM_ID: TEAM.id, DUSK_CLOUD_TEAM_NAME: TEAM.name, ...CLOUD_ENV });
   const session = (email: string, role: string) => s.signedSession({ team: TEAM, member: { email, role } });

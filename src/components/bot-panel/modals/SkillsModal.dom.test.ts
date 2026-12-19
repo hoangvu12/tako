@@ -10,7 +10,6 @@ vi.mock("@/state/store", async (original) => {
   return { ...store, useStore: () => ({ state: { ...store.initialState, config: { ...store.initialState.config, features: {} } }, dispatch: vi.fn() }) };
 });
 vi.mock("../../bot-settings/BotEditorContext", () => ({ useBotEditor: () => ({ request: fixture.request }) }));
-vi.mock("../../bot-settings/OrgSkillsCard", () => ({ OrgSkillsCard: () => null }));
 
 const { SkillsModal } = await import("./SkillsModal");
 

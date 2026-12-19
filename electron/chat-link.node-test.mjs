@@ -25,7 +25,6 @@ test("takes the account website's connect link for an app, and only a plain app 
 test("leaves every other link to its own handler", () => {
   for (const other of [
     "duskbot://cloud",
-    "duskbot://organization",
     "duskbot://install?url=https://github.com/a/b/team.md",
     "duskbot://threads/abc",
     "duskbot://bots/abc",

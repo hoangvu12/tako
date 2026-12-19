@@ -2,7 +2,7 @@
 // language.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { setLocale } from "@/lib/i18n";
 import { en, locales } from "@/locales";
@@ -16,13 +16,6 @@ beforeAll(() => {
   (globalThis as { document?: unknown }).document ??= { documentElement: { dataset: {} } };
 });
 
-// Analytics (mocked below) boots PostHog on import, which wants a real browser.
-vi.mock("@/lib/analytics", () => ({
-  analyticsEnabled: () => false,
-  setAnalyticsEnabled: () => {},
-}));
-
-vi.mock("./PeopleSection", () => ({ PeopleSection: () => null }));
 
 async function renderSettings(): Promise<string> {
   const { SettingsModal } = await import("./SettingsModal");

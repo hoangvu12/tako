@@ -89,14 +89,10 @@ export interface ThreadRouteDeps {
   /** A room's unread mark as this person has read it (a Team Cloud); the room as it is anywhere else. */
   groupFor?(auth: RequestAuth, group: WireGroup): WireGroup;
   visibleTo(viewer: Viewer): VisibleSet;
-  /** A Team Cloud: gives a member their own Dusk once, before their first list of bots. */
-  memberDefaultBot?(email: string): unknown;
   /** Who uploaded each file: only its uploader discards it, and only while nothing uses it. */
   uploads: { note(auth: RequestAuth, name: string): void; owns(auth: RequestAuth, name: string): boolean };
-  /** a file was attached: its type and size only, for usage signals */
-  attached?(mime: string, bytes: number): void;
   attachmentInUse(name: string): boolean;
-  /** The stored files a Settings clear must leave (pictures, banner, routine files), null until those load; absent on a Team Cloud, which has no clear. */
+  /** The stored files a Settings clear must leave (pictures, banner, routine files), null until those load. */
   keptAttachments?(): ReadonlySet<string> | null;
 }
 
@@ -110,8 +106,6 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
   const jobs = createJobRoutes({ store, coordinator: deps.coordinator, groupThreadIsWorking: deps.groupThreadIsWorking, viewerFor, visibleTo, sessions });
   const handle = async ({ req, res, url, path, method, auth, json, readBody }: RouteContext): Promise<unknown> => {
     let m: RegExpMatchArray | null = null;
-    const member = auth.kind === "session" && auth.session.membershipAuthority === "team" ? auth.session.email : undefined;
-    if (member && method === "GET" && path === "/api/bots") deps.memberDefaultBot?.(member);
     const visible = visibleTo(viewerFor(auth));
     const desktopMutationToken = deps.desktopMutationToken();
     const companionMutationToken = deps.companionMutationToken();
@@ -440,7 +434,6 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         req.on("error", (e) => fail(400, e instanceof Error ? e.message : String(e)));
       });
       deps.uploads.note(auth, basename(saved.path));
-      deps.attached?.(saved.mime, saved.bytes);
       const media = attachmentImageSize(basename(saved.path));
       return json(res, 201, media ? { ...saved, media } : saved);
     }
@@ -480,7 +473,6 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         const saved = await saveFile(chunks, name, rawType ?? "", { uploadId, expectedBytes: declaredLength });
         await refuseDamagedDocument(saved);
         deps.uploads.note(auth, basename(saved.path));
-        deps.attached?.(saved.mime, saved.bytes);
         const picture = await heifUploadAsPicture(saved);
         if (picture) deps.uploads.note(auth, basename(picture.path));
         return json(res, 201, picture ?? saved);

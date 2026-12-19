@@ -806,10 +806,6 @@ function prepareRestore(dataDir: string, id: string, manifest: Manifest): string
       if (kept && typeof previous.sealedSecret === "string" && previous.sealedSecret) webhook.sealedSecret = previous.sealedSecret;
     }
   });
-  changeJson("app-triggers.json", (value) => {
-    if (!record(value)) throw new Error("Invalid app automations in workspace backup.");
-    if (Array.isArray(value.triggers)) for (const trigger of value.triggers) if (record(trigger)) trigger.enabled = false;
-  });
   if (existsSync(join(prepared, "delegations.json"))) writeJson(join(prepared, "delegations.json"), {});
   if (existsSync(join(prepared, "browser-cleanups.json"))) writeJson(join(prepared, "browser-cleanups.json"), []);
   for (const entry of manifest.entries) {

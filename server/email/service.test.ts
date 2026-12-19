@@ -14,11 +14,11 @@ afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: tru
 
 const NOWHERE: DiscoverDeps = { fetchText: async () => null, mx: async () => [], srv: async () => [] };
 
-function service(mailbox: (imap: { host: string; port: number }, username: string, password: string) => { messages: number; newest?: { from: string; subject: string } } | EmailError, sending: (host: string) => EmailError | void = () => {}, more: { refusal?: string; dataDir?: string } = {}) {
+function service(mailbox: (imap: { host: string; port: number }, username: string, password: string) => { messages: number; newest?: { from: string; subject: string } } | EmailError, sending: (host: string) => EmailError | void = () => {}, more: { dataDir?: string } = {}) {
   const dataDir = more.dataDir ?? mkdtempSync(join(tmpdir(), "dusk-mail-service-")); if (!more.dataDir) dirs.push(dataDir);
   const tried: string[] = [];
   const sent: string[] = [];
-  const email = createEmailService({ dataDir, publicOnly: false, ...(more.refusal ? { refusal: more.refusal } : {}), discover: NOWHERE, guard: openGuard, test: {
+  const email = createEmailService({ dataDir, publicOnly: false, discover: NOWHERE, guard: openGuard, test: {
     mailbox: (async (account: { username: string; password: string; imap: { host: string; port: number } }) => { tried.push(`${account.imap.host}:${account.imap.port}:${account.username}`); const answer = mailbox(account.imap, account.username, account.password); if (answer instanceof EmailError) throw answer; return answer; }) as never,
     sending: (async (_account: unknown, server: { host: string; port: number }) => { sent.push(`${server.host}:${server.port}`); const answer = sending(server.host); if (answer) throw answer; }) as never,
   } });
@@ -107,14 +107,6 @@ describe("connecting a mailbox", () => {
     }
     expect(cloud.status().state).toBe("signed-out");
   }, 30_000);
-
-  it("is off where a place refuses it", async () => {
-    const { email, tried } = service(() => ({ messages: 1 }), undefined, { refusal: "Not here." });
-    expect(email.status()).toEqual({ state: "unavailable", accounts: [], reason: "Not here." });
-    expect(await email.connect({ address: "me@shop.example", password: PASSWORD })).toEqual({ ok: false, error: "Not here." });
-    expect(tried).toEqual([]);
-    expect(email.mounted()).toBe(false);
-  });
 
   it("rests sealed: no password in any file, owner-only, and back after a restart", async () => {
     const { email, dataDir } = service(() => ({ messages: 1 }));

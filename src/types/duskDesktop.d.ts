@@ -12,24 +12,6 @@ declare global {
     enabled?: boolean;
     kind?: "computer" | "cloud" | "server";
   }
-  type CompanyBackupEntry = Omit<import("../../electron/company-backups.mjs").CompanyBackupMetadata, "status"> & { status: "creating" | "uploading" | "completing" | "ready" | "cleanup" };
-  interface CompanyBackupScheduleState {
-    enabled: boolean;
-    status: "off" | "waiting" | "running" | "paused" | "error";
-    nextBackupAt?: number;
-    lastAttemptAt?: number;
-    lastBackupAt?: number;
-    message?: string;
-  }
-  interface CompanyBackupState {
-    busy: boolean;
-    pendingRestore?: boolean;
-    kind?: "backup" | "restore";
-    progress?: import("../../electron/company-backups.mjs").CompanyBackupProgress;
-    message?: string;
-    lastBackupAt?: number;
-    schedule?: CompanyBackupScheduleState;
-  }
 /** The package.json version, inlined by Vite's define at build time. */
 const __APP_VERSION__: string;
 
@@ -161,24 +143,6 @@ const __APP_VERSION__: string;
     /** when this computer last went to sleep, in this app run, with a routine enabled here and keep awake while plugged in off */
     sleptAt?: number | null;
   }
-  interface CloudMacBridge {
-    state(): Promise<import("../../shared/cloud-mac").CloudMacState>;
-    /** Turning on asks on the Mac first; declined, it stays off. */
-    setEnabled(on: boolean): Promise<import("../../shared/cloud-mac").CloudMacState>;
-    /** The Mac's own folder picker. */
-    addFolder(): Promise<import("../../shared/cloud-mac").CloudMacState>;
-    removeFolder(path: string): Promise<import("../../shared/cloud-mac").CloudMacState>;
-    /** auto: only risky actions wait for Allow; ask: every action but an ordinary read does; never: nothing asks. */
-    setMode(mode: import("../../shared/cloud-mac").CloudMacMode): Promise<import("../../shared/cloud-mac").CloudMacState>;
-    /** On: reading, saving and downloads stay inside the listed folders. */
-    setLimitFolders(on: boolean): Promise<import("../../shared/cloud-mac").CloudMacState>;
-    openLog(): Promise<void>;
-    /** "Let them use this Mac's screen": turning on asks on the Mac first. Absent on an older app. */
-    setScreen?(on: boolean): Promise<import("../../shared/cloud-mac").CloudMacState>;
-    /** Stops what a cloud bot does on the screen now and turns the screen off. */
-    stopScreen?(): Promise<import("../../shared/cloud-mac").CloudMacState>;
-    onChange(listener: (state: import("../../shared/cloud-mac").CloudMacState) => void): () => void;
-  }
   interface DesktopRemoteClientState {
     active: boolean;
     endpoint?: string;
@@ -194,13 +158,6 @@ const __APP_VERSION__: string;
       /** This app's own version, and whether this page is this app's own: false on a server added in the Server menu,
        * whose page carries that server's version. Absent in desktop builds before it. */
       app?: { version: string; ownPage: boolean };
-      organization?: import("../../electron/managed-desktop.mjs").ManagedDesktopBridge;
-      accountGate?: import("../components/account-gate/bridge").AccountGateBridge;
-      cloudAccount?: import("../../electron/cloud-account.mjs").CloudAccountBridge;
-      accounts?: import("../../electron/cloud-account.mjs").AccountsBridge;
-      accountSheet?: import("../../electron/cloud-account.mjs").AccountSheetBridge;
-      /** Either page in this app: the one-time move's line (on its way, what arrived, coming home). */
-      cloudSendPage?: import("../../electron/cloud-send.mjs").CloudSendPageBridge;
       /** This computer's page only: bots in two places, and the one tap that brings them together on one (electron/two-places.mjs). */
       twoPlaces?: {
         state(): Promise<{ suggest: import("../lib/two-places").TwoPlacesSuggestion | null }>;
@@ -214,11 +171,6 @@ const __APP_VERSION__: string;
       sealTrust?: { check(identity: string): Promise<{ ok: boolean; pinned: boolean }> };
       /** A linked server's page only: the direct ssh path for that link (null where it does not apply). */
       linkDirect?: { state(): Promise<LinkDirectState | null>; set(on: boolean): Promise<LinkDirectState | null> };
-      /** This computer's page and the person's own dusk cloud page: whether that cloud's bots may use this Mac, its
-       * folders, the work running now and the kill switch. Absent in a browser, on the phone and on an older app. */
-      cloudMac?: CloudMacBridge;
-      /** A VPS's own page: its bots straight to dusk cloud. Absent on an older app. */
-      vpsCloudMove?: import("../lib/vps-cloud-move").VpsCloudMoveBridge;
       /** Settings > Vault: copy chosen items to another of the person's own places. Absent on older builds. */
       vaultCopy?: {
         /** This page's place and the person's other places; `here` is null on any page that is not one of their own. */
@@ -246,8 +198,6 @@ const __APP_VERSION__: string;
         finish(): Promise<import("../../electron/start-fresh.mjs").StartFreshView>;
         onChanged(cb: (view: import("../../electron/start-fresh.mjs").StartFreshView) => void): () => void;
       };
-      /** Settings on the person's own Cloud: the plan, read only. */
-      cloudPlan?: import("../../electron/cloud-account.mjs").CloudPlanBridge;
       /** This computer's page, and My Cloud's own page once it is the person's home: the window onto My Cloud. */
       home?: import("../../electron/home-window.mjs").HomeBridge;
       /** This computer's page while the chosen server isn't answering: its last-seen chats and the next look. */
@@ -258,21 +208,7 @@ const __APP_VERSION__: string;
       desktopNotifications?: import("../../electron/desktop-notifications.mjs").DesktopNotificationsBridge;
       /** This computer's own page only: the account's full name, for a first run's profile (system-name.mjs), and its login. */
       desktopProfile?: { systemName(): Promise<string | null>; loginName?(): Promise<string | null> };
-      desktopAnalytics?: import("../../electron/desktop-prefs.mjs").DesktopAnalyticsBridge;
-      productEvents?: import("../../electron/product-events.mjs").ProductEventsBridge;
-      errorReports?: import("../../electron/account-errors.mjs").ErrorReportsBridge;
       desktopLanguage?: import("../../electron/desktop-prefs.mjs").DesktopLanguageBridge;
-      companyBackups?: {
-        state(): Promise<CompanyBackupState>;
-        list(): Promise<{ backups: CompanyBackupEntry[]; usedBytes: number; limits: { ownerQuotaBytes: number; retainedSnapshots: number } }>;
-        create(input: { clientState: import("../../shared/workspace-backup").WorkspaceBackupClientState }): Promise<CompanyBackupEntry>;
-        configureSchedule?(input: { enabled: false } | { enabled: true; confirmation: "BACK UP THIS WORKSPACE DAILY" }): Promise<CompanyBackupState>;
-        prepareRestore(input: { id: string; password?: string }): Promise<{ id: string; summary: import("../../shared/workspace-backup").WorkspaceBackupSummary }>;
-        restore(input: { id: string; confirmation: "REPLACE" }): Promise<{ restoreId: string }>;
-        delete(input: { id: string; confirmation: "DELETE" }): Promise<unknown>;
-        cancel(): Promise<void>;
-        onState(callback: (state: CompanyBackupState) => void): () => void;
-      };
       /** The window's own rail of places: its page at /rail (a sheet of its own covers the window while open; the skin of
        * the page beside it comes from main), and the button on the page beside it that hides and shows it. */
       rail?: import("../../electron/chrome-rail.mjs").ChromeRailBridge;
@@ -293,8 +229,7 @@ const __APP_VERSION__: string;
          * places). Absent on an older app. */
         places?: () => Promise<import("../../electron/cloud-rail.mjs").RailState>;
         /** Opens a circle main listed, by its id, through main's own switch: only from the person's click. */
-        /** Nothing for a place of the account in use; for another account's, how its switch went. */
-        open?: (id: string) => Promise<import("../../electron/cloud-account.mjs").RailOpenResult | undefined>;
+        open?: (id: string) => Promise<unknown>;
         /** ＋'s fixed choices: buy a Cloud (this computer's own sheet), a server's pairing link (`link`: the one pasted on the
          * sheet; without it, the clipboard's), or type its address. Resolves false when the person cancels Connect. */
         add?: (choice: "cloud" | "link" | "address", link?: string) => Promise<unknown>;
@@ -308,11 +243,9 @@ const __APP_VERSION__: string;
         recolor?: (id: string, swatch: import("../../electron/cloud-list.mjs").CloudSwatch | null) => Promise<{ outcome: import("../../electron/place-look.mjs").PlaceColorOutcome; look: import("../../electron/place-look.mjs").PlaceLook | null }>;
         /** Remove from list: a Cloud the window's rail lists as `removable`, by its circle's id, once the person said yes on
          * the rail's own page (refused on any other page). Absent on an older app. */
-        remove?: (id: string) => Promise<{ outcome: import("../../electron/cloud-account.mjs").CloudRemoveOutcome }>;
+        remove?: (id: string) => Promise<{ outcome: import("../lib/places").PlaceRemoveOutcome }>;
         /** Make a server of the person's own, which the rail lists with `makeHome`, their bots' home: the move starts. */
         makeHome?: (id: string) => Promise<{ started: true }>;
-        /** Opens a server the rail lists with `cloudMove`, with its move to dusk cloud sheet. */
-        cloudMove?: (id: string) => Promise<boolean>;
         /** Main's word that the places or the sign-in changed: read them again. */
         onChanged?: (callback: () => void) => () => void;
         /** Main's word that a switch to another place began (true) or ended without a new page (false). */
@@ -323,23 +256,6 @@ const __APP_VERSION__: string;
         takeLook?: () => import("../lib/mascot-loading").HandedLook | null;
         /** Whether a switch of place opened this page just now; absent on an older app. */
         arrived?: () => boolean;
-      };
-      /** Buying another Cloud from the rail's ＋, on this app's page or a hosted Cloud's; absent on an older app. */
-      cloudAdd?: {
-        state(): Promise<import("../../electron/cloud-rail.mjs").AddCloudView>;
-        /** Opens that plan's checkout in the browser, for a Cloud of this name and swatch; only from the person's click. */
-        /** `source`: where the checkout started, one of the app's checkout sources (main ignores any other). */
-        start(tier: string, name: string, color: import("../../electron/cloud-list.mjs").CloudSwatch | null, source?: string): Promise<{ outcome: "opened" | "unsupported" | "failed" } | { outcome: "blocked"; blocked: import("../../electron/cloud-account.mjs").CloudAddBlock }>;
-        reopen(): Promise<boolean>;
-        copyLink(): Promise<boolean>;
-        /** Opens the Cloud just bought, once it is ready. */
-        open(): Promise<void>;
-        interest(): Promise<void>;
-        /** The sheet is open on this page (main then says "ready" here, not with a notification). */
-        sheet(open: boolean): Promise<void>;
-        /** A new organization on the Team plan this account pays for, of this name and swatch: no checkout; only from the person's click. */
-        organization?(name: string, color: import("../../electron/cloud-list.mjs").CloudSwatch | null): Promise<{ outcome: "added" | "taken" | "unsupported" | "failed" }
-          | { outcome: "blocked"; blocked: import("../../electron/cloud-list.mjs").OrganizationBlock }>;
       };
       /** Saved servers and the active one (desktop Server menu). Present on
        * the local server's UI; a remote server's page sees a reduced bridge. */
@@ -396,16 +312,6 @@ const __APP_VERSION__: string;
         keepAwake(enabled: boolean): Promise<DesktopRoutineWake>;
         /** Hold this computer awake whenever a routine is enabled here, on AC power only. */
         keepAwakePluggedIn?(enabled: boolean): Promise<DesktopRoutineWake>;
-      };
-      companionAccount?: {
-        state(): Promise<CompanionAccountState>;
-        requestCode(email: string): Promise<CompanionAccountState>;
-        verifyCode(email: string, code: string): Promise<CompanionAccountState>;
-        retry(): Promise<CompanionAccountState>;
-        /** Create or repair this computer's HTTPS address because a person
-         * is pairing now. Absent in older desktop builds. */
-        prepare?(): Promise<CompanionAccountState>;
-        signOut(): Promise<CompanionAccountState>;
       };
       /** This computer's relay to its phones (electron/phone-relay.mjs); absent on remote pages and older builds.
        * `ready` starts it when remote access is on and waits a few seconds for it. */
@@ -525,12 +431,10 @@ const __APP_VERSION__: string;
       /** Receives a chat link (duskbot://thread/… or duskbot://bot/…)
        * opened from outside the app. */
       onChatLink?(cb: (link: string) => void): () => void;
-      onSlackOAuth?(cb: (link: string) => void): () => void;
       /** The desktop shell's app-menu Preferences… item was activated; open
        * app Settings. Every server's page in the window receives it, and the
-       * bridge is absent in the browser. "cloud" is the
-       * duskbot://cloud link (Settings → dusk cloud, opened by the link). */
-      onOpenAppSettings?(cb: (section?: "organization" | "cloud" | "cloud-settings" | "cloud-add" | "cloud-add-howto") => void): () => void;
+       * bridge is absent in the browser. */
+      onOpenAppSettings?(cb: () => void): () => void;
       /** Updates the native Dock/taskbar unread indicator. */
       setUnreadCount?(count: number): void;
       /** Opens a live desktop as a sandboxed window owned by dusk bot. */
@@ -569,7 +473,7 @@ const __APP_VERSION__: string;
        * scrubbed usage log where the person picks and offers to email it to support. */
       trail?: {
         write(events: Array<{ ev: string; ts?: string } & Record<string, unknown>>): void;
-        exportUsageLog(): Promise<{ saved: boolean; sent: boolean }>;
+        exportUsageLog(): Promise<{ saved: boolean }>;
       };
       /** Asks where to save a bot-created file (inside ~/.duskbot), copies
        * it there and reveals it. Resolves the chosen path, or null if the
@@ -619,15 +523,5 @@ export interface PhoneRelayState {
   status: "off" | "signed-out" | "starting" | "ready" | "error";
   code?: string;
   message?: string;
-}
-
-export interface CompanionAccountState {
-  available: boolean;
-  status: "signed-out" | "connecting" | "ready" | "error";
-  email?: string;
-  endpoint?: string;
-  message?: string;
-  /** set only when `available` is false: `offline` when the service could not be reached, `unsupported` when it was reached but offers no secure access */
-  reason?: "offline" | "unsupported";
 }
 

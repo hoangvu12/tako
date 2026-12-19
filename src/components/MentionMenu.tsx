@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from "react";
-import { Bug, File, FileText, MessageSquare, Users } from "../icons";
+import { File, FileText, MessageSquare, Users } from "../icons";
 import type { Bot } from "@/state/store";
 import type { TeamPerson } from "@/state/team-people";
 import { cn } from "@/lib/cn";
@@ -11,11 +11,10 @@ import { BotAvatar } from "./Avatar";
 import { ComposerMenuRow } from "./ComposerMenuRow";
 import type { MenuMotion } from "./MenuMotion";
 import { PersonFace } from "./TeamOwner";
-import { DEVS_TAG } from "../../shared/devs-mention";
 
-/** One row of the @ list: a bot, a teammate on a Team Cloud, everyone, the Dusk team (@devs), or (`ref`) a document,
- * chat or file the message points at. */
-export type MentionChoice = { id: string; name: string; bot?: Bot; person?: TeamPerson; all?: { count: number }; devs?: true; ref?: RefChoice };
+/** One row of the @ list: a bot, a teammate on a Team Cloud, everyone, or (`ref`) a document, chat or file the message
+ * points at. */
+export type MentionChoice = { id: string; name: string; bot?: Bot; person?: TeamPerson; all?: { count: number }; ref?: RefChoice };
 
 const SECTION_TITLE = { made: "composer.mention.made", chats: "composer.mention.chats", files: "composer.mention.files" } as const;
 
@@ -29,9 +28,6 @@ function RefGlyph({ choice }: { choice: RefChoice }) {
 }
 
 const refKind = (choice: RefChoice) => t(choice.value.kind === "document" ? "composer.mention.document" : choice.value.kind === "thread" ? "composer.mention.chat" : "composer.mention.file");
-
-/** The last row of every @ list: a message that tags it is a bug report the app sends to the Dusk team. */
-export const DEVS_CHOICE: MentionChoice = { id: "__devs__", name: DEVS_TAG, devs: true };
 
 /** The @ list's rows for a Team Cloud's teammates, after the bots. */
 export function teammateChoices(people: readonly TeamPerson[]): MentionChoice[] {
@@ -91,7 +87,7 @@ export function MentionMenu({ listRef, motion, choices, highlight, everyoneCount
             />
           )];
         }
-        const description = choice.person ? "" : choice.devs ? t("composer.mention.devsDesc") : mentionRowDescription(choice.bot ? { kind: "bot", title: choice.bot.title.trim() || (choice.bot.chiefOfStaff ? t("chat.chiefOfStaff") : "") }
+        const description = choice.person ? "" : mentionRowDescription(choice.bot ? { kind: "bot", title: choice.bot.title.trim() || (choice.bot.chiefOfStaff ? t("chat.chiefOfStaff") : "") }
           : choice.all ? { kind: "all", count: choice.all.count } : { kind: "everyone", count: everyoneCount });
         return (
           <ComposerMenuRow
@@ -115,18 +111,14 @@ export function MentionMenu({ listRef, motion, choices, highlight, everyoneCount
                 size={24}
                 animated={i === highlight}
               />
-            ) : choice.person ? <PersonFace person={choice.person} size={24} /> : choice.devs ? (
-              <span className="flex size-6 items-center justify-center rounded-full bg-raised text-ink-secondary">
-                <Bug size={14} aria-hidden="true" />
-              </span>
-            ) : (
+            ) : choice.person ? <PersonFace person={choice.person} size={24} /> : (
               <span className="flex size-6 items-center justify-center rounded-full bg-raised text-ink-secondary">
                 <Users size={14} aria-hidden="true" />
               </span>
             )}
             name={choice.name}
             description={description || undefined}
-            kind={choice.bot ? t("composer.mention.agent") : choice.person ? t("composer.mention.person") : choice.devs ? t("composer.mention.devs") : t("composer.mention.channel")}
+            kind={choice.bot ? t("composer.mention.agent") : choice.person ? t("composer.mention.person") : t("composer.mention.channel")}
           />
         );
       })}

@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { KeyRow } from "../../src/components/keys/KeyRow";
 import { OtherOpenAiCompatServers } from "../../src/components/OpenAiCompatServers";
-import { setEmailGateDone } from "../../src/lib/analytics";
+import { setEmailGateDone } from "../../src/lib/email-gate";
 import { applySkin, type SkinId } from "../../src/lib/skins";
 import { StoreProvider } from "../../src/state/store";
 import "../../src/styles.css";

@@ -23,7 +23,7 @@ describe("session_search and other bots' chats", () => {
   it("is on unless the person turned it off, on a dusk cloud too, never on a Team Cloud or in a room", () => {
     const env = (readsOtherChats: boolean | undefined, team = false, room = false) => agentsServerEnv({
       threadId: "th", bot: { id: "b", readsOtherChats } as never, room, teamComputer: false,
-      host: { skillAuthoring: false, cloudHome: true, team, voiceNotes: false, x: false, research: false },
+      host: { skillAuthoring: false, team, voiceNotes: false, x: false, research: false },
     }, { generation: "g", depth: 0, skillAuthoring: false }, () => "token", "http://127.0.0.1:9").DUSK_READS_OTHER_CHATS;
     expect(env(true)).toBe("1");
     expect(env(undefined)).toBe("1");

@@ -1,7 +1,6 @@
 // Voice input in the chat bar. While the person talks the composer shows a waveform and one line of what they are
 // saying; nothing touches the draft until they stop, then the words land at once, ready to edit. A late final from
 // the recognizer, and the optional clean-up, replace those words only while the draft is still exactly as left.
-import { feature } from "./product-analytics";
 import { createElement, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import { withOpenSettings } from "@/components/OpenSystemSettings";
@@ -238,9 +237,7 @@ export function useComposerDictation({ draftId, text, onText }: {
     if (bridge.onSpeechLevel) s.offs.push(bridge.onSpeechLevel((level) => { if (session.current === s) levels.emit(level); }));
     const locale = latest.current.prefs.language || (phoneVoice() ? dictationLocale(activeLocale(), navigator.languages ?? []) : undefined);
     vocabulary.current = voiceVocabulary({ bots: latest.current.bots, person: latest.current.person });
-    void bridge.speechStart({ ...(locale ? { locale } : {}), vocabulary: vocabularyHints(vocabulary.current) }).then(() => {
-      if (session.current === s) feature("voice_used");
-    }).catch(() => {
+    void bridge.speechStart({ ...(locale ? { locale } : {}), vocabulary: vocabularyHints(vocabulary.current) }).catch(() => {
       if (session.current !== s) return;
       drop(s);
       setSpeechError(t("composer.dictation.failed"));

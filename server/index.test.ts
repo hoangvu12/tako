@@ -821,11 +821,11 @@ beforeAll(async () => {
       res.writeHead(201, { "content-type": "application/json" });
       return res.end(JSON.stringify({
         session_id: "trs_config_test",
-        mcp: { type: "http", url: "https://app.composio.dev/tool_router/v3/trs_config_test/mcp" },
+        mcp: { type: "http", url: `http://${req.headers.host}/tool_router/mcp` },
         config: { user_id: body.user_id },
       }));
     }
-    if (req.url?.startsWith("/broker/v1/mcp")) {
+    if (req.url?.startsWith("/tool_router/mcp")) {
       let raw = "";
       for await (const chunk of req) raw += chunk;
       const body = raw ? JSON.parse(raw) : null;
@@ -944,9 +944,6 @@ beforeAll(async () => {
       DUSK_VPS_DESKTOP: "cua",
       DUSK_COMPOSIO_API: `http://127.0.0.1:${integrationStubPort}/api/v3.1`,
       DUSK_COMPOSIO_TOOLKITS_API: `http://127.0.0.1:${integrationStubPort}/api/v3`,
-      // A managed connected-apps broker on the stub, so relayed MCP frames are observable without any network.
-      DUSK_COMPOSIO_BROKER_URL: `http://127.0.0.1:${integrationStubPort}/broker`,
-      DUSK_COMPOSIO_BROKER_TOKEN: "a".repeat(64),
       DUSK_STATIC_DIR: staticDir,
       // A stand-in binary the fake engines never run: the turn only has to mount it.
       DUSK_AGENT_BROWSER_PATH: join(home, "fake-agent-browser"),
@@ -6146,7 +6143,7 @@ describe("harness HTTP API", () => {
   it("saves config keys write-only and reports booleans", async () => {
     expect((await api("PUT", "/api/config", { composio: { apiKey: "" } })).status).toBe(200);
     const before = await api("GET", "/api/config");
-    expect(before.body.composio).toMatchObject({ configured: true, mode: "managed" });
+    expect(before.body.composio).toMatchObject({ configured: false, mode: "unavailable" });
     const put = await api("PUT", "/api/config", { composio: { apiKey: "ak_good" } });
     expect(put.status).toBe(200);
     expect(put.body.composio).toMatchObject({ configured: true, mode: "self-hosted" });
@@ -7375,7 +7372,7 @@ describe("harness HTTP API", () => {
   });
 
   it("tells a /setup turn to connect an app itself when its connected-apps tools are mounted, and names the switch when they are off", async () => {
-    // This suite's server has the managed connected-apps service (the stub broker).
+    expect((await api("PUT", "/api/config", { composio: { apiKey: "ak_good" } })).status).toBe(200);
     type Dump = { systemPrompt: string; mcpConfig: { mcpServers: Record<string, unknown> } };
     const setupTurn = async (botId: string) => {
       rmSync(fakeClaudeDump, { force: true });
@@ -9664,7 +9661,7 @@ describe("harness HTTP API", () => {
 
   it("explains a missing Google permission instead of passing the bare 403 to the bot", async () => {
     // GMAIL_CREATE_FILTER needs gmail.settings.basic, which the default Composio Gmail connection never asks for.
-    expect((await api("PUT", "/api/config", { composio: { apiKey: "" } })).status).toBe(200);
+    expect((await api("PUT", "/api/config", { composio: { apiKey: "ak_good" } })).status).toBe(200);
     const bot = (await api("POST", "/api/bots")).body.bot;
     try {
       expect((await api("PATCH", `/api/bots/${bot.id}`, { composio: true })).status).toBe(200);
@@ -9689,8 +9686,7 @@ describe("harness HTTP API", () => {
   });
 
   it("enforces per-bot connector tool grants on relayed tool calls", async () => {
-    // Clear any project key an earlier test left, so the relay uses the stubbed managed broker.
-    expect((await api("PUT", "/api/config", { composio: { apiKey: "" } })).status).toBe(200);
+    expect((await api("PUT", "/api/config", { composio: { apiKey: "ak_good" } })).status).toBe(200);
     const bot = (await api("POST", "/api/bots")).body.bot;
     connectorRelayCalls.length = 0;
     const relayed = () => connectorRelayCalls.map((entry) => entry.body);
@@ -9803,7 +9799,7 @@ describe("harness HTTP API", () => {
   });
 
   it("holds a connector message on its review card: Send relays the edited call, Don't send tells the bot, a repeat is refused", async () => {
-    expect((await api("PUT", "/api/config", { composio: { apiKey: "" } })).status).toBe(200);
+    expect((await api("PUT", "/api/config", { composio: { apiKey: "ak_good" } })).status).toBe(200);
     const bot = (await api("POST", "/api/bots")).body.bot;
     connectorRelayCalls.length = 0;
     const relayed = () => connectorRelayCalls.map((entry) => entry.body).filter((body) => body?.method === "tools/call");
@@ -9863,7 +9859,7 @@ describe("harness HTTP API", () => {
   });
 
   it("refuses MULTI_EXECUTE shapes it cannot read and writes connector-scope denial rows", async () => {
-    expect((await api("PUT", "/api/config", { composio: { apiKey: "" } })).status).toBe(200);
+    expect((await api("PUT", "/api/config", { composio: { apiKey: "ak_good" } })).status).toBe(200);
     const bot = (await api("POST", "/api/bots")).body.bot;
     connectorRelayCalls.length = 0;
     try {
@@ -10006,8 +10002,7 @@ describe("harness HTTP API", () => {
   });
 
   it("serves the grant editor's tool inventory grouped by service", async () => {
-    // Broker mode: clear any project key an earlier test left behind.
-    expect((await api("PUT", "/api/config", { composio: { apiKey: "" } })).status).toBe(200);
+    expect((await api("PUT", "/api/config", { composio: { apiKey: "ak_good" } })).status).toBe(200);
     const response = await api("GET", "/api/connectors/tools");
     expect(response.status).toBe(200);
     expect(response.body).toEqual({

@@ -5,7 +5,7 @@ import { DATA_DIR, loadConfig, mergeVpsConfig, normalizeVpsConfig, parseConfigPa
 import type { JsonValue } from "./schema.ts";
 import { initialVpsMode, sharedVpsDefaults, vpsIdleTimeoutMinutes } from "./shared-vps-defaults.ts";
 
-const personal = { cloudTeam: false, sharedMembership: false };
+const personal = { sharedMembership: false };
 const path = join(DATA_DIR, "config.json");
 afterEach(() => rmSync(path, { force: true }));
 
@@ -14,12 +14,8 @@ describe("personal workspace computer defaults", () => {
     expect(sharedVpsDefaults({}, personal)).toEqual({ mode: "shared", sharingAllowed: true, workspaceShared: true, autoStart: true, independentScreens: true, maxScreens: 20, idleTimeoutMinutes: 10, lifecycle: { browserIdleMinutes: 10, screenIdleMinutes: 10, computerIdleMinutes: 15 } });
     expect(vpsIdleTimeoutMinutes({})).toBe(10);
   });
-  it.each([
-    { cloudTeam: true, sharedMembership: false },
-    { cloudTeam: false, sharedMembership: true },
-    { cloudTeam: true, sharedMembership: true },
-  ])("never implicitly shares desktops across team or membership boundaries: %o", (privacy) => {
-    expect(sharedVpsDefaults({ vps: { mode: "shared" } }, privacy)).toMatchObject({ mode: "shared", workspaceShared: false, sharingAllowed: false });
+  it("never implicitly shares desktops across membership boundaries", () => {
+    expect(sharedVpsDefaults({ vps: { mode: "shared" } }, { sharedMembership: true })).toMatchObject({ mode: "shared", workspaceShared: false, sharingAllowed: false });
   });
   it("keeps private mode and explicit manual power preferences", () => {
     expect(sharedVpsDefaults({ vps: { mode: "per-bot", autoStart: false, independentScreens: false, maxScreens: 20, lifecycle: { browserIdleMinutes: 0, screenIdleMinutes: 0, computerIdleMinutes: 0 } } }, personal)).toEqual({

@@ -1,11 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { openSync, readFileSync } from "node:fs";
+import { openSync } from "node:fs";
 import { devNull } from "node:os";
 import { describe, expect, it } from "vitest";
 
-import { BOT_APT_PACKAGES, BOT_MEDIA_PACKAGES, BOT_PYTHON_PACKAGES, BOT_TOOLS_LOG, BOT_TOOLS_VERSION, botToolsScript, startBotTools } from "./bot-tools.ts";
-
-const dockerfile = readFileSync(new URL("../deploy/docker/Dockerfile", import.meta.url), "utf8");
+import { BOT_TOOLS_LOG, BOT_TOOLS_VERSION, botToolsScript, startBotTools } from "./bot-tools.ts";
 
 function fakeRun(systemd: boolean, failLog = false) {
   const calls: Array<{ command: string; args: string[] }> = [];
@@ -46,12 +44,5 @@ describe("the bots' tools on a natively installed dusk cloud", () => {
     expect(script.indexOf(`= ${BOT_TOOLS_VERSION} ] && exit 0`)).toBeLessThan(script.indexOf("apt-get"));
     expect(script.trimEnd().split("\n").at(-1)).toContain(`echo ${BOT_TOOLS_VERSION} > "$marker"`);
     expect(script).toContain("dpkg --configure -a");
-  });
-
-  it("matches what the cloud-home Docker image bakes in", () => {
-    expect(dockerfile).toContain(`ARG BOT_PYTHON_PACKAGES="${BOT_PYTHON_PACKAGES.join(" ")}"`);
-    expect(dockerfile).toContain(`ARG BOT_MEDIA_PACKAGES="${BOT_MEDIA_PACKAGES.join(" ")}"`);
-    const cloudHome = dockerfile.slice(dockerfile.indexOf("FROM runtime AS cloud-home"), dockerfile.indexOf("FROM runtime AS server"));
-    for (const pkg of BOT_APT_PACKAGES) expect(cloudHome, pkg).toMatch(new RegExp(`\\s${pkg}\\s`));
   });
 });

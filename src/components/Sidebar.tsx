@@ -1,4 +1,3 @@
-import { OrganizationIdentity } from "./OrganizationIdentity";
 import { StartFreshHost } from "./bot-panel/StartFresh";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from "react";
 import { motion, type MotionStyle, AnimatePresence } from "motion/react";
@@ -81,7 +80,7 @@ import { myDefaultBot, useViewerEmail, useWelcomingBot } from "@/lib/default-bot
 import { PinnedBotRoster, PinnedCircleThreadSection } from "./PinnedCircleThreads";
 import { archiveBotWithNotice, onArchiveNotice } from "./bot-archive";
 import { SidebarEmpty } from "./SidebarEmpty";
-import { ArchivedBotsPanel, botConfirmProps, type BotConfirmKind } from "./ArchivedBotsPanel"; import { MovedBotRows } from "./MoveToTeam";
+import { ArchivedBotsPanel, botConfirmProps, type BotConfirmKind } from "./ArchivedBotsPanel";
 import { NewRoomPanel } from "./SidebarNewRoomPanel";
 import { SectionPicker } from "./SidebarSectionPicker";
 import { RoomContextMenu } from "./SidebarRoomMenu";
@@ -925,7 +924,6 @@ export function Sidebar({ open, onClose }: {
         </div>}
       </div>
 
-      <OrganizationIdentity compact={density === "icons"} />
       {!phone && simple && searchShown && <SidebarSearchPill query={query} onQuery={setQuery} onClose={closeSearch} />}
       {universalPins && pinnedBots.length > 0 && !simpleDesk && (
         <div
@@ -952,7 +950,7 @@ export function Sidebar({ open, onClose }: {
       {simpleDesk && !tiles && <SidebarNoBots />}
       </GlassBar>
 
-      {!collapseToIcons && !phone && <SidebarResizeHandle sizing={sizing} sidebarRef={sidebarRef} avatars={density === "icons"} avatarsWidth={railWidth}
+      {!phone && <SidebarResizeHandle sizing={sizing} sidebarRef={sidebarRef} avatars={density === "icons"} avatarsWidth={railWidth}
         onAvatars={(avatars) => morph(() => setSidebarDensity(avatars ? "icons" : "comfortable"))} style={windowNoDragStyle} />}
 
       <GlassScroller className={cn("scroll-pt-6", rail ? "scroll-pb-6 [scrollbar-gutter:stable_both-edges]" : simpleDesk ? "scroll-pb-12 px-3" : "scroll-pb-6 px-2")}>
@@ -1071,7 +1069,7 @@ export function Sidebar({ open, onClose }: {
           {needsYouAt === sectionIds.length && needsYouList}
           {nothingListed && <SidebarEmpty canAdd={teamSettingsAllowed !== false} />}
           {simpleDesk && !q && <SidebarArchivedSection bots={state.bots} />}
-          <MovedBotRows bots={state.bots} /><SearchResults query={query} onLanded={() => { setQuery(""); setSearchOpen(false); }} />
+          <SearchResults query={query} onLanded={() => { setQuery(""); setSearchOpen(false); }} />
           {showPinnedCircleThreads && (
             <PinnedCircleThreadSection
               bots={pinnedBots}

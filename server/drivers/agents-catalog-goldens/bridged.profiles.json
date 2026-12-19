@@ -155,46 +155,6 @@
       "use_tool"
     ]
   },
-  "skills+voice+cloud-home": {
-    "bytes": 12746,
-    "sha256": "e8cb75a627dfe6290cd5f2233e576560bfd2fef6edbfe570420c32d7e78c3cc2",
-    "tools": [
-      "set_status",
-      "send_message",
-      "assignment_status",
-      "list_bots",
-      "list_threads",
-      "publish_page",
-      "confirm_purchase",
-      "post_to_room",
-      "request_credential",
-      "use_secret",
-      "send_voice_note",
-      "list_devices",
-      "find_tool",
-      "use_tool"
-    ]
-  },
-  "skills+voice+non-chief+cloud-home": {
-    "bytes": 12660,
-    "sha256": "bef85d1d93a889443c9779974f47ccdd0df45b8883caa46a49393ddee58992fd",
-    "tools": [
-      "set_status",
-      "send_message",
-      "assignment_status",
-      "list_bots",
-      "list_threads",
-      "publish_page",
-      "confirm_purchase",
-      "post_to_room",
-      "request_credential",
-      "use_secret",
-      "send_voice_note",
-      "list_devices",
-      "find_tool",
-      "use_tool"
-    ]
-  },
   "skills+voice+x": {
     "bytes": 13388,
     "sha256": "13955ba7fcf68d3f3392615be51573f77de6b0ac12e6b1c6174080f3a0155285",

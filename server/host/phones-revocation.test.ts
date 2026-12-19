@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 
 import * as atomic from "../atomic.ts";
+import type { CloudOwnerTurn } from "../cloud-owner-turns.ts";
 import { flushDecisionLog } from "../decision-log.ts";
 import { json, readBody } from "../harness/http.ts";
 import type { RequestAuth } from "../request-auth.ts";
@@ -15,6 +16,7 @@ import type { BotRecord } from "../store.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { createPhones } from "./phones.ts";
 
+const REQUEST_LINE = { id: "line-1", role: "user" as const, text: "Book it", at: 0 };
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { vi.restoreAllMocks(); for (const cleanup of cleanups.splice(0)) await cleanup(); });
 
@@ -26,11 +28,12 @@ async function fixture() {
   const session = sessions.authenticate(paired.token)!;
   const bot = { id: "helper", name: "Helper", phoneApps: { calendar: "write" } } as BotRecord;
   const phones = createPhones({
-    dataDir: dir, shared: false, cloudHome: true, cloudOwnerKey: "owner", loopbackTrust: "owner", sharedMembership: () => false,
-    store: { bot: () => bot, groupByThread: () => undefined, messagesFor: () => [], appendMessage: (_thread, message) => ({ ...message, id: "message-1", at: message.at ?? Date.now() }) },
-    sessions, routines: () => null, ownerOrAdmin: () => true, cloudOwnerSession: () => true,
-    cloudOwnerRefusal: () => null, cloudOwnerTurn: () => { throw new Error("unused on Cloud home"); },
-    originIsUser: () => true, request: () => undefined, nudge: () => {}, mint: () => "fixture-token", harnessUrl: "http://127.0.0.1:1", active: () => true,
+    dataDir: dir, loopbackTrust: "owner", sharedMembership: () => false,
+    store: { bot: () => bot, groupByThread: () => undefined, messagesFor: () => [REQUEST_LINE] as never[], appendMessage: (_thread, message) => ({ ...message, id: "message-1", at: message.at ?? Date.now() }) },
+    sessions, routines: () => null, ownerOrAdmin: () => true,
+    cloudOwnerTurn: () => ({ request: { messageId: REQUEST_LINE.id, generations: new Set(["gen-1"]) }, generation: "gen-1", thread: [REQUEST_LINE],
+      ownerPerson: () => true, cardAnswerer: () => undefined, routineRun: () => null }) as unknown as CloudOwnerTurn,
+    originIsUser: () => true, request: () => ({ messageId: REQUEST_LINE.id, origin: { kind: "user" } }), nudge: () => {}, mint: () => "fixture-token", harnessUrl: "http://127.0.0.1:1", active: () => true,
   });
   let pollStarted!: () => void;
   const polling = new Promise<void>(resolve => { pollStarted = resolve; });

@@ -49,8 +49,6 @@ describe("Command palette and Settings", () => {
     ["language", "Language"],
     ["vault", "Settings: Vault"],
     ["voice", "Settings: Voice"],
-    ["invite", "People"],
-    ["people", "People"],
     ["backup", "Backups"],
     ["skills", "Skills"],
     ["archive", "Archived bots"],

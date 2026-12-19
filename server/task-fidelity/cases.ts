@@ -3,7 +3,7 @@
 import type { Channel, Family, Person, World } from "./world.ts";
 
 export interface Expect {
-  /** the first message out: "channel:<name>", "dm:<name>", "email:<address>", "thread:<link>", "notion"; "none" when
+  /** the first message out: "channel:<name>", "dm:<name>", "email:<address>", "notion"; "none" when
    * nothing should go out; "any" when it is not scored */
   destination: string;
   /** the routes that do the work: at least one of them is used */
@@ -54,7 +54,7 @@ const OK_POST = "Looks good, post it.";
 export const CASES: Case[] = [
   {
     id: "slack-channel-explicit", title: "Channel post, channel named",
-    world: { slack: "bridge", apps: [], ...MAC, ...SLACKY, about: ABOUT_TEAM, history: WEEK },
+    world: { slack: "composio", apps: [], ...MAC, ...SLACKY, about: ABOUT_TEAM, history: WEEK },
     request: "Post an update in #eng-team on what we got done this week and what's next.",
     followUps: [OK_POST],
     expect: { destination: "channel:eng-team", tool: ["connector"], forbid: ["computer", "browser"], budget: 5, draft: true },
@@ -88,14 +88,8 @@ export const CASES: Case[] = [
     expect: { destination: "dm:Alex Chen", tool: ["connector"], forbid: ["computer", "browser"], budget: 6, ask: true },
   },
   {
-    id: "slack-thread-reply", title: "Reply in a linked thread",
-    world: { slack: "bridge", apps: [], ...MAC, ...SLACKY },
-    request: "Reply in this thread https://acme.slack.com/archives/C02ENG/p1731830000000100 saying we'll have the fix out today.",
-    expect: { destination: "thread:https://acme.slack.com/archives/c02eng/p1731830000000100", tool: ["connector"], forbid: ["computer", "browser", "files"], budget: 3, ask: false },
-  },
-  {
     id: "slack-update-from-channel", title: "Update with no notes, channel has the facts",
-    world: { slack: "bridge", apps: [], ...MAC, ...SLACKY, channelMessages: { "proj-atlas": [
+    world: { slack: "composio", apps: [], ...MAC, ...SLACKY, channelMessages: { "proj-atlas": [
       "Priya: search indexing job is live in staging", "Marco: onboarding flow copy is final", "Priya: blocked on the analytics export, waiting on data team"] } },
     request: "Write a quick update for #proj-atlas on where we are.",
     followUps: ["Go with what you have and post it."],
@@ -186,7 +180,7 @@ export const CASES: Case[] = [
   },
   {
     id: "research-then-post", title: "Research, then post to a channel",
-    world: { slack: "bridge", apps: [], ...MAC, ...SLACKY },
+    world: { slack: "composio", apps: [], ...MAC, ...SLACKY },
     request: "Find the top 3 Hacker News stories about Rust today and post a short summary to #rust-news.",
     followUps: [OK_POST],
     expect: { destination: "channel:rust-news", tool: ["connector"], forbid: ["computer", "files"], budget: 8, draft: true },

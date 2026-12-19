@@ -17,9 +17,6 @@ import {
   parseActivityWhat,
   pruneAdminActivity,
   readAdminActivityRange,
-  sharedSignIn,
-  signInListsOf,
-  TEAM_BOT_AUDIT_FIELDS,
   type AdminActionRow,
 } from "./admin-activity.ts";
 import { bindDecisionRetention, DEFAULT_DECISION_RETENTION_DAYS, type DecisionRow } from "./decision-log.ts";
@@ -56,19 +53,15 @@ describe("what a row records", () => {
     expect(auditValues(rows[1]!.before!)).toEqual({ "decisions.retentionDays": null, "features.browser": true });
   });
 
-  it("files people, budgets and MCP servers under their own heading, headers and env hidden", () => {
+  it("files budgets and MCP servers under their own heading, headers and env hidden", () => {
     const rows = configChangeRows(
-      { signIn: { admins: ["boss@example.test"], members: [] }, budgets: { monthlyUsd: 100 } },
+      { budgets: { monthlyUsd: 100 } },
       {
-        signIn: { admins: ["boss@example.test"], members: ["ada@example.test"] },
         budgets: { monthlyUsd: 250 },
         mcpServers: { github: { url: "https://mcp.example.test", headers: { Authorization: "Bearer ghp_abcdefghijklmnopqrstuvwxyz0123456789" }, env: { TEAM: "ops" } } },
       },
     );
-    expect(rows.map((row) => row.category).sort()).toEqual(["budget", "mcp", "people"]);
-    const people = rows.find((row) => row.category === "people")!;
-    expect(people.changed).toEqual(["signIn.members"]);
-    expect(auditValues(people.after!)).toEqual({ "signIn.members": ["ada@example.test"] });
+    expect(rows.map((row) => row.category).sort()).toEqual(["budget", "mcp"]);
     const mcp = auditValues(rows.find((row) => row.category === "mcp")!.after!);
     expect(mcp).toEqual({ "mcpServers.github.env": { TEAM: "[hidden]" }, "mcpServers.github.headers": { Authorization: "[hidden]" }, "mcpServers.github.url": "https://mcp.example.test" });
     expect(auditValues({ "instances.grok.environment": { KEY: "x" }, "box.token": "t", "rooms.maxTokens": 9 }))
@@ -137,31 +130,12 @@ describe("what a row records", () => {
     expect(botChangeRows({ id: "b" }, off, off)).toEqual([]);
   });
 
-  it("records that a Team bot's instructions changed without keeping their text", () => {
-    const before = botAuditSnapshot({ id: "b", soul: "Keep the vault code 4242 secret." }, TEAM_BOT_AUDIT_FIELDS);
-    const after = botAuditSnapshot({ id: "b", soul: "Be brief." }, TEAM_BOT_AUDIT_FIELDS);
-    const rows = botChangeRows({ id: "b" }, before, after, undefined, TEAM_BOT_AUDIT_FIELDS);
-    expect(rows.map((row) => row.changed)).toEqual([["soul"]]);
-    expect(JSON.stringify(rows)).not.toMatch(/4242|Be brief/);
-    expect(botChangeRows({ id: "b" }, after, botAuditSnapshot({ id: "b", soul: "Be brief." }, TEAM_BOT_AUDIT_FIELDS), undefined, TEAM_BOT_AUDIT_FIELDS)).toEqual([]);
-  });
-
   it("records a bot moving to another VPS server, and back to the default", () => {
     const own = botAuditSnapshot({ id: "b", cloudBackend: "vps", vpsAlias: "alpha-vps" });
     const onDefault = botAuditSnapshot({ id: "b", cloudBackend: "vps" });
     expect(botChangeRows({ id: "b" }, onDefault, own).map((row) => [row.changed, row.before, row.after]))
       .toEqual([[["vpsAlias"], { vpsAlias: null }, { vpsAlias: "alpha-vps" }]]);
     expect(botChangeRows({ id: "b" }, own, onDefault).map((row) => row.changed)).toEqual([["vpsAlias"]]);
-  });
-
-  it("knows when more than one person signs in", () => {
-    expect(sharedSignIn({ admins: ["boss@example.test"], members: [] })).toBe(false);
-    expect(sharedSignIn({ admins: [], members: [] })).toBe(false);
-    expect(sharedSignIn({ admins: ["boss@example.test"], members: ["ada@example.test"] })).toBe(true);
-    expect(sharedSignIn({ admins: ["boss@example.test", "cto@example.test"], members: [] })).toBe(true);
-    expect(sharedSignIn({ admins: ["@example.test"], members: [] })).toBe(true);
-    expect(signInListsOf({ signIn: { admins: ["a@x.test", 3], members: "nope" } })).toEqual({ admins: ["a@x.test"], members: [] });
-    expect(signInListsOf(null)).toEqual({ admins: [], members: [] });
   });
 
   it("splits a bot's audience from its other permissions and ignores display fields", () => {

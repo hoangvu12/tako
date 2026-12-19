@@ -38,10 +38,9 @@ const before = (text: string, gate: string, reveal: string) => {
 };
 
 describe("every pairing code waits for the presence check", () => {
-  it("gates the workspace, server and team phone codes before they are made", () => {
-    before(source("MobilePairingCard.tsx"), "} else if (!codesInCloud && !(await requireUserPresence())) {", 'api<MobilePairingResponse>("/api/mobile/pairing"');
+  it("gates the workspace and server codes before they are made", () => {
+    before(source("MobilePairingCard.tsx"), "if (!(await requireUserPresence())) {", 'api<MobilePairingResponse>("/api/mobile/pairing"');
     before(source("ServerPairingCard.tsx"), "if (!(await requireUserPresence())) return;", 'api("/api/auth/pairing"');
-    before(source("TeamPhoneCard.tsx"), "if (!(await requireUserPresence())) return;", "api(TEAM_PHONE_PAIRING");
   });
 
   it("gates every way into the desktop phone setup flow, and forgets the pass when the flow ends", () => {
@@ -52,8 +51,7 @@ describe("every pairing code waits for the presence check", () => {
     expect(flow).toMatch(/refreshCode: \(\) => afterPresence\(\(\) => \{/);
     expect(flow).toMatch(/const cancel = useCallback\(\(\) => \{\s*presence\.current = "none";/);
     expect(flow).toMatch(/finish: \(\) => \{\s*presence\.current = "none";/);
-    expect(flow.match(/dispatchFlow\(\{ type: "start"/g)).toHaveLength(4);
-    expect(flow).toMatch(/if \(baseline\) dispatchFlow\(\{ type: "start"/);
+    expect(flow.match(/dispatchFlow\(\{ type: "start"/g)).toHaveLength(3);
   });
 
   it("knows every desktop component that draws a QR code", () => {
@@ -63,7 +61,7 @@ describe("every pairing code waits for the presence check", () => {
       .filter((file) => readFileSync(new URL(file, root), "utf8").includes("<PairingQr "))
       .map((file) => file.replace(/^components[\\/]/, "").split("\\").join("/"))
       .sort();
-    expect(drawing).toEqual(["MobilePairingCard.tsx", "PhoneFlowRows.tsx", "PhoneSetupFlow.tsx", "ServerPairingCard.tsx", "TeamPhoneCard.tsx"]);
+    expect(drawing).toEqual(["MobilePairingCard.tsx", "PhoneFlowRows.tsx", "PhoneSetupFlow.tsx", "ServerPairingCard.tsx"]);
     const library = (readdirSync(root, { recursive: true }) as string[])
       .filter((file) => file.endsWith(".tsx") && !file.startsWith("mobile"))
       .filter((file) => readFileSync(new URL(file, root), "utf8").includes('"qrcode.react"'));

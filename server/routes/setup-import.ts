@@ -17,7 +17,6 @@ export interface SetupImportRouteDeps {
   cfg: Pick<AppConfig, "mcpServers">;
   claudeUserMcp(): Promise<boolean>;
   mcpConfigBusy: BusyFlag;
-  mcpPolicyRefusal(name: string, server: object): string | undefined;
   persistMcpServers(next: Record<string, unknown>): void;
   /** A bot of this person's here, whose memory imported notes may go to. */
   botExists?(id: string): boolean;
@@ -51,7 +50,6 @@ export function createSetupImportRoutes(deps: SetupImportRouteDeps): RouteHandle
   const machine = deps.machine ?? thisMachine;
   const hostWith = (userMcp: boolean): SetupHost => ({
     mcpServers: () => deps.cfg.mcpServers ?? {},
-    mcpPolicyRefusal: deps.mcpPolicyRefusal,
     persistMcpServers: deps.persistMcpServers,
     mcpConfigBusy: deps.mcpConfigBusy,
     claudeUserMcp: () => userMcp,

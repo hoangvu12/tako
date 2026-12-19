@@ -1,8 +1,5 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it } from "vitest";
 import { setLocale } from "@/lib/i18n";
-import { CloudSetupSteps } from "./CloudSetupSteps";
 import { pausedDay } from "@/lib/paused-cloud";
 import { homeScreenText } from "./HomeScreen";
 
@@ -31,14 +28,11 @@ it("names a team's Cloud on every screen that waits on it, and keeps My Cloud's 
   expect(homeScreenText({ screen: "moving", name: "Garage server" })).toMatchObject({ title: "Moving to Garage server… almost done", action: null, busy: true });
 });
 
-it("while the Admin sets My Cloud up, the screen says so plainly, with its step, and never asks the person to do anything", () => {
+it("while the Admin sets My Cloud up, the screen says so plainly and never asks the person to do anything", () => {
   const setup = homeScreenText({ screen: "setup", step: "storage" });
   expect(setup).toEqual({ title: "Setting up my cloud…", body: "This takes about 2 minutes. It opens by itself when it's ready.", reason: null, action: null, busy: true });
   expect(homeScreenText({ screen: "setup", name: "Acme" }).title).toBe("Setting up Acme…");
   expect(homeScreenText({ screen: "setup", step: "starting", slow: true }).body).toMatch(/taking longer than usual/);
-  const steps = renderToStaticMarkup(createElement(CloudSetupSteps, { step: "checking" }));
-  expect(steps).toContain('data-cloud-setup="checking"');
-  expect(steps).toMatch(/aria-current="step"[^>]*>Checking it&#x27;s ready</);
   for (const words of Object.values(setup)) expect(String(words)).not.toMatch(/Server menu|choose it again|DNS|resolv|ERR_/i);
 });
 

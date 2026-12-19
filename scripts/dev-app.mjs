@@ -20,8 +20,6 @@ if (!env.DUSK_CLOUD_ORIGIN && env.DUSK_CLOUD_STAGING !== "1") env.DUSK_CLOUD_ORI
 env.DUSK_ALLOW_SIGNED_OUT ??= "1";
 // the dev app pairs phones like the packaged app: typed codes go through the default relay
 env.DUSK_MOBILE_RELAY ??= "default";
-// the dev app reports its usage to preview (tagged +dev), so the owner's own testing shows in the admin; DUSK_ANALYTICS=0 stops it
-if (env.DUSK_CLOUD_ORIGIN === "https://preview.dusk.bot") env.DUSK_ANALYTICS ??= "1";
 env.DUSK_DATA_DIR = devDataDir(env, os.homedir());
 env.DUSK_PORT = String(await devPort(env, portTaken));
 delete env.ELECTRON_RUN_AS_NODE;

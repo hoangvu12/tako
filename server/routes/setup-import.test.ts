@@ -53,7 +53,6 @@ async function serve({ local = true, home = fixtureHome(), dataDir, connectChann
     cfg,
     claudeUserMcp: async () => false,
     mcpConfigBusy: { get: () => busy, set: (value) => { busy = value; } },
-    mcpPolicyRefusal: () => undefined,
     persistMcpServers: (next) => { cfg.mcpServers = next; },
     botExists: (id) => id === bot.id,
     machine: () => ({ ...thisMachine(), home, platform: "darwin", env: {} }),

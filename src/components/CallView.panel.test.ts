@@ -19,8 +19,6 @@ vi.mock("@/state/store", async (importOriginal) => {
 vi.mock("./DesktopCapabilities", () => ({
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: true, engine: "apple-speech", onDevice: true } }, ready: true }),
 }));
-const track = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/analytics", () => ({ track }));
 
 const { CallButton } = await import("./CallView");
 const { currentCall, endCall } = await import("@/lib/call");
@@ -44,7 +42,6 @@ afterEach(() => {
   flushSync(() => root.unmount());
   host.remove();
   endCall();
-  track.mockReset();
   delete window.duskDesktop;
 });
 
@@ -65,7 +62,6 @@ describe("the bot panel's Call button", () => {
     flushSync(() => root.render(createElement(CallButton, { bot: atlas, placement: "panel" })));
     flushSync(() => panelButton().click());
     expect(currentCall()).toBe("atlas");
-    expect(track).toHaveBeenCalledWith("call_started", expect.objectContaining({ mode: "turns" }));
     expect(panelButton().getAttribute("aria-label")).toBe("Hang up on Atlas");
     flushSync(() => panelButton().click());
     expect(currentCall()).toBeNull();

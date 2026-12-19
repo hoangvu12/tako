@@ -3,8 +3,6 @@ import { deviceWord, t } from "@/lib/i18n";
 import { pausedLine } from "@/lib/paused-cloud";
 import type { LocaleKey } from "@/locales";
 import type { HomeView, HomeBridge } from "../../electron/home-window.mjs";
-import { CloudAsleepHome } from "./CloudAsleepHome";
-import { CloudSetupSteps } from "./CloudSetupSteps";
 import { openServerMenu } from "./DesktopWorkspaceSwitcher";
 
 const MACHINE: Record<string, LocaleKey> = {
@@ -102,11 +100,9 @@ export function HomeScreen({ bridge, manage }: { bridge: HomeBridge; manage?: ()
   }, [bridge]);
   const text = homeScreenText(view);
   const act = (action: () => Promise<unknown>) => { setFailed(false); setOpened(false); void action().catch(() => setFailed(true)); };
-  // Its checkout's page again when this app keeps it (the Cloud it is buying), else the Cloud page, where it can be paid.
-  const reopen = window.duskDesktop?.cloudAdd?.reopen;
   const run: Partial<Record<HomeAction, () => Promise<unknown>>> = {
     retry: () => bridge.retry().then((next) => setView(next)),
-    ...(manage ? { manage, buy: manage, card: manage, upgrade: manage, continue: async () => { if (!(reopen && await reopen().catch(() => false))) await manage(); } } : {}),
+    ...(manage ? { manage, buy: manage, card: manage, upgrade: manage, continue: manage } : {}),
     ...(bridge.buyBack ? { buy: async () => {
       const outcome = await bridge.buyBack!();
       if (outcome === "opened") setOpened(true);
@@ -116,7 +112,6 @@ export function HomeScreen({ bridge, manage }: { bridge: HomeBridge; manage?: ()
   };
   const button = text.action && text.action !== "sign-in" && text.action !== "manage" ? text.action : null;
   const removable = (view?.screen === "ended" || view?.screen === "payment" || view?.screen === "gone") && view.removable === true && typeof bridge.remove === "function";
-  if (view?.screen === "asleep") return <CloudAsleepHome bridge={bridge} view={view} />;
   const paused = view?.screen === "ended" || view?.screen === "payment";
   return (
     <main data-home-screen={view?.screen ?? "opening"} className="flex min-h-screen items-center justify-center bg-app px-6 text-ink" style={{ WebkitAppRegion: "drag" } as React.CSSProperties}>
@@ -127,7 +122,6 @@ export function HomeScreen({ bridge, manage }: { bridge: HomeBridge; manage?: ()
           {text.title}
         </p>
         {text.body && <p className="text-[14px] leading-relaxed text-ink-secondary">{text.body}</p>}
-        {view?.screen === "setup" && <CloudSetupSteps step={view.step ?? "reserving"} />}
         {text.reason && <p data-home-reason className="text-[13px] leading-relaxed text-ink-secondary">{text.reason}</p>}
         {text.action === "sign-in" && <button type="button" className="ui-button ui-button-primary mt-2" onClick={() => act(() => bridge.signIn())}>{t("homeScreen.signInButton")}</button>}
         {text.action === "manage" && manage && <button type="button" className="ui-button mt-2" onClick={() => act(manage)}>{t("cloudAccount.manageInBrowser")}</button>}

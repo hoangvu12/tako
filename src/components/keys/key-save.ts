@@ -1,9 +1,7 @@
 // Security: secrets are write-only; GET /api/config returns configured flags and, for admins, the last four characters.
 import { api, type ConfigStatus } from "@/state/store";
 import { t } from "@/lib/i18n";
-import { keyTestResult } from "@/lib/product-events";
 import { putConfig, sendSealed } from "@/lib/sealed-send";
-import type { KeyResult } from "@/lib/analytics-allowlist";
 import { keyEntry, type KeyId, type KeyTarget, type TestableProvider } from "./key-catalog";
 import type { KeyCheckAnswer } from "./key-check-view";
 
@@ -39,7 +37,7 @@ export function tregVerdict(result: { ok?: unknown; balanceUsd?: unknown; messag
   return `${t("keys.treg.working")}${balance}`;
 }
 
-export interface KeyCheck { result: KeyResult; ok: boolean; text: string; answer: KeyCheckAnswer }
+export interface KeyCheck { ok: boolean; text: string; answer: KeyCheckAnswer }
 
 /** Tests the saved key, or `draft`'s key before it is saved (sealed for this server, never kept). */
 export async function checkKey(provider: TestableProvider, draft?: { key: string; url?: string; model?: string }): Promise<KeyCheck> {
@@ -48,17 +46,16 @@ export async function checkKey(provider: TestableProvider, draft?: { key: string
     ? await sendSealed("key.test", [provider], { key: draft.key }, (sealed) =>
       api("/api/keys/test", { method: "POST", body: JSON.stringify({ provider, ...extra, ...(sealed ? { sealed } : {}) }) }))
     : await api("/api/keys/test", { method: "POST", body: JSON.stringify({ provider, ...extra }) });
-  const result = keyTestResult(answer);
-  if (answer.check === "treg") return { result, ok: answer.ok === true, text: tregVerdict(answer), answer };
+  if (answer.check === "treg") return { ok: answer.ok === true, text: tregVerdict(answer), answer };
   if (!answer.ok) {
     const text = answer.reason === "rejected" ? t("keys.testRejected")
       : answer.reason === "unreachable" ? t("keys.testUnreachable")
         : answer.reason === "address" ? t("keys.testAddress")
         : t("keys.testUnexpected", { status: String(answer.status ?? "?") });
-    return { result, ok: false, text, answer };
+    return { ok: false, text, answer };
   }
   const outcome = answer.check === "authentication"
     ? answer.freeTier === true ? `${t("keys.testAuthenticated")}\n${t("keys.testFreeTier")}` : t("keys.testAuthenticated")
     : answer.models?.length ? t("keys.testCatalog", { models: answer.models.join(", ") }) : t("keys.testCatalogNoModels");
-  return { result, ok: true, text: `${t("keys.testSaved")} ${outcome}`, answer };
+  return { ok: true, text: `${t("keys.testSaved")} ${outcome}`, answer };
 }

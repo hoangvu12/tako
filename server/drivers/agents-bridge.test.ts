@@ -27,13 +27,12 @@ import {
 } from "./agents-bridge.ts";
 
 const flag = (on: boolean) => (on ? "1" : "0");
-const profile = (options: { chief?: boolean; skills?: boolean; voice?: boolean; cloudHome?: boolean; memory?: boolean; screenAccess?: boolean; pageReader?: boolean; botId?: string } = {}): CatalogProfile =>
+const profile = (options: { chief?: boolean; skills?: boolean; voice?: boolean; memory?: boolean; screenAccess?: boolean; pageReader?: boolean; botId?: string } = {}): CatalogProfile =>
   catalogProfileFromEnv({
     DUSK_BOT_ID: options.botId ?? "bot-bridge",
     DUSK_CHIEF_OF_STAFF: flag(options.chief ?? false),
     DUSK_SKILL_AUTHORING_ENABLED: flag(options.skills ?? false),
     DUSK_VOICE_NOTES: flag(options.voice ?? false),
-    DUSK_CLOUD_HOME: flag(options.cloudHome ?? false),
     DUSK_MEMORY_ENABLED: flag(options.memory ?? true),
     DUSK_SCREEN_ACCESS: flag(options.screenAccess ?? false),
     DUSK_PAGE_READER: flag(options.pageReader ?? false),
@@ -45,8 +44,8 @@ const profile = (options: { chief?: boolean; skills?: boolean; voice?: boolean; 
  * matrix does, plus the three the matrix leaves out: memory off, Watcher and a bot asking for screen control. */
 function everyProfile(): Array<{ name: string; profile: CatalogProfile }> {
   const all: Array<{ name: string; profile: CatalogProfile }> = [];
-  for (const chief of [true, false]) for (const skills of [false, true]) for (const voice of [false, true]) for (const cloudHome of [false, true]) {
-    all.push({ name: JSON.stringify({ chief, skills, voice, cloudHome }), profile: profile({ chief, skills, voice, cloudHome }) });
+  for (const chief of [true, false]) for (const skills of [false, true]) for (const voice of [false, true]) {
+    all.push({ name: JSON.stringify({ chief, skills, voice }), profile: profile({ chief, skills, voice }) });
   }
   all.push({ name: "memory off", profile: profile({ memory: false }) });
   all.push({ name: "watcher", profile: profile({ botId: WATCHER_OPTIONS_CARD_BOT_ID }) });
@@ -107,7 +106,7 @@ describe("what a bridged turn is listed", () => {
     expect(names(bridgeFor({ voice: true }).listed)).toContain("send_voice_note");
     expect(names(bridgeFor().listed)).not.toContain("send_voice_note");
     // A role and the other features change only what sits behind use_tool.
-    for (const options of [{ chief: true }, { skills: true }, { cloudHome: true }, { memory: false }, { screenAccess: true }, { botId: WATCHER_OPTIONS_CARD_BOT_ID }]) {
+    for (const options of [{ chief: true }, { skills: true }, { memory: false }, { screenAccess: true }, { botId: WATCHER_OPTIONS_CARD_BOT_ID }]) {
       expect(names(bridgeFor(options).listed), JSON.stringify(options)).toEqual(names(bridgeFor().listed));
     }
   });
@@ -309,8 +308,6 @@ describe("find_tool", () => {
       const matches = answer.isError ? [] : (JSON.parse(answer.text) as FindPayload).matches;
       for (const match of matches) expect(allowed.has(match.name), `${query} → ${match.name}`).toBe(true);
     }
-    // and a Cloud home, which has no Local VM, cannot find its shell
-    expect(names((await found(bridgeFor({ cloudHome: true }), "run a shell command in the VM")).matches)).not.toContain("vm_exec");
     expect(names((await found(bridgeFor(), "run a shell command in the VM")).matches)).toContain("vm_exec");
   });
 

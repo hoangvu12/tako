@@ -58,12 +58,10 @@ describe("bots elsewhere", () => {
   });
 
   it("steps aside for the sheets its ways out open, so adding a place shows its setup rather than this screen", () => {
-    const none = { settings: false, cloudAdd: false, addVps: false, cloudMove: false };
+    const none = { settings: false, addVps: false };
     expect(elsewhereCovered(none)).toBe(false);
     expect(elsewhereCovered({ ...none, settings: true })).toBe(true);
-    expect(elsewhereCovered({ ...none, cloudAdd: true })).toBe(true);
     expect(elsewhereCovered({ ...none, addVps: true })).toBe(true);
-    expect(elsewhereCovered({ ...none, cloudMove: true })).toBe(true);
     expect(elsewhereCovered({ ...none, placeSetup: true })).toBe(true);
   });
 
@@ -75,9 +73,6 @@ describe("bots elsewhere", () => {
 
 describe("the places chooser on a new subscriber's empty computer", () => {
   const cloud = { places: [{ id: "c1", name: "My Cloud", why: "cloud" as const }], known: null };
-  it("never shows while the first run is on its way to dusk cloud, which opens the cloud by itself", () => {
-    expect(elsewhereScreen({ view: cloud, empty: true, dismissed: [], counts: { c1: 3 }, hold: true })).toBeNull();
-  });
   it("waits for main's bot counts, and shows nothing to pick when no place holds bots", () => {
     expect(elsewhereScreen({ view: cloud, empty: true, dismissed: [], counts: null }), "still asking").toBeNull();
     expect(elsewhereScreen({ view: cloud, empty: true, dismissed: [], counts: { c1: 0 } }), "a cloud just made").toBeNull();

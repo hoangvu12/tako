@@ -319,7 +319,6 @@ export function FailedTurnRow({ tool, engine, onRetry, botId, threadId }: {
   const signedOut = kind === "signed_out" ? signedOutEngine(tool, engine) : undefined;
   // the kinds a setting fixes: the button opens that setting
   const fix = kind === "key_rejected" ? { label: t("failedReply.updateKey"), onClick: () => dispatch({ type: "toggleAppSettings", open: true, section: "connections" }) }
-    : kind === "plan_limit" ? { label: t("failedReply.seePlan"), onClick: () => dispatch({ type: "toggleAppSettings", open: true, section: "cloudAccount" }) }
     : kind === "folder_gone" && botId ? { label: t("botPanel.page.folder"), onClick: () => openBotSettings(dispatch, "access", { botId, page: "folder" }) }
     : undefined;
   const limited = kind === "usage_limit";

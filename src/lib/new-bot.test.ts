@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const fixture = vi.hoisted(() => ({ track: vi.fn(), openBot: vi.fn() }));
-vi.mock("@/lib/analytics", () => ({ track: fixture.track }));
+const fixture = vi.hoisted(() => ({ openBot: vi.fn() }));
 vi.mock("@/state/thread-navigation", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/thread-navigation")>(), openBot: fixture.openBot,
 }));
@@ -43,7 +42,7 @@ async function newBot(request: never, action: Partial<Extract<Action, { type: "n
   return dispatch.mock.calls.map(([sent]) => sent);
 }
 
-beforeEach(() => { fixture.track.mockReset(); fixture.openBot.mockReset(); });
+beforeEach(() => { fixture.openBot.mockReset(); });
 afterEach(() => { vi.unstubAllGlobals(); setTeamPeople(null); setTeamChats(null); });
 
 describe("new bot", () => {
@@ -56,7 +55,6 @@ describe("new bot", () => {
     });
     expect(await newBot(request as never, { onError })).toEqual([]);
     expect(onError).not.toHaveBeenCalled();
-    expect(fixture.track).not.toHaveBeenCalled();
   });
 
   it("makes nothing for a User on a team, however it was asked for", async () => {
@@ -73,7 +71,6 @@ describe("new bot", () => {
     expect(created()).toMatchObject({ name: "Pixel", modelSelection: { instanceId: "claude", model: "sonnet" }, requireAvailableModel: true, useDefaults: false });
     expect(created()).not.toHaveProperty("reportsTo");
     expect(sent).toEqual([{ type: "botAdded", bot: expect.objectContaining({ id: "created", name: "Pixel" }), preserveSelection: false }]);
-    expect(fixture.track.mock.calls).toEqual([["bot_created", { source: "blank" }]]);
   });
 
   it("names the bot so it never repeats one already here", async () => {
@@ -136,7 +133,6 @@ describe("new bot", () => {
     const sent = await newBot(request);
     expect(sent).toEqual([{ type: "error", message: "Couldn't make a new bot: this workspace is limited to 200 bots" }]);
     if (on === "PATCH") expect(calls.at(-1)).toMatchObject({ method: "DELETE", path: "/api/bots/created" });
-    expect(fixture.track).not.toHaveBeenCalled();
     const onError = vi.fn();
     expect(await newBot(server({}, { on, error: "offline" }).request, { onError })).toEqual([]);
     expect(onError).toHaveBeenCalledWith("Couldn't make a new bot: offline");

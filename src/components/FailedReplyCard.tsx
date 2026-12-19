@@ -26,7 +26,6 @@ import { isThisComputerNotReady } from "../../shared/your-computer";
 import { aiRunsOnServer } from "./ComposerSignInNotice";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { useLimitResetContinue } from "./EngineUsage";
-import { bugReportFixedText } from "./BugReportNote";
 import { openBotSettings } from "./bot-panel/panel-link";
 import type { RoutineRetry } from "@/lib/routine-retry";
 
@@ -67,13 +66,12 @@ export function foldedNoticeIds(rows: TrailingRows | null): ReadonlySet<string> 
   return new Set(rows?.notices.map((m) => m.id) ?? []);
 }
 
-const noticeText = (m: Message) => (m.bugReport && bugReportFixedText(m.bugReport)) ?? statusActivity(m)?.text ?? "";
+const noticeText = (m: Message) => statusActivity(m)?.text ?? "";
 const openEngines = { type: "toggleAppSettings", open: true, section: "engines" } as const;
 const ANTIGRAVITY_HOME = "https://antigravity.google";
 /** Google's page from the server's row, or Antigravity's own site; any other address is never opened. */
 export const verifyPage = (url: string | undefined): string => url?.startsWith("https://accounts.google.com/") ? url : ANTIGRAVITY_HOME;
 const openKeys = { type: "toggleAppSettings", open: true, section: "connections" } as const;
-const openPlan = { type: "toggleAppSettings", open: true, section: "cloudAccount" } as const;
 
 type CardAction = { label: string; onClick: () => void };
 
@@ -260,7 +258,6 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
       // a key saved in Settings never reaches an AI that keeps its own: its setup shows the command that changes it
       if (action === "update_key") return ownKeys ? { label: t("failedReply.setUp", { engine: engineName }), onClick: () => dispatch(openEngines) }
         : { label: t("failedReply.updateKey"), onClick: () => dispatch(openKeys) };
-      if (action === "open_plan") return { label: t("failedReply.seePlan"), onClick: () => dispatch(openPlan) };
       if (action === "open_folder") return leadBotId ? { label: t("botPanel.page.folder"), onClick: () => openBotSettings(dispatch, "access", { botId: leadBotId, page: "folder" }) } : null;
       if (action === "set_up_engine") return { label: t("failedReply.setUp", { engine: engineName }), onClick: () => dispatch(openEngines) };
       if (action === "new_chat") return !group && leadBotId ? { label: t("failedReply.newChat"), onClick: () => { close(); dispatch({ type: "newTask", botId: leadBotId }); } } : null;

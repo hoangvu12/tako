@@ -15,8 +15,6 @@ const fixture = vi.hoisted(() => ({
   setShowRunCard: vi.fn(),
   toolsLayout: "rows" as "rows" | "toolbar",
   setSidebarToolsLayout: vi.fn(),
-  feedbackHidden: false,
-  setSidebarFeedbackHidden: vi.fn(),
   notificationSounds: true,
   setNotificationSounds: vi.fn(),
   sendKey: "enter" as SendKey,
@@ -44,8 +42,6 @@ vi.mock("@/lib/sidebar-preferences", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/sidebar-preferences")>(),
   useSidebarToolsLayout: () => fixture.toolsLayout,
   setSidebarToolsLayout: fixture.setSidebarToolsLayout,
-  useSidebarFeedbackHidden: () => fixture.feedbackHidden,
-  setSidebarFeedbackHidden: fixture.setSidebarFeedbackHidden,
 }));
 vi.mock("@/lib/notification-preferences", () => ({
   useNotificationSounds: () => fixture.notificationSounds,
@@ -62,8 +58,6 @@ vi.mock("@/lib/user-bubble-preference", () => ({
   useColorUserBubbles: () => fixture.colorUserBubbles,
   setColorUserBubbles: fixture.setColorUserBubbles,
 }));
-vi.mock("@/lib/analytics", () => ({ analyticsEnabled: () => false, setAnalyticsEnabled: vi.fn() }));
-vi.mock("./PeopleSection", () => ({ PeopleSection: () => null }));
 vi.mock("./LocalComputerSection", () => ({ LocalComputerSection: () => null }));
 vi.mock("./SettingsPrimitives", async (importOriginal) => {
   const original = await importOriginal<typeof import("./SettingsPrimitives")>();
@@ -81,7 +75,6 @@ beforeEach(() => {
   fixture.section = "appearance";
   fixture.showRunCard = true;
   fixture.toolsLayout = "rows";
-  fixture.feedbackHidden = false;
   fixture.notificationSounds = true;
   fixture.sendKey = "enter";
   fixture.colorUserBubbles = false;
@@ -169,19 +162,6 @@ describe("Settings → General → Appearance", () => {
     expect(fixture.setNotificationSounds).toHaveBeenCalledWith(!enabled);
     expect(fixture.api).not.toHaveBeenCalled();
     expect(fixture.dispatch).not.toHaveBeenCalled();
-  });
-
-  it.each([false, true])("shows or brings back the sidebar feedback button at the bottom of General when hidden is %s", (hidden) => {
-    fixture.section = "general";
-    fixture.feedbackHidden = hidden;
-    const html = render();
-    expect(html).toContain("Show feedback button in sidebar");
-    expect(html.indexOf('data-settings-block="more"')).toBeGreaterThan(html.indexOf('data-settings-block="data-sharing"'));
-    expect(html.indexOf("Show feedback button in sidebar")).toBeGreaterThan(html.indexOf('data-settings-block="more"'));
-    const toggle = fixture.switches.find((props) => props["aria-label"] === "Show feedback button in sidebar")!;
-    expect(toggle.checked).toBe(!hidden);
-    toggle.onClick!({} as never);
-    expect(fixture.setSidebarFeedbackHidden).toHaveBeenCalledWith(!hidden);
   });
 
   it("has no choice of sidebar density: the sidebar's edge is dragged instead", () => {
@@ -286,23 +266,5 @@ describe("Settings → General → Appearance", () => {
     fixture.section = "computer";
     vi.stubGlobal("window", { duskDesktop: { workspaces: {} } });
     expect(render()).not.toContain('data-settings-block="desktopWorkspaces"');
-  });
-
-  it("offers optional Organisation settings only through the local desktop bridge", () => {
-    fixture.section = "organization";
-    vi.stubGlobal("window", { duskDesktop: { organization: {} } });
-    expect(render()).toContain('data-panel-page="organization"');
-    vi.stubGlobal("window", {});
-    expect(render()).not.toContain('data-panel-page="organization"');
-    vi.stubGlobal("window", { duskDesktop: { organization: {}, remoteClient: { active: true } } });
-    expect(render()).not.toContain('data-panel-page="organization"');
-  });
-
-  it("offers personal Cloud in Usage and Billing, only through the local desktop bridge", () => {
-    fixture.section = "cloudAccount";
-    vi.stubGlobal("window", { duskDesktop: { cloudAccount: {} } });
-    expect(render()).toContain('data-settings-block="cloudAccount"');
-    vi.stubGlobal("window", {});
-    expect(render()).not.toContain('data-settings-block="cloudAccount"');
   });
 });

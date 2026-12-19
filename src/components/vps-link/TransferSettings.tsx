@@ -2,9 +2,7 @@
 // the backups a move keeps
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
-import { useStore } from "@/state/store";
 import { openPlaceSetup } from "@/lib/place-setup";
-import { sellsDuskCloud } from "@/lib/cloud-sales";
 import { formatBytes, useVpsLink, type VpsBackup, type VpsMoveBack, type VpsWhere } from "@/lib/vps-link";
 import { Card, CopyRow, ItemRow, NavRow, NoteRow } from "../ListRows";
 import { askConfirm, type ConfirmRequest } from "../ConfirmDialog";
@@ -64,9 +62,6 @@ export function TransferSettings() {
   const alive = useRef(true);
   const loadSequence = useRef(0);
   const device = deviceWord();
-  const { state, dispatch } = useStore();
-  // dusk cloud is the way offered here; a server of one's own stays on the Connect from elsewhere page
-  const cloud = sellsDuskCloud() && Boolean(window.duskDesktop?.cloudAccount) && window.duskDesktop?.remoteClient?.active !== true && !state.config?.cloudHome;
 
   const load = useCallback(() => {
     if (!bridge) return;
@@ -126,10 +121,7 @@ export function TransferSettings() {
               <NavRow title={t("vpsLink.transfer.forget", { name: server.name })} hint={t("vpsLink.transfer.forgetHint")} danger drill={false} disabled={busy}
                 onClick={() => void perform({ art: <Server size={24} className="text-ink-secondary" />, title: t("vpsLink.transfer.forgetTitle", { name: server.name }), body: t("vpsLink.transfer.forgetBody"), confirmLabel: t("vpsLink.transfer.forgetAction"), tone: "neutral" }, () => bridge.forget())} />
             </>
-          : cloud
-            ? <NavRow data-settings-open="cloud-add" title={t("vpsLink.transfer.toCloud")} hint={t("vpsLink.transfer.toCloudHint", { device })}
-                onClick={() => dispatch({ type: "openCloudAdd", source: "app_settings" })} />
-            : <NavRow title={t("vpsLink.add")} hint={t("vpsLink.addHint")} onClick={() => openPlaceSetup("server")} />)}
+          : <NavRow title={t("vpsLink.add")} hint={t("vpsLink.addHint")} onClick={() => openPlaceSetup("server")} />)}
         {where && !server && where.bring?.map((place) => (
           <NavRow key={place.id} data-bring-from={place.id} title={t("vpsLink.transfer.bringFrom", { name: place.name })}
             hint={t("vpsLink.transfer.bringFromHint", { name: place.name, device })} disabled={busy || Boolean(blocked) || Boolean(backLine)}

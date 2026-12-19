@@ -17,7 +17,6 @@ import { BotConversations } from "./Conversations";
 import type { SheetPage } from "./modals/panel-modal";
 import { Card, NavRow } from "../ListRows";
 import { useMemoryCount } from "./use-memory-library";
-import { useSlackAvailable, useSlackBotState } from "../slack/use-slack";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
@@ -42,9 +41,6 @@ export function SettingsPage({ bot, onOpen, more }: {
   const memoryLine = useMemoryLine(bot);
   const clearThreads = useDeleteAllThreads(true);
   const team = useTeamName();
-  const slackAvailable = useSlackAvailable();
-  const slackState = useSlackBotState(bot.id);
-  const slackValue = slackState ? t(({ online: "botPanel.ui.slackStateOnline", offline: "botPanel.ui.slackStateOffline", not_linked: "botPanel.ui.slackStateNotAdded", provisioned: "botPanel.ui.slackStateNeedsStep", installed: "botPanel.ui.slackStateNeedsStep", error: "botPanel.ui.slackStateProblem" } as const)[slackState]) : undefined;
   const open = (page: SheetPage) => () => onOpen?.(page);
 
   const skillsOn = skills.skills.filter((skill) => skill.enabled).length;
@@ -60,7 +56,6 @@ export function SettingsPage({ bot, onOpen, more }: {
         <NavRow data-panel-page="instructions" title={t("botPanel.ui.botSettingsSimpleInstructions")} value={(bot.soul ?? "").trim() ? undefined : t("botPanel.none")} onClick={open("instructions")} />
         <NavRow data-panel-page="memory" title={t("botPanel.memoryRow")} value={memoryLine} onClick={open("memory")} />
         <NavRow data-panel-page="skills" title={t("botPanel.ui.botSettingsSimpleSkills")} value={skills.loading ? undefined : skills.loadFailed ? t("botPanel.skills.notLoaded") : skillsOn > 0 ? t("botPanel.skills.on", { count: skillsOn }) : t("botPanel.none")} onClick={open("skills")} />
-        {slackAvailable && <NavRow data-panel-page="slack" title={t("slack.title")} value={slackValue} onClick={open("slack")} />}
       </Card>
 
         <Card label={t("botPanel.ui.botSettingsSectionsAccess")} anchor="access">

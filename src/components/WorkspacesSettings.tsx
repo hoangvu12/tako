@@ -4,12 +4,7 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { removePlace, usePlaces, type RailPlace } from "@/lib/places";
 import { thisComputerPage, vpsLinkAvailable } from "@/lib/vps-link";
-import { openCloudMove } from "@/lib/cloud-move";
-import { sellsDuskCloud } from "@/lib/cloud-sales";
-import { desktopShowsOtherServer } from "@/lib/other-server";
-import { useVpsCloudMove } from "@/lib/vps-cloud-move";
-import { Cloud, Plus, Trash2 } from "../icons";
-import { CloudMoveRow } from "./CloudMoveSettings";
+import { Plus, Trash2 } from "../icons";
 import { askConfirm } from "./ConfirmDialog";
 import { openServerMenu, useWorkspacePlace } from "./DesktopWorkspaceSwitcher";
 import { NavRow, NoteRow } from "./ListRows";
@@ -120,10 +115,9 @@ export function withThisComputer(places: RailPlace[], desktop: boolean): RailPla
 }
 
 /** Settings → Computer's first group: every workspace the bots can live in, with the current one marked and one click to
- * switch, then moving to dusk cloud (or getting one) and adding another (only on this computer's own page, never in a
- * dusk cloud or server window). */
+ * switch, then adding another (only on this computer's own page, never in a server window). */
 export function WorkspacesGroup({ onAdd }: { onAdd: () => void }) {
-  const { state, dispatch } = useStore();
+  const { state } = useStore();
   const rail = usePlaces();
   const here = useWorkspacePlace({ cloudHome: state.config?.cloudHome === true });
   const [busy, setBusy] = useState(false);
@@ -134,11 +128,6 @@ export function WorkspacesGroup({ onAdd }: { onAdd: () => void }) {
     id: "current", name: here.current?.name || kindWord(currentKind(here.current)), color: null, opens: true, active: true,
     kind: currentKind(here.current),
   }], desktopWindow());
-  const hasCloud = places.some((place) => place.kind === "cloud" || place.kind === "team");
-  const canBuy = sellsDuskCloud() && Boolean(window.duskDesktop?.cloudAccount) && window.duskDesktop?.remoteClient?.active !== true;
-  // a server of the person's own on screen: main answers the move's view only there, so an answer means it can move
-  const serverMove = useVpsCloudMove(sellsDuskCloud() && desktopShowsOtherServer() && state.config?.cloudHome !== true).view;
-  const moveServer = () => { dispatch({ type: "toggleSettings", open: false }); openCloudMove("cloud"); };
 
   const open = (place: RailPlace) => {
     const bridge = window.duskDesktop?.workspaces;
@@ -163,11 +152,6 @@ export function WorkspacesGroup({ onAdd }: { onAdd: () => void }) {
           <WorkspaceRow key={place.id} place={place} busy={busy} onOpen={() => open(place)}
             onRemove={place.removable ? () => void remove(place) : undefined} />
         ))}
-        <CloudMoveRow otherwise={!hasCloud && canBuy
-          ? <NavRow data-settings-open="get-cloud" icon={Cloud} title={t("settings.docs.ws.getCloud")} hint={t("settings.docs.ws.getCloudHint")}
-              onClick={() => dispatch({ type: "openCloudAdd", source: "app_settings" })} />
-          : serverMove ? <NavRow data-settings-open="server-cloud-move" icon={Cloud} title={t("vpsMove.title")} hint={t("vpsMove.perk.server")} onClick={moveServer} />
-          : null} />
         {thisComputerPage() && <NavRow data-settings-open="add-workspace" icon={Plus} title={t("settings.docs.ws.add")} hint={t("settings.docs.ws.addHint")} onClick={onAdd} />}
         {(error || here.error) && <NoteRow tone="danger">{error || here.error}</NoteRow>}
       </SettingsRows>

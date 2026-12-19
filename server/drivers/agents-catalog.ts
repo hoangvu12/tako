@@ -10,7 +10,7 @@ import { agentToolAnnotations, OPENER_ONLY_AGENT_TOOL_NAMES } from "../agent-too
 import { CHAT_CARD_TOOL_DEFINITIONS } from "./agents-chat-card-tools.ts";
 import { APP_SETTINGS_TOOL_DEFINITIONS } from "./agents-app-settings-tool.ts"; import { AI_KEY_TOOL_DEFINITIONS } from "./agents-ai-key-tool.ts"; import { BOT_SETUP_TOOL_DEFINITIONS, BOT_SETUP_TOOL_NAMES } from "./agents-skill-tools.ts"; import { MANAGE_TOOL_DEFINITIONS } from "./agents-manage-tool.ts"; import { BOT_TOOL_DEFINITIONS } from "./agents-bot-tools.ts";
 import { MESSENGER_TOOL_DEFINITION } from "./agents-messenger-tool.ts";
-import { DEVS_TOOL_DEFINITIONS } from "./agents-devs-tools.ts"; import { DEVICE_TOOL_DEFINITIONS } from "./agents-device-tools.ts";
+import { DEVICE_TOOL_DEFINITIONS } from "./agents-device-tools.ts";
 import { HELPER_TOOL_DEFINITIONS } from "./agents-helper-tools.ts"; import { ASSIGNMENT_CONTROL_DEFINITION } from "./agents-assignments.ts"; import { SUBMIT_OUTPUT_DEFINITION } from "./agents-submit-output.ts";
 import { USAGE_LIMITS_TOOL_DEFINITION } from "./agents-usage-tool.ts";
 import { CHECKLIST_TOOL_DEFINITION } from "./agents-checklist-tool.ts";
@@ -25,7 +25,6 @@ import { MEMORY_READ_DEFINITIONS, MEMORY_UPDATE_DEFINITION } from "./agents-memo
 import { PROACTIVE_TOOL_DEFINITIONS } from "./agents-proactive-tools.ts";
 import { RESEARCH_TOOL_DEFINITIONS, RESEARCH_TOOL_NAMES, X_TOOL_NAMES } from "./agents-research-tools.ts";
 import { READ_PAGES_DEFINITION, READ_PAGES_TOOL } from "./agents-read-pages.ts";
-import { SLACK_TOOL_DEFINITIONS, SLACK_TOOL_NAMES } from "./agents-slack-tools.ts";
 import { STATUS_TOOL_DEFINITION } from "./agents-status-tool.ts";
 import { SEND_MESSAGE_TOOL_DEFINITION } from "./agents-send-message-tool.ts";
 import type { CatalogProfile } from "./agents-catalog-profile.ts";
@@ -135,21 +134,6 @@ const TRIGGER_FIELDS_SCHEMA = {
     maxItems: 20,
     items: { type: "string", maxLength: 200 },
     description: "Only for when=webhook: optional event names to accept (from the caller's event-type header, e.g. push). Omit to accept every call.",
-  },
-  filter: {
-    type: "object",
-    additionalProperties: false,
-    properties: {
-      from: { type: "string", maxLength: 200 },
-      subject_contains: { type: "string", maxLength: 200 },
-      label: { type: "string", maxLength: 200 },
-      contains: { type: "string", maxLength: 200 },
-    },
-    description: "app_event only: plain words, all must match. Gmail filters at the source.",
-  },
-  event_config: {
-    type: "object",
-    description: "app_event only: settings from trigger_info action=events config_fields.",
   },
   run_on: {
     type: "string",
@@ -579,7 +563,7 @@ const TOOL_DEFINITIONS = [
       required: ["text"],
     },
   },
-  ...SLACK_TOOL_DEFINITIONS, ...RESEARCH_TOOL_DEFINITIONS, READ_PAGES_DEFINITION, ...HELPER_TOOL_DEFINITIONS, ...PERSON_TOOL_DEFINITIONS, ...PROACTIVE_TOOL_DEFINITIONS, ...DEVS_TOOL_DEFINITIONS, ...APP_SETTINGS_TOOL_DEFINITIONS, ...MANAGE_TOOL_DEFINITIONS, ...BOT_SETUP_TOOL_DEFINITIONS, ...AI_KEY_TOOL_DEFINITIONS, MESSENGER_TOOL_DEFINITION, ...DEVICE_TOOL_DEFINITIONS,
+  ...RESEARCH_TOOL_DEFINITIONS, READ_PAGES_DEFINITION, ...HELPER_TOOL_DEFINITIONS, ...PERSON_TOOL_DEFINITIONS, ...PROACTIVE_TOOL_DEFINITIONS, ...APP_SETTINGS_TOOL_DEFINITIONS, ...MANAGE_TOOL_DEFINITIONS, ...BOT_SETUP_TOOL_DEFINITIONS, ...AI_KEY_TOOL_DEFINITIONS, MESSENGER_TOOL_DEFINITION, ...DEVICE_TOOL_DEFINITIONS,
   MEMORY_UPDATE_DEFINITION,
   {
     name: "retry_thread",
@@ -629,17 +613,15 @@ const TOOL_DEFINITIONS = [
   {
     name: "trigger_info",
     description:
-      "Read this bot's triggers (was list_triggers / list_trigger_events). list: its routines (schedules), app events and webhooks: ids, when they fire, on or paused, next run or last fire, problems, and the computer's authoritative current time and timezone, then its jobs and waits; trigger_id gives one trigger with its last 10 fires, and with include_address a webhook's or routine's private address (a post runs it: beats a frequent schedule), to paste into the setup of the app that sends to it. events: before a when=app_event trigger, the connected apps you may use, with their accounts and events, and popular apps not connected yet. usage: each automation's 7- and 30-day use. Never answer from earlier messages or your prompt.",
+      "Read this bot's triggers (was list_triggers). list: its routines (schedules) and webhooks: ids, when they fire, on or paused, next run or last fire, problems, and the computer's authoritative current time and timezone, then its jobs and waits; trigger_id gives one trigger with its last 10 fires, and with include_address a webhook's or routine's private address (a post runs it: beats a frequent schedule), to paste into the setup of the app that sends to it. usage: each automation's 7- and 30-day use. Never answer from earlier messages or your prompt.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
-        action: { type: "string", enum: ["list", "events", "usage"] },
+        action: { type: "string", enum: ["list", "usage"] },
         trigger_id: { type: "string", description: "list: one trigger's details and recent fires." },
         include_address: { type: "boolean", description: "list, with a webhook's or routine's trigger_id: also its private address. For the bot that owns it, or a Chief of Staff." },
         for_bot_id: { type: "string", description: "list: ANOTHER bot's triggers (list_bots), or \"all\" across Devices." },
-        app: { type: "string", description: "events: optional app slug, e.g. gmail." },
-        search: { type: "string", description: "events: optional words in event names." },
       },
       required: ["action"],
     },
@@ -647,31 +629,26 @@ const TOOL_DEFINITIONS = [
   {
     name: "trigger",
     description:
-      "Create, change or run work that happens on its own: when <something happens>, a bot does <instructions>. The person calls these automations. Create one in this turn for recurring, later or event-based work (\"remind me tomorrow at 9\"), without asking first, even before its app is connected. Not for coming back to this chat later (wait_until kind=time with follow_up), a live source that pushes or checks more often than every 5 minutes (background_job), or something to do once, now. One job is one automation: read trigger_info before a create, and update the one it shows rather than adding another. A series of runs for one goal, a nag, a watch or a calendar rule follows the automations skill (read_skill name automations). when: schedule runs on a time rule, cron included; app_event runs when something happens in a connected app (trigger_info action=events first; prefer it to a schedule that keeps checking); webhook gives an address another app calls (paste it into that app's setup yourself, never into chat); limit_reset runs when an AI usage limit resets. A schedule watching for something new gets check, so no AI runs until something changed. update (only the fields to change), pause, resume and run_now act on one trigger by trigger_id; run_now on a webhook or app event runs its real steps once on payload. Changes apply at once, with Edit, Pause and Undo for the person. One whose steps need an app that isn't connected yet is created paused, with that app's Connect card; one another app calls by link stays on. Tidy your own without asking: delete_trigger one that is finished, superseded or a duplicate (its tidy field says so), fix or delete one that keeps failing the same way, and pause a monitor whose goal is met. for_bot_id: another bot's trigger, from list_bots, keeping that bot's engine and permissions. email: your mail address; with trigger_id and email_from, mail to +email_alias runs it. note, fail and again work only inside a run.",
+      "Create, change or run work that happens on its own: when <something happens>, a bot does <instructions>. The person calls these automations. Create one in this turn for recurring, later or event-based work (\"remind me tomorrow at 9\"), without asking first, even before its app is connected. Not for coming back to this chat later (wait_until kind=time with follow_up), a live source that pushes or checks more often than every 5 minutes (background_job), or something to do once, now. One job is one automation: read trigger_info before a create, and update the one it shows rather than adding another. A series of runs for one goal, a nag, a watch or a calendar rule follows the automations skill (read_skill name automations). when: schedule runs on a time rule, cron included; webhook gives an address another app calls (paste it into that app's setup yourself, never into chat); limit_reset runs when an AI usage limit resets. A schedule watching for something new gets check, so no AI runs until something changed. update (only the fields to change), pause, resume and run_now act on one trigger by trigger_id; run_now on a webhook runs its real steps once on payload. Changes apply at once, with Edit, Pause and Undo for the person. One whose steps need an app that isn't connected yet is created paused, with that app's Connect card; one another app calls by link stays on. Tidy your own without asking: delete_trigger one that is finished, superseded or a duplicate (its tidy field says so), fix or delete one that keeps failing the same way, and pause a monitor whose goal is met. for_bot_id: another bot's trigger, from list_bots, keeping that bot's engine and permissions. note, fail and again work only inside a run.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
-        action: { type: "string", enum: ["create", "update", "pause", "resume", "run_now", "email", "note", "fail", "again"] },
+        action: { type: "string", enum: ["create", "update", "pause", "resume", "run_now", "note", "fail", "again"] },
         note: { type: "string", maxLength: 4000, description: "action=note: notes for this automation's next run." },
         reason: { type: "string", maxLength: 200, description: "action=fail: one line saying why this run could not do its job. Only inside a run of an automation." }, in_minutes: { type: "integer", minimum: 1, maximum: 1440, description: "action=again, only inside a run of an automation: run it once more in this many minutes (capped a day)." },
         trigger_id: { type: "string", description: "Not for create: the id from trigger_info." },
         when: {
           type: "string",
-          enum: ["schedule", "app_event", "webhook", "limit_reset"],
-          description: "create: schedule = on a time rule (give schedule); app_event = something happens in a connected app (give app and event); webhook = when another app calls a link; limit_reset = when an AI engine's usage limit resets.",
+          enum: ["schedule", "webhook", "limit_reset"],
+          description: "create: schedule = on a time rule (give schedule); webhook = when another app calls a link; limit_reset = when an AI engine's usage limit resets.",
         },
         ...TRIGGER_FIELDS_SCHEMA,
-        app: { type: "string", description: "app_event: app slug from trigger_info action=events." },
-        event: { type: "string", description: "app_event: event slug from trigger_info action=events." },
-        account: { type: "string", description: "app_event: account id or alias, only when the app has several." },
         engine: { type: "string", description: "limit_reset: the engine id whose limit to wait for, e.g. claude or codex. Omit for your own engine." },
         repeat: { type: "string", enum: ["once", "every_reset"], description: "limit_reset: once (default) or every_reset." },
         for_bot_id: { type: "string", description: "Only for another bot's trigger: that bot's id, from list_bots." },
         test: { type: "boolean", description: "run_now on a schedule: a test run that sends nothing and reports what it would do." },
-        payload: { type: "object", description: "run_now on a webhook or app event (needed there): a realistic sample body as the sending app posts it, with the person's own name and email; it runs as a real call, so its real steps run once end to end (write no test or dry-run case into instructions)." },
-        email_alias: { type: "string", description: "email: e.g. receipts" },
-        email_from: { type: "array", items: { type: "string" }, description: "email: addresses or @domain; empty removes the route." },
+        payload: { type: "object", description: "run_now on a webhook (needed there): a realistic sample body as the sending app posts it, with the person's own name and email; it runs as a real call, so its real steps run once end to end (write no test or dry-run case into instructions)." },
       },
       required: ["action"],
     },
@@ -920,25 +897,14 @@ const CHIEF_ONLY_TOOL_NAMES = new Set([
 const CHIEF_TARGET_TOOL_NAMES = new Set(["propose_profile", "propose_model"]);
 const WATCHER_TOOL_NAMES = new Set(["create_options_card"]);
 
-const LOCAL_VM_TOOL_NAMES = new Set(["vm_exec"]);
 const ROOM_REFUSED_TOOL_NAMES = new Set(["request_credential", "use_secret", "request_sign_in", "fill_login", "request_screen_access", "mcp_server", "connect_ai_key", "manage_dusk", "get_bot", "dusk_action", "show_widget", "show_ui", "show_html", "show_products", REACT_TOOL, ...WAIT_TOOL_NAMES, JOB_TOOL]);
-const CLOUD_HOME_SURFACE = {
-  type: "string", enum: ["auto", "cloud", "browser"],
-  description: "auto = suitable configured computer, cloud = the bot's sandboxed computer on your own VPS, browser = built-in browser. Omit to list. This server runs in the cloud: the user's own computer and a Local VM are not places here.",
-};
 
 export function hiddenInRooms(name: string): boolean {
   return ROOM_REFUSED_TOOL_NAMES.has(name) || BOT_SETUP_TOOL_NAMES.has(name);
 }
 
 export function availableTools(profile: CatalogProfile) {
-  const tools = catalogTools(profile);
-  const placed = profile.cloudHome
-    ? tools.filter(tool => !LOCAL_VM_TOOL_NAMES.has(tool.name)).map(tool => tool.name === "select_computer"
-      ? { ...tool, inputSchema: { ...tool.inputSchema, properties: { surface: CLOUD_HOME_SURFACE } } }
-      : tool)
-    : tools;
-  return withOfferedPlaces(profile, placed).map((tool) => ({ ...tool, inputSchema: advertisedSchema(tool.inputSchema, tool.description) }));
+  return withOfferedPlaces(profile, catalogTools(profile)).map((tool) => ({ ...tool, inputSchema: advertisedSchema(tool.inputSchema, tool.description) }));
 }
 
 const FULL_INPUT_SCHEMAS = new Map<string, unknown>([...TOOL_DEFINITIONS, ...DUSK_TOOL_DEFINITIONS].map((tool) => [tool.name, tool.inputSchema]));
@@ -954,7 +920,6 @@ function catalogTools(profile: CatalogProfile) {
     (profile.memoryEnabled !== false || !MEMORY_TOOL_NAMES.has(tool.name)) &&
     (profile.computerSelection === true || tool.name !== "select_computer") &&
     (profile.screenAccess === true || tool.name !== "request_screen_access") &&
-    (profile.slack === true || !SLACK_TOOL_NAMES.has(tool.name)) &&
     (profile.room !== true || !hiddenInRooms(tool.name)) &&
     (profile.room !== true || !TRACKED_TASK_TOOL_NAMES.has(tool.name)) &&
     (profile.workerThread !== true || !OPENER_ONLY_AGENT_TOOL_NAMES.has(tool.name)) &&

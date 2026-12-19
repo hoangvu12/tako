@@ -4,6 +4,7 @@ import { appVersion, openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 
 import type { AppUpdateBridge, AppUpdateState } from "../../electron/app-update.mjs";
+import { RELEASES_PAGE } from "../../shared/release-notes";
 import { productName } from "../lib/brand";
 import { ItemRow, NavRow } from "./ListRows";
 
@@ -61,7 +62,7 @@ function OwnAppRow({ bridge, update, other }: { bridge: AppUpdateBridge; update:
     return <NavRow data-settings-open="app-update" title={title} hint={t("appUpdate.moveHint", { app: productName() })} value={t("appUpdate.move")} drill={false} onClick={() => void bridge.move?.()} />;
   }
   if (update.manual) {
-    const open = () => void (bridge.open ? bridge.open() : openExternalLink("https://dusk.bot/download"));
+    const open = () => void (bridge.open ? bridge.open() : openExternalLink(RELEASES_PAGE));
     return <NavRow data-settings-open="app-update" title={title} hint={t("appUpdate.manualHint", { version: update.manual.version })} value={t("appUpdate.manual", { version: update.manual.version })} drill={false} onClick={open} />;
   }
   if (update.available && update.retrying) {

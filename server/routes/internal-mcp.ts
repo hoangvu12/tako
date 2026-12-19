@@ -53,10 +53,6 @@ export interface InternalMcpDeps {
   cfg(): AppConfig;
   personal(): string[];
   authState(name: string, url: string): McpAuthState;
-  managedBy(name: string, server: StoredMcpServer): string | undefined;
-  policyRefusal(name: string, server: StoredMcpServer): string | undefined;
-  /** A team that uses only the servers its admins add: no server is added from a chat, whoever asks. */
-  addRefusal?(): string | undefined;
   signOut(name: string, url: string): Promise<void>;
   /** The person this turn acts for, testing their own connection to a personal server. */
   testAs(name: string, url: string): { oauth: McpOAuthManager; key?: { header: string; value: string } } | null;
@@ -209,7 +205,6 @@ function list(deps: Deps): Outcome {
       owner,
       authState: isRemoteMcpServer(server) ? deps.authState(name, server.url) : "none",
       forThisBot: !server.runsOn && (!deps.sender.mcpServers || deps.sender.mcpServers.includes(name)) && deps.canUse(name),
-      managedBy: deps.managedBy(name, server),
     })];
   });
   const claudeCode = deps.claudeCodeServerKeys().map((name) => ({ name, owner: "claude-code", forThisBot: onForSender(deps, name) }));
@@ -221,8 +216,6 @@ function list(deps: Deps): Outcome {
 }
 
 async function add(deps: Deps, name: string, fields: Record<string, unknown>, audience: McpAudience, signal: AbortSignal): Promise<Outcome> {
-  const managed = deps.addRefusal?.();
-  if (managed) return { status: 403, error: managed };
   if (!deps.teamAdmin()) return { status: 403, error: ASK_ADMIN };
   if (Object.hasOwn(deps.cfg().mcpServers ?? {}, name)) return { status: 409, error: `${name} already exists. Use update, or pick another name.` };
   const redeemed = deps.redeem(trimmedRefs({ name, ...fields }));
@@ -356,8 +349,6 @@ async function signOut(deps: Deps, name: string, server: StoredMcpServer): Promi
 }
 
 function remove(deps: Ctx, name: string, server: StoredMcpServer): Outcome {
-  const refusal = deps.policyRefusal(name, server);
-  if (refusal) return { status: 403, error: refusal };
   const gone = deps.config.remove(name);
   if ("error" in gone) return refused(gone);
   deps.decide(`Removed MCP server ${name}`, "full-access");
@@ -399,8 +390,6 @@ function propose(deps: Deps, action: McpCardAction, name: string, server: Stored
   if (action === "update") {
     const planned = planUpdate(deps, name, server, fields);
     if ("error" in planned) return planned;
-    const refusal = deps.policyRefusal(name, planned.server);
-    if (refusal) return { status: 403, error: refusal };
     const { lines, keys, clientSecret } = botChangeLines(server, planned.server, fields);
     if (!lines.length && !keys.length && !clientSecret && !planned.dropped.length) return { status: 200, text: `${name} already has these settings, so nothing changed.` };
     const language = deps.language();
@@ -409,8 +398,6 @@ function propose(deps: Deps, action: McpCardAction, name: string, server: Stored
       ...(planned.dropped.length ? [serverLine(language, "server.mcp.card.cleared", { items: planned.dropped.join(", ") })] : [])].join("\n");
     return ask(deps, { action, name, subtitle, targetHash: targetHash(server), fields });
   }
-  const refusal = deps.policyRefusal(name, server);
-  if (refusal) return { status: 403, error: refusal };
   if (action === "remove") {
     const others = deps.usedBy(name);
     const language = deps.language();

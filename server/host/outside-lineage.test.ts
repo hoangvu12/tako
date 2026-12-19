@@ -21,26 +21,15 @@ function world(over: Partial<OutsideLineageDeps> = {}) {
     appendMessage: (threadId: string, row: Record<string, unknown>) => { lines.set(threadId, [...(lines.get(threadId) ?? []), row]); return row; },
   } as unknown as OutsideLineageDeps["store"];
   const lineage = createOutsideLineage({
-    home: true, team: true, solo: () => false, store, confinedNow: () => false,
+    home: true, solo: () => false, store, confinedNow: () => false,
     activeRun: (threadId) => runs.get(threadId) ?? null, writer: () => undefined, starters: () => [], guestOpened: () => false, ownerPerson: () => false,
-    node: (id) => nodes.get(id), active: () => [...nodes.values()], language: () => undefined, ...over,
+    node: (id) => nodes.get(id), active: () => [...nodes.values()], ...over,
   });
   return { lineage, tasks, lines, rooms, nodes, runs };
 }
 const webhookRun = (threadId: string, more: Partial<RoutineRun> = {}) => ({ id: "run-1", routineId: "hook", routineName: "Inbox", botId: "bot", threadId, status: "running", triggerSource: "webhook", ...more }) as RoutineRun;
 
 describe("work from outside stays with that work", () => {
-  it("keeps a conversation confined after its run has ended, for good", () => {
-    const w = world();
-    w.runs.set("hook-run", webhookRun("hook-run"));
-    expect(w.lineage.cloudGuestDriven("hook-run")).toBe(true);
-    w.lineage.mark("hook-run");
-    w.runs.delete("hook-run");
-    expect(w.lineage.cloudGuestDriven("hook-run")).toBe(true);
-    expect(w.lineage.outsideDrivenThread("hook-run")).toBe(true);
-    expect(w.lineage.cloudGuestDriven("chat")).toBe(false);
-  });
-
   it("carries the record to what a marked conversation hands on, and no further than that", () => {
     const w = world();
     w.lineage.mark("hook-run");
@@ -50,34 +39,15 @@ describe("work from outside stays with that work", () => {
     expect(w.tasks.get("person-work")?.outside).toBeUndefined();
   });
 
-  it("lets confined work reach only what is confined already, and everything else reach anything", () => {
-    const w = world();
-    w.lineage.mark("hook-run");
-    w.lineage.mark("teammate");
-    expect(w.lineage.mayReach("hook-run", "person-work")).toBe(false);
-    expect(w.lineage.mayReach("hook-run", "teammate")).toBe(true);
-    expect(w.lineage.mayReach("chat", "hook-run")).toBe(true);
-    expect(w.lineage.mayReach("chat", "person-work")).toBe(true);
-  });
-
-  it("counts a routine outside work wrote as confined on every kind of Cloud, and a person's only on a shared personal one when it is not the owner's", () => {
-    const team = world({ writer: (id) => (id === "made" ? CLOUD_OUTSIDE_KEY : "p_someone") });
-    expect(team.lineage.routineRunsConfined("made")).toBe(true);
-    expect(team.lineage.routineRunsConfined("persons")).toBe(false);
-    const shared = world({ team: false, writer: (id) => (id === "owners" ? "owner" : "guest"), ownerPerson: (key) => key === "owner" });
+  it("counts a routine outside work wrote as confined, and a person's only on a shared personal Cloud when it is not the owner's", () => {
+    const shared = world({ writer: (id) => (id === "made" ? CLOUD_OUTSIDE_KEY : id === "owners" ? "owner" : "guest"), ownerPerson: (key) => key === "owner" });
+    expect(shared.lineage.routineRunsConfined("made")).toBe(true);
     expect(shared.lineage.routineRunsConfined("owners")).toBe(false);
     expect(shared.lineage.routineRunsConfined("guests")).toBe(true);
   });
 
-  it("confines a run of a routine outside work wrote on a Team Cloud, and a conversation it opened", () => {
-    const run = world({ writer: () => CLOUD_OUTSIDE_KEY });
-    run.runs.set("chat", { ...webhookRun("chat"), triggerSource: "manual" } as RoutineRun);
-    expect(run.lineage.cloudGuestDriven("chat")).toBe(true);
-    expect(world({ starters: (id) => (id === "chat" ? [CLOUD_OUTSIDE_KEY] : []) }).lineage.cloudGuestDriven("chat")).toBe(true);
-  });
-
   it("keeps a personal Cloud's webhook run at its bot's level, as the owner's", () => {
-    const solo = world({ team: false, solo: () => true });
+    const solo = world({ solo: () => true });
     solo.lineage.mark("hook-run");
     expect(solo.lineage.outsideDrivenThread("hook-run")).toBe(true);
     expect(solo.lineage.cloudGuestDriven("hook-run")).toBe(false);
@@ -85,7 +55,7 @@ describe("work from outside stays with that work", () => {
   });
 
   it("off a Cloud nothing is confined, and the record only stops a level travelling", () => {
-    const desktop = world({ home: false, team: false });
+    const desktop = world({ home: false });
     desktop.lineage.mark("hook-run");
     expect(desktop.lineage.cloudGuestDriven("hook-run")).toBe(false);
     expect(desktop.lineage.mayReach("hook-run", "person-work")).toBe(true);
@@ -105,31 +75,11 @@ describe("work from outside stays with that work", () => {
   });
 
   it("settling off a Cloud leaves the chat a wait's follow-up ran in as it was", () => {
-    const desktop = world({ home: false, team: false });
+    const desktop = world({ home: false });
     desktop.lineage.settle([webhookRun("chat", { eventSource: "wait" })], () => undefined);
     expect(desktop.tasks.get("chat")?.outside).toBeUndefined();
     const cloud = world();
     cloud.lineage.settle([webhookRun("hook-run", { eventSource: "wait" })], () => undefined);
     expect(cloud.tasks.get("hook-run")?.outside).toBe(true);
-  });
-
-  it("tells a person once why the bot works without its shell here, and only on a Team Cloud", () => {
-    const w = world();
-    w.lineage.mark("hook-run");
-    w.lineage.personLineConfined("hook-run");
-    w.lineage.personLineConfined("hook-run");
-    expect(w.lines.get("hook-run")).toHaveLength(1);
-    w.lineage.personLineConfined("chat");
-    expect(w.lines.get("chat")).toBeUndefined();
-    const solo = world({ team: false, solo: () => true });
-    solo.lineage.mark("hook-run");
-    solo.lineage.personLineConfined("hook-run");
-    expect(solo.lines.get("hook-run")).toBeUndefined();
-  });
-
-  it("names outside work in its own words when the engine can't run confined", () => {
-    const w = world();
-    w.lineage.mark("hook-run");
-    expect(w.lineage.guestEngineRefusal("hook-run")).toContain("Work from outside came into this conversation");
   });
 });

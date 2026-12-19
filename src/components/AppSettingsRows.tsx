@@ -15,7 +15,7 @@ import { SettingsSelect } from "./SettingsSelect";
 import { TALKING_STYLES, talkingStyleOf } from "../../shared/talking-style";
 import { friendlyError } from "@/lib/plain-error";
 import {
-  parseSidebarBotOrder, setSidebarBotOrder, setSidebarFeedbackHidden, setSidebarNeedsYou, useSidebarBotOrder, useSidebarFeedbackHidden, useSidebarNeedsYou,
+  parseSidebarBotOrder, setSidebarBotOrder, setSidebarNeedsYou, useSidebarBotOrder, useSidebarNeedsYou,
 } from "@/lib/sidebar-preferences";
 import { setShowPeerReplies, useShowPeerReplies } from "@/lib/peer-replies-preference";
 
@@ -231,20 +231,6 @@ export function NeedsYouTopRow() {
   return (
     <SettingRow icon="bell" title={title} subtitle={t("settings.needsYouTop.hint")}>
       <Switch checked={shown} aria-label={title} onClick={() => setSidebarNeedsYou(!shown)} />
-    </SettingRow>
-  );
-}
-
-export function SidebarFeedbackRow() {
-  const hidden = useSidebarFeedbackHidden();
-  const title = t("settings.sidebarFeedback.title");
-  return (
-    <SettingRow icon="smiley-happy" title={title} subtitle={t("settings.sidebarFeedback.hint")}>
-      <Switch
-        checked={!hidden}
-        aria-label={title}
-        onClick={() => setSidebarFeedbackHidden(!hidden)}
-      />
     </SettingRow>
   );
 }

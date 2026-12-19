@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type Message } from "@/state/store";
 
 const dispatch = vi.fn();
-const fixture = vi.hoisted(() => ({ counting: false, values: [] as unknown[], index: 0, api: vi.fn(), track: vi.fn() }));
+const fixture = vi.hoisted(() => ({ counting: false, values: [] as unknown[], index: 0, api: vi.fn() }));
 vi.mock("react", async (original) => {
   const react = await original<typeof import("react")>();
   return {
@@ -26,7 +26,6 @@ vi.mock("@/state/api", async (original) => ({
   ...await original<typeof import("@/state/api")>(),
   api: fixture.api,
 }));
-vi.mock("@/lib/analytics", () => ({ track: fixture.track }));
 vi.mock("@/lib/card-seal", () => ({ SealTrustError: class SealTrustError extends Error {},
   sealValues: vi.fn(async (_values: Record<string, string>, key: { keyId: string }, purpose: string, target: readonly string[]) => ({ keyId: key.keyId, encapsulatedKey: "E", ciphertext: `sealed-${purpose}-${target.join("+")}` })),
   sealCardSecret: vi.fn(async (_value: string, key: { keyId: string }, context: { remember: boolean }) => ({ keyId: key.keyId, encapsulatedKey: "E", ciphertext: `sealed-${context.remember ? "save" : "once"}` })) }));
@@ -209,11 +208,10 @@ describe("SecretRequestCard key analytics", () => {
   beforeEach(() => {
     fixture.values = [];
     fixture.api.mockReset();
-    fixture.track.mockReset();
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("reports a voice key saved over the desktop bridge once, even when only the resume is retried", async () => {
+  it("saves a voice key over the desktop bridge once, even when only the resume is retried", async () => {
     const setCredential = vi.fn().mockResolvedValue({ tts: { configured: true } });
     vi.stubGlobal("window", { duskDesktop: { setCredential } });
     fixture.api.mockRejectedValueOnce(new Error("resume failed")).mockResolvedValueOnce({ ok: true });
@@ -222,14 +220,6 @@ describe("SecretRequestCard key analytics", () => {
     await flush();
     expect(setCredential).toHaveBeenCalledExactlyOnceWith("ttsKey", KEY);
     expect(fixture.api).toHaveBeenCalledTimes(2);
-    expect(fixture.track.mock.calls).toEqual([["api_key_saved", { provider: "elevenlabs", via: "chat_request", result: "ok" }]]);
-    for (const fragment of [KEY, KEY.slice(0, 6), KEY.slice(-6), String(KEY.length)]) expect(JSON.stringify(fixture.track.mock.calls)).not.toContain(fragment);
-  });
-
-  it("reports a voice key the provider refused as rejected", async () => {
-    vi.stubGlobal("window", { duskDesktop: { setCredential: vi.fn().mockRejectedValue(new Error("Error invoking remote method 'credential:set': KeyRejected: The voice provider rejected that key")) } });
-    await submit("ttsKey");
-    expect(fixture.track.mock.calls).toEqual([["api_key_saved", { provider: "elevenlabs", via: "chat_request", result: "rejected" }]]);
   });
 
   // Even with the desktop bridge, the 1Password token goes to this server's Logins (which checks it with 1Password),
@@ -244,15 +234,13 @@ describe("SecretRequestCard key analytics", () => {
     expect(fixture.api.mock.calls.at(-1)![0]).toBe("/api/bots/bot-1/secret-cards/secret-card/provided");
     expect(JSON.stringify(fixture.api.mock.calls)).not.toContain("ZZtestSECRET");
     expect(dispatch).not.toHaveBeenCalled();
-    expect(JSON.stringify(fixture.track.mock.calls)).not.toContain("ZZtestSECRET");
   });
 
-  it("reports an xAI key saved from chat as unverified: nothing checks it before it is used", async () => {
+  it("saves an xAI key from chat sealed", async () => {
     answerByPath({ "/api/config": { xai: { configured: true } } });
     await submit("xaiApiKey", "xai-ZZtestSECRET0123456789");
     expect(callTo("/api/config")).toEqual(["/api/config", { method: "PUT", body: JSON.stringify({ xai: {}, sealed: { keyId: "k1", encapsulatedKey: "E", ciphertext: "sealed-config-xai.key" }, sealedPaths: ["xai.key"] }) }]);
     expect(JSON.stringify(fixture.api.mock.calls)).not.toContain("ZZtestSECRET");
-    expect(fixture.track.mock.calls).toEqual([["api_key_saved", { provider: "xai", via: "chat_request", result: "unverified" }]]);
   });
 
   it("sends an OpenCode key sealed, so a self-hosted server viewed from the app takes it", async () => {
@@ -270,7 +258,6 @@ describe("SecretRequestCard key analytics", () => {
     await submit("anthropicApiKey", "sk-ant-ZZtestSECRET0123456789");
     expect(setCredential).not.toHaveBeenCalled();
     expect(callTo("/api/config")).toEqual(["/api/config", { method: "PUT", body: JSON.stringify({ anthropic: { everyClaudeBot: false }, sealed: { keyId: "k1", encapsulatedKey: "E", ciphertext: "sealed-config-anthropic.key" }, sealedPaths: ["anthropic.key"] }) }]);
-    expect(fixture.track.mock.calls).toEqual([["api_key_saved", { provider: "anthropic", via: "chat_request", result: "unverified" }]]);
   });
 
   it("saves the Composio key in the desktop store's slot, as Settings does", async () => {
@@ -281,8 +268,8 @@ describe("SecretRequestCard key analytics", () => {
     expect(setCredential).toHaveBeenCalledExactlyOnceWith("composioApiKey", "ak_ZZtestSECRET0123456789");
   });
 
-  // A custom secret goes only to its own card's save, which resumes the bot: never Settings, the desktop store or an event.
-  it("keeps a custom secret behind its card, with no product event naming it", async () => {
+  // A custom secret goes only to its own card's save, which resumes the bot: never Settings or the desktop store.
+  it("keeps a custom secret behind its card", async () => {
     const setCredential = vi.fn();
     vi.stubGlobal("window", { duskDesktop: { setCredential } });
     fixture.api.mockResolvedValueOnce({ sealKey: { version: 1, keyId: "k1", x: "x", y: "y" } }).mockResolvedValueOnce({ provided: true, resumed: true });
@@ -293,7 +280,6 @@ describe("SecretRequestCard key analytics", () => {
       ["/api/bots/bot-1/secret-cards/secret-card/save", { method: "POST", body: JSON.stringify({ threadId: "thread-1", sealed: { keyId: "k1", encapsulatedKey: "E", ciphertext: "sealed-save" }, remember: true }) }],
     ]);
     expect(JSON.stringify(fixture.api.mock.calls)).not.toContain("ZZtestSECRET");
-    expect(fixture.track).not.toHaveBeenCalled();
   });
 
   it("never shows a raw technical error, keeps what was typed, and sends again on the next press", async () => {

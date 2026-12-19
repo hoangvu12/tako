@@ -13,7 +13,7 @@ import { rememberConnectorStatus } from "@/lib/connected-apps";
 const f = vi.hoisted(() => ({
   state: {} as Record<string, unknown>, dispatch: vi.fn(), local: false, reduced: false,
   services: {} as Record<string, { connected: boolean }>, phones: [] as unknown[], found: null as unknown, detect: vi.fn(),
-  followups: [] as unknown[], saves: true, bots: 0, routines: 0, improve: true as boolean | undefined, improveSaves: [] as unknown[],
+  followups: [] as unknown[], saves: true, bots: 0, routines: 0,
 }));
 vi.mock("@/state/store", () => ({
   useStore: () => ({ state: f.state, dispatch: f.dispatch }),
@@ -28,14 +28,7 @@ vi.mock("@/state/store", () => ({
     return {};
   },
 }));
-// the help-improve switch reads and saves through the plain api
-vi.mock("@/state/api", () => ({
-  api: async (path: string, init?: { body?: string }) => {
-    if (path !== "/api/dashboard/usage-signals") return {};
-    if (init?.body) f.improveSaves.push(JSON.parse(init.body));
-    return init?.body ? JSON.parse(init.body) : f.improve === undefined ? {} : { enabled: f.improve };
-  },
-}));
+vi.mock("@/state/api", () => ({ api: async () => ({}) }));
 vi.mock("./bot-settings/useBotApps", () => ({ loadAppCards: async () => new Map([["gmail", { label: "Gmail" }], ["github", { label: "GitHub" }]]) }));
 vi.mock("./Avatar", () => ({ BotAvatar: () => null }));
 vi.mock("./mascot-clock", () => ({ usePrefersReducedMotion: () => f.reduced }));
@@ -44,8 +37,6 @@ vi.mock("./onboarding/ConnectAi", async () => {
   return { ConnectAiDialog: ({ onClose }: { onClose: () => void }) => h("div", { "data-connect-ai": "", onClick: onClose }) };
 });
 vi.mock("./onboarding/welcome-ai", () => ({ useWelcomeAi: () => null }));
-const analytics = vi.hoisted(() => ({ track: vi.fn() }));
-vi.mock("@/lib/analytics", () => analytics);
 vi.mock("@/lib/setup-import", () => ({
   localSetupImport: () => f.local,
   setupImportApi: {},
@@ -86,7 +77,6 @@ beforeEach(() => {
   setLocale("en");
   f.dispatch.mockReset();
   f.detect.mockReset();
-  analytics.track.mockReset();
   f.local = false;
   f.reduced = false;
   f.services = {};
@@ -96,8 +86,6 @@ beforeEach(() => {
   f.saves = true;
   f.bots = 0;
   f.routines = 0;
-  f.improve = true;
-  f.improveSaves = [];
   f.state = { connected: true, bots: [maus()], instances: [claude(true)], config: { profile: { name: "" } } };
   stageIntro(null);
   setWelcomingBot(null);
@@ -116,12 +104,6 @@ describe("what Dusk says first", () => {
   it("as the Chief: one message, who it is and that it wants one real job, never by the person's name", () => {
     expect(introLine({ name: "Dusk", chief: true })).toBe("Hi! I'm Dusk. Hand me one real job and I'll get it done.");
     expect(introLine({ name: "Dusk", chief: true, person: "Ada" })).toBe("Hi! I'm Dusk. Hand me one real job and I'll get it done.");
-  });
-
-  it("on a cloud set up from the computer: the Chief greets the person by name and says what came along", () => {
-    const line = introLine({ name: "Dusk", chief: true, person: "Ada", fromComputer: true, carried: true });
-    expect(line).toMatch(/^Hi Ada! I'm Dusk\./);
-    expect(line).toMatch(/I brought over what you told me about yourself on your computer\.$/);
   });
 
   it("keeps a helper's hello and what it does for a Dusk that is not the Chief, or a Team Cloud member's", () => {
@@ -235,7 +217,6 @@ describe("in the chat (Simple mode)", () => {
     await act(async () => { host.querySelector<HTMLElement>("[data-helper-ask]")!.click(); });
     await act(async () => { await new Promise((done) => requestAnimationFrame(() => done(null))); });
     expect(f.dispatch).toHaveBeenCalledWith({ type: "answerCard", botId: "maus", threadId: "t", messageId: "intro", answer: "Help me plan my week" });
-    expect(analytics.track).toHaveBeenCalledWith("onboarding_starter", { task: "week" });
     expect(document.activeElement).toBe(field);
     box.remove();
   });
@@ -259,7 +240,6 @@ describe("in the chat (Simple mode)", () => {
   it("opens the app's own flow for each chip", () => {
     expect(chipAction("apps")).toEqual({ type: "togglePlugins", open: true, surface: "apps" });
     expect(chipAction("phone")).toMatchObject({ type: "toggleAppSettings", section: "companion", phonePairing: true });
-    expect(chipAction("cloud")).toEqual({ type: "openCloudAdd", source: "app_onboarding" });
   });
 
   it("says nothing while the Chief step still introduces Dusk", async () => {

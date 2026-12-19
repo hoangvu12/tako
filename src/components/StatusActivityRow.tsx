@@ -4,7 +4,6 @@ import { useStore } from "@/state/store";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { statusActivity } from "@/lib/activity-runs";
 import type { Message } from "@/state/store";
-import { bugReportFixedText } from "./BugReportNote";
 import { CancelledTurnRow } from "./CancelledTurnRow";
 import { FoldedNoticesContext } from "./FailedReplyCard";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
@@ -29,7 +28,7 @@ export function StatusActivityRow({ message }: { message: Message }) {
   const pickModel = status.kind === "notice" && message.tool?.pickModel === true;
   const botId = message.from?.botId;
   return <>
-    <TranscriptNote text={(message.bugReport && bugReportFixedText(message.bugReport)) ?? status.text}
+    <TranscriptNote text={status.text}
       actions={signIn ? <button type="button" onClick={() => setConnecting(true)} className={NOTE_ACTION}>{t("chat.notice.signIn")}</button>
         : pickModel && <button type="button" onClick={() => openBotSettings(dispatch, "model", botId ? { botId } : {})} className={NOTE_ACTION}>{t("chat.refused.pickModel")}</button>} />
     {connecting && <ConnectAiDialog tested={null} onClose={() => setConnecting(false)} />}

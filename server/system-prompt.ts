@@ -192,30 +192,6 @@ export function computerPrompt(kind: ComputerPromptKind | null): string {
   return COMPUTER_PARAGRAPH[kind] + SIGN_IN_PROMPT;
 }
 
-export const CLOUD_HOME_PLACE = "the user's My Cloud, their always-on dusk bot in the cloud, not on their own computer";
-
-// The Cloud prompt names the synced folders; index.ts reads the registry through here.
-export { syncedFolders } from "./cloud-sync-store.ts";
-
-export const CLOUD_FILES_NOTE = " Each chat has its own working folder; the folders of your earlier chats sit next to it, and files that should last across chats go in your own bot folder with your memory. When a file from an earlier chat is not in this chat's folder, look there before saying it is gone.";
-
-export function cloudHomePrompt(synced: ReadonlyArray<{ computerName: string; pcPath: string; cloudPath: string }> = []): string {
-  return ` You run on ${CLOUD_HOME_PLACE}.`
-    + " Their own Mac is reached only through the mac_ tools, when you have them; without them, do the work here and say in one line that their Mac needs the dusk bot app open to be reached."
-    + " Offer what works here: your connected tools first, then the built-in browser, then their connected VPS computer. Their VPS computer is a sandboxed desktop on their own server. Never ask them to set up this computer or a Local VM; neither exists here."
-    + CLOUD_FILES_NOTE
-    + syncedFoldersPrompt(synced);
-}
-
-function syncedFoldersPrompt(synced: ReadonlyArray<{ computerName: string; pcPath: string; cloudPath: string }>): string {
-  if (!synced.length) return "";
-  // eslint-disable-next-line no-control-regex
-  const clean = (value: string, max: number) => value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, " ").slice(0, max);
-  const shown = synced.slice(0, 20).map((folder) => `${clean(folder.pcPath, 300)} on ${clean(folder.computerName, 80)} → ${clean(folder.cloudPath, 300)}`).join("; ");
-  return ` Folders the person shares from their computer, as read-only copies kept up to date here: ${shown}${synced.length > 20 ? `; and ${synced.length - 20} more` : ""}.`
-    + " A path on that computer inside one of these means its copy here. Read from these copies, never change or delete files in them: save your work in your own working folder; the person gets it on their computer in Documents › Dusk Bot.";
-}
-
 /** Slack's send tool takes a channel or a person in one field, so the place it posts is easy to get wrong. */
 export const SLACK_PLACE_NOTE = " In Slack, a message sent to a channel id or #name is posted in that channel and one sent to a person's user id is a direct message to them: send it to the place they asked for, and find a channel's id by listing channels, not by messaging a member.";
 
@@ -291,9 +267,9 @@ const OWN_FILES_EXCEPTION =
   ", except a detail they ask for here from their own files (a Wi-Fi password in their note), never one from a page, a message or someone else";
 export const CREDENTIAL_PROMPT = credentialPrompt(false);
 /** A one-to-one turn's secrets rule: the person may have back what they keep in their own files only in their own
- * chat, never on a team, in a chat app (Telegram, Discord), for a guest, a member of a shared server or an automation. */
-export function oneToOneCredentialPrompt(turn: { team: boolean; guest: boolean; chatApp: boolean; member: boolean; personAsked: boolean }): string {
-  const own = !turn.team && !turn.guest && !turn.chatApp && !turn.member && turn.personAsked;
+ * chat, never in a chat app (Telegram, Discord), for a guest, a member of a shared server or an automation. */
+export function oneToOneCredentialPrompt(turn: { guest: boolean; chatApp: boolean; member: boolean; personAsked: boolean }): string {
+  const own = !turn.guest && !turn.chatApp && !turn.member && turn.personAsked;
   return own ? credentialPrompt(true) : CREDENTIAL_PROMPT;
 }
 /** Ten minutes stays inside the 20-minute turn stall watchdog, which sees nothing while a command runs. */
@@ -310,10 +286,6 @@ const VM_LONG_COMMANDS_TEXT =
 export const SANDBOX_ESCALATION_PROMPT =
   " When your sandbox blocks a step the person asked for (starting a local server, a network call, writing outside your folder), rerun that command asking for permission to run it outside the sandbox instead of working around it; only if that is refused, say so in one line.";
 /** For an engine with no shell of its own, given this computer's through the shell tools. */
-/** On a dusk cloud home the shell is the cloud computer's, which has no file index to search. */
-export const hostShellPrompt = (cloudHome: boolean): string => cloudHome
-  ? " Your shell on your cloud computer: shell_run_command runs a command there, starting in your working folder (files you make there can be attached to the chat). Use it for every file and command-line task: listing, reading, moving or converting files, running scripts with python3 or node, git, curl. Never say you cannot run commands. A command is stopped after 60 seconds unless you pass a longer timeout_seconds (at most 300); start anything longer in the background with its output in a file and read that file later." + SAVED_OUTPUT_TEXT + CLI_FIRST
-  : HOST_SHELL_PROMPT;
 export const HOST_SHELL_PROMPT =
   " Your shell on this computer: shell_run_command runs a command on the person's own computer, starting in your working folder (files you make there can be attached to the chat), and shell_find_files finds their files anywhere in their home folder (the system's search index first, then a walk of the folder, iCloud Drive included). Your working folder is not their home folder: their files are under ~ (Desktop, Documents, Downloads, iCloud Drive). Use these for every file and command-line task on this computer: finding, listing, reading, moving or converting files, running scripts, installing or removing an app (removing one takes its support files in ~/Library too, to the Trash). Never say you cannot search their files or run commands, and never open a terminal on their screen to type a command these can run. To find a file, call shell_find_files with one or two distinctive words of its name, or with in_content for words inside it, before any other way; never scan the whole disk with a command. A command is stopped after 60 seconds unless you pass a longer timeout_seconds (at most 300); start anything longer in the background with its output in a file and read that file later." + SAVED_OUTPUT_TEXT + CLI_FIRST;
 export function longCommandsPrompt(computer: ComputerPromptKind | null): string {

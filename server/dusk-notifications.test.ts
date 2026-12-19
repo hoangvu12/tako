@@ -1,7 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { NotificationLogEntry, NotifyKind } from "../shared/notification.ts";
-import { readTeamRolesWith } from "./chief-level.ts";
 import { DUSK_TOOL_DEFINITIONS, DUSK_TOOL_NAMES } from "./drivers/agents-dusk-tools.ts";
 import { listUnread, markRead, type NotificationsHost } from "./dusk-notifications.ts";
 import { createDuskNotificationRoutes } from "./routes/dusk-notifications.ts";
@@ -28,7 +27,6 @@ function setup(entries: NotificationLogEntry[], bots: BotRecord[] = [MAUS], team
   return { host, rows, announceRead };
 }
 
-afterEach(() => readTeamRolesWith(() => null));
 
 describe("reading unread notifications", () => {
   it("lists only unread ones with a lean, trimmed text, an age and where each opens", () => {
@@ -91,15 +89,12 @@ describe("who may", () => {
   it("is Dusk alone, and on a personal install", () => {
     const pip = { id: "pip", name: "Pip" } as BotRecord;
     const chief = { id: "chief", name: "Chief", chiefOfStaff: true } as BotRecord;
-    const team = { id: "ada", name: "Dusk", defaultBot: { person: "ada@example.com" } } as BotRecord;
-    readTeamRolesWith(() => "admin");
-    const { host, rows } = setup([entry("a", "done")], [MAUS, pip, chief, team]);
-    for (const id of ["pip", "chief", "missing"]) {
+    const own = { id: "ada", name: "Dusk", defaultBot: { person: "ada@example.com" } } as BotRecord;
+    const { host, rows } = setup([entry("a", "done")], [MAUS, pip, chief, own]);
+    for (const id of ["pip", "chief", "ada", "missing"]) {
       expect(listUnread(host, id)).toEqual({ ok: false, error: "Only the person's helper reads notifications in chat." });
       expect(markRead(host, id, ["a"])).toMatchObject({ ok: false });
     }
-    expect(listUnread(host, "ada")).toMatchObject({ ok: false, error: expect.stringContaining("read in the app") });
-    expect(markRead(host, "ada", ["a"])).toMatchObject({ ok: false });
     expect(rows[0]!.read).toBe(false);
   });
 

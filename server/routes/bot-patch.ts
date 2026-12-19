@@ -69,9 +69,7 @@ export interface BotPatchRouteDeps {
   forgetTemporaryBrowser(botId: string): Promise<void>;
   /** What this session may do with the bot: off a Team Cloud a member chats with every bot they see. */
   levelOf(auth: RequestAuth, botId: string): "none" | "view" | "chat" | "edit";
-  /** A Team Cloud, where a bot's sharing follows its visibility. */
-  team: boolean;
-  /** The bot's conversations the main-thread resolver may pick: a Team Cloud keeps only team-visible ones. */
+  /** The bot's conversations the main-thread resolver may pick. */
   mainThreadTasks(botId: string): readonly TaskRecord[];
 }
 
@@ -566,7 +564,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           return json(res, 403, { error: BOT_SHARING_OFF_ERROR, code: "bot_sharing_off" });
         }
         patch.visibility = parsed.visibility;
-        if (deps.team) patch.access = accessFromVisibility(parsed.visibility);
       }
       if (body.alwaysAllow !== undefined) {
         if (!Array.isArray(body.alwaysAllow) || body.alwaysAllow.some((t: unknown) => typeof t !== "string")) {
@@ -717,7 +714,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       }
       if (Object.hasOwn(patch, "visibility") && JSON.stringify(beforeVisibility ?? "everyone") !== JSON.stringify(bot.visibility ?? "everyone")) {
         const copy = store.bots.find((candidate) => candidate.teamCopyOf === bot!.id);
-        if (copy) store.patchBot(copy.id, { visibility: bot.visibility, ...(deps.team ? { access: bot.access } : {}) });
+        if (copy) store.patchBot(copy.id, { visibility: bot.visibility });
         const seated = copy ? [bot.id, copy.id] : [bot.id];
         for (const group of store.groups.filter((candidate) => candidate.memberIds.some((id) => seated.includes(id)))) {
           broadcast({ kind: "group", group: publicGroupState(group) });

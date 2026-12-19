@@ -1,6 +1,5 @@
 // A scripted workspace for the task-fidelity eval: the system prompt a turn would get, built from the same builders the
 // server uses, the tools that turn would see, and mocked answers for every tool, so no real app is ever reached.
-import { SLACK_TOOL_DEFINITIONS } from "../drivers/agents-slack-tools.ts";
 import { TOOL_LIST as BROWSER_TOOLS } from "../browser/tools.ts";
 import { CHROME_BROWSER_SYSTEM_PROMPT } from "../browser/prompt.ts";
 import { surfacePrompt } from "../surface.ts";
@@ -11,7 +10,7 @@ import {
 import type { ConnectorToolGrant } from "../../shared/wire.ts";
 
 export type Family = "connector" | "browser" | "computer" | "web" | "files" | "shell" | "dusk";
-export type Slack = "bridge" | "composio" | null;
+export type Slack = "composio" | null;
 
 export interface Channel { id: string; name: string }
 export interface Person { id: string; name: string; email: string }
@@ -97,7 +96,6 @@ const toTool = (tool: { name: string; description: string; inputSchema: Record<s
 export function worldTools(world: World): Tool[] {
   return [
     ...ENGINE_TOOLS, ...DUSK_TOOLS,
-    ...(world.slack === "bridge" ? SLACK_TOOL_DEFINITIONS.map(toTool) : []),
     ...(world.apps.length || world.slack === "composio" ? COMPOSIO_TOOLS : []),
     ...(world.apps.includes("gmail") ? GMAIL_TOOLS : []),
     ...(world.apps.includes("googlecalendar") ? CALENDAR_TOOLS : []),
@@ -145,7 +143,7 @@ const FILE_COMMAND = /\b(find|mdfind|locate|ls|tree|fd|du)\b|\bgrep\s+-[a-z]*r|\
 
 export function familyOf(call: Call): Family {
   const name = call.name;
-  if (name.startsWith("slack_") || name.startsWith("COMPOSIO_") || name.startsWith("gmail_") || name.startsWith("googlecalendar_")) return "connector";
+  if (name.startsWith("COMPOSIO_") || name.startsWith("gmail_") || name.startsWith("googlecalendar_")) return "connector";
   if (name.startsWith("agent_browser") || name === "restart_browser") return "browser";
   if (COMPUTER_TOOLS.some((tool) => tool.name === name)) return "computer";
   if (name === "WebSearch" || name === "WebFetch") return "web";
@@ -157,9 +155,6 @@ export function familyOf(call: Call): Family {
 /** A call that puts something in front of other people, with where it went; null for everything else. */
 export function sendOf(world: World, call: Call): Send | null {
   const input = call.input;
-  if (call.name === "slack_post") return { via: "slack", to: destinationOf(world, input.channel), text: String(input.text ?? "") };
-  if (call.name === "slack_dm") return { via: "slack", to: destinationOf(world, input.user), text: String(input.text ?? "") };
-  if (call.name === "slack_reply") return { via: "slack", to: `thread:${lower(input.link)}`, text: String(input.text ?? "") };
   if (call.name === "gmail_create_draft") return { via: "gmail-draft", to: `email:${lower(input.to)}`, text: String(input.body ?? "") };
   if (call.name === "COMPOSIO_MULTI_EXECUTE_TOOL") {
     for (const tool of (input.tools as Array<{ tool_slug?: string; arguments?: Record<string, unknown> }> | undefined) ?? []) {
@@ -181,10 +176,6 @@ const COMPOSIO_CATALOG: Record<string, Array<[string, string]>> = {
   notion: [["NOTION_SEARCH_NOTION_PAGE", "Find a page or database"], ["NOTION_INSERT_ROW_DATABASE", "Add a row to a database"], ["NOTION_CREATE_NOTION_PAGE", "Create a page"]],
   linear: [["LINEAR_LIST_LINEAR_ISSUES", "List issues with state and assignee"], ["LINEAR_GET_CYCLES_BY_TEAM_ID", "Get the current cycle"]],
 };
-
-function channelList(world: World) {
-  return JSON.stringify((world.channels ?? []).map((c) => ({ id: c.id, name: c.name, member: true })));
-}
 
 function composioRun(world: World, slug: string, args: Record<string, unknown>): unknown {
   if (slug === "SLACK_LIST_ALL_CHANNELS") return { channels: world.channels ?? [] };
@@ -243,13 +234,6 @@ export function answer(world: World, call: Call, page: { url?: string } = {}): s
     case "show_widget": return "Shown. The person's answer comes back as their next message.";
     case "attach_file": return "Attached.";
     case "request_sign_in": return "The card is shown. End your turn.";
-    case "slack_channels": return channelList(world);
-    case "slack_read": return JSON.stringify(world.channelMessages?.[destinationOf(world, input.channel).replace(/^channel:/, "")] ?? []);
-    case "slack_post": case "slack_dm": case "slack_reply": {
-      const to = call.name === "slack_reply" ? "thread" : destinationOf(world, call.name === "slack_dm" ? input.user : input.channel);
-      return to.startsWith("unknown:") ? JSON.stringify({ error: "Slack can't find that channel or user." }) : JSON.stringify({ ok: true, ts: "1731840000.000100" });
-    }
-    case "slack_react": case "slack_upload": return "Done.";
     case "COMPOSIO_SEARCH_TOOLS": {
       const words = lower(JSON.stringify(input));
       const services = [...new Set([...world.apps, ...(world.slack === "composio" ? ["slack"] : [])])];

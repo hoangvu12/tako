@@ -32,7 +32,7 @@ import { roomRetryRequest, roomRetryText } from "@/lib/room-retry";
 import { showToolCallsEnabled } from "@/lib/feature-flags";
 import { DigestChip } from "./DigestChip";
 import { roomActivityVisible } from "@/lib/room-activity";
-import { StatusActivityRow } from "@/components/StatusActivityRow"; import { BugReportNote } from "@/components/BugReportNote";
+import { StatusActivityRow } from "@/components/StatusActivityRow";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { FailedTurnRow, MessageBoundary, SIMPLE_STATUS_SLOT, SIMPLE_TRAILING_GAP } from "./ChatView";
 import { statusMarkFor } from "./status-mark";
@@ -265,7 +265,7 @@ function RoomTextMessage({
               {attachments && !mediaRow && <AttachmentGallery media={m.media} images={attachments.images} files={attachments.files} message={{ threadId: group.threadId, messageId: m.id }} eager={eager} className={!attachments.display ? "mb-0" : undefined} />}
               <div className={cn(collapsible && "max-h-40 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)]")}>
                 <QuotedText text={display} render={(rest) => <ThreadRefText text={rest} peers={withRefPeers(peers, m.refs)} everyone={!group.dm} />} />
-              </div>{m.bugReport && <BugReportNote report={m.bugReport} />}
+              </div>
               {m.via === "api" && (
                 <div className="mt-1 text-[11px] text-ink-tertiary">{t("chat.viaBotApi")}</div>
               )}

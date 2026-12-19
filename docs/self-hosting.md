@@ -561,12 +561,12 @@ local requests: service trust (DUSK_LOOPBACK_TRUST); without a session, loopback
 
 Under `service`, everything else from loopback needs a real session and
 answers 403: settings and keys (`/api/config`), instances, MCP servers,
-webhooks, sessions and pairing, people and sign-in lists, usage, budgets,
+webhooks, sessions and pairing, usage, budgets,
 the decision log, workspace backups, creating or loosening bots, and
-approving or answering any card. Email sign-in and paired sessions keep their own scopes.
+approving or answering any card. Paired sessions keep their own scopes.
 
-Set `DUSK_LOOPBACK_TRUST=service` on a self-hosted server people share (with
-an email sign-in list, say). `DUSK_LOOPBACK_TRUST=owner` grants local callers owner access. Any other value
+Set `DUSK_LOOPBACK_TRUST=service` on a self-hosted server people share.
+`DUSK_LOOPBACK_TRUST=owner` grants local callers owner access. Any other value
 means `service`. The desktop app ignores the setting: its local changes
 already need the app's own per-launch capability. dusk cloud ignores
 it too and is always `service`.
@@ -580,9 +580,7 @@ With `service` on a self-hosted server:
   the server refuses one anyway, `serve` says why and keeps running.
 - `duskbot pair` and `duskbot sessions`, run later from another
   terminal, are refused like any other admin change and say so. Pair from
-  Settings → Remote access while signed in as an admin, or let people sign
-  in with their email (`duskbot access add you@example.com`, which edits
-  the sign-in list on disk).
+  Settings → Remote access while signed in as an admin.
 - A browser on an SSH tunnel gets the sign-in page instead of the app.
 - The MCP server script works with `DUSK_TOKEN` set to a paired session.
 
@@ -600,58 +598,6 @@ at all; until then, turn shared Full access on only where every user may
 have Full access. Files the server's user owns (`config.json`, the engine's
 environment) are also still readable from a bot's shell; that needs a
 second user for engines, a separate change.
-
-## Sign in with your email
-
-A pairing code is fine for the owner's own devices. For a workspace other
-people use every day, let them sign in with an emailed code instead: set an
-allow-list, and `/pair` on your server offers "Sign in with your email" first.
-
-```sh
-DUSK_SIGNIN_EMAILS="her@yourcompany.com, @yourcompany.com"   # full access
-DUSK_SIGNIN_MEMBER_EMAILS="freelancer@example.com"          # chat and approvals only
-```
-
-Signed in as an admin? Settings → Remote access → **Who can sign in with an
-email** edits the same list in the browser, no command line needed. With the
-npm package, the same thing from the command line, with the server running
-or not, no restart needed:
-
-```sh
-duskbot access add her@yourcompany.com
-duskbot access add freelancer@example.com --chat-only
-duskbot access list
-```
-
-An entry is an address or `@domain` (everyone at that domain). Admins get
-the same access as a pairing code from `duskbot serve`; users get the
-chat-only scope, the same as `duskbot pair --client`. The same lists live
-in `config.json` under `signIn.admins` and `signIn.members` and can be changed
-through the settings API without a restart; the environment variables win
-when set, which is how a container or a service unit is bootstrapped.
-
-The code itself comes from `dusk.bot`, the dusk bot
-account service, so your server needs no email credentials. Your server asks
-it to send the code, checks the answer, and then issues its own session
-cookie: the browser only ever talks to your server, and who is welcome is
-decided only by your allow-list. Wrong codes count against the same lockout
-as pairing codes. Sessions from a sign-in show the email in
-`duskbot sessions` and can be revoked the same way.
-
-Your server needs outbound HTTPS to `dusk.bot` for this. The code is
-the same one the dusk bot apps use to sign in, so an address with no dusk bot
-account gets a plain account it never has to use; your server ends that
-account sign-in as soon as the code checks out. When the code cannot be sent,
-the page says so in one sentence and the server log has the cause.
-
-### Inviting people
-
-**Settings → People** lists who may sign in, their role, when they were last
-seen, and what each person spent this month. **Invite** adds an address (or
-`@company.com` for everyone there) and shows a link like
-`https://your.host/pair?email=name%40company.com`: it opens the sign-in page
-with the address filled in, and the one-time code still goes to that address.
-Roles change with one click; removing someone stops new sign-ins.
 
 ### Who may answer a card
 
@@ -739,9 +685,7 @@ alone.
   see (an earlier hand-off, a message copied by hand, or something a bot
   wrote into its own memory files with its file tools while it shared a room
   with a restricted bot) stay there. A bot's
-  shell can still read files on the server, as it always could. Slack is
-  decided in your organization's Admin: whoever may message a bot's Slack
-  app reaches that bot there.
+  shell can still read files on the server, as it always could.
 
 The desktop app has no chat-only user sessions and does not show this setting;
 nothing there changes.
@@ -1083,12 +1027,11 @@ access, every admin change is recorded beside the decision log, in `<data dir>/a
 same window (`decisions.retentionDays` / `DUSK_DECISION_RETENTION_DAYS`; a
 quiet server prunes on a timer, and pending rows are written out at
 shutdown): settings
-(which keys changed), sign-in lists and people, pairing codes and revoked
+(which keys changed), pairing codes and revoked
 sessions, webhooks, MCP servers, engines and keys, bots created, deleted or
 given different permissions, and who can see a bot.
 Each row names who acted — the session's email or device label, `This
-computer` for the owner, `Command line` for `duskbot` commands such as
-`duskbot access add` — and the values before and after. Values are
+computer` for the owner — and the values before and after. Values are
 redacted: anything under a key that names a credential, every value in a
 headers or environment map, the value after a flag such as `--api-key` or
 `-k`, URL parameters such as `?key=`, a token before a URL's host

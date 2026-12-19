@@ -41,15 +41,15 @@ test("the combined store reads here first, then the account's side, and keeps wh
 });
 
 function wire({ environments = [], account = { id: "acct" }, file = memory(), chosen = undefined } = {}) {
-  const handlers = new Map(), opened = [], connected = [];
+  const handlers = new Map(), opened = [];
   const at = { environments, account };
   const store = accountSetupStore({ local: localAccountSetupStore(file), remote: remoteAccountSetupStore() });
   const installed = installBotsElsewhere({
     ipcMain: { handle: (channel, run) => handlers.set(channel, run) }, guard: (_channel, run) => run,
     places: () => placesElsewhere({ environments: at.environments }), account: () => at.account, store,
-    open: (id) => opened.push(id), connectCloud: () => connected.push(true), now: () => 7, ...(chosen ? { chosen } : {}),
+    open: (id) => opened.push(id), now: () => 7, ...(chosen ? { chosen } : {}),
   });
-  return { at, handlers, opened, connected, installed, call: (channel, ...args) => handlers.get(channel)({}, ...args) };
+  return { at, handlers, opened, installed, call: (channel, ...args) => handlers.get(channel)({}, ...args) };
 }
 
 test("with bots on a linked server, the page is told so and opens only a place main knows", async () => {
@@ -72,14 +72,13 @@ test("a fresh install of a signed-in account that set up a server says so, and c
   assert.equal(await signedOut.call("elsewhere:connect"), null);
 });
 
-test("a remembered Cloud connects from main's own session; a team's Cloud is not remembered", async () => {
+test("a remembered Cloud is named for the page; a team's Cloud is not remembered", async () => {
   const file = memory();
   await wire({ environments: [TEAM], file }).installed.remember();
   assert.equal(file.kept(), null);
   await wire({ environments: [{ ...SERVER, cloud: { id: "c1" } }], file }).installed.remember();
   const fresh = wire({ environments: [], file });
   assert.equal(await fresh.call("elsewhere:connect"), "cloud");
-  assert.equal(fresh.connected.length, 1);
 });
 
 test("open answers only once the switch is over, so the page never drops its screen before the window leaves", async () => {
@@ -88,7 +87,7 @@ test("open answers only once the switch is over, so the page never drops its scr
   installBotsElsewhere({
     ipcMain: { handle: (channel, run) => handlers.set(channel, run) }, guard: (_channel, run) => run,
     places: () => placesElsewhere({ environments: [SERVER] }), account: () => null, store: { read: async () => null, remember: async () => false },
-    open: () => new Promise((resolve) => { finish = resolve; }), connectCloud: () => {},
+    open: () => new Promise((resolve) => { finish = resolve; }),
   });
   let answered = false;
   const reply = handlers.get("elsewhere:open")({}, "srv").then((value) => { answered = true; return value; });
@@ -103,7 +102,7 @@ test("a switch that throws answers false, so the page can say the place didn't o
   installBotsElsewhere({
     ipcMain: { handle: (channel, run) => handlers.set(channel, run) }, guard: (_channel, run) => run,
     places: () => placesElsewhere({ environments: [SERVER] }), account: () => null, store: { read: async () => null, remember: async () => false },
-    open: async () => { throw new Error("unreachable"); }, connectCloud: () => {}, log: (line) => lines.push(line),
+    open: async () => { throw new Error("unreachable"); }, log: (line) => lines.push(line),
   });
   assert.equal(await handlers.get("elsewhere:open")({}, "srv"), false);
   assert.match(lines[0], /unreachable/);
@@ -115,7 +114,7 @@ test("a switch that says it didn't open answers false; any other answer means it
   installBotsElsewhere({
     ipcMain: { handle: (channel, run) => handlers.set(channel, run) }, guard: (_channel, run) => run,
     places: () => placesElsewhere({ environments: [SERVER] }), account: () => null, store: { read: async () => null, remember: async () => false },
-    open: async () => said, connectCloud: () => {},
+    open: async () => said,
   });
   assert.equal(await handlers.get("elsewhere:open")({}, "srv"), false);
   said = undefined;

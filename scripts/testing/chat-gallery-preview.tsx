@@ -6,7 +6,7 @@ import { ChatView } from "../../src/components/ChatView";
 import { DesktopCapabilitiesProvider } from "../../src/components/DesktopCapabilities";
 import { StoreProvider, useStore, type Bot } from "../../src/state/store";
 import { applySkin, SKINS } from "../../src/lib/skins";
-import { setEmailGateDone } from "../../src/lib/analytics";
+import { setEmailGateDone } from "../../src/lib/email-gate";
 import { SCENARIOS } from "./chat-gallery/fixtures";
 import { liveEvents } from "./chat-gallery/advanced-fixtures";
 import { noteTurnEvent } from "../../src/state/turn-status";

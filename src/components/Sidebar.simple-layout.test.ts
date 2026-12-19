@@ -320,11 +320,10 @@ describe("Simple-mode sidebar layout", () => {
     fixture.values = [];
   });
 
-  it("keeps no search button on the rail, collapsed by hand or by a side panel", () => {
+  it("keeps no search button on the rail", () => {
     setSidebarDensity("icons");
     const searchButton = (tree: ReactElement<Props>[]) => tree.some((node) => node.type === "button" && node.props["aria-label"] === "Search bots and messages");
     expect(searchButton(render().tree)).toBe(false);
-    expect(searchButton(render(true).tree)).toBe(false);
-    expect(render(true).tree.some((node) => node.type === SimpleRailFooter)).toBe(true);
+    expect(render().tree.some((node) => node.type === SimpleRailFooter)).toBe(true);
   });
 });

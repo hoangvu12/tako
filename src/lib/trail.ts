@@ -156,7 +156,7 @@ export function trailNavigation(page: string, fields: TrailFields = {}): void {
 }
 
 /** Support and Settings > advanced: the scrubbed usage log, saved where the person picks, then offered to support */
-export async function exportUsageLog(from: string): Promise<{ saved: boolean; sent: boolean } | null> {
+export async function exportUsageLog(from: string): Promise<{ saved: boolean } | null> {
   const desktop = bridge();
   if (!desktop) return null;
   trail("ui.export", { from });

@@ -1,16 +1,14 @@
-import { canManage, canReach } from "./peer-roster.ts";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { MOVE_BOT_FIELDS, moveKindsRoute, type MoveKindsDeps } from "./cloud-send-kinds.ts";
-import { chiefLevel, readTeamRolesWith } from "./chief-level.ts";
+import { chiefLevel } from "./chief-level.ts";
 import { DATA_DIR } from "./config.ts";
 import type { ModelSelection } from "./contracts.ts";
 import { defaultBotPatchRefusal, ensureDefaultBot, helperIntroMessage, renameLegacyDefaultBots } from "./default-bot.ts";
 import * as mdb from "./message-db.ts";
 import { Store, type BotRecord } from "./store.ts";
-import { availableTools, catalogProfileFromEnv } from "./drivers/agents-catalog.ts";
 import { createBrief } from "./host/brief.ts";
 
 const selection = (): ModelSelection => ({ instanceId: "claude", model: "claude-sonnet-5" });
@@ -18,7 +16,7 @@ const placeDusks = (store: Store) => store.bots.filter((bot) => bot.defaultBot &
 const intros = (store: Store, bot: BotRecord) => (bot.tasks ?? []).flatMap((task) => store.messagesFor(task.threadId)).filter((message) => message.helperIntro);
 const boot = (store: Store) => ensureDefaultBot(store, { dataDir: DATA_DIR });
 /** Who the daily brief comes from, as the server picks it. */
-const briefChief = (store: Store) => createBrief({ store, dataDir: DATA_DIR, hosted: false, watching: () => true, mainThread: (id) => store.bot(id)?.threadId,
+const briefChief = (store: Store) => createBrief({ store, dataDir: DATA_DIR, watching: () => true, mainThread: (id) => store.bot(id)?.threadId,
   threadBusy: () => false, notify: () => {}, runs: () => [], needsYou: () => [], engineName: () => "Claude", hostTimeZone: () => "UTC", language: () => undefined, session: () => null,
   address: () => undefined, failRun: () => {}, keep: () => {}, items: () => null }).chief();
 /** A new install from before Dusk was marked: its first bot was Dusk in silver, made its Chief. */
@@ -30,7 +28,6 @@ function seededBefore(store: Store): BotRecord {
 
 describe("Dusk, every person's helper", () => {
   beforeEach(() => rmSync(DATA_DIR, { recursive: true, force: true }));
-  afterEach(() => readTeamRolesWith(() => null));
 
   it("renames a Dusk still called MausBot and rewrites its seeded intro, card and all", () => {
     const store = new Store(selection);
@@ -90,16 +87,6 @@ describe("Dusk, every person's helper", () => {
     const maus = placeDusks(again)[0]!;
     expect(maus).toMatchObject({ name: "dusk bot", color: "chrome", chiefOfStaff: true, defaultBot: {} });
     expect(intros(again, maus)).toHaveLength(1);
-  });
-
-  it("leaves a Team Cloud member's Dusk uncrowned: it reaches no bot everyone sees, so a crown would promise work it can't hand on", () => {
-    const store = new Store(selection);
-    store.seedIfEmpty({ defaultBot: false });
-    const own = ensureDefaultBot(store, { dataDir: DATA_DIR, person: "ada@acme.test", team: "Acme" })!;
-    expect(own.chiefOfStaff).toBeFalsy();
-    const fox = store.createBot({ name: "Fox", reportsTo: "ada@acme.test" } as never);
-    expect(canReach(own, fox)).toBe(false);
-    expect(canManage(own, fox)).toBe(false);
   });
 
   it("gives an existing install without one a Dusk once on update, beside its Chief, which stays exactly as it was", () => {
@@ -292,40 +279,9 @@ describe("Dusk, every person's helper", () => {
     expect(placeDusks(store).map((bot) => bot.id)).toEqual([first.id]);
   });
 
-  it("gives each Team Cloud member their own private Dusk, and the team no Dusk of its own", () => {
-    const store = new Store(selection);
-    store.seedIfEmpty({ defaultBot: false });
-    expect(store.bots).toHaveLength(1);
-    expect(store.bots[0]).toMatchObject({ chiefOfStaff: true });
-    expect(store.bots[0]?.defaultBot).toBeUndefined();
-    const ada = ensureDefaultBot(store, { dataDir: DATA_DIR, person: "Ada@Example.com", team: "Acme" })!;
-    const bea = ensureDefaultBot(store, { dataDir: DATA_DIR, person: "bea@example.com", team: "Acme" })!;
-    expect(ensureDefaultBot(store, { dataDir: DATA_DIR, person: "ada@example.com", team: "Acme" })?.id).toBe(ada.id);
-    expect(ada).toMatchObject({ name: "dusk bot", defaultBot: { person: "ada@example.com" }, visibility: { people: ["ada@example.com"] } });
-    expect(bea).toMatchObject({ defaultBot: { person: "bea@example.com" }, visibility: { people: ["bea@example.com"] } });
-    expect(ada.chiefOfStaff).toBeFalsy();
-    expect(intros(store, ada)[0]?.text).toContain("On Acme, I'm here for you and look after your own bots.");
-    expect(intros(store, ada)[0]?.text).not.toContain("keep an eye on your day");
-    expect(store.bots).toHaveLength(3);
-  });
-
-  it("holds a Chief's tools, never more than its member: a User's Dusk holds none", () => {
-    const store = new Store(selection);
-    const place = boot(store)!;
-    const member = ensureDefaultBot(store, { dataDir: DATA_DIR, person: "user@example.com", team: "Acme" })!;
-    const admin = ensureDefaultBot(store, { dataDir: DATA_DIR, person: "admin@example.com", team: "Acme" })!;
-    const tools = (bot: BotRecord) => availableTools(catalogProfileFromEnv({ DUSK_CHIEF_OF_STAFF: chiefLevel(bot) ? "1" : "0", DUSK_BOT_ID: bot.id })).map((tool) => tool.name);
-    expect(tools(place)).toEqual(expect.arrayContaining(["create_bot", "propose_team_setup", "retry_thread", "manage_room"]));
-    expect([chiefLevel(member), chiefLevel(admin)]).toEqual([false, false]);
-    readTeamRolesWith((email) => email === "admin@example.com" ? "admin" : email === "user@example.com" ? "member" : null);
-    expect([chiefLevel(member), chiefLevel(admin)]).toEqual([false, true]);
-    expect(tools(member)).not.toContain("propose_team_setup");
-    expect(tools(admin)).toContain("propose_team_setup");
-  });
-
   describe("moves", () => {
     const OWNER = { person: "p_owner0000000000000000", name: "Amit" };
-    const deps = (store: Store): MoveKindsDeps => ({ dataDir: DATA_DIR, store, routines: () => null, calls: () => null, webhooks: () => null, appEvents: () => null,
+    const deps = (store: Store): MoveKindsDeps => ({ dataDir: DATA_DIR, store, routines: () => null, calls: () => null, webhooks: () => null,
       claudeCodeSkills: () => [], instanceExists: () => true, owner: () => OWNER, ownRoutine: () => {} } as unknown as MoveKindsDeps);
     async function arrive(store: Store, id: string, record: Record<string, unknown>) {
       let status = 0;

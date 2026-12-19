@@ -3,8 +3,8 @@
 // cloud page or a server's page keeps the native menu.
 export function registerWorkspacePageMenu(ipc, guard, rowsFor) {
   let picks = new Map();
-  ipc.handle("workspaces:menu-rows", guard("workspaces:menu-rows", async (_event, from) => {
-    const template = await rowsFor(from === "howto" ? "howto" : undefined);
+  ipc.handle("workspaces:menu-rows", guard("workspaces:menu-rows", async () => {
+    const template = await rowsFor();
     picks = new Map(template.filter((row) => row.id && row.click).map((row) => [row.id, row.click]));
     return template.map(({ id, type, label, sublabel, checked, enabled, icon }) => ({ id, type, label, sublabel, checked, enabled, kind: icon }));
   }));

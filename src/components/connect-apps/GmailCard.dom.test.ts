@@ -13,7 +13,7 @@ const GMAIL = { slug: "gmail", label: "Gmail", blurb: "Email from Google", logo:
 
 function connectorsWith(over: Partial<Connectors> = {}): Connectors {
   return {
-    cards: [GMAIL], ready: true, configured: true, mode: "managed", setup: "ready", stale: false, phase: "ready",
+    cards: [GMAIL], ready: true, configured: true, setup: "ready", stale: false, phase: "ready",
     status: {}, error: null, aliasFor: null, setupFor: null, keyFor: null, via: null, viaApps: {}, viaFlow: {},
     viaRoute: () => false, authorizeComposio: vi.fn(async () => {}), reopenVia: vi.fn(), checkVia: vi.fn(), setError: vi.fn(),
     askAlias: vi.fn(), askKey: vi.fn(), phaseOf: () => ({ kind: "connect" }), isConnected: () => false,
@@ -109,7 +109,7 @@ describe("Gmail connects on one card", () => {
 
   describe("through Composio Connect, the same card and one button the whole way", () => {
     const via = (signedIn: boolean, flow?: ViaFlow) => connectorsWith({
-      configured: false, mode: "unavailable", setup: "needs-setup", viaRoute: () => true,
+      configured: false, setup: "needs-setup", viaRoute: () => true,
       via: { added: signedIn, name: signedIn ? "composio-connect" : null, signedIn, enabled: signedIn } as Connectors["via"],
       viaFlow: flow ? { gmail: flow } : {},
     });
