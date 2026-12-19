@@ -10,7 +10,8 @@ import { withLocalContext } from "../drivers/local-inject.ts";
 import { engineStatusFile, snapshotFrom } from "./engine-status-file.ts";
 import { withUnaskedStops } from "./unasked-stop.ts";
 import { withWslNotice } from "./wsl-launch.ts";
-import { DuskModelCatalog, type CodexUpdatePolicy } from "../model-catalog/dusk-models.ts";
+import type { ModelCatalogStore } from "../model-catalog/catalog.ts";
+import { nameEngineModels } from "../model-catalog/engine-models.ts";
 import { onBatteryPower } from "../power-source.ts";
 import { CLI_ENGINE_LIST_REFRESH_MS, ENGINE_LIST_REFRESH_MS, refreshStaleModelLists } from "../startup-model-catalog.ts";
 export { engineMemory } from "../engine-memory.ts";
@@ -77,6 +78,7 @@ export const SNAPSHOT_DEADLINE_MS = 60_000;
 export const SNAPSHOT_REUSE_MS = 3_000;
 /** How long the engine list people see answers from earlier reads before one is read again in the background. */
 export const ENGINE_LIST_REUSE_MS = 60_000;
+export const MODEL_LISTS_FRESHEN_MS = 5 * 60_000;
 const SNAPSHOT_DEADLINE_REASON = "This engine did not report its status within a minute. Check again in a moment.";
 
 function withinDeadline(read: () => Promise<ProviderSnapshot>): Promise<ProviderSnapshot> {
@@ -130,18 +132,18 @@ export class ProviderRegistry {
   private readonly status: ReturnType<typeof engineStatusFile> | null;
   private readonly installStandalone: InstallStandalone;
   private readonly installScript: InstallScript;
-  private readonly modelCatalog: DuskModelCatalog | null;
+  private readonly modelCatalog: Pick<ModelCatalogStore, "get" | "refresh"> | null;
   private readonly modelsChanged: (() => void) | undefined;
   private freshening: Promise<boolean> | null = null;
   private lastFreshen = -Infinity;
+  private freshenTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     drivers: readonly AnyProviderDriver[],
     options: {
       enginesBaseDir?: string; npmAvailable?: () => boolean; statusFile?: string; installStandalone?: InstallStandalone; installScript?: InstallScript;
-      /** Where dusk.bot's model catalog is cached; given, it is fetched now and every few hours, and stale engine lists are read again. */
-      modelCatalogDir?: string;
-      modelCatalog?: DuskModelCatalog;
+      modelCatalog?: Pick<ModelCatalogStore, "get" | "refresh">;
+      freshenInBackground?: boolean;
       /** A model list changed in the background (a new model upstream): the app reads the engines again. */
       onModelsChanged?: () => void;
       /** True while this machine runs on battery: background reads then leave out lists that start an engine's CLI. */
@@ -154,19 +156,23 @@ export class ProviderRegistry {
     this.installStandalone = options.installStandalone ?? installStandaloneEngine;
     this.installScript = options.installScript ?? installScriptEngine;
     this.driversByKind = new Map(drivers.map((d) => [d.driverKind, d]));
-    this.modelCatalog = options.modelCatalog ?? (options.modelCatalogDir ? new DuskModelCatalog({ dataDir: options.modelCatalogDir }) : null);
+    this.modelCatalog = options.modelCatalog ?? null;
     this.modelsChanged = options.onModelsChanged;
-    const onBattery = options.onBattery ?? onBatteryPower;
-    if (options.modelCatalogDir) this.modelCatalog?.start(async () => { await this.freshenModelLists({ skipCli: onBattery() }); });
+    if (options.freshenInBackground) this.freshenInBackground(options.onBattery ?? onBatteryPower);
   }
 
-  /**
-   * dusk.bot's catalog and every engine list read again once over its age: a cheap HTTP list (a provider's `/models`)
-   * after `httpMaxAgeMs`, one that starts the engine's CLI (Codex, Antigravity, OpenCode) after `cliMaxAgeMs`, and none of
-   * those with `skipCli`. True when a list changed, which is then announced. One run at a time (a caller joins the one
-   * running), and none within `minGapMs` of the last start.
-   */
-  freshenModelLists(options: { httpMaxAgeMs?: number; cliMaxAgeMs?: number; minGapMs?: number; skipCli?: boolean } = {}): Promise<boolean> {
+  private freshenInBackground(onBattery: () => boolean): void {
+    void this.modelCatalog?.refresh();
+    const schedule = () => {
+      this.freshenTimer = setTimeout(() => {
+        void this.freshenModelLists({ skipCli: onBattery() }).catch(() => {}).finally(() => { if (this.freshenTimer) schedule(); });
+      }, MODEL_LISTS_FRESHEN_MS);
+      this.freshenTimer.unref?.();
+    };
+    schedule();
+  }
+
+  freshenModelLists(options: { catalogMaxAgeMs?: number; httpMaxAgeMs?: number; cliMaxAgeMs?: number; minGapMs?: number; skipCli?: boolean } = {}): Promise<boolean> {
     if (this.freshening) return this.freshening;
     const now = Date.now();
     if (now - this.lastFreshen < (options.minGapMs ?? 0)) return Promise.resolve(false);
@@ -175,7 +181,7 @@ export class ProviderRegistry {
     const cliMaxAgeMs = options.cliMaxAgeMs ?? CLI_ENGINE_LIST_REFRESH_MS;
     this.freshening = (async () => {
       const before = this.modelSignature();
-      await this.modelCatalog?.refresh({ maxAgeMs: httpMaxAgeMs }).catch(() => undefined);
+      await this.modelCatalog?.refresh({ maxAgeMs: options.catalogMaxAgeMs }).catch(() => undefined);
       await refreshStaleModelLists(this.instances(), Date.now(), (instance) => this.cliTarget(instance.instanceId)?.cli
         ? options.skipCli ? null : cliMaxAgeMs
         : httpMaxAgeMs);
@@ -189,11 +195,6 @@ export class ProviderRegistry {
     return this.freshening;
   }
 
-  /** dusk.bot's hold on Codex updates, null when its catalog says nothing. */
-  codexPolicy(): CodexUpdatePolicy | null {
-    return this.modelCatalog?.get().codex ?? null;
-  }
-
   private modelSignature(): string {
     return JSON.stringify(this.instances().map((instance) => {
       try {
@@ -205,14 +206,19 @@ export class ProviderRegistry {
     }));
   }
 
-  /** The instance's `models` read through dusk.bot's catalog, on the instance itself so every decorator sees it. */
-  private curateModels(instance: ProviderInstance): void {
+  private nameModels(instance: ProviderInstance): void {
     const catalog = this.modelCatalog;
     const key = instance.modelCatalogKey;
     if (!catalog || !key) return;
     const own = Object.getOwnPropertyDescriptor(instance, "models");
     const read = own?.get ? own.get.bind(instance) : () => own?.value as ProviderInstance["models"];
-    Object.defineProperty(instance, "models", { configurable: true, enumerable: true, get: () => catalog.curate(key, read(), instance.refusedModels?.(), instance.curatedAdditions !== false) });
+    let held: { list: ProviderInstance["models"]; provider: unknown; named: ProviderInstance["models"] } | undefined;
+    Object.defineProperty(instance, "models", { configurable: true, enumerable: true, get: () => {
+      const list = read();
+      const provider = catalog.get().providers[key];
+      if (!held || held.list !== list || held.provider !== provider) held = { list, provider, named: nameEngineModels(list, provider, instance.modelCatalogAdditions === true) };
+      return held.named;
+    } });
   }
 
   async load(configs: InstanceConfigMap, decorate?: (instance: ProviderInstance) => ProviderInstance) {
@@ -269,7 +275,7 @@ export class ProviderRegistry {
         config,
       })))));
       this.shareSnapshot(live);
-      this.curateModels(live);
+      this.nameModels(live);
       return { instanceId, live: decorate ? decorate(live) : live };
     } catch (e) {
       return {
@@ -647,7 +653,8 @@ export class ProviderRegistry {
   }
 
   async disposeAll() {
-    this.modelCatalog?.stop();
+    clearTimeout(this.freshenTimer);
+    this.freshenTimer = undefined;
     await Promise.allSettled(this.instances().map((i) => i.dispose()));
     this.byId.clear();
     this.cliByInstance.clear();

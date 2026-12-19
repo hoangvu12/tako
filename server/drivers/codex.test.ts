@@ -3774,7 +3774,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       expect(recorder.events.filter((e) => e.type === "turn.retrying" && e.turnId === refused.done.turnId)).toEqual([]);
       expect(instance.models.options.map((model) => model.id)).not.toContain("gpt-6-luna");
       expect(instance.models.default).toBe("gpt-fake-default");
-      expect(instance.refusedModels?.()).toEqual(["gpt-6-luna"]);
 
       const dump = join(scratch, "own-refused-next.json");
       process.env.FAKE_CODEX_DUMP = dump;
@@ -3816,7 +3815,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       expect(instance.models.options.map((model) => model.id)).not.toContain("gpt-6-luna");
 
       await instance.signOut!();
-      expect(instance.refusedModels?.()).toEqual([]);
       expect(instance.models.options.map((model) => model.id)).toContain("gpt-6-luna");
       unlinkSync(join(scratch, ".codex", "fake-logged-out"));
       expect((await threadStartModel("t-own-after-sign-out")).model).toBe("gpt-6-luna");
@@ -3833,11 +3831,9 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
 
       writeFileSync(authFile, JSON.stringify({ auth_mode: "chatgpt", tokens: { account_id: "account-b", refresh_token: "b" } }));
       expect((await threadStartModel("t-own-account-b")).model).toBe("gpt-6-luna");
-      expect(instance.refusedModels?.()).toEqual(["gpt-6-luna"]);
 
       writeFileSync(authFile, JSON.stringify({ auth_mode: "apikey", OPENAI_API_KEY: "sk-fake" }));
       await instance.snapshot();
-      expect(instance.refusedModels?.()).toEqual([]);
       await vi.waitFor(() => expect(instance.models.options.map((model) => model.id)).toContain("gpt-6-luna"));
     });
 

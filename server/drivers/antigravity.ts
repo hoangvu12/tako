@@ -279,6 +279,7 @@ const managedAsset = resolveAntigravityReleaseAsset();
 
 const support: AcpSupport = {
   driverKind: "antigravityAgent",
+  modelCatalogKey: "google",
   displayName: "Antigravity",
   models: STATIC_ANTIGRAVITY_MODELS,
   defaultCli: "agy",

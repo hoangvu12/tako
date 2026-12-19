@@ -1,9 +1,6 @@
 // Keeps the Codex CLI the engines run current, because ChatGPT lists a new model to Codex only from a CLI version on
-// (gpt-6.3-astra: codex-cli 0.177.1). Only where Codex is set up and signed in. A release is checked (provenance, integrity,
-// signatures), installed beside the build in use, probed, and switched to between turns; a build that then crashes or
-// keeps failing turns is switched back and never tried again. dusk.bot's catalog can pause updates, cap or block versions.
+// (gpt-6.3-astra: codex-cli 0.177.1).
 import type { ProviderRegistry } from "./harness/registry.ts";
-import type { CodexUpdatePolicy } from "./model-catalog/dusk-models.ts";
 import { onCodexRun, type CodexRun } from "./codex-launch-watch.ts";
 import { codexProbeEnv, probeCodexModels, probeCodexVersion, type CodexProbe } from "./codex-probe.ts";
 import { checkCodexRelease, CodexReleaseRefused, type CheckedCodexRelease } from "./codex-release-check.ts";
@@ -41,7 +38,6 @@ export interface CodexUpkeepDeps {
   installedVersion(): Promise<string | null>;
   /** The newest stable release, null when the lookup fails. */
   latestRelease(): Promise<CodexRelease | null>;
-  policy(): CodexUpdatePolicy | null;
   now(): number;
   turnsRunning(): number;
   /** On battery the check (which starts `codex --version`) waits for mains power. */
@@ -73,7 +69,6 @@ export interface CodexUpkeepDeps {
 
 export type CodexUpkeepResult =
   | { result: "absent" }
-  | { result: "paused" }
   | { result: "on-battery" }
   | { result: "elsewhere" }
   | { result: "current"; version: string | null }
@@ -107,14 +102,12 @@ function bench(deps: CodexUpkeepDeps, version: string, why: string): CodexUpkeep
 }
 
 /** Back to the build before (when it may still run), else to the person's own copy, which is never gone below. */
-async function switchBack(deps: CodexUpkeepDeps, state: CodexVersionsState, why: string, strike: boolean): Promise<CodexUpkeepResult> {
+async function switchBack(deps: CodexUpkeepDeps, state: CodexVersionsState, why: string): Promise<CodexUpkeepResult> {
   const from = state.current!;
   const now = deps.now();
-  const blocked = new Set(deps.policy()?.blocked ?? []);
   const previous = state.previous;
-  const to = previous && previous !== from && !blocked.has(previous) && !codexVersionHeld(state, previous, now) && !codexVersionBehind(previous, CODEX_MIN_VERSION) ? previous : null;
-  const after = strike ? benchCodexVersion(state, from, now) : state;
-  deps.save({ ...after, current: to, previous: null, probation: null, staged: null, checked: null });
+  const to = previous && previous !== from && !codexVersionHeld(state, previous, now) && !codexVersionBehind(previous, CODEX_MIN_VERSION) ? previous : null;
+  deps.save({ ...benchCodexVersion(state, from, now), current: to, previous: null, probation: null, staged: null, checked: null });
   if (to) deps.activate(to);
   else deps.deactivate();
   deps.prune([to]);
@@ -123,45 +116,29 @@ async function switchBack(deps: CodexUpkeepDeps, state: CodexVersionsState, why:
   return { result: "rolled-back", from, to };
 }
 
-const newer = (a: string, b: string) => codexVersionBehind(b, a);
-const highest = (...versions: Array<string | null | undefined>) => versions.reduce<string>((top, version) => (version && newer(version, top) ? version : top), CODEX_MIN_VERSION);
-
 export async function codexUpkeepOnce(deps: CodexUpkeepDeps): Promise<CodexUpkeepResult> {
   return (await deps.exclusive(() => upkeepOnce(deps))) ?? { result: "elsewhere" };
 }
 
 async function upkeepOnce(deps: CodexUpkeepDeps): Promise<CodexUpkeepResult> {
-  const policy = deps.policy();
-  const blocked = new Set(policy?.blocked ?? []);
   let state = deps.state();
-  // dusk.bot blocking the build in use takes it off at once, whatever else holds: the one downgrade there is.
-  if (state.current && blocked.has(state.current)) {
-    if (deps.turnsRunning() > 0) return { result: "busy" };
-    return switchBack(deps, state, "dusk.bot blocked it", false);
-  }
   if (!deps.inUse()) return { result: "absent" };
-  if (policy && !policy.auto) return { result: "paused" };
   if (deps.onBattery()) return { result: "on-battery" };
   const installed = await deps.installedVersion();
   const latest = await deps.latestRelease();
   if (!latest) return { result: "failed" };
-  let target = latest.version;
-  let ownerChosen = false;
-  if (policy?.max && codexVersionBehind(policy.max, target)) {
-    target = policy.max;
-    ownerChosen = true;
-  }
+  const target = latest.version;
   const now = deps.now();
-  // Never below the supported floor, dusk.bot's min, or the copy the person had; never older than what runs now.
-  const floor = highest(policy?.min, state.baseline);
-  if (codexVersionBehind(target, floor) || (installed && !codexVersionBehind(installed, target))) {
+  const belowFloor = codexVersionBehind(target, CODEX_MIN_VERSION) || (state.baseline !== null && codexVersionBehind(target, state.baseline));
+  const alreadyCurrent = installed !== null && !codexVersionBehind(installed, target);
+  if (belowFloor || alreadyCurrent) {
     if (state.checked || state.staged) deps.save({ ...state, checked: null, staged: null });
     return { result: "current", version: installed };
   }
-  if (blocked.has(target) || codexVersionHeld(state, target, now)) return { result: "current", version: installed };
-  const urgent = !installed || codexVersionBehind(installed, highest(policy?.min)) || blocked.has(installed) || codexVersionHeld(state, installed, now);
-  const age = target === latest.version && latest.publishedAt !== null ? now - latest.publishedAt : null;
-  const soaked = ownerChosen || (age !== null && age >= CODEX_SOAK_MS);
+  if (codexVersionHeld(state, target, now)) return { result: "current", version: installed };
+  const urgent = !installed || codexVersionBehind(installed, CODEX_MIN_VERSION) || codexVersionHeld(state, installed, now);
+  const age = latest.publishedAt !== null ? now - latest.publishedAt : null;
+  const soaked = age !== null && age >= CODEX_SOAK_MS;
   const early = !urgent && !soaked && installed !== null && major(installed) === major(target) && age !== null && age >= CODEX_EARLY_MIN_AGE_MS;
   if (!urgent && !soaked && (!early || state.checked?.version === target)) return { result: "soaking", version: installed, release: target };
   const free = deps.freeBytes();
@@ -231,7 +208,7 @@ async function upkeepOnce(deps: CodexUpkeepDeps): Promise<CodexUpkeepResult> {
  * turns too; that many good turns end the probation.
  */
 export async function codexRunSeen(
-  deps: Pick<CodexUpkeepDeps, "state" | "save" | "activate" | "deactivate" | "prune" | "updated" | "log" | "policy" | "managedCli" | "now">,
+  deps: Pick<CodexUpkeepDeps, "state" | "save" | "activate" | "deactivate" | "prune" | "updated" | "log" | "managedCli" | "now">,
   run: CodexRun,
   earlierFailing = false,
 ): Promise<"none" | "counted" | "trusted" | "rolled-back"> {
@@ -242,17 +219,17 @@ export async function codexRunSeen(
   if (run.version !== probation.version && !unknownLaunch) return "none";
   if (run.kind === "launch") {
     if (run.started) return "none";
-    await switchBack(deps as CodexUpkeepDeps, state, "its app-server did not start", true);
+    await switchBack(deps as CodexUpkeepDeps, state, "its app-server did not start");
     return "rolled-back";
   }
   if (run.outcome === "crashed") {
-    await switchBack(deps as CodexUpkeepDeps, state, "its app-server crashed during a turn", true);
+    await switchBack(deps as CodexUpkeepDeps, state, "its app-server crashed during a turn");
     return "rolled-back";
   }
   if (run.outcome === "failed") {
     const failedTurns = probation.failedTurns + 1;
     if (failedTurns >= CODEX_PROBATION_TURNS && !earlierFailing) {
-      await switchBack(deps as CodexUpkeepDeps, state, `${failedTurns} turns in a row failed`, true);
+      await switchBack(deps as CodexUpkeepDeps, state, `${failedTurns} turns in a row failed`);
       return "rolled-back";
     }
     deps.save({ ...state, probation: { ...probation, failedTurns } });
@@ -324,8 +301,6 @@ export function startCodexUpkeep(deps: CodexUpkeepDeps, timing: CodexUpkeepTimin
   return { stop: () => { stopped = true; unwatch(); if (timer) clearTimeout(timer); } };
 }
 
-/** On by default everywhere; DUSK_CODEX_AUTO_UPDATE=0 turns it off on this server, `"codex": { "auto": false }` in
- * dusk.bot's catalog everywhere. */
 export function codexAutoUpdateEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.DUSK_CODEX_AUTO_UPDATE !== "0";
 }
@@ -334,7 +309,7 @@ export function codexAutoUpdateEnabled(env: NodeJS.ProcessEnv = process.env): bo
 const readRelease = createCodexReleaseAgeReader(fetch, Date.now, 0);
 
 export function codexUpkeepFor(
-  registry: Pick<ProviderRegistry, "entries" | "forgetSnapshots" | "readEngine" | "instances" | "cliTarget" | "knownSnapshot" | "codexPolicy">,
+  registry: Pick<ProviderRegistry, "entries" | "forgetSnapshots" | "readEngine" | "instances" | "cliTarget" | "knownSnapshot">,
   options: { dataDir: string; cloud: boolean; turnsRunning: () => number; log: (line: string) => void; modelsChanged?: () => void },
 ): CodexUpkeepDeps {
   const { dataDir } = options;
@@ -347,7 +322,6 @@ export function codexUpkeepFor(
       return probe.kind === "ok" ? probe.value : null;
     },
     latestRelease: readRelease,
-    policy: () => registry.codexPolicy(),
     onBattery: () => onBatteryPower(),
     exclusive: (work) => withCodexLock(dataDir, work),
     now: Date.now,
