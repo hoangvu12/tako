@@ -1,31 +1,14 @@
 // The phone link: how the mobile app pairs with one workspace (a VPS or a Mac) and reaches it from anywhere.
 //
-// A desktop owner or admin opens a short-lived grant (POST /api/mobile/pairing). It is shown three ways: a QR of
-// `pairingQrLink(mobileLinkUrl(payload))`, the same `duskbot://pair?m=...` deep link, and a typed code. The phone redeems the
-// grant once (POST /api/mobile/redeem) and from then on holds one workspace session token, the same credential on
-// every route: a direct HTTPS origin, the link relay (a VPS without public ingress) or the Mac's companion sidecar.
-//
-// Relay protocol (link-service): a channel is the phone's own sealed pipe to the VPS agent, never the Mac's tunnel.
-//   POST {base}/v1/channels/{channel}/to-vps   bearer: the channel token   {frames, epoch, seq}
-//   GET  {base}/v1/channels/{channel}/to-app?wait=25&stream=1               ndjson {frames} lines
-//   DELETE {base}/v1/channels/{channel}                                    the phone forgets its channel
-// Frames are the Mac tunnel's frames (electron/vps-link-protocol.mjs sealFrame/sealBytes/openFrame) with the channel
-// id in place of the tunnel id: AES-256-GCM, AAD `{channel}|to-vps` or `{channel}|to-app`, timestamped, replay-checked.
-// A grant's channel key travels in the QR. A device channel's key is X25519: HKDF(ECDH(phone, agent)) exactly as
-// vps-link-protocol.mjs sealKeyOf(myPriv, myPub, theirPub, channel), with the agent's public key from the redeem reply.
-//
-// Typed code lookup: the code is the grant's 12-symbol pairing code. The phone normalizes it (uppercase, no dashes or
-// spaces), derives HKDF-SHA256(ikm = code, salt = MOBILE_LOOKUP_SALT, info = "lookup", 16 bytes) as a hex lookup id and
-// HKDF-SHA256(ikm = code, salt = MOBILE_LOOKUP_SALT, info = "seal", 32 bytes) as an AES-256-GCM key, fetches
-// GET {relay}/v1/lookups/{id} -> {sealed} and opens it (iv 12, ciphertext, tag 16, AAD = the lookup id) into the same
-// payload the QR carries.
+// A desktop owner or admin opens a short-lived grant (POST /api/mobile/pairing). It is shown as a QR of
+// `pairingQrLink(mobileLinkUrl(payload))` and the same `duskbot://pair?m=...` deep link. The phone redeems the grant once
+// (POST /api/mobile/redeem) and from then on holds one workspace session token, the same credential on every route: a
+// direct HTTPS origin or the Mac's companion sidecar.
 
 import { qrEndpoints, type CompanionEndpoint, type CompanionEndpointKind } from "./pairing-link.ts";
 
 export const MOBILE_LINK_VERSION = 2;
-export const MOBILE_LOOKUP_SALT = "omb-mobile-v1";
-export const DEFAULT_MOBILE_RELAY = "https://link.dusk.bot";
-/** A grant lives this long; the QR, the deep link and the typed code die together. */
+/** A grant lives this long; the QR and the deep link die together. */
 export const MOBILE_GRANT_TTL_MS = 10 * 60_000;
 export const MOBILE_PLATFORMS = ["ios", "android", "other"] as const;
 export type MobilePlatform = (typeof MOBILE_PLATFORMS)[number];
@@ -36,12 +19,10 @@ export type PushService = (typeof PUSH_SERVICES)[number];
 export type MobileTransport =
   /** The workspace's own HTTPS origin. `spki`: base64 sha256 of the leaf key, pinned when the certificate is self-made. */
   | { kind: "https"; url: string; spki?: string }
-  /** The grant's one-time relay channel; its token and key open only that channel and only until the grant ends. */
-  | { kind: "relay"; base: string; channel: string; token: string; key: string }
   /** The Mac's companion sidecar: native requests only (no Origin header), at one of its advertised addresses. */
   | { kind: "companion"; url: string; net: CompanionEndpointKind; priority: number };
 
-/** What the QR, the deep link and the typed-code lookup carry. */
+/** What the QR and the deep link carry. */
 export interface MobileLinkPayload {
   v: typeof MOBILE_LINK_VERSION;
   workspace: { name: string; environmentId: string | null; kind: "vps" | "mac" | "server" };
@@ -49,7 +30,7 @@ export interface MobileLinkPayload {
    * it made the grant, so a phone can time the grant's lifetime on its own clock whatever either clock says. */
   grant: { id: string; secret: string; expiresAt: number; issuedAt?: number };
   via: MobileTransport[];
-  /** Optional desktop account sign-in carried inside a typed-code lookup or v2 link so pairing also logs the phone in. */
+  /** Optional desktop account sign-in carried inside a v2 link so pairing also logs the phone in. */
   signIn?: PairSignIn;
 }
 
@@ -58,8 +39,6 @@ export interface MobilePairingRequest {
   scopes?: ("admin" | "client")[];
   label?: string;
   companion?: CompanionEndpoint[];
-  /** Optional desktop account sign-in to seal into the typed-code lookup alongside the pairing payload. */
-  signIn?: PairSignIn;
   /** An https origin this workspace answers at that it may not know itself (`duskbot pair --public-url`); the server
    * puts it in the code only once that origin's descriptor names this workspace. */
   origin?: string;
@@ -68,12 +47,10 @@ export interface MobilePairingRequest {
 export interface MobilePairingResponse {
   payload: MobileLinkPayload;
   link: string;
-  /** The typed code, formatted XXXX-XXXX-XXXX. Null when no relay could hold its lookup. */
-  code: string | null;
   expiresAt: number;
 }
 
-/** POST /api/mobile/redeem, public: the grant's secret (or typed code) is the authorization. */
+/** POST /api/mobile/redeem, public: the grant's secret is the authorization. */
 export interface MobileRedeemRequest {
   secret: string;
   /** Stable across retries of one attempt, so a lost answer can be fetched again. */
@@ -81,8 +58,6 @@ export interface MobileRedeemRequest {
   /** `install`: made once per phone app install and kept in its preferences; a pairing that carries the install of an
    * earlier pairing with this workspace replaces it. */
   device: { name: string; platform: MobilePlatform; app?: string; install?: string };
-  /** Ask for a long-lived relay channel: the phone's X25519 public key and sha256 hex of a token it generated. */
-  relay?: { pub: string; verifier: string };
 }
 
 export interface MobileDevice {
@@ -92,7 +67,6 @@ export interface MobileDevice {
   createdAt: number;
   lastSeenAt: number;
   expiresAt: number;
-  relay: boolean;
   push: PushService | null;
 }
 
@@ -102,26 +76,15 @@ export interface MobileRedeemResponse {
   device: MobileDevice;
   workspace: MobileLinkPayload["workspace"];
   scopes: ("admin" | "client")[];
-  /** The phone's own relay channel when it asked for one and this workspace has a relay. */
-  relay?: { base: string; channel: string; agentPub: string };
 }
 
 /** GET /api/mobile/routes with a paired phone's own session: the ways to this workspace now, so a phone that paired
  * before an address changed (a new Wi-Fi address, a domain, a renamed tunnel) learns them. `companion` is null when
- * the computer did not say, and the phone keeps the ones it has; a relay is the phone's own channel and never listed. */
+ * the computer did not say, and the phone keeps the ones it has. */
 export interface MobileRoutesResponse {
   https: Extract<MobileTransport, { kind: "https" }>[];
   companion: Extract<MobileTransport, { kind: "companion" }>[] | null;
-  /** The asking phone's relay channel as the place serves it now; null when the place has a relay but no channel for
-   * this phone (POST /api/mobile/relay with a MobileRelayAsk opens one); absent when the place has no relay now. */
-  relay?: MobileRelayChannel | null;
 }
-
-/** POST /api/mobile/relay with the phone's own session: its X25519 public key and sha256 hex of a token it made. */
-export interface MobileRelayAsk { pub: string; verifier: string }
-
-/** A phone's own relay channel: where it is, and the place's key half to derive the channel key with. */
-export interface MobileRelayChannel { base: string; channel: string; agentPub: string }
 
 /** POST /api/mobile/device: a session signed in with a link (not paired) makes itself this workspace's phone. */
 export interface MobileDeviceAdoptRequest {
@@ -139,8 +102,6 @@ export type PushTestOutcome = "sent" | "gone" | "failed" | "skipped" | "unregist
 
 /** POST /api/mobile/push/test: a test push to this phone (a phone's own session) or every phone (owner or admin). */
 export interface PushTestResponse {
-  /** where pushes go when this server has no APNs or FCM keys of its own; null when nowhere */
-  relay: string | null;
   results: { id: string; name: string; platform: MobilePlatform; service: PushService | null; outcome: PushTestOutcome }[];
 }
 
@@ -158,7 +119,6 @@ export interface MobilePushRegistration {
 }
 
 const B64URL = /^[A-Za-z0-9_-]+$/;
-const RELAY_ID = /^[a-z2-7]{10}$/;
 
 function originOf(value: unknown, protocols: readonly string[]): string | null {
   if (typeof value !== "string" || value.length > 2048) return null;
@@ -184,11 +144,6 @@ export function mobileTransports(list: readonly unknown[]): MobileTransport[] {
       if (!url || seen.has(url)) continue;
       seen.add(url);
       out.push({ kind: "https", url, ...(typeof one.spki === "string" && /^[A-Za-z0-9+/]{43}=$/.test(one.spki) ? { spki: one.spki } : {}) });
-    } else if (one.kind === "relay") {
-      const base = originOf(one.base, ["https:", "http:"]);
-      if (!base || typeof one.channel !== "string" || !RELAY_ID.test(one.channel) || typeof one.token !== "string" || !B64URL.test(one.token) || one.token.length > 200
-        || typeof one.key !== "string" || !B64URL.test(one.key) || one.key.length !== 43) continue;
-      out.push({ kind: "relay", base, channel: one.channel, token: one.token, key: one.key });
     } else if (one.kind === "companion") {
       companions.push({ url: String(one.url), kind: one.net as CompanionEndpointKind, priority: Number(one.priority) });
     }
@@ -270,15 +225,6 @@ export function parseMobilePayload(value: unknown): MobileLinkPayload | null {
 /** How the phone reaches a workspace, by the first route that answered. */
 export type MobileTransportKind = MobileTransport["kind"];
 
-export interface MobileRelayRoute {
-  base: string;
-  channel: string;
-  /** The grant's one-time channel token and key (QR), or the device's own channel after redeem (key derived, not stored). */
-  token?: string;
-  key?: string;
-  agentPub?: string;
-}
-
 /** A pairing link as the phone acts on it: the v2 payload's routes and grant, or an older server link's origin and
  * credential. Redeeming `credential` once mints the phone's own session. */
 export interface MobilePairingPayload {
@@ -286,7 +232,6 @@ export interface MobilePairingPayload {
   transport: MobileTransportKind;
   /** The first direct origin: https, or the companion's address. */
   origin?: string;
-  relay?: MobileRelayRoute;
   credential: string;
   code?: string;
   name?: string;
@@ -298,7 +243,7 @@ export interface MobilePairingPayload {
   via?: MobileTransport[];
   grantId?: string;
   workspaceKind?: MobileLinkPayload["workspace"]["kind"];
-  /** Optional desktop account sign-in carried inside a typed-code lookup or v2 payload. */
+  /** Optional desktop account sign-in carried inside a v2 payload. */
   signIn?: PairSignIn;
 }
 
@@ -321,9 +266,6 @@ export interface MobileConnectionRecord {
   label: string;
   transport: MobileTransportKind;
   origin?: string;
-  relay?: MobileRelayRoute;
-  /** The relay channel was opened after pairing, so `via` has no relay entry for it: it is walked as a route all the same. */
-  relayLate?: true;
   /** Every route the workspace offered, tried in order on reconnect. */
   via?: MobileTransport[];
   /** Key of the bearer token in secure storage. */
@@ -353,16 +295,14 @@ export interface MobileOpenTarget {
 const LEGACY_CREDENTIAL = /^(?:dusk|omb)_pair_[A-Za-z0-9_-]{43}$/;
 const VIEWS = new Set<NonNullable<MobileOpenTarget["view"]>>(["chat", "computer", "profile", "routines", "settings", "notifications"]);
 
-/** The phone's view of a v2 payload: the first direct origin and the relay route pulled out of `via`. */
+/** The phone's view of a v2 payload: the first direct origin pulled out of `via`. */
 export function pairingFromPayload(payload: MobileLinkPayload): MobilePairingPayload {
   const direct = payload.via.find((route) => route.kind === "https") ?? payload.via.find((route) => route.kind === "companion");
-  const relay = payload.via.find((route): route is Extract<MobileTransport, { kind: "relay" }> => route.kind === "relay");
   const companions = payload.via.filter((route): route is Extract<MobileTransport, { kind: "companion" }> => route.kind === "companion");
   return {
     v: payload.v,
     transport: payload.via[0]!.kind,
     ...(direct ? { origin: direct.url } : {}),
-    ...(relay ? { relay: { base: relay.base, channel: relay.channel, token: relay.token, key: relay.key } } : {}),
     credential: payload.grant.secret,
     name: payload.workspace.name,
     ...(payload.workspace.environmentId ? { environmentId: payload.workspace.environmentId } : {}),
@@ -431,15 +371,14 @@ export const UNIVERSAL_LINK_HOSTS: readonly string[] = ["dusk.bot"];
  * account and pairs in one step; apps that predate it pair alone. */
 export type PairSignIn = { code: string; email: string; service?: SignInService };
 
-/** The desktop's one QR: `duskbot://pair?m=...&c=CODE`. A camera opens whichever dusk bot app is installed with it, as no
- * https link can for an app the link's site does not vouch for; `c` is the code to type instead. */
-export function pairingQrLink(deepLink: string, code: string | null, signIn?: { code: string; email: string; serviceOrigin?: string | null } | null): string {
+/** The desktop's one QR: `duskbot://pair?m=...`. A camera opens whichever dusk bot app is installed with it, as no
+ * https link can for an app the link's site does not vouch for. */
+export function pairingQrLink(deepLink: string, signIn?: { code: string; email: string; serviceOrigin?: string | null } | null): string {
   let query = "";
   try { query = new URL(deepLink).search.slice(1); } catch {}
-  const typed = code?.replace(/[^a-z0-9]/gi, "").toUpperCase();
   const account = signIn?.code.replace(/[^a-z]/gi, "").toUpperCase();
   const service = signIn?.serviceOrigin ? SIGN_IN_SERVICES[signIn.serviceOrigin] : undefined;
-  const fields = [query, ...(typed ? [`c=${typed}`] : []), ...(account && signIn?.email.trim() ? [`a=${account}`, `ae=${encodeURIComponent(signIn.email.trim())}`] : []),
+  const fields = [query, ...(account && signIn?.email.trim() ? [`a=${account}`, `ae=${encodeURIComponent(signIn.email.trim())}`] : []),
     ...(account && service ? [`as=${service}`] : [])].filter(Boolean);
   return `duskbot://pair?${fields.join("&")}`;
 }

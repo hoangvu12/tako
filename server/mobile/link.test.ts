@@ -4,17 +4,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_MOBILE_RELAY, parseMobileLink, type MobilePairingResponse, type MobileRedeemResponse } from "../../shared/mobile-link.ts";
+import { parseMobileLink, type MobilePairingResponse, type MobileRedeemResponse } from "../../shared/mobile-link.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { SessionRegistry } from "../sessions.ts";
 import { createDecipheriv, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, type KeyObject } from "node:crypto";
 import { PUSH_PREVIEW_SEAL } from "../../shared/phone-activity.ts";
 
-import { BADGE_SYNC_MS, createMobileLink, DESKTOP_ACK_MS, mobileLookupRelay, phoneFrame, PUSH_GRACE_MS, pushPreview, typedCodeRelay, type PhonePushLog, type ShownThread } from "./link.ts";
+import { BADGE_SYNC_MS, createMobileLink, DESKTOP_ACK_MS, phoneFrame, PUSH_GRACE_MS, pushPreview, type PhonePushLog, type ShownThread } from "./link.ts";
 import { URGENT_HOLD_MS, type HeldPush } from "./desktop-holds.ts";
 import { DESKTOP_PRESENCE_LEASE_MS } from "../../shared/notification.ts";
 import { PRESENCE_OVERDUE_MS } from "./presence.ts";
-import { lookupKeys, openLookup } from "./lookup.ts";
 import type { PushMessage, PushTarget } from "./push.ts";
 
 const owner: RequestAuth = { kind: "loopback", scopes: ["admin", "client"] };
@@ -29,11 +28,10 @@ function fakeRes() {
 const json = (res: ServerResponse, status: number, body: unknown) => { const own = res as unknown as { _out?: { status: number; body: unknown } }; own._out = { status, body }; };
 const readBody = async (req: IncomingMessage) => (req as IncomingMessage & { body: unknown }).body;
 
-let dir: string, sessions: SessionRegistry, lookups: Array<{ url: string; body: { id: string; sealed: string } }>, sent: Array<{ target: PushTarget; message: PushMessage }>;
+let dir: string, sessions: SessionRegistry, sent: Array<{ target: PushTarget; message: PushMessage }>;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "dusk-mobile-"));
   sessions = new SessionRegistry({ file: join(dir, "sessions.json") });
-  lookups = [];
   sent = [];
 });
 afterEach(() => { sessions.close(); rmSync(dir, { recursive: true, force: true }); });
@@ -52,8 +50,6 @@ function link(extra: Partial<Parameters<typeof createMobileLink>[0]> = {}) {
     workspace: () => ({ name: "Test box", environmentId: "env-1", kind: "server" }),
     publicOrigin: () => "https://box.example.com",
     refusal: () => null,
-    lookupRelay: "http://relay.test",
-    fetch: (async (url: string, init: RequestInit) => { lookups.push({ url, body: JSON.parse(String(init.body)) }); return new Response("{}", { status: 201 }); }) as typeof fetch,
     push: { configured: ["apns"], send: async (target, message) => { sent.push({ target, message }); return "sent"; } },
     log: () => {},
     ...extra,
@@ -80,11 +76,6 @@ describe("mobile link", () => {
     const payload = parseMobileLink(answer.link)!;
     expect(payload.via.map((one) => one.kind)).toEqual(["https", "companion"]);
     expect(payload.workspace).toEqual({ name: "Test box", environmentId: "env-1", kind: "server" });
-    expect(answer.code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
-    // the typed code finds the same payload, sealed so the relay cannot read it
-    expect(lookups[0].url).toBe("http://relay.test/v1/lookups");
-    expect(lookups[0].body.id).toBe(lookupKeys(answer.code!).id);
-    expect(openLookup(answer.code!, lookups[0].body.sealed)).toEqual(payload);
 
     const redeemed = await redeem(mobile, { secret: payload.grant.secret, attemptId: "attempt-0001", device: { name: "Sid's iPhone", platform: "ios" } });
     expect(redeemed.status).toBe(200);
@@ -142,121 +133,8 @@ describe("mobile link", () => {
   });
 
   it("refuses a grant nothing could reach", async () => {
-    const mobile = link({ publicOrigin: () => null, lookupRelay: null });
-    expect((await call(mobile, owner, "POST", "/api/mobile/pairing")).status).toBe(409);
-  });
-
-  it("serves relay channels to the link agent and hands a phone its own channel", async () => {
     const mobile = link({ publicOrigin: () => null });
-    const phonePub = generateKeyPairSync("x25519").publicKey.export({ format: "jwk" }).x!;
-    const agent = { base: "https://link.test", tunnel: "abcdefghij", pub: "A".repeat(43) };
-    // the agent's sync: answered at once the first time, then held until something changes
-    const first = await call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: 0, wait: 0 });
-    expect(first.body).toEqual({ rev: 1, channels: [] });
-    expect((await call(mobile, service, "POST", "/api/mobile/relay/sync", { ...agent, applied: 0 })).status).toBe(403);
-
-    const syncing = call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: 1, wait: 5 });
-    const pairing = call(mobile, owner, "POST", "/api/mobile/pairing");
-    const held = await syncing;
-    expect(held.body.channels).toEqual([expect.objectContaining({ kind: "grant", verifier: expect.stringMatching(/^[0-9a-f]{64}$/), key: expect.any(String) })]);
-    // the agent registered it with the relay: the pairing answer now carries the relay transport
-    void call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: held.body.rev, wait: 5 });
-    const answer = (await pairing).body as MobilePairingResponse;
-    const relay = answer.payload.via.find((one) => one.kind === "relay")!;
-    expect(relay).toMatchObject({ kind: "relay", base: "https://link.test", channel: held.body.channels[0].id });
-    expect(answer.payload.workspace.kind).toBe("vps");
-
-    const redeeming = redeem(mobile, { secret: answer.payload.grant.secret, attemptId: "attempt-0003", device: { name: "Pixel", platform: "android" }, relay: { pub: phonePub, verifier: "c".repeat(64) } });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    const next = await call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: held.body.rev, wait: 0 });
-    const device = next.body.channels.find((one: { kind: string }) => one.kind === "device");
-    expect(device).toMatchObject({ pub: phonePub, verifier: "c".repeat(64) });
-    void call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: next.body.rev, wait: 0 });
-    const phone = (await redeeming).body as MobileRedeemResponse;
-    expect(phone.relay).toEqual({ base: "https://link.test", channel: device.id, agentPub: agent.pub });
-
-    // revoking a session anywhere (the session list in settings) drops the phone and its channel
-    sessions.revoke(sessions.authenticate(phone.token)!.id);
-    const after = await call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: next.body.rev, wait: 0 });
-    expect(after.body.channels.some((one: { kind: string }) => one.kind === "device")).toBe(false);
-  });
-
-  it("posts a typed code where the phone looks it up, even when the server's link agent lives on another dusk bot node", async () => {
-    const mobile = link({ publicOrigin: () => null, lookupRelay: null });
-    const agent = { base: "https://link-in.dusk.bot", tunnel: "abcdefghij", pub: "A".repeat(43) };
-    await call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: 0, wait: 0 });
-    const syncing = call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: 1, wait: 5 });
-    const pairing = call(mobile, owner, "POST", "/api/mobile/pairing");
-    const held = await syncing;
-    void call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: held.body.rev, wait: 5 });
-    const answer = (await pairing).body as MobilePairingResponse;
-    expect(answer.payload.via.find((one) => one.kind === "relay")).toMatchObject({ base: "https://link-in.dusk.bot" });
-    expect(answer.code).toEqual(expect.any(String));
-    expect(lookups.map((one) => one.url)).toEqual([`${DEFAULT_MOBILE_RELAY}/v1/lookups`]);
-    expect(typedCodeRelay("https://link.example.org")).toBe("https://link.example.org");
-  });
-
-  it("leaves the link agent's https address out of a code while it answers 5xx or nothing, so a phone pairs over the relay", async () => {
-    const agent = { base: "https://link.test", tunnel: "abcdefghij", pub: "A".repeat(43), origin: "https://box.trycloudflare.com" };
-    for (const [health, kinds] of [[530, ["relay"]], ["down", ["relay"]], [200, ["https", "relay"]]] as const) {
-      const checked: string[] = [];
-      const mobile = link({
-        publicOrigin: () => null,
-        fetch: (async (url: string) => {
-          if (!url.endsWith("/api/health")) return new Response("{}", { status: 201 });
-          checked.push(url);
-          if (health === "down") throw new TypeError("fetch failed");
-          return new Response("", { status: health });
-        }) as typeof fetch,
-      });
-      await call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: 0, wait: 0 });
-      const syncing = call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: 1, wait: 5 });
-      const pairing = call(mobile, owner, "POST", "/api/mobile/pairing");
-      const held = await syncing;
-      void call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: held.body.rev, wait: 5 });
-      const answer = (await pairing).body as MobilePairingResponse;
-      expect(answer.payload.via.map((one) => one.kind)).toEqual(kinds);
-      expect(checked).toEqual(["https://box.trycloudflare.com/api/health"]);
-    }
-  });
-
-  it("a desktop with its own relay hub puts the relay and its wi-fi routes in one code and stays a computer", async () => {
-    const mobile = link({ publicOrigin: () => null, workspace: () => ({ name: "My Mac", environmentId: "env-mac", kind: "mac" }) });
-    const agent = { base: "https://link.test", tunnel: "abcdefghij", pub: "A".repeat(43) };
-    const companionPhone = { ...owner, companionDevice: "phone-1" } as RequestAuth;
-    expect((await call(mobile, companionPhone, "POST", "/api/mobile/relay/sync", { ...agent, applied: 0, wait: 0 })).status).toBe(403);
-    await call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: 0, wait: 0 });
-    const syncing = call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: 1, wait: 5 });
-    const pairing = call(mobile, owner, "POST", "/api/mobile/pairing", { companion: [{ url: "http://192.168.1.20:8810", kind: "lan", priority: 200 }] });
-    const held = await syncing;
-    void call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: held.body.rev, wait: 5 });
-    const answer = (await pairing).body as MobilePairingResponse;
-    expect(answer.payload.workspace.kind).toBe("mac");
-    expect(answer.payload.via.map((one) => one.kind)).toEqual(["relay", "companion"]);
-  });
-
-  it("gives a phone paired before the relay was up its own relay channel when it asks, without pairing again", async () => {
-    const mobile = link();
-    const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing")).body as MobilePairingResponse;
-    const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: "attempt-0401", device: { name: "Pixel", platform: "android" } })).body as MobileRedeemResponse;
-    expect(phone.relay).toBeUndefined();
-    const auth: RequestAuth = { kind: "session", session: sessions.authenticate(phone.token)!, via: "bearer", scopes: phone.scopes };
-    expect((await call(mobile, auth, "GET", "/api/mobile/routes")).body).not.toHaveProperty("relay");
-
-    // the relay comes up later (the computer signed in, the link agent installed)
-    const agent = { base: "https://link.test", tunnel: "abcdefghij", pub: "A".repeat(43) };
-    const first = await call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: 0, wait: 0 });
-    expect((await call(mobile, auth, "GET", "/api/mobile/routes")).body.relay).toBeNull();
-    const phonePub = generateKeyPairSync("x25519").publicKey.export({ format: "jwk" }).x!;
-    const asking = call(mobile, auth, "POST", "/api/mobile/relay", { pub: phonePub, verifier: "d".repeat(64) });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    const next = await call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: first.body.rev, wait: 0 });
-    const channel = next.body.channels.find((one: { kind: string }) => one.kind === "device");
-    expect(channel).toMatchObject({ pub: phonePub, verifier: "d".repeat(64) });
-    void call(mobile, owner, "POST", "/api/mobile/relay/sync", { ...agent, applied: next.body.rev, wait: 0 });
-    expect((await asking)).toMatchObject({ status: 200, body: { base: "https://link.test", channel: channel.id, agentPub: agent.pub } });
-    expect((await call(mobile, auth, "GET", "/api/mobile/routes")).body.relay).toEqual({ base: "https://link.test", channel: channel.id, agentPub: agent.pub });
-    expect((await call(mobile, auth, "POST", "/api/mobile/relay", { pub: "nope", verifier: "d".repeat(64) })).status).toBe(400);
+    expect((await call(mobile, owner, "POST", "/api/mobile/pairing")).status).toBe(409);
   });
 
   it("keeps a paired phone's session until the phone is removed, used or not", async () => {
@@ -269,13 +147,6 @@ describe("mobile link", () => {
     clock += 400 * 24 * 60 * 60_000;
     expect(sessions.authenticate(phone.token)).not.toBeNull();
     expect((await call(mobile, owner, "GET", "/api/mobile/devices")).body.devices).toHaveLength(1);
-  });
-
-  it("refuses a relay key no agreement can use", async () => {
-    const mobile = link();
-    const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing")).body as MobilePairingResponse;
-    const refused = await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: "attempt-0009", device: { name: "p", platform: "ios" }, relay: { pub: Buffer.alloc(32).toString("base64url"), verifier: "c".repeat(64) } });
-    expect(refused.status).toBe(400);
   });
 
   it("registers a phone for push and fans notifications out without their text", async () => {
@@ -583,7 +454,7 @@ describe("mobile link", () => {
       expect(tries).toEqual(["n1", "n2"]);
     });
 
-    it("keeps trying a push the service could not take for five minutes, past a relay's bad patch", async () => {
+    it("keeps trying a push the service could not take for five minutes", async () => {
       vi.useFakeTimers();
       const outcomes = ["failed", "failed", "failed", "sent"] as const;
       const tries: number[] = [];
@@ -606,14 +477,6 @@ describe("mobile link", () => {
     });
   });
 
-  it("reads the typed-code relay from the environment", () => {
-    expect(mobileLookupRelay({})).toBeNull();
-    // the desktop app types codes through the public relay unless told not to
-    expect(mobileLookupRelay({}, true)).toBe("https://link.dusk.bot");
-    expect(mobileLookupRelay({ DUSK_MOBILE_RELAY: "none" }, true)).toBeNull();
-    expect(mobileLookupRelay({ DUSK_MOBILE_RELAY: "default" })).toBe("https://link.dusk.bot");
-    expect(mobileLookupRelay({ DUSK_MOBILE_RELAY: "http://127.0.0.1:9" })).toBe("http://127.0.0.1:9");
-  });
 });
 
 describe("a notification seen on one device", () => {

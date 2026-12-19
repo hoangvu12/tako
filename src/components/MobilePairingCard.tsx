@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 import { Apple, ChevronLeft, CircleAlert, Clock, Link, Smartphone } from "../icons";
 import { PairingQr } from "./PairingQr";
 
-import { cleanPairSignIn, pairingQrLink, universalSignInLink, type MobileDevice, type MobilePairingRequest, type MobilePairingResponse } from "../../shared/mobile-link";
+import { pairingQrLink, universalSignInLink, type MobileDevice, type MobilePairingRequest, type MobilePairingResponse } from "../../shared/mobile-link";
 import type { CloudPhoneSignIn, CloudPlanBridge } from "../../electron/cloud-account.mjs";
 import { companionBridge } from "@/lib/companion-bridge";
 import { desktopShowsOtherServer } from "@/lib/other-server";
@@ -381,8 +381,6 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
       // a service that makes no phone codes yet (or a failed one) still pairs; the phone then logs in on its own
       if (grant?.outcome === "code") { signIn = { code: grant.code, email: grant.email, serviceOrigin: grant.service ?? null, expiresAt: grant.expiresAt }; setAccountEmail(grant.email); }
     }
-    const carried = signIn ? cleanPairSignIn(signIn) : null;
-    if (carried) request.signIn = carried;
     const body = await api<MobilePairingResponse>("/api/mobile/pairing", { method: "POST", body: JSON.stringify(request) });
     return { qr: pairingQrLink(body.link, signIn), code: null, expiresAt: signIn ? Math.min(body.expiresAt, signIn.expiresAt) : body.expiresAt, ...(signIn ? { email: signIn.email } : {}) };
   }

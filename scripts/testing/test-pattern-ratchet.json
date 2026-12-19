@@ -698,7 +698,6 @@
   "src/mobile/splash.test.ts": {"fake": 2},
   "src/mobile/text-scale.test.ts": {"spy": 2},
   "src/mobile/time.test.ts": {"fake": 1},
-  "src/mobile/transport/link-crypto.test.ts": {"spy": 3},
   "src/mobile/viewers/safe-area.dom.test.ts": {"markup": 3},
   "src/pair/BrowserSignInPage.test.ts": {"markup": 1},
   "src/pair/PairPage.dom.test.ts": {"fake": 2},

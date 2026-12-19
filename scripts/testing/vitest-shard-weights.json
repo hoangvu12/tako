@@ -833,9 +833,7 @@
     "src/lib/notes-import.e2e.test.ts": 18,
     "src/lib/screen-direct.e2e.test.ts": 16,
     "src/locales/hard-coded-case.test.ts": 5,
-    "src/locales/vocabulary.test.ts": 12,
-    "src/mobile/transport/direct.e2e.test.ts": 10,
-    "src/mobile/transport/direct.test.ts": 18
+    "src/locales/vocabulary.test.ts": 12
   },
   "win32": {
     "apps/companion/test/mdns.test.ts": 5,

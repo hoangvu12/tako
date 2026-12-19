@@ -27,7 +27,6 @@ vi.mock("./tunnel.ts", () => ({
 const advertisedOrigin = "https://current.example.test";
 const explicitOrigin = "https://override.example.test";
 const code = "ABCD-EFGH-JKLM";
-const typed = "WXYZ-2345-6789";
 const ttyDescriptors = [process.stdin, process.stdout].map((stream) => Object.getOwnPropertyDescriptor(stream, "isTTY"));
 let dataDir: string;
 let options: CliOptions;
@@ -37,7 +36,7 @@ let mobilePairing: (body: Record<string, unknown>) => Response;
 const fetchMock = vi.fn<typeof fetch>();
 const local = () => `http://127.0.0.1:${options.port}`;
 const httpsPairing = (origin: string) => Response.json({
-  link: "duskbot://link?v=2&p=fixture", code: typed, expiresAt: Date.now() + 300_000,
+  link: "duskbot://link?v=2&p=fixture", expiresAt: Date.now() + 300_000,
   payload: { via: [{ kind: "https", url: origin }] },
 });
 
@@ -64,7 +63,7 @@ beforeEach(() => {
       return Response.json({ pairings: [], publicUrl });
     }
     if (url === `${local()}/api/mobile/pairing` && init?.method === "POST") return mobilePairing(JSON.parse(String(init.body)));
-    if (url === `${local()}/api/mobile/push`) return Response.json({ own: [], relay: "https://link.dusk.bot", relayServices: ["apns", "fcm"] });
+    if (url === `${local()}/api/mobile/push`) return Response.json({ own: ["apns", "fcm"] });
     // No real network fallback is allowed, including stale saved addresses.
     throw new Error(`Unexpected fixture request: ${url}`);
   });
@@ -85,15 +84,14 @@ afterEach(async () => {
 
 const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST").map(([url, init]) => ({ url: String(url).replace(local(), ""), body: JSON.parse(String(init?.body ?? "{}")) }));
 const transcript = () => [...mocks.ui.log.mock.calls, ...vi.mocked(console.log).mock.calls, ...vi.mocked(console.error).mock.calls].map(([line]) => String(line)).join("\n");
-const qrLink = /open this link on the phone: {2}duskbot:\/\/pair\?\S*&c=WXYZ23456789(\s|$)/;
+const qrLink = /open this link on the phone: {2}duskbot:\/\/pair\?v=2&p=fixture(\s|$)/;
 
 function expectPhonePairing(origin?: string): void {
   expect(posts()).toEqual([{ url: "/api/mobile/pairing", body: expect.objectContaining({ scopes: ["client"], ...(origin ? { origin } : {}) }) }]);
   if (!origin) expect(posts()[0]!.body).not.toHaveProperty("origin");
   // the server checks the address itself; the CLI never sends anything to it
-  expect(transcript()).toContain(typed);
   expect(transcript()).toMatch(/[▀▄█]/);
-  expect(transcript()).toContain("notifications:  iPhone (APNs) through https://link.dusk.bot");
+  expect(transcript()).toContain("notifications:  iPhone (APNs) through this server's own keys");
   expect(transcript()).toMatch(qrLink);
   expect(fetchMock.mock.calls.filter(([url]) => String(url).startsWith("https://"))).toHaveLength(0);
 }
@@ -133,14 +131,6 @@ describe("guided phone pairing", () => {
     expect(transcript()).toContain("--public-url https://your.host");
   });
 
-  it("pairs over the link relay on a server with no public address", async () => {
-    publicUrl = null;
-    mocks.readCliStartup.mockReturnValue({ access: "local" });
-    mobilePairing = () => Response.json({ link: "duskbot://link?v=1&g=grant", code: typed, expiresAt: Date.now() + 300_000, payload: { via: [{ kind: "relay", base: "https://link.dusk.bot" }] } });
-    expect(await runPair(options)).toBe(0);
-    expectPhonePairing();
-  });
-
   it.each([2, new SetupCancelled()])("does not mint a code when phone selection is cancelled (%s)", async (cancel) => {
     if (cancel instanceof Error) mocks.ui.choose.mockRejectedValue(cancel);
     else mocks.ui.choose.mockResolvedValue(cancel);
@@ -160,7 +150,6 @@ describe("duskbot pair --phone", () => {
   it("makes a real phone pairing at the --public-url address, never a sign-in code", async () => {
     expect(await runPair({ ...options, label: "iPhone", phone: "ios", publicUrl: explicitOrigin })).toBe(0);
     expect(posts()).toEqual([{ url: "/api/mobile/pairing", body: { label: "iPhone", origin: explicitOrigin } }]);
-    expect(transcript()).toContain(typed);
     expect(transcript()).toContain("iPhone (APNs)");
     expect(transcript()).not.toContain("Android (FCM)");
     expect(transcript()).toMatch(qrLink);
@@ -199,12 +188,5 @@ describe("duskbot pair without --phone", () => {
     expect(transcript()).toContain(`pairing code:  ${code}`);
     expect(transcript()).toContain("duskbot pair --phone ios");
     expect(transcript()).not.toContain("phone app:");
-  });
-
-  it("prints the phone app's relay pairing when the server has the link service", async () => {
-    mobilePairing = () => Response.json({ link: "duskbot://link?v=1&g=grant", code: typed, expiresAt: Date.now() + 300_000, payload: { via: [{ kind: "relay", base: "https://link.dusk.bot" }] } });
-    expect(await runPair({ ...options, label: "Pixel" })).toBe(0);
-    expect(transcript()).toContain(typed);
-    expect(posts().map((one) => one.url)).toEqual(["/api/mobile/pairing"]);
   });
 });

@@ -29,21 +29,18 @@ export function pairingBlock(input: {
 
 export const PHONE_APP_HINT = "For the phone app, with notifications, run: duskbot pair --phone ios (or android)";
 
-/** The dusk bot phone app's own pairing: a QR its camera scan opens, and the code it can type instead. It reaches this
- * server over the link relay, so it needs no public address. */
+/** The dusk bot phone app's own pairing: a QR its camera scan opens. It reaches this server at its https address. */
 export function phoneAppBlock(pairing: MobilePairingResponse, phone?: "ios" | "android"): string {
   const how = phone === "android" ? "Scan this in the dusk bot app (Add a computer or server), or with your camera:" : "Scan this with your phone's camera, or in the dusk bot app:";
-  const link = pairingQrLink(pairing.link, pairing.code);
-  const lines = [how, "", qrToString(link), "", `or open this link on the phone:  ${link}`];
-  if (pairing.code) lines.push(`or type this code in the app:  ${pairing.code}`);
-  lines.push(`expires:       ${new Date(pairing.expiresAt).toLocaleTimeString()} (single use)`, "Keep this code private.");
-  return lines.join("\n");
+  const link = pairingQrLink(pairing.link);
+  return [how, "", qrToString(link), "", `or open this link on the phone:  ${link}`,
+    `expires:       ${new Date(pairing.expiresAt).toLocaleTimeString()} (single use)`, "Keep this code private."].join("\n");
 }
 
 type LoopbackPost = (path: string, init: { method: string; body?: string; timeoutMs: number }) => Promise<{ status: number; body: any }>;
 
 export type PhonePairingResult =
-  | { ok: true; block: string; via: string[] }
+  | { ok: true; block: string }
   | { ok: false; reason: "no_address" | "origin_unverified" | "refused" | "old_server" | "failed"; message: string };
 
 /** What to do when a phone cannot pair here, said plainly: without a paired phone there are no notifications. */
@@ -65,8 +62,7 @@ export async function phonePairing(post: LoopbackPost, input: { label?: string; 
   catch (error) { return { ok: false, reason: "failed", message: `The server did not answer the pairing request (${error instanceof Error ? error.message : String(error)}).` }; }
   const { status, body } = got;
   if (status === 200 && typeof body?.link === "string" && Array.isArray(body?.payload?.via) && body.payload.via.length) {
-    const via = (body.payload.via as { kind?: string; url?: string; base?: string }[]).map((route) => route.kind === "https" ? `https ${route.url}` : route.kind === "relay" ? `relay ${route.base}` : String(route.kind));
-    return { ok: true, block: phoneAppBlock(body as MobilePairingResponse, input.phone), via };
+    return { ok: true, block: phoneAppBlock(body as MobilePairingResponse, input.phone) };
   }
   if (status === 404 || status === 405) return { ok: false, reason: "old_server", message: "This server is too old to pair the phone app. Update it (duskbot update, or pull the new Docker image), then run duskbot pair --phone again." };
   if (body?.code === "origin_unverified") return { ok: false, reason: "origin_unverified", message: `${input.origin} does not answer as this server over HTTPS, so a phone could not use it. Check the proxy or tunnel points at this server, then try again.` };
@@ -74,19 +70,16 @@ export async function phonePairing(post: LoopbackPost, input: { label?: string; 
   return { ok: false, reason: status === 403 ? "refused" : "failed", message: typeof body?.error === "string" ? body.error : `The server refused to pair a phone (${status}).` };
 }
 
-/** One line on whether a push can leave this server for that phone: its own keys, or the push relay's. */
+/** One line on whether a push can leave this server for that phone: only with this server's own keys. */
 export async function pushReadiness(post: LoopbackPost, phone?: "ios" | "android"): Promise<string | null> {
   const got = await post("/api/mobile/push", { method: "GET", timeoutMs: 8_000 }).catch(() => null);
   if (!got || got.status !== 200) return null;
-  const { own, relay, relayServices } = got.body as { own?: string[]; relay?: string | null; relayServices?: string[] | null };
+  const { own } = got.body as { own?: string[] };
   const services = phone === "ios" ? ["apns"] : phone === "android" ? ["fcm"] : ["apns", "fcm"];
   const name = (service: string) => service === "apns" ? "iPhone (APNs)" : "Android (FCM)";
-  const lines = services.map((service) => {
-    if (own?.includes(service)) return `notifications:  ${name(service)} through this server's own keys`;
-    if (!relay) return `notifications:  off for ${name(service)}: DUSK_PUSH_RELAY is off and this server has no keys (docs/phone-push.md)`;
-    if (relayServices === null || relayServices === undefined) return `notifications:  ${name(service)} through ${relay} (could not reach it just now)`;
-    return relayServices.includes(service) ? `notifications:  ${name(service)} through ${relay}` : `notifications:  ${relay} cannot send to ${name(service)} (docs/phone-push.md)`;
-  });
+  const lines = services.map((service) => own?.includes(service)
+    ? `notifications:  ${name(service)} through this server's own keys`
+    : `notifications:  off for ${name(service)}: this server has no keys for it (docs/phone-push.md)`);
   return [...lines, "check later:    duskbot push test"].join("\n");
 }
 
