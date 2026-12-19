@@ -21,7 +21,7 @@ function setPairing(next: PushPairing, recordId: string | null) {
   for (const listener of listeners) listener();
 }
 
-/** false: the phone registered, but its place has no way to send it a push (no keys of its own, no push relay). */
+/** false: the phone registered, but its place has no way to send it a push (no APNs or FCM keys of its own). */
 let delivering: boolean | null = null;
 const deliveringListeners = new Set<() => void>();
 function setDelivering(next: boolean | null) {
