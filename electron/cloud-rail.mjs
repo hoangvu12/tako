@@ -10,7 +10,6 @@ import environments from "./environments.cjs";
 import { cloudSetupProgress, cloudState, olderRelease, otherOwnClouds, ownCloud, signedInServers, stepProgress, swatchColor } from "./cloud-list.mjs";
 import { machineSetup } from "./cloud-home.mjs";
 import { listedLook, placeLook, railPaint, SIGNED_IN } from "./place-look.mjs";
-import { withAccounts } from "./rail-accounts.mjs";
 
 export const RAIL_MIN_PLACES = 2;
 const PENDING = "pending:";
@@ -58,11 +57,10 @@ const unlisted = (entry, { clouds, home, mine }) => Array.isArray(clouds) && (en
  * checkout or its setup), never an address. My Cloud's saved place leaves once the session's list doesn't have it (removed
  * from the list). Fewer than RAIL_MIN_PLACES places in all, This computer counted while it is one: no rail at all, the window
  * as it was, unless the person has a Cloud of their own: then its one circle is the rail, for the ＋ that buys another.
- * `offers(entry)`: a server connected by hand whose menu offers Make … my home (own-home-main.mjs). `accounts`: the other accounts signed in on this
- * device, each with its places as they were kept: grouped by account after these (withAccounts).
- * @param {{ saved: { environments: any[], activeId: string }, home?: string | null, mine?: string | null, state?: any, offers?: (entry: any) => boolean, accounts?: any[] }} input
+ * `offers(entry)`: a server connected by hand whose menu offers Make … my home (own-home-main.mjs).
+ * @param {{ saved: { environments: any[], activeId: string }, home?: string | null, mine?: string | null, state?: any, offers?: (entry: any) => boolean }} input
  */
-export function railPlaces({ saved, home = null, mine = null, state = null, offers = () => false, accounts = [] }) {
+export function railPlaces({ saved, home = null, mine = null, state = null, offers = () => false }) {
   const connected = state?.status === "connected" ? state : null;
   const clouds = Array.isArray(connected?.clouds) ? connected.clouds : [];
   const order = entry => { const at = clouds.findIndex(cloud => cloud.origin === entry.origin); return at === -1 ? clouds.length : at; };
@@ -82,13 +80,12 @@ export function railPlaces({ saved, home = null, mine = null, state = null, offe
   const computer = environments.savedPlace(saved, environments.LOCAL_ID), color = computer.color ?? null;
   const all = home ? places : [{ id: computer.id, name: computer.name, color, kind: "computer", opens: true, paint: railPaint(placeLook(computer), color),
     ...(saved.activeId === environments.LOCAL_ID ? { active: true } : {}) }, ...places];
-  if (accounts.length) return withAccounts(all, { saved, accounts, email: state?.account?.email ?? null });
   return all.length < (clouds.some(ownCloud) ? 1 : RAIL_MIN_PLACES) ? [] : all;
 }
 
 const plain = value => (typeof value === "string" ? value : "");
-/** A circle as the rail's page sees it: never the Cloud's id or which account main switches to, which only main acts on. */
-const seen = ({ cloudId: _cloudId, account: _account, ...place }) => place;
+/** A circle as the rail's page sees it: never the Cloud's id, which only main acts on. */
+const seen = ({ cloudId: _cloudId, ...place }) => place;
 const CHOICES = Object.freeze(["link", "address"]);
 
 /**
@@ -97,9 +94,9 @@ const CHOICES = Object.freeze(["link", "address"]);
  * for (the rail's, or this computer's own). Any other page gets an empty list.
  * `places()` is railPlaces' list now; `open(id)` main's own switch; `add` the ＋ sheet's fixed actions; `account()` the
  * dusk cloud sign-in; `targets()` the pages told when something changed; `makeHome(id)` starts the move to a server
- * of the person's own (own-home-main.mjs `start`). `switchAccount(id)`: that account becomes the one in use (cloud-accounts.mjs).
+ * of the person's own (own-home-main.mjs `start`).
  */
-export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, places, open, add, account, openCloud, targets, makeHome = null, forget = null, switchAccount = null }) {
+export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, places, open, add, account, openCloud, targets, makeHome = null, forget = null }) {
   let sent = "";
   const allowed = (channel, handler) => guard((event, ...args) => {
     if (!trusted(event)) throw new Error(`${channel} is only available in this app's window`);
@@ -114,22 +111,13 @@ export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, pla
     : { places: [], add: { link: false, address: false } })));
   // A Cloud the Admin is still making has no saved place: its own screen opens, by main's word for which Cloud it is.
   const opening = place => (place.id.startsWith(PENDING) ? openCloud(place.cloudId) : open(place.id));
-  // A place of another account: that account becomes the one in use first, and nothing moves if it can't. By then the place is
-  // listed as that account's own; an account with no place of its own is simply where the window goes.
-  const switchingTo = async place => {
-    const said = await switchAccount(place.account);
-    if (said.outcome !== "switched") return { outcome: said.outcome, ...(said.email ? { email: said.email } : {}) };
-    const arrived = places().find(entry => entry.id === place.id && entry.opens && !entry.account);
-    if (arrived) await opening(arrived);
-    return { outcome: "switched" };
-  };
   // This computer is the one place every page of the window may ask for, the rail's list or not: a server's or a Cloud's
   // page has no list (above), so without this its Settings had no way back here. It names nothing and reads nothing.
   const openPlace = id => {
     if (plain(id) === environments.LOCAL_ID) return open(environments.LOCAL_ID);
     const place = places().find(entry => entry.id === plain(id) && entry.opens);
     if (!place) throw new Error("That place isn't here any more.");
-    return place.account ? switchingTo(place) : opening(place);
+    return opening(place);
   };
   ipcMain.handle("workspaces:open", guard((event, id) => {
     if (plain(id) !== environments.LOCAL_ID && !lists(event)) throw new Error("workspaces:open is only available in this app's window");

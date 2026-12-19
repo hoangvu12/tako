@@ -27,7 +27,7 @@ export interface HomeBridge {
   /** This computer's screen only: look again now. */
   retry(): Promise<HomeView>;
   /** This computer's screen only, once the person said yes there: the Cloud it shows leaves their list (absent: an older app). */
-  remove?(): Promise<import("./cloud-account.mjs").CloudRemoveOutcome>;
+  remove?(): Promise<CloudRemoveOutcome>;
   /** This computer's screen only, from the person's click: the ended Cloud's plan at checkout (absent: an older app).
    * "unsupported": open the Cloud page instead. */
   buyBack?(): Promise<string>;
@@ -42,6 +42,8 @@ export interface HomeBridge {
   /** My Cloud's own page only: the message sent from the asleep screen, once. */
   takeHeld?(): Promise<HeldSend | null>;
 }
+
+export type CloudRemoveOutcome = "removed" | "refused" | "gone" | "unsupported" | "failed";
 
 export interface HeldSend { botId: string; threadId: string; text: string; sendId: string }
 export declare function heldSend(input: unknown): HeldSend | null;
@@ -91,7 +93,7 @@ export interface HomeWindow {
   show(options?: { open?: "phone" | null; place?: HomeAsk }): Promise<unknown>;
   openCloud(open?: "phone" | null): Promise<unknown>;
   /** Remove from list from this computer's screen: the Cloud it shows leaves the person's list. */
-  remove(): Promise<import("./cloud-account.mjs").CloudRemoveOutcome>;
+  remove(): Promise<CloudRemoveOutcome>;
   buyBack(): Promise<string>;
   asking(): boolean;
   refresh(): Promise<Home>;
@@ -124,9 +126,9 @@ export interface HomeWindow {
 export function createHomeWindow(deps: {
   journal(): unknown;
   frozen(): Promise<{ frozen: boolean; cloud?: string; place?: string } | null>;
-  account(): { state(): any; power(): any; wakeHome(intent: import("./cloud-account.mjs").WakeIntent, options?: { paused?: boolean }): Promise<unknown>; setWaking(on: boolean): void; pairHome(cloudId?: string | null): Promise<{ origin: string; code: string; expiresAt: number }>;
+  account(): { state(): any; power(): any; wakeHome(intent: "type" | "click" | "send" | "open" | "view", options?: { paused?: boolean }): Promise<unknown>; setWaking(on: boolean): void; pairHome(cloudId?: string | null): Promise<{ origin: string; code: string; expiresAt: number }>;
     pairTeam?(teamId: string): Promise<{ origin: string; code: string; expiresAt: number }>; signInAgain(): Promise<unknown>; begin(): Promise<unknown>; signOut?(): Promise<unknown>; reopen?(): Promise<unknown>;
-    hideCloud?(cloudId: string): Promise<{ outcome: import("./cloud-account.mjs").CloudRemoveOutcome }>;
+    hideCloud?(cloudId: string): Promise<{ outcome: CloudRemoveOutcome }>;
     offer?(): Promise<{ plans: Array<{ tier: string }> } | null>; checkout?(plan: string, source: string): Promise<{ outcome: string }> } | null;
   restored?(): Promise<unknown>;
   window(): WindowLike | null;

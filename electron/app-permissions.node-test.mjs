@@ -251,7 +251,7 @@ test("this computer's own page keeps its permissions through the same handlers",
   assert.equal(check("clipboard-read", "https://other.example", { isMainFrame: true }, local), false);
 });
 
-test("the app installs these handlers, with its one rule for My Cloud and a wait for the saved sign-in", () => {
+test("the app installs these handlers", () => {
   const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(main, /setPermissionRequestHandler\(appPermissions\.request\)/);
   assert.match(main, /setPermissionCheckHandler\(appPermissions\.check\)/);
@@ -259,12 +259,7 @@ test("the app installs these handlers, with its one rule for My Cloud and a wait
   assert.match(main, /^let appPermissions = null;$/m);
   assert.match(main, /^  appPermissions = appPermissionHandlers\(\{$/m);
   assert.doesNotMatch(main, /(const|let|var) appPermissions = appPermissionHandlers/);
-  assert.match(main, /cloudHomeOrigin: myCloud,\n/);
   assert.match(main, /homeOrigin: \(\) => homeWindow\.placeOrigin\(\),\n/, "notifications on the page the window shows: My Cloud's, or a team's Cloud's");
-  assert.equal(main.match(/myCloudOrigin\(/g)?.length, 1);
-  assert.match(main, /cloudPageSenderAllowed\(event, \{ contents, homeOrigin: myCloud\(\),/);
-  assert.doesNotMatch(main, /rememberedHome\??\.accountId/);
-  assert.doesNotMatch(main, /remembered: true/);
 });
 
 const ipcFrom = (contents, frameUrl, { mainFrame = true } = {}) => {
