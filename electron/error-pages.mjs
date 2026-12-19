@@ -46,7 +46,7 @@ export function buildErrorPage({ reason = "timeout", logDir, starting = false })
 export function serverProblemReportUrl({ reason, version, platform, arch, exit = null }) {
   const stoppedItself = exit && (reason === "stopped" || reason === "crashed");
   const body = [
-    "### What happened", "dusk bot showed \"dusk bot couldn't start\".", "",
+    "### What happened", "Takodachi showed \"Takodachi couldn't start\".", "",
     `- Reason: ${SERVER_FAILURES[reason] ?? reason}`, `- Version: ${version}`, `- Platform: ${platform} ${arch}`,
     ...(stoppedItself ? [`- Exit: ${exitCodeText(exit.code, platform)}${exit.problem ? `: ${exit.problem}` : ""}`] : []), "",
     "Attach server.log from the folder the page names if you can.",
