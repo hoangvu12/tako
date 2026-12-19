@@ -21,7 +21,7 @@ export function AddPlacePage() {
   const sub = useSubPage();
   const { dispatch } = useStore();
   const close = () => dispatch({ type: "toggleAppSettings", open: false });
-  if (sub.at === PLACE_SERVER_PAGE) return <div data-settings-block="add-place-server" className="contents"><OwnServerSetup onClose={close} /></div>;
+  if (sub.at === PLACE_SERVER_PAGE) return <div data-settings-block="add-place-server" className="contents"><OwnServerSetup inline onClose={close} /></div>;
   return (
     <div data-settings-block="add-place" className="flex flex-col gap-5">
       <CloudWay />

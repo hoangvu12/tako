@@ -165,7 +165,7 @@ it("the no-bots dialog shows once per place and closes on not now, Escape or a c
 
 it("a browser with no way to add a server says where to do it instead of an empty page (bug report dr-s489q74m7b)", async () => {
   vi.stubGlobal("duskDesktop", undefined);
-  await act(async () => { root.render(createElement(OwnServerSetup, { onClose: vi.fn() })); });
+  await act(async () => { root.render(createElement(OwnServerSetup, { inline: true, onClose: vi.fn() })); });
   expect(q("[data-setup-command]")).toBeNull();
   expect(q("[data-setup-method=none]")?.textContent).toBe("Add a server of your own from the desktop app on your computer.");
 });

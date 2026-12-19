@@ -96,9 +96,7 @@ function CopyLine({ text, label }: { text: string; label: string }) {
 
 const FIELD = "w-full rounded-lg border border-transparent bg-inset px-3 py-2 text-[14px] font-normal text-ink outline-none focus-visible:ring-2 focus-visible:ring-focus/60";
 
-/** A server of one's own: three commands to run there, then the link `duskbot pair` printed. `onBack` absent: drawn
- * inline on a page that has its own title and way back. */
-export function OwnServerSetup({ title, onBack, onClose }: { title?: string; onBack?: () => void; onClose: () => void }) {
+export function OwnServerSetup({ inline, title, onBack, onClose }: { inline?: boolean; title?: string; onBack?: () => void; onClose: () => void }) {
   const [address, setAddress] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -120,15 +118,15 @@ export function OwnServerSetup({ title, onBack, onClose }: { title?: string; onB
       setBusy(false);
     }
   };
-  if (!window.duskDesktop?.workspaces?.add) return <p data-setup-method="none" className={cn(onBack ? BODY : INLINE, "text-[13px] leading-[18px] text-ink-secondary")}>{t("placeSetup.own.desktopOnly")}</p>;
+  if (!window.duskDesktop?.workspaces?.add) return <p data-setup-method="none" className={cn(inline ? INLINE : BODY, "text-[13px] leading-[18px] text-ink-secondary")}>{t("placeSetup.own.desktopOnly")}</p>;
   const steps = [
     { text: t("placeSetup.own.install"), line: serverInstallCommand(window.duskDesktop.app?.version ?? "") },
     { text: t("placeSetup.own.serve"), line: "duskbot service install --tailscale" },
     { text: t("placeSetup.own.pair"), line: "duskbot pair --label desktop" },
   ];
-  return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={onBack ? BODY : INLINE}>
+  return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={inline ? INLINE : BODY}>
     {onBack && <BackLink label={t("rail.back")} onClick={onBack} />}
-    {onBack || title ? <Heading title={title ?? t("vpsLink.add")} sub={t("placeSetup.own.sub")} /> : <p className="text-[14px] leading-5 text-ink-secondary [text-wrap:pretty]">{t("placeSetup.own.sub")}</p>}
+    {inline ? <p className="text-[14px] leading-5 text-ink-secondary [text-wrap:pretty]">{t("placeSetup.own.sub")}</p> : <Heading title={title ?? t("vpsLink.add")} sub={t("placeSetup.own.sub")} />}
     <ol data-setup-steps="" className="flex list-none flex-col gap-3 text-[13px] leading-[18px] text-ink-secondary">
       {steps.map((step, index) => <li key={index} className="flex flex-col gap-1.5">
         <span className="flex gap-2"><span aria-hidden="true" className="w-3 shrink-0 tabular-nums text-ink-tertiary">{index + 1}</span><span className="[text-wrap:pretty]">{step.text}</span></span>
