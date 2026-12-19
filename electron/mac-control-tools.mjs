@@ -269,7 +269,7 @@ export function createMacExecutor(options = {}) {
         outcome = { ok: true, result: { text: `saved ${size} bytes to ${file}` } };
       } else {
         const tool = tools[job.tool];
-        if (!tool) throw new Error(`this Mac app does not know ${job.tool}; update dusk bot on the Mac`);
+        if (!tool) throw new Error(`this Mac app does not know ${job.tool}; update Takodachi on the Mac`);
         outcome = { ok: true, result: await tool(job.arguments ?? {}, { signal }) };
       }
     } catch (error) {

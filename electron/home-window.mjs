@@ -831,7 +831,7 @@ export function createHomeWindow(deps) {
     async openHere() {
       here = true;
       await show();
-      if (!here) throw new Error("dusk bot could not start a fresh workspace on this computer.");
+      if (!here) throw new Error("Takodachi could not start a fresh workspace on this computer.");
     },
     /** This Mac is what the window shows by the person's choice. */
     here: () => here,

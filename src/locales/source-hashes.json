@@ -51941,7 +51941,17 @@
       "botPanel.tasks.undo": "a8283ade31856f71220db0e6f60a257c6889dc4dad0f275f66ad44b9ed9bf8d5",
       "botPanel.tasks.showClosed": "c32fe56ad5e34e4ac81988af22fcc56767730a065581d7d58f9d5d60a5bc0763",
       "botPanel.tasks.hideClosed": "4d947cc0818a06af6d9d86d756e824d919d1ddef8d2468de1251067f297758df",
-      "botPanel.tasks.search": "46c6f1dea7e9258082e020741ba70be8509a940520d0e5343e54cec46bb4c328"
+      "botPanel.tasks.search": "46c6f1dea7e9258082e020741ba70be8509a940520d0e5343e54cec46bb4c328",
+      "mascotColor.plum": "c8b2fae9f5dc3c52c4e223323f26f5c5e5726210c2da7f7cd3370bce461836a1",
+      "mascotColor.lavender": "60707cfeb40e2a665b352fd1618c7c84685856fdc4b7f5ebffc7987ade98df2f",
+      "mascotColor.indigo": "d81ab149e9771d94b85622a55cab77b4d9521e0579ad9abb46a4669d04c731c4",
+      "mascotColor.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
+      "mascotColor.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e",
+      "mobile.create.colour.plum": "c8b2fae9f5dc3c52c4e223323f26f5c5e5726210c2da7f7cd3370bce461836a1",
+      "mobile.create.colour.lavender": "60707cfeb40e2a665b352fd1618c7c84685856fdc4b7f5ebffc7987ade98df2f",
+      "mobile.create.colour.indigo": "d81ab149e9771d94b85622a55cab77b4d9521e0579ad9abb46a4669d04c731c4",
+      "mobile.create.colour.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
+      "mobile.create.colour.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e"
     },
     "pt-br": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",

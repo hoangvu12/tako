@@ -26,7 +26,7 @@ const CONNECTED_MS = 60_000;
 /** The indicator stays up this long after a screen action, so a bot's run of clicks reads as one session. */
 export const ON_SCREEN_MS = 15_000;
 export const SCREEN_OFF = "The person has not let cloud bots use this computer's screen. It did not run.";
-export const SCREEN_NOT_READY = "Computer control is not on in dusk bot on this computer (it needs Accessibility and Screen Recording), so the screen is out of reach. It did not run.";
+export const SCREEN_NOT_READY = "Computer control is not on in Takodachi on this computer (it needs Accessibility and Screen Recording), so the screen is out of reach. It did not run.";
 const KEY_RETRY_MS = 10 * 60_000;
 const ACCESS_ASK_MS = 10 * 60_000;
 

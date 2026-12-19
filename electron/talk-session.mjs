@@ -4,8 +4,8 @@ import { TalkServerError } from "./talk-server.mjs";
 export const TALK_TIMING = Object.freeze({ replyHideMs: 12_000, noticeHideMs: 4_000, stillWorkingMs: 120_000, hoverRecheckMs: 500, maxListenMs: 60_000 });
 
 export const TALK_TEXT = Object.freeze({
-  busy: "Voice is in use in dusk bot",
-  serverDown: "Open dusk bot to talk",
+  busy: "Voice is in use in Takodachi",
+  serverDown: "Open Takodachi to talk",
   starting: "The app is still starting. Try again in a moment.",
   noDusk: "Set up your helper first, then try again.",
   moved: "Your bots live on dusk cloud now: talk to them there",

@@ -114,7 +114,7 @@ export function startupDark({ systemDark, saved }) {
 export function startupScreenHtml({ dark = false, expectedMs = PACE.firstRunMs } = {}) {
   const t = dark ? THEMES.dark : THEMES.light;
   const crew = CREW.map(name => ({ name, color: CREW_COLORS[name] ?? t.ink, eyeColor: CREW_COLORS[name] ? "#ffffff" : t.kitEyes }));
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="${dark ? "dark" : "light"}"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>dusk bot</title><style>
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="${dark ? "dark" : "light"}"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>Takodachi</title><style>
   @font-face{font-family:"General Sans";src:url("${font}") format("woff2");font-weight:200 700}
   :root{--bg:${t.bg};--ink:${t.ink};--soft:${t.soft};--track:${t.track};--hover:${t.hover};--ease-out:cubic-bezier(.23,1,.32,1)}
   *{box-sizing:border-box}
@@ -328,7 +328,7 @@ export function createStartupScreen({
     width: W, height: H, resizable: false, maximizable: false,
     fullscreenable: false, frame: false,
     backgroundColor: dark ? THEMES.dark.bg : THEMES.light.bg, show: false, icon: iconPath,
-    title: "dusk bot", autoHideMenuBar: true,
+    title: "Takodachi", autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true, sandbox: true, nodeIntegration: false,
       preload: fileURLToPath(new URL("./startup-screen-preload.cjs", import.meta.url)),
