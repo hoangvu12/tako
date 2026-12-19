@@ -106,8 +106,7 @@ Not collected: location, contacts, photos (a photo the person attaches goes to t
 search history, purchases, financial or health data, advertising data.
 
 Why the rest is not "collected": a phone paired with the person's own computer or server sends chats to that machine,
-which the person runs. Through the link relay (`link.dusk.bot`) the chats are sealed on the phone and opened on the
-person's server, so the relay holds ciphertext it cannot read and keeps nothing. The same answers are in the app's
+which the person runs. The same answers are in the app's
 privacy manifest (`apps/mobile/ios/App/App/PrivacyInfo.xcprivacy`); keep the two in step.
 
 If the phone app ships without the sign-in screen (see docs/mobile-readiness.md, "Owner decisions"), drop Email Address

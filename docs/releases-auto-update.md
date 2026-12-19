@@ -28,12 +28,8 @@ stopped run (exit 3: still waiting, exit 1: halted) is resumed by running it aga
    3x the rate of the version before. It is healthy once the watch is over and a canary cloud passed its self-test.
 6. **Widen**: the release file without `clouds` (every cloud), then each further desktop share with its own watch, and
    100% drops the rollout from the policy.
-7. **Own servers**: builds and signs the VPS package and copies it into the link service's `packages/` (tgz first,
-   `current.json` last, each by rename). This comes after the canary, so a bad build never reaches servers.
-8. **Link agent**: when the tag's `AGENT_VERSION` is newer than what `link.dusk.bot/v1/release` serves, it waits for
-   `link-agent-sign.yml` to re-sign `agent.mjs` on main, then runs `apps/link-service/deploy/deploy.sh` from main.
 
-A **halt** signs a policy that blocks the version everywhere: clouds roll it back, servers and desktops refuse it.
+A **halt** signs a policy that blocks the version everywhere: clouds roll it back, desktops refuse it.
 
 ## How each install reacts
 
@@ -41,29 +37,25 @@ A **halt** signs a policy that blocks the version everywhere: clouds roll it bac
 | --- | --- | --- | --- |
 | Desktop (Mac, Windows, AppImage) | 20 s after launch, every 30 min (+0 to 10 jitter), 30 s after wake | downloads in the background; installs on quit, at a quiet moment (locked or 10 min idle, no turn/call/dictation), or on "restart to update" | signed manifest and sums; the policy holds a paused, blocked, below-floor or out-of-rollout version back, before the download and before a quiet restart |
 | Linux .deb | the same schedule | shows a link to its installer | the same manifest checks |
-| Own server (VPS) | the agent asks the link service 2 min after start, then every 10 to 15 min; root's timer installs every 15 min | only while no bot works | signature, policy, self-test and rollback (`install.sh`); a paused policy makes the link service offer no build |
+| Own server (release package) | 3 to 5 min after `duskbot serve` starts, then every 30 to 40 min | only while no bot works | signed `latest.json` and `SHA256SUMS`, self-test and rollback (`server/self-update.ts`) |
 | dusk cloud | the account service's reconciler, every 15 s while the home is up | only while idle | signature, policy (now with `paused`), self-test and rollback (`home-update.ts`); `clouds` limits who is offered it |
 
 ## The policy
 
 One signed document (`apps/cloud-service/scripts/sign-update-policy.ts`, kind `update-policy`):
-`{ serial, floor, blocked, paused?, rollout? }`. The tool puts each new one in three places: the account service's
-`DUSK_UPDATE_POLICY_FILE` (served at `/v1/updates/policy`, re-read on change), the link service's
-`packages/update-policy.json`, and `dusk.bot/releases/update-policy.json`. Desktops read the first two URLs in that
-order. The serial only grows; nothing takes an older one. A desktop's rollout bucket (0 to 99) is drawn once and kept
+`{ serial, floor, blocked, paused?, rollout? }`. The tool puts each new one in two places: the account service's
+`DUSK_UPDATE_POLICY_FILE` (served at `/v1/updates/policy`, re-read on change) and
+`dusk.bot/releases/update-policy.json`. The serial only grows; nothing takes an older one. A desktop's rollout bucket (0 to 99) is drawn once and kept
 in `update-bucket.json` beside its update folder.
 
 Limits: a desktop build from before this reads no policy (no pause or rollout for it); a desktop that already
-downloaded an update still installs it when it quits; a server agent from before this keeps its hourly poll until it
-takes agent 2.4.7.
+downloaded an update still installs it when it quits.
 
 ## Visibility
 
 `GET /v1/ops/fleet` (account service, `Authorization: Bearer $DUSK_OPS_TOKEN`, 404 otherwise), counts only:
 desktops by the version of each opted-in install's newest `app_open` in `days` (default 14) with their `app_error`
-counts, managed clouds by version (with how many are on trial) plus the `canary` ids' trial state, and own servers
-and agents by the version they reported when they last asked for an update (the link service's `/ops/fleet`, with
-`DUSK_LINK_STATS_TOKEN`; in memory, last 24 h).
+counts, and managed clouds by version (with how many are on trial) plus the `canary` ids' trial state.
 
 ## Restarting the account service
 

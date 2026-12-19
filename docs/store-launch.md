@@ -26,7 +26,7 @@ Apple (developer.apple.com and appstoreconnect.apple.com). Done on 2026-11-14:
 Left for you:
 
 1. Accept the TestFlight invite email, install the TestFlight app, install dusk bot, and test it on your iPhone.
-2. Give the APNs key to the link service so pushes reach phones (`docs/phone-push.md`).
+2. Put the APNs key on the workspace so pushes reach phones (`docs/phone-push.md`).
 3. Nothing left in App Privacy unless the app starts collecting more (see "App Privacy" below).
 
 The listing text, URLs, categories, age rating answers, review notes and the 6.9-inch screenshots are already in App
