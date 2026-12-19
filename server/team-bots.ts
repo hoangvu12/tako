@@ -4,7 +4,7 @@ import type { BotRecord, GroupRecord } from "./store.ts";
 export const TEAM_BOTS_SECTION = "Team Bots";
 
 type Source = Pick<BotRecord, "id" | "name" | "title" | "description" | "soul" | "color" | "mascotExpression" | "mascotBody" | "mascotFaceColor"
-  | "modelSelection" | "visibility" | "toolScope" | "createdBy" | "reportsTo" | "approvalMode" | "autoApprove" | "approvalGrant">;
+  | "modelSelection" | "visibility" | "access" | "toolScope" | "createdBy" | "reportsTo" | "approvalMode" | "autoApprove" | "approvalGrant">;
 
 /** Security invariant: who the bot is, never what it knows or can sign in to: no memory, chats, connected apps, vault, browser
  * profile or folder. It runs at its source's level or lower, never at the Full access a new bot starts with. */
@@ -18,6 +18,7 @@ export function teamBotProfile(source: Source) {
     ...(source.mascotFaceColor ? { mascotFaceColor: source.mascotFaceColor } : {}),
     modelSelection: structuredClone(source.modelSelection),
     ...(source.visibility ? { visibility: structuredClone(source.visibility) } : {}),
+    ...(source.access ? { access: structuredClone(source.access) } : {}),
     ...(source.toolScope ? { toolScope: structuredClone(source.toolScope) } : {}),
     ...(source.createdBy ? { createdBy: source.createdBy } : {}),
     ...(source.reportsTo ? { reportsTo: source.reportsTo } : {}),

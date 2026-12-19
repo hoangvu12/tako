@@ -1332,7 +1332,7 @@ export class Store {
       Pick<
         BotRecord,
         "name" | "title" | "description" | "soul" | "color" | "mascotExpression" | "mascotBody" | "mascotFaceColor" | "modelSelection" | "section" | "cwd" | "visibility" | "toolScope" | "createdBy" | "reportsTo"
-        | "teamBot" | "teamCopyOf" | "composio" | "readsOtherChats" | "approvalMode"
+        | "teamBot" | "teamCopyOf" | "composio" | "readsOtherChats" | "approvalMode" | "access"
       >
     > = {},
     opts: {
@@ -1368,7 +1368,7 @@ export class Store {
     if (profile.createdBy?.trim()) bot.createdBy = ownerEmail(profile.createdBy);
     if (profile.reportsTo?.trim()) bot.reportsTo = ownerEmail(profile.reportsTo);
     if (profile.cwd) bot.cwd = profile.cwd;
-    if (profile.teamBot) Object.assign(bot, { teamBot: true, teamCopyOf: profile.teamCopyOf, composio: profile.composio, readsOtherChats: profile.readsOtherChats, approvalMode: profile.approvalMode });
+    if (profile.teamBot) Object.assign(bot, { teamBot: true, teamCopyOf: profile.teamCopyOf, composio: profile.composio, readsOtherChats: profile.readsOtherChats, approvalMode: profile.approvalMode, ...(profile.access ? { access: profile.access } : {}) });
     bot.tasks = [{
       threadId: bot.threadId,
       title: UNTITLED_THREAD,
