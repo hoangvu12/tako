@@ -724,7 +724,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       }
       if (Object.hasOwn(patch, "visibility") && JSON.stringify(beforeVisibility ?? "everyone") !== JSON.stringify(bot.visibility ?? "everyone")) {
         const copy = store.bots.find((candidate) => candidate.teamCopyOf === bot!.id);
-        if (copy) store.patchBot(copy.id, { visibility: patch.visibility, ...(deps.team ? { access: patch.access } : {}) });
+        if (copy) store.patchBot(copy.id, { visibility: bot.visibility, ...(deps.team ? { access: bot.access } : {}) });
         const seated = copy ? [bot.id, copy.id] : [bot.id];
         for (const group of store.groups.filter((candidate) => candidate.memberIds.some((id) => seated.includes(id)))) {
           broadcast({ kind: "group", group: publicGroupState(group) });
