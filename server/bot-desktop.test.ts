@@ -233,7 +233,6 @@ describe("bot desktop isolation checks", () => {
     expect(workflow).toContain("node scripts/check-bot-desktop-published.mjs");
     // GITHUB_TOKEN of DuskBotAI/duskbot can push only under ghcr.io/duskbotai
     expect(BOT_DESKTOP_IMAGE).toMatch(/^ghcr\.io\/duskbotai\/[a-z0-9-]+:v\d+$/);
-    // a release refuses an image nobody can pull
     expect(readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8")).toContain("run: node scripts/check-bot-desktop-published.mjs");
   });
 

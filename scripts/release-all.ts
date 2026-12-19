@@ -128,7 +128,6 @@ export function createRelease(o: { cfg: Config; env: Record<string, string | und
     return { ...NO_POLICY, blocked: [] };
   }
 
-  /** signs the next policy and puts it where every kind of install reads it: the account service and dusk.bot */
   async function publishPolicy(state: Pick<State, "serial">, change: Parameters<typeof nextPolicy>[2]) {
     const policy = nextPolicy(await currentPolicy(), state.serial, change);
     const key = signingKey();
