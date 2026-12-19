@@ -1,10 +1,3 @@
-import { action, feature } from "./product-analytics";
-
-export function track(event: string, props?: Record<string, unknown>): void {
-  action(event, props);
-  if (event === "team_imported") feature("team_imported");
-}
-
 const GATE_KEY = "dusk-email-gate";
 export function emailGateDone(): boolean {
   try {

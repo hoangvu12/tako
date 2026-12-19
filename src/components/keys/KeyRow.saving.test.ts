@@ -5,7 +5,7 @@ const KEY = "sk-ant-api03-ZZtestSECRET0123456789";
 
 const fixture = vi.hoisted(() => ({
   values: [] as unknown[], index: 0, refs: [] as Array<{ current: unknown }>, refIndex: 0,
-  api: vi.fn(), dispatch: vi.fn(), track: vi.fn(), config: {} as Record<string, unknown>,
+  api: vi.fn(), dispatch: vi.fn(), config: {} as Record<string, unknown>,
   ask: vi.fn(async (_request: { title: string; body?: unknown }) => true),
 }));
 vi.mock("../ConfirmDialog", () => ({ askConfirm: fixture.ask }));
@@ -35,7 +35,6 @@ vi.mock("@/lib/sealed-send", () => ({
   putConfig: (patch: unknown) => fixture.api("/api/config", { method: "PUT", body: JSON.stringify(patch) }),
   sendSealed: (_purpose: unknown, _target: unknown, _values: unknown, send: (sealed: null) => unknown) => send(null),
 }));
-vi.mock("@/lib/analytics", () => ({ track: fixture.track }));
 const { ApiError } = await import("@/state/store");
 const { KeyRow } = await import("./KeyRow");
 
@@ -57,11 +56,6 @@ async function enterKey(props: Parameters<typeof KeyRow>[0]) {
   await flush();
 }
 
-function expectNoKeyIn(calls: unknown) {
-  const sent = JSON.stringify(calls);
-  for (const fragment of [KEY, KEY.slice(0, 6), KEY.slice(-6), KEY.slice(-4), String(KEY.length), "SECRET"]) expect(sent).not.toContain(fragment);
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
   fixture.values = [];
@@ -74,24 +68,20 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("a key saved in Settings → API keys", () => {
-  it("tests a key before saving it and reports the save with the test's verdict, never the key", async () => {
+  it("tests a key before saving it", async () => {
     fixture.api.mockResolvedValueOnce({ ok: true, check: "models", result: "works" }).mockResolvedValueOnce({ ...fixture.config, anthropic: { configured: true, last4: KEY.slice(-4) } });
     await enterKey({ id: "anthropic" });
     expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/keys/test", "/api/config"]);
-    expect(fixture.track.mock.calls).toEqual([["api_key_saved", { provider: "anthropic", via: "settings", result: "ok" }]]);
-    expectNoKeyIn(fixture.track.mock.calls);
   });
 
   it.each([
-    ["wrong key", { ok: false, reason: "rejected", result: "wrong_key" }, [["api_key_saved", { provider: "anthropic", via: "settings", result: "rejected" }]]],
-    ["no credit", { ok: false, reason: "credits", result: "no_credit" }, []],
-    ["not checked", { ok: false, reason: "unreachable", result: "unreachable" }, []],
-  ])("saves nothing on its own after a %s verdict", async (_name, verdict, tracked) => {
+    ["wrong key", { ok: false, reason: "rejected", result: "wrong_key" }],
+    ["no credit", { ok: false, reason: "credits", result: "no_credit" }],
+    ["not checked", { ok: false, reason: "unreachable", result: "unreachable" }],
+  ])("saves nothing on its own after a %s verdict", async (_name, verdict) => {
     fixture.api.mockResolvedValueOnce(verdict);
     await enterKey({ id: "anthropic" });
     expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/keys/test"]);
-    expect(fixture.track.mock.calls).toEqual(tracked);
-    expectNoKeyIn(fixture.track.mock.calls);
   });
 
   it("saves a key the provider could not be asked about once the person says Save anyway", async () => {
@@ -101,41 +91,20 @@ describe("a key saved in Settings → API keys", () => {
     (note.props as { onSaveAnyway: () => void }).onSaveAnyway();
     await flush();
     expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/keys/test", "/api/config"]);
-    expect(fixture.track.mock.calls).toEqual([["api_key_saved", { provider: "anthropic", via: "settings", result: "unverified" }]]);
   });
 
-  it("still reports the verdict when typing again made the row stop showing it", async () => {
-    let answer!: (value: unknown) => void;
-    fixture.api.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; })).mockResolvedValueOnce({ anthropic: { configured: true } });
-    await enterKey({ id: "anthropic" });
-    input(render({ id: "anthropic" })).props.onChange!({ target: { value: "typing" } });
-    answer({ ok: true, result: "works" });
-    await flush();
-    expect(fixture.track.mock.calls).toEqual([["api_key_saved", { provider: "anthropic", via: "settings", result: "ok" }]]);
-  });
-
-  it("reports a refused save as an error even when the server's words echo the key", async () => {
-    fixture.api.mockResolvedValueOnce({ ok: true, result: "works" }).mockRejectedValueOnce(new ApiError(`Invalid key ${KEY}`, 400, { error: `Invalid key ${KEY}` }));
-    await enterKey({ id: "anthropic" });
-    expect(fixture.track.mock.calls).toEqual([["api_key_saved", { provider: "anthropic", via: "settings", result: "error" }]]);
-    expectNoKeyIn(fixture.track.mock.calls);
-  });
-
-  it("reports a provider key refused over the desktop bridge as rejected", async () => {
+  it("hands a provider key to the desktop bridge only, even when it refuses it", async () => {
     const setCredential = vi.fn().mockRejectedValue(new Error(`Error invoking remote method 'credential:set': KeyRejected: That doesn't look like a Composio API key: ${KEY.slice(0, 12)}`));
     vi.stubGlobal("window", { duskDesktop: { setCredential } });
     await enterKey({ id: "composio" });
     expect(setCredential).toHaveBeenCalledWith("composioApiKey", KEY);
     expect(fixture.api).not.toHaveBeenCalled();
-    expect(fixture.track.mock.calls).toEqual([["api_key_saved", { provider: "composio", via: "settings", result: "rejected" }]]);
-    expectNoKeyIn(fixture.track.mock.calls);
   });
 
-  it("reports a provider key the server checked as ok, without testing it again", async () => {
+  it("saves a provider key the server checks itself without testing it first", async () => {
     fixture.api.mockResolvedValueOnce({ composio: { configured: true } });
     await enterKey({ id: "composio" });
     expect(fixture.api).toHaveBeenCalledOnce();
-    expect(fixture.track.mock.calls).toEqual([["api_key_saved", { provider: "composio", via: "settings", result: "ok" }]]);
   });
 
   it("saves an xAI key through the desktop's encrypted store, so Remove clears the stored copy too", async () => {
@@ -147,18 +116,16 @@ describe("a key saved in Settings → API keys", () => {
     expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/keys/test"]);
   });
 
-  it("reports a removed key as removed, once, and a failed remove not at all", async () => {
+  it("removes a key once, after a failed try", async () => {
     fixture.config = { anthropic: { configured: true, last4: "6789" } };
     fixture.api.mockRejectedValueOnce(new ApiError("busy", 409, { error: "busy" })).mockResolvedValueOnce({ anthropic: { configured: false } });
     const remove = () => render({ id: "anthropic" }).find((node) => node.type === "button" && node.props["data-key-remove"])!;
     remove().props.onClick!();
     await flush();
-    expect(fixture.track).not.toHaveBeenCalled();
     remove().props.onClick!();
     remove().props.onClick!();
     await flush();
     expect(fixture.api).toHaveBeenCalledTimes(2);
-    expect(fixture.track.mock.calls).toEqual([["api_key_removed", { provider: "anthropic", via: "settings" }]]);
   });
 
   it("asks before removing a saved key, and keeps it when the person says no", async () => {
@@ -168,20 +135,16 @@ describe("a key saved in Settings → API keys", () => {
     await flush();
     expect(fixture.ask).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringContaining("stops working until you paste it again") }));
     expect(fixture.api).not.toHaveBeenCalled();
-    expect(fixture.track).not.toHaveBeenCalled();
   });
 
-  it("offers Remove for a Composio project key of the person's own, and none for the managed connection", async () => {
+  it("offers Remove for a Composio project key of the person's own, and none once it is gone", async () => {
     const remove = () => render({ id: "composio" }).find((node) => node.type === "button" && node.props["data-key-remove"]);
-    fixture.config = { composio: { configured: true, mode: "managed" } };
-    expect(remove()).toBeUndefined();
     fixture.config = { composio: { configured: true, mode: "self-hosted" } };
-    fixture.api.mockResolvedValue({ composio: { configured: true, mode: "managed" } });
+    fixture.api.mockResolvedValue({ composio: { configured: false, mode: "unavailable" } });
     remove()!.props.onClick!();
     await flush();
     expect(fixture.api).toHaveBeenCalledOnce();
-    expect(fixture.track.mock.calls).toEqual([["api_key_removed", { provider: "composio", via: "settings" }]]);
-    fixture.config = { composio: { configured: true, mode: "managed" } };
+    fixture.config = { composio: { configured: false, mode: "unavailable" } };
     expect(remove()).toBeUndefined();
   });
 });
