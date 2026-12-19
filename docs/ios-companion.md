@@ -355,8 +355,8 @@ Allowed in the first release:
 - Submit a supported pending credential card as an RFC 9180 HPKE envelope
   bound to the authenticated device, bot, task, message, request, and target.
   Only the paired packaged desktop's embedded server and Electron private
-  process channel receive the private key or plaintext; the sidecar, hosted
-  relay, chat transcript, and SQLite store see ciphertext or status only.
+  process channel receive the private key or plaintext; the sidecar, chat
+  transcript, and SQLite store see ciphertext or status only.
 
 The write surface uses purpose-built `read` and `always-allow` endpoints. The
 general bot and room `PATCH` endpoints are not reachable through the sidecar.
@@ -453,8 +453,8 @@ distribution scope:
    edit/version controls. Archived or hidden chat management remains desktop-only.
 3. **Notifications:** native permission, live/replayed alerts, time-sensitive
    approvals, badges, and a brief background grace period are in the app.
-   Closed-app delivery still requires project-owned APNs credentials and a
-   hosted relay; Tailscale cannot wake a terminated iOS process.
+   Closed-app delivery still requires APNs credentials on the workspace;
+   Tailscale cannot wake a terminated iOS process.
 4. **Distribution:** signing, bundle ownership, privacy declarations,
    TestFlight, and App Store review material. Swift tests and an unsigned
    simulator build already run in the repository CI.

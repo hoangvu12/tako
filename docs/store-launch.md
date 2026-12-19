@@ -103,7 +103,7 @@ elsewhere. That is what the iPhone app already is, so it is not worth a second M
 | Version | 1.0 (`MARKETING_VERSION`) |
 | Build | `DUSK_IOS_BUILD_NUMBER`, default a UTC timestamp `yymmddHHMM`, so every upload is higher |
 | Devices | **iPhone only** (`TARGETED_DEVICE_FAMILY = 1`). Chosen on purpose: the phone layout is a single portrait column and has not been designed or tested for iPad; iPhone-only means no iPad screenshots and no review on iPad layouts. The app still runs on iPad in iPhone compatibility mode, which Apple accepts |
-| Minimum iOS | 17.0 (the relay needs X25519 in WebCrypto) |
+| Minimum iOS | 17.0 |
 | Orientation | portrait |
 | Entitlements | `aps-environment`, `com.apple.developer.applesignin` (Default), `com.apple.developer.associated-domains` (`applinks:dusk.bot`) |
 | Push environment | the source file says `development` for Debug; the store build is signed with the App Store profile, which sets `production`. `build-ios-release.sh` checks the signed app and stops if it is not production |
@@ -189,10 +189,9 @@ declared. If it adds a name field to the account, add Contact Info: Name.
 
 ### Export compliance
 
-`ITSAppUsesNonExemptEncryption = false` in Info.plist. The app uses HTTPS through the system and seals relay traffic
-with X25519 and AES-GCM through WebKit's WebCrypto: encryption provided by the operating system, which is the exempt
-case. It ships no cryptographic library of its own. This is a self-classification made in your name; App Store Connect
-asks nothing per upload while the key is false.
+`ITSAppUsesNonExemptEncryption = false` in Info.plist. The app uses HTTPS through the system: encryption provided by
+the operating system, which is the exempt case. It ships no cryptographic library of its own. This is a
+self-classification made in your name; App Store Connect asks nothing per upload while the key is false.
 
 ### Age rating
 
@@ -306,7 +305,7 @@ STEPS
 1. Launch the app. Tap "Have a dusk cloud? Log in", then "email", enter the review email, then the code above.
 2. The home screen lists the demo bot. Tap it to open its chat and send a message.
 3. Before the first message goes out, the app shows "before you chat": who receives what you write (the computer
-   running the bots, the AI they use, apps connected to the bots, our relay). Tap "allow". "not now" keeps the app
+   running the bots, the AI they use, apps connected to the bots). Tap "allow". "not now" keeps the app
    usable for reading and settings.
 4. When the bot asks before acting, an approval card appears in the chat: tap "Allow once" or "Deny".
 5. Long-press a bot's reply and tap "Report this reply" to report it.
