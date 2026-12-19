@@ -10,7 +10,7 @@ export const TALK_TEXT = Object.freeze({
   noDusk: "Set up your helper first, then try again.",
   moved: "Your bots live on dusk cloud now: talk to them there",
   permission: "Talking needs Microphone + Speech Recognition access in System Settings → Privacy & Security.",
-  micOff: "Turn on the microphone for dusk bot in System Settings → Privacy & Security.",
+  micOff: "Turn on the microphone for Takodachi in System Settings → Privacy & Security.",
   dictationOff: "Turn on Dictation in System Settings → Keyboard, then try again.",
   unavailable: "Talking couldn't start. Try again.",
   failed: "Your helper couldn't take that · Open chat",

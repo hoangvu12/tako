@@ -144,14 +144,16 @@ export type SentinelServiceSpec = Pick<ServiceSpec, "node" | "script" | "dataDir
   electronRunAsNode?: boolean;
 };
 
+const MAC_APP_NAMES = ["Takodachi", "Dusk Bot"];
+
 /** The app's executable run as Node (ELECTRON_RUN_AS_NODE) survives app updates and Node upgrades; null for an app predating Sentinel. */
 export function shippedSentinelCli(
   platform: NodeJS.Platform, home: string, exists: (path: string) => boolean, hasSentinel: (script: string) => boolean = () => true,
 ): { node: string; script: string } | null {
   const candidates = platform === "darwin"
-    ? ["/Applications/Dusk Bot.app", join(home, "Applications", "Dusk Bot.app")].map((app) => ({
-      node: join(app, "Contents", "MacOS", "Dusk Bot"), script: join(app, "Contents", "Resources", "server", "duskbot.js"),
-    }))
+    ? MAC_APP_NAMES.flatMap((bundle) => ["/Applications", join(home, "Applications")].flatMap((folder) => MAC_APP_NAMES.map((exe) => ({
+      node: join(folder, `${bundle}.app`, "Contents", "MacOS", exe), script: join(folder, `${bundle}.app`, "Contents", "Resources", "server", "duskbot.js"),
+    }))))
     : platform === "linux" ? [{ node: "/opt/dusk-bot/duskbot", script: "/opt/dusk-bot/resources/server/duskbot.js" }] : [];
   return candidates.find((cli) => exists(cli.node) && exists(cli.script) && hasSentinel(cli.script)) ?? null;
 }

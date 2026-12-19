@@ -229,18 +229,18 @@ jobs:
         run: |
           v="${{ needs.prepare.outputs.version }}"
           mkdir -p "$RUNNER_TEMP/setup"
-          7z x -y -o"$RUNNER_TEMP/setup" "src/release/DuskBot-$v-setup.exe" > /dev/null
+          7z x -y -o"$RUNNER_TEMP/setup" "src/release/Takodachi-$v-setup.exe" > /dev/null
           app=$(find "$RUNNER_TEMP/setup" -name 'app-64.7z' | head -1)
           7z x -y -o"$RUNNER_TEMP/setup/app" "$app" > /dev/null
           python src/.github/nightly/check-license.py --license src/LICENSE \
-            "$RUNNER_TEMP/setup/app" "src/release/DuskBot-$v-win-x64.zip" src/release/win-unpacked
+            "$RUNNER_TEMP/setup/app" "src/release/Takodachi-$v-win-x64.zip" src/release/win-unpacked
           du -sh src/release/win-unpacked src/release/*.exe src/release/*.zip
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: windows
           path: |
-            src/release/DuskBot-*-setup.exe
-            src/release/DuskBot-*-win-x64.zip
+            src/release/Takodachi-*-setup.exe
+            src/release/Takodachi-*-win-x64.zip
           if-no-files-found: error
 
   # The server and CLI as upstream's npm package (release.yml's "Server and
@@ -373,7 +373,7 @@ jobs:
             sleep 60
             apps/mobile/scripts/build-android-apk.sh; }
           rm -f "$DUSK_ANDROID_KEYSTORE"
-          apk="$DUSK_ANDROID_APK_OUT/DuskBot-Nightly-$VERSION.apk"
+          apk="$DUSK_ANDROID_APK_OUT/Takodachi-Nightly-$VERSION.apk"
           mv "$DUSK_ANDROID_APK_OUT/dusk-bot-$VERSION.apk" "$apk"
           tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
           "${tools}aapt2" dump badging "$apk" | grep -q "package: name='$APP_ID' versionCode='$code' versionName='$VERSION'" || {
@@ -386,7 +386,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: android
-          path: ${{ runner.temp }}/apk/DuskBot-Nightly-*
+          path: ${{ runner.temp }}/apk/Takodachi-Nightly-*
           if-no-files-found: error
 
   publish:
@@ -416,22 +416,25 @@ jobs:
           ANDROID_CODE: ${{ needs.android.outputs.code }}
         run: |
           cp src/LICENSE dist/LICENSE
-          (cd dist && sha256sum $(ls DuskBot-* duskbot-* | grep -v '[.]sha256$') > SHA256SUMS)
+          # Desktop apps from before the Takodachi rename only look for DuskBot-<version>-setup.exe. Keep this copy
+          # for three releases after 2026-12-19; delete it (and DuskBot-* below) from the fourth.
+          cp "dist/Takodachi-$VERSION-setup.exe" "dist/DuskBot-$VERSION-setup.exe"
+          (cd dist && sha256sum $(ls Takodachi-* DuskBot-* duskbot-* | grep -v '[.]sha256$') > SHA256SUMS)
           node --input-type=module -e '
             import { readFileSync, writeFileSync } from "node:fs";
             import { releaseManifest } from "./src/scripts/release-manifest.ts";
             const { VERSION, ANDROID_CODE, GITHUB_REPOSITORY } = process.env;
-            const android = { version: VERSION, code: Number(ANDROID_CODE), url: `https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/DuskBot-Nightly-${VERSION}.apk` };
+            const android = { version: VERSION, code: Number(ANDROID_CODE), url: `https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/Takodachi-Nightly-${VERSION}.apk` };
             const manifest = releaseManifest(readFileSync("dist/SHA256SUMS", "utf8"), VERSION, process.env.DUSK_RELEASE_SIGNING_KEY, Date.now(), { android });
             writeFileSync("dist/latest.json", `${JSON.stringify(manifest, null, 2)}\n`);'
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "dusk nightly $VERSION" --notes-file dist/report.md --prerelease --latest=false \
-            dist/DuskBot-* dist/duskbot-* dist/LICENSE dist/SHA256SUMS dist/latest.json
+            --title "Takodachi nightly $VERSION" --notes-file dist/report.md --prerelease --latest=false \
+            dist/Takodachi-* dist/DuskBot-* dist/duskbot-* dist/LICENSE dist/SHA256SUMS dist/latest.json
       - name: point the update feed at this release
         run: |
           gh release view feed --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
             gh release create feed --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "update feed" --notes "The signed latest.json installed dusk nightly apps and servers update from."
+              --title "update feed" --notes "The signed latest.json installed Takodachi nightly apps and servers update from."
           gh release upload feed dist/latest.json --repo "$GITHUB_REPOSITORY" --clobber
       - name: keep the last 14 nightlies
         run: |

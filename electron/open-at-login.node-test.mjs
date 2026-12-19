@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -177,6 +177,32 @@ test("Windows: settle adds the hidden entry and rewrites an old one that opened 
   const off = windowsApp([{ name: "dusk bot at login", enabled: false }]);
   assert.equal(createOpenAtLogin({ app: off, file: path.join(dir, "off.json"), platform: "win32", home: dir, argv: ["Dusk Bot.exe"] }).settle(), false);
   assert.deepEqual(off.items.get("dusk bot at login"), { args: [], enabled: false });
+});
+
+function renamedWindowsApp(exe, entries) {
+  const items = new Map(entries.map(({ name, path: target, args = [] }) => [name, { path: target, args }]));
+  return {
+    isPackaged: true, items,
+    getLoginItemSettings: () => ({ openAtLogin: false, launchItems: [...items].filter(([, item]) => item.path === exe).map(([name, item]) => ({ name, path: item.path, args: item.args, enabled: true })) }),
+    setLoginItemSettings({ openAtLogin: on, args = [], name = "electron.app.duskbot" }) { if (on) items.set(name, { path: exe, args }); else items.delete(name); },
+  };
+}
+
+test("Windows: an update that renamed the exe points the person's login entry at the new exe, unless they turned it off", async t => {
+  const dir = await temp(t);
+  const OLD = "C:\\Users\\a\\AppData\\Local\\Programs\\duskbot\\Dusk Bot.exe", NEW = "C:\\Users\\a\\AppData\\Local\\Programs\\duskbot\\Takodachi.exe";
+  const kept = path.join(dir, "kept.json");
+  await writeFile(kept, JSON.stringify({ defaulted: true, declined: false }));
+  const app = renamedWindowsApp(NEW, [{ name: "dusk bot at login", path: OLD, args: ["--dusk-hidden"] }]);
+  const login = createOpenAtLogin({ app, file: kept, platform: "win32", home: dir, argv: [NEW], execPath: NEW });
+  assert.equal(login.settle(), false);
+  assert.deepEqual(app.items.get("dusk bot at login"), { path: NEW, args: ["--dusk-hidden"] });
+  assert.equal(login.chosen(), true);
+  const declined = path.join(dir, "declined.json");
+  await writeFile(declined, JSON.stringify({ defaulted: true, declined: true }));
+  const off = renamedWindowsApp(NEW, [{ name: "dusk bot at login", path: OLD, args: ["--dusk-hidden"] }]);
+  createOpenAtLogin({ app: off, file: declined, platform: "win32", home: dir, argv: [NEW], execPath: NEW }).settle();
+  assert.deepEqual(off.items.get("dusk bot at login"), { path: OLD, args: ["--dusk-hidden"] });
 });
 
 test("Linux: settle writes the person's hidden autostart entry", async t => {

@@ -37,6 +37,8 @@ export function createOpenAtLogin({ app, file, platform = process.platform, env 
   const windowsStartsApp = () => (app.getLoginItemSettings().launchItems ?? []).filter(item => item.enabled !== false);
   const declined = () => saved().declined === true
     || (platform === "win32" && (app.getLoginItemSettings().launchItems ?? []).some(item => item.enabled === false));
+  const windowsEntryLeftOnOldExe = () => platform === "win32" && app.isPackaged && saved().declined !== true
+    && saved().exe !== execPath && windowsStartsApp().length === 0;
   const ours = () => { try { return fs.readFileSync(autostart, "utf8").includes(MARK); } catch { return false; } };
   const login = {
     follow(on) {
@@ -83,7 +85,7 @@ export function createOpenAtLogin({ app, file, platform = process.platform, env 
         app.setLoginItemSettings({ openAtLogin: on });
         remember(false);
       }
-      store({ declined: !on });
+      store({ declined: !on, ...(platform === "win32" && on ? { exe: execPath } : {}) });
     },
     settle() {
       let turnedOn = false;
@@ -92,6 +94,8 @@ export function createOpenAtLogin({ app, file, platform = process.platform, env 
           if (!declined()) { login.choose(true); turnedOn = true; }
           store({ defaulted: true });
         } catch {}
+      } else if (windowsEntryLeftOnOldExe()) {
+        try { login.choose(true); } catch {}
       }
       login.follow(false);
       return turnedOn;

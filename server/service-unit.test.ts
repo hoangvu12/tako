@@ -100,6 +100,11 @@ describe("service units", () => {
     expect(shippedSentinelCli("darwin", "/Users/maus", (path) => present.has(path))).toEqual({ node: `${app}/MacOS/Dusk Bot`, script: `${app}/Resources/server/duskbot.js` });
     const user = "/Users/maus/Applications/Dusk Bot.app/Contents";
     expect(shippedSentinelCli("darwin", "/Users/maus", (path) => path.startsWith(user))?.script).toBe(`${user}/Resources/server/duskbot.js`);
+    const updated = new Set([`${app}/MacOS/Takodachi`, `${app}/Resources/server/duskbot.js`]);
+    expect(shippedSentinelCli("darwin", "/Users/maus", (path) => updated.has(path))?.node).toBe(`${app}/MacOS/Takodachi`);
+    const renamed = "/Applications/Takodachi.app/Contents";
+    const fresh = new Set([`${renamed}/MacOS/Takodachi`, `${renamed}/Resources/server/duskbot.js`]);
+    expect(shippedSentinelCli("darwin", "/Users/maus", (path) => fresh.has(path))).toEqual({ node: `${renamed}/MacOS/Takodachi`, script: `${renamed}/Resources/server/duskbot.js` });
     expect(shippedSentinelCli("linux", "/home/maus", (path) => path.startsWith("/opt/dusk-bot/"))).toEqual({ node: "/opt/dusk-bot/duskbot", script: "/opt/dusk-bot/resources/server/duskbot.js" });
     // an app with its script missing, or one released before Sentinel, is no CLI for it
     expect(shippedSentinelCli("darwin", "/Users/maus", (path) => path.endsWith("MacOS/Dusk Bot"))).toBeNull();
