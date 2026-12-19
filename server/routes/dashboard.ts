@@ -1,4 +1,4 @@
-import { DASHBOARD_DISCOVERY_PATH, DEFAULT_DASHBOARD_URL } from "../../shared/dashboard-protocol.ts";
+import { DEFAULT_DASHBOARD_URL } from "../../shared/dashboard-protocol.ts";
 import { EnrollRefusedError } from "../dashboard-reporter.ts";
 import type { createDashboardReporter } from "../dashboard-reporter.ts";
 import { ownerOrAdmin } from "../request-auth.ts";
@@ -10,7 +10,6 @@ import type { RouteHandler } from "./table.ts";
 
 export interface DashboardRouteDeps {
   reporter: Omit<ReturnType<typeof createDashboardReporter>, "syncChoice">;
-  linkAgentBase(): string | null;
   /** the usage-signals switch the desktop app's usage-analytics setting drives */
   usageSignals?: { choice(): UsageSignalsChoice; set(next: { enabled?: boolean; notes?: boolean }): void };
   /** called after the person changes the switch, so the account hears of it at once */
@@ -22,7 +21,6 @@ export interface DashboardRouteDeps {
   /** experience signals for the desktop app to forward (server/experience.ts); taking them removes them */
   experience?: { take(max?: number): object[] };
   env?: NodeJS.ProcessEnv;
-  fetch?: typeof fetch;
 }
 export function dashboardUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -87,20 +85,7 @@ export function createDashboardRoutes(deps: DashboardRouteDeps): RouteHandler {
     if (!body || typeof body !== "object" || Array.isArray(body)) return json(res, 400, { error: "Expected a JSON object." });
     if (body.enrollToken !== undefined && (typeof body.enrollToken !== "string" || body.enrollToken.length !== 43 || !/^[A-Za-z0-9_-]{43}$/.test(body.enrollToken))) return json(res, 400, { error: "Invalid enrollment token." });
     const current = deps.reporter.status();
-    let selected: unknown = body.url ?? (current.connected ? current.url : undefined) ?? (deps.env ?? process.env).DUSK_DASHBOARD_URL;
-    if (selected === undefined) {
-      const base = deps.linkAgentBase();
-      if (base) {
-        try {
-          const response = await (deps.fetch ?? fetch)(`${base.replace(/\/+$/, "")}${DASHBOARD_DISCOVERY_PATH}`, { signal: AbortSignal.timeout(2000), redirect: "error" });
-          if (response.ok) {
-            const discovery = await response.json() as { v?: number; url?: unknown };
-            if (discovery.v === 1) selected = dashboardUrl(discovery.url) ?? undefined;
-          }
-        } catch {}
-      }
-      selected ??= DEFAULT_DASHBOARD_URL;
-    }
+    const selected: unknown = body.url ?? (current.connected ? current.url : undefined) ?? (deps.env ?? process.env).DUSK_DASHBOARD_URL ?? DEFAULT_DASHBOARD_URL;
     const url = dashboardUrl(selected);
     if (!url) return json(res, 400, { error: "Use an https dashboard URL, or localhost http for a fixture." });
     try {
