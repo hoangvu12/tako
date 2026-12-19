@@ -1015,8 +1015,12 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (turn.nativeSkillsOff?.length) own.skillOverrides = Object.fromEntries(turn.nativeSkillsOff.map((name) => [name, "off"]));
       if (turn.guestConfined) own.permissions = GUEST_CLAUDE_PERMISSIONS;
       else {
-        const scope = engineReadScope({ dataDir: DATA_DIR, home: homedir(), cwd, botId, threadId, boxed: botBox.enabled(), extraReadable: [...readOnlyBotFolders(cwd), ...lentBotFolders(cwd)] });
-        for (const dir of scope.missing) mkdirSync(dir, { recursive: true, mode: 0o700 });
+        const readScope = () => engineReadScope({ dataDir: DATA_DIR, home: homedir(), cwd, botId, threadId, boxed: botBox.enabled(), extraReadable: [...readOnlyBotFolders(cwd), ...lentBotFolders(cwd)] });
+        let scope = readScope();
+        if (scope.missing.length) {
+          for (const dir of scope.missing) mkdirSync(dir, { recursive: true, mode: 0o700 });
+          scope = readScope();
+        }
         // a boxed (server) turn reads only its own folders; on the person's own computer bots may read their files, but never the app's secrets
         own.permissions = { blockReadsOutsideWorkingDirectories: botBox.enabled(), deny: claudeDenyRules(scope) };
         for (const dir of [...scope.readable, ...scope.readOnly]) if (existsSync(dir)) args.push("--add-dir", dir);
