@@ -218,9 +218,9 @@ posixOnly("per-bot visibility on a shared workspace", () => {
     for (const hidden of [ids.hr, ids.hrThread, ids.board, ids.roomMixed, "Payroll Zebra", "Board Heron"]) expect(text).not.toContain(hidden);
 
     const ada = (await api("GET", "/api/bots?messages=5", undefined, ADA)).body;
-    expect(ada.bots.map((bot: any) => bot.id).sort()).toEqual([...bobBots, ids.hr].sort());
+    expect(ada.bots.map((bot: any) => bot.id).sort()).toEqual([...bobBots, ids.hr, ids.hrSeat].sort());
     expect(ada.groups.map((group: any) => group.id).sort()).toEqual([ids.roomPub, ids.roomMixed].sort());
-    expect(ada.sections.sort()).toEqual(["Ops", "People"]);
+    expect(ada.sections.sort()).toEqual(["Ops", "People", "Team Bots"]);
     expect(ada.bots.find((bot: any) => bot.id === ids.hr).visibility).toBeUndefined();
 
     const boss = (await api("GET", "/api/bots?messages=0", undefined, BOSS)).body;

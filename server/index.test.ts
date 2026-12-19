@@ -2561,7 +2561,8 @@ describe("harness HTTP API", () => {
       const readRoom = async () => (await api("GET", "/api/bots?messages=20")).body.groups.find(
         (candidate: { id: string }) => candidate.id === room.id,
       );
-      await expect.poll(async () => (await readRoom()).working, { timeout: 10_000 }).toBeFalsy();
+      expect((await api("POST", `/api/groups/${room.id}/interrupt`, {})).status).toBe(200);
+      await expect.poll(async () => (await readRoom()).working, { timeout: 5_000 }).toBeFalsy();
       let current = await readRoom();
       const original = current.messages.find((message: { text?: string }) => message.text === "First thought");
       expect((await api("POST", `/api/groups/${room.id}/messages`, {
@@ -10726,6 +10727,7 @@ describe("bot memory API", () => {
       groupId = created.body.group.id as string;
       const roomThreadId = created.body.group.threadId as string;
       expect((await api("POST", `/api/groups/${groupId}/messages`, { text: "Standup: what did everyone do yesterday?" })).status).toBe(202);
+      expect((await api("POST", `/api/groups/${groupId}/interrupt`, {})).status).toBe(200);
       await expect.poll(async () => {
         const state = (await api("GET", "/api/bots?messages=0")).body;
         return state.bots.some((candidate: { id: string; busy?: boolean }) => [bot.id, other.id].includes(candidate.id) && candidate.busy);
