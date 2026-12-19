@@ -1,14 +1,13 @@
 // Main's side of the debug trail (trail.mjs): the renderer's events over IPC, sleep and wake, quitting, and the
-// "export usage log" flow (Support, Settings > advanced, Help menu). An export reads the last 7 days of every trail file
-// here, scrubs each event a second time (scrubForExport) and saves one .jsonl the person picks a place for; then it
-// offers to send it to support by email, with the file shown in Finder to attach.
+// "export usage log" flow (Settings > advanced, Help menu). An export reads the last 7 days of every trail file here,
+// scrubs each event a second time (scrubForExport) and saves one .jsonl the person picks a place for, then shows it in
+// Finder.
 import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";
 import { randomBytes } from "node:crypto";
 import { TRAIL_DAYS, TRAIL_EXPORT_PREVIEW, readTrail, scrubForExport, trail, trailError, trailFrom } from "./trail.mjs";
 
-export const SUPPORT_EMAIL = "hello@dusk.bot";
 const RENDERER_PER_MINUTE = 3000;
 
 /** the events of the last `days` in `dir`, scrubbed for leaving this computer, one JSON line each */
@@ -63,25 +62,11 @@ export function installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, Br
         defaultPath: path.join(app.getPath("downloads"), usageLogFileName()),
         filters: [{ name: "Usage log", extensions: ["jsonl"] }],
       });
-      if (chosen.canceled || !chosen.filePath) return { saved: false, sent: false };
+      if (chosen.canceled || !chosen.filePath) return { saved: false };
       await writePrivate(chosen.filePath, text);
       trail("export.saved", { events: count });
-      const ask = await dialog.showMessageBox(owner, {
-        type: "info",
-        message: "Send the usage log to dusk bot support?",
-        detail: `${TRAIL_EXPORT_PREVIEW}.\n\nYour email app opens a new message to ${SUPPORT_EMAIL}; attach the file from the folder that opens.`,
-        buttons: ["Send by email", "Done"],
-        defaultId: 0,
-        cancelId: 1,
-        noLink: true,
-      });
-      if (ask.response !== 0) return { saved: true, sent: false };
       shell.showItemInFolder(chosen.filePath);
-      const subject = encodeURIComponent("dusk bot usage log");
-      const body = encodeURIComponent(`What happened, and roughly when:\n\n\n(The usage log ${path.basename(chosen.filePath)} is attached.)`);
-      await shell.openExternal(`mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`);
-      trail("export.sent", { how: "email" });
-      return { saved: true, sent: true };
+      return { saved: true };
     } catch (error) {
       trailError("export.failed", error);
       throw new Error("The usage log could not be saved. Try another folder.");

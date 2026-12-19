@@ -51,8 +51,8 @@ export function serverProblemReportUrl({ reason, version, platform, arch, exit =
     ...(stoppedItself ? [`- Exit: ${exitCodeText(exit.code, platform)}${exit.problem ? `: ${exit.problem}` : ""}`] : []), "",
     "Attach server.log from the folder the page names if you can.",
   ].join("\n");
-  const url = new URL("https://github.com/DuskBotAI/duskbot/issues/new");
-  url.searchParams.set("title", "dusk bot couldn't start");
+  const url = new URL("https://github.com/hoangvu12/takodachi/issues/new");
+  url.searchParams.set("title", "Takodachi couldn't start");
   url.searchParams.set("body", body);
   return url.toString();
 }
