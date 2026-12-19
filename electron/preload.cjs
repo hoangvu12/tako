@@ -80,7 +80,7 @@ function railKeepsItsSize() {
 if (typeof window !== "undefined") {
   for (const type of ["resize", "DOMContentLoaded"]) window.addEventListener(type, railKeepsItsSize);
 }
-const REMOTE_SAFE = new Set(["platform", "cloudMac", "app", "getCapabilities", "onCapabilitiesChanged", "applySkin", "setUnreadCount", "permStatus", "workspaces", "rail", "cloudAdd", "cloudPlan", "cloudSendPage", "accountSheet", "desktopNotices", "desktopNotifications", "desktopAnalytics", "desktopLanguage", "windowControls", "onOpenAppSettings", "windowFrame", "sealTrust", "linkDirect", "onSlackOAuth", "ambient", "desktopBots", "requireUserPresence", "vpsCloudMove", "trail"]);
+const REMOTE_SAFE = new Set(["platform", "cloudMac", "app", "getCapabilities", "onCapabilitiesChanged", "applySkin", "setUnreadCount", "permStatus", "workspaces", "rail", "cloudAdd", "cloudPlan", "cloudSendPage", "accountSheet", "desktopNotices", "desktopNotifications", "desktopAnalytics", "desktopLanguage", "windowControls", "onOpenAppSettings", "windowFrame", "onSlackOAuth", "ambient", "desktopBots", "requireUserPresence", "vpsCloudMove", "trail"]);
 /** My Cloud's own page once it is the person's home (main checks the sender again): it is this app's page then. */
 const HOME_PAGE = ["home", "appUpdate", "onChatLink", "onPackageInstall", "exportDiagnostics", "openLogsFolder", "openAtLogin", "productEvents"];
 /** Any place the person chose, open as this window's server (home too): its calls listen through this computer's speech
@@ -742,17 +742,6 @@ const bridge = {
       return () => ipcRenderer.removeListener("two-places:changed", handler);
     },
   },
-  // Every page: whether its server's identity is the one this app pinned for it. Main names the server from the page that
-  // asks; only a public key crosses here.
-  sealTrust: { check: identity => ipcRenderer.invoke("seal-trust:check", String(identity)) },
-  // A linked server's page: Settings > Computer "Fast direct connection" for the link main finds from the page asking.
-  linkDirect: {
-    state: () => ipcRenderer.invoke("link-direct:state"),
-    set: on => navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("link-direct:set", on === true) : Promise.reject(new Error("Turn the switch to change the connection.")),
-  },
-  // This computer's page only (never in REMOTE_SAFE, and main refuses any other): Add your VPS, its AI sign-in, the move
-  // there and back, and the backups made on the way. No secret ever comes through here.
   // Start fresh (the bot panel's reset): main checks the page and acts as this app's own sign-ins; the page sends only the typed words.
   startFresh: {
     available: () => ipcRenderer.invoke("start-fresh:available"),
@@ -780,33 +769,6 @@ const bridge = {
       const handler = (_event, view) => listener(view);
       ipcRenderer.on("cloud-mac:changed", handler);
       return () => ipcRenderer.removeListener("cloud-mac:changed", handler);
-    },
-  },
-  vpsLink: {
-    state: () => ipcRenderer.invoke("vps-link:state"),
-    start: () => ipcRenderer.invoke("vps-link:start"),
-    cancel: () => ipcRenderer.invoke("vps-link:cancel"),
-    reset: () => ipcRenderer.invoke("vps-link:reset"),
-    engines: () => ipcRenderer.invoke("vps-link:engines"),
-    signIn: id => ipcRenderer.invoke("vps-link:signIn", String(id)),
-    signInStatus: (id, flowId) => ipcRenderer.invoke("vps-link:signInStatus", String(id), String(flowId)),
-    signInCode: (id, flowId, code) => ipcRenderer.invoke("vps-link:signInCode", String(id), String(flowId), String(code)),
-    signInCancel: (id, flowId) => ipcRenderer.invoke("vps-link:signInCancel", String(id), String(flowId)),
-    openUrl: url => ipcRenderer.invoke("vps-link:openUrl", String(url)),
-    preview: () => ipcRenderer.invoke("vps-link:preview"),
-    move: () => ipcRenderer.invoke("vps-link:move"),
-    retryMove: () => ipcRenderer.invoke("vps-link:retryMove"),
-    open: () => ipcRenderer.invoke("vps-link:open"),
-    where: () => ipcRenderer.invoke("vps-link:where"),
-    backups: () => ipcRenderer.invoke("vps-link:backups"),
-    backupNow: () => ipcRenderer.invoke("vps-link:backupNow"),
-    restore: id => ipcRenderer.invoke("vps-link:restore", String(id)),
-    moveBack: (placeId) => ipcRenderer.invoke("vps-link:moveBack", typeof placeId === "string" ? placeId : undefined),
-    forget: () => ipcRenderer.invoke("vps-link:forget"),
-    onChange: cb => {
-      const handler = (_event, view) => cb(view);
-      ipcRenderer.on("vps-link:changed", handler);
-      return () => ipcRenderer.removeListener("vps-link:changed", handler);
     },
   },
   // Who is signed in on this device: this app's own pages only (main checks the sender). No token ever comes through here.
