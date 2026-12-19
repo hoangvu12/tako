@@ -15,17 +15,15 @@ export function tracksOfficialLatest(image: string | undefined): boolean {
 /** written by apps/link-service/install.sh once a server is linked; its duskbot-server-update.timer installs new builds */
 export const LINKED_MARKER = "/var/lib/duskbot-link/linked";
 
-export const LATEST_RELEASE_URL = "https://api.github.com/repos/DuskBotAI/duskbot/releases/latest";
+export const LATEST_RELEASE_URL = "https://api.github.com/repos/hoangvu12/takodachi/releases/latest";
 
 export function installKind(input: {
   desktopManaged: boolean;
-  managed: boolean;
   serverRoot: string;
   exists?: (path: string) => boolean;
 }): InstallKind {
   const exists = input.exists ?? existsSync;
   if (input.desktopManaged) return "desktop";
-  if (input.managed) return "managed";
   if (exists("/.dockerenv")) return "docker";
   if (exists("/run/.containerenv")) return "podman";
   if (input.serverRoot.split(sep).includes("node_modules")) return "npm";
@@ -109,7 +107,7 @@ export function createUpdateChecker(options: {
     if (options.install === "docker" && official) {
       const latest = await stableRelease();
       const result = { ...base, latest, available: newerVersion(latest, options.current),
-        releaseUrl: `https://github.com/DuskBotAI/duskbot/releases/tag/v${latest}` };
+        releaseUrl: `https://github.com/hoangvu12/takodachi/releases/tag/v${latest}` };
       if (!image) return result;
       return tracksOfficialLatest(image)
         ? { ...result, command: "docker compose pull dusk && docker compose up -d" }

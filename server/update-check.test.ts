@@ -22,25 +22,24 @@ describe("server update check", () => {
   it("tells how this server was installed", () => {
     const none = () => false;
     const root = ["", "srv", "dusk bot", "server"].join(sep);
-    expect(installKind({ desktopManaged: true, managed: false, serverRoot: root, exists: () => true })).toBe("desktop");
-    expect(installKind({ desktopManaged: false, managed: true, serverRoot: root, exists: () => true })).toBe("managed");
-    expect(installKind({ desktopManaged: false, managed: false, serverRoot: root, exists: (path) => path === "/.dockerenv" })).toBe("docker");
-    expect(installKind({ desktopManaged: false, managed: false, serverRoot: root, exists: (path) => path === "/run/.containerenv" })).toBe("podman");
+    expect(installKind({ desktopManaged: true, serverRoot: root, exists: () => true })).toBe("desktop");
+    expect(installKind({ desktopManaged: false, serverRoot: root, exists: (path) => path === "/.dockerenv" })).toBe("docker");
+    expect(installKind({ desktopManaged: false, serverRoot: root, exists: (path) => path === "/run/.containerenv" })).toBe("podman");
     expect(installKind({
-      desktopManaged: false, managed: false, exists: none,
+      desktopManaged: false, exists: none,
       serverRoot: ["", "usr", "lib", "node_modules", "duskbot", "dist-server"].join(sep),
     })).toBe("npm");
-    expect(installKind({ desktopManaged: false, managed: false, serverRoot: root, exists: (path) => path === join(root, "..", ".git") })).toBe("git");
-    expect(installKind({ desktopManaged: false, managed: false, serverRoot: root, exists: none })).toBe("unknown");
+    expect(installKind({ desktopManaged: false, serverRoot: root, exists: (path) => path === join(root, "..", ".git") })).toBe("git");
+    expect(installKind({ desktopManaged: false, serverRoot: root, exists: none })).toBe("unknown");
   });
 
   it("identifies only this fork as its release repository", () => {
-    expect(LATEST_RELEASE_URL).toBe("https://api.github.com/repos/DuskBotAI/duskbot/releases/latest");
+    expect(LATEST_RELEASE_URL).toBe("https://api.github.com/repos/hoangvu12/takodachi/releases/latest");
   });
 
   it("never checks public feeds or suggests upstream install commands for installs without an official Compose image", async () => {
     const fetchRelease = vi.fn(async () => new Response(JSON.stringify({
-      tag_name: "v999.0.0", html_url: "https://github.com/DuskBotAI/duskbot/releases/tag/v999.0.0",
+      tag_name: "v999.0.0", html_url: "https://github.com/hoangvu12/takodachi/releases/tag/v999.0.0",
     })));
     vi.stubGlobal("fetch", fetchRelease);
     const installs: InstallKind[] = ["managed", "docker", "podman", "git", "unknown"];
@@ -58,7 +57,7 @@ describe("server update check", () => {
     const fetch = vi.fn(async () => Response.json({ ...release, html_url: "https://elsewhere.invalid" }));
     const check = createUpdateChecker({ current: "0.2.22", install: "docker", composeImage, fetch });
     const [result] = await Promise.all([check(), check()]);
-    expect(result).toMatchObject({ available: true, latest: "0.2.23", releaseUrl: "https://github.com/DuskBotAI/duskbot/releases/tag/v0.2.23" });
+    expect(result).toMatchObject({ available: true, latest: "0.2.23", releaseUrl: "https://github.com/hoangvu12/takodachi/releases/tag/v0.2.23" });
     expect(fetch).toHaveBeenCalledExactlyOnceWith(LATEST_RELEASE_URL, expect.objectContaining({ redirect: "error" }));
     for (const current of ["0.2.23", "0.2.24"]) {
       expect(await createUpdateChecker({ current, install: "docker", composeImage, fetch })()).toMatchObject({ available: false, latest: "0.2.23" });
@@ -81,7 +80,7 @@ describe("server update check", () => {
     expect(result).toMatchObject({ pinned, available: true });
     expect(result).not.toHaveProperty("command");
     expect(await createUpdateChecker({ current: "0.2.22", install: "docker", releaseImage: "ghcr.io/duskbotai/duskbot", fetch })())
-      .toEqual({ current: "0.2.22", install: "docker", latest: "0.2.23", available: true, releaseUrl: "https://github.com/DuskBotAI/duskbot/releases/tag/v0.2.23" });
+      .toEqual({ current: "0.2.22", install: "docker", latest: "0.2.23", available: true, releaseUrl: "https://github.com/hoangvu12/takodachi/releases/tag/v0.2.23" });
     for (const [install, image] of [["managed", composeImage], ["docker", "custom/server:latest"]] as const) {
       expect(await createUpdateChecker({ current: "0.2.22", install, composeImage: image, fetch })()).toEqual({ current: "0.2.22", install, available: false });
     }

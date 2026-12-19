@@ -99,28 +99,6 @@ describe("buildApplicationMenu", () => {
     }
   });
 
-  it.each(["darwin", "linux", "win32"])("offers native organisation sign-in while a hosted workspace is active on %s", platform => {
-    const onOrganizationSignIn = vi.fn();
-    const template = build(platform, { onOrganizationSignIn });
-    const item = template.find(entry => entry.label === "Server").submenu.find(entry => entry.id === "organization-sign-in");
-    expect(item.label).toBe("Sign in with your organization…");
-    item.click();
-    expect(onOrganizationSignIn).toHaveBeenCalledOnce();
-  });
-
-  it("mirrors Add a Cloud… under the saved servers only when main offers it, and names My Cloud's line", () => {
-    const servers = [{ id: "cloud", name: "My Cloud", origin: "https://dusk-u-1.fly.dev" }];
-    const without = build("darwin", { environments: servers }).find(entry => entry.label === "Server").submenu;
-    expect(without.some(entry => entry.id === "add-cloud")).toBe(false);
-    expect(without.find(entry => entry.type === "radio" && entry.label.startsWith("My Cloud")).label).toBe("My Cloud · dusk-u-1.fly.dev");
-    const onAddCloud = vi.fn();
-    const submenu = build("darwin", { environments: servers, onAddCloud, sublabels: { cloud: "Always on" } }).find(entry => entry.label === "Server").submenu;
-    expect(submenu.map(entry => entry.id ?? entry.label ?? entry.type).slice(0, 4)).toEqual(["This computer", "My Cloud · Always on", "add-cloud", "separator"]);
-    submenu.find(entry => entry.id === "add-cloud").click();
-    expect(onAddCloud).toHaveBeenCalledOnce();
-    expect(submenu.find(entry => entry.id === "add-cloud").label).toBe("Add a Cloud…");
-  });
-
   it("once My Cloud is home, lists only the other saved servers with Back to My Cloud, and has no Server menu without any", () => {
     const home = { origin: "https://dusk-t-1.fly.dev", onBack: vi.fn() };
     const cloud = { id: "c", name: "My Cloud", origin: home.origin };
@@ -138,12 +116,12 @@ describe("buildApplicationMenu", () => {
     expect(onCloud.find((entry) => entry.id === "back-to-my-cloud").enabled).toBe(false);
   });
 
-  it.each(["darwin", "linux", "win32"])("has a Help menu with the docs, what's new and support on %s", async platform => {
+  it.each(["darwin", "linux", "win32"])("has a Help menu with what's new on %s", async platform => {
     const { shell } = await import("electron");
     const help = build(platform).find((entry) => entry.role === "help");
-    expect(help.submenu.filter((entry) => entry.label).map((entry) => entry.label)).toEqual(["Takodachi help", "What's new", "Contact support"]);
+    expect(help.submenu.map((entry) => entry.label)).toEqual(["What's new"]);
     for (const entry of help.submenu) entry.click?.();
-    expect(shell.openExternal.mock.calls.slice(-3).map(([url]) => url)).toEqual(["https://dusk.bot/docs", "https://github.com/hoangvu12/dusk-nightly/releases", "mailto:hello@dusk.bot"]);
+    expect(shell.openExternal.mock.calls.at(-1)?.[0]).toBe("https://github.com/hoangvu12/dusk-nightly/releases");
   });
 
   it.each(["darwin", "linux", "win32"])("makes text bigger with ⌘= or Ctrl+= as well as ⌘+, and smaller and back on %s", platform => {

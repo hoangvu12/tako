@@ -122,8 +122,8 @@ describe("what changed for the server", () => {
     const changes = serverChanges(changelog, "0.2.31", "0.2.33");
     expect(changes.map(release => release.version)).toEqual(["0.2.33", "0.2.32"]);
     expect(changes[0]!.items).toEqual([
-      { text: "duskbot pair --phone ios makes a phone pairing", area: "cli", issue: 352, url: "https://github.com/DuskBotAI/duskbot/issues/352" },
-      { text: "zip files attach [31m in chat", area: "all", pr: 400, url: "https://github.com/DuskBotAI/duskbot/pull/400" },
+      { text: "duskbot pair --phone ios makes a phone pairing", area: "cli", issue: 352, url: "https://github.com/hoangvu12/takodachi/issues/352" },
+      { text: "zip files attach [31m in chat", area: "all", pr: 400, url: "https://github.com/hoangvu12/takodachi/pull/400" },
     ]);
   });
 
@@ -149,8 +149,8 @@ describe("duskbot update for each install", () => {
       "",
       "What's new for your server:",
       "  0.2.33",
-      "  - duskbot pair --phone ios makes a phone pairing  https://github.com/DuskBotAI/duskbot/issues/352",
-      "  - zip files attach [31m in chat  https://github.com/DuskBotAI/duskbot/pull/400",
+      "  - duskbot pair --phone ios makes a phone pairing  https://github.com/hoangvu12/takodachi/issues/352",
+      "  - zip files attach [31m in chat  https://github.com/hoangvu12/takodachi/pull/400",
       "  0.2.32",
       "  - faster startup",
       "Full changelog: https://github.com/hoangvu12/dusk-nightly/releases",
@@ -273,7 +273,7 @@ describe("duskbot update for each install", () => {
     expect((fallback.value.fetch as ReturnType<typeof vi.fn>).mock.calls.map(call => String(call[0]))).toContain(`${FEED}/v0.2.33/duskbot-0.2.33.tgz`);
     const missing = probes({ serverRoot: npmRoot().serverRoot, fetch: feed({ cli: null, sums: `${sha("dmg")}  DuskBot-0.2.33-arm64.dmg\n` }) as unknown as typeof fetch });
     expect(await runUpdate(args({ yes: true }), missing.value)).toBe(1);
-    expect(missing.err).toEqual(["The server package for 0.2.33 isn't published, so nothing was installed. See https://dusk.bot/docs/your-own-server"]);
+    expect(missing.err).toEqual(["The server package for 0.2.33 isn't published, so nothing was installed. See https://github.com/hoangvu12/takodachi/blob/main/docs/self-hosting.md"]);
   });
 
   it("npm: a prefix it cannot write names the command that can", async () => {
@@ -316,15 +316,14 @@ describe("duskbot update for each install", () => {
     ["docker", ["/.dockerenv"], { DUSK_COMPOSE_IMAGE: "ghcr.io/duskbotai/duskbot:v0.2.31" }, "This server runs in a container pinned to ghcr.io/duskbotai/duskbot:v0.2.31. On the host, set DUSK_IMAGE to ghcr.io/duskbotai/duskbot:v0.2.33, then run: docker compose up -d"],
     ["podman", ["/run/.containerenv"], {}, "This server runs in a container and is updated from the host. In the folder with its compose file, run: podman compose pull dusk && podman compose up -d"],
     ["desktop", [], { DUSK_DESKTOP_PARENT: "1" }, "The dusk bot app runs this server and updates it. Update the app, or get it from https://github.com/hoangvu12/dusk-nightly/releases"],
-    ["managed", [], { DUSK_CLOUD_ROLE: "home" }, "dusk cloud keeps this server up to date for you. Nothing to do."],
     ["git", [join(["", "srv", "duskbot", "dist-server"].join(sep), "..", ".git")], {}, `This server runs from a git checkout. In ${["", "srv", "duskbot"].join(sep)}, run: git pull && pnpm install && pnpm build:server, then restart the server.`],
-    ["unknown", [], {}, "Get the server package from https://github.com/hoangvu12/dusk-nightly/releases/tag/v0.2.33 and follow https://dusk.bot/docs/your-own-server"],
+    ["unknown", [], {}, "Get the server package from https://github.com/hoangvu12/dusk-nightly/releases/tag/v0.2.33 and follow https://github.com/hoangvu12/takodachi/blob/main/docs/self-hosting.md"],
   ] as const)("%s: shows the news and the one step that updates it, and changes nothing", async (kind, markers, env, step) => {
     const p = probes({ markers: [...markers], env: { DUSK_RELEASE_FEED: FEED, DUSK_RELEASE_PUBLIC_KEYS: `${kid}:${x}`, ...env } });
     expect(detectInstall(p.value)).toBe(kind);
     expect(await runUpdate(args({ yes: true }), p.value)).toBe(EXIT_UPDATE_AVAILABLE);
     expect(p.out[0]).toBe("dusk bot 0.2.33 is out (you have 0.2.31).");
-    expect(p.out).toContain("  - duskbot pair --phone ios makes a phone pairing  https://github.com/DuskBotAI/duskbot/issues/352");
+    expect(p.out).toContain("  - duskbot pair --phone ios makes a phone pairing  https://github.com/hoangvu12/takodachi/issues/352");
     expect(p.out.at(-1)).toBe(step);
     expect(p.run).not.toHaveBeenCalled();
   });

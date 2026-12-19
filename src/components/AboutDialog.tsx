@@ -3,7 +3,6 @@ import { AnimatePresence } from "motion/react";
 import { createPortal } from "react-dom";
 
 import {
-  DOCS_URL,
   LICENSE_URL,
   RELEASES_URL,
   THIRD_PARTY_NOTICES_URL,
@@ -85,7 +84,6 @@ function AboutSheet({ onClose }: { onClose: () => void }) {
               </SettingsGroup>
               <SettingsGroup>
                 <SettingsRows>
-                  <AboutLink href={DOCS_URL} label={t("about.docs")} />
                   <AboutLink href={RELEASES_URL} label={t("about.releases")} />
                   <AboutLink href={LICENSE_URL} label={t("about.licenseLink")} />
                   <a href={THIRD_PARTY_NOTICES_URL} target="_blank" rel="license noopener noreferrer" className={aboutRowCls}>

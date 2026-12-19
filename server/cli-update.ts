@@ -12,15 +12,14 @@ import { pipeline } from "node:stream/promises";
 
 import { parseReleaseKeys } from "./release-signing.ts";
 import { dataDirFor } from "../electron/legacy-names.mjs";
-import { cloudHomeConfigured } from "./cloud-home.ts";
 import { automaticOff, updateSelfUpdate } from "./self-update-state.ts";
 import { LAUNCHD_LABEL, SYSTEMD_UNIT_NAME } from "./service-unit.ts";
 import { DESKTOP_RELEASE_KEYS, installKind, LINKED_MARKER, newerVersion, OFFICIAL_SERVER_IMAGE, RELEASES_PAGE, tracksOfficialLatest, verifiedDesktopRelease } from "./update-check.ts";
 
 export const RELEASE_FEED = `${RELEASES_PAGE}/download`;
 export const CHANGELOG_PAGE = "https://github.com/hoangvu12/dusk-nightly/releases";
-export const SERVER_DOCS = "https://dusk.bot/docs/your-own-server";
-const ISSUES = "https://github.com/DuskBotAI/duskbot";
+export const SERVER_DOCS = "https://github.com/hoangvu12/takodachi/blob/main/docs/self-hosting.md";
+const ISSUES = "https://github.com/hoangvu12/takodachi";
 /** exit code of `update --check` (and of an `update` that did not install) when a newer release is out */
 export const EXIT_UPDATE_AVAILABLE = 10;
 const LINK_TIMER = "/etc/systemd/system/duskbot-server-update.timer";
@@ -122,7 +121,6 @@ export function npmInstallOf(serverRoot: string, platform: NodeJS.Platform): { p
 export function detectInstall(probes: Pick<UpdateProbes, "env" | "serverRoot" | "exists">): UpdateInstall {
   const kind = installKind({
     desktopManaged: probes.env.DUSK_DESKTOP_PARENT === "1",
-    managed: cloudHomeConfigured(probes.env),
     serverRoot: probes.serverRoot,
     exists: probes.exists,
   });
@@ -229,8 +227,6 @@ function actionFor(install: UpdateInstall, latest: string, probes: UpdateProbes)
   switch (install) {
     case "desktop":
       return { kind: "app", message: `The dusk bot app runs this server and updates it. Update the app, or get it from ${RELEASES_PAGE}` };
-    case "managed":
-      return { kind: "managed", message: "dusk cloud keeps this server up to date for you. Nothing to do." };
     case "docker":
     case "podman": {
       const tool = install === "podman" ? "podman compose" : "docker compose";
