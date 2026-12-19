@@ -12,7 +12,7 @@ import { pairingLink, serverInstallCommand } from "@/lib/place-setup";
 import { usePlaces } from "@/lib/places";
 import { AddCloudFlow } from "./cloud-buy/AddCloudFlow";
 import { NewOrganization } from "./cloud-buy/NewOrganization";
-import { BackLink, Checklist, Heading, Tag } from "./cloud-buy/parts";
+import { BackLink, Heading } from "./cloud-buy/parts";
 import { Choice, RailSheet } from "./PlaceAddSheet";
 import { message } from "./vps-link/parts";
 import { Icon } from "./Icon";
