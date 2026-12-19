@@ -28,7 +28,7 @@ try {
 
   ui = await mountPreview(fixture, { entry: "/scripts/testing/threads-preview.tsx", route: "/__room-continue.html", title: "Isolated room UI" });
   const { chromium } = await import(process.env.DUSK_VERIFY_PLAYWRIGHT || "playwright");
-  browser = await chromium.launch({ headless: true, executablePath: process.env.DUSK_VERIFY_BROWSER_CHROME || undefined });
+  browser = await chromium.launch({ headless: true, args: ["--use-mock-keychain", "--password-store=basic"], executablePath: process.env.DUSK_VERIFY_BROWSER_CHROME || undefined });
   for (const scheme of ["light", "dark"] as const) {
     const context = await (browser as any).newContext({ viewport: { width: 1280, height: 860 }, colorScheme: scheme });
     const page = await context.newPage();

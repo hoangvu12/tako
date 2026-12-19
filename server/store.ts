@@ -40,7 +40,7 @@ import type {
   WireMessage, WireTask, BotProject as BotProjectRecord,
 } from "../shared/wire.ts";
 import { apartThread, movesThreadToTop, nextOpenThread, type BotMovedTo } from "../shared/wire.ts";
-import { swapRoomMembers, teamBotProfile } from "./team-bots.ts";
+import { seatTeamBots, teamBotProfile } from "./team-bots.ts";
 import { parseConnectorTools } from "./connector-tools.ts";
 import { sameModelSelection } from "../shared/thread-model.ts";
 import { initialGreetingMessage } from "./initial-greeting.ts"; import { createDefaultBot, defaultBotRefusal } from "./default-bot.ts";
@@ -829,12 +829,8 @@ export class Store {
     }
     const { busyBotId, ...stored } = patch;
     if (stored.memberIds && !group.dm) {
-      const swap = new Map(stored.memberIds.flatMap((id) => {
-        const team = this.teamBotFor(id);
-        return team && team.id !== id ? [[id, team.id] as const] : [];
-      }));
       const next = { memberIds: stored.memberIds, holds: stored.holds ?? group.holds, heldMessages: stored.heldMessages ?? group.heldMessages };
-      swapRoomMembers(next, swap);
+      seatTeamBots(next, (memberId) => this.teamBotFor(memberId));
       Object.assign(stored, next);
     }
     if (Object.prototype.hasOwnProperty.call(patch, "busyBotId")) {
@@ -1411,18 +1407,8 @@ export class Store {
   }
 
   private moveRoomsToTeamBots(): void {
-    let moved = false;
-    for (const group of this.groups) {
-      if (group.dm) continue;
-      const swap = new Map(group.memberIds.flatMap((id) => {
-        const team = this.bot(id)?.teamBot ? undefined : this.teamBotFor(id);
-        return team ? [[id, team.id] as const] : [];
-      }));
-      if (!swap.size) continue;
-      swapRoomMembers(group, swap);
-      moved = true;
-    }
-    if (moved) this.saveGroups();
+    const moved = this.groups.filter((group) => !group.dm && seatTeamBots(group, (id) => this.teamBotFor(id)));
+    if (moved.length) this.saveGroups();
   }
 
   applyTeamSetup(request: TeamSetupRequest): TeamSetupResult {

@@ -25,11 +25,17 @@ export function teamBotProfile(source: Source) {
   };
 }
 
-export function swapRoomMembers(group: Pick<GroupRecord, "memberIds" | "holds" | "heldMessages">, swap: ReadonlyMap<string, string>): void {
+export function seatTeamBots(group: Pick<GroupRecord, "memberIds" | "holds" | "heldMessages">, teamBotFor: (id: string) => Pick<BotRecord, "id"> | null): boolean {
+  const swap = new Map(group.memberIds.flatMap((id) => {
+    const team = teamBotFor(id);
+    return team && team.id !== id ? [[id, team.id] as const] : [];
+  }));
+  if (!swap.size) return false;
   const to = (id: string) => swap.get(id) ?? id;
   group.memberIds = [...new Set(group.memberIds.map(to))];
   for (const key of ["holds", "heldMessages"] as const) {
     const map = group[key];
     if (map) (group as Record<typeof key, unknown>)[key] = Object.fromEntries(Object.entries(map).map(([botId, value]) => [to(botId), value]));
   }
+  return true;
 }

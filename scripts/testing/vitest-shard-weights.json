@@ -548,7 +548,6 @@
     "server/full-access-workflows.e2e.test.ts": 30,
     "server/group-goal-run-one-on-one.e2e.test.ts": 11,
     "server/room-chat-wait-cap.e2e.test.ts": 11,
-    "server/group-leader.e2e.test.ts": 13,
     "server/group-local-vm.e2e.test.ts": 14,
     "server/group-thread-usage.e2e.test.ts": 3,
     "server/group-voice.e2e.test.ts": 9,

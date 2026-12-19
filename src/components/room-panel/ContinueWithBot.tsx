@@ -6,21 +6,19 @@ import { useStore, type Bot, type Group } from "@/state/store";
 import { ItemRow } from "../bot-panel/rows";
 import { SelectPill } from "../ui/SelectPill";
 
-const CHOOSE = "";
-
 export function ContinueWithBotRow({ group, members }: { group: Group; members: Bot[] }) {
   const { state, dispatch } = useStore();
   const reactor = useReactor();
   const viewer = state.config?.team && reactor !== "user" ? reactor : null;
   const bots = members.filter((member) => !member.hidden);
-  const options = [{ value: CHOOSE, label: t("room.panel.continueChoose"), disabled: true }, ...bots.map((bot) => ({ value: bot.id, label: bot.name }))];
   return (
     <ItemRow data-panel-row="continue-with-bot" title={t("room.panel.continueWithBot")}>
       <SelectPill
         data-panel-select="continue-with-bot"
         aria-label={t("room.panel.continueWithBot")}
-        value={CHOOSE}
-        options={options}
+        value=""
+        placeholder={t("room.panel.continueChoose")}
+        options={bots.map((bot) => ({ value: bot.id, label: bot.name }))}
         disabled={bots.length === 0}
         onChange={(botId: string) => {
           const bot = bots.find((one) => one.id === botId);

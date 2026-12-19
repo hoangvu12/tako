@@ -18,7 +18,7 @@ import { REACT_TOOL, REACT_TOOL_DEFINITION } from "./agents-react-tool.ts";
 import { PURCHASE_TOOL_DEFINITIONS } from "./agents-purchase-tools.ts";
 import { DOCUMENT_TOOL_DEFINITIONS } from "./agents-document-tools.ts"; import { ARTIFACT_TOOL_DEFINITIONS, ARTIFACT_TOOL_NAMES, withArtifactPointers } from "./agents-artifact-tools.ts";
 import { WAIT_TOOL_DEFINITIONS, WAIT_TOOL_NAMES } from "./agents-wait-tools.ts";
-import { JOB_TOOL, JOB_TOOL_DEFINITION } from "./agents-job-tools.ts";
+import { JOB_TOOL, JOB_TOOL_DEFINITION } from "./agents-job-tools.ts"; import { GROUP_ONLY_TOOL_NAMES, GROUP_TOOL_DEFINITIONS } from "./agents-group-tools.ts";
 import { DUSK_TOOL_DEFINITIONS } from "./agents-dusk-tools.ts";
 import { PERSON_TOOL_DEFINITIONS } from "./agents-person-tools.ts";
 import { RESEARCH_TOOL_DEFINITIONS, RESEARCH_TOOL_NAMES, X_TOOL_NAMES } from "./agents-research-tools.ts";
@@ -294,23 +294,7 @@ const TOOL_DEFINITIONS = [
       "List the shared rooms (team channels) you belong to, with the other members of each. Call this before post_to_room. One-to-one bot channels are never listed; discover individual teammates with list_bots. A room you are in but cannot post into is named without an id, together with the reason, so you can tell the user why.",
     inputSchema: { type: "object", additionalProperties: false, properties: {} },
   },
-  {
-    name: "list_group_bots",
-    description: "The bots in this group room right now, with their ids and roles. Check it before you @mention someone or say who is here.",
-    inputSchema: { type: "object", additionalProperties: false, properties: {} },
-  },
-  {
-    name: "read_group_chat",
-    description: "Read this group room's conversation further back than you remember, oldest first, as everyone in it saw it. It reads only this room, never anyone's private chats.",
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      properties: {
-        before: { type: "string", description: "A message id from an earlier page: read the messages before it. Omit for the newest." },
-        limit: { type: "integer", description: "How many messages, 1 to 100. Default 30." },
-      },
-    },
-  },
+  ...GROUP_TOOL_DEFINITIONS,
   {
     name: "select_computer",
     description:
@@ -966,8 +950,6 @@ const CLOUD_HOME_SURFACE = {
   type: "string", enum: ["auto", "cloud", "browser"],
   description: "auto = suitable configured computer, cloud = the bot's sandboxed computer on your own VPS, browser = built-in browser. Omit to list. This server runs in the cloud: the user's own computer and a Local VM are not places here.",
 };
-
-const GROUP_ONLY_TOOL_NAMES = new Set(["list_group_bots", "read_group_chat"]);
 
 export function hiddenInRooms(name: string): boolean {
   return ROOM_REFUSED_TOOL_NAMES.has(name) || BOT_SETUP_TOOL_NAMES.has(name);
