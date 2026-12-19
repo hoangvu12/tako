@@ -2,7 +2,7 @@
 
 Effective date: 12 November 2026. Last updated: 12 November 2026.
 
-This policy sets out what you may not do with dusk bot, dusk cloud, the account dashboard, the link service and connected apps. It is part of our [terms of use](terms.md). It applies to you and to everything your bots do on your behalf: you are responsible for your bots' actions as if you had taken them yourself.
+This policy sets out what you may not do with dusk bot, dusk cloud, the account dashboard and connected apps. It is part of our [terms of use](terms.md). It applies to you and to everything your bots do on your behalf: you are responsible for your bots' actions as if you had taken them yourself.
 
 ## Illegal and harmful content
 

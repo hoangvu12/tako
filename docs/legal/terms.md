@@ -2,7 +2,7 @@
 
 Effective date: 12 November 2026. Last updated: 12 November 2026.
 
-These terms govern your use of dusk bot, dusk.bot, the account dashboard at dusk.bot/dashboard, and the link service at link.dusk.bot. The services are operated by dusk bot. In these terms, “dusk bot”, “we” and “us” mean the operator of the services, and your agreement is with that operator. Contact hello@dusk.bot with questions before you use the services. Legal notices may also be sent to that address.
+These terms govern your use of dusk bot, dusk.bot, and the account dashboard at dusk.bot/dashboard. The services are operated by dusk bot. In these terms, “dusk bot”, “we” and “us” mean the operator of the services, and your agreement is with that operator. Contact hello@dusk.bot with questions before you use the services. Legal notices may also be sent to that address.
 
 Your use of the software is also subject to its license. Read the [license summary](license.md) and the full license before you use dusk bot. These service terms do not expand your software license or grant commercial rights.
 
@@ -16,7 +16,7 @@ By using the services after these terms take effect, you agree to them. If you d
 
 dusk bot is a desktop app for macOS, Windows and Linux, and a phone app for running a team of AI bots. It is local-first. Your bots, chats, files, memory and settings live on your own computer or your own server, including a VPS. If you buy dusk cloud, they live on your hosted cloud desktop.
 
-You choose the AI engines your bots use. You sign in to those providers yourself or add your own API keys. For example, you may choose Anthropic Claude, OpenAI Codex/ChatGPT, Google Gemini, xAI Grok or other engines. Prompts and replies travel directly from the machine running your bots to your chosen provider. dusk bot does not receive them through its account or link services.
+You choose the AI engines your bots use. You sign in to those providers yourself or add your own API keys. For example, you may choose Anthropic Claude, OpenAI Codex/ChatGPT, Google Gemini, xAI Grok or other engines. Prompts and replies travel directly from the machine running your bots to your chosen provider. dusk bot does not receive them through its account service.
 
 ## Accounts and credentials
 
