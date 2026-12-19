@@ -6,7 +6,6 @@ import { cleanPairSignIn, pairingQrLink, universalSignInLink, type MobileDevice,
 import type { CloudPhoneSignIn, CloudPlanBridge } from "../../electron/cloud-account.mjs";
 import { companionBridge } from "@/lib/companion-bridge";
 import { desktopShowsOtherServer } from "@/lib/other-server";
-import { phoneRelayBridge, relayBeforePairing } from "@/lib/phone-relay";
 import { copyText, type CopyFeedback } from "@/lib/copy-text";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -94,13 +93,11 @@ export const MINT_RETRY_MS = [1_500, 4_000] as const;
 class EmailLogInInstead extends Error {}
 class SignedOutHere extends Error {}
 
-/** why no phone can reach this workspace: a server needs its setup command, this computer needs an account for the relay, or its phone access did not start */
-export type NoRoute = "server" | "sign-in" | "computer";
+/** why no phone can reach this workspace: a server needs its setup command, or this computer's phone access did not start */
+export type NoRoute = "server" | "computer";
 
-export async function noRouteFix(remote: boolean): Promise<NoRoute> {
-  if (remote || typeof window === "undefined" || !window.duskDesktop || desktopShowsOtherServer()) return "server";
-  const relay = await phoneRelayBridge()?.state().catch(() => null);
-  return relay?.status === "signed-out" && typeof window.duskDesktop.cloudPlan?.signIn === "function" ? "sign-in" : "computer";
+export function noRouteFix(remote: boolean): NoRoute {
+  return remote || typeof window === "undefined" || !window.duskDesktop || desktopShowsOtherServer() ? "server" : "computer";
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -328,7 +325,7 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
       if (generation.current !== epoch) return;
       if (cause instanceof EmailLogInInstead) { setEmailOnly(true); return; }
       setSignInFix(cause instanceof SignedOutHere && Boolean(cloudCodes?.signIn));
-      const noRoute = cause instanceof ApiError && cause.body?.code === "unreachable" ? await noRouteFix(remote) : null;
+      const noRoute = cause instanceof ApiError && cause.body?.code === "unreachable" ? noRouteFix(remote) : null;
       if (generation.current !== epoch) return;
       setUnreachable(noRoute);
       setError(friendlyError(cause, t("settings.mobile.error")));
@@ -374,7 +371,6 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
       try {
         request.companion = (await companion.start()).endpoints;
       } catch {}
-      await relayBeforePairing();
     }
     let signIn: { code: string; email: string; serviceOrigin?: string | null; expiresAt: number } | null = null;
     if (desktopAccount && !plainQr.current) {
@@ -388,7 +384,7 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
     const carried = signIn ? cleanPairSignIn(signIn) : null;
     if (carried) request.signIn = carried;
     const body = await api<MobilePairingResponse>("/api/mobile/pairing", { method: "POST", body: JSON.stringify(request) });
-    return { qr: pairingQrLink(body.link, body.code, signIn), code: body.code, expiresAt: signIn ? Math.min(body.expiresAt, signIn.expiresAt) : body.expiresAt, ...(signIn ? { email: signIn.email } : {}) };
+    return { qr: pairingQrLink(body.link, signIn), code: null, expiresAt: signIn ? Math.min(body.expiresAt, signIn.expiresAt) : body.expiresAt, ...(signIn ? { email: signIn.email } : {}) };
   }
 
   function pick(next: PhoneKind) {
@@ -567,17 +563,19 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
   );
 
   const typed = offer && !offer.code
-    ? <span className="max-w-[300px] text-pretty text-[13px] leading-[18px] text-ink-secondary">{t("settings.mobile.scanOnly")}</span>
+    ? null
     : offer && !expired
       ? <code aria-label={t("settings.mobile.code")} data-phone-code="" className="select-all whitespace-nowrap font-mono text-[20px] leading-8 tracking-[0.08em] text-ink">{groupedCode}</code>
       : <span aria-hidden="true" className={cn("block h-6 w-[160px] rounded-[6px] bg-ink/[0.06]", !expired && "animate-pulse motion-reduce:animate-none")} />;
 
   const codeActions = (
     <>
-      <button type="button" data-phone-copy="" onClick={() => void copyCode()} disabled={!offer?.code || expired} className={quietButton} aria-live="polite">
-        {t(copied === "copied" ? "settings.mobile.copied" : copied === "failed" ? "settings.mobile.copyFailed" : "settings.mobile.copyCode")}
-      </button>
-      <span aria-hidden="true" className="text-[13px] text-ink-tertiary">·</span>
+      {codesInCloud && <>
+        <button type="button" data-phone-copy="" onClick={() => void copyCode()} disabled={!offer?.code || expired} className={quietButton} aria-live="polite">
+          {t(copied === "copied" ? "settings.mobile.copied" : copied === "failed" ? "settings.mobile.copyFailed" : "settings.mobile.copyCode")}
+        </button>
+        <span aria-hidden="true" className="text-[13px] text-ink-tertiary">·</span>
+      </>}
       <button type="button" data-phone-new-code="" onClick={() => void create(true)} disabled={busy || !offer || expired} className={quietButton}>{t("settings.mobile.newCode")}</button>
     </>
   );
@@ -601,7 +599,7 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
       <button type="button" data-phone-new-code="" onClick={onAction} disabled={busy} className="ui-button ui-button-pill min-h-11">{action}</button>
     </div>
   );
-  // a server of the person's own with no relay and no HTTPS address: the way on is a command on that server
+  // a server of the person's own with no HTTPS address: the way on is a command on that server
   const copyCommand = async () => { if (await copyText(PHONE_ACCESS_COMMAND) !== "failed") setCommandCopied(true); };
   const unreachableBlock = (
     <div data-pairing-unreachable="" className="flex w-full flex-1 flex-col items-center justify-center gap-3 text-center">
@@ -614,9 +612,7 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
       </div>
     </div>
   );
-  const signInForRelay = () => void window.duskDesktop?.cloudPlan?.signIn?.().then(() => create(true), () => {});
   const failedBlock = unreachable === "server" ? unreachableBlock
-    : unreachable === "sign-in" ? notice(failedMark, t("settings.phone.signInToPair"), t("phone.relay.signInAction"), { "data-pairing-failed": "" }, "alert", signInForRelay)
     : unreachable === "computer" ? notice(failedMark, t("settings.phone.computerUnreachable"), t("settings.phone.tryAgain"), { "data-pairing-failed": "" }, "alert")
     : notice(failedMark, error, t(signInFix ? "phone.relay.signInAction" : "settings.phone.tryAgain"), { "data-pairing-failed": "" }, "alert",
     signInFix ? () => void cloudCodes?.signIn?.().finally(() => setSignInFix(false)) : undefined);
@@ -718,7 +714,6 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
       ) : (devices ?? []).map((device) => (
         <ItemRow key={device.id} icon={Smartphone} title={device.name} hint={t("settings.mobile.seen", { when: lastSeen(device.lastSeenAt, now) })}>
           <span className={pill}>{t(platformLabelKey(device.platform))}</span>
-          {device.relay && <span className={pill}>{t("settings.mobile.relay")}</span>}
           <button type="button" onClick={() => void remove(device.id)} disabled={removing !== null} aria-label={t("mobile.desktop.removePhone", { name: device.name })} className="ui-button mobile-press min-h-11 min-w-11 rounded-full">{t("settings.mobile.remove")}</button>
         </ItemRow>
       ))}

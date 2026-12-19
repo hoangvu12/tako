@@ -167,7 +167,7 @@ describe("Signed-in devices Sign out", () => {
   });
 
   it("keeps Linked phones and Signed-in devices in sync in both directions", async () => {
-    let devices = [{ id: "dev-iphone", name: "iPhone", platform: "ios", createdAt: 1, lastSeenAt: Date.now(), expiresAt: Date.now() + 86_400_000, relay: true, push: null }];
+    let devices = [{ id: "dev-iphone", name: "iPhone", platform: "ios", createdAt: 1, lastSeenAt: Date.now(), expiresAt: Date.now() + 86_400_000, push: null }];
     let sessions: PairedDevice[] = [iphone];
     api.mockImplementation(async (path: string, init?: { method?: string }) => {
       if (path === "/api/mobile/devices") return { devices, current: null };
@@ -202,7 +202,7 @@ describe("Signed-in devices Sign out", () => {
     expect(signOutButton()).toBeUndefined();
 
     // Signing out from Signed-in devices clears Linked phones too
-    devices = [{ id: "dev-iphone", name: "iPhone", platform: "ios", createdAt: 1, lastSeenAt: Date.now(), expiresAt: Date.now() + 86_400_000, relay: true, push: null }];
+    devices = [{ id: "dev-iphone", name: "iPhone", platform: "ios", createdAt: 1, lastSeenAt: Date.now(), expiresAt: Date.now() + 86_400_000, push: null }];
     sessions = [iphone];
     await act(async () => root.unmount());
     await act(async () => {

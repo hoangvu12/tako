@@ -6,7 +6,7 @@ import type { MobileDevice } from "../../shared/mobile-link";
 import { desktopAccountBridge, newDeviceSince, noRouteFix, platformLabelKey } from "./MobilePairingCard";
 
 const device = (id: string, name = id): MobileDevice => ({
-  id, name, platform: "ios", createdAt: 0, lastSeenAt: 0, expiresAt: 1, relay: false, push: null,
+  id, name, platform: "ios", createdAt: 0, lastSeenAt: 0, expiresAt: 1, push: null,
 });
 
 describe("mobile workspace pairing", () => {
@@ -16,7 +16,7 @@ describe("mobile workspace pairing", () => {
     try {
       page.window = { duskDesktop: { app: { ownPage: false }, cloudPlan } };
       expect(desktopAccountBridge(false, false)).toBeNull();
-      expect(await noRouteFix(false)).toBe("server");
+      expect(noRouteFix(false)).toBe("server");
       page.window = { duskDesktop: { app: { ownPage: true }, cloudPlan } };
       expect(desktopAccountBridge(false, false)).not.toBeNull();
     } finally { delete page.window; }
