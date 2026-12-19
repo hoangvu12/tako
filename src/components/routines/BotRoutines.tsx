@@ -5,8 +5,6 @@ import { Check, Copy } from "../../icons";
 
 import { useBotFollowUps, type FollowUp } from "@/lib/bot-follow-ups";
 import { automationSentence, automationsFrom, automationStatus, AUTOMATION_FIX_LABEL, lastWhen, nextWhen, plainWhen, runLine, runUnderway, type Automation, type AutomationFix } from "@/lib/automations";
-import { appWhen } from "@/lib/app-automations";
-import { useAppTriggers } from "@/lib/app-triggers";
 import { botAccentScope } from "@/lib/bot-accent";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/plain-error";
@@ -23,19 +21,12 @@ import { recentDeliveries } from "@/lib/webhooks";
 import { SheetPush } from "@/mobile/SheetPush";
 import { api, useStore, type Bot } from "@/state/store";
 import { ROUTINE_RUNS_WINDOW_MS } from "@/state/routine-runs";
-import { useAllAutomationActions } from "../automations/app-actions";
-import { AppEventEditor } from "../automations/AppEventEditor";
+import { useAutomationActions } from "../automations/actions";
 import { WebhookEditor } from "../WebhookTrigger";
 import { BotSwitch, buttonCls, Card, PanelEmpty, rowCls, RowText } from "../bot-panel/rows";
 import { RoutineForm } from "./RoutineForm";
 import { SpendCap } from "../usage/SpendCap";
 import { GrokDialog } from "../ui/GrokDialog";
-
-interface BotMailView {
-  address: string;
-  problem?: string;
-  routes: Array<{ alias: string; targetId: string; from: string[]; address: string }>;
-}
 
 const termCls = "text-[12px] leading-4 tracking-[0.01em] text-ink-secondary";
 const valueCls = "mt-0.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink";
@@ -43,31 +34,28 @@ const RECENT_RUNS = 3;
 /** The last routinesFocus a list acted on: the panel mounts its list after the request, and acts on each one once. */
 let handledFocus = 0;
 
-/** When it runs, in plain words: its schedule, the app event it waits for, or another app calling it. */
+/** When it runs, in plain words: its schedule, or another app calling it. */
 function whenLine(automation: Automation): string {
-  if (automation.schedule) return plainWhen(automation.schedule);
-  return automation.appTrigger ? appWhen(automation.appTrigger) : t("automations.newBox.whenApp");
+  return automation.schedule ? plainWhen(automation.schedule) : t("automations.newBox.whenApp");
 }
 
 function Fact({ term, children }: { term: string; children: ReactNode }) {
   return <div><dt className={termCls}>{upperFirst(term)}</dt><dd className={cn(valueCls, "m-0 break-words")}>{children}</dd></div>;
 }
 
-/** A bot's routines and app automations as Grok's Details tab lists them: a short row with the name and when (or Paused)
+/** A bot's routines and webhooks as Grok's Details tab lists them: a short row with the name and when (or Paused)
  * and its switch. Clicking one opens a small sheet with when, what it does and its recent runs, and the run, edit and
  * delete actions; the address, weekly cap and test run live in its edit form. The list itself never grows. "Add a routine" opens the same small form at the end of the card. */
 export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; defaultRunOn?: RoutineRunOn; label?: boolean }) {
   const { state } = useStore();
-  const appTriggers = useAppTriggers();
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const remote = typeof window !== "undefined" && window.duskDesktop?.remoteClient?.active === true;
   const automations = useMemo(() => automationsFrom({
     routines: state.routines.filter((routine) => routine.botId === bot.id && !isPassedOnceRoutine(routine, state.routineRuns, Date.now())).sort((a, b) => a.createdAt - b.createdAt),
     webhooks: remote ? [] : state.webhooks.filter((webhook) => webhook.botId === bot.id),
-    appTriggers: appTriggers.triggers.filter((trigger) => trigger.botId === bot.id),
     runs: state.routineRuns,
-  }), [state.routines, state.webhooks, appTriggers.triggers, state.routineRuns, bot.id, remote]);
+  }), [state.routines, state.webhooks, state.routineRuns, bot.id, remote]);
   const { followUps, cancel: cancelFollowUp } = useBotFollowUps(bot.id, state.routineRuns);
 
   // a chat card, a notice or a run's chat names a routine: open it here, or straight into its form
@@ -82,7 +70,7 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
   }, [focus, automations]);
 
   const phone = phoneApp();
-  const actions = useAllAutomationActions();
+  const actions = useAutomationActions();
   const openAutomation = openId ? automations.find((automation) => automation.id === openId) ?? null : null;
   const openRoutine = openAutomation?.kind === "schedule" ? state.routines.find((routine) => routine.id === openAutomation.id) : undefined;
   const lastOpen = useRef<{ automation: Automation; routine?: Routine } | null>(null);
@@ -224,7 +212,7 @@ function AutomationRow({ bot, automation, routine, open, editing, phone, onOpen,
   onDuplicated: (copy: Routine) => void;
 }) {
   const { dispatch } = useStore();
-  const actions = useAllAutomationActions();
+  const actions = useAutomationActions();
   const [backFromForm, setBackFromForm] = useState(false);
   const status = automationStatus(automation);
   const done = status.state === "done";
@@ -281,14 +269,12 @@ function AutomationRow({ bot, automation, routine, open, editing, phone, onOpen,
   );
 }
 
-/** Webhooks and app events keep their own editors: they have fields a routine has none of. */
+/** Webhooks keep their own editor: they have fields a routine has none of. */
 function ForeignEditor({ automation, onClose }: { automation: Automation; onClose: () => void }) {
   const { state } = useStore();
   const bots = state.bots.filter((bot) => !bot.hidden);
   return createPortal(
-    automation.kind === "app"
-      ? <AppEventEditor trigger={automation.appTrigger} bots={bots} onClose={onClose} />
-      : <WebhookEditor webhook={state.webhooks.find((webhook) => webhook.id === automation.id)} bots={bots} onClose={onClose} onCredential={(credential, id) => saveWebhookCredential(webhookCredentialStore(), id, credential)} />,
+    <WebhookEditor webhook={state.webhooks.find((webhook) => webhook.id === automation.id)} bots={bots} onClose={onClose} onCredential={(credential, id) => saveWebhookCredential(webhookCredentialStore(), id, credential)} />,
     document.body,
   );
 }
@@ -298,7 +284,7 @@ function AutomationDetail({ id, bot, automation, routine, actions, focusEdit, on
   bot: Bot;
   automation: Automation;
   routine?: Routine;
-  actions: ReturnType<typeof useAllAutomationActions>;
+  actions: ReturnType<typeof useAutomationActions>;
   focusEdit: boolean;
   onEdit: () => void;
   onDuplicated: (copy: Routine) => void;
@@ -307,8 +293,6 @@ function AutomationDetail({ id, bot, automation, routine, actions, focusEdit, on
   const [confirming, setConfirming] = useState(false);
   const [capSaved, setCapSaved] = useState(0);
   const forecast = useLoaded(() => (routine ? fetchForecast(routine.id) : Promise.resolve(null)), `${routine?.id}:${routine?.updatedAt}:${capSaved}:${automation.runs[0]?.status}`);
-  const mail = useLoaded(() => (routine ? api(`/api/webhooks/mail/${encodeURIComponent(bot.id)}`).then((body) => body.mail as BotMailView | null).catch(() => null) : Promise.resolve(null)), `${bot.id}:${routine?.id}`);
-  const mailRoutes = mail?.routes?.filter((route) => route.targetId === automation.id) ?? [];
   const slower = routine && forecast?.warnings?.some((warning) => warning === "frequent" || warning === "spike") ? lessOften(routine.schedule) : null;
   const [slowing, setSlowing] = useState(false);
   const runLessOften = async () => {
@@ -328,7 +312,7 @@ function AutomationDetail({ id, bot, automation, routine, actions, focusEdit, on
   const runs = automation.runs.filter((run) => run.status !== "queued" || Boolean(run.attention?.trim())).slice(0, RECENT_RUNS);
   const deliveries = useMemo(() => automation.kind === "webhook" ? recentDeliveries(state.webhookAttempts, automation.id) : null, [automation.kind, automation.id, state.webhookAttempts]);
   const roomGoal = routine?.target === "room-goal";
-  const worksOn = routineRunsOn({ roomGoal, runOn: routine?.runOn ?? automation.appTrigger?.runOn, computer: bot.computer, cloudHome: state.config?.cloudHome === true });
+  const worksOn = routineRunsOn({ roomGoal, runOn: routine?.runOn, computer: bot.computer, cloudHome: state.config?.cloudHome === true });
   const notes = [
     status.state === "needs-you" ? status.reason : null,
     routine?.warning,
@@ -372,17 +356,6 @@ function AutomationDetail({ id, bot, automation, routine, actions, focusEdit, on
           </Fact>
         )}
         {routine && automation.addressId && <AddressFact automation={automation} actions={actions} />}
-        {mailRoutes.length > 0 && (
-          <Fact term={t("routines.email.term")}>
-            {mailRoutes.map((route) => (
-              <span key={route.address} data-routine-mail="" className="block select-text">
-                {route.address}
-                <span className="text-ink-secondary"> · {lowerFirst(t("routines.email.from", { senders: route.from.join(", ") }))}</span>
-              </span>
-            ))}
-            {mail?.problem && <span className="block text-[12px] leading-4 text-warning">{mail.problem}</span>}
-          </Fact>
-        )}
         {routine && forecast?.capUsd ? <CapFact routine={routine} capUsd={forecast.capUsd} onSaved={() => setCapSaved((n) => n + 1)} /> : null}
         {(looksAt?.length || automation.readsAndDrafts) && (
           <Fact term={t("routines.inline.uses")}>{[looksAt?.join(", "), automation.readsAndDrafts ? t("automations.readsAndDrafts") : null].filter(Boolean).join(" · ")}</Fact>
@@ -471,7 +444,7 @@ function AutomationDetail({ id, bot, automation, routine, actions, focusEdit, on
   );
 }
 
-type Actions = ReturnType<typeof useAllAutomationActions>;
+type Actions = ReturnType<typeof useAutomationActions>;
 
 function AddressFact({ automation, actions }: { automation: Automation; actions: Actions }) {
   const copied = actions.copied === automation.id || (automation.addressId !== undefined && actions.copied === automation.addressId);

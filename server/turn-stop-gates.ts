@@ -53,7 +53,7 @@ export function automationLeftUndone(text: string, done: ReadonlySet<AutomationD
 
 const AUTOMATION_TOOL = /(?:^|_)(?:trigger|create_trigger|manage_trigger|delete_trigger|wait_until|cancel_wait)$/;
 const TAKES_AWAY = new Set(["pause", "delete"]);
-const LEAVES_AS_IS = new Set(["fail", "note", "email", "list", "events", "usage", "run_now", "again"]);
+const LEAVES_AS_IS = new Set(["fail", "note", "list", "events", "usage", "run_now", "again"]);
 
 /** What one call did to the bot's automations, or null: a bridged `use_tool` call counts as the tool it ran. */
 export function automationCall(name: string, rawArgs?: string): AutomationDeed | null {
@@ -83,7 +83,7 @@ export function ranTool(name: string, rawArgs?: string): string {
 export const schedulesWork = (tool: string): boolean => SCHEDULES.test(tool) && !/(?:^|_)(?:delete|cancel|list|remove)_/i.test(tool);
 
 // trigger calls that set nothing up for later: stopping, reading or noting on an automation
-const NOT_SCHEDULING = new Set(["pause", "delete", "fail", "note", "email", "list", "events", "usage"]);
+const NOT_SCHEDULING = new Set(["pause", "delete", "fail", "note", "list", "events", "usage"]);
 
 /** A call that sets up later work: a scheduling tool, unless its action only stops or reads an automation. */
 export function schedulesCall(name: string, rawArgs?: string): boolean {

@@ -26,8 +26,6 @@ export interface InboundMessage {
   addressed: boolean;
   /** The message this one replies to, as the chat app delivered it: `own` when the bot sent it. */
   quoted?: { name: string; own: boolean; text: string };
-  /** Where a pairing code would be when it is not the whole text (an email's subject or first line). */
-  pairText?: string;
 }
 export interface OutboundFile { bytes: Buffer; mime: string; name: string; kind: "image" | "file" | "audio" }
 /** A tap on one of a card's buttons: Telegram's callback query, or Discord's interaction (its id and token). */
@@ -90,7 +88,7 @@ const LISTEN_OFF = "I no longer read this group's messages that aren't for me.";
 
 /** Security: words from a chat app never carry the app's own attachment markup, which would point the bot at a file. */
 function defuse(text: string): string {
-  return text.replace(/<(?=\s*\/?\s*(?:attached-(?:file|image)|pasted-text|slack-thread)\b)/gi, "&lt;");
+  return text.replace(/<(?=\s*\/?\s*(?:attached-(?:file|image)|pasted-text)\b)/gi, "&lt;");
 }
 function escapeAttribute(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
@@ -98,7 +96,7 @@ function escapeAttribute(value: string): string {
 }
 
 export function messengerSendId(platform: MessengerPlatform, botId: string, chatId: string, messageId: string): string {
-  const prefix = platform === "telegram" ? "tg" : platform === "discord" ? "dc" : platform === "email" ? "em" : "sms";
+  const prefix = platform === "telegram" ? "tg" : platform === "discord" ? "dc" : "sms";
   return `${prefix}-${createHash("sha256").update(`${botId}|${chatId}|${messageId}`).digest("hex").slice(0, 40)}`;
 }
 
@@ -106,8 +104,8 @@ export function conversationKey(platform: MessengerPlatform, botId: string, chat
   return `${platform}:${botId}:${chatId}`;
 }
 
-/** SMS costs the person money and mail must never answer spam: neither ever answers someone not let in. */
-const answersStrangers = (platform: MessengerPlatform) => platform !== "sms" && platform !== "email";
+/** SMS costs the person money: it never answers someone not let in. */
+const answersStrangers = (platform: MessengerPlatform) => platform !== "sms";
 
 export function personLetIn(link: Pick<MessengerLink, "owner" | "allowed">, personId: string): boolean {
   return link.owner?.id === personId || link.allowed.some((one) => one.kind === "person" && one.id === personId);
@@ -389,7 +387,7 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
 
     let pairingAnswered = false;
     if (message.chatKind === "dm" && link.pairCode && !link.owner) {
-      const code = pairCodeIn(message.pairText ?? text);
+      const code = pairCodeIn(text);
       if (code && code === link.pairCode.toUpperCase()) {
         deps.claim(botId, platform, message.sender);
         await say(platform, botId, chatId, `Connected. This chat now goes to ${botName} in dusk bot, and only you can talk to it here until you let others in.`);

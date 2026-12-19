@@ -10,25 +10,8 @@ export interface WebhookRouteDeps {
   webhooks: WebhookManager;
   ingress: () => { available: boolean; baseUrl: string; error?: string };
   visible: (auth: RequestAuth) => { everything: boolean; bot(id: string): boolean; group(id: string): boolean };
-  /** The desktop app says where the internet reaches this computer's addresses (its Remote access route), or that
-   *  nothing does. Absent off the desktop. */
-  publicOrigin?: (origin: string | null) => void;
-  /** A bot's mail address and its routes, or null before it has one. */
-  mail?: (botId: string) => unknown;
   /** Where a routine runs, or null when there is no routine with that id. */
   routine: (routineId: string) => { botId?: unknown; groupId?: unknown } | null;
-}
-
-/** A complete https origin, nothing more: it becomes the start of every address the app and bots hand out. */
-export function publicHookOrigin(value: unknown): string | null | undefined {
-  if (value === null) return null;
-  if (typeof value !== "string" || value.length > 300) return undefined;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.password && url.origin === value.replace(/\/+$/, "") ? url.origin : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 const fields = (body: unknown): Record<string, unknown> => body && typeof body === "object" && !Array.isArray(body) ? body as Record<string, unknown> : {};
@@ -48,7 +31,7 @@ function hiddenRoutine(routineId: unknown, routine: WebhookRouteDeps["routine"],
   return !found || !routineVisible(found, seen);
 }
 
-export function createWebhookRoutes({ webhooks, ingress, visible, publicOrigin, mail, routine }: WebhookRouteDeps): RouteHandler {
+export function createWebhookRoutes({ webhooks, ingress, visible, routine }: WebhookRouteDeps): RouteHandler {
   const withCredential = (webhook: { endpointId: string }, secret: string) => {
     const status = ingress();
     return { ingress: status, credential: webhookCredential(status.baseUrl, webhook.endpointId, secret) };
@@ -59,19 +42,6 @@ export function createWebhookRoutes({ webhooks, ingress, visible, publicOrigin, 
       const shownHooks = webhooks.list().filter((webhook) => webhookVisible(webhook, seen));
       const shownIds = new Set(shownHooks.map((webhook) => webhook.id));
       return json(res, 200, { webhooks: shownHooks, attempts: webhooks.listAttempts().filter((attempt) => seen.everything || shownIds.has(attempt.webhookId)), ingress: ingress() });
-    }
-    const mailOf = method === "GET" && mail ? /^\/api\/webhooks\/mail\/([\w-]{1,128})$/.exec(path) : null;
-    if (mailOf) {
-      if (!visible(auth).bot(mailOf[1]!)) return json(res, 404, { error: "no such bot" });
-      return json(res, 200, { mail: mail!(mailOf[1]!) });
-    }
-    if (path === "/api/webhooks/public-origin" && method === "PUT") {
-      if (!publicOrigin || auth.kind !== "loopback" || auth.companionDevice) return json(res, 403, { error: "Only the desktop app sets this." });
-      const body = await readBody(req) as { origin?: unknown } | null;
-      const origin = publicHookOrigin(body?.origin);
-      if (origin === undefined) return json(res, 400, { error: "origin must be an https origin or null" });
-      publicOrigin(origin);
-      return json(res, 200, { ingress: ingress() });
     }
     if (path === "/api/webhooks" && method === "POST") {
       const body = await readBody(req);

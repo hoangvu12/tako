@@ -15,7 +15,6 @@ vi.mock("@/state/store", async (importOriginal) => ({
 }));
 
 const { BotRoutines } = await import("./BotRoutines");
-const { applyAppTriggerSnapshot } = await import("@/lib/app-triggers");
 
 const now = Date.now();
 const scout = { id: "bot-a", name: "Scout", color: "green", threadId: "thread-a", hidden: false, messages: [], tasks: [] } as unknown as Bot;
@@ -36,7 +35,6 @@ beforeEach(() => {
       run("run-bad", "failed", { error: "The inbox could not be reached." }),
     ],
   };
-  applyAppTriggerSnapshot({ triggers: [], attempts: [], service: { available: true, plan: "desktop", eventsPerDay: 500, eventsToday: 0 } });
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);

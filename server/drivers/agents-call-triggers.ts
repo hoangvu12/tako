@@ -1,4 +1,4 @@
-// The trigger tools a bot uses from chat: trigger_info reads (list, events), trigger changes (create, update, pause,
+// The trigger tools a bot uses from chat: trigger_info reads (list, usage), trigger changes (create, update, pause,
 // resume, run_now) and delete_trigger deletes. Every change applies at once (no confirmation card); the harness records
 // it on the automation's card with Pause, Edit and Undo.
 import { normalizeCronSchedule } from "../../shared/routine-schedule.ts";
@@ -17,10 +17,7 @@ export const TRIGGER_TOOL_NAMES: ReadonlySet<string> = new Set(["trigger_info", 
 const LIST_ROUTE = "/api/internal/triggers";
 const JOB_LIST_ROUTE = "/api/internal/jobs";
 const EVERY_WAIT_ROUTE = "/api/internal/waits/all";
-const EVENTS_ROUTE = "/api/internal/trigger-events";
 const USAGE_ROUTE = "/api/internal/trigger-usage";
-const MAIL_ROUTE = "/api/internal/bot-mail";
-const APP_ONLY = ["app", "event", "account"] as const;
 const REQUEST_ROUTE = "/api/internal/trigger-requests";
 const SCHEDULE_ONLY = ["schedule", "timeout_minutes", "timeoutMinutes", "clear_timeout", "catch_up_minutes", "catchUpMinutes", "clear_catch_up", "continuity", "overlap", "run_on_startup", "runOnStartup", "check", "clear_check", "read_from", "after", "hand_to", "clear_chain"] as const;
 
@@ -348,25 +345,6 @@ function routineCheck(raw: unknown, clear: unknown): { probe?: Json | null; erro
 }
 
 
-const FILTER_KEYS = { from: "from", subject_contains: "subject", label: "label", contains: "text" } as const;
-
-/** The plain filter in its stored words; Gmail turns it into its own search, other apps match it on arrival. */
-function appFilter(raw: unknown): { filter?: Json; error?: string } {
-  if (raw === undefined || raw === null) return {};
-  if (!jsonRecord(raw)) return { error: 'filter must be an object such as {"from":"acme.com","subject_contains":"order"}.' };
-  const filter: Json = {};
-  for (const [key, value] of Object.entries(raw)) {
-    const stored = FILTER_KEYS[key as keyof typeof FILTER_KEYS];
-    if (!stored) return { error: `filter takes from, subject_contains, label and contains; not ${key}.` };
-    if (value === null || value === undefined || value === "") continue;
-    if (typeof value !== "string" || value.length > 200) return { error: `filter.${key} must be text of at most 200 characters.` };
-    filter[stored] = value.trim();
-  }
-  return { filter };
-}
-
-/** Schedule fields plus the webhook's event types and the app event's filter and settings, normalized once; which apply
- *  is checked against the trigger's kind. */
 // a secret in a link's query (?key=, &token=), which the shared redaction leaves alone because "key" alone is a common word
 const LINK_SECRET = /[?&#](?:key|apikey|api_key|token|access_token|auth|secret|password|sig|signature)=[^\s&#'"<>•]{6,}/i;
 
@@ -384,13 +362,6 @@ function triggerFields(args: Json): { fields: Json; error?: string } {
   const { fields, error } = routineFields(args);
   if (error) return { fields, error };
   if ([fields.name, fields.instructions].some((text) => typeof text === "string" && secretInInstructions(text))) return { fields, error: SECRET_REFUSED };
-  const { filter, error: filterError } = appFilter(args.filter);
-  if (filterError) return { fields, error: filterError };
-  if (filter) fields.filter = filter;
-  if (args.event_config !== undefined && args.event_config !== null) {
-    if (!jsonRecord(args.event_config)) return { fields, error: 'event_config must be an object of the event\'s settings from trigger_info action=events, e.g. {"channel_id":"C0123"}.' };
-    fields.config = args.event_config;
-  }
   const eventTypes = args.webhook_event_types;
   if (eventTypes !== undefined && eventTypes !== null) {
     if (!Array.isArray(eventTypes) || eventTypes.some((value) => typeof value !== "string")) {
@@ -462,17 +433,15 @@ async function request(body: Json, context: ToolCallContext, done: string): Prom
 
 /** Everything a trigger call may carry beyond the fields it sets. */
 const CALL_KEYS = new Set(["action", "trigger_id", "for_bot_id", "test", "payload"]);
-const CREATE_ONLY = ["when", "app", "event", "account", "engine", "repeat"] as const;
+const CREATE_ONLY = ["when", "engine", "repeat"] as const;
 
 export async function callTriggerTool(name: string, args: Json, context: ToolCallContext): Promise<ToolCallResult> {
   const forBotId = typeof args.for_bot_id === "string" && args.for_bot_id.trim() ? args.for_bot_id.trim() : undefined;
   if (name === "trigger_info") {
-    if (args.action === "events") return listEvents(args, context);
     if (args.action === "usage") return listUsage(context);
-    if (args.action !== undefined && args.action !== null && args.action !== "list") return { text: "trigger_info action is list, events or usage.", isError: true };
+    if (args.action !== undefined && args.action !== null && args.action !== "list") return { text: "trigger_info action is list or usage.", isError: true };
     return listTriggers(args, forBotId, context);
   }
-  if (name === "trigger" && args.action === "email") return emailRoute(args, context);
   if (name === "trigger" && args.action === "note") {
     if (typeof args.note !== "string") return { text: "trigger action=note needs note: the whole notes for this automation's next run.", isError: true };
     const { ok, body } = await context.client.apiResponse(REQUEST_ROUTE, { method: "POST", body: JSON.stringify({ action: "note", note: args.note }) });
@@ -504,7 +473,7 @@ export async function callTriggerTool(name: string, args: Json, context: ToolCal
   if (error) return { text: error, isError: true };
   if (args.test === true && action !== "run_now") return { text: "test applies only to action=run_now.", isError: true };
   const test = action === "run_now" && args.test === true;
-  if (args.payload !== undefined && action !== "run_now") return { text: "payload applies only to action=run_now on a webhook or app event.", isError: true };
+  if (args.payload !== undefined && action !== "run_now") return { text: "payload applies only to action=run_now on a webhook.", isError: true };
   const payload = action === "run_now" && args.payload !== undefined ? { payload: args.payload } : {};
   const body: Json = { action, triggerId, ...(forBotId ? { forBotId } : {}), ...(test ? { test: true } : {}), ...payload };
   if (action === "update") {
@@ -575,19 +544,6 @@ async function alsoRunning(context: ToolCallContext): Promise<string> {
   return part("Background jobs (background_job)", jobs) + part("Waits, in every chat (wait_until)", waits);
 }
 
-async function emailRoute(args: Json, context: ToolCallContext): Promise<ToolCallResult> {
-  const triggerId = typeof args.trigger_id === "string" ? args.trigger_id.trim() : "";
-  if (!triggerId && args.email_from !== undefined && args.email_from !== null) return { text: "email_from needs trigger_id: the routine or webhook automation the mail runs.", isError: true };
-  if (triggerId && !Array.isArray(args.email_from)) return { text: "trigger action=email with trigger_id needs email_from: the senders it takes mail from (an empty list removes the route).", isError: true };
-  const query = new URLSearchParams({ fromBotId: context.botId, fromThreadId: context.threadId });
-  const { ok, body: r } = triggerId
-    ? await context.client.apiResponse(`${MAIL_ROUTE}?${query.toString()}`, { method: "POST", body: JSON.stringify({ triggerId, alias: typeof args.email_alias === "string" ? args.email_alias : "", from: args.email_from }) })
-    : await context.client.apiResponse(`${MAIL_ROUTE}?${query.toString()}`, { method: "GET" });
-  if (!ok) return { text: `The mail setting did not apply: ${typeof r.error === "string" ? r.error : "unknown error"}. Do not claim it did.`, isError: true };
-  const problem = typeof r.problem === "string" ? `\n\nNot receiving yet: ${r.problem}` : "";
-  return { text: `Your mail address and its routes:\n${JSON.stringify({ address: r.address, routes: r.routes, received: r.received }, null, 2)}${problem}\n\nThe address is not a secret: give the route's address to the person or paste it where mail should come from. Mail from anyone not listed in a route is dropped without a reply.` };
-}
-
 async function listUsage(context: ToolCallContext): Promise<ToolCallResult> {
   const query = new URLSearchParams({ fromBotId: context.botId, fromThreadId: context.threadId });
   const { ok, body: r } = await context.client.apiResponse(`${USAGE_ROUTE}?${query.toString()}`, { method: "GET" });
@@ -595,27 +551,9 @@ async function listUsage(context: ToolCallContext): Promise<ToolCallResult> {
   return { text: `What your automations used, runs and ${r.basis === "usd" ? "approximate dollars" : "tokens"} over the last 7 and 30 days:\n${JSON.stringify(r.automations, null, 2)}\n\n${String(r.note ?? "")}` };
 }
 
-async function listEvents(args: Json, context: ToolCallContext): Promise<ToolCallResult> {
-  const query = new URLSearchParams({ fromBotId: context.botId, fromThreadId: context.threadId });
-  if (typeof args.app === "string" && args.app.trim()) query.set("app", args.app.trim().toLowerCase());
-  if (typeof args.search === "string" && args.search.trim()) query.set("search", args.search.trim().slice(0, 100));
-  const r = await context.client.api(`${EVENTS_ROUTE}?${query.toString()}`);
-  if (typeof r.error === "string") return { text: r.error, isError: true };
-  if (typeof r.unavailable === "string") return { text: r.unavailable };
-  const apps = Array.isArray(r.apps) ? r.apps : [];
-  const notConnected = Array.isArray(r.notConnected) ? r.notConnected : [];
-  const connect = notConnected.length
-    ? `\n\nNot connected yet: ${notConnected.map((app) => jsonRecord(app) ? String(app.name) : "").filter(Boolean).join(", ")}. If the person wants one of these, ask them to connect it (call COMPOSIO_MANAGE_CONNECTIONS for that app if you have it; otherwise they connect it under Connected apps), then call trigger_info action=events again and create the trigger.`
-    : "";
-  if (!apps.length) return { text: `No connected app this bot may use offers events.${connect}` };
-  return {
-    text: `Events you can watch (delivery "poll" checks every 15 minutes; "instant" arrives at once). Filter at the source with filter for Gmail; put other required settings in event_config:\n${JSON.stringify(apps, null, 2)}${connect}`,
-  };
-}
-
 async function createTrigger(args: Json, forBotId: string | undefined, context: ToolCallContext): Promise<ToolCallResult> {
   const when = args.when;
-  if (when !== "schedule" && when !== "webhook" && when !== "app_event" && when !== "limit_reset") return { text: 'trigger action=create needs when: "schedule", "app_event", "webhook" or "limit_reset".', isError: true };
+  if (when !== "schedule" && when !== "webhook" && when !== "limit_reset") return { text: 'trigger action=create needs when: "schedule", "webhook" or "limit_reset".', isError: true };
   if (when !== "limit_reset") {
     const limitOnly = ["engine", "repeat"].find((key) => args[key] !== undefined && args[key] !== null);
     if (limitOnly) return { text: `${limitOnly} applies only to when=limit_reset.`, isError: true };
@@ -623,23 +561,6 @@ async function createTrigger(args: Json, forBotId: string | undefined, context: 
   const { fields, error } = triggerFields(args);
   if (error) return { text: error, isError: true };
   if (!fields.name || !fields.instructions) return { text: "trigger action=create needs name and instructions.", isError: true };
-  if (when !== "app_event") {
-    const appOnly = [...APP_ONLY, "filter", "event_config"].find((key) => args[key] !== undefined && args[key] !== null);
-    if (appOnly) return { text: `${appOnly} applies only to when=app_event.`, isError: true };
-  }
-  if (when === "app_event") {
-    const misplaced = [...SCHEDULE_ONLY, "webhook_event_types"].find((key) => args[key] !== undefined && args[key] !== null);
-    if (misplaced) return { text: `An app-event trigger fires when the app's event happens, so it takes no ${misplaced}.`, isError: true };
-    const app = typeof args.app === "string" ? args.app.trim().toLowerCase() : "";
-    const event = typeof args.event === "string" ? args.event.trim() : "";
-    if (!app || !event) return { text: "An app_event trigger needs app and event from trigger_info action=events. Call trigger_info action=events first.", isError: true };
-    const trigger = {
-      name: fields.name, instructions: fields.instructions, app, event,
-      ...(typeof args.account === "string" && args.account.trim() ? { account: args.account.trim() } : {}),
-      ...(fields.filter ? { filter: fields.filter } : {}), ...(fields.config ? { config: fields.config } : {}), ...(fields.runOn ? { runOn: fields.runOn } : {}),
-    };
-    return request({ action: "create", kind: "app", trigger, ...(forBotId ? { forBotId } : {}) }, context, `Created the app-event trigger “${String(fields.name)}”`);
-  }
   if (when === "limit_reset") {
     const misplaced = ["schedule", "webhook_event_types", "run_on_startup", "runOnStartup"].find((key) => args[key] !== undefined && args[key] !== null);
     if (misplaced) return { text: `A limit-reset trigger runs when the engine's limit resets, so it takes no ${misplaced}.`, isError: true };

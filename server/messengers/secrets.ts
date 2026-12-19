@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import { MESSENGER_PLATFORMS, type MessengerPlatform } from "../../shared/messengers.ts";
+import { MESSENGER_PLATFORMS, isMessengerPlatform, type MessengerPlatform } from "../../shared/messengers.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "../browser-sites.ts";
 import type { SavedSecretsKey } from "../saved-secrets.ts";
@@ -13,8 +13,7 @@ const allowedSchema = z.strictObject({ id, kind: z.enum(["person", "chat"]), nam
 const linkSchema = z.strictObject({
   botId: z.string().min(1).max(128),
   platform: z.enum(MESSENGER_PLATFORMS),
-  /** Telegram/Discord bot token, Twilio auth token for SMS, or for Email a random id per connection (Email holds no
-   * secret of its own: it sends through the person's connected mailbox). */
+  /** Telegram/Discord bot token, or Twilio auth token for SMS. */
   token: z.string().min(10).max(400),
   account: z.strictObject({ id, username: z.string().max(100), name: z.string().max(200), appId: id.optional() }),
   pairCode: z.string().max(32).optional(),
@@ -27,8 +26,6 @@ const linkSchema = z.strictObject({
   accountSid: z.string().regex(/^AC[0-9a-fA-F]{32}$/).optional(),
   /** Twilio number in E.164 (SMS only). */
   phoneNumber: z.string().regex(/^\+[1-9]\d{6,14}$/).optional(),
-  /** Email: the person's connected mailbox that replies go out from. */
-  mailbox: z.string().min(3).max(320).optional(),
   connectedAt: z.number(),
 });
 const fileSchema = z.strictObject({ version: z.literal(1), links: z.array(linkSchema).max(400) });
@@ -36,6 +33,8 @@ export type MessengerLink = z.infer<typeof linkSchema>;
 export type MessengerAllowedEntry = z.infer<typeof allowedSchema>;
 type StoreFile = z.infer<typeof fileSchema>;
 const empty = (): StoreFile => ({ version: 1, links: [] });
+const withKnownPlatforms = (stored: { links?: unknown }) =>
+  ({ ...stored, links: Array.isArray(stored.links) ? stored.links.filter((one: { platform?: unknown }) => isMessengerPlatform(one?.platform)) : stored.links });
 
 export class MessengerSecretsUnavailable extends Error {
   constructor() {
@@ -69,7 +68,7 @@ export class MessengerSecretStore {
     let data = empty();
     if (existsSync(this.file)) {
       try {
-        data = fileSchema.parse(JSON.parse(decryptBrowserState(readFileSync(this.file), key)));
+        data = fileSchema.parse(withKnownPlatforms(JSON.parse(decryptBrowserState(readFileSync(this.file), key))));
       } catch {
         try { renameSync(this.file, `${this.file}.unreadable-${Date.now()}`); } catch {}
         console.warn("Chat apps: the saved tokens file could not be opened; it was set aside and a new one started.");
