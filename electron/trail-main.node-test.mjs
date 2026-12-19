@@ -6,25 +6,22 @@ import path from "node:path";
 import { configureTrail } from "./trail.mjs";
 import { exportTrailText, installTrailMain } from "./trail-main.mjs";
 
-function fakeMain({ accept = true, linkPath = () => ({ place: "linked", link: "abc", path: "relay", via: "relay" }) } = {}) {
+function fakeMain({ accept = true } = {}) {
   const on = new Map(), handle = new Map();
   const written = [];
   configureTrail({ src: "main", writer: { write: (event) => written.push(event), flush: async () => {}, flushSync() {}, close() {} } });
   installTrailMain({
     ipcMain: { on: (name, fn) => on.set(name, fn), handle: (name, fn) => handle.set(name, fn) },
     app: { on() {}, getPath: () => os.tmpdir() }, dialog: {}, shell: {}, powerMonitor: { on() {} }, BrowserWindow: { fromWebContents: () => null },
-    logDir: os.tmpdir(), writer: { flush: async () => {}, flushSync() {} }, accept: () => accept, linkPath,
+    logDir: os.tmpdir(), writer: { flush: async () => {}, flushSync() {} }, accept: () => accept,
   });
   return { send: (batch) => on.get("trail:write")({ sender: {} }, batch), written };
 }
 
-test("a take-over from the page is written with the way this app reaches its server right now", () => {
+test("events from the page are written as the renderer's", () => {
   const main = fakeMain();
   main.send([{ ev: "takeover.start", bot: "b1", cid: "abc12345", ok: true }, { ev: "ui.click", control: "send" }]);
-  const takeover = main.written.find((event) => event.ev === "takeover.start");
-  assert.deepEqual(takeover.link, { place: "linked", link: "abc", path: "relay", via: "relay" });
-  assert.equal(takeover.src, "renderer");
-  assert.equal(main.written.find((event) => event.ev === "ui.click").link, undefined);
+  assert.deepEqual(main.written.map((event) => [event.ev, event.src]), [["takeover.start", "renderer"], ["ui.click", "renderer"]]);
 });
 
 test("a page main does not trust writes nothing", () => {
