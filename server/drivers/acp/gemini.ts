@@ -59,6 +59,7 @@ export function geminiApprovalArgs(fullAuto: boolean, approvalMode: string | und
 const support: AcpSupport = {
   driverKind: "geminiAgent",
   displayName: "Gemini",
+  modelCatalogKey: "google",
   models: {
     default: "gemini-2.5-pro",
     options: [

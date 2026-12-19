@@ -798,7 +798,8 @@ function customDomainStatus() {
     serverIpv4: DESKTOP_MANAGED ? null : customDomainIpv4(),
   };
 }
-const registry = new ProviderRegistry(BUILT_IN_DRIVERS, { statusFile: join(DATA_DIR, "providers", "engine-status.json"), modelCatalogDir: DATA_DIR, onModelsChanged: () => broadcast({ kind: "config", ...configStatus() }) });
+const modelCatalog = new ModelCatalogStore({ dataDir: DATA_DIR });
+const registry = new ProviderRegistry(BUILT_IN_DRIVERS, { statusFile: join(DATA_DIR, "providers", "engine-status.json"), modelCatalog, freshenInBackground: true, onModelsChanged: () => broadcast({ kind: "config", ...configStatus() }) });
 const supportsApprovalMode = createApprovalModeSupport(registry);
 registerEnginesBinDir(); if (codexAutoUpdateEnabled()) registerManagedCodexBin(DATA_DIR);
 
@@ -12995,7 +12996,6 @@ ROUTES.push(createInstanceRoutes({
   releaseProvider, onAuthChanged: () => { clearPlanUsageCache(); limitClock.invalidate(); },
   installFailed: (instanceId, reason) => experience("engine_install_failed", { engine: engineFamily(registry.get(instanceId)?.driverKind), reason }), chooseProvider: (instanceId) => { const instances = withProviderChosen(cfg, instanceId); if (instances) { saveConfig({ instances }, { replaceInstances: true }); cfg.instances = instances; } },
 }));
-const modelCatalog = new ModelCatalogStore({ dataDir: DATA_DIR });
 const modelProviderRoutes = createModelProviderRoutes({
   catalog: modelCatalog, place: placeFromEnv(process.env), describeInstances, instances: () => persistableInstanceConfigs(cfg),
   persistProviderInstance, busy: { get: () => providerConfigBusy, set: (busy) => { providerConfigBusy = busy; } }, sealer,

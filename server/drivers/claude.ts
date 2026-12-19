@@ -1963,7 +1963,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       get models() {
         return models;
       },
-      ...(config.managed || config.managedModels ? {} : { modelCatalogKey: "claude" }),
+      ...(config.managed || config.managedModels ? {} : { modelCatalogKey: "anthropic", modelCatalogAdditions: true }),
       refreshModels,
       ...(startupModelRefresh ? { startupModelRefresh } : {}),
       snapshot,

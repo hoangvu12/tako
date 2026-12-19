@@ -575,14 +575,12 @@ export interface ProviderInstance {
   readonly modelsUnconfirmed?: boolean;
   /** Why its last model list read failed, while it lists no models. */
   readonly modelsProblem?: ModelsProblem;
-  /** The engine in dusk.bot's model catalog (server/model-catalog/dusk-models.json) whose names and additions apply to
-   * `models`; unset where the list is fixed by someone else (a company's models, a ChatGPT plan's own list). */
+  /** The models.dev provider (`anthropic`, `openai`, `xai`, `google`) whose names and context windows apply to `models`;
+   * unset where the list is fixed by someone else (a company's models, a ChatGPT plan's own list). */
   readonly modelCatalogKey?: string;
-  /** Models the signed-in account refused although its engine or dusk.bot's catalog lists them; never added back to `models`. */
-  readonly refusedModels?: () => readonly string[];
-  /** False where a model the engine's own list leaves out is refused (Codex on ChatGPT: the account's list depends on the CLI's
-   * version), so dusk.bot's catalog names that list's rows and adds none. */
-  readonly curatedAdditions?: boolean;
+  /** Also offer that provider's models released after the newest one `models` lists, for an engine that runs any model id
+   * while its own list ships with the app. */
+  readonly modelCatalogAdditions?: boolean;
   /** False while the sign-in can refuse a model its catalog lists (Codex on a ChatGPT account): a short message and background text then stay on the bot's own model. */
   readonly quickModelsUsable?: () => boolean;
   /** Refresh a live catalog without recreating the provider instance. */

@@ -1738,7 +1738,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
     get models() {
       return models;
     },
-    ...(plan || config.managed ? {} : { modelCatalogKey: DRIVER_KIND, refusedModels: () => [...ownRefused], curatedAdditions: false }),
+    ...(plan || config.managed ? {} : { modelCatalogKey: "openai" }),
     quickModelsUsable: smallModelsUsable,
     refreshModels,
     ...(startupModelRefresh ? { startupModelRefresh } : {}),

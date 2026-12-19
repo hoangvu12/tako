@@ -41,7 +41,8 @@ import {
 } from "./trim.ts";
 
 export const MODELS_DEV_URL = "https://models.dev/api.json";
-export const CATALOG_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+export const CATALOG_MAX_AGE_MS = 60 * 60 * 1000;
+export const CATALOG_PICKER_MAX_AGE_MS = 5 * 60 * 1000;
 export const CATALOG_FETCH_TIMEOUT_MS = 10_000;
 export const CATALOG_MAX_BYTES = 20 * 1024 * 1024;
 export const CATALOG_DISABLE_ENV = "DUSK_DISABLE_MODEL_CATALOG_FETCH";
@@ -156,10 +157,10 @@ export class ModelCatalogStore {
     return this.memo;
   }
 
-  /** Skipped while the cache is under 24 hours old, unless `force`. Concurrent calls share one request. Never throws. */
-  refresh(options: { force?: boolean } = {}): Promise<CatalogRefreshResult> {
+  /** Skipped while the cache is under `maxAgeMs` old, unless `force`. Concurrent calls share one request. Never throws. */
+  refresh(options: { force?: boolean; maxAgeMs?: number } = {}): Promise<CatalogRefreshResult> {
     if (this.fetchDisabled) return Promise.resolve("disabled");
-    this.inflight ??= this.fetchAndStore(Boolean(options.force)).finally(() => {
+    this.inflight ??= this.fetchAndStore(options.force ? 0 : options.maxAgeMs ?? CATALOG_MAX_AGE_MS).finally(() => {
       this.inflight = undefined;
     });
     return this.inflight;
@@ -218,10 +219,10 @@ export class ModelCatalogStore {
     }
   }
 
-  private async fetchAndStore(force: boolean): Promise<CatalogRefreshResult> {
+  private async fetchAndStore(maxAgeMs: number): Promise<CatalogRefreshResult> {
     const cached = this.readDocument();
     const age = cached ? this.now - cached.updatedAt : Infinity;
-    if (!force && age >= 0 && age < CATALOG_MAX_AGE_MS) return "fresh";
+    if (age >= 0 && age < maxAgeMs) return "fresh";
     try {
       const etag = cached ? safeEtag(cached.doc.source?.etag) : undefined;
       const response = await this.download(etag);

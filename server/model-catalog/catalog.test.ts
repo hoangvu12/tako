@@ -6,6 +6,7 @@ import { build } from "esbuild";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CATALOG_DISABLE_ENV,
+  CATALOG_PICKER_MAX_AGE_MS,
   MODELS_DEV_URL,
   ModelCatalogStore,
   catalogEntries,
@@ -202,16 +203,20 @@ describe("choosing a source", () => {
 });
 
 describe("refresh", () => {
-  it("does not fetch while the cache is under 24 hours old", async () => {
+  it("does not fetch while the cache is under an hour old, or under the age the caller asks for", async () => {
     const { store, dataDir, fetch } = harness();
-    writeCache(dataDir, doc(rawCatalog("cached", "c1"), NOW - 23 * HOUR));
+    writeCache(dataDir, doc(rawCatalog("cached", "c1"), NOW - 59 * 60_000));
     await expect(store.refresh()).resolves.toBe("fresh");
-    expect(fetch).not.toHaveBeenCalled();
+    await expect(store.refresh({ maxAgeMs: CATALOG_PICKER_MAX_AGE_MS })).resolves.toBe("failed");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    writeCache(dataDir, doc(rawCatalog("cached", "c1"), NOW - 4 * 60_000));
+    await expect(store.refresh({ maxAgeMs: CATALOG_PICKER_MAX_AGE_MS })).resolves.toBe("fresh");
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it("fetches once the cache is over 24 hours old, or when forced", async () => {
+  it("fetches once the cache is over an hour old, or when forced", async () => {
     const stale = harness();
-    writeCache(stale.dataDir, doc(rawCatalog("cached", "c1"), NOW - 25 * HOUR));
+    writeCache(stale.dataDir, doc(rawCatalog("cached", "c1"), NOW - 61 * 60_000));
     await stale.store.refresh();
     expect(stale.fetch).toHaveBeenCalledTimes(1);
 
