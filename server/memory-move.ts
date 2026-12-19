@@ -1,10 +1,8 @@
-// Moves one memory layer's notes into another (workspace.ts layers), merging where both hold the same file: MEMORY.md,
-// the topics and logs under memory/, and the journal of changes. What moved can't be reverted in its new place, since
-// it may have merged with what was there.
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
+import { botScope, moveLibrary } from "./memory-library.ts";
 import { flushMemoryJournal, journalFile, rotatedJournalFile, JOURNAL_DIR } from "./memory-journal.ts";
 import { ensureWorkspace, isMemorySeed, readMemoryText, syncMemoryIndex, workspaceDir } from "./workspace.ts";
 
@@ -24,18 +22,17 @@ function joined(kept: string, added: string): string {
 }
 
 /** True when anything moved. */
-export async function moveMemoryLayer(from: string, to: string, language?: string): Promise<boolean> {
+export async function moveMemoryLayer(from: string, to: string): Promise<boolean> {
+  let moved = moveLibrary(botScope(from), botScope(to)) > 0;
   const source = workspaceDir(from);
-  if (!existsSync(source)) return false;
-  const target = ensureWorkspace(to, language);
-  let moved = false;
+  if (!existsSync(source)) return moved;
+  const target = ensureWorkspace(to);
   const index = join(source, "MEMORY.md");
   const notes = existsSync(index) ? readMemoryText(index) : "";
   if (notes.trim() && !isMemorySeed(notes)) {
-    const into = join(target, "MEMORY.md"), kept = readMemoryText(into);
+    const into = join(target, "MEMORY.md"), kept = existsSync(into) ? readMemoryText(into) : "";
     writeFileAtomic(into, isMemorySeed(kept) ? notes : joined(kept, notes), { mode: 0o600 });
     rmSync(index, { force: true });
-    ensureWorkspace(from, language);
     moved = true;
   }
   for (const file of filesUnder(join(source, "memory"))) {

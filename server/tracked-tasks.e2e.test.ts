@@ -20,7 +20,7 @@ it("tracks a thread's job from launch to review, keeps the thread from writing m
           { tool: "create_tracked_tasks", arguments: { tasks: [{ title: "Venue shortlist", body: "Three venues near the office\nprivate: the budget is 4k" }] } },
           { tool: "start_thread", arguments: { title: "Venues", message: "T1-WORK: find three venues", task_id: "PLA-1" } },
         ], reply: "T1: on it." },
-        { key: "T1-WORK", match: ["T1-WORK"], steps: [{ tool: "memory_log", arguments: { text: "Found three venues" }, expectError: true }, { internal: "/api/internal/memory/log", arguments: { text: "Found three venues" }, expectError: true }], reply: "Three venues: Hall A, Loft B, Barn C." },
+        { key: "T1-WORK", match: ["T1-WORK"], steps: [{ tool: "memory_update", arguments: { action: "write", type: "workstream", fact: "Found three venues", meta: { name: "venues" } }, expectError: true }, { internal: "/api/internal/memory", arguments: { action: "write", type: "workstream", fact: "Found three venues", meta: { name: "venues" } }, expectError: true }], reply: "Three venues: Hall A, Loft B, Barn C." },
         { key: "BACK", match: ["finished [thread id:"], repeat: true, reply: "Venues: Hall A, Loft B, Barn C." },
         { key: "T2", match: ["T2-AGAIN"], steps: [{ tool: "start_thread", arguments: { title: "Venues again", message: "T2-WORK", task_id: "PLA-1" } }], reply: "T2: asked." },
         { key: "T3", match: ["T3-LONG"], steps: [{ tool: "start_thread", arguments: { title: "Long build", message: "T3-WORK: build it" } }], reply: "T3: building." },
@@ -44,7 +44,7 @@ it("tracks a thread's job from launch to review, keeps the thread from writing m
     await expect.poll(() => byKey("PLA-1"), { timeout: 15_000 }).toMatchObject({ status: "review", title: "Venue shortlist", firstLine: "Three venues near the office", workerThreadId: venues.threadId });
     expect(JSON.stringify(await tracked())).not.toContain("budget");
     const [hidden, refused] = turns().find((turn) => turn.planKey === "T1-WORK").evidence.filter((entry: any) => entry.step).map((entry: any) => entry.response);
-    expect(hidden.error.message).toBe("Unknown tool: memory_log");
+    expect(hidden.error.message).toBe("Unknown tool: memory_update");
     expect(JSON.parse(refused.result.content[0].text)).toEqual({ error: WORKER_WRITE_REFUSAL });
 
     await send("T2-AGAIN: and once more");

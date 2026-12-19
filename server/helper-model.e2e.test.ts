@@ -6,7 +6,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { TIDY_MARKER } from "./memory-tidy.ts";
 import { SKILL_REVIEW_MARKER } from "./skill-review.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { workerPort } from "./testing/worker-port.ts";
@@ -43,7 +42,6 @@ async function boot(extraConfig: Record<string, unknown>) {
   mkdirSync(join(home, ".duskbot"), { recursive: true });
   const routes = join(home, "one-shot-routes.json");
   writeFileSync(routes, JSON.stringify({
-    [TIDY_MARKER]: '{"pairs": []}',
     [SKILL_REVIEW_MARKER]: JSON.stringify({ changes: [{ action: "create", skill_md: SKILL_MD, gist: "Five-bullet weekly report." }] }),
   }));
   writeFileSync(join(home, ".duskbot", "config.json"), JSON.stringify({
@@ -127,16 +125,9 @@ posixOnly("the helper model, through the real server", () => {
   }, 90_000);
   afterAll(async () => { await server?.close(); });
 
-  const tidyWithModel = async (botId: string) => {
-    const notes = ["Ships on Fridays", "Reviews on Mondays", "Uses pnpm", "Works from Pune", "Drinks tea"].map((text, i) => `- 2026-01-0${i + 1} · ${text}\n`).join("");
-    expect((await server.api("PUT", `/api/bots/${botId}/memory/file`, { path: "MEMORY.md", text: notes })).status).toBe(200);
-    expect((await server.api("POST", `/api/bots/${botId}/memory/tidy`)).status).toBe(200);
-  };
-
-  it("keeps a Pi bot's turns and memory upkeep on Pi's own engine", async () => {
-    const { api, waitFor, newBot, turn, ledger } = server;
+  it("keeps a Pi bot's turns on Pi's own engine", async () => {
+    const { waitFor, newBot, turn, ledger } = server;
     const bot = await newBot("pi");
-    expect((await api("GET", `/api/bots/${bot.id}/memory/upkeep`)).body).toMatchObject({ enabled: true, modelSteps: true });
     await turn(bot, "Just so you know, I'm vegetarian.");
     // the turns themselves stay the Pi engine's, booked to whoever asked
     // the ledger is appended after the turn settles, so it is read once the row lands
@@ -147,9 +138,6 @@ posixOnly("the helper model, through the real server", () => {
   it("accepts a bot's never-use-the-helper switch, saves it and refuses a wrong type", async () => {
     const { api, getBot, newBot, dataDir } = server;
     const bot = await newBot("pi");
-    const upkeep = async () => (await api("GET", `/api/bots/${bot.id}/memory/upkeep`)).body;
-    expect(await upkeep()).toMatchObject({ modelSteps: true });
-
     for (const wrong of ["no", 0, null, { off: true }]) {
       const refused = await api("PATCH", `/api/bots/${bot.id}`, { helperModel: wrong });
       expect(refused.status, JSON.stringify(wrong)).toBe(400);
@@ -163,9 +151,6 @@ posixOnly("the helper model, through the real server", () => {
     expect(await getBot(bot.id)).toMatchObject({ helperModel: false });
     const onDisk = () => (JSON.parse(readFileSync(join(dataDir, "bots.json"), "utf8")) as Array<{ id: string; helperModel?: boolean }>).find((record) => record.id === bot.id);
     expect(onDisk()).toMatchObject({ helperModel: false });
-
-    // memory upkeep stays on Pi's own model, which the switch does not touch
-    expect(await upkeep()).toMatchObject({ modelSteps: true });
 
     // switched back, the helper may write for it again
     expect((await api("PATCH", `/api/bots/${bot.id}`, { helperModel: true })).status).toBe(200);
@@ -187,26 +172,6 @@ posixOnly("the helper model, through the real server", () => {
     expect(await getBot(id)).toMatchObject({ helperModel: false });
     expect((await api("POST", "/api/bots", { settings: { helperModel: "false" } })).status).toBe(400);
   }, 120_000);
-
-  it("keeps a Codex bot's memory upkeep on Codex's own background call", async () => {
-    const { api, waitFor, newBot, turn, ledger } = server;
-    const bot = await newBot("codex");
-    expect((await api("GET", `/api/bots/${bot.id}/memory/upkeep`)).body).toMatchObject({ enabled: true, modelSteps: true });
-    await turn(bot, "Just so you know, I'm vegetarian.");
-    await tidyWithModel(bot.id);
-    await waitFor(() => ledger(bot.id).some((row) => row.threadId.startsWith("memory-")), "Codex's own tidy call to be booked");
-    expect(ledger(bot.id).filter((row) => row.threadId.startsWith("memory-")).every((row) => row.driverKind === "codex" && row.trigger.kind === "upkeep" && row.trigger.job === "memory")).toBe(true);
-  }, 240_000);
-
-  it("leaves a Claude bot writing with its own engine and its own quick model", async () => {
-    const { waitFor, newBot, ledger } = server;
-    const bot = await newBot("claude");
-    await tidyWithModel(bot.id);
-    await waitFor(() => ledger(bot.id).some((row) => row.threadId.startsWith("memory-")), "the tidy call to be booked");
-    const background = ledger(bot.id).filter((row) => row.threadId.startsWith("memory-"));
-    expect(background.every((row) => row.trigger.kind === "upkeep" && row.trigger.job === "memory" && row.model === "claude-haiku-5-5")).toBe(true);
-    expect(ledger(bot.id).some((row) => row.trigger.kind === "helper")).toBe(false);
-  }, 180_000);
 });
 
 posixOnly("without a helper model, through the real server", () => {
@@ -214,10 +179,9 @@ posixOnly("without a helper model, through the real server", () => {
   beforeAll(async () => { server = await boot({}); }, 90_000);
   afterAll(async () => { await server?.close(); });
 
-  it("keeps a Pi bot's upkeep on its own model, and no helper", async () => {
-    const { api, newBot, turn, ledger } = server;
+  it("keeps a Pi bot off any helper", async () => {
+    const { newBot, turn, ledger } = server;
     const bot = await newBot("pi");
-    expect((await api("GET", `/api/bots/${bot.id}/memory/upkeep`)).body).toMatchObject({ enabled: true, modelSteps: true });
     await turn(bot, "Just so you know, I'm vegetarian.");
     expect(ledger(bot.id).some((row) => row.trigger.kind === "helper")).toBe(false);
     expect(server.log()).not.toContain("helper model:");

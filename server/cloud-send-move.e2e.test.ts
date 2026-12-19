@@ -171,7 +171,7 @@ it("a move carries everything, apps and keys first, and its check finds every ro
   await turn(local, pip, "Plan the trip.");
   ember = await newBot("Ember");
   await local("PATCH", `/api/bots/${ember.id}`, { soul: "You are Ember." });
-  expect((await local("PUT", `/api/bots/${ember.id}/memory/file`, { path: "memory/clients.md", text: "Acme pays on the 5th.\n" })).status).toBe(200);
+  expect((await local("POST", `/api/bots/${ember.id}/library/facts`, { type: "workstream", fact: "Acme pays on the 5th.", meta: { name: "Acme" } })).status).toBe(200);
   expect((await local("POST", "/api/logins", { site: "accounts.example.test", username: "alice", password: PASSWORD, totp: "JBSWY3DPEHPK3PXP", bots: [ember.id] })).status).toBe(201);
   expect((await local("POST", "/api/logins/1password", { token: TOKEN })).status).toBe(200);
 
@@ -216,6 +216,7 @@ it("a move carries everything, apps and keys first, and its check finds every ro
 
   const report = await fx.check();
   expect(everythingArrived(report)).toBe(true);
+  expect(((await onCloud("GET", `/api/bots/${ember.id}/library`)).body.facts as Array<{ text: string }>).map((fact) => fact.text)).toContain("Acme pays on the 5th.");
   const path = Object.fromEntries(report.chats.map((entry) => [entry.threadId, entry]));
   expect(path[archie.threadId]).toEqual({ threadId: archie.threadId, missing: 0, unstamped: 0, path: "equal" });
   expect(path[room.threadId]).toEqual({ threadId: room.threadId, missing: 0, unstamped: 0, path: "equal" });
@@ -247,18 +248,17 @@ it("a move run again changes nothing on My Cloud, and its check still finds ever
 
 it("a moved conversation is its owner's on My Cloud, so its bot saves to memory there", async () => {
   rmSync(release, { force: true });
-  const line = `Trip plan saved from the moved chat ${hex(4)}.`;
+  const line = `Trip plan saved from the moved chat ${hex(4).replace(/\d/g, (digit) => "ghijklmnop"[Number(digit)]!)}.`;
   let agents: McpConnection | undefined;
   try {
     const seen = new Set(readdirSync(join(scratch, "turns")));
     expect((await fx.onCloud("POST", `/api/bots/${pip.id}/messages`, { text: "Note what we planned.", threadId: pip.threadId })).status).toBe(202);
     agents = connectMcp((await turnDump(pip.id, pip.threadId, seen)).mcpConfig!.mcpServers!.agents!, { PATH: process.env.PATH, HOME: scratch });
     await agents.request("initialize", { protocolVersion: "2024-11-05" });
-    const logged = await agents.request("tools/call", { name: "memory_log", arguments: { text: line } });
-    expect(logged.result?.isError, JSON.stringify(logged)).not.toBe(true);
-    const logs = ((await fx.onCloud("GET", `/api/bots/${pip.id}/memory`)).body?.logs ?? []) as Array<{ path: string }>;
-    const texts = await Promise.all(logs.map(async (log) => (await fx.onCloud("GET", `/api/bots/${pip.id}/memory/file?path=${encodeURIComponent(log.path)}`)).body.text as string));
-    expect(texts.join("\n")).toContain(line);
+    const saved = await agents.request("tools/call", { name: "memory_update", arguments: { action: "write", type: "workstream", fact: line, meta: { name: "Trip plan" } } });
+    expect(saved.result?.isError, JSON.stringify(saved)).not.toBe(true);
+    const recalled = await agents.request("tools/call", { name: "recall_memory", arguments: { query: line } });
+    expect(JSON.stringify(recalled.result)).toContain(line);
   } finally {
     await agents?.close();
     writeFileSync(release, "");
