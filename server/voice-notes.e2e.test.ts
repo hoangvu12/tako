@@ -237,11 +237,17 @@ it("hides the tool and refuses the call when voice notes are turned off for the 
   expect(f.mp3Files()).toEqual([]);
 }), 60_000);
 
+async function seatOf(f: { api: (path: string) => Promise<any> }, room: { memberIds: string[] }) {
+  const seat = (await f.api("/api/bots?messages=0")).bots.find((bot: any) => bot.id === room.memberIds[0]);
+  return { id: seat.id as string, activeTaskId: seat.threadId as string };
+}
+
 it("attaches a parked voice note to a room post and delivers it exactly once", async () => withVoiceFixture(async (f) => {
   const baseUrl = await f.serveTts();
   await f.api("/api/config", { tts: { provider: "chatterbox", baseUrl, voice: "voice-a" } }, "PUT");
-  const bot = (await f.cli("new-bot", "--name", "Room note bot")).bot;
-  const room = (await f.cli("new-channel", "--name", "Announcements", "--members", bot.id)).channel;
+  const source = (await f.cli("new-bot", "--name", "Room note bot")).bot;
+  const room = (await f.cli("new-channel", "--name", "Announcements", "--members", source.id)).channel;
+  const bot = await seatOf(f, room);
   const note = "Team update: the deploy is green and every check passed.";
   f.savePlan({
     [bot.id]: {
@@ -275,8 +281,9 @@ it("attaches a parked voice note to a room post and delivers it exactly once", a
 it("refuses a room post that asks to attach a voice note this turn never recorded", async () => withVoiceFixture(async (f) => {
   const baseUrl = await f.serveTts();
   await f.api("/api/config", { tts: { provider: "chatterbox", baseUrl, voice: "voice-a" } }, "PUT");
-  const bot = (await f.cli("new-bot", "--name", "Empty note bot")).bot;
-  const room = (await f.cli("new-channel", "--name", "Empty notes", "--members", bot.id)).channel;
+  const source = (await f.cli("new-bot", "--name", "Empty note bot")).bot;
+  const room = (await f.cli("new-channel", "--name", "Empty notes", "--members", source.id)).channel;
+  const bot = await seatOf(f, room);
   f.savePlan({
     [bot.id]: {
       steps: [
@@ -299,8 +306,9 @@ it("refuses a room post that asks to attach a voice note this turn never recorde
 it("keeps the parked note when the room-post append fails, so a retry can attach it", async () => withVoiceFixture(async (f) => {
   const baseUrl = await f.serveTts();
   await f.api("/api/config", { tts: { provider: "chatterbox", baseUrl, voice: "voice-a" } }, "PUT");
-  const bot = (await f.cli("new-bot", "--name", "Retried note bot")).bot;
-  const room = (await f.cli("new-channel", "--name", "Deploy notes", "--members", bot.id)).channel;
+  const source = (await f.cli("new-bot", "--name", "Retried note bot")).bot;
+  const room = (await f.cli("new-channel", "--name", "Deploy notes", "--members", source.id)).channel;
+  const bot = await seatOf(f, room);
   const note = "Team update: one retry later, the deploy is green.";
   f.savePlan({
     [bot.id]: {

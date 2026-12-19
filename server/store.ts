@@ -6,7 +6,7 @@ import { join } from "node:path"; import { isDeepStrictEqual } from "node:util";
 import { OwnedFile, writeFileAtomic } from "./atomic.ts"; import { readRegistryFile } from "./registry-file.ts"; import { saveDeferred, saveSoon } from "./save-batch.ts"; import { backupsWithout } from "./own-models.ts"; import { discardNativeLog } from "./drivers/native.ts";
 import { commitRegistryChange, keptRevocation, saveRegistryFor, touchesPermissions } from "./registry-save.ts";
 import { parseToolScope, toolScopeWidens } from "../shared/tool-scope.ts"; import { grantScopedApps } from "../shared/connector-scopes.ts";
-import { reorderStable } from "../shared/bot-order.ts"; import { mentionedBots, normalizeGroupDefaultResponder, roomResponders } from "./group-responder.ts";
+import { reorderStable } from "../shared/bot-order.ts"; import { mentionedBots, roomDefaultResponder, roomResponders } from "./group-responder.ts";
 import { botOwner, chiefConflict, chiefScope, ownerEmail } from "../shared/bot-owner.ts";
 import { FILE_SECTIONS, type SectionList } from "./section-context.ts";
 import type { TeamComputers } from "./team-computers.ts";
@@ -37,11 +37,12 @@ import type { GroupGoalRunCardData } from "../shared/group-goal-run.ts";
 import type { HandedState } from "./delta-context.ts";
 import type { AgentPart, PartPair, RoomPart } from "./package-parts.ts";
 import type {
-  BotActivity, GroupDefaultResponder, GroupTask as GroupTaskRecord,
+  BotActivity, GroupTask as GroupTaskRecord,
   TaskClosedBy, TaskOpenedBy, TaskUsage, WireBot, WireGroup,
   WireMessage, WireTask, BotProject as BotProjectRecord,
 } from "../shared/wire.ts";
 import { apartThread, movesThreadToTop, nextOpenThread, type BotMovedTo } from "../shared/wire.ts";
+import { seatTeamBots, teamBotProfile } from "./team-bots.ts";
 import { parseConnectorTools } from "./connector-tools.ts";
 import { sameModelSelection } from "../shared/thread-model.ts";
 import { initialGreetingMessage } from "./initial-greeting.ts"; import { createDefaultBot, defaultBotRefusal } from "./default-bot.ts";
@@ -196,15 +197,7 @@ const messagesFile = (threadId: string) => join(DATA_DIR, `messages-${threadId}.
 
 export const sectionKey = (section?: string | null): string => section?.trim() || "";
 
-export { mentionedBots, normalizeGroupDefaultResponder, roomResponders };
-
-/** Rooms from before everyone answered at once: the first member was the default, so that choice becomes everyone. */
-export function migratedDefaultResponder(group: Pick<GroupRecord, "dm" | "memberIds" | "defaultResponder" | "respondersAtOnce">): GroupDefaultResponder {
-  const value = group.defaultResponder as GroupDefaultResponder | undefined;
-  if (group.dm || group.respondersAtOnce) return value ?? { kind: "mentions" };
-  if (!value || (value.kind === "member" && value.botId === group.memberIds[0])) return { kind: "everyone" };
-  return value;
-}
+export { mentionedBots, roomDefaultResponder, roomResponders };
 
 export function pruneRoomHolds(group: Pick<GroupRecord, "memberIds" | "holds" | "heldMessages">): void {
   for (const key of ["holds", "heldMessages"] as const) {
@@ -409,11 +402,10 @@ export class Store {
         groupsMigrated = true;
       }
       if (!g.dm && !g.respondersAtOnce) {
-        g.defaultResponder = migratedDefaultResponder(g);
         g.respondersAtOnce = true;
         groupsMigrated = true;
       }
-      const normalized = normalizeGroupDefaultResponder(g.defaultResponder, g.memberIds, Boolean(g.dm));
+      const normalized = roomDefaultResponder(Boolean(g.dm));
       if (JSON.stringify(normalized) !== JSON.stringify(g.defaultResponder)) groupsMigrated = true;
       g.defaultResponder = normalized;
       if (g.holds !== undefined || g.heldMessages !== undefined) {
@@ -533,6 +525,7 @@ export class Store {
     if (fillAskedAts) this.fillTaskAskedAts();
     // After the roster loads, so identity resolution sees which opener ids are live.
     this.repairDuplicatePairConversations();
+    if (botsLoaded) this.moveRoomsToTeamBots();
     this.registeringInitialSections = false;
   }
 
@@ -792,11 +785,11 @@ export class Store {
     section?: string,
     setup?: {
       bulletin?: string;
-      defaultResponder?: GroupDefaultResponder;
       completed?: boolean; id?: string; threadId?: string;
     },
   ): GroupRecord {
     this.rememberSections([section]);
+    if (!dm) memberIds = this.teamMemberIds(memberIds);
     const threadId = setup?.threadId ?? newId();
     const createdAt = Date.now();
     const group: GroupRecord = {
@@ -804,9 +797,7 @@ export class Store {
       threadId,
       name,
       memberIds,
-      defaultResponder: dm
-        ? { kind: "mentions" }
-        : normalizeGroupDefaultResponder(setup?.defaultResponder, memberIds, false),
+      defaultResponder: roomDefaultResponder(dm),
       bulletin: setup?.bulletin ?? "",
       unread: false,
       createdAt,
@@ -832,13 +823,18 @@ export class Store {
     );
   }
 
-  patchGroup(id: string, patch: Partial<Pick<GroupRecord, "name" | "memberIds" | "defaultResponder" | "bulletin" | "description" | "unread" | "lastReadMessageId" | "busyBotId" | "cwd" | "pinnedMessageId" | "section" | "setupCompletedAt" | "setupSkippedAt" | "audienceFloor" | "installedPackage" | "turnTimeoutMinutes" | "holds" | "heldMessages" | "queuedChange">>): GroupRecord | null {
+  patchGroup(id: string, patch: Partial<Pick<GroupRecord, "name" | "memberIds" | "bulletin" | "description" | "unread" | "lastReadMessageId" | "busyBotId" | "cwd" | "pinnedMessageId" | "section" | "setupCompletedAt" | "setupSkippedAt" | "audienceFloor" | "installedPackage" | "turnTimeoutMinutes" | "holds" | "heldMessages" | "queuedChange">>): GroupRecord | null {
     const group = this.group(id);
     if (!group) return null;
     if (Object.prototype.hasOwnProperty.call(patch, "section")) {
       this.rememberSections([patch.section]);
     }
     const { busyBotId, ...stored } = patch;
+    if (stored.memberIds && !group.dm) {
+      const next = { memberIds: stored.memberIds, holds: stored.holds ?? group.holds, heldMessages: stored.heldMessages ?? group.heldMessages };
+      seatTeamBots(next, (memberId) => this.teamBotFor(memberId));
+      Object.assign(stored, next);
+    }
     if (Object.prototype.hasOwnProperty.call(patch, "busyBotId")) {
       if (busyBotId && busyBotId !== group.busyBotId) group.turnStartedAt = Date.now();
       else if (!busyBotId) delete group.turnStartedAt;
@@ -854,7 +850,7 @@ export class Store {
         const active = this.activeGroupTask(group.id);
         if (active) active.pinnedMessageId = stored.pinnedMessageId;
       }
-      group.defaultResponder = normalizeGroupDefaultResponder(group.defaultResponder, group.memberIds, Boolean(group.dm));
+      group.defaultResponder = roomDefaultResponder(Boolean(group.dm));
       if (Object.prototype.hasOwnProperty.call(stored, "memberIds")) pruneRoomHolds(group);
     });
     this.emit({ type: "group", groupId: group.id });
@@ -1338,6 +1334,7 @@ export class Store {
       Pick<
         BotRecord,
         "name" | "title" | "description" | "soul" | "color" | "mascotExpression" | "mascotBody" | "look" | "mascotFaceColor" | "modelSelection" | "section" | "cwd" | "visibility" | "toolScope" | "createdBy" | "reportsTo"
+        | "teamBot" | "teamCopyOf" | "composio" | "readsOtherChats" | "approvalMode" | "access"
       >
     > = {},
     opts: {
@@ -1374,6 +1371,7 @@ export class Store {
     if (profile.createdBy?.trim()) bot.createdBy = ownerEmail(profile.createdBy);
     if (profile.reportsTo?.trim()) bot.reportsTo = ownerEmail(profile.reportsTo);
     if (profile.cwd) bot.cwd = profile.cwd;
+    if (profile.teamBot) Object.assign(bot, { teamBot: true, teamCopyOf: profile.teamCopyOf, composio: profile.composio, readsOtherChats: profile.readsOtherChats, approvalMode: profile.approvalMode, ...(profile.access ? { access: profile.access } : {}) });
     bot.tasks = [{
       threadId: bot.threadId,
       title: UNTITLED_THREAD,
@@ -1398,6 +1396,22 @@ export class Store {
       this.appendMessage(bot.threadId, initialGreetingMessage(name, this.initialLanguage, !bot.soul?.trim() && !bot.description.trim(), this.personName()));
     }
     return bot;
+  }
+
+  teamBotFor(id: string): BotRecord | null {
+    const bot = this.bot(id);
+    if (!bot || bot.teamBot) return bot;
+    return this.bots.find((candidate) => candidate.teamCopyOf === bot.id && !candidate.hidden)
+      ?? this.createBot(teamBotProfile(bot), { seedMessages: false });
+  }
+
+  private teamMemberIds(memberIds: readonly string[]): string[] {
+    return [...new Set(memberIds.map((id) => this.teamBotFor(id)?.id ?? id))];
+  }
+
+  private moveRoomsToTeamBots(): void {
+    const moved = this.groups.filter((group) => !group.dm && seatTeamBots(group, (id) => this.teamBotFor(id)));
+    if (moved.length) this.saveGroups();
   }
 
   applyTeamSetup(request: TeamSetupRequest): TeamSetupResult {
@@ -1506,7 +1520,6 @@ export class Store {
     for (const g of rooms) {
       g.memberIds = g.memberIds.filter((member) => member !== id);
       if (g.busyBotId === id) { g.busyBotId = null; delete g.turnStartedAt; }
-      g.defaultResponder = normalizeGroupDefaultResponder(g.defaultResponder, g.memberIds, false);
     }
     if (rooms.length) {
       try { this.saveGroups(); } catch (error) { console.warn("store: room cleanup will retry on restart", error); }

@@ -35,7 +35,6 @@ import { parseJson, schemaIssue, type JsonObject, type JsonValue } from "./schem
 import { deciderConfigSchema, type DeciderConfig } from "./decider/config.ts";
 import { liveConfigSchema, liveConfigWithEnv, liveSettingEnv, type LiveConfig } from "./live-config.ts";
 import { browserEngineConfigSchema, isValidCdpTarget, type BrowserEngineConfig } from "./browser/config.ts";
-import { roomContextSettings } from "./room-context-settings.ts";
 import { MAX_LOCAL_VM_IDLE_TIMEOUT_MINUTES, MAX_LOCAL_VM_MAX_INSTANCES, MIN_LOCAL_VM_IDLE_TIMEOUT_MINUTES, MIN_LOCAL_VM_MAX_INSTANCES } from "./local-vm-settings.ts";
 export * from "./local-vm-settings.ts";
 
@@ -49,7 +48,6 @@ export type FishTtsModel = (typeof FISH_TTS_MODELS)[number];
 
 export const DEFAULT_ROOM_TURN_TIMEOUT_MINUTES = 5;
 export const MIN_ROOM_TURN_TIMEOUT_MINUTES = 1;
-export const DEFAULT_ROOM_POSTS_PER_TURN = 8, MAX_ROOM_POSTS_PER_TURN = 30;
 export const MAX_ROOM_TURN_TIMEOUT_MINUTES = 1_440;
 export const DEFAULT_MCP_CALL_TIMEOUT_MINUTES = 10;
 export const MIN_MCP_CALL_TIMEOUT_MINUTES = 1;
@@ -60,8 +58,6 @@ export const MAX_THREAD_EVENT_LOG_BYTES = 4 * 1024 * 1024 * 1024;
 
 const roomConfigSchema = z.object({
   turnTimeoutMinutes: z.number().int().min(MIN_ROOM_TURN_TIMEOUT_MINUTES).max(MAX_ROOM_TURN_TIMEOUT_MINUTES).optional(),
-  /** Times one bot turn may call post_to_room; default 8. */
-  postsPerTurn: z.number().int().min(1).max(MAX_ROOM_POSTS_PER_TURN).optional(),
 });
 const mcpConfigSchema = z.object({
   /** Minutes one bot MCP tool call may run; default 10. */
@@ -390,7 +386,7 @@ const appConfigSchema = z.object({
   language: optionalText, computerName: z.string().trim().max(63).optional(), talkingStyle: z.enum(TALKING_STYLES).optional(), spokenProgress: z.enum(SPOKEN_PROGRESS).optional(), voiceInput: syncedVoiceInputSchema.optional(),
   rooms: roomConfigSchema.optional(),
   mcp: mcpConfigSchema.optional(),
-  context: z.object(roomContextSettings).extend(replaySettings).optional(),
+  context: z.object(replaySettings).optional(),
   memory: z.object({
     /** Local hour (0-23) after which the nightly tidy-up runs. */
     tidyHour: z.number().int().min(0).max(23).optional(),
@@ -474,10 +470,10 @@ export interface AppConfig extends HelperConfig {
   imageGen?: ImageGenerationConfig;
   live?: LiveConfig;
   profile?: { name?: string; email?: string; aboutMe?: string; avatarUrl?: string; accountName?: string; accountFace?: SyncedAccountFace | null };
-  rooms?: { turnTimeoutMinutes?: number; postsPerTurn?: number };
+  rooms?: { turnTimeoutMinutes?: number };
   mcp?: { callTimeoutMinutes?: number };
   threads?: { maxConcurrentPerBot: number; eventLogMaxBytes?: number; eventLogRetentionDays?: number };
-  context?: { roomSessions?: boolean; replayToolHistory?: boolean };
+  context?: { replayToolHistory?: boolean };
   memory?: { tidyHour?: number };
   localVm?: { mode?: "shared" | "per-bot" | "pool"; maxInstances?: number; idleTimeoutMinutes?: number; preserveInstalledApps?: boolean };
   features?: { skillAuthoring?: boolean; skillReview?: boolean; skillReviewSteps?: number; showToolCalls?: boolean; advancedMode?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; browser?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; smartSetupChoices?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; parallelRoomJobs?: boolean; acpPlanLines?: boolean; agentsToolBridge?: boolean; suggestions?: boolean; suggestionsPerDay?: number; routineWakeAgain?: number };

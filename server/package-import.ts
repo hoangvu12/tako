@@ -390,23 +390,15 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
       }
     }
 
-    const groupIds = new Map<string, string>();
     for (const room of pkg?.rooms ?? []) {
       const ids = room.members.map((key) => botIds.get(key)!);
+      for (const id of ids) store.patchBot(id, { teamBot: true });
       let created = store.createGroup(room.name, ids, false, section);
       createdGroups.push(created);
-      const responder = room.defaultResponder;
-      const defaultResponder = responder.kind === "agent"
-        ? { kind: "member" as const, botId: botIds.get(responder.agent)! }
-        : responder.kind === "auto"
-          ? { kind: "auto" as const, ...(responder.agent ? { fallbackBotId: botIds.get(responder.agent)! } : {}) }
-          : { kind: responder.kind };
       created = store.patchGroup(created.id, {
         bulletin: room.bulletin ?? "",
-        defaultResponder,
         setupCompletedAt: Date.now(),
       }) ?? created;
-      groupIds.set(room.key, created.id);
       if (org) {
         const local = {
           name: created.name,
@@ -432,7 +424,7 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
         name: routine.name,
         prompt: routine.prompt,
         botId: botIds.get(routine.agent)!,
-        ...(routine.room !== undefined ? { target: "room-goal" as const, groupId: groupIds.get(routine.room)! } : {}),
+        ...(routine.room !== undefined ? { target: "room-goal" as const } : {}),
         runOn: routine.runOn,
         enabled: false,
         schedule: routine.schedule,
@@ -478,6 +470,7 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
 
     if (!pkg && options.mode === "project" && importedBots.length > 0) {
       const roomName = options.room?.trim() || name;
+      for (const bot of importedBots) store.patchBot(bot.id, { teamBot: true });
       group = store.createGroup(roomName, importedBots.map((bot) => bot.id), false, section);
       createdGroups.push(group);
       if (options.cwd) {

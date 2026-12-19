@@ -22,7 +22,7 @@ const ONE_BOT = /^\/api\/bots\/([\w-]{1,128})\/access$/;
 export interface BotAccessRouteDeps {
   team: CloudTeam | null;
   people: Pick<TeamPeople, "has"> | null;
-  store: Pick<Store, "bot" | "patchBot" | "groups" | "sections">;
+  store: Pick<Store, "bot" | "bots" | "patchBot" | "groups" | "sections">;
   levelOf(auth: RequestAuth, botId: string): string;
   wireBot(bot: BotRecord): WireBot;
   publicGroupState(group: GroupRecord): unknown;
@@ -51,8 +51,11 @@ export function writeAccess(deps: Pick<BotAccessRouteDeps, "store" | "publicGrou
   const visibility = visibilityFromAccess(access, botOwner(bot));
   const audienceMoved = !sameAudience(bot.visibility, visibility);
   const updated = deps.store.patchBot(bot.id, { access, visibility });
+  const copy = deps.store.bots.find((candidate) => candidate.teamCopyOf === bot.id);
+  if (copy) deps.store.patchBot(copy.id, { access, visibility });
+  const seated = copy ? [bot.id, copy.id] : [bot.id];
   if (updated && audienceMoved) {
-    for (const group of deps.store.groups.filter((candidate) => candidate.memberIds.includes(updated.id))) {
+    for (const group of deps.store.groups.filter((candidate) => candidate.memberIds.some((id) => seated.includes(id)))) {
       deps.broadcast({ kind: "group", group: deps.publicGroupState(group) });
     }
     deps.broadcast({ kind: "sections", sections: deps.store.sections });

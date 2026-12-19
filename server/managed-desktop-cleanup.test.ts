@@ -390,7 +390,6 @@ it("ends a room stopped by the harness with its cause, and one the person stoppe
       stopParkedCards: (threadId: string) => calls.push(`cards-stopped:${threadId}`),
       roomMemberLock: { releaseThread: (threadId: string) => calls.push(`member-claims:${threadId}`) },
       groupTurnOperations: new Map([["g", new Set([{ threadId: "room", cancellation: new AbortController() }])]]),
-      finishGroupGoalRun: (_groupId: string, _operation: unknown, status: string, detail: string) => calls.push(`goal:${status}|${detail}`),
       markCancelledProviderHandshake() {},
     });
     vm.runInContext(ts.transpileModule(section("function cancelGroupTurnOperations(", "function groupProviderHandshakeStarted("),
@@ -401,10 +400,9 @@ it("ends a room stopped by the harness with its cause, and one the person stoppe
   expect(run({ status: "stopped", detail: "Turn interrupted: provider settings changed.", byHarness: true })).toEqual([
     "assignments:g|room|Turn interrupted: provider settings changed.|failed",
     "member-claims:room",
-    "goal:stopped|Turn interrupted: provider settings changed.",
   ]);
   expect(run()).toEqual([
     "cards-stopped:room", "stop-awaiting:room",
-    "assignments:g|room", "member-claims:room", "goal:stopped|Stopped by you.",
+    "assignments:g|room", "member-claims:room",
   ]);
 });

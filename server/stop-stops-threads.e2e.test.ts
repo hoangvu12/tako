@@ -19,8 +19,9 @@ it("stops the threads a request opened on itself when the person stops the room 
   const cli = (...args: string[]) => runControlDusk([...args, "--url", fixture.info.url]) as Promise<any>;
   const tasks = async (botId: string) => (((await request("/api/bots?messages=0", {}, fixture.info.url)) as any).bots as any[]).find((one) => one.id === botId)?.tasks as Array<{ threadId: string; busy?: boolean; title?: string; background?: boolean }>;
   try {
-    const { bot } = await cli("new-bot", "--name", "Sweeper");
-    const { channel } = await cli("new-channel", "--name", "Books", "--members", bot.id);
+    const { bot: source } = await cli("new-bot", "--name", "Sweeper");
+    const { channel } = await cli("new-channel", "--name", "Books", "--members", source.id);
+    const bot = { id: channel.memberIds[0] as string };
     await cli("send-channel", "--channel", channel.id, "--text", "@Sweeper sort out my invoices");
     // the room's turn holds the bot, so the opened thread waits in line behind it
     await expect.poll(async () => (await tasks(bot.id)).some((task) => task.title === "Invoice sweep" && task.background), { timeout: 30_000 }).toBe(true);

@@ -2085,14 +2085,14 @@ describe("a bot's own routine changes", () => {
     expect(store.messagesFor("ask-thread").find((message) => message.card?.requestId === second.requestId)?.card).toMatchObject({ undone: true });
   });
 
-  it("counts a room goal the bot leads as its own", async () => {
+  it("counts a goal the bot leads as its own", async () => {
     const { service, routines } = own();
-    const goal = routines.create({ botId: "bot-a", target: "room-goal", groupId: "room-a", name: "Room goal", prompt: "Plan the week.", schedule: { type: "daily", time: "09:00", weekdays: [1] } });
+    const goal = routines.create({ botId: "bot-a", target: "room-goal", name: "Team goal", prompt: "Plan the week.", schedule: { type: "daily", time: "09:00", weekdays: [1] } });
     const paused = await service.submit({ botId: "bot-a", threadId: "ask-thread", proposal: { action: "pause", routineId: goal.id } });
     expect(paused).toMatchObject({ state: "applied", appliedBy: "self" });
     const deleted = await service.submit({ botId: "bot-a", threadId: "ask-thread", proposal: { action: "delete", routineId: goal.id } });
     expect(undo(service, deleted.requestId)).toMatchObject({ state: "undone" });
-    expect(routines.listRoutines()).toEqual([expect.objectContaining({ target: "room-goal", groupId: "room-a", enabled: false, name: "Room goal" })]);
+    expect(routines.listRoutines()).toEqual([expect.objectContaining({ target: "room-goal", enabled: false, name: "Team goal" })]);
   });
 
   it("does not undo a change a person confirmed, or from another conversation", async () => {

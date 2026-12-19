@@ -31,9 +31,9 @@ it("a confined webhook turn can't open a thread that runs unconfined; a person's
 
     const runs = (await team.as(ada, "GET", "/api/routines")).body.runs as Array<{ webhookId?: string; threadId: string }>;
     const thread = runs.find((run) => run.webhookId === hook.webhook.id)!.threadId;
-    const open = async (from: string, message: string) => fetch(`${team.base}/api/internal/threads?fromBotId=${bot.id}`, {
-      method: "POST", headers: { authorization: `Bearer ${await team.capability(bot.id, from)}`, "content-type": "application/json" },
-      body: JSON.stringify({ fromBotId: bot.id, fromThreadId: from, title: "Own thread", message }),
+    const open = async (from: string, message: string, as: string = bot.id) => fetch(`${team.base}/api/internal/threads?fromBotId=${as}`, {
+      method: "POST", headers: { authorization: `Bearer ${await team.capability(as, from)}`, "content-type": "application/json" },
+      body: JSON.stringify({ fromBotId: as, fromThreadId: from, title: "Own thread", message }),
     });
     const tasks = async () => ((await team.as(ada, "GET", "/api/bots")).body.bots as Array<{ id: string; tasks: unknown[] }>).find((one) => one.id === bot.id)!.tasks.length;
     const before = await tasks();
@@ -43,9 +43,9 @@ it("a confined webhook turn can't open a thread that runs unconfined; a person's
     expect(JSON.stringify(read().prompt)).not.toContain("started-from-outside");
 
     // a bot opens threads on itself only from a room, and a person's own room turn still can
-    const room = await team.as(ada, "POST", "/api/groups", { name: "Ops", memberIds: [bot.id], setup: { bulletin: "", defaultResponder: { kind: "everyone" } } });
+    const room = await team.as(ada, "POST", "/api/groups", { name: "Ops", memberIds: [bot.id], setup: { bulletin: "" } });
     expect(room.status, JSON.stringify(room.body)).toBe(201);
-    const allowed = await open(room.body.group.threadId, "started-by-a-person");
+    const allowed = await open(room.body.group.threadId, "started-by-a-person", room.body.group.memberIds[0]);
     expect(allowed.status, await allowed.clone().text()).toBe(201);
     await reached("started-by-a-person");
   } finally {

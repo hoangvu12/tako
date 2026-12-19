@@ -268,7 +268,8 @@ describe("agents proxy tools/list golden with the tool bridge on", () => {
     for (const name of Object.keys(PROFILES)) {
       // share_artifact changes who can open an artifact: the host counts it as outbound, so it is always listed
       expect(hotOf(name).includes("share_artifact"), name).toBe(PROFILES[name]!.DUSK_ARTIFACTS === "1");
-      expect(hotOf(name).filter((tool) => tool !== "share_artifact"), name).toEqual(hot(PROFILES[name]!.DUSK_VOICE_NOTES === "1"));
+      const walled = PROFILES[name]!.DUSK_ROOM === "1" ? ["request_credential", "use_secret"] : [];
+      expect(hotOf(name).filter((tool) => tool !== "share_artifact"), name).toEqual(hot(PROFILES[name]!.DUSK_VOICE_NOTES === "1").filter((tool) => !walled.includes(tool)));
     }
   });
 

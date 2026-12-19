@@ -121,7 +121,7 @@ export async function reconcile(client: HeadlessClient, file: TeamFile, options:
   const fleet = async () => client.json<Rec>("/api/bots?messages=0");
   const findBot = (bots: Rec[], name: string, team?: string) => {
     const inTeam = (bot: Rec) => Number(team !== undefined && key(bot.section) === key(team));
-    return bots.filter((bot) => key(bot.name) === key(name)).sort((a, b) => inTeam(b) - inTeam(a) || Number(Boolean(a.hidden)) - Number(Boolean(b.hidden)))[0];
+    return bots.filter((bot) => !bot.teamCopyOf && key(bot.name) === key(name)).sort((a, b) => inTeam(b) - inTeam(a) || Number(Boolean(a.hidden)) - Number(Boolean(b.hidden)))[0];
   };
 
   if (file.engines.length) {
@@ -276,31 +276,25 @@ export async function reconcile(client: HeadlessClient, file: TeamFile, options:
   }
 
   const rooms: Rec[] = (current.groups ?? []).filter((group: Rec) => !group.dm);
+  const sourceOf = (id: string): string => (current.bots ?? []).find((bot: Rec) => bot.id === id)?.teamCopyOf ?? id;
   for (const room of file.rooms) {
     const memberIds = room.members.map((name) => botId(name) ?? (!options.apply && created.has(key(name)) ? `new:${name}` : undefined));
     const missing = room.members.filter((_name, index) => !memberIds[index]);
     if (missing.length) throw new HeadlessError(`room "${room.name}": no bot named ${missing.map((name) => `"${name}"`).join(", ")}`, EXIT.failed);
     const ids = memberIds as string[];
-    const responder = room.responder === undefined ? undefined : room.responder === "everyone" || room.responder === "mentions" ? { kind: room.responder }
-      : { kind: "member", bot_id: ids[room.members.findIndex((member) => key(member) === key(room.responder))]! };
     const team = room.team ? sectionNamed(room.team) ?? room.team : undefined;
     const existing = rooms.find((group) => key(group.name) === key(room.name));
     if (!existing) {
       note(`room "${room.name}": create (${room.members.length} member${room.members.length === 1 ? "" : "s"}${team ? `, team ${team}` : ""})`, "created");
       if (options.apply) await tool("create_channel", { name: room.name, member_ids: ids, ...(team ? { section: team } : {}),
-        ...(room.brief !== undefined ? { bulletin: room.brief.trimEnd() } : {}), ...(responder ? { default_responder: responder } : {}) });
+        ...(room.brief !== undefined ? { bulletin: room.brief.trimEnd() } : {}) });
       continue;
     }
     const change: Rec = {};
     const words: string[] = [];
-    if (!sameSet(existing.memberIds ?? [], ids)) { change.member_ids = ids; words.push(`members → ${room.members.join(", ")}`); }
+    if (!sameSet((existing.memberIds ?? []).map(sourceOf), ids)) { change.member_ids = ids; words.push(`members → ${room.members.join(", ")}`); }
     if (team !== undefined && key(existing.section) !== key(team)) { change.section = team; words.push(`team → ${team}`); }
     if (room.brief !== undefined && String(existing.bulletin ?? "").trimEnd() !== room.brief.trimEnd()) { change.bulletin = room.brief.trimEnd(); words.push("brief changed"); }
-    const echo: Rec = existing.defaultResponder ?? {};
-    if (responder && (echo.kind !== responder.kind || (responder.kind === "member" && echo.botId !== (responder as Rec).bot_id))) {
-      change.default_responder = responder;
-      words.push(`answered by ${room.responder}`);
-    }
     if (!words.length) { note("", "unchanged"); continue; }
     note(`room "${room.name}": update ${words.join("; ")}`, "changed");
     if (options.apply) await tool("update_channel", { channel_id: existing.id, ...change });
@@ -399,7 +393,7 @@ export async function teamExportVerb(ctx: VerbContext): Promise<VerbOutcome> {
   const sections: string[] = (await client.json<Rec>("/api/sidebar-sections")).sections ?? [];
   for (const name of wanted) if (!sections.some((section) => key(section) === name)) throw usageError(`no team named "${name}"`);
   const inScope = (section: string | undefined) => !wanted.length || wanted.includes(key(section));
-  const bots: Rec[] = (fleet.bots ?? []).filter((bot: Rec) => !bot.hidden && inScope(bot.section));
+  const bots: Rec[] = (fleet.bots ?? []).filter((bot: Rec) => !bot.hidden && !bot.teamCopyOf && inScope(bot.section));
   const names = new Set<string>();
   for (const bot of bots) {
     if (names.has(key(bot.name))) throw new HeadlessError(`two bots are named "${bot.name}"; rename one before exporting`, EXIT.failed);
@@ -448,13 +442,11 @@ export async function teamExportVerb(ctx: VerbContext): Promise<VerbOutcome> {
     botEntries.push(entry);
   }
   const byId = new Map((fleet.bots ?? []).map((bot: Rec) => [bot.id, bot.name]));
+  const sourceName = (id: string) => byId.get((fleet.bots ?? []).find((bot: Rec) => bot.id === id)?.teamCopyOf ?? id) ?? id;
   const roomEntries = (fleet.groups ?? []).filter((group: Rec) => !group.dm && inScope(group.section)).map((group: Rec) => {
-    const responder: Rec = group.defaultResponder ?? {};
     return {
-      name: group.name, ...(group.section ? { team: group.section } : {}), members: (group.memberIds ?? []).map((id: string) => byId.get(id) ?? id),
+      name: group.name, ...(group.section ? { team: group.section } : {}), members: (group.memberIds ?? []).map(sourceName),
       ...(String(group.bulletin ?? "").trim() ? { brief: clean(String(group.bulletin), `room "${group.name}" brief`) } : {}),
-      ...(responder.kind === "everyone" || responder.kind === "mentions" ? { responder: responder.kind }
-        : responder.kind === "member" && byId.has(responder.botId) ? { responder: byId.get(responder.botId) } : {}),
     };
   });
   const config = await client.json<Rec>("/api/config");

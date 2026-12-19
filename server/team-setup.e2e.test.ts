@@ -117,21 +117,6 @@ it("Clive sets up multi-provider teams at Ask with no card, keeps existing threa
     expect(await decisionReplies(picked.requestId)).toBe(0);
     expect(await api("POST", `/api/threads/${chief.threadId}/undo`, { requestId: picked.requestId })).toEqual({ ok: true, undone: true });
     expect((await state()).some((bot: any) => bot.name === "Scout")).toBe(false);
-    const room = (await control("new-channel", "--name", "Chief review", "--members", chief.id)).channel;
-    unlinkSync(gate);
-    await control("send-channel", "--channel", room.id, "--task", room.activeTaskId, "--text", "@Clive Add a helper for this room.");
-    // the room's own turn: another of Clive's turns (its own chat) may write the shared dump around the same time
-    const roomDump = () => dumps().find((dump) => agentsEnv(dump.mcpConfig?.mcpServers?.agents)?.DUSK_THREAD_ID === room.activeTaskId) ?? null;
-    await expect.poll(roomDump, { timeout: 15_000 }).not.toBeNull();
-    const groupDump = roomDump();
-    const roomPick = await api("POST", "/api/internal/create-bot", { name: "RoomHelper", role: "Room helper", instructions: "Help the room.", suggestion: true, greet: false },
-      201, agentsEnv(groupDump.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN);
-    expect(roomPick).toMatchObject({ state: "applied", applied: true });
-    writeFileSync(gate, "finish");
-    await control("wait", "--channel", room.id, "--task", room.activeTaskId, "--timeout", "15");
-    expect((await api("GET", `/api/threads/${room.activeTaskId}/messages`)).messages.find((message: any) => message.card?.requestId === roomPick.requestId).card)
-      .toMatchObject({ autoApplied: true, answered: "allow", options: [] });
-    await control("messages", "--bot", chief.id, "--task", chief.threadId, "--limit", "30");
     await control("wait", "--bot", chief.id, "--task", chief.threadId, "--timeout", "15");
     expect(readFileSync(fixture.info.logPath, "utf8")).not.toMatch(/ReferenceError|change listener threw/);
   } finally {

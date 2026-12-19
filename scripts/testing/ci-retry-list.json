@@ -74,14 +74,6 @@
       "expires": "2027-02-25"
     },
     {
-      "file": "server/post-to-room.test.ts",
-      "test": "limits counted per turn on a bearer that outlives the turn > stops a turn at its eighth room post by default, takes the configured cap, and the next turn may post again",
-      "owner": "siddharth",
-      "reason": "Failed once in the 0.2.33 release CI (run 45993068105, ubuntu shard 5 or parallel-threads, a different test each attempt); passes locally on a quiet machine.",
-      "since": "2026-11-27",
-      "expires": "2027-02-25"
-    },
-    {
       "file": "server/settings-sync.e2e.test.ts",
       "test": "a setting changed in any one place reaches the others, and the last change wins",
       "owner": "Yabuku-xD",

@@ -72,7 +72,7 @@ beforeAll(async () => {
   const levels = { everyone: "none", people: { [BOB.email]: "view", [CARA.email]: "chat", [DAN.email]: "edit" } };
   expect((await share("ada", payroll.id, levels)).status).toBe(200);
   expect((await share("ada", mirror.id, levels)).status).toBe(200);
-  const made = await as("ada", "POST", "/api/groups", { memberIds: [payroll.id, mirror.id], name: "Pay desk", setup: { bulletin: "", defaultResponder: { kind: "everyone" } } });
+  const made = await as("ada", "POST", "/api/groups", { memberIds: [payroll.id, mirror.id], name: "Pay desk", setup: { bulletin: "" } });
   expect(made.status, JSON.stringify(made.body)).toBe(201);
   room = made.body.group.id;
   roomThread = made.body.group.threadId;
@@ -128,7 +128,6 @@ describe("a team bot shared with a level per person", () => {
     ["PATCH", `/api/bots/${payroll.id}`, { color: "teal" }],
     ["PATCH", `/api/bots/${payroll.id}/profile`, { avatarFocusX: 0.4 }],
     ["POST", "/api/routines", { name: "Mine", prompt: "Hello", botId: payroll.id, schedule: { type: "once", at: Date.now() + 86_400_000 } }],
-    ["POST", "/api/routines", { name: "Room's", prompt: "Hello", groupId: room, schedule: { type: "once", at: Date.now() + 86_400_000 } }],
     ["POST", `/api/routines/${adaRoutine}/run`],
     ["POST", "/api/groups", { memberIds: [payroll.id, mirror.id], name: "Mine" }],
     ["POST", `/api/groups/${room}/messages`, { text: "Hello both" }],

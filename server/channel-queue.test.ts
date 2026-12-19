@@ -48,7 +48,7 @@ describe("channel queue", () => {
     });
     queueChannelMessage("group-a", "thread-a", "second follow-up", {
       sendId: "send_second_123456",
-      mode: "goal",
+      sender: { name: "Priya" },
     });
 
     drainChannelMessages(() => working, run);
@@ -62,7 +62,7 @@ describe("channel queue", () => {
     expect(run).toHaveBeenLastCalledWith(expect.objectContaining({
       groupId: "group-a",
       threadId: "thread-a",
-      items: [expect.objectContaining({ text: "first follow-up", mode: "chat" })],
+      items: [expect.objectContaining({ text: "first follow-up" })],
     }));
     expect(_queuedChannelCount("thread-a")).toBe(1);
 
@@ -70,7 +70,7 @@ describe("channel queue", () => {
     drainChannelMessages(() => working, run);
     expect(run).toHaveBeenCalledTimes(2);
     expect(run).toHaveBeenLastCalledWith(expect.objectContaining({
-      items: [expect.objectContaining({ text: "second follow-up", mode: "goal" })],
+      items: [expect.objectContaining({ text: "second follow-up" })],
     }));
     expect(_queuedChannelCount("thread-a")).toBe(0);
   });

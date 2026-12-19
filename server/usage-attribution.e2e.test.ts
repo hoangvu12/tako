@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { workerPort } from "./testing/worker-port.ts";
+import { asTeamBot } from "./testing/team-bot.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const FAKE_CLAUDE = join(SERVER_DIR, "testing", "fake-claude-cli.ts");
@@ -229,11 +230,11 @@ posixOnly("usage attribution e2e", () => {
   }, 40_000);
 
   it("a room's queued message leaves the running room turn with its starter", async () => {
-    const bot = await newBot("acp", "fake-model");
+    const bot = await asTeamBot(api, await newBot("acp", "fake-model"));
     const room = (await api("POST", "/api/groups", {
       name: "Attribution room",
       memberIds: [bot.id],
-      setup: { bulletin: "", defaultResponder: { kind: "member", botId: bot.id } },
+      setup: { bulletin: "" },
     })).body.group;
     const working = async () => (await api("GET", "/api/bots?messages=30")).body.groups.find((g: any) => g.id === room.id);
     expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "owner's room turn" })).status).toBe(202);

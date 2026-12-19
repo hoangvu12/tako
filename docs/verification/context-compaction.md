@@ -109,8 +109,7 @@ and next steps, Critical context), then three parts no model writes:
 
 A later checkpoint carries the earlier one's quotes, identifiers and archive
 lines forward. The replay labels it reference only and points the model at
-`session_search` for exact details. Room summaries
-(`server/host/room-earlier.ts`) use the same checkpoint text.
+`session_search` for exact details.
 
 `scripts/compaction-eval/` measures recall of early facts and task
 continuation across two folds of a 42-turn chat on a live model.
@@ -129,10 +128,9 @@ on a fresh session with the room's transcript, and no summary is written.
 pnpm exec vitest run server/room-context.test.ts server/room-sessions.e2e.test.ts
 ```
 
-### Room sessions (off by default, Claude Code only)
+### Room sessions (Claude Code only)
 
-With `"context": { "roomSessions": true }` in config.json (or
-`PATCH /api/config`; `DUSK_ROOM_SESSIONS=1` / `0` wins over the file), a room
+A room
 member whose own provider session is known to hold the room is sent only the
 lines that session has not been handed, under one note, instead of the
 bounded transcript again. The room remembers, in memory, which native session
@@ -143,13 +141,13 @@ is rendered from the request's state at that moment, and a line with an
 attachment, which reads without its tag on the turn that carries the image
 and with it afterwards. (A digest row is only given a file list where a
 turn took a checkpoint, which room turns do not; it would be sent again
-too.) With the setting off nothing is remembered or computed.
+too.)
 
 Only Claude Code is covered, and only when all of these hold: the CLI is new
 enough to declare strict resume (2.1.267), and the turn mounts the
 engine-hook channel (on unless `DUSK_HOOKS=0`), which is how the harness hears
 that the engine compacted a session. Codex, ACP agents, Pi, Muse Code and the
-API models keep the call described above whatever the setting says, and so
+API models keep the call described above, and so
 does Claude Code without the hook channel.
 
 Every other turn is the call described above, unchanged:
@@ -186,16 +184,12 @@ reading cannot show it, which is one of these:
 - no earlier reading of that session is held to fall from: the session
   began on that very turn (a reset, a new session after another member's
   turn or a failed one, a refused resume), no turn in it reported a reading
-  before, or the member's earlier turns in it ran while the setting was off
-  or were not managed (the first room turn after the server starts can go
+  before, or the member's earlier turns in it were not managed (the first room turn after the server starts can go
   out before the CLI's version is confirmed), the member's turn before
   waited more than a day on a person (an open card holds a room turn past
   every timeout; the turn is given up after a day, so its end is not seen
   and it leaves no reading), or the module forgot the thread after a fault
-  of its own (it logs one line with the thread's id). The setting case is by design:
-  switching it off forgets every reading, so when it is switched on again
-  while a session is warm, the first turn back is a start that goes on in
-  that session, and a compaction on it has nothing to fall from;
+  of its own (it logs one line with the thread's id);
 - the turn went on to grow the session past its earlier reading (a long
   turn that began in a small session, or one that compacted early and
   worked on).
@@ -232,14 +226,12 @@ room says it holds; what that costs has not been measured.
 
 ```sh
 pnpm exec vitest run server/room-sessions.e2e.test.ts
-pnpm exec vitest run server/host/room-sessions.test.ts server/host/room-transcript.test.ts server/room-context-settings.test.ts
+pnpm exec vitest run server/host/room-sessions.test.ts server/host/room-transcript.test.ts
 ```
 
 The fixture wraps the fake Claude so every launch records its `--resume` or
 `--session-id`, and reads the exact text each room turn's engine received.
-It proves: with the setting off a second turn is the whole transcript on the
-warm process, as before; with it on, the second turn holds only the new lines
-in the same process; a turn after another member's is the whole window on a
+It proves: a second turn holds only the new lines in the same process; a turn after another member's is the whole window on a
 new session; so is a turn after a failed one and after a stopped one; Compact
 now starts a fresh session with the usual line, and the next turn is a delta
 against it; a line posted with `post_to_room` while the member worked arrives
@@ -304,7 +296,7 @@ those at the top level. A URL inside a command is left as the command ran.
 ## Bounds and limitations
 
 Old `context.compactAt`, `autoCompact`, `idleCompactHours`, `rebuildBytes` and
-`roomCompactAt` values in config.json, and a bot's `compactAt` and
+`roomCompactAt` and `roomSessions` values in config.json, and a bot's `compactAt` and
 `freshSession`, are read and ignored. Summed input tokens across tool rounds are
 never treated as context size. A mid-reply overflow after the turn acted is not
 retried, so a long tool turn on Claude Code can end with that error and the

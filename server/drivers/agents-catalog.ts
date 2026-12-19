@@ -18,7 +18,7 @@ import { REACT_TOOL, REACT_TOOL_DEFINITION } from "./agents-react-tool.ts";
 import { PURCHASE_TOOL_DEFINITIONS } from "./agents-purchase-tools.ts";
 import { DOCUMENT_TOOL_DEFINITIONS } from "./agents-document-tools.ts"; import { ARTIFACT_TOOL_DEFINITIONS, ARTIFACT_TOOL_NAMES, withArtifactPointers } from "./agents-artifact-tools.ts";
 import { WAIT_TOOL_DEFINITIONS, WAIT_TOOL_NAMES } from "./agents-wait-tools.ts";
-import { JOB_TOOL, JOB_TOOL_DEFINITION } from "./agents-job-tools.ts";
+import { JOB_TOOL, JOB_TOOL_DEFINITION } from "./agents-job-tools.ts"; import { GROUP_ONLY_TOOL_NAMES, GROUP_TOOL_DEFINITIONS } from "./agents-group-tools.ts";
 import { DUSK_TOOL_DEFINITIONS } from "./agents-dusk-tools.ts";
 import { PERSON_TOOL_DEFINITIONS } from "./agents-person-tools.ts";
 import { MEMORY_READ_DEFINITIONS, MEMORY_UPDATE_DEFINITION } from "./agents-memory-tools.ts";
@@ -299,6 +299,7 @@ const TOOL_DEFINITIONS = [
       "List the shared rooms (team channels) you belong to, with the other members of each. Call this before post_to_room. One-to-one bot channels are never listed; discover individual teammates with list_bots. A room you are in but cannot post into is named without an id, together with the reason, so you can tell the user why.",
     inputSchema: { type: "object", additionalProperties: false, properties: {} },
   },
+  ...GROUP_TOOL_DEFINITIONS,
   {
     name: "select_computer",
     description:
@@ -449,17 +450,16 @@ const TOOL_DEFINITIONS = [
   {
     name: "manage_room",
     description:
-      "Chiefs only. create a room when the user asks for one (at most four per turn), with active bots from list_bots; you are included automatically as the default responder, and it creates no turns or messages. For a room from list_rooms: rename it, change its bulletin (the rules and instructions pinned for everyone in it), description, who answers (set_responder; auto lets dusk bot pick the member for each message), add, remove or set members, with any bots you can reach (keep yourself as a member), move it to another existing sidebar section (move_section), or open a new thread in it (new_thread, at most four per turn), which becomes the room's current thread. Your own turn never blocks it; a member, responder or bulletin change asked while others work there is queued and made when they finish, so never retry it. coordinate_bots reaches bots outside a room directly. Follow the tool result under the effective access level; if the change is refused, report the blocker, or ask the user to make the room change, without trying another route.",
+      "Chiefs only. create a room when the user asks for one (at most four per turn), with active bots from list_bots; you are included automatically, and it creates no turns or messages. For a room from list_rooms: rename it, change its bulletin (the rules and instructions pinned for everyone in it), description, add, remove or set members, with any bots you can reach (keep yourself as a member), move it to another existing sidebar section (move_section), or open a new thread in it (new_thread, at most four per turn), which becomes the room's current thread. Your own turn never blocks it; a member or bulletin change asked while others work there is queued and made when they finish, so never retry it. coordinate_bots reaches bots outside a room directly. Follow the tool result under the effective access level; if the change is refused, report the blocker, or ask the user to make the room change, without trying another route.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
         action: {
           type: "string",
-          enum: ["create", "add_members", "remove_members", "set_members", "rename", "set_bulletin", "set_description", "set_responder", "move_section", "new_thread"],
+          enum: ["create", "add_members", "remove_members", "set_members", "rename", "set_bulletin", "set_description", "move_section", "new_thread"],
           description: "The change to make.",
         },
-        responder: { type: "string", description: "set_responder: everyone, mentions, auto, or a member's bot id." },
         description: { type: "string", maxLength: 120, description: "set_description: one line; empty clears." }, section: { type: "string", maxLength: 60, description: "move_section: an existing sidebar section's name from list_team_setup, or General." },
         room_id: { type: "string", description: "Every action but create: the room's id from list_rooms." },
         name: { type: "string", minLength: 1, maxLength: 100, description: "create and rename: the room's display name (e.g. \"Nalamdesk Team\"). new_thread: the thread's title (optional)." },
@@ -921,8 +921,7 @@ const CHIEF_TARGET_TOOL_NAMES = new Set(["propose_profile", "propose_model"]);
 const WATCHER_TOOL_NAMES = new Set(["create_options_card"]);
 
 const LOCAL_VM_TOOL_NAMES = new Set(["vm_exec"]);
-/** Refused in a room's thread (chat-widgets.ts, chat-apps.ts, routes/waits.ts), and list_waits, since a room holds no wait. */
-const ROOM_REFUSED_TOOL_NAMES = new Set(["connect_ai_key", "manage_dusk", "get_bot", "dusk_action", "show_widget", "show_ui", "show_html", "show_products", REACT_TOOL, ...WAIT_TOOL_NAMES, JOB_TOOL]);
+const ROOM_REFUSED_TOOL_NAMES = new Set(["request_credential", "use_secret", "request_sign_in", "fill_login", "request_screen_access", "mcp_server", "connect_ai_key", "manage_dusk", "get_bot", "dusk_action", "show_widget", "show_ui", "show_html", "show_products", REACT_TOOL, ...WAIT_TOOL_NAMES, JOB_TOOL]);
 const CLOUD_HOME_SURFACE = {
   type: "string", enum: ["auto", "cloud", "browser"],
   description: "auto = suitable configured computer, cloud = the bot's sandboxed computer on your own VPS, browser = built-in browser. Omit to list. This server runs in the cloud: the user's own computer and a Local VM are not places here.",
@@ -959,6 +958,7 @@ function catalogTools(profile: CatalogProfile) {
     (profile.room !== true || !hiddenInRooms(tool.name)) &&
     (profile.room !== true || !TRACKED_TASK_TOOL_NAMES.has(tool.name)) &&
     (profile.workerThread !== true || !OPENER_ONLY_AGENT_TOOL_NAMES.has(tool.name)) &&
+    (profile.room === true || !GROUP_ONLY_TOOL_NAMES.has(tool.name)) &&
     (profile.pageReader === true || tool.name !== READ_PAGES_TOOL) &&
     (profile.artifacts === true || !ARTIFACT_TOOL_NAMES.has(tool.name)) &&
     (profile.nativeWeb !== true || tool.name !== "web_search_many"));

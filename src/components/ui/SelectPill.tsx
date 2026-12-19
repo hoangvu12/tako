@@ -40,8 +40,9 @@ export function placeMenu(box: { top: number; bottom: number; right: number }, h
 /** Grok's ghost select in a pane row ("Liora", "1x", "Auto-detect"): a 24px hairline pill sized to its value, and the
  * white 200px listbox under its right edge, 30px rows 2px apart with an inset highlight and a check on the chosen one.
  * Settings draws it as its filled chip (settings.css, [data-select-pill]). */
-export function SelectPill<V extends string>({ value, options, onChange, disabled, className, title, "aria-label": label, ...rest }: {
+export function SelectPill<V extends string>({ value, options, onChange, disabled, className, title, placeholder, "aria-label": label, ...rest }: {
   value: V;
+  placeholder?: string;
   options: readonly SelectPillOption<V>[];
   onChange: (value: V) => void;
   disabled?: boolean;
@@ -64,7 +65,7 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
     plain
       ? {
           kind: "popup",
-          title: String(selected?.label ?? value),
+          title: String(selected?.label ?? placeholder ?? value),
           value,
           options: options.map((option) => ({
             key: option.value,
@@ -189,7 +190,7 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
           system && "m-0 h-auto min-h-6 max-w-[62%] gap-1.5 rounded-none border-0 bg-transparent p-0 text-[17px] leading-[22px] opacity-0",
         )}
       >
-        <span className="min-w-0 flex-1 truncate text-start">{selected?.label ?? value}</span>
+        <span className={cn("min-w-0 flex-1 truncate text-start", !selected && placeholder && "text-ink-secondary")}>{selected?.label ?? placeholder ?? value}</span>
         <Icon name="chevron-down" size={system ? 16 : 10} className="shrink-0 text-ink-secondary" />
       </button>
       {typeof document !== "undefined" && createPortal(
