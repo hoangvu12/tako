@@ -31,7 +31,7 @@ upstream hardened its loopback gate.
 |---|---|
 | **Pairing** | A high-entropy QR credential plus a six-digit manual fallback, valid two minutes and single-use. Redeeming either returns a device token stored only as a SHA-256 digest. |
 | **Authorisation** | Every request needs that token. Computer access, the cloud desktop, and seeing or taking control of the Local VM, is a separate per-device capability, off by default. A rebinding page cannot obtain either. |
-| **The allowlist** | Default deny, per method and path (`src/routes.ts`). Bot PATCH accepts only reading state, pins, colour, mascot and avatar image or framing fields; the harness rejects other fields before applying any change. A new bot may carry only its name, profile, look and model; asking for anything else (approval level, computer, folder, Chief of Staff, peers, tools, department, preset) is refused and no bot is made. General room PATCH stays closed, and approval grants use narrow verbs. A new harness route stays closed to devices until it is explicitly listed. |
+| **The allowlist** | Default deny, per method and path (`server/device-link/companion-routes.ts`). Bot PATCH accepts only reading state, pins, colour, mascot and avatar image or framing fields; the harness rejects other fields before applying any change. A new bot may carry only its name, profile, look and model; asking for anything else (approval level, computer, folder, Chief of Staff, peers, tools, department, preset) is refused and no bot is made. General room PATCH stays closed, and approval grants use narrow verbs. A new harness route stays closed to devices until it is explicitly listed. |
 | **Scrubbing** | `resumeCursors`, the harness's own provider session ids, never reach a device, whether or not the harness still sends them. |
 | **Discovery** | Bonjour, so a phone finds the computer by name instead of by typed address. |
 | **Secure credential relay** | Carries an HPKE envelope for one pending, allowlisted credential card. The sidecar never receives the desktop private key or plaintext. |
@@ -78,7 +78,7 @@ trusted-network-only rather than described as something it is not.
   QR-keyed HPKE envelope for an exact pending card, but cannot open or retain
   it. General credential/configuration routes, settings, and the Local VM's
   lifecycle remain unavailable; driving the Local VM goes through the same
-  per-device viewer relay as a VPS desktop. See `src/routes.ts` for the exact boundary.
+  per-device viewer relay as a VPS desktop. See `server/device-link/companion-routes.ts` for the exact boundary.
 
 ## Running it
 
@@ -142,11 +142,9 @@ working with the explanation logged somewhere else entirely.
 ```text
 src/index.ts    the entrypoint, three sockets, and the split between them
 src/proxy.ts    the forwarding handler; also owns /api/pair
-src/routes.ts   the allowlist, what a device may ask for
 src/wire.ts     scrubbing, including the SSE stream transform
 src/control.ts  the loopback pairing page
 src/devices.ts  pairing codes and device tokens
-src/listener.ts LAN and tailnet addresses
 src/mdns.ts     the zero-dependency Bonjour responder
 src/state.ts    where paired devices are written, atomically
 test/           run against a real harness, booted per file

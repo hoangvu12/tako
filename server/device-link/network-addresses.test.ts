@@ -1,7 +1,7 @@
 import { delimiter, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { searchPath, tailscaleCandidates } from "../src/listener.ts";
+import { searchPath, tailscaleCandidates } from "./network-addresses.ts";
 
 describe("tailscaleCandidates", () => {
   it("includes the standard Windows install locations", () => {

@@ -7,7 +7,7 @@ import { createServer, type Server, type ServerResponse } from "node:http";
 
 import type { DeviceRegistry } from "./devices.ts";
 import { companionEndpointCandidates, hostedCompanionUrl } from "./endpoints.ts";
-import { lanAddresses, lanInterfaces, tailnetName, tailscaleAddress } from "./listener.ts";
+import { lanAddresses, lanInterfaces, tailnetName, tailscaleAddress } from "../../../server/device-link/network-addresses.ts";
 import { defaultHostName } from "./mdns.ts";
 import { publicNetworks } from "./windows-network.ts";
 

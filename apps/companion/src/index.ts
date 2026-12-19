@@ -17,7 +17,7 @@ import { DeviceRegistry } from "./devices.ts";
 import { createMobileSessions } from "./mobile.ts";
 import { DATA_DIR } from "./state.ts";
 import { companionEndpointCandidates, hostedCompanionUrl } from "./endpoints.ts";
-import { lanAddresses, refreshTailnetName, tailnetName, tailscaleAddress } from "./listener.ts";
+import { lanAddresses, refreshTailnetName, tailnetName, tailscaleAddress } from "../../../server/device-link/network-addresses.ts";
 import {
   advertisableAddresses,
   clampBytes,

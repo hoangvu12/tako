@@ -310,7 +310,7 @@ phone. Development servers deliberately have no recipient key and fail closed
 instead of advertising an unusable secure-entry route.
 
 The device-facing socket rejects browser `Origin` headers before reading a
-token. Its route policy in `apps/companion/src/routes.ts` is default-deny: a new
+token. Its route policy in `server/device-link/companion-routes.ts` is default-deny: a new
 harness route remains unreachable until it is deliberately added.
 
 Allowed in the first release:
