@@ -1,7 +1,7 @@
 # Connect apps
 
 dusk bot pays nothing per tool call. Every app connects with the person's own account, key or token, and dusk bot's
-own Composio service (`apps/cloudflare/composio-broker`, `composio.dusk.bot`) is closed to new installations and is no
+own Composio service (`composio.dusk.bot`) is closed to new installations and is no
 build's default. The Connect apps window groups apps by how they connect, free first:
 
 - **Connect in one click.** The vendor's own hosted MCP server, signed in with the person's own account through dynamic

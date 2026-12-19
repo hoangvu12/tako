@@ -852,7 +852,7 @@ export function orderedConnect(list, { network = networkFingerprint, now = Date.
   return go;
 }
 
-/** the cloud relay (apps/cloudflare/link-relay): DUSK_RELAY_URL moves it, `off` turns it off */
+/** the cloud relay: DUSK_RELAY_URL moves it, `off` turns it off */
 export const CLOUD_RELAY_URL = "https://relay.dusk.bot";
 export function cloudRelayUrl(env = process.env) {
   const value = (env.DUSK_RELAY_URL ?? "").trim();

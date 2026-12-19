@@ -1,5 +1,5 @@
-// A bot's own inbound address (<handle>@in.dusk.bot, and <handle>+<alias>@ for each route). Mail reaches the mail edge
-// (apps/cloudflare/inbound-mail), which posts it to this server's /hooks/mail/<id> door with the secret it registered;
+// A bot's own inbound address (<handle>@in.dusk.bot, and <handle>+<alias>@ for each route). Mail reaches the mail edge,
+// which posts it to this server's /hooks/mail/<id> door with the secret it registered;
 // each route names an automation and the senders it takes mail from, and a message becomes that automation's run
 // with the mail as outside event data.
 //

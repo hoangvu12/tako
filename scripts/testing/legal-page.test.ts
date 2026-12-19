@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { DIGEST_CHATS, DIGEST_LINES, NOTE_LINES_BAD, NOTE_LINES_BIG, USAGE_DIGEST_KEYS, USAGE_FRUSTRATION_KEYS, USAGE_RETENTION_DAYS, USAGE_SESSION_KEYS } from "../../shared/usage-signals.ts";
 import { BIG_PER_DAY, BIG_PER_WEEK, DIGEST_EVERY_MS, MAX_PER_DAY, TURNS_PER_REPORT, weeklyAllowance } from "../../server/usage-signals.ts";
 import { REAL_USE_DAYS, REAL_USE_TURNS } from "../../server/usage-signals-switch.ts";
-import { USAGE_RETENTION_DAYS as STORED_DAYS } from "../../apps/dashboard/server/analytics/usage.ts";
 
 const policy = readFileSync(new URL("../../docs/legal/privacy.md", import.meta.url), "utf8").replace(/\s+/g, " ");
 const section = (start: string) => { const from = policy.indexOf(start); expect(from).toBeGreaterThan(-1); return policy.slice(from, policy.indexOf("- **", from + 5)); };
@@ -31,8 +30,7 @@ describe("the legal page says what the code does", () => {
     says(notes, `at most ${MAX_PER_DAY} notes about a chat that went badly a day (and at most one for every ${TURNS_PER_REPORT} turns of the past week, with at least ${weeklyAllowance(0)} a week), ${BIG_PER_DAY} about a big session a day and ${BIG_PER_WEEK} a week, and 1 weekly note`);
   });
 
-  it("names how long notes and raw records are kept, the same here, on the workspace and in the store", () => {
-    expect(STORED_DAYS).toBe(USAGE_RETENTION_DAYS);
+  it("names how long notes and raw records are kept, the same here and on the workspace", () => {
     says(section("- **Retention**"), `raw records of your bots' work and the descriptions of how sessions went after ${USAGE_RETENTION_DAYS} days`);
     says(policy, `Notes are not linked to your account and are kept ${USAGE_RETENTION_DAYS} days`);
     says(policy, `lists what your computer sent in the last ${USAGE_RETENTION_DAYS} days`);

@@ -6,7 +6,7 @@ import type { ModelCatalog } from "../contracts.ts";
 import { CATALOG_DISABLE_ENV } from "./catalog.ts";
 import bundledCatalog from "./dusk-models.json" with { type: "json" };
 
-/** Served from the site (apps/site/public/landing/releases/models.json), so a model can be added without a release. */
+/** Served from the site, so a model can be added without a release. */
 export const DUSK_MODELS_URL = "https://dusk.bot/releases/models.json";
 export const DUSK_MODELS_URL_ENV = "DUSK_MODEL_CATALOG_URL";
 export const DUSK_MODELS_REFRESH_MS = 5 * 60_000;

@@ -1,4 +1,4 @@
-// AI sign-ins the Admin held for this Cloud while it was being made (apps/dashboard/server/clouds/ai-stash.ts), pushed once
+// AI sign-ins the Admin held for this Cloud while it was being made, pushed once
 // over the signed home channel. Never log what arrives. A login already on this Cloud wins: a held one never replaces it, and
 // a login with a single-use refresh token is never written (shared/ai-signins.ts ROTATING_AI_SIGNIN_KINDS).
 import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";

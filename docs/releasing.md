@@ -93,7 +93,7 @@ node scripts/release-notes.ts 0.2.32 --apply     # --since v0.2.31 --to HEAD by 
 It writes `release/notes/0.2.32.md` (the GitHub release body: what's new by area with issue and PR links, a downloads
 table with every file including the CLI and the APK's version, how each kind of install updates, and every merged PR,
 closed issue and uncurated commit folded away) and moves the curated lines into
-`apps/site/public/landing/releases/changelog.json`, which dusk.bot/changelog, the apps' What's new and `duskbot update`
+the changelog (`changelog.json`), which dusk.bot/changelog, the apps' What's new and `duskbot update`
 read. Draft lines from commits stay in the folded part until someone writes them in user words. `release-all.ts`
 refuses a version with no changelog entry; release.yml uses the generated body for the draft (falling back to GitHub's
 generated notes).
@@ -112,12 +112,11 @@ the public `DuskBotAI/duskbot-releases` release (stable `/releases/latest/downlo
 dusk.bot/download links to), then puts `latest.json` and `SHA256SUMS` on dusk.bot through the deployd landing site.
 Desktop apps read `https://dusk.bot/releases/latest.json` (every 30 minutes) and accept it only when a pinned release key
 signed it.
-Every landing or preview deploy (`apps/site/deploy.sh`) first runs `scripts/site-release-files.ts`, which moves the
+Every landing or preview deploy first runs `scripts/site-release-files.ts`, which moves the
 checkout's `latest.json`, its `SHA256SUMS`, `update-policy.json` and `releases.json` up to the newest release dusk.bot or
 the downloads repo announce under a pinned key, so a deploy from a checkout that did not publish the release never
 announces an older one. It never moves a file backwards and stops the deploy when neither answers
-(`DUSK_RELEASE_SYNC=0` skips it). Commit what it changed. To also put the release on dusk clouds and own servers, with a canary and a staged desktop rollout, run
-[`scripts/release-all.ts`](releases-auto-update.md) instead: it runs this script as one of its steps.
+(`DUSK_RELEASE_SYNC=0` skips it). Commit what it changed.
 
 ### The Mac browser part
 
@@ -172,9 +171,9 @@ What is needed once the Apple certificate exists:
 ### Until the Mac build is notarized
 
 Without `MAC_CERT_P12_BASE64` the release job builds the Mac app ad-hoc signed (`-c.mac.identity=-`) and skips
-notarizing and stapling. macOS stops a downloaded dmg the first time, so `apps/site/releases.json` has
+notarizing and stapling. macOS stops a downloaded dmg the first time, so the site's `releases.json` has
 `"macNotarized": false`: dusk.bot/download leads with `curl -fsSL https://dusk.bot/install-mac | sh`
-(`apps/site/install-mac.sh`, served by the site), which downloads this Mac's zip with curl (no quarantine flag),
+(served by the site), which downloads this Mac's zip with curl (no quarantine flag),
 checks it against the release's `SHA256SUMS` (whose hash the signed `latest.json` carries), installs it into
 `/Applications` and opens it, and shows the three Open Anyway steps for the dmg. These builds cannot update themselves
 (see above). Once the certificate is in, set `"macNotarized": true` and the page goes back to the dmg alone.
@@ -252,9 +251,9 @@ source_env APPLE_API_ISSUER | gh secret set APPLE_API_ISSUER_ID -R DuskBotAI/dus
 ### 3. `DUSK_RELEASE_SIGNING_KEY`
 
 The Ed25519 release key (`kid:<pkcs8 base64url>`) whose public half is pinned in
-`apps/cloud-service/src/release-signing.ts` and `server/update-check.ts` (a test keeps them equal). The assemble job
+`server/release-signing.ts` and `server/update-check.ts` (a test keeps them equal). The assemble job
 signs `latest.json` with it; without it the release still builds but apps never hear about it. A new key:
-`node apps/cloud-service/scripts/keygen.mjs rel-2027-01 ~/.config/duskbot/keys`, pin the printed public key in both
+`node scripts/release-keygen.mjs rel-2027-01 ~/.config/duskbot/keys`, pin the printed public key in both
 files, ship an app with it, and only then switch the secret.
 
 ### Releasing the Mac app from this Mac (no Actions)
@@ -266,7 +265,7 @@ notarize the apps with `notarytool` and staple them, put each stapled app into i
 (`scripts/mac-dmg-swap-app.sh`, which keeps the dmg layout), notarize and staple the dmgs, re-zip the stapled apps for
 the updater, then run Gatekeeper the way a downloaded copy meets it (`spctl` on the app and the dmg, `stapler
 validate`, the same again with the quarantine flag set, and `syspolicy_check distribution`). On success it sets
-`"macNotarized": true` in `apps/site/releases.json`; commit that with the release.
+`"macNotarized": true` in the site's `releases.json`; commit that with the release.
 
 ```sh
 scripts/release-mac-local.sh --check         # what is present, what is missing, and where to get it

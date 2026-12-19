@@ -22,7 +22,7 @@ export function envValue(name, file = process.env.DUSK_ENV_FILE || join(homedir(
   return null;
 }
 
-/** harness addresses: mail to this domain never leaves the account service (apps/dashboard/server/auth/mail.ts) */
+/** harness addresses: mail to this domain never leaves the account service */
 export const TEST_MAIL_DOMAIN = "qa.dusk.test";
 export const isTestAddress = (email) => String(email).trim().toLowerCase().endsWith(`@${TEST_MAIL_DOMAIN}`);
 

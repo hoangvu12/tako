@@ -89,7 +89,7 @@ const name = `duskbot-${pkg.version}-${sha256.slice(0, 12)}.tgz`;
 renameSync(join(out, packed), join(out, name));
 let signature = null;
 if (process.env.DUSK_RELEASE_SIGNING_KEY) {
-  run(process.execPath, ["--experimental-strip-types", join(root, "apps", "cloud-service", "scripts", "sign-release.ts"), join(out, name), "--kind", "vps-package", "--name", "duskbot", "--version", pkg.version]);
+  run(process.execPath, ["--experimental-strip-types", join(root, "scripts", "sign-release.ts"), join(out, name), "--kind", "vps-package", "--name", "duskbot", "--version", pkg.version]);
   signature = readFileSync(join(out, `${name}.sig`), "utf8").trim();
   rmSync(join(out, `${name}.sig`));
 }

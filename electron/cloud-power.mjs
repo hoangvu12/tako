@@ -24,11 +24,11 @@ export class CloudAsleepError extends Error {
 export const asleepAnswer = response => response?.status === 503 && readHeader(response.headers, CLOUD_POWER_HEADER) === "asleep";
 
 /** The provider's own page for a machine it paused: it names the sandbox and the provider's CLI, so it is
- *  never shown. Its owner's cloud is resumed through the Admin instead (apps/cloud-service/edge/route.js carries the same words). */
+ *  never shown. Its owner's cloud is resumed through the Admin instead. */
 export const PROVIDER_PAUSE_PAGE = /sandbox offline|only a sandbox that paused itself/i;
 export const providerPausePage = text => typeof text === "string" && PROVIDER_PAUSE_PAGE.test(text.slice(0, 2000));
 
-/** The edge's answer for a dusk cloud that was deleted (apps/cloud-service/edge/worker.js): it never answers again. */
+/** The edge's answer for a dusk cloud that was deleted: it never answers again. */
 export const goneAnswer = response => response?.status === 410 && readHeader(response.headers, CLOUD_POWER_HEADER) === "gone";
 
 /** `power()`: the Admin's last word (`{ state, since, sleeps }`) or null. `wanted()`: background work waits for My Cloud. */

@@ -5,7 +5,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
-import { PINNED_RELEASE_KEYS, signRelease } from "../apps/cloud-service/src/release-signing.ts";
+import { PINNED_RELEASE_KEYS, signRelease } from "./release-signing.ts";
 import { releaseManifest, sha256sums } from "../scripts/release-manifest.ts";
 import { createChangelogReader, createUpdateChecker, DESKTOP_DOWNLOAD_URL, DESKTOP_MANIFEST_URL, DESKTOP_RELEASE_KEYS, installKind, LATEST_RELEASE_URL, newerVersion,
   resetDesktopUpdateCacheForTests, verifiedDesktopVersion, type InstallKind } from "./update-check.ts";
@@ -15,7 +15,7 @@ afterEach(() => { vi.unstubAllGlobals(); resetDesktopUpdateCacheForTests(); });
 const pair = generateKeyPairSync("ed25519");
 const testKey = { kid: "rel-test", x: pair.publicKey.export({ format: "jwk" }).x! };
 const signingKey = `rel-test:${pair.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url")}`;
-const sign = (version: string, kind: "desktop" | "home-package" = "desktop") =>
+const sign = (version: string, kind: "desktop" | "vps-package" = "desktop") =>
   ({ v: 1, signature: signRelease({ kind, name: "dusk bot", version, sha256: "a".repeat(64), signedAt: 1 }, signingKey) });
 
 describe("server update check", () => {
@@ -114,7 +114,7 @@ describe("desktop update check", () => {
   it.each([
     ["an older release", () => sign("0.1.100")],
     ["the same release", () => sign("0.1.141")],
-    ["another kind of artifact", () => sign("0.1.150", "home-package")],
+    ["another kind of artifact", () => sign("0.1.150", "vps-package")],
     ["an unknown key", () => ({ v: 1, signature: sign("0.1.150").signature.replace("r1.rel-test.", "r1.rel-other.") })],
     ["a tampered version", () => { const parts = sign("0.1.150").signature.split("."); parts[2] = Buffer.from(JSON.stringify({ v: 1, kind: "desktop", name: "dusk bot", version: "9.9.9", sha256: "a".repeat(64), signedAt: 1 })).toString("base64url"); return { v: 1, signature: parts.join(".") }; }],
     ["an unsigned answer", () => ({ v: 1, version: "9.9.9" })],

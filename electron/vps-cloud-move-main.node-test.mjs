@@ -58,7 +58,7 @@ test("buy first: the checkout opens signed in on the cheapest plan (plus) when n
 });
 
 test("bought: the move leaves waiting once the account service's session says the ready Cloud takes moves", async () => {
-  // the session as apps/dashboard/server/billing/admin-routes.ts sessionFields sends it for a managed cloud
+  // the session as the account service sends it for a managed cloud
   const origin = "https://c1.dusk.test";
   let summary = null;
   const session = () => ({ status: "connected", account: { id: "acct" }, entitlement: { plan: "pro", status: "active", expiresAt: null, version: 2 }, machine: summary ? parseCloudSummary(summary) : undefined });

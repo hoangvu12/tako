@@ -36,7 +36,7 @@ export const OFFLINE_CHECKS_BEFORE_FAILED = 6;
 /** Squirrel.Mac going nowhere for its timeout is tried again quietly this many times before the person is told */
 export const SLOW_UNPACKS_BEFORE_FAILED = 3;
 const slowUnpack = (error) => error instanceof UpdateError && error.stage === "install" && /did not unpack in time|squirrel never asked for the update in time|squirrel stopped taking the update in time/.test(error.message);
-/** CI's release keys (apps/cloud-service/src/release-signing.ts pins the same ones; a test keeps them equal) */
+/** CI's release keys (server/release-signing.ts pins the same ones; a test keeps them equal) */
 export const RELEASE_KEYS = Object.freeze([{ kid: "nightly-2026-12", x: "YoWj-lmUhEIsImxR8izZQK3mQ2mMr6HvuloIYwmMprQ" }]);
 const CHECK_EVERY_MS = 30 * 60_000;
 const JITTER_MS = 10 * 60_000;

@@ -43,7 +43,7 @@ export const KNOWN = Object.freeze([
   { re: /pulling ghcr\.io\/duskbotai\/dusk-desktop is not allowed|could not pull ghcr\.io\/duskbotai\/dusk-desktop/, note: "gate older than the image rename: d31ddbf2f, lands with the next signed server build" },
   { re: /startup HTTP cache cleared \(no-persisted-version/, note: "another app copy shares this userData and rewrites last-run-version.json: not the app" },
   { re: /^http 503 POST \/v1\/channels\/<id>\/to-vps$/, note: "server_away: a phone wrote to a computer that is asleep or offline; the phone shows it, by design" },
-  { re: /step failed \(attempt <n>\): RetryableCloudError: Cloud provider temporarily unavailable\./, note: "InstaBox errors thrown without a cause (apps/cloud-service/src/instabox.ts): handed to fix/cloud-freeze-backup" },
+  { re: /step failed \(attempt <n>\): RetryableCloudError: Cloud provider temporarily unavailable\./, note: "InstaBox errors thrown without a cause: handed to fix/cloud-freeze-backup" },
   { re: /direct path did not connect \(connect ENETUNREACH/, note: "this network has no ipv4 route to the server (nat64): expected" },
 ]);
 

@@ -36,7 +36,7 @@ export const WAKE_LOOK_MS = 2_000;
 /** A wake past this says it is taking longer than usual (a cold boot is ~45 s, a resume seconds). */
 export const WAKE_SLOW_MS = 60_000;
 /** A wake that hasn't answered in this long is a real outage, as long as the cloud service itself follows a wake
- * (apps/cloud-service lifecycle WAKE_PATIENCE_MS; a restore from backup can take minutes): the offline screen, with Try again. */
+ * (a restore from backup can take minutes): the offline screen, with Try again. */
 export const WAKE_GIVE_UP_MS = 10 * 60_000;
 /** A brand-new Cloud's name can be missing for minutes after the Admin says it is ready: a resolver that was asked while
  * it was set up keeps that "no such name" (RFC 2308 negative caching; Chromium's own host cache does too). For a Cloud

@@ -1,5 +1,4 @@
-// My Cloud asleep, then waking, then awake, as the edge and the Admin really answer (apps/cloud-service/edge/worker.js,
-// apps/dashboard/server/billing/admin-routes.ts): the window says it is waking the whole time, never "Can't reach", and opens
+// My Cloud asleep, then waking, then awake, as the edge and the Admin really answer: the window says it is waking the whole time, never "Can't reach", and opens
 // by itself within seconds of the home answering. Seen 2026-11-26 on a paid cloud: about 2.5 min of "Can't reach my cloud".
 import assert from "node:assert/strict";
 import test from "node:test";

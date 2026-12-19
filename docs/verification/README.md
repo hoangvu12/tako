@@ -31,9 +31,7 @@ and `DUSK_OPENAI_LIVE_KEY` crosses only with it, so that key can only ever
 reach the fake. The chat-app fakes' `DUSK_TELEGRAM_API_URL`, `DUSK_DISCORD_API_URL` and
 `DUSK_TWILIO_API_URL` cross the same way, loopback only, and
 `DUSK_WEBHOOK_PUBLIC_URL` crosses only as an https origin on the reserved
-`.invalid` domain ([SMS](sms.md)). `DUSK_ARTIFACTS=0` or `1` crosses as itself: Artifacts
-(the bot tools, `/api/artifacts`, `features.artifacts` in the config status) are
-on by default, and `DUSK_ARTIFACTS=0` turns them off in the fixture.
+`.invalid` domain ([SMS](sms.md)).
 
 Pass the printed URL explicitly from a second terminal:
 
@@ -178,9 +176,6 @@ button, hidden handoff, tray restore, and Quit in a disposable Electron profile.
 The [optional organization connection smoke](organization-settings.md) checks
 the real Settings panel and production desktop client against a synthetic
 Admin server, including cancellation, revocation and unchanged normal startup.
-
-The [accounts fixture](accounts.md) checks website, desktop and phone sign-in
-with isolated accounts, mail and identity providers.
 
 The [personal Cloud account smoke](cloud-account.md) checks optional browser
 sign-in, server-verified Pro status and sign-out in a disposable Electron profile.

@@ -21,7 +21,7 @@ describe("release notes", () => {
       .toEqual({ text: "Menu: Cmd+= makes text bigger.", area: "desktop", pr: 200 });
     expect(draftLine(commit("ios: version 1.6", ["apps/mobile/ios/x"]))?.text).toBe("iOS: version 1.6.");
     expect(draftLine(commit("user-sim: vibe suite", ["scripts/user-sim/x.ts"]))).toBeNull();
-    expect(draftLine(commit("release: 0.2.31 on dusk.bot", ["apps/site/public/landing/releases/latest.json"]))).toBeNull();
+    expect(draftLine(commit("release: 0.2.31 on dusk.bot", ["docs/releases/changelog.json"]))).toBeNull();
     expect(draftLine(commit(`chat: ${"word ".repeat(60)}`, ["src/a.tsx"]))?.text.endsWith("…")).toBe(true);
   });
 
@@ -46,10 +46,10 @@ describe("release notes", () => {
 
   it("writes a body with what's new by area, every download including the CLI and APK, and how each install updates", () => {
     const entry = { version: "0.2.32", date: "2026-11-27", items: [{ text: "A.", area: "cli" as const }, { text: "B.", area: "phone" as const, issue: 353 }] };
-    const body = releaseBody({ entry, drafts: [], g: { commits: [], prs: [], issues: [] }, since: "v0.2.31", apk: { version: "1.2.12" } });
+    const body = releaseBody({ entry, drafts: [], g: { commits: [], prs: [], issues: [] }, since: "v0.2.31" });
     expect(body).toContain("### Phone app\n\n- B. ([#353](https://github.com/DuskBotAI/duskbot/issues/353))");
     expect(body.indexOf("### Phone app")).toBeLessThan(body.indexOf("### CLI"));
-    expect(body).toContain("| Android phone (1.2.12) | [DuskBot.apk]");
+    expect(body).toContain("| Android phone | [DuskBot.apk]");
     expect(body).toContain("[duskbot.tgz](https://github.com/DuskBotAI/duskbot-releases/releases/download/v0.2.32/duskbot.tgz)");
     expect(body).toContain("docker pull ghcr.io/duskbotai/duskbot:v0.2.32");
     expect(body).toContain("`duskbot update`");

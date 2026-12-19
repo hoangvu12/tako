@@ -38,7 +38,7 @@ export const RELEASES_PAGE = "https://github.com/hoangvu12/dusk-nightly/releases
 export const DESKTOP_MANIFEST_URL = `${RELEASES_PAGE}/download/feed/latest.json`;
 export const DESKTOP_DOWNLOAD_URL = RELEASES_PAGE;
 
-/** CI's release keys (apps/cloud-service/src/release-signing.ts pins the same ones; a test keeps them equal) */
+/** CI's release keys (server/release-signing.ts pins the same ones; a test keeps them equal) */
 export const DESKTOP_RELEASE_KEYS: readonly { kid: string; x: string }[] = [
   { kid: "nightly-2026-12", x: "YoWj-lmUhEIsImxR8izZQK3mQ2mMr6HvuloIYwmMprQ" },
 ];

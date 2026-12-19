@@ -145,10 +145,6 @@ app (an opt-out); its one line sits at the foot of the place step, and Settings 
   many of Accessibility, Screen Recording and Notifications were on when the person left it.
 - `onboarding_completed` `{ reason, at, path? }`
 
-The admin's Product page has a **desktop first run** table (`apps/dashboard/server/admin/product.ts` `appFirstRun`):
-the people who reached each screen per path, their share of the first screen, and the median time on the screen before.
-Replays are left out.
-
 ## The account comes when something needs it
 
 The installed app no longer opens on a sign-in gate (`electron/account-gate.mjs`: `accountGateRequired` is true only with
@@ -158,7 +154,7 @@ welcome (step 2 above), and it can always be skipped there.
 - **dusk cloud:** the account is made or signed in to in the browser, as part of the checkout (`continueInBrowser` with
   the upgrade intent bound to the app's device sign-in). Approving the app on the website goes straight on to the plans;
   that approval also counts as the account's first run, so the website doesn't walk the person through its own
-  onboarding first (`apps/dashboard/src/pages/DeviceApproval.tsx`). The app signs itself in when the approval lands and
+  onboarding first. The app signs itself in when the approval lands and
   notices the payment by itself.
 - **This Mac:** no account at all for local use. Anything that needs one asks at that moment, in the browser
   (`continueInBrowser({ kind: "signin" })`: the You menu, Settings, the cloud notice, a server's link). Paid features that
@@ -170,7 +166,7 @@ welcome (step 2 above), and it can always be skipped there.
 - **The website's "continue as <email>?" on an app handoff.** It shows only when an app that is already signed in opens
   a website page in a browser that isn't. The one-time link is minted by the app's session and isn't bound to the
   browser, so this click is what stops a link someone else minted from signing a browser into their account
-  (login CSRF; `redeemHandoff` in `apps/dashboard/server/auth/index.ts`). A new person never sees it any more: signed
+  (login CSRF). A new person never sees it any more: signed
   out, the app uses its device sign-in, which has no such step.
 - **The bring step** stays on this Mac's path. If the numbers show people stopping there, move the prompt for AIs online
   into Dusk's first chat.

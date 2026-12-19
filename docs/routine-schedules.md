@@ -35,7 +35,7 @@ even when nothing happened. Two ways to run a routine only when something does:
 - **Its bot's email address.** Ask the bot ("when a receipt arrives from shop.example, log it"): it gets an address of
   its own, `<name>-<code>@in.dusk.bot`, and routes `<name>-<code>+receipts@in.dusk.bot` to the routine with the
   senders allowed to use it (`trigger action=email`). Mail from anyone else, or that failed DMARC or SPF and DKIM, is
-  dropped without a reply. The routine's sheet lists its addresses. The mail edge is `apps/cloudflare/inbound-mail`.
+  dropped without a reply. The routine's sheet lists its addresses.
 
 ## How much a routine uses
 

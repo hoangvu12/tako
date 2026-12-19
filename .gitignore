@@ -16,10 +16,6 @@ electron/resources/Dusk Bot Speech.app
 electron/resources/Dusk Bot Recorder.app
 release
 .omb-scratch
-.wrangler/
-.dev.vars
-.dev.vars.*
-apps/cloudflare/composio-broker/worker-configuration.d.ts
 .claude/worktrees/
 .vercel/
 .pi/
@@ -59,6 +55,5 @@ id_ed25519
 
 # electron/cloud-seal.mjs deps for the packaged app, made by scripts/bundle-cloud-seal.mjs in package:prepare
 electron/seal/deps.bundle.mjs
-apps/site/seo/art/scenes.json
 
 /deploy/.dusk-updater/

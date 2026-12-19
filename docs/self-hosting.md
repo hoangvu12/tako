@@ -569,7 +569,7 @@ Set `DUSK_LOOPBACK_TRUST=service` on a self-hosted server people share (with
 an email sign-in list, say). `DUSK_LOOPBACK_TRUST=owner` grants local callers owner access. Any other value
 means `service`. The desktop app ignores the setting: its local changes
 already need the app's own per-launch capability. dusk cloud ignores
-it too and is always `service` (docs/cloud-pro.md).
+it too and is always `service`.
 
 With `service` on a self-hosted server:
 

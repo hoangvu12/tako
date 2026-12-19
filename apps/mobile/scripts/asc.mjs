@@ -244,8 +244,6 @@ async function submit(yes) {
     if (a.contactPhone !== review.attributes.contactPhone || a.demoAccountName !== review.attributes.demoAccountName || a.notes !== review.attributes.notes) problems.push("review details on App Store Connect are not the current ones: run node apps/mobile/scripts/asc.mjs metadata");
     else ok(`review details: demo account ${a.demoAccountName}, contact phone set`);
   }
-  if (!env("DUSK_REVIEW_AI_OPENROUTER_KEY")) problems.push("DUSK_REVIEW_AI_OPENROUTER_KEY is empty: the demo bot has no working AI (then node apps/dashboard/scripts/review-ai.mjs production)");
-  else ok("demo bot AI key present");
   const price = await call("GET", `/v1/apps/${one.id}/appPriceSchedule?include=manualPrices`).catch(() => null);
   if (!price?.included?.some((p) => p.type === "appPrices")) problems.push("no price set: App Store Connect, Pricing and Availability, Free (USD 0), all territories");
   else ok("price schedule set");

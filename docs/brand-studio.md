@@ -213,7 +213,7 @@ rectangle that changed.
 ## The three backgrounds
 
 In `scripts/brand-studio/backgrounds/`, copied unchanged from the site's
-pictures (`apps/site/public/landing/art/strip-*.webp`), which
+pictures (`strip-*.webp`), which
 [dusk.bot/brand](https://dusk.bot/brand) shows:
 
 | `--bg` | File | Picture | Good for |

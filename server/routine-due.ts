@@ -77,7 +77,7 @@ export function nextDueOf(routines: readonly Due[], runs: readonly Run[], now: n
 const UPCOMING_MS = 24 * 60 * 60_000;
 export const UPCOMING_MAX = 96;
 
-/** The runs due in the next day for a Cloud home's power report (apps/cloud-service/docs/power.md): each with how far
+/** The runs due in the next day for a Cloud home's power report: each with how far
  * it may move (`flexMs`, 0 for its exact time), at most 96, in order. Checks and retries keep their exact times. */
 export function upcomingOf(routines: readonly Due[], runs: readonly Run[], now: number): Array<{ at: number; flexMs: number }> {
   const out = dueTimes(routines.filter((routine) => routine.checks), runs, now, cloudChecksDue(now)).map((at) => ({ at, flexMs: 0 }));

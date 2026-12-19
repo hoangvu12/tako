@@ -10,7 +10,7 @@ import { createInterface } from "node:readline/promises";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-import { parseReleaseKeys } from "../apps/cloud-service/src/release-signing.ts";
+import { parseReleaseKeys } from "./release-signing.ts";
 import { dataDirFor } from "../electron/legacy-names.mjs";
 import { cloudHomeConfigured } from "./cloud-home.ts";
 import { automaticOff, updateSelfUpdate } from "./self-update-state.ts";

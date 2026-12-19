@@ -114,7 +114,7 @@ Checked on 2026-11-25:
 - Service account `fcm-sender@dusk-bot-514309.iam.gserviceaccount.com`, role Firebase Cloud Messaging API Admin only.
   Its JSON key is `~/.config/duskbot/fcm-service-account.json` on the Mac (mode 600, a secret), on contabo at
   `/root/omb-link-data/fcm-service-account.json` and on oracle-in at `/etc/dusk-link-node-fcm.json` (owner `dusklink`),
-  set as `DUSK_FCM_SERVICE_ACCOUNT_FILE` in each node's env (`deploy/account/PRODUCTION-CLOUD.md`, step 7).
+  set as `DUSK_FCM_SERVICE_ACCOUNT_FILE` in each node's env.
 - `google-services.json` (public identifiers, kept out of the public repo like the other release inputs) is
   `~/.config/duskbot/google-services.json`; the Android build scripts copy it to `apps/mobile/android/app/`
   (`DUSK_ANDROID_GOOGLE_SERVICES` overrides the source) and stop when it is missing.

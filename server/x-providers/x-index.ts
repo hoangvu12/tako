@@ -17,7 +17,7 @@ export type XIndexAccess =
   | { kind: "desktop"; url: string; token: string }
   | { kind: "home"; url: string; machineId: string; secret: string };
 
-/** Must match the account service's check (apps/dashboard/server/x-index/service.ts). */
+/** Must match the account service's check. */
 export function xIndexHomeSignature(secret: string, machineId: string, timestamp: string, nonce: string, body: string): string {
   const bodyHash = createHash("sha256").update(body).digest("base64url");
   return createHmac("sha256", secret).update(`dusk-x-index-v1\n${machineId}\n${timestamp}\n${nonce}\n${bodyHash}`).digest("base64url");

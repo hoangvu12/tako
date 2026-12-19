@@ -218,8 +218,7 @@ names and order on top, so a new model shows up without an app release.
 - **Turning Codex updates off, everywhere, from dusk.bot.** Add a `codex`
   block to `server/model-catalog/dusk-models.json`, raise its `updatedAt`
   (an older one loses to the copy built into the app), copy the file to
-  `apps/site/public/landing/releases/models.json`, and run
-  `apps/site/deploy.sh landing`. Every server reads it within about 5
+  the site's `releases/models.json`, and deploy the site. Every server reads it within about 5
   minutes and acts on it at its next check (about 5 more):
 
   ```json
@@ -247,8 +246,7 @@ names and order on top, so a new model shows up without an app release.
   in `<data dir>/providers/model-providers/dusk-models.json`, and uses the
   newer (by `updatedAt`) of that and the copy built into the app. To add a
   model the same day: edit `server/model-catalog/dusk-models.json`, copy it to
-  `apps/site/public/landing/releases/models.json` (a test keeps them equal),
-  raise `updatedAt`, and deploy the site (`apps/site/deploy.sh landing`).
+  the site's `releases/models.json`, raise `updatedAt`, and deploy the site.
   `DUSK_MODEL_CATALOG_URL` points at another https address;
   `DUSK_DISABLE_MODEL_CATALOG_FETCH=1` turns the download off.
 

@@ -125,10 +125,8 @@ describe("parseDuskModels", () => {
     expect(parsed).toEqual({ schema: 1, updatedAt: "2026-11-18T00:00:00.000Z", engines: { codex: { models: [{ id: "ok", label: "OK", add: true, contextWindow: 10 }, { id: "cw", label: "CW" }] } } });
   });
 
-  it("the bundled copy parses, names GPT-6.2 Astra for Codex without adding it, and matches the file dusk.bot serves", () => {
+  it("the bundled copy parses and names GPT-6.2 Astra for Codex without adding it", () => {
     const bundled = readFileSync(join(import.meta.dirname, "dusk-models.json"), "utf8");
-    const site = readFileSync(join(import.meta.dirname, "..", "..", "apps", "site", "public", "landing", "releases", "models.json"), "utf8");
-    expect(site).toBe(bundled);
     const parsed = parseDuskModels(JSON.parse(bundled))!;
     expect(parsed.engines.codex!.models).toContainEqual({ id: "gpt-6.2-astra", label: "GPT-6.2 Astra" });
     // an app before 0.2.32 adds a Codex row its CLI leaves out, which ChatGPT then refuses (codex-cli 0.160 and gpt-6.2-sol)

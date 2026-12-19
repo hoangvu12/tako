@@ -1,6 +1,6 @@
 // every file a dusk bot release carries on GitHub, in one list, so a self-hoster always finds the desktop apps, the
-// Android APK, the server and CLI package and the Docker tag in the same release. release.yml's assemble job,
-// publish-downloads.sh and release-all.ts check against it. Run it on a folder of release files to check the set, pack
+// Android APK, the server and CLI package and the Docker tag in the same release. release.yml's assemble job
+// checks against it. Run it on a folder of release files to check the set, pack
 // the CLI, carry the newest APK forward and write SHA256SUMS and latest.json (signed when DUSK_RELEASE_SIGNING_KEY is
 // set, else marked as a dry run), after the block map of every file the apps update from (electron/app-update-blocks.mjs),
 // so the maps are cut from the final, signed bytes and SHA256SUMS vouches for them too:
@@ -33,7 +33,7 @@ export interface Asset {
   label: string;
   /** a stable name the download page and /releases/latest/download/ links use */
   stable?: boolean;
-  /** goes to the public downloads repo too (publish-downloads.sh) */
+  /** goes to the public downloads repo too */
   public: boolean;
 }
 

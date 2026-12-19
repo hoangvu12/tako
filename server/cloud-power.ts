@@ -22,7 +22,7 @@ export interface CloudPowerReport {
    * waits for something), null when none: the Admin starts a sleeping home a minute before it. */
   nextDueAt: number | null;
   /** The runs due in the next day, each with how far it may move (`flexMs`, 0 for its exact time): runs inside the
-   * person's waking hours leave the night's quiet gap in plain view (apps/cloud-service/docs/power.md). */
+   * person's waking hours leave the night's quiet gap in plain view. */
   upcoming?: Array<{ at: number; flexMs: number }>;
   /** The home said yes to a sleep request and has not been used or woken since. */
   sleeping: boolean;

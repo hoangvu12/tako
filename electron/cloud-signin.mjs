@@ -72,7 +72,7 @@ export function verifyFailure(error) {
   return "failed";
 }
 
-// One tap with Google or Apple: the account service's app sign-in (apps/dashboard, /v1/auth/app/start) with PKCE. The browser
+// One tap with Google or Apple: the account service's app sign-in (/v1/auth/app/start) with PKCE. The browser
 // signs in at the provider and comes back to this app's own link with a one-time code only this app can redeem (it holds the
 // verifier), so no page in between asks to approve anything, and a link sent by someone else signs in nobody.
 export const APP_START = "/v1/auth/app/start";
