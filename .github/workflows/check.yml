@@ -37,7 +37,7 @@ jobs:
           path: src
           ref: ${{ inputs.ref }}
           fetch-depth: 0
-          filter: blob:none
+          filter: ${{ inputs.os != 'windows-latest' && 'blob:none' || '' }}
       - name: version
         id: version
         working-directory: src
