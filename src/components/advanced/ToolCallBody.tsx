@@ -18,9 +18,10 @@ export type SavedOutput = { bytes: number; lines: number; cut: boolean };
 export function ToolCallBody({ view, full, saved, liveTail, frozen = false }: { view: CallView; full: FullOutput; saved?: SavedOutput; liveTail?: readonly string[]; frozen?: boolean }) {
   const output = full.output ?? view.output;
   const shown = { ...view, output, ...(output !== view.output && (view.kind === "search" || view.kind === "list" || view.kind === "web") ? { results: resultLines(output) } : {}) };
+  const partial = full.state === "loading" || full.state === "failed" || Boolean(saved && output && saved.lines > output.replace(/\n+$/, "").split("\n").length);
   return (
     <div className="adv-body" data-tool-body={view.kind}>
-      {view.kind === "command" ? <TerminalBlock view={liveTail?.length && (frozen || !output) ? { ...shown, output: liveTail.join("\n") } : shown} />
+      {view.kind === "command" ? <TerminalBlock partial={partial} view={liveTail?.length && (frozen || !output) ? { ...shown, output: liveTail.join("\n") } : shown} />
         : view.diff?.length ? <DiffBlock view={shown} />
         : view.kind === "web" && view.sources?.length ? <div className="adv-block"><SourceList sources={view.sources} /></div>
         : view.kind === "read" ? <TextBlock label={view.path} text={output} empty={emptyLine(view)} />
@@ -47,7 +48,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   );
 }
 
-function TerminalBlock({ view }: { view: CallView }) {
+function TerminalBlock({ view, partial }: { view: CallView; partial: boolean }) {
   const [all, setAll] = useState(false);
   const lines = view.output ? view.output.replace(/\n+$/, "").split("\n") : [];
   const longer = lines.length > TAIL_LINES;
@@ -63,7 +64,7 @@ function TerminalBlock({ view }: { view: CallView }) {
         : <p className="adv-empty">{emptyLine(view)}</p>}
       {longer && (
         <button type="button" className="adv-more" aria-expanded={all} onClick={() => setAll((value) => !value)}>
-          {all ? t("advanced.showLess") : t("advanced.showAllLines", { count: lines.length })}
+          {all ? t("advanced.showLess") : t(partial ? "advanced.showLines" : "advanced.showAllLines", { count: lines.length })}
         </button>
       )}
     </div>

@@ -76,6 +76,7 @@ export function PanelHero({ bot, activeState, patch, editorOpen, onToggleEditor 
         data-panel-avatar
         aria-label={t("botPanel.avatar.edit")}
         title={t("botPanel.avatar.tip")}
+        data-tip-side="top"
         aria-expanded={editorOpen}
         onClick={onToggleEditor}
         onPointerEnter={() => setHovered(true)}
