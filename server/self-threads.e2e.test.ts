@@ -20,6 +20,7 @@ it("opens threads from a hand-off and from a thread it opened, and refuses the f
       [asker.id]: { script: [
         { key: "J1", match: ["J1-JOB"], steps: [{ arguments: { bot_ids: [books.id], message: "J1-ASK: check each ledger, one thread per ledger" } }], reply: "J1: asked Books." },
         { key: "J1-DONE", match: ["A room request you sent ended.", "J1-ASK: opened"], reply: "J1-DONE: Books checked the ledgers." },
+        { key: "PASS-NEST", match: ["NEST-1"], reply: "Books has this one." },
       ] },
       [books.id]: { script: [
         { key: "J1-ASK", match: ["J1-ASK"], steps: [open("Ledger 1", "J1-SELF: check ledger 1")], reply: "J1-ASK: opened a thread for ledger 1." },
@@ -29,6 +30,7 @@ it("opens threads from a hand-off and from a thread it opened, and refuses the f
         { key: "NEST-3", match: ["NEST-3"], steps: [open("Ledger A.1.1", "NEST-4: go one level down")], reply: "Opened the next level." },
         { key: "NEST-4", match: ["NEST-4"], steps: [open("Ledger A.1.1.1", "NEST-5: go one level down", true)], reply: "Deepest level: did the work here." },
         { key: "BACK", match: ["finished [thread id:"], repeat: true, reply: "Read a thread's result." },
+        { key: "PASS-J1", match: ["J1-JOB"], reply: "Asker has this one." },
       ] },
     }));
     const evidence = (): any[] => existsSync(`${planPath}.evidence.jsonl`)

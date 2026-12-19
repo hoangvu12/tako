@@ -1,5 +1,5 @@
-// Two bots on a Team Cloud share a name, end to end. In a room with both, the one a person picks from the @ list is the
-// one that answers, also when the line waits behind a running turn; the same name typed with no pick is refused in plain
+// Two bots on a Team Cloud share a name, end to end. In a room with both, the one a person picks from the @ list
+// answers first, also when the line waits behind a running turn; the same name typed with no pick is refused in plain
 // words before anything is queued; a name only one bot has still works. In a one-to-one chat the picked teammate is the
 // one the bot is told about. A bot that tags the shared name is never let through to every bot of it: its post_to_room
 // is refused with each bot's id and goes again by id, and its reply wakes neither. A program on the machine is refused
@@ -91,14 +91,13 @@ afterAll(async () => {
   await fx?.close();
 });
 
-it("sends a line with a picked bot to that bot alone, never the older one of the same name", async () => {
+it("answers a line with a picked bot first, ahead of the older one of the same name, and lets every member answer", async () => {
   const sent = await say("@Marlowe please check the launch numbers", { mentions: [roomChief.id] });
   expect(sent.status, JSON.stringify(sent.body)).toBe(202);
-  await expect.poll(() => repliesFrom(roomChief), { timeout: 60_000 }).toBe(1);
+  await expect.poll(() => turns().length, { timeout: 60_000 }).toBe(3);
   await expect.poll(settled, { timeout: 30_000 }).toBe(true);
-  expect(ran(roomChief)).toBe(1);
-  expect(ran(roomAnalyst)).toBe(0);
-  expect(ran(roomLead)).toBe(0);
+  expect(turns()[0]!.botId).toBe(roomChief.id);
+  expect([roomChief, roomAnalyst, roomLead].map(ran)).toEqual([1, 1, 1]);
 }, hostTimeout(120_000));
 
 it("refuses the shared name typed with no pick, in plain words, before anything is queued", async () => {
@@ -114,15 +113,15 @@ it("refuses the shared name typed with no pick, in plain words, before anything 
   expect(waiting.body.queued).toBe(true);
 
   writeFileSync(leadGo(), "go");
-  await expect.poll(() => repliesFrom(roomAnalyst), { timeout: 60_000 }).toBe(1);
+  await expect.poll(() => repliesFrom(roomAnalyst), { timeout: 60_000 }).toBe(3);
   await expect.poll(settled, { timeout: 30_000 }).toBe(true);
   const lines = await transcript();
   expect(lines.some((message) => message.text?.includes("are you there?"))).toBe(false);
   expect(lines.filter((message) => message.role === "user").map((message) => message.text)).toEqual([
     "@Marlowe please check the launch numbers", `@Tessaly ${HOLD}`, "@Marlowe are the numbers in?",
   ]);
-  expect(ran(roomAnalyst)).toBe(1);
-  expect(ran(roomChief)).toBe(1);
+  expect(ran(roomAnalyst)).toBe(3);
+  expect(ran(roomChief)).toBe(3);
 }, hostTimeout(120_000));
 
 it("still sends a name only one bot has, and refuses picks that are not a list of ids", async () => {
@@ -177,7 +176,7 @@ it("refuses a bot's post_to_room that tags the shared name, with each bot's id, 
   expect({ analyst: ran(roomAnalyst), chief: ran(roomChief) }).toEqual({ analyst: before.analyst, chief: before.chief });
 }, hostTimeout(120_000));
 
-it("wakes neither bot when a bot's reply tags the shared name, tells the person, and tells every bot here who they are by id", async () => {
+it("wakes neither bot again when a bot's reply tags the shared name, tells the person, and tells every bot here who they are by id", async () => {
   const before = { analyst: ran(roomAnalyst), chief: ran(roomChief) };
   const sent = await say(`@Tessaly ${ASK}`);
   expect(sent.status, JSON.stringify(sent.body)).toBe(202);
@@ -186,7 +185,7 @@ it("wakes neither bot when a bot's reply tags the shared name, tells the person,
   const lines = await transcript();
   const reply = lines.findIndex((message) => message.text === TAGGED);
   expect(lines.slice(reply + 1).map((message) => message.tool?.name)).toContain('More than one bot here is named "Marlowe", so that mention reached none of them.');
-  expect({ analyst: ran(roomAnalyst), chief: ran(roomChief) }).toEqual(before);
+  expect({ analyst: ran(roomAnalyst), chief: ran(roomChief) }).toEqual({ analyst: before.analyst + 1, chief: before.chief + 1 });
   const system = turns().filter((turn) => turn.botId === roomLead.id && JSON.stringify(turn.prompt).includes(ASK)).at(-1)!.system;
   expect(system).toContain(`Some members here share a name, so an @mention of that name reaches none of them: "Marlowe" is Marlowe, Analyst (id ${roomAnalyst.id}); `
     + `Marlowe, Ops lead (id ${roomChief.id}). To bring one in, use coordinate_bots with its id.`);

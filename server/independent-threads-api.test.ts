@@ -318,13 +318,13 @@ describe("independent bot tasks through the isolated control surface", () => {
     const chief = (await tool("create_bot", { name: "Room Chief", instance_id: "claude", model: models[0] })).bot;
     const peer = (await tool("create_bot", { name: "Room Peer", instance_id: "claude", model: models[1] })).bot;
     expect((await api("PATCH", `/api/bots/${peer.id}`, { approvalMode: "ask" })).status).toBe(200);
+    const peerSeat = (await asTeamBot(api, peer)).id;
     const created = await api("POST", "/api/groups", {
-      name: "Release room", memberIds: [chief.id, peer.id],
+      name: "Release room", memberIds: [chief.id],
       setup: { bulletin: "" },
     });
     expect(created.status).toBe(201);
     const room = created.body.group;
-    const [, peerSeat] = room.memberIds;
     expect((await api("POST", `/api/groups/${room.id}/messages`, { threadId: room.threadId, text: "Have the reviewer run the release checks." })).status).toBe(202);
     const token = agentsEnv((await dump(models[0])).mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
     const sent = await internal(token, "POST", "/api/internal/coordinate-bots", { botIds: [peerSeat], message: "RELEASE_CHECKS: run the release checks." });

@@ -365,6 +365,19 @@ describe("harness HTTP API", () => {
       holderThreadId = bot.threadId;
       expect((await isolatedApi("POST", "/api/team-computers", { requestId, name: "Park desktop", acknowledgeCost: true })).status).toBe(201);
       expect((await isolatedApi("PATCH", `/api/team-computers/${requestId}`, { section, acknowledgeSharedAccess: true })).status).toBe(200);
+      const roomBot = (await isolatedApi("POST", "/api/bots", {
+        name: "Park room speaker", section,
+        modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
+      })).body.bot;
+      const sourceBotId = roomBot.id;
+      const room = (await isolatedApi("POST", "/api/groups", {
+        name: "Park room", memberIds: [sourceBotId],
+        setup: { bulletin: "" },
+      })).body.group;
+      roomId = room.id;
+      roomBotId = room.memberIds[0];
+      await isolatedApi("DELETE", `/api/bots/${sourceBotId}`);
+      expect((await isolatedApi("PATCH", `/api/bots/${roomBotId}`, { section })).status).toBe(200);
       expect((await isolatedApi("POST", `/api/bots/${botId}/messages`, { text: "hold the desktop forever" })).status).toBe(202);
       await expect.poll(promptsOnParkBox, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
       const sibling = (await isolatedApi("POST", `/api/bots/${botId}/tasks`, { title: "Waiting sibling" })).body.task;
@@ -400,19 +413,6 @@ describe("harness HTTP API", () => {
 
       expect((await isolatedApi("POST", `/api/bots/${botId}/interrupt`, { threadId: holderThreadId })).status).toBe(200);
       await expect.poll(promptsOnParkBox, { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
-
-      const roomBot = (await isolatedApi("POST", "/api/bots", {
-        name: "Park room speaker", section,
-        modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
-      })).body.bot;
-      const sourceBotId = roomBot.id;
-      const room = (await isolatedApi("POST", "/api/groups", {
-        name: "Park room", memberIds: [sourceBotId],
-        setup: { bulletin: "" },
-      })).body.group;
-      roomId = room.id;
-      roomBotId = room.memberIds[0];
-      await isolatedApi("DELETE", `/api/bots/${sourceBotId}`);
 
       const roomRows = () => readHandoffs(isolatedData).filter((node) => node.threadId === room.threadId)
         .map((node) => [node.botId, node.parentId ?? null, node.status, node.executions, node.continuation?.note ?? null]);

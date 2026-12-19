@@ -355,7 +355,7 @@ describe("start_thread on yourself", () => {
 
   it("starts on the model the bot works on in the conversation it was opened from, never on its own chat's or a teammate's", async () => {
     const pm = await createTeamBot("Pam", "gated");
-    const qa = await createBot("Quinn", "gated");
+    const qa = await createTeamBot("Quinn", "gated");
     const sonnet = { instanceId: "gated", model: "claude-sonnet-5" };
     const opus = { instanceId: "gated", model: "claude-opus-5" };
     try {

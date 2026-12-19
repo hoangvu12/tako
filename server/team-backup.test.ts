@@ -47,6 +47,7 @@ function fixture() {
     title: "Permission request", subtitle: "Old approval", options: ["Allow"], requestId: "do-not-resume", allowKey: "Bash",
   } });
   store.appendMessage(active.threadId, { role: "user", kind: "text", text: "An image", attachments: [{ kind: "image", path: "/private/image.png", mime: "image/png" }] });
+  for (const member of [chief, scout]) store.patchBot(member.id, { teamBot: true });
   const group = store.createGroup("Project room", [chief.id, scout.id], false, "Engineering", {
     bulletin: "Build carefully", completed: true,
   });
