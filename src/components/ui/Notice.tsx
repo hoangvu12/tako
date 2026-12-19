@@ -11,7 +11,6 @@ const PICTURE: Record<NoticeTone, { name: IconName; ink: string }> = {
   success: { name: "check-circle", ink: "text-success" },
 };
 
-/** The one small icon that carries a notice's tone, or what it is about; the words stay ink. */
 export function NoticeGlyph({ tone, icon }: { tone: NoticeTone; icon?: IconName }) {
   const picture = icon ? { name: icon, ink: "text-ink-secondary" } : PICTURE[tone];
   return (

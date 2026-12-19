@@ -69,7 +69,6 @@ export const CARD_ACTION = "ui-button ui-button-sm ui-button-pill border-transpa
 
 export function ChatErrorCard({ tone = "danger", icon, title, details, children, actions, onDismiss, className = "" }: {
   tone?: "danger" | "warning" | "info";
-  /** what the notice is about; the tone's own when absent */
   icon?: IconName;
   title: ReactNode;
   /** The technical words behind a plain title: reported and copyable for support, never shown. */

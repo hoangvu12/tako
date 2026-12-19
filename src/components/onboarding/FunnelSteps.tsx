@@ -104,7 +104,6 @@ export function StepFrame({ art, title, sub, children, footer, wide = false }: {
   );
 }
 
-/** Pixel art at the step's size. */
 export function StepArt({ art }: { art: ArtName }) {
   return <Art name={art} size="xl" className="place-mark h-16" />;
 }

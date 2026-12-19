@@ -96,7 +96,6 @@ export function SettingRow({
 }: {
   title: string;
   subtitle?: React.ReactNode;
-  /** an icon (or a mark of the same size) before the name, centred on it and its line */
   icon?: IconName | React.ReactElement;
   children: React.ReactNode;
   message?: React.ReactNode;
