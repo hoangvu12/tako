@@ -7,7 +7,6 @@ the Linux VPS from the account that installed or operates the server:
 duskbot vps status
 duskbot vps doctor
 duskbot vps logs
-duskbot vps logs --service link --lines 200
 duskbot vps logs --service fence --lines 50
 duskbot vps doctor --json
 ```
@@ -16,14 +15,14 @@ If the installer used its default `dusk` account, its executable is
 `/home/dusk/.local/bin/duskbot`. Use that path when it is absent from your
 SSH account's PATH.
 
-`status` checks the local HTTP endpoint, server/link/network-fence systemd
+`status` checks the local HTTP endpoint, server and network-fence systemd
 services, managed Docker computer states, host memory/load/uptime, and available
 space on the data filesystem. `doctor` adds suggested commands for failed
 checks. Both accept `--port N` and `--data-dir DIR` for a nondefault install.
 HTTP and subprocess checks run concurrently with four-second deadlines. A
 failing check does not prevent the remaining diagnostics from being printed.
 
-`logs` reads a journal tail for `server`, `link`, or `fence`. It defaults to 100
+`logs` reads a journal tail for `server` or `fence`. It defaults to 100
 lines and accepts 1 to 500. Output is capped at 256 KiB, and credentials,
 environment assignments, pairing links, terminal controls and private keys are
 scrubbed before output. It does not follow the journal indefinitely. `--json`
@@ -34,8 +33,8 @@ All three commands are read-only. They work when the bot server is stopped,
 do not start services or computers, and do not open the app's configuration,
 database, message history, or saved credentials. Docker is inspected through
 the local `/var/run/docker.sock` only. The status describes local service
-health; an active link process does not prove that the remote relay or a
-particular desktop client's network is reachable.
+health; it does not prove that a particular desktop client's network is
+reachable.
 
 For bot and conversation operations against a running workspace, use the
 existing `duskbot doctor`, `bots`, `messages`, `run`, `wait`, and `events`

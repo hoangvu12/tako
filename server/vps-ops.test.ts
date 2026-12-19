@@ -17,12 +17,12 @@ describe("VPS operations arguments", () => {
   it("defaults to status and accepts bounded read-only operations", () => {
     expect(parseVpsOpsArgs([], defaults)).toMatchObject(options);
     expect(parseVpsOpsArgs(["doctor", "--json", "--port", "9000", "--data-dir", "/other"], defaults)).toMatchObject({ action: "doctor", json: true, port: 9000, dataDir: "/other" });
-    expect(parseVpsOpsArgs(["logs", "--service", "link", "--lines", "500"], defaults)).toMatchObject({ action: "logs", service: "link", lines: 500 });
+    expect(parseVpsOpsArgs(["logs", "--service", "fence", "--lines", "500"], defaults)).toMatchObject({ action: "logs", service: "fence", lines: 500 });
     expect(parseVpsOpsArgs(["--help"], defaults)).toMatchObject({ help: true });
   });
 
   it("rejects service names, shell fragments, invalid ports and unbounded log output", () => {
-    for (const args of [["restart"], ["logs", "--follow"], ["logs", "--service", "../other"], ["logs", "--service", "server; reboot"], ["logs", "--lines", "0"], ["logs", "--lines", "501"], ["logs", "--lines", "1e2"], ["status", "--port", "70000"], ["status", "--port", "-1"], ["status", "--port"], ["doctor", "--service", "link"]]) {
+    for (const args of [["restart"], ["logs", "--follow"], ["logs", "--service", "../other"], ["logs", "--service", "server; reboot"], ["logs", "--lines", "0"], ["logs", "--lines", "501"], ["logs", "--lines", "1e2"], ["status", "--port", "70000"], ["status", "--port", "-1"], ["status", "--port"], ["logs", "--service", "link"], ["doctor", "--service", "fence"]]) {
       expect(parseVpsOpsArgs(args, defaults), args.join(" ")).toHaveProperty("error");
     }
     expect(parseVpsOpsArgs([], { ...defaults, port: NaN })).toHaveProperty("error");
@@ -62,7 +62,6 @@ describe("VPS status", () => {
     expect(report.healthy).toBe(false);
     expect(report.services.server.state).toBe("failed");
     expect(report.hints.join("\n")).toContain("--service server");
-    expect(report.hints.join("\n")).toContain("--service link");
     expect(report.hints.join("\n")).toContain("--service fence");
     expect(report.hints.join("\n")).toContain("Docker");
     expect(JSON.stringify(report)).not.toContain("SECRET");
@@ -73,18 +72,18 @@ describe("VPS status", () => {
     const report = await collectVpsOpsStatus(options, { command, fetch: async () => new Response(JSON.stringify({ app: "other" })), host });
     expect(report.http).toMatchObject({ ready: false, error: "a different service answered" });
     expect(report.healthy).toBe(false);
-    expect(report.services.link.state).toBe("unknown");
+    expect(report.services.fence.state).toBe("unknown");
     const oversized = await collectVpsOpsStatus(options, { command, fetch: async () => new Response("x".repeat(4097)), host });
     expect(oversized.http).toMatchObject({ ready: false, error: "health response exceeded 4 KiB" });
   });
 
-  it("allows optional uninstalled link and fence while reporting a healthy server", async () => {
+  it("allows an optional uninstalled fence while reporting a healthy server", async () => {
     const report = await collectVpsOpsStatus(options, {
       command: async (command, args) => args[1] === "duskbot.service" || command === "docker" ? healthyCommand(command, args) : { ok: true, stdout: "LoadState=not-found\nActiveState=inactive\n" },
       fetch: healthyFetch, host,
     });
     expect(report.healthy).toBe(true);
-    expect(report.services.link.state).toBe("not-installed");
+    expect(report.services.fence.state).toBe("not-installed");
   });
 
   it("reports degraded readiness when local computers cannot be inspected", async () => {
@@ -116,9 +115,9 @@ describe("VPS operations output", () => {
   it("uses only a fixed journal unit and bounded lines and prints redacted JSON", async () => {
     const io = { log: vi.fn(), error: vi.fn() };
     const command = vi.fn(async () => ({ ok: true, stdout: "secret=fake-secret\nconnected\n" }));
-    expect(await runVpsOps({ ...options, action: "logs", service: "link", lines: 10, json: true }, io, { platform: "linux", command })).toBe(0);
-    expect(command).toHaveBeenCalledWith("journalctl", ["--unit", "duskbot-link.service", "--lines", "10", "--no-pager", "--output=cat", "--quiet"]);
-    expect(JSON.parse(io.log.mock.calls[0]![0])).toEqual({ unit: "duskbot-link.service", text: "secret=[redacted]\nconnected" });
+    expect(await runVpsOps({ ...options, action: "logs", service: "fence", lines: 10, json: true }, io, { platform: "linux", command })).toBe(0);
+    expect(command).toHaveBeenCalledWith("journalctl", ["--unit", "omb-box-fence.service", "--lines", "10", "--no-pager", "--output=cat", "--quiet"]);
+    expect(JSON.parse(io.log.mock.calls[0]![0])).toEqual({ unit: "omb-box-fence.service", text: "secret=[redacted]\nconnected" });
   });
 
   it("does not turn missing journal permissions into a successful empty log", async () => {
