@@ -7,8 +7,8 @@ describe("notification avatars", () => {
   it("draws a bot with no photo as its still mark on a disc of its colour", () => {
     const svg = mascotSvg(nova);
     expect(svg.startsWith(`<svg xmlns="http://www.w3.org/2000/svg" width="${NOTIFICATION_AVATAR_PX}"`)).toBe(true);
-    expect(svg).toMatch(/<path d="[^"]+"/);
-    expect(svg).toMatch(/fill:#[0-9a-f]{6}/i);
+    expect(svg).toContain('fill="#10a760" fill-opacity="0.14"');
+    expect(svg).toMatch(/style="fill:#10a760[;"][^>]*><path d="[^"]+"/);
     expect(svg).not.toContain("var(");
   });
 

@@ -85,10 +85,19 @@ test("the card script parses and carries the plan it was given", () => {
 });
 
 test("the tako painter the card's page carries runs on its own, from its source alone", () => {
-  const calls = [];
-  const g = new Proxy({}, { get: (_, name) => () => calls.push(name), set: () => true });
   const standalone = new Function("Path2D", `return ${paintTako.toString()}`)(class {});
-  for (const pose of [null, "idle", "working", "happy", "thinking"]) standalone(g, TAKO_BODY, "#000", "#fff", pose);
-  assert.equal(calls.filter((name) => name === "fill").length, 3 + 5 + 5 + 3 + 5);
-  assert.equal(calls.filter((name) => name === "stroke").length, 2);
+  const paintsIn = (pose) => {
+    const colours = new Set();
+    const g = new Proxy({}, {
+      get: (state, name) => state[name] ?? (() => {
+        if (name === "fill") colours.add(state.fillStyle);
+        if (name === "stroke") colours.add(state.strokeStyle);
+      }),
+      set: (state, name, value) => { state[name] = value; return true; },
+    });
+    standalone(g, TAKO_BODY, "#604878", "#ffffff", pose);
+    return [...colours];
+  };
+  assert.deepEqual(paintsIn(null), ["#604878"], "no pose paints the body and ears alone");
+  for (const pose of ["idle", "working", "happy", "thinking"]) assert.deepEqual(paintsIn(pose), ["#604878", "#ffffff"], pose);
 });
