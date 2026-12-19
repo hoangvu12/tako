@@ -7,7 +7,7 @@
 <p><b>A team of bots that does real work for you.</b><br>
 They run on the AI plan you already pay for, on your own computer or server.</p>
 
-<p><a href="https://github.com/hoangvu12/dusk-nightly/releases"><b>Download</b></a> for Windows, Android and Linux servers</p>
+<p><a href="https://github.com/hoangvu12/takodachi/releases"><b>Download</b></a> for Windows, Android and Linux servers</p>
 
 </div>
 
@@ -56,7 +56,7 @@ Bots also:
 
 ## Install
 
-Every build is on the [releases page](https://github.com/hoangvu12/dusk-nightly/releases). Take the newest one.
+Every build is on the [releases page](https://github.com/hoangvu12/takodachi/releases). Take the newest one.
 
 **Windows 10 or 11, 64-bit.** Run `Takodachi-<version>-setup.exe`. The builds are unsigned, so Windows may say it protected your PC: click **More info**, then **Run anyway**. A portable `.zip` is there too. For a few releases you will also see a `DuskBot-<version>-setup.exe`: it is the same installer under its old name, kept so older installs can update.
 
@@ -79,8 +79,8 @@ The command is still called `duskbot`, and data lives in `~/.duskbot`.
 You need Node 24 or newer, pnpm 10, and one AI tool signed in, such as [Claude Code](https://claude.com/claude-code) or [Codex](https://github.com/openai/codex).
 
 ```sh
-git clone https://github.com/hoangvu12/dusk-nightly.git
-cd dusk-nightly
+git clone https://github.com/hoangvu12/takodachi.git
+cd takodachi
 pnpm install
 pnpm dev:app
 ```
