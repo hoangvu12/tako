@@ -54,7 +54,7 @@ The first version includes:
 
 Alerts show in the app while it is open. Once the app is in the background or
 closed, the workspace sends a push instead (see [Phone push](phone-push.md)),
-which needs the app's APNs and FCM keys on a push relay or on the workspace.
+which needs the app's APNs and FCM keys on the workspace.
 Voice and App Store release automation are not part of this version. The optional hosted transport connects
 to the user's own computer; it is not a cloud transcript store and cannot wake
 a terminated iOS app.

@@ -33,8 +33,7 @@ stack together, one notification per conversation on Android with its lines in i
 - iPhone: an APNs alert with `mutable-content`, `thread-id` the conversation, `badge` the unread count and no collapse
   id; the app's Notification Service Extension opens the preview and attaches the bot's picture. When notifications
   are read on any device and the count changes, each iPhone gets a push with only its new count (no alert, no sound,
-  priority 5), within a second of the read. Through the push relay this goes only when the relay's `GET /v1/push`
-  answers `badges: true`, since an older relay would show it as a "New message" alert.
+  priority 5), within a second of the read.
 - Android: a phone that registered with `draws: true` gets data-only high priority FCM messages, which Android hands to
   the app even when it is closed; the app draws the notification itself (MessagingStyle, the bot as the person). An
   older app gets the system-drawn notification on the `messages` channel.
@@ -62,8 +61,8 @@ The code is in `server/mobile/presence.ts` (where each phone is), `server/mobile
 ## Checking it end to end
 
 `duskbot push` lists the paired phones and whether each gave the server a push token; `duskbot push test` sends each
-one a test notification right away (`POST /api/mobile/push/test`, no grace or retries) and prints what APNs, FCM or the
-relay answered: sent, not registered, a dead token (dropped), not deliverable, or failed. The phone app has the same
+one a test notification right away (`POST /api/mobile/push/test`, no grace or retries) and prints what APNs or FCM
+answered: sent, not registered, a dead token (dropped), not deliverable, or failed. The phone app has the same
 check in Settings (**Send a test notification**), for that phone alone. A phone that only signed in with a code, not
 paired, is not a paired phone and gets no pushes; the app says so in Settings and offers **Pair this phone**
 (`POST /api/mobile/device`, its own native session only, never a browser's cookie, a person's email sign-in or a team
@@ -71,64 +70,15 @@ member's).
 
 ## Where pushes leave from
 
-APNs and FCM accept pushes only from whoever holds the app's keys. A workspace sends a push:
-
-1. with its own keys, when `DUSK_APNS_*` or `DUSK_FCM_SERVICE_ACCOUNT_FILE` are set on it (below), else
-2. through a push relay: `DUSK_PUSH_RELAY` if set (`off` turns this off), else the link service its VPS link agent uses,
-   else `DUSK_MOBILE_RELAY`, else `https://link.dusk.bot`.
-
-The relay is `POST /v1/push` on the link service (`apps/link-service/src/push-relay.mjs`). It sees the device token, APNs or
-FCM, the bot's name, the ids a tap opens (notification, bot, conversation, room) and the unread count. It never gets a
-notification's title or any message text in the clear (the preview comes sealed), keeps nothing, and logs no token.
-Apple and Google see the same. It allows 60 pushes a minute per device token and 600 per address. Each APNs or FCM
-request gets 6 seconds; an APNs connection that does not answer is dropped and the push sent once more on a new one,
-and the workspace waits 20 seconds for the relay's answer.
-
-A relay sends only for the services it holds keys for; `GET /v1/push` lists them. When it answers a push with
-`not_configured`, the workspace logs once (`mobile push: the push relay at ... has no FCM keys, so Android phones get
-notifications only while the app is open`), stops sending that service to it, and asks again after 30 minutes. A
-phone's push registration (`PUT /api/mobile/push`) answers `delivering: false` once that is known.
-
-## What a self-hosted server does today
-
-Checked on 2026-11-25:
-
-- `https://link.dusk.bot/v1/push` and `https://link-in.dusk.bot/v1/push` answer `{"services":["apns","fcm"]}`: both
-  link nodes hold the APNs key and the FCM service account.
-- Android builds made with `apps/mobile/scripts/build-android-apk.sh` or `build-android-release.sh` carry the Firebase
-  config (Firebase project `dusk-bot-514309`, app `bot.dusk.mobile`), so the app gets an FCM token and registers it.
-  An Android build made without `google-services.json` (CI's smoke build, a plain `cap run android`) has no push and
-  never asks for it.
-- So a self-hosted server with no `DUSK_APNS_*` and no `DUSK_FCM_SERVICE_ACCOUNT_FILE` of its own sends both through
-  the public relay:
-  - iPhone: pushes arrive, as long as the token's environment matches (a TestFlight or App Store build; an Xcode
-    build gives a sandbox token, see below).
-  - Android: pushes arrive on an app built with the Firebase config. An app installed before that build has no token
-    and stays without push until it is updated.
-- A server with its own keys never uses the relay for that service.
-
-## Where the keys are
-
-- Firebase project `dusk-bot-514309` (the Google Cloud project of the same id, account siddz.dev), Android app
-  `bot.dusk.mobile`. Cloud Messaging API (v1) is on.
-- Service account `fcm-sender@dusk-bot-514309.iam.gserviceaccount.com`, role Firebase Cloud Messaging API Admin only.
-  Its JSON key is `~/.config/duskbot/fcm-service-account.json` on the Mac (mode 600, a secret), on contabo at
-  `/root/omb-link-data/fcm-service-account.json` and on oracle-in at `/etc/dusk-link-node-fcm.json` (owner `dusklink`),
-  set as `DUSK_FCM_SERVICE_ACCOUNT_FILE` in each node's env (`deploy/account/PRODUCTION-CLOUD.md`, step 7).
-- `google-services.json` (public identifiers, kept out of the public repo like the other release inputs) is
-  `~/.config/duskbot/google-services.json`; the Android build scripts copy it to `apps/mobile/android/app/`
-  (`DUSK_ANDROID_GOOGLE_SERVICES` overrides the source) and stop when it is missing.
-- APNs: `DUSK_APNS_*` on both nodes for `bot.dusk.mobile` (step 6 of the same file). The relay picks the sandbox or
-  production APNs host from the token's environment, so a test from an Xcode build needs a development web build
-  (below) or TestFlight.
-- A self-hosted person who wants no relay at all sets their own `DUSK_APNS_*` / `DUSK_FCM_SERVICE_ACCOUNT_FILE`, which
-  only works with an app they sign themselves (APNs and FCM accept pushes only from the app's own keys), and
-  `DUSK_PUSH_RELAY=off`.
+APNs and FCM accept pushes only from whoever holds the app's keys, so a workspace sends them with its own keys:
+`DUSK_APNS_*` for iPhones and `DUSK_FCM_SERVICE_ACCOUNT_FILE` for Android (below). Each APNs or FCM request gets 6
+seconds; an APNs connection that does not answer is dropped and the push sent once more on a new one. A workspace with
+no keys for a service sends that service nothing, and its phones get notifications only while the app is open.
 
 ## Setup you have to do
 
-For an app you sign yourself. None of this is in the repo: keys and Firebase files are secrets or tied to your
-developer accounts.
+Keys and Firebase files are secrets or tied to your developer accounts, so none of this is in the repo, and the keys
+work only with an app signed by the same accounts.
 
 ### iOS (APNs)
 
@@ -138,13 +88,12 @@ developer accounts.
 2. The `aps-environment` entitlement is already in the project (`apps/mobile/ios/App/App/App.entitlements`). In the
    developer account, turn on **Push Notifications** for the app id, and select your team for the App target in
    `apps/mobile/ios/App/App.xcodeproj` so Xcode makes a profile that carries it.
-3. Put the key where the pushes leave from (the link service host for the relay, or the workspace itself) and set:
+3. Put the key on the workspace and set:
    - `DUSK_APNS_KEY_FILE`: path to the `.p8` file (readable only by the service user, `chmod 600`)
    - `DUSK_APNS_KEY_ID`: the key's ID
    - `DUSK_APNS_TEAM_ID`: your Team ID
    - `DUSK_APNS_TOPIC`: `bot.dusk.mobile`
-4. Restart the link service (or the workspace). `GET /v1/push` on the link service should answer
-   `{"services":["apns",...]}`.
+4. Restart the workspace. `duskbot push` should name APNs on its `push keys on this server:` line.
 
 A build run from Xcode gets sandbox tokens; TestFlight and App Store builds get production tokens. The app marks its
 token sandbox only when its web part was built in development mode, so for a push test from Xcode build with
@@ -157,7 +106,7 @@ token sandbox only when its web part was built in development mode, so for a pus
    build applies the Google services plugin only when the file exists). Rebuild the app.
 2. Make a service account with only the Firebase Cloud Messaging API Admin role and create a JSON key for it (or, in
    Project settings, Service accounts, generate a new private key). That JSON file is a secret.
-3. Where the pushes leave from, set `DUSK_FCM_SERVICE_ACCOUNT_FILE` to that file's path (`chmod 600`) and restart.
+3. On the workspace, set `DUSK_FCM_SERVICE_ACCOUNT_FILE` to that file's path (`chmod 600`) and restart.
 
 ### Check it
 
@@ -165,6 +114,5 @@ token sandbox only when its web part was built in development mode, so for a pus
 2. Put the app in the background, then make a bot answer you (or ask you something) from the desktop.
 3. The phone should get the bot's name with what it said within a few seconds; tapping it opens that conversation.
 
-If nothing arrives, the workspace log says `mobile push: no APNs or FCM credentials and no push relay on this server`
-when it has neither, or `mobile push: the push relay at ... has no FCM keys` (or APNs) when the relay lacks that
-service, and `GET /v1/push` on the relay lists what the relay can send.
+If nothing arrives, `duskbot push` shows which push keys the server has and `duskbot push test` what APNs or FCM
+answered.
