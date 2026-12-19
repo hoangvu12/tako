@@ -151,7 +151,7 @@ export function shippedSentinelCli(
   platform: NodeJS.Platform, home: string, exists: (path: string) => boolean, hasSentinel: (script: string) => boolean = () => true,
 ): { node: string; script: string } | null {
   const candidates = platform === "darwin"
-    ? MAC_APP_NAMES.flatMap((bundle) => ["/Applications", join(home, "Applications")].flatMap((folder) => MAC_APP_NAMES.map((exe) => ({
+    ? MAC_APP_NAMES.flatMap((bundle) => ["/Applications", join(home, "Applications")].flatMap((folder) => [bundle, ...MAC_APP_NAMES.filter((name) => name !== bundle)].map((exe) => ({
       node: join(folder, `${bundle}.app`, "Contents", "MacOS", exe), script: join(folder, `${bundle}.app`, "Contents", "Resources", "server", "duskbot.js"),
     }))))
     : platform === "linux" ? [{ node: "/opt/dusk-bot/duskbot", script: "/opt/dusk-bot/resources/server/duskbot.js" }] : [];
