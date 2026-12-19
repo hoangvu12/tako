@@ -8,9 +8,9 @@ import { peerProvenanceAuthor, type WorkOrigin } from "./peer-provenance.ts";
 import type { ResolvedSender, SteerQueueReason } from "../shared/wire.ts";
 import type { Message } from "./store.ts";
 import type { UsageTrigger } from "./usage-ledger.ts";
-import { ensureFactStore, ensureMemoryIndex } from "./message-db-memory-index.ts";
 import { ensureTrackedTasks } from "./tracked-tasks-schema.ts";
 import { ensureThreadResultLog } from "./thread-result-log.ts";
+import { ensureFactStore, ensureLibraryStore, ensureMemoryIndex } from "./message-db-memory-index.ts";
 import { MessageSearchWorker } from "./message-search-worker.ts";
 import { readableJson, rowToMessage, threadPreviewRows, threadRowsBefore, type ThreadRows, type ThreadTailRows } from "./message-db-rows.ts";
 import { afterLatestReset, searchMessagesInDatabase, type SearchHit } from "./message-search-query.ts";
@@ -108,6 +108,7 @@ function schemaOn(db: DatabaseSync): DatabaseSync {
   ensureFactStore(db);
   ensureTrackedTasks(db);
   ensureThreadResultLog(db);
+  ensureLibraryStore(db);
   return db;
 }
 
@@ -929,29 +930,6 @@ export function indexedMemoryFiles(botId: string): MemoryFileStat[] {
     // SAFETY: the SELECT names exactly these three NOT NULL columns
     .all(botId) as Array<{ path: string; mtime_ms: number; bytes: number }>;
   return rows.map((row) => ({ path: row.path, mtimeMs: row.mtime_ms, bytes: row.bytes }));
-}
-
-export interface MemoryHit {
-  file: string;
-  snippet: string;
-  at: number;
-}
-
-export function recallMemory(query: string, botId: string, limit = 12, mode: SearchMode = "all"): MemoryHit[] {
-  const match = ftsQuery(query, mode);
-  if (!match) return [];
-  const rows = db()
-    .prepare(
-      "SELECT f.path, f.mtime_ms, " +
-        `snippet(memory_fts, 0, '[', ']', '…', ${SNIPPET_TOKENS}) AS snippet ` +
-        "FROM memory_fts JOIN memory_files f ON f.rowid = memory_fts.rowid " +
-        "WHERE memory_fts MATCH ? AND f.bot_id = ? " +
-        (mode === "any" ? "AND f.path NOT IN ('MEMORY.md', 'memory/archive.md') AND f.path NOT LIKE 'memory/archive-%' AND f.path NOT LIKE 'memory/log/%' " : "") +
-        "ORDER BY bm25(memory_fts), f.mtime_ms DESC LIMIT ?",
-    )
-    // SAFETY: the SELECT names exactly these three columns; snippet() is never null
-    .all(match, botId, limit) as Array<{ path: string; mtime_ms: number; snippet: string }>;
-  return rows.map((row) => ({ file: row.path, at: row.mtime_ms, snippet: row.snippet.replace(/\s+/g, " ").trim() }));
 }
 
 /** Await before maintenance replaces the database or shutdown releases its lease. */

@@ -57,12 +57,12 @@ export function agentToolAnnotations(name: string): typeof READ_ONLY_ANNOTATIONS
 }
 
 export const OPENER_ONLY_AGENT_TOOL_NAMES: ReadonlySet<string> = new Set([
-  "memory_update", "memory_log", "skill_manage", "manage_bot_skills", "trigger", "delete_trigger", "propose_profile", "propose_model",
+  "memory_update", "skill_manage", "manage_bot_skills", "trigger", "delete_trigger", "propose_profile", "propose_model",
   "create_tracked_tasks", "list_tracked_tasks", "update_tracked_tasks",
 ]);
 
 const OPENER_ONLY_WRITE_PATHS: ReadonlySet<string> = new Set([
-  "/api/internal/memory", "/api/internal/memory/log", "/api/internal/skills/stage", "/api/internal/bot-skills", "/api/internal/trigger-requests",
+  "/api/internal/memory", "/api/internal/skills/stage", "/api/internal/bot-skills", "/api/internal/trigger-requests",
   "/api/internal/profile-requests", "/api/internal/model-requests", "/api/internal/tracked-tasks",
 ]);
 

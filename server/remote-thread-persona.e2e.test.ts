@@ -36,8 +36,10 @@ type Bot = { id: string; threadId: string; modelSelection: { instanceId: string;
 const bots = async (server: LinkedServer): Promise<Bot[]> => ((await (await fetch(`${server.url}/api/bots?messages=0`)).json()) as { bots: Bot[] }).bots;
 const messages = async (server: LinkedServer, botId: string, threadId: string): Promise<Array<{ role: string; text?: string }>> =>
   ((await runControlDusk(["messages", "--bot", botId, "--task", threadId, "--limit", "200", "--url", server.url])) as { messages: never[] }).messages;
-const memoryText = async (server: LinkedServer, botId: string): Promise<string> =>
-  ((await (await fetch(`${server.url}/api/bots/${botId}/memory?notes`)).json()) as { notes: Array<{ text: string }> }).notes.map((note) => note.text).join("\n");
+const memoryText = async (server: LinkedServer, botId: string): Promise<string> => {
+  const { facts, review } = (await (await fetch(`${server.url}/api/bots/${botId}/library`)).json()) as { facts: Array<{ text: string }>; review: Array<{ text: string }> };
+  return [...facts, ...review].map((fact) => fact.text).join("\n");
+};
 const json = (body: unknown) => ({ headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 const startedByNova: string[] = [];
@@ -115,7 +117,7 @@ beforeAll(async () => {
   linked = await launchLinkedServers(["desktop-d", "server-a"]);
   [desktopD, serverA] = linked.servers as [LinkedServer, LinkedServer];
   const fake = (environment: Record<string, string>) => ({ driver: "claudeAgent", displayName: "Fixture", config: { cli: FAKE_CLI }, environment });
-  const remember = (text: string) => ({ server: "agents", name: "memory_update", input: { action: "append", text } });
+  const remember = (text: string, name: string) => ({ server: "agents", name: "memory_update", input: { action: "write", type: "workstream", fact: text, meta: { name } } });
   const onServerA = (calls: unknown[], extra: Record<string, string> = {}) =>
     fake({ FAKE_CLAUDE_TOOL_CALLS: JSON.stringify(calls), FAKE_CLAUDE_DUMP_DIR: serverADumps, FAKE_CLAUDE_TOOL_RESULTS: serverAResults, ...extra });
   const configs: Array<[LinkedServer, Record<string, unknown>]> = [
@@ -124,7 +126,7 @@ beforeAll(async () => {
       claude: fake({ FAKE_CLAUDE_TOOL_CALLS_FILE: join(scratch, "server-a-tools.json"), FAKE_CLAUDE_DUMP_DIR: serverADumps, FAKE_CLAUDE_TOOL_RESULTS: serverAResults, FAKE_CLAUDE_RELEASE: release }),
       quiet: onServerA([]),
       chosen: onServerA([], { DUSK_TEST_ENGINE: "chosen" }),
-      writer: onServerA([remember(WRITTEN)]),
+      writer: onServerA([remember(WRITTEN, "shed key")]),
     }],
   ];
   for (const [server, instances] of configs) {
@@ -138,7 +140,7 @@ beforeAll(async () => {
   }, { timeout: 20_000, interval: 250 });
   [nova, serverADusk] = await Promise.all([desktopD, serverA].map(async (server) => (await bots(server))[0]!.id));
   expect((await fetch(`${desktopD.url}/api/bots/${nova}`, { method: "PATCH", ...json({ name: "Nova", soul: INSTRUCTION }) })).status).toBe(200);
-  expect((await fetch(`${desktopD.url}/api/bots/${nova}/memory`, { method: "PUT", ...json({ text: `# Memory\n\n- 2026-12-16 · ${REMEMBERED}\n` }) })).status).toBe(200);
+  expect((await fetch(`${desktopD.url}/api/bots/${nova}/library/facts`, { method: "POST", ...json({ type: "world", fact: REMEMBERED, meta: { kind: "person", name: "Odalys" } }) })).status).toBe(200);
   const skill = `---\nname: haiku-habit\ndescription: How Nova writes haiku.\n---\n${SKILL}\n`;
   const added = await fetch(`${desktopD.url}/api/bots/${nova}/skill-template`, { method: "POST", ...json({ name: "haiku-habit", description: "How Nova writes haiku.", source: "test", text: skill, enabled: true }) });
   expect(added.status).toBe(201);

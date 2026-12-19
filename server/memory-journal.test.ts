@@ -1,11 +1,10 @@
 // These tests simulate a bot's file tool with a plain write.
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  APPEND_COPY_CAP,
   appendDiff,
   BEFORE_CAP,
   DIFF_CAP,
@@ -15,17 +14,15 @@ import {
   forgetBotMemoryJournal,
   flushMemoryJournal,
   journalFile,
-  journalMemoryDelete,
   journalMemoryWrite,
   readMemoryJournal,
   recordMemoryChange,
   resetMemoryJournalState,
-  revertMemoryChange,
   unifiedDiff,
 } from "./memory-journal.ts";
 import { factsOf, syncWorkspaceFacts } from "./memory-facts.ts";
 import { MEMORY_INDEX, hashMemoryText, readMemoryDoc } from "./memory-store.ts";
-import { WORKSPACES_DIR, appendMemoryLog, ensureWorkspace, memoryLogPath, workspaceDir } from "./workspace.ts";
+import { WORKSPACES_DIR, ensureWorkspace, workspaceDir, writeMemoryLog } from "./workspace.ts";
 import * as workspace from "./workspace.ts";
 
 let counter = 0;
@@ -171,21 +168,10 @@ describe("journalMemoryWrite / readMemoryJournal", () => {
 
   it("lets the store's refusals through untouched", () => {
     const bot = freshBot();
-    const opened = journalMemoryWrite(bot, MEMORY_INDEX, "- a\n", { actor: "person", via: "ui" });
-    writeFileSync(join(workspaceDir(bot), "MEMORY.md"), "- a\n- bot\n");
-    expect(() => journalMemoryWrite(bot, MEMORY_INDEX, "- mine\n", { actor: "person", via: "ui", expectedHash: opened.doc.hash })).toThrow(/changed since/);
     expect(() => journalMemoryWrite(bot, "../x.md", "", { actor: "person", via: "ui" })).toThrow(/not a memory file/);
   });
 
-  it("journals a delete with the prior text", async () => {
-    const bot = freshBot();
-    journalMemoryWrite(bot, "memory/gone.md", "bye\n", { actor: "person", via: "ui" });
-    const entry = journalMemoryDelete(bot, "memory/gone.md", { actor: "person", via: "ui" });
-    expect(entry).toMatchObject({ kind: "deleted", before: "bye\n", afterHash: null, removed: 1 });
-    expect(journalMemoryDelete(bot, "memory/gone.md", { actor: "person", via: "ui" })).toBeNull();
-  });
-
-  it("caps what it keeps and refuses to promise a revert it cannot make", async () => {
+  it("caps what it keeps and marks what it could not keep as not revertible", async () => {
     const bot = freshBot();
     const huge = "x".repeat(BEFORE_CAP + 1);
     const row = recordMemoryChange(bot, { path: "memory/huge.md", actor: "bot", via: "turn", before: huge, after: "small" });
@@ -204,7 +190,6 @@ describe("journalMemoryWrite / readMemoryJournal", () => {
     expect(secret?.diff).not.toContain("AAAABBBB");
     await flushMemoryJournal(bot);
     expect(readFileSync(journalFile(bot), "utf8")).not.toContain("AAAABBBB");
-    expect(revertMemoryChange(bot, secret!.id)).toMatchObject({ ok: false, status: 400 });
   });
 
   it("skips a torn last line rather than failing the read", async () => {
@@ -227,52 +212,6 @@ describe("journalMemoryWrite / readMemoryJournal", () => {
   });
 });
 
-describe("revertMemoryChange", () => {
-  it("restores the earlier text atomically and journals the revert", async () => {
-    const bot = freshBot();
-    journalMemoryWrite(bot, "memory/y.md", "original\n", { actor: "person", via: "ui" });
-    const edit = journalMemoryWrite(bot, "memory/y.md", "agent rewrote this\n", { actor: "bot", via: "turn", threadId: "t1" });
-    await flushMemoryJournal(bot);
-    const result = revertMemoryChange(bot, edit.entry!.id);
-    expect(result.ok).toBe(true);
-    expect(readMemoryDoc(bot, "memory/y.md").text).toBe("original\n");
-    // Windows has no POSIX mode bits: the write path sets them, the platform reports 0666.
-    if (process.platform !== "win32") expect(statSync(join(workspaceDir(bot), "memory", "y.md")).mode & 0o777).toBe(0o600);
-    await flushMemoryJournal(bot);
-    const [latest] = readMemoryJournal(bot, 1);
-    expect(latest).toMatchObject({ actor: "person", via: "revert", before: "agent rewrote this\n", kind: "edited" });
-    expect(revertMemoryChange(bot, latest.id).ok).toBe(true);
-    expect(readMemoryDoc(bot, "memory/y.md").text).toBe("agent rewrote this\n");
-  });
-
-  it("reverts a creation by removing the file, and a deletion by restoring it", async () => {
-    const bot = freshBot();
-    const created = journalMemoryWrite(bot, "memory/new.md", "fresh\n", { actor: "bot", via: "turn" });
-    await flushMemoryJournal(bot);
-    expect(revertMemoryChange(bot, created.entry!.id).ok).toBe(true);
-    expect(existsSync(join(workspaceDir(bot), "memory", "new.md"))).toBe(false);
-    journalMemoryWrite(bot, "memory/keep.md", "keep me\n", { actor: "person", via: "ui" });
-    const deleted = journalMemoryDelete(bot, "memory/keep.md", { actor: "bot", via: "turn" });
-    await flushMemoryJournal(bot);
-    expect(revertMemoryChange(bot, deleted!.id).ok).toBe(true);
-    expect(readMemoryDoc(bot, "memory/keep.md").text).toBe("keep me\n");
-  });
-
-  it("empties MEMORY.md rather than deleting it when reverting its creation", async () => {
-    const bot = freshBot();
-    const row = recordMemoryChange(bot, { path: MEMORY_INDEX, actor: "bot", via: "turn", before: null, after: "hello" });
-    ensureWorkspace(bot);
-    await flushMemoryJournal(bot);
-    expect(revertMemoryChange(bot, row!.id).ok).toBe(true);
-    expect(existsSync(join(workspaceDir(bot), "MEMORY.md"))).toBe(true);
-    expect(readMemoryDoc(bot, MEMORY_INDEX).text).toBe("");
-  });
-
-  it("answers 404 for an unknown row", () => {
-    expect(revertMemoryChange(freshBot(), "nope")).toEqual({ ok: false, status: 404, error: "no such memory change" });
-  });
-});
-
 describe("turn boundary", () => {
   it("journals what a turn wrote with its file tools, once, as the bot's", async () => {
     const bot = freshBot();
@@ -288,7 +227,7 @@ describe("turn boundary", () => {
     writeFileSync(join(workspaceDir(bot), "memory", "log", "2026-09-10.md"), "- did a thing\n");
     const rows = endMemoryTurn("thread-a");
     expect(rows.map((r) => [r.path, r.kind, r.actor, r.via, r.threadId])).toEqual([
-      [MEMORY_INDEX, "edited", "bot", "turn", "thread-a"],
+      [MEMORY_INDEX, "created", "bot", "turn", "thread-a"],
       ["memory/existing.md", "edited", "bot", "turn", "thread-a"],
       ["memory/log/2026-09-10.md", "created", "bot", "turn", "thread-a"],
     ]);
@@ -324,6 +263,7 @@ describe("turn boundary", () => {
   it("attributes an edit made outside the app between turns to the person, via disk", async () => {
     const bot = freshBot();
     ensureWorkspace(bot);
+    writeFileSync(join(workspaceDir(bot), "MEMORY.md"), "# Memory\n");
     beginMemoryTurn(bot, "t1");
     endMemoryTurn("t1");
     writeFileSync(join(workspaceDir(bot), "MEMORY.md"), "edited in Obsidian\n");
@@ -420,37 +360,19 @@ describe("turn boundary", () => {
   it("keeps a growing daily log's journal linear: an append stores what it added, not the whole file again", async () => {
     const bot = freshBot();
     ensureWorkspace(bot);
-    const now = new Date(2026, 10, 14, 9, 30);
-    const path = memoryLogPath(now);
+    let log = "";
     for (let turn = 0; turn < 300; turn++) {
       beginMemoryTurn(bot, `chat-${turn}`);
-      appendMemoryLog(bot, `turn ${turn}: ${"did a thing ".repeat(20)}`, { now, source: 'chat "Plan"' });
+      log += `- 09:30 · from chat "Plan" · turn ${turn}: ${"did a thing ".repeat(20)}\n`;
+      writeMemoryLog(bot, "2026-11-14.md", log);
       endMemoryTurn(`chat-${turn}`);
     }
     await flushMemoryJournal(bot);
-    expect(statSync(join(workspaceDir(bot), path)).size).toBeGreaterThan(80_000);
+    expect(statSync(join(workspaceDir(bot), "memory", "log", "2026-11-14.md")).size).toBeGreaterThan(80_000);
     // a full copy per append would be about 12 MB here
     expect(statSync(journalFile(bot)).size).toBeLessThan(1_500_000);
     const latest = readMemoryJournal(bot, 100);
     expect(latest.every((row) => row.before === null && row.canRevert && JSON.stringify(row).length < 4_000)).toBe(true);
-  });
-
-  it("reverts an append to the text before it, and refuses once the text above it changed", async () => {
-    const bot = freshBot();
-    ensureWorkspace(bot);
-    const one = `${"one ".repeat(APPEND_COPY_CAP / 4)}\n`;
-    journalMemoryWrite(bot, "memory/notes.md", one, { actor: "bot", via: "tool" });
-    const added = journalMemoryWrite(bot, "memory/notes.md", `${one}two\n`, { actor: "bot", via: "tool" }).entry!;
-    journalMemoryWrite(bot, "memory/notes.md", `${one}two\nthree\n`, { actor: "bot", via: "tool" });
-    expect(added).toMatchObject({ before: null, beforeLength: one.length, canRevert: true });
-    await flushMemoryJournal(bot);
-    expect(revertMemoryChange(bot, added.id)).toMatchObject({ ok: true });
-    expect(readMemoryDoc(bot, "memory/notes.md").text).toBe(one);
-    const again = journalMemoryWrite(bot, "memory/notes.md", `${one}four\n`, { actor: "bot", via: "tool" }).entry!;
-    journalMemoryWrite(bot, "memory/notes.md", `ONE${one}four\n`, { actor: "person", via: "edit" });
-    await flushMemoryJournal(bot);
-    expect(revertMemoryChange(bot, again.id)).toMatchObject({ ok: false, status: 409 });
-    expect(readMemoryDoc(bot, "memory/notes.md").text).toBe(`ONE${one}four\n`);
   });
 
   it("never throws when a workspace vanished mid-turn", () => {
