@@ -1,30 +1,7 @@
-// Adding a place: dusk cloud, or a server of the person's own, linked by one line through the relay
-// (electron/vps-link.mjs) or reached at an address it serves (main's connectHostedWorkspace).
+// Adding a place: dusk cloud, or a server of the person's own reached at an address it serves (main's
+// connectHostedWorkspace).
 import { useSyncExternalStore } from "react";
-import type { VpsLinkView } from "./vps-link";
-
-export type InstallPhase = "starting" | "waiting" | "found" | "connecting" | "done" | "failed" | "expired";
-
-/** Where a one-line install stands, from main's link view: waiting for the server to check in, found it, setting it up,
- * done; or stopped (an error or a failed step) or out of time. */
-export function installPhase(view: VpsLinkView, now: number): InstallPhase {
-  if (view.server && (view.stage === "linked" || view.stage === "moving" || view.stage === "moved")) return "done";
-  if (view.error || view.stage === "error" || view.steps.some((step) => step.status === "failed")) return "failed";
-  if (view.stage === "installing") return view.steps.some((step) => step.status === "done" || step.status === "skipped") ? "connecting" : "found";
-  if (view.stage === "command" && view.command) return view.expiresAt !== null && view.expiresAt <= now ? "expired" : "waiting";
-  return "starting";
-}
-
-/** The four steps the sheet lists, each done, now or next. A stop keeps the step it stopped on as now. */
-export function installChecklist(view: VpsLinkView, now: number): Array<{ key: "waiting" | "found" | "connecting" | "done"; state: "done" | "now" | "next" }> {
-  const phase = installPhase(view, now);
-  const order = ["waiting", "found", "connecting", "done"] as const;
-  const reached = phase === "failed" || phase === "expired"
-    ? (view.steps.some((step) => step.status === "done" || step.status === "skipped") ? "connecting" : view.steps.some((step) => step.status !== "waiting") ? "found" : "waiting")
-    : phase === "starting" ? "waiting" : phase;
-  const index = order.indexOf(reached);
-  return order.map((key, step) => ({ key, state: phase === "done" || step < index ? "done" : step === index ? "now" : "next" }));
-}
+import { RELEASES_PAGE } from "../../shared/release-notes";
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const CODE = /^([A-Z0-9]{4})-?([A-Z0-9]{4})-?([A-Z0-9]{4})$/;
@@ -79,9 +56,20 @@ export function pairingLink(address: string, code: string): { link: string } | {
   return withCode(url.origin, code);
 }
 
-/** Where the sheet opens: the first choice, straight at a server's ways to connect, or at the recommended way's line
- *  (the welcome: a new person gets the one line, and the other ways are one "back" away). */
-export type PlaceSetupStart = "choose" | "server" | "way:cloudflare";
+/** False on a page this app's window shows from elsewhere (dusk cloud, a server) and while it is another computer's remote
+ * client: a server of one's own is added only from this computer's own page. */
+export function thisComputerPage(): boolean {
+  if (typeof window === "undefined" || window.duskDesktop?.remoteClient?.active) return false;
+  return !(window.duskDesktop?.app && window.duskDesktop.app.ownPage === false);
+}
+
+/** The server package of this app's own release, installed with npm on the server. */
+export function serverInstallCommand(version: string): string {
+  return `npm install -g ${RELEASES_PAGE}/download/v${version}/duskbot-${version}.tgz`;
+}
+
+/** Where the sheet opens: the first choice, or straight at a server of one's own. */
+export type PlaceSetupStart = "choose" | "server";
 let open: { start?: PlaceSetupStart } | null = null;
 const watchers = new Set<() => void>();
 const tell = () => { for (const watch of Array.from(watchers)) watch(); };

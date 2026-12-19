@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { CircleAlert } from "../icons";
 import { t } from "@/lib/i18n";
-import { formatBytes } from "@/lib/vps-link";
+import { formatBytes } from "@/lib/format-bytes";
 import { hearsLanguage, isHearModel, listHearModels, prepareHearModel, removeHearModel, type HearList, type HearModelId } from "@/lib/voice-input/local-hearing";
 import { NoteRow } from "./ListRows";
 import { SettingRow } from "./SettingsPrimitives";

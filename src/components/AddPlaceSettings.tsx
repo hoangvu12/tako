@@ -6,14 +6,14 @@ import { usePlaces } from "@/lib/places";
 import { useCloudOffer } from "@/lib/use-cloud-offer";
 import { useStore } from "@/state/store";
 import { NavRow, useSubPage } from "./ListRows";
-import { InstallSetup, ServerWays, WaySetup, wayOf } from "./PlaceSetup";
+import { OwnServerSetup } from "./PlaceSetup";
 import { useCloudPlan } from "./ProIntroduction";
 import { SettingsRows } from "./SettingsPrimitives";
-import { ADD_PLACE_PAGE, PLACE_INSTALL_PAGE, PLACE_SERVER_PAGE, PLACE_WAY_PAGE } from "./settings-page-ids";
+import { ADD_PLACE_PAGE, PLACE_SERVER_PAGE } from "./settings-page-ids";
 import { Tag } from "./cloud-buy/parts";
 import { Cloud, Server } from "../icons";
 
-export const isAddPlacePage = (at: string | undefined) => at === ADD_PLACE_PAGE || at === PLACE_SERVER_PAGE || at === PLACE_INSTALL_PAGE || Boolean(at?.startsWith(PLACE_WAY_PAGE));
+export const isAddPlacePage = (at: string | undefined) => at === ADD_PLACE_PAGE || at === PLACE_SERVER_PAGE;
 
 /** Settings → Computer → add a place: dusk cloud up front, a server of one's own below it, and that server's whole guided
  * setup on the pages after it. */
@@ -21,16 +21,7 @@ export function AddPlacePage() {
   const sub = useSubPage();
   const { dispatch } = useStore();
   const close = () => dispatch({ type: "toggleAppSettings", open: false });
-  const way = sub.at?.startsWith(PLACE_WAY_PAGE) ? wayOf(sub.at.slice(PLACE_WAY_PAGE.length)) : undefined;
-  if (sub.at === PLACE_INSTALL_PAGE) return <div data-settings-block="add-place-install" className="contents"><InstallSetup onClose={close} /></div>;
-  if (way) return <div data-settings-block="add-place-way" className="contents"><WaySetup key={way.key} way={way} onClose={close} /></div>;
-  if (sub.at === PLACE_SERVER_PAGE) {
-    return (
-      <div data-settings-block="add-place-server" className="flex flex-col gap-4">
-        <ServerWays onPick={(key) => (key === "relay" ? sub.open(PLACE_INSTALL_PAGE, t("placeSetup.relay")) : sub.open(`${PLACE_WAY_PAGE}${key}`, t(wayOf(key)!.title)))} />
-      </div>
-    );
-  }
+  if (sub.at === PLACE_SERVER_PAGE) return <div data-settings-block="add-place-server" className="contents"><OwnServerSetup onClose={close} /></div>;
   return (
     <div data-settings-block="add-place" className="flex flex-col gap-5">
       <CloudWay />

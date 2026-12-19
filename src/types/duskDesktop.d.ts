@@ -72,8 +72,6 @@ const __APP_VERSION__: string;
     prefs?: { read(): Promise<string | null>; write(raw: string): Promise<void> };
   }
 
-  /** the direct ssh path of a relay-linked server: whether it is allowed, and the path a request takes now */
-  interface LinkDirectState { on: boolean; path: "direct" | "cloudflare" | "relay"; via?: string }
   type DesktopCapabilities = {
     host: {
       platform: "darwin" | "linux" | "win32" | "other";
@@ -211,12 +209,6 @@ const __APP_VERSION__: string;
         dismiss(key: string): Promise<{ suggest: import("../lib/two-places").TwoPlacesSuggestion | null }>;
         onChanged(callback: () => void): () => void;
       };
-      /** Every page this window shows: whether a server's identity key (`x.y`) is the one this app pinned for the server
-       * the page belongs to, pinned at linking or on first use. `pinned: false` when there is nothing to pin against (this
-       * computer's own server, or a server this app did not link). Main decides the server from the page, never from it. */
-      sealTrust?: { check(identity: string): Promise<{ ok: boolean; pinned: boolean }> };
-      /** A linked server's page only: the direct ssh path for that link (null where it does not apply). */
-      linkDirect?: { state(): Promise<LinkDirectState | null>; set(on: boolean): Promise<LinkDirectState | null> };
       /** This computer's page and the person's own dusk cloud page: whether that cloud's bots may use this Mac, its
        * folders, the work running now and the kill switch. Absent in a browser, on the phone and on an older app. */
       cloudMac?: CloudMacBridge;
@@ -238,8 +230,6 @@ const __APP_VERSION__: string;
           bots?: "all" | string[];
         }): Promise<{ kept: Array<{ kind: string; label: string }>; failed: Array<{ kind: string; label: string; error: string }> }>;
       };
-      /** This computer's page only: Add your VPS, its install, sign-in, move, and the Transfer pane (electron/vps-link.mjs). */
-      vpsLink?: import("../lib/vps-link").VpsLinkBridge;
       /** The bot panel's Start fresh: deletes everything this person has with dusk bot (electron/start-fresh.mjs). Absent on an older app. */
       startFresh?: {
         available(): Promise<boolean>;

@@ -11,7 +11,6 @@ import { sellsDuskCloud } from "@/lib/cloud-sales";
 import { t } from "@/lib/i18n";
 import { usePlaces } from "@/lib/places";
 import { openPlaceSetup } from "@/lib/place-setup";
-import { openAddVps, useAddVpsOpen } from "@/lib/vps-link";
 import {
   choosePlacesHere, dismissKey, dismissedPlaces, dismissPlace, elsewhereCovered, elsewhereScreen, emptyHere, macEmptyFrom, parseBotCounts,
   parseElsewhereView, setMacEmpty, setSimulatedFreshInstall, SIMULATED_FRESH_INSTALL, useSimulatedFreshInstall, type ElsewherePlace, type ElsewhereScreen,
@@ -66,7 +65,7 @@ export function BotsElsewhere() {
   const [failed, setFailed] = useState<string | null>(null);
   // the add-a-place sheet opens over this screen rather than hiding it, so closing the sheet comes back here
   const covered = elsewhereCovered({
-    settings: state.appSettingsOpen, cloudAdd: Boolean(state.cloudAdd), addVps: useAddVpsOpen(), cloudMove: Boolean(useCloudMoveOpen()),
+    settings: state.appSettingsOpen, cloudAdd: Boolean(state.cloudAdd), cloudMove: Boolean(useCloudMoveOpen()),
   });
   // picked here, this run: the page is this computer's from now on, whatever main's older answer said
   const [stayed, setStayed] = useState(false);
@@ -114,10 +113,10 @@ export function BotsElsewhere() {
     void Promise.resolve(go).then((said) => { if (said === false) setFailed(id); }, () => setFailed(id)).finally(() => setOpening(null));
   };
   const connect = () => {
-    if (simulated) { setSimulatedFreshInstall(false); openAddVps(); return; }
+    if (simulated) { setSimulatedFreshInstall(false); openPlaceSetup("server"); return; }
     if (opening || !bridge) return;
     setOpening("connect");
-    void bridge.connect().then((kind) => { if (kind === "server") openAddVps(); }).finally(() => setOpening(null));
+    void bridge.connect().then((kind) => { if (kind === "server") openPlaceSetup("server"); }).finally(() => setOpening(null));
   };
   if (screen.kind === "set-up-on") return <SetUpOnCard screen={screen} simulated={simulated} opening={opening} onConnect={connect} onStay={stay} />;
 

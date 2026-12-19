@@ -103,9 +103,9 @@ export function useMacEmpty(): ElsewherePlace | null {
 }
 
 /** The sheets this screen's own ways out open over the page: Settings (where the switcher's "connect a server" lands), the
- * dusk cloud offer, Add your VPS and a move to dusk cloud. The screen steps aside while one is up, or it would cover it. */
-export function elsewhereCovered({ settings, cloudAdd, addVps, cloudMove, placeSetup = false }: { settings: boolean; cloudAdd: boolean; addVps: boolean; cloudMove: boolean; placeSetup?: boolean }): boolean {
-  return settings || cloudAdd || addVps || cloudMove || placeSetup;
+ * dusk cloud offer and a move to dusk cloud. The screen steps aside while one is up, or it would cover it. */
+export function elsewhereCovered({ settings, cloudAdd, cloudMove, placeSetup = false }: { settings: boolean; cloudAdd: boolean; cloudMove: boolean; placeSetup?: boolean }): boolean {
+  return settings || cloudAdd || cloudMove || placeSetup;
 }
 
 export function dismissKey(screen: ElsewhereScreen): string {
