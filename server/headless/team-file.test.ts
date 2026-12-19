@@ -58,7 +58,7 @@ bots:
   - name: Priya
     soul: You are Priya.
 rooms:
-  - { name: Rehearsal, members: [Room Lead, Priya], responder: Room Lead }
+  - { name: Rehearsal, members: [Room Lead, Priya] }
 `));
     expect(team.bots[0]).toEqual({
       name: "Room Lead", team: "Launch Room", chief: true, manages: ["Support"], soul: "Lead the rehearsal.\n",

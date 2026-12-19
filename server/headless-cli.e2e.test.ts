@@ -97,7 +97,6 @@ rooms:
     team: Launch Room
     members: [Room Lead, Priya, Marcus]
     brief: Talk over what each visitor saw.
-    responder: Room Lead
 `);
 
     const applied = await cli(["team", "apply", teamFile]);
@@ -111,13 +110,13 @@ rooms:
     expect((await cli(["team", "apply", teamFile, "--check"])).code).toBe(0);
 
     const bots = await botsNow();
-    const byName = (name: string) => bots.find((bot) => bot.name === name);
-    [lead, priya, marcus] = ["Room Lead", "Priya", "Marcus"].map(byName);
+    const byName = (name: string, section = "Launch Room") => bots.find((bot) => bot.name === name && bot.section === section);
+    [lead, priya, marcus] = ["Room Lead", "Priya", "Marcus"].map((name) => byName(name));
     expect(lead).toMatchObject({ section: "Launch Room", chiefOfStaff: true, modelSelection: { instanceId: "claude", model } });
     expect([priya, marcus].every((bot) => bot.section === "Launch Room")).toBe(true);
     const room = json(await cli(["channels", "--json"])).channels.find((channel: any) => channel.name === "Debrief");
     expect(room).toMatchObject({ section: "Launch Room", bulletin: "Talk over what each visitor saw." });
-    expect(new Set(room.memberIds)).toEqual(new Set([lead.id, priya.id, marcus.id]));
+    expect(new Set(room.memberIds)).toEqual(new Set(["Room Lead", "Priya", "Marcus"].map((name) => byName(name, "Team Bots").id)));
 
     const priyaRead = join(dir, "priya-read");
     writeFileSync(join(session.info.dataDir, "room-plan.json"), JSON.stringify({
