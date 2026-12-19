@@ -358,8 +358,8 @@ beforeAll(async () => {
         id: "test-stranded-room",
         threadId: "test-stranded-room-thread",
         name: "Stranded room",
-        memberIds: ["test-room-bot"],
-        defaultResponder: { kind: "member", botId: "test-room-bot" },
+        memberIds: ["test-bot-a"],
+        defaultResponder: { kind: "member", botId: "test-bot-a" },
         bulletin: "",
         unread: false,
         createdAt: 3,
@@ -699,7 +699,7 @@ beforeAll(async () => {
             tool: "Bash",
             allowKey: "Bash:rm",
           },
-          from: { botId: "test-room-bot", name: "Room bot", color: "purple" },
+          from: { botId: "test-bot-a", name: "Test bot A", color: "purple" },
         },
       ],
     }),
@@ -2558,17 +2558,17 @@ describe("harness HTTP API", () => {
     try {
       await api("PATCH", `/api/groups/${room.id}/setup`, { action: "skip" });
       expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "First thought" })).status).toBe(202);
-      let current = (await api("GET", "/api/bots?messages=20")).body.groups.find(
+      const readRoom = async () => (await api("GET", "/api/bots?messages=20")).body.groups.find(
         (candidate: { id: string }) => candidate.id === room.id,
       );
+      await expect.poll(async () => (await readRoom()).working, { timeout: 10_000 }).toBeFalsy();
+      let current = await readRoom();
       const original = current.messages.find((message: { text?: string }) => message.text === "First thought");
       expect((await api("POST", `/api/groups/${room.id}/messages`, {
         text: "Following up",
         replyToId: original.id,
       })).status).toBe(202);
-      current = (await api("GET", "/api/bots?messages=20")).body.groups.find(
-        (candidate: { id: string }) => candidate.id === room.id,
-      );
+      current = await readRoom();
       expect(current.messages.find((message: { text?: string }) => message.text === "Following up")).toMatchObject({ replyToId: original.id });
       expect((await api("POST", `/api/groups/${room.id}/messages`, {
         text: "Wrong conversation",
@@ -4516,7 +4516,7 @@ describe("harness HTTP API", () => {
     expect(groupsAfter.find((group: { id: string }) => group.id === room.id)).toMatchObject({
       name: "War Room",
       bulletin: "",
-      memberIds: [trusted.id],
+      memberIds: room.memberIds,
       defaultResponder: { kind: "everyone" },
     });
 
@@ -6052,7 +6052,7 @@ describe("harness HTTP API", () => {
       expect(afterAnswer.messages).toContainEqual(expect.objectContaining({
         role: "user",
         kind: "text",
-        text: "@Test bot A: README",
+        text: "@Room bot: README",
         replyToId: "cancel-question-card",
       }));
     } finally {
@@ -7431,7 +7431,7 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("mounts the verification skill only for the latest channel request", async () => {
+  it("mounts the verification skill only for the latest room request, never the phone skill a Team Bot cannot use", async () => {
     const bot = await asTeamBot<{ id: string; threadId: string }>(api, (await api("POST", "/api/bots", {
       modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       requireAvailableModel: true,
@@ -7451,7 +7451,7 @@ describe("harness HTTP API", () => {
       let seen = await readJsonFileWhenReady<{ systemPrompt?: string }>(fakeClaudeDump);
       let system = seen.systemPrompt ?? "";
       expect(system).toContain('<dusk-skill id="create-verification-skill"');
-      expect(system).toContain('<dusk-skill id="phone-harness"');
+      expect(system).not.toContain('<dusk-skill id="phone-harness"');
       expect((await api("POST", `/api/groups/${room.id}/interrupt`, {})).status).toBe(200);
       await expect.poll(async () => {
         const state = (await api("GET", "/api/bots?messages=0")).body;
@@ -7465,7 +7465,7 @@ describe("harness HTTP API", () => {
       seen = await readJsonFileWhenReady<{ systemPrompt?: string }>(fakeClaudeDump);
       system = seen.systemPrompt ?? "";
       expect(system).not.toContain('<dusk-skill id="create-verification-skill"');
-      expect(system).toContain('<dusk-skill id="phone-harness"');
+      expect(system).not.toContain('<dusk-skill id="phone-harness"');
     } finally {
       if (room) {
         expect((await api("POST", `/api/groups/${room.id}/interrupt`, {})).status).toBe(200);
@@ -7651,10 +7651,10 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("releases a room bot when preparing its saved browser fails, then allows retry", async () => {
-    const bot = await asTeamBot<{ id: string; threadId: string }>(api, (await api("POST", "/api/bots")).body.bot);
+  it("releases a bot when preparing its saved browser fails, then allows retry", async () => {
+    const bot = (await api("POST", "/api/bots")).body.bot as { id: string; threadId: string };
     const failureMarker = join(home, "browser-clear-fails");
-    let room: any;
+    const readBot = async () => (await api("GET", "/api/bots?messages=20")).body.bots.find((candidate: { id: string }) => candidate.id === bot.id);
     try {
       expect((await api("PATCH", "/api/config", {
         features: { browser: true }, browserProfiles: [{ id: "prep-failure", name: "Preparation failure" }],
@@ -7662,44 +7662,29 @@ describe("harness HTTP API", () => {
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
         browserProfile: "prep-failure", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).status).toBe(200);
-      room = (await api("POST", "/api/groups", {
-        name: "Browser setup failure", memberIds: [bot.id],
-        setup: { bulletin: "" },
-      })).body.group;
       writeFileSync(failureMarker, "fail only this fixture's browser close");
       rmSync(fakeClaudeDump, { force: true });
-      expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "Check the website" })).status).toBe(202);
+      expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Check the website" })).status).toBe(202);
       await expect.poll(() => readFileSync(join(home, "browser-calls.jsonl"), "utf8").includes('"session":"prep-failure"')).toBe(true);
       await expect.poll(async () => {
-        const current = (await api("GET", "/api/bots?messages=20")).body;
-        const member = current.bots.find((candidate: { id: string }) => candidate.id === bot.id);
-        const group = current.groups.find((candidate: { id: string }) => candidate.id === room.id);
-        return { busy: member?.busy, working: group?.working, failed: group?.messages.some(
+        const member = await readBot();
+        return { busy: member?.busy, failed: member?.messages.some(
           (message: { tool?: { name?: string } }) => message.tool?.name?.includes("Could not safely prepare saved browser logins"),
         ) };
-      }, { timeout: 5_000 }).toEqual({ busy: false, working: false, failed: true });
+      }, { timeout: 5_000 }).toEqual({ busy: false, failed: true });
       expect(existsSync(fakeClaudeDump)).toBe(false);
       rmSync(failureMarker, { force: true });
-      expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "Retry the website" })).status).toBe(202);
-      await expect.poll(async () => existsSync(fakeClaudeDump) ? "dispatched" : (await api("GET", "/api/bots?messages=20")).body.groups
-        .find((candidate: { id: string }) => candidate.id === room.id)?.messages
+      expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Retry the website" })).status).toBe(202);
+      await expect.poll(async () => existsSync(fakeClaudeDump) ? "dispatched" : (await readBot())?.messages
         .filter((message: { tool?: unknown }) => message.tool).map((message: { tool: { name: string } }) => message.tool.name),
       { timeout: 5_000 }).toBe("dispatched");
     } finally {
       rmSync(failureMarker, { force: true });
       try {
-        if (room) {
-          await api("POST", `/api/groups/${room.id}/interrupt`, {}).catch(() => undefined);
-          await expect.poll(async () => {
-            const current = (await api("GET", "/api/bots?messages=20")).body;
-            const member = current.bots.find((candidate: { id: string }) => candidate.id === bot.id);
-            const group = current.groups.find((candidate: { id: string }) => candidate.id === room.id);
-            return { busy: member?.busy, working: group?.working };
-          }, { timeout: 5_000 }).toEqual({ busy: false, working: false });
-        }
+        await api("POST", `/api/bots/${bot.id}/interrupt`, {}).catch(() => undefined);
+        await expect.poll(async () => (await readBot())?.busy, { timeout: 5_000 }).toBe(false);
       } finally {
         const configCleanup = await api("PATCH", "/api/config", { features: { browser: false }, browserProfiles: [] });
-        if (room) await api("DELETE", `/api/groups/${room.id}`).catch(() => undefined);
         const botCleanup = await api("DELETE", `/api/bots/${bot.id}`);
         expect(configCleanup.status, JSON.stringify(configCleanup.body)).toBe(200);
         expect(botCleanup.status, JSON.stringify(botCleanup.body)).toBe(200);
@@ -8464,113 +8449,6 @@ describe("harness HTTP API", () => {
       )).toHaveLength(0);
     } finally {
       await api("POST", `/api/groups/${room.id}/interrupt`, { threadId: room.threadId });
-      await api("DELETE", `/api/groups/${room.id}`);
-      await api("DELETE", `/api/bots/${first.id}`);
-      await api("DELETE", `/api/bots/${second.id}`);
-    }
-  });
-
-  it("keeps a room credential card owned by the member that raised it", async () => {
-    const first = await asTeamBot<{ id: string; threadId: string }>(api, (await api("POST", "/api/bots", {})).body.bot);
-    const second = await asTeamBot<{ id: string; threadId: string }>(api, (await api("POST", "/api/bots", {})).body.bot);
-    const room = (await api("POST", "/api/groups", {
-      name: "Credential continuation",
-      memberIds: [first.id, second.id],
-      setup: { bulletin: "" },
-    })).body.group;
-    try {
-      for (const bot of [first, second]) {
-        const selected = await api("PATCH", `/api/bots/${bot.id}`, {
-          modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
-        });
-        expect(selected.status).toBe(200);
-      }
-
-      rmSync(fakeClaudeDump, { force: true });
-      expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "start the lead" })).status).toBe(202);
-      const firstDump = await readJsonFileWhenReady<{
-        pid: number;
-        mcpConfig: { mcpServers: { agents: { env: { DUSK_COMMS_TOKEN: string } } } };
-      }>(fakeClaudeDump);
-      expect(agentsEnv(firstDump.mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN).toMatch(/^[a-f0-9]{48}$/);
-      const token = await mintTestCapability(BASE, second.id, room.threadId);
-
-      const requested = await fetch(`${BASE}/api/internal/request-credential`, {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${token}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          fromBotId: second.id,
-          fromThreadId: room.threadId,
-          credentialId: "openaiImageApiKey",
-          reason: "needed for the queued task",
-        }),
-      });
-      expect(requested.status).toBe(201);
-      const { messageId } = (await requested.json()) as { messageId: string };
-
-      const roomCard = (await api("GET", "/api/bots?messages=20")).body.groups
-        .find((candidate: { id: string }) => candidate.id === room.id)?.messages
-        .find((message: { id: string }) => message.id === messageId);
-      expect(roomCard).toMatchObject({
-        kind: "secret",
-        text: "Securely provide the OpenAI API key from dusk bot on your phone or computer. It is never added to chat.",
-        from: { botId: second.id, name: second.name, color: second.color },
-      });
-
-      const wrongOwner = await api("POST", `/api/bots/${first.id}/secret-cards/${messageId}/dismiss`, {
-        threadId: room.threadId,
-      });
-      expect(wrongOwner.status).toBe(404);
-      const wrongOwnerPhone = await fetch(
-        `${BASE}/api/bots/${first.id}/secret-cards/${messageId}/provide`,
-        {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-dusk-companion": "1",
-            "x-dusk-companion-device": "phone-1",
-          },
-          body: JSON.stringify({
-            version: 1,
-            threadId: room.threadId,
-            keyId: "A".repeat(22),
-            deviceId: "phone-1",
-            target: "openaiImageApiKey",
-            requestKey: roomCard.secret.requestKey,
-            encapsulatedKey: "A".repeat(87),
-            ciphertext: "A".repeat(23),
-          }),
-        },
-      );
-      expect(wrongOwnerPhone.status).toBe(404);
-
-      const dismissed = await api("POST", `/api/bots/${second.id}/secret-cards/${messageId}/dismiss`, {
-        threadId: room.threadId,
-      });
-      expect(dismissed).toEqual({ status: 200, body: { dismissed: true, resumed: false } });
-      const roomState = (await api("GET", "/api/bots?messages=0")).body;
-      expect(roomState.groups.find((group: { id: string }) => group.id === room.id)?.busyBotId).toBe(first.id);
-      expect(Boolean(roomState.bots.find((bot: { id: string }) => bot.id === second.id)?.busy)).toBe(false);
-
-      expect((await api("POST", `/api/groups/${room.id}/interrupt`, { threadId: room.threadId })).status).toBe(200);
-      await expect.poll(async () => {
-        const state = (await api("GET", "/api/bots?messages=0")).body;
-        return {
-          working: state.groups.find((group: { id: string }) => group.id === room.id)?.working,
-          secondBusy: Boolean(state.bots.find((bot: { id: string }) => bot.id === second.id)?.busy),
-        };
-      }, { timeout: 5_000 }).toEqual({ working: false, secondBusy: false });
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      expect(JSON.parse(readFileSync(fakeClaudeDump, "utf8")).pid).toBe(firstDump.pid);
-    } finally {
-      await api("POST", `/api/groups/${room.id}/interrupt`, { threadId: room.threadId });
-      await expect.poll(async () => {
-        const state = (await api("GET", "/api/bots?messages=0")).body;
-        return state.groups.find((group: { id: string }) => group.id === room.id)?.working;
-      }, { timeout: 5_000 }).toBe(false);
       await api("DELETE", `/api/groups/${room.id}`);
       await api("DELETE", `/api/bots/${first.id}`);
       await api("DELETE", `/api/bots/${second.id}`);

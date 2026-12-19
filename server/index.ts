@@ -15043,7 +15043,8 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         }
         // A Chief gathers only bots it can reach; which sidebar section a room is filed in is the person's choice.
         const allowedIds = new Set([chief.id, ...reachablePeers(store.bots, chief).map((bot) => bot.id)]);
-        const allowedRoster = (ids: string[]) => ids.some((id) => id === chief.id || store.bot(id)?.teamCopyOf === chief.id) && ids.every((id) => allowedIds.has(id));
+        const reaches = (id: string) => allowedIds.has(id) || allowedIds.has(store.bot(id)?.teamCopyOf ?? "");
+        const allowedRoster = (ids: string[]) => ids.some((id) => id === chief.id || store.bot(id)?.teamCopyOf === chief.id) && ids.every(reaches);
         if (path === "/api/internal/create-room" && body.section !== undefined && (typeof body.section !== "string" || sectionKey(body.section) !== sectionKey(chief.section))) {
           return json(res, 403, { error: "a new room is made in your own section; move it after with action move_section" });
         }
@@ -15096,7 +15097,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const asked = chiefRoomPatch({ ...parsed.data, action }, room, {
           isChief: (id) => id === chief.id || store.bot(id)?.teamCopyOf === chief.id,
           seatOf: (id) => store.bots.find((bot) => bot.teamCopyOf === id && !bot.hidden)?.id ?? id,
-          reachable: (id) => allowedIds.has(id), sections: store.sections });
+          reachable: reaches, sections: store.sections });
         if (!("patch" in asked)) return json(res, asked.status, asked.body);
         const { group: updated, queued } = changeChannel(room.id, asked.patch, { botId: chief.id, threadId: internalCapability.threadId });
         const answer = chiefRoomAnswer(action, updated, queued);
