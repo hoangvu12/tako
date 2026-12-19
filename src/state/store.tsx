@@ -136,7 +136,7 @@ export type SecretRequestCardData = Omit<import("../../shared/wire").SecretReque
 
 export type ComputerControlState = { held: boolean; helpReason: string | null; help?: import("../../shared/wire").ComputerHelpRef | null };
 
-export interface Message extends Pick<import("../../shared/wire").WireMessage, "widget" | "ui" | "app" | "fromApp" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "publishedPage" | "products" | "document" | "artifact" | "sender" | "setupSuggestion" | "offer" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "sentDirectly" | "doneWhen" | "bugReport" | "media" | "peerResume" | "autoSummary"> {
+export interface Message extends Pick<import("../../shared/wire").WireMessage, "widget" | "ui" | "app" | "fromApp" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "products" | "document" | "sender" | "setupSuggestion" | "offer" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "sentDirectly" | "doneWhen" | "bugReport" | "media" | "peerResume" | "autoSummary"> {
   id: string;
   role: "bot" | "user";
   kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "call" | "widget" | "app" | "ui";
@@ -510,7 +510,7 @@ export type AppSettingsSection =
   | "activity"
   | "backups"
   | "skills" | "import" | "updates"
-  | "texting" | "permissions" | "advanced" | "apps" | "looks" | "bots" | "data" | "builder" | "about" | "transfer" | "voice" | "artifacts";
+  | "texting" | "permissions" | "advanced" | "apps" | "looks" | "bots" | "data" | "builder" | "about" | "transfer" | "voice";
 
 export type BotSettingsSection =
   | "overview"

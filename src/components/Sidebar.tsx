@@ -528,10 +528,9 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   );
 });
 
-export function Sidebar({ open, onClose, collapseToIcons = false }: {
+export function Sidebar({ open, onClose }: {
   open: boolean;
   onClose: () => void;
-  collapseToIcons?: boolean;
 }) {
   const { state, dispatch } = useStore();
   const cloudOwner = useCloudOwner(state.config?.cloudHome === true);
@@ -591,8 +590,7 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
   } | null>(null);
   const [query, setQuery] = useState("");
   const [rowStop, setRowStop] = useState<string | null>(null);
-  const storedDensity = useSidebarDensity();
-  const density = collapseToIcons ? "icons" : storedDensity;
+  const density = useSidebarDensity();
   const simple = density !== "icons";
   const simpleDesk = simple && !phone;
   const rail = density === "icons";
@@ -612,11 +610,11 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
   const morph = useRailMorph(sidebarRef);
   const toggleCollapsed = () => morph(() => setSidebarDensity(density === "icons" ? "comfortable" : "icons"));
   useEffect(() => {
-    if (collapseToIcons || phone) return;
+    if (phone) return;
     const onKey = (event: KeyboardEvent) => { if (isSidebarToggle(event)) { event.preventDefault(); toggleCollapsed(); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [collapseToIcons, phone, density]);
+  }, [phone, density]);
 
   useEffect(() => {
     if (!open || confirm || deletingRoom) return;

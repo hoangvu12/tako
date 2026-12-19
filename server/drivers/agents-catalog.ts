@@ -16,7 +16,7 @@ import { USAGE_LIMITS_TOOL_DEFINITION } from "./agents-usage-tool.ts";
 import { CHECKLIST_TOOL_DEFINITION } from "./agents-checklist-tool.ts";
 import { REACT_TOOL, REACT_TOOL_DEFINITION } from "./agents-react-tool.ts";
 import { PURCHASE_TOOL_DEFINITIONS } from "./agents-purchase-tools.ts";
-import { DOCUMENT_TOOL_DEFINITIONS } from "./agents-document-tools.ts"; import { ARTIFACT_TOOL_DEFINITIONS, ARTIFACT_TOOL_NAMES, withArtifactPointers } from "./agents-artifact-tools.ts";
+import { DOCUMENT_TOOL_DEFINITIONS } from "./agents-document-tools.ts";
 import { WAIT_TOOL_DEFINITIONS, WAIT_TOOL_NAMES } from "./agents-wait-tools.ts";
 import { JOB_TOOL, JOB_TOOL_DEFINITION } from "./agents-job-tools.ts"; import { GROUP_ONLY_TOOL_NAMES, GROUP_TOOL_DEFINITIONS } from "./agents-group-tools.ts";
 import { DUSK_TOOL_DEFINITIONS } from "./agents-dusk-tools.ts";
@@ -292,7 +292,7 @@ const TOOL_DEFINITIONS = [
   USAGE_LIMITS_TOOL_DEFINITION,
   CHECKLIST_TOOL_DEFINITION,
   REACT_TOOL_DEFINITION,
-  ...DOCUMENT_TOOL_DEFINITIONS, ...ARTIFACT_TOOL_DEFINITIONS,
+  ...DOCUMENT_TOOL_DEFINITIONS,
   {
     name: "list_rooms",
     description:
@@ -960,7 +960,6 @@ function catalogTools(profile: CatalogProfile) {
     (profile.workerThread !== true || !OPENER_ONLY_AGENT_TOOL_NAMES.has(tool.name)) &&
     (profile.room === true || !GROUP_ONLY_TOOL_NAMES.has(tool.name)) &&
     (profile.pageReader === true || tool.name !== READ_PAGES_TOOL) &&
-    (profile.artifacts === true || !ARTIFACT_TOOL_NAMES.has(tool.name)) &&
     (profile.nativeWeb !== true || tool.name !== "web_search_many"));
   const AUTHORING_TOOLS = profile.skillAuthoring
     ? BOT_SCOPED_TOOLS
@@ -978,5 +977,5 @@ function catalogTools(profile: CatalogProfile) {
       return { ...tool, description: tool.description.replace(CHIEF_PROFILE_TARGET, ""), inputSchema: { ...tool.inputSchema, properties } };
     });
   const READ_TOOLS = profile.readsOtherChats === true ? ROLE_TOOLS : ROLE_TOOLS.map((tool) => tool.name === "session_search" ? withoutOtherChats(tool) : tool);
-  return [...(profile.artifacts === true ? withArtifactPointers(READ_TOOLS) : READ_TOOLS), ...(profile.dusk === true ? DUSK_TOOL_DEFINITIONS : [])];
+  return [...READ_TOOLS, ...(profile.dusk === true ? DUSK_TOOL_DEFINITIONS : [])];
 }

@@ -34,11 +34,9 @@ import { callChecklistTool, CHECKLIST_TOOL } from "./agents-checklist-tool.ts";
 import { callReactTool, REACT_TOOL } from "./agents-react-tool.ts";
 import { callPurchaseTool, PURCHASE_TOOL_NAMES } from "./agents-purchase-tools.ts";
 import { callDocumentTool, DOCUMENT_TOOL_NAMES } from "./agents-document-tools.ts";
-import { ARTIFACT_TOOL_NAMES, callArtifactTool } from "./agents-artifact-tools.ts";
 import { callWaitTool, WAIT_TOOL_NAMES } from "./agents-wait-tools.ts";
 import { callJobTool, JOB_TOOL } from "./agents-job-tools.ts";
 import { callDuskTool, DUSK_TOOL_NAMES } from "./agents-dusk-tools.ts";
-import { callPageTool, PAGE_TOOL_NAMES } from "./agents-pages-tools.ts";
 import { callSlackTool, SLACK_TOOL_NAMES } from "./agents-slack-tools.ts";
 import { callPersonTool, PERSON_TOOL_NAMES } from "./agents-person-tools.ts";
 import { callProactiveTool, PROACTIVE_TOOL_NAMES } from "./agents-proactive-tools.ts";
@@ -284,7 +282,6 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (name === ASSIGNMENT_CONTROL_TOOL) return callAssignmentControl(args, context);
   if (DEVICE_TOOL_NAMES.has(name)) return callDeviceTool(name, args, context);
   if (DUSK_TOOL_NAMES.has(name)) return callDuskTool(name, args, context);
-  if (PAGE_TOOL_NAMES.has(name)) return callPageTool(name, args, context);
   if (SLACK_TOOL_NAMES.has(name)) return callSlackTool(name, args, context);
   if (PERSON_TOOL_NAMES.has(name)) return callPersonTool(name, args, context);
   if (PROACTIVE_TOOL_NAMES.has(name)) return callProactiveTool(name, args, context);
@@ -302,7 +299,6 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (name === REACT_TOOL) return callReactTool(args, context);
   if (PURCHASE_TOOL_NAMES.has(name)) return callPurchaseTool(name, args, context);
   if (DOCUMENT_TOOL_NAMES.has(name)) return callDocumentTool(name, args, context);
-  if (ARTIFACT_TOOL_NAMES.has(name)) return callArtifactTool(name, args, context);
   if (name === STATUS_TOOL) return callStatusTool();
   if (name === SEND_MESSAGE_TOOL) return callSendMessageTool(args, context.client);
   if (name === MESSAGE_THREAD_TOOL) return callMessageThread(args, context);

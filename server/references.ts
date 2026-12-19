@@ -1,11 +1,10 @@
-// What a typed message points at with @ (another chat, a document or artifact made in this chat, a file on this
+// What a typed message points at with @ (another chat, a document made in this chat, a file on this
 // computer), checked against what the sender may read and handed to the bot as records under its message.
 import type { Dirent } from "node:fs";
 import { readdir, realpath, stat } from "node:fs/promises";
 import { extname, join, posix, win32 } from "node:path";
 import { z } from "zod";
 
-import { ARTIFACT_ID } from "../shared/artifacts.ts";
 import { fileRefLabel, MESSAGE_REFS_MAX, messageRefKey, type MessageRef, type ReferenceFile } from "../shared/references.ts";
 import { ATTACHED_TEXT_MAX_CHARS, DOCUMENT_INLINE_CHARS } from "./attached-documents.ts";
 import { SCRIPT_EXTENSIONS } from "./attachments.ts";
@@ -25,7 +24,6 @@ const THREAD_MESSAGES = 40;
 const refSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("thread"), threadId: z.string().regex(THREAD_ID) }).strict(),
   z.object({ kind: z.literal("document"), id: z.string().regex(DOCUMENT_ID), botId: z.string().regex(THREAD_ID).optional() }).strict(),
-  z.object({ kind: z.literal("artifact"), id: z.string().regex(ARTIFACT_ID) }).strict(),
   z.object({ kind: z.literal("file"), path: z.string().min(1).max(4096).refine((path) => !path.includes("\0")) }).strict(),
 ]);
 const refsSchema = z.array(refSchema).min(1).max(MESSAGE_REFS_MAX);
@@ -48,7 +46,7 @@ export interface ReferenceSources {
 
 export type CheckedRefs = { ok: true; refs: MessageRef[] } | { ok: false; status: 400 | 403 | 404; error: string };
 
-const BAD = `refs must list 1 to ${MESSAGE_REFS_MAX} chats, documents, artifacts or files.`;
+const BAD = `refs must list 1 to ${MESSAGE_REFS_MAX} chats, documents or files.`;
 
 /** Security invariant: every ref is checked here against what the sender may read before a turn sees it. null when
  * the message points at nothing. */
@@ -67,10 +65,6 @@ export async function checkRefs(value: unknown, sources: ReferenceSources): Prom
       const document = owner && sources.documentOwners.includes(owner) ? sources.document(owner, ref.id) : null;
       if (!document) return { ok: false, status: 404, error: "That document is not one this chat can point at." };
       refs.push({ kind: "document", id: ref.id, botId: owner, label: document.title });
-    } else if (ref.kind === "artifact") {
-      const card = sources.threadMessages(sources.threadId).findLast((message) => message.artifact?.id === ref.id)?.artifact;
-      if (!card) return { ok: false, status: 404, error: "That artifact was not made in this chat." };
-      refs.push({ kind: "artifact", id: ref.id, label: card.title });
     } else {
       const target = await fileRefTarget(ref.path, sources.fileRoots);
       const file = target ? await openMessageFile(target, sources.fileRoots).catch(() => null) : null;
@@ -176,7 +170,7 @@ export function refsOfTurn(lines: ReadonlyArray<Pick<Message, "refs"> | undefine
 }
 
 /** The block a turn carries for refs `checkRefs` let through when they were sent, checked again now: a ref whose chat,
- * document, artifact or file is gone or out of reach is named without its content. Security invariant: every word read
+ * document or file is gone or out of reach is named without its content. Security invariant: every word read
  * from a chat, document or file reaches the model only inside a records block. */
 export async function referenceContext(refs: readonly MessageRef[], sources: Omit<ReferenceSources, "readsThread">): Promise<string> {
   if (!refs.length) return "";
@@ -186,13 +180,9 @@ export async function referenceContext(refs: readonly MessageRef[], sources: Omi
     const label = clean(ref.label, 120);
     const gone = ref.kind === "thread" ? sources.threadTitle(ref.threadId) === null
       : ref.kind === "document" ? !ref.botId || !sources.documentOwners.includes(ref.botId)
-        : ref.kind === "artifact" ? !sources.threadMessages(sources.threadId).some((message) => message.artifact?.id === ref.id) : false;
+        : ref.kind !== "file";
     if (gone) {
       blocks.push(`@${label} pointed at something this chat can no longer reach, so it is not here.`);
-      continue;
-    }
-    if (ref.kind === "artifact") {
-      blocks.push(`@${label} is the artifact "${label}" (id ${ref.id}) made in this chat. Read it with list_artifacts {"id": "${ref.id}"} before you answer about it.`);
       continue;
     }
     if (ref.kind === "thread") {

@@ -28,7 +28,7 @@ vi.mock("./DetailsTab", () => ({
   DetailsTab: (props: { onOpen: (page: string) => void }) =>
     createElement("div", { "data-stub-details": true }, createElement("button", { type: "button", "data-panel-gear": true, onClick: () => props.onOpen("settings") }, "bot settings")),
 }));
-vi.mock("./LibraryTab", () => ({ LibraryPage: stub("library"), LibrarySection: stub("library-section"), libraryItems: () => ({ pages: [], apps: [], shared: [], unshared: [] }) }));
+vi.mock("./LibraryTab", () => ({ LibraryPage: stub("library"), LibrarySection: stub("library-section"), libraryItems: () => ({ apps: [], shared: [], unshared: [] }) }));
 vi.mock("./ComputerTab", () => ({ ComputerTab: stub("computer") }));
 vi.mock("./AdvancedTab", () => ({ AdvancedTab: stub("advanced") }));
 vi.mock("./pages", () => ({

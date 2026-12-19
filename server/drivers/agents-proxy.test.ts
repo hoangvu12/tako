@@ -681,8 +681,6 @@ describe("agents-proxy MCP surface", () => {
       "attach_file",
       "show_widget",
       "show_html",
-      "publish_page",
-      "unpublish_page",
       "show_ui",
       "confirm_purchase",
       "show_products",
@@ -2415,7 +2413,7 @@ describe("tool bridge", () => {
   /** The main child's switches: a Chief with skills. */
   const CHIEF = { DUSK_SKILL_AUTHORING_ENABLED: "1", DUSK_CHIEF_OF_STAFF: "1", DUSK_COMPUTER_SELECTION: "1" };
   const CHIEF_ONLY = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "manage_room", "retry_thread"];
-  const HOT = ["set_status", "send_message", "assignment_status", "list_bots", "list_threads", "publish_page", "confirm_purchase", "post_to_room", "request_credential", "use_secret", "list_devices"];
+  const HOT = ["set_status", "send_message", "assignment_status", "list_bots", "list_threads", "confirm_purchase", "post_to_room", "request_credential", "use_secret", "list_devices"];
   let chief: Rpc;
   let plain: Rpc;
   let off: Rpc;

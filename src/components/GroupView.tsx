@@ -29,7 +29,7 @@ import { canCancelLiveTool, sendCancelTool } from "@/lib/cancel-tool";
 import { ThreadRefText } from "./ThreadRefs"; import { withRefPeers } from "@/lib/mention-picks";
 import { handoffWorkIds, RoomWorkingLines, roomWorkingIds } from "./RoomWorkingLines";
 import { roomRetryRequest, roomRetryText } from "@/lib/room-retry";
-import { artifactsEnabled, showToolCallsEnabled } from "@/lib/feature-flags";
+import { showToolCallsEnabled } from "@/lib/feature-flags";
 import { DigestChip } from "./DigestChip";
 import { roomActivityVisible } from "@/lib/room-activity";
 import { StatusActivityRow } from "@/components/StatusActivityRow"; import { BugReportNote } from "@/components/BugReportNote";
@@ -95,7 +95,7 @@ import { useReplyDraft } from "@/lib/drafts";
 import { withoutCitationMarkers } from "@/lib/citations";
 import { latestFailure, latestReply, type TranscriptSnapshot } from "@/lib/transcript-announcer";
 import { pendingApprovals } from "./PendingApproval";
-import { DataResultChip } from "./DataResultChip"; import { PublishedPageCard } from "./PublishedPageCard"; import { DocumentCard } from "./documents/DocumentCard"; import { ArtifactCard } from "./artifacts/ArtifactCard";
+import { DataResultChip } from "./DataResultChip"; import { DocumentCard } from "./documents/DocumentCard";
 import { TranscriptAnnouncer } from "./TranscriptAnnouncer";
 import { localDay } from "@/lib/transcript-derivations";
 import { roomThreadWorking } from "@/lib/room-threads";
@@ -351,7 +351,7 @@ export const Transcript = memo(function Transcript({
   seamId?: string | null;
 }) {
   const { state, dispatch } = useStore();
-  const showToolCalls = showToolCallsEnabled(state.config), artifacts = artifactsEnabled(state.config);
+  const showToolCalls = showToolCallsEnabled(state.config);
   const openedAt = useThreadOpenedAt(group.threadId);
   const today = localDay(Date.now());
   const canReact = useCanReact(group.threadId);
@@ -433,7 +433,7 @@ export const Transcript = memo(function Transcript({
       null
     ) : m.kind === "digest" ? (
       showToolCalls ? <DigestChip message={m} /> : null
-    ) : m.publishedPage ? <PublishedPageCard message={m} /> : m.document ? <DocumentCard message={m} threadId={group.threadId} /> : m.artifact && artifacts ? <ArtifactCard message={m} threadId={group.threadId} /> : m.kind === "text" && (m.text || m.attachments?.length) ? (
+    ) : m.document ? <DocumentCard message={m} threadId={group.threadId} /> : m.kind === "text" && (m.text || m.attachments?.length) ? (
       !user && isPureLeakedBotText(m.text) && !m.attachments?.length ? null : (
         <RoomTextMessage
           group={group}
@@ -460,7 +460,7 @@ export const Transcript = memo(function Transcript({
     const divider = dividerAbove(item.kind === "run" ? item.messages : [item.message]);
     const drawn = item.kind === "run" ? showToolCalls : messageRow(item.message, NO_JOIN) !== null;
     const m = item.kind === "message" ? item.message : null;
-    const bubble = m && m.kind === "text" && !m.publishedPage && !m.document && !m.artifact;
+    const bubble = m && m.kind === "text" && !m.document;
     const slot: RoomSlot | null = drawn ? {
       group: bubble ? (m.role === "user" ? `user:${m.from?.name ?? ""}` : `bot:${m.from?.botId ?? ""}`) : null,
       // a hand-off row names both bots itself, so it carries no speaker line

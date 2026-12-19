@@ -2,7 +2,7 @@ import { t } from "./i18n";
 import { ADVANCED_FEATURES, advancedFeatureOn, type AdvancedFeatureKey } from "../../shared/advanced-features";
 
 export interface FeatureFlagConfig {
-  features?: { skillAuthoring?: boolean; skillReview?: boolean; skillReviewSteps?: number; showToolCalls?: boolean; advancedMode?: boolean; browser?: boolean; acpPlanLines?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; suggestions?: boolean; artifacts?: boolean; artifactsLink?: "needed" };
+  features?: { skillAuthoring?: boolean; skillReview?: boolean; skillReviewSteps?: number; showToolCalls?: boolean; advancedMode?: boolean; browser?: boolean; acpPlanLines?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; suggestions?: boolean };
   browserEngine?: { kind: "engine" | "unavailable"; reason?: string; installable?: boolean; installing?: boolean; installError?: string };
 }
 
@@ -114,17 +114,6 @@ export function llmThreadTitlesEnabled(config: FeatureFlagConfig | null | undefi
 
 export function quickUpdatesEnabled(config: FeatureFlagConfig | null | undefined): boolean {
   return config?.features?.quickUpdates === true;
-}
-
-/** Artifacts (Settings > Artifacts, the bot panel's Artifacts line, the chat's artifact card): on when the server reports
- * them (on unless DUSK_ARTIFACTS=0, and hidden while the account service offers none). */
-export function artifactsEnabled(config: FeatureFlagConfig | null | undefined): boolean {
-  return config?.features?.artifacts === true;
-}
-
-/** A self-hosted server waiting for its owner's app to link it to their dusk account before artifacts can save. */
-export function artifactsLinkNeeded(config: FeatureFlagConfig | null | undefined): boolean {
-  return config?.features?.artifactsLink === "needed";
 }
 
 export function skillsLibraryEnabled(config: FeatureFlagConfig | null | undefined): boolean {

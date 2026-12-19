@@ -63,8 +63,7 @@ export const ACTIONS_WITHOUT_ENTRY: readonly { reason: string; actions: readonly
     actions: [
       "Move bots onto a newly connected key", "Sign in to a site with a saved login", "Ask the person for a secret",
       "Ask the person to sign in", "Have the bot buy something", "Show shopping results", "Send a teammate a message",
-      "Tell bots what to ping you about", "Make an artifact", "Change an artifact", "Export an artifact", "Publish a page from a file",
-      "Export a document",
+      "Tell bots what to ping you about", "Export a document",
     ],
   },
   {
@@ -77,8 +76,7 @@ export const ACTIONS_WITHOUT_ENTRY: readonly { reason: string; actions: readonly
   { reason: "Carries sign-in tokens, which never go through a bot", actions: ["Carry this computer's AI sign-ins to dusk cloud"] },
   { reason: "Not one Action: every bot and thread route already reaches the Device the bot lives on", actions: ["Use a bot on another device"] },
   { reason: "Driven by an app's frame inside the chat", actions: ["Use an MCP App inside a chat"] },
-  { reason: "Happens on an outside website", actions: ["Invite someone to a Team Cloud", "Share an artifact"] },
-  { reason: "No route lists them yet", actions: ["List every published page"] },
+  { reason: "Happens on an outside website", actions: ["Invite someone to a Team Cloud"] },
 ];
 
 export const NOT_ACTIONS: readonly ({ route: string; reason: string } | { prefix: string; reason: string })[] = [
@@ -143,7 +141,6 @@ export const NOT_ACTIONS: readonly ({ route: string; reason: string } | { prefix
   { route: "/api/dashboard/experience", reason: "sent by the app on its own" },
   { route: "/api/dashboard/usage-notes", reason: "sent by the app on its own" },
   { route: "/api/instances/refresh-models", reason: "sent by the app on its own when a model picker opens or it comes back" },
-  { route: "/api/artifacts/link", reason: "the desktop app linking a self-hosted server to its owner's account" },
   { route: "/api/team-map", reason: "no screen calls it" },
   { route: "/api/app-tokens/callback", reason: "an OAuth callback" },
   { route: "/api/app-tokens", reason: "a prefix check; its routes are entries" },

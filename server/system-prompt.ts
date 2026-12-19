@@ -1,5 +1,4 @@
 // One builder for every turn's system prompt, so what a bot receives and the "what the model sees" preview are the same bytes.
-import { ARTIFACT_PROMPT } from "./artifact-prompt.ts";
 import { soulSystemPrompt } from "./bot-folder.ts";
 import { agentsToolBridged } from "./drivers/agents-bridge.ts";
 import { hiddenInRooms, MEMORY_TOOL_NAMES } from "./drivers/agents-catalog.ts";
@@ -320,13 +319,8 @@ export const HOST_SHELL_PROMPT =
 export function longCommandsPrompt(computer: ComputerPromptKind | null): string {
   return LONG_COMMANDS_TEXT + (computer === "vm-private" || computer === "vm-shared" ? VM_LONG_COMMANDS_TEXT : "");
 }
-/** `artifacts`: the bot has create_artifact (DUSK_ARTIFACTS). */
-export const widgetPrompt = (artifacts: boolean): string =>
-  "\n\nShowing things: a pick that is theirs to make goes as tap-to-answer buttons (show_widget); a change to something that exists, as a form prefilled with how it is now. Data and comparisons go in a markdown table; " +
-  (artifacts
-    ? ARTIFACT_PROMPT
-    : "a plan, report or table over about 15 rows in a document (create_document)") +
-  ". Any purchase, booking, subscription or payment waits for their tap on confirm_purchase.";
+export const WIDGET_PROMPT =
+  "\n\nShowing things: a pick that is theirs to make goes as tap-to-answer buttons (show_widget); a change to something that exists, as a form prefilled with how it is now. Data and comparisons go in a markdown table; a plan, report or table over about 15 rows in a document (create_document). Any purchase, booking, subscription or payment waits for their tap on confirm_purchase.";
 const AUTOMATION_COMPLETION_PROMPT =
   " Tidy your automations as you go, without asking: delete what is finished, superseded or a duplicate, fix or delete one that keeps failing, and pause a monitor whose goal is met.";
 

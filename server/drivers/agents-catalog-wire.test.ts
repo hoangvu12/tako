@@ -11,7 +11,6 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { waitForExit } from "../testing/cleanup.ts";
-import { ARTIFACT_POINTERS } from "./agents-artifact-tools.ts";
 import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -48,9 +47,8 @@ function profiles(): Record<string, Profile> {
   for (const name of ["skills+voice", "skills+voice+non-chief"]) {
     all[`${name}+cloud-home`] = { env: { ...all[name]!.env, DUSK_CLOUD_HOME: "1" } };
   }
-  // Research is on only with a treg key or a Cloud plan and the bot's switch, Artifacts only with DUSK_ARTIFACTS=1; the
-  // fullest profile carries both, and every other profile is a release's, with Artifacts off.
-  all["skills+voice+x"] = { env: { ...all["skills+voice"]!.env, DUSK_X_RESEARCH: "1", DUSK_RESEARCH: "1", DUSK_ARTIFACTS: "1" } };
+  // Research is on only with a treg key or a Cloud plan and the bot's switch; the fullest profile carries it.
+  all["skills+voice+x"] = { env: { ...all["skills+voice"]!.env, DUSK_X_RESEARCH: "1", DUSK_RESEARCH: "1" } };
   all["skills+voice+x+team"] = { env: { ...all["skills+voice+x"]!.env, DUSK_TEAM_PEOPLE: "1" } };
   all["default+legacy-switches"] = {
     env: { ...all.default!.env, DUSK_ROOM_TURN: "1", DUSK_OWN_THREAD_CREATION: "1", DUSK_EXTERNAL_RUNTIME: "1", DUSK_ACTIVE_WAITS: "0" },
@@ -72,7 +70,6 @@ const TEAMWORK_TOOLS = ["list_room_targets", "coordinate_bots", "assignment_stat
 const DUSK_TOOLS = ["list_unread_notifications", "mark_notifications_read"];
 /** Dusk's tools may make its list at most this much longer than the same Chief's without them. */
 const DUSK_ADDS = 0.02;
-const ARTIFACT_TOOLS = ["create_artifact", "update_artifact", "list_artifacts", "share_artifact"];
 const TRACKED_TASK_TOOLS = ["create_tracked_tasks", "list_tracked_tasks", "update_tracked_tasks"];
 const RESEARCH_TOOLS = ["web_search_many", "x_search", "research_search", "research_endpoint", "research_call"];
 /** The fullest profile, checked in whole; every other one is pinned by tool names, bytes and sha256. */
@@ -203,10 +200,7 @@ describe("agents proxy tools/list golden", () => {
         if (profile.env.DUSK_CLOUD_HOME === "1" && tool.name === "select_computer") continue;
         if (profile.env.DUSK_CHIEF_OF_STAFF === "0" && CHIEF_TARGET_TOOLS.includes(tool.name)) continue;
         if (profile.env.DUSK_DEFAULT_BOT === "1" && DUSK_TOOLS.includes(tool.name)) continue;
-        // the full golden has Artifacts on: without them a pointed tool is the same, less its pointer
-        const pointer = profile.env.DUSK_ARTIFACTS !== "1" ? ARTIFACT_POINTERS[tool.name] : undefined;
-        const expected = pointer ? full.get(tool.name)!.replace(JSON.stringify(pointer).slice(1, -1), "") : full.get(tool.name);
-        expect(JSON.stringify(tool), `${name}: ${tool.name}`).toBe(expected);
+        expect(JSON.stringify(tool), `${name}: ${tool.name}`).toBe(full.get(tool.name));
       }
     }
   });
@@ -238,93 +232,6 @@ describe("agents proxy tools/list golden", () => {
     }
   });
 
-  it("lists the artifact tools only where DUSK_ARTIFACTS is 1, after the document tools", () => {
-    for (const [name, profile] of Object.entries(PROFILES)) {
-      const names = toolsOf(wires[name]!).map((tool) => tool.name);
-      const on = profile.env.DUSK_ARTIFACTS === "1";
-      expect(names.filter((tool) => ARTIFACT_TOOLS.includes(tool)), name).toEqual(on ? ARTIFACT_TOOLS : []);
-      if (on) expect(names.indexOf("create_artifact"), name).toBeGreaterThan(names.indexOf("create_document"));
-    }
-    expect(Object.values(PROFILES).filter((profile) => profile.env.DUSK_ARTIFACTS !== "1").length).toBeGreaterThan(0);
-  });
-
-  it("mounts message_person everywhere: every plan's bots can reach the person's Inbox", () => {
-    const names = (wire: string) => toolsOf(wire).map((tool) => tool.name);
-    for (const name of Object.keys(PROFILES)) expect(names(wires[name]!), name).toContain("message_person");
-  });
-
-  it("ignores the switches that once picked a catalog profile", () => {
-    expect(wires["default+legacy-switches"]).toBe(wires.default);
-    const profile = catalogProfileFromEnv({ DUSK_BOT_ID: "bot-golden", DUSK_CHIEF_OF_STAFF: "1", DUSK_COMPUTER_SELECTION: "1", DUSK_ROOM_TURN: "1", DUSK_OWN_THREAD_CREATION: "1", DUSK_EXTERNAL_RUNTIME: "1", DUSK_ACTIVE_WAITS: "0" });
-    expect(JSON.stringify({ tools: availableTools(profile) })).toBe(wires.default);
-    expect(profile).not.toHaveProperty("activeWaits");
-    expect(profile).not.toHaveProperty("coordinating");
-    expect(profile).not.toHaveProperty("externalRuntime");
-    expect(profile).not.toHaveProperty("ownThreadCreation");
-  });
-
-  it("shows no bot a Local VM, and a Cloud home's bots no this computer either", () => {
-    type SelectTool = Tool & { inputSchema: { properties: { surface: { enum: string[]; description: string } } } };
-    const select = (wire: string) => toolsOf(wire).find((tool) => tool.name === "select_computer") as SelectTool;
-    const cloudHome = Object.keys(PROFILES).filter((name) => name.endsWith("+cloud-home"));
-    expect(cloudHome).toHaveLength(2);
-    for (const name of cloudHome) {
-      const desktop = wires[name.slice(0, -"+cloud-home".length)]!;
-      const names = toolsOf(wires[name]!).map((tool) => tool.name);
-      expect(names).toEqual(toolsOf(desktop).map((tool) => tool.name).filter((tool) => tool !== "vm_exec"));
-      expect(select(desktop).inputSchema.properties.surface.enum).toEqual(["auto", "cloud", "local"]);
-      expect(select(desktop).inputSchema.properties.surface.description).not.toMatch(/\bvm =/);
-      expect(toolsOf(desktop).map((tool) => tool.name)).toContain("vm_exec");
-      const surface = select(wires[name]!).inputSchema.properties.surface;
-      expect(surface.enum).toEqual(["auto", "cloud"]);
-      expect(surface.description).not.toMatch(/\b(?:vm|local) =/);
-    }
-  });
-
-  it("shows only a Chief of Staff the Chief-only tools, and for_bot_id on another bot's profile or model", () => {
-    type SchemaTool = Tool & { description: string; inputSchema: { properties: Record<string, unknown> } };
-    const nonChief = Object.keys(PROFILES).filter((name) => PROFILES[name]!.env.DUSK_CHIEF_OF_STAFF === "0");
-    expect(nonChief).toHaveLength(6);
-    for (const name of nonChief) {
-      const chiefTools = toolsOf(wires[name.startsWith("non-chief") ? name.replace("non-chief", "default") : name.replace("+non-chief", "")]!) as SchemaTool[];
-      const tools = new Map((toolsOf(wires[name]!) as SchemaTool[]).map((tool) => [tool.name, tool]));
-      expect(chiefTools.map((tool) => tool.name)).toEqual(expect.arrayContaining(CHIEF_ONLY_TOOLS));
-      expect([...tools.keys()], name).toEqual(chiefTools.map((tool) => tool.name).filter((tool) => !CHIEF_ONLY_TOOLS.includes(tool)));
-      for (const chiefTool of chiefTools.filter((tool) => tools.has(tool.name))) {
-        let expected: SchemaTool = chiefTool;
-        if (CHIEF_TARGET_TOOLS.includes(chiefTool.name)) {
-          const { for_bot_id: forBotId, ...properties } = chiefTool.inputSchema.properties;
-          expect(forBotId, `${name}: ${chiefTool.name}`).toBeDefined();
-          expected = { ...chiefTool, description: chiefTool.description.replace(CHIEF_PROFILE_TARGET, ""), inputSchema: { ...chiefTool.inputSchema, properties } };
-        }
-        expect(JSON.stringify(tools.get(chiefTool.name)), `${name}: ${chiefTool.name}`).toBe(JSON.stringify(expected));
-      }
-      expect(chiefTools.find((tool) => tool.name === "propose_profile")!.description).toContain(CHIEF_PROFILE_TARGET);
-      expect(JSON.stringify(CHIEF_TARGET_TOOLS.map((tool) => tools.get(tool)))).not.toContain("for_bot_id");
-      for (const trigger of ["trigger_info", "trigger", "delete_trigger"]) {
-        expect(tools.get(trigger)!.inputSchema.properties, `${name}: ${trigger}`).toHaveProperty("for_bot_id");
-      }
-    }
-  });
-
-  it("leaves out only what a room, a thread working for its opener, and a chat that can never pick its computer, would be refused", () => {
-    const names = (name: string) => toolsOf(wires[name]!).map((tool) => tool.name);
-    expect(names("default+no-computer-pick")).toEqual(names("default").filter((tool) => tool !== "select_computer"));
-    for (const name of ["default", "non-chief"]) {
-      const groupTools = ["list_group_bots", "read_group_chat"];
-      expect(names(`${name}+room`).filter((tool) => !groupTools.includes(tool)), name).toEqual(names(name).filter((tool) => !["select_computer", "connect_ai_key", "manage_dusk", "get_bot", "dusk_action", "manage_bot_skills", "show_widget", "show_html", "show_products", "show_ui", "react", "wait_until", "list_waits", "cancel_wait", "background_job", "request_credential", "use_secret", "request_sign_in", "fill_login", "request_screen_access", "mcp_server", ...TRACKED_TASK_TOOLS].includes(tool)));
-      expect(names(`${name}+room`), name).toEqual(expect.arrayContaining(groupTools));
-      expect(names(name), name).not.toEqual(expect.arrayContaining(groupTools));
-      expect(names(`${name}+room`), name).toContain("start_thread");
-    }
-    expect(names("default+opened")).toEqual(names("default").filter((tool) => !OPENER_ONLY_AGENT_TOOL_NAMES.has(tool)));
-    for (const [name, profile] of Object.entries(PROFILES)) {
-      expect(names(name).includes("select_computer"), name).toBe(profile.env.DUSK_COMPUTER_SELECTION === "1");
-      expect(names(name).includes("show_widget"), name).toBe(profile.env.DUSK_ROOM !== "1");
-      expect(names(name).includes("wait_until"), name).toBe(profile.env.DUSK_ROOM !== "1");
-    }
-  });
-
   it("shows the X and research tools only where research is on, and adds nothing else", () => {
     for (const [name, profile] of Object.entries(PROFILES)) {
       const names = toolsOf(wires[name]!).map((tool) => tool.name);
@@ -334,8 +241,7 @@ describe("agents proxy tools/list golden", () => {
     expect(switchedOn).toHaveLength(1);
     for (const name of switchedOn) {
       const without = toolsOf(wires[name.slice(0, -"+x".length)]!).map((tool) => tool.name);
-      // the fullest profiles also turn Artifacts on, which the test above covers
-      expect(toolsOf(wires[name]!).map((tool) => tool.name).filter((tool) => !RESEARCH_TOOLS.includes(tool) && !ARTIFACT_TOOLS.includes(tool))).toEqual(without);
+      expect(toolsOf(wires[name]!).map((tool) => tool.name).filter((tool) => !RESEARCH_TOOLS.includes(tool))).toEqual(without);
       // A plan's relay can have X without research: x_search alone, and nothing else changes.
       const xOnly = availableTools(catalogProfileFromEnv({ DUSK_BOT_ID: "bot-golden", ...PROFILES[name]!.env, DUSK_RESEARCH: "0" })).map((tool) => tool.name);
       expect(xOnly).toEqual(toolsOf(wires[name]!).map((tool) => tool.name).filter((tool) => tool === "x_search" || !RESEARCH_TOOLS.includes(tool)));

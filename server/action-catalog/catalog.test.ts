@@ -7,7 +7,7 @@ import { ACTION_CATALOG, BORDERLINE, NOT_ACTIONS, findAction } from "./index.ts"
 
 const SERVER = new URL("..", import.meta.url).pathname;
 const RAIL_PANES = [
-  "settings.section.general", "settings.voice.title", "settings.pane.artifacts", "settings.grok.group.phone", "settings.simple.page.computer",
+  "settings.section.general", "settings.voice.title", "settings.grok.group.phone", "settings.simple.page.computer",
   "settings.pane.permissions", "settings.w6.pane.vault", "settings.pane.models", "settings.pane.usage", "settings.simple.page.updates", "settings.pane.advanced",
 ] as const;
 

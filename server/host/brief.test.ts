@@ -224,24 +224,6 @@ describe("the brief", () => {
     expect(s.notified).toHaveLength(1);
   });
 
-  it("a routine run that published a page links the page itself, beside the link to its chat", async () => {
-    const s = setup({ needsYou: [{ kind: "signed-out", id: "x", at: 0, instanceId: "claude", botIds: [] }] });
-    const PAGE = "https://abcdefghijklmnopqrstuvwxyz.page.dusk.bot/";
-    const run = (id: string, name: string, card?: "live" | "unpublished"): RoutineRun => {
-      const threadId = s.store.createTask(s.chief.id, name, false)!.threadId, startedAt = Date.now();
-      if (card) s.store.appendMessage(threadId, { role: "bot", kind: "text", text: `Published “Sales”: ${PAGE}`, publishedPage: { state: card, title: "Sales", pageId: "abcdefghijklmnopqrstuvwxyz", url: PAGE } });
-      s.store.appendMessage(threadId, { role: "bot", kind: "text", text: "Updated the dashboard." });
-      return { id, routineId: id, routineName: name, target: "bot", botId: s.chief.id, runOn: "maus", scheduledFor: s.now(), status: "completed", manual: false,
-        threadId, createdAt: startedAt, startedAt, finishedAt: Date.now(), output: "Updated the dashboard." };
-    };
-    s.runs.push(run("dash", "Refresh the sales dashboard", "live"), run("gone", "Old dashboard", "unpublished"), run("plain", "Tidy my inbox"));
-    await s.brief.active("desktop", "UTC");
-    const dash = s.store.bot(s.chief.id)!.tasks!.find((task) => task.title === "Refresh the sales dashboard")!.threadId;
-    expect(s.shown()).toContain(`- [Refresh the sales dashboard](<duskbot://thread/${dash}?bot=${s.chief.id}>): Updated the dashboard. · [Open page](<${PAGE}>)`);
-    expect(s.shown().match(/\[Open page\]/g)).toHaveLength(1);
-    expect(s.shown().match(/\(<duskbot:\/\/thread\//g)).toHaveLength(3);
-  });
-
   it("a watch run's answer becomes lines and a prep card, and tells the person once", async () => {
     const s = setup();
     await s.brief.active("desktop", "UTC");

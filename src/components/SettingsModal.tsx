@@ -10,7 +10,7 @@ import { REDUCED, SHEET_EXIT, sheetLeave, WIPE } from "@/lib/motion-presets";
 import { MotionDiv, useMotionReduced } from "./ui/SheetMotion";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { currentPhonePairingTarget, phonePairingSettingsAction } from "@/lib/phone-pairing";
-import { artifactsEnabled, phoneAppEnabled } from "@/lib/feature-flags";
+import { phoneAppEnabled } from "@/lib/feature-flags";
 import { AdminOnly } from "./AdminOnly";
 import { SlackWorkspaceCard } from "./slack/SlackWorkspaceCard";
 import { KeysPage } from "./keys/KeysPage";
@@ -33,7 +33,6 @@ import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, settingsLocation, use
 import type { LocaleKey } from "@/locales";
 import { VaultNewItem } from "./LoginsSettings";
 import { VoiceInputSettings } from "./VoiceInputSettings";
-import { ArtifactsPane } from "./artifacts/ArtifactsPane";
 import { phoneApp } from "@/lib/store-app";
 import { BotsPane, chooseBotsScope, scopeOf, targetPage } from "./SettingsBots";
 import { BOT_SHARING_ENABLED } from "../../shared/bot-sharing";
@@ -48,7 +47,7 @@ export { openBotSettings, openSettings, settingsLocation, SETTINGS_PANES, type S
 const REMOTE_SECTIONS: readonly AppSettingsSection[] = ["appearance", "companion", "desktopWorkspaces", "looks", "voice", "updates", "about"];
 
 const RAIL_GROUPS: ReadonlyArray<{ id: string; labelKey: LocaleKey; panes: readonly SettingsPane[] }> = [
-  { id: "you", labelKey: "settings.rail.you", panes: ["general", "voice", "artifacts"] },
+  { id: "you", labelKey: "settings.rail.you", panes: ["general", "voice"] },
   { id: "bots", labelKey: "settings.rail.yourBots", panes: ["computer", "texting", "permissions", "vault", "models", "bots"] },
   { id: "app", labelKey: "settings.rail.thisApp", panes: ["usage", "updates", "advanced"] },
 ];
@@ -120,7 +119,6 @@ export function SettingsModal() {
     general: true, appearance: true, texting: true, companion: true, remote: true, computer: true, logins: true, updates: true,
     advanced: true, apps: true, looks: true, bots: true, data: true, builder: true, about: true, engines: true, connections: true,
     skills: true, usage: true, backups: true, import: true, experimental: true, voice: true, transfer: vpsLinkAvailable(),
-    artifacts: artifactsEnabled(state.config) && (Boolean(window.duskDesktop) || phoneApp()),
     desktopWorkspaces: Boolean(window.duskDesktop?.environments),
     organization: Boolean(window.duskDesktop?.organization),
     cloudAccount: Boolean(window.duskDesktop?.cloudAccount || (window.duskDesktop?.cloudPlan && cloudHome)),
@@ -273,7 +271,6 @@ export function SettingsModal() {
     switch (pane) {
       case "general": return <GeneralPane has={has} remoteActive={remoteActive} />;
       case "voice": return <VoiceInputSettings />;
-      case "artifacts": return <ArtifactsPane />;
       case "texting": return <TextingPane has={has} remoteAccess={remoteAccess} />;
       case "computer": return <ComputerPane has={has} remoteActive={remoteActive} remoteAccess={remoteAccess} transfer={has("transfer") ? <TransferSettings /> : null} />;
       case "permissions": return <PermissionsPane has={has} />;

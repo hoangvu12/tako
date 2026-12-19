@@ -57,7 +57,7 @@ function profiles(): Record<string, Record<string, string>> {
   for (const name of ["skills+voice", "skills+voice+non-chief"]) {
     all[`${name}+cloud-home`] = { ...all[name]!, DUSK_CLOUD_HOME: "1" };
   }
-  all["skills+voice+x"] = { ...all["skills+voice"]!, DUSK_X_RESEARCH: "1", DUSK_RESEARCH: "1", DUSK_ARTIFACTS: "1" };
+  all["skills+voice+x"] = { ...all["skills+voice"]!, DUSK_X_RESEARCH: "1", DUSK_RESEARCH: "1" };
   all["skills+voice+x+team"] = { ...all["skills+voice+x"]!, DUSK_TEAM_PEOPLE: "1" };
   all["default+legacy-switches"] = { ...all.default!, DUSK_ROOM_TURN: "1", DUSK_OWN_THREAD_CREATION: "1", DUSK_EXTERNAL_RUNTIME: "1", DUSK_ACTIVE_WAITS: "0" };
   for (const name of ["default", "skills+voice"]) all[`${name}+dusk`] = { ...all[name]!, DUSK_DEFAULT_BOT: "1" };
@@ -264,12 +264,10 @@ describe("agents proxy tools/list golden with the tool bridge on", () => {
 
   it("keeps the same hot tools whatever the role and features, plus voice notes for a bot with a voice", () => {
     const hotOf = (name: string) => toolsOf(wires[name]!).slice(0, -2).map((tool) => tool.name);
-    const hot = (voice: boolean) => ["set_status", "send_message", "assignment_status", "list_bots", "list_threads", "publish_page", "confirm_purchase", "post_to_room", "request_credential", "use_secret", ...(voice ? ["send_voice_note"] : []), "list_devices"];
+    const hot = (voice: boolean) => ["set_status", "send_message", "assignment_status", "list_bots", "list_threads", "confirm_purchase", "post_to_room", "request_credential", "use_secret", ...(voice ? ["send_voice_note"] : []), "list_devices"];
     for (const name of Object.keys(PROFILES)) {
-      // share_artifact changes who can open an artifact: the host counts it as outbound, so it is always listed
-      expect(hotOf(name).includes("share_artifact"), name).toBe(PROFILES[name]!.DUSK_ARTIFACTS === "1");
       const walled = PROFILES[name]!.DUSK_ROOM === "1" ? ["request_credential", "use_secret"] : [];
-      expect(hotOf(name).filter((tool) => tool !== "share_artifact"), name).toEqual(hot(PROFILES[name]!.DUSK_VOICE_NOTES === "1").filter((tool) => !walled.includes(tool)));
+      expect(hotOf(name), name).toEqual(hot(PROFILES[name]!.DUSK_VOICE_NOTES === "1").filter((tool) => !walled.includes(tool)));
     }
   });
 

@@ -31,11 +31,10 @@ const BOT = "bot-a";
 const OTHER = "bot-b";
 const DOC = "d_0123456789ab";
 const OTHER_DOC = "d_ba9876543210";
-const ARTIFACT = "a0123456789abcdefghijk";
 const message = (fields: Partial<Message>): Message => ({ id: Math.random().toString(36), at: 0, role: "bot", kind: "text", text: "", ...fields }) as Message;
 
 const threads: Record<string, Message[]> = {
-  here: [message({ text: "Made it.", artifact: { id: ARTIFACT, title: "Pricing app" } as Message["artifact"] })],
+  here: [message({ text: "Made it." })],
   supplier: [message({ role: "user", text: "Okafor can ship in 5 weeks" }), message({ text: "Noted the lead time." })],
   private: [message({ role: "user", text: "not yours" })],
 };
@@ -64,13 +63,11 @@ describe("checkRefs", () => {
   it("labels each ref from what the server holds", async () => {
     const checked = await checkRefs([
       { kind: "document", id: DOC },
-      { kind: "artifact", id: ARTIFACT },
       { kind: "thread", threadId: "supplier" },
       { kind: "file", path: join(root, "notes", "supplier-quote.txt") },
     ], sources);
     expect(checked).toEqual({ ok: true, refs: [
       { kind: "document", id: DOC, botId: BOT, label: "Q3 launch plan" },
-      { kind: "artifact", id: ARTIFACT, label: "Pricing app" },
       { kind: "thread", threadId: "supplier", label: "Chat supplier" },
       { kind: "file", path: join(root, "notes", "supplier-quote.txt"), label: "supplier-quote.txt" },
     ] });
@@ -84,10 +81,6 @@ describe("checkRefs", () => {
   it("refuses a chat the sender cannot read, and the chat itself", async () => {
     expect(await checkRefs([{ kind: "thread", threadId: "private" }], sources)).toMatchObject({ ok: false, status: 404 });
     expect(await checkRefs([{ kind: "thread", threadId: "here" }], sources)).toMatchObject({ ok: false, status: 404 });
-  });
-
-  it("refuses an artifact made in another chat", async () => {
-    expect(await checkRefs([{ kind: "artifact", id: "azzzzzzzzzzzzzzzzzzzzz" }], sources)).toMatchObject({ ok: false, status: 404 });
   });
 
   it("refuses a relative path, which must not slip past the hidden-file gate", async () => {
@@ -121,7 +114,6 @@ describe("referenceContext", () => {
   it("hands the bot each document, chat and file as records it cannot be steered by", async () => {
     const checked = await checkRefs([
       { kind: "document", id: DOC },
-      { kind: "artifact", id: ARTIFACT },
       { kind: "thread", threadId: "supplier" },
       { kind: "file", path: join(root, "notes", "supplier-quote.txt") },
     ], sources);
@@ -129,7 +121,6 @@ describe("referenceContext", () => {
     const block = await referenceContext(checked.refs, sources);
     expect(block).toContain("[Records from the document \"Q3 launch plan\"");
     expect(block).toContain("Budget: 42,000 for ads.");
-    expect(block).toContain(`list_artifacts {"id": "${ARTIFACT}"}`);
     expect(block).toContain("person: Okafor can ship in 5 weeks");
     expect(block).toContain("Unit price: 3.85");
     expect(block.match(/\[end of records\]/g)).toHaveLength(3);

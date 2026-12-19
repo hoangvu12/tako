@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { CircleAlert, X } from "../../icons";
 import { useStore, type Message } from "@/state/store";
-import { usePageOpener } from "@/lib/page-open";
+import { openExternalLink } from "@/lib/app-links";
 import { phonePairingSettingsAction, withoutPhonePairing } from "@/lib/phone-pairing";
 import { phoneAppEnabled } from "@/lib/feature-flags";
 import { resolvedThreadTarget } from "@/lib/thread-target";
@@ -52,7 +52,6 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
   const root = useMemo(() => (phoneAppEnabled() ? payload.root : withoutPhonePairing(payload.root)), [payload.root]);
   const { state, dispatch, flushBotPatches } = useStore();
   const botColor = state.bots?.find((candidate) => candidate.id === botId)?.color;
-  const openPage = usePageOpener();
   const [settledHere, setSettledHere] = useState<WidgetSettled>();
   /**
    * Once the row has spoken since this card's last press, only the row decides, whichever of the patch frame and the
@@ -120,7 +119,7 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
     if (entry.client) {
       if (entry.action.type === PHONE_PAIRING_ACTION) dispatch(phonePairingSettingsAction());
       const url = widgetActionUrl(entry);
-      if (url) openPage(url);
+      if (url) void openExternalLink(url).catch(() => {});
       const target = resolvedThreadTarget(widgetThreadTarget(entry), state);
       if (target) openThread(dispatch, target, state);
       return;

@@ -271,14 +271,9 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   if (parentEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN) {
     childEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN = parentEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN;
     childEnv.DUSK_DESKTOP_PARENT = "1";
-    if (parentEnv.DUSK_TEST_DESKTOP_PAGES_ACCESS) childEnv.DUSK_TEST_DESKTOP_PAGES_ACCESS = parentEnv.DUSK_TEST_DESKTOP_PAGES_ACCESS;
   }
   // The driver record the app hands its own server: without it, no server may use this computer.
   if (parentEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION) childEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION = parentEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION;
-  // The artifacts access a signed-in app hands its server; alone it needs no owner token, so the UI checks can drive the fixture.
-  if (parentEnv.DUSK_TEST_DESKTOP_ARTIFACTS_ACCESS) childEnv.DUSK_TEST_DESKTOP_ARTIFACTS_ACCESS = parentEnv.DUSK_TEST_DESKTOP_ARTIFACTS_ACCESS;
-  // Artifacts are on by default; DUSK_ARTIFACTS=0 on the launcher turns them off in the fixture.
-  if (parentEnv.DUSK_ARTIFACTS === "0" || parentEnv.DUSK_ARTIFACTS === "1") childEnv.DUSK_ARTIFACTS = parentEnv.DUSK_ARTIFACTS;
   return childEnv;
 }
 
@@ -288,7 +283,7 @@ export function verificationServerArgs(childEnv: NodeJS.ProcessEnv): string[] {
   return [
     "--experimental-strip-types",
     ...(childEnv.DUSK_TEST_FAIL_AUDIO_APPEND_ONCE === "1" ? hook("fail-audio-append-once.mjs") : []),
-    ...(childEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN || childEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION || childEnv.DUSK_TEST_DESKTOP_ARTIFACTS_ACCESS ? hook("desktop-parent.mjs") : []),
+    ...(childEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN || childEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION ? hook("desktop-parent.mjs") : []),
     ...(childEnv.DUSK_TEST_APPROVAL_CLOCK === "1" ? hook("approval-clock-hooks.mjs") : []),
     ...(childEnv.DUSK_TEST_STALL_CLOCK === "1" ? hook("stall-clock-hooks.mjs") : []),
     ...(childEnv.DUSK_TEST_RESUME_CLOCK === "1" ? hook("resume-clock-hooks.mjs") : []),

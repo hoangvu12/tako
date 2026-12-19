@@ -38,9 +38,6 @@ export interface CatalogProfile {
   nativeWeb?: boolean;
   /** The engine has no fetch of its own: read_pages is mounted. Absent means off. */
   pageReader?: boolean;
-  /** Artifacts are on for this server (DUSK_ARTIFACTS): create_artifact, update_artifact, list_artifacts and share_artifact are mounted.
-   * Absent means off. */
-  artifacts?: boolean;
   /** This server knows other devices of the owner's: start_thread and coordinate_bots take a device. Absent means off. */
   devices?: boolean;
   builtInBrowser?: boolean;
@@ -67,7 +64,6 @@ export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
     room: env.DUSK_ROOM === "1",
     nativeWeb: env.DUSK_NATIVE_WEB === "1",
     pageReader: env.DUSK_PAGE_READER === "1",
-    artifacts: env.DUSK_ARTIFACTS === "1",
     ...(env.DUSK_DEVICES === "1" ? { devices: true } : {}), ...(env.DUSK_BUILT_IN_BROWSER === "1" ? { builtInBrowser: true } : {}), ...(env.DUSK_OPENED_THREAD === "1" ? { workerThread: true } : {}),
   };
 }

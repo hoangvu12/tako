@@ -10,7 +10,6 @@ import { desktopApprovalLink, handoffDestination, handoffPage } from "./cloud-we
 export { desktopApprovalLink, handoffDestination, handoffPage };
 import { APP_PROVIDERS, APP_TOKEN, cleanCode, cleanEmail, LINK_MS, LINK_PROVIDERS, linkFailure, parseAppLink, parseProviders, parseSignInStart, SIGN_IN_START, SIGN_IN_TRIES, SIGN_IN_VERIFY, signInIdentity, startFailure, verifyFailure } from "./cloud-signin.mjs";
 import { TRAIL_HEADER, newTrailId, trail, trailError } from "./trail.mjs";
-import { artifactsServerGrant, artifactsToken } from "./artifacts-account.mjs";
 
 export const CLOUD_ORIGIN = "https://dusk.bot";
 /** The staging Admin (Dodo test mode, real test Clouds): a fixed address, on only with DUSK_CLOUD_STAGING=1. */
@@ -1224,10 +1223,6 @@ export function createCloudAccountClient({ store, openBrowser, platform, deviceN
       }
       return { url: result.url, token: result.token };
     },
-    /** This sign-in's own short-lived artifacts token, and a grant for one of the person's own servers
-     * (electron/artifacts-account.mjs); null when there is no sign-in or the account service has artifacts off. */
-    artifactsAccess: () => artifactsToken(grant && ((route, body) => request(route, { method: "POST", body, token: grant.token })), origin),
-    artifactsServerGrant: (server, name) => artifactsServerGrant(grant && ((route, body) => request(route, { method: "POST", body, token: grant.token })), origin, grant?.account.id, server, name),
     /** another account takes over: nothing more is asked or written for this sign-in. */
     quiesce() { quiet = true; reset(); },
     /** Reads the sign-in saved in `store` afresh: nothing of the one before stays. Told once, when the Admin has answered. */

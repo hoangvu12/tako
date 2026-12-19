@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { ARTIFACT_PROMPT } from "./artifact-prompt.ts";
 import { availableTools } from "./drivers/agents-catalog.ts";
 
 import { soulSystemPrompt } from "./bot-folder.ts";
@@ -25,7 +24,7 @@ import {
   LEARN_PROMPT,
   PROFILE_PROMPT,
   TRIGGER_PROMPT,
-  widgetPrompt,
+  WIDGET_PROMPT,
   ROUTINE_EXECUTION_PROMPT,
   WEBHOOK_PROMPT,
   AUTOMATION_REPLY_PROMPT,
@@ -303,7 +302,7 @@ describe("shared sentences", () => {
       expect(sentence.startsWith(" ")).toBe(true);
       expect(sentence.startsWith("  ")).toBe(false);
     }
-    for (const section of [CREDENTIAL_PROMPT, TRIGGER_PROMPT, LEARN_PROMPT, PROFILE_PROMPT, widgetPrompt(false)]) expect(section).toMatch(/^\n\n[A-Z][a-z ]+: /);
+    for (const section of [CREDENTIAL_PROMPT, TRIGGER_PROMPT, LEARN_PROMPT, PROFILE_PROMPT, WIDGET_PROMPT]) expect(section).toMatch(/^\n\n[A-Z][a-z ]+: /);
   });
 
   it("customMcpPrompt names the mounted servers and is empty for none", () => {
@@ -495,15 +494,10 @@ describe("how every bot replies", () => {
   });
 
   it("asks one thing with tap-to-answer choices, keeps forms for real edits, and confirms a routine in plain words", () => {
-    expect(widgetPrompt(false)).toContain("a pick that is theirs to make goes as tap-to-answer buttons (show_widget)");
+    expect(WIDGET_PROMPT).toContain("a pick that is theirs to make goes as tap-to-answer buttons (show_widget)");
     expect(JSON.stringify(availableTools({} as never).find((tool) => tool.name === "show_widget"))).toContain("a Card with a Row of Buttons, one per option (onClickAction sends it in one tap)");
-    expect(widgetPrompt(false)).not.toContain("never end a turn with a question in text that a form could ask");
-    expect(widgetPrompt(true)).toContain(`Data and comparisons go in a markdown table; ${ARTIFACT_PROMPT}. Any purchase`);
-    for (const rule of ["changes in update_artifact", "goes in an artifact (create_artifact) unasked, not a file"]) expect(ARTIFACT_PROMPT).toContain(rule);
-    for (const big of ["plan", "itinerary", "schedule", "budget", "report", "page", "app", "game", "tracker"]) expect(ARTIFACT_PROMPT).toMatch(new RegExp(`^long or many-part work to keep or share \\([^)]*\\b${big}\\b`));
-    for (const small of ["post", "short email", "names", "fix", "cover letter", "a short weekly plan"]) expect(ARTIFACT_PROMPT).toMatch(new RegExp(`Short asks stay inline: [^.]*\\b${small}\\b`));
-    expect(widgetPrompt(false)).toContain("a plan, report or table over about 15 rows in a document (create_document). Any purchase");
-    expect(widgetPrompt(false)).not.toMatch(/artifact/);
+    expect(WIDGET_PROMPT).not.toContain("never end a turn with a question in text that a form could ask");
+    expect(WIDGET_PROMPT).toContain("a plan, report or table over about 15 rows in a document (create_document). Any purchase");
     expect(TRIGGER_PROMPT).toContain("in their time zone as people say it (\"weekdays at 9:00 AM India time\")");
     expect(TRIGGER_PROMPT).toContain("where results appear and when the first run is");
   });

@@ -7002,7 +7002,7 @@ describe("harness HTTP API", () => {
       const root = /<dusk-skill id="data-dashboards" version="[^"]+" root="([^"]+)">/.exec(system)?.[1];
       expect(root).toBeTruthy();
       expect(existsSync(join(root!, "dashboard.html"))).toBe(true);
-      expect(system).toContain("publish_page");
+      expect(system).toContain("show_html");
       expect(system).not.toContain('<dusk-skill id="create-verification-skill"');
     } finally {
       await api("POST", `/api/bots/${bot.id}/interrupt`);
