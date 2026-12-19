@@ -789,7 +789,7 @@ export class Store {
     },
   ): GroupRecord {
     this.rememberSections([section]);
-    if (!dm) memberIds = this.teamMemberIds(memberIds);
+    if (!dm) memberIds = [...new Set(memberIds.map((id) => this.teamBotFor(id)?.id ?? id))];
     const threadId = setup?.threadId ?? newId();
     const createdAt = Date.now();
     const group: GroupRecord = {
@@ -1403,10 +1403,6 @@ export class Store {
     if (!bot || bot.teamBot) return bot;
     return this.bots.find((candidate) => candidate.teamCopyOf === bot.id && !candidate.hidden)
       ?? this.createBot(teamBotProfile(bot), { seedMessages: false });
-  }
-
-  private teamMemberIds(memberIds: readonly string[]): string[] {
-    return [...new Set(memberIds.map((id) => this.teamBotFor(id)?.id ?? id))];
   }
 
   private moveRoomsToTeamBots(): void {
