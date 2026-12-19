@@ -7,7 +7,6 @@ import {
   startCodexUpkeep, type CodexUpkeepDeps,
 } from "./codex-upkeep.ts";
 import { CODEX_MIN_FREE_BYTES, type CodexVersionsState } from "./codex-versions.ts";
-import type { CodexUpdatePolicy } from "./model-catalog/dusk-models.ts";
 import type { CodexRelease } from "./drivers/codex-release.ts";
 
 const NOW = Date.UTC(2026, 11, 12, 12);
@@ -30,7 +29,6 @@ type Fake = CodexUpkeepDeps & {
   versions: Record<string, CodexProbe<string>>;
   turns: number;
   using: boolean;
-  hold: CodexUpdatePolicy | null;
   free: number | null;
   refuse: Record<string, Error>;
   battery: boolean;
@@ -42,7 +40,7 @@ function fake(over: Partial<Fake> = {}): Fake {
   const d: Fake = {
     saved: { current: null, previous: null, probation: null, bad: [], benched: [], baseline: null, checked: null, staged: null },
     running: "0.177.0",
-    lines: [], calls: [], activated: [], deactivations: 0, refreshes: 0, turns: 0, using: true, hold: null, free: 50 * 1024 ** 3, refuse: {},
+    lines: [], calls: [], activated: [], deactivations: 0, refreshes: 0, turns: 0, using: true, free: 50 * 1024 ** 3, refuse: {},
     release: { version: "0.177.3", publishedAt: NOW - 30 * MIN },
     lists: { "0.177.0": ok(OLD_MODELS), "0.177.3": ok(["gpt-6.3-astra", ...OLD_MODELS]) },
     versions: {},
@@ -54,7 +52,6 @@ function fake(over: Partial<Fake> = {}): Fake {
     inUse: () => d.using,
     installedVersion: async () => { d.calls.push("installed"); return d.running; },
     latestRelease: async () => { d.calls.push("lookup"); return d.release; },
-    policy: () => d.hold,
     now: () => NOW,
     turnsRunning: () => d.turns,
     freeBytes: () => d.free,
@@ -251,55 +248,25 @@ describe("codex upkeep: where and whether it runs", () => {
     expect(downloads(d)).toEqual([]);
   });
 
-  it("stops everywhere when dusk.bot says auto: false", async () => {
-    const d = fake({ hold: { auto: false, blocked: [] } });
-    await expect(codexUpkeepOnce(d)).resolves.toEqual({ result: "paused" });
-    expect(d.calls).toEqual([]);
-  });
-
-  it("switches off a version dusk.bot blocks, back to the one before, even where Codex is no longer in use", async () => {
-    const d = fake({ using: false, hold: { auto: false, blocked: ["0.177.3"] } });
-    d.saved = { ...d.saved, current: "0.177.3", previous: "0.177.0" };
-    d.running = "0.177.3";
-    await expect(codexUpkeepOnce(d)).resolves.toEqual({ result: "rolled-back", from: "0.177.3", to: "0.177.0" });
-    expect(d.activated).toEqual(["0.177.0"]);
-    expect(d.saved).toMatchObject({ current: "0.177.0", bad: [] });
-    const alone = fake({ hold: { auto: true, blocked: ["0.177.3"] } });
-    alone.saved = { ...alone.saved, current: "0.177.3" };
-    await expect(codexUpkeepOnce(alone)).resolves.toMatchObject({ result: "rolled-back", to: null });
-    expect(alone.deactivations).toBe(1);
-  });
-
-  it("installs no newer release than dusk.bot's max, at once since dusk.bot chose it", async () => {
-    const d = fake({ hold: { auto: true, max: "0.177.1", blocked: [] } });
-    d.lists["0.177.1"] = ok(OLD_MODELS);
-    await expect(codexUpkeepOnce(d)).resolves.toEqual({ result: "updated", from: "0.177.0", to: "0.177.1" });
-  });
-
-  it("never goes down: not to npm's latest moving back, not to a max below the copy in use, never below 0.166.0 or the person's own version", async () => {
+  it("never goes down: not to npm's latest moving back, never below 0.166.0 or the person's own version", async () => {
     const back = fake();
     back.saved = { ...back.saved, current: "0.177.3", previous: "0.177.1", baseline: "0.177.0" };
     back.running = "0.177.3";
     back.release = { version: "0.177.1", publishedAt: NOW - CODEX_SOAK_MS };
     await expect(codexUpkeepOnce(back)).resolves.toEqual({ result: "current", version: "0.177.3" });
-    for (const [running, hold, latest] of [
-      ["0.177.0", { auto: true, max: "0.100.0", blocked: [] }, "0.177.3"],
-      ["0.160.0", null, "0.150.0"],
-      ["0.177.0", { auto: true, max: "0.176.0", blocked: [] }, "0.177.3"],
-    ] as const) {
-      const d = fake({ running, hold: hold as CodexUpdatePolicy | null });
-      d.release = { version: latest, publishedAt: NOW - CODEX_SOAK_MS };
-      await expect(codexUpkeepOnce(d)).resolves.toMatchObject({ result: "current" });
-      expect(downloads(d)).toEqual([]);
-    }
+    const older = fake({ running: "0.160.0" });
+    older.release = { version: "0.150.0", publishedAt: NOW - CODEX_SOAK_MS };
+    await expect(codexUpkeepOnce(older)).resolves.toMatchObject({ result: "current" });
+    expect(downloads(older)).toEqual([]);
     const below = fake({ running: null, using: true });
     below.saved = { ...below.saved, baseline: "0.177.1" };
     below.release = { version: "0.177.0", publishedAt: NOW - CODEX_SOAK_MS };
     await expect(codexUpkeepOnce(below)).resolves.toMatchObject({ result: "current" });
   });
 
-  it("does not soak a newer release when the build in use is bad or blocked", async () => {
-    const d = fake({ hold: { auto: true, blocked: ["0.177.0"] } });
+  it("does not soak a newer release when the build in use is bad", async () => {
+    const d = fake();
+    d.saved = { ...d.saved, bad: ["0.177.0"] };
     d.release = { version: "0.178.0", publishedAt: NOW - HOUR };
     d.lists["0.178.0"] = ok(OLD_MODELS);
     await expect(codexUpkeepOnce(d)).resolves.toMatchObject({ result: "updated", to: "0.178.0" });
