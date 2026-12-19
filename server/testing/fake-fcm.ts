@@ -7,8 +7,6 @@ import { join } from "node:path";
 
 export interface FcmPush { token: string; data: Record<string, string> }
 
-/** A loopback FCM: a service account whose token endpoint and send endpoint are this server, so a fixture sends real FCM
- * requests and a test reads what each phone token was sent. */
 export async function startFakeFcm(): Promise<{ env: NodeJS.ProcessEnv; pushes: FcmPush[]; close(): void }> {
   const pushes: FcmPush[] = [];
   const server = createServer((req, res) => {

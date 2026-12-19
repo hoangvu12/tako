@@ -29,7 +29,6 @@ export function pairingBlock(input: {
 
 export const PHONE_APP_HINT = "For the phone app, with notifications, run: duskbot pair --phone ios (or android)";
 
-/** The dusk bot phone app's own pairing: a QR its camera scan opens. It reaches this server at its https address. */
 export function phoneAppBlock(pairing: MobilePairingResponse, phone?: "ios" | "android"): string {
   const how = phone === "android" ? "Scan this in the dusk bot app (Add a computer or server), or with your camera:" : "Scan this with your phone's camera, or in the dusk bot app:";
   const link = pairingQrLink(pairing.link);
@@ -70,7 +69,6 @@ export async function phonePairing(post: LoopbackPost, input: { label?: string; 
   return { ok: false, reason: status === 403 ? "refused" : "failed", message: typeof body?.error === "string" ? body.error : `The server refused to pair a phone (${status}).` };
 }
 
-/** One line on whether a push can leave this server for that phone: only with this server's own keys. */
 export async function pushReadiness(post: LoopbackPost, phone?: "ios" | "android"): Promise<string | null> {
   const got = await post("/api/mobile/push", { method: "GET", timeoutMs: 8_000 }).catch(() => null);
   if (!got || got.status !== 200) return null;

@@ -112,12 +112,10 @@ export class BearerEventSource extends EventTarget {
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
     try {
       const response = await context.fetch(context.url, {
-        // only safelisted headers next to Authorization: a workspace's CORS preflight refuses any other one
         headers: { Authorization: `Bearer ${context.token}`, Accept: "text/event-stream" }, cache: "no-store",
         credentials: "omit", mode: "cors", redirect: "error", signal: this.controller.signal,
       });
       if (this.controller.signal.aborted) return;
-      // a stream refused for its credential is the one request a quiet phone makes: it asks whether the session still stands
       if (response.status === 401) noteRefusedRequest();
       if (asleepAnswer(response)) markCloudAsleep();
       else if (goneAnswer(response)) markCloudGone();

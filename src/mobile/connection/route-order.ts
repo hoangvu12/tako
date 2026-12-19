@@ -1,11 +1,8 @@
 import type { MobileTransport } from "../../../shared/mobile-link";
 import type { PhoneTransport } from "../transport/transport";
 
-/** what a phone remembers a route that worked by: its address */
 export const routeKey = (route: MobileTransport | PhoneTransport): string => "url" in route ? route.url : route.origin;
 
-/** The order a phone tries a workspace's routes: as given, with `last` (the `routeKey` of the route that worked last
- * time) tried before all the others. */
 export function routeOrder(routes: readonly MobileTransport[], last?: string | null): MobileTransport[] {
   const known = last ? routes.find((route) => routeKey(route) === last) : undefined;
   return known ? [known, ...routes.filter((route) => route !== known)] : [...routes];
@@ -22,7 +19,6 @@ export function routeTryMs(route: MobileTransport): number {
   return route.kind === "companion" ? RACED_COMPANION_TRY_MS : ROUTE_TRY_MS;
 }
 
-/** how long a route has the walk to itself before the next one is tried beside it */
 export function routeHeadStart(route: MobileTransport): number {
   return route.kind === "companion" ? COMPANION_HEAD_START_MS : HTTPS_HEAD_START_MS;
 }

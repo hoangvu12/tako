@@ -126,7 +126,6 @@ export function apnsCollapseId(id: string): string {
   return id.length <= 64 ? id : createHash("sha256").update(id).digest("hex");
 }
 
-/** An iPhone's count only. */
 export const badgeApnsBody = (badge: number): object => ({ aps: { badge } });
 
 /** The FCM message. An app that draws its own gets data only, which Android hands it even while it is closed; an older

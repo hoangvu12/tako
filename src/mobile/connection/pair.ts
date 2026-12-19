@@ -53,8 +53,6 @@ export function isStoreLink(input: string): boolean {
   return /^https:\/\/(apps\.apple\.com|play\.google\.com)\//i.test(input.trim()) || /^https:\/\/dusk\.bot\/download\/?$/i.test(input.trim());
 }
 
-/** What a scanned qr is, whichever kind the desktop, the site or an older build drew: the https universal links and their
- * duskbot:// forms (a pairing, a dusk cloud log in) or the old store qr. Null for anything else. */
 export type Scanned = { kind: "store" } | { kind: "signin"; email: string; code?: string; service?: SignInService; cloud?: string } | { kind: "pair"; payload: TypedPairing }
   /** a desktop's dusk cloud code (8 letters): it logs the phone in to the account */
   | { kind: "account"; code: string };
@@ -269,7 +267,6 @@ async function redeemPairingResult(payload: MobilePairingPayload, platform: Mobi
       };
       return { kind: "ok", value: { record, token: paired.token } };
     };
-    // every route redeems the same attempt, which the computer answers with one device
     const result = await raceRoutes(ordered, { headStart: routeHeadStart, attempt, signal: signal ?? new AbortController().signal });
     if ("won" in result) return result.won;
     const final = result.outcomes.findIndex((outcome) => outcome?.kind === "final");

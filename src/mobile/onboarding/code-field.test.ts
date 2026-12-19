@@ -34,7 +34,6 @@ describe("the code field", () => {
   });
 
   it("an edit in the middle keeps the caret where the character went", () => {
-    // X typed at ABCD|-EFG
     expect(editCode("ABCD-EFG", "ABCDX-EFG", 5)).toEqual({ value: "ABCD-XEFG", caret: 6 });
     // B deleted in A|CD-EFGH
     expect(editCode("ABCD-EFGH", "ACD-EFGH", 1)).toEqual({ value: "ACDE-FGH", caret: 1 });

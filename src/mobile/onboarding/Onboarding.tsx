@@ -82,9 +82,7 @@ function Failed({ failure, onSignIn }: { failure: Failure; onSignIn?: () => void
   );
 }
 
-/** First launch to linked. Pairing with your own computer needs no account (App Store guideline 5.1.1(v)): scan its QR
- * code, or paste its link. Signing in is only for a dusk cloud (the account finds it and pairs with it). The success moment and the hand-off
- * to Home belong to the connection gate. */
+/** Pairing with your own computer needs no account (App Store guideline 5.1.1(v)). */
 export function Onboarding({ initial = null, initialSignIn, reason = null, startAtLink = false, startAt = "welcome", email, signInCode, signInCloud, onLinked, onKept, onOpen, onCancel }: {
   /** keeps a link without opening it, for a computer linked beside the place the person picked to open */
   onKept?(record: MobileConnectionRecord, token: string): Promise<void>;
@@ -201,7 +199,6 @@ export function Onboarding({ initial = null, initialSignIn, reason = null, start
       }
       const carried = carriedSignIn.current ?? payload?.signIn;
       carriedSignIn.current = undefined;
-      // the sign-in the QR carries and the pairing share one deadline; its end stops their requests
       const work = new AbortController();
       const result = await linkDeadline((async () => {
         if (!payload) throw new PairError("invalid");

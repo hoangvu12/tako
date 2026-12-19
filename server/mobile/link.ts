@@ -1,6 +1,3 @@
-// Phones paired with this workspace (shared/mobile-link.ts): short-lived grants, the devices they opened, and push
-// registrations.
-//
 // Security: a device is its workspace session (server/sessions.ts, hashed token, revocable); every request it makes is
 // authorized by that session exactly as any remote client's.
 import { createPublicKey, diffieHellman, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
@@ -93,8 +90,6 @@ export interface MobileLinkDeps {
   unreadCount?: () => number;
   /** what phones were shown and what waits on a desktop, kept across restarts */
   pushLog?: PhonePushLog;
-  /** A dusk cloud: its phones sign in with the account instead of pairing, so a phone's own bearer session may ask for
-   * its routes. */
   adoptSessions?: boolean;
   fetch?: typeof fetch;
   now?: () => number;
@@ -654,7 +649,6 @@ export function createMobileLink(deps: MobileLinkDeps) {
       }
       if (path === "/api/mobile/device" && method === "GET") {
         const device = deviceOf(auth);
-        // `delivering`: whether this server has keys to send a push for its registration.
         // `previewKey`: whether its registration holds a key to seal previews to; never the key itself
         json(res, device ? 200 : 404, device ? {
           device: publicDevice(device),

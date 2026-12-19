@@ -24,7 +24,6 @@ export class PlaceGoneError extends Error {
 /** where a phone keeps the `routeKey` of the route that last reached a place */
 const lastRouteKey = (id: string) => `dusk.mobile.route.${id}`;
 
-/** every route a place is walked over: the saved ones, else an older pairing's one address */
 function placeRoutes(record: MobileConnectionRecord): MobileTransport[] {
   if (record.via) return mobileTransports(record.via);
   return record.origin ? [record.transport === "companion"
@@ -32,7 +31,6 @@ function placeRoutes(record: MobileConnectionRecord): MobileTransport[] {
     : { kind: "https", url: record.origin }] : [];
 }
 
-/** The transport over one route; null when this phone cannot take that route. */
 function openRoute(token: string, platform: MobilePlatform, route: MobileTransport): PhoneTransport | null {
   if (route.kind === "companion" && !platform.native) return null;
   return { kind: "bearer", origin: route.url, token };

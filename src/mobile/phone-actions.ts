@@ -7,8 +7,6 @@ export type PhoneAction =
   | { kind: "reply"; target: MobileOpenTarget; text: string }
   | { kind: "open"; target: MobileOpenTarget };
 
-/** A button press as the native layer reports it: the notification's own data (the bot host's `dusk` block, or a Live
- * Activity's ids at the top level). */
 export interface NativeAction {
   actionId: string;
   inputValue?: string;

@@ -1,9 +1,7 @@
-/** a dusk cloud's code: 8 letters, shown XXXX-XXXX */
 export const CODE_LENGTH = 8;
 
 const clean = (input: string) => input.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-/** XXXX-XXXX: letters and digits only, uppercase, a dash between groups. */
 export function formatCode(input: string): string {
   return clean(input).slice(0, CODE_LENGTH).replace(/(.{4})(?=.)/g, "$1-");
 }

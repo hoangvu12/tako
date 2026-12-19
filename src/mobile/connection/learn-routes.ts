@@ -7,9 +7,6 @@ const savedRoutes = (record: Pick<MobileConnectionRecord, "via" | "origin" | "tr
   ? { kind: "companion", url: record.origin, net: "lan", priority: 0 }
   : { kind: "https", url: record.origin }] : []);
 
-/** The saved routes with the place's current ones in: its https addresses and (when the computer said) its Wi-Fi and
- * tailnet addresses replace the old, and the route this connect just worked over is never dropped. Null when nothing
- * changes. */
 export function mergedRoutes(record: Pick<MobileConnectionRecord, "via" | "origin" | "transport">, now: MobileRoutesResponse, working: PhoneTransport): MobileTransport[] | null {
   const saved = savedRoutes(record);
   const companion = now.companion ?? saved.filter((route) => route.kind === "companion");
@@ -19,8 +16,6 @@ export function mergedRoutes(record: Pick<MobileConnectionRecord, "via" | "origi
   return JSON.stringify(merged) === JSON.stringify(record.via ?? saved) ? null : merged;
 }
 
-/** Asks the place it just connected to for its routes now and saves them, so an address that changed since pairing is
- * learned instead of walked past forever. Quiet: an older place without the route, or no answer, keeps what is saved. */
 export async function learnRoutes(record: MobileConnectionRecord, working: PhoneTransport & { asleep?: true },
   save: (id: string, via: MobileTransport[]) => Promise<void>, ask: typeof fetch = fetch): Promise<void> {
   if (working.asleep || working.kind === "same-origin") return;

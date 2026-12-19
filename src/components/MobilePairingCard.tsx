@@ -93,7 +93,6 @@ export const MINT_RETRY_MS = [1_500, 4_000] as const;
 class EmailLogInInstead extends Error {}
 class SignedOutHere extends Error {}
 
-/** why no phone can reach this workspace: a server needs its setup command, or this computer's phone access did not start */
 export type NoRoute = "server" | "computer";
 
 export function noRouteFix(remote: boolean): NoRoute {
@@ -597,7 +596,6 @@ export function MobilePairingCard({ remote, cloudHome = false, email, direct, ch
       <button type="button" data-phone-new-code="" onClick={onAction} disabled={busy} className="ui-button ui-button-pill min-h-11">{action}</button>
     </div>
   );
-  // a server of the person's own with no HTTPS address: the way on is a command on that server
   const copyCommand = async () => { if (await copyText(PHONE_ACCESS_COMMAND) !== "failed") setCommandCopied(true); };
   const unreachableBlock = (
     <div data-pairing-unreachable="" className="flex w-full flex-1 flex-col items-center justify-center gap-3 text-center">

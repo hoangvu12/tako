@@ -295,7 +295,6 @@ export interface MobileOpenTarget {
 const LEGACY_CREDENTIAL = /^(?:dusk|omb)_pair_[A-Za-z0-9_-]{43}$/;
 const VIEWS = new Set<NonNullable<MobileOpenTarget["view"]>>(["chat", "computer", "profile", "routines", "settings", "notifications"]);
 
-/** The phone's view of a v2 payload: the first direct origin pulled out of `via`. */
 export function pairingFromPayload(payload: MobileLinkPayload): MobilePairingPayload {
   const direct = payload.via.find((route) => route.kind === "https") ?? payload.via.find((route) => route.kind === "companion");
   const companions = payload.via.filter((route): route is Extract<MobileTransport, { kind: "companion" }> => route.kind === "companion");

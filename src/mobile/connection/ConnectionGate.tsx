@@ -162,8 +162,6 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
           dropSavedStart(active.record.id);
           if (early) { uninstall.current?.(); uninstall.current = null; route.current = null; }
           if (error instanceof PairError && error.code === "refused") {
-            // a refusal is not a removal (a server starting up): the link stays, the phone
-            // opens another saved place it has not seen refused, and only the person removes a link
             refused.current.add(active.record.id);
             const others = (await store.list().catch(() => [])).filter((record) => record.id !== active.record.id);
             const next = fallbackPlace(others, refused.current);
