@@ -82,7 +82,7 @@ function probes(patch: Partial<UpdateProbes> & { markers?: string[] } = {}) {
     serverRoot: ["", "srv", "duskbot", "dist-server"].join(sep),
     dataDir,
     env: { DUSK_RELEASE_FEED: FEED, DUSK_RELEASE_PUBLIC_KEYS: `${kid}:${x}` },
-    platform: "linux", home: "/home/me", isRoot: false, isTTY: false,
+    platform: "linux", home: "/home/me", isTTY: false,
     fetch: feed() as unknown as typeof fetch,
     exists: (path) => markers.has(path),
     writable: () => true,
@@ -293,22 +293,6 @@ describe("duskbot update for each install", () => {
     const p = probes({ env: { DUSK_RELEASE_PUBLIC_KEYS: `${kid}:${x}` }, fetch: vi.fn(async (url: string | URL | Request) => feed()(String(url).replace(RELEASE_FEED, FEED))) as unknown as typeof fetch });
     expect(await runUpdate(args({ check: true }), p.value)).toBe(1);
     expect(p.err[0]).toMatch(/signature check/);
-  });
-
-  it("link: explains it updates itself, and starts its updater only as root with --yes", async () => {
-    const markers = ["/var/lib/duskbot-link/linked", "/etc/systemd/system/duskbot-server-update.timer"];
-    const serverRoot = ["", "home", "dusk", ".local", "lib", "node_modules", "duskbot", "dist-server"].join(sep);
-    const user = probes({ serverRoot, markers });
-    expect(detectInstall(user.value)).toBe("link");
-    expect(await runUpdate(args({ yes: true }), user.value)).toBe(EXIT_UPDATE_AVAILABLE);
-    expect(user.out.slice(-2)).toEqual([
-      "This server was set up from the dusk bot app and installs new versions itself while no bot is working. It looks every 15 minutes.",
-      "To look for it now instead of waiting: sudo systemctl start duskbot-server-update.service",
-    ]);
-    expect(user.run).not.toHaveBeenCalled();
-    const root = probes({ serverRoot, markers, isRoot: true });
-    expect(await runUpdate(args({ yes: true }), root.value)).toBe(0);
-    expect(root.run).toHaveBeenCalledExactlyOnceWith("systemctl", ["start", "--no-block", "duskbot-server-update.service"]);
   });
 
   it.each([

@@ -136,9 +136,6 @@ describe("desktop update check", () => {
       releaseUrl: "https://github.com/hoangvu12/dusk-nightly/releases/tag/v0.2.33", command: "duskbot update", restart: true,
     });
     expect(fetchManifest).toHaveBeenCalledWith(DESKTOP_MANIFEST_URL, expect.objectContaining({ redirect: "follow" }));
-    // a linked server installs it itself, with its own restart
-    expect(await createUpdateChecker({ current: "0.2.31", install: "npm", fetch: fetchManifest, keys: [testKey], linked: true })())
-      .toMatchObject({ available: true, command: "duskbot update", restart: false });
     expect(await createUpdateChecker({ current: "0.2.33", install: "npm", fetch: fetchManifest, keys: [testKey] })())
       .toEqual({ current: "0.2.33", install: "npm", latest: "0.2.33", available: false });
     resetDesktopUpdateCacheForTests();
