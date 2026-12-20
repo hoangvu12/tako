@@ -6,7 +6,7 @@ const MASK = Buffer.from("••••••");
 const PLACEHOLDER = "⟦dusk:";
 
 function fail(message: string): never {
-  process.stderr.write(`dusk-secret: ${message}\n`);
+  process.stderr.write(`tako-secret: ${message}\n`);
   process.exit(126);
 }
 
@@ -59,7 +59,7 @@ async function resolve(argv: string[], env: Record<string, string>): Promise<{ a
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
-  if (!args.length) fail("usage: dusk-secret <command> [args…], with ⟦dusk:…⟧ placeholders from use_secret in its arguments or environment.");
+  if (!args.length) fail("usage: tako-secret <command> [args…], with ⟦dusk:…⟧ placeholders from use_secret in its arguments or environment.");
   const wanted = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1]?.includes(PLACEHOLDER) === true));
   const resolved = args.some((arg) => arg.includes(PLACEHOLDER)) || Object.keys(wanted).length ? await resolve(args, wanted) : { argv: args, env: {}, mask: [] };
   const forms = resolved.mask.map((form) => Buffer.from(form)).filter((form) => form.length > 0).sort((a, b) => b.length - a.length);

@@ -10,6 +10,7 @@ import { HEADLESS_VERBS } from "./headless/args.ts";
 import { aboutOwner } from "./memory-facts.ts";
 import { botScope, factsIn, libraryFactRows, reviseFactText, userScope } from "./memory-library.ts";
 import type { RoutineManager } from "./routines.ts";
+import { SECRET_RUN_COMMAND } from "./secret-run-command.ts";
 import { readSelfUpdate } from "./self-update-state.ts";
 import { readLibrarySkillFile, readSkillLibraryIndex, skillsLibraryRoot, updateLibrarySkill } from "./skill-library.ts";
 import { applyStagedSkillWrite, listSkills, listStagedSkillWrites, readSkillFile, readSkillReferences, rejectStagedSkillWrite, stageSkillWrite, type StagedSkillWrite } from "./skills.ts";
@@ -23,10 +24,11 @@ export const TAKO_NAMES_BACKUP_DIR = "tako-names-backup";
 const CLI_VERBS = [...HEADLESS_VERBS, "setup", "start", "serve", "pair", "push", "sessions", "status", "service", "browser", "help", "vps", "update", "version", "sentinel", "free-backup"];
 const OLD_TOOL = /(?:(?<![\w/\\])|(?<=__))(?:dusk_action|manage_dusk)(?![\w/\\]|\.\w)/g;
 const NEW_TOOL: Record<string, string> = { dusk_action: "tako_action", manage_dusk: "manage_tako" };
+const OLD_SECRET_RUN = /(?<![\w./\\@-])dusk-secret(?![\w/\\-]|\.\w)/g;
 const OLD_CLI = new RegExp(`(?<![\\w./\\\\@-])duskbot(?=[ \\t]+(?:${CLI_VERBS.join("|")})(?![\\w/\\\\-]|\\.\\w))`, "g");
 
 export function withTakoNames(text: string): string {
-  return text.replace(OLD_TOOL, (name) => NEW_TOOL[name]!).replace(OLD_CLI, "tako");
+  return text.replace(OLD_TOOL, (name) => NEW_TOOL[name]!).replace(OLD_CLI, "tako").replace(OLD_SECRET_RUN, SECRET_RUN_COMMAND);
 }
 
 type JsonField = readonly string[];

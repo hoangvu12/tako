@@ -154,7 +154,7 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     const [user, password] = [...new Set(readFileSync(file("tool-results.jsonl"), "utf8").match(PLACEHOLDER))] as [string, string];
     expect(user).toMatch(/^⟦dusk:EXAMPLE_TEST_LOGIN_USERNAME:/u);
     expect(password).toMatch(/^⟦dusk:EXAMPLE_TEST_LOGIN_PASSWORD:/u);
-    const command = `dusk-secret winuse type "${user}" && dusk-secret winuse press Tab && dusk-secret winuse type "${password}" && dusk-secret winuse press Enter`;
+    const command = `tako-secret winuse type "${user}" && tako-secret winuse press Tab && tako-secret winuse type "${password}" && tako-secret winuse press Enter`;
     callBash(command);
     const rows = await turn(bots.atlas, "Go on");
     expect(readFileSync(join(unsearchedDir, "winuse.log"), "utf8").split("\n").filter(Boolean)).toEqual(["type", USERNAME, "press", "Tab", "type", PASSWORD, "press", "Enter"]);
@@ -167,7 +167,7 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     await turn(bots.atlas, "Get a token placeholder");
     const placeholder = readFileSync(file("tool-results.jsonl"), "utf8").match(PLACEHOLDER)!.at(-1)!;
     expect(placeholder).toMatch(/^⟦dusk:GITHUB_TOKEN:/u);
-    const command = `GH_TOKEN="${placeholder}" dusk-secret ${ABSOLUTE_SH} -c '${receiving("claude")}'`;
+    const command = `GH_TOKEN="${placeholder}" tako-secret ${ABSOLUTE_SH} -c '${receiving("claude")}'`;
     callBash(command);
     const rows = await turn(bots.atlas, "Use it");
     expect(readFileSync(join(unsearchedDir, "claude"), "utf8")).toBe(TOKEN);
@@ -182,7 +182,7 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     ["Pi", "orion", "pi-command.sh"],
   ] as const)("runs a command with a saved token on %s: the program gets the token, and its output shows ••••••", async (engineName, key, commandFile) => {
     const bot = bots[key];
-    writeFileSync(file(commandFile), `GH_TOKEN="${await useSecret(bot, "GITHUB_TOKEN")}" dusk-secret ${ABSOLUTE_SH} -c '${receiving(key)}'`);
+    writeFileSync(file(commandFile), `GH_TOKEN="${await useSecret(bot, "GITHUB_TOKEN")}" tako-secret ${ABSOLUTE_SH} -c '${receiving(key)}'`);
     const rows = await turn(bot, `Use the token on ${engineName}`);
     expect(readFileSync(join(unsearchedDir, key), "utf8")).toBe(TOKEN);
     expect(JSON.stringify(rows)).toContain(`token is ${MASK}`);
@@ -192,7 +192,7 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
   it("refuses a placeholder copied into another bot's call and one dusk never issued, and runs nothing", async () => {
     const copied = await useSecret(bots.atlas, "GITHUB_TOKEN");
     for (const [name, placeholder] of [["copied", copied], ["made-up", "⟦dusk:GITHUB_TOKEN:0123456789abcdef⟧"]] as const) {
-      callBash(`GH_TOKEN="${placeholder}" dusk-secret ${ABSOLUTE_SH} -c '${receiving(name)}'`);
+      callBash(`GH_TOKEN="${placeholder}" tako-secret ${ABSOLUTE_SH} -c '${receiving(name)}'`);
       const rows = await turn(bots.hermes, "Use that token");
       expect(lastShell().output).toContain("unknown or expired secret");
       expect(existsSync(join(unsearchedDir, name))).toBe(false);
@@ -202,7 +202,7 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
 
   it("leaves ordinary text with dusk: or square brackets untouched", async () => {
     const text = "dusk: [notes] [dusk:GITHUB_TOKEN:0123456789abcdef] ⟦b⟧ dusk:x";
-    const command = `dusk-secret /usr/bin/printf '%s\\n' '${text}'`;
+    const command = `tako-secret /usr/bin/printf '%s\\n' '${text}'`;
     callBash(command);
     const rows = await turn(bots.atlas, "Print it");
     expect(lastShell()).toEqual({ command, output: `${text}\n` });
@@ -213,7 +213,7 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     const placeholder = await useSecret(bots.atlas, "GITHUB_TOKEN");
     await serverA.stop();
     await expect.poll(async () => (await api<HomeView>(laptopC, "/api/home")).body.reachable, { timeout: 20_000 }).toBe(false);
-    callBash(`GH_TOKEN="${placeholder}" dusk-secret ${ABSOLUTE_SH} -c '${receiving("offline")}'`);
+    callBash(`GH_TOKEN="${placeholder}" tako-secret ${ABSOLUTE_SH} -c '${receiving("offline")}'`);
     await turn(bots.atlas, "Use it again");
     expect(lastShell().output).toContain("Home is offline");
     expect(existsSync(join(unsearchedDir, "offline"))).toBe(false);

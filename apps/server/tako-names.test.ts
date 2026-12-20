@@ -42,8 +42,11 @@ it("renames whole tool names and duskbot commands, and leaves paths, file names,
     .toBe("Call tako_action, then manage_tako; allow mcp__agents__tako_action and mcp:agents:manage_tako.");
   expect(withTakoNames("Run `duskbot doctor`, Bash(duskbot run:*), duskbot team apply x.yaml, duskbot  status and duskbot\tpair"))
     .toBe("Run `tako doctor`, Bash(tako run:*), tako team apply x.yaml, tako  status and tako\tpair");
+  expect(withTakoNames("Run dusk-secret gh api user; allow Bash(dusk-secret:*) and `dusk-secret curl`."))
+    .toBe("Run tako-secret gh api user; allow Bash(tako-secret:*) and `tako-secret curl`.");
   const kept = "~/.duskbot/config.json, ./duskbot-private.tgz, duskbot is our name, duskbot runner, my_dusk_action, dusk_actions, systemctl restart duskbot, "
-    + "~/.duskbot/dusk_action.md, C:\\notes\\manage_dusk, dusk_action.md, /opt/bin/duskbot serve, duskbot serve.log, dusk_action/guide.md, manage_dusk\\notes.md, duskbot run/x";
+    + "~/.duskbot/dusk_action.md, C:\\notes\\manage_dusk, dusk_action.md, /opt/bin/duskbot serve, duskbot serve.log, dusk_action/guide.md, manage_dusk\\notes.md, duskbot run/x, "
+    + "x-dusk-secret, dusk-secret-cards, ~/.duskbot/dusk-secret.md, dusk-secret/notes, /usr/local/bin/dusk-secret";
   expect(withTakoNames(kept)).toBe(kept);
 });
 
@@ -55,7 +58,7 @@ it("rewrites the old names in every place the owner's data keeps them, once, wit
 
   commandAllowlist.add(bot.id, { command: "duskbot doctor --json", cwd: DATA_DIR, providerInstanceId: "claude" });
   const settings = join(bot.cwd ?? workspaceDir(bot.id), ".claude", "settings.local.json");
-  writeJson(settings, { permissions: { allow: ["mcp__agents__manage_dusk", "Bash(duskbot run:*)"] }, env: { dusk_action: "dusk_action", CHECK: "systemctl show duskbot service" } });
+  writeJson(settings, { permissions: { allow: ["mcp__agents__manage_dusk", "Bash(duskbot run:*)", "Bash(dusk-secret:*)"] }, env: { dusk_action: "dusk_action", CHECK: "systemctl show duskbot service" } });
   const conversationSettings = join(ensureTaskWorkspace(bot.id, "t-launch"), ".claude", "settings.local.json");
   writeJson(conversationSettings, { permissions: { allow: ["mcp__agents__dusk_action"] } });
 
@@ -107,7 +110,7 @@ it("rewrites the old names in every place the owner's data keeps them, once, wit
   expect(loadConfig().profile?.aboutMe).toBe("I check my server with tako status.");
   expect(loadConfig().profile?.name).toBe("manage_dusk");
   expect(commandAllowlist.list(bot.id).map((rule) => rule.command)).toEqual(["tako doctor --json"]);
-  expect(readJson(settings)).toEqual({ permissions: { allow: ["mcp__agents__manage_tako", "Bash(tako run:*)"] }, env: { dusk_action: "dusk_action", CHECK: "systemctl show duskbot service" } });
+  expect(readJson(settings)).toEqual({ permissions: { allow: ["mcp__agents__manage_tako", "Bash(tako run:*)", "Bash(tako-secret:*)"] }, env: { dusk_action: "dusk_action", CHECK: "systemctl show duskbot service" } });
   expect(readJson(conversationSettings)).toEqual({ permissions: { allow: ["mcp__agents__tako_action"] } });
   expect(readMemoryFile(bot.id).text).toContain("Rename bots with tako_action");
   expect(readMemoryTopic(bot.id, "app.md")).toContain("manage_tako shows the settings");
