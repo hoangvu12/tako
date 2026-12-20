@@ -1,9 +1,8 @@
-// renders the pixel art for the windows installer, the phone splash and a bot share card from build/art/pixel-scene.mjs.
 //   node build/art/render.mjs            writes the shipped assets
-//   node build/art/render.mjs --preview <dir>   also writes png previews of the bmp pages and a sample share card
+//   node build/art/render.mjs --preview <dir>   also writes png previews of the splash and a sample share card
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { bmp24, C, renderPixels, renderPng, scene } from "./pixel-scene.mjs";
+import { C, renderPng, scene } from "./pixel-scene.mjs";
 
 const root = new URL("../../", import.meta.url).pathname;
 const preview = process.argv.includes("--preview") ? process.argv[process.argv.indexOf("--preview") + 1] : null;
@@ -11,30 +10,6 @@ if (preview) mkdirSync(preview, { recursive: true });
 
 const KIT = { body: C.cloud, eyes: "#212121" };
 const DUSK = { sky0: "#2e2c86", sky1: "#4744e2", sky2: "#7a5ae8", sky3: "#b896f2", glow: "#ffc4dd", ground: "#7fb51c", groundDeep: "#73a618" };
-
-/** NSIS welcome and finish pages: a tall sky with kit on the grass, the page's words sit to its right */
-function sidebar({ bye = false } = {}) {
-  const s = scene(164, 314, { cell: 4, seed: bye ? 5 : 3 });
-  if (bye) s.sky([[DUSK.sky0, 0], [DUSK.sky1, 14], [DUSK.sky2, 30], [DUSK.sky3, 44], [DUSK.glow, 56]]);
-  else s.sky([[C.sky0, 0], [C.sky1, 10], [C.sky2, 28], [C.sky3, 46], [C.canvas, 56]]);
-  s.cloud(44, 6, 12, bye ? C.lilac : C.pink).cloud(126, 15, 8, C.lemon);
-  s.ground(64, { flowers: 4, speckle: 0.06 });
-  s.bot("kit", KIT.body, 82, 256, 4, { eyes: KIT.eyes });
-  s.bot("mochi", C.pinkBot, 30, 256, 2);
-  s.bot("pip", C.blue, 138, 256, 2);
-  s.bubble(82, 178, bye ? "see you!" : "hi!", { size: 15, pad: 10, tail: "centre", u: 2 });
-  return s.svg();
-}
-
-/** NSIS inner pages: a short strip in the top right corner */
-function header() {
-  const s = scene(150, 57, { cell: 3, seed: 9 });
-  s.sky([[C.sky1, 0], [C.sky2, 7], [C.sky3, 13]]);
-  s.ground(16, { flowers: 1, speckle: 0.05 });
-  s.bot("kit", KIT.body, 118, 48, 2, { eyes: KIT.eyes });
-  s.bot("mochi", C.pinkBot, 86, 48, 1.25);
-  return s.svg();
-}
 
 /** the phone's launch screen: kit on the hill in the middle, light by day and a dusk sky in dark mode */
 function splash(W, H, dark) {
@@ -73,14 +48,6 @@ export function botCard({ name, body, colour, line }) {
   return s.svg();
 }
 
-const writeBmp = (svg, file) => {
-  writeFileSync(join(root, file), bmp24(renderPixels(svg, 1)));
-  console.log(file);
-};
-writeBmp(sidebar(), "build/installerSidebar.bmp");
-writeBmp(sidebar({ bye: true }), "build/uninstallerSidebar.bmp");
-writeBmp(header(), "build/installerHeader.bmp");
-
 const res = join(root, "apps/mobile");
 for (const [file, dark] of [["splash-light.png", false], ["splash-dark.png", true]]) {
   const out = join(res, "ios/App/App/Assets.xcassets/Splash.imageset", file);
@@ -98,9 +65,6 @@ for (const [dir, W, H] of [
 }
 
 if (preview) {
-  writeFileSync(join(preview, "installer-sidebar.png"), renderPng(sidebar(), 2));
-  writeFileSync(join(preview, "uninstaller-sidebar.png"), renderPng(sidebar({ bye: true }), 2));
-  writeFileSync(join(preview, "installer-header.png"), renderPng(header(), 2));
   writeFileSync(join(preview, "splash-phone-light.png"), renderPng(splash(390, 844, false), 2));
   writeFileSync(join(preview, "splash-phone-dark.png"), renderPng(splash(390, 844, true), 2));
   writeFileSync(join(preview, "share-card.png"), renderPng(botCard({ name: "quill", body: "hoot", colour: C.violet, line: "writes your weekly update every friday" })));

@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
 
+import { bmp24, FONT_FILES } from "../build/art/pixel-scene.mjs";
 import { INK, logoTako, logoTile, markPath, PLUM, svg } from "../build/logo.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -19,7 +20,7 @@ function write(path, bytes) {
 // apple's macOS icon grid: the artwork is an 824 px rounded square centred in 1024
 const mac = (small) => svg(1024, 1024, `<title>Takodachi</title>${logoTile({ size: 824, x: 100, y: 100, radius: 185, small })}`);
 const MAC = mac(false);
-const macPng = (size) => png(mac(size <= 24), size);
+const macPng = (size) => png(mac(size <= 32), size);
 const FULL = svg(1024, 1024, logoTile());
 const FAVICON = svg(32, 32, `<title>Takodachi</title>${logoTile({ size: 32, radius: 4, small: true })}`);
 
@@ -95,3 +96,11 @@ write("apps/web/public/app-icon.svg", `${FAVICON}\n`);
 write("apps/web/public/app-icon-192.png", png(FULL, 192));
 write("apps/web/public/app-icon-512.png", png(FULL, 512));
 write("apps/web/public/apple-touch-icon.png", png(FULL, 180));
+
+const poster = (width, height, tako, words = "") => svg(width, height, `<rect width="${width}" height="${height}" fill="${PLUM}"/><path fill="${INK}" d="${markPath(tako)}"/>`
+  + `<text x="${width / 2}" y="104" font-family="General Sans Semibold" font-size="28" fill="${INK}" text-anchor="middle">${words}</text>`);
+const bmp = (source) => bmp24(new Resvg(source, { font: { fontFiles: FONT_FILES, loadSystemFonts: false } }).render());
+const SIDEBAR_TAKO = { cx: 82, cy: 196, width: 124 };
+write("build/installerSidebar.bmp", bmp(poster(164, 314, SIDEBAR_TAKO, "hi!")));
+write("build/uninstallerSidebar.bmp", bmp(poster(164, 314, SIDEBAR_TAKO, "see you!")));
+write("build/installerHeader.bmp", bmp(poster(150, 57, { cx: 118, cy: 29, width: 46, small: true })));
