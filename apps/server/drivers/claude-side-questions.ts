@@ -1,7 +1,5 @@
-// Claude Code's side questions (/btw, 2.1.353): {type:"control_request", request:{subtype:"side_question", question,
-// history:[{question, response}]}} on stdin is answered beside the running turn, from its whole conversation, as a
-// control_response whose response.response is the answer; the turn carries on. The CLI first sends
-// system/control_request_progress, and refuses with subtype "error" where it cannot answer.
+// Claude Code 2.1.353 (/btw) answers a side_question control_request beside the running turn, from its whole
+// conversation, while the turn carries on.
 import { randomUUID } from "node:crypto";
 import type { SideExchange } from "../contracts.ts";
 
@@ -27,8 +25,7 @@ export function claudeSideQuestions(write: (frame: unknown) => Promise<boolean>)
           .then((sent) => { if (!sent) settle(new Error("side question not delivered")); });
       });
     },
-    /** Consumes a side question's progress or answer; false for every other frame. */
-    frame(o: any): boolean {
+    consumes(o: any): boolean {
       const id = o?.type === "control_response" ? o.response?.request_id : o?.type === "system" && o.subtype === "control_request_progress" ? o.request_id : undefined;
       const settle = typeof id === "string" ? pending.get(id) : undefined;
       if (!settle) return false;

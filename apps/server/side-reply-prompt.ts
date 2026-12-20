@@ -24,10 +24,8 @@ export interface SidePromptInput {
   name: string;
   soul?: string;
   task: SideTaskState;
-  /** The whole conversation before the new message, with every step and its result. */
-  transcript: string;
-  /** This turn's earlier quick replies, oldest first. */
-  history: readonly SideExchange[];
+  conversation: string;
+  earlierAsides: readonly SideExchange[];
   message: string;
   notesNow: boolean;
   /** The call can read and search the working folder. */
@@ -86,7 +84,7 @@ export function sideReplyPrompt(input: SidePromptInput): string {
     "",
     "The whole conversation so far, oldest first, with every step you ran and what it returned:",
     "<<<",
-    input.transcript || "(nothing yet)",
+    input.conversation || "(nothing yet)",
     ">>>",
     "",
     ...asideRules(input),
@@ -103,7 +101,7 @@ export function sideReplyPrompt(input: SidePromptInput): string {
     ...(list ? [`Checklist${list.title ? ` "${clip(list.title, 80)}"` : ""}: ${list.done} of ${list.total} done${list.next ? `, next: ${clip(list.next, 100)}` : ""}.`] : []),
     "Say how the work is going only when they ask, in plain words (\"Going well, still running the tests.\").",
     `When the work has not been heard from for ${ranFor(SILENT_MS)} or more, never say it is fine, going well or not stuck: say plainly how long it has been silent.`,
-    ...historyLines(input.history),
+    ...historyLines(input.earlierAsides),
     "",
     "The person's new message:",
     "<<<",

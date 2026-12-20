@@ -888,7 +888,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
 
       const controlsHost = turn.integrations?.localComputer?.scope === "local-computer";
       const handleServerRequest = (msg: any) => {
-        if (sideForks.serverRequest(msg)) {
+        if (sideForks.endsOnRequest(msg)) {
           send({ jsonrpc: "2.0", id: msg.id, error: { code: -32000, message: "declined" } });
           return;
         }
@@ -1143,7 +1143,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         } else if (CODEX_TOOL_ITEMS.has(item.type)) toolCompleted(item, subagentId);
       };
       const handleNotification = (msg: any) => {
-        if (sideForks.notification(msg)) return;
+        if (sideForks.consumesNotification(msg)) return;
         const p = msg.params ?? {};
         // MCP servers start with the thread, before it has an id; this process serves this turn alone.
         if (msg.method === "mcpServer/startupStatus/updated") {

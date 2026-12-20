@@ -8,7 +8,7 @@ function appServer(play: (forkId: string, note: (method: string, params: Record<
     sent.push({ method, params });
     if (method === "thread/fork") return { thread: { id: "fork-1" } };
     if (method === "turn/start") {
-      setTimeout(() => play("fork-1", (name, fields) => forks.notification({ method: name, params: { threadId: "fork-1", ...fields } })), 0);
+      setTimeout(() => play("fork-1", (name, fields) => forks.consumesNotification({ method: name, params: { threadId: "fork-1", ...fields } })), 0);
       return { turn: { id: "fork-turn-1" } };
     }
     return {};
@@ -50,8 +50,8 @@ describe("a Codex side question on a fork of the live thread", () => {
     const { forks } = appServer(() => undefined);
     const answer = ask(forks);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(forks.notification({ method: "item/started", params: { threadId: "main", item: { type: "commandExecution" } } })).toBe(false);
-    expect(forks.serverRequest({ id: 7, method: "item/tool/requestUserInput", params: { threadId: "fork-1" } })).toBe(true);
+    expect(forks.consumesNotification({ method: "item/started", params: { threadId: "main", item: { type: "commandExecution" } } })).toBe(false);
+    expect(forks.endsOnRequest({ id: 7, method: "item/tool/requestUserInput", params: { threadId: "fork-1" } })).toBe(true);
     await expect(answer).rejects.toThrow("the fork asked the client: item/tool/requestUserInput");
   });
 

@@ -51,15 +51,13 @@ export function codexSideForks(request: Request) {
           .then((started) => { forkTurn = started?.turn?.id; }, (error: unknown) => finish(error instanceof Error ? error : new Error(String(error))));
       });
     },
-    /** Consumes a notification about a fork; false for every other. */
-    notification(msg: any): boolean {
+    consumesNotification(msg: any): boolean {
       const fork = forks.get(msg?.params?.threadId);
       if (!fork) return false;
       fork.message(msg);
       return true;
     },
-    /** True for a fork's own request to the client, which ends that side question; the caller refuses the request. */
-    serverRequest(msg: any): boolean {
+    endsOnRequest(msg: any): boolean {
       const fork = forks.get(msg?.params?.threadId);
       if (!fork) return false;
       fork.fail(`the fork asked the client: ${String(msg.method)}`);

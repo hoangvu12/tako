@@ -37,7 +37,7 @@ const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0,
 
 interface Entry { head: string; result?: string }
 
-function entries(rows: readonly TranscriptRow[], name: string, savedResult: (file: string) => string | null): Entry[] {
+function entries(rows: readonly TranscriptRow[], name: string, redactedToolResult: (file: string) => string | null): Entry[] {
   const liveFrom = rows.findLastIndex((row) => row.role === "user" && row.kind === "text" && !row.steered);
   return rows.flatMap((row, index): Entry[] => {
     if (row.kind === "text" && row.text?.trim() && (row.role === "user" || row.role === "bot") && !row.sideReply) {
@@ -47,7 +47,7 @@ function entries(rows: readonly TranscriptRow[], name: string, savedResult: (fil
     if (!tool) return [];
     if (!tool.itemId) return [{ head: `(${oneLine(redactSecretsInText(tool.name), NOTE_CHARS)})` }];
     const input = tool.input ? ` ${oneLine(redactSecretsInText(tool.input), INPUT_CHARS)}` : "";
-    const whole = tool.savedOutput ? savedResult(tool.savedOutput.file) : null;
+    const whole = tool.savedOutput ? redactedToolResult(tool.savedOutput.file) : null;
     const output = whole ?? tool.output;
     const head = `[step: ${tool.name}]${input}`;
     if (output === undefined) return [{ head: `${head}\n${tool.ok === undefined ? (index > liveFrom ? RUNNING : "→ (no result)") : tool.ok ? "→ (done)" : "→ (failed)"}` }];
@@ -64,8 +64,8 @@ const render = (list: readonly Entry[], stubbed: number): string => {
   }).join("\n");
 };
 
-export function sideTranscript(rows: readonly TranscriptRow[], name: string, savedResult: (file: string) => string | null, budget = TRANSCRIPT_BUDGET_CHARS): string {
-  const list = entries(rows, name, savedResult);
+export function sideTranscript(rows: readonly TranscriptRow[], name: string, redactedToolResult: (file: string) => string | null, budget = TRANSCRIPT_BUDGET_CHARS): string {
+  const list = entries(rows, name, redactedToolResult);
   const results = list.filter((entry) => entry.result !== undefined).length;
   const stubbable = Math.max(0, results - KEPT_RESULTS);
   let stubbed = 0;
