@@ -285,7 +285,7 @@ export function IslandIntro({ onDone, titleId = "welcome-title" }: { onDone: (ch
           </motion.div>
           {live && (
             <motion.span aria-hidden className="pointer-events-none absolute left-0 flex" style={{ x: tileX, top: (BAR_H - TILE) / 2, width: TILE, height: TILE }}>
-              <MausAvatar key={focus.id} color={focus.color} size={TILE} state={faceOf(focusStatus)} animated={!reduced} trackPointer={false} personality={false} />
+              <MausAvatar color={focus.color} size={TILE} state={faceOf(focusStatus)} animated={!reduced} trackPointer={false} personality={false} />
             </motion.span>
           )}
           {phase !== "dark" && phase !== "notch" && (

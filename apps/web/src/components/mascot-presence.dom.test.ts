@@ -74,4 +74,14 @@ describe("useBotMarkState", () => {
     render({ threadId: "t3", busy: false, activity: "waiting-on-you", messages: [] });
     expect(seen.at(-1)).toBe("blocked");
   });
+
+  it("still shows finished on a mark that replaces another after a second mark of the same chat left", () => {
+    const marks = (bot: MarkBot, keys: string[]) => act(() => root.render(keys.map((key) => createElement(Probe, { key, bot }))));
+    marks({ threadId: "t4", busy: true, messages: [] }, ["row", "circle"]);
+    const done: MarkBot = { threadId: "t4", busy: false, messages: [{ kind: "text" }] };
+    marks(done, ["row", "circle"]);
+    marks(done, ["circle"]);
+    marks(done, ["circle moved"]);
+    expect(seen.at(-1)).toBe("finished");
+  });
 });

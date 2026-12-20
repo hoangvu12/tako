@@ -297,11 +297,14 @@ const REACTIONS: Record<MarkReaction, TakoReaction> = {
 
 const ADDED = ["x", "y", "tilt", "scaleX", "scaleY", "lookX", "lookY", "earRaiseL", "earRaiseR", "ripple"] as const;
 
-function withReaction(pose: TakoPose, kind: MarkReaction, t: number): TakoPose {
+function withReaction(pose: TakoPose, kind: MarkReaction, t: number, weight: number): TakoPose {
   const reaction = REACTIONS[kind], delta = reaction.delta(t), out = { ...pose };
-  for (const key of ADDED) out[key] += delta[key] ?? 0;
-  if (delta.eye) out.eye = delta.eye;
+  for (const key of ADDED) out[key] += (delta[key] ?? 0) * weight;
   out.open = Math.min(out.open, opennessAcrossEyeChange((s) => reaction.delta(s).eye ?? pose.eye, t));
+  if (delta.eye && delta.eye !== pose.eye) {
+    if (weight > 0.5) out.eye = delta.eye;
+    out.open = Math.min(out.open, Math.abs(2 * weight - 1));
+  }
   return out;
 }
 
@@ -322,61 +325,117 @@ export function bridged(from: TakoPose, to: TakoPose, progress: number): TakoPos
 const GAZE_REACH = { x: 6, y: 4 };
 const GAZE_SETTLE_SECONDS = 0.12;
 const GAZE_STILL = 0.001;
+const PAUSE_SECONDS = 0.25;
+
+const nearestTurn = (angle: number) => angle - TAU * Math.round(angle / TAU);
+
+interface PlayedReaction { kind: MarkReaction; startedAt: number; fadedAt: number | null }
+
+export interface TakoSnapshot { pose: TakoPose; gazeHold: number; gazeLook: { x: number; y: number }; moving: boolean }
+
+export function stillSnapshot(motion: TakoMotionName, gaze: MarkGaze | null): TakoSnapshot {
+  const still = stillPose(motion);
+  if (!gaze) return { pose: still, gazeHold: 0, gazeLook: { x: 0, y: 0 }, moving: false };
+  const gazeLook = { x: gaze.x * GAZE_REACH.x, y: gaze.y * GAZE_REACH.y };
+  return { pose: { ...still, lookX: gazeLook.x, lookY: gazeLook.y }, gazeHold: 1, gazeLook, moving: false };
+}
 
 export class TakoPlayer {
   private motion: TakoMotionName;
+  private resting = false;
+  private carriedOn = false;
   private startedAt: number;
   private lastAt: number;
   private bridgeFrom: TakoPose | null = null;
-  private reaction: { kind: MarkReaction; startedAt: number } | null = null;
-  private ripplePhase = 0;
+  private reactions: PlayedReaction[] = [];
+  private ripplePhase: number;
+  private ripplePhaseFrom = 0;
   private gazeHold = 0;
   private gazeLook = { x: 0, y: 0 };
+  private gazeSettled = true;
   private shown: TakoPose;
 
-  constructor(motion: TakoMotionName, now: number) {
+  constructor(motion: TakoMotionName, now: number, loopFraction = 0) {
+    const t = loopFraction * MOTIONS[motion].seconds;
     this.motion = motion;
-    this.startedAt = now;
+    this.startedAt = now - t;
     this.lastAt = now;
-    this.shown = poseAt(motion, 0);
+    this.shown = poseAt(motion, t);
+    this.ripplePhase = this.shown.ripplePhase;
   }
 
-  get playing(): TakoMotionName {
-    return this.motion;
+  static carryingOn(from: TakoSnapshot, now: number): TakoPlayer {
+    const player = new TakoPlayer("logo", now);
+    player.carriedOn = true;
+    player.shown = from.pose;
+    player.ripplePhase = from.pose.ripplePhase;
+    player.gazeHold = from.gazeHold;
+    player.gazeLook = { ...from.gazeLook };
+    return player;
+  }
+
+  snapshot(): TakoSnapshot {
+    return { pose: this.shown, gazeHold: this.gazeHold, gazeLook: { ...this.gazeLook }, moving: this.moving };
   }
 
   get moving(): boolean {
-    return this.motion !== "logo" || this.bridgeFrom !== null || this.reaction !== null || this.gazeHold > GAZE_STILL;
+    return (!this.resting && this.motion !== "logo") || this.bridgeFrom !== null || this.reactions.length > 0 || !this.gazeSettled;
   }
 
   play(motion: TakoMotionName, now: number): void {
-    if (motion === this.motion) return;
+    if (!this.carriedOn && !this.resting && motion === this.motion) return;
+    this.change(motion, false, now);
+  }
+
+  rest(motion: TakoMotionName, now: number): void {
+    if (!this.carriedOn && this.resting && motion === this.motion) return;
+    this.change(motion, true, now);
+  }
+
+  private change(motion: TakoMotionName, resting: boolean, now: number): void {
+    this.carriedOn = false;
     this.bridgeFrom = this.shown;
+    this.ripplePhaseFrom = this.ripplePhase;
     this.motion = motion;
+    this.resting = resting;
     this.startedAt = now;
   }
 
   react(kind: MarkReaction, now: number): void {
-    this.reaction = { kind, startedAt: now };
+    for (const running of this.reactions) running.fadedAt ??= now;
+    this.reactions.push({ kind, startedAt: now, fadedAt: null });
   }
 
   frame(now: number, gaze: MarkGaze | null = null): TakoPose {
-    const t = now - this.startedAt, dt = Math.max(0, now - this.lastAt);
+    const t = now - this.startedAt, gap = Math.max(0, now - this.lastAt), dt = gap > PAUSE_SECONDS ? 0 : gap;
     this.lastAt = now;
-    this.ripplePhase += ripplePhaseRate(this.motion, t) * dt;
-    let pose = poseAt(this.motion, t);
-    if (this.bridgeFrom && t < BRIDGE_SECONDS) pose = bridged(this.bridgeFrom, pose, t / BRIDGE_SECONDS);
-    else this.bridgeFrom = null;
-    if (this.reaction) {
-      const since = now - this.reaction.startedAt;
-      if (since < REACTIONS[this.reaction.kind].seconds) pose = withReaction(pose, this.reaction.kind, since);
-      else this.reaction = null;
+    if (t >= BRIDGE_SECONDS) this.bridgeFrom = null;
+    let pose: TakoPose;
+    if (this.resting) {
+      pose = stillPose(this.motion);
+      this.ripplePhase = this.bridgeFrom
+        ? this.ripplePhaseFrom + nearestTurn(pose.ripplePhase - this.ripplePhaseFrom) * ease(t / BRIDGE_SECONDS)
+        : pose.ripplePhase;
+    } else {
+      pose = poseAt(this.motion, t);
+      this.ripplePhase += ripplePhaseRate(this.motion, t) * dt;
     }
-    const settle = 1 - Math.exp(-dt / GAZE_SETTLE_SECONDS);
-    this.gazeHold += ((gaze ? 1 : 0) - this.gazeHold) * settle;
+    if (this.bridgeFrom) pose = bridged(this.bridgeFrom, pose, t / BRIDGE_SECONDS);
+    this.reactions = this.reactions.filter((one) => now - one.startedAt < REACTIONS[one.kind].seconds && (one.fadedAt === null || now - one.fadedAt < BRIDGE_SECONDS));
+    for (const one of this.reactions) {
+      const weight = one.fadedAt === null ? 1 : 1 - ease((now - one.fadedAt) / BRIDGE_SECONDS);
+      pose = withReaction(pose, one.kind, now - one.startedAt, weight);
+    }
+    const settle = 1 - Math.exp(-dt / GAZE_SETTLE_SECONDS), held = gaze ? 1 : 0;
+    this.gazeHold += (held - this.gazeHold) * settle;
+    if (Math.abs(held - this.gazeHold) < GAZE_STILL) this.gazeHold = held;
+    this.gazeSettled = this.gazeHold === held;
     if (gaze) {
-      this.gazeLook.x += (gaze.x * GAZE_REACH.x - this.gazeLook.x) * settle;
-      this.gazeLook.y += (gaze.y * GAZE_REACH.y - this.gazeLook.y) * settle;
+      const to = { x: gaze.x * GAZE_REACH.x, y: gaze.y * GAZE_REACH.y };
+      this.gazeLook.x += (to.x - this.gazeLook.x) * settle;
+      this.gazeLook.y += (to.y - this.gazeLook.y) * settle;
+      if (Math.abs(to.x - this.gazeLook.x) < GAZE_STILL && Math.abs(to.y - this.gazeLook.y) < GAZE_STILL) this.gazeLook = to;
+      else this.gazeSettled = false;
     }
     pose = {
       ...pose,

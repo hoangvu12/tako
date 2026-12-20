@@ -55,7 +55,7 @@ export const RAIL_MORPH_EASING = `linear(${Array.from({ length: 35 }, (_, step) 
 }).join(", ")})`;
 const GHOST_FADE_MS = 140;
 
-type Morph = { animations: Animation[]; leftovers: HTMLElement[]; held: HTMLElement[] };
+type Morph = { animations: Animation[]; leftovers: HTMLElement[]; held: HTMLElement[]; mirror: MutationObserver };
 
 function morphKeys(root: ParentNode, skip?: Element): Map<string, HTMLElement> {
   const found = new Map<string, HTMLElement>();
@@ -96,6 +96,18 @@ function copyOf<T extends HTMLElement>(node: T): T {
   return copy;
 }
 
+const MARK_DRAWING = "[data-dusk-mark] > svg";
+
+function mirrorMarks(mirror: MutationObserver, twins: Map<Node, Element>, from: Element, to: Element) {
+  const copies = to.querySelectorAll(MARK_DRAWING);
+  from.querySelectorAll(MARK_DRAWING).forEach((drawing, index) => {
+    const copy = copies[index];
+    if (!copy) return;
+    twins.set(drawing, copy);
+    mirror.observe(drawing, { childList: true });
+  });
+}
+
 function overlay(z: number, style: Partial<CSSStyleDeclaration>): HTMLDivElement {
   const node = document.createElement("div");
   node.setAttribute("aria-hidden", "true");
@@ -117,6 +129,7 @@ export function useRailMorph(root: RefObject<HTMLElement | null>) {
       const morph = running.current;
       running.current = null;
       morph?.animations.forEach((animation) => animation.cancel());
+      morph?.mirror.disconnect();
       morph?.leftovers.forEach((node) => node.remove());
       morph?.held.forEach((node) => { node.style.visibility = ""; });
     };
@@ -171,6 +184,13 @@ export function useRailMorph(root: RefObject<HTMLElement | null>) {
     // each avatar flies as a copy above the lists, so neither list's scroll box clips it on the way
     const flyers = overlay(31, { left: "0", width: "0", height: "0", overflow: "visible" });
     const held: HTMLElement[] = [];
+    const twins = new Map<Node, Element>();
+    const mirror = new MutationObserver((changes) => {
+      for (const { target } of changes) {
+        const copy = twins.get(target);
+        if (copy) copy.innerHTML = (target as Element).innerHTML;
+      }
+    });
     for (const [key, node] of moved) {
       const from = before.get(key);
       const to = node.getBoundingClientRect();
@@ -182,17 +202,19 @@ export function useRailMorph(root: RefObject<HTMLElement | null>) {
       flyer.dataset.morphFly = key;
       Object.assign(flyer.style, { position: "absolute", margin: "0", left: `${to.left - after.left}px`, top: `${to.top - after.top}px`, width: `${to.width}px`, height: `${to.height}px` });
       flyers.append(flyer);
+      mirrorMarks(mirror, twins, node, flyer);
       node.style.visibility = "hidden";
       held.push(node);
       animations.push(flyer.animate([{ transformOrigin: "0 0", transform: `translate(${dx}px, ${dy}px) scale(${scale})` }, { transformOrigin: "0 0", transform: "none" }], timing));
     }
     if (held.length) { el.append(flyers); leftovers.push(flyers); }
     for (const node of fresh) animations.push(node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: RAIL_MORPH_MS * 0.7, delay: RAIL_MORPH_MS * 0.15, easing: EASE_OUT, fill: "backwards" }));
-    const morph = { animations, leftovers, held };
+    const morph = { animations, leftovers, held, mirror };
     running.current = morph;
     const settle = () => {
       if (running.current !== morph) return;
       running.current = null;
+      mirror.disconnect();
       leftovers.forEach((node) => node.remove());
       held.forEach((node) => { node.style.visibility = ""; });
       animations.forEach((animation) => animation.cancel());

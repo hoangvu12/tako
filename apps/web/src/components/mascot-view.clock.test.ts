@@ -124,7 +124,7 @@ describe("marks on the shared loop", () => {
     act(() => root.render(createElement(Row, { unread: true })));
     expect(framesOver(2000)).toBeGreaterThan(20);
     run(UNREAD_NOTICE_MS);
-    run(1000);
+    run(2000);
     expect(framesOver(30_000)).toBe(0);
   });
 

@@ -7,6 +7,7 @@ import { useStoppedAt } from "@/lib/stop-turn";
 import { lastNonReceipt } from "@/lib/receipts";
 import type { MarkState } from "./mascot-engine";
 import { presenceKind, TYPING_MARK, useHeldPresence, workingMark } from "@/lib/presence-mark";
+import { MOTION_FACE_MS } from "./Avatar";
 
 /** A turn's finished or failed state shows this long after it settles. */
 export const SETTLED_HOLD_MS = 8000;
@@ -50,6 +51,8 @@ export function turnMarkState(facts: TurnFacts, now: number): MarkState {
   return settled.outcome === "success" ? "finished" : settled.outcome === "error" ? "failed" : "idle";
 }
 
+const seenTurns = new Map<string, { running: boolean; settled: TurnFacts["settled"]; marks: number }>();
+
 export interface MarkBot {
   threadId?: string | null;
   busy?: boolean;
@@ -67,8 +70,22 @@ export function useBotMarkState(bot: MarkBot): MarkState {
   const running = Boolean(bot.busy);
   const last = lastNonReceipt(bot.messages);
   const failed = last?.kind === "activity" && last.tool?.ok === false;
-  const [settled, setSettled] = useState<TurnFacts["settled"]>(null);
-  const [wasRunning, setWasRunning] = useState(running);
+  const [settled, setSettled] = useState<TurnFacts["settled"]>(() => seenTurns.get(threadId)?.settled ?? null);
+  const [wasRunning, setWasRunning] = useState(() => seenTurns.get(threadId)?.running ?? running);
+  useEffect(() => {
+    if (!threadId) return;
+    const seen = seenTurns.get(threadId) ?? { running: false, settled: null, marks: 0 };
+    seen.marks += 1;
+    seenTurns.set(threadId, seen);
+    return () => {
+      seen.marks -= 1;
+      if (seen.marks === 0) seenTurns.delete(threadId);
+    };
+  }, [threadId]);
+  useEffect(() => {
+    const seen = seenTurns.get(threadId);
+    if (seen) Object.assign(seen, { running, settled });
+  }, [threadId, running, settled]);
   if (wasRunning !== running) {
     setWasRunning(running);
     const now = Date.now();
@@ -94,4 +111,14 @@ export function useBotMarkState(bot: MarkBot): MarkState {
     awaiting: bot.activity === "waiting-on-you",
     settled,
   }, Date.now());
+}
+
+export function useBeatPlaying(nonce: number | undefined): boolean {
+  const [ended, setEnded] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (nonce === undefined) return;
+    const timer = setTimeout(() => setEnded(nonce), MOTION_FACE_MS);
+    return () => clearTimeout(timer);
+  }, [nonce]);
+  return nonce !== undefined && ended !== nonce;
 }
