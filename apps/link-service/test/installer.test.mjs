@@ -54,7 +54,7 @@ printf 'result %s\\n' "$code" >> "$calls"
 // has neither, and no server runs it there.
 describe.skipIf(process.platform === "win32")("desktop installer work", () => {
   it("requests the new desktop image when only the retired v1 image is cached", async () => {
-    expect(currentImage).toMatch(/^ghcr\.io\/duskbotai\/dusk-desktop:v\d+$/);
+    expect(currentImage).toMatch(/^ghcr\.io\/hoangvu12\/dusk-desktop:v\d+$/);
     const oldImage = "ghcr.io/sidddevz/omb-bot-desktop:v1";
     const calls = await provision("cached", currentImage, oldImage);
     expect(calls).toContain(`docker image inspect ${oldImage}`);
