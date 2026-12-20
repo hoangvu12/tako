@@ -1,10 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { BotFilesReport } from "../../../packages/shared/storage-api.ts";
+import { syncImportedSkillLinks } from "../imported-skills.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { createBotFilesRoutes } from "./bot-files.ts";
@@ -140,6 +141,29 @@ describe("cleaning up a chat's work folder", () => {
 
     const after = await w.list();
     expect(after.bots.find((bot) => bot.botId === "pepper")!.chats.map((chat) => chat.chatId)).toEqual(["gone", "small"]);
+  });
+
+  it("removes the skill links in a chat folder and leaves the skills they point at", async () => {
+    const w = workspace();
+    const skill = join(w.outside, "pdf"), chat = join(w.chats, "pepper", "small");
+    file(join(skill, "SKILL.md"), 96 * KB);
+    file(join(skill, "scripts", "run.sh"), 4 * KB);
+    syncImportedSkillLinks("pepper", chat, [{ name: "pdf", description: "Reads PDFs.", folder: skill, file: join(skill, "SKILL.md") }]);
+    const links = [".claude", ".agents", ".grok"].map((engine) => join(chat, engine, "skills", "pdf"));
+    expect(links.map((link) => lstatSync(link).isSymbolicLink())).toEqual([true, true, true]);
+    expect(readFileSync(join(links[0]!, "SKILL.md")).length).toBe(96 * KB);
+    const outsideBefore = (readdirSync(w.outside, { recursive: true }) as string[]).sort();
+
+    const cleaned = await w.clean("pepper", "small");
+
+    expect(cleaned.status).toBe(200);
+    expect(cleaned.body.freedBytes).toBeGreaterThanOrEqual(16 * KB);
+    expect(cleaned.body.freedBytes).toBeLessThan(64 * KB);
+    expect(links.map((link) => lstatSync(link, { throwIfNoEntry: false }))).toEqual([undefined, undefined, undefined]);
+    expect(existsSync(chat)).toBe(false);
+    expect((readdirSync(w.outside, { recursive: true }) as string[]).sort()).toEqual(outsideBefore);
+    expect(readFileSync(join(skill, "SKILL.md")).length).toBe(96 * KB);
+    expect(readFileSync(join(skill, "scripts", "run.sh")).length).toBe(4 * KB);
   });
 
   it("frees the folder a deleted chat left behind", async () => {
