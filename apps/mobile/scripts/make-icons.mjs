@@ -93,7 +93,7 @@ const notificationIcon = [
   `    <path`,
   `        android:fillColor="#FFFFFFFF"`,
   `        android:fillType="nonZero"`,
-  `        android:pathData="${markPath({ cx: 9, cy: 9, width: 16 })}" />`,
+  `        android:pathData="${markPath({ cx: 9, cy: 9, width: 16, small: true })}" />`,
   `</vector>`,
   "",
 ].join("\n");
