@@ -22,9 +22,9 @@ import {
   PiRpcChunks,
   piLineReader,
   preferPiInjectRows,
-  splitPiModel,
   updatePiModelCatalog,
 } from "./pi.ts";
+import { splitPiModel } from "./pi-catalog.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "testing", "fake-pi-cli.ts");
 const MODELS_LINE =
