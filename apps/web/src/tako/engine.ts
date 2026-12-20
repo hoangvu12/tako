@@ -1,5 +1,5 @@
 import type { MarkState } from "../components/mascot-engine.ts";
-import { createAnimator, type Animator, type Pair, type Poke } from "./animator.ts";
+import { createAnimator, type Animator, type LookWay, type Pair, type Poke } from "./animator.ts";
 import { createDirector, markState, seedOf, settledFace, type Director } from "./director.ts";
 import { RESTING, takoMarkup, type TakoPaint } from "./draw.ts";
 import { faceLook } from "./faces.ts";
@@ -8,6 +8,10 @@ const FRAME_MS = 1000 / 60;
 const LONGEST_STEP_SECONDS = 0.1;
 const IDLE_SETTLE_SECONDS = 1.4;
 const KEPT_AFTER_LAST_HOLD_MS = 250;
+const BEAT_WAIT_MS = 6000;
+const BEAT_IS_A_BLINK = 0.6;
+const GLANCE_MS = 700;
+const GLANCES: LookWay[] = ["left", "right", "up"];
 const SVG = "http://www.w3.org/2000/svg";
 
 export function stillTakoMarkup(state: string, paint: TakoPaint): string {
@@ -39,6 +43,8 @@ interface Live {
   asleep: boolean;
   offScreen: boolean;
   drawn: string;
+  idleBeats: boolean;
+  beat?: ReturnType<typeof setTimeout>;
   leaving?: ReturnType<typeof setTimeout>;
 }
 
@@ -87,6 +93,24 @@ function draw(live: Live) {
   if (markup !== live.drawn) live.node.innerHTML = live.drawn = markup;
 }
 
+function awaitBeat(live: Live) {
+  if (!live.idleBeats || live.beat !== undefined) return;
+  live.beat = setTimeout(() => {
+    live.beat = undefined;
+    if (!live.resting || !live.asleep) return;
+    if (Math.random() < BEAT_IS_A_BLINK) live.animator.blink();
+    else {
+      live.animator.look(GLANCES[Math.floor(Math.random() * GLANCES.length)]!);
+      live.beat = setTimeout(() => {
+        live.beat = undefined;
+        live.animator.look("center");
+        stir(live);
+      }, GLANCE_MS);
+    }
+    stir(live);
+  }, BEAT_WAIT_MS + Math.round(Math.random() * BEAT_WAIT_MS));
+}
+
 function tick(now: number) {
   raf = 0;
   if (lastTick !== null && now - lastTick < FRAME_MS - 1) {
@@ -107,6 +131,7 @@ function tick(now: number) {
     draw(live);
     live.asleep = live.animator.status().settled;
     if (!live.asleep) moving = true;
+    else if (live.resting) awaitBeat(live);
   }
   if (moving) raf = requestAnimationFrame(tick);
   else lastTick = null;
@@ -135,7 +160,7 @@ function born(key: string, state: MarkState, paint: TakoPaint, small: boolean): 
   node.id = takoSourceId(key);
   stageNode().appendChild(node);
   const animator = createAnimator(), resting = state === "idle";
-  const live: Live = { node, animator, director: createDirector(animator, state, { seed: seedOf(key), small, resting }), paint, states: new Map(), resting, idleFor: 0, asleep: false, offScreen: false, drawn: "" };
+  const live: Live = { node, animator, director: createDirector(animator, state, { seed: seedOf(key), small, resting }), paint, states: new Map(), resting, idleFor: 0, asleep: false, offScreen: false, drawn: "", idleBeats: false };
   lives.set(key, live);
   draw(live);
   return live;
@@ -144,11 +169,13 @@ function born(key: string, state: MarkState, paint: TakoPaint, small: boolean): 
 /**
  * One surface's share of a tako. Every hold on the same key mirrors one engine, which lives until the last lets go.
  * `onlySurface` is the one element that shows a tako nothing else holds: its engine stops while that element is off screen.
+ * `idleBeats` lets a resting tako blink or glance about every 6 to 12 s.
  */
-export function holdTako(key: string, options: { state: MarkState; paint: TakoPaint; small: boolean; onlySurface?: Element }): TakoHold {
+export function holdTako(key: string, options: { state: MarkState; paint: TakoPaint; small: boolean; onlySurface?: Element; idleBeats?: boolean }): TakoHold {
   const live = lives.get(key) ?? born(key, options.state, options.paint, options.small);
   clearTimeout(live.leaving);
   if (options.onlySurface) watch(options.onlySurface, live);
+  if (options.idleBeats) live.idleBeats = true;
   const mine = {};
   live.states.set(mine, options.state);
   follow(live);
@@ -184,6 +211,8 @@ export function holdTako(key: string, options: { state: MarkState; paint: TakoPa
         return;
       }
       live.asleep = true;
+      clearTimeout(live.beat);
+      live.beat = undefined;
       live.leaving = setTimeout(() => {
         live.node.remove();
         lives.delete(key);
