@@ -2,12 +2,11 @@ import { useMemo, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { createPortal } from "react-dom";
 
-import updateScene from "../assets/whats-new/update-scene.webp";
+import updateCrowd from "../assets/whats-new/update-crowd.webp";
 import { RELEASES_URL, openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { NOTES_SHOWN_FIRST, changesIn, groupChanges, type Release, type ReleaseIcon, type ReleaseItem, type ReleaseKind } from "@/lib/release-notes";
-import { MausAvatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
 import { useDialogKeys } from "./ui/GrokDialog";
 import { SIMPLE_BUTTONS } from "./SettingsPrimitives";
@@ -33,15 +32,11 @@ function ChangeIcon({ item }: { item: ReleaseItem }) {
   );
 }
 
-/** the pixel scene over the notes: speech-bubble kites in a morning sky, with the mascot waking among them */
 export function UpdateArt({ updated, className, children }: { updated: boolean; className?: string; children?: React.ReactNode }) {
   return (
     <div data-whats-new-art="" className={cn("relative h-[112px] shrink-0 overflow-hidden", className)}>
-      <img src={updateScene} alt="" aria-hidden="true" draggable={false}
-        className="pointer-events-none absolute inset-0 size-full select-none object-cover object-[50%_38%] [image-rendering:pixelated]" />
-      <span aria-hidden="true" className="absolute left-1/2 top-[26px] flex -translate-x-1/2">
-        <MausAvatar color="purple" size={36} state="waking" animated={false} trackPointer={false} />
-      </span>
+      <img src={updateCrowd} alt="" aria-hidden="true" draggable={false}
+        className="pointer-events-none absolute inset-0 size-full select-none object-cover" />
       {updated && (
         <span className="absolute left-3 top-3 rounded-full bg-[#fdfdfd]/88 px-2 py-0.5 text-[11px] font-semibold leading-4 text-[#1c1c1c]">
           {t("whatsNew.pill")}
