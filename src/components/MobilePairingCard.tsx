@@ -5,7 +5,7 @@ import { PairingQr } from "./PairingQr";
 import { pairingQrLink, type MobileDevice, type MobilePairingRequest, type MobilePairingResponse } from "../../shared/mobile-link";
 import { companionBridge } from "@/lib/companion-bridge";
 import { desktopShowsOtherServer } from "@/lib/other-server";
-import { copyText, type CopyFeedback } from "@/lib/copy-text";
+import { copyText } from "@/lib/copy-text";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { requireUserPresence } from "@/lib/user-presence";
@@ -52,7 +52,7 @@ export const RENEW_BEFORE_MS = 60_000;
 /** silent swaps after the one the person asked for: about an hour with the screen open, then it ends and says so */
 export const AUTO_RENEWALS = 5;
 
-type Offer = { qr: string; code: string | null; expiresAt: number };
+type Offer = { qr: string; expiresAt: number };
 
 export const MINT_RETRY_MS = [1_500, 4_000] as const;
 
@@ -84,7 +84,6 @@ export function MobilePairingCard({ remote, cloudHome = false, direct, children 
   const [kind, setKind] = useState<PhoneKind>("ios");
   const linking = useRef(false);
   linking.current = flow === "link";
-  const [copied, setCopied] = useState<CopyFeedback>("idle");
   const [pairedName, setPairedName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [unreachable, setUnreachable] = useState<NoRoute | null>(null);
@@ -171,16 +170,14 @@ export function MobilePairingCard({ remote, cloudHome = false, direct, children 
     const timer = setTimeout(() => {
       renewals.current += 1;
       void mint().then((body) => {
-        if (generation.current === epoch && linking.current) { setOffer(body); setNow(Date.now()); setCopied("idle"); }
+        if (generation.current === epoch && linking.current) { setOffer(body); setNow(Date.now()); }
       }).catch(() => {});
     }, Math.max(0, offer.expiresAt - RENEW_BEFORE_MS - Date.now()));
     return () => clearTimeout(timer);
   }, [offer, flow, pairedName]);
 
-  /** One offer carries both the qr's link and the typed code; a live one is reused. */
   async function create(fresh = false) {
     if (busy || !devices) return;
-    setCopied("idle");
     if (!fresh && offer && offer.expiresAt > Date.now() && pairedName === null) return;
     const epoch = generation.current;
     setBusy(true);
@@ -233,7 +230,7 @@ export function MobilePairingCard({ remote, cloudHome = false, direct, children 
       } catch {}
     }
     const body = await api<MobilePairingResponse>("/api/mobile/pairing", { method: "POST", body: JSON.stringify(request) });
-    return { qr: pairingQrLink(body.link), code: null, expiresAt: body.expiresAt };
+    return { qr: pairingQrLink(body.link), expiresAt: body.expiresAt };
   }
 
   function pick(next: PhoneKind) {
@@ -278,20 +275,9 @@ export function MobilePairingCard({ remote, cloudHome = false, direct, children 
     }
   }
 
-  async function copyCode() {
-    if (!offer?.code) return;
-    const epoch = generation.current;
-    const result = await copyText(offer.code);
-    if (generation.current === epoch && result !== "empty") {
-      setCopied(result);
-      if (result === "failed") haptic("error");
-    }
-  }
-
   if (hidden || cloudHome) return children ? <>{children(null)}</> : null;
   const expired = offer !== null && offer.expiresAt <= now;
   const linked = pairedName !== null;
-  const groupedCode = offer?.code?.replace(/[^a-z0-9]/gi, "").match(/.{1,4}/g)?.join(" ");
   const hasPhones = (devices?.length ?? 0) > 0;
   const view = flow === "link" && linked ? "done" : flow;
   const failed = error !== null && offer === null && !busy;
@@ -382,36 +368,19 @@ export function MobilePairingCard({ remote, cloudHome = false, direct, children 
     </ol>
   );
 
-  // the one card on the page: the qr, under it what to type, what to do with it, and the wait. Every state keeps its
-  // rows, so a code that lands, renews, ends or fails changes what is in them and never the card's size
-  const card = (tile: ReactNode, below: ReactNode, actions: ReactNode, status: ReactNode) => (
+  // the one card on the page: the qr, what to do with it, and the wait. Every state keeps its rows, so a code that
+  // lands, renews, ends or fails changes what is in them and never the card's size
+  const card = (tile: ReactNode, actions: ReactNode, status: ReactNode) => (
     <div data-phone-card="" className="flex min-h-[384px] w-full flex-col items-center rounded-[24px] bg-ink/[0.035] p-6">
       {failed ? failedBlock : expired ? expiredBlock : <>
         {tile}
-        <div className="mt-4 flex min-h-8 items-center justify-center text-center">{below}</div>
-        <div className="flex min-h-11 items-center justify-center">{actions}</div>
+        <div className="mt-4 flex min-h-11 items-center justify-center">{actions}</div>
         <div className="mt-2 w-full">{status}</div>
       </>}
     </div>
   );
 
-  const typed = offer && !offer.code
-    ? null
-    : offer && !expired
-      ? <code aria-label={t("settings.mobile.code")} data-phone-code="" className="select-all whitespace-nowrap font-mono text-[20px] leading-8 tracking-[0.08em] text-ink">{groupedCode}</code>
-      : <span aria-hidden="true" className={cn("block h-6 w-[160px] rounded-[6px] bg-ink/[0.06]", !expired && "animate-pulse motion-reduce:animate-none")} />;
-
-  const codeActions = (
-    <>
-      {codesInCloud && <>
-        <button type="button" data-phone-copy="" onClick={() => void copyCode()} disabled={!offer?.code || expired} className={quietButton} aria-live="polite">
-          {t(copied === "copied" ? "settings.mobile.copied" : copied === "failed" ? "settings.mobile.copyFailed" : "settings.mobile.copyCode")}
-        </button>
-        <span aria-hidden="true" className="text-[13px] text-ink-tertiary">·</span>
-      </>}
-      <button type="button" data-phone-new-code="" onClick={() => void create(true)} disabled={busy || !offer || expired} className={quietButton}>{t("settings.mobile.newCode")}</button>
-    </>
-  );
+  const newCode = <button type="button" data-phone-new-code="" onClick={() => void create(true)} disabled={busy || !offer || expired} className={quietButton}>{t("settings.mobile.newCode")}</button>;
 
   // the wait and, under it, when the code changes; both rows stay while there is nothing to say
   const status = (waitingLine: string, countdownLine: ReactNode) => (
@@ -457,7 +426,7 @@ export function MobilePairingCard({ remote, cloudHome = false, direct, children 
     </div>
   );
 
-  const linkCard = () => card(qrTile(offer?.qr ?? null, t("settings.mobile.qr")), typed, codeActions, status(t("mobile.desktop.waiting"), countdown));
+  const linkCard = () => card(qrTile(offer?.qr ?? null, t("settings.mobile.qr")), newCode, status(t("mobile.desktop.waiting"), countdown));
   const localLink = (live: boolean) => column(live, { "data-phone-link": "" }, t(ios ? "settings.phone.linkIos" : "settings.phone.linkAndroid"), t("settings.phone.whichSub"),
     linkCard(), t(ios ? "settings.phone.openIos" : "settings.phone.openAndroid"));
 
