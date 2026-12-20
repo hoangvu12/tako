@@ -201,6 +201,8 @@ jobs:
           version: ${{ needs.prepare.outputs.version }}
       - name: package (unsigned)
         working-directory: src
+        env:
+          ELECTRON_BUILDER_COMPRESSION_LEVEL: "3"
         run: |
           node --input-type=module <<'NODE'
           import { readFileSync, writeFileSync } from 'node:fs';
@@ -243,6 +245,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: windows
+          compression-level: 0
           path: |
             src/release/Takodachi-*-setup.exe
             src/release/Takodachi-*-win-x64.zip
@@ -288,6 +291,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: linux-server
+          compression-level: 0
           path: src/release/duskbot-${{ needs.prepare.outputs.version }}.tgz
           if-no-files-found: error
 
@@ -389,6 +393,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: android
+          compression-level: 0
           path: ${{ runner.temp }}/apk/Takodachi-Nightly-*
           if-no-files-found: error
 
