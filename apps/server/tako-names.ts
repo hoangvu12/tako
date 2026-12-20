@@ -24,25 +24,44 @@ export const TAKO_NAMES_BACKUP_DIR = "tako-names-backup";
 const CLI_VERBS = [...HEADLESS_VERBS, "setup", "start", "serve", "pair", "push", "sessions", "status", "service", "browser", "help", "vps", "update", "version", "sentinel", "free-backup"];
 const OLD_TOOL = /(?:(?<![\w/\\])|(?<=__))(?:dusk_action|manage_dusk)(?![\w/\\]|\.\w)/g;
 const NEW_TOOL: Record<string, string> = { dusk_action: "tako_action", manage_dusk: "manage_tako" };
-const OLD_SECRET_RUN = /(?<![\w./\\@-])dusk-secret(?![\w/\\-]|\.\w)/g;
-const OLD_CLI = new RegExp(`(?<![\\w./\\\\@-])duskbot(?=[ \\t]+(?:${CLI_VERBS.join("|")})(?![\\w/\\\\-]|\\.\\w))`, "g");
+const OLD_SECRET_RUN = /(?<![\w./\\@-])dusk-secret(\.cmd)?(?![\w/\\-]|\.\w)/g;
+const OLD_CLI = new RegExp(`(?<![\\w./\\\\@-])duskbot(\\.cmd)?(?=[ \\t]+(?:${CLI_VERBS.join("|")})(?![\\w/\\\\-]|\\.\\w))`, "g");
+const OLD_EXECUTABLE = /^((?:[A-Za-z_]\w*=(?:'[^']*'|"[^"]*"|\S*)\s+)*)(dusk-secret|duskbot)(\.cmd)?(?=$|[\s:])/;
+const NEW_EXECUTABLE: Record<string, string> = { "dusk-secret": SECRET_RUN_COMMAND, duskbot: "tako" };
+const OLD_TOOL_RULE = /^((?:mcp__[\w-]+__)?)(dusk_action|manage_dusk)$/;
 
 export function withTakoNames(text: string): string {
-  return text.replace(OLD_TOOL, (name) => NEW_TOOL[name]!).replace(OLD_CLI, "tako").replace(OLD_SECRET_RUN, SECRET_RUN_COMMAND);
+  return text.replace(OLD_TOOL, (name) => NEW_TOOL[name]!).replace(OLD_CLI, "tako$1").replace(OLD_SECRET_RUN, `${SECRET_RUN_COMMAND}$1`);
+}
+
+function withTakoExecutable(command: string): string {
+  return command.replace(OLD_EXECUTABLE, (_all, env: string, name: string, cmd = "") => `${env}${NEW_EXECUTABLE[name]}${cmd}`);
+}
+
+function withTakoRule(rule: string): string {
+  const bash = /^Bash\(([\s\S]*)\)$/.exec(rule);
+  if (bash) return `Bash(${withTakoExecutable(bash[1]!)})`;
+  return rule.replace(OLD_TOOL_RULE, (_all, prefix: string, name: string) => `${prefix}${NEW_TOOL[name]}`);
 }
 
 type JsonField = readonly string[];
+type Rename = (text: string) => string;
 
 const CONFIG_FIELDS: readonly JsonField[] = [["profile", "aboutMe"], ["newBotDefaults", "profile", "toolScope", "allow"], ["newBotDefaults", "profile", "toolScope", "deny"]];
 const ENGINE_SETTINGS_FIELDS: readonly JsonField[] = [["permissions", "allow"], ["permissions", "deny"], ["permissions", "ask"]];
 
-function withTakoNamesAt(value: unknown, [key, ...rest]: JsonField): unknown {
+function withTakoNamesAt(value: unknown, [key, ...rest]: JsonField, rename: Rename): unknown {
   if (key === undefined) {
-    if (typeof value === "string") return withTakoNames(value);
-    return Array.isArray(value) ? value.map((item) => typeof item === "string" ? withTakoNames(item) : item) : value;
+    if (typeof value === "string") return rename(value);
+    return Array.isArray(value) ? value.map((item) => typeof item === "string" ? rename(item) : item) : value;
   }
   if (!value || typeof value !== "object" || Array.isArray(value) || !(key in value)) return value;
-  return { ...value, [key]: withTakoNamesAt((value as Record<string, unknown>)[key], rest) };
+  return { ...value, [key]: withTakoNamesAt((value as Record<string, unknown>)[key], rest, rename) };
+}
+
+function stringsAt(value: unknown, [key, ...rest]: JsonField): string[] {
+  if (key === undefined) return typeof value === "string" ? [value] : Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+  return value && typeof value === "object" && !Array.isArray(value) ? stringsAt((value as Record<string, unknown>)[key], rest) : [];
 }
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -112,19 +131,32 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
       report.failed.push(`${what}: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
+  const guarded = (what: string, run: () => void) => {
+    try {
+      run();
+    } catch (error) {
+      report.failed.push(`${what}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+  const readFile = (file: string): { text: string; link: boolean } | null => {
+    if (!existsSync(file)) return null;
+    const link = lstatSync(file).isSymbolicLink();
+    if (!link && !lstatSync(file).isFile()) throw new Error("it is not a file");
+    return { text: readFileSync(file, "utf8"), link };
+  };
   const renamed = (text: string | undefined | null) => (text ? withTakoNames(text) : text) !== text;
-  const rewriteJson = (what: string, file: string, fields: readonly JsonField[], after: () => void = () => {}) => {
-    if (!existsSync(file)) return;
-    const text = readFileSync(file, "utf8");
-    if (!renamed(text)) return;
+  const rewriteJson = (what: string, file: string, fields: readonly JsonField[], rename: Rename, after: () => void = () => {}) => guarded(`${what}: ${file}`, () => {
+    const read = readFile(file);
+    if (!read || !renamed(read.text)) return;
     let parsed: unknown;
-    try { parsed = JSON.parse(text); } catch {
+    try { parsed = JSON.parse(read.text); } catch {
       report.left.push(`${what}: ${file} is not valid JSON`);
       return;
     }
-    const next = fields.reduce((value, field) => withTakoNamesAt(value, field), parsed);
+    const next = fields.reduce((value, field) => withTakoNamesAt(value, field, rename), parsed);
+    for (const kept of fields.flatMap((field) => stringsAt(next, field)).filter(renamed)) report.left.push(`${what}: ${file}: ${kept} (the old name is only an argument)`);
     if (JSON.stringify(next) === JSON.stringify(parsed)) return;
-    if (lstatSync(file).isSymbolicLink()) {
+    if (read.link) {
       report.left.push(`${what}: ${file} is a symlink`);
       return;
     }
@@ -132,9 +164,9 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
       writeFileAtomic(file, `${JSON.stringify(next, null, 2)}\n`, { mode: statSync(file).mode & 0o777 });
       after();
     });
-  };
+  });
 
-  rewriteJson("settings", join(deps.dataDir, "config.json"), CONFIG_FIELDS, deps.reloadConfig);
+  rewriteJson("settings", join(deps.dataDir, "config.json"), CONFIG_FIELDS, withTakoNames, deps.reloadConfig);
 
   const botsFile = join(deps.dataDir, "bots.json");
   const home = deps.home ?? homedir();
@@ -147,9 +179,11 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
       });
     }
     for (const rule of deps.commandAllowlist.list(bot.id)) {
-      if (!renamed(rule.command)) continue;
+      const command = withTakoExecutable(rule.command);
+      if (renamed(command)) report.left.push(`${bot.name}: allowed command ${rule.command} (the old name is only an argument)`);
+      if (command === rule.command) continue;
       step(`${bot.name}: allowed command ${rule.id}`, [join(deps.dataDir, "command-allowlist.json")], () => {
-        deps.commandAllowlist.replace(bot.id, rule.id, { command: withTakoNames(rule.command), cwd: rule.cwd, providerInstanceId: rule.providerInstanceId });
+        deps.commandAllowlist.replace(bot.id, rule.id, { command, cwd: rule.cwd, providerInstanceId: rule.providerInstanceId });
       });
     }
 
@@ -164,20 +198,26 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
       join(folder, ".claude", "settings.local.json"),
       join(folder, ".claude", "settings.json"),
     ]));
-    for (const file of settingsFiles) rewriteJson(`${bot.name}: engine settings`, file, ENGINE_SETTINGS_FIELDS);
+    for (const file of settingsFiles) rewriteJson(`${bot.name}: engine settings`, file, ENGINE_SETTINGS_FIELDS, withTakoRule);
 
-    const memory = join(workspaceDir(bot.id), "MEMORY.md");
-    if (existsSync(memory) && renamed(readFileSync(memory, "utf8"))) {
-      if (lstatSync(memory).isSymbolicLink()) report.left.push(`${bot.name}: MEMORY.md is a symlink`);
-      else step(`${bot.name}: MEMORY.md`, [memory], () => writeMemoryFile(bot.id, withTakoNames(readFileSync(memory, "utf8"))));
-    }
-    for (const { name } of listMemoryTopics(bot.id)) {
-      const text = readMemoryTopic(bot.id, name);
-      if (renamed(text)) step(`${bot.name}: memory/${name}`, [join(workspaceDir(bot.id), "memory", name)], () => writeMemoryTopic(bot.id, name, withTakoNames(text!)));
-    }
-    for (const name of listMemoryLogs(bot.id)) {
-      if (renamed(readMemoryLog(bot.id, name))) report.left.push(`${bot.name}: memory log ${name} (history)`);
-    }
+    guarded(`${bot.name}: MEMORY.md`, () => {
+      const memory = join(workspaceDir(bot.id), "MEMORY.md");
+      const read = readFile(memory);
+      if (!read || !renamed(read.text)) return;
+      if (read.link) report.left.push(`${bot.name}: MEMORY.md is a symlink`);
+      else step(`${bot.name}: MEMORY.md`, [memory], () => writeMemoryFile(bot.id, withTakoNames(read.text)));
+    });
+    guarded(`${bot.name}: memory`, () => {
+      for (const { name } of listMemoryTopics(bot.id)) {
+        guarded(`${bot.name}: memory/${name}`, () => {
+          const text = readMemoryTopic(bot.id, name);
+          if (renamed(text)) step(`${bot.name}: memory/${name}`, [join(workspaceDir(bot.id), "memory", name)], () => writeMemoryTopic(bot.id, name, withTakoNames(text!)));
+        });
+      }
+      for (const name of listMemoryLogs(bot.id)) {
+        if (renamed(readMemoryLog(bot.id, name))) report.left.push(`${bot.name}: memory log ${name} (history)`);
+      }
+    });
 
     const skillState = join(deps.dataDir, "skill-state", bot.id);
     const pending = listStagedSkillWrites(bot.id);
