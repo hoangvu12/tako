@@ -237,6 +237,7 @@ const dumpEnv = Object.fromEntries(
     "USERPROFILE",
     "TEMP",
     "TMP",
+    "TMPDIR",
     "SystemRoot",
     "FAKE_ACP_MODE",
     "FAKE_ACP_RPC_DUMP",

@@ -82,14 +82,16 @@ export function readMemoryText(path: string): string {
   return readFileSync(path, "utf8");
 }
 
-export function workspaceLocationsPrompt(botId: string, cwd: string | undefined, botCwd?: string, opts: { attachFile?: boolean; lostFolder?: string } = {}): string {
+export function workspaceLocationsPrompt(botId: string, cwd: string | undefined, botCwd?: string, opts: { attachFile?: boolean; lostFolder?: string; scratchFolder?: string | null } = {}): string {
   return "\n\nFile locations for this bot (absolute paths): " + JSON.stringify({
     currentWorkingFolder: cwd ?? "Provider default; inspect the working directory before using relative paths",
     sharedBotFolder: workspaceDir(botId),
     otherThreadFiles: join(TASK_WORKSPACES_DIR, botId),
     ...(botCwd ? { configuredProjectFolder: botCwd } : {}),
+    ...(opts.scratchFolder ? { scratchFolder: opts.scratchFolder } : {}),
   }) + ". For an existing file, use the exact path from the conversation; if missing here, check this bot's listed folders before saying it is gone or recreating it." +
     " Follow an explicitly requested destination. Otherwise put new task output in the current working folder, and give its absolute path to threads and teammates." +
+    (opts.scratchFolder ? " Put downloads, clones and other throwaway files in scratchFolder, which empties after a week unused; keep results in the working folder." : "") +
     " Do not move old files, edit another active thread's work, or read another bot's private folders without authorization. These paths do not grant additional access." +
     (opts.attachFile
       ? " Attach each file or picture they need with attach_file in the same turn (for many, the few that matter); chat links open only files in currentWorkingFolder and sharedBotFolder."

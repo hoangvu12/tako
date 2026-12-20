@@ -47,6 +47,7 @@ import { codexProviderArgs, codexUsableModel, decodeCodexSelection, OFFICIAL_COD
 import { codexLocalProviderArgs } from "./local-inject.ts";
 import { codexBackgroundRoute, runCodexBackgroundRoute, runCodexOneShot } from "./codex-background-text.ts";
 import { augmentedPath } from "../env-path.ts";
+import { scratchEnv } from "../scratch-folders.ts";
 import { classifyError, computeBackoff, interruptibleDelay, RETRY_MAX_ATTEMPTS } from "./retry.ts";
 import { appendNative } from "./native.ts";
 import { answersAlone, permissionLaunchCwd, shellRequest } from "./permission-command.ts";
@@ -543,7 +544,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         return null;
       };
       const launchAttempt = async (attempt: number, cold = false): Promise<void> => {
-        const env = childEnv();
+        const env = scratchEnv(childEnv());
         const launchedLogin = chatgptTurn ? storedCodexLogin(env) : null;
         if (planToken) env.DUSK_CHATGPT_TOKEN = planToken;
         const appServerArgs = ["app-server", ...(plan ? chatgptPlanCodexArgs() : config.managed ? managedCodexArgs(config.managed) : codexLocalProviderArgs(env, turn.model)), ...codexToolSurfaceArgs(),
