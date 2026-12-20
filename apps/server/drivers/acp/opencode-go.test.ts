@@ -357,22 +357,23 @@ describe("OpenCode catalog", () => {
     expect(describeOpenCodeAccountError("inactive_subscription", "opencode-go/minimax-m3")).toContain("OpenCode Go subscription");
   });
 
-  it("runs a call that must have no tools with every OpenCode permission denied", async () => {
+  it.each([
+    ["the session stays on another model", { FAKE_ACP_MODELS: "opencode-go/kimi-k3,opencode-go/minimax-m3", FAKE_ACP_MODEL_STICKS: "1" }, { model: "opencode-go/minimax-m3" }, /did not confirm it runs on opencode-go\/minimax-m3/],
+    ["it must have no tools", {}, { model: "opencode-go/minimax-m3", toolFree: true as const }, /cannot prove a call has no tools/],
+  ])("sends no prompt on a one-model catalog when %s", async (_case, extra, options, refusal) => {
     const scratch = mkdtempSync(join(tmpdir(), "dusk-opencode-go-"));
     try {
-      const dump = join(scratch, "env.json");
+      const dump = join(scratch, "dump.json");
       const instance = await createOpenCodeDriver(async () => catalog("opencode-go/minimax-m3")).create({
         instanceId: "opencode-go",
         displayName: "OpenCode",
-        environment: { OPENCODE_API_KEY: "secret-value", FAKE_ACP_DUMP: dump, FAKE_ACP_TEXT_REPLY: "It's 1 PM in Vietnam." },
+        environment: { OPENCODE_API_KEY: "secret-value", FAKE_ACP_DUMP: dump, FAKE_ACP_DUMP_PROMPT: "1", FAKE_ACP_TEXT_REPLY: "It's 1 PM in Vietnam.", ...extra },
         enabled: true,
         config: { cli: FAKE_CLI, fullAuto: false },
       });
       try {
-        await expect(instance.generateMemoryText!("what time is it there?", { model: "opencode-go/minimax-m3", toolFree: true })).resolves.toBe("It's 1 PM in Vietnam.");
-        const permission = JSON.parse((JSON.parse(readFileSync(dump, "utf8")) as { env: Record<string, string> }).env.OPENCODE_PERMISSION!) as Record<string, string>;
-        expect(permission).toMatchObject({ "*": "deny", edit: "deny", bash: "deny", webfetch: "deny", websearch: "deny", external_directory: "deny" });
-        expect(Object.values(permission).every((action) => action === "deny")).toBe(true);
+        await expect(instance.generateMemoryText!("what time is it there?", options)).rejects.toThrow(refusal);
+        expect(existsSync(`${dump}.prompts.jsonl`)).toBe(false);
       } finally {
         await instance.dispose();
       }
