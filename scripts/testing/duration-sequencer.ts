@@ -68,6 +68,18 @@ export function planShards(keys: readonly string[], weights: ShardWeights, count
 }
 
 export class DurationSequencer extends BaseSequencer {
+  override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
+    const { root, shard } = this.ctx.config;
+    if (!shard) return super.sort(files);
+    const weights = loadShardWeights(root);
+    const e2eSeconds = unlistedE2eSeconds(weights);
+    const seconds = (spec: TestSpecification) => {
+      const key = weightKey(root, spec.moduleId) ?? spec.moduleId;
+      return weights[key] ?? (E2E.test(key) ? e2eSeconds : UNLISTED_SECONDS);
+    };
+    return files.sort((a, b) => seconds(b) - seconds(a));
+  }
+
   override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
     const { root, shard } = this.ctx.config;
     if (!shard) return files;
