@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 
 import type { ProfileRequestChanges } from "../../packages/shared/profile-request.ts";
+import { takoLookId } from "../../packages/shared/tako-looks.ts";
 
 type ProfileBot = {
   name: string; title: string; description: string; soul?: string; cwd?: string; notifications?: boolean; speakReplies?: boolean;
-  color?: string; replyStyle?: string; voice?: string; voiceNotes?: boolean;
+  color?: string; look?: string | null; replyStyle?: string; voice?: string; voiceNotes?: boolean;
 };
 
 export function profileSnapshot(
@@ -19,6 +20,7 @@ export function profileSnapshot(
     notifications: bot.notifications ?? true,
     speakReplies: bot.speakReplies ?? false,
     color: bot.color ?? "",
+    look: takoLookId(bot.look),
     replyStyle: bot.replyStyle ?? "default",
     voice: bot.voice ?? "",
     voiceNotes: bot.voiceNotes !== false,

@@ -1,6 +1,10 @@
 import { z } from "zod";
 
+import { PINNABLE_TAKO_FACES } from "../../../packages/shared/tako-faces.ts";
+import { TAKO_LOOK_IDS } from "../../../packages/shared/tako-looks.ts";
+import { MAUS_COLOR_NAMES } from "../../../packages/shared/wire.ts";
 import { action, type Action } from "./action.ts";
+
 export const BOTS: readonly Action[] = [
   action("bot.list", "GET /api/bots", "See every bot with its threads", { messages: z.number().optional(), selected: z.string().optional() }, { risk: "everyday" }),
   action("bot.overview", "GET /api/bots/:id/overview", "See a bot's overview", {}, { risk: "everyday" }),
@@ -30,9 +34,9 @@ export const BOTS: readonly Action[] = [
   action("bot.history", "GET /api/bots/:id/history", "See a bot's profile change history", {}, { risk: "everyday" }),
   action("bot.history-rollback", "POST /api/bots/:id/history/rollback", "Undo an instructions change", { id: z.string().optional() }, { risk: "everyday" }),
   action("bot.system-prompt", "GET /api/bots/:id/system-prompt", "Preview a bot's system prompt", {}, { risk: "everyday" }),
-  action("bot.set-color", "PATCH /api/bots/:id", "Change a bot's colour", { color: z.string() }, { risk: "everyday" }),
+  action("bot.set-color", "PATCH /api/bots/:id", "Change a bot's colour", { color: z.enum(MAUS_COLOR_NAMES) }, { risk: "everyday" }),
   action("bot.set-avatar", "PATCH /api/bots/:id/profile", "Set or crop a bot's avatar", { avatarUrl: z.string().optional(), avatarCrop: z.unknown().optional() }, { risk: "everyday" }),
-  action("bot.set-mascot", "PATCH /api/bots/:id", "Change a bot's mascot", { mascotBody: z.unknown().optional(), mascotExpression: z.unknown().optional() }, { risk: "everyday" }),
+  action("bot.set-look", "PATCH /api/bots/:id", "Change a bot's look (what its mascot wears) or pinned face", { look: z.enum(TAKO_LOOK_IDS).optional(), mascotExpression: z.enum(PINNABLE_TAKO_FACES).nullable().optional() }, { risk: "everyday" }),
   action("bot.avatar-generate", "POST /api/bots/:id/avatar/generate", "Generate a bot avatar with AI", { prompt: z.string().optional() }, { risk: "approval" }),
   action("bot.set-reply-style", "PATCH /api/bots/:id", "Change a bot's reply style", { replyStyle: z.unknown() }, { risk: "everyday" }),
   action("bot.set-voice", "PATCH /api/bots/:id", "Change a bot's voice, spoken replies and voice notes", { voice: z.string().optional(), speakReplies: z.boolean().optional(), voiceNotes: z.boolean().optional() }, { risk: "everyday" }),

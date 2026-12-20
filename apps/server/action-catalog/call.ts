@@ -18,9 +18,18 @@ export function searchActions(words: string): Action[] {
   return scored.sort((a, b) => b.hits - a.hits).slice(0, MAX_FOUND).map(({ action }) => action);
 }
 
+function choices(field: z.ZodType): readonly unknown[] | undefined {
+  let inner = field;
+  while (inner instanceof z.ZodOptional || inner instanceof z.ZodNullable) inner = inner.unwrap() as z.ZodType;
+  return inner instanceof z.ZodEnum ? inner.options : undefined;
+}
+
 export function describeAction(action: Action): string {
   const shape = action.input.shape as Record<string, z.ZodType>;
-  const fields = Object.entries(shape).map(([name, field]) => `${name}${field.safeParse(undefined).success ? "?" : ""}`);
+  const fields = Object.entries(shape).map(([name, field]) => {
+    const options = choices(field);
+    return `${name}${field.safeParse(undefined).success ? "?" : ""}${options ? ` = ${options.join("|")}` : ""}`;
+  });
   const kind = action.personOnly ? `the person's to do, in ${action.personOnly.doneIn}` : action.risk === "approval" ? `asks the person first${action.asksFirst({}) ? "" : " when it widens access"}` : "applies at once";
   return `${action.id}: ${action.title} (${kind}; input: ${fields.join(", ") || "none"})`;
 }

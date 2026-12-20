@@ -4,12 +4,12 @@
  * The fields a bot may propose for itself (`cwd` is the working folder its
  * tools run in; "" means its private workspace; `notifications`,
  * `speakReplies` and `voiceNotes` are the alert and voice toggles; `color`
- * one of MAUS_COLOR_NAMES; `replyStyle` one of REPLY_STYLES; `voice` the
+ * one of MAUS_COLOR_NAMES; `look` one of TAKO_LOOK_IDS; `replyStyle` one of REPLY_STYLES; `voice` the
  * voice its replies are spoken in, "" for the app's). `before` is the snapshot
  * the user was shown; `expectedRevision` is a hash of the target's whole
  * profile at proposal time so a confirmation fails closed if anything moved.
  */
-export const PROFILE_REQUEST_FIELDS = ["name", "title", "description", "soul", "cwd", "notifications", "speakReplies", "color", "replyStyle", "voice", "voiceNotes"] as const;
+export const PROFILE_REQUEST_FIELDS = ["name", "title", "description", "soul", "cwd", "notifications", "speakReplies", "color", "look", "replyStyle", "voice", "voiceNotes"] as const;
 export type ProfileRequestField = (typeof PROFILE_REQUEST_FIELDS)[number];
 export const PROFILE_REQUEST_TOGGLES = ["notifications", "speakReplies", "voiceNotes"] as const;
 export type ProfileRequestToggle = (typeof PROFILE_REQUEST_TOGGLES)[number];
