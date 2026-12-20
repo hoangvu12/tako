@@ -6,7 +6,7 @@ Install [Node.js](https://nodejs.org/) 24 or newer, then install dusk bot from t
 ```sh
 npm install --global --prefix "$HOME/.local" https://github.com/DuskBotAI/duskbot-releases/releases/latest/download/duskbot.tgz
 export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
-duskbot
+tako
 ```
 
 `tako update` installs newer releases later.

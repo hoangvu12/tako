@@ -128,7 +128,7 @@ const TRIGGER_FIELDS_SCHEMA = {
     type: "string",
     minLength: 1,
     maxLength: 20_000,
-    description: "Complete steps for each run, which does not see this conversation, in the person's plain words (\"draft a reply\"), never \"event data\", \"payload\", \"webhook\" or \"trigger\". Put judgement here, e.g. \"if it is not about an order, stop\".",
+    description: "Complete steps for each run, which does not see this conversation.",
   },
   schedule: { ...ROUTINE_SCHEDULE_SCHEMA, description: `Only for when=schedule. ${ROUTINE_SCHEDULE_SCHEMA.description}` },
   webhook_event_types: {
@@ -631,7 +631,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "trigger",
     description:
-      "Create, change or run work that happens on its own: when <something happens>, a bot does <instructions>. The person calls these automations. Create one in this turn for recurring, later or event-based work (\"remind me tomorrow at 9\"), without asking first, even before its app is connected. Not for coming back to this chat later (wait_until kind=time with follow_up), a live source that pushes or checks more often than every 5 minutes (background_job), or something to do once, now. One job is one automation: read trigger_info before a create, and update the one it shows rather than adding another. A series of runs for one goal, a nag, a watch or a calendar rule follows the automations skill (read_skill name automations). when: schedule runs on a time rule, cron included; webhook gives an address another app calls (paste it into that app's setup yourself, never into chat); limit_reset runs when an AI usage limit resets. A schedule watching for something new gets check, so no AI runs until something changed. update (only the fields to change), pause, resume and run_now act on one trigger by trigger_id; run_now on a webhook runs its real steps once on payload. Changes apply at once, with Edit, Pause and Undo for the person. for_bot_id: another bot's trigger, from list_bots, keeping that bot's engine and permissions. note, fail and again work only inside a run.",
+      "Create, change or run work that happens on its own: when <something happens>, a bot does <instructions>. The person calls these automations; they are for recurring, later or event-based work (\"remind me tomorrow at 9\"). Read the automations skill (read_skill name automations) before creating or changing one. Not for coming back to this chat later (wait_until kind=time with follow_up), a live source that pushes or checks more often than every 5 minutes (background_job), or something to do once, now. One job is one automation: read trigger_info before a create, and update the one it shows rather than adding another. when: schedule runs on a time rule, cron included; webhook gives an address another app calls (paste it into that app's setup yourself, never into chat); limit_reset runs when an AI usage limit resets. update (only the fields to change), pause, resume and run_now act on one trigger by trigger_id; run_now on a webhook runs its real steps once on payload. Changes apply at once, with Edit, Pause and Undo for the person. for_bot_id: another bot's trigger, from list_bots, keeping that bot's engine and permissions. note, fail and again work only inside a run.",
     inputSchema: {
       type: "object",
       additionalProperties: false,

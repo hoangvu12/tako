@@ -12,7 +12,7 @@ It runs in your own shell only: run_command, vm_exec and other computers don't h
 ## Finding and reading a command
 - `tako help` lists every command you have here; `tako help <command>` gives its description and flags.
 - `tako find <words>` names the commands that fit what you want to do.
-- A command with one required text field takes it as a bare word: `tako read-skill automations`.
+- A command with one required text field takes it as a bare word: `tako read-file notes.md`.
 
 ## Flags
 - Text, numbers and enums: `--name value` or `--name=value`.
@@ -30,19 +30,20 @@ It runs in your own shell only: run_command, vm_exec and other computers don't h
 ## Chaining
 Run several commands in one shell call, and use data from one in the next:
 - `tako list-bots --json | jq -r '.bots[].id'`, then `tako get-bot --bot <id>` for the ones you need.
-- `tako trigger-info && tako skills-list`: two lookups in one call.
+- `tako trigger-info --action list && tako skills-list`: two lookups in one call.
 - A loop over `tako list-threads --json` checks each thread's state without one tool call per thread.
 Keep a chain to reads and quiet changes; anything that reaches a person or asks them is a tool (below).
 
 ## Commands
 - Look things up: list-bots, get-bot, list-devices, list-threads, read-thread, list-rooms, list-room-targets, list-documents,
   list-engines, list-models, usage-limits, assignment-status, trigger-info, list-waits, list-tracked-tasks, skills-list,
-  read-skill, list-team-setup, list-team-library, tell-me-about, read-file.
+  read-skill, list-team-setup, list-team-library, tell-me-about, read-file, read-pages, list-unread-notifications.
 - Search and research: web-search-many, x-search, research-search, research-endpoint, research-call, extract, decide,
   session-search, recall-memory.
 - Quiet changes: create-document, update-document, create-tracked-tasks, update-tracked-tasks, trigger, delete-trigger,
   wait-until, cancel-wait, memory-update, skill-manage, manage-bot-skills, start-thread, message-thread, stop-thread,
-  close-thread, retry-thread, manage-room, background-job, create-bot, commitment, assignment-control.
+  close-thread, retry-thread, manage-room, background-job, create-bot, commitment, assignment-control,
+  mark-notifications-read. Some show up only where they apply.
 - tako-action looks things up only: `--search <words>`, or `--action <id>` for an Action that only reads.
 
 ## What stays a tool, and why

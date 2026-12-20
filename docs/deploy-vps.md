@@ -120,7 +120,7 @@ One container for the server plus Caddy for HTTPS at `https://maus.example.com`.
 
    Caddy requests the certificate on its own; give it a minute. Then `https://maus.example.com` shows a page asking for a pairing code. That is correct: nothing works until you pair.
 
-In this path, every `duskbot …` command below is run inside the container instead:
+In this path, every `tako …` command below is run inside the container instead:
 
 ```sh
 docker compose exec dusk node dist-server/duskbot.js pair --label "My MacBook"

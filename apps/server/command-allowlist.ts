@@ -130,6 +130,15 @@ export class CommandAllowlistStore {
     return rule;
   }
 
+  replace(botId: string, ruleId: string, value: CommandAllowlistCandidate): void {
+    this.assertWritable();
+    validateBotId(botId);
+    const candidate = rememberable(value);
+    const duplicate = this.list(botId).some((rule) => rule.id !== ruleId && sameScope(rule, candidate));
+    const replaced = (rule: StoredRule) => rule.botId === botId && rule.id === ruleId;
+    this.save(duplicate ? this.rules.filter((rule) => !replaced(rule)) : this.rules.map((rule) => replaced(rule) ? { ...candidate, id: ruleId, botId } : rule));
+  }
+
   remove(botId: string, ruleId: string): boolean {
     this.assertWritable();
     validateBotId(botId);

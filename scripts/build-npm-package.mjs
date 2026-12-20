@@ -80,7 +80,7 @@ npm install --global --prefix "$HOME/.local" https://github.com/DuskBotAI/duskbo
 "$HOME/.local/bin/tako" setup
 \`\`\`
 
-Use the installed \`duskbot\` command on later launches. Add
+Use the installed \`tako\` command on later launches. Add
 \`$HOME/.local/bin\` to PATH if needed. \`tako start\` is an alias for
 the bare command. \`tako update\` says when a newer one is out, shows what
 changed and updates it. The desktop's Add your VPS flow installs the same

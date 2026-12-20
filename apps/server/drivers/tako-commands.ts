@@ -1,6 +1,4 @@
-export const TAKO_BOT_CLI_ENV = "TAKO_BOT_CLI";
-
-export const takoBotCliOn = (env: NodeJS.ProcessEnv = process.env): boolean => env[TAKO_BOT_CLI_ENV] === "1";
+export const takoBotCliOn = (): boolean => process.env.TAKO_BOT_CLI === "1";
 
 export const TAKO_CLI_ENV = "DUSK_TAKO_CLI";
 
@@ -19,8 +17,7 @@ export const TAKO_COMMAND_TOOL_NAMES: ReadonlySet<string> = new Set([
   "research_search", "research_endpoint", "research_call", "decide", "extract", "tell_me_about", "commitment",
   "manage_bot_skills", "list_devices", "memory_update", "retry_thread", "recall_memory", "session_search",
   "trigger_info", "trigger", "delete_trigger", "wait_until", "list_waits", "cancel_wait", "background_job", "read_skill",
-  "skills_list", "skill_manage", "read_pages", "list_unread_notifications", "mark_notifications_read", "list_group_bots",
-  "read_group_chat",
+  "skills_list", "skill_manage", "read_pages", "list_unread_notifications", "mark_notifications_read",
 ]);
 
 export const TAKO_ACTION_TOOL = "tako_action";
