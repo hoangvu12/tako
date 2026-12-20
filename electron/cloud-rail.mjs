@@ -49,15 +49,6 @@ const unlisted = (entry, { clouds, home, mine }) => Array.isArray(clouds) && (en
   && !clouds.some(cloud => cloud.origin === entry.origin);
 
 /**
- * The circles, in the Server menu's order: This computer while it is a place (before the move made My Cloud home, `home`
- * null), My Cloud, the person's other Clouds and their teams' Clouds in the session's order, then servers saved by hand.
- * A server of theirs that signed in with their account comes next: one saved here already is that saved place (online
- * or not), one not connected to this app yet shows how to connect it, and one only reachable on its own network has
- * nothing to open. A Cloud of theirs the Admin is still making (no address yet) is there too: it opens its own screen (its
- * checkout or its setup), never an address. My Cloud's saved place leaves once the session's list doesn't have it (removed
- * from the list). Fewer than RAIL_MIN_PLACES places in all, This computer counted while it is one: no rail at all, the window
- * as it was, unless the person has a Cloud of their own: then its one circle is the rail, for the ＋ that buys another.
- * `offers(entry)`: a server connected by hand whose menu offers Make … my home (own-home-main.mjs).
  * @param {{ saved: { environments: any[], activeId: string }, home?: string | null, mine?: string | null, state?: any, offers?: (entry: any) => boolean }} input
  */
 export function railPlaces({ saved, home = null, mine = null, state = null, offers = () => false }) {
@@ -84,18 +75,9 @@ export function railPlaces({ saved, home = null, mine = null, state = null, offe
 }
 
 const plain = value => (typeof value === "string" ? value : "");
-/** A circle as the rail's page sees it: never the Cloud's id, which only main acts on. */
 const seen = ({ cloudId: _cloudId, ...place }) => place;
 const CHOICES = Object.freeze(["link", "address"]);
 
-/**
- * The rail's and ＋'s channels, each behind main's guard (`guard`: the window's page, or the rail's own). Only the rail's
- * page (`lists`) reads the list and opens a place; adding one also runs on a page `trusted` vouches
- * for (the rail's, or this computer's own). Any other page gets an empty list.
- * `places()` is railPlaces' list now; `open(id)` main's own switch; `add` the ＋ sheet's fixed actions; `account()` the
- * dusk cloud sign-in; `targets()` the pages told when something changed; `makeHome(id)` starts the move to a server
- * of the person's own (own-home-main.mjs `start`).
- */
 export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, places, open, add, account, openCloud, targets, makeHome = null, forget = null }) {
   let sent = "";
   const allowed = (channel, handler) => guard((event, ...args) => {

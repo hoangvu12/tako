@@ -48,8 +48,6 @@ export class NoVoiceConfigured extends Error {
 
 const elevenLabs = (cfg: AppConfig) => voiceCredential(cfg.tts?.key);
 
-/** An explicit choice always wins. With none, an ElevenLabs key already on file keeps ElevenLabs; otherwise the OS
- * voice, where this host has one, else ElevenLabs. */
 export function voiceProvider(cfg: AppConfig, platform: string = process.platform): VoiceProvider {
   const provider = cfg.tts?.provider;
   if (provider === "elevenlabs") return provider;

@@ -1,5 +1,3 @@
-// What a typed message points at with @ (another chat, a document made in this chat, a file on this
-// computer), checked against what the sender may read and handed to the bot as records under its message.
 import type { Dirent } from "node:fs";
 import { readdir, realpath, stat } from "node:fs/promises";
 import { extname, join, posix, win32 } from "node:path";
@@ -169,9 +167,7 @@ export function refsOfTurn(lines: ReadonlyArray<Pick<Message, "refs"> | undefine
   return [...seen.values()];
 }
 
-/** The block a turn carries for refs `checkRefs` let through when they were sent, checked again now: a ref whose chat,
- * document or file is gone or out of reach is named without its content. Security invariant: every word read
- * from a chat, document or file reaches the model only inside a records block. */
+/** Security invariant: every word read from a chat, document or file reaches the model only inside a records block. */
 export async function referenceContext(refs: readonly MessageRef[], sources: Omit<ReferenceSources, "readsThread">): Promise<string> {
   if (!refs.length) return "";
   let room = ATTACHED_TEXT_MAX_CHARS;

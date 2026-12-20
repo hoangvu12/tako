@@ -741,11 +741,8 @@ export async function prepareConnectionAuthConfigs(
   return lines.length ? lines.join(" ") : undefined;
 }
 
-/** connecting an app with no Composio project key: the app connects it through Composio Connect, a sign-in in the
- *  browser on that computer */
 export const NO_APPS_SERVICE = "Connect this app from the Takodachi app on this computer, under apps. It signs in to your own Composio there.";
 
-/** `callbackUrl`: where Composio sends the browser once the sign-in ends (status=success|failed appended) */
 export async function authorizeService(cfg: AppConfig, slug: string, requestedAlias?: string | null, callbackUrl?: string | null):
   Promise<{ url: string; returnsHere?: true }> {
   const alias = normalizeAccountAlias(requestedAlias);
@@ -899,7 +896,6 @@ export async function listToolkits(cfg: AppConfig): Promise<{ cards: ToolkitCard
         items.push(...pageItems);
         const pageTotalItems = Number(json.total_items);
         if (Number.isFinite(pageTotalItems) && pageTotalItems > 0) reportedTotalItems = pageTotalItems;
-        // Composio can replay a page while minting fresh cursors, so trust its current_page movement.
         const reportedPage = Number(json.current_page);
         if (Number.isFinite(reportedPage)) {
           if (lastReportedPage !== undefined && reportedPage <= lastReportedPage) {

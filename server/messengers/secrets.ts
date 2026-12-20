@@ -13,7 +13,6 @@ const allowedSchema = z.strictObject({ id, kind: z.enum(["person", "chat"]), nam
 const linkSchema = z.strictObject({
   botId: z.string().min(1).max(128),
   platform: z.enum(MESSENGER_PLATFORMS),
-  /** Telegram/Discord bot token, or Twilio auth token for SMS. */
   token: z.string().min(10).max(400),
   account: z.strictObject({ id, username: z.string().max(100), name: z.string().max(200), appId: id.optional() }),
   pairCode: z.string().max(32).optional(),

@@ -1,4 +1,3 @@
-// The place sheets' small pieces, drawn only with the skin's tokens so every skin gets its own version.
 import type { HTMLAttributes, ReactNode } from "react";
 import { Check, ChevronLeft, Cloud } from "../../icons";
 import { cn } from "@/lib/cn";

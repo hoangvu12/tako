@@ -1,10 +1,3 @@
-// X research: the x_* agents tools' only way out, through treg (treg.to). It calls treg directly with the person's own
-// treg key, billed to their treg balance. It hands back compact posts and profiles, never a scraper's raw JSON, and
-// turns every failure into an XResearchError carrying a sentence a bot can pass on.
-//
-// Each job calls the cheapest scraper treg lists for it, with its paging and sort options; when that one is down, it
-// falls back once to treg's routed endpoint, which works through the other scrapers in turn. Scrapers name the same
-// fields differently, so rows are read through short alias lists.
 import type { ServiceCredential } from "./service-credentials.ts";
 
 /** Posts one call may return. Fifty compact posts stay under the agents
@@ -18,8 +11,6 @@ const QUOTE_LIMIT = 300;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 export const X_CLIENT_TIMEOUT_MS = 35_000;
 
-/** treg catalog ids: the cheapest scraper for each job, then treg's routed
- * endpoint for the same job (identity fields only, one page). */
 export const TREG_X_ENDPOINTS = {
   search: "anyapi.x.search.posts",
   searchRouted: "treg.x.search.posts",
@@ -393,7 +384,6 @@ export function tregAuthHeaders(credential: ServiceCredential): Record<string, s
   return { "x-treg-token": credential.token };
 }
 
-/** The X client for the person's own treg key, straight to treg. */
 export function createXClient(credential: ServiceCredential, options: { fetcher?: typeof fetch; timeoutMs?: number } = {}): XResearchClient {
   const fetcher = options.fetcher ?? fetch;
   const base = credential.api.replace(/\/+$/, "");

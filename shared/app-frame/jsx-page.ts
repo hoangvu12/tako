@@ -1,6 +1,3 @@
-// The page shell around a show_html `jsx` page: one React component file with a default export. The libraries are
-// pinned and come from cdn.jsdelivr.net, which a bot page's CSP already allows, through one import map; nothing is
-// bundled into the app. The shell transpiles the file itself with Sucrase.
 import { LEGACY } from "../../electron/legacy-names.mjs";
 
 /** Exact versions, each at least two weeks old when pinned; `sucrase` matches the server's own dependency. */
@@ -53,7 +50,6 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/** Plain ES2017 run as written in the page: `(function (env) {…})`. env: { doc, win, load(name), source, title }. */
 export const JSX_RUNTIME_SOURCE = `(function (env) {
   "use strict";
   var doc = env.doc, win = env.win;

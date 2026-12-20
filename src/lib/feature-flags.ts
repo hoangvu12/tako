@@ -11,8 +11,6 @@ export function phoneAppHiddenByBuild(): boolean {
   return import.meta.env?.VITE_DUSK_PHONE_APP === "0";
 }
 
-/** The phone app (iPhone on the App Store, Android as an APK from the fork's releases): the first run's phone step, Settings → phone,
- * "connect your phone" and every pairing prompt follow this one switch. */
 export function phoneAppEnabled(): boolean {
   return !phoneAppHiddenByBuild();
 }

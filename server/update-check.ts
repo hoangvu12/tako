@@ -36,7 +36,6 @@ export const RELEASES_PAGE = "https://github.com/hoangvu12/takodachi/releases";
 export const DESKTOP_MANIFEST_URL = `${RELEASES_PAGE}/download/feed/latest.json`;
 export const DESKTOP_DOWNLOAD_URL = RELEASES_PAGE;
 
-/** CI's release keys (server/release-signing.ts pins the same ones; a test keeps them equal) */
 export const DESKTOP_RELEASE_KEYS: readonly { kid: string; x: string }[] = [
   { kid: "nightly-2026-12", x: "YoWj-lmUhEIsImxR8izZQK3mQ2mMr6HvuloIYwmMprQ" },
 ];
@@ -134,8 +133,7 @@ export function createUpdateChecker(options: {
 
 export function resetDesktopUpdateCacheForTests() { desktopCache = null; }
 
-/** the fork's GitHub release notes read through this server, kept an hour (GitHub allows 60 unsigned reads an hour); a
- * missing or broken answer is no releases, and a failed read keeps the last good list */
+/** GitHub allows 60 unauthenticated REST reads an hour per IP. */
 export function createChangelogReader(options: { fetch?: typeof fetch; now?: () => number } = {}) {
   const now = options.now ?? Date.now;
   let cached: { at: number; releases: Release[] } | null = null;

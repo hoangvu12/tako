@@ -1,5 +1,3 @@
-// A bot's own chat-app accounts (a Telegram bot, a Discord bot, an SMS number): people message it there and it answers as itself.
-
 export const MESSENGER_PLATFORMS = ["telegram", "discord", "sms"] as const;
 export type MessengerPlatform = (typeof MESSENGER_PLATFORMS)[number];
 

@@ -1,6 +1,3 @@
-// End-to-end on the fakes: a scripted bot shows a dashboard folder (index.html, a script and a Parquet file) inline,
-// its frame's files load through the token route with no sign-in, and another bot can't show that folder. No model is
-// called.
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

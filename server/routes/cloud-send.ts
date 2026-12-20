@@ -1,10 +1,3 @@
-// GET /api/cloud-send: Send to My Cloud's comparison of this server (server/cloud-send.ts), or of one item with `item`;
-// /api/cloud-send/chats/*: its chats, by row (server/cloud-send-chats.ts); GET /api/cloud-send/manifest: all a move
-// carries, to check it by (server/cloud-send-manifest.ts); on a server of the person's own, POST /api/cloud-send/verify-secrets: the
-// credentials' fingerprints (server/cloud-send-verify.ts); a move's own kinds, memory and bot files
-// (server/cloud-send-kinds.ts, cloud-send-memory.ts, cloud-send-files.ts), and what My Cloud keeps once a move is done and
-// what this computer says once the bots came home (server/cloud-send-arrived.ts). Admin scope (request-auth's default):
-// the owner's app reads them on this computer and on their own Cloud.
 import { z } from "zod";
 
 import { botAvatarUrlSchema } from "../../shared/bot-avatar.ts";
@@ -33,7 +26,6 @@ export interface CloudSendRouteDeps extends Pick<CloudSendSources, "appVersion" 
   config(): Pick<AppConfig, "profile" | "language">;
   lineLanguage?: LineLanguage;
   chats?: CloudSendChatsDeps;
-  /** A server of one person's own: it answers what a move asks of the server it moves to, to that person's session. */
   ownHome?(auth: RequestAuth): boolean;
   /** This server's connections (cloud-connections.ts), by id. */
   connections?(): Promise<ReadonlyArray<{ id: string }>>;

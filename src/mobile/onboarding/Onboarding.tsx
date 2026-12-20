@@ -36,8 +36,6 @@ function Failed({ failure }: { failure: Failure }) {
   );
 }
 
-/** First launch to linked: scan the computer's QR code first, or type its code. The success moment and the hand-off to
- * Home belong to the connection gate. */
 export function Onboarding({ initial = null, reason = null, startAtLink = false, onLinked, onCancel }: {
   initial?: TypedPairing | null;
   /** Linking another computer from inside the app: a way back out. */
@@ -106,7 +104,6 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
         else if (scanned?.kind === "code") typedCode = scanned.code;
         else throw new PairError("invalid");
       }
-      // the code's lookup and the pairing share one deadline; its end stops their requests
       const work = new AbortController();
       const result = await linkDeadline((async () => {
         if (!payload && typedCode) payload = await resolveTypedCode(typedCode);

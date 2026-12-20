@@ -76,7 +76,6 @@ export class BotLogins {
     return [...this.once.values()].filter((login) => login.botId === botId);
   }
 
-  /** Where a login card's answer goes: the Vault for this bot, or, with Save off, memory for this task only. */
   cardLogins() {
     return {
       has: (botId: string, host: string) => this.has(botId, host),

@@ -1,7 +1,3 @@
-// The proactive main agent, wired from ordinary routines: the checks a routine runs before any AI turn, the
-// read-and-draft fence its runs work inside, the brief its results become, and the proactive bot's "Keep an eye on my
-// day" routine: on by default on a personal install or a personal Cloud that can reach connected apps, unless the person
-// said Not now on the card that once asked. The brief is there only while that routine is on.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";

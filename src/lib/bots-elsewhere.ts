@@ -60,9 +60,6 @@ export function nothingElsewhere(view: ElsewhereView | null, counts: Record<stri
   return Boolean(view?.places.length && counts) && view!.places.every((place) => counts![place.id] === 0);
 }
 
-/** What the page shows instead of a fresh start; null when it starts as it would. `dismissed`: the places the person chose
- * to start fresh here instead of opening. `counts`: each place's bots once main answered (null while it is asked, absent
- * from an app that can't ask). */
 export function elsewhereScreen({ view, empty, dismissed, counts }: { view: ElsewhereView | null; empty: boolean; dismissed: readonly string[];
   counts?: Record<string, number> | null }): ElsewhereScreen | null {
   if (!view || !empty || view.chosen || counts === null || placesChosenHere()) return null;
@@ -102,8 +99,6 @@ export function useMacEmpty(): ElsewherePlace | null {
   return useSyncExternalStore((watch) => { macWatchers.add(watch); return () => { macWatchers.delete(watch); }; }, () => macEmpty, () => null);
 }
 
-/** The sheets this screen's own ways out open over the page: Settings (where the switcher's "connect a server" lands) and
- * Add your VPS. The screen steps aside while one is up, or it would cover it. */
 export function elsewhereCovered({ settings, addVps, placeSetup = false }: { settings: boolean; addVps: boolean; placeSetup?: boolean }): boolean {
   return settings || addVps || placeSetup;
 }

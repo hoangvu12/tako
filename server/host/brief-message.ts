@@ -1,7 +1,6 @@
-// The daily brief as an ordinary chat message from the proactive bot: a line or two, then a short list of what needs the
-// person, in the language set for them, with no AI. Senders, subjects, invites, questions, errors and ideas are untrusted,
-// so every visible piece is escaped and can never become a link, image, heading or math. The only links are the server's
-// own: a chat in this app or a Gmail thread by id.
+// Senders, subjects, invites, questions, errors and ideas are untrusted, so every visible piece is escaped and can
+// never become a link, image, heading or math. The only links are the server's own: a chat in this app or a Gmail
+// thread by id.
 import { clockTime, gmailUrl, type OpenTarget } from "./brief-cards.ts";
 import { briefWords, type BriefWords } from "./brief-words.ts";
 import { oneLine } from "./text-clip.ts";

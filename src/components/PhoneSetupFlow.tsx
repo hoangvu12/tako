@@ -653,7 +653,6 @@ export function phoneAccessStatus(state: CompanionState | null): string {
   return state.devices.length ? t("settings.w6.phone.paired", { count: state.devices.length }) : t("settings.w6.phone.on");
 }
 
-/** Settings' pairing rows: pair, pick a route, wait, then the QR and its code. */
 export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupController }) {
   const c = controller;
   const manualCodeMode = phonePairingManualCodeMode(Boolean(c.state?.pairing), c.pairingLink);

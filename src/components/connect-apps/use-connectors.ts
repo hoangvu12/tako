@@ -134,8 +134,6 @@ export function useConnectors(): Connectors {
   const [stale, setStale] = useState(connectorStatusMemory()?.authoritative === false);
   const [phase, setPhase] = useState<ConnectorInventoryPhase>(connectorStatusMemory() === null ? "loading" : "ready");
   const [pendingUrls, setPendingUrls] = useState<Record<string, PendingAuthorization>>({});
-  // a sign-in through a key that ended unfinished (its link ran out, or it was cancelled on the app's
-  // page): said, with Retry, until the next try
   const [endedLinks, setEndedLinks] = useState<Record<string, "timeout" | "cancelled">>({});
   // per app: one app's slow connect never holds another's
   const [busy, setBusy] = useState<Record<string, true>>({});

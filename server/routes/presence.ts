@@ -6,8 +6,6 @@ import { PASS, type RouteHandler } from "./table.ts";
 export interface PresenceRouteDeps {
   isOwner(auth: RequestAuth): boolean;
   active(source: "desktop" | "phone", timeZone?: string, language?: string): Promise<PresenceAnswer>;
-  /** The language the app of a ping that counts shows (the owner's), for the lines the server writes for
-   * that person (host/person-languages.ts). */
   heard?(auth: RequestAuth, language: string): void;
   /** The conversation open in the app while the person was active: it is the one in front of them. */
   sawChat?(auth: RequestAuth, threadId: string): void;

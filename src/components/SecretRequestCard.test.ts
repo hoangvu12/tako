@@ -268,7 +268,6 @@ describe("SecretRequestCard key analytics", () => {
     expect(setCredential).toHaveBeenCalledExactlyOnceWith("composioApiKey", "ak_ZZtestSECRET0123456789");
   });
 
-  // A custom secret goes only to its own card's save, which resumes the bot: never Settings or the desktop store.
   it("keeps a custom secret behind its card", async () => {
     const setCredential = vi.fn();
     vi.stubGlobal("window", { duskDesktop: { setCredential } });

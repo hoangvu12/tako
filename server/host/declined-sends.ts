@@ -1,6 +1,3 @@
-// The built-in send tools as they reach the harness, for the declined-send rule (shared/declined-sends.ts): the
-// email and phone servers' tool calls and message_person. A connected app's send is checked in
-// outbound-hold.ts and an engine's approval ask where it is raised.
 import { declinedSendRefusal, type SendRow } from "../../shared/declined-sends.ts";
 import { EMAIL_INTERNAL_MCP_PATH } from "../email/host.ts";
 import { PHONE_INTERNAL_MCP_PATH } from "../phones/rpc.ts";

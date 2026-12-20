@@ -108,7 +108,6 @@ export function StepArt({ art }: { art: ArtName }) {
   return <Art name={art} size="xl" className="place-mark h-16" />;
 }
 
-/** The hello. */
 export function WelcomeStep({ onStart }: { onStart: () => void }) {
   const reduced = usePrefersReducedMotion();
   return (

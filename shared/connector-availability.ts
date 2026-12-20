@@ -3,8 +3,6 @@ export type ConnectedAppsMode = "self-hosted" | "unavailable";
 /** A Composio auth config id as the Composio dashboard shows it (ac_…). */
 export const AUTH_CONFIG_ID = /^ac_[A-Za-z0-9_-]{4,64}$/;
 
-/** A toolkit Composio has no managed sign-in for connects only through an auth config holding the person's own OAuth
- * app, in their own Composio project. */
 export function customAuthReason(slug: string): string {
   return `${slug} needs your own OAuth app. Add your Composio project key in Settings → Models → API keys; Takodachi then uses your ${slug} auth config from that project. Connect again.`;
 }
@@ -14,7 +12,6 @@ export function customAuthReason(slug: string): string {
  * (https://docs.composio.dev/docs/tools-direct/authenticating-tools). */
 export const COMPOSIO_AUTH_CONFIGS_URL = "https://dashboard.composio.dev/~/project/auth-configs";
 
-// customAuthReason above, noAuthConfigReason in server/composio-project.ts, and Composio's own wording
 const NEEDS_AUTH_CONFIG = /needs your own OAuth app|has no Composio-managed sign-in|does not manage auth for toolkit/i;
 
 /** Connect failed because the toolkit needs an auth config the person makes on Composio. */

@@ -196,8 +196,6 @@ export function requestOrigin(req: IncomingMessage): string | null {
   if (!host) return null;
   const forwarded = headerValue(req.headers["x-forwarded-proto"])?.split(",")[0]?.trim().toLowerCase();
   const proto = forwarded === "https" || forwarded === "http" ? forwarded : "http";
-  // Host wins whenever it names a real address: dusk cloud's edge sets Host to the public name while the provider's port
-  // proxy leaves its own name in X-Forwarded-Host.
   if (isLoopbackHost(host) && isProxied(req) && localPeer(req)) {
     const forwardedHost = headerValue(req.headers["x-forwarded-host"])?.split(",")[0]?.trim().toLowerCase();
     if (forwardedHost) {

@@ -39,7 +39,6 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
   const firewall = useFirewallBlock(local && !remote && window.duskDesktop?.platform === "win32");
   const record = state.config?.onboarding;
   const waits = cornerPopupWaits(state, { quiet, idle: true, viewer, duringFirstChat: true }) || welcomeCovers;
-  // this computer's sleep costs its routines: keep awake while plugged in, said once
   const sleepOpen = local && !remote && !noticeSeen(record, ROUTINE_SLEEP_NOTICE);
   const routinesBridge = sleepOpen && window.duskDesktop?.routines?.keepAwakePluggedIn ? window.duskDesktop.routines : undefined;
   const [wake] = useRoutineWake(routinesBridge);

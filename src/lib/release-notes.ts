@@ -1,5 +1,3 @@
-// What's new: the fork's GitHub release notes read for this page, and the one quiet line after an update. The desktop page
-// asks its server; the phone app reads GitHub natively and falls back to its server. Missing = empty.
 import { useEffect, useState } from "react";
 
 import { api } from "@/state/store";

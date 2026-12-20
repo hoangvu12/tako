@@ -9,11 +9,6 @@ export const DESKTOP_PORTS = Object.freeze([8799, 18799, 28799]);
 /** The packaged app's phone companion: phones paired over Wi-Fi keep this address whichever desktop port it opens on. */
 export const COMPANION_PORT = 8810;
 
-/**
- * The phone companion's two ports: the packaged app's on 8810 with its control port from 8811 up, a dev app's from its
- * harness + 11 up, past both of those, so `pnpm dev:app` (DUSK_PORT=8811 too) never takes the packaged app's. Never the
- * harness's port or its webhook's next to it.
- */
 export function companionPorts(harnessPort, { packaged = true } = {}) {
   const taken = new Set([harnessPort, harnessPort + 1, ...(packaged ? [] : [COMPANION_PORT, COMPANION_PORT + 1])]);
   const free = (from, also = -1) => {

@@ -1,6 +1,3 @@
-/** why one tool call failed, read from its error. `schema_invalid` is the model sending arguments the tool refused and
- * `exit_code` a command that ran and exited non-zero; a command that could not run (not found, no permission, out of
- * time) keeps its own class. */
 export const USAGE_TOOL_ERRORS = ["timeout", "permission", "not_found", "schema_invalid", "network", "bot_wall", "crashed", "exit_code", "other"] as const;
 export type UsageToolError = (typeof USAGE_TOOL_ERRORS)[number];
 const TOOL_ERROR_WORDS: ReadonlyArray<[UsageToolError, RegExp]> = [

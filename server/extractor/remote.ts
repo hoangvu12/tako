@@ -1,5 +1,4 @@
-// Extraction through the OpenRouter LLM fallback (a chat model asked for strict JSON). Error bodies are never read into a
-// message: they can echo the request.
+// Error bodies are never read into a message: they can echo the request.
 import { refusal } from "../decider/jev.ts";
 import { openrouterEndpoint } from "../decider/openrouter.ts";
 import { parseExtractValues } from "./contract.ts";

@@ -1,7 +1,3 @@
-// "Start fresh": resets dusk bot on this computer only. It removes the AI keys saved here and, at the next start, every
-// bot, chat and file kept here, so the app comes back as a new install. Linked servers stay (a server is only forgotten here).
-//
-// A step that fails never stops the rest; it is listed with a retry, and the person may finish without it.
 import nodeFs from "node:fs";
 import path from "node:path";
 
@@ -40,7 +36,6 @@ export function createStartFresh(deps) {
   const view = () => ({ phase, steps: steps.map(({ run: _run, ...step }) => ({ ...step })) });
   const publish = () => { const next = view(); changed(next); return next; };
 
-  /** what would go, read fresh: the dialog's list and the run's steps. Only this computer's: the AI keys and the local data. */
   function plan() {
     const list = [];
     list.push({ id: "ai", kind: "ai", label: "", run: () => deps.removeAiKeys() });

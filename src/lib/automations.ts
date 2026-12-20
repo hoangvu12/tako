@@ -297,9 +297,6 @@ export function runWaitingOnYou(automation: Pick<Automation, "runs">): RoutineRu
   return latest?.status === "waiting" && latest.attention?.trim() ? latest : null;
 }
 
-/** Done when a one-time automation's time has passed, Paused when switched off. Needs you when its last run waits on the
- * person, its checks cannot read an app, failed for a reason only the person can fix, or failed twice running. A run that
- * failed and then recovered is Working. */
 export function automationStatus(automation: Pick<Automation, "enabled" | "runs"> & Partial<Pick<Automation, "schedule" | "checkTrouble">>, now = Date.now()): AutomationStatus {
   if (!automation.enabled) return isDone(automation, now) ? { state: "done" } : { state: "paused" };
   if (automation.checkTrouble) return { state: "needs-you", reason: automation.checkTrouble, fix: SIGNED_OUT.test(automation.checkTrouble) ? "reconnect" : "run" };

@@ -1,5 +1,3 @@
-// What a bot is told about the connections it reaches for that need the person, read from this server's own state on
-// each turn: an MCP server that needs a sign-in here, and connected apps assigned to the bot but not connected here.
 import { setTimeout as sleep } from "node:timers/promises";
 
 import type { ConnectorToolGrant } from "../shared/wire.ts";

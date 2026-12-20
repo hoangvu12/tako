@@ -79,9 +79,7 @@ const setupOf = (place, at) => (place.why === "team" ? null : { kind: place.why 
  * @param {{ ipcMain: any, guard: (channel: string, handler: Function) => Function, places: () => ReturnType<typeof placesElsewhere>,
  *   account: () => { id?: string } | null, store: import("./account-setup-store.mjs").AccountSetupStore,
  *   open: (id: string) => unknown, counts?: () => Promise<Record<string, number>>,
- *   chosen?: ReturnType<typeof placesChosenStore>, now?: () => number, log?: (line: string) => void }} deps `counts()`: each saved place's bots, by its id (readBotCounts).
- * `account()`: the signed-in account, null when there is none. `open(id)`: main's own switch to a saved place (or My Cloud
- * as home), settled once the window has gone there or stayed, false (or a throw) when it didn't open.
+ *   chosen?: ReturnType<typeof placesChosenStore>, now?: () => number, log?: (line: string) => void }} deps
  */
 export function installBotsElsewhere({ ipcMain, guard, places, account, store, open, counts = async () => ({}), chosen = { chosen: () => false, choose: () => {} }, now = Date.now, log = () => {} }) {
   const signedIn = () => { const id = account()?.id; return typeof id === "string" && id ? id : null; };
@@ -116,7 +114,6 @@ export function installBotsElsewhere({ ipcMain, guard, places, account, store, o
   // this computer, picked on the page itself: it opens here from now on and the page stops offering the places
   ipcMain.handle("elsewhere:stay", guard("elsewhere:stay", () => { chosen.choose(); return true; }));
   ipcMain.handle("elsewhere:counts", guard("elsewhere:counts", () => counts().catch(() => ({}))));
-  // "server": the page opens its own Add your VPS sheet
   ipcMain.handle("elsewhere:connect", guard("elsewhere:connect", async () => {
     const id = signedIn(), known = id ? await store.read(id).catch(() => null) : null;
     if (!known) return null;

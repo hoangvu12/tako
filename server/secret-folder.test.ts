@@ -1,5 +1,3 @@
-// Every reader of a bot's workspace files leaves its private secret files alone: backups, moves to another computer or a team,
-// chat links and folders, attach_file, publish_page and the extract helper, and browser uploads.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

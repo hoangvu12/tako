@@ -25,8 +25,6 @@ import { PASS } from "./table.ts";
 import { WebSearchCache, webSearchMany, WEB_SEARCH_NOT_CONFIGURED } from "../web-search-many.ts";
 
 export interface XResearchDeps {
-  /** The person's own treg key (researchCredential), read per request. X reads need none (they start with the free
-   * routes); the research tools do. */
   credential: () => ServiceCredential | null;
   /** The bot's research switch: on unless switched off. */
   botEnabled: (botId: string) => boolean;

@@ -34,8 +34,6 @@ export interface ConnectionListing {
   for?: string[];
   /** A sign-in that refreshes itself (an MCP server's own account): it moves, and this computer then forgets it. */
   signIn?: true;
-  /** Connected apps: the person's own Composio project, the account in a digest equal on two servers exactly when they
-   * reach the same apps. */
   account?: string;
 }
 

@@ -113,8 +113,6 @@ export function ChatErrorBanner({ message, onDismiss, botId }: { message: string
   );
 }
 
-/** A send dusk bot itself turned down (the bot's model is gone, its key was refused, the plan is full, its folder moved):
- * a title, one plain sentence and the button that fixes it. */
 function RefusedSendCard({ reason, botId, onDismiss }: { reason: FailedReplyReason; botId?: string; onDismiss: () => void }) {
   const { state, dispatch } = useStore();
   // it was about this chat's bot as it was set: another chat, or a model picked since, leaves nothing to fix here

@@ -52,7 +52,7 @@ export function shownDevices(devices: PairedDevice[], cloudHome: boolean): Paire
 const button = "ui-button ui-button-primary";
 const quiet = "ui-button";
 
-export function ServerPairingCard({ initialSession = null, cloudHome = false, focusRequest = 0, simple = false, phone, elsewhere }: { initialSession?: SessionState | null; cloudHome?: boolean; focusRequest?: number; simple?: boolean; /** the phone page's pieces, laid out around this code; null when phones may not link here */ phone?: PhoneParts | null;
+export function ServerPairingCard({ initialSession = null, cloudHome = false, focusRequest = 0, simple = false, phone, elsewhere }: { initialSession?: SessionState | null; cloudHome?: boolean; focusRequest?: number; simple?: boolean; phone?: PhoneParts | null;
   /** Settings > Computer > Connect from elsewhere: this computer's code, the row that connects to another computer, and
    * who a code lets in */
   elsewhere?: { connect: ReactNode } }) {

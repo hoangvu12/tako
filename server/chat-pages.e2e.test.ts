@@ -1,6 +1,3 @@
-// End-to-end on the fakes: a scripted bot on a real server and a real agents proxy shows a React page, the person
-// points at part of it and asks for a change, and the bot replaces it with update_html. No model is called and no
-// external service is reached.
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -4,8 +4,6 @@ import type { ModelSelection } from "../shared/wire.ts";
 
 type Engine = { instanceId: string; driverKind: string; enabled?: boolean; adapter: Pick<ProviderAdapter, "chatCompletion"> };
 
-/** The bot's backup AIs, in its order, that can carry a chat engine's own messages on mid-turn: the enabled
- * chat-completions engines among them other than `from`. */
 export function chatBackups(selections: readonly Pick<ModelSelection, "instanceId" | "model">[], engine: (instanceId: string) => Engine | null | undefined,
   name: (instanceId: string) => string, from: string): ChatBackup[] {
   return selections.flatMap((selection) => {

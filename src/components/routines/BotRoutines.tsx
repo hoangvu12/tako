@@ -34,7 +34,6 @@ const RECENT_RUNS = 3;
 /** The last routinesFocus a list acted on: the panel mounts its list after the request, and acts on each one once. */
 let handledFocus = 0;
 
-/** When it runs, in plain words: its schedule, or another app calling it. */
 function whenLine(automation: Automation): string {
   return automation.schedule ? plainWhen(automation.schedule) : t("automations.newBox.whenApp");
 }
@@ -43,9 +42,6 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
   return <div><dt className={termCls}>{upperFirst(term)}</dt><dd className={cn(valueCls, "m-0 break-words")}>{children}</dd></div>;
 }
 
-/** A bot's routines and webhooks as Grok's Details tab lists them: a short row with the name and when (or Paused)
- * and its switch. Clicking one opens a small sheet with when, what it does and its recent runs, and the run, edit and
- * delete actions; the address, weekly cap and test run live in its edit form. The list itself never grows. "Add a routine" opens the same small form at the end of the card. */
 export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; defaultRunOn?: RoutineRunOn; label?: boolean }) {
   const { state } = useStore();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -269,7 +265,6 @@ function AutomationRow({ bot, automation, routine, open, editing, phone, onOpen,
   );
 }
 
-/** Webhooks keep their own editor: they have fields a routine has none of. */
 function ForeignEditor({ automation, onClose }: { automation: Automation; onClose: () => void }) {
   const { state } = useStore();
   const bots = state.bots.filter((bot) => !bot.hidden);

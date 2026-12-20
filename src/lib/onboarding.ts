@@ -77,8 +77,6 @@ export function hintSeenPatch(
 }
 
 
-/** Every screen the first run can show, in the order it shows them; the chat comes after the last: the hello and the AI
- * choice. Everything else is raised in the chat when it is needed. */
 export const BEAT_ORDER = ["welcome", "ai"] as const;
 export type BeatId = (typeof BEAT_ORDER)[number];
 
@@ -91,8 +89,6 @@ export function knownBeat(saved: unknown): BeatId | undefined {
   return RETIRED_BEATS.includes(saved as (typeof RETIRED_BEATS)[number]) ? "ai" : undefined;
 }
 
-/** Where a reloaded first run opens: the saved screen while it is offered; a screen past the hello this run no longer
- * shows opens on the AI choice; else the first. */
 export function resumeBeat(beats: readonly BeatId[], saved: BeatId | undefined): BeatId {
   if (saved && beats.includes(saved)) return saved;
   if (saved && BEAT_ORDER.includes(saved) && saved !== "welcome" && beats.includes("ai")) return "ai";
@@ -102,7 +98,6 @@ export function resumeBeat(beats: readonly BeatId[], saved: BeatId | undefined):
 let welcomeShown = 0;
 const welcomeListeners = new Set<() => void>();
 const welcomeChanged = () => welcomeListeners.forEach((listener) => listener());
-/** The welcome flow is on screen (WelcomeFlow, until it closes). */
 export function showWelcome(): () => void {
   welcomeShown++;
   welcomeChanged();

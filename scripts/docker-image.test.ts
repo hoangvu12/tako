@@ -6,8 +6,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { directPortRange } from "../server/screen-direct.ts";
 
-// The published image: the self-hosted server. A pull downloads every layer
-// whose digest changed, and a layer's digest changes when anything beneath it does.
 const dockerfile = readFileSync(new URL("../deploy/docker/Dockerfile", import.meta.url), "utf8");
 
 interface Step { op: string; args: string }
@@ -58,13 +56,10 @@ describe("container images", () => {
     const steps = chain("server");
     const heavy = steps.flatMap((step, i) => (npmInstall(step) ? [i] : []));
     const app = steps.flatMap((step, i) => (step.op === "COPY" ? [i] : []));
-    // agent-browser + Chrome, then the engines, then the app files
     expect(heavy).toHaveLength(2);
     const fromBuild = steps.flatMap((step, i) => (step.op === "COPY" && step.args.includes("--from=build") ? [i] : []));
     expect(fromBuild).toHaveLength(4);
     expect(Math.max(...heavy)).toBeLessThan(Math.min(...app));
-    // The Data engine's native tree (DuckDB, resvg) changes on a version bump,
-    // not per commit, so it is copied before the per-commit app files.
     const native = steps.findIndex(step => step.op === "COPY" && step.args.includes("/dist-native/duckdb/"));
     expect(native).toBeGreaterThan(-1);
     expect(native).toBeLessThan(Math.min(...fromBuild.filter(i => i !== native)));

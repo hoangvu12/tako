@@ -4,8 +4,6 @@ import { t } from "@/lib/i18n";
 
 export const RECONNECTING_AFTER_MS = 4_000;
 
-/** The live stream is down: replies and other people's messages wait until it is back. A blip shorter than a few
- * seconds says nothing. */
 export function LiveConnectionStrip({ connected, hydrated }: { connected: boolean; hydrated: boolean }) {
   const [late, setLate] = useState(false);
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine !== false);

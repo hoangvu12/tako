@@ -15,8 +15,6 @@ export const LOGIN_HANDOFF_REQUEST = "duskbot:login-handoff";
 export const LOGIN_HANDOFF_RESULT = "duskbot:login-handoff-result";
 
 export type LoginHandoffWhat = { kind: "1password" } | { kind: "login"; id: string } | { kind: "verify-secrets"; nonce: string };
-/** For a move to the person's own Cloud: one connection's secrets, or letting go of a sign-in that moved there
- * (cloud-connections.ts). */
 export type ConnectionHandoffWhat =
   | { kind: "connection"; id: string }
   | { kind: "connection-release"; id: string; digest: string }

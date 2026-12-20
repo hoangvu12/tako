@@ -81,8 +81,6 @@ export function usePlaceChoices(bot: Bot) {
   return { options, current, currentLabel, usingNow, liveSurface, computers, thisComputerGone };
 }
 
-/** Choosing where a bot works, as the panel and its dialog both do: a place it cannot use is never chosen; this
- * computer for a bot that decides alone asks first, through `warning`. */
 export function usePlacePicker(bot: Bot, derived: Derived) {
   const { dispatch } = useStore();
   const choices = usePlaceChoices(bot);

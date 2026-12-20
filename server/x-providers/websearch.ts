@@ -1,8 +1,3 @@
-// Search without a live X route: a web search limited to x.com finds post links, and each post is read through X's
-// embed backend. Search indexes lag X by days and see only part of it, so the answer is labelled `freshness: "days"`
-// and is never used for a watch (an ask with sinceId). The index, first that answers: TinyFish through treg on the
-// person's own treg key (listed free, so no paid provider is walked to); Brave's public results page, which often
-// answers a server with a captcha.
 import type { ResearchClient } from "../research.ts";
 import type { ServiceCredential } from "../service-credentials.ts";
 import { postList, X_MESSAGES, XResearchError, type XPostList } from "../x-research.ts";

@@ -53,13 +53,10 @@ export const RENEW_BEFORE_MS = 60_000;
 /** silent swaps after the one the person asked for: about an hour with the screen open, then it ends and says so */
 export const AUTO_RENEWALS = 5;
 
-/** what the link screen shows: the qr's link and the typed code */
 type Offer = { qr: string; code: string | null; expiresAt: number };
 
-/** waits before each retry of a code that could not be made, while a connection comes back */
 export const MINT_RETRY_MS = [1_500, 4_000] as const;
 
-/** why no phone can reach this workspace: a server needs its setup command, or this computer's phone access did not start */
 export type NoRoute = "server" | "computer";
 
 export function noRouteFix(remote: boolean): NoRoute {
@@ -72,7 +69,6 @@ const retryable = (cause: unknown) => !(cause instanceof ApiError && cause.statu
 
 export function MobilePairingCard({ remote, cloudHome = false, direct, children }: {
   remote: boolean;
-  /** a dusk cloud refuses phone codes (server/index.ts createMobileLink refusal), so no phone links here */
   cloudHome?: boolean;
   /** lays the pieces out; null when this workspace may not link phones */
   children?: (phone: PhoneParts | null) => ReactNode;

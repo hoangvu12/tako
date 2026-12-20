@@ -1,4 +1,3 @@
-// Never throws into a turn: every failure comes back as { ok: false, reason }.
 import type { AppConfig } from "../config.ts";
 import {
   gatewayAccount, helpersOn, jevAccount, openrouterAccount, sharedOpenRouterKey, workersAiAccount, type HelperAccount,
@@ -52,8 +51,6 @@ export function gatewayApi(cfg: AppConfig): OpenRouterApi {
   return cfg.decider.gatewayApi === "decisions" ? "decisions" : "chat";
 }
 
-/** The provider picked (OpenRouter or Vercel AI Gateway) when its key is there, then in order: the person's own Jev
- * key, their own Workers AI key (Clef), their AI Gateway key, the OpenRouter LLM fallback, nothing. */
 export function deciderAccount(cfg: AppConfig): HelperAccount | null {
   const gateway = gatewayAccount(cfg);
   const picked = cfg.decider?.provider === "gateway" ? gateway : cfg.decider?.provider === "openrouter" && cfg.decider.openrouterKey?.trim() ? openrouterAccount(cfg) : null;

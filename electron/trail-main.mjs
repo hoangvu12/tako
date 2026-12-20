@@ -1,7 +1,3 @@
-// Main's side of the debug trail (trail.mjs): the renderer's events over IPC, sleep and wake, quitting, and the
-// "export usage log" flow (Settings > advanced, Help menu). An export reads the last 7 days of every trail file here,
-// scrubs each event a second time (scrubForExport) and saves one .jsonl the person picks a place for, then shows it in
-// Finder.
 import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";

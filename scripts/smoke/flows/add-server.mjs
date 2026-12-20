@@ -1,7 +1,3 @@
-// Your own server, as a new person does it: a fresh app, the welcome's "use your own server", the one install line pasted
-// into a real Linux server (a throwaway InstaBox machine, deleted at the end whatever happens), the app noticing the server
-// by itself, sign-in skipped, "move everything here", the app working from the server, and a chat on the server.
-//
 // --orb NAME runs the line on an OrbStack machine on this Mac instead (made fresh with `orb create ubuntu:noble NAME`,
 // left for the caller to delete), as that machine's own user, the way a person pastes it over ssh. --installer FILE runs
 // that install.sh (a fix not on the link service yet) with the line's own session instead of the served one.

@@ -8,7 +8,6 @@ import { Server } from "../icons";
 
 export const isAddPlacePage = (at: string | undefined) => at === ADD_PLACE_PAGE || at === PLACE_SERVER_PAGE || at === PLACE_INSTALL_PAGE || Boolean(at?.startsWith(PLACE_WAY_PAGE));
 
-/** Settings → Computer → add a place: a server of one's own, and that server's whole guided setup on the pages after it. */
 export function AddPlacePage() {
   const sub = useSubPage();
   const { dispatch } = useStore();

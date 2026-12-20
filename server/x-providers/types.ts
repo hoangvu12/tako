@@ -7,7 +7,6 @@ import type { XPostList, XPostWithReplies, XProfile } from "../x-research.ts";
 export type XProviderId = "session" | "syndication" | "xpage" | "oembed" | "treg" | "websearch";
 export type XAction = "search" | "userPosts" | "post" | "profile";
 
-/** Who asks: the bot whose tool call it is, its conversation, and the person's own treg key, if any. */
 export interface XCall {
   botId: string;
   threadId?: string;

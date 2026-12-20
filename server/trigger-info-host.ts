@@ -1,6 +1,3 @@
-// trigger_info from chat: a bot's automations listed (with a webhook's or routine's private address when asked) and what
-// they used. index.ts builds it once and hands it what it needs.
-
 import { canManage, type RosterMember } from "./peer-roster.ts";
 import type { RoutineManager } from "./routines.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./routes/table.ts";
@@ -15,12 +12,9 @@ export interface TriggerInfoHostDeps {
   store: { bot(id: string): Bot | null | undefined };
   routines: () => RoutineManager;
   webhooks: WebhookManager;
-  /** Where webhook addresses start: this computer's receiver, or the workspace's public address. */
   webhookBase: () => string;
   timeZone: () => string;
-  /** Every bot, for the usage a bot may report: its own and those it manages. */
   bots?: () => readonly Bot[];
-  /** Each automation's runs and use over 7 and 30 days, from the usage ledger. */
   routineUsage?: () => UsageReportInput["rows"];
 }
 
@@ -28,9 +22,7 @@ export interface InternalTriggerContext {
   from: Bot;
   threadId: string;
   ownsThread: (botId: string, threadId: string) => boolean;
-  /** A turn on a Cloud its owner did not drive. */
   guestDriven: boolean;
-  /** A run a webhook started, or work one handed on. */
   outsideDriven: () => boolean;
   triggerTarget: (forBotId: unknown) => Promise<TriggerTarget>;
   everywhere: () => Promise<Record<string, unknown>>;
@@ -46,7 +38,6 @@ export function createTriggerInfoHost(deps: TriggerInfoHostDeps) {
     webhooks: deps.webhooks.list(), runs: deps.routines().listRuns(), timeZone: deps.timeZone(), now: Date.now(),
   });
 
-  /** trigger_info list and usage, for the bot whose turn holds the capability. */
   const internalRoutes = (context: InternalTriggerContext): RouteHandler => async ({ res, url, path, method, json }: RouteContext) => {
     if (method !== "GET" || (path !== "/api/internal/triggers" && path !== "/api/internal/trigger-usage")) return PASS;
     if (!context.ownsThread(context.from.id, context.threadId)) return json(res, 403, { error: "source conversation does not belong to sender" });

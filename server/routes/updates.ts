@@ -1,6 +1,3 @@
-// The update digest the app shows once (`GET /api/updates/digest`, then `POST /api/updates/digest/seen`), and
-// what would hold a VPS install's update back (`GET /api/updates/busy`, owner-trust loopback only: root's updater,
-// apps/link-service/install.sh --update-server, asks it before it replaces the server).
 import type { RequestAuth } from "../request-auth.ts";
 import type { UpdateState } from "../update-state.ts";
 import { PASS, type RouteHandler } from "./table.ts";

@@ -28,7 +28,6 @@ const leftFor = (id: string) => [secrets.has(`token.${id}`), secrets.has(`relay.
 
 beforeEach(() => {
   prefs = new Map(); secrets = new Map();
-  // each test gets its own platform object: the connection store is kept per platform
   platform = { ...webPlatform(), native: true, kind: "ios",
     prefs: { get: async (key) => prefs.get(key) ?? null, set: async (key, value) => { prefs.set(key, value); }, remove: async (key) => { prefs.delete(key); } },
     secrets: { get: async (key) => secrets.get(key) ?? null, set: async (key, value) => { secrets.set(key, value); }, remove: async (key) => { secrets.delete(key); } },

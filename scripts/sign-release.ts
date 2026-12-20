@@ -1,5 +1,3 @@
-// CI signs a release artifact with DUSK_RELEASE_SIGNING_KEY (from the release environment only), writing <file>.sig.
-//
 //   node scripts/sign-release.ts release/vps/duskbot-0.1.150.tgz --kind vps-package --name duskbot --version 0.1.150
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";

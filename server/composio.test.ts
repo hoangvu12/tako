@@ -110,7 +110,6 @@ beforeAll(async () => {
       )
     ) {
       if (apiKey === "ak_catalog_stuck") {
-        // A backend deployed before cursor support ignores the cursor and replays page one.
         res.writeHead(200, { "content-type": "application/json" });
         return res.end(JSON.stringify({ items: [{ slug: "gmail", name: "Gmail" }], next_cursor: "catalog-page-2" }));
       }

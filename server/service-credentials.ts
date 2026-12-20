@@ -2,7 +2,6 @@ export const ELEVENLABS_API_DEFAULT = "https://api.elevenlabs.io/v1";
 
 export interface ServiceCredential {
   token: string;
-  /** The only base URL this token is ever sent to. */
   api: string;
 }
 
@@ -28,8 +27,6 @@ export function tregProviderApi(env: NodeJS.ProcessEnv = process.env): string {
   }
 }
 
-/** The X and research tools' credential: the person's own treg key, sent straight to treg; null without one, and then
- * no bot is shown the tools. */
 export function researchCredential(ownKey: string | undefined, env: NodeJS.ProcessEnv = process.env): ServiceCredential | null {
   const own = ownKey?.trim();
   return own ? { token: own, api: tregProviderApi(env) } : null;

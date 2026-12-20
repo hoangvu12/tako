@@ -1,12 +1,6 @@
 #!/bin/sh
-# The gate between origin/main and the owner's checkout (the folder the owner's dev app runs from). Run by the
-# coordinator, batched, never by each agent after each push:
-#
 #   scripts/sync-owner-checkout.sh            smoke origin/main in a worktree; only if it passes, fast-forward the checkout
 #   scripts/sync-owner-checkout.sh --check    the same smoke and version check, without moving the checkout
-#
-# The checkout only ever fast-forwards (no stash, no reset, no merge commit). It stops, changing nothing, when the
-# checkout is not on main, has commits origin/main lacks, or has local edits in files the update touches.
 # Env: DUSK_OWNER_CHECKOUT (default ~/Desktop/code/OpenMausBot), DUSK_SMOKE_HOME (default ~/.cache/dusk-smoke),
 # DUSK_SMOKE_SSH_HOST (owner's server, default oracle).
 set -eu
@@ -64,7 +58,6 @@ say ""
 sed -n '1,40p' "$out/report.md" 2>/dev/null || true
 say ""
 
-# what the owner runs against: the server package on the owner's server
 app_version=$(git -C "$OWNER" show "$target:package.json" | node -e 'let t="";process.stdin.on("data",c=>t+=c).on("end",()=>console.log(JSON.parse(t).version))')
 server_version=$(ssh -o BatchMode=yes -o ConnectTimeout=15 "$SERVER_HOST" "sudo -n -u $SERVER_USER sh -c 'cat ~/.local/lib/node_modules/duskbot/package.json'" 2>/dev/null | node -e 'let t="";process.stdin.on("data",c=>t+=c).on("end",()=>{try{console.log(JSON.parse(t).version)}catch{console.log("unknown")}})')
 say "versions: app $app_version, owner's server ($SERVER_HOST) $server_version"

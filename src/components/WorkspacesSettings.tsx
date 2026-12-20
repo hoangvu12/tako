@@ -114,8 +114,6 @@ export function withThisComputer(places: RailPlace[], desktop: boolean): RailPla
   return [{ id: LOCAL_PLACE, name: kindWord("computer"), color: null, opens: true, kind: "computer" }, ...places];
 }
 
-/** Settings → Computer's first group: every workspace the bots can live in, with the current one marked and one click to
- * switch, then adding another (only on this computer's own page, never in a server window). */
 export function WorkspacesGroup({ onAdd }: { onAdd: () => void }) {
   const { state } = useStore();
   const rail = usePlaces();

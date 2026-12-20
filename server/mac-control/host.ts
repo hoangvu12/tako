@@ -30,7 +30,6 @@ const NOT_OWNER_TEXT = "This conversation can't use the person's Mac: only the o
 
 export interface MacControlDeps {
   dataDir: string;
-  /** One person owns this server (not a shared workspace or a team) and loopback is the owner. */
   offered(): boolean;
   enabled(): boolean;
   setEnabled(enabled: boolean): void;

@@ -23,15 +23,11 @@ export class CloudAsleepError extends Error {
 /** My Cloud's answer to a held or new background call while it goes to sleep. */
 export const asleepAnswer = response => response?.status === 503 && readHeader(response.headers, CLOUD_POWER_HEADER) === "asleep";
 
-/** The provider's own page for a machine it paused: it names the sandbox and the provider's CLI, so it is
- *  never shown. Its owner's cloud is resumed through the Admin instead. */
 export const PROVIDER_PAUSE_PAGE = /sandbox offline|only a sandbox that paused itself/i;
 export const providerPausePage = text => typeof text === "string" && PROVIDER_PAUSE_PAGE.test(text.slice(0, 2000));
 
-/** The edge's answer for a dusk cloud that was deleted: it never answers again. */
 export const goneAnswer = response => response?.status === 410 && readHeader(response.headers, CLOUD_POWER_HEADER) === "gone";
 
-/** `power()`: the Admin's last word (`{ state, since, sleeps }`) or null. */
 export function createCloudPowerGate({ power = () => null, now = Date.now, holdMs = ASLEEP_HOLD_MS, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
   let held = null, timer = null, napping = new AbortController();
   const waiters = new Set();

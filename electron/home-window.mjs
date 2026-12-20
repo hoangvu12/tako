@@ -35,8 +35,6 @@ export const CONNECT_GRACE_MS = 20_000;
 export const WAKE_LOOK_MS = 2_000;
 /** A wake past this says it is taking longer than usual (a cold boot is ~45 s, a resume seconds). */
 export const WAKE_SLOW_MS = 60_000;
-/** A wake that hasn't answered in this long is a real outage, as long as the cloud service itself follows a wake
- * (a restore from backup can take minutes): the offline screen, with Try again. */
 export const WAKE_GIVE_UP_MS = 10 * 60_000;
 /** A brand-new Cloud's name can be missing for minutes after the Admin says it is ready: a resolver that was asked while
  * it was set up keeps that "no such name" (RFC 2308 negative caching; Chromium's own host cache does too). For a Cloud
@@ -605,8 +603,6 @@ export function createHomeWindow(deps) {
           return unreachable(place, token);
         }
       }
-      // My Cloud signs in into the window's cookie first, so the window loads its page once, straight onto its own route
-      // (no sign-in page between)
       if (place.kind === "cloud") {
         if (grant && await redeem(origin, grant)) grant = null;
         if (!wanted(token)) return;

@@ -1,6 +1,3 @@
-// End-to-end coverage for research through treg on a real server and a real agents proxy: which bots are shown the X
-// and research tools, and where their calls go. A loopback stub stands in for treg (DUSK_TREG_URL). No external service
-// is reached.
 import { createServer, type Server } from "node:http";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,7 +22,6 @@ const ownFieldsAndRecords = (text: string) => {
   return { own: start > 0 ? JSON.parse(text.slice(0, start)) : {}, records: JSON.parse(recordsBody(text.slice(start))) };
 };
 
-/** treg with the person's own key (X-Treg-Token). Anything else is a 404. */
 async function serveStub(seen: Seen[]): Promise<{ server: Server; url: string }> {
   const server = createServer((req, res) => {
     let raw = "";
@@ -107,8 +103,6 @@ async function withFixture(test: (f: any) => Promise<void>, options: { ownKey: b
 const SEARCH = { tool: "x_search", arguments: { query: "dusk" } };
 const PEOPLE = { tool: "research_call", arguments: { id: "apollo.people.search", params: { q_organization_domains: "dusk.bot" } } };
 
-// The batch's concurrency, ordering and per-query payment are tested in web-search-many.test.ts and
-// routes/x-research.test.ts; through this harness only its absence is visible.
 it("gives an engine with its own web search no paid search batch, and spends nothing", async () => withFixture(async (f) => {
   const bot = await f.newBot("Batch search");
   const { tools } = await f.turn(bot, []);
@@ -144,8 +138,6 @@ it("with the person's own treg key, every bot has the tools by default, calls go
     ["GET", "/call/apollo.people.search?q_organization_domains=dusk.bot", OWN_KEY, undefined],
   ]);
   expect(calls[2].idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
-  // Security: the person's key reaches neither the bot's engine (arguments, environment, prompt, tool servers) nor its
-  // tool list or results.
   expect(f.engineLaunch()).not.toContain(OWN_KEY);
   expect(evidence).not.toContain(OWN_KEY);
 }, { ownKey: true }), 90_000);

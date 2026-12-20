@@ -1,5 +1,3 @@
-// Where an automation's runs work and report: the bot's starred chat, else its main chat (the one chat that holds all its
-// automations; the person opens others with /new), or the room a routine was made in while that is open. No chat is ever made for them.
 import { runWorksInChat } from "./routine-run-definition.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
 import { apartThread } from "../shared/wire.ts";
@@ -8,7 +6,6 @@ import type { Store } from "./store.ts";
 export interface AutomationDestinationDeps {
   store: Pick<Store, "bot" | "groupByThread" | "groupTaskByThread" | "roomThreadOf" | "taskByThread">;
   mainThread(botId: string): string | undefined;
-  /** Nobody but the owner uses this workspace, so every routine and chat here is theirs. */
   onePerson?(): boolean;
 }
 
@@ -29,7 +26,6 @@ export function createAutomationDestinations(deps: AutomationDestinationDeps) {
     if (!routine.sourceThreadId || !bot || bot.hidden || store.taskByThread(bot.id, routine.sourceThreadId)) return undefined;
     return openRoom(bot.id, routine.sourceThreadId);
   };
-  /** The bot's own open chat a routine was made in, where it may join. */
   const sourceChat = (botId: string, threadId: string | undefined): string | undefined => {
     const task = threadId ? store.taskByThread(botId, threadId) : undefined;
     return task && !apartThread(task) && task.archivedAt === undefined ? task.threadId : undefined;
@@ -50,9 +46,7 @@ export function createAutomationDestinations(deps: AutomationDestinationDeps) {
       if (own) return { threadId: own, main: true };
       return chosen && !chosen.routineRunId ? { threadId: chosen.threadId } : undefined;
     },
-    /** The chat a bot's run works in, as any turn there would: the starred (main) chat, else the open one its routine was
-     * made in; or undefined when it works apart and reports there.
-     * Security invariant: a chat's lineage and level belong to its person, so a run joins it only where it is the owner's:
+    /** Security invariant: a chat's lineage and level belong to its person, so a run joins it only where it is the owner's:
      * only while nobody else uses the workspace, and never for a run whose words came from outside (runWorksInChat). */
     runChat(run: Pick<RoutineRun, "target" | "botId" | "routineId" | "triggerSource" | "eventSource" | "deliver" | "access" | "resultsThreadId" | "sourceThreadId">): string | undefined {
       if (!runWorksInChat(run)) return undefined;
@@ -67,7 +61,6 @@ export function createAutomationDestinations(deps: AutomationDestinationDeps) {
       if (main) return main;
       return sourceChat(bot.id, run.sourceThreadId) ?? (ownWork ? sourceChat(bot.id, run.resultsThreadId) : undefined);
     },
-    /** An outside event's run reports into the starred chat. */
     event({ botId }: { webhookId: string; webhookName: string; botId: string }): string | undefined {
       const bot = store.bot(botId);
       return bot && !bot.hidden ? deps.mainThread(botId) : undefined;

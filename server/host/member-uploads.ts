@@ -17,8 +17,6 @@ export function createUploadOwners() {
   };
 }
 
-/** The thread routes' `uploads` (server/routes/threads.ts): a session's uploader is its person, anything else "local";
- * only a file's uploader may discard it before it is sent. */
 export function uploadsFor(owners: ReturnType<typeof createUploadOwners>) {
   const uploaderOf = (auth: RequestAuth) => auth.kind === "session" ? personKey(auth.session) : "local";
   return {

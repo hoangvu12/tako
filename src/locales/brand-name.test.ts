@@ -9,7 +9,6 @@ const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
 /** The two lines that send the person to System Settings, which lists the app by its bundle name, "Dusk Bot". */
 const SETTINGS_NAME = new Set(["composer.dictation.micFailed", "computer.problem.localMac"]);
 
-/** Words people read outside the locale packs: the OS prompt and the Linux installer's lines. */
 const SHOWN = ["src/lib/user-presence.ts", "build/linux-after-install.sh", "build/linux-after-remove.sh"];
 // a path or the bundle itself (Dusk Bot.app, Logs/Dusk Bot), and comments, keep the bundle's name
 const NOT_SHOWN = /^\s*(?:#|\/\/|\/?\*)|Dusk Bot\.app|\/Dusk Bot\b/;

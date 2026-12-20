@@ -1,4 +1,3 @@
-// The paused cloud's screen as it ships, every state. Query: ?kind=ended|payment|trial&theme=light|dark
 import { createRoot } from "react-dom/client";
 import type { HomeView } from "../../electron/home-window.mjs";
 import { HomeScreen } from "../components/HomeScreen";

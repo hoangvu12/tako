@@ -125,14 +125,13 @@ export function chatSinceBlock(routine: Pick<Routine, "id">, lines: readonly Cha
 }
 
 export interface RoutineChatGate {
-  /** Nobody but the owner uses this workspace. */
   onePerson?(): boolean;
   /** The bot's own one-on-one chat, open or archived. */
   botChat(botId: string, threadId: string): boolean;
 }
 
-/** Security invariant: only the words of the person who owns the routine reach its runs, as the same chat would give them
- * if the run joined it (automation-destinations.ts runChat): never on a shared workspace, never a room. */
+/** Security invariant: only the words of the person who owns the routine reach its runs: never on a shared
+ * workspace, never a room. */
 export function readableRoutineChat(gate: RoutineChatGate, routine: Pick<Routine, "id" | "botId">, threadId: string): boolean {
   if (!gate.botChat(routine.botId, threadId)) return false;
   return gate.onePerson?.() ?? false;

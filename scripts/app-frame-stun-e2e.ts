@@ -1,10 +1,3 @@
-// The chat-app frame STUN leak suite: the WebRTC attack pages run as a bot's page and as an MCP app, built by
-// the real botHtmlDocument and mcpAppDocument, in headless Chromium, in the desktop's frame (the same sandbox the main
-// window gives it) and in the phones' real app host page. Each case has its own loopback STUN stub and counts what
-// reached it. With the guard every case must send 0 requests; with the same document built without it, at least one
-// case per host must send some, or the suite is not testing anything. The host page itself, standing in for the main
-// window where live calls run, must still reach STUN beside a guarded frame.
-//
 //   node --experimental-strip-types scripts/app-frame-stun-e2e.ts
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";

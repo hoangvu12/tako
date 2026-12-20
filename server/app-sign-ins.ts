@@ -1,7 +1,3 @@
-// App sign-ins handed out and not finished yet (a Composio link the person is signing in through). A dusk cloud that
-// sleeps when idle stays up while one is open (cloud power's `maintenance`), so the sign-in it handed back is not cut
-// off by an idle sleep a few minutes in.
-
 const APP_SLUG = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 export function appSlug(input: unknown): string | null {
   return typeof input === "string" && APP_SLUG.test(input.toLowerCase()) ? input.toLowerCase() : null;

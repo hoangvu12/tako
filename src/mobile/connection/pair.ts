@@ -54,8 +54,6 @@ export function isStoreLink(input: string): boolean {
   return /^https:\/\/(apps\.apple\.com|play\.google\.com)\//i.test(input.trim()) || /^https:\/\/dusk\.bot\/download\/?$/i.test(input.trim());
 }
 
-/** What a scanned qr is, whichever kind the desktop or an older build drew: a pairing's https universal link or its
- * duskbot:// form, the old store qr, or a typed code. Null for anything else. */
 export type Scanned = { kind: "store" } | { kind: "pair"; payload: TypedPairing } | TypedCode;
 export function readScanned(input: string): Scanned | null {
   if (isStoreLink(input)) return { kind: "store" };

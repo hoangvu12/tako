@@ -439,8 +439,6 @@ const bridge = {
   },
   pickFolder: (current) => ipcRenderer.invoke("desktop:pick-folder", current),
   exportDiagnostics: () => ipcRenderer.invoke("desktop:export-diagnostics"),
-  // the debug trail (electron/trail.mjs): events go to main's trail file, which redacts them again; the export saves a
-  // scrubbed copy where the person picks and answers only whether it was saved
   trail: {
     write: (events) => { if (Array.isArray(events) && events.length) ipcRenderer.send("trail:write", events.slice(0, 200)); },
     exportUsageLog: () => ipcRenderer.invoke("trail:export"),

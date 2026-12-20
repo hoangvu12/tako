@@ -62,7 +62,6 @@ function setup(options: { team?: boolean; requester?: Record<string, string>; se
   return { host, dataDir, composio };
 }
 
-/** Ada has her own key for the mail server, which is each person's. With `cleo`, Cleo has her own key too. */
 function adaConnected(host: ReturnType<typeof setup>["host"], options: { cleo?: boolean } = {}) {
   host.scopes.set("mcp", "mail", "person");
   host.people.putKey(ADA, "ada@acme.test", "mail", { url: "https://mail.example/mcp", header: "Authorization", value: "Bearer ada-own-mail-key" });

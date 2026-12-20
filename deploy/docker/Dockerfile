@@ -1,5 +1,3 @@
-# dusk bot harness server — the self-hosted image.
-#
 # Build the renderer + the self-contained server bundle, then ship only those
 # artifacts on a slim Node runtime. The runtime stage holds what changes
 # rarely (Chrome's libraries, agent-browser and its Chrome), and each image

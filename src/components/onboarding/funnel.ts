@@ -8,12 +8,9 @@ export type FunnelStep = BeatId;
 export interface FunnelFacts {
   /** the hello screen; false for a server opened from the desktop app, whose person has already met dusk bot there */
   hello?: boolean;
-  /** an AI of the person's own is signed in here: it is connected in the background and the run goes on without the AI step */
   aiFound?: boolean;
 }
 
-/** The screens this person gets, in order: the hello, then the one AI choice (free models or a plan they have). Where the
- * bots live, what other apps hold, the phone and the Mac's permissions are raised in the chat when they are needed. */
 export function funnelSteps(facts: FunnelFacts): FunnelStep[] {
   return FUNNEL_STEPS.filter((step) => (step === "welcome" ? facts.hello !== false : !facts.aiFound));
 }
@@ -24,7 +21,6 @@ export function nextStep(steps: readonly FunnelStep[], at: FunnelStep): FunnelSt
   return index >= 0 && index + 1 < steps.length ? steps[index + 1]! : null;
 }
 
-/** Back goes one screen back. */
 export function previousStep(steps: readonly FunnelStep[], at: FunnelStep): FunnelStep | null {
   const index = steps.indexOf(at);
   return index > 0 ? steps[index - 1]! : null;

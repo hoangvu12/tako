@@ -27,7 +27,6 @@ export const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 export const DEFAULT_ATTACHMENTS_MAX_BYTES = 512 * 1024 * 1024;
 export const TEAM_ATTACHMENTS_MAX_BYTES = 8 * 1024 * 1024 * 1024;
 
-/** A server can raise the ceiling with DUSK_ATTACHMENTS_MAX_BYTES; a missing or invalid value keeps 512 MB, or 8 GB on a Team Cloud. */
 export function attachmentsMaxBytes(env: NodeJS.ProcessEnv = process.env): number {
   const raw = env.DUSK_ATTACHMENTS_MAX_BYTES?.trim();
   const parsed = raw ? Number(raw) : NaN;

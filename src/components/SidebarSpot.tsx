@@ -50,11 +50,6 @@ export function spotFor(update: AppUpdateState, asked: boolean, restarting: bool
   return { kind: "idle" };
 }
 
-/**
- * The sidebar's one spot above the account row, while this computer's app has an update. A mac that installs or a Windows
- * install or Linux AppImage that installs its own (electron/app-update.mjs) downloads it on a press and restarts into it once
- * ready; one that can't says what to do (move to Applications, or download from the releases page), and a .deb downloads its installer.
- */
 export function useSidebarSpot(bridge: AppUpdateBridge | undefined = ownBridge()) {
   const [update, setUpdate] = useState<AppUpdateState>({ ready: null });
   const [asked, setAsked] = useState(false);
@@ -105,7 +100,6 @@ function spotWords(spot: Exclude<SpotState, { kind: "idle" }>): { title: string;
 
 const CARD = cn("flex h-9 w-full items-center gap-2.5 rounded-full ps-[15px] pe-3.5 text-start", PRESS, FOCUS);
 
-/** The update as a one-line card, so the spot only changes state. */
 export function SidebarSpot({ className, bridge }: { className?: string; bridge?: AppUpdateBridge }) {
   return <SpotView className={className} state={useSidebarSpot(bridge ?? ownBridge())} />;
 }

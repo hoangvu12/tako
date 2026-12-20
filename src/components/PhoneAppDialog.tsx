@@ -2,7 +2,6 @@ import { t } from "@/lib/i18n";
 import { MobilePairingCard } from "./MobilePairingCard";
 import { GrokDialog } from "./ui/GrokDialog";
 
-/** Connect your phone: one QR at once that pairs the phone with this place. */
 export function PhoneAppDialog({ open, onClose, remote, cloudHome }: {
   open: boolean;
   onClose: () => void;

@@ -1,8 +1,3 @@
-// a release's notes, from what changed since the last tag: the curated lines in docs/releases/unreleased.json first
-// (plain user words, one line each, with their area and issue or PR), then a draft line for every user-facing commit
-// nobody curated, the merged PRs and the issues closed in the window. Writes the GitHub release body (Markdown: what's
-// new by area, downloads, how to update each kind of install, every change folded away) and the changelog.json entry.
-//
 //   node scripts/release-notes.ts 0.2.32 [--since v0.2.31] [--to HEAD] [--date 2026-11-27] [--out release/notes] [--apply] [--offline]
 //
 // --apply puts the entry at the top of docs/releases/changelog.json (replacing one for the same

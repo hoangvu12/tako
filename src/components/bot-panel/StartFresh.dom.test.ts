@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// Start fresh in a real DOM: the button shows only where main says it may, nothing runs until the confirm words are typed,
-// a step that failed is listed with a retry while the dialog can't just be closed.
 import { createElement } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";

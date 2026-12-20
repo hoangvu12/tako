@@ -45,7 +45,6 @@ import type { MobileConnectionRecord } from "../../../shared/mobile-link";
 
 const APPEARANCES = ["system", THEME_SKINS.light, THEME_SKINS.dark] as const;
 
-/** Where the phone is linked, as Settings says it: a dusk cloud first, else the place on screen, else nothing. */
 export type PhoneIdentity = { kind: "cloud"; name: string } | { kind: "computer"; name: string } | { kind: "none" };
 
 export function phoneIdentity(connections: readonly MobileConnectionRecord[], activeId: string | null): PhoneIdentity {
@@ -64,7 +63,6 @@ export function readableWorkspace(label: string | null | undefined): string | nu
   return value;
 }
 
-/** The header's two lines: the person's name, then the dusk cloud or the computer they're linked to. */
 export function settingsIdentity(input: { name?: string | null; identity: PhoneIdentity }): { title: string; subtitle: string } {
   const { identity } = input;
   const title = input.name?.trim() || t("mobile.settings.you");
@@ -84,7 +82,6 @@ export function removePlaceCopy(place: Pick<Place, "name">): { heading: string; 
   return { heading: t("mobile.settings.removeComputerTitle", { name }), body: t("mobile.settings.removeComputerBody", { name }) };
 }
 
-/** the computer on screen when it was paired with its own QR or code */
 export function shownComputer(connections: readonly MobileConnectionRecord[], activeId: string | null): MobileConnectionRecord | null {
   const shown = connections.find((connection) => connection.id === activeId);
   return shown && placeKind(shown) === "computer" ? shown : null;
@@ -479,8 +476,6 @@ const DOT: Record<PlaceStatus, string> = {
 const ROW = "flex min-h-[52px] w-full items-center gap-3 px-4 py-2 text-left";
 const ROW_WITH_MENU = "flex min-h-[52px] min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-1 text-left";
 
-/** Every place the phone links to, each a status dot and its name. Until the list is in, skeleton rows of the same height
- * hold its place; the rows then fade in over them, so nothing below moves. */
 function PlacesList({ places, expected, opening, onChoose, onRename, onRemove }: {
   places: Place[] | null;
   expected: number;

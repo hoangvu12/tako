@@ -93,7 +93,6 @@ function PageRow({ page, title, value, hint, ...rest }: { page: string; title: s
   return <NavRow {...rest} data-panel-page={page} title={title} value={value} hint={hint} onClick={() => sub.open(page, title)} />;
 }
 
-/** Grok's account card: the person's initials or photo and their name; the row opens a small form for them. */
 export function AccountRows() {
   const { state } = useStore();
   const [editing, setEditing] = useState(false);
@@ -327,7 +326,6 @@ function ServerUpdatesRow() {
   </>;
 }
 
-/** What's new: this version's notes (the newest there are, on a build without its own); with none, the fork's GitHub releases page */
 export function WhatsNewRow() {
   const releases = useReleases(DESKTOP_AREAS);
   const [open, setOpen] = useState(false);
@@ -427,7 +425,6 @@ function AppsPage({ has }: { has: Has }) {
   );
 }
 
-/** Grok's Usage & Billing pane: a card per engine limit, then the breakdown as a row. */
 export function UsagePane({ has }: { has: Has }) {
   const { at } = useSubPage();
   const limits = useEngineLimits().filter(reportsUsage);

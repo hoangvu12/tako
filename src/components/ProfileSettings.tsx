@@ -155,7 +155,6 @@ function ProfilePhoto({ face }: { face?: PersonFace | null }) {
   );
 }
 
-/** `face` is the one this place kept from an earlier sign-in (its photo or chosen avatar), shown while it has no photo of its own. */
 export function ProfileFields({ face }: { face?: PersonFace | null }) {
   const { state, dispatch } = useStore();
   const [name, setName] = useState(state.config?.profile?.name ?? "");

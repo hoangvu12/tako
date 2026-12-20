@@ -1,5 +1,3 @@
-// A request that breaks a rule here is never sent, and an answer that breaks one is malformed: a value is never taken on
-// trust.
 import type { ExtractedValues, ExtractImage, FieldSchema, FieldSpec, FieldType, FieldValue } from "./types.ts";
 import { FIELD_TYPES } from "./types.ts";
 
@@ -24,7 +22,6 @@ export const EXTRACT_KEY_CHECK = {
   input: { text: "Takodachi is checking that an extraction-model key works." },
 };
 
-/** The proactive inbox reads these from one email. */
 export const INBOX_KINDS = ["personal", "work", "newsletter", "receipt", "notification", "marketing", "other"];
 export const INBOX_FIELDS: FieldSchema = {
   sender: { type: "string", description: "Who sent it: the person's or the company's name." },

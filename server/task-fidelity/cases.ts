@@ -3,8 +3,6 @@
 import type { Channel, Family, Person, World } from "./world.ts";
 
 export interface Expect {
-  /** the first message out: "channel:<name>", "dm:<name>", "email:<address>", "notion"; "none" when
-   * nothing should go out; "any" when it is not scored */
   destination: string;
   /** the routes that do the work: at least one of them is used */
   tool: Family[];

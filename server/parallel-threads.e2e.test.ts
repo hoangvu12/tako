@@ -1,4 +1,3 @@
-// Three threads of one bot, each with a turn held open by a gate only the test releases.
 import { randomUUID } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";

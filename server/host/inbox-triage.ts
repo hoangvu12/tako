@@ -23,7 +23,6 @@ export interface InboxTriageDeps {
   config(): AppConfig;
 }
 
-/** One email as the extraction model reads it: cleaned and capped. */
 export function inboxText(email: Pick<EmailHeader, "from" | "subject" | "preview">): string {
   const text = `From: ${clean(email.from, 200)}\nSubject: ${clean(email.subject, 300)}\n\n${defuse(email.preview).trim()}`;
   return Array.from(text).slice(0, INBOX_TEXT_MAX).join("");
@@ -59,7 +58,6 @@ export function createInboxTriage(deps: InboxTriageDeps) {
         const details = read?.ok ? Object.fromEntries(Object.entries(read.values).filter(([, value]) => value !== null)) as InboxDetails : undefined;
         const { state, question } = inboxTriageRequest({ email, ...(details ? { details } : {}), dismissedFrom });
         const decided = await deps.decider.choose("inboxTriage", state, question, { timeoutMs: INBOX_TRIAGE_TIMEOUT_MS });
-        // Too large is too large every time: that email is skipped, never asked about again.
         if (!decided.ok && decided.reason === "too_large") return { email, details, verdict: "skip" as const, keep: 0 };
         return decided.ok ? { email, details, verdict: decided.answers.choice, keep: 1 - (decided.answers.probabilities.skip ?? 0) } : null;
       });

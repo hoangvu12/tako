@@ -34,8 +34,6 @@ export interface StartFreshRouteDeps {
   restart(): void;
 }
 
-/** POST /api/start-fresh: only this computer's own desktop app (owner-trust loopback) or the one owner of a server of their
- * own. Never a shared server's bot shells, a member or a guest. */
 export function createStartFreshRoutes({ dataDir, owner, restart }: StartFreshRouteDeps): RouteHandler {
   return async ({ res, path, method, auth, json }) => {
     if (path !== "/api/start-fresh") return PASS;

@@ -1,5 +1,3 @@
-// x_search's router as the server builds it: the free routes for everyone, the person's own X sign-in once they said
-// yes, and treg for a person with a treg key.
 import type { ServiceCredential } from "../service-credentials.ts";
 import type { ResearchClient } from "../research.ts";
 import type { XResearchClient } from "../x-research.ts";

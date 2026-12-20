@@ -29,7 +29,6 @@ export const initialPhoneSetupFlowState: PhoneSetupFlowState = {
   pairedDeviceName: null,
 };
 
-/** User intent lives here so a refresh cannot switch the route a person picked. */
 export function phoneSetupReducer(
   state: PhoneSetupFlowState,
   event: PhoneSetupEvent,

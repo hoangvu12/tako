@@ -15,7 +15,6 @@ export type DeciderFailure =
   | "disabled"
   | "no_key"
   | "job_off"
-  /** A base URL neither https nor loopback http, or a question beyond the backend's limits. */
   | "misconfigured"
   | "timeout"
   | "cancelled"
@@ -26,7 +25,6 @@ export type DeciderFailure =
   | "rate_limited"
   /** 529 or 503 */
   | "overloaded"
-  /** 413: the request is over what the model takes. Never retried: it would be refused again. */
   | "too_large"
   | "http_error"
   | "malformed";

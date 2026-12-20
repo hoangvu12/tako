@@ -1,5 +1,3 @@
-// Which turns act for the owner, read from the harness's own records (server/cloud-owner-turns.ts decides).
-// A room member turn acts for the person's line that started its run, for that turn generation alone, while the run lasts.
 import type { CloudOwnerTurn } from "../cloud-owner-turns.ts";
 import type { RoutineRun } from "../routines.ts";
 import { ranApart } from "../routine-run-definition.ts";

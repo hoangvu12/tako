@@ -18,7 +18,6 @@ export interface ComposioConnectAppsDeps {
   now?: () => number;
 }
 
-/** The apps connected through Composio Connect from the apps page, for the connected-apps list on every device. */
 export function createComposioConnectApps(deps: ComposioConnectAppsDeps) {
   const now = deps.now ?? Date.now, manage = deps.manage ?? manageAppConnection;
   const file = join(deps.dataDir, APPS_FILE);
@@ -40,7 +39,6 @@ export function createComposioConnectApps(deps: ComposioConnectAppsDeps) {
   }
 
   return {
-    /** an app's state as Composio Connect told the apps page */
     noted(input: string, status: AppConnection["status"]): void {
       const slug = appSlug(input);
       if (!slug) return;
@@ -48,7 +46,6 @@ export function createComposioConnectApps(deps: ComposioConnectAppsDeps) {
       if ((status === "connected" || status === "waiting" || status === "started") && !list.includes(slug)) save([...list, slug].slice(-200));
       else if (status === "none" && list.includes(slug)) save(list.filter((s) => s !== slug));
     },
-    /** none when Composio Connect is not signed in */
     connectedSlugs(): Promise<string[]> {
       if (!connectedRead || now() - connectedRead.at >= CONNECTED_READ_MS) {
         connectedRead = { at: now(), slugs: connected().catch(() => []) };

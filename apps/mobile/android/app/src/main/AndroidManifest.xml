@@ -42,7 +42,6 @@
                 <data android:scheme="duskbot" />
             </intent-filter>
 
-            <!-- an older desktop's QR codes; verified by https://dusk.bot/.well-known/assetlinks.json -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

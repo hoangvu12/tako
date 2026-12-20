@@ -1,5 +1,4 @@
-// Messenger files to and from the app's attachment store. Security: a file out is read only from directly inside the
-// attachment store (a bot message's own attachment), never by a path that could reach the data folder or a workspace.
+// Security: a messenger file out is read only from directly inside the attachment store (a bot message's own attachment), never by a path that could reach the data folder or a workspace.
 import { lstatSync, readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 
@@ -11,7 +10,6 @@ async function* once(bytes: Buffer): AsyncIterable<Uint8Array> {
   yield bytes;
 }
 
-/** A downloaded messenger file as a chat attachment: a picture the bot can see, a document it can open, or null. */
 export async function saveMessengerAttachment(bytes: Buffer, name: string, mime: string): Promise<{ path: string; kind: "image" | "file"; name: string } | null> {
   const type = mime.split(";")[0]!.trim().toLowerCase();
   try {

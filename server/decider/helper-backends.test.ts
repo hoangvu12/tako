@@ -1,5 +1,3 @@
-// The decision backends' order (own Jev, own Workers AI, OpenRouter, off) and Clef's wire format on Workers AI. No live
-// calls: every fetch is a fake.
 import { describe, expect, it, vi } from "vitest";
 
 import type { AppConfig } from "../config.ts";

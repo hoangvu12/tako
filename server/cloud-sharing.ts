@@ -1,4 +1,3 @@
-// Markers that name no person, and whether a webhook drove a conversation: what came in from outside stays confined.
 import { createHash } from "node:crypto";
 
 /** The writer of a routine a bot made or changed from a conversation that a webhook drove. Never a person. */

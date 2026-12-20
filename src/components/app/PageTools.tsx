@@ -1,4 +1,3 @@
-// A bot's page in the chat: its version stepper, Point and Full screen.
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Crosshair, Maximize2, X } from "../../icons";
@@ -90,7 +89,6 @@ export interface PageToolsProps {
   fullScreen: { open: boolean; toggle(): void };
 }
 
-/** The card's toolbar: ‹ v2 › and Updated on the left; Point and Full screen on the right. */
 export function PageToolbar({ version, point, ready, fullScreen, className }: PageToolsProps & { className?: string }) {
   const label = version.latest ? t("chat.preview.version", { n: version.rev + 1 }) : t("chat.preview.versionOf", { n: version.rev + 1, count: version.last + 1 });
   return (
@@ -119,7 +117,6 @@ export function PageToolbar({ version, point, ready, fullScreen, className }: Pa
   );
 }
 
-/** Under the toolbar: the Point hint. */
 export function PageNotes({ point, className }: Pick<PageToolsProps, "point"> & { className?: string }) {
   return point.pointing ? <div className={cn("flex flex-col gap-2", className)}><div role="status" className="px-1 text-[13px] text-ink-secondary">{t("chat.preview.pointHint")}</div></div> : null;
 }

@@ -69,7 +69,6 @@ export interface BotPatchRouteDeps {
   forgetTemporaryBrowser(botId: string): Promise<void>;
   /** What this session may do with the bot: off a Team Cloud a member chats with every bot they see. */
   levelOf(auth: RequestAuth, botId: string): "none" | "view" | "chat" | "edit";
-  /** The bot's conversations the main-thread resolver may pick. */
   mainThreadTasks(botId: string): readonly TaskRecord[];
 }
 

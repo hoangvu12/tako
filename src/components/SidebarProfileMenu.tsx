@@ -57,8 +57,6 @@ import { friendlyError } from "@/lib/plain-error";
 /** What `UserFace` draws for a person: an id to seed the drawn head, and the photo and choice that may stand in for it. */
 export type PersonFace = { id: string; avatarUrl?: string; avatar?: string };
 
-/** The person's face: this place's saved account face or photo, or a head drawn from their address or name. Nobody to
- * draw for a profile with neither. */
 export function personFace(profile: { name?: string; email?: string; avatarUrl?: string; accountFace?: SyncedAccountFace | null } | undefined): PersonFace | null {
   const saved = profile?.accountFace;
   const own = profile?.email?.trim().toLowerCase();
@@ -104,7 +102,6 @@ export function useComputerName(enabled: boolean): string | null {
     })();
     return () => { active = false; };
   }, [enabled]);
-  // once the profile has a name or an address, the computer's name stops standing in for it
   return enabled ? name : null;
 }
 
@@ -302,7 +299,6 @@ export function toolMenuItems({ archived }: { archived?: ArchivedBots }): Sideba
   return archived?.count ? [{ key: "archived", label: t("sidebar.archived.title"), icon: <Archive size={16} />, value: String(archived.count), onSelect: archived.open }] : [];
 }
 
-/** The account button's name: the person, then whatever its dot is raised for. */
 export function accountLabel(name: string, { automationsNeedYou, update }: { automationsNeedYou: boolean; update: string | null }): string {
   return [name, automationsNeedYou ? t("sidebar.account.automationsNeedYou") : "", update ?? ""].filter(Boolean).join(" · ");
 }
@@ -310,7 +306,6 @@ export function accountLabel(name: string, { automationsNeedYou, update }: { aut
 export type AccountDot = "danger" | "accent";
 const DOT_COLOR: Record<AccountDot, string> = { danger: "bg-danger", accent: "bg-accent" };
 
-/** The avatar's dot: red while automations or a failed update need the person, the accent for an update. */
 export function accountDot({ automationsNeedYou, update }: { automationsNeedYou: boolean; update: "failed" | "news" | null }): AccountDot | null {
   if (automationsNeedYou || update === "failed") return "danger";
   return update ? "accent" : null;
@@ -443,12 +438,10 @@ export function profileMenuItems({
   return groups.flatMap((group, at) => group.map((item, index) => (at > 0 && index === 0 ? { ...item, separatorBefore: true } : item)));
 }
 
-/** Dev builds only (devToolsShown): a row that deletes everything for a fresh install (the Start fresh reset). */
 function devItems(icon: ReactNode): SidebarMenuItem[] {
   return devToolsShown() ? [{ key: "dev-fresh-install", label: t("startFresh.devMenu"), icon, separatorBefore: true, onSelect: openStartFresh }] : [];
 }
 
-/** Grok's profile menu: the phone app, shortcuts, the usage log, about and Settings. Everything else is in Settings. */
 export function grokProfileMenuItems({ onGetApp, onShortcuts, onAbout, onSettings, onNeedsYou }: {
   /** the avatar's red dot for an automation that needs the person: a first row that opens it in its bot's panel */
   onNeedsYou?: () => void;

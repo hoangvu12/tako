@@ -15,7 +15,6 @@ export function addedAccount(instanceId: string): { driverKind: string; provider
   return found && { driverKind: found.driverKind, provider: found.provider };
 }
 
-/** Whether an engine is a personal sign-in of a provider that can hold several, not an API key. */
 export function isAccountEngine(engine: AccountEngine): boolean {
   return engine.access !== "api" && engine.access !== "custom"
     && ADDED_ACCOUNTS.some((family) => family.driverKind === engine.driverKind);

@@ -4,7 +4,6 @@ import { hintSeen, hintSeenPatch, type OnboardingStatus } from "@/lib/onboarding
 export const WHATS_NEW_NOTICE = "whats-new-2026-11";
 /** Bots on this computer and on another place of the person's (two-places.ts): dismissed per place, by main. */
 export const TWO_PLACES_NOTICE = "two-places";
-/** This computer's sleep costs its routines: keep awake while plugged in, offered once. */
 export const ROUTINE_SLEEP_NOTICE = "routine-sleep-v1";
 /** The Move from Grok Bot popup: each person sees it once, first of all, after their welcome. */
 export const GROK_MOVE_NOTICE = "grok-move-2026-11";

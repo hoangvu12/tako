@@ -13,7 +13,6 @@ function MemberComputer({ bot }: { bot: Bot }) {
   );
 }
 
-/** The bot panel's Computer tab for each member, one after another. */
 export function RoomComputerTab({ members }: { members: Bot[] }) {
   if (members.length === 0) return <PanelEmpty data-panel-empty="screens" art="computer" title={t("empty.screens.title")}>{t("room.panel.computer.empty")}</PanelEmpty>;
   return (

@@ -1,6 +1,3 @@
-// The one-time move of this computer's connections to a server of the person's own, in one object: its routes
-// (routes/cloud-connections.ts), the private port's answers to the desktop's main process (login-handoff.ts), and what
-// a bot is told about connections that need the person (cloud-connections-prompt.ts).
 import { hostname } from "node:os";
 
 import { answerConnection, connectionFingerprints, launchersOnPath, listConnections, releaseConnection, signInDigest } from "./cloud-connections.ts";
@@ -19,7 +16,6 @@ import { answerSettingsHandoff, type SettingsSync } from "./settings-sync.ts";
 import { answerVaultHandoff, vaultFingerprints, type VaultSources } from "./vault-move.ts";
 
 export interface CloudConnectionsHostDeps {
-  /** A server of one person's own takes that person's connections. */
   ownHome?(auth: RequestAuth): boolean;
   config(): AppConfig;
   /** This server's own environment id: the computer a server that needs it is marked as running on. */
@@ -75,7 +71,6 @@ export function createCloudConnectionsHost(deps: CloudConnectionsHostDeps) {
       ...(deps.email ? { adoptEmail: deps.email.adopt } : {}),
     }),
 
-    /** The private port's ask: one connection's secrets, or letting go of a sign-in that moved. */
     async handoff(what: ConnectionHandoffWhat): Promise<ConnectionHandoffAnswer> {
       if (what.kind === "connector") {
         const sync = deps.connectorSync?.();

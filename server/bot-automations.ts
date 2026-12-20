@@ -1,4 +1,3 @@
-// A bot's schedules, webhooks and waits live and die with it, however the bot is deleted.
 import type { RoutineManager } from "./routines.ts";
 import type { WaitManager } from "./waits.ts";
 import type { WebhookManager } from "./webhooks.ts";

@@ -1,6 +1,5 @@
-// Release artifacts are signed in CI with an Ed25519 release key and checked against the pinned public keys before they
-// are installed. A signature binds the artifact's sha256, its kind and version, so a valid signature for one artifact
-// never vouches for another.
+// Security invariant: a signature binds the artifact's sha256, its kind and version, so a valid signature for one
+// artifact never vouches for another.
 import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
 
 export interface ReleaseKey { kid: string; x: string }
@@ -15,7 +14,6 @@ export const PINNED_RELEASE_KEYS: readonly ReleaseKey[] = [
 const KID = /^[a-z0-9][a-z0-9-]{0,31}$/, B64URL = /^[A-Za-z0-9_-]+$/;
 const keyObject = (key: ReleaseKey) => createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: key.x }, format: "jwk" });
 
-/** `kid:x,kid:x`, added to the pinned keys for a test or staging build */
 export function parseReleaseKeys(value: string | undefined): ReleaseKey[] {
   if (!value?.trim()) return [];
   return value.split(",").map(item => {

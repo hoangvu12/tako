@@ -769,8 +769,6 @@ function foundTool(source: SetupSource, rawName: string, raw: Record<string, unk
   }
 }
 
-/** Every server the tools list, normalised and switched off by Paste config's parser, sorted into new, already here,
- * or named like a different one here; a server two tools list is kept once. */
 function findTools(machine: SetupMachine, current: Record<string, unknown>, host: Pick<SetupHost, "claudeUserMcp">, sources?: readonly SetupSource[]) {
   const existing = Object.entries(current).flatMap(([name, raw]) => {
     const parsed = parseStoredMcpServer(name, raw);

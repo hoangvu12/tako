@@ -1,4 +1,3 @@
-// What an event becomes on its way to a run: the run prompt, where events that arrive together share one run.
 import { AUTHORITY, appEventWho, fromNote } from "./provenance-label.ts";
 import { defuse as defused } from "./records-block.ts";
 

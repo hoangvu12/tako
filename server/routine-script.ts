@@ -159,7 +159,6 @@ export const setsScript = (value: unknown): boolean => setsProbe(value, (probe) 
 /** A routine, a change to one or a trigger request that lets a script check run outside the fence. */
 export const setsFullAccess = (value: unknown): boolean => setsProbe(value, (probe) => probe.access === "full");
 
-/** Why a person's own request may not set this routine's script check: only this computer's owner. */
 export function scriptRoutineRefusal(body: unknown, owner: boolean): string | null {
   return setsScript(body) && !owner ? SCRIPT_REFUSALS.owner : null;
 }

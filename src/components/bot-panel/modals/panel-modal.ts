@@ -7,8 +7,6 @@ import type { Bot } from "@/state/store";
 export const MODAL_PAGES = ["instructions", "memory", "skills", "folder", "where", "backups"] as const;
 export type ModalPage = (typeof MODAL_PAGES)[number];
 
-/** Every page of the bot's settings (in Settings' Bots page): the dialog pages, then the bot's tools, permissions and identity, which
- * only the sheet draws. */
 export const SHEET_PAGES = ["instructions", "memory", "skills", "identity", "tools", "permissions", "folder", "where", "backups"] as const;
 export type SheetPage = (typeof SHEET_PAGES)[number];
 

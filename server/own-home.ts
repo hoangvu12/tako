@@ -1,6 +1,5 @@
-// A server of one person's own (`duskbot serve` on their VPS or Mac mini) can be their home: its owner moves a computer's
-// bots into it, and that computer then works for it. Security: only where nobody else signs in, so no one else's bots or
-// turns ever reach a computer lent this way.
+// Security: a server is a home only where nobody else signs in, so no one else's bots or turns ever reach a computer lent
+// this way.
 import { movedFrom } from "./cloud-send-arrived.ts";
 import type { RequestAuth } from "./request-auth.ts";
 

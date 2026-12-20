@@ -8,9 +8,7 @@ import { friendlyError } from "@/lib/plain-error";
 
 const TREG_URL = "https://treg.to";
 
-/** X (Twitter) on its Connect Apps page, through the person's own treg key. */
 export function XCard({ onConnection }: {
-  /** true while bots have the X tools, false otherwise, null until the config has loaded */
   onConnection?: (connected: boolean | null) => void;
 }) {
   const { state, dispatch } = useStore();

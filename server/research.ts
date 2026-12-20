@@ -1,5 +1,3 @@
-// Research for bots through treg (treg.to): find an endpoint for a job in treg's catalog, read it, call it. The calls
-// go straight to treg with the person's own treg key, billed to their treg balance, with no limits from this side.
 import { randomUUID } from "node:crypto";
 
 import type { ServiceCredential } from "./service-credentials.ts";
@@ -23,7 +21,6 @@ export interface ResearchCallInput {
 export interface ResearchCallResult {
   /** The provider's answer, as treg relays it: parsed JSON, or text. */
   result: unknown;
-  /** What the call cost, when treg said. */
   costUsd?: number;
   callId?: string;
   /** A 2xx in which the provider itself reported a failure. */
@@ -110,8 +107,6 @@ const dollarsFromMicro = (value: string | null) => {
   return Number.isFinite(amount) && amount >= 0 ? amount / 1_000_000 : undefined;
 };
 
-/** The research client for the person's own treg key, on treg's own API. One retry, with the same Idempotency-Key,
- * when a call's answer is lost on the way or treg says it is still running; anything else is answered once. */
 export function createResearchClient(credential: ServiceCredential, options: { fetcher?: typeof fetch; timeoutMs?: number; retryDelayMs?: number } = {}): ResearchClient {
   const fetcher = options.fetcher ?? fetch;
   const base = credential.api.replace(/\/+$/, "");

@@ -36,7 +36,6 @@ export function permissionHolder(reason: string): string {
   return reason.includes(`required for ${COMPUTER_HELPER_APP}`) ? COMPUTER_HELPER_APP : "Takodachi";
 }
 
-/** Also matches lines earlier versions saved. */
 export function isThisComputerNotReady(line: string): boolean {
   return line.startsWith(THIS_COMPUTER_NOT_READY) || line.toLowerCase().startsWith("dusk bot can't use this computer yet");
 }
@@ -45,7 +44,6 @@ export function isThisComputerNotReady(line: string): boolean {
 export const THIS_COMPUTER_NOT_GRANTED =
   "Only the Takodachi app on this computer can let a bot use it. Open the app here, or let the bot work in its own browser or on a cloud desktop instead.";
 
-/** Also matches lines earlier versions saved. */
 export function isThisComputerNotGranted(line: string): boolean {
   return line.startsWith(THIS_COMPUTER_NOT_GRANTED.slice(0, THIS_COMPUTER_NOT_GRANTED.indexOf(".") + 1))
     || line.startsWith("Only the dusk bot app on this computer can let a bot use it.");

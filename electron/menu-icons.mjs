@@ -1,7 +1,6 @@
 import path from "node:path";
 import { deflateSync } from "node:zlib";
 
-/** Each colour in the default skin (src/lib/mascot.ts MAUS_COLORS), for the native menu's dot; the page uses the skin's own. */
 export const PLACE_COLOR_HEX = Object.freeze({ blue: "#286ef9", teal: "#26cb96", purple: "#894ef0", orange: "#fb7c01", red: "#ef3a3f", yellow: "#e5a915" });
 
 const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
@@ -12,7 +11,6 @@ const pngChunk = (type, data) => {
   out.writeUInt32BE(crc32(out.subarray(4, 8 + data.length)), 8 + data.length);
   return out;
 };
-/** A filled circle with a soft edge, as a PNG data URL (straight RGBA, so no platform's pixel order matters). */
 export function colorDotPng(hex, size, diameter = size * 0.72) {
   const [red, green, blue] = [1, 3, 5].map(at => Number.parseInt(hex.slice(at, at + 2), 16));
   const rows = Buffer.alloc(size * (size * 4 + 1)), center = size / 2, radius = diameter / 2;
@@ -28,7 +26,6 @@ export function colorDotPng(hex, size, diameter = size * 0.72) {
   return `data:image/png;base64,${png.toString("base64")}`;
 }
 
-/** The native switcher's dot for a saved colour (14 pt, sharp at 2x), drawn once per colour; null where it cannot be drawn. */
 export function colorDotIcons(nativeImage) {
   const made = new Map();
   return color => {

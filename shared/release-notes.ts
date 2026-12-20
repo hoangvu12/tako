@@ -1,6 +1,3 @@
-// What each release changed (the bullet lines of the fork's GitHub release notes) and the parts of latest.json the apps
-// read to say a newer version exists. Both are optional: a missing or odd answer reads as empty.
-
 import { compareVersions, RELEASE_VERSION } from "./update-guard.ts";
 
 export const GITHUB_RELEASES_URL = "https://api.github.com/repos/hoangvu12/takodachi/releases?per_page=30";
@@ -33,7 +30,6 @@ function count(value: unknown): number | undefined {
   return Number.isInteger(value) && (value as number) > 0 ? value as number : undefined;
 }
 
-/** the releases a `{ releases }` body lists, newest first; anything that is not one is dropped */
 export function parseChangelog(body: unknown): Release[] {
   const list = (body as { releases?: unknown } | null)?.releases;
   if (!Array.isArray(list)) return [];
@@ -66,7 +62,6 @@ export function parseChangelog(body: unknown): Release[] {
 
 interface GitHubRelease { tag_name?: unknown; name?: unknown; published_at?: unknown; body?: unknown }
 
-/** the releases the GitHub REST releases list holds, each change one bullet line of its notes */
 export function parseGitHubReleases(body: unknown): Release[] {
   if (!Array.isArray(body)) return [];
   return parseChangelog({ releases: body.map((release: GitHubRelease | null) => ({

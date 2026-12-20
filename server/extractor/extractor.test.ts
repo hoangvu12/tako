@@ -1,5 +1,3 @@
-// The extraction layer: the request rules, Clairic and Clef on the person's own Workers AI account, the OpenRouter
-// fallback, and whose key is used. No live calls.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AppConfig } from "../config.ts";

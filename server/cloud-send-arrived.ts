@@ -1,6 +1,4 @@
-// POST /api/cloud-send/arrived, at the end of the move, over the owner's own session: the server keeps which computer the
-// bots came from, and each bot whose webhook has a new address here says so once in its own chat. The address itself
-// never goes in a chat: it stays on the webhook's card.
+// The webhook's new address never goes in a chat: it stays on the webhook's card.
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";

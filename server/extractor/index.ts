@@ -1,6 +1,3 @@
-// Typed values out of text or images, mirroring server/decider: never throws, every failure is { ok: false, reason }.
-// Whose key: the person's own Workers AI token (Clairic, with Clef for yes/no and choices), else the OpenRouter LLM
-// fallback, else nothing. Jev does not extract. One switch for both helper models: decider.enabled.
 import type { AppConfig } from "../config.ts";
 import { helpersOn, openrouterAccount, sharedOpenRouterKey, workersAiAccount, type HelperAccount } from "../decider/accounts.ts";
 import type { DeciderFailure } from "../decider/types.ts";
@@ -15,7 +12,6 @@ export const DEFAULT_EXTRACT_TIMEOUT_MS = 8_000;
 const MIN_TIMEOUT_MS = 50;
 const MAX_TIMEOUT_MS = 30_000;
 
-/** In order: own Workers AI, OpenRouter, nothing. */
 export function extractorAccount(cfg: AppConfig): HelperAccount | null {
   return workersAiAccount(cfg) ?? openrouterAccount(cfg);
 }

@@ -275,7 +275,6 @@ export async function findFiles(
  * computer, a guest's or a confined turn, or an automation's test run. */
 export function mountsHostShell(input: {
   engineHasShell: boolean; desktopApp: boolean; worksOn: "off" | string | undefined;
-  /** Started by `duskbot serve` on the person's own server: not the desktop app or a copy run from source. */
   selfHosted?: boolean;
   /** The line was not typed by a member, a chat-only device or another app relaying for someone. */
   ownerOrAdminRequest?: boolean;

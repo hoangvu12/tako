@@ -1,5 +1,4 @@
-// Whose key a decision or an extraction uses, shared by server/decider and server/extractor. The engine's OpenRouter key
-// goes only to OpenRouter's own address.
+// The engine's OpenRouter key goes only to OpenRouter's own address.
 import type { AppConfig } from "../config.ts";
 import type { ServiceCredential } from "../service-credentials.ts";
 import { WORKERS_AI_ACCOUNT_ID } from "./config.ts";
@@ -56,7 +55,6 @@ export function gatewayAccount(cfg: AppConfig, draft?: string): HelperAccount | 
   return token ? { provider: "gateway", token, api: cfg.decider?.gatewayBaseUrl?.trim() || GATEWAY_DEFAULT_BASE_URL } : null;
 }
 
-/** On and usable: the helper models' one switch, on once switched on with a key. */
 export function helpersOn(cfg: AppConfig, account: HelperAccount | null): boolean {
   return Boolean(account) && cfg.decider?.provider !== "off" && cfg.decider?.enabled === true;
 }

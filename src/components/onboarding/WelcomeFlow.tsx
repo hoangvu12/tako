@@ -24,8 +24,6 @@ import "../../styles/place-setup.css";
 
 type Config = ReturnType<typeof useStore>["state"]["config"];
 
-/** A genuine first run on this computer's own page names the person after its system account, where their profile has none
- * (never on a Cloud, a Team Cloud or a remote page). The name stays theirs to change in Settings. */
 async function nameFromComputer(config: Config, done: (config: NonNullable<Config>) => void): Promise<void> {
   const bridge = window.duskDesktop;
   if (!config || config.onboarding?.completedAt || config.profile?.name?.trim() || config.cloudHome || config.team) return;
@@ -38,10 +36,6 @@ async function nameFromComputer(config: Config, done: (config: NonNullable<Confi
   }
 }
 
-/** The first run, two calm screens: the hello (the free model gets ready meanwhile), then connecting an AI: whatever
- * this computer is already signed in to connects by itself, any other in one tap, and Continue goes on with it, or on the free model. It ends in Dusk's chat (Dusk made the Chief of Staff
- * where no other bot is one), where Dusk speaks first with three first jobs, and raises anything else (the phone, the
- * Mac's permissions, apps) when a job needs it. */
 export function WelcomeFlow({
   onDone,
   replay = false,
@@ -68,11 +62,8 @@ export function WelcomeFlow({
   const [notesLine, setNotesLine] = useState<string | null>(null);
 
   const saved = initialBeat ?? draft?.beat;
-  // an AI of the person's own signed in here (the best one by the shared ranking, unless its test went unanswered): the
-  // run goes from the hello straight to the chat on it. Read while the hello shows, then held
   const tested = useWelcomeAi(state.instances);
   const aiFound = useRef(false);
-  // a run resumed past the hello keeps the screens it had
   const resumedPast = useRef(Boolean(saved && saved !== "welcome"));
   if (!resumedPast.current && atNow.current === "welcome") aiFound.current = Boolean(tested && tested.state !== "failed") && !replay;
   const steps = funnelSteps({ hello: window.duskDesktop?.remoteClient?.active !== true, aiFound: aiFound.current });
@@ -170,7 +161,6 @@ export function WelcomeFlow({
     if (event.key === "Escape") {
       if (event.defaultPrevented || overlayOpen) return;
       event.preventDefault();
-      // Escape is "not now": past an optional step
       if (at === "welcome") return;
       next();
       return;

@@ -95,7 +95,6 @@ export interface BotAccessHostDeps {
   routineWriter(id: string): string | undefined;
 }
 
-/** What index.ts asks of levels: a session's level on a bot and the request gate. */
 export function createBotAccessHost(deps: BotAccessHostDeps) {
   const levelOf = (auth: RequestAuth, botId: string): BotAccessLevel => deps.visibleFor(auth).level(botId);
   const accessRefusal = createBotAccessGate({

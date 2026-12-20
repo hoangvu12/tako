@@ -11,7 +11,6 @@ type Flow = {
   busy: boolean;
   starting: boolean;
   revoked: boolean;
-  /** Its own person stopped it before the provider gave a link. */
   abandoned?: boolean;
   /** Settles once the provider start under way has ended, so a start right after an abandoned one waits for it. */
   pending?: Promise<void>;

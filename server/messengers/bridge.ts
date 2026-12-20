@@ -104,7 +104,6 @@ export function conversationKey(platform: MessengerPlatform, botId: string, chat
   return `${platform}:${botId}:${chatId}`;
 }
 
-/** SMS costs the person money: it never answers someone not let in. */
 const answersStrangers = (platform: MessengerPlatform) => platform !== "sms";
 
 export function personLetIn(link: Pick<MessengerLink, "owner" | "allowed">, personId: string): boolean {

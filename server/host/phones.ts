@@ -59,7 +59,6 @@ export function createPhones(deps: PhonesDeps) {
   });
   const ownerRoutinesFile = join(deps.dataDir, "owner-routines.json");
   const routineRecordsExisted = existsSync(ownerRoutinesFile);
-  /** The routines the desktop owner wrote, so their runs and reports keep the owner's phones. */
   const routineAuthors = createCloudRoutineAuthors(ownerRoutinesFile);
   const desktopPhones = () => desktopPhonesOffered({ sharedMembership: deps.sharedMembership(), loopbackTrust: deps.loopbackTrust });
   /** Whose phones this server offers at all, before any turn is looked at. */
@@ -69,7 +68,6 @@ export function createPhones(deps: PhonesDeps) {
     return desktopPhones() && deps.ownerOrAdmin(auth) ? DESKTOP_OWNER : null;
   }
 
-  /** Whose phones a turn may use: the desktop owner's, when the turn provably acts for them. */
   function turnOwner(turn: Turn): string | null {
     if (!desktopPhones()) return null;
     const owned = desktopOwnerTurn({ ...deps.cloudOwnerTurn(turn), thread: store.messagesFor(turn.threadId) }, {

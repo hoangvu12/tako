@@ -3,10 +3,6 @@
 // restarted by hand, so the launch start tries again a few times, as long as the companion is still wanted.
 export const COMPANION_AUTOSTART_RETRY_DELAYS_MS = Object.freeze([5_000, 15_000, 30_000]);
 
-/**
- * Starts the companion, retrying a failed start after each delay while `wanted()` holds. Resolves with the last state;
- * a thrown error is never retried.
- */
 export async function startCompanionWithRetries({
   start,
   wanted,
@@ -29,7 +25,6 @@ export async function startCompanionWithRetries({
   return state;
 }
 
-/** The start at launch, with retries. Never rejects: a thrown start is logged as a skipped auto-start. */
 export function autoStartCompanion({ log = () => {}, ...retry }) {
   return startCompanionWithRetries({ log, ...retry })
     .catch((error) => {

@@ -95,8 +95,6 @@ export function createMoveKinds({ localJson, localBytes, entry, persist, progres
     return row.newer && mine !== null && cloud !== null && mine > cloud ? held.record : theirs.body.record;
   }
 
-  /** One item only a move carries, as this computer holds it; an automation's switch here is kept (`on`) for the switch
-   * that turns on there what was on here. */
   async function sendKind(ctx, row) {
     const held = await localJson(`/api/cloud-send/kind?key=${encodeURIComponent(row.key)}`);
     if (!record(held) || !("record" in held)) throw Object.assign(new Error("It could not be read on this computer."), { code: "local" });

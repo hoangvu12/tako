@@ -16,9 +16,6 @@ import { StageSwap } from "./ConnectMotion";
 import type { WelcomeAiNow } from "./welcome-ai";
 import type { AiTileId } from "./funnel";
 
-/** Connecting an AI: the grid of AIs people already use (AiCards, all eight, as on the first run) and a
- * link to every other provider (`onMore`). Until one has answered a test message (`tested`, from useWelcomeAi) it says
- * how that went: one that didn't answer says why, with Check again; OpenCode's free model is only ever a backup. */
 export function ConnectAi({ tested, onMore, onConnected }: { tested: WelcomeAiNow | null; onMore?: () => void;
   onConnected?: (tile: AiTileId) => void }) {
   const { state, dispatch, refreshInstances } = useStore();

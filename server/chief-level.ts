@@ -1,9 +1,5 @@
 import type { DefaultBotFields } from "../shared/default-bot.ts";
 
-/** A Chief of Staff's powers: creating, configuring and deleting bots, rooms and routines through its tools, retrying a
- * teammate's thread, and its approval level passing down to the work it hands out. The Chief holds them, and so does the
- * place's own Dusk; a Dusk kept for one signed-in person does not. Being the Chief (the brief, who answers a room) stays
- * with `chiefOfStaff`. */
 export function chiefLevel(bot: ({ chiefOfStaff?: boolean } & DefaultBotFields) | null | undefined): boolean {
   if (!bot) return false;
   if (bot.chiefOfStaff === true) return true;

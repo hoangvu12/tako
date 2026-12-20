@@ -24,8 +24,6 @@ export function personPin(task?: Pick<Task, "surface" | "surfaceAuto"> | null): 
   return task?.surfaceAuto ? undefined : task?.surface;
 }
 
-/** A bot set to a cloud desktop the person already has (their own server, a NAS or box): its screen is that desktop, even
- * when the bot runs on a Mac or PC. Without one, "cloud" on this computer leads with the browser. */
 export function ownsCloudDesktop(bot: Pick<Bot, "computer" | "vpsAlias">, config: { vps?: { configured?: boolean } } | null | undefined): boolean {
   return bot.computer === "cloud" && (config?.vps?.configured === true || Boolean(bot.vpsAlias));
 }

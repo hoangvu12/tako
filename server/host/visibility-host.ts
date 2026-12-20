@@ -1,6 +1,3 @@
-// Who sees what on this server (bot-visibility.ts): each session's viewer and its VisibleSet (cached until the next bot,
-// room or conversation change), the one check every request naming a bot, conversation, room, routine or file passes, and
-// the per-conversation filter a list uses.
 import { audienceEquals, narrowestAudience, roomFeeds, routineRunVisible, routineVisible, SEES_EVERYTHING, VisibleSet, type PathSubject, type ThreadOwner, type Viewer } from "../bot-visibility.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { RoutineManager } from "../routines.ts";
@@ -49,7 +46,6 @@ export function createVisibilityHost(deps: VisibilityHostDeps) {
     threadOwners.clear();
     visibleSets.clear();
   }
-  /** Whether a list row about this conversation may go to this session. */
   const threadShown = (auth: RequestAuth) => {
     const visible = visibleTo(viewerFor(auth));
     return (threadId: string) => !visible.hides(threadId);
@@ -65,7 +61,6 @@ export function createVisibilityHost(deps: VisibilityHostDeps) {
     return threads;
   }
 
-  /** The one visibility check every member request naming a subject passes through. */
   function subjectVisible(subject: PathSubject, visible: VisibleSet): boolean {
     switch (subject.kind) {
       case "bot":

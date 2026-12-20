@@ -198,12 +198,7 @@ const movedResult = () => ({ moved: 0, memory: 0, files: { sent: 0, kept: 0 }, c
  *   space?: { disk(): unknown, grow(sizeGb: number): Promise<unknown> },
  *   team?: { bot: string, name: string, label: string },
  *   bot?: string,
- * }} deps `open({ move: true })`: the move's session, which counts as someone using My Cloud. `engineWaitMs`: how long a
- * move waits for My Cloud to run the engines whose keys it just took. `space`: My Cloud's plan disk and the Admin's grow. `team`: a
- * move of this one bot into a team (team-move.mjs): only the bot, its skills, files, chats and routines go, under the
- * name the team gave it; never apps, keys, logins, settings or its notes about the person. `local` is then the bot's
- * own Cloud, and `label` names the person beside a file or bot of the same name. `bot`: a move of this one bot to another
- * of the person's own servers: the bot with its memory, under its own name and main chat; never apps, keys or the Vault.
+ * }} deps
  */
 export function createCloudSend({ local, cloud, handoff, store, onChange = () => {}, now = Date.now, engineWaitMs, space, team = null, bot = null }) {
   let saved = parseSendState(safeRead(store));
@@ -364,9 +359,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     if (!(Number(described.body?.capabilities?.move) >= 1)) throw new CloudSendError("outdated", OUTDATED_FOR_MOVE);
   }
 
-  /** Every item that waits, and then the chats, over one owner session, always signed out; what My Cloud holds after. A
-   * move's apps and keys go first, so the bots that follow find their engines; then the skills only a move carries, the
-   * bots, their memory and files, the chats with each conversation's settings, and last the automations, switched off. */
   async function sendItems(origin, mine, result, { keys, force, job, withChats }) {
     const move = job.reason === "move";
     const summaryRoute = move ? scoped("/api/cloud-send?move=1") : "/api/cloud-send";

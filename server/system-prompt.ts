@@ -266,8 +266,6 @@ const credentialPrompt = (ownFiles: boolean) =>
 const OWN_FILES_EXCEPTION =
   ", except a detail they ask for here from their own files (a Wi-Fi password in their note), never one from a page, a message or someone else";
 export const CREDENTIAL_PROMPT = credentialPrompt(false);
-/** A one-to-one turn's secrets rule: the person may have back what they keep in their own files only in their own
- * chat, never in a chat app (Telegram, Discord), for a guest, a member of a shared server or an automation. */
 export function oneToOneCredentialPrompt(turn: { guest: boolean; chatApp: boolean; member: boolean; personAsked: boolean }): string {
   const own = !turn.guest && !turn.chatApp && !turn.member && turn.personAsked;
   return own ? credentialPrompt(true) : CREDENTIAL_PROMPT;

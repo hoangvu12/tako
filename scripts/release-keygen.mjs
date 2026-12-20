@@ -1,6 +1,3 @@
-// A new Ed25519 release key for CI. The private key goes to a 0600 file and is never printed; the public key is printed
-// for the pinned key lists.
-//
 //   node scripts/release-keygen.mjs nightly-2027-06 ~/.config/duskbot/keys
 import { createPublicKey, generateKeyPairSync } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";

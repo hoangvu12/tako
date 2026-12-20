@@ -1,5 +1,3 @@
-// The @ list's rows for things rather than bots: documents made in this chat, other chats, and files on
-// the computer the bot runs on.
 import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "@/state/api";
 import { StoreContext, type Message } from "@/state/store";
@@ -23,7 +21,6 @@ const FILES_DELAY_MS = 150;
 
 const matches = (label: string, query: string) => !query || label.toLowerCase().includes(query);
 
-/** The documents the visible messages carry, newest first, each once. */
 export function madeInChat(messages: readonly Pick<Message, "document">[]): RefChoice[] {
   const seen = new Set<string>();
   const made: RefChoice[] = [];

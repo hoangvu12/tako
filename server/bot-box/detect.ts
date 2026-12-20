@@ -24,7 +24,6 @@ export interface DetectInput {
   which?: (name: string) => string | null;
 }
 
-/** A Team Cloud (`team`) boxes turns unless told not to. */
 export function cloudRole(env: Record<string, string | undefined>): boolean {
   return env.DUSK_CLOUD_ROLE === "team";
 }

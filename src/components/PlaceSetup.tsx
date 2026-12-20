@@ -1,6 +1,3 @@
-// Add a place, without leaving where the person is: a server of their own, linked by one
-// line (with the way it should be reached on the end) with its progress and anything it needs from the person shown live,
-// or a dusk bot already running somewhere, by its address and code.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronRight, Loader2 } from "../icons";
 import type { RailAddChoices } from "../../electron/cloud-rail.mjs";
@@ -50,11 +47,6 @@ const BODY = "flex flex-col gap-5 px-[30px] pb-[26px] pt-7";
 const INLINE = "flex flex-col gap-5";
 const depth = (view: View) => (view === "choose" ? 0 : view === "server" ? 1 : 2);
 
-/** The one sheet for adding a place, from the rail's ＋, the places hub, the switcher and Settings (it never reads the
- * app's store, so the window's own rail can draw it too). `choices`: main's offer for the rail;
- * `onServer`: the rail hands a server of one's own to the app
- * window's sheet, which has the setup's whole flow; `connect`: a server of theirs signed in to their account but not
- * connected to this app yet; `start`: the screen it opens on. */
 export function PlaceSetup({ onClose, start, choices, onServer, connect }: {
   onClose: () => void; start?: PlaceSetupView; choices?: RailAddChoices; onServer?: () => void; connect?: string;
 }) {

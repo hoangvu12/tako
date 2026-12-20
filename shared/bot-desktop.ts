@@ -1,6 +1,3 @@
-// The bot computer image (deploy/bot-desktop). One line each: deploy/bot-desktop/build.sh and
-// scripts/check-bot-desktop-published.mjs read these two constants. Servers switch to a new version only once it is on
-// the host, and keep running the version before until then.
 export const BOT_DESKTOP_VERSION = "6";
 export const BOT_DESKTOP_IMAGE = "ghcr.io/hoangvu12/dusk-desktop:v6";
 

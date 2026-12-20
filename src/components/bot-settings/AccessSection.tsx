@@ -475,8 +475,6 @@ export function ConnectorToolsGrants({
   );
 }
 
-/** Research through treg (the X tools and the general research tools): on for every bot whenever this server holds a
- * treg key, and switchable off per bot. */
 function ResearchCard({ bot, patch }: { bot: Bot; patch: (patch: { xResearch: boolean }) => void }) {
   const { state, dispatch } = useStore();
   const available = state.config?.treg?.configured === true;

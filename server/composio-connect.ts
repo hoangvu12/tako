@@ -172,7 +172,6 @@ export function createComposioConnectRoutes(deps: {
   manage?: typeof manageAppConnection;
   /** reads where Composio Connect signs in ahead of the press, so its page opens sooner */
   warm?: (url: string) => void;
-  /** each app's answer, for the connected-apps list on every device */
   noted?: (slug: string, status: AppConnection["status"]) => void;
 }): RouteHandler {
   return async ({ res, path, method, json }) => {

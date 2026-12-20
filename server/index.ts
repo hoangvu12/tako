@@ -655,7 +655,6 @@ const workspaceMaintenance = new WorkspaceBackupMaintenance(), moveFreeze = crea
 const ENVIRONMENT_ID = loadEnvironmentId(DATA_DIR);
 const sessions = new SessionRegistry({ file: join(DATA_DIR, "sessions.json") });
 startServerTrail({ dataDir: DATA_DIR, src: "server" });
-/** threadLanguage: the one a line in a conversation is written in, its person's, else the place's (server/server-lines.ts). */
 const appLanguage = (): string | undefined => cfg.language; const personLanguages = createPersonLanguages({ dataDir: DATA_DIR, configured: appLanguage }); const threadLanguage = (threadId: string): string | undefined => personLanguages.forLine(teamConversationPerson(threadId) ?? threadPersonKey(threadId)); setConversationLanguage(threadLanguage);
 const ownerStartedRoutineRuns = new Set<string>();
 await startBotBoxAtBoot({ dataDir: DATA_DIR, port: PORT, decide: boxDecider(() => browserEgress.rulesIfSet()) });
@@ -741,7 +740,6 @@ registerEnginesBinDir(); if (codexAutoUpdateEnabled()) registerManagedCodexBin(D
 // Set only when a turn is admitted, never on queue or steer, so a second person's words cannot re-book the first person's turn.
 const turnTriggers = new Map<string, UsageTrigger>();
 
-/** What a signed-in person is called on their lines, cards and reactions: their address or device label. */
 function sessionPersonName(session: SessionRecord): string {
   return (session.email ?? session.label ?? "").trim();
 }
@@ -757,7 +755,6 @@ function teamConversationPerson(threadId: string): string | undefined {
   return audienceMember(teamHost.audienceOf(threadId)) ?? undefined;
 }
 
-/** What people's lines are called in this conversation's turns: the profile's name. */
 function userNameFor(): PersonName {
   return cfg.profile?.name?.trim() || "User";
 }
@@ -769,7 +766,6 @@ function roomPeople(threadId: string, userName: PersonName): string {
   return names.length ? `the people in this group chat (${names.join(", ")})` : "the people in this group chat";
 }
 
-/** The one person a sentence about a conversation names. */
 function personNameIn(): string | undefined {
   return cfg.profile?.name?.trim() || undefined;
 }
@@ -818,7 +814,6 @@ function actorKey(auth: RequestAuth & { kind: "session" }): string {
   return personKey(auth.session);
 }
 
-/** Nobody but the owner uses this workspace: not shared, and no device paired with less than admin. */
 function onePersonHere(): boolean { return !sharedMembership() && sessions.list().every((session) => session.scopes.includes("admin")); }
 
 function cloudRoutineRunIsOwners(run: RoutineRun | null | undefined, botId: string, threadId: string): boolean {
@@ -2593,7 +2588,7 @@ const phoneHost = createPhones({
   active: (turn) => internalCapabilityIsActive(turn as InternalCapability),
 });
 const phones = createDevices({ phones: phoneHost, dataDir: DATA_DIR, offered: () => desktopPhonesOffered({ sharedMembership: sharedMembership(), loopbackTrust: LOOPBACK.trust }), enabled: () => cfg.vps?.macControl !== false, setEnabled: (enabled) => { saveConfig({ vps: { macControl: enabled } }); Object.assign(cfg, loadConfig()); }, ownerOrAdmin, sessions, bot: (id) => store.bot(id), active: (turn) => internalCapabilityIsActive(turn as InternalCapability), log: (line) => console.warn(line), fileRoots: messageFileRootsForThread, attachmentsDir: ATTACHMENTS_DIR, attachmentInThread: (threadId, path) => attachmentNameInThread(threadId, path) !== null, computer: (bot) => { const team = inheritedTeamComputer(bot), alias = team ? vpsSshAlias(cfg) : vpsSshAliasForBot(cfg, bot); return alias ? { dockerArgs: (args) => vps.vpsDockerArgs(alias, args), container: team ? teamComputerVpsTarget(cfg, team).containerName : vps.vpsContainerName(bot.id) } : null; }, run: (args, timeoutMs) => vps.defaultRunner(args, { timeoutMs }) });
-let updateState: UpdateState | null = null; // A server install's own updates (server/update-state.ts): its self-test, the digest line, a rollback's free re-runs; made just before the server listens.
+let updateState: UpdateState | null = null;
 const teamComputers = new TeamComputers(join(DATA_DIR, "team-computers.json"), ENVIRONMENT_ID);
 {
   let workspaceComputerInUse = false;
@@ -4714,7 +4709,7 @@ async function respondToCard(input: {
 function closeOpenApprovals(threadId: string): void {
   for (const key of pendingCommandRules.keys()) if (key.startsWith(`${threadId}:`)) pendingCommandRules.delete(key);
   // Resolve peer approvals' in-memory promises first; patching their cards alone leaves the queue waiting.
-  cancelPeerApprovalsForThread(threadId); cancelYourComputerAsks(threadId);  // A member run shares its conversation's cards: each run closes only its own member's.
+  cancelPeerApprovalsForThread(threadId); cancelYourComputerAsks(threadId);
   const run = parseMemberRun(threadId);
   const runningApart = run ? undefined : new Set(memberRunSpeakers(threadId).map(([, speaker]) => speaker.botId));
   for (const message of store.messagesFor(threadId)) {
@@ -7731,7 +7726,6 @@ const INTRO_COMPUTER: Partial<Record<string, string>> = {
   vm: "your own sandboxed Linux desktop",
 };
 
-/** What the person last did before this bot was made: the bot they last wrote to, and their own latest lines. */
 function introRecent(newBotId: string, at: number): Pick<IntroFacts, "lastSeen" | "samples"> {
   const threads = store.bots.filter((bot) => bot.id !== newBotId && !bot.hidden)
     .flatMap((bot) => store.tasks(bot.id).filter((task) => task.askedAt).map((task) => ({ bot, task })))
@@ -11841,7 +11835,6 @@ function configStatus() {
 function configForAccess(status: ReturnType<typeof configStatus>, admin: boolean) {
   const profile = status.profile;
   if (admin) return status;
-  // Client sessions get configured-or-not only: no SSH alias, email or browser partition id.
   return {
     ...withoutKeyHints(status),
     live: liveSettingsForClient(status.live), references: { files: false },
@@ -12173,7 +12166,6 @@ ROUTES.push(createRoomHoldRoutes({
     return updated ? publicGroupState(updated) : null;
   },
 }));
-// `routines` is assigned at boot, after this line: read it per request.
 ROUTES.push(createGroupRoutes({
   store,
   visibleFor: (auth) => visibleTo(viewerFor(auth)),
@@ -15379,7 +15371,7 @@ const workProbes = {
   liveCall: () => liveCalls.current() !== null, computer: () => activeVpsThreads.size > 0 || vps.vpsLifecycleBusy() || remoteComputerLifecycleBusyOwners.size > 0,
   maintenance: () => workspaceMaintenance.active || providerFleetReloading || providerAuthSessions.active || appSignIns.active() || browserEngineInstall !== null };
 const updateHolds = (): string[] => (Object.entries({ turn: workProbes.turn, run: workProbes.run, "live-call": workProbes.liveCall, computer: workProbes.computer, maintenance: workProbes.maintenance }) as Array<[string, () => boolean]>).filter(([, probe]) => probe()).map(([code]) => code);
-if (!DESKTOP_MANAGED) updateState = createUpdateHost({ dataDir: DATA_DIR, version: serverVersion(), log: (line) => console.log(line), health: () => Array.isArray(store.bots), browser: async () => (builtInBrowserEnabled(cfg) ? (await chromeLauncher.binary()).path : null), connected: async () => { if (!composio.configured(cfg)) return null; const services = await composio.connectedServices(cfg); return { gmail: services.gmail?.connected === true, googlecalendar: services.googlecalendar?.connected === true }; }, relay: (payload, session, signal) => composio.relayMcp(cfg, payload as never, session, undefined, signal), runs: () => routines?.listRuns() ?? [] }); // the Mac app's server never updates itself
+if (!DESKTOP_MANAGED) updateState = createUpdateHost({ dataDir: DATA_DIR, version: serverVersion(), log: (line) => console.log(line), health: () => Array.isArray(store.bots), browser: async () => (builtInBrowserEnabled(cfg) ? (await chromeLauncher.binary()).path : null), connected: async () => { if (!composio.configured(cfg)) return null; const services = await composio.connectedServices(cfg); return { gmail: services.gmail?.connected === true, googlecalendar: services.googlecalendar?.connected === true }; }, relay: (payload, session, signal) => composio.relayMcp(cfg, payload as never, session, undefined, signal), runs: () => routines?.listRuns() ?? [] });
 
 server.on("error", (error: NodeJS.ErrnoException) => {
   console.error(error.code === "EADDRINUSE"

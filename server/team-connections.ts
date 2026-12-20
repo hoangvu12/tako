@@ -1,8 +1,3 @@
-// Company-wide or per-person connections on a Team Cloud. Every app (a Composio toolkit) and MCP server has a scope:
-// `team`, the default, is one connection an admin makes and every turn uses; `person` is one connection per member, used
-// only in that member's own turns in their private chat.
-//   - team-connection-scopes.json: which apps and servers are `person` (no secret; backups carry it);
-//   - people-connections/: each member's own MCP keys and their own MCP sign-ins.
 // Security: 0600 files in a 0700 folder that no backup carries and no bot box binds; a member's key and sign-in are pinned
 // to the server's address, so an admin re-pointing a server never sends them on.
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";

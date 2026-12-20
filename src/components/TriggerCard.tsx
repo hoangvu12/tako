@@ -10,7 +10,6 @@ import { api, ApiError, useStore, type OptionCardData } from "@/state/store";
 import { useAutomationActions } from "./automations/actions";
 import { friendlyError } from "@/lib/plain-error";
 
-// a routine is edited in its bot's panel; a webhook's editor loads only when Edit is pressed
 const WebhookEditor = lazy(async () => ({ default: (await import("./WebhookTrigger")).WebhookEditor }));
 
 const ACTION = "rounded-md px-1.5 py-0.5 font-medium hover:bg-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50";

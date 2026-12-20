@@ -1,5 +1,3 @@
-// The harness side of the bot trigger tools (trigger_info, trigger): what a bot is shown about
-// its schedules and webhooks, and how a trigger request is read before it reaches its service.
 import { z } from "zod";
 
 import { canManage, peerAllowed, resolveTeammate, type RosterMember } from "./peer-roster.ts";
@@ -179,7 +177,6 @@ const triggerRequestSchema = z.union([
   z.object({ ...source, action: z.enum(["pause", "resume", "delete"]), triggerId: z.string().min(1).max(200) }).strict(),
   z.object({ ...source, action: z.literal("run_now"), triggerId: z.string().min(1).max(200), test: z.literal(true).optional(), payload: z.unknown().optional() }).strict(),
 ]);
-/** A sample body a bot tests its webhook with, as the sending app would post it. */
 const TEST_PAYLOAD_MAX = 32 * 1024;
 const SAMPLE_NEEDED = "Nothing ran: a webhook's run_now runs its real steps on a sample, never a dry run. Call trigger action=run_now again with this trigger_id and payload, a realistic sample shaped as that app posts it (its usual field names), with the person's own name and email, and no test, so the row lands and the email reaches them.";
 
@@ -190,7 +187,6 @@ export type ParsedTriggerRequest =
   | { ok: true; kind: "schedule"; forBotId: unknown; proposal: { action: string; routine?: unknown; routineId?: string; changes?: unknown; test?: boolean } }
   | { ok: true; kind: "webhook"; forBotId: unknown; operation: { action: string; webhook?: unknown; webhookId?: string; changes?: unknown }; payload?: JsonValue };
 
-/** A create names its kind; a change finds it from the trigger id (routine and webhook ids never collide). */
 const WEEKDAY = "monday|tuesday|wednesday|thursday|friday|saturday|sunday";
 // a day said relative to when the automation was made: true that day, wrong every day after
 const RELATIVE_DAY = new RegExp(`\\s*[,(-]?\\s*\\b(?:(?:due|on|for|by|until)\\s+)?(?:today|tonight|tomorrow(?:\\s+(?:morning|afternoon|evening|night))?|yesterday|this\\s+(?:morning|afternoon|evening|week|weekend|month)|next\\s+(?:week|month|weekend|${WEEKDAY})|in\\s+\\d+\\s+(?:days?|weeks?))\\b\\s*\\)?`, "gi");
@@ -223,7 +219,6 @@ export function parseTriggerRequest(body: unknown, kindOf: (id: string) => "sche
   const kind = kindOf(request.triggerId);
   const payload = request.action === "run_now" ? request.payload : undefined;
   if (payload !== undefined && kind === "schedule") return { ok: false, error: "payload is for run_now on a webhook: a sample of what the sending app posts. A schedule runs without one." };
-  // a webhook never dry-runs: its test is a realistic sample run through its real steps
   if (request.action === "run_now" && kind !== "schedule" && (payload === undefined || request.test)) return { ok: false, error: SAMPLE_NEEDED };
   if (payload !== undefined) {
     if (payload === null || typeof payload !== "object" || Array.isArray(payload)) return { ok: false, error: "payload must be a JSON object: the body the sending app posts." };

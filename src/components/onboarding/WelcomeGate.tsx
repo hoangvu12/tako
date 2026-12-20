@@ -97,7 +97,6 @@ export function WelcomeGate({ viewer }: { viewer: WelcomeViewer | null }) {
   const due = Boolean(viewer) && !dismissed && welcomeDueFor(state.config, viewer);
   useAmbientAway("welcome", Boolean(viewer) && (state.welcomeOpen || due));
   if (!viewer) return null;
-  // Settings panes the welcome sends people to: API keys (Open API keys), workspaces
   if (state.appSettingsOpen && ["desktopWorkspaces", "connections"].includes(state.appSettingsSection)) return null;
   if (!state.welcomeOpen && !due) return null;
   const fallback = state.bots.find((b) => !b.hidden && b.chiefOfStaff) ?? state.bots.find((b) => !b.hidden) ?? null;

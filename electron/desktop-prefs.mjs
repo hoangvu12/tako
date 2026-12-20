@@ -1,6 +1,3 @@
-// What this desktop keeps whatever page its window shows, whichever port its own page is served on: the notices someone
-// closed, the app's language, whether
-// the person hid the window's rail of places and whether they turned the window's frame off.
 import fs from "node:fs";
 import os from "node:os";
 import { onboardingHints } from "./onboarding-record.mjs";
@@ -16,8 +13,7 @@ const LANGUAGE = /^(?:[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2})?$/i;
 const isLanguage = value => typeof value === "string" && value.length <= 24 && LANGUAGE.test(value);
 const CHAT_ID = /^[\w-]{1,128}$/;
 
-/** Security: a write that fails (a full disk, a kill mid-write) leaves the last whole record.
- * A file another tool saved with a byte-order mark (Notepad on Windows) still reads. */
+/** A file another tool saved with a byte-order mark (Notepad on Windows) still reads. */
 export function jsonFile(file, files = fs) {
   return {
     read: () => JSON.parse(files.readFileSync(file, "utf8").replace(/^\uFEFF/, "")),
@@ -110,11 +106,6 @@ export function createDesktopPrefs({ read, write, frameByDefault = true }) {
   };
 }
 
-/**
- * `page(event)`: "local" for this computer's page, "cloud" for My Cloud's own page as main verifies it, "server" for
- * another saved server open in this desktop's window, null for anything else. `localConfig()`: This computer's own workspace's config.json.
- * `languageChanged(language, sender)`: tells this desktop's other pages the language picked on one of them.
- */
 export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page, localConfig = () => null, languageChanged = () => {}, frame = null, systemName = accountFullName, loginName = () => os.userInfo().username }) {
   let prefs = given ?? null;
   const store = () => prefs ??= createDesktopPrefs({ read, write });

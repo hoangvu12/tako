@@ -13,8 +13,6 @@ export function browserCallStart(frame: BrowserStart): { threadId: string; turnI
   return toolSurfaceKind(event.title) === "browser" ? { threadId: event.threadId, turnId: event.turnId ?? "" } : null;
 }
 
-/** The bot starting to browse in a turn opens the panel's Computer tab on its browser, once per turn, so the person sees
- * it without looking for it. Another panel tab the person has open is left as it is. Desktop app only: it shows that browser. */
 export function useBrowserPanelReveal({ bot, active, panel, dispatch }: {
   bot: Pick<Bot, "id" | "threadId" | "browser"> | undefined;
   active: boolean;

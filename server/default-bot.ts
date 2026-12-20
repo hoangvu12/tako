@@ -96,7 +96,6 @@ function introduce(store: DefaultBotStore, bot: BotRecord): void {
   store.appendMessage(bot.threadId, helperIntroMessage(bot));
 }
 
-/** A new Dusk, with its intro as its first message. */
 export function createDefaultBot(store: DefaultBotStore, options: { person?: string; chief?: (id: string) => void } = {}): BotRecord {
   const person = options.person?.trim().toLowerCase() ?? "";
   const taken = new Set(person ? [] : store.bots.map((bot) => bot.name.trim().toLowerCase()));

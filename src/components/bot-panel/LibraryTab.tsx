@@ -19,7 +19,6 @@ export interface LibraryItems {
   unshared: string[];
 }
 
-/** What the bot made in the open conversation, newest first: its apps and its files. */
 export function libraryItems(bot: Bot, messages: readonly Message[] = visibleMessages(bot)): LibraryItems {
   const apps: LibraryItems["apps"] = [];
   for (const message of [...messages].reverse()) {

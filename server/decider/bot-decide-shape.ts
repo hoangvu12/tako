@@ -1,10 +1,8 @@
 import { jevRequestBody } from "./jev.ts";
 import type { DeciderQuestion } from "./types.ts";
 
-/** Measured in UTF-8 bytes. */
 export const BOT_DECIDE_MAX_BODY_BYTES = 64 * 1024;
 export const BOT_DECIDE_MAX_STATE_BYTES = 24_000;
-/** A bot's own question (`decide` tool): generous, but bounded. */
 export const BOT_DECIDE_LIMITS = { questions: 8, options: 20, levels: 10, id: /^[A-Za-z0-9_.-]{1,64}$/, instructions: 1_000, meaning: 300 } as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

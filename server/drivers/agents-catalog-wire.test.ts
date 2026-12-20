@@ -44,7 +44,6 @@ function profiles(): Record<string, Profile> {
       }
     }
   }
-  // Research is on only with a treg key or a Cloud plan and the bot's switch; the fullest profile carries it.
   all["skills+voice+x"] = { env: { ...all["skills+voice"]!.env, DUSK_X_RESEARCH: "1", DUSK_RESEARCH: "1" } };
   all["skills+voice+x+team"] = { env: { ...all["skills+voice+x"]!.env, DUSK_TEAM_PEOPLE: "1" } };
   all["default+legacy-switches"] = {

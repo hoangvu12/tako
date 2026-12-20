@@ -44,7 +44,6 @@ describe("a move's routes and private port", () => {
     expect(listed.status).toBe(200);
     expect(listed.body).toMatchObject({ computer: { environmentId: "env-desktop-1", label: expect.any(String) }, engines: ["claude", "openrouter"], commands: expect.any(Array),
       connections: [{ id: "mcp:linear", kind: "mcp" }, { id: "mcp:dodo", kind: "mcp", launcher: "npx" }] });
-    // Only a server of the person's own takes connections.
     expect((await call("PUT", "/api/cloud-connections/mcp/linear/sign-in", signIn("a", "r"))).status).toBe(404);
     expect((await call("GET", "/api/cloud-send")).out).toBe(PASS);
   });

@@ -1,7 +1,3 @@
-// The inbox of a place that is no team's: this computer. There is one person here, so nothing is
-// copied and nothing routed. An ask is the open card itself, read where it was asked, so one tap answers the one card
-// however many surfaces show it, and whatever was waiting before this inbox existed is listed. What a bot sent the person
-// is a line of its conversation, and a reply there is an ordinary line of theirs.
 // Security: a guest's conversation stays out of the owner's lines, and the owner's stays out of a guest's. An ask is listed
 // only for someone who may answer it, so a guest's questions reach the owner labelled with who asked, never as their own.
 import { readFileSync } from "node:fs";

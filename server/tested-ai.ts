@@ -231,8 +231,6 @@ export function createTestedAi(deps: TestedAiDeps) {
     return run;
   };
 
-  /** The person's own AIs, in the default's order, one at a time; one only found on this computer is never picked, so it is not tested. One miss waits for its retry; two hand over to the next AI. Beside a saved default only an AI that
-   * a saved key alone makes ready is tested: until it answers, nothing on the free backup gives way to it. */
   const sweep = () => {
     if (!background) return;
     const keysOnly = fixed();

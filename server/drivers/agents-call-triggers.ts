@@ -1,6 +1,3 @@
-// The trigger tools a bot uses from chat: trigger_info reads (list, usage), trigger changes (create, update, pause,
-// resume, run_now) and delete_trigger deletes. Every change applies at once (no confirmation card); the harness records
-// it on the automation's card with Pause, Edit and Undo.
 import { normalizeCronSchedule } from "../../shared/routine-schedule.ts";
 import { MAX_CATCH_UP_MINUTES } from "../../shared/routines.ts";
 import { plainTimeZone } from "../../shared/plain-time-zone.ts";

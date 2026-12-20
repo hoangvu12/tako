@@ -110,11 +110,6 @@ async function letGo(local, target, item, digest) {
   return { released: false, digest: onCloud ?? digest };
 }
 
-/**
- * Makes My Cloud act as this computer's connected-apps account: the person's own Composio project, the same key and
- * user. A Cloud whose own apps are connected keeps them, and says which apps connected here it lacks (`missing`).
- * `here` and `there`: the "composio" connection of this computer and of My Cloud (null when My Cloud has none yet).
- */
 export async function adoptComposioId(target, { local, here, there }) {
   if (here.account && there?.account === here.account) return { shared: true };
   const listed = await local.json("/api/connectors/connected").catch(() => null);

@@ -13,7 +13,6 @@ export type Place = {
   active: boolean;
 };
 
-/** Every place the phone links to; the one in use reads as its live state, the rest as not connected. */
 export function linkedPlaces({ records, activeId, connected }: {
   records: readonly MobileConnectionRecord[];
   activeId: string | null;
@@ -36,8 +35,6 @@ export type PlacesState = {
   remove(place: Place): Promise<{ ok: boolean; reload: boolean }>;
 };
 
-/** The places list for Settings: null until the saved links are in, so the rows draw once at their final size. The last
- * row count is kept on the phone, so the skeleton holds the same height. */
 export function usePlaces(connected: boolean): PlacesState {
   const { connections, activeId, loaded, switchTo, rename: renameConnection, refresh: refreshConnections } = useConnections();
   const platform = usePlatform();

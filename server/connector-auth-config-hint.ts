@@ -32,8 +32,6 @@ function noManagedAuthNote(toolkit: string, ready: ToolkitSession | Error): stri
     + `it on its own, and they connect ${toolkit} again. Do not retry this call.`;
 }
 
-/** Adds a plain note to a tool result that failed with Composio's no-managed-auth error. The note follows readying that
- * toolkit's auth config (`ready`), so the next connection uses it. */
 async function withNoManagedAuthNote(
   bytes: Uint8Array,
   contentType: string,

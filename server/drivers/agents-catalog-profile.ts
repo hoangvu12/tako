@@ -7,8 +7,6 @@ export interface CatalogProfile {
   voiceNotes: boolean;
   /** This bot's research switch is on: x_search is mounted (its free routes need no key). Absent means off. */
   xResearch?: boolean;
-  /** As xResearch, and the person's treg key is held: research_search, research_endpoint and research_call are mounted
-   * too. Absent means off. */
   research?: boolean;
   memoryEnabled?: boolean;
   /** This bot may read other bots' chats: session_search takes bot. Absent means off; the server sets it unless the

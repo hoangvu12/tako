@@ -1,5 +1,3 @@
-// One person's connected apps on this computer and on their own Cloud: the Cloud saves the same Composio project key and
-// user. A Cloud whose own apps are already connected keeps them: each app connected here is then connected there once.
 import { createHash } from "node:crypto";
 
 import * as composio from "./composio.ts";
@@ -30,7 +28,6 @@ function connectedApps(cfg: AppConfig, key: string): string[] | undefined {
   return apps?.key === key ? apps.slugs : undefined;
 }
 
-/** Null when this server has no Composio project of the person's own. */
 export async function composioIdentity(cfg: AppConfig): Promise<ComposioIdentity | null> {
   const userId = cfg.composio?.userId;
   if (!composio.configured(cfg) || !userId) return null;
@@ -39,8 +36,6 @@ export async function composioIdentity(cfg: AppConfig): Promise<ComposioIdentity
 
 export type ShareOutcome = { shared: true } | { kept: true };
 
-/** Saves this computer's own Composio project on this Cloud, for the same user, unless this Cloud already has a project
- * of its own. */
 export async function adoptOwnComposio(cfg: AppConfig, apiKey: string, userId: string): Promise<ShareOutcome> {
   const current = cfg.composio;
   if (current?.apiKey?.trim()) return current.apiKey.trim() === apiKey.trim() && current.userId === userId ? { shared: true } : { kept: true };

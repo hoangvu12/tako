@@ -68,7 +68,6 @@ export const defaultModel = (instance: SelectableInstance) => instance.models.de
   ? instance.models.default
   : instance.models.options.find((model) => model.id.trim())?.id ?? "";
 
-/** A saved choice is intentional: an unavailable provider sends new bots to setup, never silently to another provider. */
 export function selectDefaultModelSelection(
   instances: readonly SelectableInstance[],
   preferred?: ModelSelection,

@@ -12,8 +12,6 @@ import { ComposerMenuRow } from "./ComposerMenuRow";
 import type { MenuMotion } from "./MenuMotion";
 import { PersonFace } from "./TeamOwner";
 
-/** One row of the @ list: a bot, a teammate on a Team Cloud, everyone, or (`ref`) a document, chat or file the message
- * points at. */
 export type MentionChoice = { id: string; name: string; bot?: Bot; person?: TeamPerson; all?: { count: number }; ref?: RefChoice };
 
 const SECTION_TITLE = { made: "composer.mention.made", chats: "composer.mention.chats", files: "composer.mention.files" } as const;

@@ -317,7 +317,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       <AnimatePresence custom={Boolean(overlayBot)}>
         {overlayBot && <BotSettingsDialog key={`settings:${overlayBot.id}`} bot={overlayBot} overlay slideIn={overlaySlidesIn} />}
       </AnimatePresence>
-      {/* bot and room panels share one slot, so moving between a bot and a room swaps the content without the column closing */}
       <PanelSlot open={sidePanelOpen}>
         {bot ? <BotSettingsDialog key={`settings:${bot.id}`} bot={bot} /> : group ? <RoomPanel key={`room:${group.id}`} group={group} />
           : panelLoading ? <PanelPlaceholder onClose={() => dispatch({ type: "toggleSettings", open: false })} /> : null}

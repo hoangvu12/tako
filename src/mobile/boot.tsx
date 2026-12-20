@@ -79,7 +79,6 @@ export function mountMobile(platform: MobilePlatform, firstPaint?: () => void | 
   if (!firstPaint) noteLaunchScreenGone();
   // the splash's own safety timer (3s) hides it even when nothing paints
   else setTimeout(noteLaunchScreenGone, 3_000 + LAUNCH_FADE_MS);
-  // what an earlier build kept under its old names moves before anything reads it
   const storage = platform.native ? moveLegacyStorage(platform).catch(() => {}) : null;
   void Promise.all([storage, loadPageLanguage(), installHaptics(platform), installLiveActivitySetting(platform)]).then(() => {
     createRoot(document.getElementById("root")!).render(

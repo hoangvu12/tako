@@ -1,17 +1,4 @@
-// The visual walkthrough: every user flow of the desktop app and its browser pages, step by step, as a brand-new person
-// meets them, on the current checkout. Each section is one of the flow smokes run with the recorder on (recorder.mjs):
-// a screenshot at every visible state change of the app's window (its normal size, light) and of each browser page, the
-// person's action and the time between steps under each, and a short video per surface. Then every throwaway server is
-// gone, and index.html (plus index.pdf) is written.
-//
-// Throwaway InstaBox machines (deleted), the smoke app only through the never-visible shim, headless Chrome with a mock
-// keychain. The owner's own app is checked untouched after.
-//
 //   node scripts/smoke/flows/walkthrough.mjs [--out DIR] [--only 1,3] [--parallel 3] [--report-only]
-//
-// ⚠ captions: what the recorder spots by itself (error words, off-brand names, sideways scrolling), every friction and
-// failed step of the flows, and the reviewed notes in walkthrough-notes.json (matched to a screen by its words, so a
-// note goes away once its screen changes).
 import { spawn, spawnSync } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -30,7 +17,6 @@ const parallel = Math.max(1, Number(option("--parallel", "3")) || 3);
 const reportOnly = args.includes("--report-only");
 const log = (line) => console.log(`[walkthrough ${new Date().toISOString().slice(11, 19)}] ${line}`);
 
-/** the flows, in the order a person meets them */
 const SECTIONS = [
   { id: "1", slug: "first-run", title: "Fresh install, first launch", script: "onboarding.mjs", args: ["--path", "mac", "--tour"],
     blurb: "A new person opens the app: where the bots live, this Mac's sheet, connecting an AI (the cards and the full list), bringing notes from another AI, then the first chat with dusk bot, its working row and first reply (with no AI connected, the Connect your AI card)." },
@@ -43,7 +29,6 @@ const sectionDir = (section) => join(out, "sections", `${section.id}-${section.s
 const readJson = (file) => { try { return JSON.parse(readFileSync(file, "utf8")); } catch { return null; } };
 const chosen = SECTIONS.filter((section) => !only || only.has(section.id));
 
-/** one flow, recorded: its own folder and log */
 function runSection(section) {
   const dir = sectionDir(section);
   rmSync(dir, { recursive: true, force: true });

@@ -1,10 +1,3 @@
-// The routes a one-time move to the person's own Cloud uses for connections. GET /api/cloud-connections, on either
-// side, names this server's connections (never a secret) with the engines it runs and the programs it has. On a Cloud
-// home: POST /api/cloud-connections/connected-apps makes this Cloud act as the computer's connected-apps account (the
-// person's own Composio project); PUT
-// /api/cloud-connections/mcp/<name>/sign-in takes a sign-in that moved; PUT
-// /api/cloud-connections/email takes the person's mailboxes. Admin scope
-// (request-auth's default): only the owner's app reaches them.
 import { z } from "zod";
 
 import type { ConnectionListing } from "../cloud-connections.ts";
@@ -32,7 +25,6 @@ export interface ConnectionsAnswer {
 export type Adopted = { ok: true; outcome: "adopted" | "kept" } | { ok: false; status: number; error: string };
 
 export interface CloudConnectionRouteDeps {
-  /** Only a server of one person's own takes connections, from that person's session. */
   ownHome?(auth: RequestAuth): boolean;
   list(): Promise<ConnectionsAnswer>;
   adoptOwn(apiKey: string, userId: string): Promise<ShareOutcome>;

@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// The first run as a funnel: the hello, then one AI choice (the AI already signed in here, free models, or a plan), then
-// Dusk's chat. What each step shows, where it goes, and what it saves.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

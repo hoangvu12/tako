@@ -61,7 +61,6 @@ function desktopMachine(): Desktop {
   return machine;
 }
 
-// The real preload, as this desktop's window loads it for a page.
 function windowOn(origin: string, { click = true } = {}) {
   const page: Page = origin === LOCAL_ORIGIN ? "local" : origin === MY_CLOUD ? "cloud" : "server";
   let duskDesktop: Record<string, unknown> = {};
@@ -99,7 +98,6 @@ const press = (label: string) => {
 /** A bot has answered once, in this launch: what a new install has after its first chat. */
 const FIRST_REPLY = [{ tasks: [{ threadId: "first", usage: { turns: 1 } }] }];
 let session: Map<string, string>;
-// used before this launch
 const returning = () => { f.state.bots = [{ tasks: [{ threadId: "t", createdAt: 1, usage: { turns: 50 } }] }]; };
 const launchCardsSeen = () => { desk.saved = { seen: [WHATS_NEW_NOTICE] }; storage.set(GROK_MOVE_NOTICE, "1"); };
 

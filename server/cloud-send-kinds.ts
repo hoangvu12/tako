@@ -1,8 +1,3 @@
-// What only the one-time move to the person's own Cloud carries, each under its own id: automations (routines with
-// their finished runs, webhooks), imported and library skills, and the bot fields My Cloud
-// sets over this route. GET /api/cloud-send/kind?key= answers one item's record from this computer; PUT has My Cloud take
-// it under the same id, switched off, as its owner's, with this computer's folder named as its own. Admin scope; My Cloud
-// takes an item only over its owner's session.
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -135,10 +130,6 @@ export function moveBotParts(bot: BotRecord, hash: (value: unknown) => string): 
     hash(names.length === 1 ? fields[names[0]!] : Object.fromEntries(names.map((name) => [name, fields[name]])))]));
 }
 
-/** This server's automations and skill extras, as a move compares them: automations only of the bots it carries, and a
- * definition apart from its switch, its address and its counts. `only`: a move of that one bot into a team carries its
- * own routines and the library skills it uses; its webhooks and the person's imported skills,
- * stay. */
 export function moveItems(deps: MoveKindsDeps, bots: ReadonlySet<string>, only?: Pick<BotRecord, "id" | "assignedSkills">): CloudSendItem[] {
   const items: CloudSendItem[] = [];
   const add = (kind: MoveKind, id: string, label: string, parts: Record<string, string>, bot?: string) =>

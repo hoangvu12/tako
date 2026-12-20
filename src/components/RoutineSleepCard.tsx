@@ -5,8 +5,6 @@ import { NoticeCard } from "./NoticeCard";
 
 export const sleepDeviceWord = () => t(`vpsLink.device.${sleepDevice(typeof window === "undefined" ? undefined : window.duskDesktop?.platform)}`);
 
-/** This computer's sleep is costing its routines: keep it awake while plugged in. Shown once, in the corner, never over
- * a chat. */
 export function RoutineSleepCard({ sleep, onKeepAwake, onDismiss }: { sleep: RoutineSleep; onKeepAwake: () => void; onDismiss: () => void }) {
   const device = sleepDeviceWord();
   return <NoticeCard titleId="routine-sleep-title" notice="routine-sleep" icon={AlarmClock}

@@ -1,5 +1,3 @@
-// Loaded with --import in isolated fixtures when DUSK_TEST_MEMORY_GATE=1: the memory gate runs on any OS, and this machine's
-// memory is what <data dir>/host-memory.json says. Nothing else about the gate changes.
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { join } from 'node:path';

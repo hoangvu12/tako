@@ -1,5 +1,4 @@
-// The proactive inbox's decision: important, needs a reply, or skip, for one email. The email reaches the model only as
-// cleaned data in `state`.
+// The email reaches the model only as cleaned data in `state`.
 import { clean } from "../records-block.ts";
 
 export const INBOX_TRIAGE_INSTRUCTIONS = "Does the person need to see `email` today? `details` were read from it by a model and may be wrong; `dismissed_senders` lists senders whose mail they recently waved away.";

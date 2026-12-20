@@ -1,6 +1,3 @@
-// Shared harness of the flow smokes (scripts/smoke/flows/*.mjs): the isolated, invisible smoke app (../app.mjs) on a
-// profile of its own, steps that pass, fail or skip with a screenshot and a note, a friction list (what a new person
-// would trip on), and report.md / report.json.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -29,12 +26,10 @@ export function flowArgs(name) {
   const root = resolve(option("--root", join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..")));
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
   const out = resolve(option("--out", join(root, ".dusk-scratch", "flows", `${stamp}-${name}`)));
-  // a new person each run unless told otherwise: a fresh profile
   const profile = resolve(option("--profile", join(homedir(), ".cache", "dusk-smoke", "flows", `${name}-${stamp}`)));
   return { args, option, flag: (key) => args.includes(key), root, stamp, out, profile };
 }
 
-/** The run: `step()` records, `friction()` notes, `report()` writes. `env` reaches the app. */
 export function createFlow({ name, title, root, out, profile, env = {} }) {
   mkdirSync(out, { recursive: true });
   const t0 = Date.now();

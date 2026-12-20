@@ -69,10 +69,6 @@ export function otherAccountOf(engines: readonly SelectableInstance[], from: Pic
   return null;
 }
 
-/** The AI a bot moves to when the one it was set to is gone from here (removed, renamed, its gateway gone): its startup
- * backups, else the AIs the person already has working, best first. Never one the person did not connect (found on this
- * computer), one a policy refuses, one signed out or held at a limit, or one whose
- * approval level would need the person first; with none of these the send is refused and the card says what to pick. */
 export function goneModelBackup(bot: { fallback?: Backup[] }, engines: readonly SelectableInstance[], from: Pick<ModelSelection, "instanceId">, options: CarryOnOptions & {
   recovery?: { enabled: boolean; backup?: Backup };
 } = {}): Backup | null {

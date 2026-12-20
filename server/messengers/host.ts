@@ -1,5 +1,3 @@
-// What server/index.ts needs from a bot's own chat-app accounts (Telegram, Discord, SMS), in one object: the owner
-// routes, the chat_app_bots tool's internal route, the public webhook door, log redaction and the background work.
 // Security: tokens stay in this process and the encrypted store. Only the person who sends the pairing code, people
 // they let in and group chats they let in reach the bot; everyone else is turned away and listed for the owner, and on
 // SMS never answered. Turns from anyone but the owner in a direct chat run as outside work. A messenger conversation

@@ -1,4 +1,3 @@
-// The extraction model's typed contract: a field schema in, typed values out, from text or images.
 import type { DeciderFailure, DeciderProvider } from "../decider/types.ts";
 
 export type FieldType = "string" | "number" | "date" | "boolean" | "enum";
