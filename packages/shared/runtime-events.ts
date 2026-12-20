@@ -126,7 +126,10 @@ export type RuntimeEvent = RuntimeEventBase &
     /** What the engine is doing right now (a tool call being written or run), for the chat's status line. Live only:
      * the bus coalesces it and never writes it to the event log; nothing stores it. */
     | Omit<TurnProgressFields, "itemId">
-    | { type: "item.completed"; itemType: "tool"; ok: boolean; output?: string }
+    | { type: "item.completed"; itemType: "tool"; ok: boolean; output?: string;
+        /** This call was background work the engine wakes its turn for (a backgrounded command, a waking call), and it
+         * just ended: the next step is the wake. */
+        backgroundEnded?: true }
     /** `sent`: the bot's send_message call, the only text of a person-facing turn that reaches the person; any other
      * assistant text there is private. `endTurn`: the call asked for its turn to end with this message. */
     | { type: "item.completed"; itemType: "assistant_text"; text: string; sent?: true; endTurn?: true;

@@ -192,6 +192,27 @@ describe("a send that ends its turn", () => {
     expect(interrupted).toEqual([]);
   });
 
+  it("lets the engine wake when one of its background commands ends while other work runs on, and not for any call that ends", () => {
+    const { sends, interrupted, engine } = fixture();
+    sends.mark(started);
+    engine.background = true;
+    sends.mark(call("wait", { text: "Waiting on the builds.", end_turn: true }));
+    sends.mark(call("wait", { text: "Waiting on the builds.", end_turn: true }, true));
+    sends.mark(at({ type: "item.completed", itemType: "tool", itemId: "lookup", ok: true }));
+    sends.mark(at({ type: "item.completed", itemType: "tool", itemId: "first", ok: true, backgroundEnded: true }));
+    sends.mark(at({ type: "content.delta", streamKind: "assistant_text", delta: "The first build finished" }));
+    expect(interrupted).toEqual([]);
+
+    const plain = fixture();
+    plain.sends.mark(started);
+    plain.engine.background = true;
+    plain.sends.mark(call("wait", { text: "Waiting on the builds.", end_turn: true }));
+    plain.sends.mark(call("wait", { text: "Waiting on the builds.", end_turn: true }, true));
+    plain.sends.mark(at({ type: "item.completed", itemType: "tool", itemId: "lookup", ok: true }));
+    plain.sends.mark(at({ type: "content.delta", streamKind: "assistant_text", delta: "Still waiting" }));
+    expect(plain.interrupted).toEqual([THREAD]);
+  });
+
   it("lets the engine answer a message the person sends while it waits on background work", () => {
     const { sends, interrupted, engine } = fixture();
     sends.mark(started);

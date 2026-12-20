@@ -1338,7 +1338,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         const viewedSubagent = subagentFrame && subagents.has(subagentFrame) ? subagentFrame : undefined;
         const shellEnded = session.shells.frame(o);
         if (shellEnded) {
-          emit({ ...base(threadId, currentTurnId()), type: "item.completed", itemType: "tool", itemId: shellEnded.toolUseId, ok: shellEnded.ok, output: shellEnded.summary });
+          emit({ ...base(threadId, currentTurnId()), type: "item.completed", itemType: "tool", itemId: shellEnded.toolUseId, ok: shellEnded.ok, output: shellEnded.summary, backgroundEnded: true });
           releaseHeldTurn();
         }
         switch (o.type) {
