@@ -1,5 +1,5 @@
-// Does a long chat keep its thread across dusk bot's compaction? Runs one checkout's real fold code (server/compaction-summary.ts,
-// server/context-rebuild.ts) twice over a synthetic 43-turn chat, then asks a model what it remembers and to carry on.
+// Does a long chat keep its thread across dusk bot's compaction? Runs one checkout's real fold code (apps/server/compaction-summary.ts,
+// apps/server/context-rebuild.ts) twice over a synthetic 43-turn chat, then asks a model what it remembers and to carry on.
 //   node --experimental-strip-types scripts/compaction-eval/run.ts --repo <checkout> --label after [--reps 3] [--model gpt-6.2-sol] [--full]
 // The summary helper and the answering model are both --model on the gateway (scripts/memory-eval/sandbox.ts reads its key).
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -18,9 +18,9 @@ const { values } = parseArgs({ options: {
 const repo = resolve(values.repo ?? process.cwd());
 const label = values.label ?? "run";
 const gateway = gatewayFromEnv(values.model!);
-const summaryModule = await import(pathToFileURL(join(repo, "server/compaction-summary.ts")).href);
-const rebuild = await import(pathToFileURL(join(repo, "server/context-rebuild.ts")).href);
-const archiveModule = await import(pathToFileURL(join(repo, "server/compaction-archive.ts")).href).catch(() => null);
+const summaryModule = await import(pathToFileURL(join(repo, "apps/server/compaction-summary.ts")).href);
+const rebuild = await import(pathToFileURL(join(repo, "apps/server/context-rebuild.ts")).href);
+const archiveModule = await import(pathToFileURL(join(repo, "apps/server/compaction-archive.ts")).href).catch(() => null);
 
 type Entry = { id: string; role: "user" | "assistant"; text: string };
 type ChatMessage = { role: string; content: string | null; tool_calls?: Array<{ id: string; function: { name: string; arguments: string } }>; tool_call_id?: string };

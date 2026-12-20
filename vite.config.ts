@@ -7,7 +7,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { devApiProxy } from "./scripts/testing/dev-api-proxy.ts";
 import { durationShards } from "./scripts/testing/duration-sequencer.ts";
 import { hostE2eOnly, portableE2eFiles } from "./scripts/testing/host-e2e.ts";
-import { hostTimeout } from "./server/testing/host-timeout.ts";
+import { hostTimeout } from "./apps/server/testing/host-timeout.ts";
 import { manualChunks, treeshake } from "./scripts/manual-chunks.ts";
 import { PAGES_WITHOUT_THE_APP } from "./src/lib/pages-without-the-app.ts";
 
@@ -75,7 +75,7 @@ function thirdPartyNotices(): Plugin {
 /** The app page paints a waiting mascot before its script has loaded. */
 
 const include = [
-  "server/**/*.test.ts",
+  "apps/server/**/*.test.ts",
   "electron/**/*.test.mjs",
   "src/**/*.test.ts",
   "packages/shared/**/*.test.ts",
@@ -132,7 +132,7 @@ export default defineConfig({
     include,
     // DUSK_VITEST_E2E=host (CI's Windows and macOS shards) leaves the e2e files that run on Linux only.
     exclude: [...configDefaults.exclude, ...(hostE2eOnly() ? portableE2eFiles(root, include) : [])],
-    setupFiles: ["server/testing/setup.ts", "src/testing/all-locales.ts", "src/testing/quiet-canceled-animations.ts", "src/testing/clear-exit-ghosts.ts"],
+    setupFiles: ["apps/server/testing/setup.ts", "src/testing/all-locales.ts", "src/testing/quiet-canceled-animations.ts", "src/testing/clear-exit-ghosts.ts"],
     // One file at a time by default: the suite spawns fake provider CLIs and real
     // harness servers, which a laptop feels. CI sets its runner's count (scripts/ci-scope.mjs).
     fileParallelism: workers > 1,

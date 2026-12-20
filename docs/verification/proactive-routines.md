@@ -6,14 +6,14 @@ without a real Google account, a model or the Electron app.
 ## The end-to-end scenario
 
 ```sh
-pnpm exec vitest run server/proactive-routines.e2e.test.ts
+pnpm exec vitest run apps/server/proactive-routines.e2e.test.ts
 ```
 
 It launches the same isolated fixture as `control-dusk launch`: a temporary home
 and data directory and the fake Claude CLI. It points the fixture at
-`server/testing/fake-connected-apps.ts`, a loopback stand-in for the
+`apps/server/testing/fake-connected-apps.ts`, a loopback stand-in for the
 connected-apps service that answers Composio's Gmail and Calendar tools from
-`server/testing/fixtures/`. The fake CLI answers the watch with a scripted JSON
+`apps/server/testing/fixtures/`. The fake CLI answers the watch with a scripted JSON
 result picked by a marker in its prompt (`FAKE_CLAUDE_MARKER_REPLIES`).
 
 Expected:
@@ -53,7 +53,7 @@ Expected:
 ## Dusk as the owner
 
 ```sh
-pnpm exec vitest run server/host/proactive-dusk.test.ts
+pnpm exec vitest run apps/server/host/proactive-dusk.test.ts
 ```
 
 Each step starts the store, the routines and the proactive side from the files
@@ -86,22 +86,22 @@ Expected:
 
 ## Unit tests
 
-`server/routine-checks-engine.test.ts` covers the routine engine with checks:
+`apps/server/routine-checks-engine.test.ts` covers the routine engine with checks:
 quiet ticks, one batched run, overlap, catch-up, wake times, backoff, the daily
 cap, busy bots, and Run now. The others:
 
-- `server/host/routine-checks.test.ts`, `server/host/check-plan.test.ts` and
-  `server/host/check-prompts.test.ts`: the checks, planner and prompts;
-- `server/host/brief.test.ts`, `server/host/proactive.test.ts` and
-  `server/host/proactive-dusk.test.ts`: the brief, the suggested routine (no
+- `apps/server/host/routine-checks.test.ts`, `apps/server/host/check-plan.test.ts` and
+  `apps/server/host/check-prompts.test.ts`: the checks, planner and prompts;
+- `apps/server/host/brief.test.ts`, `apps/server/host/proactive.test.ts` and
+  `apps/server/host/proactive-dusk.test.ts`: the brief, the suggested routine (no
   routine without Turn it on, one card, Not now kept, an install that made it
   never asked, an earlier 15-minute watch left alone, owner-only answers) and
   its owner;
 - `src/components/WatchSuggestion.test.ts`: the card and its answers;
-- `server/connected-reads.test.ts` and `server/records-block.test.ts`: the
+- `apps/server/connected-reads.test.ts` and `apps/server/records-block.test.ts`: the
   readers and the sanitiser;
-- `server/read-and-draft.test.ts`: the fence;
-- `server/routes/bot-messages.test.ts` and `server/routes/presence.test.ts`: the
+- `apps/server/read-and-draft.test.ts`: the fence;
+- `apps/server/routes/bot-messages.test.ts` and `apps/server/routes/presence.test.ts`: the
   press fences and presence;
 - `src/lib/automations.test.ts`: the routine display helpers.
 

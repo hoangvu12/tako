@@ -88,5 +88,5 @@ edit it and run `pnpm demo --reset`.
    import (`POST /api/teams/import`, which brings the bots, looks, instructions, sections, memory, room and conversation
    text), then skills, routines and webhooks through their own routes.
 2. With the harness stopped, `scripts/demo/seed-offline.ts` swaps each imported conversation for its full version
-   (tool calls, cards, files, reactions) through `server/message-db.ts`, marks the unread chats and adds past routine
+   (tool calls, cards, files, reactions) through `apps/server/message-db.ts`, marks the unread chats and adds past routine
    runs. It refuses to run unless `DUSK_DATA_DIR` is the demo folder.

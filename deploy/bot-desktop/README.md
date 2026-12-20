@@ -21,7 +21,7 @@ linux/amd64, pushed with `deploy/bot-desktop/build.sh --push` and pulled anonymo
 | Terminal | xfce4-terminal | software-rendered VTE (kitty/alacritty need GL), no menubar, `#111111`, block cursor |
 | Files | Thunar | behind the middle dock icon; Papirus-Dark icons here and in every GTK file dialog |
 | Control | Cua Driver 0.47.24 (pinned wheel from its GitHub release, SHA-256 checked) | the harness speaks it already, nothing changes for bots |
-| Pointer | none drawn on the desktop: cursor theme `omb-hidden` (`blank-cursors.py`), Cua Driver `--no-overlay` | no frozen system pointer or Cua's agent cursor in the picture, screenshots or recordings; the app draws the bot's pointer over its live view from where Cua Driver says each action landed (`server/bot-pointer.ts`) |
+| Pointer | none drawn on the desktop: cursor theme `omb-hidden` (`blank-cursors.py`), Cua Driver `--no-overlay` | no frozen system pointer or Cua's agent cursor in the picture, screenshots or recordings; the app draws the bot's pointer over its live view from where Cua Driver says each action landed (`apps/server/bot-pointer.ts`) |
 
 The image keeps Papirus icons for installed applications, their symlink targets, and every file, folder and action
 icon. Unused application icons are removed at build time by `trim-icons.py`; newly installed applications can supply
@@ -44,7 +44,7 @@ are not recorded here, so confirm the right to ship it before publishing the ima
 - `/home/cua/scratch` is the bot's throwaway folder (its screenshots, screen recordings, temporary downloads and tool
   output; the bot's prompt says so). The server empties it when a turn on this desktop ends and no other turn is using
   the desktop, deletes anything there a day old every 15 minutes, and does the same for Chromium's `Crash Reports`
-  (`server/box-scratch.ts`). When `/home/cua` is over 80% full it clears that scratch oldest first, and if the disk is
+  (`apps/server/box-scratch.ts`). When `/home/cua` is over 80% full it clears that scratch oldest first, and if the disk is
   still over 80% the bot's next turn gets a calm note to pass on. Nothing else is ever deleted: not `workspace`,
   `Downloads`, the browser profile, or anything the person put on the desktop. A file shown in chat was copied into the
   app's own attachment store by `attach_file`, so clearing scratch never breaks a chat image.
@@ -76,7 +76,7 @@ makes `sudo` inert. Read-only root filesystem; same network rules plus the host'
 
 ## How the harness starts it
 
-`server/bot-desktop.ts` (`provisionBotDesktop`), over `docker -H ssh://<alias>`:
+`apps/server/bot-desktop.ts` (`provisionBotDesktop`), over `docker -H ssh://<alias>`:
 
 The placeholders below use `electron/legacy-names.mjs`: `<name>` uses `DOCKER_NAMES.vpsPrefix`,
 `<desktop-network>` is `DOCKER_NAMES.desktopNetwork`, and each `<...-label>` is `DOCKER_NAMES.label("...")`.
@@ -114,7 +114,7 @@ docker run -d --name <name> --hostname bot \
    `--security-opt no-new-privileges`, `-e DUSK_MODE=strict`, and `-e DUSK_BLOCK_EXTRA=<host addresses>` read with a
    one-shot `ip -o addr show scope global` probe in the host's network namespace.
 
-The status check (`server/vps-computer.ts`) refuses a container whose flags, mounts, network, labels or image differ
+The status check (`apps/server/vps-computer.ts`) refuses a container whose flags, mounts, network, labels or image differ
 from these, as it does for Cua. Everything after creation is unchanged: `docker exec -u cua ... cua-driver mcp` for the
 bot, `get_desktop_state` screenshots, the SSH `-L 127.0.0.1:<port>:<box ip>:6901` tunnel for Take control. The volume
 `<name>-home` (saved files, browser profile, history) outlives the container; delete it with

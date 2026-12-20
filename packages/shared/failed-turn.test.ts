@@ -30,10 +30,10 @@ describe("a failed turn's row", () => {
   });
 
   it("is the only way the server writes one", () => {
-    const dir = new URL("../../server/", import.meta.url);
+    const dir = new URL("../../apps/server/", import.meta.url);
     const handWritten = readdirSync(dir, { recursive: true, encoding: "utf8" })
       .map((file) => file.replaceAll("\\", "/"))
-      // server/headless is the duskbot command line: it prints errors to a terminal and never writes a turn row
+      // apps/server/headless is the duskbot command line: it prints errors to a terminal and never writes a turn row
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && !file.includes("testing") && !file.replaceAll("\\", "/").startsWith("headless/"))
       .flatMap((file) => readFileSync(new URL(file, dir), "utf8").split("\n")
         .filter((line) => /["'`]error: /.test(line))

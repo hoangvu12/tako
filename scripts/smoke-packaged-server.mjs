@@ -9,9 +9,9 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
-import { browserBundlePaths, browserBundleSpec } from "../server/browser-bundle-release.ts";
-import { REAL_ENGINES } from "../server/engine-guard.ts";
-import { pdfFixture } from "../server/testing/pdf-fixture.ts";
+import { browserBundlePaths, browserBundleSpec } from "../apps/server/browser-bundle-release.ts";
+import { REAL_ENGINES } from "../apps/server/engine-guard.ts";
+import { pdfFixture } from "../apps/server/testing/pdf-fixture.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const { values } = parseArgs({ options: { "browser-bundle": { type: "string" } } });
@@ -190,7 +190,7 @@ const pdfEnv = { ...fixtureEnv, ELECTRON_RUN_AS_NODE: "1" };
 try {
   const { stdout } = await promisify(execFile)(pdfRuntime, [pdfProbe], { cwd: staging, env: pdfEnv, timeout: 15_000 });
   pdfReport = JSON.parse(stdout);
-  const unicodePdf = readFileSync(join(root, "server", "testing", "fixtures", "unicode-cmap.pdf")).toString("base64");
+  const unicodePdf = readFileSync(join(root, "apps", "server", "testing", "fixtures", "unicode-cmap.pdf")).toString("base64");
   writeFileSync(pdfProbe, readFileSync(pdfProbe, "utf8").replace(pdfFixture(["Built-in PDF: café €1080", "Second page: INV-2291"]).toString("base64"), unicodePdf));
   const unicode = await promisify(execFile)(pdfRuntime, [pdfProbe], { cwd: staging, env: pdfEnv, timeout: 15_000 });
   pdfReport.unicode = JSON.parse(unicode.stdout).text;

@@ -19,7 +19,7 @@ driver.stdout.on("data", (chunk) => {
   for (const line of buffer.split("\n").slice(0, -1)) {
     const frame = JSON.parse(line);
     if (frame.id !== 2) continue;
-    writeFileSync(fileURLToPath(new URL("../server/cua-driver-tools.json", import.meta.url)), JSON.stringify({ version, tools: frame.result.tools }));
+    writeFileSync(fileURLToPath(new URL("../apps/server/cua-driver-tools.json", import.meta.url)), JSON.stringify({ version, tools: frame.result.tools }));
     console.log(`cua-driver ${version}: ${frame.result.tools.length} tools`);
     driver.kill();
     process.exit(0);

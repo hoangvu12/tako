@@ -129,7 +129,7 @@ async function measure(forced) {
       await writeFile(result.browser.screenshot, Buffer.from((await exec(["base64", "-w0", "/tmp/browser-submitted.png"])).stdout, "base64"));
     }
     if (!forced) {
-      const { boxChromeRelay, boxChromeExecArgs } = await import("../server/vps-local.ts");
+      const { boxChromeRelay, boxChromeExecArgs } = await import("../apps/server/vps-local.ts");
       const binary = process.env.DUSK_AGENT_BROWSER_PATH || join(root, ".dusk-scratch", "verify-tools", "tools", "agent-browser", "0.37.0", "agent-browser");
       const home = join(evidence, "app-home");
       const relay = await boxChromeRelay(() => spawn("docker", boxChromeExecArgs(container), { stdio: ["pipe", "pipe", "ignore"] }));

@@ -177,7 +177,7 @@ Create the team.`);
 });
 
 describe("a Grok Bot marketplace preview", () => {
-  const source = grokRecipeSchema.parse(JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "server", "fixtures", "grok-marketplace", "bot-builder.json"), "utf8")));
+  const source = grokRecipeSchema.parse(JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "apps", "server", "fixtures", "grok-marketplace", "bot-builder.json"), "utf8")));
   const built = grokMarketplacePackage(source, { slug: "bot-builder", name: "bot builder", shareId: "SyntheticShareId00002", creator: { name: "Example Creator" } }, {
     timeZone: "Asia/Tokyo", cronByRoutineIndex: [{ expression: "44 8 * * 1-5", timing: "text" }, null],
   });

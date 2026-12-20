@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { launchVerificationServer, runControlDusk } from "./control-dusk.ts";
 import { fixtureApi, mountPreview, parkUntilSignal, type MountedPreview } from "./testing/preview-fixture.ts";
-import { connectMcp } from "../server/testing/mounted-mcp.ts";
+import { connectMcp } from "../apps/server/testing/mounted-mcp.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const fixture = await launchVerificationServer();
@@ -36,11 +36,11 @@ try {
     "#!/usr/bin/env node",
     'import { existsSync, readFileSync } from "node:fs";',
     'const at = process.argv.indexOf("--mcp-config");',
-    `import { agentsEnv } from ${JSON.stringify(pathToFileURL(join(root, "server/testing/mounted-mcp.ts")).href)};`,
+    `import { agentsEnv } from ${JSON.stringify(pathToFileURL(join(root, "apps/server/testing/mounted-mcp.ts")).href)};`,
     'const bot = at < 0 ? null : agentsEnv(JSON.parse(readFileSync(process.argv[at + 1], "utf8")).mcpServers?.agents).DUSK_BOT_ID;',
     `process.env.FAKE_CLAUDE_MODE = bot === ${JSON.stringify(miso.id)} ? "exit-early" : existsSync(${JSON.stringify(gate)}) ? "happy" : "slow";`,
     `process.env.FAKE_CLAUDE_SLOW_FINISH_GATE = ${JSON.stringify(gate)};`,
-    `await import(${JSON.stringify(pathToFileURL(join(root, "server/testing/fake-claude-cli.ts")).href)});`,
+    `await import(${JSON.stringify(pathToFileURL(join(root, "apps/server/testing/fake-claude-cli.ts")).href)});`,
   ].join("\n"), { mode: 0o700 });
   await api("PATCH", "/api/instances/claude", { cli: wrapper });
   await control(["send", "--bot", pepper.id, "--text", "Please schedule a recurring inbox check."]);

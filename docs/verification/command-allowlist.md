@@ -105,8 +105,8 @@ The printed server log and screenshots remain.
 ## Server and provider verification
 
 ```sh
-pnpm exec vitest run server/command-allowlist.e2e.test.ts server/command-allowlist.test.ts server/auto-approve.test.ts server/workspace-backup-policy.test.ts packages/shared/hidden-characters.test.ts src/components/RevealedText.test.ts
-pnpm exec vitest run server/drivers/claude.test.ts server/drivers/codex.test.ts server/drivers/acp/acp.test.ts
+pnpm exec vitest run apps/server/command-allowlist.e2e.test.ts apps/server/command-allowlist.test.ts apps/server/auto-approve.test.ts apps/server/workspace-backup-policy.test.ts packages/shared/hidden-characters.test.ts src/components/RevealedText.test.ts
+pnpm exec vitest run apps/server/drivers/claude.test.ts apps/server/drivers/codex.test.ts apps/server/drivers/acp/acp.test.ts
 ```
 
 The first test launches the real server in an isolated home, sends prompts to

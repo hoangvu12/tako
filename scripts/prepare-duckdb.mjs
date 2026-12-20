@@ -2,7 +2,7 @@
 // and CPU (dist-native/duckdb/<platform>-<arch>/node_modules/): DuckDB, resvg,
 // and the 1Password SDK, which reads its WebAssembly core from beside itself so
 // cannot be bundled either. Every tree also carries node-datachannel: the Linux
-// servers answer direct screen offers with it (server/screen-direct.ts) and the
+// servers answer direct screen offers with it (apps/server/screen-direct.ts) and the
 // desktop apps carry the linked server's link over it. Each tree holds exactly the pinned DuckDB version: a
 // binding and its libduckdb must come from the same release. Each single-arch
 // mac app keeps only its slice of the universal libduckdb.dylib and re-signs it.
@@ -105,7 +105,7 @@ export function pinnedDataChannelVersion(root) {
 
 /** The exact `x.y.z-r.n` package.json pins; a range would let the binding
  *  and the pre-baked extensions drift apart. */
-/** The built-in voice's runtime (server/local-voice). Only its own platform's binaries are kept; a target with none
+/** The built-in voice's runtime (apps/server/local-voice). Only its own platform's binaries are kept; a target with none
  *  (an Intel Mac since 1.24) ships without it and the voice says it cannot run there. */
 export const ONNX_PACKAGES = ["onnxruntime-node", "onnxruntime-common"];
 

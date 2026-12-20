@@ -8,9 +8,9 @@ and focuses the existing dusk bot window instead of answering MCP requests.
 Run the isolated regression:
 
 ```sh
-pnpm exec vitest run server/local-computer.test.ts \
-  server/local-computer-proxy.test.ts server/mcp-bridge.test.ts \
-  server/system-prompt.test.ts server/local-routing.test.ts
+pnpm exec vitest run apps/server/local-computer.test.ts \
+  apps/server/local-computer-proxy.test.ts apps/server/mcp-bridge.test.ts \
+  apps/server/system-prompt.test.ts apps/server/local-routing.test.ts
 ```
 
 The proxy test builds the production connection descriptor inside both Node
@@ -44,7 +44,7 @@ The development Mac path starts the installed CuaDriver app through LaunchServic
 when its socket is absent or stale, preserving its existing macOS permission
 identity. Its launch failure stays in the app log; conversation refusals use plain
 recovery or explicit Accessibility/Screen Recording guidance.
-`pnpm exec vitest run server/desktop-computer.test.ts server/desktop-computer.e2e.test.ts`
+`pnpm exec vitest run apps/server/desktop-computer.test.ts apps/server/desktop-computer.e2e.test.ts`
 also verifies that the first local turn waits for the private parent's pending
 helper grant, stops waiting on terminal failure or cancellation, and cannot start
 after Stop when a late ready grant arrives. These tests use an inert fake driver
@@ -114,8 +114,8 @@ and tells the bot that the click was sent:
 
 ```sh
 node --test electron/paced-typing.node-test.mjs
-pnpm exec vitest run server/local-computer-proxy.test.ts server/mcp-bridge.test.ts \
-  server/local-computer-guidance.test.ts server/unconfirmed-click.test.ts
+pnpm exec vitest run apps/server/local-computer-proxy.test.ts apps/server/mcp-bridge.test.ts \
+  apps/server/local-computer-guidance.test.ts apps/server/unconfirmed-click.test.ts
 ```
 
 A fake driver scrambles a burst the way the report showed (" Zeile Drei"

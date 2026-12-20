@@ -85,7 +85,7 @@ export async function launchServer(repo: string, tmp: string, gateway: Gateway, 
   };
   const url = `http://127.0.0.1:${port}`;
   const log = openSync(logPath, "a", 0o600);
-  const child = spawn(process.execPath, ["--experimental-strip-types", join(repo, "server", "index.ts")], { cwd: repo, env, stdio: ["ignore", log, log] });
+  const child = spawn(process.execPath, ["--experimental-strip-types", join(repo, "apps", "server", "index.ts")], { cwd: repo, env, stdio: ["ignore", log, log] });
   closeSync(log);
   const deadline = Date.now() + 120_000;
   for (;;) {

@@ -1,6 +1,6 @@
 // The wall clock jumps while a turn runs (set forward 30 minutes, then back 2 hours), as a manual change, a time sync or
 // a wake does: the turn must not be stopped as stalled, must finish once released, and later messages must still read
-// in the order they were sent. Fake engine, resume clock hook (server/testing/resume-clock-hooks.mjs).
+// in the order they were sent. Fake engine, resume clock hook (apps/server/testing/resume-clock-hooks.mjs).
 //   node --experimental-strip-types scripts/stress/clock-changes.ts
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

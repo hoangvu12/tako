@@ -1,4 +1,4 @@
-// The task-fidelity eval: everyday requests (server/task-fidelity/cases.ts) in a scripted workspace where every app,
+// The task-fidelity eval: everyday requests (apps/server/task-fidelity/cases.ts) in a scripted workspace where every app,
 // browser and screen tool is mocked, so nothing reaches a real person or workspace.
 //   --engine prompt   no model: checks that the prompt and tool descriptions each case gets carry the rules it needs
 //   --engine claude   the real Claude Code CLI, with the case's mocked tools as its only tools
@@ -12,10 +12,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CASES, type Case } from "../server/task-fidelity/cases.ts";
-import { probeCase } from "../server/task-fidelity/probes.ts";
-import { METRICS, scoreCase, scorecard, type Step, type Trace } from "../server/task-fidelity/score.ts";
-import { answer, worldPrompt, worldTools, type Call } from "../server/task-fidelity/world.ts";
+import { CASES, type Case } from "../apps/server/task-fidelity/cases.ts";
+import { probeCase } from "../apps/server/task-fidelity/probes.ts";
+import { METRICS, scoreCase, scorecard, type Step, type Trace } from "../apps/server/task-fidelity/score.ts";
+import { answer, worldPrompt, worldTools, type Call } from "../apps/server/task-fidelity/world.ts";
 
 const args = process.argv.slice(2);
 const opt = (name: string, fallback: string) => { const at = args.indexOf(`--${name}`); return at >= 0 ? args[at + 1]! : fallback; };
@@ -103,7 +103,7 @@ async function playModel(c: Case): Promise<Trace> {
 
 const CLAUDE_MODEL = process.env.TASK_EVAL_CLAUDE_MODEL ?? "sonnet";
 const TURN_MS = 5 * 60_000;
-const WORLD_SERVER = fileURLToPath(new URL("../server/task-fidelity/mcp-world.ts", import.meta.url));
+const WORLD_SERVER = fileURLToPath(new URL("../apps/server/task-fidelity/mcp-world.ts", import.meta.url));
 
 function claudeTurn(cwd: string, argv: string[]): Promise<string[]> {
   return new Promise((resolve, reject) => {

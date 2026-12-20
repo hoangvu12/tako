@@ -10,8 +10,8 @@ import { fileURLToPath } from "node:url";
 const BUDGET_MS = 30_000;
 const CODE = /\.[cm]?[jt]sx?$/;
 // The tree the size ratchet counts, without tests, and the sources the vocabulary test reads.
-const RATCHETED = /^(?:server|packages\/shared|src|scripts|evals|electron|apps\/companion)\/.+\.(?:ts|tsx|mjs|cjs)$/;
-const WORDED = /^(?:src|server)\/.+\.(?:ts|tsx|json)$/;
+const RATCHETED = /^(?:apps\/server|packages\/shared|src|scripts|evals|electron|apps\/companion)\/.+\.(?:ts|tsx|mjs|cjs)$/;
+const WORDED = /^(?:src|apps\/server)\/.+\.(?:ts|tsx|json)$/;
 const isTest = (file) => /\.test\.[cm]?[jt]sx?$/.test(file) || file.includes("/testing/");
 
 /** The commits this push sends, from the hook's stdin: "<local ref> <local sha> <remote ref> <remote sha>" per line; a delete sends none. */

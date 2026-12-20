@@ -354,7 +354,7 @@ const serverSupervisor = createServerSupervisor({
 });
 
 function desktopDataDir() {
-  // An empty DUSK_DATA_DIR falls back here too; server/config.ts would not, so the child gets this path.
+  // An empty DUSK_DATA_DIR falls back here too; apps/server/config.ts would not, so the child gets this path.
   return dataDirFor(process.env.DUSK_DATA_DIR, app.getPath("home"), { log: line => slog(line) });
 }
 
@@ -815,7 +815,7 @@ async function startDevServer() {
   devDataDir = startFolder();
   devServer = createDevServerChild({
     fork: (entry, args, options) => utilityProcess.fork(entry, args, options),
-    entry: path.join(root, "server", "dev-server.ts"),
+    entry: path.join(root, "apps", "server", "dev-server.ts"),
     env: { ...process.env, DUSK_PORT: String(SERVER_PORT), DUSK_DATA_DIR: devDataDir, ...(devDataDir === desktopDataDir() ? {} : { DUSK_NO_TEST_BOTS: "1" }) },
     port: SERVER_PORT,
     grant: (proc, isCurrent) => { serverProc = proc; if (!proc.__duskDevWired) { proc.__duskDevWired = true; proc.on("message", (message) => { if (serverProc !== proc) return; try { if (trustedApprovalMode.receive(proc, message) || desktopCommands.receive(proc, message) || settingsSyncMain?.receive(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session)) return; oneHome.receive(proc, message); } catch (error) { slog(`desktop private sync rejected: ${error?.message ?? error}`); } }); } syncDesktopMutationToken(proc); grantLocalComputer(proc, isCurrent); },
@@ -832,7 +832,7 @@ async function startDevServer() {
   });
   if (!(await devServer.start())) return false;
   if (process.env.DUSK_DEV_SERVER_WATCH !== "0") {
-    const unwatch = watchServerSource({ watch: fs.watch, dirs: [path.join(root, "server"), path.join(root, "packages", "shared")], restart: () => {
+    const unwatch = watchServerSource({ watch: fs.watch, dirs: [path.join(root, "apps", "server"), path.join(root, "packages", "shared")], restart: () => {
       console.log("[dev-server] source changed, restarting");
       devServer.restart();
     } });

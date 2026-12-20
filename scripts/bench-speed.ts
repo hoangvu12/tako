@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { verificationServerEnvironment } from "./control-dusk.ts";
-import { removeTempDir, waitForExit } from "../server/testing/cleanup.ts";
-import { freePortBlock } from "../server/testing/ports.ts";
+import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
+import { freePortBlock } from "../apps/server/testing/ports.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const { values: opts } = parseArgs({
@@ -38,7 +38,7 @@ const round = (value: number) => Math.round(value * 10) / 10;
 function engineWrapper(dataDir: string): { cli: string; stampFile: string } {
   const stampFile = join(dataDir, "engine-stamps.ndjson");
   const cli = join(dataDir, "timed-fake-claude.mjs");
-  const fake = pathToFileURL(join(ROOT, "server", "testing", "fake-claude-cli.ts")).href;
+  const fake = pathToFileURL(join(ROOT, "apps", "server", "testing", "fake-claude-cli.ts")).href;
   writeFileSync(cli, `#!/usr/bin/env node
 import { appendFileSync } from "node:fs";
 const stamp = (event) => appendFileSync(${JSON.stringify(stampFile)}, JSON.stringify({ event, at: Date.now(), pid: process.pid }) + "\\n");
@@ -67,7 +67,7 @@ async function startFixture(dataDir: string | null, cpuProf?: string, server = o
   }
   const env = { ...verificationServerEnvironment(process.env, dir, port), DUSK_STATIC_DIR: join(ROOT, "dist"), DUSK_DEV_TRUST_LOCAL_BROWSER: "1" };
   const entry = server === "ts"
-    ? ["--experimental-strip-types", join(ROOT, "server", "index.ts")]
+    ? ["--experimental-strip-types", join(ROOT, "apps", "server", "index.ts")]
     : [join(ROOT, "dist-server", "desktop-entry.mjs")];
   if (server !== "ts") env.DUSK_SERVER_COMPILE_CACHE = join(tmpdir(), "duskbot-bench-compile-cache");
   const args = [...(cpuProf ? ["--cpu-prof", `--cpu-prof-dir=${cpuProf}`] : []), ...entry];

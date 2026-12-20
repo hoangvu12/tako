@@ -2,13 +2,13 @@
 
 Named sidebar sections organize bots and group chats. The department editor,
 Team map and canvas were removed. Older shared-instruction and memory fields
-are retained on disk by `server/section-context.ts`; that preservation is not
+are retained on disk by `apps/server/section-context.ts`; that preservation is not
 a current shared-instructions editing feature.
 
 Run the remaining isolated lifecycle checks:
 
 ```sh
-pnpm exec vitest run server/team-lifecycle.e2e.test.ts server/store.test.ts --maxWorkers=2
+pnpm exec vitest run apps/server/team-lifecycle.e2e.test.ts apps/server/store.test.ts --maxWorkers=2
 ```
 
 The server test uses `launchVerificationServer`, sends a sample conversation,
@@ -61,8 +61,8 @@ app or copy live data into a fixture.
 ## Shared VPS computer and retired provider settings
 
 ```sh
-pnpm exec vitest run server/team-computer-vps.test.ts scripts/testing/team-computers-fixture.test.ts server/legacy-cloud-migration.e2e.test.ts
-pnpm exec vitest run server/vps-routing.test.ts -t 'shares one VPS desktop and lock'
+pnpm exec vitest run apps/server/team-computer-vps.test.ts scripts/testing/team-computers-fixture.test.ts apps/server/legacy-cloud-migration.e2e.test.ts
+pnpm exec vitest run apps/server/vps-routing.test.ts -t 'shares one VPS desktop and lock'
 ```
 
 The shared VPS fixtures use temporary registry files and an isolated server

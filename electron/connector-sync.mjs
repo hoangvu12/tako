@@ -1,6 +1,6 @@
 // Connectors follow the person: every place of their own (this computer, My Cloud, servers of their own) has the same
 // MCP servers reached by address, Composio Connect among them, signed in the same. Each pass reads every place's
-// connectors (server/connector-sync.ts, names and digests only) and brings them level:
+// connectors (apps/server/connector-sync.ts, names and digests only) and brings them level:
 //
 //   servers    one added in a place is added in the others; one removed is removed everywhere (the later wins)
 //   settings   an app's own settings (on or off, its apps in chat, its address, its account) as last changed anywhere

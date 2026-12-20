@@ -5,7 +5,7 @@ settings → Backup AIs in Simple) are used in order with no switch: choosing on
 turns it on for that bot. Settings → General → Automatic recovery is off by
 default; turned on with one backup engine/model, it covers every bot that has
 no backups of its own. The same lists also feed the usage-limit takeover
-(`server/host/limit-takeover.ts`), which never needed the switch: at a usage
+(`apps/server/host/limit-takeover.ts`), which never needed the switch: at a usage
 limit a conversation moves to the first of them that can take over (for one
 model's own limit, that AI's default model goes first) and goes back once the
 limit resets. When an ACP engine fails during startup, before sending
@@ -36,9 +36,9 @@ runner changes require a manual choice. Backup provider charges may apply.
 ## Repeatable checks
 
 ```sh
-pnpm exec vitest run server/automatic-recovery.test.ts server/automatic-recovery.e2e.test.ts server/drivers/acp/acp.test.ts server/drivers/retry.test.ts server/turn-dispatch-guard.test.ts server/config.test.ts src/state/store.test.ts
-pnpm exec vitest run server/drivers/claude-auth-recovery.test.ts server/drivers/claude.test.ts
-pnpm exec vitest run server/direct-coordination.e2e.test.ts server/direct-coordination-follow-up.e2e.test.ts server/guarded-messages-api.test.ts server/acp-recovery.e2e.test.ts --maxWorkers=2
+pnpm exec vitest run apps/server/automatic-recovery.test.ts apps/server/automatic-recovery.e2e.test.ts apps/server/drivers/acp/acp.test.ts apps/server/drivers/retry.test.ts apps/server/turn-dispatch-guard.test.ts apps/server/config.test.ts src/state/store.test.ts
+pnpm exec vitest run apps/server/drivers/claude-auth-recovery.test.ts apps/server/drivers/claude.test.ts
+pnpm exec vitest run apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts apps/server/guarded-messages-api.test.ts apps/server/acp-recovery.e2e.test.ts --maxWorkers=2
 pnpm typecheck
 pnpm lint
 pnpm i18n:check
@@ -71,5 +71,5 @@ person has connected carries the bot on, in the order the server picks
 saved before stays and is used silently; no app screen lists or reorders it.
 
 ```sh
-pnpm exec vitest run server/host/limit-takeover.test.ts server/limit-reset.e2e.test.ts server/limit-reset-automatic.e2e.test.ts server/limit-reset-wait.e2e.test.ts --maxWorkers=2
+pnpm exec vitest run apps/server/host/limit-takeover.test.ts apps/server/limit-reset.e2e.test.ts apps/server/limit-reset-automatic.e2e.test.ts apps/server/limit-reset-wait.e2e.test.ts --maxWorkers=2
 ```

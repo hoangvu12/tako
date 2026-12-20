@@ -53,7 +53,7 @@ There is no setting, size picker or list of changes.
 
 ## On My Cloud
 
-`server/cloud-sync.ts`, `server/routes/cloud-sync.ts`.
+`server/cloud-sync.ts`, `apps/server/routes/cloud-sync.ts`.
 
 - **Access.** `/api/sync/*` answers only on a Cloud home, and only to the owner's admin session.
 - **Where things live:**

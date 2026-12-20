@@ -1,4 +1,4 @@
-// The proactive bot's one suggestion to keep an eye on the person's day (server/host/proactive.ts), in the person's own
+// The proactive bot's one suggestion to keep an eye on the person's day (apps/server/host/proactive.ts), in the person's own
 // language. Turn it on makes a daily morning routine; Not now is kept and ends it.
 import { useState } from "react";
 import { Loader2 } from "../icons";

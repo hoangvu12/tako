@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { launchVerificationServer, runControlDusk } from "./control-dusk.ts";
 import { fixtureApi, mountPreview } from "./testing/preview-fixture.ts";
 import { agentBrowser, ensureUiBrowser, sessionEnv } from "./testing/control-dusk-ui.ts";
-import { closeBrowserSession } from "../server/browser-engine.ts";
+import { closeBrowserSession } from "../apps/server/browser-engine.ts";
 
 const { values } = parseArgs({ options: { samples: { type: "string", default: "6" } } });
 const count = Number(values.samples);

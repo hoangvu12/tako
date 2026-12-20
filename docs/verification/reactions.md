@@ -3,14 +3,14 @@
 A person reacts to a message from the chat's action row. A 👍 or 👎 on a bot's
 message is their reply to it and reaches that bot at once; ❤️ 😂 🎉 👀 never
 start a turn and reach the bot with the person's next message. The rule lives
-in `server/reactions.ts`, the route in `server/routes/reactions.ts`, and the
+in `apps/server/reactions.ts`, the route in `apps/server/routes/reactions.ts`, and the
 reply itself goes the way a late answer to a question card goes
-(`server/person-replies.ts`).
+(`apps/server/person-replies.ts`).
 
 ## Server
 
 ```sh
-pnpm exec vitest run server/reactions.e2e.test.ts
+pnpm exec vitest run apps/server/reactions.e2e.test.ts
 ```
 
 The first test starts the launcher-managed fixture with scripted fake-engine
@@ -48,7 +48,7 @@ Evidence is written beside the fixture's server log as
 On a workspace several people share, each person reacts as their own key:
 
 ```sh
-pnpm exec vitest run server/bot-visibility.e2e.test.ts -t "reaction their own"
+pnpm exec vitest run apps/server/bot-visibility.e2e.test.ts -t "reaction their own"
 ```
 
 Ada's and Bob's 👍 sit side by side with their names, Ada's 👎 replaces only
@@ -58,11 +58,11 @@ three replies reach the bot attributed to the person who reacted.
 ## A bot's reaction
 
 ```sh
-pnpm exec vitest run server/bot-reactions.test.ts
+pnpm exec vitest run apps/server/bot-reactions.test.ts
 ```
 
-The `react` tool (`server/drivers/agents-react-tool.ts`, internal route
-`POST /api/internal/react` in `server/bot-reactions.ts`) lets a bot set one of
+The `react` tool (`apps/server/drivers/agents-react-tool.ts`, internal route
+`POST /api/internal/react` in `apps/server/bot-reactions.ts`) lets a bot set one of
 👍 ❤️ 😂 🎉 👀 on the person's latest message in its own chat, or on one of
 their earlier messages by `message_id`. It is stored in the message's
 `reactions` as `{ emoji, by: "bot:<botId>", name, at }`; a new emoji replaces

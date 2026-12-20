@@ -214,7 +214,7 @@ export function createCloudSend(deps: {
   waiting(): { bots: number; total: number } | null;
 };
 
-/** A Vault secret's and a card file's key in a move's check of the credentials (server/vault-move.ts names them the same). */
+/** A Vault secret's and a card file's key in a move's check of the credentials (apps/server/vault-move.ts names them the same). */
 export function vaultSecretKey(label: string): string;
 export function cardFileKey(file: { bot: string; thread: string; card: string }): string;
 export function secretsSkipped(skipped: ReadonlySet<string>): { has(id: string): boolean };

@@ -5,7 +5,7 @@ of this computer's bots to that server, and this computer then working for it by
 itself; and that none of it happens for a server other people sign in to.
 
 ```sh
-pnpm exec vitest run server/own-home.e2e.test.ts server/own-home.test.ts server/move-freeze.test.ts
+pnpm exec vitest run apps/server/own-home.e2e.test.ts apps/server/own-home.test.ts apps/server/move-freeze.test.ts
 node --test electron/own-home-main.node-test.mjs electron/one-home-main.node-test.mjs electron/cloud-rail.node-test.mjs electron/home-window.node-test.mjs electron/cloud-connections.node-test.mjs
 ```
 
@@ -16,7 +16,7 @@ own wiring for the move (`electron/own-home-main.mjs`) between them. Its
 requests carry the pairing's session as the window's would. Temp homes and a
 synthetic Claude CLI; no network.
 
-`server/own-home.e2e.test.ts` checks:
+`apps/server/own-home.e2e.test.ts` checks:
 
 - a server paired only with the person (no members, no other admin) says the
   session is its owner's (`own` on `/api/auth/session`) and that it takes a
@@ -46,11 +46,11 @@ has no such service, so the move's check still passes.
 ## Bots in two places, noticed
 
 ```sh
-pnpm exec vitest run server/two-places.e2e.test.ts src/components/AppNotices.test.ts src/lib/notices.test.ts
+pnpm exec vitest run apps/server/two-places.e2e.test.ts src/components/AppNotices.test.ts src/lib/notices.test.ts
 node --test electron/two-places.node-test.mjs
 ```
 
-`server/two-places.e2e.test.ts` runs main's own wiring for the suggestion
+`apps/server/two-places.e2e.test.ts` runs main's own wiring for the suggestion
 (`electron/two-places-main.mjs`) over the same fixture: nothing while each place
 has only its untouched first bot; nothing for bots that live only where others
 sign in; once this computer and the person's own server both have bots, one
@@ -69,7 +69,7 @@ or the tour, and never on a Cloud's or a server's page, which never get the brid
 ## Bots that say where another bot lives
 
 ```sh
-pnpm exec vitest run server/places-elsewhere.e2e.test.ts server/places-elsewhere.test.ts server/routes/waits.test.ts
+pnpm exec vitest run apps/server/places-elsewhere.e2e.test.ts apps/server/places-elsewhere.test.ts apps/server/routes/waits.test.ts
 node --test electron/two-places.node-test.mjs
 ```
 
@@ -81,7 +81,7 @@ only). A team the person's verified session says they are in is named to their o
 places, by name with the bots they see there once they have opened it, so a bot
 there says "Sales lives in Acme" and that it can ask there or move to Acme; a team
 they left is no longer named.
-`server/places-elsewhere.e2e.test.ts` checks, over the same fixture:
+`apps/server/places-elsewhere.e2e.test.ts` checks, over the same fixture:
 
 - before the app said anything, `coordinate_bots` to a name nowhere here answers
   no such bot and that bots work together only within one place, with the way to

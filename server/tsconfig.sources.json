@@ -1,8 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "exclude": [
-    "**/*.test.ts",
-    "../apps/**/*.test.ts",
-    "drivers/pi-mcp-extension.ts"
-  ]
-}

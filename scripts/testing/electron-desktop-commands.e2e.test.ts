@@ -6,9 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
-import { findAction } from "../../server/action-catalog/index.ts";
-import { waitForExit } from "../../server/testing/cleanup.ts";
-import { freePortBlock } from "../../server/testing/ports.ts";
+import { findAction } from "../../apps/server/action-catalog/index.ts";
+import { waitForExit } from "../../apps/server/testing/cleanup.ts";
+import { freePortBlock } from "../../apps/server/testing/ports.ts";
 import { REPO_ROOT } from "./preview-fixture.ts";
 
 const enabled = process.env.DUSK_ELECTRON_E2E === "1";

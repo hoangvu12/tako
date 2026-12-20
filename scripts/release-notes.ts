@@ -33,10 +33,10 @@ export function areaOf(files: readonly string[]): Area | null {
   if (!user.length) return null;
   const hit = new Set<Area>();
   for (const f of user) {
-    if (/^server\/cli[-.]|^server\/duskbot\.ts|^server\/headless\//.test(f)) hit.add("cli");
+    if (/^apps\/server\/cli[-.]|^apps\/server\/duskbot\.ts|^apps\/server\/headless\//.test(f)) hit.add("cli");
     else if (f.startsWith("apps/mobile/")) hit.add("phone");
     else if (/^(src|electron)\//.test(f)) hit.add("desktop");
-    else if (/^(server|packages\/shared|deploy|skills)\//.test(f)) hit.add("server");
+    else if (/^(apps\/server|packages\/shared|deploy|skills)\//.test(f)) hit.add("server");
   }
   if (!hit.size) return null;
   if (hit.size === 1) return [...hit][0]!;

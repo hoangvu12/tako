@@ -12,8 +12,8 @@ import { createProxyHandler } from "../src/proxy.ts";
 import { MAX_SSE_EVENT_BYTES } from "../src/wire.ts";
 import { createConnectedDeviceTracker } from "../src/connected-devices.ts";
 import type { CompanionEndpoint } from "../src/endpoints.ts";
-import { removeTempDir, waitForExit } from "../../../server/testing/cleanup.ts";
-import { workerPort } from "../../../server/testing/worker-port.ts";
+import { removeTempDir, waitForExit } from "../../server/testing/cleanup.ts";
+import { workerPort } from "../../server/testing/worker-port.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..", "..");
@@ -113,7 +113,7 @@ beforeAll(async () => {
     JSON.stringify({ instances: { ghost: { driver: "not-a-real-driver", displayName: "Ghost" } } }),
   );
 
-  harness = spawn(process.execPath, [join(ROOT, "server", "index.ts")], {
+  harness = spawn(process.execPath, [join(ROOT, "apps", "server", "index.ts")], {
     cwd: ROOT,
     env: {
       ...(process.env.PATH ? { PATH: process.env.PATH } : {}),

@@ -1,4 +1,4 @@
-// The desktop app's own speech-to-text models (server/routes/local-voice.ts): listed, downloaded when the person picks
+// The desktop app's own speech-to-text models (apps/server/routes/local-voice.ts): listed, downloaded when the person picks
 // one, and asked to hear each piece of dictation. Nothing leaves the computer.
 import { VoiceProviderError } from "../../../electron/voice-providers.mjs";
 

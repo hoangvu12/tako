@@ -9,7 +9,7 @@ behaviour is described in [../presets.md](../presets.md).
 ## HTTP round trip
 
 ```sh
-pnpm exec vitest run server/presets.e2e.test.ts --silent=false
+pnpm exec vitest run apps/server/presets.e2e.test.ts --silent=false
 ```
 
 This launches and cleans its own fake-engine fixture through
@@ -45,10 +45,10 @@ The printed JSON line names the fixture's data directory and server log.
 ## Units
 
 ```sh
-pnpm exec vitest run server/presets.test.ts server/routes/bot-presets.test.ts server/package-import.test.ts server/package-export.test.ts packages/shared/package-format.test.ts
+pnpm exec vitest run apps/server/presets.test.ts apps/server/routes/bot-presets.test.ts apps/server/package-import.test.ts apps/server/package-export.test.ts packages/shared/package-format.test.ts
 ```
 
-- `server/presets.test.ts` imports into a real store, skill store and memory
+- `apps/server/presets.test.ts` imports into a real store, skill store and memory
   in a throwaway home: team and library files store their presets (once per
   identical file), a failure after the presets were stored removes them, an
   organization library is added once and keeps its provenance, organization
@@ -60,7 +60,7 @@ pnpm exec vitest run server/presets.test.ts server/routes/bot-presets.test.ts se
   stored `SKILL.md`, `via: "preset"`); the defaults preset keeps only the
   allowlist; a team file's preset never pushes out a team skill of the same
   name; the preset file round-trips.
-- `server/routes/bot-presets.test.ts` drives the two routes through the
+- `apps/server/routes/bot-presets.test.ts` drives the two routes through the
   route table.
 
 ## Renderer
@@ -92,10 +92,10 @@ renderer smoke job next to the Share team recipe.
 On macOS (arm64) against disposable fixtures only: `pnpm typecheck`,
 `pnpm lint`, `pnpm i18n:check`, every command above (including the
 headless-renderer run with `DUSK_UI_E2E=1`),
-`server/team-package-skills.e2e.test.ts`, `server/bot-package.test.ts`,
-`server/index.test.ts`, `server/request-auth.test.ts`,
-`server/new-bot-defaults.test.ts`, `server/new-bot-defaults.e2e.test.ts`,
-`server/bot-setup.e2e.test.ts`, `src/state/bot-creation.test.ts` and the
+`apps/server/team-package-skills.e2e.test.ts`, `apps/server/bot-package.test.ts`,
+`apps/server/index.test.ts`, `apps/server/request-auth.test.ts`,
+`apps/server/new-bot-defaults.test.ts`, `apps/server/new-bot-defaults.e2e.test.ts`,
+`apps/server/bot-setup.e2e.test.ts`, `src/state/bot-creation.test.ts` and the
 Share team and New bot headless-renderer recipes passed; the presets
 headless recipe passed six runs in a row after its sidebar clicks learned to
 wait for a closing panel.

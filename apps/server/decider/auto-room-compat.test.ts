@@ -1,0 +1,99 @@
+import { readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { parsePackageDocument } from "../../../packages/shared/package-format.ts";
+import { parseTeamBackup } from "../../../packages/shared/team-backup.ts";
+import { DATA_DIR } from "../config.ts";
+import { RoutineManager } from "../routines.ts";
+import { Store, roomDefaultResponder, roomResponders } from "../store.ts";
+import { createTeamBackup } from "../team-backup.ts";
+import { parseTeamManifest } from "../team-manifest.ts";
+
+const FIXTURES = join(import.meta.dirname, "..", "..", "..", "packages", "shared", "package-fixtures");
+const fixture = (name: string) => JSON.parse(readFileSync(join(FIXTURES, name), "utf8"));
+const MEMBERS = [
+  { id: "maya", name: "Maya" },
+  { id: "theo", name: "Theo" },
+  { id: "ravi", name: "Ravi" },
+];
+const IDS = MEMBERS.map((member) => member.id);
+
+describe("stored rooms", () => {
+  it("every room gives each member a turn, mentioned bots first; a bot pair answers its mentions", () => {
+    expect(roomDefaultResponder(false)).toEqual({ kind: "everyone" });
+    expect(roomDefaultResponder(true)).toEqual({ kind: "mentions" });
+    expect(roomResponders("the navbar is broken", MEMBERS, true).map((m) => m.id)).toEqual(IDS);
+    expect(roomResponders("@Ravi the navbar", MEMBERS, true).map((m) => m.id)).toEqual(["ravi", "maya", "theo"]);
+    const archived = [{ ...MEMBERS[0]!, hidden: true }, ...MEMBERS.slice(1)];
+    expect(roomResponders("hi", archived, true).map((m) => m.id)).toEqual(["theo", "ravi"]);
+  });
+
+});
+
+describe("packages", () => {
+  it("old packages still load unchanged", () => {
+    expect(parsePackageDocument(fixture("legacy-team.v1.json")).package.rooms?.[0]?.defaultResponder).toEqual({ kind: "agent", agent: "scout" });
+    expect(parsePackageDocument(fixture("full-team.v2.json")).package.rooms?.[0]?.defaultResponder).toEqual({ kind: "agent", agent: "lead" });
+  });
+
+  it("reads auto, and degrades an unknown kind to the first member as lead", () => {
+    const withResponder = (defaultResponder: unknown) => {
+      const doc = fixture("full-team.v2.json");
+      doc.package.rooms[0].defaultResponder = defaultResponder;
+      return doc;
+    };
+    const members: string[] = fixture("full-team.v2.json").package.rooms[0].members;
+    expect(parsePackageDocument(withResponder({ kind: "auto", agent: members.at(-1) })).package.rooms?.[0]?.defaultResponder)
+      .toEqual({ kind: "auto", agent: members.at(-1) });
+    expect(parsePackageDocument(withResponder({ kind: "round-robin" })).package.rooms?.[0]?.defaultResponder)
+      .toEqual({ kind: "agent", agent: members[0] });
+    expect(() => parsePackageDocument(withResponder({ kind: "auto", agent: "nobody-here" }))).toThrow(/default responder/);
+    expect(() => parsePackageDocument(withResponder({ kind: 42 }))).toThrow();
+  });
+
+});
+
+describe("team backups", () => {
+  beforeEach(() => rmSync(DATA_DIR, { recursive: true, force: true }));
+
+  const setup = () => {
+    const store = new Store(() => ({ instanceId: "fixture", model: "fixture-model" }));
+    const routines = new RoutineManager({
+      botState: (id) => store.bot(id) ? "ready" : "missing",
+      goalState: () => "ready",
+      createTask: (id, title) => store.createTask(id, title),
+      startTurn: async () => { throw new Error("Import must never run a bot"); },
+    });
+    const ada = store.createBot({ name: "Ada" }, { seedMessages: false });
+    const bea = store.createBot({ name: "Bea" }, { seedMessages: false });
+    const group = store.createGroup("Room", [ada.id, bea.id], false, undefined, { bulletin: "", completed: true });
+    return { store, routines, ada, bea, group };
+  };
+
+  it("restores an unknown kind as everyone at once", () => {
+    const { store, routines } = setup();
+    const backup = JSON.parse(JSON.stringify(createTeamBackup(store, routines.listRoutines(), "Team")));
+    backup.groups[0].defaultResponder = { kind: "round-robin" };
+    expect(parseTeamBackup(backup).groups[0]!.defaultResponder).toEqual({ kind: "everyone" });
+  });
+});
+
+describe("legacy team files", () => {
+  const manifest = (defaultResponder: Record<string, string>) => ({
+    format: "dusk.team",
+    version: 1,
+    team: {
+      name: "Research",
+      members: [{ key: "analyst", name: "Ada", appearance: { color: "green" } }],
+      room: { name: "Research", bulletin: "", defaultResponder },
+    },
+  });
+
+  it("read auto and never refuse an unknown kind", () => {
+    expect(parseTeamManifest(manifest({ kind: "auto", member: "analyst" })).team.room?.defaultResponder).toEqual({ kind: "auto", member: "analyst" });
+    expect(() => parseTeamManifest(manifest({ kind: "round-robin" }))).not.toThrow();
+    expect(() => parseTeamManifest(manifest({ kind: "auto", member: "missing" }))).toThrow("Unknown default responder");
+  });
+});

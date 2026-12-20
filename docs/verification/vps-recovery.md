@@ -3,10 +3,10 @@
 Run the isolated regression fixtures:
 
 ```sh
-pnpm exec vitest run server/vps-routing.test.ts server/vps-computer.test.ts server/vps-computer.runner.test.ts server/vps-ssh.test.ts server/vps-container-mcp.test.ts server/mcp-bridge.test.ts server/vps-inventory.test.ts server/kill-tree.test.ts
+pnpm exec vitest run apps/server/vps-routing.test.ts apps/server/vps-computer.test.ts apps/server/vps-computer.runner.test.ts apps/server/vps-ssh.test.ts apps/server/vps-container-mcp.test.ts apps/server/mcp-bridge.test.ts apps/server/vps-inventory.test.ts apps/server/kill-tree.test.ts
 ```
 
-`server/vps-routing.test.ts` launches the real server and a fake engine in a temporary home.
+`apps/server/vps-routing.test.ts` launches the real server and a fake engine in a temporary home.
 Only Docker/SSH are replaced with fixture executables. It holds a screenshot beyond
 the old five-second lock deadline, sends a message in both Cloud and Auto, then
 releases the screenshot. Both turns must complete with the correct VPS tools mounted.
@@ -42,8 +42,8 @@ The existing [cloud preview fixture](cloud-preview.md) covers renderer error/ret
 ## Shared desktops and VPS-only routines
 
 ```sh
-pnpm exec vitest run server/team-computers.test.ts server/team-computer-vps.test.ts server/routes/computers.test.ts server/routes/computer-frames.test.ts server/routes/computer-usage.test.ts server/computer-frames.test.ts scripts/testing/team-computers-fixture.test.ts
-pnpm exec vitest run server/vps-routing.test.ts -t 'shares one VPS|explicitly cloud-targeted|cleans up shared VPS'
+pnpm exec vitest run apps/server/team-computers.test.ts apps/server/team-computer-vps.test.ts apps/server/routes/computers.test.ts apps/server/routes/computer-frames.test.ts apps/server/routes/computer-usage.test.ts apps/server/computer-frames.test.ts scripts/testing/team-computers-fixture.test.ts
+pnpm exec vitest run apps/server/vps-routing.test.ts -t 'shares one VPS|explicitly cloud-targeted|cleans up shared VPS'
 ```
 
 These checks preserve named desktop identities and sharing acknowledgements while
@@ -79,7 +79,7 @@ at a guessed local port gets no private desktop bridge until the server confirms
 ## Sleeping and waking an idle VPS computer
 
 ```sh
-pnpm exec vitest run server/vps-idle.test.ts server/vps-idle.e2e.test.ts scripts/control-dusk.test.ts
+pnpm exec vitest run apps/server/vps-idle.test.ts apps/server/vps-idle.e2e.test.ts scripts/control-dusk.test.ts
 ```
 
 The default idle window is ten minutes. Settings may select five, ten or thirty

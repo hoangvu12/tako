@@ -20,7 +20,7 @@ import {
   isBrowserControlAccess,
   isCloudDesktopAccess,
   isMessageFileDownload,
-} from "../../../server/device-link/companion-routes.ts";
+} from "../../server/device-link/companion-routes.ts";
 import { sendTunnelJson } from "./tunnel-gzip.ts";
 import { CompanionViewerRelay, requestTarget } from "./viewer-relay.ts";
 import { createSseScrubber, isJson, scrub } from "./wire.ts";

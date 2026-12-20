@@ -1,6 +1,6 @@
 # Remote desktop viewer
 
-Build and run the isolated server/browser fixture on Linux or macOS:
+Build and run the isolated apps/server/browser fixture on Linux or macOS:
 
 ```sh
 pnpm build
@@ -87,7 +87,7 @@ upstream rejection/timeouts, and stripping workspace credentials from the
 upstream request:
 
 ```sh
-pnpm exec vitest run server/routes/desktop-viewer.test.ts server/container-computer.test.ts server/request-auth.test.ts server/vps-computer.test.ts
+pnpm exec vitest run apps/server/routes/desktop-viewer.test.ts apps/server/container-computer.test.ts apps/server/request-auth.test.ts apps/server/vps-computer.test.ts
 pnpm exec vitest run scripts/testing/verification-docs.test.ts
 ```
 

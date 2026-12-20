@@ -10,9 +10,9 @@ const directory = mkdtempSync(join(tmpdir(), "dusk-persistence-bench-"));
 const previousDataDir = process.env.DUSK_DATA_DIR;
 process.env.DUSK_DATA_DIR = directory;
 mkdirSync(join(directory, "events"));
-const db = await import("../server/message-db.ts");
-const { EventBus } = await import("../server/harness/bus.ts");
-const { appendNative } = await import("../server/drivers/native.ts");
+const db = await import("../apps/server/message-db.ts");
+const { EventBus } = await import("../apps/server/harness/bus.ts");
+const { appendNative } = await import("../apps/server/drivers/native.ts");
 mkdirSync(join(directory, "native"));
 let appendMaxMs = 0;
 const bus = new EventBus((...args: Parameters<typeof appendFileSync>) => {

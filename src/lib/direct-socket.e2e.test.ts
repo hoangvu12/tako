@@ -21,7 +21,7 @@ let port = 0;
 let token = "";
 
 beforeAll(async () => {
-  child = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", "server/testing/screen-direct-peer.ts"], {
+  child = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", "apps/server/testing/screen-direct-peer.ts"], {
     cwd: root, stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, STREAM_FRAME: String(FRAME), STREAM_FPS: String(FPS) },
   });
   const line = await new Promise<string>((resolve, reject) => {

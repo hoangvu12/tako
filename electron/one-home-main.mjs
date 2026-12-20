@@ -52,7 +52,7 @@ export function installationOf(environmentId) {
 /** One home's view of the person's Cloud, from the Admin's last verified word; null while nobody is signed in. An ended
  * Cloud's `homecoming` is the computer its things come home to; `signIn`, this app's sign-in. */
 /** This computer's server's answer to the move's freeze: frozen, or what still holds the move, by name ("" when it has
- * none) and what it is (server/routes/move-freeze.ts). */
+ * none) and what it is (apps/server/routes/move-freeze.ts). */
 export function freezeAnswer(got) {
   if (got.status === 409 && typeof got.body?.busy === "string") return { busy: got.body.busy, ...(typeof got.body.what === "string" ? { what: got.body.what } : {}) };
   if (!got.ok || got.body?.frozen !== true) throw Object.assign(new Error("Takodachi on this computer could not pause."), { status: got.status });

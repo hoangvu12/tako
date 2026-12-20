@@ -4,8 +4,8 @@ Run the focused checks in disposable homes:
 
 ```sh
 pnpm exec vitest run src/components/ComputerPanel.takeover.test.ts src/components/computer-takeover.dom.test.ts src/components/ComputerPanel.simple.test.ts src/components/LiveDesktop.test.ts src/lib/desktop-connection.test.ts src/components/ComputerPanel.lazy.test.ts src/hooks/use-computer-panel-activity.test.ts
-pnpm exec vitest run server/computer-take-control.e2e.test.ts server/container-computer.test.ts server/vps-computer.test.ts server/routes/desktop-viewer.test.ts
-pnpm exec vitest run server/computer-control.test.ts server/host-lazy-claim.e2e.test.ts -t "silent"
+pnpm exec vitest run apps/server/computer-take-control.e2e.test.ts apps/server/container-computer.test.ts apps/server/vps-computer.test.ts apps/server/routes/desktop-viewer.test.ts
+pnpm exec vitest run apps/server/computer-control.test.ts apps/server/host-lazy-claim.e2e.test.ts -t "silent"
 ```
 
 The panel checks mount the real `ComputerPanel` with its real control requests;

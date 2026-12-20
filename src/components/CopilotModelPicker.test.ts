@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { AppState, Bot, InstanceInfo } from "@/state/store";
 import { modelSwitchNeedsAsk } from "../../packages/shared/approval-mode";
 import { Select } from "./Select";
-import { resolveCopilotModels } from "../../server/drivers/acp/copilot";
+import { resolveCopilotModels } from "../../apps/server/drivers/acp/copilot";
 
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
@@ -45,7 +45,7 @@ beforeAll(async () => {
     FAKE_ACP_MODELS: "auto,claude-haiku-4.5,gpt-5.6-luna",
     FAKE_ACP_VARIANTS: JSON.stringify({ "gpt-5.6-luna": { id: "reasoning_effort", currentValue: "medium",
       options: [{ value: "low", name: "low" }, { value: "high", name: "high" }] } }) },
-  { cli: fileURLToPath(new URL("../../server/testing/fake-acp-cli.ts", import.meta.url)) });
+  { cli: fileURLToPath(new URL("../../apps/server/testing/fake-acp-cli.ts", import.meta.url)) });
 });
 afterAll(async () => { vi.unstubAllGlobals(); if (home) await rm(home, { recursive: true, force: true }); });
 beforeEach(() => {

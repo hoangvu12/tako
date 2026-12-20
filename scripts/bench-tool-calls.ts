@@ -6,11 +6,11 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
-import { mountChatTools } from "../server/drivers/chat-mcp-tools.ts";
-import { chatToolBatches } from "../server/drivers/chat-tool-batches.ts";
-import { agentsToolList } from "../server/drivers/agents-mcp.ts";
-import { SPAWNED_PROXIES } from "../server/proxy-paths.ts";
-import type { ChatToolCall } from "../server/drivers/openai-chat-protocol.ts";
+import { mountChatTools } from "../apps/server/drivers/chat-mcp-tools.ts";
+import { chatToolBatches } from "../apps/server/drivers/chat-tool-batches.ts";
+import { agentsToolList } from "../apps/server/drivers/agents-mcp.ts";
+import { SPAWNED_PROXIES } from "../apps/server/proxy-paths.ts";
+import type { ChatToolCall } from "../apps/server/drivers/openai-chat-protocol.ts";
 
 const RUNS = Number(process.env.BENCH_RUNS ?? 10);
 const READ_MS = Number(process.env.BENCH_READ_MS ?? 300);
@@ -47,7 +47,7 @@ async function main() {
     args: [process.env.BENCH_AGENTS_PROXY ?? SPAWNED_PROXIES.agents],
     env: { DUSK_HARNESS_URL: harness.url, DUSK_BOT_ID: "bench", DUSK_THREAD_ID: "bench-thread", DUSK_COMMS_TOKEN: "bench-token", DUSK_TURN_DEPTH: "0" },
   };
-  const fake = { command: process.execPath, args: [join(import.meta.dirname, "../server/testing/fake-mcp-server.ts")], env: { FAKE_MCP_TOOLS_FILE: toolsFile } };
+  const fake = { command: process.execPath, args: [join(import.meta.dirname, "../apps/server/testing/fake-mcp-server.ts")], env: { FAKE_MCP_TOOLS_FILE: toolsFile } };
   console.log(`agents proxy: ${agents.args[0]}`);
 
   const { listed } = agentsToolList(agents.env);

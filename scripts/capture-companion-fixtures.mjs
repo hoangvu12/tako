@@ -134,13 +134,13 @@ async function main() {
       claude: {
         driver: "claudeAgent",
         displayName: "Fixture engine",
-        config: { cli: join(ROOT, "server", "testing", "fake-claude-cli.ts") },
+        config: { cli: join(ROOT, "apps", "server", "testing", "fake-claude-cli.ts") },
       },
     },
   }));
 
   console.log(`harness on ${HARNESS_PORT}, companion on ${COMPANION_PORT}`);
-  const harness = start("harness", [join(ROOT, "server", "index.ts")], {
+  const harness = start("harness", [join(ROOT, "apps", "server", "index.ts")], {
     HOME: home,
     USERPROFILE: home,
     DUSK_PORT: String(HARNESS_PORT),

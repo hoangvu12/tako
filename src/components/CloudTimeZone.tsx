@@ -1,5 +1,5 @@
 // A Cloud home, or a self-hosted server started with DUSK_ADOPT_TIME_ZONE=1, tells time in its owner's zone
-// (server/time-zone.ts), or "every day at 9 AM" picked here would run at 9 AM UTC. The server decides: GET /api/time-zone
+// (apps/server/time-zone.ts), or "every day at 9 AM" picked here would run at 9 AM UTC. The server decides: GET /api/time-zone
 // says `adopts`, and only then does the owner's own app give it this device's zone whenever they differ, the way a
 // laptop's clock follows its owner. Any other server costs one background read. Nothing shows; a failure is tried again
 // on the next connect.

@@ -41,24 +41,24 @@ export const AREA_CHECKS = {
  * other than English (the renderer's files take about nine minutes in one
  * process), with the Electron node tests, which compare their own copy of some
  * strings with every catalog, and the server's tests of its lines in other
- * languages (they load server/server-line-packs.ts). Docs tests: every test that
+ * languages (they load apps/server/server-line-packs.ts). Docs tests: every test that
  * reads the docs. */
 export const VITEST_SUBSETS = {
   "locale-tests": {
     part: "locale tests",
     files: ["src/", "scripts/generate-locale.test.mjs", "scripts/testing/key-readback.e2e.test.ts", "scripts/server-locale-plugin.test.ts",
-      "server/server-lines.test.ts", "server/automation-reports.test.ts", "server/incidents.test.ts",
-      "server/routine-run-card.test.ts", "server/connector-card-text.test.ts", "server/host/secret-cards.test.ts",
-      "server/notify.test.ts", "server/room-lines.test.ts", "server/post-to-room.test.ts",
-      "server/teammate-lines.test.ts", "server/cloud-send-arrived.test.ts", "scripts/ci-workflow.test.ts", "scripts/pre-push-check.test.ts",
-      "server/host/wait-words.test.ts", "scripts/testing/send-confirmation.e2e.test.ts",
+      "apps/server/server-lines.test.ts", "apps/server/automation-reports.test.ts", "apps/server/incidents.test.ts",
+      "apps/server/routine-run-card.test.ts", "apps/server/connector-card-text.test.ts", "apps/server/host/secret-cards.test.ts",
+      "apps/server/notify.test.ts", "apps/server/room-lines.test.ts", "apps/server/post-to-room.test.ts",
+      "apps/server/teammate-lines.test.ts", "apps/server/cloud-send-arrived.test.ts", "scripts/ci-workflow.test.ts", "scripts/pre-push-check.test.ts",
+      "apps/server/host/wait-words.test.ts", "scripts/testing/send-confirmation.e2e.test.ts",
       "packages/shared/app-prefs.test.ts", "packages/shared/failure-plan.test.ts", "scripts/manual-chunks.test.ts"],
     shards: 2,
     nodeTests: true,
   },
   "docs-tests": {
     part: "docs tests",
-    files: ["server/settings-models-path.test.ts", "scripts/npm-install-docs.test.ts"],
+    files: ["apps/server/settings-models-path.test.ts", "scripts/npm-install-docs.test.ts"],
     shards: 1,
     nodeTests: false,
   },
@@ -94,7 +94,7 @@ const AREAS = [
   [/^src\/locales\/(?:(?!en\.json$)[^/]+\.json|[^/]+\.test\.ts)$/, "locales"],
   [/^src\/windows\/[^/]+\.html$/, "desktop"],
   [/^(?:src|public)\//, "web"],
-  [/^(?:server|packages\/shared|apps\/companion|evals|skills|deploy)\//, "server"],
+  [/^(?:apps\/server|packages\/shared|apps\/companion|evals|skills|deploy)\//, "server"],
   [/^electron\/(?:cua|cua-failure|cua-connection|capabilities|paced-typing)\.[cm]js$/, "windows-computer-control"],
   [/^(?:electron|build)\/|^index\.html$/, "desktop"],
   [/^cloudflare\/control-plane\//, "control-plane"],
@@ -142,7 +142,7 @@ export const WINDOWS_PATH = new RegExp([
   String.raw`^(?:electron|build|third_party)/`,
   String.raw`^(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.gitattributes|vite\.config\.ts)$`,
   String.raw`^\.github/workflows/ci\.yml$|^scripts/ci-scope\.mjs$`,
-  String.raw`^scripts/testing/(?:host-e2e\.ts|duration-sequencer\.ts|vitest-shard-weights\.json|ci-retry-[^/]+)$|^server/testing/host-timeout\.ts$`,
+  String.raw`^scripts/testing/(?:host-e2e\.ts|duration-sequencer\.ts|vitest-shard-weights\.json|ci-retry-[^/]+)$|^apps/server/testing/host-timeout\.ts$`,
   String.raw`^scripts/(?:build|bundle|prepare|package|smoke|after-pack|stage)[^/]*$`,
 ].join("|"), "i");
 

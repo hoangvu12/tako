@@ -1,4 +1,4 @@
-// The setup card under a new bot's greeting (server/setup-request.ts): "What should I help you with first?" with a few
+// The setup card under a new bot's greeting (apps/server/setup-request.ts): "What should I help you with first?" with a few
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 // answers, then Something else. A pick sends its words, which the server runs as setup at once; Something else is
 // answered by the bot's own line, and the next thing the person types is what the bot sets itself up for. While it

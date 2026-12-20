@@ -9,9 +9,9 @@ const root = mkdtempSync(join(tmpdir(), "dusk-native-sandbox-"));
 process.env.DUSK_DATA_DIR = join(root, "dusk");
 mkdirSync(join(root, "dusk", "native"), { recursive: true });
 console.log(`Evidence: ${root}`);
-const { CodexDriver } = await import("../server/drivers/codex.ts");
-const { recordEvents } = await import("../server/testing/events.ts");
-const { flushNativeLogs } = await import("../server/drivers/native.ts");
+const { CodexDriver } = await import("../apps/server/drivers/codex.ts");
+const { recordEvents } = await import("../apps/server/testing/events.ts");
+const { flushNativeLogs } = await import("../apps/server/drivers/native.ts");
 const captures = [];
 const server = createServer(async (req, res) => {
   if (req.method !== "POST") {

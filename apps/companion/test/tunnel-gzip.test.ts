@@ -76,7 +76,7 @@ function phone(port: number, path: string): Promise<{ headers: IncomingHttpHeade
 describe("gzip on the managed HTTPS origin", () => {
   it("is the same file as the server's", () => {
     const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-    expect(read("../src/tunnel-gzip.ts")).toBe(read("../../../server/harness/tunnel-gzip.ts"));
+    expect(read("../src/tunnel-gzip.ts")).toBe(read("../../server/harness/tunnel-gzip.ts"));
   });
 
   it("gzips the scrubbed JSON and keeps the private headers", async () => {

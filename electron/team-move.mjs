@@ -3,7 +3,7 @@
 // (userData/team-moves.json), so a move goes on after the app quits:
 //
 //   copy    the bot, its skills, files, chats and routines go while it keeps working on My Cloud
-//   freeze  My Cloud holds it: no turns, its automations off (server/bot-moves.ts)
+//   freeze  My Cloud holds it: no turns, its automations off (apps/server/bot-moves.ts)
 //   final   the same pass again, for what changed since
 //   check   what arrived, against what My Cloud has; what is missing goes again, three passes at most
 //   switch  the team switches on the routines that were on, then My Cloud keeps the bot as the line that opens it there

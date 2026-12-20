@@ -18,7 +18,7 @@ too) into areas, and runs only the jobs some area can affect:
 | locales | `src/locales/*.json` except `en.json`, `src/locales/*.test.ts` | the build, the locale tests: every `src/` test and `scripts/generate-locale.test.mjs` in two Linux shards, with the Electron node tests |
 | web | the rest of `src/`, `public/` | the build, the eight Linux shards, the renderer smoke |
 | script tests | `scripts/**/*.test.*` | the Linux shards (and Windows', see Windows), the renderer smoke, browser identity |
-| server | `server/`, `packages/shared/`, `apps/companion/`, `evals/`, `skills/`, `deploy/`, the composio broker, the Dockerfile, and the renderer files the server or a smoke loads | the build, Linux shards (and Windows', see Windows), behavior evals, packaged server, the macOS smokes, renderer smoke, browser identity, browser driver, Linux package |
+| server | `apps/server/`, `packages/shared/`, `apps/companion/`, `evals/`, `skills/`, `deploy/`, the composio broker, the Dockerfile, and the renderer files the server or a smoke loads | the build, Linux shards (and Windows', see Windows), behavior evals, packaged server, the macOS smokes, renderer smoke, browser identity, browser driver, Linux package |
 | Windows computer control | the `electron/` modules that start computer control: `cua`, `cua-failure`, `cua-connection`, `capabilities`, `paced-typing` | the same as server, and Windows CUA |
 | desktop | the rest of `electron/`, `build/` (with `build/electron-builder.yml`), `index.html`, the window pages in `src/windows/*.html` | the same as server |
 | control plane | `cloudflare/control-plane/` | the control-plane job |
@@ -110,9 +110,9 @@ Most of a shard's time is waiting on real servers and fake engines: one file at
 a time it took 16 minutes with the machine 70% idle, and four at a time 5.
 Windows and macOS shards, and every local run, still run one file at a time. So
 that files side by side never share a port, each worker picks from its own
-(`server/testing/worker-port.ts`); a test that picks a port some other way can
+(`apps/server/testing/worker-port.ts`); a test that picks a port some other way can
 meet another file's. Four files share the runner's CPU, so test and hook
-timeouts double there, as on Windows (`server/testing/host-timeout.ts`).
+timeouts double there, as on Windows (`apps/server/testing/host-timeout.ts`).
 
 **Which files run where.** Linux runs every file. Most e2e files drive
 dusk bot's own logic through a real server and fake engines, which is the same on
@@ -216,7 +216,7 @@ its change can break Windows first
   `third_party/`), `.gitattributes`, `vite.config.ts`, a script that builds,
   bundles, prepares, packages, stages or smokes the app, or what decides how
   the Windows shards run (`ci.yml`, `ci-scope.mjs`, the host e2e list, the
-  shard weights, the retry list and runner, `server/testing/host-timeout.ts`);
+  shard weights, the retry list and runner, `apps/server/testing/host-timeout.ts`);
 - it changes one of the e2e files the Windows shards also run
   (`scripts/testing/host-e2e.ts`);
 - an added or removed line of its code (not docs or translations) names
@@ -237,7 +237,7 @@ PR's running checks.
 ## Browser driver (S4)
 
 `browser driver S4 (<os>)` runs the dusk-cdp conformance suites
-(`server/browser/cdp/s4-*.e2e.test.ts`) against real Chrome: snapshots across
+(`apps/server/browser/cdp/s4-*.e2e.test.ts`) against real Chrome: snapshots across
 out-of-process frames and closed shadow roots, every action, dialogs,
 downloads, popups and tabs, both evaluation worlds, waiting, the calibrated
 identity against the headed browser and across page, worker, service worker,
@@ -250,18 +250,18 @@ without a browser: the method guard refuses those methods and no driver
 source names them.
 
 The same job runs the new browser's suites on that Chrome:
-`server/browser/checklist.e2e.test.ts` (the design's checklist items the
+`apps/server/browser/checklist.e2e.test.ts` (the design's checklist items the
 browser service owns: tools and refs, sign-ins kept across a restart of the
 browser, erase and temporary profiles, uploads, downloads, dialogs, popups,
 HTTP sign-in, a person's hold, restart and idle close) and
-`server/browser/viewers/viewers.e2e.test.ts` (the page filling the viewer
+`apps/server/browser/viewers/viewers.e2e.test.ts` (the page filling the viewer
 at the screen's device scale, resizes, presets, acknowledged frames, a
 scroll ending on a sharp frame, and the phone's v1 live view against its
-golden from agent-browser), `server/browser/passkey-wall.e2e.test.ts` (a
+golden from agent-browser), `apps/server/browser/passkey-wall.e2e.test.ts` (a
 sign-in shaped like Google's that stops at a passkey or a security key: the
 bot's notice, the request ending at once as unavailable, Try another way, the
 options and a code, and no passkey registered) and
-`server/browser/viewers/stream-v2.e2e.test.ts`
+`apps/server/browser/viewers/stream-v2.e2e.test.ts`
 (the panel's WebSocket stream through its routes: a 1600x1000 panel getting a
 1600x1000 page and 3200x2000 frames on a 2x screen, the page's file picker
 answered by an upload, a dropdown list drawn by the viewer, a download served
@@ -289,8 +289,8 @@ to it, the page's cursor and copied text).
   about a minute and a half after Chrome first runs, in the middle of the
   suites.
 - Locally: `DUSK_CDP_CHROME=<chrome executable> pnpm exec vitest run
-  server/browser/cdp/s4- server/browser/checklist.e2e server/browser/passkey-wall.e2e
-  server/browser/viewers/viewers.e2e server/browser/viewers/stream-v2.e2e` (or
+  apps/server/browser/cdp/s4- apps/server/browser/checklist.e2e apps/server/browser/passkey-wall.e2e
+  apps/server/browser/viewers/viewers.e2e apps/server/browser/viewers/stream-v2.e2e` (or
   `DUSK_CDP_E2E=1` for the installed Google Chrome). Without either the suites
   skip. `DUSK_CDP_TEST_TMP` moves the throwaway profiles.
 - `pnpm bench:browser-stream` measures the panel's stream on the installed
@@ -349,7 +349,7 @@ two retries; nothing else is retried, and local runs never retry. Retries
 are bounded per file: once a listed test fails all three attempts, that is a
 real failure, and the file's later listed tests get no retry. Otherwise a
 regression that breaks a whole fixture (six listed tests share
-`server/delta-context.e2e.test.ts`) would triple their wall time and push the
+`apps/server/delta-context.e2e.test.ts`) would triple their wall time and push the
 Linux shard past its 25-minute cap, and a timed-out job loses the failing
 tests' annotations and this summary. The cost: a real flake listed after a
 broken test in the same file is not retried in that run. A listed
@@ -367,7 +367,7 @@ commit, apart from cancelled runs, summary gates and setup failures, and
 proposes entries for the unlisted ones seen on at least two commits.
 
 Windows runners run the suite about 1.45x slower than Linux. Every test and
-hook timeout doubles there (`server/testing/host-timeout.ts`): the defaults in
+hook timeout doubles there (`apps/server/testing/host-timeout.ts`): the defaults in
 `vite.config.ts`, and a test's own timeout written as `hostTimeout(ms)`. Linux
 and macOS keep the strict numbers, such as the 120 s budget for the
 3,000-file checkpoints test.

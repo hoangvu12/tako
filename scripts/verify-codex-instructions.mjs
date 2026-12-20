@@ -10,7 +10,7 @@ import { createInterface } from 'node:readline';
 import { once } from 'node:events';
 const root = mkdtempSync(join(tmpdir(), 'dusk-native-instructions-'));
 process.env.DUSK_DATA_DIR = join(root, 'dusk');
-const { codexDeveloperInstructions, syncCodexInstructions } = await import('../server/drivers/codex-instructions.ts');
+const { codexDeveloperInstructions, syncCodexInstructions } = await import('../apps/server/drivers/codex-instructions.ts');
 const captures = [];
 const server = createServer(async (req, res) => {
     let raw = '';

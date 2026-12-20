@@ -118,7 +118,7 @@ orders of the full response and slim event, including late old-thread messages.
 For approval verification, new fake-provider launches also write fixture-only
 `<thread-id>.launch.json` receipts inside the printed disposable data directory.
 The live broker in their `mcpConfig.mcpServers.dusk` entry can be exercised using
-the same `permission` recipe in `server/thread-capacity-api.test.ts`. Request a
+the same `permission` recipe in `apps/server/thread-capacity-api.test.ts`. Request a
 synthetic approval, switch away, and navigate back using an activity control
 with Show threads off. Answer **Allow once** and verify that broker receives
 the matching answer. This proves the app's approval routing, not a real model
@@ -142,7 +142,7 @@ The Advanced sidebar action for creating a thread in a chosen working folder
 was removed. Its retained API contract can be checked independently:
 
 ```sh
-pnpm exec vitest run server/task-cwd-api.test.ts
+pnpm exec vitest run apps/server/task-cwd-api.test.ts
 ```
 
 This check launches the standard disposable fake-Claude fixture and proves
@@ -154,7 +154,7 @@ renderer action or native folder picker.
 ## Permanent regression checks
 
 ```sh
-pnpm exec vitest run server/independent-threads-api.test.ts server/paired-thread-targets-api.test.ts server/direct-screen-settlement-api.test.ts server/bot-projects-api.test.ts server/thread-capacity-api.test.ts src/components/ComposerQueuedMessages.test.ts src/lib/folder-order.test.ts src/state/store.test.ts
+pnpm exec vitest run apps/server/independent-threads-api.test.ts apps/server/paired-thread-targets-api.test.ts apps/server/direct-screen-settlement-api.test.ts apps/server/bot-projects-api.test.ts apps/server/thread-capacity-api.test.ts src/components/ComposerQueuedMessages.test.ts src/lib/folder-order.test.ts src/state/store.test.ts
 ```
 
 These cover thread-pinned tools and permissions, stale legacy phone requests,

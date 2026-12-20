@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { directoryKey } from "../../../packages/shared/connector-directory";
-import { REMOTE_MCP_APPS } from "../../../server/connectors/remote-mcp.ts";
+import { REMOTE_MCP_APPS } from "../../../apps/server/connectors/remote-mcp.ts";
 import type { AppEntry } from "./catalog";
 import { DISTINCT, idsOf, matchKeys, mergeEntries } from "./merge";
 

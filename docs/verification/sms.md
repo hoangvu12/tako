@@ -42,5 +42,5 @@ directory in plain text.
 ## Tests
 
 ```sh
-pnpm exec vitest run server/messengers/sms.test.ts
+pnpm exec vitest run apps/server/messengers/sms.test.ts
 ```

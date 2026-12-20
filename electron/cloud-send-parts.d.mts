@@ -10,7 +10,7 @@ export interface SendItem {
   bot?: string;
   parts: Record<string, string>;
 }
-/** `chats`: the server takes chats by row (server/cloud-send-chats.ts). */
+/** `chats`: the server takes chats by row (apps/server/cloud-send-chats.ts). */
 export interface SendSummary { v: 1; appVersion: string | null; items: SendItem[]; chats?: true }
 
 export type RowState = "only-here" | "on-both" | "to-update" | "differs" | "removed" | "off";

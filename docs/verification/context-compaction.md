@@ -9,21 +9,21 @@ or summary row.
 ## Exercise the real path
 
 ```sh
-pnpm exec vitest run server/context-compaction.e2e.test.ts server/chat-commands.e2e.test.ts server/past-chats.e2e.test.ts
-pnpm exec vitest run server/context-overflow.test.ts server/context-rebuild.test.ts server/compaction-summary.test.ts server/compaction-archive.test.ts server/context-budget.test.ts server/message-db.test.ts
-pnpm exec vitest run server/side-jobs.test.ts server/store.test.ts server/config.test.ts packages/shared/chat-commands.test.ts
+pnpm exec vitest run apps/server/context-compaction.e2e.test.ts apps/server/chat-commands.e2e.test.ts apps/server/past-chats.e2e.test.ts
+pnpm exec vitest run apps/server/context-overflow.test.ts apps/server/context-rebuild.test.ts apps/server/compaction-summary.test.ts apps/server/compaction-archive.test.ts apps/server/context-budget.test.ts apps/server/message-db.test.ts
+pnpm exec vitest run apps/server/side-jobs.test.ts apps/server/store.test.ts apps/server/config.test.ts packages/shared/chat-commands.test.ts
 pnpm test:packaged-server
 ```
 
 The fixtures launch the shared isolated server and fake engine and drive it with
-`control-dusk`. `server/context-compaction.e2e.test.ts` grows the fake Claude
+`control-dusk`. `apps/server/context-compaction.e2e.test.ts` grows the fake Claude
 Code's context each turn (`FAKE_CLAUDE_CONTEXT_GROWTH`) until the fake API
 refuses the prompt as too long (`FAKE_CLAUDE_AUTOCOMPACT_AT` with
 `DISABLE_AUTO_COMPACT=1`), and reads what the retried turn was sent.
 
 ## When the model refuses the conversation as too long
 
-Every engine's turn goes through one coordinator (`server/context-overflow.ts`).
+Every engine's turn goes through one coordinator (`apps/server/context-overflow.ts`).
 When a turn ends with an error that says the input did not fit the model's
 window (`context_length_exceeded`, "prompt is too long", "maximum context
 length" and the like; never an output cap or a rate limit), the coordinator
@@ -62,7 +62,7 @@ it:
   (by 90% of the window at the latest). dusk's launch turns off the rest where
   the installed Codex knows the setting: `model_post_turn_compact_threshold_percent=0`
   from 0.156.0 and `features.async_compaction=false` from 0.163.0
-  (`server/drivers/codex-launch-args.ts`). A `contextCompaction` item, or the older
+  (`apps/server/drivers/codex-launch-args.ts`). A `contextCompaction` item, or the older
   `thread/compacted` notice, makes the next turn send the bot's context note
   again.
 - **Pi**'s switch (`set_auto_compaction`) writes Pi's global settings and also
@@ -75,9 +75,9 @@ ends as too long, the error carries `nativeCompacted` and the coordinator
 shows the "too long" error at once: no second summary, no retry. When Pi's own
 compaction failed, the overflow goes through the steps above as usual.
 
-The driver tests cover both: `server/drivers/codex.test.ts` (fake modes `compacted` and
+The driver tests cover both: `apps/server/drivers/codex.test.ts` (fake modes `compacted` and
 `compacted-overflow`, and the version gate on the launch flags) and
-`server/drivers/pi.test.ts` (`compaction-overflow` and `compaction-failed-overflow`).
+`apps/server/drivers/pi.test.ts` (`compaction-overflow` and `compaction-failed-overflow`).
 
 ## Reset
 
@@ -95,7 +95,7 @@ asks first and resets on the same command sent again within two minutes.
 
 ## What a checkpoint holds
 
-A checkpoint (`server/compaction-summary.ts`) is the writer's text under fixed
+A checkpoint (`apps/server/compaction-summary.ts`) is the writer's text under fixed
 headings (Goal, Constraints and preferences, Progress, Decisions, Open items
 and next steps, Critical context), then three parts no model writes:
 
@@ -125,7 +125,7 @@ model refuses as too long goes through the same coordinator: it runs once more
 on a fresh session with the room's transcript, and no summary is written.
 
 ```sh
-pnpm exec vitest run server/room-context.test.ts server/room-sessions.e2e.test.ts
+pnpm exec vitest run apps/server/room-context.test.ts apps/server/room-sessions.e2e.test.ts
 ```
 
 ### Room sessions (Claude Code only)
@@ -225,8 +225,8 @@ a model alias). The session reopened is the recorded one and holds what the
 room says it holds; what that costs has not been measured.
 
 ```sh
-pnpm exec vitest run server/room-sessions.e2e.test.ts
-pnpm exec vitest run server/host/room-sessions.test.ts server/host/room-transcript.test.ts
+pnpm exec vitest run apps/server/room-sessions.e2e.test.ts
+pnpm exec vitest run apps/server/host/room-sessions.test.ts apps/server/host/room-transcript.test.ts
 ```
 
 The fixture wraps the fake Claude so every launch records its `--resume` or
@@ -248,7 +248,7 @@ that reading `contextReading: "meter"`: a room keeps no reading for an ACP
 member, and nothing is folded because of it.
 
 ```sh
-pnpm exec vitest run server/acp-context-reports.e2e.test.ts server/context-budget.test.ts
+pnpm exec vitest run apps/server/acp-context-reports.e2e.test.ts apps/server/context-budget.test.ts
 ```
 
 ## Tool history in a rebuilt session
@@ -258,12 +258,12 @@ rewind, a session the provider lost, a compaction) is sent what was said. With
 `context.replayToolHistory: true` in config.json, or `DUSK_REPLAY_TOOL_HISTORY=1`
 in the server's environment (`0` forces it off), that replay also names each
 earlier tool call on one line, between the two messages it ran between, as
-`[ran: Bash: pnpm test — failed]` or `[ran: Read: server/config.ts — ok]`. It is
+`[ran: Bash: pnpm test — failed]` or `[ran: Read: apps/server/config.ts — ok]`. It is
 off by default, and off the replay is byte-for-byte what it was.
 
 ```sh
-pnpm exec vitest run server/replay-tool-history.e2e.test.ts
-pnpm exec vitest run server/context-rebuild.test.ts server/replay-settings.test.ts server/turn-context.test.ts server/config.test.ts
+pnpm exec vitest run apps/server/replay-tool-history.e2e.test.ts
+pnpm exec vitest run apps/server/context-rebuild.test.ts apps/server/replay-settings.test.ts apps/server/turn-context.test.ts apps/server/config.test.ts
 ```
 
 The fixture's engine runs a command and reads a file each turn. The test rewinds
@@ -285,7 +285,7 @@ is a single line of at most 200 characters. Never a tool result, and nothing
 else of the preview (a `Write`'s content, an `Edit`'s old and new text).
 
 Each line is put on one line, redacted, cleared of anything that would open a
-harness note (`escapeNotes` in `server/peer-provenance.ts`), then clipped to 120
+harness note (`escapeNotes` in `apps/server/peer-provenance.ts`), then clipped to 120
 characters; a long path keeps its end. At most 20 lines are sent, the most
 recent, only for calls between the first and last replayed message, and only
 and the messages selected are the same with the setting on or off. Engines that replay natively

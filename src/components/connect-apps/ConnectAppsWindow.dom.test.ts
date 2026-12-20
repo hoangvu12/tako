@@ -60,7 +60,7 @@ import { markConnectAppsReturn } from "../SidebarTemplates";
 import { ApiError } from "@/state/api";
 import { customAuthReason } from "../../../packages/shared/connector-availability";
 
-// server/composio-project.ts noAuthConfigReason, as an app with its own Composio key hears it
+// apps/server/composio-project.ts noAuthConfigReason, as an app with its own Composio key hears it
 const noAuthConfigReason = 'attio has no Composio-managed sign-in. In your Composio project, create an auth config for "attio" '
   + "(Auth Configs → Create) with your own app credentials, then click Connect again.";
 

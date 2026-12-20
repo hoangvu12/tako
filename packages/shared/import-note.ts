@@ -1,5 +1,5 @@
 // The first bot's short note in its chat after something was brought in from other apps: what came in and where it
-// went. The app sends counts and names only (POST /api/bots/:id/import-note); server/import-note.ts writes the words.
+// went. The app sends counts and names only (POST /api/bots/:id/import-note); apps/server/import-note.ts writes the words.
 import { z } from "zod";
 
 const name = (max: number) => z.string().transform((value) => value.replace(/\p{Cc}+/gu, " ").replace(/\s+/g, " ").trim()).pipe(z.string().min(1).max(max));

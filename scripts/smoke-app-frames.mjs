@@ -99,7 +99,7 @@ const GRABBER = `<!DOCTYPE html><html><body style="margin:0"><button id="b" styl
 
 if (!process.versions.electron) {
   const { build } = await import("esbuild");
-  const { createChatApps } = await import("../server/chat-apps.ts");
+  const { createChatApps } = await import("../apps/server/chat-apps.ts");
   const { BOT_HTML_CSP } = await import("../packages/shared/app-frame/csp.ts");
   const { CSP_META_PREFIX } = await import("../packages/shared/app-frame/document.ts");
   const engagement = process.argv.includes("--engagement");

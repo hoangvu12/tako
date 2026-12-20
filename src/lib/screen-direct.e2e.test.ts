@@ -1,4 +1,4 @@
-// Two processes: a server with the real desktop viewer route and node-datachannel (server/testing/screen-direct-peer.ts)
+// Two processes: a server with the real desktop viewer route and node-datachannel (apps/server/testing/screen-direct-peer.ts)
 // and this one as the app, with node-datachannel's RTCPeerConnection standing in for Chromium's. The screen and its
 // input go peer to peer; with ICE unable to connect the screen opens over the relay socket and nothing throws.
 import { spawn, type ChildProcess } from "node:child_process";
@@ -24,7 +24,7 @@ let port = 0;
 let token = "";
 
 beforeAll(async () => {
-  child = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", "server/testing/screen-direct-peer.ts", String(RATE)], { cwd: root, stdio: ["ignore", "pipe", "inherit"] });
+  child = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", "apps/server/testing/screen-direct-peer.ts", String(RATE)], { cwd: root, stdio: ["ignore", "pipe", "inherit"] });
   const line = await new Promise<string>((resolve, reject) => {
     createInterface({ input: child.stdout! }).once("line", resolve);
     child.once("exit", (code) => reject(new Error(`peer exited ${code}`)));

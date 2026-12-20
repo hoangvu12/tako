@@ -24,7 +24,7 @@ Electron main process
 │     platform permission boundary               │ unix socket (private)
 ├── WebContentsView pool (embedded browser, persist: partitions per bot)
 │     driven via webContents.debugger (CDP) — zero-install browser use
-└── server/ harness (drivers spawn agent CLIs with --mcp-config)
+└── apps/server/ harness (drivers spawn agent CLIs with --mcp-config)
       ├── computer-proxy-local.ts  ──▶ forwards MCP tool calls to driver socket
       └── computer-proxy.ts (existing) ──▶ remote cloud desktop
 ```
@@ -132,12 +132,12 @@ So the harness just adds one entry to a bot's `--mcp-config`:
 Electron main keeps that descriptor in `<userData>/cua-connection.json` (see
 `electron/cua.mjs`), but no server reads it from there: the app hands it to the
 one server it launched over that child's private utility-process port
-(`electron/local-computer-grant.mjs` → `server/desktop-computer.ts`), and sends
+(`electron/local-computer-grant.mjs` → `apps/server/desktop-computer.ts`), and sends
 it again on every change. Only that server injects the block, so a second
 dusk bot server on the same computer (a copy run from source, a demo) never
 finds this computer. Before a bot's first action on the person's own computer
 in a request, unless the person picked this computer as the place, the person
-is asked once in plain words (`server/your-computer-consent.ts`), at every
+is asked once in plain words (`apps/server/your-computer-consent.ts`), at every
 approval level. The driver's own non-idempotent-action safety and
 the `ax → ax_fg → cgevent → cgevent_fg → cgevent_hid` delivery ladder
 (background pid-addressed input first — does not steal the user's cursor) are

@@ -1,7 +1,7 @@
 # Suggestions
 
 dusk bot notices what the person is working toward (a job hunt, a move, a launch, a deal), looks out for something new
-that helps, and offers one concrete next step they can start with one tap. Code: `server/host/offers.ts`.
+that helps, and offers one concrete next step they can start with one tap. Code: `apps/server/host/offers.ts`.
 
 ## What the person sees
 
@@ -69,7 +69,7 @@ unchecked material.
 ## Checking a change
 
 ```sh
-pnpm vitest run server/host/offers.test.ts server/host/offer-interests.test.ts
+pnpm vitest run apps/server/host/offers.test.ts apps/server/host/offer-interests.test.ts
 ```
 
 `DUSK_SUGGESTIONS_FAST=1` on a fixture server shortens the timings (15 s ticks, a pass a minute, no boot wait, 30 s idle, offers a minute apart) for a live run.

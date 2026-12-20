@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { waitForExit } from "../../server/testing/cleanup.ts";
+import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 
 export const CHROME_PATH = process.env.DUSK_CDP_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 

@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlDusk } from "../control-dusk.ts";
-import { closeBrowserSession } from "../../server/browser-engine.ts";
+import { closeBrowserSession } from "../../apps/server/browser-engine.ts";
 import { agentBrowser, ensureUiBrowser, sessionEnv } from "./control-dusk-ui.ts";
 import { mountPreview } from "./preview-fixture.ts";
 

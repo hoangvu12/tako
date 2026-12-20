@@ -96,8 +96,8 @@ describe("vitest shard balance", () => {
   });
 
   it("charges a new e2e file the median e2e time and any other new file one second", () => {
-    const weights = { "server/a.e2e.test.ts": 10, "server/b.e2e.test.ts": 20, "server/c.e2e.test.ts": 90, "server/d.test.ts": 50 };
-    const { loads } = planShards([...Object.keys(weights), "server/new.e2e.test.ts", "server/new.test.ts"], weights, 1);
+    const weights = { "apps/server/a.e2e.test.ts": 10, "apps/server/b.e2e.test.ts": 20, "apps/server/c.e2e.test.ts": 90, "apps/server/d.test.ts": 50 };
+    const { loads } = planShards([...Object.keys(weights), "apps/server/new.e2e.test.ts", "apps/server/new.test.ts"], weights, 1);
     expect(loads).toEqual([10 + 20 + 90 + 50 + 20 + 1]);
   });
 
@@ -145,39 +145,39 @@ describe("vitest shard balance", () => {
 describe("update-shard-weights", () => {
   it("reads each file's time from a CI log, colour codes and skipped files included", () => {
     const log = [
-      "vitest (windows-latest, shard 4/4)\tUNKNOWN STEP\t2026-10-05T22:52:23.1Z  ✓ server/drivers/acp/acp.test.ts (150 tests) 41750ms",
-      "2026-10-06T10:06:39.1Z  ^[[32m✓^[[39m server/a.e2e.test.ts ^[[2m(^[[22m39 tests | ^[[33m1 skipped^[[39m^[[2m)^[[22m^[[33m 316800^[[2mms^[[22m^[[39m",
+      "vitest (windows-latest, shard 4/4)\tUNKNOWN STEP\t2026-10-05T22:52:23.1Z  ✓ apps/server/drivers/acp/acp.test.ts (150 tests) 41750ms",
+      "2026-10-06T10:06:39.1Z  ^[[32m✓^[[39m apps/server/a.e2e.test.ts ^[[2m(^[[22m39 tests | ^[[33m1 skipped^[[39m^[[2m)^[[22m^[[33m 316800^[[2mms^[[22m^[[39m",
       "2026-10-06T10:03:21.1Z  ↓ scripts/testing/cloud-preview.e2e.test.ts (1 test | 1 skipped)",
-      "2026-10-06T10:03:22.1Z    ❯ server/b.test.ts:12:3",
-      "2026-10-06T10:03:23.1Z  × server/c.test.ts (3 tests | 1 failed) 9000ms",
+      "2026-10-06T10:03:22.1Z    ❯ apps/server/b.test.ts:12:3",
+      "2026-10-06T10:03:23.1Z  × apps/server/c.test.ts (3 tests | 1 failed) 9000ms",
     ].join("\n");
     expect(Object.fromEntries(parseVitestLog(log))).toEqual({
-      "server/drivers/acp/acp.test.ts": 41.75,
-      "server/a.e2e.test.ts": 316.8,
+      "apps/server/drivers/acp/acp.test.ts": 41.75,
+      "apps/server/a.e2e.test.ts": 316.8,
       "scripts/testing/cloud-preview.e2e.test.ts": 0,
-      "server/c.test.ts": 9,
+      "apps/server/c.test.ts": 9,
     });
   });
 
   it("rebuilds the platforms a run sampled and keeps the others", () => {
-    const sample = [new Map([["server/slow.test.ts", 9]])];
-    const existing = { linux: { "server/old.test.ts": 7 }, darwin: { "server/mac.test.ts": 8 }, "server/flat.test.ts": 5 };
+    const sample = [new Map([["apps/server/slow.test.ts", 9]])];
+    const existing = { linux: { "apps/server/old.test.ts": 7 }, darwin: { "apps/server/mac.test.ts": 8 }, "apps/server/flat.test.ts": 5 };
     expect(mergePlatformWeights(existing, { linux: sample, win32: sample, darwin: [] }, () => true)).toEqual({
-      darwin: { "server/mac.test.ts": 8 },
-      linux: { "server/slow.test.ts": 9 },
-      win32: { "server/slow.test.ts": 9 },
+      darwin: { "apps/server/mac.test.ts": 8 },
+      linux: { "apps/server/slow.test.ts": 9 },
+      win32: { "apps/server/slow.test.ts": 9 },
     });
   });
 
   it("keeps each slow or e2e file's median, and drops light and deleted files", () => {
     const runs = [
-      new Map([["server/slow.test.ts", 9], ["server/light.test.ts", 2], ["server/skipped.e2e.test.ts", 0], ["server/gone.test.ts", 60]]),
-      new Map([["server/slow.test.ts", 30], ["server/light.test.ts", 3]]),
-      new Map([["server/slow.test.ts", 12.4], ["server/light.test.ts", 1]]),
+      new Map([["apps/server/slow.test.ts", 9], ["apps/server/light.test.ts", 2], ["apps/server/skipped.e2e.test.ts", 0], ["apps/server/gone.test.ts", 60]]),
+      new Map([["apps/server/slow.test.ts", 30], ["apps/server/light.test.ts", 3]]),
+      new Map([["apps/server/slow.test.ts", 12.4], ["apps/server/light.test.ts", 1]]),
     ];
-    expect(buildWeights(runs, (file: string) => file !== "server/gone.test.ts")).toEqual({
-      "server/skipped.e2e.test.ts": 1,
-      "server/slow.test.ts": 12,
+    expect(buildWeights(runs, (file: string) => file !== "apps/server/gone.test.ts")).toEqual({
+      "apps/server/skipped.e2e.test.ts": 1,
+      "apps/server/slow.test.ts": 12,
     });
   });
 });

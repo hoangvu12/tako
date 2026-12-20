@@ -16,10 +16,10 @@ const imageId = (await run("docker", ["image", "inspect", image, "--format", "{{
 assert.match(imageId, /^sha256:[a-f0-9]{64}$/);
 process.env.DUSK_DATA_DIR = join(evidence, "server-data");
 process.env.DUSK_VPS_DOCKER = "local";
-const { createSharedScreenBroker, independentScreenTarget, independentScreenExecArgs } = await import("../server/shared-desktop-screens.ts");
-const { createVpsScreenRuntime } = await import("../server/vps-screen.ts");
-const { defaultRunner } = await import("../server/vps-computer.ts");
-const { boxChromeRelay, boxChromeExecArgs } = await import("../server/vps-local.ts");
+const { createSharedScreenBroker, independentScreenTarget, independentScreenExecArgs } = await import("../apps/server/shared-desktop-screens.ts");
+const { createVpsScreenRuntime } = await import("../apps/server/vps-screen.ts");
+const { defaultRunner } = await import("../apps/server/vps-computer.ts");
+const { boxChromeRelay, boxChromeExecArgs } = await import("../apps/server/vps-local.ts");
 const receipt = { image, imageId, evidence, screens: [], ok: false };
 const runtime = createVpsScreenRuntime({ runner: async (args, options) => {
   receipt.runtime = { args, phase: "start" };

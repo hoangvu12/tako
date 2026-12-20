@@ -368,7 +368,7 @@ export interface RoutineInput extends RoutineQuietInput {
 }
 
 export const STRIP_RUNS = 7;
-/** A run the self-cap stopped (server/routine-self-cap.ts): cancelled, but its strip shows it as failed. */
+/** A run the self-cap stopped (apps/server/routine-self-cap.ts): cancelled, but its strip shows it as failed. */
 export const SELF_CAP_STOP = "Stopped at 3 times its usual cost";
 
 function stripOutcome(run: Pick<RoutineRun, "status" | "report" | "error">): RoutineStripEntry["outcome"] | null {

@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createMobileSessions } from "../src/mobile.ts";
 import { createProxyHandler, type ProxyOptions } from "../src/proxy.ts";
-import { denyReason } from "../../../server/device-link/companion-routes.ts";
+import { denyReason } from "../../server/device-link/companion-routes.ts";
 import { gzipTunnelReplies } from "../src/tunnel-gzip.ts";
 
 const TOKEN = `dusk_sess_${"a".repeat(43)}`;

@@ -10,8 +10,8 @@ const directory = mkdtempSync(join(tmpdir(), "dusk-today-bench-"));
 process.env.HOME = directory;
 process.env.USERPROFILE = directory;
 process.env.DUSK_DATA_DIR = join(directory, "data");
-const messageDb = await import("../server/message-db.ts");
-const { todayReport } = await import("../server/today.ts");
+const messageDb = await import("../apps/server/message-db.ts");
+const { todayReport } = await import("../apps/server/today.ts");
 
 const total = Number(process.argv[2] ?? 50_000);
 const days = Number(process.argv[3] ?? 30);

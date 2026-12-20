@@ -5,7 +5,7 @@ import { connect, type Socket } from "node:net";
 import { join } from "node:path";
 import { launchVerificationServer, runControlDusk } from "./control-dusk.ts";
 import { fixtureApi, mountPreview, parkUntilSignal, type MountedPreview } from "./testing/preview-fixture.ts";
-import { agentsEnv } from "../server/testing/mounted-mcp.ts";
+import { agentsEnv } from "../apps/server/testing/mounted-mcp.ts";
 
 const RUNS = 5;
 const NAME = "Inbox watch";

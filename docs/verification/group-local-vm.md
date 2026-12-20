@@ -69,7 +69,7 @@ The removed paid-provider cases do not prove VPS room wake or provision flows.
 Chat-driven selection discovers ready, startable and provisionable destinations
 without mutating them. Selecting a new target ends the old turn, blocks its
 previous capabilities and resumes the request with fresh tools. Current VPS
-selection coverage in `server/vps-routing.test.ts` checks starting a stopped
+selection coverage in `apps/server/vps-routing.test.ts` checks starting a stopped
 container and creating a missing one only after selection. Shared VPS routing,
 turn locks, outsiders and human-control leases are also exercised there; see
 [shared-computer verification](computer-wait.md) for the exact scope.
@@ -81,10 +81,10 @@ user's own VPS; there is no paid desktop agent runner.
 Run the regression coverage without a container engine:
 
 ```sh
-node node_modules/vitest/vitest.mjs run server/group-local-vm.e2e.test.ts server/vps-routing.test.ts server/local-vm-lease.test.ts server/group-goal-run.test.ts server/room-chat-wait-cap.e2e.test.ts server/control-dusk.test.ts
+node node_modules/vitest/vitest.mjs run apps/server/group-local-vm.e2e.test.ts apps/server/vps-routing.test.ts apps/server/local-vm-lease.test.ts apps/server/group-goal-run.test.ts apps/server/room-chat-wait-cap.e2e.test.ts apps/server/control-dusk.test.ts
 ```
 
-The test-only Node loader in `server/testing/group-local-vm-hooks.mjs` replaces
+The test-only Node loader in `apps/server/testing/group-local-vm-hooks.mjs` replaces
 container status and controls lease expiry and watchdog/deadline timing inside
 that child process.
 Production launchers never import it. No provider or live desktop is used by

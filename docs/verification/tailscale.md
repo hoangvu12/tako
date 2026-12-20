@@ -8,7 +8,7 @@ interactive shell, or change to the user's environment is required.
 ## Offline verification
 
 ```sh
-pnpm exec vitest run apps/companion/test/tailscale-cli.test.ts server/device-link/network-addresses.test.ts apps/companion/test/endpoints.test.ts apps/companion/test/control.test.ts server/tailscale.test.ts
+pnpm exec vitest run apps/companion/test/tailscale-cli.test.ts apps/server/device-link/network-addresses.test.ts apps/companion/test/endpoints.test.ts apps/companion/test/control.test.ts apps/server/tailscale.test.ts
 ```
 
 The fixture starts a real loopback companion control server with disposable

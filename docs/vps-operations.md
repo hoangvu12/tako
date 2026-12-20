@@ -52,9 +52,9 @@ update.
 Verification uses temporary homes and a disposable fake-engine server:
 
 ```sh
-pnpm exec vitest run server/vps-ops.test.ts server/vps-ops.e2e.test.ts
-node --experimental-strip-types server/duskbot.ts vps --help
-pnpm exec vitest run server/update-check.test.ts server/update-check.e2e.test.ts
+pnpm exec vitest run apps/server/vps-ops.test.ts apps/server/vps-ops.e2e.test.ts
+node --experimental-strip-types apps/server/duskbot.ts vps --help
+pnpm exec vitest run apps/server/update-check.test.ts apps/server/update-check.e2e.test.ts
 ```
 
 The fixtures prove argument bounds, read-only command selection, concurrent

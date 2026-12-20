@@ -149,7 +149,7 @@ export interface WireTask extends InboxTask {
   projectId?: string;
   /** The background jobs the bot started from this conversation, oldest first. */
   jobs?: WireThreadJob[];
-  /** Detached routine execution, reachable through its visible results card. */ routineRunId?: string; /** The bot works here apart from the person's chats and no list shows it: what it ends with, and a card it waits on, lands in its starred chat (server/background-threads.ts). Only the person makes a visible chat. */ background?: true;
+  /** Detached routine execution, reachable through its visible results card. */ routineRunId?: string; /** The bot works here apart from the person's chats and no list shows it: what it ends with, and a card it waits on, lands in its starred chat (apps/server/background-threads.ts). Only the person makes a visible chat. */ background?: true;
   /** Work from outside (a webhook, an app's event) reached this conversation: what it starts or runs stays confined, for good. */ outside?: true;
   /** An outside caller opened this thread through the bot's API, so only it may continue it; such a thread is outside too. */ botApi?: true;
   /** Set when a bot, not a person, opened this thread. */ openedBy?: TaskOpenedBy; /** The thread that started this one: on another Device, or as its engine's subagent. */ parent?: { botId: string; threadId: string };
@@ -211,7 +211,7 @@ export interface WireTask extends InboxTask {
   backup?: { from: ModelSelection; until: number | null; why?: "signed-out" | "provider" };
   /** the folder this task's turns run in, pinned on its first turn; one in its own folder moves to its bot's working folder. */
   cwd?: string | null;
-  /** Set me up was pressed here (server/setup-request.ts): the person's next line in this conversation runs as a
+  /** Set me up was pressed here (apps/server/setup-request.ts): the person's next line in this conversation runs as a
    * setup request. Server-owned; a client only shows it. `by`: who pressed, where several people share the place (their
    * reactor key); only their next line takes it, and only they see its chip. */
   setupRequest?: { at: number; by?: string };
@@ -515,8 +515,8 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
    * data, never as its own words, and never edited by a bot. */
   serverCard?: true;
   /** A setup suggestion the device renders in its own words; `text` is the English. `helperKey`: add a helper-model key
-   * (server/host/helper-suggestion.ts). `watch`: turn on the proactive bot's "Keep an eye on my day" routine
-   * (server/host/proactive.ts). */
+   * (apps/server/host/helper-suggestion.ts). `watch`: turn on the proactive bot's "Keep an eye on my day" routine
+   * (apps/server/host/proactive.ts). */
   setupSuggestion?: { kind: "helperKey"; answer?: "notNow" } | { kind: "watch"; answer?: "on" | "notNow" };
   /** A person's line Set me up turned into a setup request: the bot reads it as `/setup <text>`; the chat shows `text`. */
   setupRequest?: true;
@@ -1040,10 +1040,10 @@ export type ServerFrame =
    * names the macOS grants still off. */
   | { kind: "screen-access"; botId: string; threadId: string; missing: string[]; reason?: string }
   | { kind: "computer-control"; botId: string; held: boolean; helpReason: string | null; help?: ComputerHelpRef | null }
-  /** The desktop app's built-in browser is still downloading (server/app-parts.ts): `botIds` are the bots that needed it
+  /** The desktop app's built-in browser is still downloading (apps/server/app-parts.ts): `botIds` are the bots that needed it
    * since, whose chats show one progress line until `phase` is "ready". */
   | { kind: "browser-part"; phase: "download" | "setup" | "failed" | "ready"; received: number; total: number; botIds: string[] }
-  /** Where a bot just acted on its computer, in the desktop's own pixels (server/bot-pointer.ts). */
+  /** Where a bot just acted on its computer, in the desktop's own pixels (apps/server/bot-pointer.ts). */
   | { kind: "computer-pointer"; botId: string; threadId: string; x: number; y: number; phase: "move" | "click" }
   /** A bot's data sheet changed. Whole sheet each time. */
   | DataBroadcast

@@ -130,7 +130,7 @@ every chat.
   routine's next occurrence is due gives way to that occurrence.
 - An unattended run (scheduled, webhook or Run now) recovers from a passing
   failure by itself, the same on the desktop, a headless server and a Cloud
-  home (`server/routine-recovery.ts`):
+  home (`apps/server/routine-recovery.ts`):
   - Its engine stalled, dusk bot restarted while it ran, the provider
     rate-limited it, or the provider failed for a moment: it starts once more
     in the same conversation after a short wait (15 s; a minute after a rate
@@ -163,7 +163,7 @@ could otherwise ambiguously change an entire expression.
 ## Chained routines
 
 A schedule can work with other schedules and bots (`chain` on the routine; tool
-fields `read_from`, `after`, `hand_to`, `clear_chain`; `server/routine-chain.ts`).
+fields `read_from`, `after`, `hand_to`, `clear_chain`; `apps/server/routine-chain.ts`).
 This is Hermes Agent's `context_from` plus its `bot-chat` and room delivery.
 
 - **`read_from`** (up to 5 trigger ids): each run first reads the latest report of

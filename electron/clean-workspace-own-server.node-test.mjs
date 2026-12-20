@@ -200,7 +200,7 @@ test("the dev app's own harness restarts on another folder, and a later source r
     return proc;
   };
   const dev = createDevServerChild({ fork: (_entry, _args, options) => { const proc = child(options.env); forks.push(proc); return proc; },
-    entry: "server/dev-server.ts", env: { DUSK_DATA_DIR: "/home/.duskbot" }, port: 1, grant: () => {}, taken: async () => false });
+    entry: "apps/server/dev-server.ts", env: { DUSK_DATA_DIR: "/home/.duskbot" }, port: 1, grant: () => {}, taken: async () => false });
   assert.equal(await dev.start(), true);
   await new Promise((done) => setTimeout(done, 0));
   assert.equal(await dev.retarget({ DUSK_DATA_DIR: "/home/.duskbot-clean", DUSK_NO_TEST_BOTS: "1" }), true);

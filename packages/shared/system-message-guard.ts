@@ -97,7 +97,7 @@ export function createSystemHarnessStreamFilter(): { push(delta: string): string
   };
 }
 
-// the one-line recap server/digest.ts gives a bot of its earlier turns; a model may copy it into its reply
+// the one-line recap apps/server/digest.ts gives a bot of its earlier turns; a model may copy it into its reply
 const TURN_RECAP_REGEX = /[ \t]*\[What [^\]\n]{1,80} did in an earlier turn:(?:[^\n]*\](?=\s|$)|[^\n]*$)[ \t]*\n?/gm;
 
 /** A bot's reply as a person sees it: no leaked harness messages and no copied earlier-turn recaps. */

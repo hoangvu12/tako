@@ -1,4 +1,4 @@
-// Regenerates the model-written notes exports the import e2e test reads (server/testing/notes-exports/*.md): each model
+// Regenerates the model-written notes exports the import e2e test reads (apps/server/testing/notes-exports/*.md): each model
 // plays one AI app holding a made-up person's account (memories, custom assistants, scheduled tasks), is sent the real
 // NOTES_PROMPT as that person would paste it, and its whole reply is saved as it came, chat text and all.
 //
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 import { NOTES_PROMPT } from "../packages/shared/assistant-notes.ts";
 
-const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "server", "testing", "notes-exports");
+const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "apps", "server", "testing", "notes-exports");
 
 interface App { file: string; model: string; system: string }
 

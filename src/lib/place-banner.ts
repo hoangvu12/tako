@@ -1,5 +1,5 @@
 // The workspace's banner picture, as this page uploads and shows it. The picture is kept on the workspace's own server
-// (server/routes/workspace-banner.ts), which checks it again; here it is shrunk to at most 1600 px across and drawn
+// (apps/server/routes/workspace-banner.ts), which checks it again; here it is shrunk to at most 1600 px across and drawn
 // afresh as WebP (JPEG where the browser can't write WebP) under 400 KB, so nothing the file carried besides its
 // pixels (camera, place, editor) is ever sent.
 

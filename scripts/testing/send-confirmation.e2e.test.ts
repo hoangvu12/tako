@@ -8,7 +8,7 @@ import { launchVerificationServer, runControlDusk } from "../control-dusk.ts";
 import { publishLiveFrame } from "../../src/lib/live-events.ts";
 import { sendReconciled } from "../../src/state/optimistic-send.ts";
 import type { WireBot, WireMessage } from "../../packages/shared/wire.ts";
-import { openSse } from "../../server/testing/sse.ts";
+import { openSse } from "../../apps/server/testing/sse.ts";
 
 it("confirms a send through SSE while its relay response is held, without stopping or duplicating the real turn", async () => {
   const fixture = await launchVerificationServer({});

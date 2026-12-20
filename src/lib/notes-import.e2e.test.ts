@@ -1,5 +1,5 @@
 // Bringing everything in, end to end, on a real server: the exports four AI apps wrote when they were sent the copy prompt
-// (server/testing/notes-exports, made by scripts/notes-exports.ts through real models), and the OpenClaw and Hermes Agent
+// (apps/server/testing/notes-exports, made by scripts/notes-exports.ts through real models), and the OpenClaw and Hermes Agent
 // folders a Mac holds. The app's own import code runs as it does in the renderer, its requests sent to a fixture server
 // whose HOME is a throwaway folder; then what the server holds is checked: bots with their instructions, About me, each
 // bot's memory, routines and skills, and the first bot's summary.
@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 interface VerificationServer { info: { url: string; dataDir: string }; close(): Promise<void> }
 const serverSide = async <T,>(path: string): Promise<T> => await import(/* @vite-ignore */ new URL(path, import.meta.url).href) as T;
 const launcher = () => serverSide<{ launchVerificationServer(env: NodeJS.ProcessEnv): Promise<VerificationServer> }>("../../scripts/control-dusk.ts");
-const planters = () => serverSide<{ plantHermes(home: string): string[]; plantOpenClawList(home: string): string[] }>("../../server/testing/agent-app-fixtures.ts");
+const planters = () => serverSide<{ plantHermes(home: string): string[]; plantOpenClawList(home: string): string[] }>("../../apps/server/testing/agent-app-fixtures.ts");
 
 const server = vi.hoisted(() => ({ url: "", owner: "", answers: [] as Array<{ path: string; status: number; body: Record<string, unknown> }> }));
 // the renderer's request helper, pointed at the fixture: same paths, same bodies, errors thrown the same way
@@ -40,7 +40,7 @@ import { bringChosen, bringRunNow, localFinds } from "@/lib/first-run-import";
 import { setLocale } from "@/lib/i18n";
 import type { LibraryView } from "@/lib/memory-library";
 
-const EXPORTS = join(import.meta.dirname, "..", "..", "server", "testing", "notes-exports");
+const EXPORTS = join(import.meta.dirname, "..", "..", "apps", "server", "testing", "notes-exports");
 const exported = (name: string) => readFileSync(join(EXPORTS, name), "utf8");
 
 interface ServerBot { id: string; name: string; threadId: string; installedPackage?: { id: string } }

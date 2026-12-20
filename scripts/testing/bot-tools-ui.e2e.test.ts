@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { resolveAgentBrowserBinary } from "../../server/browser-engine.ts";
-import { waitForExit } from "../../server/testing/cleanup.ts";
+import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
+import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { BOT_ROLES } from "../../src/lib/bot-roles.ts";
 import { runControlDusk } from "../control-dusk.ts";
 import { UI_TOOLS_DIR } from "./control-dusk-ui.ts";
@@ -143,7 +143,7 @@ describe("bot setup and tools in the real renderer", () => {
     // the fixture exits at once until a marker file exists, then serves as a real MCP server: switching on tests it first
     const markerDir = mkdtempSync(join(tmpdir(), "dusk-mcp-fixture-"));
     const marker = join(markerDir, "ready");
-    const fakeServer = fileURLToPath(new URL("../../server/testing/fake-mcp-server.ts", import.meta.url));
+    const fakeServer = fileURLToPath(new URL("../../apps/server/testing/fake-mcp-server.ts", import.meta.url));
     await ui("type", "--ref", `@${textarea![0]}`, "--text", JSON.stringify({ mcpServers: {
       fixture: { command: process.execPath, args: ["--experimental-strip-types", "-e",
         `require("node:fs").existsSync(${JSON.stringify(marker)}) ? import(${JSON.stringify(new URL(`file://${fakeServer}`).href)}) : process.exit(0)`] },

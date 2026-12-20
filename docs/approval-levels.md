@@ -28,7 +28,7 @@ read-only mark is not believed for a tool the server also calls destructive or
 whose name says it writes (create, update, delete, send and the like), and a call to
 a server whose tool list is not known yet asks. Anything that writes, sends or deletes asks
 as before, and every app call in a guest's turn asks. The tools are learned from
-each server's own tool list when a turn mounts it (`server/mcp-tool-hints.ts`).
+each server's own tool list when a turn mounts it (`apps/server/mcp-tool-hints.ts`).
 The chip in the chat says "reads only" for each one.
 
 Every bot and conversation starts at **Full access**, the default T3 Code uses
@@ -157,7 +157,7 @@ for that turn. It flows down every hop, not just the first: when Ada, working
 for Clive, hands part of it to Bea, Bea's work runs at Clive's level too
 ("Approve for me — delegated by Ada, from Clive, a Chief of Staff on Approve
 for me"), in threads and rooms alike. Each hand-off looks up its chain to the
-nearest Chief conversation (`server/host/delegated-level.ts`). The level is
+nearest Chief conversation (`apps/server/host/delegated-level.ts`). The level is
 computed once when the assignment is written and recorded on it
 (docs/runtime-contract.md §3); the turn runs with exactly that level.
 

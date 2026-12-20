@@ -45,7 +45,7 @@ export async function serverHas(feature: ServerFeature, fetchImpl: typeof fetch 
   return !missing.has(feature) && levelHas(level, feature) !== false;
 }
 
-/** A server's answer for a path it has no route for (server/index.ts "no route: METHOD path"), not a refusal of a known one. */
+/** A server's answer for a path it has no route for (apps/server/index.ts "no route: METHOD path"), not a refusal of a known one. */
 export function isMissingRoute(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404 && /^no route\b/.test(error.message);
 }

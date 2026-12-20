@@ -10,7 +10,7 @@ deleted conversations and revoked routes keep their existing cancellation
 behavior. This does not remove task capacity limits.
 
 A restart (quit, update, Cloud rollout or crash) never ends a job silently.
-At the next start (the runtime's restart policy, `server/runtime/runtime.ts` `open()`, docs/runtime-contract.md §5):
+At the next start (the runtime's restart policy, `apps/server/runtime/runtime.ts` `open()`, docs/runtime-contract.md §5):
 
 - A teammate turn the restart cut runs again once, in place: the same request
   in its own conversation and retained native session, opening with a note to
@@ -65,10 +65,10 @@ At the next start (the runtime's restart policy, `server/runtime/runtime.ts` `op
 Regression checks (all use disposable fixtures):
 
 ```sh
-pnpm exec vitest run server/runtime/ server/runtime-coordinator.test.ts server/direct-coordination.e2e.test.ts server/direct-coordination-follow-up.e2e.test.ts server/room-coordination.e2e.test.ts
-pnpm exec vitest run server/delta-context-restart.e2e.test.ts server/delta-context-switch.e2e.test.ts -t "restart"
-pnpm exec vitest run server/full-access-workflows.e2e.test.ts server/room-recovery.e2e.test.ts
-pnpm exec vitest run server/room-roots.e2e.test.ts
+pnpm exec vitest run apps/server/runtime/ apps/server/runtime-coordinator.test.ts apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts apps/server/room-coordination.e2e.test.ts
+pnpm exec vitest run apps/server/delta-context-restart.e2e.test.ts apps/server/delta-context-switch.e2e.test.ts -t "restart"
+pnpm exec vitest run apps/server/full-access-workflows.e2e.test.ts apps/server/room-recovery.e2e.test.ts
+pnpm exec vitest run apps/server/room-roots.e2e.test.ts
 DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/direct-coordination-ui.e2e.test.ts
 ```
 
@@ -81,7 +81,7 @@ teammate behind a card, two jobs sharing a busy computer, and what a teammate
 is told for the person's own job and for a routine's run:
 
 ```sh
-pnpm exec vitest run server/long-running-chief.e2e.test.ts
+pnpm exec vitest run apps/server/long-running-chief.e2e.test.ts
 ```
 
 Gated fake-model turns prove a teammate starts before the Chief settles,
@@ -100,7 +100,7 @@ their task needs a teammate's knowledge or independent work, without waiting
 for the person to name that teammate. Questions use `consult: true`, useful
 one-way updates use `reply: "none"`, and independent assignments can be sent
 together. Existing peer approval, visibility, depth and task limits apply.
-`server/peer-allowlist.e2e.test.ts` captures this prompt in a real isolated
+`apps/server/peer-allowlist.e2e.test.ts` captures this prompt in a real isolated
 fake-engine turn and checks the roster and endpoint scope. It proves the
 available capability and delivered guidance, not a live model's choice to
 delegate any particular task.
@@ -139,8 +139,8 @@ step parked that way is routed around by its run and never run a second time.
 A restart reruns a member's cut turn once in place (the room shows "Resuming
 after a restart" from the member and no interrupted line), never one that
 already acted outward, and never a goal step whose run ended with the restart.
-`server/room-roots.e2e.test.ts` proves each of these on the real server with
-the scripted engine; `server/room-coordination.e2e.test.ts` reads the same
+`apps/server/room-roots.e2e.test.ts` proves each of these on the real server with
+the scripted engine; `apps/server/room-coordination.e2e.test.ts` reads the same
 rows for every hand-off it checks (a refused call leaves no hand-off row; a
 restart leaves the sender's root resumed once, never rerun).
 
@@ -209,7 +209,7 @@ conversation.
 Every member of a room answers a person's line, @mentioned members first. A
 person's own line in the room (sent from the app, not a bare loopback `api`
 call) with two or more responders starts every responder's turn together. Each
-member runs in a member run (`server/room-member-runs.ts`): the engine, its
+member runs in a member run (`apps/server/room-member-runs.ts`): the engine, its
 events and every per-turn map key on `<thread>--member--<bot>`, while the
 store files its messages, cards and room records in the room's one
 conversation. Replies land as each turn finishes. The room payload's
@@ -230,7 +230,7 @@ now; `busyBotId` is the first of them.
   `create_channel` tool still defaults to the first member as lead.
 
 ```sh
-pnpm exec vitest run server/room-everyone-at-once.e2e.test.ts server/store.test.ts
+pnpm exec vitest run apps/server/room-everyone-at-once.e2e.test.ts apps/server/store.test.ts
 ```
 
 The e2e holds three fake-Claude replies behind a gate, checks all three
@@ -250,15 +250,15 @@ member at a time. Nothing hides that any more:
   message opens with "These run one at a time in this room, not in
   parallel: …" and tells the requester not to report them as under way.
 - The room payload carries `queue` (`WireGroup.queue`,
-  `server/room-queue.ts`): every waiting member of each room thread with its
+  `apps/server/room-queue.ts`): every waiting member of each room thread with its
   place in line and whom it waits on, for jobs and for a round of
   @mentioned responders alike. The room shows "Second: Queued · waiting for
   First (2 of 3)" under the transcript and on the member's avatar; the
   sidebar row reads "First is working… · 2 queued".
 
 ```sh
-pnpm exec vitest run server/room-queue.test.ts src/lib/room-threads.test.ts src/components/GroupView.queue.test.ts
-pnpm exec vitest run server/room-queue.e2e.test.ts -t "run in turn"
+pnpm exec vitest run apps/server/room-queue.test.ts src/lib/room-threads.test.ts src/components/GroupView.queue.test.ts
+pnpm exec vitest run apps/server/room-queue.e2e.test.ts -t "run in turn"
 ```
 
 The e2e test launches the isolated scripted fixture, has a Lead hand three
@@ -293,7 +293,7 @@ A single job into a quiet room, a one-way notice, and every room with the
 flag off keep running in the room's thread, in turn.
 
 ```sh
-pnpm exec vitest run server/room-queue.e2e.test.ts -t "parallel room jobs"
+pnpm exec vitest run apps/server/room-queue.e2e.test.ts -t "parallel room jobs"
 ```
 
 The e2e test turns the flag on in the isolated fixture, has a Lead send two
@@ -311,7 +311,7 @@ narrows what it can address, and a revoked peer is refused before queued work
 starts.
 
 ```sh
-pnpm exec vitest run server/peer-roster.test.ts server/post-to-room.test.ts server/room-coordination.e2e.test.ts server/direct-coordination.e2e.test.ts server/direct-coordination-follow-up.e2e.test.ts server/runtime-coordinator.test.ts server/peer-allowlist.e2e.test.ts
+pnpm exec vitest run apps/server/peer-roster.test.ts apps/server/post-to-room.test.ts apps/server/room-coordination.e2e.test.ts apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts apps/server/runtime-coordinator.test.ts apps/server/peer-allowlist.e2e.test.ts
 ```
 
 The coordination suites use `launchVerificationServer`, `control-dusk`, and the
@@ -337,7 +337,7 @@ refusals, and a member who left a room's job thread still stops. Nothing asks
 the person to add the bot; `manage_room` stays limited to rooms whose members the Chief can all reach.
 
 ```sh
-pnpm exec vitest run server/host/room-access.test.ts server/room-coordination.e2e.test.ts
+pnpm exec vitest run apps/server/host/room-access.test.ts apps/server/room-coordination.e2e.test.ts
 ```
 
 ### Room changes while a room works, and the Chief's room tools
@@ -368,9 +368,9 @@ pass posts round a ring back to the first, which also pauses bot posts in that
 room for five minutes.
 
 ```sh
-pnpm exec vitest run server/room-change-queue.test.ts server/room-section-tool.test.ts server/room-busy.test.ts
-pnpm exec vitest run server/chief-rooms.e2e.test.ts server/post-to-room.test.ts
-pnpm exec vitest run server/index.test.ts -t "scopes Chief room management|keeps Chief room changes behind an approval|answers a room approval whose turn is already over"
+pnpm exec vitest run apps/server/room-change-queue.test.ts apps/server/room-section-tool.test.ts apps/server/room-busy.test.ts
+pnpm exec vitest run apps/server/chief-rooms.e2e.test.ts apps/server/post-to-room.test.ts
+pnpm exec vitest run apps/server/index.test.ts -t "scopes Chief room management|keeps Chief room changes behind an approval|answers a room approval whose turn is already over"
 ```
 
 The e2e test has a Chief in a room create three bots in its sidebar section and hand
@@ -382,13 +382,13 @@ person.
 ### Parallel threads in one room
 
 A room's threads run side by side; turns stay serial within a thread, and a
-member works one thread at a time (`server/room-member-lock.ts`): a member
+member works one thread at a time (`apps/server/room-member-lock.ts`): a member
 asked in several threads finishes one, then takes the next, and no waiting
 thread is skipped because they all woke on the same release. Stop reaches only
 its own thread.
 
 ```sh
-pnpm exec vitest run server/room-member-lock.test.ts server/room-parallel-threads.e2e.test.ts src/lib/room-threads.test.ts
+pnpm exec vitest run apps/server/room-member-lock.test.ts apps/server/room-parallel-threads.e2e.test.ts src/lib/room-threads.test.ts
 ```
 
 The e2e holds every fake-Claude reply behind a gate file and asserts each
@@ -398,13 +398,13 @@ check with the fake engine, not a UI or live-model check.
 ### Broader coordination checks
 
 ```sh
-pnpm exec vitest run server/runtime-coordinator.test.ts server/room-coordination.e2e.test.ts src/components/GroupView.test.ts src/lib/room-activity.test.ts --maxWorkers=2
-pnpm exec vitest run server/room-chat-wait-cap.e2e.test.ts server/drivers/agents-proxy.test.ts --maxWorkers=2
-pnpm exec vitest run server/room-recovery.e2e.test.ts server/testing/room-handoff-agent.test.ts
-pnpm exec vitest run server/direct-coordination.e2e.test.ts server/direct-coordination-follow-up.e2e.test.ts --maxWorkers=1
-pnpm exec vitest run server/turn-dispatch-guard.test.ts
-pnpm exec vitest run server/comms.test.ts server/thread-aware-bots.e2e.test.ts server/routine-delegation.e2e.test.ts server/independent-threads-api.test.ts server/peer-allowlist.e2e.test.ts server/steer-queue.test.ts
-pnpm exec vitest run server/runtime-paths.e2e.test.ts server/notification-routing.e2e.test.ts server/post-to-room.test.ts
+pnpm exec vitest run apps/server/runtime-coordinator.test.ts apps/server/room-coordination.e2e.test.ts src/components/GroupView.test.ts src/lib/room-activity.test.ts --maxWorkers=2
+pnpm exec vitest run apps/server/room-chat-wait-cap.e2e.test.ts apps/server/drivers/agents-proxy.test.ts --maxWorkers=2
+pnpm exec vitest run apps/server/room-recovery.e2e.test.ts apps/server/testing/room-handoff-agent.test.ts
+pnpm exec vitest run apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts --maxWorkers=1
+pnpm exec vitest run apps/server/turn-dispatch-guard.test.ts
+pnpm exec vitest run apps/server/comms.test.ts apps/server/thread-aware-bots.e2e.test.ts apps/server/routine-delegation.e2e.test.ts apps/server/independent-threads-api.test.ts apps/server/peer-allowlist.e2e.test.ts apps/server/steer-queue.test.ts
+pnpm exec vitest run apps/server/runtime-paths.e2e.test.ts apps/server/notification-routing.e2e.test.ts apps/server/post-to-room.test.ts
 DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/direct-coordination-ui.e2e.test.ts
 ```
 
@@ -429,7 +429,7 @@ composer and clicks the existing handoff receipt into the exact recipient task,
 with ordinary tool chips hidden. Screenshots and JSON are retained beside the
 fixture's printed server log; all fixture processes and temporary data are closed.
 A consultation (`coordinate_bots` with `consult: true`) is covered by
-`server/comms.test.ts` and `server/runtime-paths.e2e.test.ts`:
+`apps/server/comms.test.ts` and `apps/server/runtime-paths.e2e.test.ts`:
 there is no inline wait; the asker finishes its turn with a receipt and the
 teammate's answer resumes it, in a work thread of the asker's conversation
 (docs/runtime-contract.md §9).
@@ -505,7 +505,7 @@ already started when the person stopped the conversation above it: that process
 is left alone and reports its result. A restart runs each teammate turn it
 cut again once, in place and told to check what it already did, and tells its
 requester (see the top of this page).
-Limits (docs/runtime-contract.md §6; `DEFAULT_LIMITS` in `server/runtime/types.ts`
+Limits (docs/runtime-contract.md §6; `DEFAULT_LIMITS` in `apps/server/runtime/types.ts`
 and the coordinator's overrides): depth 4; per root, 24 requests, 48 executions
 and 48 wakes since its last durable progress; a queued assignment that never
 started within 24 hours expires; four hours without durable progress fails the

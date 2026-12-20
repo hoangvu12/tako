@@ -19,8 +19,8 @@ const dataDir = dataDirFlag !== -1 ? resolve(args[dataDirFlag + 1]!) : undefined
 if (dataDir) process.env.DUSK_DATA_DIR = dataDir;
 
 const { botIdsWithSkillState, migrateBotSkillsToLibrary, readPendingAssignments, writePendingAssignments } =
-  await import("../server/skills-library-migration.ts");
-const { DATA_DIR } = await import("../server/config.ts");
+  await import("../apps/server/skills-library-migration.ts");
+const { DATA_DIR } = await import("../apps/server/config.ts");
 
 const pending = readPendingAssignments();
 const outcomes = [];

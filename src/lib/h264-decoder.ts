@@ -1,4 +1,4 @@
-// The bot browser's H.264 (server/browser/viewers/h264-encoder.ts): Annex B access units decoded with WebCodecs into
+// The bot browser's H.264 (apps/server/browser/viewers/h264-encoder.ts): Annex B access units decoded with WebCodecs into
 // frames the panel draws as it draws a JPEG. A decoder that loses its place skips to the next keyframe and asks for one.
 
 /** The codec the client asks support for before it asks the server for video: constrained baseline, level 4. */

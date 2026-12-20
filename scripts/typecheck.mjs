@@ -9,9 +9,9 @@ import { pathToFileURL } from "node:url";
 export const HEAP_MB = 4096;
 export const STEPS = [
   ["-b"],
-  ["-p", "server/tsconfig.sources.json"],
-  ["-p", "server/tsconfig.tests-top.json"],
-  ["-p", "server/tsconfig.tests-nested.json"],
+  ["-p", "apps/server/tsconfig.sources.json"],
+  ["-p", "apps/server/tsconfig.tests-top.json"],
+  ["-p", "apps/server/tsconfig.tests-nested.json"],
 ];
 
 /** NODE_OPTIONS for the tsc children: `HEAP_MB`, or more when the caller asked for more. */

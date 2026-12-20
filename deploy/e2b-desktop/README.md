@@ -28,5 +28,5 @@ Creates two sandboxes, runs a Desktop in one, opens a page that sets a login coo
 resumes it and checks both are still there, then kills every sandbox it made. Needs `ssh` and `ssh-keygen` on PATH.
 
 ```sh
-DUSK_E2B_LIVE=1 E2B_API_KEY=e2b_... pnpm exec vitest run server/e2b-sandboxes.live.test.ts
+DUSK_E2B_LIVE=1 E2B_API_KEY=e2b_... pnpm exec vitest run apps/server/e2b-sandboxes.live.test.ts
 ```

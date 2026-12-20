@@ -9,7 +9,7 @@ const URL_A = "https://mcp.notion.example/mcp", URL_B = "https://connect.composi
 const digest = (access) => createHash("sha256").update(`omb-connector:${access}`).digest("hex");
 const settingsOf = (server) => createHash("sha256").update(`settings:${server.enabled !== false}`).digest("hex");
 
-/** One place as server/connector-sync.ts answers it, in memory: its servers, sign-ins and times, every call recorded. */
+/** One place as apps/server/connector-sync.ts answers it, in memory: its servers, sign-ins and times, every call recorded. */
 function place(kind, label, { servers = {}, removed = {}, signedOut = {}, refreshEvery = false, names = [], frozen = false, moved = false } = {}) {
   const calls = [];
   const state = { servers: structuredClone(servers), removed: { ...removed }, signedOut: { ...signedOut } };

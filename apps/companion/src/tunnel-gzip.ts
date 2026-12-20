@@ -1,7 +1,7 @@
 // Gzips large JSON replies on a phone tunnel listener and on forwarded requests (the VPS link agent), and nowhere else.
 // Those hops run over a home upload or a relay, uncompressed; Caddy's `encode` leaves an encoded reply alone, and
 // loopback would only spend CPU.
-// This file is both server/harness/tunnel-gzip.ts and apps/companion/src/tunnel-gzip.ts, since the companion builds alone;
+// This file is both apps/server/harness/tunnel-gzip.ts and apps/companion/src/tunnel-gzip.ts, since the companion builds alone;
 // a test keeps the two equal.
 import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from "node:http";
 import { gzip } from "node:zlib";

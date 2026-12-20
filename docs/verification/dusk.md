@@ -11,24 +11,24 @@ Settings → Models, which its menu's **Hide from sidebar** also turns off.
 ## Automated checks
 
 ```sh
-pnpm exec vitest run server/default-bot.test.ts server/default-bot.e2e.test.ts \
-  server/team-setup-requests.test.ts src/lib/default-bot.test.ts \
+pnpm exec vitest run apps/server/default-bot.test.ts apps/server/default-bot.e2e.test.ts \
+  apps/server/team-setup-requests.test.ts src/lib/default-bot.test.ts \
   src/lib/dusk-landing.test.ts
 ```
 
-- `server/default-bot.test.ts`: a fresh install gets one Dusk once; an
+- `apps/server/default-bot.test.ts`: a fresh install gets one Dusk once; an
   existing install gets one once on update and its Chief is untouched; a new
   install's renamed Dusk is adopted, not duplicated; the intro shows once,
   not after it was answered or dismissed; delete and archive are refused
   while it is the Chief or the only bot and allowed after; a
   move to My Cloud and coming home leave exactly one; each Team Cloud member
   gets their own; a Team User's Dusk holds no Chief tools.
-- `server/default-bot.e2e.test.ts`: on a real fixture server, `DELETE
+- `apps/server/default-bot.e2e.test.ts`: on a real fixture server, `DELETE
   /api/bots/:id` answers 409 while it is the Chief, the switch hides and
   shows it, a Dusk that is not the Chief creates a bot with `create_bot`, and
   once another bot is the Chief it deletes (200).
-- `server/dusk-notifications.test.ts`, `server/drivers/agents-dusk-tools.test.ts`
-  and the second case of `server/default-bot.e2e.test.ts`: Dusk alone gets
+- `apps/server/dusk-notifications.test.ts`, `apps/server/drivers/agents-dusk-tools.test.ts`
+  and the second case of `apps/server/default-bot.e2e.test.ts`: Dusk alone gets
   `list_unread_notifications` and `mark_notifications_read`, listed last.
   The list returns the unread feed (bounded, trimmed) with a lean per item;
   marking read takes only finished work (`done`, `delegation-settled`), leaves
@@ -39,9 +39,9 @@ pnpm exec vitest run server/default-bot.test.ts server/default-bot.e2e.test.ts \
   such an item is the person's, to be marked read only if they said so.
   Personal installs only (refused on any team server); no other bot may call
   them. The list is annotated read-only like the other reviewed reads.
-  `server/drivers/agents-catalog-wire.test.ts` budgets the `+dusk` profiles,
+  `apps/server/drivers/agents-catalog-wire.test.ts` budgets the `+dusk` profiles,
   each within 2% of the same Chief's list without them.
-- `server/team-setup-requests.test.ts` ("Dusk's Chief-level team setup"):
+- `apps/server/team-setup-requests.test.ts` ("Dusk's Chief-level team setup"):
   it adds specialists like a Chief but never changes who the Chief is.
 - `src/lib/default-bot.test.ts`: a renamed Dusk is found by its mark,
   visibility follows the saved switch, and the viewer gets their own helper.
@@ -50,7 +50,7 @@ pnpm exec vitest run server/default-bot.test.ts server/default-bot.e2e.test.ts \
 - `src/lib/dusk-landing.test.ts`: the rows already in the sidebar glide down
   by the new row's height, the avatar lands in the new slot and leaves nothing
   behind, reduced motion only fades the row in, and a hidden sidebar just adds it.
-- `server/default-bot.test.ts` also: a place with no Chief gets Dusk as its
+- `apps/server/default-bot.test.ts` also: a place with no Chief gets Dusk as its
   Chief; a place with a Chief keeps it. Either way the daily brief comes from
   Dusk, hidden from the sidebar or not, and its intro says so. How the watch
   moves to Dusk is in [Proactive routines and the brief](proactive-routines.md).

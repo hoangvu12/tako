@@ -1,6 +1,6 @@
 # Memory eval
 
-Three suites, all black-box: each starts `server/index.ts` of `--repo` in a throwaway sandbox (its own data folder
+Three suites, all black-box: each starts `apps/server/index.ts` of `--repo` in a throwaway sandbox (its own data folder
 and home, a free port in 7400-7990) and talks to it only through the app's HTTP routes, so the same script scores
 any two checkouts. Nothing of this machine's real bots is read or written.
 

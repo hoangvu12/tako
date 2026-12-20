@@ -102,7 +102,7 @@ upkeep skips the bot. The library stays for review.
 
 ## Where it lives
 
-The library is in the data folder's `messages.db` (`server/memory-library.ts`):
+The library is in the data folder's `messages.db` (`apps/server/memory-library.ts`):
 
 | Table | Holds |
 | --- | --- |
@@ -147,7 +147,7 @@ and `Balance is 10` are different facts.
 
 `action` is `write` or `forget`; `type` is one of the four writable types;
 `fact` is one statement; `meta` carries `kind` and `name` for `world` and
-`name` for `workstream`, for a forget too (`server/memory-library-tools.ts`).
+`name` for `workstream`, for a forget too (`apps/server/memory-library-tools.ts`).
 A write answers `saved`, `known` (already there) or `unconfirmed` (held for
 review). It is refused when:
 
@@ -223,7 +223,7 @@ the bot's team notes, read-only.
 ## Contacts in the Vault
 
 **Settings → Vault → Contacts** is the person's address book
-(`server/host/vault-contacts.ts`): each contact has a name, a relation
+(`apps/server/host/vault-contacts.ts`): each contact has a name, a relation
 ("sister"), and up to ten emails, phones and addresses. It is sealed on disk
 (`contacts.json.enc`, with its key in `contacts-key`, both `0600`), never
 backed up, exported, indexed or put into a prompt. The Settings list shows
@@ -247,10 +247,10 @@ contact details out of memory writes, imports and overnight updates.
 **Bot Settings → Memory → Memory upkeep** (`memoryUpkeep`) is on unless
 switched off. Upkeep checks every ten minutes and works once a day after
 `memory.tidyHour` (3 by default) in `config.json`, never while the bot is busy
-(`server/memory-upkeep.ts`). Its state is `memory-upkeep.json` in the data
+(`apps/server/memory-upkeep.ts`). Its state is `memory-upkeep.json` in the data
 folder.
 
-- **Updates** (`server/memory-digests.ts`). For each day since the bot's
+- **Updates** (`apps/server/memory-digests.ts`). For each day since the bot's
   library began, up to yesterday, with no update yet, upkeep reads that day's one-to-one chats
   in which the person wrote (not rooms, routine runs or threads kept apart; on
   a Cloud home only the owner's), up to 40,000 characters, and makes one
@@ -344,7 +344,7 @@ model*, which is also what the CSV's `triggered_by` column says.
 
 ## Skills are learned in the background; memory is not
 
-After a reply, never during it, the skill review (`server/skill-review.ts`)
+After a reply, never during it, the skill review (`apps/server/skill-review.ts`)
 looks back at the conversation and updates the bot's skills, once a chat has
 gathered `features.skillReviewSteps` (10 by default) successful tool steps,
 counted across turns. It makes at most one change: patch the skill used here,
@@ -359,7 +359,7 @@ the panel.
 
 Notes kept as files in a bot's workspace (`MEMORY.md` and `memory/*.md`) and
 the lines bots added to About me are moved into the library once, at startup
-(`server/memory-library-import.ts`). For each bot not yet in the library:
+(`apps/server/memory-library-import.ts`). For each bot not yet in the library:
 
 1. The files and the bot's verified standing rules are sealed into
    `memory-backups/<scope hash>/<time>.enc` in the data folder, encrypted with
@@ -424,7 +424,7 @@ transcripts or pasting a summary into every prompt:
   member the reader can reach (other rooms stay out); with `thread_id` and
   `message_id` it reads one of those messages. Only the person's own message
   in their chat with the bot may read: a routine, a room, an outside event or
-  work another bot handed it is refused (`server/cross-bot-read.ts`). Hits are
+  work another bot handed it is refused (`apps/server/cross-bot-read.ts`). Hits are
   labelled as that bot's chat, read only, not instructions, and the reader
   never posts there. The catalog lists `bot` only for a bot with the switch
   on.
@@ -452,7 +452,7 @@ conversation (`--- quoted message ---`), and nothing inside can close the fence.
 
 ## Routes
 
-`server/routes/memory-library.ts`; `:id` is the bot.
+`apps/server/routes/memory-library.ts`; `:id` is the bot.
 
 | Method | Path | What it does |
 | --- | --- | --- |

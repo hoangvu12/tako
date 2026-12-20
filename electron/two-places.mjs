@@ -2,7 +2,7 @@
 // they keep this computer's bots away from, has bots too. One plain suggestion on this computer's page brings them
 // together there, one tap away from the one-time move to that place; dismissed, it stays dismissed for that place. Each of
 // the person's own places is also told the names of the bots their other places have, and nothing more, so a bot looking
-// for one of those says where it lives (server/places-elsewhere.ts).
+// for one of those says where it lives (apps/server/places-elsewhere.ts).
 //
 // Which bots count is what the move itself would carry (each place's own move summary): a place's untouched first bot,
 // which every new place has, never makes it two places.

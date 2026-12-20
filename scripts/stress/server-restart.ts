@@ -3,7 +3,7 @@
 // a second message, and the next message gets a reply. Fake engine, temporary home.
 //   node --experimental-strip-types scripts/stress/server-restart.ts
 import { randomUUID } from "node:crypto";
-import { launchRestartableServer } from "../../server/testing/restartable-server.ts";
+import { launchRestartableServer } from "../../apps/server/testing/restartable-server.ts";
 
 process.env.FAKE_CLAUDE_TOOL_CALLS = "[]";
 const server = await launchRestartableServer();

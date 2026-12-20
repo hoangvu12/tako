@@ -30,8 +30,8 @@ if (process.argv.includes("--guest-source")) {
   }
 }
 process.env.DUSK_DATA_DIR = join(evidence, "server-data");
-const { independentScreenTarget } = await import("../server/shared-desktop-screens.ts");
-const { boxChromeRelay, boxChromeExecArgs } = await import("../server/vps-local.ts");
+const { independentScreenTarget } = await import("../apps/server/shared-desktop-screens.ts");
+const { boxChromeRelay, boxChromeExecArgs } = await import("../apps/server/vps-local.ts");
 const imageId = (await run("docker", ["image", "inspect", image, "--format", "{{.Id}}"])).stdout.trim();
 assert.match(imageId, /^sha256:[a-f0-9]{64}$/);
 const receipt = { imageId, evidence, limits: { cpu: 2, memoryBytes: 4 * 1024 ** 3, swapBytes: 0, pids: 4096, runBytes: 64 * 1024 ** 2, browserLimit }, storage: "owned named home volume; tmpfs runtime and temporary files", primary: "one common desktop and about:blank Chromium, in addition to the independent screen count", cases: [], ok: false };

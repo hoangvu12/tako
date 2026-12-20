@@ -54,7 +54,7 @@ server.serve_forever()
 
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 export async function closeFixtureBrowser(binary, home, botId) {
-  const { browserSessionId, closeBrowserSession } = await import("../../server/browser-engine.ts");
+  const { browserSessionId, closeBrowserSession } = await import("../../apps/server/browser-engine.ts");
   assert.equal(await closeBrowserSession(binary, { ...process.env, HOME: home, USERPROFILE: home, AGENT_BROWSER_SESSION: browserSessionId(botId, "") }), true, "owned fixture browser daemon did not close");
 }
 

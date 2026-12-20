@@ -6,7 +6,7 @@ import { parseSettingsListing, REFUSED_MS, syncSettings } from "./settings-sync.
 
 const digest = (key, value) => createHash("sha256").update(`omb-setting:${key}:${JSON.stringify(value ?? null)}`).digest("hex");
 
-/** One place as server/settings-sync.ts answers it, in memory: values and when each changed, every call recorded. */
+/** One place as apps/server/settings-sync.ts answers it, in memory: values and when each changed, every call recorded. */
 function place(kind, label, settings = {}, { secrets = [], refuse = [], frozen = false, answers = null } = {}) {
   const calls = [];
   const state = structuredClone(settings);

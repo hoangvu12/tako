@@ -9,9 +9,9 @@ import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 
 const ROOT = resolve(process.env.BENCH_ROOT ?? join(import.meta.dirname, ".."));
-const { OpenAICompatDriver } = await import(join(ROOT, "server/drivers/openai-compat.ts"));
-const { recordEvents } = await import(join(ROOT, "server/testing/events.ts"));
-const { SPAWNED_PROXIES } = await import(join(ROOT, "server/proxy-paths.ts"));
+const { OpenAICompatDriver } = await import(join(ROOT, "apps/server/drivers/openai-compat.ts"));
+const { recordEvents } = await import(join(ROOT, "apps/server/testing/events.ts"));
+const { SPAWNED_PROXIES } = await import(join(ROOT, "apps/server/proxy-paths.ts"));
 
 type Call = [tool: string, args?: Record<string, unknown>];
 type Task = { name: string; ask?: boolean; rounds: Call[][]; writes: string[]; approvals?: number };

@@ -12,7 +12,7 @@ import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 
 export const OLD_RELEASES = ["0.2.15", "0.2.17"];
-const FILES = ["electron/app-update.mjs", "electron/app-update-download.mjs", "electron/update-notice.mjs", "server/update-check.ts"];
+const FILES = ["electron/app-update.mjs", "electron/app-update-download.mjs", "electron/update-notice.mjs", "apps/server/update-check.ts"];
 
 type Fetch = typeof fetch;
 interface Finding { release: string; platform: string; ok: boolean; says: string }
@@ -48,7 +48,7 @@ export async function checkOldUpdaters({ repo, fetchImpl, releases = OLD_RELEASE
           writeFileSync(join(root, file), text);
         } catch { /* this release did not have it */ }
       }
-      const checker = await import(join(root, "server/update-check.ts"));
+      const checker = await import(join(root, "apps/server/update-check.ts"));
       const answer = await checker.createUpdateChecker({ current: release, install: "desktop", fetch: fetchImpl })();
       const notice = await import(join(root, "electron/update-notice.mjs"));
       const told: string[] = [];

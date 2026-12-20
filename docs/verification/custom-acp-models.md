@@ -1,7 +1,7 @@
 # Custom ACP model and thinking choices
 
 ```sh
-pnpm exec vitest run server/custom-acp-models.e2e.test.ts
+pnpm exec vitest run apps/server/custom-acp-models.e2e.test.ts
 pnpm exec vitest run src/components/CustomAcpModelPicker.test.ts src/components/ModelPicker.test.ts src/components/ModelPicker.interaction.test.ts src/components/ModelPicker.simple.test.ts
 ```
 

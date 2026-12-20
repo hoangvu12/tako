@@ -72,7 +72,7 @@ room) Stop takes the mic's place the same way.
 
 ## Who writes the quick reply
 
-The `side-reply` side job (`server/side-jobs.ts`), on the engine running the
+The `side-reply` side job (`apps/server/side-jobs.ts`), on the engine running the
 thread, in a call of its own beside the turn:
 
 | Engine | Quick reply |
@@ -126,9 +126,9 @@ the turn then says the `ifSteered` text. A bare "stop" gets no reply, a
 `side reply: written in THREAD after N ms` line per message.
 
 The permanent form is the `replies while working`, `several things at once in
-one chat` and `long step` cases in `server/steer-e2e.test.ts`; routing, timeouts, ordering and who gets a quick
-reply are in `server/host/side-replies.test.ts`, and the writer choice in
-`server/side-jobs.test.ts`.
+one chat` and `long step` cases in `apps/server/steer-e2e.test.ts`; routing, timeouts, ordering and who gets a quick
+reply are in `apps/server/host/side-replies.test.ts`, and the writer choice in
+`apps/server/side-jobs.test.ts`.
 
 ### Last exercised
 

@@ -90,7 +90,7 @@ nothing is deleted. Chat-app conversations (Slack, Telegram, email) are the
 person's own and stay listed.
 
 ```sh
-pnpm exec vitest run server/background-threads.test.ts server/automation-destinations.test.ts server/wait-host.test.ts
+pnpm exec vitest run apps/server/background-threads.test.ts apps/server/automation-destinations.test.ts apps/server/wait-host.test.ts
 ```
 
 ## The concurrency rule
@@ -109,10 +109,10 @@ waits on a teammate, is never taken for the run's result or failure.
 ## Automated checks
 
 ```sh
-pnpm exec vitest run server/automation-reports.test.ts server/automation-reports.e2e.test.ts \
-  server/routine-results.e2e.test.ts server/triggers.e2e.test.ts server/routines.test.ts \
-  server/today.test.ts server/recent-work.test.ts src/components/ChatView.automation.test.ts src/lib/automations.test.ts
-pnpm exec vitest run server/card-answerers.e2e.test.ts
+pnpm exec vitest run apps/server/automation-reports.test.ts apps/server/automation-reports.e2e.test.ts \
+  apps/server/routine-results.e2e.test.ts apps/server/triggers.e2e.test.ts apps/server/routines.test.ts \
+  apps/server/today.test.ts apps/server/recent-work.test.ts src/components/ChatView.automation.test.ts src/lib/automations.test.ts
+pnpm exec vitest run apps/server/card-answerers.e2e.test.ts
 ```
 
 The end-to-end file runs the real server and Claude driver with the scripted
@@ -123,7 +123,7 @@ a `NEEDS INPUT` answer (typed or a 👍) reaching the bot with the report in its
 webhook run, failures said once, and a person's turn in a
 waiting run's conversation.
 On a shared workspace, only someone who may answer in the chat a run reports
-to can answer the copy of its card there (`server/card-answerers.e2e.test.ts`).
+to can answer the copy of its card there (`apps/server/card-answerers.e2e.test.ts`).
 
 ## In the real renderer
 

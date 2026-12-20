@@ -18,7 +18,7 @@ vi.mock("node:os", async (original) => {
   };
 });
 
-const { interfaceTable, lanAddresses, lanInterfaces } = await import("../../../server/device-link/network-addresses.ts");
+const { interfaceTable, lanAddresses, lanInterfaces } = await import("../../server/device-link/network-addresses.ts");
 const { isOnLink, MdnsResponder, TYPE } = await import("../src/mdns.ts");
 
 afterEach(() => {

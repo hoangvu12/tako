@@ -11,10 +11,10 @@ is marked on when the watch is made, and Turn it on still works. A bot that
 already has a briefing routine gets no second one, and a watch made earlier on a 15-minute schedule is left as it is. It is built from
 four upgrades every routine can use, plus the helper models for the inbox.
 The bot that is proactive is the one `proactiveOwner` names
-(`server/host/proactive-owner.ts`): the place's Dusk, shown in the sidebar or
+(`apps/server/host/proactive-owner.ts`): the place's Dusk, shown in the sidebar or
 not, and the main Chief only where there is no Dusk. A Team Cloud member's
 Dusk is never the one. There is no second bot and no separate watcher: the
-routine engine (`server/routines.ts`) runs it like any other routine, on the
+routine engine (`apps/server/routines.ts`) runs it like any other routine, on the
 desktop, headless and on a Cloud.
 
 ## Who owns it
@@ -91,9 +91,9 @@ there is no brief at all. Its row says
    and preps by item id. The server reads it. An answer it cannot read fails the
    run and is never posted, and its items wait for the next check. Every other
    routine reports with `send_message`, and one that sends nothing is quiet
-   (`server/automation-reports.ts`).
+   (`apps/server/automation-reports.ts`).
 3. **Read-and-draft runs** (`access: "read-and-draft"`), in
-   `server/read-and-draft.ts`. Everything is allow-only:
+   `apps/server/read-and-draft.ts`. Everything is allow-only:
    - the run runs at Ask, and the server refuses every request in it outright,
      never as a card;
    - its dusk bot routes are conversation reads, its own results, the
@@ -112,7 +112,7 @@ there is no brief at all. Its row says
    The model work needs an engine whose every tool use reaches dusk bot's
    answerer (Claude today). On any other engine the watch prepares no meeting,
    says so in the brief, and still does what needs no AI.
-5. **Helper models sort the inbox** (`server/host/inbox-triage.ts`). With a
+5. **Helper models sort the inbox** (`apps/server/host/inbox-triage.ts`). With a
    decision model set up (Settings → Decision and extraction: the person's own
    Cloudflare Workers AI or Jev key, or Cloud's included one), new mail is
    sorted with no AI turn, on every engine: Clairic reads each email (sender,
@@ -146,7 +146,7 @@ schedule and posts what it prints as the bot's reply. No AI turn runs.
   is never followed through a link, and never lands on `MEMORY.md`, `memory/`,
   `SOUL.md` or `skills/`. It replaces the file each time, or with
   `saveMode: "append"` (`check.save_mode`) adds a `## <time>` line and the output,
-  keeping the newest 1 MB. A test run saves nothing (`server/routine-save.ts`).
+  keeping the newest 1 MB. A test run saves nothing (`apps/server/routine-save.ts`).
 - **On dusk cloud.** Script checks run there too, in the bot's box exactly as
   background jobs do (docs/background-jobs.md "Where it runs": its mounts,
   egress gate, seccomp filter and environment allow-list, `HOME` in
@@ -205,7 +205,7 @@ schedule and posts what it prints as the bot's reply. No AI turn runs.
 
 "Remind me...", "check back on this tomorrow" and "tell me when X happens" are set up in the same turn, never kept as
 words the bot hopes to remember (prospective recall fades with context length; facts do not). The trigger part of the
-system prompt (`TRIGGER_PROMPT`, `server/system-prompt.ts`) maps them: a reminder is a once schedule or `wait_until`
+system prompt (`TRIGGER_PROMPT`, `apps/server/system-prompt.ts`) maps them: a reminder is a once schedule or `wait_until`
 kind=time, a check back is `wait_until` kind=time with `follow_up`, a "tell me when" is `wait_until` when a plain check
 can see it, else a trigger whose instructions pause it once it has told the person. Caps, from OpenClaw's anti-nag
 defaults: at most 3 nags about one thing, at most one a day, and a watch for something that may never happen ends
@@ -213,7 +213,7 @@ within 90 days (a wait ends on its own after its hours).
 
 A reply that promises or claims a follow-up with nothing behind it is sent back, on every engine: the chat loop's
 stop gate (`TurnGates`) inside the turn, and the finish guard's carry-on turn for engines that own their loop. The
-detector (`promisesFollowUp`, `server/turn-stop-gates.ts`) hears "I'll remind you", "I'll check on it tomorrow",
+detector (`promisesFollowUp`, `apps/server/turn-stop-gates.ts`) hears "I'll remind you", "I'll check on it tomorrow",
 "I'll send you the summary in 2 hours", "I've set a reminder", "Reminder set for 9", "I'll keep you posted" and the
 German and Spanish forms, and leaves offers, questions, past tense and quoted or code text alone. Only a call that
 sets something up counts as scheduled (`schedulesCall`): `wait_until`, `background_job` or a `trigger` create,
@@ -226,4 +226,4 @@ say in one line that it can't follow up by itself.
 - Quiet hours.
 - A sweep of old run conversations.
 - A run against a real Google account: the Composio slugs and answer shapes
-  follow its documentation and the fixtures in `server/testing/fixtures/`.
+  follow its documentation and the fixtures in `apps/server/testing/fixtures/`.

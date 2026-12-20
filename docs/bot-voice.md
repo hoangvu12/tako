@@ -15,14 +15,14 @@ like, studied for what they get right, not copied:
 - The best-praised SOUL files (Poke's personality block, steipete's Molty prompt, the "two gears" and tone-calibration
   souls): answer first, match length and register, have a take, humor dosed and aimed, drop the bit when it matters.
 
-The prompt opens with who the bot is (its name, SOUL.md when the person wrote one, then `server/character.ts`, with a
+The prompt opens with who the bot is (its name, SOUL.md when the person wrote one, then `apps/server/character.ts`, with a
 default character line while SOUL.md is empty), then three headed parts: **How you talk** (the talking style and
-texting habits), **How you work** (the work ethic, task fidelity and tool habits in `server/reply-habits.ts`) and
+texting habits), **How you work** (the work ethic, task fidelity and tool habits in `apps/server/reply-habits.ts`) and
 **What you know and what you can use** (memory, apps, computers, team; tool details stay in the tools' own
 descriptions). The prompts live in
-`server/character.ts` (who every bot is), `server/reply-habits.ts` (every bot, every engine), `server/prompts/talking-style/*.md` (the
-person's chosen style), `server/turn-beats.ts` (the short lines the app writes while a bot works) and
-`server/bot-intro.ts` (a new bot's first hello). The behaviour eval checks them (`scripts/behaviour-eval`), and the vibe suite of `scripts/user-sim` (`--tag vibe`,
+`apps/server/character.ts` (who every bot is), `apps/server/reply-habits.ts` (every bot, every engine), `apps/server/prompts/talking-style/*.md` (the
+person's chosen style), `apps/server/turn-beats.ts` (the short lines the app writes while a bot works) and
+`apps/server/bot-intro.ts` (a new bot's first hello). The behaviour eval checks them (`scripts/behaviour-eval`), and the vibe suite of `scripts/user-sim` (`--tag vibe`,
 then `vibe.ts score` and `vibe.ts pair`) grades whole multi-day stories blind against another build.
 
 ## Character (from Poke and the souls people praise)
