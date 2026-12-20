@@ -93,7 +93,6 @@ export function Card({ label, action, anchor, footnote, className, children, ...
 }
 
 /** Grok's empty tab: centred 13/18 copy at 56% ink, right under the tabs and 16px in from each side. */
-/** A list with nothing in it yet. Given art and a title, the picture, the title and this line as its hint. */
 export function PanelEmpty({ children, art, title, ...rest }: { children: ReactNode; art?: ArtName; title?: ReactNode; "data-panel-empty"?: string }) {
   if (art && title) return <ArtState {...rest} data-art-state={rest["data-panel-empty"]} art={art} title={title}>{children}</ArtState>;
   return (
