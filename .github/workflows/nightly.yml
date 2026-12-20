@@ -128,7 +128,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -165,24 +165,6 @@ jobs:
         env:
           DUSK_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
         run: node scripts/testing/ci-retry-summary.mjs
-
-  node-tests:
-    needs: prepare
-    if: needs.prepare.outputs.build == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: src
-      - uses: ./src/.github/actions/nightly-tree
-        with:
-          version: ${{ needs.prepare.outputs.version }}
-      - working-directory: src
-        run: pnpm test:packaged-server
-      - working-directory: src
-        timeout-minutes: 8
-        run: pnpm test:electron
 
   windows:
     needs: prepare
@@ -265,6 +247,15 @@ jobs:
       - uses: ./src/.github/actions/nightly-tree
         with:
           version: ${{ needs.prepare.outputs.version }}
+      - working-directory: src
+        id: packaged
+        continue-on-error: true
+        run: pnpm test:packaged-server
+      - working-directory: src
+        id: electron-tests
+        continue-on-error: true
+        timeout-minutes: 8
+        run: pnpm test:electron
       - name: build and pack
         working-directory: src
         run: |
@@ -294,6 +285,8 @@ jobs:
           compression-level: 0
           path: src/release/duskbot-${{ needs.prepare.outputs.version }}.tgz
           if-no-files-found: error
+      - if: steps.packaged.outcome != 'success' || steps.electron-tests.outcome != 'success'
+        run: exit 1
 
   # Upstream's release.yml "Android APK builds", signed with our key when the run
   # publishes and with a throwaway key otherwise. Both use upstream's stand-in
@@ -398,7 +391,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [prepare, static, vitest, node-tests, windows, linux-server, android]
+    needs: [prepare, static, vitest, windows, linux-server, android]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
