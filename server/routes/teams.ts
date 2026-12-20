@@ -41,7 +41,6 @@ export interface TeamRouteDeps {
   routines(): RoutineManager | null;
   broadcast(payload: Record<string, unknown>): void;
   publicBot(bot: BotRecord): WireBot;
-  publicGroupState(record: GroupRecord): WireGroup;
   groupWithThread(group: GroupRecord): WireGroup;
   defaultSelection(): Promise<ModelSelection>;
   defaultsPresetFor(body: Record<string, unknown>, includeNotes: boolean): { preset: DefaultsPreset | null; skipped: TeamExportSkip[] };
@@ -56,7 +55,7 @@ export interface TeamRouteDeps {
 
 export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
   const {
-    store, broadcast, publicBot, publicGroupState, groupWithThread, defaultSelection, defaultsPresetFor,
+    store, broadcast, publicBot, groupWithThread, defaultSelection, defaultsPresetFor,
     packageImportDeps, checkedExportSkillNames, collectExportSkills,
   } = deps;
   return async ({ req, res, url, path, method, auth, json, readBody }) => {

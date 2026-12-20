@@ -68,15 +68,11 @@ describe("what the person said in the routine's chats", () => {
 });
 
 describe("whose chats a routine's runs may read", () => {
-  const gate = (over: Partial<RoutineChatGate>): RoutineChatGate => ({ cloud: null, onePerson: () => true, botChat: () => true, ...over });
+  const gate = (over: Partial<RoutineChatGate>): RoutineChatGate => ({ onePerson: () => true, botChat: () => true, ...over });
   it("only the owner's own one-on-one chats", () => {
     expect(readableRoutineChat(gate({}), routine, "main")).toBe(true);
     expect(readableRoutineChat(gate({ onePerson: () => false }), routine, "main")).toBe(false);
     expect(readableRoutineChat(gate({ botChat: () => false }), routine, "room")).toBe(false);
-    const cloud = (opener: string, ownersChat: boolean) => gate({ cloud: { owner: "o", opener: () => opener, ownersChat: () => ownersChat } });
-    expect(readableRoutineChat(cloud("o", true), routine, "main")).toBe(true);
-    expect(readableRoutineChat(cloud("o", false), routine, "guest")).toBe(false);
-    expect(readableRoutineChat(cloud("guest", true), routine, "main")).toBe(false);
   });
 });
 

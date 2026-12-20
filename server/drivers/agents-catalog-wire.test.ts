@@ -226,6 +226,65 @@ describe("agents proxy tools/list golden", () => {
     }
   });
 
+  it("mounts message_person everywhere: every plan's bots can reach the person's Inbox", () => {
+    const names = (wire: string) => toolsOf(wire).map((tool) => tool.name);
+    for (const name of Object.keys(PROFILES)) expect(names(wires[name]!), name).toContain("message_person");
+  });
+
+  it("ignores the switches that once picked a catalog profile", () => {
+    expect(wires["default+legacy-switches"]).toBe(wires.default);
+    const profile = catalogProfileFromEnv({ DUSK_BOT_ID: "bot-golden", DUSK_CHIEF_OF_STAFF: "1", DUSK_COMPUTER_SELECTION: "1", DUSK_ROOM_TURN: "1", DUSK_OWN_THREAD_CREATION: "1", DUSK_EXTERNAL_RUNTIME: "1", DUSK_ACTIVE_WAITS: "0" });
+    expect(JSON.stringify({ tools: availableTools(profile) })).toBe(wires.default);
+    expect(profile).not.toHaveProperty("activeWaits");
+    expect(profile).not.toHaveProperty("coordinating");
+    expect(profile).not.toHaveProperty("externalRuntime");
+    expect(profile).not.toHaveProperty("ownThreadCreation");
+  });
+
+  it("shows only a Chief of Staff the Chief-only tools, and for_bot_id on another bot's profile or model", () => {
+    type SchemaTool = Tool & { description: string; inputSchema: { properties: Record<string, unknown> } };
+    const nonChief = Object.keys(PROFILES).filter((name) => PROFILES[name]!.env.DUSK_CHIEF_OF_STAFF === "0");
+    expect(nonChief).toHaveLength(5);
+    for (const name of nonChief) {
+      const chiefTools = toolsOf(wires[name.startsWith("non-chief") ? name.replace("non-chief", "default") : name.replace("+non-chief", "")]!) as SchemaTool[];
+      const tools = new Map((toolsOf(wires[name]!) as SchemaTool[]).map((tool) => [tool.name, tool]));
+      expect(chiefTools.map((tool) => tool.name)).toEqual(expect.arrayContaining(CHIEF_ONLY_TOOLS));
+      expect([...tools.keys()], name).toEqual(chiefTools.map((tool) => tool.name).filter((tool) => !CHIEF_ONLY_TOOLS.includes(tool)));
+      for (const chiefTool of chiefTools.filter((tool) => tools.has(tool.name))) {
+        let expected: SchemaTool = chiefTool;
+        if (CHIEF_TARGET_TOOLS.includes(chiefTool.name)) {
+          const { for_bot_id: forBotId, ...properties } = chiefTool.inputSchema.properties;
+          expect(forBotId, `${name}: ${chiefTool.name}`).toBeDefined();
+          expected = { ...chiefTool, description: chiefTool.description.replace(CHIEF_PROFILE_TARGET, ""), inputSchema: { ...chiefTool.inputSchema, properties } };
+        }
+        expect(JSON.stringify(tools.get(chiefTool.name)), `${name}: ${chiefTool.name}`).toBe(JSON.stringify(expected));
+      }
+      expect(chiefTools.find((tool) => tool.name === "propose_profile")!.description).toContain(CHIEF_PROFILE_TARGET);
+      expect(JSON.stringify(CHIEF_TARGET_TOOLS.map((tool) => tools.get(tool)))).not.toContain("for_bot_id");
+      for (const trigger of ["trigger_info", "trigger", "delete_trigger"]) {
+        expect(tools.get(trigger)!.inputSchema.properties, `${name}: ${trigger}`).toHaveProperty("for_bot_id");
+      }
+    }
+  });
+
+  it("leaves out only what a room, a thread working for its opener, and a chat that can never pick its computer, would be refused", () => {
+    const names = (name: string) => toolsOf(wires[name]!).map((tool) => tool.name);
+    expect(names("default+no-computer-pick")).toEqual(names("default").filter((tool) => tool !== "select_computer"));
+    for (const name of ["default", "non-chief"]) {
+      const groupTools = ["list_group_bots", "read_group_chat"];
+      expect(names(`${name}+room`).filter((tool) => !groupTools.includes(tool)), name).toEqual(names(name).filter((tool) => !["select_computer", "connect_ai_key", "manage_dusk", "get_bot", "dusk_action", "manage_bot_skills", "show_widget", "show_html", "show_products", "show_ui", "react", "wait_until", "list_waits", "cancel_wait", "background_job", "request_credential", "use_secret", "request_sign_in", "fill_login", "request_screen_access", "mcp_server", ...TRACKED_TASK_TOOLS].includes(tool)));
+      expect(names(`${name}+room`), name).toEqual(expect.arrayContaining(groupTools));
+      expect(names(name), name).not.toEqual(expect.arrayContaining(groupTools));
+      expect(names(`${name}+room`), name).toContain("start_thread");
+    }
+    expect(names("default+opened")).toEqual(names("default").filter((tool) => !OPENER_ONLY_AGENT_TOOL_NAMES.has(tool)));
+    for (const [name, profile] of Object.entries(PROFILES)) {
+      expect(names(name).includes("select_computer"), name).toBe(profile.env.DUSK_COMPUTER_SELECTION === "1");
+      expect(names(name).includes("show_widget"), name).toBe(profile.env.DUSK_ROOM !== "1");
+      expect(names(name).includes("wait_until"), name).toBe(profile.env.DUSK_ROOM !== "1");
+    }
+  });
+
   it("shows the X and research tools only where research is on, and adds nothing else", () => {
     for (const [name, profile] of Object.entries(PROFILES)) {
       const names = toolsOf(wires[name]!).map((tool) => tool.name);

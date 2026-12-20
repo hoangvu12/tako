@@ -12,7 +12,7 @@ function places(browser: boolean) {
   const env = agentsServerEnv({ ...conversation, host: { ...conversation.host, browser } },
     { generation: "turn", depth: 0, skillAuthoring: false }, () => "fixture-capability", "http://127.0.0.1:9");
   const picker = availableTools(catalogProfileFromEnv(env)).find((tool) => tool.name === "select_computer")!;
-  return (picker.inputSchema as { properties: { surface: { enum: string[]; description: string } } }).properties.surface;
+  return (picker.inputSchema as { properties: { surface: { enum: readonly string[]; description: string } } }).properties.surface;
 }
 
 describe("select_computer's places", () => {

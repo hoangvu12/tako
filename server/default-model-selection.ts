@@ -60,7 +60,7 @@ export function signedOut(instance: SelectableInstance): boolean {
   return instance.snapshot.state === "available" && instance.access !== "custom" && instance.snapshot.authenticated === false;
 }
 
-export function readyToRun(instance: SelectableInstance, context: DefaultSelectionContext = {}): boolean {
+export function readyToRun(instance: SelectableInstance): boolean {
   return instance.enabled !== false && instance.snapshot.state === "available" && !signedOut(instance);
 }
 
@@ -96,7 +96,7 @@ export function selectDefaultModelSelection(
     return selection;
   }
   const available = instances.filter((instance) => !instance.found && instance.enabled !== false && instance.snapshot.state === "available" && defaultModel(instance));
-  const ready = available.filter((instance) => readyToRun(instance, context));
+  const ready = available.filter((instance) => readyToRun(instance));
   const pick = best(ready, context) ?? best(available, context);
   return { instanceId: pick?.instanceId ?? "", model: pick ? defaultModel(pick) : "" };
 }
@@ -109,7 +109,7 @@ export const keyOnly = (instance: SelectableInstance) => instance.access === "ap
  * only a saved key makes ready counts once its test message answered. */
 export function connectedAiReady(instances: readonly SelectableInstance[], context: DefaultSelectionContext = {}): boolean {
   return instances.some((instance) => {
-    if (instance.found || freeFallback(instance) || !readyToRun(instance, context) || !defaultModel(instance)) return false;
+    if (instance.found || freeFallback(instance) || !readyToRun(instance) || !defaultModel(instance)) return false;
     const answered = context.answered?.(instance);
     return answered === true || (answered === undefined && !keyOnly(instance));
   });

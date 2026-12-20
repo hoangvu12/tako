@@ -5,7 +5,6 @@
 import type { IncomingMessage } from "node:http";
 import { bodyThreadIds, requestThreadIds, type VisibleSet } from "../bot-visibility.ts";
 import { onParsedBody } from "../harness/http.ts";
-import type { RequestAuth } from "../request-auth.ts";
 
 export const NO_SUCH_CONVERSATION = "no such conversation";
 

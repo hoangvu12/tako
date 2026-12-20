@@ -104,8 +104,6 @@ export interface MobileLinkDeps {
   workspace(): { name: string; environmentId: string | null; kind: "mac" | "server" };
   /** this server's own https origin when it has one */
   publicOrigin(): string | null;
-  /** why phones may not pair here at all (a hosted or team workspace has its own sign-in), else null */
-  refusal(): string | null;
   /** the relay that holds typed-code lookups; null turns typed codes off */
   lookupRelay: string | null;
   /** the Mac companion's addresses now, null when the desktop does not say (a server has none) */
@@ -525,8 +523,6 @@ export function createMobileLink(deps: MobileLinkDeps) {
 
   async function pairing(auth: RequestAuth, body: Record<string, unknown>): Promise<{ status: number; body: unknown }> {
     if (!ownerOrAdmin(auth) || (auth.kind === "loopback" && auth.companionDevice)) return { status: 403, body: { error: "Only the owner or an admin can pair a phone." } };
-    const refusal = deps.refusal();
-    if (refusal) return { status: 403, body: { error: refusal, code: "sign_in_instead" } };
     prune();
     if (devices.length >= MAX_DEVICES) return { status: 409, body: { error: `This workspace already has ${MAX_DEVICES} phones. Remove one first.` } };
     const allowed: Scope[] = auth.kind === "loopback" ? ["admin", "client"] : auth.scopes.filter((scope): scope is Scope => scope === "admin" || scope === "client");
@@ -566,8 +562,6 @@ export function createMobileLink(deps: MobileLinkDeps) {
   }
 
   async function redeem(req: IncomingMessage, body: Record<string, unknown>): Promise<{ status: number; body: unknown }> {
-    const refusal = deps.refusal();
-    if (refusal) return { status: 403, body: { error: refusal, code: "sign_in_instead" } };
     const secret = typeof body.secret === "string" ? body.secret.slice(0, 200) : "";
     const attemptId = typeof body.attemptId === "string" ? body.attemptId : undefined;
     const device = body.device as Record<string, unknown> | undefined;
@@ -658,7 +652,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
     if (own) return { status: 200, body: { device: publicDevice(own) } };
     if (auth.kind !== "session" || auth.via !== "bearer") return { status: 403, body: { error: "Only the phone app's own sign-in can become a paired phone.", code: "not_adoptable" } };
     const session = auth.session;
-    if (!deps.adoptSessions && (deps.refusal() || session.email || session.owner || session.membershipAuthority || session.cookieOnly || session.moveIn)) {
+    if (!deps.adoptSessions && (session.email || session.owner || session.membershipAuthority || session.cookieOnly || session.moveIn)) {
       return { status: 403, body: { error: "This sign-in cannot become a paired phone. Pair the phone from the computer instead.", code: "not_adoptable" } };
     }
     prune();

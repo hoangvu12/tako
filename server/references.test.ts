@@ -160,7 +160,7 @@ describe("who may point at files", () => {
   const guest = { kind: "session", scopes: ["guest"], session: {} } as unknown as RequestAuth;
   const references = createReferences({
     store, documentsDir: join(base, "docs"), messageFileRoots: () => [root], attachmentsDir: join(base, "attachments"),
-    guestChat: () => false, readsThread: () => true, filesAllowed: (auth) => auth === owner,
+    readsThread: () => true, filesAllowed: (auth) => auth === owner,
   });
   const file = { kind: "file", path: join(root, "notes", "supplier-quote.txt") };
 
@@ -171,14 +171,6 @@ describe("who may point at files", () => {
     expect(await checkRefs([file], references.forSend(owner, bot.threadId, [bot.id]))).toMatchObject({ ok: true });
     expect(await checkRefs([file], references.forSend(member, bot.threadId, [bot.id]))).toEqual({ ok: false, status: 403, error: FILE_REFUSED });
     expect(await checkRefs([file], references.forSend(guest, bot.threadId, [bot.id]))).toEqual({ ok: false, status: 403, error: FILE_REFUSED });
-  });
-
-  it("gives a guest's chat on someone's Cloud no folders even for the owner", () => {
-    const guarded = createReferences({
-      store, documentsDir: join(base, "docs"), messageFileRoots: () => [root], attachmentsDir: join(base, "attachments"),
-      guestChat: () => true, readsThread: () => true, filesAllowed: () => true,
-    });
-    expect(guarded.listRoots(owner, bot.threadId, [bot.id])).toEqual([]);
   });
 });
 

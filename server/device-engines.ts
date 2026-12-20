@@ -27,14 +27,14 @@ type Answer = { status: number; body: { error?: string; engines?: EngineRow[]; e
 
 const MODELS_PATH = /^\/api\/engines\/([^/]+)\/models$/;
 
-export function engineRows(engines: readonly DeviceEngine[], context: DefaultSelectionContext): EngineRow[] {
+export function engineRows(engines: readonly DeviceEngine[]): EngineRow[] {
   return engines.map((engine) => ({
     id: engine.instanceId,
     name: engine.displayName,
     installed: engine.snapshot.state === "available",
     enabled: engine.enabled !== false,
     signedIn: signedOut(engine) ? false : engine.snapshot.authenticated === true ? true : null,
-    connected: readyToRun(engine, context),
+    connected: readyToRun(engine),
     defaultModel: defaultModel(engine),
     ...(engine.snapshot.reason ? { reason: engine.snapshot.reason } : {}),
   }));
@@ -42,8 +42,8 @@ export function engineRows(engines: readonly DeviceEngine[], context: DefaultSel
 
 export function threadEngine(engines: readonly DeviceEngine[], usual: ModelSelection, named: boolean, context: DefaultSelectionContext): ModelSelection {
   const own = engines.find((engine) => engine.instanceId === usual.instanceId);
-  if (named || (own && readyToRun(own, context))) return usual;
-  const ready = selectDefaultModelSelection(engines.filter((engine) => readyToRun(engine, context)), undefined, context);
+  if (named || (own && readyToRun(own))) return usual;
+  const ready = selectDefaultModelSelection(engines.filter((engine) => readyToRun(engine)), undefined, context);
   return ready.instanceId ? ready : usual;
 }
 
@@ -61,7 +61,7 @@ function engineModels(engine: DeviceEngine): ModelRow[] {
 }
 
 async function answerFor(path: string, deps: { engines(): Promise<DeviceEngine[]>; context: DefaultSelectionContext }): Promise<Answer | null> {
-  if (path === "/api/engines") return { status: 200, body: { engines: engineRows(await deps.engines(), deps.context) } };
+  if (path === "/api/engines") return { status: 200, body: { engines: engineRows(await deps.engines()) } };
   const asked = MODELS_PATH.exec(path);
   if (!asked) return null;
   const engines = await deps.engines();

@@ -271,16 +271,14 @@ export function createReferences(deps: {
   /** The folders a bot's message in that conversation may link files from. */
   messageFileRoots(botId: string, threadId: string): string[];
   attachmentsDir: string;
-  /** A guest's chat on someone's Cloud. Security invariant: it reaches none of the owner's files through @. */
-  guestChat(threadId: string): boolean;
   readsThread(auth: RequestAuth, threadId: string): boolean;
   /** Security invariant: only the server's owner or an admin reaches the bot's folders through @, as with its shell. */
   filesAllowed(auth: RequestAuth): boolean;
 }) {
   const { store } = deps;
   const documents = new BotDocuments(deps.documentsDir);
-  const fileRoots = (threadId: string, botIds: readonly string[]): string[] => deps.guestChat(threadId) ? []
-    : [...new Set(botIds.flatMap((botId) => deps.messageFileRoots(botId, threadId)))].filter((root) => root !== deps.attachmentsDir);
+  const fileRoots = (threadId: string, botIds: readonly string[]): string[] =>
+    [...new Set(botIds.flatMap((botId) => deps.messageFileRoots(botId, threadId)))].filter((root) => root !== deps.attachmentsDir);
   /** `files`: the sender is the server's owner or an admin. Security invariant: nobody else reaches the bot's folders. */
   const sources = (threadId: string, documentOwners: readonly string[], readsThread: (threadId: string) => boolean, files: boolean): ReferenceSources => ({
     threadId, documentOwners, readsThread,

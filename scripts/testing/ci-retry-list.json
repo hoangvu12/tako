@@ -154,14 +154,6 @@
       "expires": "2027-03-01"
     },
     {
-      "file": "server/setup-connect-card.e2e.test.ts",
-      "test": "/setup connects an app through a Connect card, against the real server > names the switch, and mounts nothing to call, when the bot's connected apps are off",
-      "owner": "Yabuku-xD",
-      "reason": "Failed in CI of PR #479 (run 46636167463) on Dec 1; passes locally on dev, twice.",
-      "since": "2026-12-01",
-      "expires": "2027-03-01"
-    },
-    {
       "file": "server/host-lazy-claim.e2e.test.ts",
       "test": "lazy host claim and pin on use (issue #1650) > a No is an answer, not a failure: the screen stays untouched and the bot is told to finish another way",
       "owner": "Yabuku-xD",

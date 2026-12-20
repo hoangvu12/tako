@@ -236,7 +236,7 @@ export function createTestedAi(deps: TestedAiDeps) {
   const sweep = () => {
     if (!background) return;
     const keysOnly = fixed();
-    const own = lastInstances.filter((instance) => !instance.found && readyToRun(instance, deps.context) && hasModel(instance)
+    const own = lastInstances.filter((instance) => !instance.found && readyToRun(instance) && hasModel(instance)
       && (!keysOnly || keyOnly(instance)));
     for (const instance of rankAis(own)) {
       if (running.has(instance.instanceId)) return;

@@ -47,7 +47,7 @@ const MESSAGES: Record<string, Buffer> = {
 
 describe.skipIf(!process.env.DUSK_EMAIL_REAL_TEST)("Email against a real mail server", () => {
   const root = mkdtempSync(join(tmpdir(), "dusk-mail-real-"));
-  const service = createEmailService({ dataDir: root, publicOnly: false, discover, guard });
+  const service = createEmailService({ dataDir: root, discover, guard });
   const uids: Record<string, number> = {};
   const admin = () => { const client = new ImapFlow({ host: "127.0.0.1", port: IMAPS, secure: true, servername: HOST, tls: { servername: HOST }, auth: { user: ADDRESS, pass: PASSWORD }, logger: false } as never); client.on("error", () => {}); return client; };
 
@@ -72,20 +72,20 @@ describe.skipIf(!process.env.DUSK_EMAIL_REAL_TEST)("Email against a real mail se
   }, 60_000);
 
   it("a wrong password is refused by the real server, and nothing is saved", async () => {
-    const other = createEmailService({ dataDir: mkdtempSync(join(root, "wrong-")), publicOnly: false, discover, guard });
+    const other = createEmailService({ dataDir: mkdtempSync(join(root, "wrong-")), discover, guard });
     expect(await other.connect({ address: ADDRESS, password: "fake-wrong" })).toMatchObject({ ok: false, error: expect.stringContaining("did not accept") });
     expect(other.status().state).toBe("signed-out");
   }, 60_000);
 
   it("an empty mailbox connects and says it is empty", async () => {
-    const other = createEmailService({ dataDir: mkdtempSync(join(root, "empty-")), publicOnly: false, discover, guard });
+    const other = createEmailService({ dataDir: mkdtempSync(join(root, "empty-")), discover, guard });
     expect(await other.connect({ address: EMPTY, password: PASSWORD })).toMatchObject({ ok: true, inbox: { messages: 0 } });
   }, 60_000);
 
   const account = () => service.store.get(ADDRESS)!;
 
   it("STARTTLS on the IMAP port works, and the implicit-TLS sending port too", async () => {
-    const other = createEmailService({ dataDir: mkdtempSync(join(root, "starttls-")), publicOnly: false, discover, guard });
+    const other = createEmailService({ dataDir: mkdtempSync(join(root, "starttls-")), discover, guard });
     expect(await other.connect({ address: ADDRESS, password: PASSWORD, imapHost: HOST, imapPort: IMAP, smtpHost: HOST, smtpPort: SMTPS })).toMatchObject({ ok: true, sending: { ok: true } });
     await testSending(account(), { host: HOST, port: SMTPS, secure: true }, guard);
   }, 60_000);

@@ -4,7 +4,6 @@ import { accessFromVisibility, atLeast, sharedLevel, visibilityFromAccess } from
 import { accessOf, memberBot, memberLevel, parseBotAccess, VisibleSet } from "./bot-visibility.ts";
 import { levelNeeded } from "./host/bot-access-gate.ts";
 import { memberBotPatchViolation } from "./request-auth.ts";
-import type { BotRecord } from "./store.ts";
 import type { BotVisibility } from "../shared/wire.ts";
 
 const BOB = "bob@acme.test", CARA = "cara@acme.test", DAN = "dan@acme.test";

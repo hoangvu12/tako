@@ -63,23 +63,22 @@ describe("work from outside stays with that work", () => {
     expect(desktop.lineage.handsNoLevel("chat")).toBe(false);
   });
 
-  it("settles at each start from what ran before: own run threads, an event's own chat, work still handed on", () => {
+  it("settles at each start from what ran before: own run threads and work still handed on", () => {
     const w = world();
     w.nodes.set("root", { id: "root", rootId: "root", threadId: "hook-run", botId: "bot", status: "waiting" } as HandoffView);
     w.nodes.set("kid", { id: "kid", rootId: "root", parentId: "root", threadId: "teammate", botId: "bot", status: "queued" } as HandoffView);
-    w.lineage.settle([webhookRun("hook-run")], () => "results");
+    w.lineage.settle([webhookRun("hook-run")]);
     expect(w.tasks.get("hook-run")?.outside).toBe(true);
-    expect(w.tasks.get("results")?.outside).toBe(true);
     expect(w.tasks.get("teammate")?.outside).toBe(true);
     expect(w.tasks.get("person-work")?.outside).toBeUndefined();
   });
 
   it("settling off a Cloud leaves the chat a wait's follow-up ran in as it was", () => {
     const desktop = world({ home: false });
-    desktop.lineage.settle([webhookRun("chat", { eventSource: "wait" })], () => undefined);
+    desktop.lineage.settle([webhookRun("chat", { eventSource: "wait" })]);
     expect(desktop.tasks.get("chat")?.outside).toBeUndefined();
     const cloud = world();
-    cloud.lineage.settle([webhookRun("hook-run", { eventSource: "wait" })], () => undefined);
+    cloud.lineage.settle([webhookRun("hook-run", { eventSource: "wait" })]);
     expect(cloud.tasks.get("hook-run")?.outside).toBe(true);
   });
 });

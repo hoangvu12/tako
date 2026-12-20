@@ -41,8 +41,6 @@ export const MCP: readonly Action[] = [
   action("app-token.device-poll", "GET /api/app-tokens/device/:handle", "Check a device-code sign-in", {}, { risk: "approval" }),
   action("app-token.remove", "DELETE /api/app-tokens/accounts/:accountId", "Remove a token-app account", {}, { risk: "approval" }),
   action("connector.tools", "GET /api/connectors/tools", "See every app's tool list", {}, { risk: "everyday" }),
-  action("team.my-app-connect", "POST /api/team/my-connections/apps/:slug/connect", "Connect my own account of a per-person app", {}, { risk: "approval" }),
-  action("team.my-app-disconnect", "DELETE /api/team/my-connections/apps/:slug", "Disconnect my own app", {}, { risk: "approval" }),
   action("email.list", "GET /api/email", "See connected mailboxes", {}, { risk: "everyday" }),
   action("email.connect", "POST /api/email/accounts", "Connect a mailbox", { address: z.string(), password: z.string(), imap: z.unknown().optional(), smtp: z.unknown().optional() }, { risk: "approval", personOnly: "Connect apps → Email" }),
   action("email.disconnect", "DELETE /api/email/accounts/:address", "Disconnect a mailbox", {}, { risk: "approval" }),

@@ -31,19 +31,17 @@ export interface StartFreshRouteDeps {
   dataDir: string;
   /** a server of one person's own, and this request is theirs (own-home.ts) */
   owner(auth: RequestAuth): boolean;
-  /** a Cloud, a team's Cloud or a hosted workspace: Dusk or an organization runs it, so no one person wipes it here */
-  managed(): boolean;
   restart(): void;
 }
 
 /** POST /api/start-fresh: only this computer's own desktop app (owner-trust loopback) or the one owner of a server of their
- * own. Never a shared server's bot shells, a member, a guest, or a managed Cloud. */
-export function createStartFreshRoutes({ dataDir, owner, managed, restart }: StartFreshRouteDeps): RouteHandler {
+ * own. Never a shared server's bot shells, a member or a guest. */
+export function createStartFreshRoutes({ dataDir, owner, restart }: StartFreshRouteDeps): RouteHandler {
   return async ({ res, path, method, auth, json }) => {
     if (path !== "/api/start-fresh") return PASS;
     if (method !== "POST") return json(res, 405, { error: "method not allowed" });
     const allowed = auth.kind === "loopback" ? auth.trust !== "service" : owner(auth);
-    if (!allowed || managed()) return json(res, 403, { error: "Only this server's owner can delete everything on it." });
+    if (!allowed) return json(res, 403, { error: "Only this server's owner can delete everything on it." });
     requestStartFresh(dataDir);
     json(res, 202, { wiping: true });
     restart();

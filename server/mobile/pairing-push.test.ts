@@ -33,7 +33,6 @@ function link(extra: Partial<Parameters<typeof createMobileLink>[0]> = {}) {
     dataDir: dir, sessions,
     workspace: () => ({ name: "Ram's server", environmentId: "env-1", kind: "server" }),
     publicOrigin: () => null,
-    refusal: () => null,
     lookupRelay: null,
     fetch: (async (url: string) => {
       const origin = new URL(url).origin;

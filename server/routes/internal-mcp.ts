@@ -179,7 +179,7 @@ async function act(deps: Ctx, body: unknown, signal: AbortSignal): Promise<Outco
   if (!deps.fullAccess() || (action === "enable" && !onForSender(deps, name) && !deps.approved)) return propose(deps, action as McpCardAction, name, server, fields, why);
   if (action === "update") return update(deps, name, server, fields, signal);
   if (action === "enable") return enable(deps, name, server, signal);
-  return remove(deps, name, server);
+  return remove(deps, name);
 }
 
 const ONLY_AT_ADD = "Which bots get a server is chosen when it is added. After that the person changes it in Settings, under MCP.";
@@ -348,7 +348,7 @@ async function signOut(deps: Deps, name: string, server: StoredMcpServer): Promi
   return { status: 200, text: `Signed out of MCP server ${name}. It stays ${server.enabled ? "on" : "off"}; call mcp_server with action sign_in to sign in again.` };
 }
 
-function remove(deps: Ctx, name: string, server: StoredMcpServer): Outcome {
+function remove(deps: Ctx, name: string): Outcome {
   const gone = deps.config.remove(name);
   if ("error" in gone) return refused(gone);
   deps.decide(`Removed MCP server ${name}`, "full-access");
