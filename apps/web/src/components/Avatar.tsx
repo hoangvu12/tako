@@ -146,6 +146,7 @@ export const MausAvatar = memo(forwardRef(MausAvatarComponent));
 
 export type BotAvatarProps = Omit<MausAvatarProps, "color" | "gradient"> & {
   readable?: boolean;
+  apartFromBot?: boolean;
   bot: {
     id?: string;
     name?: string;
@@ -176,7 +177,7 @@ export function resolveBotAvatarOutcome(params: {
   return "flatImage";
 }
 
-export function BotAvatar({ bot, size = 44, label, readable = false, ...mascotProps }: BotAvatarProps) {
+export function BotAvatar({ bot, size = 44, label, readable = false, apartFromBot = false, ...mascotProps }: BotAvatarProps) {
   const profile = botAvatarProfile(bot);
   const [imageFailed, setImageFailed] = useState(false);
 
@@ -199,7 +200,7 @@ export function BotAvatar({ bot, size = 44, label, readable = false, ...mascotPr
         gradient={readable ? roomAvatarGradient(bot.color) : undefined}
         size={size}
         label={label ?? bot.name}
-        botId={mascotProps.botId ?? bot.id}
+        botId={apartFromBot ? undefined : mascotProps.botId ?? bot.id}
       />
     );
   }

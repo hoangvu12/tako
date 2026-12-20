@@ -61,6 +61,7 @@ export function BotProfileAvatarCard({
               bot={bot}
               state={activeState}
               size={96}
+              apartFromBot
               motion={mascotMotion?.kind ?? "none"}
               motionKey={mascotMotion?.nonce ?? 0}
             />
