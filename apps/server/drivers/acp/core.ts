@@ -70,7 +70,7 @@ import { engineFailureKind, engineFailureMessage, stopCause } from "../engine-er
 import { cliExitCode, failureCode, rpcFailureCode } from "../../../../packages/shared/usage-signals.ts";
 import { narrowsNativeTools, parseToolScope } from "../../../../packages/shared/tool-scope.ts";
 import { acpDirectoryPermission, acpMcpMountKey, acpMcpServers, directoryMcpServers, type AcpMcpServer } from "../turn-mcp.ts"; import { mountChanged, recordMount } from "./session-mounts.ts"; import { acpToolOutput, acpToolProgress } from "../tool-progress.ts";
-import { learnedMcpToolBudget, retryUnderToolLimit } from "../../tool-count-limit.ts"; import { instanceEnvNames } from "../../bot-box/env.ts"; import { botBox } from "../../bot-box/box.ts"; import { outsideScratch, turnScratchFolder } from "../../scratch-folders.ts";
+import { learnedMcpToolBudget, retryUnderToolLimit } from "../../tool-count-limit.ts"; import { instanceEnvNames } from "../../bot-box/env.ts"; import { botBox } from "../../bot-box/box.ts"; import { turnScratchFolder } from "../../scratch-folders.ts";
 
 /** Per-CLI specifics plugged into the shared ACP runtime; `askTool` is the native tool `questionRequests` come from. */
 export interface AcpSupport {
@@ -625,9 +625,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         hostKey: string | null): AcpHost => {
         const running = sharedHost(hostKey);
         if (running) { stopIdleClose(hostIdleKey(running), null); return running; }
-        const spawn = () => spawnCli(launch.command, argv, { cwd, env, stdio: ["pipe", "pipe", "pipe"], box: { allowEnv: [...instanceEnvNames(input.environment, env), ...(support.boxAllowEnv ?? [])] } }, "bot");
-        const sharedAcrossConversations = hostKey !== null && !botBox.enabled();
-        const child = sharedAcrossConversations ? outsideScratch(spawn) : spawn();
+        const child = spawnCli(launch.command, argv, { cwd, env, stdio: ["pipe", "pipe", "pipe"], box: { allowEnv: [...instanceEnvNames(input.environment, env), ...(support.boxAllowEnv ?? [])] } }, "bot");
         const host = new AcpHost(child, hostKey, { source: SOURCE, logMessage: nativeLogMessage, unrouted: refuse });
         const dropHost = () => { hosts.delete(host); stopIdleClose(hostIdleKey(host), host.recycle); host.recycle = null; };
         hosts.add(host);

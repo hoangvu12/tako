@@ -19,7 +19,7 @@ import { engineHomes } from "./engine-homes/engine-homes.ts";
 import type { HomedSpawn } from "./engine-homes/layout.ts";
 import { resolveCliSpawn, type ResolvedSpawn } from "./env-path.ts";
 import { spawnBotWork } from "./oom-score.ts";
-import { scratchEnv, turnScratchFolder } from "./scratch-folders.ts";
+import { turnScratchFolder } from "./scratch-folders.ts";
 
 export function resolveCli(cli: string, args: string[] = [], env?: NodeJS.ProcessEnv): ResolvedSpawn {
   return resolveCliSpawn(cli, args, env);
@@ -186,7 +186,9 @@ export function boxedSpawn(resolved: ResolvedSpawn, opts: CliSpawnOptions, owner
   if (opts.box === false || (!bots && !opts.box)) return null;
   const request = typeof opts.box === "object" ? opts.box : {};
   const home = homed ? { home: homed.home, shared: homed.shared } : {};
-  return botBox.wrap({ command: resolved.command, args: resolved.args, cwd: typeof opts.cwd === "string" ? opts.cwd : undefined, env: opts.env ?? process.env, ...request, ...home });
+  const scratch = owner === "bot" ? turnScratchFolder() : undefined;
+  const rw = scratch ? { rw: [...(request.rw ?? []), scratch] } : {};
+  return botBox.wrap({ command: resolved.command, args: resolved.args, cwd: typeof opts.cwd === "string" ? opts.cwd : undefined, env: opts.env ?? process.env, ...request, ...rw, ...home });
 }
 
 export function spawnCli(
@@ -197,9 +199,8 @@ export function spawnCli(
 ): ChildProcessByStdio<Writable, Readable, Readable> {
   const resolved = resolveCli(cli, args);
   assertSafeCliArgv(resolved);
-  const scratched: CliSpawnOptions = owner === "bot" && turnScratchFolder() ? { ...opts, env: scratchEnv(opts.env ?? process.env) } : opts;
-  const homed = owner === "bot" || opts.engineHome ? engineHomes.forSpawn(scratched.env ?? process.env) : null;
-  const options: CliSpawnOptions = homed ? { ...scratched, env: homed.env } : scratched;
+  const homed = owner === "bot" || opts.engineHome ? engineHomes.forSpawn(opts.env ?? process.env) : null;
+  const options: CliSpawnOptions = homed ? { ...opts, env: homed.env } : opts;
   const boxed = boxedSpawn(resolved, options, owner, homed);
   const { box: _box, engineHome: _engineHome, botWork, ...spawnOpts } = options;
   // The box's extra descriptors (its seccomp filter) follow stdio; only a plain three-entry stdio can take them.

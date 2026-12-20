@@ -46,7 +46,6 @@ export interface BoxSetup {
    * `whole` path (the server's HOME, the data folder) or lie inside an `inside` one (HOME's keys, settings and code), and a
    * working folder inside the data folder must be a bot's own (or the engine home its environment names, namedEngineHomes). Such a spawn is refused, never boxed with a hole. */
   fence?: BoxFence;
-  scratchRoot?: string;
   /** Test knobs; production passes none. */
   mutate?: ReadonlySet<BoxMutation>;
 }
@@ -130,13 +129,6 @@ export const PATH_ENV_NAMES = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HO
 /** The only part of /sys the box has: how many CPUs the machine has. Programs built with TCMalloc (Google's Antigravity
  * runtime) read `possible` at start and stop themselves (SIGABRT, exit 134) when it is missing. */
 export const CPU_LIST_FILES = ["/sys/devices/system/cpu/possible", "/sys/devices/system/cpu/online"] as const;
-
-function scratchFolderFromEnv(env: Record<string, string | undefined>, scratchRoot: string | undefined, botId: string | null): string | null {
-  const value = env.TMPDIR;
-  if (!scratchRoot || !value || !isAbsolute(value)) return null;
-  const rel = relative(resolve(scratchRoot), resolve(value)).split(sep);
-  return rel.length === 2 && rel.every((part) => ID.test(part)) && (botId === null || rel[0] === botId) ? resolve(value) : null;
-}
 
 /** Security: the message never names the path, since it reaches people; `path` is for the server's own log. */
 export class BoxFenceError extends Error {
@@ -250,8 +242,6 @@ export function planBox(setup: BoxSetup, request: BoxRequest): BoxPlan {
       rw(resolve(value));
     }
   }
-  const scratch = scratchFolderFromEnv(request.env, setup.scratchRoot, botId);
-  if (scratch && !covered(scratch)) rw(scratch);
   for (const path of request.rw ?? []) if (!covered(resolve(path))) rw(resolve(path));
   if (ownHome) {
     for (const file of request.shared ?? []) {

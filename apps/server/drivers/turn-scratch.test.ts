@@ -1,110 +1,61 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { ensureDirs } from "../config.ts";
+import { botBox } from "../bot-box/box.ts";
+import { DATA_DIR, ensureDirs } from "../config.ts";
 import type { ProviderInstance } from "../contracts.ts";
 import { withScratchFolders } from "../scratch-folders.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { recordEvents } from "../testing/events.ts";
-import { GrokAgentDriver } from "./acp/grok.ts";
-import { createOpenCodeDriver } from "./acp/opencode-go.ts";
 import { ClaudeDriver } from "./claude.ts";
-import { CodexDriver } from "./codex.ts";
 
-const TESTING = join(dirname(fileURLToPath(import.meta.url)), "..", "testing");
-const FAKE_ACP = join(TESTING, "fake-acp-cli.ts");
-const FAKE_CLAUDE = join(TESTING, "fake-claude-cli.ts");
-const FAKE_CODEX = join(TESTING, "fake-codex-app-server.ts");
-const BOT = "bot-a";
+const FAKE_CLAUDE = join(dirname(fileURLToPath(import.meta.url)), "..", "testing", "fake-claude-cli.ts");
 
-let scratch: string;
-let root: string;
+let made: string | undefined;
 let instance: ProviderInstance | undefined;
-
-beforeEach(() => {
-  ensureDirs();
-  for (const cli of [FAKE_ACP, FAKE_CLAUDE, FAKE_CODEX]) chmodSync(cli, 0o755);
-  scratch = mkdtempSync(join(tmpdir(), "dusk-turn-scratch-"));
-  root = join(scratch, "takodachi-scratch");
-});
 
 afterEach(async () => {
   await instance?.dispose?.();
   instance = undefined;
-  await removeTempDir(scratch);
+  await botBox.stop();
+  if (made) await removeTempDir(made);
+  made = undefined;
 });
 
-async function turnEnv(created: ProviderInstance, threadId: string, dump: string): Promise<Record<string, string | undefined>> {
-  instance = withScratchFolders(created, root);
-  const recorder = recordEvents(instance.adapter);
-  const { turnId } = await instance.adapter.sendTurn({ threadId, botId: BOT, text: "go" });
-  await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
-  return (JSON.parse(readFileSync(dump, "utf8")) as { env: Record<string, string | undefined> }).env;
-}
-
-function expectScratchTemp(env: Record<string, string | undefined>, threadId: string): void {
-  const folder = join(root, BOT, threadId);
-  expect(existsSync(folder)).toBe(true);
-  expect({ TMPDIR: env.TMPDIR, TEMP: env.TEMP, TMP: env.TMP }).toEqual({ TMPDIR: folder, TEMP: folder, TMP: folder });
-}
-
-const linuxOrMac = describe.skipIf(process.platform === "win32");
-
-linuxOrMac("a turn's engine gets its conversation's scratch folder as its temp folder", () => {
-  it("Claude", async () => {
-    const dump = join(scratch, "claude.json");
-    const created = await ClaudeDriver.create({
-      instanceId: "claude-scratch", displayName: "Claude", environment: { FAKE_CLAUDE_DUMP: dump }, enabled: true,
-      config: { cli: FAKE_CLAUDE, permissionMode: "acceptEdits" },
+describe.skipIf(process.platform === "win32")("a boxed turn's scratch folder", () => {
+  it("is bound writable at its own path, and no other conversation's is", async () => {
+    ensureDirs();
+    chmodSync(FAKE_CLAUDE, 0o755);
+    // Outside the test HOME, as /tmp is outside a Cloud's HOME, so the box binds the folder itself.
+    made = mkdtempSync(join("/tmp", "dusk-turn-scratch-"));
+    const root = join(made, "takodachi-scratch");
+    const argv = join(made, "bwrap-argv.txt");
+    const fakeBwrap = join(made, "fake-bwrap.sh");
+    writeFileSync(fakeBwrap, `#!/bin/sh\nprintf '%s\\n' "$@" >> '${argv}'\nwhile [ "$1" != "--" ]; do shift; done; shift\nexec "$@"\n`);
+    chmodSync(fakeBwrap, 0o755);
+    await botBox.start({
+      dataDir: DATA_DIR, home: homedir(), port: 8799, denyEnv: new Set(), env: {}, log: () => {},
+      detect: () => ({ box: "bwrap", reason: null, tools: { bwrap: fakeBwrap, socat: "/usr/bin/true" } }),
     });
-    expectScratchTemp(await turnEnv(created, "claude-thread", dump), "claude-thread");
-  });
-
-  it("Codex, with no app server shared by two conversations in one folder", async () => {
-    const dump = join(scratch, "codex.json");
-    const folder = join(scratch, "project");
-    mkdirSync(folder);
-    instance = withScratchFolders(await CodexDriver.create({
-      instanceId: "codex-scratch", displayName: "Codex", enabled: true, config: { cli: FAKE_CODEX, fullAuto: false },
-      environment: { HOME: scratch, CODEX_HOME: join(scratch, ".codex"), FAKE_CODEX_DUMP: dump, FAKE_CODEX_DUMP_TURNS_ONLY: "1" },
+    instance = withScratchFolders(await ClaudeDriver.create({
+      instanceId: "claude-scratch", displayName: "Claude", environment: {}, enabled: true, config: { cli: FAKE_CLAUDE, permissionMode: "acceptEdits" },
     }), root);
+    mkdirSync(join(root, "bot-a", "another-thread"), { recursive: true });
+    const cwd = join(DATA_DIR, "task-workspaces", "bot-a", "scratch-thread");
+    mkdirSync(cwd, { recursive: true });
     const recorder = recordEvents(instance.adapter);
-    for (const threadId of ["codex-first", "codex-second"]) {
-      const { turnId } = await instance.adapter.sendTurn({ threadId, botId: BOT, text: "go", cwd: folder });
-      await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
-      expectScratchTemp((JSON.parse(readFileSync(dump, "utf8")) as { env: Record<string, string | undefined> }).env, threadId);
-    }
-  });
 
-  it("Grok", async () => {
-    const dump = join(scratch, "grok.json");
-    const created = await GrokAgentDriver.create({
-      instanceId: "grok-scratch", displayName: "Grok", environment: { FAKE_ACP_DUMP: dump }, enabled: true, config: { cli: FAKE_ACP, fullAuto: false },
-    });
-    expectScratchTemp(await turnEnv(created, "grok-thread", dump), "grok-thread");
-  });
+    const { turnId } = await instance.adapter.sendTurn({ threadId: "scratch-thread", botId: "bot-a", text: "go", approvalMode: "full", cwd });
+    await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId, 30_000);
 
-  it("keeps a temp folder the engine's own settings chose", async () => {
-    const dump = join(scratch, "own-temp.json");
-    const ownTemp = join(scratch, "own-temp");
-    const created = await GrokAgentDriver.create({
-      instanceId: "grok-own-temp", displayName: "Grok", environment: { FAKE_ACP_DUMP: dump, TMPDIR: ownTemp }, enabled: true, config: { cli: FAKE_ACP, fullAuto: false },
-    });
-    const env = await turnEnv(created, "own-temp-thread", dump);
-    expect(env.TMPDIR).toBe(ownTemp);
-    expect(env.TEMP).toBe(process.env.TEMP);
-  });
-
-  it("leaves an OpenCode process that several conversations share on the system temp folder", async () => {
-    const dump = join(scratch, "opencode.json");
-    const created = await createOpenCodeDriver(async () => ({ default: "opencode-go/minimax-m3", options: [{ id: "opencode-go/minimax-m3", label: "MiniMax" }] })).create({
-      instanceId: "opencode-scratch", displayName: "OpenCode", environment: { FAKE_ACP_DUMP: dump }, enabled: true, config: { cli: FAKE_ACP, fullAuto: false },
-    });
-    const env = await turnEnv(created, "opencode-thread", dump);
-    expect(env.TMPDIR).toBe(process.env.TMPDIR);
-    expect(env.TEMP).toBe(process.env.TEMP);
-  });
+    const own = join(root, "bot-a", "scratch-thread");
+    expect(existsSync(own)).toBe(true);
+    const lines = readFileSync(argv, "utf8").split("\n");
+    const bound = lines.flatMap((line, index) => line === "--bind" && lines[index + 1] === lines[index + 2] ? [lines[index + 1]] : []);
+    expect(bound).toContain(own);
+    expect(lines.filter((line) => line.startsWith(root) && line !== own)).toEqual([]);
+  }, 60_000);
 });
