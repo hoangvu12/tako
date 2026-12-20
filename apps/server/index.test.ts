@@ -11423,16 +11423,21 @@ describe("resumable event stream", () => {
     const botId = body.bots[0].id;
     const first = await openSse(`${BASE}/api/events`);
     const hello = await first.until((frame) => frame.kind === "hello");
+    const [epoch, initial] = hello.cursor.split(":");
+    let seq = Number(initial);
     try {
       expect(await first.until((frame) => frame.kind === "ping")).toEqual({ kind: "ping" });
+      const beforeNudge = first.frames.length;
       await nudge(botId);
-      const next = await first.until((frame) => frame.kind === "bot" && frame.bot?.id === botId);
-      expect(next.seq).toBe(Number(hello.cursor.split(":")[1]) + 1);
+      const next = await first.until((frame) => frame.kind === "bot" && frame.bot?.id === botId && first.frames.indexOf(frame) >= beforeNudge);
+      for (const frame of first.frames.slice(1, first.frames.indexOf(next) + 1)) {
+        if (frame.kind !== "ping") expect(frame.seq).toBe(++seq);
+      }
     } finally {
       first.close();
     }
 
-    const cursor = `${hello.cursor.split(":")[0]}:${Number(hello.cursor.split(":")[1]) + 1}`;
+    const cursor = `${epoch}:${seq}`;
     const resumed = await openSse(`${BASE}/api/events?since=${encodeURIComponent(cursor)}`);
     try {
       expect((await resumed.until((frame) => frame.kind === "hello")).resumed).toBe(true);
