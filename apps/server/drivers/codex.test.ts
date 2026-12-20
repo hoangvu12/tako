@@ -1078,7 +1078,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     const dump = join(scratch, "fork.json");
     process.env.FAKE_CODEX_DUMP = dump;
     mkdirSync(NATIVE_DIR, { recursive: true });
-    const canary = { command: "node", args: ["canary.js"], env: { TOKEN: "canary-env-5150" }, http_headers: { "X-Key": "canary-header-6061" } };
+    const canary = { command: "node", args: ["canary.js"], env: { DISPLAY_LABEL: "canary-env-5150" }, http_headers: { "X-Trace": "canary-header-6061" } };
     await create({ mode: "side-fork", environment: { FAKE_CODEX_MCP_CONFIG: JSON.stringify({ canary }) } });
     await instance.adapter.sendTurn({ threadId: "t-fork", text: "read Linh's chat" });
     const answer = await vi.waitFor(() => instance.adapter.sideQuestion!("t-fork", "what time is the call?", [], new AbortController().signal), { timeout: 10_000, interval: 50 });

@@ -182,8 +182,8 @@ export function compactionCut(history: readonly { id: string }[], record: (Compa
   const foldedThrough = history.findIndex((entry) => entry.id === record.foldedThroughId);
   const cut = record.firstKeptId ? history.findIndex((entry) => entry.id === record.firstKeptId) : foldedThrough + 1;
   const recordAt = history.findIndex((entry) => entry.id === record.id);
-  // Both anchors must still belong to this branch in order: a stale record must never hide a rewritten or other fork.
-  return cut > foldedThrough && foldedThrough >= 0 && recordAt >= cut ? cut : 0;
+  const anchorsInOrderOnThisBranch = cut > foldedThrough && foldedThrough >= 0 && recordAt >= cut;
+  return anchorsInOrderOnThisBranch ? cut : 0;
 }
 
 export function selectReplay(

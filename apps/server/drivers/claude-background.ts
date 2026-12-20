@@ -17,7 +17,7 @@ function backgroundSettings(model: string): string {
 
 /** Isolated like a turn (no MCP servers, user or local settings) and with no built-in tools, each flag only where the CLI
  * accepts it. With `readFiles` the call has only READ_ONLY_TOOLS, confined by --restricted to the folder it runs in, for
- * at most `rounds` rounds of tool calls; null where the CLI cannot confine them or the person's own settings apply. */
+ * at most `rounds` rounds of tool calls; null where the CLI cannot confine them. */
 export function backgroundCallArgs(input: {
   model: string;
   outputFormat: "json" | "text";
