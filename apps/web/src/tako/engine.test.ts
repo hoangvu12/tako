@@ -211,6 +211,18 @@ describe("a tako's movement", () => {
     expect(face()).toBe("asleep");
   });
 
+  it("stays drowsy when told again that its bot waits on you, and leaves when the bot does something else", () => {
+    const { director, start, run } = tako();
+    start("blocked");
+    run(121);
+    director.setState("blocked");
+    run(1);
+    expect(director.state).toBe("drowsy");
+    director.setState("working");
+    director.setState("blocked");
+    expect(director.state).toBe("blocked");
+  });
+
   it("glides back upright to rest and then has nothing left to draw", () => {
     const { animator, director, start, run } = tako();
     start("working");
