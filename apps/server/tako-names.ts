@@ -22,7 +22,7 @@ export const TAKO_NAMES_BACKUP_DIR = "tako-names-backup";
 const CLI_VERBS = [...HEADLESS_VERBS, "setup", "start", "serve", "pair", "push", "sessions", "status", "service", "browser", "help", "vps", "update", "version", "sentinel", "free-backup"];
 const OLD_TOOL = /(?:(?<![\w/\\])|(?<=__))(?:dusk_action|manage_dusk)(?![\w/\\]|\.\w)/g;
 const NEW_TOOL: Record<string, string> = { dusk_action: "tako_action", manage_dusk: "manage_tako" };
-const OLD_CLI = new RegExp(`(?<![\\w./\\\\@-])duskbot(?= (?:${CLI_VERBS.join("|")})(?![\\w/\\\\-]|\\.\\w))`, "g");
+const OLD_CLI = new RegExp(`(?<![\\w./\\\\@-])duskbot(?=[ \\t]+(?:${CLI_VERBS.join("|")})(?![\\w/\\\\-]|\\.\\w))`, "g");
 
 export function withTakoNames(text: string): string {
   return text.replace(OLD_TOOL, (name) => NEW_TOOL[name]!).replace(OLD_CLI, "tako");
@@ -204,12 +204,15 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
         });
         if ("error" in staged) throw new Error(staged.error);
         if (!waiting) keepText(stageRecord(skill.name), `${JSON.stringify({ stageId: staged.id, files: staged.files }, null, 2)}\n`);
-        const applied = applyStagedSkillWrite(bot.id, staged.id, { expectedSha256: staged.sha256 });
+        const applied = applyStagedSkillWrite(bot.id, staged.id, { expectedSha256: staged.sha256, expectedReferencesSha256: staged.referencesSha256 ?? null });
         if ("error" in applied) {
           rejectStagedSkillWrite(bot.id, staged.id);
           throw new Error(applied.error);
         }
       });
+    }
+    for (const write of pending) {
+      if (write.action === "create" && write.files.some((file) => renamed(file.content))) report.left.push(`${bot.name}: skill ${write.name} (a new skill waiting for approval has old names)`);
     }
   }
 
