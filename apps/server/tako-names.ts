@@ -12,11 +12,11 @@ import { botScope, factsIn, libraryFactRows, reviseFactText, userScope } from ".
 import type { RoutineManager } from "./routines.ts";
 import { SECRET_RUN_COMMAND } from "./secret-run-command.ts";
 import { readSelfUpdate } from "./self-update-state.ts";
-import { readSkillLibraryIndex, skillsLibraryRoot, updateLibrarySkill } from "./skill-library.ts";
+import { readSkillLibraryIndexState, skillsLibraryRoot, updateLibrarySkill } from "./skill-library.ts";
 import { applyStagedSkillWrite, listSkills, listStagedSkillWrites, readSkillFile, readSkillReferences, rejectStagedSkillWrite, stageSkillWrite, type StagedSkillWrite } from "./skills.ts";
 import type { Store } from "./store.ts";
 import type { WebhookManager } from "./webhooks.ts";
-import { listMemoryLogs, listMemoryTopics, MEMORY_LOG_DIR, TASK_WORKSPACES_DIR, workspaceDir, writeMemoryFile, writeMemoryTopic } from "./workspace.ts";
+import { isMemoryTopicName, listMemoryLogs, MEMORY_LOG_DIR, TASK_WORKSPACES_DIR, workspaceDir, writeMemoryFile, writeMemoryTopic } from "./workspace.ts";
 
 export const TAKO_NAMES_MARKER = "tako-names.json";
 export const TAKO_NAMES_BACKUP_DIR = "tako-names-backup";
@@ -26,7 +26,7 @@ const OLD_TOOL = /(?:(?<![\w/\\])|(?<=__))(?:dusk_action|manage_dusk)(?![\w/\\]|
 const NEW_TOOL: Record<string, string> = { dusk_action: "tako_action", manage_dusk: "manage_tako" };
 const OLD_SECRET_RUN = /(?<![\w./\\@-])dusk-secret(\.cmd)?(?![\w/\\-]|\.\w)/g;
 const OLD_CLI = new RegExp(`(?<![\\w./\\\\@-])duskbot(\\.cmd)?(?=[ \\t]+(?:${CLI_VERBS.join("|")})(?![\\w/\\\\-]|\\.\\w))`, "g");
-const OLD_EXECUTABLE = /^((?:[A-Za-z_]\w*=[^\s'"`\\$]*\s+)*)(dusk-secret|duskbot)(\.cmd)?(?=$|[\s:])/;
+const OLD_EXECUTABLE = /^((?:[A-Za-z_]\w*=[\w./:@%+,-]*[ \t]+)*)(dusk-secret|duskbot)(\.cmd)?(?=$|[\s:])/;
 const NEW_EXECUTABLE: Record<string, string> = { "dusk-secret": SECRET_RUN_COMMAND, duskbot: "tako" };
 const OLD_TOOL_RULE = /^((?:mcp__[\w-]+__)?)(dusk_action|manage_dusk)$/;
 const OLD_NAME = /(?<![\w-])(?:dusk-secret|duskbot|dusk_action|manage_dusk)(?![\w-])/;
@@ -210,9 +210,10 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
       if (renamed(text)) step(`${bot.name}: MEMORY.md`, [memory], () => writeMemoryFile(bot.id, withTakoNames(text!)));
     });
     guarded(`${bot.name}: memory`, () => {
-      for (const { name } of listMemoryTopics(bot.id)) {
+      const topics = join(workspaceDir(bot.id), "memory");
+      for (const name of existsSync(topics) ? readdirSync(topics).filter(isMemoryTopicName) : []) {
         guarded(`${bot.name}: memory/${name}`, () => {
-          const file = join(workspaceDir(bot.id), "memory", name);
+          const file = join(topics, name);
           const text = readFile(`${bot.name}: memory/${name}`, file);
           if (renamed(text)) step(`${bot.name}: memory/${name}`, [file], () => writeMemoryTopic(bot.id, name, withTakoNames(text!)));
         });
@@ -275,8 +276,11 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
   }
 
   const library = skillsLibraryRoot(deps.dataDir);
-  guarded("library skills", () => {
-    for (const entry of Object.values(readSkillLibraryIndex(library))) {
+  guarded("library index", () => {
+    if (readFile("library index", join(library, "index.json")) === null) return;
+    const read = readSkillLibraryIndexState(library);
+    if ("error" in read) throw new Error(read.error);
+    for (const entry of Object.values(read.index)) {
       guarded(`library skill ${entry.name}`, () => {
         const file = join(library, "skills", entry.name, "SKILL.md");
         const onDisk = readFile(`library skill ${entry.name}`, file);
