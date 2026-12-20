@@ -35,7 +35,7 @@ export const NOTES_LOOK_PATH = "/api/setup-import/notes";
 /** POST { ref, botId }: the moved bot answers again on the chat apps its old app answered on. */
 export const CHANNELS_CARRY_PATH = "/api/setup-import/channels";
 const carrySchema = z.strictObject({ ref: z.string().min(3).max(4096), botId: z.string().regex(/^[\w-]{1,128}$/) });
-const LOCAL_ONLY = "Only the desktop app on the computer running dusk bot can bring in that computer's skills and tools.";
+const LOCAL_ONLY = "Only the desktop app on the computer running Takodachi can bring in that computer's skills and tools.";
 const SOURCES = SETUP_SOURCES;
 const requestSchema = z.object({
   skills: z.boolean().optional(), tools: z.boolean().optional(), instructions: z.boolean().optional(), memory: z.boolean().optional(),

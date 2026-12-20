@@ -364,16 +364,16 @@ function statusProblem(status: VpsComputerStatus): string | null {
   if (status.outdated && !status.runsOlderVersion) return "This computer is on an older version and updates itself before its next use";
   if (!status.image && !status.runsOlderVersion) {
     return status.desktop === "cua"
-      ? `Prepare the pinned dusk bot Cua image on the VPS (Driver ${CUA_DRIVER_VERSION})`
-      : `Prepare the dusk bot desktop image on the VPS (${BOT_DESKTOP_IMAGE})`;
+      ? `Prepare the pinned Takodachi Cua image on the VPS (Driver ${CUA_DRIVER_VERSION})`
+      : `Prepare the Takodachi desktop image on the VPS (${BOT_DESKTOP_IMAGE})`;
   }
-  if (status.container === "missing") return "No dusk bot container exists for this bot on the VPS";
+  if (status.container === "missing") return "No Takodachi container exists for this bot on the VPS";
   if (!status.imageMatches && !status.runsOlderVersion) return "The VPS container uses an incompatible or untrusted dusk bot image";
-  if (!status.managed) return "The VPS container name is occupied by a container dusk bot did not create";
+  if (!status.managed) return "The VPS container name is occupied by a container Takodachi did not create";
   if (status.network === "unsafe") return "The VPS container uses an unapproved network or publishes ports; refusing to use it";
   if (status.mounts === "unsafe") return "The VPS container has host mounts; refusing to use it";
   if (status.security === "unsafe") return "The VPS container has unsupported privilege, isolation, or automatic-removal settings";
-  if (status.container === "stopped") return "The dusk bot VPS container is stopped";
+  if (status.container === "stopped") return "The Takodachi VPS container is stopped";
   if (status.desktop_error) return `The VPS Cua desktop failed to start: ${status.desktop_error}`;
   if (!status.desktopReady) return "The VPS container started, but Cua Driver is not ready yet";
   return null;
@@ -390,7 +390,7 @@ async function computeVpsComputerStatus(
   const alias = vpsSshAlias(cfg);
   const status = emptyStatus(botId, alias, prefer);
   if (!alias) return status;
-  if (awaitsFirstStart(alias)) return { ...status, daemonUp: true, problem: "No dusk bot container exists for this bot on the VPS" };
+  if (awaitsFirstStart(alias)) return { ...status, daemonUp: true, problem: "No Takodachi container exists for this bot on the VPS" };
   viewerConnections.delete(`${alias}:${status.container_name}`);
   const run = (args: string[], timeoutMs = 10_000, input?: string) =>
     runner(vpsDockerArgs(alias, args), { timeoutMs, input });
@@ -1062,7 +1062,7 @@ export async function vpsComputerAction(
         if (before.container === "missing") return before;
         if (!before.managed) {
           throw Object.assign(
-            new Error("The VPS container name is occupied by a container dusk bot did not create: remove it on the VPS yourself"),
+            new Error("The VPS container name is occupied by a container Takodachi did not create: remove it on the VPS yourself"),
             { status: 409 },
           );
         }

@@ -32,7 +32,7 @@ export const PHONE_APP_HINT = "For the phone app, with notifications, run: duskb
 /** The dusk bot phone app's own pairing: a QR its camera scan opens, and the code it can type instead. It reaches this
  * server over the link relay, so it needs no public address. */
 export function phoneAppBlock(pairing: MobilePairingResponse, phone?: "ios" | "android"): string {
-  const how = phone === "android" ? "Scan this in the dusk bot app (Add a computer or server), or with your camera:" : "Scan this with your phone's camera, or in the dusk bot app:";
+  const how = phone === "android" ? "Scan this in the Takodachi app (Add a computer or server), or with your camera:" : "Scan this with your phone's camera, or in the Takodachi app:";
   const link = pairingQrLink(pairing.link, pairing.code);
   const lines = [how, "", qrToString(link), "", `or open this link on the phone:  ${link}`];
   if (pairing.code) lines.push(`or type this code in the app:  ${pairing.code}`);

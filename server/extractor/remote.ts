@@ -80,7 +80,7 @@ export function openrouterExtractBody(request: Pick<ExtractBackendRequest, "fiel
 export async function extractWithOpenRouter(request: ExtractBackendRequest): Promise<ExtractBackendResult> {
   const url = openrouterEndpoint(request.baseUrl);
   if (!url) return { ok: false, reason: "misconfigured" };
-  const answered = await post(request, url, { "x-openrouter-title": "dusk bot" }, openrouterExtractBody(request));
+  const answered = await post(request, url, { "x-openrouter-title": "Takodachi" }, openrouterExtractBody(request));
   if (!answered.ok || !("body" in answered)) return answered as ExtractBackendResult;
   const body = answered.body;
   try {

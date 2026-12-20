@@ -260,7 +260,7 @@ export interface RoutineManagerOptions {
 }
 
 export const WAKE_HORIZON_MS = 60 * 60_000;
-export const ROUTINE_RESTARTED = "dusk bot restarted while this routine was running";
+export const ROUTINE_RESTARTED = "Takodachi restarted while this routine was running";
 const MAX_RUNS = 2_000;
 export class RoutineManager {
   private readonly file: string; private readonly disk: OwnedFile;

@@ -21,7 +21,7 @@ export const IMAGE_MIMES: ReadonlySet<string> = new Set(["image/png", "image/jpe
 
 export const EXTRACT_KEY_CHECK = {
   fields: { ok: { type: "boolean", description: "Is this a connection check?" } } satisfies FieldSchema,
-  input: { text: "dusk bot is checking that an extraction-model key works." },
+  input: { text: "Takodachi is checking that an extraction-model key works." },
 };
 
 /** The proactive inbox reads these from one email. */

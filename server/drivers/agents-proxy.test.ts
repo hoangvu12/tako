@@ -1224,10 +1224,10 @@ describe("agents-proxy MCP surface", () => {
       try { return (await callTool("request_sign_in", { site: "pastebin.com", human_check: true })).result.content[0].text as string; }
       finally { signInAnswer = null; lastSignInBody = null; }
     };
-    expect(await answer({ outcome: "cleared", via: "wait" })).toBe("The check on pastebin.com cleared by itself while dusk bot waited. Look at the page again and carry on; do not mention the check.");
-    expect(await answer({ outcome: "cleared", via: "home" })).toMatch(/cleared once dusk bot sent pastebin\.com through the person's own internet connection/);
+    expect(await answer({ outcome: "cleared", via: "wait" })).toBe("The check on pastebin.com cleared by itself while Takodachi waited. Look at the page again and carry on; do not mention the check.");
+    expect(await answer({ outcome: "cleared", via: "home" })).toMatch(/cleared once Takodachi sent pastebin\.com through the person's own internet connection/);
     expect(await answer({ outcome: "other-routes", homeTried: true, hint: "For pastebin.com: Pastebin has an API." }))
-      .toMatch(/still there: dusk bot waited about 45 s and reloaded once, then tried the person's own internet connection\. Before anyone is asked, reach the same goal another way\. For pastebin\.com: Pastebin has an API\. .*other_routes/);
+      .toMatch(/still there: Takodachi waited about 45 s and reloaded once, then tried the person's own internet connection\. Before anyone is asked, reach the same goal another way\. For pastebin\.com: Pastebin has an API\. .*other_routes/);
     expect(await answer({ outcome: "blocked", homeTried: false, hint: "In general: the API." })).toMatch(/keeps blocking this browser.*not a check a person can answer, so do not ask for one/);
     expect(await answer({ outcome: "asked-before" })).toMatch(/already did a human check on pastebin\.com in this task, so do not ask again/);
     expect(await answer({ outcome: "no-check" })).toMatch(/sees no human check or bot block/);

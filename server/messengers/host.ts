@@ -611,7 +611,7 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     if (action === "status") return ctx.json(ctx.res, 200, { text: describe(ctx.botId) });
     if (action === "send") return sendToOwner(ctx, platform, text);
     const refused = state.isMessengerThread(ctx.threadId)
-      ? "A conversation that came in from a chat app can't change the bot's chat apps. The owner does it in dusk bot."
+      ? "A conversation that came in from a chat app can't change the bot's chat apps. The owner does it in Takodachi."
       : deps.toolRefusal?.(ctx.botId, ctx.threadId) ?? null;
     if (refused) return ctx.json(ctx.res, 403, { error: refused });
     if (!isMessengerPlatform(platform)) return ctx.json(ctx.res, 400, { error: "platform is telegram, discord or sms." });

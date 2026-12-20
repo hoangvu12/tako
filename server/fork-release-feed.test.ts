@@ -114,7 +114,7 @@ describe("updates come from the fork's own releases", () => {
       };
       expect(await runUpdate({ command: "update", check: false, yes: true, json: false, verbose: true }, probes)).toBe(0);
       expect(err).toEqual([]);
-      expect(out).toContain(`Installed dusk bot ${NEXT}.`);
+      expect(out).toContain(`Installed Takodachi ${NEXT}.`);
       expect(installed).toEqual([expect.stringMatching(new RegExp(`duskbot-${NEXT.replace(/\./g, "\\.")}\\.tgz$`))]);
       expect(new Set(feed.asked.filter((path) => !path.startsWith("/objects")))).toEqual(new Set([
         "/download/feed/latest.json", "/download/feed/changelog.json", `/download/v${NEXT}/SHA256SUMS`, `/download/v${NEXT}/duskbot-${NEXT}.tgz`,

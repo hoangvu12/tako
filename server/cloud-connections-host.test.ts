@@ -87,6 +87,6 @@ describe("a move's routes and private port", () => {
   it("tells a bot that a server it uses is signed out right now", async () => {
     const desktop = host(false);
     desktop.mcpOAuth.markNeedsSignIn("linear", LINEAR);
-    expect(await desktop.connections.prompt({ id: "kiwi" })).toBe(" Signed out right now: the MCP server linear. When a task needs one, tell the person in one line to sign in to it in dusk bot's Apps; do not try its tools until then.");
+    expect(await desktop.connections.prompt({ id: "kiwi" })).toBe(" Signed out right now: the MCP server linear. When a task needs one, tell the person in one line to sign in to it in Takodachi's Apps; do not try its tools until then.");
   });
 });

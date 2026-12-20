@@ -376,13 +376,13 @@ export class PhoneSecretBridge {
   private async openWithinLimit(context: PhoneSecretContext): Promise<string> {
     if (!this.identity) {
       throw new PhoneSecretError(
-        "Secure phone entry is not ready on this computer. Reopen dusk bot and try again.",
+        "Secure phone entry is not ready on this computer. Reopen Takodachi and try again.",
         503,
       );
     }
     const identity = await this.identity.catch(() => {
       throw new PhoneSecretError(
-        "Secure phone entry is not ready on this computer. Reopen dusk bot and try again.",
+        "Secure phone entry is not ready on this computer. Reopen Takodachi and try again.",
         503,
       );
     });

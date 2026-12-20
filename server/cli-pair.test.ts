@@ -161,7 +161,7 @@ describe("duskbot pair --phone", () => {
   it("names the Android app's scanner and FCM for --phone android", async () => {
     expect(await runPair({ ...options, phone: "android", publicUrl: explicitOrigin })).toBe(0);
     expect(posts()[0]!.body).toMatchObject({ label: "Android" });
-    expect(transcript()).toContain("Scan this in the dusk bot app");
+    expect(transcript()).toContain("Scan this in the Takodachi app");
     expect(transcript()).toContain("Android (FCM)");
   });
 

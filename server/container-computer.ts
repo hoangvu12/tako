@@ -963,7 +963,7 @@ export async function containerComputerAction(
   if (action === "remove" && !before.managed) {
     throw Object.assign(
       new Error(
-        `The existing container named ${target.containerName} was not created by dusk bot; remove it manually in ${runtime}`,
+        `The existing container named ${target.containerName} was not created by Takodachi; remove it manually in ${runtime}`,
       ),
       { status: 409 },
     );

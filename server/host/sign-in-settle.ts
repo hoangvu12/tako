@@ -27,7 +27,7 @@ export type SignInSettled = { status: number; body: Record<string, unknown> };
 
 /** The line that resumes work handed on when the person answered its sign-in in the chat instead of pressing Done. */
 export function signInChatPrompt(site: string, line: string): string {
-  return `dusk bot sign-in update: instead of pressing Done on the sign-in to ${site}, the person wrote in the chat: ${JSON.stringify(line.slice(0, 400))}. Check you are signed in, then continue the task that paused for it. Never ask them for a password or a one-time code in chat.`;
+  return `Takodachi sign-in update: instead of pressing Done on the sign-in to ${site}, the person wrote in the chat: ${JSON.stringify(line.slice(0, 400))}. Check you are signed in, then continue the task that paused for it. Never ask them for a password or a one-time code in chat.`;
 }
 
 const DECLINES_SIGN_IN = /\b(skip|cancel|never ?mind|forget it|stop|no thanks)\b/iu;
@@ -36,8 +36,8 @@ const DECLINES_SIGN_IN = /\b(skip|cancel|never ?mind|forget it|stop|no thanks)\b
 export function signInAnsweredNote(sites: readonly string[], line: string): string {
   const where = sites.join(", ");
   return DECLINES_SIGN_IN.test(line)
-    ? `dusk bot sign-in update: with this line the person skipped the sign-in to ${where}. Do not ask for it again; finish the task another way if one exists, otherwise say in one short line what you could not do.`
-    : `dusk bot sign-in update: with this line the person answered the sign-in card, so take it that they signed in to ${where}. Look at the page and continue the task; do not ask them to sign in again. If the page still shows a sign-in form, try fill_login or another route before saying in one short line what you see. Never ask for a password or a one-time code in chat.`;
+    ? `Takodachi sign-in update: with this line the person skipped the sign-in to ${where}. Do not ask for it again; finish the task another way if one exists, otherwise say in one short line what you could not do.`
+    : `Takodachi sign-in update: with this line the person answered the sign-in card, so take it that they signed in to ${where}. Look at the page and continue the task; do not ask them to sign in again. If the page still shows a sign-in form, try fill_login or another route before saying in one short line what you see. Never ask for a password or a one-time code in chat.`;
 }
 
 const SETTLES_SIGN_IN = /\b(done|signed in|logged in|login worked|i'?m in|skip|cancel|never ?mind|forget it|stop)\b/iu;

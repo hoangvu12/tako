@@ -237,7 +237,7 @@ async function showPhonePairing(options: CliOptions, origin: string | undefined,
   });
   if (!result.ok) {
     log(result.message);
-    log("No phone pairing code was created. dusk bot still works on this computer.");
+    log("No phone pairing code was created. Takodachi still works on this computer.");
     return false;
   }
   log(result.block);
@@ -263,7 +263,7 @@ async function mintPairing(port: number, options: { label?: string; client?: boo
 
 export async function runPair(options: CliOptions): Promise<number> {
   if (!(await serverUp(options.port))) {
-    console.error(`no dusk bot server on http://127.0.0.1:${options.port}; start one with \`duskbot serve\` or set DUSK_PORT`);
+    console.error(`no Takodachi server on http://127.0.0.1:${options.port}; start one with \`duskbot serve\` or set DUSK_PORT`);
     return 1;
   }
   // `--phone`: the phone app, as a paired phone that gets notifications, or a plain no
@@ -306,7 +306,7 @@ export async function runPair(options: CliOptions): Promise<number> {
 
 export async function runSessions(options: CliOptions): Promise<number> {
   if (!(await serverUp(options.port))) {
-    console.error(`no dusk bot server on http://127.0.0.1:${options.port}`);
+    console.error(`no Takodachi server on http://127.0.0.1:${options.port}`);
     return 1;
   }
   if (options.revoke) {
@@ -361,9 +361,9 @@ export async function runStatus(options: CliOptions, io: CliIo = defaultIo()): P
   try {
     const res = await fetch(`http://127.0.0.1:${options.port}/.well-known/duskbot/environment`);
     const body: any = await res.json();
-    io.log(options.json ? JSON.stringify(body, null, 2) : `${body.label} · dusk bot ${body.version} on ${body.platform} · id ${body.environmentId}`);
+    io.log(options.json ? JSON.stringify(body, null, 2) : `${body.label} · Takodachi ${body.version} on ${body.platform} · id ${body.environmentId}`);
   } catch {
-    io.error(`no dusk bot server on http://127.0.0.1:${options.port}`);
+    io.error(`no Takodachi server on http://127.0.0.1:${options.port}`);
     code = 1;
   }
   return code;
@@ -560,12 +560,12 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
       await new Promise((r) => setTimeout(r, 250));
     }
     if (exited !== null) {
-      if (exited !== 0) log(`dusk bot could not start.${logPath ? ` Details: ${logPath}` : " See the output above."}`);
+      if (exited !== 0) log(`Takodachi could not start.${logPath ? ` Details: ${logPath}` : " See the output above."}`);
       return exited;
     }
     if (stopping) return await childExit;
     if (!(await serverUp(options.port, child.pid))) {
-      console.error(`dusk bot did not become ready within a minute.${logPath ? ` Details: ${logPath}` : " See its output above."}`);
+      console.error(`Takodachi did not become ready within a minute.${logPath ? ` Details: ${logPath}` : " See its output above."}`);
       await stop();
       return 1;
     }
@@ -584,7 +584,7 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
       }
     }
     log("");
-    log(`dusk bot is running on http://127.0.0.1:${options.port}${publicUrl ? `, reachable at ${publicUrl}` : ""}`);
+    log(`Takodachi is running on http://127.0.0.1:${options.port}${publicUrl ? `, reachable at ${publicUrl}` : ""}`);
     if (options.guided) {
       log("Your bots and conversations are saved automatically.");
       log(`Details if you need help: ${logPath}`);
@@ -624,7 +624,7 @@ export async function serveUntilStopped(options: CliOptions, run: (options: CliO
     const code = await run(launch);
     if (code !== 0 && code !== RESTART_EXIT_CODE && await rollBack(options.dataDir)) continue;
     if (!policy.again(code)) return code;
-    console.log("\ndusk bot is starting again…");
+    console.log("\nTakodachi is starting again…");
   }
 }
 

@@ -54,12 +54,12 @@ export const ACTIONS_WITHOUT_ENTRY: readonly { reason: string; actions: readonly
   {
     reason: "Needs the person at their own device: an OS permission, the microphone, or typing into a live screen",
     actions: [
-      "Allow dusk bot to control this Mac's screen", "Start a live voice call", "Device notifications when work finishes",
+      "Allow Takodachi to control this Mac's screen", "Start a live voice call", "Device notifications when work finishes",
       "Allow device notifications and pick the sound", "Type text or a code into the live browser", "Sign in to a site in the bot's browser",
     ],
   },
   {
-    reason: "Done by a bot tool through its own route; dusk bot calls the tool",
+    reason: "Done by a bot tool through its own route; Takodachi calls the tool",
     actions: [
       "Move bots onto a newly connected key", "Sign in to a site with a saved login", "Ask the person for a secret",
       "Ask the person to sign in", "Have the bot buy something", "Show shopping results", "Send a teammate a message",

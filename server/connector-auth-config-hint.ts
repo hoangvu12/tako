@@ -19,16 +19,16 @@ export function authConfigUseLine(toolkit: string, choice: AuthConfigChoice): st
 }
 
 function noManagedAuthNote(toolkit: string, ready: ToolkitSession | Error): string {
-  if (ready instanceof Error) return `dusk bot note: ${ready.message} Tell the person this. Do not retry this call.`;
+  if (ready instanceof Error) return `Takodachi note: ${ready.message} Tell the person this. Do not retry this call.`;
   if (ready.choice) {
-    return `dusk bot note: ${toolkit} has no Composio-managed sign-in. ${authConfigUseLine(toolkit, ready.choice)} `
+    return `Takodachi note: ${toolkit} has no Composio-managed sign-in. ${authConfigUseLine(toolkit, ready.choice)} `
       + `Call COMPOSIO_MANAGE_CONNECTIONS with toolkits ["${toolkit}"] to show the person a card that connects it, then `
       + "end the turn. Do not retry this call before that.";
   }
-  const unread = ready.readError ? ` dusk bot could not read their auth configs just now (Composio said: ${ready.readError}).` : "";
-  return `dusk bot note: ${toolkit} has no Composio-managed sign-in, so it needs an auth config with the person's own `
+  const unread = ready.readError ? ` Takodachi could not read their auth configs just now (Composio said: ${ready.readError}).` : "";
+  return `Takodachi note: ${toolkit} has no Composio-managed sign-in, so it needs an auth config with the person's own `
     + `OAuth app in their Composio project, and there is no enabled one for ${toolkit}.${unread} Tell them to create one `
-    + "(Auth Configs → Create in their Composio project, with their app's client ID and secret); dusk bot then uses "
+    + "(Auth Configs → Create in their Composio project, with their app's client ID and secret); Takodachi then uses "
     + `it on its own, and they connect ${toolkit} again. Do not retry this call.`;
 }
 

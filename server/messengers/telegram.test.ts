@@ -466,7 +466,7 @@ describe("Telegram chat channel", () => {
     await until(() => f.fake.sent().filter((call) => call.params.reply_markup).length === 2);
     second.card!.answered = "Large";
     f.change(turn.threadId);
-    await until(() => f.fake.sent("editMessageText").find((call) => /Answered in dusk bot: Large/.test(String(call.params.text))));
+    await until(() => f.fake.sent("editMessageText").find((call) => /Answered in Takodachi: Large/.test(String(call.params.text))));
     expect(f.answers).toHaveLength(1);
   });
 
@@ -475,7 +475,7 @@ describe("Telegram chat channel", () => {
     f.fake.message({ from: OWNER, text: "buy it" });
     const turn = await until(() => f.sent[0]);
     f.card(turn.threadId, { requestId: "req-3", title: "Buy the plan", tool: "Bash", purchase: { amount: "$5" } });
-    await until(() => f.fake.sent().find((call) => /I need you in dusk bot/.test(String(call.params.text))));
+    await until(() => f.fake.sent().find((call) => /I need you in Takodachi/.test(String(call.params.text))));
     expect(f.fake.sent().some((call) => call.params.reply_markup)).toBe(false);
   });
 });

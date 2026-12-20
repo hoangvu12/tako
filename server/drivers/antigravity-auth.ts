@@ -46,9 +46,9 @@ const COMPLETE_TIMEOUT_MS = 90_000;
 const EARLIER_STATES_KEPT = 8;
 
 export const ANTIGRAVITY_SIGNIN_ENDED = "This Google sign-in ended before the code arrived. Start sign-in again and use the code from the page that opens.";
-export const ANTIGRAVITY_CODE_REFUSED = "Google didn't accept that code. A code works once, and only from the Google page dusk bot opened last. Start sign-in again and copy the new code.";
+export const ANTIGRAVITY_CODE_REFUSED = "Google didn't accept that code. A code works once, and only from the Google page Takodachi opened last. Start sign-in again and copy the new code.";
 export const ANTIGRAVITY_GOOGLE_UNREACHABLE = "Google couldn't be reached to finish signing in. Check your connection, then start sign-in again.";
-export const ANTIGRAVITY_EARLIER_PAGE = "That code is from an earlier Google page. Use the code from the page dusk bot opened last, or open Google sign-in again.";
+export const ANTIGRAVITY_EARLIER_PAGE = "That code is from an earlier Google page. Use the code from the page Takodachi opened last, or open Google sign-in again.";
 
 const NETWORK_FAILURE = /dial tcp|no such host|i\/o timeout|connection (?:refused|reset)|network is unreachable|TLS handshake|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|context deadline exceeded/iu;
 
@@ -94,7 +94,7 @@ const OUTDATED_CLI = /unexpected argument "acp|flags? provided but not defined: 
 /** The one plain sentence a failed sign-in shows; the CLI's own output goes to the log only. */
 export function antigravitySignInFailure(stderr: string): string {
   return antigravityCliOutdated(stderr)
-    ? "The Antigravity app on this computer is too old for dusk bot. Try again to install Google's current one."
+    ? "The Antigravity app on this computer is too old for Takodachi. Try again to install Google's current one."
     : "Antigravity couldn't start Google sign-in. Try again in a moment.";
 }
 

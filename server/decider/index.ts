@@ -21,7 +21,7 @@ export const DEFAULT_DECIDER_TIMEOUT_MS = 1_500;
 export const KEY_CHECK_TIMEOUT_MS = 10_000;
 const MIN_TIMEOUT_MS = 50;
 const MAX_TIMEOUT_MS = 30_000;
-export const KEY_CHECK_STATE = { purpose: "dusk bot is checking that a decision-model key works." };
+export const KEY_CHECK_STATE = { purpose: "Takodachi is checking that a decision-model key works." };
 export const KEY_CHECK_QUESTION = "Is this a connection check?";
 
 const BACKENDS: Record<DeciderProvider, DeciderBackend> = { jev: jevBackend, workersai: workersAiBackend, openrouter: openrouterBackend, gateway: gatewayBackend };

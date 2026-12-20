@@ -123,7 +123,7 @@ const PROXY_LITERAL_ENV = ["NODE_USE_ENV_PROXY", "NO_PROXY", "no_proxy"];
 const SHELL_ESSENTIALS = new Set(["PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "TERM", "LANG", "TZ"]);
 
 const DENY_TIMEOUT_NOTE =
-  "dusk bot: nobody answered this permission request in time. Skip this action and finish what you can without it.";
+  "Takodachi: nobody answered this permission request in time. Skip this action and finish what you can without it.";
 
 const renamedMcpServers = new Set<string>();
 function noteRenamedMcpServer(name: string, mountName: string): void {
@@ -798,7 +798,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         if (state.settled) return;
         state.settled = true;
         reportCodexTurn(server, config.cli, ok, stopReason);
-        for (const finish of Array.from(asks.values())) finish("deny", "dusk bot: the turn ended", "system");
+        for (const finish of Array.from(asks.values())) finish("deny", "Takodachi: the turn ended", "system");
         for (const p of rpcPending.values()) p.reject(new Error("turn settled"));
         rpcPending.clear();
         const complete = () => {

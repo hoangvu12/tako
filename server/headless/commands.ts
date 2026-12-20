@@ -50,9 +50,9 @@ async function doctorOnce(ctx: VerbContext): Promise<VerbOutcome> {
   const problems: string[] = [];
   const warnings: string[] = [];
   const isDusk = isOwnAppId(health.app);
-  if (!isDusk) problems.push(`${client.baseUrl} answered, but it is not dusk bot`);
+  if (!isDusk) problems.push(`${client.baseUrl} answered, but it is not Takodachi`);
   const tooOld = Boolean(server) && server!.capabilities?.jobs !== true;
-  if (tooOld) problems.push(`dusk bot ${server!.version ?? "(unknown version)"} is too old for the headless commands: it cannot report a conversation's job`);
+  if (tooOld) problems.push(`Takodachi ${server!.version ?? "(unknown version)"} is too old for the headless commands: it cannot report a conversation's job`);
   if (isDusk) (availableEngines.length ? warnings : problems).push(...brokenEngines.map((instance) => engineProblem(instance, botsOn.get(instance.instanceId)!)));
   if (isDusk && !availableEngines.length && !brokenEngines.length) problems.push("no engine is available: set one up with `duskbot engine set KIND --key-env VAR`");
   if (session?.kind === "session" && typeof session.expiresAt === "number" && session.expiresAt - Date.now() < 14 * DAY) {
@@ -75,7 +75,7 @@ async function doctorOnce(ctx: VerbContext): Promise<VerbOutcome> {
     },
     exitCode: ok ? EXIT.done : isDusk && !tooOld ? EXIT.failed : EXIT.unreachable,
     human: [
-      `${server ? `dusk bot ${server.version} ("${server.label}")` : "dusk bot"} at ${client.baseUrl}: ${ok ? "ready" : "not ready"}`,
+      `${server ? `Takodachi ${server.version} ("${server.label}")` : "Takodachi"} at ${client.baseUrl}: ${ok ? "ready" : "not ready"}`,
       `You are: ${who}`,
       `Engines available: ${availableEngines.length ? availableEngines.join(", ") : "none"}`,
       ...(browser ? [`Bots' browser: ${browser.kind === "engine" && browser.noBrowser !== true ? `installed${browser.version ? ` (${browser.version})` : ""}` : "not available"}`] : []),

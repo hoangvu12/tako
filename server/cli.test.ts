@@ -146,7 +146,7 @@ describe("duskbot command line", () => {
     try {
       const deadline = Date.now() + 60_000;
       while (!out.includes("web browser:") && Date.now() < deadline && child.exitCode === null) await new Promise((r) => setTimeout(r, 200));
-      expect(out).toContain(`dusk bot is running on http://127.0.0.1:${port}, reachable at https://mini.example`);
+      expect(out).toContain(`Takodachi is running on http://127.0.0.1:${port}, reachable at https://mini.example`);
       expect(out).toMatch(/pairing code:  [A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}/);
       expect(out).toContain("web browser:   https://mini.example/pair#code=");
       expect(out).toMatch(/[▀▄█]/);
@@ -377,7 +377,7 @@ describe.skipIf(process.platform === "win32")("serve --domain", () => {
     try {
       const deadline = Date.now() + 60_000;
       while (!out.includes("web browser:") && Date.now() < deadline && child.exitCode === null) await new Promise((r) => setTimeout(r, 200));
-      expect(out).toContain(`dusk bot is running on http://127.0.0.1:${port}, reachable at https://dusk.example.test`);
+      expect(out).toContain(`Takodachi is running on http://127.0.0.1:${port}, reachable at https://dusk.example.test`);
       expect(out).toContain("https: Caddy serves https://dusk.example.test");
       expect(out).toContain("web browser:   https://dusk.example.test/pair#code=");
       const args = readFileSync(join(home, "caddy-args.txt"), "utf8").trim();

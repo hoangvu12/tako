@@ -75,9 +75,9 @@ export interface MessengerBridgeDeps {
   pendingTimeoutMs?: number;
 }
 
-const START_FAILED = "I couldn't start on that. Check dusk bot for details.";
-const TURN_FAILED = "I couldn't finish that. Check dusk bot for details.";
-const NEEDS_INPUT = "I need you in dusk bot to continue: an approval or a question is waiting there.";
+const START_FAILED = "I couldn't start on that. Check Takodachi for details.";
+const TURN_FAILED = "I couldn't finish that. Check Takodachi for details.";
+const NEEDS_INPUT = "I need you in Takodachi to continue: an approval or a question is waiting there.";
 const TELL_STRANGER_EVERY_MS = 6 * 60 * 60_000;
 const THANKS = /^(?:thanks?|thank (?:you|u)|thx|ty|tysm|thanks (?:a lot|so much)|many thanks|cheers)(?: (?:so much|a lot|again|mate|man))?[\s!.]*(?:🙏|❤️|👍)?[\s!.]*$/iu;
 const YES_REACTIONS = new Set(["👍", "❤", "❤️", "✅", "👌"]);
@@ -297,7 +297,7 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
       const card = deps.messages(threadId).find((m) => m.id === one.cardMessageId)?.card;
       if (card && cardChoices(card)) continue;
       deps.state.patchOffer(one.id, { settled: true });
-      const words = card?.answered ? `Answered in dusk bot: ${card.answeredText ?? card.answered}.` : "This is no longer waiting.";
+      const words = card?.answered ? `Answered in Takodachi: ${card.answeredText ?? card.answered}.` : "This is no longer waiting.";
       void deps.transport(one.platform)?.settleChoices(one.botId, one.chatId, one.sentId, words).catch(() => {});
     }
   }
@@ -390,15 +390,15 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
       const code = pairCodeIn(text);
       if (code && code === link.pairCode.toUpperCase()) {
         deps.claim(botId, platform, message.sender);
-        await say(platform, botId, chatId, `Connected. This chat now goes to ${botName} in dusk bot, and only you can talk to it here until you let others in.`);
+        await say(platform, botId, chatId, `Connected. This chat now goes to ${botName} in Takodachi, and only you can talk to it here until you let others in.`);
         return;
       }
       if (code || /^\/start\b/.test(text)) {
         deps.pairMiss(botId, platform);
         if (answersStrangers(platform) && !personLetIn(link, message.sender.id)) {
           await say(platform, botId, chatId, code
-            ? `That code doesn't match ${botName}'s. Ask ${botName} in dusk bot for its ${MESSENGER_LABELS[platform]} link and open it again.`
-            : `${botName} isn't claimed yet. Open the link ${botName} gave you in dusk bot, or send its pairing code here.`);
+            ? `That code doesn't match ${botName}'s. Ask ${botName} in Takodachi for its ${MESSENGER_LABELS[platform]} link and open it again.`
+            : `${botName} isn't claimed yet. Open the link ${botName} gave you in Takodachi, or send its pairing code here.`);
           pairingAnswered = true;
         }
       }
@@ -419,8 +419,8 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
         (last) => !quiet && !pairingAnswered && (last === undefined || now() - last >= TELL_STRANGER_EVERY_MS),
       );
       if (told) await say(platform, botId, chatId, group
-        ? `${botName} only answers here once its owner lets this group in from dusk bot.`
-        : `${botName} is private. Its owner can let you in from dusk bot.`);
+        ? `${botName} only answers here once its owner lets this group in from Takodachi.`
+        : `${botName} is private. Its owner can let you in from Takodachi.`);
       return;
     }
 
@@ -441,7 +441,7 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
       const outcome = deps.clear(botId, mapping.threadId);
       if (outcome !== "busy") resetAsked.delete(key);
       await say(platform, botId, chatId, outcome === "cleared" ? "Done: this conversation starts over."
-        : outcome === "busy" ? "I'm in the middle of a reply. Send it again once it's done." : "I couldn't reset this conversation. Check dusk bot for details.");
+        : outcome === "busy" ? "I'm in the middle of a reply. Send it again once it's done." : "I couldn't reset this conversation. Check Takodachi for details.");
       return;
     }
     if ((command === "listen" || command === "unlisten") && message.chatKind === "group") {

@@ -94,7 +94,7 @@ export function createUpdateChecker(options: {
       if (!response.ok) throw new Error(`GitHub releases answered ${response.status}. Try again later.`);
       const body = await response.json() as { tag_name?: unknown; draft?: unknown; prerelease?: unknown } | null;
       const tag = typeof body?.tag_name === "string" && /^v(\d+\.\d+\.\d+)$/.exec(body.tag_name);
-      if (!tag || body.draft !== false || body.prerelease !== false) throw new Error("GitHub did not return a stable dusk bot release.");
+      if (!tag || body.draft !== false || body.prerelease !== false) throw new Error("GitHub did not return a stable Takodachi release.");
       return tag[1]!;
     }).catch(error => { release = undefined; throw error; });
     release = { expires: now() + RELEASE_CHECK_TTL_MS, result };

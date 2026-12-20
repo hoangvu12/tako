@@ -160,7 +160,7 @@ export function rollBackUnsettled(dataDir: string, serverRoot: string, platform:
   let back = false;
   try { back = rollbackNpm(where); } catch (error) { log(`update: going back to ${pending.from} failed: ${error instanceof Error ? error.message : String(error)}`); }
   updateSelfUpdate(dataDir, (state) => { state.pending = null; state.refused.push(pending.to); });
-  if (back) log(`\ndusk bot ${pending.to} stopped right after it started; going back to ${pending.from}…`);
+  if (back) log(`\nTakodachi ${pending.to} stopped right after it started; going back to ${pending.from}…`);
   return back;
 }
 

@@ -977,7 +977,7 @@ posixOnly("mid-turn steering e2e", () => {
     await waitFor(async () => (await getBot(created.id)).messages.find((m: any) => m.id === asked.id)?.card?.answered === "answer", "the card to be answered");
     const card = (await getBot(created.id)).messages.find((m: any) => m.id === asked.id).card;
     expect(card.answeredText).toContain(`A: ${words}`);
-    expect(card.answeredText).not.toContain("[dusk bot:");
+    expect(card.answeredText).not.toContain("[Takodachi:");
 
     const nativeRows = readFileSync(join(home, ".duskbot", "native", `${created.threadId}.ndjson`), "utf8")
       .trim().split("\n").map((line) => JSON.parse(line));

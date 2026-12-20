@@ -2,7 +2,7 @@ import { LATER_TIME } from "../announce.ts";
 import { limitResetFromWords } from "./engine-errors.ts";
 import { computeBackoff, RETRY_MAX_ATTEMPTS, type ErrorClassification } from "./retry.ts";
 
-export const NUDGE_ANNOUNCED_ACTION = "[dusk bot: you said what you would do next but called no tool, so nothing happened. Continue now: make the tool call for that step in this reply, and send your final answer only once the work is done. Do only the remaining work. Never repeat an operation that succeeded, was denied, or may already have taken effect; inspect its state instead. Do not retry a destructive operation. If you need something from the person, ask them.]";
+export const NUDGE_ANNOUNCED_ACTION = "[Takodachi: you said what you would do next but called no tool, so nothing happened. Continue now: make the tool call for that step in this reply, and send your final answer only once the work is done. Do only the remaining work. Never repeat an operation that succeeded, was denied, or may already have taken effect; inspect its state instead. Do not retry a destructive operation. If you need something from the person, ask them.]";
 
 
 const STEP_VERB = "execute|send|type|press|launch|open|check|inspect|read|fetch|run|create|write|verify|start|begin|proceed|set up|build|draft|make|put together|prepare|pull|search|look|work|get started|gather|compile|go ahead|go through|dig|find|continue|finish|post|reply|update|list|summari[sz]e|add|save|collect|review";
@@ -118,11 +118,11 @@ export function leakedToolSyntax(text: string): boolean {
   return HARMONY_CALL.test(text);
 }
 
-export const CORRECTIVE_ROUND = "[dusk bot: a tool call in this turn failed (its result is marked ok:false). Re-run the failed operations with corrected inputs where possible, check the results, then give your one final answer: what worked, what did not and what the person can do about it. Do not report results you did not get.]";
+export const CORRECTIVE_ROUND = "[Takodachi: a tool call in this turn failed (its result is marked ok:false). Re-run the failed operations with corrected inputs where possible, check the results, then give your one final answer: what worked, what did not and what the person can do about it. Do not report results you did not get.]";
 /** rounds a model gets to fix a failed tool call, or say plainly what failed, before the turn stops on it */
 export const CORRECTIVE_ROUNDS = 2;
 
-export const REASONING_AGAIN = "[dusk bot: your last reply was your own working notes about the request, not an answer, so the person did not see it. Do the work with your tools if it needs them, then answer the person directly in plain words.]";
+export const REASONING_AGAIN = "[Takodachi: your last reply was your own working notes about the request, not an answer, so the person did not see it. Do the work with your tools if it needs them, then answer the person directly in plain words.]";
 
 // gpt-oss's analysis channel passed on as the reply: it talks about "the user" and its instructions in the third person
 const REASONING_OPENER = /^(?:we need to|we should|we must|we have to|we can(?:not|'t)?|let's (?:respond|answer|reply|craft|produce|check|see)|the user (?:wants|asks|is asking|said|says|requests|asked)|user (?:wants|asks|says)|according to (?:the )?(?:guidelines|instructions|system|developer|policy)|the (?:system|developer) (?:prompt|message|instructions))\b/i;

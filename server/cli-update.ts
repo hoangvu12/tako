@@ -226,7 +226,7 @@ export interface UpdateReport {
 function actionFor(install: UpdateInstall, latest: string, probes: UpdateProbes): UpdateReport["action"] {
   switch (install) {
     case "desktop":
-      return { kind: "app", message: `The dusk bot app runs this server and updates it. Update the app, or get it from ${RELEASES_PAGE}` };
+      return { kind: "app", message: `The Takodachi app runs this server and updates it. Update the app, or get it from ${RELEASES_PAGE}` };
     case "docker":
     case "podman": {
       const tool = install === "podman" ? "podman compose" : "docker compose";
@@ -238,7 +238,7 @@ function actionFor(install: UpdateInstall, latest: string, probes: UpdateProbes)
       return { kind: "command", command, message: `This server runs in a container and is updated from the host. In the folder with its compose file, run: ${command}` };
     }
     case "link":
-      return { kind: "automatic", command: `sudo systemctl start ${LINK_UPDATE_SERVICE}`, message: "This server was set up from the dusk bot app and installs new versions itself while no bot is working. It looks every 15 minutes." };
+      return { kind: "automatic", command: `sudo systemctl start ${LINK_UPDATE_SERVICE}`, message: "This server was set up from the Takodachi app and installs new versions itself while no bot is working. It looks every 15 minutes." };
     case "npm": {
       const where = npmInstallOf(probes.serverRoot, probes.platform);
       if (!where) return { kind: "manual", message: `This copy of duskbot does not run from a lasting npm install, so it can't update itself. Install it as ${SERVER_DOCS} shows.` };
@@ -384,7 +384,7 @@ export async function stageNpm(probes: UpdateProbes, release: SignedRelease, say
   const dir = probes.tmpDir();
   try {
     const file = join(dir, `duskbot-${latest}.tgz`);
-    const label = `Downloading dusk bot ${latest}`;
+    const label = `Downloading Takodachi ${latest}`;
     let shown = 0;
     let got: string;
     if (showProgress) {
@@ -465,10 +465,10 @@ function printReport(report: UpdateReport, probes: UpdateProbes): void {
   const { current, latest } = report;
   if (!latest) return;
   if (!report.available) {
-    probes.log(newerVersion(current, latest) ? `dusk bot ${current} is newer than the latest release (${latest}).` : `dusk bot ${current} is up to date.`);
+    probes.log(newerVersion(current, latest) ? `Takodachi ${current} is newer than the latest release (${latest}).` : `Takodachi ${current} is up to date.`);
     return;
   }
-  probes.log(`dusk bot ${latest} is out (you have ${current}).`);
+  probes.log(`Takodachi ${latest} is out (you have ${current}).`);
   if (report.changes.length) {
     probes.log("");
     probes.log("What's new for your server:");
@@ -505,7 +505,7 @@ export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise
     const where = install === "npm" || install === "link" ? npmInstallOf(probes.serverRoot, probes.platform)?.prefix : undefined;
     const automatic = install === "npm" ? automaticOff(probes.env, probes.dataDir) === null : undefined;
     if (args.json) probes.log(JSON.stringify({ version: probes.current, install, ...(where ? { prefix: where } : {}), ...(automatic === undefined ? {} : { automatic }) }, null, 2));
-    else probes.log(`dusk bot ${probes.current} (${install === "link" ? "linked server" : install}${where ? `, ${where}` : ""}${automatic === undefined ? "" : automatic ? ", updates itself" : ", automatic updates off"})`);
+    else probes.log(`Takodachi ${probes.current} (${install === "link" ? "linked server" : install}${where ? `, ${where}` : ""}${automatic === undefined ? "" : automatic ? ", updates itself" : ", automatic updates off"})`);
     return 0;
   }
   const report: UpdateReport = {
@@ -564,7 +564,7 @@ export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise
         return EXIT_UPDATE_AVAILABLE;
       }
       say("");
-      if (!(await probes.confirm(`Install dusk bot ${latest} now?`))) {
+      if (!(await probes.confirm(`Install Takodachi ${latest} now?`))) {
         say("Nothing was changed.");
         return EXIT_UPDATE_AVAILABLE;
       }
@@ -579,7 +579,7 @@ export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise
     } finally {
       unlock();
     }
-    say(`Installed dusk bot ${report.installed}.`);
+    say(`Installed Takodachi ${report.installed}.`);
     say(restartHint(probes));
     if (args.json) probes.log(JSON.stringify(report, null, 2));
     return 0;

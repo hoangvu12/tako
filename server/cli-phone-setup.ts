@@ -42,7 +42,7 @@ export async function runPhoneSetup(
     options: { ...options, ...route, client: true, pair: true }, phone,
   });
   for (;;) {
-    const device = await io.choose("Use dusk bot on your phone?", [
+    const device = await io.choose("Use Takodachi on your phone?", [
       "Skip for now",
       "iPhone / iPad: native app or Safari",
       "Android: app or browser",
@@ -67,7 +67,7 @@ export async function runPhoneSetup(
       if (route === "back") { back = true; continue; }
       if (route === "tailscale") {
         io.log("Tailscale must already be installed and signed in on this computer and phone, with HTTPS certificates enabled for the tailnet.");
-        if (!await io.confirm("Allow dusk bot to serve HTTPS to your tailnet while it runs?", false)) continue;
+        if (!await io.confirm("Allow Takodachi to serve HTTPS to your tailnet while it runs?", false)) continue;
         return selected(phone, { tailscale: true, publicUrl: undefined });
       }
       io.log("Use an HTTPS reverse proxy you already configured for this server. Enter only its origin, without a password, pairing code, path, query or fragment.");
@@ -92,12 +92,12 @@ export function phonePairingInstructions(
   const origin = input.origin ? normalizePhoneOrigin(input.origin) : null;
   if (!input.ready || !origin) {
     return ["Phone access is not ready yet. No phone QR should be shown until the HTTPS connection is verified.",
-      "Your local dusk bot can still be used on this computer."];
+      "Your local Takodachi can still be used on this computer."];
   }
   return [
     phone === "ios"
-      ? "On iPhone or iPad, scan the QR with Camera to open Safari. If you already have the dusk bot iOS app, use its pairing scanner or paste the full pairing link there."
-      : "On Android, open the dusk bot app and scan the QR with its pairing scanner. The QR is an app link, so Camera will not open it in a browser.",
+      ? "On iPhone or iPad, scan the QR with Camera to open Safari. If you already have the Takodachi iOS app, use its pairing scanner or paste the full pairing link there."
+      : "On Android, open the Takodachi app and scan the QR with its pairing scanner. The QR is an app link, so Camera will not open it in a browser.",
     `Or open ${origin}/pair on your phone and enter the code.`,
     "Choose Connect on the phone. Scanning a QR does not mean the phone is paired.",
     "The code works once and expires after five minutes. This phone receives client access: chat and approvals, not settings or pairing administration.",

@@ -743,7 +743,7 @@ export async function prepareConnectionAuthConfigs(
 
 /** connecting an app with no Composio project key: the app connects it through Composio Connect, a sign-in in the
  *  browser on that computer */
-export const NO_APPS_SERVICE = "Connect this app from the dusk bot app on this computer, under apps. It signs in to your own Composio there.";
+export const NO_APPS_SERVICE = "Connect this app from the Takodachi app on this computer, under apps. It signs in to your own Composio there.";
 
 /** `callbackUrl`: where Composio sends the browser once the sign-in ends (status=success|failed appended) */
 export async function authorizeService(cfg: AppConfig, slug: string, requestedAlias?: string | null, callbackUrl?: string | null):
