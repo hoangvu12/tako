@@ -14,7 +14,7 @@ import { removeTempDir } from "./testing/cleanup.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 
 const TESTING = join(dirname(fileURLToPath(import.meta.url)), "testing");
-const PRINT_TOKEN = `"${process.execPath}" -e 'process.stdout.write(require("fs").readFileSync(process.env.DUSK_TAKO_FILE, "utf8"))'`;
+const keepToken = (into: string) => `"${process.execPath}" -e 'require("fs").copyFileSync(process.env.DUSK_TAKO_FILE, process.argv[1])' "${into}"`;
 
 type Bot = { id: string; threadId: string };
 type Dump = { env: Record<string, string>; systemPrompt: string; askSocket: string; mcpConfig: { mcpServers: Record<string, { url?: string; headers?: Record<string, string> }> } };
@@ -88,6 +88,10 @@ function fixture(env: NodeJS.ProcessEnv) {
       const details = await Promise.all(list.roots.map(async (one) => (await api<TraceDetail>(`/api/usage/traces/${encodeURIComponent(one.id)}?at=${one.startedAt}`)).body));
       return details.flatMap((detail) => detail.turns.flatMap(turnsOf).flatMap(toolsOf));
     },
+    async holdTurn(bot: Bot): Promise<void> {
+      await startOn(bot, "ask", "hold-dump.json");
+      await expect.poll(() => existsSync(file("hold-dump.json")), { timeout: 15_000 }).toBe(true);
+    },
     async putOnCustom(bot: Bot): Promise<void> {
       await server.stop();
       const path = join(server.dataDir, "bots.json");
@@ -154,7 +158,8 @@ describe.skipIf(process.platform === "win32")("the tako command in a bot's shell
   }, 90_000);
 
   it("lists only what stays a tool over MCP, with the 4 hot ones up front, and tells the bot about tako", async () => {
-    const [token] = await armB.turn(atlas, "Anything new?", [PRINT_TOKEN]);
+    await armB.turn(atlas, "Anything new?", [keepToken(armB.file("token-listed"))]);
+    const token = readFileSync(armB.file("token-listed"), "utf8").trim();
     const { mcpConfig, systemPrompt } = armB.dump();
     const agents = mcpConfig.mcpServers.agents!;
     const listed = await fetch(agents.url!, { method: "POST", headers: { "content-type": "application/json", ...agents.headers },
@@ -163,29 +168,41 @@ describe.skipIf(process.platform === "win32")("the tako command in a bot's shell
     expect(names.filter((name) => TAKO_COMMAND_TOOL_NAMES.has(name))).toEqual([]);
     expect(listed.result.tools.filter((tool) => tool._meta === undefined).map((tool) => tool.name).sort()).toEqual(["request_credential", "send_message", "set_status", "use_secret"]);
     expect(systemPrompt).toContain("`tako help` lists every command");
-    expect(token!.output.trim()).toMatch(/^[0-9a-f]{48}$/);
-    expect(agents.headers!.authorization).not.toContain(token!.output.trim());
+    expect(token).toMatch(/^[0-9a-f]{48}$/);
+    expect(agents.headers!.authorization).not.toContain(token);
   }, 90_000);
 
   it("writes a new token each turn, keeps none between turns, and gives the token no other door", async () => {
-    const [first] = await armB.turn(atlas, "Warm up", [PRINT_TOKEN]);
+    await armB.turn(atlas, "Warm up", [keepToken(armB.file("token-first"))]);
     const tokenFile = armB.dump().env.DUSK_TAKO_FILE!;
     await expect.poll(() => existsSync(tokenFile), { timeout: 10_000 }).toBe(false);
-    const [direct, second] = await armB.turn(atlas, "Check access", [
+    const [direct] = await armB.turn(atlas, "Check access", [
       `"${process.execPath}" -e 'const token = require("fs").readFileSync(process.env.DUSK_TAKO_FILE, "utf8").trim(); ` +
       `Promise.all(["/api/internal/agents", "/api/internal/mcp-http/agents"].map((path) => fetch(process.env.DUSK_TAKO_URL + path, ` +
       `{ method: path.endsWith("agents") && path.includes("mcp") ? "POST" : "GET", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, ` +
       `body: path.includes("mcp") ? "{}" : undefined }).then((r) => r.status))).then((s) => console.log("status=" + s.join(",")))'`,
-      PRINT_TOKEN,
+      keepToken(armB.file("token-second")),
     ]);
     expect(direct!.output.trim()).toBe("status=403,401");
-    expect(second!.output.trim()).toMatch(/^[0-9a-f]{48}$/);
-    expect(second!.output.trim()).not.toBe(first!.output.trim());
+    const first = readFileSync(armB.file("token-first"), "utf8").trim();
+    const second = readFileSync(armB.file("token-second"), "utf8").trim();
+    expect(second).toMatch(/^[0-9a-f]{48}$/);
+    expect(second).not.toBe(first);
     await expect.poll(() => existsSync(tokenFile), { timeout: 10_000 }).toBe(false);
-    writeFileSync(armB.file("old-token"), first!.output.trim());
-    const old = spawnSync("/bin/sh", ["-c", "tako list-bots"], { env: { ...armB.dump().env, DUSK_TAKO_FILE: armB.file("old-token") }, encoding: "utf8" });
+    const old = spawnSync("/bin/sh", ["-c", "tako list-bots"], { env: { ...armB.dump().env, DUSK_TAKO_FILE: armB.file("token-first") }, encoding: "utf8" });
     expect(old.status).toBe(4);
     expect(old.stderr).toContain("this turn has ended");
+  }, 90_000);
+
+  it("leaves no token file behind when the server stops mid-turn", async () => {
+    const held = await armB.create("Hal", "hold");
+    await armB.holdTurn(held);
+    const tokenFile = JSON.parse(readFileSync(armB.file("hold-dump.json"), "utf8")).env.DUSK_TAKO_FILE as string;
+    expect(existsSync(tokenFile)).toBe(true);
+    await armB.server.stop();
+    const left = existsSync(tokenFile);
+    await armB.server.start();
+    expect(left).toBe(false);
   }, 90_000);
 
   it("grants a tako read exactly as it grants a tool read: unasked on Ask, asked on Custom", async () => {
