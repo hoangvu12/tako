@@ -814,7 +814,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
       get models() { return catalog; },
       refreshModels,
       adapter,
-      generateMemoryText: (prompt, options = {}) => hidden.text(prompt, options, {
+      generateMemoryText: (prompt, options = {}) => options.toolFree ? Promise.reject(new Error("Muse Code cannot prove a call has no tools.")) : hidden.text(prompt, options, {
         send: (turn) => adapter.sendTurn(turn),
         stop: (threadId) => adapter.interruptTurn(threadId),
         release: async (threadId) => {

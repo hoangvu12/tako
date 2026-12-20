@@ -80,6 +80,14 @@ describe("ACP memory one-shot (generateMemoryText)", () => {
     expect(existsSync(`${process.env.FAKE_ACP_DUMP}.prompts.jsonl`)).toBe(false);
   });
 
+  it("refuses a call that must have no tools on an engine that cannot prove it, and starts nothing", async () => {
+    process.env.FAKE_ACP_TEXT_REPLY = "It's 1 PM in Vietnam.";
+    process.env.FAKE_ACP_DUMP = join(scratch, "dump.json");
+    const engine = await create(GrokAgentDriver);
+    await expect(engine.generateMemoryText!("what time is it there?", { toolFree: true })).rejects.toThrow(/cannot prove a call has no tools/);
+    expect(existsSync(`${process.env.FAKE_ACP_DUMP}.session.json`)).toBe(false);
+  });
+
   it("runs in the interactive mode even on an instance set to full auto", async () => {
     process.env.FAKE_ACP_TEXT_REPLY = "[]";
     process.env.FAKE_ACP_DUMP = join(scratch, "dump.json");
