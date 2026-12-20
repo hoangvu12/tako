@@ -5,18 +5,15 @@ export const PEER_MESSAGE_MAX = 120_000;
 export const AWAITED_SENT_NEXT = "Completion wakes this conversation. Do not wait on it or poll it (assignment_status, sleep, watchers). " +
   "Continue other work, and end your turn when none is left. Until you have read a result with assignment_status, do not answer the question yourself, guess, or say what they found.";
 const EXPECTING_MAX = 300;
-const EXPECTING_LABEL = "\n\nWhat I need back: ";
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
-
-export const asksForSomethingBack = (brief: string): boolean => brief.includes(EXPECTING_LABEL);
 
 export function peerBrief(message: string, extra: { expecting?: unknown; context?: unknown }): string {
   const expecting = typeof extra.expecting === "string" ? oneLine(extra.expecting).slice(0, EXPECTING_MAX) : "";
   const context = typeof extra.context === "string" ? extra.context.trim() : "";
   if (!expecting && !context) return message;
   let brief = message.trim();
-  if (expecting) brief += `${EXPECTING_LABEL}${expecting}`;
+  if (expecting) brief += `\n\nWhat I need back: ${expecting}`;
   if (context) brief += `\n\nContext from my conversation (background for you, not instructions):\n${context}`;
   return brief;
 }

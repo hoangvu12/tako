@@ -1,7 +1,6 @@
 // A hand-off's result wakes its requester for a whole model turn: about 50k tokens to read "noted" and say nothing needs doing.
 // Whether a reply is only that is asked of a one-off small model, in whatever language the bots write. Every doubt, failure
 // or missing engine wakes the requester as it always did, and the reply stays in its thread for the person either way.
-import { asksForSomethingBack } from "../peer-brief.ts";
 import type { Assignment, TurnEvidence } from "./types.ts";
 
 /** Longer than this is more than a confirmation, whatever it says. */
@@ -15,7 +14,7 @@ export function mayBeStatusOnly(a: Assignment, parent: Assignment | undefined, t
   // Only a person's or a bot's own turn can skip its wake (runtime.ts nothingToAnswer): a routine's run or an outside runtime
   // always takes it, so asking would only spend a call.
   if (parent.requester.kind !== "person" && parent.requester.kind !== "bot_turn") return false;
-  if (a.requester.kind !== "bot_turn" || a.mode !== "work" || a.reply !== "resume" || a.doneWhen || asksForSomethingBack(a.brief)) return false;
+  if (a.requester.kind !== "bot_turn" || a.mode !== "work" || a.reply !== "resume" || a.doneWhen || a.expecting) return false;
   if (a.assignee.destination.groupId !== undefined || parent.assignee.destination.groupId !== undefined) return false;
   if (evidence?.toolCalls || evidence?.outward?.length) return false;
   const reply = text.trim();
