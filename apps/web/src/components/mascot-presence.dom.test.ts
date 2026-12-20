@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { SETTLED_HOLD_MS, turnMarkState, useBotMarkState, type MarkBot } from "./mascot-presence";
+import { QUIET_SLEEP_MS, SETTLED_HOLD_MS, WAKING_MS, turnMarkState, useBotMarkState, type MarkBot } from "./mascot-presence";
 import type { MarkState } from "./mascot-engine";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -83,5 +83,17 @@ describe("useBotMarkState", () => {
     marks(done, ["circle"]);
     marks(done, ["circle moved"]);
     expect(seen.at(-1)).toBe("finished");
+  });
+
+  it("sleeps after 30 quiet minutes, and wakes through waking when its bot turns busy", () => {
+    const quiet: MarkBot = { threadId: "t5", busy: false, messages: [], createdAt: Date.now() };
+    render(quiet);
+    expect(seen.at(-1)).toBe("idle");
+    act(() => vi.advanceTimersByTime(QUIET_SLEEP_MS));
+    expect(seen.at(-1)).toBe("sleeping");
+    render({ ...quiet, busy: true });
+    expect(seen.at(-1)).toBe("waking");
+    act(() => vi.advanceTimersByTime(WAKING_MS));
+    expect(seen.at(-1)).toBe("working");
   });
 });
