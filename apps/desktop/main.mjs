@@ -2693,8 +2693,8 @@ const requestSignalQuit = () => {
 process.once("SIGINT", requestSignalQuit);
 process.once("SIGTERM", requestSignalQuit);
 
-// the mac app installs its own updates when it is Developer ID signed (electron/app-update.mjs), and a windows install
-// through its NSIS installer (electron/app-update-windows.mjs); elsewhere, and on an unsigned mac build, the notice says a
+// the mac app installs its own updates when it is Developer ID signed (apps/desktop/app-update.mjs), and a windows install
+// through its NSIS installer (apps/desktop/app-update-windows.mjs); elsewhere, and on an unsigned mac build, the notice says a
 // release is out
 let appUpdater = null, appUpdatedTo = null, appUpdateMode = app.isPackaged ? "notice" : "dev", windowsInstaller = null, windowsSessionEnding = false;
 const appUpdateState = () => ({ ...(appUpdater?.state() ?? { ready: null, available: null, progress: null }), mode: appUpdateMode, updated: appUpdatedTo });

@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import type { HomeView } from "../../electron/home-window.mjs";
+import type { HomeView } from "../../apps/desktop/home-window.mjs";
 import { HomeScreen } from "../components/HomeScreen";
 import type { PausedKind } from "../lib/paused-cloud";
 import { applySkin, THEME_SKINS } from "../lib/skins";

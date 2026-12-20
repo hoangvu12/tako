@@ -6,8 +6,8 @@
 import { readFileSync, unwatchFile, watchFile } from "node:fs";
 import { join } from "node:path";
 
-import { createDesktopCommands } from "../../../electron/desktop-commands.mjs";
-import { createOpenAtLogin, installOpenAtLogin } from "../../../electron/open-at-login.mjs";
+import { createDesktopCommands } from "../../desktop/desktop-commands.mjs";
+import { createOpenAtLogin, installOpenAtLogin } from "../../desktop/open-at-login.mjs";
 
 const token = process.env.DUSK_TEST_DESKTOP_OWNER_TOKEN;
 const cuaFile = process.env.DUSK_TEST_DESKTOP_CUA_CONNECTION;

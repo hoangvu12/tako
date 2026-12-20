@@ -6,7 +6,7 @@ import { MotionConfig } from "motion/react";
 import { t } from "@/lib/i18n";
 import { toolLabel } from "@/components/ApprovalCard";
 import { lowerFirst } from "@/lib/lower-first";
-import { islandLayout } from "../../electron/ambient-geometry.mjs";
+import { islandLayout } from "../../apps/desktop/ambient-geometry.mjs";
 import { Island } from "./Island";
 import { ambientLabels } from "./labels";
 import type { AmbientAct, AmbientBot, AmbientBridge, AmbientSnapshot, IslandLayout } from "./types";

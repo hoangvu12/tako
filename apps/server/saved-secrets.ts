@@ -11,7 +11,7 @@ import { basename, dirname, join, relative, resolve, isAbsolute } from "node:pat
 import { z } from "zod";
 
 import { vaultLabelKey, type SavedSecretSummary } from "../../packages/shared/saved-secrets.ts";
-import { LEGACY } from "../../electron/legacy-names.mjs";
+import { LEGACY } from "../desktop/legacy-names.mjs";
 import { writeFileAtomic } from "./atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "./browser-sites.ts";
 

@@ -70,7 +70,7 @@ Neither helper can invoke the host Docker daemon or contact a real VPS.
 ## Local startup and the private desktop bridge
 
 ```sh
-node --test electron/local-startup.node-test.mjs
+node --test apps/desktop/local-startup.node-test.mjs
 ```
 
 Local IPC waits on the same pending boot and times out without cancelling it; a page

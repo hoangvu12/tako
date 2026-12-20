@@ -2,7 +2,7 @@
 // have, how many bots each holds and whether it is up, the one with their bots marked, and a click on a row opens it
 // (src/lib/bots-elsewhere.ts). Kept apart from the first run (onboarding/*), which it covers while it shows.
 import { Fragment, useCallback, useEffect, useState } from "react";
-import type { RailPlace } from "../../electron/cloud-rail.mjs";
+import type { RailPlace } from "../../apps/desktop/cloud-rail.mjs";
 import { WindowDragStrip } from "@/components/DesktopCapabilities";
 import { productName } from "@/lib/brand";
 import { cn } from "@/lib/cn";

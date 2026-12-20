@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { activeLocale, t } from "@/lib/i18n";
-import type { ReconnectBridge, ReconnectView } from "../../electron/workspace-reconnect.mjs";
+import type { ReconnectBridge, ReconnectView } from "../../apps/desktop/workspace-reconnect.mjs";
 import { deviceHourCycle } from "@/lib/format-time";
 
 /** Whole seconds until the next look, never below zero; null while a look is under way or none is planned. */

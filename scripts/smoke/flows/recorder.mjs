@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { connectCdp } from "../app.mjs";
 
 const DIR = process.env.DUSK_WALKTHROUGH_DIR || null;
-/** the app's normal window (electron/window-state.cjs DEFAULT_BOUNDS) and the browser's */
+/** the app's normal window (apps/desktop/window-state.cjs DEFAULT_BOUNDS) and the browser's */
 export const APP_SIZE = { width: 1040, height: 760 };
 export const BROWSER_SIZE = { width: 1280, height: 860 };
 const POLL_MS = 350, SETTLE_MS = 650, CHURN_MS = 2_600, MAX_SHOTS = 260;

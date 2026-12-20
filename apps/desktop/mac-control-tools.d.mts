@@ -1,6 +1,6 @@
 import type { spawn } from "node:child_process";
 
-import type { MacJob, MacJobOutcome } from "../packages/shared/mac-control.ts";
+import type { MacJob, MacJobOutcome } from "../../packages/shared/mac-control.ts";
 
 export declare const OUTPUT_TAIL: number;
 export declare const SEND_MAX: number;

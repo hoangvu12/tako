@@ -1,4 +1,4 @@
-import { DOCKER_NAMES } from "../../electron/legacy-names.mjs";
+import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";

@@ -1,6 +1,6 @@
 // Which recognizer hears the person: the device's own unless they picked a service in Settings > Voice and it is set up
 // on this device. Pure, so the choice is testable without a microphone.
-import { VOICE_PROVIDER_INFO, type VoiceProvider } from "../../../electron/voice-catalog.mjs";
+import { VOICE_PROVIDER_INFO, type VoiceProvider } from "../../../apps/desktop/voice-catalog.mjs";
 import type { VoicePrefs } from "./prefs";
 
 export type { VoiceProvider };

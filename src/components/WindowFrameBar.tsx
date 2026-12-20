@@ -13,7 +13,7 @@ import { WindowPlaceTitle } from "./WindowPlaceTitle";
 export const FRAME_BAR_BUTTON = "flex size-[22px] shrink-0 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-ink/[0.07] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 
 /** The window frame's top bar (windowFramed), as thin as the traffic lights allow: they sit in it on macOS (main puts
- * them there: electron/window-chrome.mjs), the caption buttons on Windows (WindowCaptionButtons, drawn over its right
+ * them there: apps/desktop/window-chrome.mjs), the caption buttons on Windows (WindowCaptionButtons, drawn over its right
  * end). The place on screen is named in its middle; an update while one
  * waits, and the app's settings, close the right end. The whole bar drags the window. It reaches under the window's
  * rail (the page starts --rail-beside in), so its middle is the window's middle. */

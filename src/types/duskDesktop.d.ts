@@ -15,7 +15,7 @@ declare global {
 /** The package.json version, inlined by Vite's define at build time. */
 const __APP_VERSION__: string;
 
-  type VoiceInputProvider = import("../../electron/voice-catalog.mjs").VoiceProvider;
+  type VoiceInputProvider = import("../../apps/desktop/voice-catalog.mjs").VoiceProvider;
   interface VoiceInputSessionOptions {
     provider: VoiceInputProvider;
     /** A BCP 47 tag; unset lets the service detect the language. */
@@ -156,7 +156,7 @@ const __APP_VERSION__: string;
       /** This app's own version, and whether this page is this app's own: false on a server added in the Server menu,
        * whose page carries that server's version. Absent in desktop builds before it. */
       app?: { version: string; ownPage: boolean };
-      /** This computer's page only: bots in two places, and the one tap that brings them together on one (electron/two-places.mjs). */
+      /** This computer's page only: bots in two places, and the one tap that brings them together on one (apps/desktop/two-places.mjs). */
       twoPlaces?: {
         state(): Promise<{ suggest: import("../lib/two-places").TwoPlacesSuggestion | null }>;
         accept(key: string): Promise<{ suggest: import("../lib/two-places").TwoPlacesSuggestion | null }>;
@@ -179,29 +179,29 @@ const __APP_VERSION__: string;
           bots?: "all" | string[];
         }): Promise<{ kept: Array<{ kind: string; label: string }>; failed: Array<{ kind: string; label: string; error: string }> }>;
       };
-      /** The bot panel's Start fresh: deletes everything this person has with dusk bot (electron/start-fresh.mjs). Absent on an older app. */
+      /** The bot panel's Start fresh: deletes everything this person has with dusk bot (apps/desktop/start-fresh.mjs). Absent on an older app. */
       startFresh?: {
         available(): Promise<boolean>;
-        preview(): Promise<import("../../electron/start-fresh.mjs").StartFreshView>;
-        run(typed: string): Promise<import("../../electron/start-fresh.mjs").StartFreshView>;
-        retry(): Promise<import("../../electron/start-fresh.mjs").StartFreshView>;
-        finish(): Promise<import("../../electron/start-fresh.mjs").StartFreshView>;
-        onChanged(cb: (view: import("../../electron/start-fresh.mjs").StartFreshView) => void): () => void;
+        preview(): Promise<import("../../apps/desktop/start-fresh.mjs").StartFreshView>;
+        run(typed: string): Promise<import("../../apps/desktop/start-fresh.mjs").StartFreshView>;
+        retry(): Promise<import("../../apps/desktop/start-fresh.mjs").StartFreshView>;
+        finish(): Promise<import("../../apps/desktop/start-fresh.mjs").StartFreshView>;
+        onChanged(cb: (view: import("../../apps/desktop/start-fresh.mjs").StartFreshView) => void): () => void;
       };
       /** This computer's page, and My Cloud's own page once it is the person's home: the window onto My Cloud. */
-      home?: import("../../electron/home-window.mjs").HomeBridge;
+      home?: import("../../apps/desktop/home-window.mjs").HomeBridge;
       /** This computer's page while the chosen server isn't answering: its last-seen chats and the next look. */
-      reconnect?: import("../../electron/workspace-reconnect.mjs").ReconnectBridge;
+      reconnect?: import("../../apps/desktop/workspace-reconnect.mjs").ReconnectBridge;
       /** This computer's page only: a downloaded update of this app waiting for a restart. */
-      appUpdate?: import("../../electron/app-update.mjs").AppUpdateBridge;
-      desktopNotices?: import("../../electron/desktop-prefs.mjs").DesktopNoticesBridge;
-      desktopNotifications?: import("../../electron/desktop-notifications.mjs").DesktopNotificationsBridge;
+      appUpdate?: import("../../apps/desktop/app-update.mjs").AppUpdateBridge;
+      desktopNotices?: import("../../apps/desktop/desktop-prefs.mjs").DesktopNoticesBridge;
+      desktopNotifications?: import("../../apps/desktop/desktop-notifications.mjs").DesktopNotificationsBridge;
       /** This computer's own page only: the account's full name, for a first run's profile (system-name.mjs), and its login. */
       desktopProfile?: { systemName(): Promise<string | null>; loginName?(): Promise<string | null> };
-      desktopLanguage?: import("../../electron/desktop-prefs.mjs").DesktopLanguageBridge;
+      desktopLanguage?: import("../../apps/desktop/desktop-prefs.mjs").DesktopLanguageBridge;
       /** The window's own rail of places: its page at /rail (a sheet of its own covers the window while open; the skin of
        * the page beside it comes from main), and the button on the page beside it that hides and shows it. */
-      rail?: import("../../electron/chrome-rail.mjs").ChromeRailBridge;
+      rail?: import("../../apps/desktop/chrome-rail.mjs").ChromeRailBridge;
       workspaces?: {
         /** `color`: a saved server's colour name (its owner chose it while setting the Cloud up); `home`: this window's
          * home is this Cloud, so there is nothing to switch to; `localPath`: a local workspace's folder, absent for This
@@ -217,7 +217,7 @@ const __APP_VERSION__: string;
         line?: () => Promise<{ kind: "left"; name: string } | null>;
         /** The rail's circles, for this app's page and a hosted Cloud's only (empty elsewhere, and with fewer than two
          * places). Absent on an older app. */
-        places?: () => Promise<import("../../electron/cloud-rail.mjs").RailState>;
+        places?: () => Promise<import("../../apps/desktop/cloud-rail.mjs").RailState>;
         /** Opens a circle main listed, by its id, through main's own switch: only from the person's click. */
         open?: (id: string) => Promise<unknown>;
         /** ＋'s fixed choices: buy a Cloud (this computer's own sheet), a server's pairing link (`link`: the one pasted on the
@@ -225,12 +225,12 @@ const __APP_VERSION__: string;
         add?: (choice: "cloud" | "link" | "address", link?: string) => Promise<unknown>;
         /** The colour of the place this page is (This computer's too), and whether it can be changed here. Absent on an
          * older app. */
-        look?: () => Promise<import("../../electron/place-look.mjs").PlaceLook | null>;
+        look?: () => Promise<import("../../apps/desktop/place-look.mjs").PlaceLook | null>;
         /** That place's colour, from the person's click: one of the six swatches, or null for none. */
-        color?: (swatch: import("../../electron/cloud-list.mjs").CloudSwatch | null) => Promise<{ outcome: import("../../electron/place-look.mjs").PlaceColorOutcome; look: import("../../electron/place-look.mjs").PlaceLook | null }>;
+        color?: (swatch: import("../../apps/desktop/cloud-list.mjs").CloudSwatch | null) => Promise<{ outcome: import("../../apps/desktop/place-look.mjs").PlaceColorOutcome; look: import("../../apps/desktop/place-look.mjs").PlaceLook | null }>;
         /** The colour of a place the window's rail lists, by its circle's id, from the person's click on the rail's own
          * page (refused on any other page). */
-        recolor?: (id: string, swatch: import("../../electron/cloud-list.mjs").CloudSwatch | null) => Promise<{ outcome: import("../../electron/place-look.mjs").PlaceColorOutcome; look: import("../../electron/place-look.mjs").PlaceLook | null }>;
+        recolor?: (id: string, swatch: import("../../apps/desktop/cloud-list.mjs").CloudSwatch | null) => Promise<{ outcome: import("../../apps/desktop/place-look.mjs").PlaceColorOutcome; look: import("../../apps/desktop/place-look.mjs").PlaceLook | null }>;
         /** Remove from list: a Cloud the window's rail lists as `removable`, by its circle's id, once the person said yes on
          * the rail's own page (refused on any other page). Absent on an older app. */
         remove?: (id: string) => Promise<{ outcome: import("../lib/places").PlaceRemoveOutcome }>;
@@ -335,12 +335,12 @@ const __APP_VERSION__: string;
       speechFinish?(): Promise<void>;
       /** The notch island and the bot dock: their choices, and this page's summary of its bots for them. */
       ambient?: import("../ambient/types").AmbientAppBridge;
-      /** The working bots for ⌘Q, and the menu's Stop commands (electron/desktop-bots.mjs). */
+      /** The working bots for ⌘Q, and the menu's Stop commands (apps/desktop/desktop-bots.mjs). */
       desktopBots?: import("../ambient/types").DesktopBotsBridge;
       /** This computer's page only: where the person's bots live while it has none. */
       elsewhere?: import("../lib/bots-elsewhere").ElsewhereBridge;
       /** This computer's page only: Settings → General's talk shortcut. */
-      talkShortcut?: import("../../electron/talk-shortcut.mjs").TalkShortcutBridge;
+      talkShortcut?: import("../../apps/desktop/talk-shortcut.mjs").TalkShortcutBridge;
       /** A call holds the microphone, so the talk shortcut waits. */
       callActive?(active: boolean): Promise<void>;
       onSpeechTranscript(
@@ -349,7 +349,7 @@ const __APP_VERSION__: string;
       onSpeechEnd(cb: (info: { code: number | null; reason?: string; message?: string }) => void): () => void;
       /** Input loudness from 0 to 1 while the native helper listens. Absent in older builds of the shell. */
       onSpeechLevel?(cb: (level: number) => void): () => void;
-      /** Voice input through a speech-to-text service the person set up in Settings > Voice (electron/voice-input-main.mjs).
+      /** Voice input through a speech-to-text service the person set up in Settings > Voice (apps/desktop/voice-input-main.mjs).
        * On this computer's page and on a place the person chose. Keys stay in this computer's credential store; the page
        * sends audio and hears words. Absent in older builds. */
       voiceInput?: VoiceInputBridge;
@@ -395,9 +395,9 @@ const __APP_VERSION__: string;
       applySkin?(skin: string): Promise<boolean>;
       /** The window's own frame, this desktop's choice (Settings → Appearance). Absent on an older app. */
       windowFrame?: {
-        state(): Promise<import("../../electron/desktop-prefs.mjs").WindowFrameState>;
+        state(): Promise<import("../../apps/desktop/desktop-prefs.mjs").WindowFrameState>;
         /** From the person's click on another server's page. */
-        set(on: boolean): Promise<import("../../electron/desktop-prefs.mjs").WindowFrameState>;
+        set(on: boolean): Promise<import("../../apps/desktop/desktop-prefs.mjs").WindowFrameState>;
       };
       /** The renderer-drawn Windows caption buttons; absent outside the
        * frameless Windows shell (macOS/Linux/browser keep native chrome). */
@@ -453,7 +453,7 @@ const __APP_VERSION__: string;
       /** Writes the redacted diagnostics report to a user-chosen file;
        * resolves the path, or null when cancelled. */
       exportDiagnostics?(): Promise<string | null>;
-      /** The debug trail (electron/trail.mjs): events go to main's trail file, redacted again there; the export saves a
+      /** The debug trail (apps/desktop/trail.mjs): events go to main's trail file, redacted again there; the export saves a
        * scrubbed usage log where the person picks and offers to email it to support. */
       trail?: {
         write(events: Array<{ ev: string; ts?: string } & Record<string, unknown>>): void;

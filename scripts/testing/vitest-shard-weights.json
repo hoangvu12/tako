@@ -2,7 +2,7 @@
   "darwin": {
     "apps/companion/test/mdns.test.ts": 5,
     "apps/companion/test/proxy.test.ts": 6,
-    "electron/cua-launch.test.mjs": 9,
+    "apps/desktop/cua-launch.test.mjs": 9,
     "scripts/testing/bot-draft-visibility-ui.e2e.test.ts": 1,
     "scripts/testing/bot-tools-ui.e2e.test.ts": 1,
     "scripts/testing/browser-evidence.e2e.test.ts": 1,

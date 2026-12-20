@@ -1,6 +1,6 @@
 // The desktop's own UI against an older server: launches that server from another checkout (a git worktree at an older
 // commit or release) on a free port with its own built UI and the fake engine, adds a test bot there, then opens this
-// checkout's built UI at that server's origin in a hidden Electron window (electron/local-ui.mjs) and drives the core
+// checkout's built UI at that server's origin in a hidden Electron window (apps/desktop/local-ui.mjs) and drives the core
 // flows: list bots, open a chat, attach a file, send, see the streamed reply.
 //
 //   node --experimental-strip-types scripts/testing/local-ui-old-server.mjs --old /tmp/dusk-old --old-ui /tmp/old-dist --ui dist

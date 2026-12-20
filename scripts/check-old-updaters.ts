@@ -12,7 +12,7 @@ import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 
 export const OLD_RELEASES = ["0.2.15", "0.2.17"];
-const FILES = ["electron/app-update.mjs", "electron/app-update-download.mjs", "electron/update-notice.mjs", "apps/server/update-check.ts"];
+const FILES = ["apps/desktop/app-update.mjs", "apps/desktop/app-update-download.mjs", "apps/desktop/update-notice.mjs", "apps/server/update-check.ts"];
 
 type Fetch = typeof fetch;
 interface Finding { release: string; platform: string; ok: boolean; says: string }
@@ -50,12 +50,12 @@ export async function checkOldUpdaters({ repo, fetchImpl, releases = OLD_RELEASE
       }
       const checker = await import(join(root, "apps/server/update-check.ts"));
       const answer = await checker.createUpdateChecker({ current: release, install: "desktop", fetch: fetchImpl })();
-      const notice = await import(join(root, "electron/update-notice.mjs"));
+      const notice = await import(join(root, "apps/desktop/update-notice.mjs"));
       const told: string[] = [];
       await notice.createUpdateNotice({ request: async () => new Response(JSON.stringify(answer)), notify: ({ title }: { title: string }) => told.push(title), open: () => {}, memory: { read: () => null, write: () => {} } }).check();
       findings.push({ release, platform: "notification", ok: told.length === 1, says: told[0] ?? `no notification (${JSON.stringify(answer)})` });
-      if (!existsSync(join(root, "electron/app-update-download.mjs"))) continue;
-      const updater = await import(join(root, "electron/app-update.mjs"));
+      if (!existsSync(join(root, "apps/desktop/app-update-download.mjs"))) continue;
+      const updater = await import(join(root, "apps/desktop/app-update.mjs"));
       for (const [platform, appImage] of [["win32", false], ["linux", true], ["linux", false]] as const) {
         const failures: string[] = [];
         const dir = mkdtempSync(join(work, "dir-"));

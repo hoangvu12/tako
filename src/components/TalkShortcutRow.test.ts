@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TalkShortcutState } from "../../electron/talk-shortcut.mjs";
+import type { TalkShortcutState } from "../../apps/desktop/talk-shortcut.mjs";
 import { setLocale } from "@/lib/i18n";
 import { TalkShortcutRow, talkShortcutKeywords } from "./TalkShortcutRow";
 

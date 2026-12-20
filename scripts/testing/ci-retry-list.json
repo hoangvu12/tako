@@ -117,7 +117,7 @@
       "file": "apps/server/host-lazy-claim.e2e.test.ts",
       "test": "lazy host claim and pin on use (issue #1650) > a No is an answer, not a failure: the screen stays untouched and the bot is told to finish another way",
       "owner": "Yabuku-xD",
-      "reason": "Failed in CI of PR #482 (run 46636235332, windows shard 5/8, 'Fixture wait expired') on Dec 1; that PR changes only electron/main.mjs.",
+      "reason": "Failed in CI of PR #482 (run 46636235332, windows shard 5/8, 'Fixture wait expired') on Dec 1; that PR changes only apps/desktop/main.mjs.",
       "since": "2026-12-01",
       "expires": "2027-03-01"
     },

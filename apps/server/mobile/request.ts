@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { RequestAuth } from "../request-auth.ts";
-import { hasTokenPrefix } from "../../../electron/legacy-names.mjs";
+import { hasTokenPrefix } from "../../desktop/legacy-names.mjs";
 
 const APP_ORIGINS = new Set(["capacitor://localhost", "https://localhost", "http://localhost"]);
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);

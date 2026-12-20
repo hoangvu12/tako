@@ -1,4 +1,4 @@
-// The notch island's and the bot dock's page (electron/ambient-main.mjs): its own small entry, never the app. Anywhere
+// The notch island's and the bot dock's page (apps/desktop/ambient-main.mjs): its own small entry, never the app. Anywhere
 // but those two windows this address is the app.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

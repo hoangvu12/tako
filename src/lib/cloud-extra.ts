@@ -1,6 +1,6 @@
-import type { CloudSwatch } from "../../electron/cloud-list.mjs";
+import type { CloudSwatch } from "../../apps/desktop/cloud-list.mjs";
 import type { LocaleKey } from "@/locales";
-import type { PlaceColor } from "../../electron/place-look.mjs";
+import type { PlaceColor } from "../../apps/desktop/place-look.mjs";
 import { cloudColorFill } from "@/lib/cloud-look";
 
 const SWATCH_COLOR = { blue: "blue", green: "teal", amber: "yellow", rose: "red", violet: "purple", slate: null } as const satisfies Record<CloudSwatch, PlaceColor | null>;

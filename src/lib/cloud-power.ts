@@ -1,5 +1,5 @@
-import { readHeader, withLegacyHeaders } from "../../electron/legacy-names.mjs";
-import { providerPausePage } from "../../electron/cloud-power.mjs";
+import { readHeader, withLegacyHeaders } from "../../apps/desktop/legacy-names.mjs";
+import { providerPausePage } from "../../apps/desktop/cloud-power.mjs";
 export { providerPausePage };
 // A Cloud home on a plan that sleeps tells its pages it is going to sleep (a `power` frame on the event stream, or an
 // "asleep" answer). Nobody is ever shown that: a page someone is using wakes it at once (one POST the home counts as

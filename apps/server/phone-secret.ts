@@ -1,4 +1,4 @@
-import { SEAL_LABELS } from "../../electron/legacy-names.mjs";
+import { SEAL_LABELS } from "../desktop/legacy-names.mjs";
 import { createECDH, createHash, type webcrypto } from "node:crypto";
 
 import { desktopCredentialSlot, isCredentialTargetId } from "../../packages/shared/credential-request.ts";

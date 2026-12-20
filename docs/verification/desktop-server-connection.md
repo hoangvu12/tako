@@ -14,7 +14,7 @@ and the isolated fake-engine server it starts.
 It never opens the operator's app, server list, credentials or browser profile.
 
 The smoke mounts `RemoteComputerSection`, `ConnectedWorkspacesSettings`, and
-`DesktopWorkspaceSwitcher` with the real styles and `electron/preload.cjs`.
+`DesktopWorkspaceSwitcher` with the real styles and `apps/desktop/preload.cjs`.
 `ConnectedWorkspacesSettings` is checked on its own: the app's Settings no
 longer mount it.
 It also opens the real app shell against a disposable fake-engine server.
@@ -69,7 +69,7 @@ Native menu items are selected programmatically; this is not a physical
 mouse/keyboard test of the operating system's popup.
 The existing production handler still performs native confirmation and opens
 the server's pairing page; its URL/state helpers are checked separately with
-`node --test electron/environments.node-test.mjs`. Do not report this offline
+`node --test apps/desktop/environments.node-test.mjs`. Do not report this offline
 smoke as an authenticated connection to a customer's server.
 
 ## User flow

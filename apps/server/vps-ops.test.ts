@@ -1,4 +1,4 @@
-import { DOCKER_NAMES } from "../../electron/legacy-names.mjs";
+import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { collectVpsOpsStatus, localDockerHost, parseVpsOpsArgs, redactOpsLogs, runOpsCommand, runVpsOps, type OpsCommandResult, type VpsOpsOptions } from "./vps-ops.ts";

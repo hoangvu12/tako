@@ -28,7 +28,7 @@ export const YOUR_COMPUTER_TOOL = "use_your_computer";
 export const THIS_COMPUTER_NOT_READY = "Takodachi can't use this computer yet: ";
 
 /** A copy run from source drives this Mac through the separate CuaDriver app, so macOS lists the grants under its name;
- * electron/cua-gate.mjs writes "... required for CuaDriver; ..." when it waits for one. */
+ * apps/desktop/cua-gate.mjs writes "... required for CuaDriver; ..." when it waits for one. */
 export const COMPUTER_HELPER_APP = "CuaDriver";
 
 /** The app the person must turn on in System Settings for a reason that names missing grants. */

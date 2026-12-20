@@ -4,7 +4,7 @@
 // Settings pane and the phone's settings sheet both draw this.
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, CircleAlert, ExternalLink } from "../icons";
-import { VOICE_PROVIDERS, VOICE_PROVIDER_INFO, type VoiceProvider } from "../../electron/voice-catalog.mjs";
+import { VOICE_PROVIDERS, VOICE_PROVIDER_INFO, type VoiceProvider } from "../../apps/desktop/voice-catalog.mjs";
 import { openExternalLink } from "@/lib/app-links";
 import { activeLocale, t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";

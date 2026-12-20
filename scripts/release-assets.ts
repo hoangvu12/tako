@@ -11,7 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { blockMap, blocksName } from "../electron/app-update-blocks.mjs";
+import { blockMap, blocksName } from "../apps/desktop/app-update-blocks.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const SOURCE_REPO = "DuskBotAI/duskbot";

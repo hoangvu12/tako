@@ -3,7 +3,7 @@ import { parseTeamBackup, TEAM_BACKUP_CONTENTS } from "../../packages/shared/tea
 import type { GrokReview } from "../../packages/shared/grok-marketplace";
 import { NEWER_PACKAGE_MESSAGE, PACKAGE_VERSION, parsePackageDocument, type PackageDocument } from "../../packages/shared/package-format";
 import type { TemplateOpening } from "@/lib/template-add";
-import { withCurrentFormat } from "../../electron/legacy-names.mjs";
+import { withCurrentFormat } from "../../apps/desktop/legacy-names.mjs";
 
 export interface PendingTeamImport {
   manifest: unknown;

@@ -1,4 +1,4 @@
-// The summary the app's page publishes for the notch island and the bot dock, as electron/ambient-state.mjs checks it.
+// The summary the app's page publishes for the notch island and the bot dock, as apps/desktop/ambient-state.mjs checks it.
 import type { MausColor } from "../../packages/shared/wire";
 
 export type AmbientStatus = "idle" | "thinking" | "working" | "talking" | "needs-you" | "done" | "error";
@@ -39,7 +39,7 @@ export interface AmbientBot {
   since?: number;
   /** Its newest news came from a routine run, not a message the person sent. */
   scheduled?: boolean;
-  /** How long the turn that ended in its current reply or failure ran, in ms; stamped by main (electron/ambient-wake.mjs)
+  /** How long the turn that ended in its current reply or failure ran, in ms; stamped by main (apps/desktop/ambient-wake.mjs)
    * only for a turn it saw start. */
   ran?: number;
   /** The newest messages of its chat, plain text, for the surfaces' chat: a few for every bot, a long stretch for the one
@@ -117,7 +117,7 @@ export interface AmbientBridge {
   surface: "island" | "dock" | "";
   onState(cb: (snapshot: AmbientSnapshot) => void): () => void;
   onLayout(cb: (layout: IslandLayout | DockLayout) => void): () => void;
-  /** True while the person is in another app or away (electron/ambient-still.mjs); absent on an older app. */
+  /** True while the person is in another app or away (apps/desktop/ambient-still.mjs); absent on an older app. */
   onStill?(cb: (still: boolean) => void): () => void;
   pointer(on: boolean): void;
   /** A text field here has focus (absent on an older app). */
@@ -137,7 +137,7 @@ export interface AmbientBridge {
   seen?(keys: string[]): void;
 }
 
-/** The app page's side of it (electron/preload.cjs). */
+/** The app page's side of it (apps/desktop/preload.cjs). */
 export interface AmbientAppBridge {
   prefs(): Promise<AmbientPrefs>;
   set(change: Partial<Pick<AmbientPrefs, "island" | "dock" | "size" | "display">>): Promise<AmbientPrefs>;
@@ -149,7 +149,7 @@ export interface AmbientAppBridge {
   onViewing?(cb: (viewing: AmbientViewing | null) => void): () => void;
 }
 
-/** The app page's side of electron/desktop-bots.mjs: its working bots for ⌘Q, the pill a single ⌘Q shows, and Stop. */
+/** The app page's side of apps/desktop/desktop-bots.mjs: its working bots for ⌘Q, the pill a single ⌘Q shows, and Stop. */
 export interface DesktopBotsBridge {
   busy(names: string[]): void;
   onQuitHint(cb: (names: string[]) => void): () => void;
@@ -159,7 +159,7 @@ export interface DesktopBotsBridge {
 
 declare global {
   interface Window {
-    /** The island's and the dock's own bridge (electron/ambient-preload.cjs); absent anywhere else. */
+    /** The island's and the dock's own bridge (apps/desktop/ambient-preload.cjs); absent anywhere else. */
     ambient?: AmbientBridge;
   }
 }

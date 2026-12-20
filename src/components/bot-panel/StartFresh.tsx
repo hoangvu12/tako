@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { StartFreshStep, StartFreshView } from "../../../electron/start-fresh.mjs";
+import type { StartFreshStep, StartFreshView } from "../../../apps/desktop/start-fresh.mjs";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
@@ -14,7 +14,7 @@ import "../../styles/settings.css";
 
 const HINT = "m-0 px-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 
-/** the words the person types; main checks them again (electron/start-fresh.mjs CONFIRM_PHRASE) */
+/** the words the person types; main checks them again (apps/desktop/start-fresh.mjs CONFIRM_PHRASE) */
 export const START_FRESH_PHRASE = "start fresh";
 export const startFreshTyped = (typed: string) => typed.trim().toLowerCase() === START_FRESH_PHRASE;
 

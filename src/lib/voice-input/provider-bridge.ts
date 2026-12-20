@@ -1,7 +1,7 @@
 // A speech service the person set up in Settings > Voice, heard through the page's own microphone. In the desktop app
 // the main process holds the key and talks to the service; on the phone the page does, with the key from the Keychain.
-import { createPieceSession, transcribeClip, type PieceSession } from "../../../electron/voice-providers.mjs";
-import { voiceProviderModel, type VoiceProvider } from "../../../electron/voice-catalog.mjs";
+import { createPieceSession, transcribeClip, type PieceSession } from "../../../apps/desktop/voice-providers.mjs";
+import { voiceProviderModel, type VoiceProvider } from "../../../apps/desktop/voice-catalog.mjs";
 import { createVoiceEvents, levelOf, type VoiceBridge, type VoiceEnd } from "./bridge";
 import { phoneVoice } from "./device";
 import { phoneKeyName } from "./keys";
@@ -15,7 +15,7 @@ export function failureReason(error: unknown): string {
   return typeof reason === "string" ? `service-${reason}` : "service-failed";
 }
 
-/** Desktop: audio over IPC to electron/voice-input-main.mjs. */
+/** Desktop: audio over IPC to apps/desktop/voice-input-main.mjs. */
 function desktopProvider(bridge: VoiceInputBridge, provider: VoiceProvider, prefs: VoicePrefs): VoiceBridge {
   const events = createVoiceEvents();
   let generation = 0;

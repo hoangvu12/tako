@@ -73,4 +73,4 @@ say "PASS: the checkout fast-forwarded $behind commits to $short"
 if ! git -C "$OWNER" diff --quiet "$head" "$target" -- pnpm-lock.yaml; then
   (cd "$OWNER" && corepack pnpm install --frozen-lockfile >/dev/null) && say "  dependencies installed (the lockfile changed)" || say "  WARN: pnpm install failed in the checkout; run it there"
 fi
-if ! git -C "$OWNER" diff --quiet "$head" "$target" -- electron/; then say "  restart the dev app: electron/ changed"; fi
+if ! git -C "$OWNER" diff --quiet "$head" "$target" -- apps/desktop/; then say "  restart the dev app: apps/desktop/ changed"; fi

@@ -1,4 +1,4 @@
-import { DOCKER_NAMES, LEGACY, isOwnAppId } from "../../electron/legacy-names.mjs";
+import { DOCKER_NAMES, LEGACY, isOwnAppId } from "../desktop/legacy-names.mjs";
 import { execFile } from "node:child_process";
 import { statfs } from "node:fs/promises";
 import { freemem, loadavg, totalmem, uptime } from "node:os";

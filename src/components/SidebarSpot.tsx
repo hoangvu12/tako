@@ -5,12 +5,12 @@ import { productName } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 
-import type { AppUpdateBridge, AppUpdateState } from "../../electron/app-update.mjs";
+import type { AppUpdateBridge, AppUpdateState } from "../../apps/desktop/app-update.mjs";
 import { Art } from "./ui/Art";
 import { UpdatedDialog } from "./UpdatedDialog";
 import { RELEASES_PAGE } from "../../packages/shared/release-notes";
 
-/** this app's own updater, wherever main gives this page one (electron/preload.cjs) */
+/** this app's own updater, wherever main gives this page one (apps/desktop/preload.cjs) */
 function ownBridge() {
   return window.duskDesktop?.appUpdate;
 }

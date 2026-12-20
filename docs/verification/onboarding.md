@@ -31,7 +31,7 @@ desktop bridge and staged AI list.
 The current offline checks are:
 
 ```sh
-pnpm exec vitest run src/components/onboarding/WelcomeFlow.test.ts src/components/onboarding/WelcomeGate.test.ts src/components/onboarding/ConnectAi.test.ts src/components/onboarding/funnel.test.ts src/components/HelperIntro.test.ts src/lib/default-bot.test.ts apps/server/routes/helper-followup.test.ts electron/system-name.test.mjs src/components/CardHint.test.ts
+pnpm exec vitest run src/components/onboarding/WelcomeFlow.test.ts src/components/onboarding/WelcomeGate.test.ts src/components/onboarding/ConnectAi.test.ts src/components/onboarding/funnel.test.ts src/components/HelperIntro.test.ts src/lib/default-bot.test.ts apps/server/routes/helper-followup.test.ts apps/desktop/system-name.test.mjs src/components/CardHint.test.ts
 ```
 
 They cover navigation, AI readiness and sign-in errors, talking-style saves,
@@ -148,7 +148,7 @@ be treated as acceptance evidence.
 ## Island and dock
 
 On the desktop app on a Mac (the island bridge reports `available`), the island at the notch and the bot dock at the
-right edge come on as the first run ends, both on by default (`AMBIENT_DEFAULTS` in `electron/ambient-state.mjs`);
+right edge come on as the first run ends, both on by default (`AMBIENT_DEFAULTS` in `apps/desktop/ambient-state.mjs`);
 their switches are in Settings → General. Closing the app's window closes them too, until the window opens again. The
 notch and dock tour (`IslandIntro`) is in no step and no Settings row: dev builds play it with
 `window.duskIslandIntro()`. "Keep the notch on" saves `{ island: true }`, "Just the side dock" saves

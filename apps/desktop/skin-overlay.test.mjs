@@ -8,8 +8,8 @@ const require = createRequire(import.meta.url);
 const { SKIN_CHROME, DEFAULT_SKIN, skinChrome, isKnownSkin, skinIsLight } = require("./skin-overlay.cjs");
 
 const here = dirname(fileURLToPath(import.meta.url));
-const css = readFileSync(join(here, "../src/styles.css"), "utf8");
-const skinIds = readFileSync(join(here, "../src/lib/skins.ts"), "utf8");
+const css = readFileSync(join(here, "../../src/styles.css"), "utf8");
+const skinIds = readFileSync(join(here, "../../src/lib/skins.ts"), "utf8");
 
 function cssToken(skin, name) {
   const block = css.match(new RegExp(`\\[data-skin="${skin}"\\]\\s*\\{([^}]*)\\}`))?.[1] ?? "";

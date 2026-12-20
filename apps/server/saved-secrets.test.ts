@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, statSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renameSync } from "node:fs";
-import { LEGACY } from "../../electron/legacy-names.mjs";
+import { LEGACY } from "../desktop/legacy-names.mjs";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { sealCardSecret } from "../../src/lib/card-seal.ts";

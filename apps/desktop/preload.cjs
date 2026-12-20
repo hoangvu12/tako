@@ -169,7 +169,7 @@ const bridge = {
       onFramed: () => () => {},
     } : {}),
   },
-  // The notch island and the bot dock (electron/ambient-main.mjs): whichever place the window shows sums up its bots for
+  // The notch island and the bot dock (apps/desktop/ambient-main.mjs): whichever place the window shows sums up its bots for
   // them and carries out their asks; a server's page changes the choices only from the person's click.
   ambient: {
     prefs: () => ipcRenderer.invoke("ambient:prefs"),
@@ -193,7 +193,7 @@ const bridge = {
       return () => ipcRenderer.removeListener("ambient:act", handler);
     },
   },
-  // This computer's page only: where the person's bots live while it has none (electron/bots-elsewhere.mjs).
+  // This computer's page only: where the person's bots live while it has none (apps/desktop/bots-elsewhere.mjs).
   elsewhere: {
     state: () => ipcRenderer.invoke("elsewhere:state"),
     open: (id) => ipcRenderer.invoke("elsewhere:open", typeof id === "string" ? id : ""),
@@ -453,7 +453,7 @@ const bridge = {
       return () => ipcRenderer.removeListener("open-at-login:changed", handler);
     },
   },
-  // An AppImage's own entry in the app menu (electron/appimage-menu-entry.mjs); this computer's page only.
+  // An AppImage's own entry in the app menu (apps/desktop/appimage-menu-entry.mjs); this computer's page only.
   appMenuEntry: {
     state: () => ipcRenderer.invoke("app-menu-entry:state"),
     set: on => ipcRenderer.invoke("app-menu-entry:set", on === true),
@@ -518,7 +518,7 @@ const bridge = {
     run: (items) => navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("vault-copy:run", items) : Promise.reject(new Error("Choose Copy to copy Vault items.")),
   },
-  // This computer's page, My Cloud's once it is home, and a place the person chose: this app's own update (electron/app-update.mjs).
+  // This computer's page, My Cloud's once it is home, and a place the person chose: this app's own update (apps/desktop/app-update.mjs).
   appUpdate: {
     state: () => ipcRenderer.invoke("app-update:state"),
     restart: () => ipcRenderer.invoke("app-update:restart"),

@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { linuxDisablesGpu } from "../electron/linux-gpu.mjs";
+import { linuxDisablesGpu } from "../apps/desktop/linux-gpu.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const wayland = process.env.DUSK_SMOKE_WAYLAND === "1";
@@ -295,7 +295,7 @@ try {
   if (!capabilities.screenPreview.available || capabilities.screenPreview.interaction !== expectedPreview) {
     throw new Error(`${wayland ? "Wayland" : "X11"} screen preview capability was not available`);
   }
-  // on Linux the page listens and Fish Audio transcribes (electron/capabilities.cjs); Apple speech is Mac only
+  // on Linux the page listens and Fish Audio transcribes (apps/desktop/capabilities.cjs); Apple speech is Mac only
   if (capabilities.dictation.engine !== "fish-audio" || capabilities.dictation.onDevice) throw new Error("dictation on Linux must be Fish Audio, not on-device");
   if (sessionBlocked) {
     if (

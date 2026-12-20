@@ -1,4 +1,4 @@
-import type { PlaceColor } from "../../electron/place-look.mjs";
+import type { PlaceColor } from "../../apps/desktop/place-look.mjs";
 
 const PLACE_COLORS: readonly PlaceColor[] = ["blue", "teal", "purple", "orange", "red", "yellow"];
 

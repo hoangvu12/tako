@@ -1,4 +1,4 @@
-import type { CloudSwatch } from "../../electron/cloud-list.mjs";
+import type { CloudSwatch } from "../../apps/desktop/cloud-list.mjs";
 import { cn } from "@/lib/cn";
 import { CLOUD_SWATCH_LABEL, CLOUD_SWATCH_ORDER, swatchFill } from "@/lib/cloud-extra";
 import { t } from "@/lib/i18n";

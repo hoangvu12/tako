@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { keptInDataDir as kept } from "../../electron/start-fresh.mjs";
+import { keptInDataDir as kept } from "../desktop/start-fresh.mjs";
 import type { RequestAuth } from "./request-auth.ts";
 import { PASS, type RouteHandler } from "./routes/table.ts";
 

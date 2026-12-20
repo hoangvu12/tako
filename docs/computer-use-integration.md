@@ -130,9 +130,9 @@ So the harness just adds one entry to a bot's `--mcp-config`:
 ```
 
 Electron main keeps that descriptor in `<userData>/cua-connection.json` (see
-`electron/cua.mjs`), but no server reads it from there: the app hands it to the
+`apps/desktop/cua.mjs`), but no server reads it from there: the app hands it to the
 one server it launched over that child's private utility-process port
-(`electron/local-computer-grant.mjs` → `apps/server/desktop-computer.ts`), and sends
+(`apps/desktop/local-computer-grant.mjs` → `apps/server/desktop-computer.ts`), and sends
 it again on every change. Only that server injects the block, so a second
 dusk bot server on the same computer (a copy run from source, a demo) never
 finds this computer. Before a bot's first action on the person's own computer

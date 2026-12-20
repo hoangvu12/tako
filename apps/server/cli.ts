@@ -1,4 +1,4 @@
-import { dataDirFor, isOwnAppId } from "../../electron/legacy-names.mjs";
+import { dataDirFor, isOwnAppId } from "../desktop/legacy-names.mjs";
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync } from "node:fs";

@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
-import type { CloudSwatch } from "../../electron/cloud-list.mjs";
-import type { AddCloudView, RailPlace, RailState } from "../../electron/cloud-rail.mjs";
-import type { PlaceLook } from "../../electron/place-look.mjs";
+import type { CloudSwatch } from "../../apps/desktop/cloud-list.mjs";
+import type { AddCloudView, RailPlace, RailState } from "../../apps/desktop/cloud-rail.mjs";
+import type { PlaceLook } from "../../apps/desktop/place-look.mjs";
 import App from "../../src/App";
 import { ChromeRail } from "../../src/components/ChromeRail";
 import { setEmailGateDone } from "../../src/lib/email-gate";
@@ -200,7 +200,7 @@ if (params.has("railpage")) {
 
   createRoot(document.getElementById("root")!).render(<App />);
 
-  // The macOS window's traffic lights, drawn where the system draws them (electron/window-chrome.mjs), so the picture
+  // The macOS window's traffic lights, drawn where the system draws them (apps/desktop/window-chrome.mjs), so the picture
   // shows what sits beside them.
   if (!windows) {
     const lights = document.createElement("div");

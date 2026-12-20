@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { HomeBridge, HomeView } from "../../electron/home-window.mjs";
+import type { HomeBridge, HomeView } from "../../apps/desktop/home-window.mjs";
 import { setLocale } from "@/lib/i18n";
 import { HomeScreen } from "./HomeScreen";
 

@@ -1,7 +1,7 @@
 // pnpm build:server
 // pnpm exec electron scripts/smoke-login-handoff.cjs
 // Send to My Cloud's secret path in real Electron: main asks the packaged server, forked as a utility process, for a saved
-// login over the private utility port (electron/cloud-logins.mjs, apps/server/login-handoff.ts), exactly as cloud-send-main.mjs
+// login over the private utility port (apps/desktop/cloud-logins.mjs, apps/server/login-handoff.ts), exactly as cloud-send-main.mjs
 // does. Disposable home, fake engine; obvious fake secrets, never printed.
 const { app, utilityProcess } = require("electron");
 const assert = require("node:assert/strict");
@@ -41,7 +41,7 @@ async function until(check) {
 }
 
 app.whenReady().then(async () => {
-  const { createLoginHandoffClient } = await import(pathToFileURL(join(root, "electron/cloud-logins.mjs")).href);
+  const { createLoginHandoffClient } = await import(pathToFileURL(join(root, "apps/desktop/cloud-logins.mjs")).href);
   const port = await freePort();
   writeFileSync(join(home, "config.json"), JSON.stringify({ instances: {
     claude: { driver: "claudeAgent", config: { cli: join(root, "apps/server/testing/fake-claude-cli.ts") } },

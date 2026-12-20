@@ -5,7 +5,7 @@
 import { StrictMode, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { MotionConfig } from "motion/react";
-import { DOCK, dockLayout, islandLayout } from "../../electron/ambient-geometry.mjs";
+import { DOCK, dockLayout, islandLayout } from "../../apps/desktop/ambient-geometry.mjs";
 import { Dock } from "./Dock";
 import { Island } from "./Island";
 import { IslandShowcase } from "./IslandShowcase";

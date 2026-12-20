@@ -1,4 +1,4 @@
-import { DOCKER_NAMES } from "../../electron/legacy-names.mjs";
+import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
 import { vpsContainerStartedAt } from "./vps-container-start.ts";
 import { pollVpsReadiness, readinessCanImprove, validateVpsDesktopReport } from "./vps-readiness.ts";
 import { ensureVpsScreenBrowser } from "./vps-browser-ready.ts";

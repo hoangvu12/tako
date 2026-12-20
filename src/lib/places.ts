@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import type { CloudSwatch } from "../../electron/cloud-list.mjs";
-import type { RailPlace, RailState } from "../../electron/cloud-rail.mjs";
-import type { PlaceColorOutcome } from "../../electron/place-look.mjs";
+import type { CloudSwatch } from "../../apps/desktop/cloud-list.mjs";
+import type { RailPlace, RailState } from "../../apps/desktop/cloud-rail.mjs";
+import type { PlaceColorOutcome } from "../../apps/desktop/place-look.mjs";
 import { ipcErrorText } from "@/lib/plain-error";
 import { t } from "@/lib/i18n";
 

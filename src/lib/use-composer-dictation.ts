@@ -6,7 +6,7 @@ import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import { withOpenSettings } from "@/components/OpenSystemSettings";
 import { withVoiceSettings } from "@/components/OpenVoiceSettings";
 import { useStore } from "@/state/store";
-import { VOICE_PROVIDER_INFO } from "../../electron/voice-catalog.mjs";
+import { VOICE_PROVIDER_INFO } from "../../apps/desktop/voice-catalog.mjs";
 import { appendDictatedText } from "./drafts";
 import { activeLocale, t } from "./i18n";
 import { phoneApp } from "./store-app";

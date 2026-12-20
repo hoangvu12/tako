@@ -65,7 +65,7 @@ function world({ version = "1.1.0", current = "1.0.0", signed = true, zip = Buff
 const done = (w) => rmSync(w.dir, { recursive: true, force: true });
 
 test("pins the same release keys as the service", () => {
-  const pinned = readFileSync(new URL("../apps/server/release-signing.ts", import.meta.url), "utf8");
+  const pinned = readFileSync(new URL("../server/release-signing.ts", import.meta.url), "utf8");
   const service = [...pinned.matchAll(/\{ kid: "([^"]+)", x: "([^"]+)" \}/g)].map((m) => `${m[1]}:${m[2]}`);
   assert.deepEqual(RELEASE_KEYS.map((k) => `${k.kid}:${k.x}`), service);
 });

@@ -1,9 +1,9 @@
-// A hidden Electron window that shows this checkout's built UI at an older server's origin through electron/local-ui.mjs,
+// A hidden Electron window that shows this checkout's built UI at an older server's origin through apps/desktop/local-ui.mjs,
 // then drives the core flows against that server. Started by scripts/testing/local-ui-old-server.mjs; prints one JSON line.
 import { app, BrowserWindow } from "electron";
 import { readFileSync, writeSync } from "node:fs";
 
-import { bundleSource, createLocalUi } from "../../../electron/local-ui.mjs";
+import { bundleSource, createLocalUi } from "../../../apps/desktop/local-ui.mjs";
 
 const { LUI_SERVER: server, LUI_UI_DIR: uiDir, LUI_BOT: botName, LUI_TEXT: text } = process.env;
 // written at once: a killed window still leaves its last words

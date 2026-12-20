@@ -3,7 +3,7 @@
 Run the lifecycle regressions and disposable Electron fixture:
 
 ```sh
-node --test electron/startup-tray.node-test.mjs electron/single-instance.node-test.mjs electron/server-supervisor.node-test.mjs
+node --test apps/desktop/startup-tray.node-test.mjs apps/desktop/single-instance.node-test.mjs apps/desktop/server-supervisor.node-test.mjs
 node scripts/verify-startup-tray.mjs
 ```
 

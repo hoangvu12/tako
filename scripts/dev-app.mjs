@@ -1,5 +1,5 @@
 // `pnpm dev:app [electron args]`: the Vite UI plus the desktop app, which runs the harness from source as its own
-// child (electron/dev-server-child.mjs). DUSK_PORT, DUSK_UI_PORT and DUSK_DATA_DIR work as they do for dev:server and dev;
+// child (apps/desktop/dev-server-child.mjs). DUSK_PORT, DUSK_UI_PORT and DUSK_DATA_DIR work as they do for dev:server and dev;
 // unset, the app uses ~/.duskbot-dev and a free port (8819 up when 8799 is held), so it runs beside the installed app.
 import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 import os from "node:os";
 import path from "node:path";
 import { takeRelaunchRequest } from "./dev-relaunch.mjs";
-import { devDataDir, devPort } from "../electron/dev-defaults.mjs";
-import { portTaken } from "../electron/server-port.mjs";
+import { devDataDir, devPort } from "../apps/desktop/dev-defaults.mjs";
+import { portTaken } from "../apps/desktop/server-port.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const require = createRequire(import.meta.url);

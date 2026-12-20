@@ -1,4 +1,4 @@
-// Bundle the companion sidecar into one self-contained dist-companion/index.js: it imports electron/legacy-names.mjs
+// Bundle the companion sidecar into one self-contained dist-companion/index.js: it imports apps/desktop/legacy-names.mjs
 // from outside its own folder, which a plain tsc emit leaves as a path the packaged app (resources/companion) never has.
 import { build } from "esbuild";
 import { mkdirSync, rmSync } from "node:fs";

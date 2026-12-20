@@ -24,7 +24,7 @@ const listed = (name) => {
   return match ? [...match[1].matchAll(/"([^"]+)"/g)].map((found) => found[1]) : [];
 };
 const KEEP = `A Cloud or server page on ${contract.releases.join(" or ")} still calls it once this desktop updates ahead of that Cloud. `
-  + "Keep it, as a stub if need be, for two releases after the last page that calls it; only then take it out of electron/bridge-contract.json.";
+  + "Keep it, as a stub if need be, for two releases after the last page that calls it; only then take it out of apps/desktop/bridge-contract.json.";
 
 test("the bridge keeps every function a page of the last two releases calls", () => {
   for (const path of contract.paths) {

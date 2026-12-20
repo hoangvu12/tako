@@ -43,4 +43,4 @@ node --experimental-strip-types scripts/notification-seen-once-e2e.ts
 ```
 
 A harness restart between the push and the read, the desktop's banners and the phone apps themselves are covered by
-`apps/server/mobile/link.test.ts`, `electron/desktop-notifications.node-test.mjs` and `src/lib/notify.test.ts`, not here.
+`apps/server/mobile/link.test.ts`, `apps/desktop/desktop-notifications.node-test.mjs` and `src/lib/notify.test.ts`, not here.

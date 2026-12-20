@@ -126,13 +126,13 @@ describe("CI path scope", () => {
     expect(selectCiScope([file])).toEqual({ areas: ["server"], checks: checks("server") });
   });
 
-  it.each([["electron/cua.mjs"], ["electron/capabilities.cjs"], ["electron/paced-typing.mjs"]])(
+  it.each([["apps/desktop/cua.mjs"], ["apps/desktop/capabilities.cjs"], ["apps/desktop/paced-typing.mjs"]])(
     "runs the Windows computer-control smokes too for %j, which they start as the installed app does", (file) => {
       expect(selectCiScope([file])).toEqual({ areas: ["windows-computer-control"], checks: checks("server", "windows-computer-control") });
       expect(selectCiScope([file]).checks).toContain("windows-cua");
     });
 
-  it.each([["electron/main.mjs"], ["build/icon.icns"], ["build/electron-builder.yml"], ["index.html"], ["src/windows/rail.html"], ["src/windows/ambient.html"]])("runs the server's checks for the desktop's %j", (file) => {
+  it.each([["apps/desktop/main.mjs"], ["build/icon.icns"], ["build/electron-builder.yml"], ["index.html"], ["src/windows/rail.html"], ["src/windows/ambient.html"]])("runs the server's checks for the desktop's %j", (file) => {
     expect(selectCiScope([file])).toEqual({ areas: ["desktop"], checks: checks("server") });
   });
 
@@ -309,7 +309,7 @@ describe("Windows on a pull request", () => {
   });
 
   it.each([
-    "electron/main.mjs", "build/installer.nsh", "build/electron-builder.yml", "scripts/build-cua-win.mjs",
+    "apps/desktop/main.mjs", "build/installer.nsh", "build/electron-builder.yml", "scripts/build-cua-win.mjs",
     "scripts/smoke-cua-win-embedded.mjs", "apps/server/win32-paths.ts", "apps/server/shell/windows.ts", "apps/server/foo.win32.test.ts",
     ".github/workflows/package-win.yml", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".gitattributes", "vite.config.ts",
     "third_party/browser/agent-browser-windows-stdio.patch", ".github/workflows/ci.yml", "scripts/ci-scope.mjs",
@@ -342,7 +342,7 @@ describe("Windows on a pull request", () => {
 
   it("reads the lines only when no label or path decided, and runs Windows when they cannot be read", () => {
     const unread = () => { throw new Error("diff too large"); };
-    expect(windowsReason({ files: ["electron/main.mjs"], lines: unread })).toBe("electron/main.mjs");
+    expect(windowsReason({ files: ["apps/desktop/main.mjs"], lines: unread })).toBe("apps/desktop/main.mjs");
     expect(windowsReason({ files: ["apps/server/index.ts"], lines: unread })).toBe("a change whose lines could not be read (diff too large)");
   });
 });
@@ -398,7 +398,7 @@ describe("the repository's import graph", () => {
     const frameSmoke = readFileSync(join(ROOT, "scripts/smoke-app-frames.mjs"), "utf8");
     expect(frameSmoke).toContain('resolveDir: join(ROOT, "src/components/app")');
     expect(frameSmoke).toContain("from \\\"./app-frame-host.ts\\\"");
-    const runtime = ["apps/server", "packages/shared", "electron", "apps/companion", "evals"]
+    const runtime = ["apps/server", "packages/shared", "apps/desktop", "apps/companion", "evals"]
       .flatMap((directory) => codeFiles(join(ROOT, directory)))
       .filter((file) => !TEST_FILE.test(relative(ROOT, file).split("\\").join("/")));
     expect(runtime.length).toBeGreaterThan(500);
@@ -409,7 +409,7 @@ describe("the repository's import graph", () => {
   });
 
   it("runs every test outside the renderer that reads a translation other than English with the locale tests", () => {
-    const files = ["apps/server", "packages/shared", "electron", "apps/companion", "evals", "scripts"]
+    const files = ["apps/server", "packages/shared", "apps/desktop", "apps/companion", "evals", "scripts"]
       .flatMap((directory) => codeFiles(join(ROOT, directory)))
       // The selection names the catalogs without reading them.
       .filter((file) => !/[/\\]ci-scope\.(?:mjs|test\.ts)$/.test(file));
@@ -430,7 +430,7 @@ describe("the repository's import graph", () => {
   it("runs every test that reads the docs with the docs tests or in static", () => {
     // A docs path a test reads from the repository root: join(ROOT, "docs", ...), new URL("docs/...", ROOT) or read("docs/...").
     const DOCS_READ = /(?:(?:join|resolve)\(\s*ROOT\s*,\s*|new URL\(\s*|\bread\w*\(\s*)["'`]((?:apps\/docs|docs)\b[^"'`]*|[A-Z][A-Z_]+\.md)["'`]/g;
-    const readers = ["apps/server", "packages/shared", "electron", "apps/companion", "evals", "scripts", "src"]
+    const readers = ["apps/server", "packages/shared", "apps/desktop", "apps/companion", "evals", "scripts", "src"]
       .flatMap((directory) => codeFiles(join(ROOT, directory)))
       .filter((file) => /\.(?:test|node-test)\.[cm]?[jt]sx?$/.test(file) && !file.endsWith("ci-scope.test.ts"))
       .filter((file) => [...readFileSync(file, "utf8").replace(/(["'`])\s*,\s*(["'`])/g, "/").matchAll(DOCS_READ)]
@@ -441,7 +441,7 @@ describe("the repository's import graph", () => {
   });
 
   it("never loads a test file from other code, so a test under scripts/ affects only the jobs that run it", () => {
-    const code = ["apps/server", "packages/shared", "electron", "apps/companion", "evals", "scripts", "src"]
+    const code = ["apps/server", "packages/shared", "apps/desktop", "apps/companion", "evals", "scripts", "src"]
       .flatMap((directory) => codeFiles(join(ROOT, directory)));
     const loaders = code.filter((file) => imports(file).some((target) => /\.test\.[cm]?[jt]sx?$/.test(target)));
     expect(loaders.map((file) => relative(ROOT, file))).toEqual([]);
@@ -785,7 +785,7 @@ describe("CI scope CLI on a pull request's Windows jobs", () => {
   });
 
   it("runs the Windows jobs for the desktop app", async () => {
-    const { directory, payload } = serverChange("app\n", "electron/main.mjs");
+    const { directory, payload } = serverChange("app\n", "apps/desktop/main.mjs");
     expect((await runPullRequest(directory, payload)).output).toEqual(serverJobs(PR));
   });
 

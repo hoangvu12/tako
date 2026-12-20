@@ -1,4 +1,4 @@
-import { MDNS_HOST_PREFIX } from "../../../electron/legacy-names.mjs";
+import { MDNS_HOST_PREFIX } from "../../desktop/legacy-names.mjs";
 import { request, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 

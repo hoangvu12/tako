@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { createTalkServer, QUICK_ASKS_TITLE, type TalkChat, type TalkUpdate } from "../../electron/talk-server.mjs";
+import { createTalkServer, QUICK_ASKS_TITLE, type TalkChat, type TalkUpdate } from "../desktop/talk-server.mjs";
 import { launchVerificationServer } from "../../scripts/control-dusk.ts";
 
 const owner = randomBytes(32).toString("base64url");

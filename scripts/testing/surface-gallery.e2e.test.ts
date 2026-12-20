@@ -68,7 +68,7 @@ const CHAT: Record<string, { open: string | null; run?: string }> = {
   notice: { open: `{ type: "notice", notice: { kind: "note", botName: null, text: "Pepper is set up. Say hi to get started." } }` },
 };
 
-// "min" is the desktop window's smallest size (electron/window-state.cjs MIN_BOUNDS)
+// "min" is the desktop window's smallest size (apps/desktop/window-state.cjs MIN_BOUNDS)
 const ALL_VIEWPORTS = [
   { id: "desktop", width: 1280, height: 860, touch: false },
   { id: "min", width: 768, height: 520, touch: false },

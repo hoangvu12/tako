@@ -3,7 +3,7 @@
 // copy: the desktop app keeps the choices whichever port or place its window shows, and the phone in its own
 // preferences, which iOS never clears the way it can a web view's storage.
 import { useSyncExternalStore } from "react";
-import { isVoiceProvider, type VoiceProvider } from "../../../electron/voice-catalog.mjs";
+import { isVoiceProvider, type VoiceProvider } from "../../../apps/desktop/voice-catalog.mjs";
 import type { SyncedVoiceInput } from "../../../packages/shared/voice-input-sync";
 import { onPhoneVoice, phoneVoice } from "./device";
 

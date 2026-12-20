@@ -15,7 +15,7 @@ const NOT_A_PERSONS_KEY: Record<string, string> = {
   DUSK_USER_DATA: "the app's own data folder, not a credential",
 };
 
-const electron = (file: string) => readFileSync(new URL(`../../../electron/${file}`, import.meta.url), "utf8");
+const electron = (file: string) => readFileSync(new URL(`../../../apps/desktop/${file}`, import.meta.url), "utf8");
 
 beforeEach(() => setLocale("en"));
 

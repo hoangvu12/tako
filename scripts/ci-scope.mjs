@@ -95,8 +95,8 @@ const AREAS = [
   [/^src\/windows\/[^/]+\.html$/, "desktop"],
   [/^(?:src|public)\//, "web"],
   [/^(?:apps\/server|packages\/shared|apps\/companion|evals|skills|deploy)\//, "server"],
-  [/^electron\/(?:cua|cua-failure|cua-connection|capabilities|paced-typing)\.[cm]js$/, "windows-computer-control"],
-  [/^(?:electron|build)\/|^index\.html$/, "desktop"],
+  [/^apps\/desktop\/(?:cua|cua-failure|cua-connection|capabilities|paced-typing)\.[cm]js$/, "windows-computer-control"],
+  [/^(?:apps\/desktop|build)\/|^index\.html$/, "desktop"],
   [/^cloudflare\/control-plane\//, "control-plane"],
 ];
 
@@ -139,7 +139,7 @@ export const WINDOWS_LABEL = "windows";
 export const WINDOWS_PATH = new RegExp([
   String.raw`(?:^|[/._-])(?:win|win32|win64|windows|nsis|powershell|pwsh)(?:[/._-]|$)`,
   String.raw`\.(?:ps1|psm1|psd1|cmd|bat|exe|msi|nsh|nsi)$`,
-  String.raw`^(?:electron|build|third_party)/`,
+  String.raw`^(?:apps/desktop|build|third_party)/`,
   String.raw`^(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.gitattributes|vite\.config\.ts)$`,
   String.raw`^\.github/workflows/ci\.yml$|^scripts/ci-scope\.mjs$`,
   String.raw`^scripts/testing/(?:host-e2e\.ts|duration-sequencer\.ts|vitest-shard-weights\.json|ci-retry-[^/]+)$|^apps/server/testing/host-timeout\.ts$`,

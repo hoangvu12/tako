@@ -14,7 +14,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { readTrail } from "../electron/trail.mjs";
+import { readTrail } from "../apps/desktop/trail.mjs";
 import { defaultLogDirs, parseWhen } from "./trail.mjs";
 
 const HELP = `usage: node scripts/log-doctor.mjs [--since 2d] [--remote | --oracle | --contabo] [--dir <folder>]... [--grep <regex>]

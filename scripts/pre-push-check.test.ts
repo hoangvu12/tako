@@ -13,8 +13,8 @@ const guards = (files: string[]) => checksFor(files).find((check: { name: string
 
 describe("what a push's changed files call for", () => {
   it("lints only the changed code", () => {
-    const [lint] = checksFor(["apps/server/a.ts", "docs/a.md", "src/b.tsx", "electron/c.mjs"]);
-    expect(lint.args).toEqual(["--deny-warnings", "apps/server/a.ts", "src/b.tsx", "electron/c.mjs"]);
+    const [lint] = checksFor(["apps/server/a.ts", "docs/a.md", "src/b.tsx", "apps/desktop/c.mjs"]);
+    expect(lint.args).toEqual(["--deny-warnings", "apps/server/a.ts", "src/b.tsx", "apps/desktop/c.mjs"]);
   });
 
   it("checks nothing for docs alone", () => {

@@ -4,7 +4,7 @@
 //   {"error":"…"}                 then exit 1
 //   {"level":0.42}                input loudness 0…1, about 20 times a second
 // Runs until the final result or a per-session stop marker. Launched by
-// electron/speech.mjs as this background app bundle so macOS can resolve the
+// apps/desktop/speech.mjs as this background app bundle so macOS can resolve the
 // microphone and speech purpose strings in its Info.plist.
 //
 // `--endpoint-ms N` ends the audio stream after N milliseconds without a

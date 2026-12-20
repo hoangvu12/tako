@@ -97,7 +97,7 @@ test("sessions are independent and errors carry no transcript", () => {
 });
 
 test("Windows speech's whole-session lines pass through unchanged, phrase ends included", () => {
-  // electron/resources/windows-speech.ps1 sends the session so far on every line and no speechStart
+  // apps/desktop/resources/windows-speech.ps1 sends the session so far on every line and no speechStart
   const transcript = createSpeechTranscript();
   const said = [
     { partial: true, text: "hello" },

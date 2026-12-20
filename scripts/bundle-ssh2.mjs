@@ -11,7 +11,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const { values } = parseArgs({ options: { from: { type: "string" } } });
 const require = createRequire(values.from ? join(values.from, "package.json") : import.meta.url);
 const entryPoint = require.resolve("ssh2");
-const outfile = join(root, "electron/vendor/ssh2.cjs");
+const outfile = join(root, "apps/desktop/vendor/ssh2.cjs");
 
 await build({
   entryPoints: [entryPoint],

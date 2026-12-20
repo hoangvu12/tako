@@ -1,4 +1,4 @@
-// The renderer's side of the debug trail (electron/trail.mjs): what the person did (controls by their locale key, never
+// The renderer's side of the debug trail (apps/desktop/trail.mjs): what the person did (controls by their locale key, never
 // what they typed), where they went, and how the screen and take-over connected. Events are batched to main over IPC,
 // where they are redacted again and written beside main's own. Outside the desktop app (a browser, the phone) nothing
 // is recorded. Nothing here may throw into the page.

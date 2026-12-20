@@ -1,4 +1,4 @@
-import { LEGACY } from "../../electron/legacy-names.mjs";
+import { LEGACY } from "../desktop/legacy-names.mjs";
 import { transform } from "sucrase";
 
 import { JSX_PAGE_MODULES, JSX_TRANSFORM_OPTIONS } from "../../packages/shared/app-frame/jsx-page.ts";

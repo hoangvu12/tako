@@ -1,5 +1,5 @@
 // The sidecar's own state directory, never the harness's ~/.duskbot.
-import { defaultCompanionDir } from "../../../electron/legacy-names.mjs";
+import { defaultCompanionDir } from "../../desktop/legacy-names.mjs";
 import { randomUUID } from "node:crypto";
 import {
   chmodSync,

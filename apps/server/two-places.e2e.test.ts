@@ -1,10 +1,10 @@
 // Bots in two places noticed, end to end: this computer's server and a server of the person's own
-// (scripts/testing/own-home-fixture.ts), with main's own wiring for the suggestion (electron/two-places-main.mjs) over the
-// move to a server of their own (electron/own-home-main.mjs). Disposable homes; no network.
+// (scripts/testing/own-home-fixture.ts), with main's own wiring for the suggestion (apps/desktop/two-places-main.mjs) over the
+// move to a server of their own (apps/desktop/own-home-main.mjs). Disposable homes; no network.
 import { join } from "node:path";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { installTwoPlacesMain } from "../../electron/two-places-main.mjs";
+import { installTwoPlacesMain } from "../desktop/two-places-main.mjs";
 import { launchOwnHomeFixture, type OwnHomeFixture, type OwnServer } from "../../scripts/testing/own-home-fixture.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { CloudSwatch } from "../../electron/cloud-list.mjs";
-import type { PlaceColorOutcome, PlaceLook } from "../../electron/place-look.mjs";
+import type { CloudSwatch } from "../../apps/desktop/cloud-list.mjs";
+import type { PlaceColorOutcome, PlaceLook } from "../../apps/desktop/place-look.mjs";
 import { cloudColor } from "@/lib/cloud-look";
 
 let current: PlaceLook | null = null;

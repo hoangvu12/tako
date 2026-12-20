@@ -14,7 +14,7 @@ await server.listen();
 const { port } = server.httpServer.address();
 const browser = await chromium.launch({ executablePath: process.env.DUSK_VERIFY_BROWSER_CHROME || undefined, headless: true, args: ["--use-mock-keychain", "--password-store=basic"] });
 
-// electron/ambient-geometry.mjs: the dock window on a 14-inch MacBook Pro
+// apps/desktop/ambient-geometry.mjs: the dock window on a 14-inch MacBook Pro
 const LAYOUT = { surface: "dock", width: 408, height: 945, body: 853, top: 46, dock: { cell: 56, tile: 36, column: 64, open: 404, pad: 8, ear: 18, sliver: 6, margin: 28, overhang: 4 }, order: [] };
 
 try {

@@ -13,7 +13,7 @@ import "./styles.css";
 watchFocusNav();
 watchStaleChunks();
 
-// The accounts sheet's page over the window (electron/chrome-rail.mjs): see-through but for the sheet. Only the
+// The accounts sheet's page over the window (apps/desktop/chrome-rail.mjs): see-through but for the sheet. Only the
 // desktop's preload gives this app's page this bridge; anywhere else this address is the app.
 if (window.duskDesktop?.rail?.expand) {
   applySkinChoice(readSkinChoice());

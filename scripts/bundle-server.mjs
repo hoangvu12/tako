@@ -93,7 +93,7 @@ await build({
   external: ["./seal/deps.bundle.mjs"],
   banner: NODE_REQUIRE,
   // every entry reads the old env names first, whichever process starts it
-  inject: [join(root, "electron", "legacy-names.mjs")],
+  inject: [join(root, "apps", "desktop", "legacy-names.mjs")],
   // dusk bot's own OAuth clients (packages/shared/native-connectors.json), from the release environment
   define: { DUSK_BUILD_DEVICE_CLIENTS: JSON.stringify(JSON.stringify(nativeClients())) },
 });

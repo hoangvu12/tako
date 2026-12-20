@@ -85,7 +85,7 @@ export function storedBucket(file, random = Math.random) {
   try { writeFileSync(file, JSON.stringify({ bucket })); } catch { /* a new one next launch */ }
   return bucket;
 }
-/** the signed policy as the updater reads it, for anything else that would tell of a release (electron/update-notice.mjs):
+/** the signed policy as the updater reads it, for anything else that would tell of a release (apps/desktop/update-notice.mjs):
  * `held(version)` reads the newest policy and says why it holds that version back from this install, or null */
 export function createPolicyGuard({ fetchImpl = fetch, keys = RELEASE_KEYS, sources = POLICY_SOURCES, bucket, serverRuns = () => null }) {
   let policy = null, mine = null;

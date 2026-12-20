@@ -5,7 +5,7 @@ import { initialDesktopCapabilities } from "../../src/lib/desktop";
 import { setLocale } from "../../src/lib/i18n";
 import { DEFAULT_VOICE_PREFS, setVoicePrefs } from "../../src/lib/voice-input/prefs";
 import { StoreProvider, useStore } from "../../src/state/store";
-import { createSpeechTranscript } from "../../electron/speech-transcript.mjs";
+import { createSpeechTranscript } from "../../apps/desktop/speech-transcript.mjs";
 import "../../src/styles.css";
 
 setLocale("en");

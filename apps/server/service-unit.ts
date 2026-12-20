@@ -1,4 +1,4 @@
-import { LEGACY } from "../../electron/legacy-names.mjs";
+import { LEGACY } from "../desktop/legacy-names.mjs";
 import { homedir, userInfo } from "node:os";
 import { posix } from "node:path";
 

@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 
 import { RailSpot, SpotView, spotFor, useSidebarSpot } from "../../src/components/SidebarSpot";
 import { applySkin } from "../../src/lib/skins";
-import type { AppUpdateBridge, AppUpdateState } from "../../electron/app-update.mjs";
+import type { AppUpdateBridge, AppUpdateState } from "../../apps/desktop/app-update.mjs";
 import "../../src/styles.css";
 
 const params = new URLSearchParams(location.search);

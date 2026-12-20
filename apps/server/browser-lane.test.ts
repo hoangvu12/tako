@@ -22,7 +22,7 @@ describe("a browser's lane", () => {
 
 describe("the browser runtime's lane", () => {
   it("writes the holder's call and age to the trail when a call gives up", async () => {
-    const { configureTrail } = await import("../../electron/trail.mjs");
+    const { configureTrail } = await import("../desktop/trail.mjs");
     const written: Array<Record<string, unknown>> = [];
     configureTrail({ src: "server", writer: { write: (event) => written.push(event), flush: async () => {}, flushSync() {}, close() {} } });
     const { BrowserRuntime } = await import("./browser-runtime.ts");

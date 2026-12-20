@@ -4,7 +4,7 @@
 // With --shots it photographs each view in a light and a dark skin with a headless Chrome in a throwaway profile
 // (DUSK_CDP_CHROME, else the installed Google Chrome) at twice the window's size (1280x800 unless --size says) and
 // exits; without, it prints the preview's address and waits. The desktop window shows no rail of places at all, neither
-// main's view (electron/main.mjs) nor one drawn on the page: the rail views are the window with its places listed, and
+// main's view (apps/desktop/main.mjs) nor one drawn on the page: the rail views are the window with its places listed, and
 // must show none.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

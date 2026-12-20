@@ -8,7 +8,7 @@ import { BOT_PROFILE_PATCH_FIELDS } from "./bot-profile.ts";
 import type { Scope, SessionRecord, SessionRegistry } from "./sessions.ts";
 import { denyReason as companionDenial, isCompanionNotice } from "./device-link/companion-routes.ts";
 import { applyMobileCors, isMobileOrigin, takeViewerAccessToken } from "./mobile/request.ts";
-import { hasTokenPrefix } from "../../electron/legacy-names.mjs";
+import { hasTokenPrefix } from "../desktop/legacy-names.mjs";
 export { answerMobilePreflight } from "./mobile/request.ts";
 
 /** `owner`: the machine's owner. `service`: a shared server where every bot's shell is a loopback caller too,

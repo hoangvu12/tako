@@ -32,7 +32,7 @@ import type { GrokImportReply } from "../../../packages/shared/grok-marketplace.
 import { createTeamManifest, parseTeamManifest } from "../team-manifest.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
-import { withCurrentFormat } from "../../../electron/legacy-names.mjs";
+import { withCurrentFormat } from "../../desktop/legacy-names.mjs";
 
 export interface TeamRouteDeps {
   store: Store;

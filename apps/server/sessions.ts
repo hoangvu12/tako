@@ -5,7 +5,7 @@ import { dirname } from "node:path";
 import { z } from "zod";
 import { writeFileAtomic } from "./atomic.ts";
 import { teamSessionExpiresAt, type TeamMember, type TeamRole } from "./cloud-team.ts";
-import { hasTokenPrefix } from "../../electron/legacy-names.mjs";
+import { hasTokenPrefix } from "../desktop/legacy-names.mjs";
 
 export type Scope = "admin" | "client";
 export const SCOPES: readonly Scope[] = ["admin", "client"];

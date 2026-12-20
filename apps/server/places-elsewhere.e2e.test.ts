@@ -1,11 +1,11 @@
 // Bots that explain, end to end: this computer's server and servers of the person's own (scripts/testing/own-home-fixture.ts),
-// the app telling each of the person's own places which bots their other places have (electron/two-places-main.mjs), and a
+// the app telling each of the person's own places which bots their other places have (apps/desktop/two-places-main.mjs), and a
 // bot on each side asking for a teammate that lives on the other one. Disposable homes; no network.
 import { randomBytes } from "node:crypto";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { installTwoPlacesMain } from "../../electron/two-places-main.mjs";
+import { installTwoPlacesMain } from "../desktop/two-places-main.mjs";
 import { launchOwnHomeFixture, type OwnHomeFixture, type OwnServer } from "../../scripts/testing/own-home-fixture.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { ONE_PLACE } from "./places-elsewhere.ts";

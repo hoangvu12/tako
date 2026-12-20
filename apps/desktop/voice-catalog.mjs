@@ -1,5 +1,5 @@
 // The speech-to-text services voice input can use besides the device's own recognizer. Pure data: read by the renderer
-// (Settings > Voice, the engine choice), by electron/voice-providers.mjs (the requests) and by the phone.
+// (Settings > Voice, the engine choice), by apps/desktop/voice-providers.mjs (the requests) and by the phone.
 
 /** Services in the order Settings lists them. */
 export const VOICE_PROVIDERS = ["local", "elevenlabs", "openai", "groq", "deepgram", "assemblyai", "sarvam", "soniox", "whisper-cpp", "openai-compatible"];

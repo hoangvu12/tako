@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { dataDirFor } from "../../../electron/legacy-names.mjs";
+import { dataDirFor } from "../../desktop/legacy-names.mjs";
 import { writeFileAtomic } from "../atomic.ts";
 import { isLimitResume } from "../limit-resume.ts";
 import type { ChatToolCall } from "./openai-chat-protocol.ts";

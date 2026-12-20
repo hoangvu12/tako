@@ -1,6 +1,6 @@
 // Connectors follow the person across every place of their own: this computer, My Cloud and servers of their own. The
 // desktop app's main process reads each place's connectors here (names and digests, never a secret) and brings them
-// level (electron/connector-sync.mjs): a server added or removed in one place is added or removed in the others, and a
+// level (apps/desktop/connector-sync.mjs): a server added or removed in one place is added or removed in the others, and a
 // sign-in made in one place is used in all of them.
 //
 // A sign-in's refresh token may rotate on use, and a spent one may end every copy of it, so exactly one place keeps it
