@@ -9,7 +9,7 @@ import type { MarkState } from "./mascot-engine";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-describe("turnMarkState, grok's bO", () => {
+describe("turnMarkState", () => {
   const idle = { running: false, composing: false, awaiting: false };
 
   it("names the running step, streams while composing, and thinks before any step is named", () => {
