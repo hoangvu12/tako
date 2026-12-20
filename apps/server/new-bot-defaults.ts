@@ -5,6 +5,7 @@ import { isModelVariant } from "./contracts.ts";
 import { normalizeCronSchedule } from "../../packages/shared/routine-schedule.ts";
 import { parseToolScope, type ToolScope } from "../../packages/shared/tool-scope.ts";
 import type { TeamSetupFields } from "../../packages/shared/team-setup.ts";
+import { RELEASED_TAKO_LOOK_IDS } from "../../packages/shared/tako-looks.ts";
 import type { AppConfig } from "./config.ts";
 
 const strings = (max: number, length: number) => z.array(z.string().max(length)).max(max);
@@ -111,6 +112,12 @@ export const newBotDefaultsSchema = z.object({
   "Bot defaults must fit within 900 KB");
 
 export type NewBotDefaults = z.infer<typeof newBotDefaultsSchema>;
+
+export function storedNewBotDefaults(defaults: NewBotDefaults): NewBotDefaults {
+  const { takoBody: _picked, look, ...profile } = defaults.profile;
+  const released = look !== undefined && (RELEASED_TAKO_LOOK_IDS as readonly string[]).includes(look);
+  return { ...defaults, profile: released ? { ...profile, look } : profile };
+}
 
 const ONE_COMPUTER_FIELDS: readonly string[] = ["modelSelection", "cwd", "browserProfile"];
 const profileFields = (profile: NewBotDefaults["profile"] | undefined, oneComputer: boolean) =>
