@@ -76,8 +76,8 @@ export const markMoves = (state: MarkState): boolean => state !== "idle" && stat
 
 export const busyState = (state: MarkState): boolean => RULES[state] === BUSY || state === "streaming" || state === "waking";
 
-export function settledFace(state: MarkState): FaceName {
-  return RULES[state].face ?? entryFace(RULES[state].clips[0]!);
+export function settledFace(state: MarkState, hovered = false): FaceName {
+  return RULES[state].face ?? (hovered ? "surprised" : entryFace(RULES[state].clips[0]!));
 }
 
 export function seedOf(text: string): number {

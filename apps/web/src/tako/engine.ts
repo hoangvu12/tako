@@ -14,9 +14,9 @@ const GLANCE_MS = 700;
 const GLANCES: LookWay[] = ["left", "right", "up"];
 const SVG = "http://www.w3.org/2000/svg";
 
-export function stillTakoMarkup(state: string, paint: TakoPaint, id: string): string {
+export function stillTakoMarkup(state: string, paint: TakoPaint, id: string, hovered = false): string {
   const shown = markState(state);
-  const look = faceLook(shown, { face: settledFace(shown), faceChange: null, lidsShut: 0, degrees: RESTING.degrees });
+  const look = faceLook(shown, { face: settledFace(shown, hovered), faceChange: null, lidsShut: 0, degrees: RESTING.degrees });
   return takoMarkup({ ...RESTING, ...look }, paint, id);
 }
 
