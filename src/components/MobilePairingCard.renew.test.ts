@@ -70,11 +70,11 @@ it("opens Android's link page with the APK download beside the same qr", async (
   expect(minted).toBe(1);
   const steps = host.querySelector("[data-phone-steps=android]")!;
   expect(steps.querySelectorAll(":scope > li")).toHaveLength(2);
-  expect(steps.textContent).toContain("Get the dusk bot app");
+  expect(steps.textContent).toContain("Get the Takodachi app");
   const apk = steps.querySelector("[data-phone-apk]")!;
   expect(apk.getAttribute("href")).toBe("https://github.com/hoangvu12/takodachi/releases");
   expect(apk.textContent).toBe("Download");
-  expect(apk.getAttribute("aria-label")).toBe("Download dusk bot for Android");
+  expect(apk.getAttribute("aria-label")).toBe("Download Takodachi for Android");
   expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
 });
 
