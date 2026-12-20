@@ -75,8 +75,9 @@ function file(path: string, bytes: number): void {
     await ui("press", "--keys", "Enter");
     await expect.poll(async () => (await request("GET", "/api/bots")).body.bots.some((bot: { id: string; busy?: boolean; tasks?: Array<{ busy?: boolean }> }) => bot.id === pepper && (bot.busy === true || bot.tasks?.some((task) => task.busy) === true)), { timeout: 60_000 }).toBe(true);
     const scratchRoots = join(handle.dataDir, "tmp", "takodachi-scratch");
-    const scratchFolder = (existsSync(scratchRoots) ? readdirSync(scratchRoots) : []).map((root) => join(scratchRoots, root, pepper, pepperMain)).find(existsSync);
-    if (scratchFolder) file(join(scratchFolder, "probe.bin"), 4 * MB);
+    const turnScratchFolder = () => (existsSync(scratchRoots) ? readdirSync(scratchRoots) : []).map((root) => join(scratchRoots, root, pepper, pepperMain)).find(existsSync);
+    await expect.poll(turnScratchFolder, { timeout: 60_000 }).toBeTruthy();
+    file(join(turnScratchFolder()!, "probe.bin"), 4 * MB);
 
     await agentBrowser(browser.binary, sessionEnv(browser), ["set", "viewport", "1440", "900"]);
     await expect.poll(() => evaluate("innerWidth")).toBe(1440);
@@ -117,7 +118,7 @@ function file(path: string, bytes: number): void {
       await evaluate("[...document.querySelectorAll('[role=alertdialog] button')].find((button) => button.textContent.trim().startsWith('Delete')).click(); true");
       await expect.poll(() => evaluate("Boolean(document.querySelector('[role=alertdialog]'))"), { timeout: 10_000 }).toBe(false);
     };
-    const seen: Record<string, unknown> = { scratchSeeded: Boolean(scratchFolder) };
+    const seen: Record<string, unknown> = {};
 
     for (const skin of ["grok", "grok-dark"] as const) {
       const tag = skin === "grok" ? "light" : "dark";
@@ -146,6 +147,7 @@ function file(path: string, bytes: number): void {
         expect(opened.own).toEqual([expect.stringMatching(/^Pepper's own folder Notes, skills and files Pepper keeps [3-7] MB$/)]);
         expect(opened.more).toEqual(["Show 2 smaller chats 2 MB"]);
         expect(Number(opened.total!.replace(" MB", ""))).toBeGreaterThanOrEqual(66);
+        expect(await evaluate("document.querySelector('[data-settings-sheet]').innerText.replace(/\\s+/g, ' ')")).toMatch(/Scratch files .*? 4 MB/);
       }
 
       const dialog = await askCleanUp(target.chatId);
@@ -177,7 +179,8 @@ function file(path: string, bytes: number): void {
 
     const listing = (await request("GET", "/api/storage/bot-files")).body;
     seen.listing = listing;
-    if (scratchFolder) expect(listing.scratchBytes).toBeGreaterThanOrEqual(4 * MB);
+    expect(listing.scratchBytes).toBeGreaterThanOrEqual(4 * MB);
+    expect(listing.scratchBytes).toBeLessThan(4 * MB + MB / 4);
     const basilChats = listing.bots.find((bot: { botId: string }) => bot.botId === basil.id).chats as Array<{ chatId: string; title?: string }>;
     expect(basilChats.map((chat) => [chat.chatId, typeof chat.title])).toEqual([[basil.threadId, "string"], ["chat-that-was-deleted", "undefined"]]);
 
@@ -204,6 +207,15 @@ function file(path: string, bytes: number): void {
     expect(orphan.body.freedBytes).toBeGreaterThanOrEqual(5 * MB);
     expect(existsSync(join(chats, basil.id, "chat-that-was-deleted"))).toBe(false);
     expect(existsSync(join(chats, basil.id, basil.threadId, "report.bin"))).toBe(true);
+
+    const basilFolder = join(chats, basil.id, basil.threadId);
+    expect((await request("DELETE", `/api/storage/bot-files/${basil.id}/${basil.threadId}`)).status).toBe(200);
+    expect(existsSync(basilFolder)).toBe(false);
+    const nextMessage = await request("POST", `/api/bots/${basil.id}/messages`, { threadId: basil.threadId, text: "Carry on from where you were" });
+    seen.messageAfterCleanUp = nextMessage.status;
+    expect(nextMessage.status).toBeLessThan(300);
+    await expect.poll(() => existsSync(basilFolder), { timeout: 60_000 }).toBe(true);
+    seen.folderAfterNextMessage = readdirSync(basilFolder);
 
     const chatsAfter = (await request("GET", `/api/threads/${compare}/messages`)).status;
     seen.cleanedChatStillOpens = chatsAfter;
