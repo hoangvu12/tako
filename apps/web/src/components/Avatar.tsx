@@ -109,6 +109,7 @@ function MausAvatarComponent(
   // the mark turns toward a pointer on it
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const tracking = trackPointer && animated;
+  if (!tracking && pointer !== null) setPointer(null);
   const onPointerMove = (event: ReactPointerEvent<HTMLSpanElement>) => {
     const next = hoverGaze(event.currentTarget.getBoundingClientRect(), event.clientX, event.clientY);
     setPointer((current) => (current && current.x === next.x && current.y === next.y ? current : next));

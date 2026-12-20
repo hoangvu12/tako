@@ -131,6 +131,19 @@ describe("marks on the shared loop", () => {
     vi.mocked(Math.random).mockRestore();
   });
 
+  it("forgets the pointer once it stops following it, and rests facing front with its eyes shut", () => {
+    const drawing = () => document.getElementById(markOf().querySelector("use")!.getAttribute("href")!.slice(1))!.innerHTML;
+    render([{ state: "idle", animated: true }]);
+    run(3000);
+    const resting = drawing();
+    act(() => { host.firstElementChild!.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 40, clientY: 4 })); });
+    run(1000);
+    expect(drawing()).not.toBe(resting);
+    render([{ state: "idle", animated: false }]);
+    run(3000);
+    expect(drawing()).toBe(resting);
+  });
+
   it("lets an idle mascot settle to no frames, and wakes it for a blink", () => {
     const ref = createRef<MausAvatarHandle>();
     render([{ state: "idle", size: 24, ref }]);
