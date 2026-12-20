@@ -12,6 +12,7 @@ import { BotAvatar } from "./Avatar";
 import { botTooltip } from "./BotModelBadge";
 import { liveBadgeFor } from "./LiveCallPill";
 import { pinnedCircleDragClass, pinnedCircleDragHandlers, usePinnedCircleDrag, type PinnedCircleDragProps } from "./PinnedCircleThreads";
+import { useBeatPlaying } from "./mascot-presence";
 import { RenameTitle } from "./RenameTitle";
 import { openBotContextMenu, useVisibleMessages, type BotRowProps } from "./Sidebar";
 import { sidebarBotStatus } from "./SidebarBotActivity";
@@ -31,6 +32,7 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
   const visible = useVisibleMessages(bot);
   const { waiting, working, teammateWait, teammateWaitLabel, queued } = sidebarBotStatus(bot, pendingQueued);
   const { unread, noticing } = useBotUnread(bot);
+  const beatPlaying = useBeatPlaying(mascotMotion?.nonce);
   const onLiveCall = liveBadgeFor(bot.id, liveMedia, liveCall);
   const tooltip = botTooltip(bot, instances);
   const status = waiting ? t("sidebar.preview.waiting") : working ? t("chat.activity.working") : teammateWait ? teammateWaitLabel : queued ? t("task.queued") : "";
@@ -81,12 +83,13 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
     >
       <span data-morph={`bot:${bot.id}`} className="relative flex">
         <BotAvatar
+          handOverKey={`sidebar:${bot.id}`}
           bot={bot}
           state={stateForBot({ ...bot, messages: visible })}
           size={62}
           motion={mascotMotion?.kind ?? "none"}
           motionKey={mascotMotion?.nonce ?? 0}
-          animated={working || noticing || (mascotMotion?.kind ?? "none") !== "none"}
+          animated={working || noticing || beatPlaying}
         />
         {primary && bot.chiefOfStaff && (
           <span data-testid="chief-badge" className={cn("absolute -bottom-px -right-px flex size-4 items-center justify-center rounded-full bg-[#E8993A] text-white", RING)}>

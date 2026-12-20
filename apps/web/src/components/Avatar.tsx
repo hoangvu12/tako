@@ -37,7 +37,7 @@ const MOTION_FACE: MotionFaces = {
   failure: { state: "sad" },
 };
 
-const MOTION_FACE_MS = 1400;
+export const MOTION_FACE_MS = 1400;
 
 // a mark is one flat paint, no shading; a readable gradient paints with its middle stop
 const inkFor = (color: MausColor, gradient?: [string, string, string]): string => gradient?.[1] ?? MASCOT_INK[color] ?? MASCOT_INK.green;
@@ -81,6 +81,7 @@ export type MausAvatarProps = {
   faceColor?: MascotFaceColor | null;
   /** The bot whose app moments this mark answers (see mascot-events). */
   cueKey?: string;
+  handOverKey?: string;
   /** False keeps the mark still between turns: no blinks or glances of its own. */
   personality?: boolean;
 };
@@ -103,6 +104,7 @@ function MausAvatarComponent(
     gradient,
     faceColor,
     cueKey,
+    handOverKey,
     personality,
   }: MausAvatarProps,
   ref: React.Ref<MausAvatarHandle>,
@@ -118,8 +120,10 @@ function MausAvatarComponent(
   }));
 
   const [motionState, setMotionState] = useState<MausState | null>(null);
+  const animatedNow = useRef(animated);
+  animatedNow.current = animated;
   useEffect(() => {
-    if (motion === "none" || !animated) return;
+    if (motion === "none" || !animatedNow.current) return;
     const beat = MOTION_FACE[motion];
     if (!beat) return;
     if (beat.blink) inner.current?.blink();
@@ -129,7 +133,7 @@ function MausAvatarComponent(
     setMotionState(beat.state);
     const timer = setTimeout(() => setMotionState(null), MOTION_FACE_MS);
     return () => clearTimeout(timer);
-  }, [motion, motionKey, animated]);
+  }, [motion, motionKey]);
 
   // the mark turns toward a pointer on it
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
@@ -160,6 +164,7 @@ function MausAvatarComponent(
         gaze={look}
         label={label ?? null}
         cueKey={cueKey}
+        handOverKey={handOverKey}
         life={personality}
       />
     </span>

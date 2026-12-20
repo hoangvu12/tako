@@ -14,7 +14,7 @@ import { BotAvatar } from "./Avatar";
 import { hoverGaze } from "./mascot-engine";
 import { usePhoneDrawer } from "./SidebarDrawer";
 import { botTooltip } from "./BotModelBadge"; import { SidebarBotRole } from "./BotRole";
-import { useBotMarkState } from "./mascot-presence";
+import { useBeatPlaying, useBotMarkState } from "./mascot-presence";
 import { cn } from "@/lib/cn";
 import { useHeldMenuMotion, useMenuMotion } from "./MenuMotion";
 import { lastNonReceipt } from "@/lib/receipts";
@@ -255,12 +255,12 @@ function grokWaiting(preview: string): string {
 }
 
 /** Grok's row glance: while the pointer is over the row, the mascot's eyes turn toward it. */
-function RowGazeAvatar(props: Omit<React.ComponentProps<typeof BotAvatar>, "gaze" | "trackPointer">) {
+function RowGazeAvatar({ glanceAtRowPointer, ...props }: Omit<React.ComponentProps<typeof BotAvatar>, "gaze" | "trackPointer"> & { glanceAtRowPointer: boolean }) {
   const anchor = useRef<HTMLSpanElement>(null);
   const [gaze, setGaze] = useState<{ x: number; y: number } | null>(null);
   useEffect(() => {
     const row = anchor.current?.closest<HTMLElement>("[data-sidebar-bot-row]");
-    if (!row) return;
+    if (!row || !glanceAtRowPointer) return;
     let frame = 0;
     const look = (event: PointerEvent) => {
       if (event.pointerType !== "mouse") return;
@@ -276,11 +276,11 @@ function RowGazeAvatar(props: Omit<React.ComponentProps<typeof BotAvatar>, "gaze
     const rest = () => { cancelAnimationFrame(frame); setGaze(null); };
     row.addEventListener("pointermove", look, { passive: true });
     row.addEventListener("pointerleave", rest);
-    return () => { cancelAnimationFrame(frame); row.removeEventListener("pointermove", look); row.removeEventListener("pointerleave", rest); };
-  }, []);
+    return () => { rest(); row.removeEventListener("pointermove", look); row.removeEventListener("pointerleave", rest); };
+  }, [glanceAtRowPointer]);
   return (
     <span ref={anchor} className="flex">
-      <BotAvatar {...props} gaze={gaze ?? undefined} trackPointer={false} animated={props.animated || gaze !== null} />
+      <BotAvatar {...props} gaze={gaze ?? undefined} trackPointer={!glanceAtRowPointer} animated={props.animated || gaze !== null} />
     </span>
   );
 }
@@ -332,25 +332,21 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   // grok names a row with what it is doing: "Manager, Main Bot, Needs attention", "Koder, Working", "Content, Unread activity"
   const grokName = [bot.name, bot.teamBot ? t("sidebar.bot.team") : "", main ? t("sidebar.grok.mainBot") : "", waiting ? t("sidebar.grok.needsAttention") : working ? t("sidebar.grok.working") : unread ? t("sidebar.grok.unreadActivity") : ""].filter(Boolean).join(", ");
   const onLiveCall = liveBadgeFor(bot.id, liveMedia, liveCall);
-  const avatarAnimated = working || waiting || markState !== "idle" || Boolean(mascotMotion);
+  const beatPlaying = useBeatPlaying(mascotMotion?.nonce);
+  const avatarAnimated = working || waiting || markState !== "idle" || beatPlaying;
   const body = (
     <>
       <span data-morph={`bot:${bot.id}`} className="relative flex shrink-0">
-        {simpleRow ? <RowGazeAvatar
+        <RowGazeAvatar
+          glanceAtRowPointer={simpleRow}
+          handOverKey={`sidebar:${bot.id}`}
           bot={bot}
           state={markState}
           size={avatarSize}
           motion={mascotMotion?.kind ?? "none"}
           motionKey={mascotMotion?.nonce ?? 0}
           animated={avatarAnimated}
-        /> : <BotAvatar
-          bot={bot}
-          state={markState}
-          size={avatarSize}
-          motion={mascotMotion?.kind ?? "none"}
-          motionKey={mascotMotion?.nonce ?? 0}
-          animated={avatarAnimated}
-        />}
+        />
         {/* Bottom-left, clear of the status dots on the right and of the row's hover actions. */}
         {simpleRow && <AvatarActivityDot activity={rowActivity} />}{bot.deviceOffline && <OfflineAvatarMark />}
         {!simpleRow && working && (
