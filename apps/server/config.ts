@@ -18,7 +18,7 @@ export { vpsIsThisServer };
 import { isValidSshAlias, mergeVpsConfig, normalizeVpsConfig, vpsConfigSchema, type VpsConfig } from "./vps-config.ts";
 export { isValidSshAlias, mergeVpsConfig, normalizeVpsConfig, type VpsConfig } from "./vps-config.ts";
 import { withoutComputerEngine } from "./computer-engine-removal.ts";
-import { newBotDefaultsSchema, type NewBotDefaults } from "./new-bot-defaults.ts";
+import { newBotDefaultsSchema, storedNewBotDefaults, type NewBotDefaults } from "./new-bot-defaults.ts";
 import { replaySettings } from "./replay-settings.ts";
 import { EFFORT_LEVELS, type EffortLevel } from "../../packages/shared/wire.ts";
 import { isModelVariant, type InstanceConfigMap, type McpServerSpec, type ModelSelection } from "./contracts.ts";
@@ -904,14 +904,14 @@ export function saveConfig(
     disk.defaultModelSelection = checkedPatch.defaultModelSelection;
     if (disk.newBotDefaults) {
       const previousDefaults = newBotDefaultsSchema.parse(disk.newBotDefaults);
-      disk.newBotDefaults = newBotDefaultsSchema.parse({
+      disk.newBotDefaults = storedNewBotDefaults(newBotDefaultsSchema.parse({
         ...previousDefaults,
         profile: { ...previousDefaults.profile, modelSelection: checkedPatch.defaultModelSelection },
-      });
+      }));
     }
   }
   if (checkedPatch.newBotDefaults !== undefined) {
-    disk.newBotDefaults = checkedPatch.newBotDefaults;
+    disk.newBotDefaults = storedNewBotDefaults(checkedPatch.newBotDefaults);
     if (checkedPatch.newBotDefaults.profile.modelSelection) {
       disk.defaultModelSelection = checkedPatch.newBotDefaults.profile.modelSelection;
     } else {
@@ -945,7 +945,7 @@ export function saveConfig(
       const profileId = defaults.profile.browserProfile;
       if (profileId && profileId !== "guest" && !nextProfiles.some(profile => profile.id === profileId)) {
         delete defaults.profile.browserProfile;
-        disk.newBotDefaults = defaults;
+        disk.newBotDefaults = storedNewBotDefaults(defaults);
       }
     }
   }

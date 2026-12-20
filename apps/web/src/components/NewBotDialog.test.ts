@@ -116,19 +116,6 @@ describe("new bot defaults dialog", () => {
     expect(fixture.create).not.toHaveBeenCalled();
   });
 
-  it.each([
-    [{ color: "plum", takoBody: "tall", look: "moustache" }, { color: "plum", look: undefined, takoBody: undefined }],
-    [{ color: "plum", takoBody: "tall", look: "crown" }, { color: "plum", look: "crown", takoBody: undefined }],
-  ])("saves no body and only an item every released version reads (%j)", async (picked, saved) => {
-    fixture.ready = true;
-    fixture.profile = picked;
-    fixture.api.mockResolvedValue({});
-    render().nodes.filter(node => node.type === "button").at(-1)!.props.onClick!();
-    await vi.waitFor(() => expect(fixture.api).toHaveBeenCalledWith("/api/config", expect.objectContaining({ method: "PATCH" })));
-    const profile = JSON.parse(fixture.api.mock.calls.find(([path]) => path === "/api/config")![1].body).newBotDefaults.profile;
-    expect({ color: profile.color, look: profile.look, takoBody: profile.takoBody }).toEqual(saved);
-  });
-
   it("is the section editor for the defaults, never a way to create a bot", () => {
     const result = render();
     expect(result.html).toContain("Defaults for new bots");
