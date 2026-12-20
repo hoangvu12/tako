@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
-import { PINNED_RELEASE_KEYS, signRelease } from "../../cloud-service/src/release-signing.ts";
-import { signPolicy } from "../../cloud-service/src/update-policy.ts";
+import { PINNED_RELEASE_KEYS, signRelease } from "../../../server/release-signing.ts";
+import { parsePolicy } from "../../../shared/update-guard.ts";
 
 const run = promisify(execFile);
 const script = (await readFile(new URL("../install.sh", import.meta.url), "utf8")).replace(/\nmain "\$@"\s*$/, "\n");
@@ -47,6 +47,10 @@ ${actions}
 }
 const shaOf = (version) => createHash("sha256").update(`v=${version}`).digest("hex");
 const sig = (version, sha = shaOf(version)) => signRelease({ kind: "vps-package", name: "duskbot", version, sha256: sha, signedAt: 1 }, signing);
+const signPolicy = (p, key) => {
+  const body = JSON.stringify(parsePolicy(p));
+  return { body, signature: signRelease({ kind: "update-policy", name: "update-policy", version: String(p.serial), sha256: createHash("sha256").update(body).digest("hex"), signedAt: Date.now() }, key) };
+};
 const policy = (p) => { const doc = signPolicy(p, signing); return { body: Buffer.from(doc.body).toString("base64url"), signature: doc.signature }; };
 /** offers `version` as the link service would; the fixture package's bytes say its version for the npm stub */
 const offer = (version, { signature = sig(version), policyDoc = null } = {}) => `

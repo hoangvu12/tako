@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
-import { signRelease } from "../../cloud-service/src/release-signing.ts";
+import { signRelease } from "../../../server/release-signing.ts";
 
 const run = promisify(execFile);
 const script = (await readFile(new URL("../install.sh", import.meta.url), "utf8")).replace(/\nmain "\$@"\s*$/, "\n");

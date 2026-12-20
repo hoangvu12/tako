@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createLinkService, publicIp } from "../src/app.mjs";
 import { createFleet, FLEET_WINDOW_MS } from "../src/packages.mjs";
 import { SERVER_RELEASE_KEYS, createServerUpdater, createTunnelAgent, serverReleaseSigned, open as agentOpen, openFrame as agentOpenFrame, sealBytes as agentSealBytes } from "../agent.mjs";
-import { PINNED_RELEASE_KEYS, signRelease } from "../../cloud-service/src/release-signing.ts";
+import { PINNED_RELEASE_KEYS, signRelease } from "../../../server/release-signing.ts";
 import { createRelayClient, createTunnelProxy, frameGuard, newLinkKeys, openFrame, openResult, seal, sealBytes, sealFrame, sha256hex, vpsTokenOf } from "../../../electron/vps-link-protocol.mjs";
 
 const run = promisify(execFile);
