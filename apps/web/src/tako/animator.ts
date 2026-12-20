@@ -273,7 +273,7 @@ export function createAnimator(): Animator {
     const pull = 1 - GAZE_KEPT_PER_FRAME ** (seconds * 60);
     const toward = (now: number, aim: number) => (Math.abs(aim - now) < GAZE_SNAP ? aim : now + (aim - now) * pull);
     gaze = [toward(gaze[0], gazeAim[0]), toward(gaze[1], gazeAim[1])];
-    gazeHold = toward(gazeHold, gazeHeld ? 1 : 0);
+    gazeHold = toward(gazeHold, gazeHeld && !playing ? 1 : 0);
   };
 
   const stepFace = (seconds: number) => {

@@ -89,6 +89,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
     return () => {
       made.release();
       hold.current = null;
+      watching.current = false;
     };
   }, [live, who]);
 

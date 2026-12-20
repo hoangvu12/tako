@@ -195,6 +195,25 @@ describe("a tako's movement", () => {
     expect(worst).toBeLessThan(6.1);
   });
 
+  it("lands at rest from work and then turns to a held gaze without a jump", () => {
+    const { animator, director, run, start } = tako();
+    start("working");
+    animator.setGaze([1, -1]);
+    run(1);
+    director.setState("idle");
+    director.setResting(true);
+    let last = animator.frame().degrees, worst = 0;
+    for (let frame = 1; frame <= 120; frame += 1) {
+      director.advance(FRAME);
+      animator.advance(FRAME);
+      const now = animator.frame().degrees;
+      worst = Math.max(worst, ...now.map((angle, axis) => Math.abs(angle - last[axis]!)));
+      last = now;
+    }
+    expect(last[1]).toBeCloseTo(18, 0);
+    expect(worst).toBeLessThan(6.1);
+  });
+
   it("celebrates a finished turn with its two clips, smiling, then goes idle by itself", () => {
     const { director, start, run, clip, face } = tako();
     start("finished");

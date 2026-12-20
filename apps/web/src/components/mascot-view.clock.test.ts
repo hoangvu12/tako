@@ -144,6 +144,19 @@ describe("marks on the shared loop", () => {
     expect(drawing()).toBe(resting);
   });
 
+  it("stops following the pointer when a drag cancels it", () => {
+    const drawing = () => document.getElementById(markOf().querySelector("use")!.getAttribute("href")!.slice(1))!.innerHTML;
+    render([{ state: "idle", animated: true }]);
+    run(3000);
+    const resting = drawing();
+    act(() => { host.firstElementChild!.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 40, clientY: 4 })); });
+    run(1000);
+    expect(drawing()).not.toBe(resting);
+    act(() => { host.firstElementChild!.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true })); });
+    run(3000);
+    expect(drawing()).toBe(resting);
+  });
+
   it("lets an idle mascot settle to no frames, and wakes it for a blink", () => {
     const ref = createRef<MausAvatarHandle>();
     render([{ state: "idle", size: 24, ref }]);
