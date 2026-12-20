@@ -12,7 +12,7 @@ const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "testing", "fake-
 const HELD = [{ name: "Bash", input: { command: "sleep 600" }, hold: true }];
 
 type Host = "desktopD" | "serverA" | "serverB";
-type Call = { tool: string; arguments: Record<string, unknown> };
+type Call = { tool: string; arguments: Record<string, unknown>; for?: string };
 type Bot = { id: string; name: string; threadId: string; busy?: boolean; tasks: Array<{ threadId: string; title: string; busy?: boolean; hostedOn?: string }> };
 type Line = { role: string; kind: string; text?: string; tool?: { name: string }; peerAsk?: { name: string } };
 
@@ -56,7 +56,7 @@ async function quiet(): Promise<void> {
 
 async function scripted(host: Host, calls: Call[], trigger: () => Promise<unknown>): Promise<string[]> {
   const before = results(host).length;
-  tools(host, calls.map((call) => ({ server: "agents", name: call.tool, input: call.arguments })));
+  tools(host, calls.map((call) => ({ server: "agents", name: call.tool, input: call.arguments, for: call.for })));
   await trigger();
   await expect.poll(() => results(host).length, { timeout: 60_000 }).toBeGreaterThanOrEqual(before + calls.length);
   tools(host, []);
@@ -164,7 +164,7 @@ describe("messages between threads on different devices", () => {
   it("a child messages its parent in a room and reports its result there", async () => {
     await quiet();
     const { channel } = await runControlDusk(["new-channel", "--name", "Planning", "--members", helpers.desktopD.id, "--url", servers.desktopD.url]) as { channel: { id: string; activeTaskId: string } };
-    const [sent] = await scripted("serverA", [message(channel.activeTaskId, "The outline is ready.")], () => scripted("desktopD", [startOn("server-a", "Outline")], () =>
+    const [sent] = await scripted("serverA", [{ ...message(channel.activeTaskId, "The outline is ready."), for: "Do Outline." }], () => scripted("desktopD", [{ ...startOn("server-a", "Outline"), for: "Start planning." }], () =>
       runControlDusk(["send-channel", "--channel", channel.id, "--text", "Start planning.", "--url", servers.desktopD.url])));
     expect(sent).toContain("Sent to #Planning on desktop-d.");
     const lines = async () => ((await (await fetch(`${servers.desktopD.url}/api/threads/${channel.activeTaskId}/messages`)).json()) as { messages: Line[] }).messages.map((line) => line.text);
