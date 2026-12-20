@@ -79,6 +79,12 @@ export class BotLogins {
   cardLogins() {
     return {
       has: (botId: string, host: string) => this.has(botId, host),
+      saved: async (botId: string, host: string, username: string) => {
+        const login = (await this.candidates(botId, host)).find((one) => one.username === username);
+        if (!login) return null;
+        const { password, totp } = await login.secrets();
+        return { password, totp: totp !== null };
+      },
       keep: async (login: { botId: string; host: string; username: string; password: string; totp: TotpKey | null; remember: boolean }) => {
         const { botId, host, username, password, totp, remember } = login;
         if (remember) await this.vault.loginCreate({ ...loginPlace(host), username, password, totp, source: "card", bots: [botId] });

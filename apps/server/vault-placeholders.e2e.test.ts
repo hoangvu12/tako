@@ -15,7 +15,7 @@ const PASSWORD_MARKER = "FAKET60PASSWORDMARKER";
 const TOKEN = `fake-token-${TOKEN_MARKER}-0000`;
 const PASSWORD = `fake-pass-${PASSWORD_MARKER}-0000`;
 const PASTED_USERNAME = "pasted.player";
-const PASTED_PASSWORD = "fake-pasted-FAKET60PASTEDMARKER-0000";
+const PASTED_PASSWORD = `fake pasted "FAKET60PASTEDMARKER" 0000`;
 const USERNAME = "person@example.test";
 const CAPABILITY_KEY = "vault-placeholders-fixture-capability-key";
 const PLACEHOLDER = /⟦dusk:[A-Z0-9_]+:[0-9a-f]{16}⟧/gu;
@@ -176,7 +176,8 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     const [user, password] = [...new Set(readFileSync(file("tool-results.jsonl"), "utf8").trim().split("\n").slice(-2).join("\n").match(PLACEHOLDER))] as [string, string];
     expect(user).toMatch(/^⟦dusk:EXAMPLE_TEST_LOGIN_USERNAME:/u);
     writeFileSync(join(unsearchedDir, "winuse.log"), "");
-    const command = `tako-secret '${fakeWinuse}' type-text 1 --into id:user "${user}" && tako-secret '${fakeWinuse}' type-text 1 --into id:pw "${password}" && tako-secret /usr/bin/printf 'typed %s\\n' "${password}"`;
+    const shellEnv = join(unsearchedDir, "device-shell-env"), siblingEnv = join(unsearchedDir, "device-sibling-env");
+    const command = `/usr/bin/env > '${shellEnv}'; /bin/sh -c /usr/bin/env > '${siblingEnv}' & wait; tako-secret '${fakeWinuse}' type-text 1 --into id:user "${user}" && tako-secret '${fakeWinuse}' type-text 1 --into id:pw "${password}" && tako-secret /usr/bin/printf 'typed %s\\n' "${password}"`;
     writeFileSync(file("tool-calls.json"), JSON.stringify([{ server: "agents", name: "run_command", input: { device: "server-a", command } }]));
     const rows = await turn(bots.rook, "Go on");
     const result = readFileSync(file("tool-results.jsonl"), "utf8").trim().split("\n").at(-1)!;
@@ -185,6 +186,11 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     expect(readFileSync(join(unsearchedDir, "winuse.log"), "utf8").split("\n").filter(Boolean))
       .toEqual(["type-text", "1", "--into", "id:user", USERNAME, "type-text", "1", "--into", "id:pw", PASSWORD]);
     expect(keyLines(rows)).toEqual([usedLine(bots.rook, "example.test login")]);
+    for (const seen of [readFileSync(shellEnv, "utf8"), readFileSync(siblingEnv, "utf8")]) {
+      expect(seen).toContain("DUSK_PLACEHOLDER_TOKEN=");
+      expect(seen).not.toContain(USERNAME);
+      expect(seen).not.toContain(PASSWORD_MARKER);
+    }
   }, 90_000);
 
   it("refuses a run_command on another device whose placeholder does not go through tako-secret, and types nothing", async () => {

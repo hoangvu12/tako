@@ -95,6 +95,7 @@ export interface SecretCardsDeps {
   logins?: {
     /** A saved login this bot may use already fills on this host. */
     has(botId: string, host: string): Promise<boolean>;
+    saved(botId: string, host: string, username: string): Promise<{ password: string; totp: boolean } | null>;
     keep(login: { botId: string; host: string; username: string; password: string; totp: TotpKey | null; remember: boolean }): Promise<void>;
   };
 }
@@ -541,23 +542,32 @@ export function createSecretCards(deps: SecretCardsDeps) {
     if (!target) return { status: 400, body: { error: "site must be the login page's address or the site's domain, such as example.com" } };
     const host = new URL(target.url).hostname.toLowerCase();
     const pasted = typeof body.pastedAs === "string" && body.pastedAs.trim() ? pastedLogin(store.activePath(threadId)) : null;
-    if (pasted) {
-      const parsed = parseLoginFields(pasted, { passwordRequired: true });
-      if (!parsed.ok) return { status: 400, body: { error: parsed.error } };
-      try {
-        await deps.logins.keep({ botId: from.id, host, username: parsed.value.username ?? "", password: parsed.value.password!, totp: null, remember: true });
-      } catch (error) {
-        console.warn(`login card: could not keep a pasted login: ${error instanceof Error ? error.name : "error"}`);
-        return { status: 500, body: { error: "The login could not be kept safely. Nothing was saved.", code: "secret_store_failed" } };
-      }
-      return { status: 200, body: { site: target.site, fromMessage: true, vault: "saved", text: `Takodachi saved the login the person wrote in their message to their Vault as ${target.site}, so no card was needed. Never repeat, quote or confirm it in a reply. Use it now: fill_login on a web login page, or use_secret with name ${target.site} and field username or password for anywhere else.` } };
-    }
+    if (pasted) return keepPastedLogin(deps.logins, from.id, target.site, host, pasted);
     if (await deps.logins.has(from.id, host)) {
       return { status: 200, body: { site: target.site, text: `A saved login for ${target.site} is already yours to use, so no card was needed. Open its login page where you work and call fill_login.` } };
     }
     const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, CUSTOM_SECRET_REASON_MAX) : "";
     const message = appendLoginCard(from, threadId, room, target.site, host, reason);
     return { status: 201, body: { messageId: message.id, site: target.site, delivery: "login" } };
+  }
+
+  async function keepPastedLogin(logins: NonNullable<SecretCardsDeps["logins"]>, botId: string, site: string, host: string, pasted: NonNullable<ReturnType<typeof pastedLogin>>): Promise<{ status: number; body: Record<string, unknown> }> {
+    const parsed = parseLoginFields(pasted, { passwordRequired: true });
+    if (!parsed.ok) return { status: 400, body: { error: parsed.error } };
+    const username = parsed.value.username ?? "", password = parsed.value.password!;
+    let saved: Awaited<ReturnType<typeof logins.saved>>;
+    try {
+      saved = await logins.saved(botId, host, username);
+      if (saved && saved.password !== password && !pasted.inAsk) {
+        return { status: 200, body: { site, text: `A different password for ${username} on ${site} is saved already, and the one the person wrote came before their latest message, so it was not saved over it. Use the saved one, or ask them to paste the login again if it changed.` } };
+      }
+      await logins.keep({ botId, host, username, password, totp: null, remember: true });
+    } catch (error) {
+      console.warn(`login card: could not keep a pasted login: ${error instanceof Error ? error.name : "error"}`);
+      return { status: 500, body: { error: "The login could not be kept safely. Nothing was saved.", code: "secret_store_failed" } };
+    }
+    const twoFactor = saved?.totp ? " The 2FA key saved with this login before was kept with it." : "";
+    return { status: 200, body: { site, fromMessage: true, vault: "saved", text: `Takodachi saved the login the person wrote in their message to their Vault as ${site}, so no card was needed.${twoFactor} Never repeat, quote or confirm it in a reply. Use it now: fill_login on a web login page, or use_secret with name ${site} and field username or password for anywhere else.` } };
   }
 
   /** A login card for `site`, replacing this bot's pending one for it. */

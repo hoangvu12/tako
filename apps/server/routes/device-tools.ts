@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { RUN_COMMAND_TOOL } from "../../../packages/shared/ask-first.ts";
 import type { AskFirstOutcome, AskFirstRequest } from "../ask-first.ts";
-import { runCommandRoute, sealForDevice } from "../device-commands.ts";
+import { runCommandRoute, runOnDevice } from "../device-commands.ts";
 import type { WireDevice } from "../../../packages/shared/device-link.ts";
 import { offlineState, onlineDevice, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
@@ -64,8 +64,7 @@ export function createDeviceToolRoutes(deps: {
     const secrets = hasPlaceholder(command) ? await deps.secretsFor(command) : null;
     if (secrets && "error" in secrets) return json(res, 400, { error: secrets.error });
     try {
-      const sealed = secrets ? await sealForDevice(deps.link, device.id, secrets) : undefined;
-      const ran = await deps.link.call(device.id, runCommandRoute, { command, timeoutSeconds: seconds, ...(sealed ? { secrets: sealed } : {}) }, { timeoutMs: seconds * 1000 + LINK_GRACE_MS });
+      const ran = await runOnDevice(deps.link, device.id, { command, timeoutSeconds: seconds }, secrets, seconds * 1000 + LINK_GRACE_MS);
       return json(res, 200, resultText(device.name, seconds, ran));
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;

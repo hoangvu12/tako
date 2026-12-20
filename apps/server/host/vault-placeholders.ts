@@ -17,7 +17,7 @@ export type CommandSecrets = { values: Record<string, string>; mask: string[] };
 const hiddenForms = (used: SecretUse[]): string[] => used.filter((one) => one.hidden).flatMap((one) => secretForms(one.value));
 
 const useSchema = z.object({ name: z.string().trim().min(1).max(200), field: z.enum(["username", "password"]).optional() });
-const runSchema = z.object({
+export const secretRunRequest = z.object({
   argv: z.array(z.string().max(32_768)).min(1).max(256),
   env: z.record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,127}$/), z.string().max(32_768)).refine((env) => Object.keys(env).length <= 64),
 });
@@ -82,7 +82,7 @@ export function createVaultPlaceholders(deps: {
   }
 
   async function run(owner: PlaceholderOwner, raw: unknown): Promise<Answer> {
-    const parsed = runSchema.safeParse(raw);
+    const parsed = secretRunRequest.safeParse(raw);
     if (!parsed.success) return { status: 400, body: { error: "tako-secret sent a command Takodachi can't read." } };
     const resolved = await swap(owner, parsed.data);
     if (!resolved.ok) return { status: 400, body: { error: resolved.error } };

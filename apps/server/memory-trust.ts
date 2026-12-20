@@ -66,23 +66,26 @@ export function readOutsideContent(path: readonly PathMessage[], opts: { whole?:
   return path.slice(asked + 1).some((message) => message.kind === "activity" && message.tool !== undefined && readsOutside(message.tool));
 }
 
-type PersonLine = PathMessage & {
+export type PersonLine = PathMessage & {
   text?: string; webhookPost?: unknown; via?: unknown; relayed?: unknown; relay?: unknown; comm?: unknown; inbox?: unknown; peerPost?: unknown; from?: unknown;
 };
 
 const PERSON_LINES = 60;
 
+export const typedByPerson = (message: PersonLine): boolean => message.role === "user" && message.kind === "text" && typeof message.text === "string"
+  && !message.peerAsk && !message.webhookPost && message.via !== "api" && !message.relayed && !message.relay && !message.comm
+  && !message.inbox && !message.peerPost && !message.from;
+
+export const senderOf = (message: PersonLine): string | undefined => message.sender?.id ?? message.sender?.name;
+
 /** What the person who asked this turn typed into this conversation themselves, newest last: never a webhook, an API
  * caller, a relay, another bot or another person. Empty when the latest ask is not theirs. */
 export function personsOwnWords(path: readonly PersonLine[]): string[] {
-  const own = (message: PersonLine) => message.role === "user" && message.kind === "text" && typeof message.text === "string"
-    && !message.peerAsk && !message.webhookPost && message.via !== "api" && !message.relayed && !message.relay && !message.comm
-    && !message.inbox && !message.peerPost && !message.from;
   const at = path.findLastIndex((message) => message.role === "user" && message.kind === "text");
   const asked = path[at];
-  if (!asked || !own(asked)) return [];
-  const who = asked.sender?.id ?? asked.sender?.name;
-  const lines = path.filter((message) => own(message) && (message.sender?.id ?? message.sender?.name) === who).slice(-PERSON_LINES).map((message) => message.text!);
+  if (!asked || !typedByPerson(asked)) return [];
+  const who = senderOf(asked);
+  const lines = path.filter((message) => typedByPerson(message) && senderOf(message) === who).slice(-PERSON_LINES).map((message) => message.text!);
   const confirmed = isYes(asked.text!) ? questionBefore(path, at) : null;
   return confirmed ? [...lines, confirmed] : lines;
 }
