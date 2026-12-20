@@ -8,7 +8,8 @@ function subscribeReducedMotion(onChange: () => void): () => void {
   return () => query?.removeEventListener("change", onChange);
 }
 
-const readReducedMotion = () => globalThis.window?.matchMedia?.(REDUCED_MOTION).matches ?? false;
+const readReducedMotion = () =>
+  globalThis.document?.documentElement.dataset.reducedMotion === "true" || (globalThis.window?.matchMedia?.(REDUCED_MOTION).matches ?? false);
 
 export function usePrefersReducedMotion(): boolean {
   return useSyncExternalStore(subscribeReducedMotion, readReducedMotion, () => false);

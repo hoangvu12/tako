@@ -104,6 +104,8 @@ function faceAt(clip: TakoClip, at: number): FaceName {
   return found;
 }
 
+export const entryFace = (name: ClipName): FaceName => faceAt(CLIPS[name], CLIPS[name].enterAt ?? 0);
+
 function entryPose(clip: TakoClip) {
   const at = clip.enterAt ?? 0;
   return {

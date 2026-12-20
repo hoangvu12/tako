@@ -1,4 +1,3 @@
-// Grok Bot's mark state rules, ported from its renderer: `bO`, the `gQe` step table and the `gO` settle deadline.
 import { useEffect, useState } from "react";
 
 import { useTurnLive, type LiveStatus } from "@/state/turn-status";
@@ -7,7 +6,6 @@ import { useStoppedAt } from "@/lib/stop-turn";
 import { lastNonReceipt } from "@/lib/receipts";
 import type { MarkState } from "./mascot-engine";
 import { presenceKind, TYPING_MARK, useHeldPresence, workingMark } from "@/lib/presence-mark";
-import { MOTION_FACE_MS } from "./Avatar";
 
 /** A turn's finished or failed state shows this long after it settles. */
 export const SETTLED_HOLD_MS = 8000;
@@ -27,8 +25,6 @@ export interface TurnFacts {
   settled?: { at: number; outcome: TurnOutcome } | null;
 }
 
-/** Grok's `gQe`, keyed by the steps our engines report. A turn that has not named a step yet is thinking, as Grok's
- * line is from the first frame after a send; a tool we cannot name is plain working. */
 const STEP_STATES: Record<NonNullable<TurnFacts["activity"]>, MarkState> = {
   thinking: "thinking",
   reply: "streaming",
@@ -42,7 +38,6 @@ const STEP_STATES: Record<NonNullable<TurnFacts["activity"]>, MarkState> = {
   tool: "working",
 };
 
-/** Grok's `bO`: running beats waiting, waiting beats a fresh outcome, and an outcome shows for 8 s before idle. */
 export function turnMarkState(facts: TurnFacts, now: number): MarkState {
   if (facts.running) return facts.composing ? "streaming" : facts.activity ? STEP_STATES[facts.activity] : "thinking";
   if (facts.awaiting) return "blocked";
@@ -60,8 +55,6 @@ export interface MarkBot {
   messages?: ReadonlyArray<{ kind: string; tool?: { ok?: boolean } }>;
 }
 
-/** The sidebar row's mark state for a bot. A turn that ends while the row is on screen shows finished (or failed) for
- * 8 s, as Grok's lastTurnSettlement does; a stop from here ends it quietly. Unread and selection change nothing. */
 export function useBotMarkState(bot: MarkBot): MarkState {
   const threadId = bot.threadId ?? "";
   const live = useTurnLive(threadId || null);
@@ -111,14 +104,4 @@ export function useBotMarkState(bot: MarkBot): MarkState {
     awaiting: bot.activity === "waiting-on-you",
     settled,
   }, Date.now());
-}
-
-export function useBeatPlaying(nonce: number | undefined): boolean {
-  const [ended, setEnded] = useState<number | undefined>(undefined);
-  useEffect(() => {
-    if (nonce === undefined) return;
-    const timer = setTimeout(() => setEnded(nonce), MOTION_FACE_MS);
-    return () => clearTimeout(timer);
-  }, [nonce]);
-  return nonce !== undefined && ended !== nonce;
 }

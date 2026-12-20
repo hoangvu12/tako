@@ -42,8 +42,7 @@ describe("MausAvatar look", () => {
 
   it("draws the face of the state it rests in", () => {
     expect(render({ state: "sleeping" })).toContain('data-state="sleeping"');
-    expect(render({ state: "streaming" })).toContain('data-motion="talking"');
-    expect(render({ state: "failed" })).toContain('data-motion="failed"');
+    expect(render({ state: "streaming" })).toContain('data-state="streaming"');
   });
 });
 

@@ -11,33 +11,21 @@ import {
 import { cn } from "@/lib/cn";
 import { MASCOT_INK, type MausColor, type MausMotion, type MausState } from "@/lib/mascot";
 import { DuskMark, type DuskMarkHandle } from "./mascot-view";
-import { hoverGaze, type MarkReaction } from "./mascot-engine";
+import { hoverGaze, type MarkPoke } from "./mascot-engine";
 import { avatarCropRadius, botAvatarProfile, clampAvatarFocus, clampAvatarZoom, mascotFaceInk, type BotAvatarCrop, type MascotFaceColor } from "../../../../packages/shared/bot-avatar";
 
 export const EYE_SCALE = 1.12;
 export const MOUTH_WEIGHT = 11;
 
-interface MotionFaces
-  extends Partial<
-    Record<Exclude<MausMotion, "none">, { state?: MausState; blink?: boolean; spin?: number; react?: MarkReaction }>
-  > {}
-
-const MOTION_FACE: MotionFaces = {
-  arrive: { state: "spawning", spin: 900 },
-  switch: { react: "open" },
-  customize: { state: "proud", blink: true },
-  alert: { state: "alerting" },
-  thinking: { state: "thinking" },
-  working: { state: "working" },
-  launch: { state: "loading" },
-  success: { state: "happy", blink: true },
-  celebrate: { state: "celebrate", spin: 700 },
-  blink: { blink: true },
-  surprise: { state: "surprised", blink: true },
-  failure: { state: "sad" },
+const MOTION_BEAT: Partial<Record<Exclude<MausMotion, "none">, "blink" | MarkPoke>> = {
+  arrive: "spin",
+  switch: "bounce",
+  customize: "blink",
+  success: "blink",
+  celebrate: "spin",
+  blink: "blink",
+  surprise: "blink",
 };
-
-export const MOTION_FACE_MS = 1400;
 
 // a mark is one flat paint, no shading; a readable gradient paints with its middle stop
 const inkFor = (color: MausColor, gradient?: [string, string, string]): string => gradient?.[1] ?? MASCOT_INK[color] ?? MASCOT_INK.green;
@@ -78,11 +66,10 @@ export type MausAvatarProps = {
   body?: string | null;
   gradient?: [string, string, string];
   faceColor?: MascotFaceColor | null;
-  /** The bot whose app moments this mark answers (see mascot-events). */
+  /** The bot this mark shows: every mark of one bot moves as one (see mascot-events for the moments it answers). */
   cueKey?: string;
-  handOverKey?: string;
-  /** False keeps the mark still between turns: no blinks or glances of its own. */
-  personality?: boolean;
+  /** The pointer is on the row or tile around the mark. */
+  hovered?: boolean;
 };
 
 function MausAvatarComponent(
@@ -103,8 +90,7 @@ function MausAvatarComponent(
     gradient,
     faceColor,
     cueKey,
-    handOverKey,
-    personality,
+    hovered = false,
   }: MausAvatarProps,
   ref: React.Ref<MausAvatarHandle>,
 ) {
@@ -112,26 +98,19 @@ function MausAvatarComponent(
   const inner = useRef<DuskMarkHandle>(null);
   useImperativeHandle(ref, () => ({
     blink: () => inner.current?.blink(),
-    spin: (durationMs?: number) => inner.current?.spin(durationMs),
+    spin: () => inner.current?.spin(),
     setExpression: (index: number) => inner.current?.setExpression(index),
     poke: (kind) => inner.current?.poke(kind),
     react: (kind) => inner.current?.react(kind),
   }));
 
-  const [motionState, setMotionState] = useState<MausState | null>(null);
   const animatedNow = useRef(animated);
   animatedNow.current = animated;
   useEffect(() => {
     if (motion === "none" || !animatedNow.current) return;
-    const beat = MOTION_FACE[motion];
-    if (!beat) return;
-    if (beat.blink) inner.current?.blink();
-    if (beat.spin) inner.current?.spin(beat.spin);
-    if (beat.react) inner.current?.react(beat.react);
-    if (!beat.state) return;
-    setMotionState(beat.state);
-    const timer = setTimeout(() => setMotionState(null), MOTION_FACE_MS);
-    return () => clearTimeout(timer);
+    const beat = MOTION_BEAT[motion];
+    if (beat === "blink") inner.current?.blink();
+    else if (beat) inner.current?.poke(beat);
   }, [motion, motionKey]);
 
   // the mark turns toward a pointer on it
@@ -156,15 +135,14 @@ function MausAvatarComponent(
         body={body}
         colour={inkFor(color, gradient)}
         eyes={eyeInk ?? faceInk ?? undefined}
-        state={motionState ?? state}
+        state={state}
         expression={expression}
         size={size}
         animated={animated}
         gaze={look}
         label={label ?? null}
         cueKey={cueKey}
-        handOverKey={handOverKey}
-        life={personality}
+        emphasized={hovered || pointer !== null}
       />
     </span>
   );

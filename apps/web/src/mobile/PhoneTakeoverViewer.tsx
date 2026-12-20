@@ -671,7 +671,7 @@ export function PhoneTakeoverShell({
 
           {(bot || displayName) && (
             <div data-takeover-identity="" className="pointer-events-none absolute inset-x-[112px] bottom-2 flex h-11 items-center justify-center gap-2">
-              {bot && <BotAvatar bot={bot} size={24} animated={false} trackPointer={false} personality={false} />}
+              {bot && <BotAvatar bot={bot} size={24} animated={false} trackPointer={false} />}
               {displayName && <span className="truncate text-[17px] font-semibold tracking-[-0.015em] text-white">{displayName}</span>}
             </div>
           )}

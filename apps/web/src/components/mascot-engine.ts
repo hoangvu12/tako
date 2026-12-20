@@ -60,16 +60,11 @@ export function pixelReaction(kind: string): PixelReaction | null {
 export const EXPRESSION_STATES: MarkState[] = ["idle", "happy", "surprised", "sad", "sleeping", "confused", "happy", "listening", "confused"];
 
 const f2 = (v: number) => Math.round(v * 100) / 100;
+const HOVER_REACH_MARKS = 0.5;
 
-/** A look direction in -1..1 (x right, y down) for a pointer at (x, y), seen from a mark drawn in rect; null past reach px. */
-export function pointerGaze(rect: { left: number; top: number; width: number; height: number }, x: number, y: number, reach = 220): MarkGaze | null {
-  const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2, dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy) || 1;
-  if (d > reach) return null;
-  const pull = Math.min(1, d / Math.max(rect.width * 0.9, 36));
-  return { x: f2((dx / d) * pull), y: f2((dy / d) * pull * 0.8) };
-}
-
-/** Where a mark looks for a pointer over or near it, at any distance. */
+/** Where a mark drawn in rect looks for a pointer at (x, y): -1..1 on each axis (x right, y down), full at half a mark's width away. */
 export function hoverGaze(rect: { left: number; top: number; width: number; height: number }, x: number, y: number): MarkGaze {
-  return pointerGaze(rect, x, y, Infinity)!;
+  const reach = Math.max(rect.width, 1) * HOVER_REACH_MARKS;
+  const toward = (offset: number) => f2(Math.min(1, Math.max(-1, offset / reach)));
+  return { x: toward(x - (rect.left + rect.width / 2)), y: toward(y - (rect.top + rect.height / 2)) };
 }

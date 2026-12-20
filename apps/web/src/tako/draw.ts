@@ -1,6 +1,10 @@
 import { takoBodyId, takoLookId, type TakoBodyId, type TakoLookId } from "../../../../packages/shared/tako-looks.ts";
 import { TAKO_LOOKS, lookEdge, type WornLookId } from "./looks.ts";
-import type { TakoFace, TakoPose } from "./poses.ts";
+import { REST_ZOOM, type TakoFrame } from "./animator.ts";
+import type { FaceLook, TakoFace } from "./faces.ts";
+
+export type TakoPose = Pick<TakoFrame, "degrees" | "move" | "squash" | "squashFrom" | "zoom"> & FaceLook;
+export const RESTING: Omit<TakoPose, keyof FaceLook> = { degrees: [0, 0, 0], move: [0, 0], squash: [1, 1], squashFrom: "centre", zoom: REST_ZOOM };
 
 export const TAKO_VIEWBOX = "-42 -82 84 84";
 const CENTRE_Y = -40;
@@ -11,8 +15,8 @@ const BLUSH = "#f6a9bd", MOUTH = "#7c2b3f", TEAR = "#9bd8ff", HALO = "#f3cf8f";
 const OUTLINE_WIDTH = 6.4;
 const BRIM_LINE_WIDTH = 2.3;
 const EAR_RADIUS = 8.6;
-const EAR_LIFT_PER_DEGREE = 0.07;
-const FACE_FOLLOWS_GAZE = 0.4, PUPIL_FOLLOWS_GAZE = 0.3;
+const FACE_DEPTH = 0.5, EAR_DEPTH = 0.14, ITEM_DEPTH = 0.06;
+const HEM_WAVE = [0, 1, 2, 3].map((i) => 9 + 2 * Math.sin(i * 1.7));
 const LOOK_HEAD_TOP = -30, LOOK_HEAD_HALF_WIDTH = 34, LOOK_BODY_HEIGHT = 56;
 const SIDE_LOOKS: ReadonlySet<TakoLookId> = new Set(["headphones", "wings"]);
 
@@ -31,19 +35,31 @@ const BODIES: Record<TakoBodyId, Body> = {
 
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 const f = (n: number) => Math.round(n * 100) / 100;
+const fine = (n: number) => Math.round(n * 1000) / 1000;
+const radians = (degrees: number) => (degrees * Math.PI) / 180;
 const each = (draw: (side: number) => string) => draw(-1) + draw(1);
 const attributeSafe = (css: string) => css.replace(/["<>&]/g, "");
 
-function silhouette({ w, h, ball }: Body, p: TakoPose): string {
+function torso({ w, h, ball }: Body): string {
   const top = -h;
-  const hem = (half: number) => [0, 1, 2, 3].map((i) => `q ${f(-half / 4)} ${f(9 + 0.8 * p.ripple * Math.sin(p.ripplePhase + i * 1.7))} ${f(-half / 2)} 0`).join(" ");
-  const ears = (x: number, y: number) => each((side) =>
-    `<circle cx="${f(side * x)}" cy="${f(y - EAR_LIFT_PER_DEGREE * clamp(side < 0 ? p.earRaiseL : p.earRaiseR, -55, 30))}" r="${EAR_RADIUS}"/>`);
-  if (ball) {
-    return `<ellipse cx="0" cy="${f(-h / 2 - 1)}" rx="${w}" ry="${f(h / 2)}"/><path d="M ${f(w * 0.62)} -8 ${hem(w * 0.62)} Z"/>` + ears(w * 0.6, top + 8);
-  }
-  return `<path d="M ${w} -4 ${hem(w)} C ${-w - 2.5} ${f(top * 0.45)} ${-w + 1.5} ${top + 7} ${-w + 12} ${top + 1} Q 0 ${top + 4.5} ${w - 12} ${top + 1} C ${w - 1.5} ${top + 7} ${w + 2.5} ${f(top * 0.45)} ${w} -4 Z"/>`
-    + ears(w - 8.5, top + 4);
+  const hem = (half: number) => HEM_WAVE.map((deep) => `q ${f(-half / 4)} ${f(deep)} ${f(-half / 2)} 0`).join(" ");
+  if (ball) return `<ellipse cx="0" cy="${f(-h / 2 - 1)}" rx="${w}" ry="${f(h / 2)}"/><path d="M ${f(w * 0.62)} -8 ${hem(w * 0.62)} Z"/>`;
+  return `<path d="M ${w} -4 ${hem(w)} C ${-w - 2.5} ${f(top * 0.45)} ${-w + 1.5} ${top + 7} ${-w + 12} ${top + 1} Q 0 ${top + 4.5} ${w - 12} ${top + 1} C ${w - 1.5} ${top + 7} ${w + 2.5} ${f(top * 0.45)} ${w} -4 Z"/>`;
+}
+
+function ears({ w, h, ball }: Body, turn: Turn): string {
+  const x = ball ? w * 0.6 : w - 8.5, y = -h + (ball ? 8 : 4);
+  const dx = -EAR_DEPTH * w * turn.side, dy = -EAR_DEPTH * w * turn.down;
+  return each((side) => `<circle cx="${f(side * x + dx)}" cy="${f(y + dy)}" r="${EAR_RADIUS}"/>`);
+}
+
+interface Turn { yaw: number; pitch: number; side: number; down: number }
+
+function turnOf([pitchDegrees, yawDegrees]: TakoPose["degrees"]): Turn {
+  const pitch = radians(pitchDegrees);
+  let yaw = radians(((((yawDegrees + 180) % 360) + 360) % 360) - 180);
+  if (Math.cos(yaw) < 0) yaw -= Math.sign(yaw) * Math.PI;
+  return { yaw, pitch, side: Math.sin(2 * yaw) / 2, down: Math.sin(pitch) };
 }
 
 type Lens = { w: number; h: number; r: number; drop: number; turn: number };
@@ -58,17 +74,16 @@ const LENS: Record<Exclude<TakoFace, "happy">, Lens> = {
   excited: { w: 15.6, h: 15.6, r: 7.8, drop: 0, turn: 0 },
 };
 
-function face(body: Body, p: TakoPose, look: TakoLookId, line: string): string {
-  const { w, h, ball } = body, kind = p.eye;
+function face(body: Body, p: TakoPose, turn: Turn, look: TakoLookId, line: string): string {
+  const { w, h, ball } = body, kind = p.face;
   const k = body.faceScale ?? clamp(w / 30, 0.78, 1.15);
   const y = -h * (ball ? 0.55 : 0.58), x = (ball ? w * 0.9 : w) * 0.47, cheekEdge = ball ? w * 0.92 : w;
-  const gazeX = clamp(p.lookX, -6, 6) * PUPIL_FOLLOWS_GAZE * k, gazeY = clamp(p.lookY, -4, 4) * PUPIL_FOLLOWS_GAZE * k;
   const stroke = (d: string, width: number) => `<path d="${d}" fill="none" style="stroke:${line}" stroke-width="${f(width * k)}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const dash = (side: number, outer: number, inner: number) => stroke(`M ${f(side * (x + 4.5 * k))} ${f(y + outer * k)} L ${f(side * (x - 4.5 * k))} ${f(y + inner * k)}`, 4.2);
   const white = (side: number, rx: number, ry: number, px: number, py: number) => {
     const cx = side * x, cy = y - 0.3 * k;
     return `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rx * k)}" ry="${f(ry * k)}" fill="#fff" style="stroke:${line}" stroke-width="${f(2.4 * k)}"/>`
-      + `<circle cx="${f(cx + clamp(px * k + gazeX, -(rx - 3.2) * k, (rx - 3.2) * k))}" cy="${f(cy + clamp(py * k + gazeY, -(ry - 3.2) * k, (ry - 3.2) * k))}" r="${f(3 * k)}" style="fill:${line}"/>`;
+      + `<circle cx="${f(cx + px * k)}" cy="${f(cy + py * k)}" r="${f(3 * k)}" style="fill:${line}"/>`;
   };
   const soft = (side: number) => dash(side, 1.1, -1.1);
   const eye: Record<TakoFace, (side: number) => string> = {
@@ -77,7 +92,10 @@ function face(body: Body, p: TakoPose, look: TakoLookId, line: string): string {
     asleep: (side) => dash(side, 1.5, 1.5),
     crying: (side) => dash(side, -2.3, 1.6),
     excited: (side) => stroke(`M ${f(side * (x + 3.6 * k))} ${f(y - 4 * k)} L ${f(side * (x - 3.4 * k))} ${f(y)} L ${f(side * (x + 3.6 * k))} ${f(y + 4 * k)}`, 3.8),
-    working: (side) => `<ellipse cx="${f(side * x + gazeX)}" cy="${f(y + gazeY)}" rx="${f(3.5 * k)}" ry="${f(4.7 * k)}" style="fill:${line}"/>`,
+    working: (side) => {
+      const grow = p.eyeGrow[side < 0 ? 0 : 1];
+      return `<ellipse cx="${f(side * x)}" cy="${f(y)}" rx="${f(3.5 * k * grow)}" ry="${f(4.7 * k * grow)}" style="fill:${line}"/>`;
+    },
     sideEye: (side) => white(side, 6.6, 5, 2.6, 0.4),
     peek: (side) => (side < 0 ? soft(side) : white(side, 6.2, 5, -2.2, 0.4)),
   };
@@ -105,7 +123,7 @@ function face(body: Body, p: TakoPose, look: TakoLookId, line: string): string {
     return `<ellipse cx="${cx}" cy="${cy}" rx="${f(2.2 * k)}" ry="${f(3.4 * k)}" fill="${BLUSH}" transform="rotate(${side * 10} ${cx} ${cy})"/>`;
   }).join(""));
   const blink = (eyeY: number, inner: string) =>
-    p.open < 1 ? `<g transform="translate(0 ${f(eyeY)}) scale(1 ${f(clamp(p.open, 0.15, 1))}) translate(0 ${f(-eyeY)})">${inner}</g>` : inner;
+    p.eyesOpen < 1 ? `<g transform="translate(0 ${f(eyeY)}) scale(1 ${f(clamp(p.eyesOpen, 0.15, 1))}) translate(0 ${f(-eyeY)})">${inner}</g>` : inner;
 
   let drawn: string;
   if (look === "shades") {
@@ -126,7 +144,9 @@ function face(body: Body, p: TakoPose, look: TakoLookId, line: string): string {
   } else {
     drawn = blink(y, each(eye[kind])) + mouth[kind] + cheeks + tear;
   }
-  return `<g transform="translate(${f(p.lookX * FACE_FOLLOWS_GAZE)} ${f(p.lookY * FACE_FOLLOWS_GAZE)})">${drawn}</g>`;
+  const centre = -h / 2, deep = FACE_DEPTH * Math.min(w, h / 2);
+  const slide = `matrix(${fine(Math.cos(turn.yaw))} ${fine(-Math.sin(turn.yaw) * Math.sin(turn.pitch))} 0 ${fine(Math.cos(turn.pitch))} ${f(FACE_DEPTH * w * Math.sin(turn.yaw))} ${f(deep * Math.cos(turn.yaw) * Math.sin(turn.pitch))})`;
+  return `<g transform="translate(0 ${centre}) ${slide} translate(0 ${-centre})">${drawn}</g>`;
 }
 
 function worn({ w, h, ball }: Body, look: TakoLookId, ink: string): { behind: string; front: string } {
@@ -148,34 +168,29 @@ function worn({ w, h, ball }: Body, look: TakoLookId, ink: string): { behind: st
     + `<g style="fill:${ink};stroke:${ink}" stroke-width="0">${item.ink}</g>${brim}</g>` };
 }
 
-function thinkingDots(p: TakoPose, ink: string): string {
-  let out = "";
-  for (let i = 0; i < 3; i++) {
-    const d = Math.min(Math.abs(p.litDot - i), 3 - Math.abs(p.litDot - i)), lit = clamp(1 - d, 0, 1);
-    out += `<circle cx="${(i - 1) * 15}" cy="${CENTRE_Y}" r="${f((4.4 + 2.4 * lit) * p.dots)}" style="fill:${ink}" opacity="${f(0.5 + 0.5 * lit)}"/>`;
-  }
-  return out;
-}
-
 export interface TakoPaint {
   ink: string;
   face?: string;
   look?: string | null;
   body?: string | null;
-  smallSlot?: boolean;
+}
+
+export function smallSlotGrowth(body: string | null | undefined): number {
+  return BODIES[takoBodyId(body)].smallSlotScale ?? 1;
 }
 
 export function takoMarkup(p: TakoPose, paint: TakoPaint): string {
   const ink = attributeSafe(paint.ink), line = attributeSafe(paint.face ?? TAKO_LINE);
-  const body = BODIES[takoBodyId(paint.body)], look = takoLookId(paint.look);
-  let out = p.dots > 0 ? thinkingDots(p, ink) : "";
-  if (p.dots >= 1) return out;
-  const grown = paint.smallSlot ? body.smallSlotScale ?? 1 : 1;
-  const item = worn(body, look, ink), shapes = item.behind + silhouette(body, p);
-  out += `<g transform="translate(${f(p.x)} ${f(p.y + CENTRE_Y)}) scale(${f(1 - p.dots)}) translate(0 ${-CENTRE_Y}) rotate(${f(p.tilt)}) scale(${f(p.scaleX * grown)} ${f(p.scaleY * grown)}) translate(0 ${FLOOR_TO_HEM})">`
+  const bodyId = takoBodyId(paint.body), body = BODIES[bodyId], look = takoLookId(paint.look);
+  const turn = turnOf(p.degrees), item = worn(body, look, ink);
+  const centre = FLOOR_TO_HEM - body.h / 2, zoom = p.zoom / REST_ZOOM;
+  const pivot = p.squashFrom === "floor" ? centre * (1 - zoom) : centre;
+  const shapes = item.behind + torso(body) + ears(body, turn), clip = `tako-face-${bodyId}`;
+  const front = item.front && `<g transform="translate(${f(-ITEM_DEPTH * body.w * turn.side)} 0)">${item.front}</g>`;
+  return `<g transform="translate(${f(p.move[0] * body.w * zoom)} ${f(-p.move[1] * body.w * zoom + pivot)}) scale(${fine(p.squash[0])} ${fine(p.squash[1])}) translate(0 ${f(centre - pivot)}) scale(${fine(zoom)}) rotate(${f(-p.degrees[2])}) translate(0 ${f(FLOOR_TO_HEM - centre)})">`
+    + `<clipPath id="${clip}">${torso(body)}</clipPath>`
     + `<g fill="${TAKO_LINE}" stroke="${TAKO_LINE}" stroke-width="${OUTLINE_WIDTH}" stroke-linejoin="round">${shapes}</g>`
-    + `<g style="fill:${ink}">${shapes}</g>${face(body, p, look, line)}${item.front}</g>`;
-  return out;
+    + `<g style="fill:${ink}">${shapes}</g><g clip-path="url(#${clip})">${face(body, p, turn, look, line)}</g>${front}</g>`;
 }
 
 const DARK_SURFACE_INK: Record<string, string> = { "#604878": "--tako-plum", "#4744e2": "--tako-indigo" };
