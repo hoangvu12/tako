@@ -46,8 +46,8 @@ it("a server of one's own is installed from this app's release, kept running on 
   await act(async () => { root.render(createElement(PlaceSetup, { onClose })); });
   expect([...document.querySelectorAll("[data-setup-command]")].map((line) => line.textContent)).toEqual([
     `npm install -g ${RELEASES_PAGE}/download/v0.2.49-nightly.1/duskbot-0.2.49-nightly.1.tgz`,
-    "duskbot service install --tailscale",
-    "duskbot pair --label desktop",
+    "tako service install --tailscale",
+    "tako pair --label desktop",
   ]);
   expect(document.body.textContent).not.toMatch(/dusk\.bot|relay/i);
   await type(q<HTMLInputElement>("[data-setup-address]")!, "http://10.0.0.5:8799");

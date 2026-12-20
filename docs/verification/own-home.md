@@ -10,7 +10,7 @@ node --test apps/desktop/own-home-main.node-test.mjs apps/desktop/one-home-main.
 ```
 
 `scripts/testing/own-home-fixture.ts` starts this computer's server as the
-desktop app starts it, and servers of the person's own (`duskbot serve`,
+desktop app starts it, and servers of the person's own (`tako serve`,
 nothing of dusk cloud), each paired as a pairing link pairs it, with main's
 own wiring for the move (`apps/desktop/own-home-main.mjs`) between them. Its
 requests carry the pairing's session as the window's would. Temp homes and a

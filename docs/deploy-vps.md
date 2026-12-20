@@ -63,7 +63,7 @@ sudo -iu maus
 ```
 
 The login shell also changes into `/home/maus`; run setup there, not from `/root`.
-Run the `duskbot` commands and engine sign-ins below in this account. Keep a separate
+Run the `tako` commands and engine sign-ins below in this account. Keep a separate
 administrator shell for system packages and systemd. If you already signed in as
 root, sign in again as `maus`; those accounts have different homes and credentials.
 
@@ -80,14 +80,14 @@ root, sign in again as `maus`; those accounts have different homes and credentia
    export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
    ```
 
-3. Keep it running (below), or try it first in the foreground with `duskbot serve --tailscale`, which prints a
+3. Keep it running (below), or try it first in the foreground with `tako serve --tailscale`, which prints a
    pairing link and QR code when it starts.
-4. Make a pairing link with `duskbot pair --label desktop`, and in the app choose **Add your own server** and paste
+4. Make a pairing link with `tako pair --label desktop`, and in the app choose **Add your own server** and paste
    what it printed.
 
 Tailscale terminates HTTPS with its own certificate and the pairing link uses the server's MagicDNS name (`https://maus.tail1234.ts.net`). Only devices on your tailnet can reach it, which is a very good property for a server that can run tools.
 
-Older guides used `duskbot login` and `duskbot serve --tunnel`. Those sign in to a secure access service that dusk.bot does not run today, so they fail; use path A or B.
+Older guides used `tako login` and `tako serve --tunnel`. Those sign in to a secure access service that dusk.bot does not run today, so they fail; use path A or B.
 
 ## Path B: your own domain, with Docker
 
@@ -133,19 +133,19 @@ the image. For path A, install Linux system libraries once from the
 administrator shell:
 
 ```sh
-sudo -H duskbot browser install --with-deps
+sudo -H tako browser install --with-deps
 ```
 
 Then install the browser in the service account's home, from the `maus` shell:
 
 ```sh
-duskbot browser install
+tako browser install
 ```
 
 The administrator's browser download is in a different home; it does not install
 the service account's browser. Both commands must finish successfully. If
-`duskbot` is installed in the service account's home (`~/.local/bin`), `sudo`
-cannot find it: run the exact command `duskbot browser install` prints, which
+`tako` is installed in the service account's home (`~/.local/bin`), `sudo`
+cannot find it: run the exact command `tako browser install` prints, which
 names node and the CLI by path.
 
 On Linux ARM64, agent-browser's own installer fetches no Chrome, so dusk bot
@@ -182,10 +182,10 @@ restarting or upgrading. The server adds `~/.local/bin` to the PATH it gives eng
 
 ## Pair your first device
 
-`duskbot serve` prints a pairing link and QR code when it starts in the foreground. For the service, or another device later:
+`tako serve` prints a pairing link and QR code when it starts in the foreground. For the service, or another device later:
 
 ```sh
-duskbot pair --label "Kitchen iPad"
+tako pair --label "Kitchen iPad"
 ```
 
 ```
@@ -205,21 +205,21 @@ Worth knowing: a code works **once** and expires after **five minutes**; the lin
 Every paired device is a session:
 
 ```sh
-duskbot sessions              # id, device, scope, last seen, expires
-duskbot sessions revoke ID    # signs that device out and closes its stream at once
-duskbot status                # what the server says about itself
+tako sessions              # id, device, scope, last seen, expires
+tako sessions revoke ID    # signs that device out and closes its stream at once
+tako status                # what the server says about itself
 ```
 
 ## Keep it running
 
-`duskbot serve` is a plain foreground process. For path A, stop it with Ctrl-C, then from the `maus` shell write a
+`tako serve` is a plain foreground process. For path A, stop it with Ctrl-C, then from the `maus` shell write a
 systemd unit for the same options:
 
 ```sh
-duskbot service install --tailscale
+tako service install --tailscale
 ```
 
-It writes `~/.duskbot/duskbot.service` (running `duskbot serve --tailscale --no-pair` as `maus`) and prints the three
+It writes `~/.duskbot/duskbot.service` (running `tako serve --tailscale --no-pair` as `maus`) and prints the three
 commands that install and start it; run them from the administrator shell:
 
 ```sh
@@ -229,9 +229,9 @@ sudo systemctl enable --now duskbot
 journalctl -u duskbot -f            # the server's log
 ```
 
-Behind your own HTTPS domain, use `--domain your.host` instead of `--tailscale`. Run `duskbot service install` again with
+Behind your own HTTPS domain, use `--domain your.host` instead of `--tailscale`. Run `tako service install` again with
 other options to change them, then `sudo systemctl daemon-reload && sudo systemctl restart duskbot`. `--no-pair` skips
-printing a code at every restart; mint one with `duskbot pair` when you need it. Docker (path B) restarts on its own
+printing a code at every restart; mint one with `tako pair` when you need it. Docker (path B) restarts on its own
 (`restart: unless-stopped`).
 
 ### Time zone
@@ -248,10 +248,10 @@ If both are set, `TZ` wins and the app's zone is ignored.
 
 ## Update
 
-- **Path A:** nothing to do. A server run by `duskbot serve` (the service above runs it) installs new releases itself
+- **Path A:** nothing to do. A server run by `tako serve` (the service above runs it) installs new releases itself
   while no bot is working
   ([self-hosting](self-hosting.md#a-server-installed-from-the-release-package-updates-itself));
-  `duskbot update --check` says whether a newer release is out and what changed, and `duskbot update` installs it now
+  `tako update --check` says whether a newer release is out and what changed, and `tako update` installs it now
   (verified against the signed release; then `sudo systemctl restart duskbot`).
 - **Path B:** `cd duskbot/deploy && docker compose pull dusk && docker compose up -d`.
 
@@ -307,7 +307,7 @@ Read this before putting anything else in front of the server.
 
 ## Troubleshooting
 
-**`duskbot login` or `serve --tunnel` fails with "Secure access is not available" or "the service behind `duskbot login`".** dusk.bot does not run that service today. Serve it with `--tailscale` (path A) or your own domain (path B).
+**`tako login` or `serve --tunnel` fails with "Secure access is not available" or "the service behind `tako login`".** dusk.bot does not run that service today. Serve it with `--tailscale` (path A) or your own domain (path B).
 
 **Path B: the page never loads or shows a certificate error.** Caddy could not get a certificate. Check that the name resolves to the server and that ports 80 and 443 are open; `docker compose logs caddy` shows the reason.
 
@@ -317,7 +317,7 @@ Read this before putting anything else in front of the server.
 
 **A bot says the engine is not signed in.** Sign that engine in again on the server.
 
-**What does the server think it is?** `https://<address>/.well-known/duskbot/environment` is public and shows its id, label, version and capabilities; `duskbot status` prints the same on the server.
+**What does the server think it is?** `https://<address>/.well-known/duskbot/environment` is public and shows its id, label, version and capabilities; `tako status` prints the same on the server.
 
 **Something else.** `journalctl -u duskbot --since -10m` (or `docker compose logs dusk --tail 100`) shows the server's startup lines. Paste them with your question in the community channel.
 

@@ -131,9 +131,9 @@ describe("guided phone pairing", () => {
   });
 });
 
-// `duskbot pair --label iPhone --phone ios --public-url https://dusk.example` on a server with no link service must pair
+// `tako pair --label iPhone --phone ios --public-url https://dusk.example` on a server with no link service must pair
 // the phone app, never make a browser sign-in the phone takes as a pairing that push cannot use
-describe("duskbot pair --phone", () => {
+describe("tako pair --phone", () => {
   beforeEach(() => {
     for (const stream of [process.stdin, process.stdout]) Object.defineProperty(stream, "isTTY", { value: false, configurable: true });
     publicUrl = null;
@@ -169,7 +169,7 @@ describe("duskbot pair --phone", () => {
   });
 });
 
-describe("duskbot pair without --phone", () => {
+describe("tako pair without --phone", () => {
   beforeEach(() => {
     for (const stream of [process.stdin, process.stdout]) Object.defineProperty(stream, "isTTY", { value: false, configurable: true });
   });
@@ -178,7 +178,7 @@ describe("duskbot pair without --phone", () => {
     mobilePairing = () => Response.json({ error: "A phone cannot reach this workspace yet", code: "unreachable" }, { status: 409 });
     expect(await runPair({ ...options, label: "Laptop" })).toBe(0);
     expect(transcript()).toContain(`pairing code:  ${code}`);
-    expect(transcript()).toContain("duskbot pair --phone ios");
+    expect(transcript()).toContain("tako pair --phone ios");
     expect(transcript()).not.toContain("phone app:");
   });
 });

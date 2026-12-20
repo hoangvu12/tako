@@ -54,7 +54,7 @@ async function call(mobile: ReturnType<typeof link>, auth: RequestAuth, method: 
   return (res as unknown as { _out: { status: number; body: any } })._out;
 }
 
-/** what the old `duskbot pair` invite gave a phone: a bearer session, not a paired phone */
+/** what the old `tako pair` invite gave a phone: a bearer session, not a paired phone */
 function signedIn(fields: Partial<SessionRecord> = {}, via: "bearer" | "cookie" = "bearer"): RequestAuth {
   const opened = sessions.openPairing({ scopes: ["admin", "client"], label: "iPhone" });
   const exchanged = sessions.exchange({ code: opened.credential, label: "iPhone", source: "203.0.113.9" });

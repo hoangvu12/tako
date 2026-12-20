@@ -82,7 +82,7 @@ describe("the server updating itself", () => {
     expect(selfUpdateBlocked(deps, probes)).toBeNull();
     expect(selfUpdateBlocked({ ...deps, install: "docker" }, probes)).toMatch(/updated another way/);
     expect(selfUpdateBlocked({ ...deps, env: { ...deps.env, DUSK_AUTO_UPDATE: "off" } }, probes)).toMatch(/DUSK_AUTO_UPDATE/);
-    expect(selfUpdateBlocked({ ...deps, env: { ...deps.env, DUSK_SERVE_PARENT: undefined } }, probes)).toMatch(/not started by duskbot serve/);
+    expect(selfUpdateBlocked({ ...deps, env: { ...deps.env, DUSK_SERVE_PARENT: undefined } }, probes)).toMatch(/not started by tako serve/);
     expect(selfUpdateBlocked(deps, { ...probes, writable: () => false })).toMatch(/cannot write/);
     expect(selfUpdateBlocked({ ...deps, serverRoot: "/srv/duskbot/dist-server" }, probes)).toMatch(/lasting npm install/);
     updateSelfUpdate(deps.dataDir, (state) => { state.automatic = false; });

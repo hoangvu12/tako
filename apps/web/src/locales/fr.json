@@ -1700,7 +1700,7 @@
   "botAccess.tools.nativeUnsupported": "Cette IA ne peut pas limiter les outils natifs. Gardez native:* dans « Autoriser » sans exclusion native, ou choisissez une IA compatible. Cette sélection s’arrêtera avant l’envoi d’un prompt.",
   "botAccess.tools.unsupported": "Cette IA ne prend pas en charge la sélection d’outils. Cette sélection s’arrêtera avant l’envoi d’un prompt. Choisissez une IA compatible.",
   "botAccess.tools.examples": "Exemples et compatibilité des IA",
-  "botAccess.browser.windowsUnavailable": "Pas encore disponible sur cette machine Windows : installez le navigateur avec `duskbot browser install`.",
+  "botAccess.browser.windowsUnavailable": "Pas encore disponible sur cette machine Windows : installez le navigateur avec `tako browser install`.",
   "botAccess.browser.disabledInSettings": "Le navigateur intégré est désactivé dans Paramètres → Computer.",
   "botAccess.browser.off": "« Travaille sur » est réglé sur Désactivé : ce bot n'a donc pas de navigateur. Choisissez un autre endroit dans le panneau Écran pour lui en donner un.",
   "botAccess.phone.title": "Apps du téléphone",

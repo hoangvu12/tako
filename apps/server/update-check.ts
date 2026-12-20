@@ -118,7 +118,7 @@ export function createUpdateChecker(options: {
     if (options.install === "npm") {
       if (!latest) return base;
       return newerVersion(latest, options.current)
-        ? { ...base, latest, available: true, releaseUrl: `${RELEASES_PAGE}/tag/v${latest}`, command: "duskbot update", restart: true }
+        ? { ...base, latest, available: true, releaseUrl: `${RELEASES_PAGE}/tag/v${latest}`, command: "tako update", restart: true }
         : { ...base, latest };
     }
     return latest && newerVersion(latest, options.current) ? { ...base, latest, available: true, releaseUrl: DESKTOP_DOWNLOAD_URL } : base;

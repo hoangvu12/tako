@@ -81,8 +81,8 @@ export function OwnServerSetup({ inline, title, onBack, onClose }: { inline?: bo
   if (!window.duskDesktop?.workspaces?.add) return <p data-setup-method="none" className={cn(inline ? INLINE : BODY, "text-[13px] leading-[18px] text-ink-secondary")}>{t("placeSetup.own.desktopOnly")}</p>;
   const steps = [
     { text: t("placeSetup.own.install"), line: serverInstallCommand(window.duskDesktop.app?.version ?? "") },
-    { text: t("placeSetup.own.serve"), line: "duskbot service install --tailscale" },
-    { text: t("placeSetup.own.pair"), line: "duskbot pair --label desktop" },
+    { text: t("placeSetup.own.serve"), line: "tako service install --tailscale" },
+    { text: t("placeSetup.own.pair"), line: "tako pair --label desktop" },
   ];
   return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={inline ? INLINE : BODY}>
     {onBack && <BackLink label={t("rail.back")} onClick={onBack} />}

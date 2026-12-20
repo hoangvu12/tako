@@ -4,11 +4,11 @@ The private server build includes a small operations CLI. Run it over SSH on
 the Linux VPS from the account that installed or operates the server:
 
 ```sh
-duskbot vps status
-duskbot vps doctor
-duskbot vps logs
-duskbot vps logs --service fence --lines 50
-duskbot vps doctor --json
+tako vps status
+tako vps doctor
+tako vps logs
+tako vps logs --service fence --lines 50
+tako vps doctor --json
 ```
 
 If the installer used its default `dusk` account, its executable is
@@ -37,7 +37,7 @@ health; it does not prove that a particular desktop client's network is
 reachable.
 
 For bot and conversation operations against a running workspace, use the
-existing `duskbot doctor`, `bots`, `messages`, `run`, `wait`, and `events`
+existing `tako doctor`, `bots`, `messages`, `run`, `wait`, and `events`
 commands documented in [the headless CLI](headless-cli.md).
 
 App and server upgrades are operator-managed for this private fork. The

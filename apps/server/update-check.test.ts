@@ -128,11 +128,11 @@ describe("desktop update check", () => {
     await expect(createUpdateChecker({ current: "0.1.141", install: "desktop", fetch: async () => new Response("", { status: 502 }) })()).rejects.toThrow("502");
   });
 
-  it("tells an npm install the signed release and that duskbot update installs it", async () => {
+  it("tells an npm install the signed release and that tako update installs it", async () => {
     const fetchManifest = vi.fn(async () => new Response(JSON.stringify(sign("0.2.33"))));
     expect(await createUpdateChecker({ current: "0.2.31", install: "npm", fetch: fetchManifest, keys: [testKey] })()).toEqual({
       current: "0.2.31", install: "npm", latest: "0.2.33", available: true,
-      releaseUrl: "https://github.com/hoangvu12/takodachi/releases/tag/v0.2.33", command: "duskbot update", restart: true,
+      releaseUrl: "https://github.com/hoangvu12/takodachi/releases/tag/v0.2.33", command: "tako update", restart: true,
     });
     expect(fetchManifest).toHaveBeenCalledWith(DESKTOP_MANIFEST_URL, expect.objectContaining({ redirect: "follow" }));
     expect(await createUpdateChecker({ current: "0.2.33", install: "npm", fetch: fetchManifest, keys: [testKey] })())

@@ -32,7 +32,7 @@ const NODE_REQUIRE = {
 const ENTRY_POINTS = [
   "index.ts",
   "message-search.worker.ts",
-  // the `duskbot` command
+  // the `tako` command
   "duskbot.ts",
   "pair-cli.ts",
   "workspace-backup.worker.ts",

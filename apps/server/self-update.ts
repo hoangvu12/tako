@@ -1,9 +1,9 @@
 // The server installing its own updates: an install from the release package (`npm install --global --prefix ...`)
-// started by `duskbot serve` or its service. It reads the signed release, installs the new package beside the running one
-// (apps/server/cli-update.ts stageNpm, the same checks `duskbot update` makes), and only once no bot is working swaps it in
+// started by `tako serve` or its service. It reads the signed release, installs the new package beside the running one
+// (apps/server/cli-update.ts stageNpm, the same checks `tako update` makes), and only once no bot is working swaps it in
 // and exits with RESTART_EXIT_CODE, which that parent answers with a fresh start on the new code. The new version judges
 // itself on boot: a failed self-test puts the previous package back. A version that will not start at all is put back
-// by the parent (apps/server/cli.ts serveUntilStopped). Off with DUSK_AUTO_UPDATE=0 or `duskbot update --no-auto`.
+// by the parent (apps/server/cli.ts serveUntilStopped). Off with DUSK_AUTO_UPDATE=0 or `tako update --no-auto`.
 import {
   defaultUpdateProbes, fetchSignedRelease, installedVersion, npmInstallOf, rollbackNpm, stageNpm, swapNpm, takeUpdateLock, UpdateError,
   type StagedNpm, type UpdateProbes,
@@ -38,11 +38,11 @@ export interface SelfUpdaterDeps {
 export function selfUpdateBlocked(deps: Pick<SelfUpdaterDeps, "install" | "serverRoot" | "dataDir" | "env">, probes: Pick<UpdateProbes, "platform" | "writable">): string | null {
   if (deps.install !== "npm") return `this install (${deps.install}) is updated another way`;
   const off = automaticOff(deps.env, deps.dataDir);
-  if (off) return off === "env" ? "DUSK_AUTO_UPDATE turns automatic updates off" : "automatic updates are off (duskbot update --auto turns them on)";
+  if (off) return off === "env" ? "DUSK_AUTO_UPDATE turns automatic updates off" : "automatic updates are off (tako update --auto turns them on)";
   const where = npmInstallOf(deps.serverRoot, probes.platform);
   if (!where) return "this copy does not run from a lasting npm install";
-  if (deps.env[SERVE_PARENT_ENV] !== "1") return "it was not started by duskbot serve, so nothing would start the new version";
-  if (!probes.writable(where.modules)) return `this account cannot write ${where.prefix}; run duskbot update as the account that installed it`;
+  if (deps.env[SERVE_PARENT_ENV] !== "1") return "it was not started by tako serve, so nothing would start the new version";
+  if (!probes.writable(where.modules)) return `this account cannot write ${where.prefix}; run tako update as the account that installed it`;
   return null;
 }
 
@@ -149,7 +149,7 @@ export function createSelfUpdater(deps: SelfUpdaterDeps) {
 }
 export type SelfUpdater = ReturnType<typeof createSelfUpdater>;
 
-/** for the `duskbot serve` parent: the new version a self-update swapped in died before it settled, so the previous one
+/** for the `tako serve` parent: the new version a self-update swapped in died before it settled, so the previous one
  * goes back; true when it did */
 export function rollBackUnsettled(dataDir: string, serverRoot: string, platform: NodeJS.Platform, installed: (packageDir: string) => string | null, log: (line: string) => void): boolean {
   const pending = readSelfUpdate(dataDir).pending;

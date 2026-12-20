@@ -14,9 +14,9 @@ import { execFile } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, posix } from "node:path";
 
-export const SETUP_COMMAND = "sudo duskbot browser setup";
+export const SETUP_COMMAND = "sudo tako browser setup";
 
-/** sudo runs with its own secure_path, which seldom holds a user's duskbot (~/.local/bin, npx, nvm): name node and the CLI by
+/** sudo runs with its own secure_path, which seldom holds a user's tako (~/.local/bin, npx, nvm): name node and the CLI by
  * their paths so the command works as printed. */
 export function sudoCommand(args: string, execPath = process.execPath, script: string | undefined = process.argv[1]): string {
   const word = (value: string) => /^[\w@%+=:,./-]+$/u.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
@@ -44,7 +44,7 @@ export function appArmorProfile(executable: string): string {
   if (!isAbsolute(executable) || /[\s\p{Cc}*?[\]{}"'\\^]/u.test(executable.replaceAll(" ", "")) || !executable.startsWith("/opt/")) {
     throw new Error(`The browser's AppArmor exemption is only for a root-owned path under /opt, not ${executable}.`);
   }
-  return `# Written by \`duskbot browser setup\`: lets Takodachi's Chrome use its sandbox.
+  return `# Written by \`tako browser setup\`: lets Takodachi's Chrome use its sandbox.
 abi <abi/4.0>,
 include <tunables/global>
 
@@ -128,14 +128,14 @@ export interface HostSetupDeps {
   loadProfile(path: string): Promise<void>;
   log(line: string): void;
   error(line: string): void;
-  /** How this command is run again as root, when `duskbot` is not on sudo's PATH. */
+  /** How this command is run again as root, when `tako` is not on sudo's PATH. */
   setupCommand?: string;
 }
 
-/** `sudo duskbot browser setup`: what the host needs for the browser, the command the browser's own errors name. */
+/** `sudo tako browser setup`: what the host needs for the browser, the command the browser's own errors name. */
 export async function setUpBrowserHost(deps: HostSetupDeps): Promise<number> {
   if (deps.platform !== "linux") {
-    deps.log("nothing to set up on this host; run `duskbot browser install` to get the browser");
+    deps.log("nothing to set up on this host; run `tako browser install` to get the browser");
     return 0;
   }
   const setup = deps.setupCommand ?? SETUP_COMMAND;
@@ -164,7 +164,7 @@ export async function setUpBrowserHost(deps: HostSetupDeps): Promise<number> {
   return 0;
 }
 
-/** `duskbot browser setup` on this machine: its real root check, files and apparmor_parser. */
+/** `tako browser setup` on this machine: its real root check, files and apparmor_parser. */
 export function setUpThisHost(installLibraries: () => Promise<number>, io: Pick<HostSetupDeps, "log" | "error" | "setupCommand">): Promise<number> {
   return setUpBrowserHost({
     platform: process.platform,

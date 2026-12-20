@@ -37,7 +37,7 @@ export interface MobilePairingRequest {
   scopes?: ("admin" | "client")[];
   label?: string;
   companion?: CompanionEndpoint[];
-  /** An https origin this workspace answers at that it may not know itself (`duskbot pair --public-url`); the server
+  /** An https origin this workspace answers at that it may not know itself (`tako pair --public-url`); the server
    * puts it in the code only once that origin's descriptor names this workspace. */
   origin?: string;
 }

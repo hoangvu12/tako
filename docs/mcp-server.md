@@ -14,7 +14,7 @@ dusk bot team while the desktop app and its harness are running.
 The v1 server intentionally cannot approve requests, remember permission grants, delete data, import teams,
 change credentials, or control computer/VM lifecycle. Those actions stay in the human-facing app.
 
-## From the duskbot command
+## From the tako command
 
 With the `duskbot` npm package installed, the MCP client can run it
 directly; it serves the same tools:
@@ -22,7 +22,7 @@ directly; it serves the same tools:
 ```json
 {
   "mcpServers": {
-    "duskbot": { "command": "duskbot", "args": ["mcp"], "env": { "DUSK_PORT": "8799" } }
+    "duskbot": { "command": "tako", "args": ["mcp"], "env": { "DUSK_PORT": "8799" } }
   }
 }
 ```

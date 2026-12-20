@@ -9,9 +9,9 @@ export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
 duskbot
 ```
 
-`duskbot update` installs newer releases later.
+`tako update` installs newer releases later.
 
-Use the same command next time. The first launch guides you through setup; later launches reuse your saved AI connection and phone-access choice. `duskbot start` is the same as the bare command. If that workspace is already running, dusk bot opens it instead of starting a second server.
+Use the same command next time. The first launch guides you through setup; later launches reuse your saved AI connection and phone-access choice. `tako start` is the same as the bare command. If that workspace is already running, dusk bot opens it instead of starting a second server.
 
 ## First launch
 
@@ -45,7 +45,7 @@ After the connection is ready:
 
 Choose **Connect** on the phone. Scanning alone is not a successful pairing. The code is private, single-use, and expires after five minutes. Guided phone pairing grants client access for chat and approvals, not settings or pairing administration.
 
-If the workspace starts but its HTTPS check fails, the local workspace remains usable and no phone code is created. Fix the connection and run `duskbot pair` in another terminal to try again. A missing account, connector, or Tailscale prerequisite can prevent startup; follow the printed error, or use `duskbot --local`. To add phone access after skipping it, stop the server, run `duskbot setup`, then start it again.
+If the workspace starts but its HTTPS check fails, the local workspace remains usable and no phone code is created. Fix the connection and run `tako pair` in another terminal to try again. A missing account, connector, or Tailscale prerequisite can prevent startup; follow the printed error, or use `tako --local`. To add phone access after skipping it, stop the server, run `tako setup`, then start it again.
 
 ## Commands
 
@@ -53,23 +53,23 @@ The examples below assume a global install; prefix them with `npx` otherwise.
 
 | Command | Use |
 | --- | --- |
-| `duskbot` | Set up once, then start with saved settings. |
-| `duskbot setup` | Revisit AI and optional phone setup, save, and exit without starting. This is not a reset. |
-| `duskbot --no-open` | Start without opening a browser. |
-| `duskbot --local` | Ignore saved remote access for this launch; keep the saved choice for next time. |
-| `duskbot --no-pair` | Suppress phone setup prompts and pairing invitations. This does **not** turn off saved remote access; use `--local` for that. |
-| `duskbot pair` | Pair another device while the workspace runs. In a terminal it asks which phone and pairs the phone app; in a script it prints a browser sign-in code. |
-| `duskbot pair --phone ios\|android [--public-url https://host]` | Pair the phone app as a paired phone, the only kind that gets notifications. Needs an HTTPS address the phone can reach and says so plainly when there is none. `--public-url` names that address for this one code; the server checks it is really this server. |
-| `duskbot push` / `duskbot push test` | List paired phones and whether each registered for notifications; `test` sends each one a test notification and prints what the push service answered. |
-| `duskbot sessions` | List paired devices; `duskbot sessions revoke ID` signs one out. |
-| `duskbot serve` | Start without onboarding prompts or automatic browser opening; specify remote-access flags explicitly for a service. |
-| `duskbot login` | Sign in to a dusk bot account for `--tunnel`; this does not sign in to an AI provider or start the tunnel. dusk.bot does not run the service behind it today, so it says so and points to the app's one line, `--tailscale` or `--domain`. |
+| `tako` | Set up once, then start with saved settings. |
+| `tako setup` | Revisit AI and optional phone setup, save, and exit without starting. This is not a reset. |
+| `tako --no-open` | Start without opening a browser. |
+| `tako --local` | Ignore saved remote access for this launch; keep the saved choice for next time. |
+| `tako --no-pair` | Suppress phone setup prompts and pairing invitations. This does **not** turn off saved remote access; use `--local` for that. |
+| `tako pair` | Pair another device while the workspace runs. In a terminal it asks which phone and pairs the phone app; in a script it prints a browser sign-in code. |
+| `tako pair --phone ios\|android [--public-url https://host]` | Pair the phone app as a paired phone, the only kind that gets notifications. Needs an HTTPS address the phone can reach and says so plainly when there is none. `--public-url` names that address for this one code; the server checks it is really this server. |
+| `tako push` / `tako push test` | List paired phones and whether each registered for notifications; `test` sends each one a test notification and prints what the push service answered. |
+| `tako sessions` | List paired devices; `tako sessions revoke ID` signs one out. |
+| `tako serve` | Start without onboarding prompts or automatic browser opening; specify remote-access flags explicitly for a service. |
+| `tako login` | Sign in to a dusk bot account for `--tunnel`; this does not sign in to an AI provider or start the tunnel. dusk.bot does not run the service behind it today, so it says so and points to the app's one line, `--tailscale` or `--domain`. |
 
 `start` accepts the same server options as `serve`, including `--port`, `--data-dir`, `--tailscale`, `--domain`, and `--public-url`. Keep using your custom data directory and port when starting or pairing:
 
 ```sh
-duskbot setup --data-dir /path/to/dusk-data --port 8799
-duskbot --data-dir /path/to/dusk-data --port 8799
+tako setup --data-dir /path/to/dusk-data --port 8799
+tako --data-dir /path/to/dusk-data --port 8799
 ```
 
 Setup needs an interactive terminal. Later starts can run without one once setup is complete. Stop a running server before changing its setup or access mode: `--local` does not turn off a remote connection belonging to a server that is already running. You do not need to delete configuration, bots, or conversations to reconfigure it.
@@ -78,6 +78,6 @@ Setup needs an interactive terminal. Later starts can run without one once setup
 
 API keys are hidden while typed or pasted. New API connections save their key in the data directory's `config.json` as **plaintext, not encrypted**, with owner-only permissions (`0600`) on Unix. Managed-access account credentials in `tunnel-account.json` are also plaintext with `0600` permissions on Unix. Keep these files and backups private. Native provider sign-in credentials are managed by the provider's own CLI.
 
-Ctrl-C during AI setup leaves unsaved dusk bot changes unapplied. Installations and provider sign-ins already completed remain available. Ctrl-C during the later phone step keeps the AI setup you already saved, exits without starting a server, and does not undo an account sign-in already completed. Run `duskbot setup` to continue; no destructive reset is needed.
+Ctrl-C during AI setup leaves unsaved dusk bot changes unapplied. Installations and provider sign-ins already completed remain available. Ctrl-C during the later phone step keeps the AI setup you already saved, exits without starting a server, and does not undo an account sign-in already completed. Run `tako setup` to continue; no destructive reset is needed.
 
 For remote access and background deployment options, see [self-hosting](self-hosting.md) and [the VPS guide](deploy-vps.md).

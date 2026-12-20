@@ -1,6 +1,6 @@
 // the `duskbot` package is not on the npm registry (scripts/build-npm-package.mjs marks it private), so any doc, page or
 // message that says `npx duskbot`, `npm install -g duskbot` or `duskbot@latest` sends people to a 404. installs go
-// through the release tarball (duskbot.tgz on GitHub releases) and updates through `duskbot update`. if the package is
+// through the release tarball (duskbot.tgz on GitHub releases) and updates through `tako update`. if the package is
 // ever published to npm, drop `private: true` there and this check stops applying.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -24,7 +24,7 @@ describe("install instructions", () => {
       if (!/duskbot/.test(text)) continue;
       text.split("\n").forEach((line, i) => { if (BY_NAME.test(line)) hits.push(`${file}:${i + 1}: ${line.trim().slice(0, 120)}`); });
     }
-    expect(hits, "install from https://github.com/DuskBotAI/duskbot-releases/releases/latest/download/duskbot.tgz and update with `duskbot update` instead").toEqual([]);
+    expect(hits, "install from https://github.com/DuskBotAI/duskbot-releases/releases/latest/download/duskbot.tgz and update with `tako update` instead").toEqual([]);
   });
 
   it("documents the install that works", () => {
@@ -35,6 +35,6 @@ describe("install instructions", () => {
 
   it("knows the forms that 404 and the ones that work", () => {
     for (const bad of ["npx duskbot", "npx duskbot start", "run `npx -y duskbot serve`", "npm install -g duskbot", "npm i --global duskbot@0.2.31", "npx duskbot@latest", "npm install --global --prefix /home/x/.local duskbot@X.Y.Z"]) expect(BY_NAME.test(bad), bad).toBe(true);
-    for (const good of ["npm install --global --prefix \"$HOME/.local\" https://github.com/DuskBotAI/duskbot-releases/releases/latest/download/duskbot.tgz", "duskbot serve", "npm install -g ./duskbot-0.2.31.tgz", "npx duskbot-helper", "@duskbot/mobile"]) expect(BY_NAME.test(good), good).toBe(false);
+    for (const good of ["npm install --global --prefix \"$HOME/.local\" https://github.com/DuskBotAI/duskbot-releases/releases/latest/download/duskbot.tgz", "tako serve", "npm install -g ./duskbot-0.2.31.tgz", "npx duskbot-helper", "@duskbot/mobile"]) expect(BY_NAME.test(good), good).toBe(false);
   });
 });

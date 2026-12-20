@@ -71,10 +71,10 @@ describe("duskbot command line", () => {
     expect(parseArgs(["pair", "--phone", "iOS"], {})).toMatchObject({ phone: "ios" });
     expect(parseArgs(["pair", "--phone", "blackberry"], {})).toEqual({ error: expect.stringContaining("ios or android") });
     expect(parseArgs(["push", "test"], {})).toMatchObject({ command: "push", pushAction: "test" });
-    // QA: `duskbot pair --help` printed "unknown argument" and the whole help
-    expect(commandHelp("pair")).toContain("duskbot pair  [--label NAME]");
+    // QA: `tako pair --help` printed "unknown argument" and the whole help
+    expect(commandHelp("pair")).toContain("tako pair  [--label NAME]");
     expect(commandHelp("pair")).toContain("--phone ios|android pairs");
-    expect(commandHelp("pair")).not.toContain("duskbot serve");
+    expect(commandHelp("pair")).not.toContain("tako serve");
     expect(commandHelp("push")).toContain("push test");
     expect(commandHelp("nonsense")).toBe(USAGE);
     expect(parseArgs(["push"], {})).toMatchObject({ command: "push" });
@@ -100,7 +100,7 @@ describe("duskbot command line", () => {
     const guided = browserSignInLines(local, "ABCD-EFGH-JKLM", Date.now() + 60_000);
     expect(guided).toContain(local);
     expect(guided).toContain("ABCD-EFGH-JKLM");
-    expect(guided).toContain("duskbot pair");
+    expect(guided).toContain("tako pair");
   });
 
   // a "phone app:" sign-in invite is taken by the phone app as a pairing it is not
@@ -109,7 +109,7 @@ describe("duskbot command line", () => {
     expect(out).not.toContain("phone app:");
     expect(out).not.toContain("duskbot://");
     expect(out).toContain("signs in a web browser");
-    expect(out).toContain("duskbot pair --phone ios");
+    expect(out).toContain("tako pair --phone ios");
   });
 
   it("lists sessions as a table with relative last-seen times", () => {
@@ -211,7 +211,7 @@ describe("terminal onboarding commands", () => {
     expect(setup.runSetup).toHaveBeenCalledWith({ dataDir: options.dataDir, port: options.port });
     expect(setup.isSetupComplete).not.toHaveBeenCalled();
     expect(serve).not.toHaveBeenCalled();
-    expect(output.log).toHaveBeenCalledWith(expect.stringContaining("Start with: duskbot"));
+    expect(output.log).toHaveBeenCalledWith(expect.stringContaining("Start with: tako"));
     expect(phoneSetup).toHaveBeenCalledOnce();
     expect(setup.saveCliStartup).toHaveBeenCalledWith(options.dataDir, { access: "local" });
   });

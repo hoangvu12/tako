@@ -222,8 +222,8 @@ describe("preview stream downloads, uploads and messages", () => {
     FakeSocket.current.closeWith(4404, "gone");
     expect(onGone).toHaveBeenCalledOnce();
     createPreviewStreamClient(target, events({ onHostSetup }));
-    FakeSocket.current.closeWith(4503, JSON.stringify({ need: "libraries", command: "sudo duskbot browser setup" }));
-    expect(onHostSetup).toHaveBeenCalledWith({ need: "libraries", command: "sudo duskbot browser setup" });
+    FakeSocket.current.closeWith(4503, JSON.stringify({ need: "libraries", command: "sudo tako browser setup" }));
+    expect(onHostSetup).toHaveBeenCalledWith({ need: "libraries", command: "sudo tako browser setup" });
     createPreviewStreamClient(target, events({ onUnauthorized }));
     FakeSocket.current.closeWith(1006, "", false);
     expect(onUnauthorized).toHaveBeenCalledOnce();

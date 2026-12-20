@@ -1,6 +1,6 @@
 // Assemble the `duskbot` npm package: the self-contained server bundle,
 // the built UI, the bundled skills and the CLI, with a package.json of its
-// own. Installed from the release's duskbot.tgz, `duskbot serve` then needs Node 24+ and nothing else.
+// own. Installed from the release's duskbot.tgz, `tako serve` then needs Node 24+ and nothing else.
 //
 //   pnpm build:server && pnpm exec vp build --config vite.config.ts && node scripts/build-npm-package.mjs
 //   cd release/npm && npm pack        # or npm publish --access public
@@ -41,7 +41,7 @@ writeFileSync(
       description: "Run the dusk bot server anywhere and pair your devices to it",
       license: "SEE LICENSE IN LICENSE",
       type: "module",
-      bin: { duskbot: "cli.js" },
+      bin: { tako: "cli.js" },
       // Never bundled, so npm installs them beside the server: DuckDB,
       // resvg and node-datachannel (the direct screen path) are native addons
       // that npm picks per platform from their optional packages (linux x64
@@ -81,8 +81,8 @@ npm install --global --prefix "$HOME/.local" https://github.com/DuskBotAI/duskbo
 \`\`\`
 
 Use the installed \`duskbot\` command on later launches. Add
-\`$HOME/.local/bin\` to PATH if needed. \`duskbot start\` is an alias for
-the bare command. \`duskbot update\` says when a newer one is out, shows what
+\`$HOME/.local/bin\` to PATH if needed. \`tako start\` is an alias for
+the bare command. \`tako update\` says when a newer one is out, shows what
 changed and updates it. The desktop's Add your VPS flow installs the same
 server through its one-time link, and that server updates itself.
 
@@ -118,16 +118,16 @@ browser opening uses only the local address; it is skipped for SSH and
 headless sessions, and can be disabled with \`--no-open\`.
 
 \`\`\`sh
-duskbot setup          # reconfigure AI and optional phone access; not a reset
-duskbot --no-open      # do not open a browser
-duskbot --local        # ignore saved remote access for this launch
-duskbot --no-pair      # suppress phone prompts and invitations
-duskbot pair           # another phone while the HTTPS server is running
-duskbot sessions       # list devices; sessions revoke ID signs one out
-duskbot serve          # no onboarding prompts; explicit remote flags for services
-duskbot vps status     # Linux service, computers and host resources
-duskbot vps doctor    # status with suggested next steps
-duskbot vps logs --service server --lines 100
+tako setup          # reconfigure AI and optional phone access; not a reset
+tako --no-open      # do not open a browser
+tako --local        # ignore saved remote access for this launch
+tako --no-pair      # suppress phone prompts and invitations
+tako pair           # another phone while the HTTPS server is running
+tako sessions       # list devices; sessions revoke ID signs one out
+tako serve          # no onboarding prompts; explicit remote flags for services
+tako vps status     # Linux service, computers and host resources
+tako vps doctor    # status with suggested next steps
+tako vps logs --service server --lines 100
 \`\`\`
 
 Stop an existing server before reconfiguring or changing access mode.
@@ -148,7 +148,7 @@ with owner-only permissions (0600 on Unix). Keep these files private.
 Ctrl-C before saving AI setup leaves its pending dusk bot changes unapplied.
 During the later phone step, it keeps the AI setup already saved and exits
 without starting a server. Completed installs and sign-ins remain; run
-\`duskbot setup\` to continue without deleting your data.
+\`tako setup\` to continue without deleting your data.
 
 For a service, use \`serve --tailscale\` for your tailnet,
 \`serve --domain HOST\` for your own domain, or your own reverse proxy.
@@ -162,9 +162,9 @@ set a team up from a file, give a bot one job and wait until it and every
 teammate it asked are done, and export what they made.
 
 \`\`\`sh
-duskbot team apply team.yaml
-duskbot run "Room Lead" "Rehearse the launch of https://example.com" --export ./out
-duskbot help run       # every verb: doctor, run, wait, send, export, events, team, engine, connect, mcp
+tako team apply team.yaml
+tako run "Room Lead" "Rehearse the launch of https://example.com" --export ./out
+tako help run       # every verb: doctor, run, wait, send, export, events, team, engine, connect, mcp
 \`\`\`
 
 [Your own server](https://github.com/hoangvu12/takodachi/blob/main/docs/self-hosting.md)

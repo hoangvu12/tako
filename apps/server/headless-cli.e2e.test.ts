@@ -43,7 +43,7 @@ afterAll(async () => {
   if (dir) await removeTempDir(dir);
 });
 
-describe("duskbot headless: team apply → run --wait job → export", () => {
+describe("tako headless: team apply → run --wait job → export", () => {
   let model: string;
   let lead: any;
   let priya: any;

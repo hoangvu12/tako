@@ -1346,7 +1346,7 @@ export async function processMcpMessage(
 }
 
 /** Serve MCP on this process's stdin and stdout until stdin closes (then
- * resolves): what `pnpm mcp`, dist-server/mcp-server.js and `duskbot mcp` run. */
+ * resolves): what `pnpm mcp`, dist-server/mcp-server.js and `tako mcp` run. */
 export function runStdio(): Promise<void> {
   log("dusk bot MCP server running on stdio");
   const rl = readline.createInterface({

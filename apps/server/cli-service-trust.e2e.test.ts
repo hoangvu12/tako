@@ -34,7 +34,7 @@ const cli = async (args: string[]) => {
   }
 };
 
-describe.skipIf(process.platform === "win32")("duskbot serve under service loopback trust", () => {
+describe.skipIf(process.platform === "win32")("tako serve under service loopback trust", () => {
   beforeAll(async () => {
     home = mkdtempSync(join(tmpdir(), "dusk-cli-service-"));
     PORT = await freePortBlock([0, 1]);

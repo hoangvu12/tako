@@ -79,8 +79,8 @@ sidebar search → **Connect to a server…**, or open **Settings →
 Servers**. Enter the server's HTTPS address or full pairing link and an
 optional name. Confirm the host in the native dialog, then complete pairing
 on that server. To generate an owner link without the CLI's
-phone wizard, run `duskbot pair --label "My desktop"` on the server
-(`duskbot pair …` on a server installed from the release tarball).
+phone wizard, run `tako pair --label "My desktop"` on the server
+(`tako pair …` on a server installed from the release tarball).
 Treat this link as a secret. Existing limited-access links retain their limits.
 
 Select **This computer** or a saved hosted workspace to switch. Each origin

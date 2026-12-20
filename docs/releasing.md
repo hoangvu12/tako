@@ -53,7 +53,7 @@ It reads the APK's version with aapt2 (Android build-tools), writes `SHA256SUMS`
 
 ### What latest.json says
 
-`{ v, version, sha256sums, signature }` as before, plus fields the apps and `duskbot update` read:
+`{ v, version, sha256sums, signature }` as before, plus fields the apps and `tako update` read:
 `android: { version, code, url, sha256 }`, `cli: { version, url, sha256 }` and `docker`. Each `sha256` is that file's
 line in SHA256SUMS, whose own hash the signature vouches for.
 
@@ -93,7 +93,7 @@ node scripts/release-notes.ts 0.2.32 --apply     # --since v0.2.31 --to HEAD by 
 It writes `release/notes/0.2.32.md` (the GitHub release body: what's new by area with issue and PR links, a downloads
 table with every file including the CLI and the APK's version, how each kind of install updates, and every merged PR,
 closed issue and uncurated commit folded away) and moves the curated lines into
-the changelog (`changelog.json`), which dusk.bot/changelog, the apps' What's new and `duskbot update`
+the changelog (`changelog.json`), which dusk.bot/changelog, the apps' What's new and `tako update`
 read. Draft lines from commits stay in the folded part until someone writes them in user words. `release-all.ts`
 refuses a version with no changelog entry; release.yml uses the generated body for the draft (falling back to GitHub's
 generated notes).

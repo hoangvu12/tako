@@ -62,15 +62,15 @@ Every build is on the [releases page](https://github.com/hoangvu12/takodachi/rel
 
 **Android.** Install the `.apk` from the same release, then scan the QR code the desktop app shows.
 
-**Linux server.** Put bots on a server and they keep working while your PC is off. With Node 24 or newer, download the `duskbot-<version>.tgz` file (the server keeps the `duskbot` command), then:
+**Linux server.** Put bots on a server and they keep working while your PC is off. With Node 24 or newer, download the `duskbot-<version>.tgz` file (it installs the `tako` command), then:
 
 ```sh
 npm install --global --prefix "$HOME/.local" ./duskbot-*.tgz
-duskbot serve
-duskbot pair    # prints a one-time code to link your desktop app
+tako serve
+tako pair    # prints a one-time code to link your desktop app
 ```
 
-The command is still called `duskbot`, and data lives in `~/.duskbot`.
+The command is `tako`, and data lives in `~/.duskbot`.
 
 **Mac and Linux desktop.** There are no builds. Run from source.
 

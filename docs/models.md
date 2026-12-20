@@ -302,7 +302,7 @@ How the free backup works:
 
 ### Which AI a new bot uses
 
-If a default model is saved (in Settings, `duskbot setup` or the new-bot
+If a default model is saved (in Settings, `tako setup` or the new-bot
 defaults), it always wins. Without one, a new bot gets the first AI that is
 ready, in this order:
 
