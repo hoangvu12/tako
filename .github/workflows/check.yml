@@ -14,6 +14,15 @@ on:
       command:
         description: Shell command run in the checkout after vp install
         required: true
+      setup:
+        description: Use node only for commands without workspace dependencies
+        type: choice
+        options: [workspace, node]
+        default: workspace
+      history:
+        description: Fetch history for comparisons and changed tests
+        type: boolean
+        default: true
       os:
         description: Runner to use
         type: choice
@@ -36,14 +45,21 @@ jobs:
         with:
           path: src
           ref: ${{ inputs.ref }}
-          fetch-depth: 0
+          fetch-depth: ${{ inputs.history && '0' || '1' }}
           filter: ${{ inputs.os != 'windows-latest' && 'blob:none' || '' }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        if: inputs.setup == 'node'
+        with:
+          node-version: 24
+          package-manager-cache: false
       - name: version
+        if: inputs.setup != 'node'
         id: version
         working-directory: src
         run: |
           echo "version=$(python3 .github/nightly/version.py --next 000000000000)" >> "$GITHUB_OUTPUT"
       - uses: ./src/.github/actions/nightly-tree
+        if: inputs.setup != 'node'
         with:
           version: ${{ steps.version.outputs.version }}
       - name: command
