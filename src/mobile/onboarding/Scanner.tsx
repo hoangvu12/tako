@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Flashlight, FlashlightOff, Keyboard, Link2, X } from "../../icons";
+import { Flashlight, FlashlightOff, Link2, X } from "../../icons";
 import { MausAvatar } from "@/components/Avatar";
 import { WorkingDots } from "@/components/WorkingIndicator";
 import { t } from "@/lib/i18n";
@@ -17,13 +17,12 @@ let lastStop: Promise<unknown> = Promise.resolve();
 
 /** Our own viewfinder over the live camera: four soft corners, a slow sweep, and a mascot peeking over the top edge that
  * looks down at the code. The camera itself draws behind a transparent page natively, or into a <video> in a browser. */
-export function Scanner({ platform, busy, onCode, onClose, onEnterCode, onPaste, onDenied }: {
+export function Scanner({ platform, busy, onCode, onClose, onPaste, onDenied }: {
   platform: MobilePlatform;
   /** A code was read and is being redeemed: the sweep stops and the mascot works. */
   busy: boolean;
   onCode: (text: string) => void;
   onClose: () => void;
-  onEnterCode: () => void;
   onPaste: () => void;
   /** The camera was refused after all (turned off in Settings since it was asked): the scanner has closed. */
   onDenied: () => void;
@@ -38,8 +37,8 @@ export function Scanner({ platform, busy, onCode, onClose, onEnterCode, onPaste,
   const [mode, setMode] = useState<"pending" | "web" | "native">(platform.kind === "ios" ? "pending" : "web");
   const read = useRef(onCode);
   read.current = onCode;
-  const actions = useRef({ onClose, onEnterCode, onPaste, onDenied });
-  actions.current = { onClose, onEnterCode, onPaste, onDenied };
+  const actions = useRef({ onClose, onPaste, onDenied });
+  actions.current = { onClose, onPaste, onDenied };
   const end = useRef(() => {});
   // every way out stops the camera at once, not when the exit animation ends: under VisionKit's full screen scanner
   // (iOS) the web view is out of the window and gets no animation frames, so that animation would never end
@@ -59,13 +58,12 @@ export function Scanner({ platform, busy, onCode, onClose, onEnterCode, onPaste,
         close: t("mobile.sheet.close"),
         torch: t("mobile.onboarding.torch"),
         actions: [
-          { key: "code", title: t("mobile.onboarding.enterCode"), icon: "keyboard" },
           { key: "paste", title: t("mobile.onboarding.pasteLink"), icon: "link" },
         ],
       },
       onAction: (key) => {
         if (stopped) return;
-        const next = key === "close" ? actions.current.onClose : key === "code" ? actions.current.onEnterCode : key === "paste" ? actions.current.onPaste : null;
+        const next = key === "close" ? actions.current.onClose : key === "paste" ? actions.current.onPaste : null;
         if (next) { end.current(); next(); }
       },
       onCode: (text) => {
@@ -177,7 +175,6 @@ export function Scanner({ platform, busy, onCode, onClose, onEnterCode, onPaste,
           <p className="mt-1.5 text-[15px] leading-6 text-white/65">{t("mobile.onboarding.scanHint")}</p>
         </div>
         <div className="flex gap-2.5">
-          <button type="button" onClick={() => leave(onEnterCode)} className="mobile-press flex h-11 items-center gap-2 rounded-full bg-white/[0.14] px-4 text-[15px] font-medium text-white backdrop-blur-md"><Keyboard size={17} />{t("mobile.onboarding.enterCode")}</button>
           <button type="button" onClick={() => leave(onPaste)} className="mobile-press flex h-11 items-center gap-2 rounded-full bg-white/[0.14] px-4 text-[15px] font-medium text-white backdrop-blur-md"><Link2 size={17} />{t("mobile.onboarding.pasteLink")}</button>
         </div>
       </motion.div>
