@@ -186,7 +186,7 @@ posixOnly("mid-turn steering e2e", () => {
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
           acp: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "hang" }, config: { cli: FAKE_ACP, fullAuto: true } },
-          acpLong: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "slow-tool", FAKE_ACP_TOOL_GATE: acpToolGate, FAKE_ACP_DUMP: acpDump, FAKE_ACP_DUMP_PROMPT: "1", FAKE_ACP_TEXT_ROUTES: quickRoutes, FAKE_ACP_READ_FIRST: WHATSAPP }, config: { cli: FAKE_ACP, fullAuto: true } },
+          acpLong: { driver: "clineAgent", environment: { CLINE_API_KEY: "test-key", FAKE_ACP_MODE: "slow-tool", FAKE_ACP_TOOL_GATE: acpToolGate, FAKE_ACP_DUMP: acpDump, FAKE_ACP_DUMP_PROMPT: "1", FAKE_ACP_TEXT_ROUTES: quickRoutes, FAKE_ACP_READ_FIRST: WHATSAPP }, config: { cli: FAKE_ACP, fullAuto: true } },
           // codex parks its turn on an unanswered question; turn/steer folds new input into that live turn without ending it.
           codex: { driver: "codex", environment: { FAKE_CODEX_MODE: "question", FAKE_CODEX_ASK_HOLD: "1" }, config: { cli: FAKE_CODEX } },
           // a codex turn parked on an unanswered approval: a typed line is not its answer, so it is steered
@@ -689,7 +689,7 @@ posixOnly("mid-turn steering e2e", () => {
   it("an engine without a live session shows the person's line at once, answers it on the side and runs it next; only a chosen queue waits in the queue", async () => {
     rmSync(acpToolGate, { force: true });
     const created = (await api("POST", "/api/bots")).body.bot;
-    await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "acpLong", model: "fake-model" } });
+    await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "acpLong", model: "cline-default" } });
     expect((await api("POST", `/api/bots/${created.id}/messages`, { text: "first" })).status).toBe(202);
     await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.kind === "activity" && /sleep/.test(JSON.stringify(m.tool ?? {}))), "the long step");
     const person = await asPairedPerson();
@@ -885,7 +885,7 @@ posixOnly("mid-turn steering e2e", () => {
   it("on an engine that cannot take a message mid-turn, a message during a long step waits for the next turn and the step is never stopped", async () => {
     rmSync(acpToolGate, { force: true });
     const created = (await api("POST", "/api/bots")).body.bot;
-    await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "acpLong", model: "fake-model" } });
+    await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "acpLong", model: "cline-default" } });
     const person = await asPairedPerson();
     const ASK = "also make the hero button green";
     const turnsWithAsk = () => (existsSync(`${acpDump}.prompts.jsonl`) ? readFileSync(`${acpDump}.prompts.jsonl`, "utf8").trim().split("\n") : [])
