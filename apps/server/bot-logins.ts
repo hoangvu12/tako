@@ -49,7 +49,7 @@ export const ONCE_LOGIN_MS = 60 * 60_000;
 
 type OnceLogin = LoginPlace & { id: string; botId: string; username: string; password: string; totp: TotpKey | null; until: number };
 
-export type LoginVault = Pick<Vault<VaultOps>, "loginList" | "loginCreate" | "loginUpdate" | "loginRemove" | "loginSites" | "loginCandidates" | "loginSecrets"
+export type LoginVault = Pick<Vault<VaultOps>, "loginList" | "loginCreate" | "loginSave" | "loginUpdate" | "loginRemove" | "loginSites" | "loginCandidates" | "loginSecrets"
   | "loginUsed" | "loginRejected" | "onePasswordStatus" | "onePasswordList" | "onePasswordConnect" | "onePasswordRefresh" | "onePasswordDisconnect" | "onePasswordGrant">;
 
 export class BotLogins {
@@ -79,11 +79,9 @@ export class BotLogins {
   cardLogins() {
     return {
       has: (botId: string, host: string) => this.has(botId, host),
-      saved: async (botId: string, host: string, username: string) => {
-        const login = (await this.candidates(botId, host)).find((one) => one.username === username);
-        if (!login) return null;
-        const { password, totp } = await login.secrets();
-        return { password, totp: totp !== null };
+      keepPasted: (login: { botId: string; host: string; username: string; password: string; mayReplace: boolean }) => {
+        const { botId, host, username, password, mayReplace } = login;
+        return this.vault.loginSave({ ...loginPlace(host), username, password, totp: null, source: "card", bots: [botId] }, { mayReplace });
       },
       keep: async (login: { botId: string; host: string; username: string; password: string; totp: TotpKey | null; remember: boolean }) => {
         const { botId, host, username, password, totp, remember } = login;

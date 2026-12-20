@@ -10,18 +10,19 @@ import { createSealer } from "./home/seal.ts";
 import { commandEnvironment, runProcess, shellInvocation } from "./host-shell-mcp.ts";
 import { secretRunRequest, type CommandSecrets } from "./host/vault-placeholders.ts";
 import { SHAPED } from "./placeholder-guard.ts";
-import { mapStrings } from "./secret-placeholders.ts";
+import { mapStrings, placeholdersIn } from "./secret-placeholders.ts";
 
 const COMMAND_LIMIT = 20_000;
 const MASK = "••••••";
 const SEALED_FOR_MS = 120_000;
+const CLOCK_SKEW_MS = 10 * 60_000;
 
 export const OLDER_DEVICE = "That device runs an older dusk that can't take saved secrets, so nothing was run. Update dusk there, then try again.";
 
 const sealedSecrets = z.object({ from: z.string(), to: z.string(), sealed: z.string() });
 const sealedPayload = z.object({
-  device: z.string(), commandId: z.string(), command: z.string(), expiresAt: z.number(),
-  values: z.record(z.string(), z.string()), mask: z.array(z.string()),
+  device: z.string(), commandId: z.string(), command: z.string(), issuedAt: z.number(),
+  secrets: z.record(z.string(), z.object({ value: z.string(), mask: z.array(z.string()) })),
 });
 
 export const runCommandRoute = linkRoute("run-command",
@@ -46,7 +47,7 @@ export async function runOnDevice(link: Pick<DeviceLink, "call">, deviceId: stri
     if (error instanceof DeviceLinkError && error.status === 404) throw new DeviceLinkError(426, OLDER_DEVICE);
     throw error;
   }
-  const payload: z.input<typeof sealedPayload> = { device: deviceId, commandId: randomUUID(), command: digest(input.command), expiresAt: Date.now() + SEALED_FOR_MS, ...secrets };
+  const payload: z.input<typeof sealedPayload> = { device: deviceId, commandId: randomUUID(), command: digest(input.command), issuedAt: Date.now(), secrets };
   return link.call(deviceId, runCommandRoute, { ...input, secrets: { from: senderSealer.publicKey, to: key, sealed: senderSealer.seal(payload, key) } }, { timeoutMs });
 }
 
@@ -84,10 +85,10 @@ export function serveDeviceCommands(link: Pick<DeviceLink, "handle" | "id">, pla
     for (const [id, until] of used) if (until <= now) used.delete(id);
     if (payload.device !== link.id) throw refuse("The command's secrets were sealed for another device");
     if (payload.command !== digest(command)) throw refuse("The command's secrets were sealed for another command");
-    if (payload.expiresAt <= now) throw refuse("The command's secrets expired before they arrived");
+    if (Math.abs(now - payload.issuedAt) > CLOCK_SKEW_MS) throw refuse("The command's secrets were sealed more than 10 minutes away from this device's clock");
     if (used.has(payload.commandId)) throw refuse("The command's secrets were already used once");
-    used.set(payload.commandId, payload.expiresAt);
-    return { values: payload.values, mask: payload.mask };
+    used.set(payload.commandId, Math.max(payload.issuedAt + CLOCK_SKEW_MS, now + SEALED_FOR_MS));
+    return payload.secrets;
   }
 
   link.handle(commandKeyRoute, async () => ({ key: sealer.publicKey }));
@@ -96,8 +97,10 @@ export function serveDeviceCommands(link: Pick<DeviceLink, "handle" | "id">, pla
     const token = secrets ? randomBytes(32).toString("hex") : null;
     let env = commandEnvironment(process.env);
     let line = command;
+    let expiry: NodeJS.Timeout | undefined;
     if (secrets && token) {
       held.set(token, secrets);
+      expiry = setTimeout(() => held.delete(token), timeoutSeconds * 1000);
       const pathKey = Object.keys(env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
       env = { ...env, [pathKey]: [place.commandDir, env[pathKey]].filter(Boolean).join(delimiter), DUSK_PLACEHOLDER_URL: place.url, DUSK_PLACEHOLDER_TOKEN: token };
       if (process.platform !== "win32") line = commandDirFirst(command, userInfo().shell || "/bin/sh", place.commandDir);
@@ -105,9 +108,10 @@ export function serveDeviceCommands(link: Pick<DeviceLink, "handle" | "id">, pla
     try {
       const { file, args } = terminalShell(line, process.platform, env, userInfo().shell);
       const result = await runProcess(file, args, { cwd: homedir(), env, timeoutMs: timeoutSeconds * 1000 });
-      const mask = secrets?.mask ?? [];
+      const mask = [...Object.values(secrets ?? {}).flatMap((secret) => secret.mask), ...(token ? [token] : [])];
       return { exitCode: result.code, stdout: masked(result.stdout, mask), stderr: masked(result.stderr, mask), timedOut: result.timedOut };
     } finally {
+      clearTimeout(expiry);
       if (token) held.delete(token);
     }
   });
@@ -118,10 +122,11 @@ export function serveDeviceCommands(link: Pick<DeviceLink, "handle" | "id">, pla
       const secrets = held.get(bearer(authorization));
       const parsed = secretRunRequest.safeParse(raw);
       if (!secrets || !parsed.success) return { status: 400, body: { error: "tako-secret sent a command this device can't read." } };
-      const missing = (JSON.stringify(parsed.data).match(SHAPED) ?? []).find((shape) => !Object.hasOwn(secrets.values, shape));
+      const shapes = placeholdersIn(JSON.stringify(parsed.data));
+      const missing = shapes.find((shape) => !Object.hasOwn(secrets, shape));
       if (missing) return { status: 400, body: { error: `${missing} was not sent with this command, so nothing was run.` } };
-      const swapped = mapStrings(parsed.data, (text) => text.replace(SHAPED, (shape) => secrets.values[shape]!)) as typeof parsed.data;
-      return { status: 200, body: { argv: swapped.argv, env: swapped.env, mask: secrets.mask } };
+      const swapped = mapStrings(parsed.data, (text) => text.replace(SHAPED, (shape) => secrets[shape]!.value)) as typeof parsed.data;
+      return { status: 200, body: { argv: swapped.argv, env: swapped.env, mask: shapes.flatMap((shape) => secrets[shape]!.mask) } };
     },
   };
 }

@@ -47,7 +47,7 @@ export function createDeviceToolRoutes(deps: {
   link: Pick<DeviceLink, "devices" | "call">;
   home(): string | null;
   ask(request: AskFirstRequest): Promise<AskFirstOutcome>;
-  secretsFor(command: string): Promise<{ error: string } | CommandSecrets>;
+  secretsFor(command: string): Promise<{ error: string } | { secrets: CommandSecrets }>;
 }): RouteHandler {
   return async ({ req, res, path, method, json, readBody }) => {
     if (method === "GET" && path === "/api/internal/devices") return json(res, 200, { text: devicesText(deps.link.devices(), deps.home()) });
@@ -61,10 +61,10 @@ export function createDeviceToolRoutes(deps: {
     if (await deps.ask({ tool: RUN_COMMAND_TOOL, subject: device.name, change: command }) === "deny") {
       return json(res, 403, { error: `The person did not allow running this on ${device.name}, so it did not run.` });
     }
-    const secrets = hasPlaceholder(command) ? await deps.secretsFor(command) : null;
-    if (secrets && "error" in secrets) return json(res, 400, { error: secrets.error });
+    const resolved = hasPlaceholder(command) ? await deps.secretsFor(command) : null;
+    if (resolved && "error" in resolved) return json(res, 400, { error: resolved.error });
     try {
-      const ran = await runOnDevice(deps.link, device.id, { command, timeoutSeconds: seconds }, secrets, seconds * 1000 + LINK_GRACE_MS);
+      const ran = await runOnDevice(deps.link, device.id, { command, timeoutSeconds: seconds }, resolved?.secrets ?? null, seconds * 1000 + LINK_GRACE_MS);
       return json(res, 200, resultText(device.name, seconds, ran));
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;

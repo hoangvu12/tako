@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
@@ -23,11 +23,13 @@ function alive(pid: number): boolean {
   }
 }
 
-function device(id: string): Map<string, Entry> {
+function served(id: string) {
   const routes = new Map<string, Entry>();
-  serveDeviceCommands({ id, handle: (route, handler) => { routes.set(route.name, { route, handler: handler as Entry["handler"] }); } }, { commandDir: scratch, url: "http://127.0.0.1:9" });
-  return routes;
+  const commands = serveDeviceCommands({ id, handle: (route, handler) => { routes.set(route.name, { route, handler: handler as Entry["handler"] }); } }, { commandDir: scratch, url: "http://127.0.0.1:9" });
+  return { routes, commands };
 }
+
+const device = (id: string): Map<string, Entry> => served(id).routes;
 
 function linkTo(pick: (deviceId: string, route: string) => Map<string, Entry>, before?: (route: string, input: unknown) => void) {
   return {
@@ -40,7 +42,7 @@ function linkTo(pick: (deviceId: string, route: string) => Map<string, Entry>, b
   };
 }
 
-const SECRETS = { values: { "⟦dusk:TOKEN:0123456789abcdef⟧": "fake-device-value" }, mask: ["fake-device-value"] };
+const SECRETS = { "⟦dusk:TOKEN:0123456789abcdef⟧": { value: "fake-device-value", mask: ["fake-device-value"] } };
 
 beforeAll(() => {
   scratch = mkdtempSync(join(tmpdir(), "dusk-device-commands-"));
@@ -101,13 +103,35 @@ describe("a command with saved secrets on another Device", () => {
     expect(lines("rotated")).toEqual([]);
   });
 
-  it("runs nothing when the payload arrives after it expired", async () => {
+  it("runs on a Device whose clock is 5 minutes ahead", async () => {
     const pc = device("pc");
     vi.useFakeTimers({ toFake: ["Date"] });
-    const late = linkTo(() => pc, (route) => { if (route === runCommandRoute.name) vi.setSystemTime(Date.now() + 5 * 60_000); });
-    await expect(runOnDevice(late, "pc", { command: command("late"), timeoutSeconds: 30 }, SECRETS, 30_000))
-      .rejects.toThrow("expired before they arrived, so nothing was run");
-    expect(lines("late")).toEqual([]);
+    const ahead = linkTo(() => pc, (route) => { if (route === runCommandRoute.name) vi.setSystemTime(Date.now() + 5 * 60_000); });
+    expect((await runOnDevice(ahead, "pc", { command: command("ahead"), timeoutSeconds: 30 }, SECRETS, 30_000)).exitCode).toBe(0);
+    expect(lines("ahead")).toEqual(["ran"]);
+  });
+
+  it("runs on a Device whose clock is 5 minutes behind, and refuses a replay for as long as the payload would be let in", async () => {
+    const pc = device("pc");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let sent: unknown;
+    const behind = linkTo(() => pc, (route, input) => { if (route === runCommandRoute.name) { sent = input; vi.setSystemTime(Date.now() - 5 * 60_000); } });
+    expect((await runOnDevice(behind, "pc", { command: command("behind"), timeoutSeconds: 30 }, SECRETS, 30_000)).exitCode).toBe(0);
+    vi.setSystemTime(Date.now() + 8 * 60_000);
+    const handler = pc.get(runCommandRoute.name)!.handler;
+    await expect(handler(runCommandRoute.input.parse(sent), { id: "home", address: "127.0.0.1" })).rejects.toThrow("already used once, so nothing was run");
+    expect(lines("behind")).toEqual(["ran"]);
+  });
+
+  it("runs nothing when the Device's clock is more than 10 minutes off", async () => {
+    const pc = device("pc");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    for (const [name, off] of [["late", 11], ["early", -11]] as const) {
+      const skewed = linkTo(() => pc, (route) => { if (route === runCommandRoute.name) vi.setSystemTime(Date.now() + off * 60_000); });
+      await expect(runOnDevice(skewed, "pc", { command: command(name), timeoutSeconds: 30 }, SECRETS, 30_000))
+        .rejects.toThrow("more than 10 minutes away from this device's clock, so nothing was run");
+      expect(lines(name)).toEqual([]);
+    }
   });
 
   it("runs a sealed payload once, and never for another command", async () => {
@@ -128,4 +152,46 @@ describe("a command with saved secrets on another Device", () => {
     await expect(runOnDevice(linkTo(() => older), "older", { command: command("older"), timeoutSeconds: 30 }, SECRETS, 30_000)).rejects.toThrow(OLDER_DEVICE);
     expect(lines("older")).toEqual([]);
   });
+});
+
+describe.skipIf(windows)("tako-secret's access while a command with saved secrets runs on a Device", () => {
+  const ALPHA = "⟦dusk:ALPHA:0123456789abcdef⟧", BETA = "⟦dusk:BETA:fedcba9876543210⟧";
+  const TWO = { [ALPHA]: { value: "fake-alpha-value", mask: ["fake-alpha-value"] }, [BETA]: { value: "fake-beta-value", mask: ["fake-beta-value"] } };
+
+  async function started(name: string, then: string, timeoutSeconds: number) {
+    const tokenFile = join(scratch, `${name}.token`);
+    const pc = served("pc");
+    const command = `printf %s "$DUSK_PLACEHOLDER_TOKEN" > '${tokenFile}'; ${then} # ${ALPHA} ${BETA}`;
+    let settled = false;
+    const ran = runOnDevice(linkTo(() => pc.routes), "pc", { command, timeoutSeconds }, TWO, 60_000).finally(() => { settled = true; });
+    await expect.poll(() => existsSync(tokenFile) && readFileSync(tokenFile, "utf8").length > 0, { timeout: 10_000 }).toBe(true);
+    return { commands: pc.commands, ran, bearer: `Bearer ${readFileSync(tokenFile, "utf8")}`, settled: () => settled };
+  }
+
+  it("gives a request only the values and masks of its own placeholders", async () => {
+    const release = join(scratch, "resolver.release");
+    const { commands, ran, bearer } = await started("resolver", `while [ ! -e '${release}' ]; do sleep 0.1; done`, 30);
+    expect(commands.secretRun(bearer, { argv: ["/bin/echo", ALPHA], env: {} }))
+      .toEqual({ status: 200, body: { argv: ["/bin/echo", "fake-alpha-value"], env: {}, mask: ["fake-alpha-value"] } });
+    expect(commands.secretRun(bearer, { argv: ["/bin/echo", "⟦dusk:GAMMA:00000000000000aa⟧"], env: {} })).toMatchObject({ status: 400 });
+    writeFileSync(release, "");
+    expect((await ran).exitCode).toBe(0);
+  }, 30_000);
+
+  it("masks the command's own token in what it prints", async () => {
+    const { ran, bearer } = await started("printed", `printf 'token=%s\\n' "$DUSK_PLACEHOLDER_TOKEN"`, 30);
+    const { stdout } = await ran;
+    expect(stdout).toContain("token=••••••\n");
+    expect(stdout).not.toContain(bearer.slice("Bearer ".length));
+  }, 30_000);
+
+  it("refuses the token once the command's timeout passes, even while what it started keeps its output open", async () => {
+    const holder = `'${process.execPath}' -e "require('child_process').spawn('sleep', ['5'], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] }).unref()"`;
+    const { commands, ran, bearer, settled } = await started("stalled", holder, 1);
+    expect(commands.holds(bearer)).toBe(true);
+    await expect.poll(() => commands.holds(bearer), { timeout: 3_000 }).toBe(false);
+    expect(settled()).toBe(false);
+    expect(commands.secretRun(bearer, { argv: ["/bin/echo", ALPHA], env: {} })).toMatchObject({ status: 400 });
+    expect((await ran).timedOut).toBe(true);
+  }, 30_000);
 });

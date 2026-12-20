@@ -807,6 +807,13 @@ function turnOrigin(capability: Pick<InternalCapability, "threadId" | "generatio
   return owner.origin;
 }
 
+function personsOwnAsk(capability: InternalCapability, botId: string): string | undefined {
+  const owner = directRequestOwners.get(capability.threadId);
+  if (!owner?.personLine || owner.automation || capability.depth !== 0 || turnOrigin(capability).kind !== "user") return undefined;
+  if (capability.roomHandoffId || cloudGuestDriven(capability.threadId) || connectorThread(botId, capability.threadId)?.group) return undefined;
+  return owner.messageId;
+}
+
 const teamHost = createCloudTeamHost({ team: null, dataDir: DATA_DIR, store: { groupByThread: (threadId) => store.groupByThread(threadId), get bots() { return store.bots; } }, engineHomes, starters: threadStarters, markers: new Set([CLOUD_NOBODY_KEY, CLOUD_OUTSIDE_KEY]),
   serverProfile: { read: () => cfg.profile, clear: () => { adminActorScope.exit(() => saveConfig({ profile: { name: "", email: "", aboutMe: "", avatarUrl: "", accountName: "", accountFace: null } })); Object.assign(cfg, loadConfig()); } } });
 const teamOwners = createTeamOwners({ team: null, dataDir: DATA_DIR, sessions, store: () => store, audienceOf: (threadId) => teamHost.audienceOf(threadId) });
@@ -14344,7 +14351,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       if (await dispatchRoutes([createInternalMcpRoutes({
         ...mcpServerDeps(internalSender, internalCapability.threadId, internalCapability.generation), readBody: async () => vaultPlaceholders.swappedOrRefused(internalCapability, await readInternalBody(), mcpSecretField),
       })], { req, res, url, path, method, auth, json, readBody })) return;
-      if (await dispatchRoutes([createInternalCredentialRequestRoutes({ readBody: readInternalBody, request: (body) => secretCards.requestCredential(internalSender, internalCapability.threadId, body) })], { req, res, url, path, method, auth, json, readBody })) return;
+      if (await dispatchRoutes([createInternalCredentialRequestRoutes({ readBody: readInternalBody, request: (body) => secretCards.requestCredential(internalSender, internalCapability.threadId, body, personsOwnAsk(internalCapability, internalSender.id)) })], { req, res, url, path, method, auth, json, readBody })) return;
       if (await dispatchRoutes([createInternalSignInRoutes({
         readBody: readInternalBody,
         request: (site, reason, check) => requestSignIn(internalSender, internalCapability.threadId, site, reason, Boolean(check), check?.otherRoutes),

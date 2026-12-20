@@ -24,6 +24,7 @@ export function vaultOps(deps: { logins: LoginStore; onePassword: OnePasswordLog
   return {
     loginList: () => logins.list(),
     loginCreate: (input: NewLogin) => logins.create(input),
+    loginSave: (input: NewLogin, options: { mayReplace: boolean }) => logins.save(input, options),
     loginUpdate: (id: string, patch: LoginPatch) => logins.update(id, patch),
     loginRemove: (id: string) => logins.remove(id),
     loginSites: (botId: string) => [...logins.sitesFor(botId), ...onePassword.sitesFor(botId)],

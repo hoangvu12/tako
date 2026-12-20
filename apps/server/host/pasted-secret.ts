@@ -1,7 +1,8 @@
 // A secret the person already wrote in their own message (a NAME=value line, "Hindsight token: x"): the server takes it
 // from the stored message, so the model never has to copy the value into a tool call and no card asks for it again.
 import type { Message } from "../store.ts";
-import { senderOf, typedByPerson } from "../memory-trust.ts";
+import { typedByPerson } from "../memory-trust.ts";
+import { routineStartOf } from "../../../packages/shared/routine-run.ts";
 import { VAULT_REF_ADDRESS } from "../../../packages/shared/vault-ref.ts";
 import { SECRET_VALUE_MAX_BYTES } from "../secret-vault.ts";
 
@@ -128,13 +129,13 @@ export function loginIn(text: string): PastedLogin | null {
   return separated ? { username: separated[1]!, password: separated[2]! } : null;
 }
 
-export function pastedLogin(path: readonly Message[]): (PastedLogin & { inAsk: boolean }) | null {
-  const at = path.findLastIndex((message) => message.role === "user" && message.kind === "text");
-  const ask = path[at];
-  if (!ask || !typedByPerson(ask)) return null;
+const ownersOwn = (message: Message): boolean => typedByPerson(message) && !message.sender && !routineStartOf(message);
+
+export function pastedLogin(path: readonly Message[], askId: string | undefined): (PastedLogin & { inAsk: boolean }) | null {
+  const at = path.findIndex((message) => message.id === askId);
   for (let index = at; index >= 0 && at - index < PERSON_RUN_MAX; index--) {
     const message = path[index]!;
-    if (!typedByPerson(message) || senderOf(message) !== senderOf(ask)) return null;
+    if (!ownersOwn(message)) return null;
     const login = loginIn(message.text!);
     if (login) return { ...login, inAsk: index === at };
   }

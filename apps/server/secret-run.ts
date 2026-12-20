@@ -64,7 +64,8 @@ async function main(): Promise<void> {
   const resolved = args.some((arg) => arg.includes(PLACEHOLDER)) || Object.keys(wanted).length ? await resolve(args, wanted) : { argv: args, env: {}, mask: [] };
   const forms = resolved.mask.map((form) => Buffer.from(form)).filter((form) => form.length > 0).sort((a, b) => b.length - a.length);
   const [command, ...rest] = resolved.argv;
-  const child = spawn(command!, rest, { env: { ...process.env, ...resolved.env }, stdio: ["inherit", "pipe", "pipe"] });
+  const { DUSK_PLACEHOLDER_TOKEN: _token, DUSK_PLACEHOLDER_URL: _url, ...env } = process.env;
+  const child = spawn(command!, rest, { env: { ...env, ...resolved.env }, stdio: ["inherit", "pipe", "pipe"] });
   const out = chunkSafeMasker(forms, process.stdout);
   const err = chunkSafeMasker(forms, process.stderr);
   child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
