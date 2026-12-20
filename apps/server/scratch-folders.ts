@@ -9,7 +9,6 @@ import type { ProviderInstance } from "./contracts.ts";
 
 export const SCRATCH_IDLE_MS = 7 * 24 * 60 * 60_000;
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
-const TEMP_NAMES = ["TMPDIR", "TEMP", "TMP"];
 const turnScratch = new AsyncLocalStorage<string>();
 
 export function scratchRoot(dataDir: string = DATA_DIR, temp: string = tmpdir()): string {
@@ -43,28 +42,8 @@ export function touchScratchFolder(botId: string, threadId: string, root: string
   }
 }
 
-function driverChoseTemp(env: Record<string, string | undefined>, tempKeys: readonly string[], dir: string): boolean {
-  return tempKeys.some((key) => env[key] !== undefined && env[key] !== dir && env[key] !== process.env[key]);
-}
-
-export function scratchEnv<T extends Record<string, string | undefined>>(env: T): T {
-  const dir = turnScratch.getStore();
-  if (!dir) return env;
-  // Windows reads these names in any case, so other spellings go.
-  const tempKeys = Object.keys(env).filter((key) => TEMP_NAMES.includes(key.toUpperCase()));
-  if (driverChoseTemp(env, tempKeys, dir)) return env;
-  const out: Record<string, string | undefined> = { ...env };
-  for (const key of tempKeys) delete out[key];
-  for (const name of TEMP_NAMES) out[name] = dir;
-  return out as T;
-}
-
 export function turnScratchFolder(): string | undefined {
   return turnScratch.getStore();
-}
-
-export function outsideScratch<T>(start: () => T): T {
-  return turnScratch.exit(start);
 }
 
 export function withScratchFolders(instance: ProviderInstance, root: string = scratchRoot()): ProviderInstance {

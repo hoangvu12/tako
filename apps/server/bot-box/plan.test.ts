@@ -103,17 +103,6 @@ linuxBox("the box plan", () => {
     expect(visibleInBox(elsewhere, "/data/scratch/x")).toBe("rw");
   });
 
-  it("puts back the conversation's own scratch folder over the private /tmp, and no other", () => {
-    const scratchRoot = "/tmp/takodachi-scratch";
-    const boxed = (TMPDIR: string) => planBox({ ...setup(), scratchRoot }, { command: "/usr/bin/x", args: [], cwd, env: { TMPDIR } });
-    const own = boxed(`${scratchRoot}/bot-a/thread-1`);
-    expect(visibleInBox(own, `${scratchRoot}/bot-a/thread-1/repo/.git`)).toBe("rw");
-    expect(visibleInBox(own, `${scratchRoot}/bot-a/thread-2/x`)).toBe("none");
-    expect(visibleInBox(boxed(`${scratchRoot}/bot-b/thread-1`), `${scratchRoot}/bot-b/thread-1/x`), "another bot's").toBe("none");
-    expect(visibleInBox(boxed(scratchRoot), `${scratchRoot}/bot-a/thread-2/x`), "the whole root").toBe("none");
-    expect(visibleInBox(boxed(`${scratchRoot}/bot-a`), `${scratchRoot}/bot-a/thread-2/x`), "the bot's every conversation").toBe("none");
-  });
-
   it("a shared-network box (a browser) has no bridges and no network namespace", () => {
     const plan = planBox(setup(), { command: "/opt/chrome", args: [], env: {}, net: "shared", rw: ["/data/.duskbot/browser/profiles/p1"] });
     expect(plan.net).toBe("shared");

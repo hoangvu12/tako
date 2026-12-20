@@ -8,7 +8,6 @@ import { basename, dirname, join, posix, resolve } from "node:path";
 import { homedSpawn } from "../engine-homes/layout.ts";
 import { engineInstallRoots, vendorEngineRoots } from "../engine-roots.ts";
 import { SERVER_ROOT, resolveProxy } from "../proxy-paths.ts";
-import { scratchRoot } from "../scratch-folders.ts";
 import { bridgedCommand, type BridgeTools } from "./bridge.ts";
 import { brokerRewrite } from "./broker-env.ts";
 import { openCredentialBroker, type BrokerGrant, type CredentialBroker } from "./broker.ts";
@@ -279,7 +278,7 @@ export class BotBox {
       bridge: { socat: this.detection.tools.socat, bridgeScript: BOX_BRIDGE_SCRIPT, node: process.execPath },
       setup: {
         dataDir: options.dataDir, home: options.home, codeRoots: [...(options.codeRoots ?? defaultCodeRoots()), ...extraCodeRoots(env)],
-        engineRoots: options.engineRoots ?? [...engineInstallRoots(options.dataDir), ...vendorEngineRoots(options.home)], bridges, scratchRoot: scratchRoot(),
+        engineRoots: options.engineRoots ?? [...engineInstallRoots(options.dataDir), ...vendorEngineRoots(options.home)], bridges,
         ...(this.required ? { fence: requiredFence(options.home, options.dataDir) } : {}),
       },
       ...(this.required ? { engineHome: engineHomeDir(options.dataDir) } : {}),
