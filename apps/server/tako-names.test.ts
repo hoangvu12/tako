@@ -39,8 +39,8 @@ const readJson = (file: string) => JSON.parse(readFileSync(file, "utf8"));
 it("renames whole tool names and duskbot commands, and leaves paths, file names, packages and other words alone", () => {
   expect(withTakoNames("Call dusk_action, then manage_dusk; allow mcp__agents__dusk_action and mcp:agents:manage_dusk."))
     .toBe("Call tako_action, then manage_tako; allow mcp__agents__tako_action and mcp:agents:manage_tako.");
-  expect(withTakoNames("Run `duskbot doctor`, Bash(duskbot run:*) and duskbot team apply x.yaml"))
-    .toBe("Run `tako doctor`, Bash(tako run:*) and tako team apply x.yaml");
+  expect(withTakoNames("Run `duskbot doctor`, Bash(duskbot run:*), duskbot team apply x.yaml, duskbot  status and duskbot\tpair"))
+    .toBe("Run `tako doctor`, Bash(tako run:*), tako team apply x.yaml, tako  status and tako\tpair");
   const kept = "~/.duskbot/config.json, ./duskbot-private.tgz, duskbot is our name, duskbot runner, my_dusk_action, dusk_actions, systemctl restart duskbot, "
     + "~/.duskbot/dusk_action.md, C:\\notes\\manage_dusk, dusk_action.md, /opt/bin/duskbot serve, duskbot serve.log, dusk_action/guide.md, manage_dusk\\notes.md, duskbot run/x";
   expect(withTakoNames(kept)).toBe(kept);
@@ -83,6 +83,8 @@ it("rewrites the old names in every place the owner's data keeps them, once, wit
   const referenceOnly = propose("deploy-notes", [{ path: "SKILL.md", content: skillMd("deploy-notes", "Keep it short.") }, { path: "references/rollback.md", content: "Roll back first.\n" }]);
   learn("clean-notes", []);
   const withOldNames = propose("clean-notes", [{ path: "SKILL.md", content: skillMd("clean-notes", "Ask manage_dusk.") }]);
+  const newSkill = stageSkillWrite(bot.id, { action: "create", files: [{ path: "SKILL.md", content: skillMd("draft-notes", "Call dusk_action.") }] });
+  if ("error" in newSkill) throw new Error(newSkill.error);
   expect(installLibrarySkill({ name: "team-settings", instructions: skillMd("team-settings", "Use manage_dusk."), source: "test" })).not.toHaveProperty("error");
 
   const routine = routines.create({ name: "Morning", prompt: "Run duskbot doctor and fix it with dusk_action.", botId: bot.id, schedule: { type: "daily", time: "09:00", weekdays: [1] } });
@@ -94,8 +96,9 @@ it("rewrites the old names in every place the owner's data keeps them, once, wit
     "Scout: memory log 2026-11-03.md (history)",
     "Scout: skill clean-notes (an update waiting for approval still has old names)",
     "Scout: skill deploy-notes (an update is waiting for approval)",
+    "Scout: skill draft-notes (a new skill waiting for approval has old names)",
   ]);
-  expect(listStagedSkillWrites(bot.id).map((write) => write.id).sort()).toEqual([referenceOnly, withOldNames].sort());
+  expect(listStagedSkillWrites(bot.id).map((write) => write.id).sort()).toEqual([referenceOnly, withOldNames, newSkill.id].sort());
   expect(readSkillReferences(bot.id, "deploy-notes")).toEqual([{ path: "references/steps.md", content: "Ship with dusk_action.\n" }]);
 
   expect(store.bot(bot.id)?.soul).toBe("Change the app with tako_action. Your notes live in ~/.duskbot/dusk_action.md.");
