@@ -85,7 +85,7 @@ export function serveDeviceCommands(link: Pick<DeviceLink, "handle" | "id">, pla
     for (const [id, until] of used) if (until <= now) used.delete(id);
     if (payload.device !== link.id) throw refuse("The command's secrets were sealed for another device");
     if (payload.command !== digest(command)) throw refuse("The command's secrets were sealed for another command");
-    if (Math.abs(now - payload.issuedAt) > CLOCK_SKEW_MS) throw refuse("The command's secrets were sealed more than 10 minutes away from this device's clock");
+    if (Math.abs(now - payload.issuedAt) >= CLOCK_SKEW_MS) throw refuse("The command's secrets were sealed 10 minutes or more away from this device's clock");
     if (used.has(payload.commandId)) throw refuse("The command's secrets were already used once");
     used.set(payload.commandId, Math.max(payload.issuedAt + CLOCK_SKEW_MS, now + SEALED_FOR_MS));
     return payload.secrets;
