@@ -8,6 +8,7 @@ import { RoutineManager } from "./routines.ts";
 import { createTeamBackup, importTeamBackup } from "./team-backup.ts";
 import { parseTeamBackup } from "../../packages/shared/team-backup.ts";
 import { approvalModeFor } from "../../packages/shared/approval-mode.ts";
+import { takoBodyId } from "../../packages/shared/tako-looks.ts";
 import { WIDGET_SAMPLES } from "../../packages/shared/widget-samples.ts";
 import { soulFile, soulHash } from "./bot-folder.ts";
 import { botScope, factsIn, insertFact } from "./memory-library.ts";
@@ -85,6 +86,27 @@ describe("additive portable team backups", () => {
     expect(backup.bots.find((bot) => bot.key === maus.id)?.color).toBe("silver");
     const restored = importTeamBackup(store, routines, JSON.parse(JSON.stringify(backup)), selection());
     expect(restored.bots.find((bot) => bot.name === "Dusk 2")?.color).toBe("silver");
+  });
+
+  it("restores a bot saved before tako bodies with its colour and look and no body, and a tall bot as tall", () => {
+    const { store, routines } = fixture();
+    const older = store.createBot({ name: "Pebble", color: "plum", look: "crown" }, { seedMessages: false });
+    const tall = store.createBot({ name: "Reed", color: "teal", look: "beret", takoBody: "tall" }, { seedMessages: false });
+    const backup = JSON.parse(JSON.stringify(createTeamBackup(store, routines.listRoutines(), "Bodies")));
+    expect(backup.bots.find((bot: { key: string }) => bot.key === older.id)).not.toHaveProperty("takoBody");
+    const restored = importTeamBackup(store, routines, backup, selection());
+    const pebble = restored.bots.find((bot) => bot.name === "Pebble 2")!;
+    expect(pebble).toMatchObject({ color: "plum", look: "crown" });
+    expect(pebble).not.toHaveProperty("takoBody");
+    expect(takoBodyId(pebble.takoBody)).toBe("regular");
+    expect(restored.bots.find((bot) => bot.name === "Reed 2")).toMatchObject({ color: "teal", look: "beret", takoBody: "tall" });
+  });
+
+  it("reads a body id no version draws as the regular body", () => {
+    const { store, routines } = fixture();
+    const backup = JSON.parse(JSON.stringify(createTeamBackup(store, routines.listRoutines(), "Bodies")));
+    backup.bots[0].takoBody = "melty";
+    expect(importTeamBackup(store, routines, backup, selection()).bots[0]!.takoBody).toBe("regular");
   });
 
   it("carries a bot's never-use-the-helper switch through backup and import, so its restored notes and chats stay off the helper", () => {

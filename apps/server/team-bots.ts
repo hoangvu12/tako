@@ -3,7 +3,7 @@ import type { BotRecord, GroupRecord } from "./store.ts";
 
 export const TEAM_BOTS_SECTION = "Team Bots";
 
-type Source = Pick<BotRecord, "id" | "name" | "title" | "description" | "soul" | "color" | "mascotExpression" | "mascotBody" | "look" | "mascotFaceColor"
+type Source = Pick<BotRecord, "id" | "name" | "title" | "description" | "soul" | "color" | "mascotExpression" | "mascotBody" | "look" | "takoBody" | "mascotFaceColor"
   | "modelSelection" | "visibility" | "access" | "toolScope" | "createdBy" | "reportsTo" | "approvalMode" | "autoApprove" | "approvalGrant">;
 
 /** Security invariant: who the bot is, never what it knows or can sign in to: no memory, chats, connected apps, vault, browser
@@ -16,6 +16,7 @@ export function teamBotProfile(source: Source) {
     ...(source.mascotExpression ? { mascotExpression: source.mascotExpression } : {}),
     ...(source.mascotBody ? { mascotBody: source.mascotBody } : {}),
     ...(source.look ? { look: source.look } : {}),
+    ...(source.takoBody ? { takoBody: source.takoBody } : {}),
     ...(source.mascotFaceColor ? { mascotFaceColor: source.mascotFaceColor } : {}),
     modelSelection: structuredClone(source.modelSelection),
     ...(source.visibility ? { visibility: structuredClone(source.visibility) } : {}),

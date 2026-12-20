@@ -25,9 +25,10 @@ const petals = Array.from({ length: 5 }, (_, i) => {
 
 interface TakoLook { ink: string; brim?: string }
 
-export const TAKO_LOOKS: Record<Exclude<TakoLookId, "shades">, TakoLook> = {
+export type WornLookId = Exclude<TakoLookId, "shades" | "moustache" | "halo" | "bunny-ears">;
+
+export const TAKO_LOOKS: Record<WornLookId, TakoLook> = {
   plain: { ink: "" },
-  halo: { ink: ring(0, -46, 14, 5, 4.5) },
   "top-hat": { ink: R(-11.5, -56, 23, 27, 2.5) + R(-19.5, -33.5, 39, 6.5, 3.25), brim: brim(18.5, -24.6) },
   bowler: { ink: P("M -13.5 -31 Q -13.5 -52 0 -52 Q 13.5 -52 13.5 -31 Z") + R(-20.5, -33.5, 41, 6.2, 3.1), brim: brim(19.5, -24.8) },
   cowboy: { ink: P("M -11.5 -30 Q -13.5 -52 -3.5 -49 Q 0 -47 3.5 -49 Q 13.5 -52 11.5 -30 Z") + S("M -27 -37 Q 0 -24 27 -37", 6), brim: "M -19 -28.6 Q 0 -20.4 19 -28.6" },
@@ -52,7 +53,6 @@ export const TAKO_LOOKS: Record<Exclude<TakoLookId, "shades">, TakoLook> = {
   antlers: { ink: both((s) => S(`M ${s * 7} -29 L ${s * 11} -48 M ${s * 9.5} -41 L ${s * 3} -47 M ${s * 10.5} -45 L ${s * 17} -51`)) },
   horns: { ink: both((s) => P(`M ${s * 3} -30 Q ${s * 3} -45 ${s * 12} -52 Q ${s * 12} -40 ${s * 12} -30 Z`)) },
   unicorn: { ink: P("M -5.5 -29 L 2 -61 L 7 -29 Z", JOIN) },
-  "bunny-ears": { ink: E(-7, -46, 5.5, 16, -8) + E(7, -46, 5.5, 16, 8) },
   "shark-fin": { ink: P("M -9 -29 Q -4 -49 11 -54 Q 6 -42 11 -29 Z") },
   spikes: { ink: P("M -11 -28 L -15 -42 L -8 -37 L -7 -51 L 0 -40 L 7 -51 L 8 -37 L 15 -42 L 11 -28 Z", JOIN) },
   flame: { ink: P("M 0 -28 Q -15 -36 -7 -50 Q -5 -42 0 -46 Q -3 -56 6 -63 Q 4 -52 11 -46 Q 16 -38 9 -32 Q 5 -28 0 -28 Z") },
@@ -75,3 +75,19 @@ export const TAKO_LOOKS: Record<Exclude<TakoLookId, "shades">, TakoLook> = {
   note: { ink: E(-4, -35.5, 6, 4.4, -20) + S("M 1.2 -37 L 1.2 -57 Q 10 -55 12.5 -47", 3.4) },
   "wind-up-key": { ink: R(-2.2, -44, 4.4, 15, 1.5) + ring(-6.5, -49, 5, 5, 3.4) + ring(6.5, -49, 5, 5, 3.4) },
 };
+
+const edges = new Map<string, string>();
+
+export function lookEdge(id: WornLookId, grow: number): string {
+  const key = `${id} ${grow}`;
+  let edge = edges.get(key);
+  if (edge === undefined) {
+    edge = TAKO_LOOKS[id].ink.replace(/<(\w+)([^>]*)\/>/g, (_, tag: string, attributes: string) => {
+      const own = / stroke-width="([\d.]+)"/.exec(attributes);
+      const rest = own ? attributes.replace(own[0], "") : attributes;
+      return `<${tag}${rest} stroke-width="${Number(own?.[1] ?? 0) + grow}"/>`;
+    });
+    edges.set(key, edge);
+  }
+  return edge;
+}

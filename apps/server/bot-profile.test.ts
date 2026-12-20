@@ -143,6 +143,13 @@ describe("look", () => {
   });
 });
 
+describe("takoBody", () => {
+  it("accepts a tako body at both profile boundaries and names the bodies when it refuses one", () => {
+    for (const strict of [true, false]) expect(parseBotProfilePatch({ takoBody: "squat" }, strict)).toEqual({ ok: true, patch: { takoBody: "squat" } });
+    expect(parseBotProfilePatch({ takoBody: "melty" } as never, true)).toEqual({ ok: false, error: "takoBody must be regular, tall, squat, ball, tiny, or big" });
+  });
+});
+
 describe("mascotFaceColor", () => {
   it.each(["white", "black", null] as const)("accepts %s at both profile boundaries", (mascotFaceColor) => {
     for (const strict of [true, false]) {

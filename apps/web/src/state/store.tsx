@@ -45,7 +45,7 @@ import type { BotAvatarCrop } from "../../../../packages/shared/bot-avatar";
 import { approvalModeFor, type ApprovalMode } from "../../../../packages/shared/approval-mode";
 import { askResetBridge, desktopCapabilitiesNow } from "@/lib/desktop";
 import { sameModelSelection } from "../../../../packages/shared/thread-model";
-import type { StoredBodyId } from "../../../../packages/shared/bot-body"; import type { TakoLookId } from "../../../../packages/shared/tako-looks";
+import type { StoredBodyId } from "../../../../packages/shared/bot-body"; import type { TakoBodyId, TakoLookId } from "../../../../packages/shared/tako-looks";
 import { openCreateBot } from "@/lib/create-bot-request";
 import { publishBotPointer } from "@/lib/bot-pointer";
 import { StoreRefContext } from "./store-ref-context";
@@ -296,7 +296,7 @@ export interface TaskUsage {
   context?: { tokens: number; window?: number };
 }
 
-export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" | "look" | "access" | "yourAccess" | "onlyPeopleAdded" | "teamBot"> {
+export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" | "look" | "takoBody" | "access" | "yourAccess" | "onlyPeopleAdded" | "teamBot"> {
   toolScope?: ToolScope;
   waitingForTeammates?: boolean; waitingOnStarted?: true;
   id: string;
@@ -745,7 +745,7 @@ export type Action =
   | { type: "regenerateTaskTitle"; botId: string; threadId: string; onSettled?: (ok: boolean) => void }
   | { type: "deleteTask"; botId: string; threadId: string }
   | { type: "newBot"; section?: string; device?: string; preserveSelection?: boolean; onCreated?: (bot: Bot) => void; onError?: (message: string) => void;
-      choices?: { name: string; color: MausColor; look: TakoLookId } }
+      choices?: { name: string; color: MausColor; look: TakoLookId; body: TakoBodyId } }
   | { type: "botCreationPending"; on: boolean }
   | { type: "updateTask"; botId: string; threadId: string; patch: TaskUpdatePatch }
   | { type: "refreshTaskPermissions"; botId: string; threadId: string; acknowledgeLocalAuto?: boolean }

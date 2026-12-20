@@ -227,6 +227,7 @@ const packageDocumentV1Schema = z.object({
         mascotExpression: optionalText(80),
         mascotBody: optionalText(40),
         look: optionalText(40),
+        takoBody: optionalText(40),
       }),
       playbooks: z.array(key).max(40).optional(),
       skills: z.array(skillName).max(PACKAGE_V1_MAX_SKILLS).optional(),
@@ -316,6 +317,7 @@ const appearanceSchema = z.object({
   mascotExpression: optionalText(80),
   mascotBody: optionalText(40),
   look: optionalText(40),
+  takoBody: optionalText(40),
   avatar: avatarSchema.optional(),
 });
 
