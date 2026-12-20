@@ -49,7 +49,6 @@ vi.mock("../../shared/bot-sharing", async (importOriginal) => ({ ...await import
 vi.mock("./bot-access/AccessOverview", () => ({ AccessOverview: marker("botAccess") }));
 vi.mock("./WorkspaceBackupSettings", () => ({ WorkspaceBackupSettings: marker("backups") }));
 vi.mock("./ImportSettings", () => ({ ImportSettings: marker("import") }));
-vi.mock("./RoomTurnTimeoutSettings", () => ({ RoomTurnTimeoutSettings: () => null }));
 
 beforeEach(() => {
   sharing.on = false;
