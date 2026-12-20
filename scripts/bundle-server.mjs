@@ -37,8 +37,6 @@ const ENTRY_POINTS = [
   "pair-cli.ts",
   "workspace-backup.worker.ts",
   "pdf-text.worker.ts",
-  // the dusk cloud Pro home image's entry point
-  "cloud-home-start.ts",
   // the container image's entry point
   "server-launcher.ts",
   "proxy-paths.ts",
