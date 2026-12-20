@@ -16,7 +16,7 @@ import { GrokAgentDriver } from "./grok.ts";
 import { QwenAgentDriver } from "./qwen.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "testing", "fake-acp-cli.ts");
-const ENV_KEYS = ["FAKE_ACP_MODE", "FAKE_ACP_DUMP", "FAKE_ACP_DUMP_PROMPT", "FAKE_ACP_TEXT_REPLY", "FAKE_ACP_MODELS", "FAKE_ACP_MODEL_STICKS", "FAKE_ACP_CONFIG_UPDATES"];
+const ENV_KEYS = ["FAKE_ACP_MODE", "FAKE_ACP_DUMP", "FAKE_ACP_DUMP_PROMPT", "FAKE_ACP_TEXT_REPLY", "FAKE_ACP_MODELS", "FAKE_ACP_MODEL_STICKS", "FAKE_ACP_CONFIG_UPDATES", "FAKE_ACP_OMIT_MODEL_VALUE"];
 
 describe("ACP memory one-shot (generateMemoryText)", () => {
   let instance: ProviderInstance | undefined;
@@ -87,6 +87,17 @@ describe("ACP memory one-shot (generateMemoryText)", () => {
     const engine = await create(GrokAgentDriver);
     await expect(engine.generateMemoryText!("what time is it there?", { model: "fake-acp-model" })).rejects.toThrow(/fake-acp-model/);
     expect(existsSync(`${process.env.FAKE_ACP_DUMP}.prompts.jsonl`)).toBe(false);
+  });
+
+  it("switches to the named model when initialize already names it but the session leaves its own model unreported", async () => {
+    process.env.FAKE_ACP_TEXT_REPLY = "It's 1 PM in Vietnam.";
+    process.env.FAKE_ACP_MODELS = "default-a,fake-acp-model";
+    process.env.FAKE_ACP_OMIT_MODEL_VALUE = "default-a";
+    process.env.FAKE_ACP_DUMP = join(scratch, "dump.json");
+    const engine = await create(GrokAgentDriver);
+    await expect(engine.generateMemoryText!("what time is it there?", { model: "fake-acp-model" })).resolves.toBe("It's 1 PM in Vietnam.");
+    const prompts = readFileSync(`${process.env.FAKE_ACP_DUMP}.prompts.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+    expect(prompts.map((prompt) => prompt.model)).toEqual(["fake-acp-model"]);
   });
 
   it("sends no prompt when an update for another session claims the named model and its own switch keeps the old one", async () => {
