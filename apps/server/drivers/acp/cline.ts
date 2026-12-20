@@ -67,7 +67,6 @@ const SUPPORT: AcpSupport = {
   },
   // Never inherit Cline's terminal auto-approval default or a saved grant: the ACP broker answers permissions.
   spawnArgs: () => ["--acp", "--auto-approve", "false"],
-  toolFreeOneShot: () => undefined,
   restartOnMcpChange: true,
   credentialEnv: ["CLINE_API_KEY"],
   transformEnv(env, config) {

@@ -16,7 +16,7 @@ import { GrokAgentDriver } from "./grok.ts";
 import { QwenAgentDriver } from "./qwen.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "testing", "fake-acp-cli.ts");
-const ENV_KEYS = ["FAKE_ACP_MODE", "FAKE_ACP_DUMP", "FAKE_ACP_DUMP_PROMPT", "FAKE_ACP_TEXT_REPLY", "FAKE_ACP_MODELS", "FAKE_ACP_MODEL_STICKS"];
+const ENV_KEYS = ["FAKE_ACP_MODE", "FAKE_ACP_DUMP", "FAKE_ACP_DUMP_PROMPT", "FAKE_ACP_TEXT_REPLY", "FAKE_ACP_MODELS", "FAKE_ACP_MODEL_STICKS", "FAKE_ACP_CONFIG_UPDATES"];
 
 describe("ACP memory one-shot (generateMemoryText)", () => {
   let instance: ProviderInstance | undefined;
@@ -74,6 +74,29 @@ describe("ACP memory one-shot (generateMemoryText)", () => {
     process.env.FAKE_ACP_TEXT_REPLY = "It's 1 PM in Vietnam.";
     process.env.FAKE_ACP_MODELS = "default-a,chosen-b";
     process.env.FAKE_ACP_MODEL_STICKS = "1";
+    process.env.FAKE_ACP_DUMP = join(scratch, "dump.json");
+    const engine = await create(GrokAgentDriver);
+    await expect(engine.generateMemoryText!("what time is it there?", { model: "chosen-b" })).rejects.toThrow(/did not confirm it runs on chosen-b/);
+    expect(existsSync(`${process.env.FAKE_ACP_DUMP}.prompts.jsonl`)).toBe(false);
+  });
+
+  it("sends no prompt when only initialize names the model and the session reports none", async () => {
+    process.env.FAKE_ACP_TEXT_REPLY = "It's 1 PM in Vietnam.";
+    process.env.FAKE_ACP_DUMP = join(scratch, "dump.json");
+    process.env.FAKE_ACP_DUMP_PROMPT = "1";
+    const engine = await create(GrokAgentDriver);
+    await expect(engine.generateMemoryText!("what time is it there?", { model: "fake-acp-model" })).rejects.toThrow(/fake-acp-model/);
+    expect(existsSync(`${process.env.FAKE_ACP_DUMP}.prompts.jsonl`)).toBe(false);
+  });
+
+  it("sends no prompt when an update for another session claims the named model and its own switch keeps the old one", async () => {
+    process.env.FAKE_ACP_TEXT_REPLY = "It's 1 PM in Vietnam.";
+    process.env.FAKE_ACP_MODELS = "default-a,chosen-b";
+    process.env.FAKE_ACP_MODEL_STICKS = "1";
+    process.env.FAKE_ACP_CONFIG_UPDATES = JSON.stringify([{ after: "session/new", sessionId: "another-session", configOptions: [{
+      id: "model", name: "Model", category: "model", type: "select", currentValue: "chosen-b",
+      options: [{ value: "default-a", name: "default-a" }, { value: "chosen-b", name: "chosen-b" }],
+    }] }]);
     process.env.FAKE_ACP_DUMP = join(scratch, "dump.json");
     const engine = await create(GrokAgentDriver);
     await expect(engine.generateMemoryText!("what time is it there?", { model: "chosen-b" })).rejects.toThrow(/did not confirm it runs on chosen-b/);

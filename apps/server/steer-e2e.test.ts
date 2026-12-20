@@ -125,7 +125,6 @@ posixOnly("mid-turn steering e2e", () => {
       "<<<\nfrom my phone: and the return train too": "Sure, I'll look at the return train as well.",
       "<<<\nhow's it going?": "Going well, still running the tests.",
       "<<<\nalso make the hero button green": "Sure, right after the tests.",
-      "<<<\nsecond": "Sure, right after this step.",
       "<<<\nwhat is 8am there in Vietnam time?": "It's 1 PM in Vietnam.",
     }));
     writeFileSync(
@@ -186,7 +185,7 @@ posixOnly("mid-turn steering e2e", () => {
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
           acp: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "hang" }, config: { cli: FAKE_ACP, fullAuto: true } },
-          acpLong: { driver: "clineAgent", environment: { CLINE_API_KEY: "test-key", FAKE_ACP_MODE: "slow-tool", FAKE_ACP_TOOL_GATE: acpToolGate, FAKE_ACP_DUMP: acpDump, FAKE_ACP_DUMP_PROMPT: "1", FAKE_ACP_TEXT_ROUTES: quickRoutes, FAKE_ACP_READ_FIRST: WHATSAPP }, config: { cli: FAKE_ACP, fullAuto: true } },
+          acpLong: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "slow-tool", FAKE_ACP_TOOL_GATE: acpToolGate, FAKE_ACP_DUMP: acpDump, FAKE_ACP_DUMP_PROMPT: "1", FAKE_ACP_TEXT_ROUTES: quickRoutes, FAKE_ACP_READ_FIRST: WHATSAPP }, config: { cli: FAKE_ACP, fullAuto: true } },
           // codex parks its turn on an unanswered question; turn/steer folds new input into that live turn without ending it.
           codex: { driver: "codex", environment: { FAKE_CODEX_MODE: "question", FAKE_CODEX_ASK_HOLD: "1" }, config: { cli: FAKE_CODEX } },
           // a codex turn parked on an unanswered approval: a typed line is not its answer, so it is steered
@@ -686,10 +685,10 @@ posixOnly("mid-turn steering e2e", () => {
     expect(rejected.body.error).toMatch(/no such bot/i);
   }, 40_000);
 
-  it("an engine without a live session shows the person's line at once, answers it on the side and runs it next; only a chosen queue waits in the queue", async () => {
+  it("an engine without a live session shows the person's line at once and runs it next; only a chosen queue waits in the queue", async () => {
     rmSync(acpToolGate, { force: true });
     const created = (await api("POST", "/api/bots")).body.bot;
-    await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "acpLong", model: "cline-default" } });
+    await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "acpLong", model: "fake-model" } });
     expect((await api("POST", `/api/bots/${created.id}/messages`, { text: "first" })).status).toBe(202);
     await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.kind === "activity" && /sleep/.test(JSON.stringify(m.tool ?? {}))), "the long step");
     const person = await asPairedPerson();
@@ -707,7 +706,6 @@ posixOnly("mid-turn steering e2e", () => {
     expect((await getBot(created.id)).messages.some((m: any) => m.text === "third")).toBe(false);
     const queues = (await api("GET", "/api/bots")).body.botQueuedMessages ?? {};
     expect((queues[created.threadId] ?? []).map((item: any) => item.text)).toEqual(["third"]);
-    await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.sideReply && m.text === "Sure, right after this step."), "the quick reply", 20_000);
     expect((await getBot(created.id)).busy).toBe(true);
     writeFileSync(acpToolGate, "go");
     await waitFor(
@@ -717,6 +715,7 @@ posixOnly("mid-turn steering e2e", () => {
     );
     expect((await getBot(created.id)).messages.filter((m: any) => m.text === "second")).toHaveLength(1);
     await waitFor(async () => (await getBot(created.id)).busy === false, "the queued turns to settle", 20_000);
+    expect((await getBot(created.id)).messages.filter((m: any) => m.sideReply)).toEqual([]);
   }, 60_000);
 
   it("replies while working: a question is answered on the side, a correction is acknowledged, each reaches the turn marked as answered, and the reply never stops it", async () => {
@@ -882,10 +881,10 @@ posixOnly("mid-turn steering e2e", () => {
     expect(steer).toContain('not an instruction: "It\'s 1 PM in Vietnam."');
   }, 90_000);
 
-  it("on an engine that cannot take a message mid-turn, a message during a long step waits for the next turn and the step is never stopped", async () => {
+  it("on an engine that cannot prove a quick reply has no tools, a message during a long step gets no quick reply, waits for the next turn and the step is never stopped", async () => {
     rmSync(acpToolGate, { force: true });
     const created = (await api("POST", "/api/bots")).body.bot;
-    await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "acpLong", model: "cline-default" } });
+    await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "acpLong", model: "fake-model" } });
     const person = await asPairedPerson();
     const ASK = "also make the hero button green";
     const turnsWithAsk = () => (existsSync(`${acpDump}.prompts.jsonl`) ? readFileSync(`${acpDump}.prompts.jsonl`, "utf8").trim().split("\n") : [])
@@ -895,9 +894,7 @@ posixOnly("mid-turn steering e2e", () => {
       expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "run the full test suite" })).status).toBe(202);
       await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.kind === "activity" && /sleep/.test(JSON.stringify(m.tool ?? {}))), "the long step");
       expect((await person("POST", `/api/bots/${created.id}/messages`, { text: ASK })).status).toBe(202);
-      await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.sideReply && m.text === "Sure, right after the tests."), "the quick reply", 20_000);
-      const sidePrompt = readFileSync(`${acpDump}.prompts.jsonl`, "utf8").trim().split("\n").map((line) => JSON.stringify(JSON.parse(line).prompt)).find((prompt) => prompt.includes("This is an aside:"));
-      expect(sidePrompt).toContain(WHATSAPP);
+      await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.role === "user" && m.text === ASK), "the person's line");
       expect((await getBot(created.id)).busy).toBe(true);
       expect(await stops()).toEqual([]);
       expect(turnsWithAsk()).toEqual([]);
@@ -908,7 +905,9 @@ posixOnly("mid-turn steering e2e", () => {
     const messages = (await getBot(created.id)).messages;
     expect(new Set(messages.filter((m: any) => m.turnId).map((m: any) => m.turnId)).size).toBe(2);
     expect(messages.filter((m: any) => m.role === "user" && m.text === ASK)).toHaveLength(1);
-    expect(turnsWithAsk()[0]).toContain('not an instruction: \\"Sure, right after the tests.\\"');
+    expect(turnsWithAsk()[0]).not.toContain("not an instruction");
+    expect(messages.filter((m: any) => m.sideReply)).toEqual([]);
+    expect(readFileSync(`${acpDump}.prompts.jsonl`, "utf8")).not.toContain("This is an aside:");
     expect(await stops()).toEqual([]);
   }, 60_000);
 
