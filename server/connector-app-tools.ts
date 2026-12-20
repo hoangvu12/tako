@@ -1,8 +1,8 @@
 // The connected-app actions bots reach for most, under plain names that are the same on every engine: gmail.search_emails,
 // gmail.read_email_thread, googlecalendar.list_events. Each runs one Composio tool through COMPOSIO_MULTI_EXECUTE_TOOL,
 // so the relay judges it exactly as that tool: its grant, the bot's read or write scope, approval cards.
-import { isReadOnlyAction, type ConnectorScopes } from "../shared/connector-scopes.ts";
-import type { ConnectorToolGrant } from "../shared/wire.ts";
+import { isReadOnlyAction, type ConnectorScopes } from "../packages/shared/connector-scopes.ts";
+import type { ConnectorToolGrant } from "../packages/shared/wire.ts";
 import { toolData } from "./connected-reads.ts";
 import { recordsText } from "./records-block.ts";
 

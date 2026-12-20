@@ -1,4 +1,4 @@
-import type { DefaultBotFields } from "../shared/default-bot.ts";
+import type { DefaultBotFields } from "../packages/shared/default-bot.ts";
 
 export function chiefLevel(bot: ({ chiefOfStaff?: boolean } & DefaultBotFields) | null | undefined): boolean {
   if (!bot) return false;

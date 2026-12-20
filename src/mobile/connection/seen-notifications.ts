@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { appAway } from "@/lib/chat-in-front";
-import type { NotificationLogEntry } from "../../../shared/notification";
+import type { NotificationLogEntry } from "../../../packages/shared/notification";
 import type { DeliveredNotification, MobilePlatform } from "../platform";
 
 /** Pushes still in Notification Center that the person has already seen: about the conversation on screen, or read on

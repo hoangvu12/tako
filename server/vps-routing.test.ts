@@ -25,7 +25,7 @@ import { workerPort } from "./testing/worker-port.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { FAKE_SSH_RUNS_DOCKER_ON_BOX } from "../scripts/testing/fake-ssh-box.ts";
 import { askMountedComputer } from "./testing/mounted-computer.ts";
-import { BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL, BOT_DESKTOP_MODE_LABEL, BOT_DESKTOP_NETWORK, BOT_DESKTOP_VERSION } from "../shared/bot-desktop.ts";
+import { BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL, BOT_DESKTOP_MODE_LABEL, BOT_DESKTOP_NETWORK, BOT_DESKTOP_VERSION } from "../packages/shared/bot-desktop.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const FAKE_CLI = join(SERVER_DIR, "testing", "fake-acp-cli.ts");

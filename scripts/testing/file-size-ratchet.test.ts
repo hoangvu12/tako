@@ -47,7 +47,7 @@ const LINES: Record<string, number> = {
   "server/container-computer.ts": 1234,
   "server/composio.ts": 1107,
   "server/browser-runtime.ts": 1132,
-  "shared/wire.ts": 1067,
+  "packages/shared/wire.ts": 1067,
   "server/drivers/acp/core.ts": 1920,
   "src/components/Composer.tsx": 1229,
   "server/memory-upkeep.ts": 1400,
@@ -63,7 +63,7 @@ const LINES: Record<string, number> = {
 };
 
 function sourceFiles(): string[] {
-  const out = execFileSync("git", ["ls-files", "server", "shared", "src", "scripts", "evals", "electron", "apps/companion"], { cwd: ROOT, encoding: "utf8" });
+  const out = execFileSync("git", ["ls-files", "server", "packages/shared", "src", "scripts", "evals", "electron", "apps/companion"], { cwd: ROOT, encoding: "utf8" });
   return out.split("\n").filter((file) => /\.(ts|tsx|mjs|cjs)$/.test(file))
     .filter((file) => !file.includes(".test.") && !file.includes(".node-test.") && !file.includes("/testing/") && !file.includes("goldens") && !file.startsWith("electron/vendor/"))
     // git still lists a file deleted in the working tree until the deletion is committed

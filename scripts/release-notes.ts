@@ -36,7 +36,7 @@ export function areaOf(files: readonly string[]): Area | null {
     if (/^server\/cli[-.]|^server\/duskbot\.ts|^server\/headless\//.test(f)) hit.add("cli");
     else if (f.startsWith("apps/mobile/")) hit.add("phone");
     else if (/^(src|electron)\//.test(f)) hit.add("desktop");
-    else if (/^(server|shared|deploy|skills)\//.test(f)) hit.add("server");
+    else if (/^(server|packages\/shared|deploy|skills)\//.test(f)) hit.add("server");
   }
   if (!hit.size) return null;
   if (hit.size === 1) return [...hit][0]!;

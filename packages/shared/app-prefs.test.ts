@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { CHAT_WIDTH_IDS } from "../src/lib/chat-width";
-import { FONT_IDS } from "../src/lib/fonts";
-import { SEND_KEYS } from "../src/lib/send-key";
-import { SKIN_IDS } from "../src/lib/skins";
-import { localePacks } from "../src/locales";
+import { CHAT_WIDTH_IDS } from "../../src/lib/chat-width";
+import { FONT_IDS } from "../../src/lib/fonts";
+import { SEND_KEYS } from "../../src/lib/send-key";
+import { SKIN_IDS } from "../../src/lib/skins";
+import { localePacks } from "../../src/locales";
 import { APP_PREF_SETTINGS } from "./app-prefs";
 import { SYNCED_UI_PREFS } from "./synced-prefs";
 

@@ -5,7 +5,7 @@
 //   ## Quiet hours          - one "21:30 to 08:00" line: nothing unasked in between
 // Suggestions, the day watch and every routine run read it; memory_update action notify and "Stop sending me these"
 // write it.
-import type { RoutineIntervalWindow } from "../../shared/routines.ts";
+import type { RoutineIntervalWindow } from "../../packages/shared/routines.ts";
 import { validZone } from "./check-plan.ts";
 
 export const PROACTIVE_TOPIC = "proactive.md";

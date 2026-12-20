@@ -12,16 +12,16 @@ import { appActionLine } from "@/lib/app-action";
 import { AskDetail, CARD_BUTTON_MD, CardTitlebar, cardPrimary, cardSecondary, cardTertiary, type Asker } from "./AskCard";
 import { BotAvatar } from "./Avatar";
 import { outboundSummary } from "@/lib/approval-summary";
-import { reviewedSkillSha256 } from "../../shared/skill-request";
-import { routineSetsScript } from "../../shared/routine-request";
+import { reviewedSkillSha256 } from "../../packages/shared/skill-request";
+import { routineSetsScript } from "../../packages/shared/routine-request";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useInboxOrigin } from "./InboxLine";
 import { yourComputerAsk } from "@/lib/your-computer";
 import { askFirstLine } from "@/lib/ask-first";
-import { RUN_COMMAND_TOOL } from "../../shared/ask-first";
+import { RUN_COMMAND_TOOL } from "../../packages/shared/ask-first";
 import { draftEdits, draftOf, EmailReviewView, MessageReviewView, messageDraftEdits, messageDraftOf, PurchaseSummaryView, useEmailDraft } from "./ReviewCards";
-import type { EmailEdits, EmailReview } from "../../shared/email-review";
-import type { MessageEdits, MessageReview } from "../../shared/message-review";
+import type { EmailEdits, EmailReview } from "../../packages/shared/email-review";
+import type { MessageEdits, MessageReview } from "../../packages/shared/message-review";
 
 interface ApprovalLabels {
   [tool: string]: LocaleKey;

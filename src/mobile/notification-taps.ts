@@ -1,4 +1,4 @@
-import type { MobileOpenTarget } from "../../shared/mobile-link";
+import type { MobileOpenTarget } from "../../packages/shared/mobile-link";
 import { phoneActionFrom, type NativeAction } from "./phone-actions";
 
 /** A push the bot host sent: its ids in a `dusk` or `omb` block (APNs), or flat in FCM's data with the kind beside them. */

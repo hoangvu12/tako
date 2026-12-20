@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { MacControlStatus } from "../../shared/mac-control";
+import type { MacControlStatus } from "../../packages/shared/mac-control";
 import { t } from "@/lib/i18n";
 import { NoteRow, SwitchRow } from "./ListRows";
 

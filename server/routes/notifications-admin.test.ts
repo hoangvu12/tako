@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { NotificationLogEntry } from "../../shared/notification.ts";
+import type { NotificationLogEntry } from "../../packages/shared/notification.ts";
 import { DATA_DIR } from "../config.ts";
 import { json, readBody } from "../harness/http.ts";
 import { closeMessageDb, insertNotificationLog, recentNotificationLog } from "../message-db.ts";

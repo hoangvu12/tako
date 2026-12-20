@@ -3,7 +3,7 @@ import { X } from "../icons";
 import { useStore, visibleMessages, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { isPersistentQuestionCard, parseChoices } from "../../shared/ask-question";
+import { isPersistentQuestionCard, parseChoices } from "../../packages/shared/ask-question";
 import { ASK_QUIET_BUTTON, AskCard, AskChoices, AskReply, AskSettledLine, choiceLetter, returnFocusToComposer, settledAnswer } from "./AskCard";
 import { ExpandableText } from "./ExpandableText";
 

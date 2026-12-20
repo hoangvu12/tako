@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { TurnDigest } from "../../../shared/digest";
+import type { TurnDigest } from "../../../packages/shared/digest";
 import { ReplyDetails } from "./ReplyDetails";
 
 const digest = { turnId: "t", botId: "b", threadId: "th", at: 1, durationMs: 14_000, firstReplyMs: 1_200, model: "claude-sonnet-5",

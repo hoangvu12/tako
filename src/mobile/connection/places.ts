@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { MobileConnectionRecord } from "../../../shared/mobile-link";
+import type { MobileConnectionRecord } from "../../../packages/shared/mobile-link";
 import { usePlatform, type MobilePlatform } from "../platform";
 import { removePlace as removeSavedPlace } from "./remove-place";
 import { useConnections } from "./connections";

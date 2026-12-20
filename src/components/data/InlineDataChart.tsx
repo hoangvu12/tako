@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { Loader2 } from "../../icons";
-import type { DataCard } from "../../../shared/data-surface";
+import type { DataCard } from "../../../packages/shared/data-surface";
 import { useStore } from "@/state/store";
 import { useColorScheme } from "@/lib/color-scheme";
 import { t } from "@/lib/i18n";

@@ -1,8 +1,8 @@
 import type { Message } from "@/state/store";
 import { isToolStep } from "@/lib/activity-runs";
 import { callView, type WebSource } from "@/lib/tool-call-view";
-import { traceRootId } from "../../shared/usage-trace";
-import type { TurnDigest } from "../../shared/digest";
+import { traceRootId } from "../../packages/shared/usage-trace";
+import type { TurnDigest } from "../../packages/shared/digest";
 
 /** The newest ask has tool steps after it: advanced mode is drawing its running turn line. */
 export function stepsSinceAsk(messages: readonly Message[]): boolean {

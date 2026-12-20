@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { DataBroadcast } from "../../shared/data-surface.ts";
+import type { DataBroadcast } from "../../packages/shared/data-surface.ts";
 import { DataSheetRegistry, DataSheetStore, SHEET_FILE } from "./sheet.ts";
 
 const dirs: string[] = [];

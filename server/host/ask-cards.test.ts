@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { personWait } from "../../shared/person-wait.ts";
+import { personWait } from "../../packages/shared/person-wait.ts";
 import type { HandoffView } from "../coordinator.ts";
 import type { Notification } from "../notify.ts";
 import type { RequestAuth } from "../request-auth.ts";

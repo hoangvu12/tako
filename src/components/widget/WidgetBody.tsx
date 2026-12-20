@@ -1,7 +1,7 @@
 import { Fragment, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { widgetNumber, widgetString, widgetTakesOther, type WidgetNode } from "../../../shared/widget";
+import { widgetNumber, widgetString, widgetTakesOther, type WidgetNode } from "../../../packages/shared/widget";
 import { isChoiceList, WidgetChoices, widgetPieces } from "./WidgetChoices";
 import { useWidgetForm, WidgetOtherInput, WidgetRadioMark } from "./WidgetControls";
 import { WIDGET_ROW, WIDGET_ROW_CONTROLS, WidgetListRow, WidgetNodeView } from "./WidgetNodes";

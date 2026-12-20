@@ -1,4 +1,4 @@
-import { configSecrets, type CardSealKey, type SealedCardSecret, type SealPurpose } from "../../shared/saved-secrets.ts";
+import { configSecrets, type CardSealKey, type SealedCardSecret, type SealPurpose } from "../../packages/shared/saved-secrets.ts";
 import type { ConfigStatus } from "@/state/config-status";
 import { api, ApiError } from "@/state/api";
 import { t } from "@/lib/i18n";
@@ -43,7 +43,7 @@ export async function sendSealed<T>(
   }
 }
 
-/** PUT /api/config with every API key in it sealed (shared/saved-secrets.ts CONFIG_SECRET_PATHS); "" removes a key. */
+/** PUT /api/config with every API key in it sealed (packages/shared/saved-secrets.ts CONFIG_SECRET_PATHS); "" removes a key. */
 export async function putConfig(patch: Record<string, unknown>): Promise<ConfigStatus> {
   const secrets = configSecrets(patch);
   if (!secrets.size) return api<ConfigStatus>("/api/config", { method: "PUT", body: JSON.stringify(patch) });

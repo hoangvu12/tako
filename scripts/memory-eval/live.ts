@@ -4,7 +4,7 @@ import { createServer } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import type { LibraryFactView } from "../../shared/memory-library.ts";
+import type { LibraryFactView } from "../../packages/shared/memory-library.ts";
 import { client, factLines } from "./client.ts";
 import { gatewayFromEnv, launchSandbox } from "./sandbox.ts";
 import { startProxy } from "./proxy.ts";

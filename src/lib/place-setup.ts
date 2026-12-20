@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { RELEASES_PAGE } from "../../shared/release-notes";
+import { RELEASES_PAGE } from "../../packages/shared/release-notes";
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const CODE = /^([A-Z0-9]{4})-?([A-Z0-9]{4})-?([A-Z0-9]{4})$/;

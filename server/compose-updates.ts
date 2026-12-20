@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { request as httpRequest } from "node:http";
-import type { ComposeUpdateStatus } from "../shared/server-update.ts";
+import type { ComposeUpdateStatus } from "../packages/shared/server-update.ts";
 import type { UpdateCheck } from "./update-check.ts";
 
 type Action = "apply" | "auto" | "enable" | "disable";

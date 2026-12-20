@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { runControlDusk } from "../scripts/control-dusk.ts";
-import type { HomeView } from "../shared/home.ts";
+import type { HomeView } from "../packages/shared/home.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 

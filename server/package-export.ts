@@ -17,7 +17,7 @@ import {
   type PackageDocument,
   type PackagePreset,
   type PackageRoutineSchedule,
-} from "../shared/package-format.ts";
+} from "../packages/shared/package-format.ts";
 
 function portableKey(value: string, fallback: string, used: Set<string>): string {
   const stem = value

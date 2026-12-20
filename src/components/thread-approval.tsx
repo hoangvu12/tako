@@ -2,7 +2,7 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useStore, type Bot } from "@/state/store";
-import { approvalModeFor, type ApprovalMode } from "../../shared/approval-mode";
+import { approvalModeFor, type ApprovalMode } from "../../packages/shared/approval-mode";
 import type { ApprovalModeSelector } from "./ApprovalModeSelector";
 import { CommandAllowlistDialog } from "./CommandAllowlistDialog";
 import { useDesktopCapabilities } from "./DesktopCapabilities";

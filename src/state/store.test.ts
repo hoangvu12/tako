@@ -39,8 +39,8 @@ import { cacheDesktopCapabilities, desktopCapabilitiesNow } from "@/lib/desktop"
 import { LAST_BOT_SECTION_KEY } from "@/lib/last-bot-section";
 import { transcriptLookups } from "@/lib/transcript-derivations";
 import { openLiveEvents, type LiveEventSourceLike, type LiveEventsPlatform } from "../lib/live-events";
-import type { ModelVariantState, RuntimeEvent } from "../../shared/runtime-events";
-import type { ConnectorToolGrant } from "../../shared/wire";
+import type { ModelVariantState, RuntimeEvent } from "../../packages/shared/runtime-events";
+import type { ConnectorToolGrant } from "../../packages/shared/wire";
 import type { RoutineRun } from "../lib/routines";
 
 describe("api refusals", () => {

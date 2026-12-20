@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { botOwner } from "../../../shared/bot-owner";
+import { botOwner } from "../../../packages/shared/bot-owner";
 import { t } from "@/lib/i18n";
 import { api, type Bot } from "@/state/store";
 import { useTeamPeople } from "@/state/team-people";

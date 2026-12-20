@@ -8,8 +8,8 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
 import { launchVerificationServer } from "../scripts/control-dusk.ts";
-import { APP_EXTENSION_KEY } from "../shared/app.ts";
-import { CSP_META_PREFIX } from "../shared/app-frame/document.ts";
+import { APP_EXTENSION_KEY } from "../packages/shared/app.ts";
+import { CSP_META_PREFIX } from "../packages/shared/app-frame/document.ts";
 import { APP_ONLY_REFUSAL } from "./mcp-app-observer.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";

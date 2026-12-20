@@ -2,7 +2,7 @@ import type { StdioMcpSpec } from "../contracts.ts";
 import { tomlInlineTable } from "./codex-process.ts";
 import { parseVersionTriple, versionAtLeast, type VersionTriple } from "./acp/version-probe.ts";
 import { ownMcpOverHttp } from "./turn-mcp.ts";
-import { OWN_APPS_SERVER } from "../../shared/own-apps.ts";
+import { OWN_APPS_SERVER } from "../../packages/shared/own-apps.ts";
 
 /** Codex's default for one MCP server's tools (openai/codex#17843): "auto"
  * runs without asking only tools the server marks read-only, "approve" runs

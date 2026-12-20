@@ -1,5 +1,5 @@
-import { LOGIN_CREDENTIAL } from "../../shared/credential-request.ts";
-import { EMAIL_CREDENTIAL } from "../../shared/email.ts";
+import { LOGIN_CREDENTIAL } from "../../packages/shared/credential-request.ts";
+import { EMAIL_CREDENTIAL } from "../../packages/shared/email.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 

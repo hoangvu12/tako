@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 
-import type { BotWaitView } from "../../shared/waits";
+import type { BotWaitView } from "../../packages/shared/waits";
 import { listenLiveFrames } from "./live-events";
 import type { RoutineRun } from "./routines";
 import { api } from "@/state/store";

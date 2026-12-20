@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 
-import { TOKEN_APPS, type TokenAccountView, type TokenAppId } from "../../shared/app-tokens.ts";
+import { TOKEN_APPS, type TokenAccountView, type TokenAppId } from "../../packages/shared/app-tokens.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "../browser-sites.ts";
 

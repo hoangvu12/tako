@@ -1,5 +1,5 @@
 // A person's inbox for the inbox panel's tests and preview: two asks waiting on them, news, and one settled ask.
-import type { InboxRow, InboxView } from "../../shared/inbox";
+import type { InboxRow, InboxView } from "../../packages/shared/inbox";
 
 export const INBOX_NOW = new Date(2026, 9, 28, 15, 0).getTime();
 

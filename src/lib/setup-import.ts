@@ -3,7 +3,7 @@ import type { LocaleKey } from "@/locales";
 import { api } from "@/state/store";
 import {
   detectionCount, detectionSources, type SetupDetection, type SetupImportRequest, type SetupImportResult, type SetupSource,
-} from "../../shared/setup-import";
+} from "../../packages/shared/setup-import";
 
 export interface SetupImportClient {
   detect(signal: AbortSignal): Promise<SetupDetection>;

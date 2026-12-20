@@ -8,7 +8,7 @@ import { configureLiveMedia, resetLiveMedia, startLiveCall } from "@/lib/live-ca
 import { LiveCallBar } from "./LiveCallBar";
 import { LiveCallSettings } from "./LiveCallSettings";
 import { LiveKeySetup } from "./LiveKeySetup";
-import type { LiveSettings } from "../../shared/wire";
+import type { LiveSettings } from "../../packages/shared/wire";
 
 const bot: Bot = {
   id: "atlas",

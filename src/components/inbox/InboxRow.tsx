@@ -1,5 +1,5 @@
 import { Check, CornerUpLeft, ExternalLink, Split, X, type GlyphIcon } from "../../icons";
-import type { InboxRow } from "../../../shared/inbox";
+import type { InboxRow } from "../../../packages/shared/inbox";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";

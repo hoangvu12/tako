@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { draftSent } from "../shared/email-review.ts";
+import { draftSent } from "../packages/shared/email-review.ts";
 import { readGmailDraft } from "./gmail-draft-read.ts";
 
 const b64 = (text: string) => Buffer.from(text).toString("base64url");

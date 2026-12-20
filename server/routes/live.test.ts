@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { LiveCallState, LiveSettings } from "../../shared/wire.ts";
+import type { LiveCallState, LiveSettings } from "../../packages/shared/wire.ts";
 import { json, readBody } from "../harness/http.ts";
 import { LiveCallBusyError, LiveCallSignedOutError } from "../live-call-controller.ts";
 import { LIVE_NEEDS_KEY, LiveSessionError } from "../live-call.ts";

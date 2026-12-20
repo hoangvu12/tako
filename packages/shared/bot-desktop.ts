@@ -12,4 +12,4 @@ export const BOT_DESKTOP_BRIDGE = "omb-desk0";
 export const BOT_DESKTOP_MODE_LABEL = DOCKER_NAMES.label("bot-desktop-mode");
 /** The only mount: a named volume holding the bot's home (saved files, browser profile, terminal history). */
 export const BOT_DESKTOP_HOME = "/home/cua";
-import { DOCKER_NAMES } from "../electron/legacy-names.mjs";
+import { DOCKER_NAMES } from "../../electron/legacy-names.mjs";

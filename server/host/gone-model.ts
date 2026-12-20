@@ -1,6 +1,6 @@
-import { approvalModeFor, modelSwitchNeedsAsk } from "../../shared/approval-mode.ts";
-import type { ModelSelection } from "../../shared/wire.ts";
-import { addedAccount } from "../../shared/engine-accounts.ts";
+import { approvalModeFor, modelSwitchNeedsAsk } from "../../packages/shared/approval-mode.ts";
+import type { ModelSelection } from "../../packages/shared/wire.ts";
+import { addedAccount } from "../../packages/shared/engine-accounts.ts";
 import { goneModelBackup, otherAccountOf } from "../automatic-recovery.ts";
 import type { DefaultSelectionContext, SelectableInstance } from "../default-model-selection.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";

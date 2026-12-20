@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { WireBot } from "../../shared/wire.ts";
+import type { WireBot } from "../../packages/shared/wire.ts";
 import { HOME_AWAY, type SidebarOnHome } from "../home/sidebar-on-home.ts";
 import { HomeOffline } from "../home/vault.ts";
 import type { BotRecord, Store } from "../store.ts";

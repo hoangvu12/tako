@@ -2,9 +2,9 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { createPortal } from "react-dom";
 import { Lock, Users, X } from "../../icons";
 
-import type { BotAccess, BotAccessLevel, GrantedLevel } from "../../../shared/bot-access";
-import { BOT_SHARING_ENABLED } from "../../../shared/bot-sharing";
-import { botOwner } from "../../../shared/bot-owner";
+import type { BotAccess, BotAccessLevel, GrantedLevel } from "../../../packages/shared/bot-access";
+import { BOT_SHARING_ENABLED } from "../../../packages/shared/bot-sharing";
+import { botOwner } from "../../../packages/shared/bot-owner";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";

@@ -4,8 +4,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { join } from "node:path";
 
-import { redactSecretsInText } from "../../shared/redact.ts";
-import { DOCUMENT_MAX_BYTES, documentCard, type ChatDocumentCard, type DocumentMeta, type DocumentWithContent } from "../../shared/documents.ts";
+import { redactSecretsInText } from "../../packages/shared/redact.ts";
+import { DOCUMENT_MAX_BYTES, documentCard, type ChatDocumentCard, type DocumentMeta, type DocumentWithContent } from "../../packages/shared/documents.ts";
 import type { BotDocuments, DocumentResult } from "../bot-documents.ts";
 import { EXPORT_FORMATS, exportFileName, isExportFormat, renderDocument } from "../doc-render/index.ts";
 import type { json as sendJson } from "../harness/http.ts";

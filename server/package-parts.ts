@@ -1,15 +1,15 @@
 // Release (r) and written (w) hashes per part. The value shapes are frozen: change nothing here without a new stamp version.
 import { createHash } from "node:crypto";
 
-import { canonicalJson, decodeBase64 } from "../shared/package-format.ts";
-import { takoLookId, type TakoLookId } from "../shared/tako-looks.ts";
+import { canonicalJson, decodeBase64 } from "../packages/shared/package-format.ts";
+import { takoLookId, type TakoLookId } from "../packages/shared/tako-looks.ts";
 import type {
   PackageAgent,
   PackageConnection,
   PackagePlaybook,
   PackageRoom,
   PackageRoutine,
-} from "../shared/package-format.ts";
+} from "../packages/shared/package-format.ts";
 
 export interface PartPair { r: string; w: string }
 

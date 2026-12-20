@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { loginMatchesHost, loginPageCheck, loginPlace, loginSite, type LoginPlace } from "../shared/logins.ts";
+import { loginMatchesHost, loginPageCheck, loginPlace, loginSite, type LoginPlace } from "../packages/shared/logins.ts";
 import type { Vault } from "./home/vault.ts";
 import type { FillCandidate } from "./login-fill.ts";
 import type { SecretVerdict } from "./secret-failure.ts";

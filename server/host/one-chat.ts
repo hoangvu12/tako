@@ -1,5 +1,5 @@
 // Each bot has one chat: work a teammate sends it lands there, never in a thread of its own.
-import { apartThread } from "../../shared/wire.ts";
+import { apartThread } from "../../packages/shared/wire.ts";
 import { activePath, mergeThread } from "../cloud-chat-merge.ts";
 import type { Message, Store, TaskRecord } from "../store.ts";
 

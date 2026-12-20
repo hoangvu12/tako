@@ -4,7 +4,7 @@
 //   DUSK_LIVE_GATEWAY_URL=http://127.0.0.1:8317/v1 DUSK_LIVE_GATEWAY_KEY=… pnpm exec vitest run server/model-providers.live.test.ts
 import { afterAll, describe, expect, it } from "vitest";
 
-import { modelProvider } from "../shared/model-providers.ts";
+import { modelProvider } from "../packages/shared/model-providers.ts";
 import type { ProviderInstance, RuntimeEvent } from "./contracts.ts";
 import { OpenAICompatDriver } from "./drivers/openai-compat.ts";
 import { buildConnection, listProviderModels } from "./model-providers.ts";

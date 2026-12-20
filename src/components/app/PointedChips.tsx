@@ -1,7 +1,7 @@
 import { Crosshair, X } from "../../icons";
 import { t } from "@/lib/i18n";
 import { removePointedChip, usePointedChips } from "@/lib/pointed-chips";
-import { pointedLabel } from "../../../shared/app-frame/point";
+import { pointedLabel } from "../../../packages/shared/app-frame/point";
 
 /** The parts of a page the person pointed at, waiting to go with their next message. */
 export function PointedChips({ threadId }: { threadId: string }) {

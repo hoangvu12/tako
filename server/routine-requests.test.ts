@@ -15,7 +15,7 @@ import {
   type RoutineRequestStore,
   type RoutineToolDefinitionInput,
 } from "./routine-requests.ts";
-import { nextCronRuns } from "../shared/routine-schedule.ts";
+import { nextCronRuns } from "../packages/shared/routine-schedule.ts";
 import { RoutineManager, type RoutineInput } from "./routines.ts";
 import type { JsonValue } from "./schema.ts";
 import { directApply, type DirectApplyCheck } from "./direct-apply.ts";

@@ -11,9 +11,9 @@ vi.mock("./DesktopCapabilities", () => ({
 import { teamImportPreview } from "@/lib/team-import";
 import { presetShareBody, SharePresetContents, type PresetShareResponse } from "./SharePresetDialog";
 import { TeamImportDetails } from "./TeamLibraryPanel";
-import { packageSummary, parsePackageDocument } from "../../shared/package-format";
+import { packageSummary, parsePackageDocument } from "../../packages/shared/package-format";
 
-const fixture = (name: string) => JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "shared", "package-fixtures", name), "utf8"));
+const fixture = (name: string) => JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "packages", "shared", "package-fixtures", name), "utf8"));
 const text = (markup: string) => markup.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
 
 describe("share as preset", () => {

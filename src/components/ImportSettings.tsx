@@ -8,7 +8,7 @@ import { bringChosen, forgetBringRun, localFinds, useBringRun, type LocalFind } 
 import { t } from "@/lib/i18n";
 import { detectSetupWithin, localSetupImport, setupImportApi, type SetupImportClient } from "@/lib/setup-import";
 import { useStore } from "@/state/store";
-import type { SetupDetection } from "../../shared/setup-import";
+import type { SetupDetection } from "../../packages/shared/setup-import";
 import { useBotMove } from "./BringBots";
 import { BringIn, useBringChoice } from "./BringIn";
 

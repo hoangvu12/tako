@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { TraceGroup, TraceStep, TraceTool, TraceTurn } from "../../shared/usage-trace.ts";
+import type { TraceGroup, TraceStep, TraceTool, TraceTurn } from "../../packages/shared/usage-trace.ts";
 import { monthKey, type UsageRow } from "../usage-ledger.ts";
 import { groupRuns, linkTurns, summarizeRoot, traceTurn } from "./build.ts";
 import { ledgerRows } from "./ledger.ts";

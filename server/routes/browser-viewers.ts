@@ -8,7 +8,7 @@ import type { IncomingMessage } from "node:http";
 import { dirname, join } from "node:path";
 import { Readable, Transform } from "node:stream";
 
-import { BROWSER_UPLOAD_MAX_BYTES as UPLOAD_MAX_BYTES } from "../../shared/upload-limits.ts";
+import { BROWSER_UPLOAD_MAX_BYTES as UPLOAD_MAX_BYTES } from "../../packages/shared/upload-limits.ts";
 import type { Audience } from "../audience.ts";
 import { storeUploads } from "../browser-upload.ts";
 import type { BrowserLive } from "../browser-live.ts";
@@ -19,7 +19,7 @@ import { messageFileDisposition } from "../message-file.ts";
 import { isSameOrigin, type RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 import type { Upgrades } from "./upgrades.ts";
-import { isScreenFallbackReason, type ScreenFallbackReason } from "../../shared/screen-direct.ts";
+import { isScreenFallbackReason, type ScreenFallbackReason } from "../../packages/shared/screen-direct.ts";
 
 const LIVE = /^\/api\/bots\/([\w-]+)\/browser\/(live|action)$/;
 const STREAM = /^\/api\/bots\/([\w-]+)\/browser\/stream$/;

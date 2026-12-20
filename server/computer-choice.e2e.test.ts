@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { runControlDusk } from "../scripts/control-dusk.ts";
-import type { WireComputer } from "../shared/computers.ts";
+import type { WireComputer } from "../packages/shared/computers.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 import { startFakeE2b } from "./testing/fake-e2b.ts";
 

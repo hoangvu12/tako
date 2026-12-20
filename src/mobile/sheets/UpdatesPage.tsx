@@ -9,7 +9,7 @@ import { PHONE_AREAS, loadLatestFeed, useReleases, type LatestFeed, type Release
 import { serverCheckPhase, type ServerUpdateCheck } from "@/lib/server-update";
 import { UpdateArt, UpdateNotes } from "@/components/WhatsNewDialog";
 import { api } from "@/state/store";
-import { apkBehind } from "../../../shared/release-notes";
+import { apkBehind } from "../../../packages/shared/release-notes";
 import { ExternalLink, Server, Smartphone } from "../../icons";
 import { haptic } from "../haptics";
 import { usePlatform, type MobilePlatform } from "../platform";

@@ -1,7 +1,7 @@
 // The voice input choices that follow the person travel in the bots' server config (`voiceInput`), which every client
 // of that server reads, phones included; the last change wins.
 import { api } from "@/state/api";
-import type { SyncedVoiceInput } from "../../../shared/voice-input-sync";
+import type { SyncedVoiceInput } from "../../../packages/shared/voice-input-sync";
 import { adoptSyncedVoicePrefs, DEFAULT_VOICE_PREFS, sameVoiceChoices, subscribe, syncedVoicePrefs, voicePrefs } from "./prefs";
 
 const PUSH_MS = 400;

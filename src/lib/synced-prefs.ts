@@ -3,7 +3,7 @@ import { applyChatWidth, readChatWidth } from "@/lib/chat-width";
 import { applyFont, readFont } from "@/lib/fonts";
 import { languageChoice, setLanguageChoice } from "@/lib/language-preference";
 import { applySkinChoice, readSkinChoice } from "@/lib/skins";
-import { SYNCED_UI_PREFS } from "../../shared/synced-prefs";
+import { SYNCED_UI_PREFS } from "../../packages/shared/synced-prefs";
 
 // The app's own preferences follow the person: this page keeps them in its storage, its place's server keeps them too
 // (server/settings-sync.ts), and the desktop app carries them to the person's other places. A change here goes to the

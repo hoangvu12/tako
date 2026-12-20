@@ -1,7 +1,7 @@
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import { Check, LoaderCircle } from "../../icons";
 import { cn } from "@/lib/cn";
-import { widgetNumber, widgetString, type WidgetNode } from "../../../shared/widget";
+import { widgetNumber, widgetString, type WidgetNode } from "../../../packages/shared/widget";
 import { ChatMarkdown } from "../ChatMarkdown";
 import { WidgetChart } from "./WidgetChart";
 import { WidgetChoices, widgetPieces } from "./WidgetChoices";

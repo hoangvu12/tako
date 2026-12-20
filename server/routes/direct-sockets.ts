@@ -1,4 +1,4 @@
-// A WebSocket route carried on a direct peer (shared/screen-direct.ts, "a WebSocket carried on a direct peer"): the app
+// A WebSocket route carried on a direct peer (packages/shared/screen-direct.ts, "a WebSocket carried on a direct peer"): the app
 // signals with POST /api/direct/socket?path=<socket path>, and once its channel opens this server opens that same
 // socket on itself with the signaling request's own credentials and forwarding headers. The route then checks it exactly
 // as it checks a socket over the relay, so the direct path can never reach more than the person could anyway.
@@ -6,7 +6,7 @@ import type { IncomingMessage } from "node:http";
 import WebSocket from "ws";
 import {
   SCREEN_DIRECT_CONNECT_MS, SCREEN_DIRECT_GATHER_MS, SOCKET_CHANNEL, SOCKET_DIRECT_PATH, SOCKET_DIRECT_TARGET, SOCKET_KIND, SOCKET_PIECE,
-} from "../../shared/screen-direct.ts";
+} from "../../packages/shared/screen-direct.ts";
 import { isProxied, requestSource, type RequestAuth } from "../request-auth.ts";
 import { DirectRefused, type ScreenChannel, type ScreenDirect } from "../screen-direct.ts";
 import { PASS, type RouteHandler } from "./table.ts";

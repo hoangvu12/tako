@@ -7,8 +7,8 @@ vi.mock("./copy-text", () => ({ copyText: f.copy }));
 vi.mock("./own-profile", () => ({ saveTeamProfile: vi.fn() }));
 import { setLocale } from "@/lib/i18n";
 import type { Action } from "@/state/store";
-import { NOTES_FORMAT } from "../../shared/assistant-notes";
-import { GrokImportError } from "../../shared/grok-import";
+import { NOTES_FORMAT } from "../../packages/shared/assistant-notes";
+import { GrokImportError } from "../../packages/shared/grok-import";
 import {
   aboutMeSaver, bringOfferedNotesIn, copyNotesPrompt, dismissNotesOffer, importNotes, notesOffer, looksLikeNotes, notesErrorLine, notesInFiles, notesOutcomeLine, notesWaiting, notesWatch, REMIND_AFTER_MS, scheduleNotesReminder, stopWaiting,
   takeNotesFromDownloads, WATCH_FOR_MS,
@@ -133,8 +133,8 @@ describe("bringing notes in", () => {
 
   it("keeps open threads in the first bot's notes, adds a later part's memories to the bot an earlier part made, and says so in its chat", async () => {
     const recipe = { name: "Recipe helper", instructions: "", memories: ["Sam bakes sourdough."] };
-    const { grokMovePlan } = await import("../../shared/grok-import");
-    const { readBot } = await import("../../shared/grok-import");
+    const { grokMovePlan } = await import("../../packages/shared/grok-import");
+    const { readBot } = await import("../../packages/shared/grok-import");
     const packageId = grokMovePlan(readBot({ name: "Recipe helper", instructions: "Scale recipes." }), { from: { name: "Claude", key: "claude" } }).packageId;
     const library = notesLibrary();
     f.api.mockImplementation(async (path: string, init?: { method?: string; body?: string }) => {

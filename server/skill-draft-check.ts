@@ -1,4 +1,4 @@
-import { parseSkillMd } from "../shared/skill-md.ts";
+import { parseSkillMd } from "../packages/shared/skill-md.ts";
 
 /** A skill a bot writes on its own holds only the non-obvious rules: anything longer is general knowledge or a log of today. */
 export const DRAFT_BODY_MAX_CHARS = 3_000;

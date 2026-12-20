@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MIN_MOBILE_APP_LEVEL, MOBILE_APP_LEVEL, phoneTooOld } from "../../../shared/server-api";
+import { MIN_MOBILE_APP_LEVEL, MOBILE_APP_LEVEL, phoneTooOld } from "../../../packages/shared/server-api";
 import { storeUrl } from "./phone-update";
 
 describe("phone and server versions", () => {
@@ -25,7 +25,7 @@ describe("phone and server versions", () => {
 describe("how this phone and its place fit", () => {
   it("is the phone that is old when the place serves only newer phones, the place when it speaks an older API, and fine when it says nothing", async () => {
     const { placeCompat } = await import("./phone-update");
-    const { MIN_SERVER_API_LEVEL } = await import("../../../shared/server-api");
+    const { MIN_SERVER_API_LEVEL } = await import("../../../packages/shared/server-api");
     expect(placeCompat({ capabilities: { api: MIN_SERVER_API_LEVEL, minMobile: MOBILE_APP_LEVEL + 1 } })).toBe("phone_old");
     expect(placeCompat({ capabilities: { api: MIN_SERVER_API_LEVEL - 1, minMobile: 1 } })).toBe("place_old");
     expect(placeCompat({ capabilities: { api: MIN_SERVER_API_LEVEL, minMobile: 1 } })).toBe("ok");

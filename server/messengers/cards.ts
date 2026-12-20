@@ -1,6 +1,6 @@
-import { formatQuestionAnswers } from "../../shared/ask-question.ts";
-import { liveCardKind } from "../../shared/live-approval.ts";
-import type { OptionCardData } from "../../shared/wire.ts";
+import { formatQuestionAnswers } from "../../packages/shared/ask-question.ts";
+import { liveCardKind } from "../../packages/shared/live-approval.ts";
+import type { OptionCardData } from "../../packages/shared/wire.ts";
 
 export interface CardChoice { label: string; reply: { behavior: "allow" | "deny" | "answer"; message?: string } }
 

@@ -8,7 +8,7 @@ import { StoreProvider, useStore, type Bot } from "../../src/state/store";
 import { rememberComputerPanelOpen } from "../../src/lib/computer-panel-focus";
 import { applySkin, readSkin } from "../../src/lib/skins";
 import { publishLiveFrame } from "../../src/lib/live-events";
-import { CLOUD_COMPUTER_BUSY_ERROR } from "../../shared/computer-contention";
+import { CLOUD_COMPUTER_BUSY_ERROR } from "../../packages/shared/computer-contention";
 import "../../src/styles.css";
 import "../../src/styles/overlays.css";
 import "../../src/styles/motion.css";

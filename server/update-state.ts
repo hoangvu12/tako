@@ -5,14 +5,14 @@
 // reads `report()` through its signed route; the VPS installer reads the file itself.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { compareVersions } from "../shared/update-guard.ts";
+import { compareVersions } from "../packages/shared/update-guard.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { runSelfTest, type SelfTestChecks, type SelfTestResult } from "./update-selftest.ts";
 
 export const UPDATE_STATE_FILE = "update-state.json";
 export interface UpdateDigest { kind: "updated" | "rolled_back"; version: string; at: number }
 /** `infra`: it failed because its bot computer could not be reached (docker or its gate), not for anything the version did;
- *  `task`: it failed for the task itself (shared/update-guard.ts taskFailure), not for anything the version did */
+ *  `task`: it failed for the task itself (packages/shared/update-guard.ts taskFailure), not for anything the version did */
 export interface FinishedRun { id: string; ok: boolean; at: number; infra?: true; task?: true }
 export interface UpdateReport { v: 1; version: string; bootedAt: number; selfTest: "running" | "passed" | "failed" | null; runs: FinishedRun[] }
 interface Stored {

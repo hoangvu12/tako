@@ -1,6 +1,6 @@
 // Which connected apps a routine run found signed out, read from its own chat: the note the connector proxy adds to a
 // call that failed for want of a sign-in (connector-signed-out-hint.ts), or a reconnect card the run asked for.
-import type { ConnectorCardData } from "../../shared/connector-card.ts";
+import type { ConnectorCardData } from "../../packages/shared/connector-card.ts";
 import type { RoutineRun } from "../routines.ts";
 import { RECONNECT_KEY } from "./routine-guard.ts";
 

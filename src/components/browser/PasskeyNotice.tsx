@@ -1,5 +1,5 @@
 import { KeyRound, X } from "../../icons";
-import type { PasskeyWall } from "../../../shared/passkey-wall";
+import type { PasskeyWall } from "../../../packages/shared/passkey-wall";
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
 

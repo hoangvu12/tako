@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setWelcomingBot, stageIntro } from "@/lib/default-bot";
 import { setLocale, t } from "@/lib/i18n";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
-import type { HelperFollowupFacts } from "../../shared/helper-followup";
+import type { HelperFollowupFacts } from "../../packages/shared/helper-followup";
 import { rememberConnectorStatus } from "@/lib/connected-apps";
 
 const f = vi.hoisted(() => ({

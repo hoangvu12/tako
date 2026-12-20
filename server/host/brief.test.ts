@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { NeedsYouItem } from "../../shared/today.ts";
+import type { NeedsYouItem } from "../../packages/shared/today.ts";
 import type { CalendarEvent, EmailHeader } from "../connected-reads.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { RoutineRun } from "../routines.ts";

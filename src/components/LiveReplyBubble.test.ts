@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RuntimeEvent } from "../../shared/runtime-events";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events";
 import { noteReplyEvent, noteReplyLanded, resetLiveReplies } from "@/state/live-reply";
 import { LiveReplyBubble } from "./LiveReplyBubble";
 

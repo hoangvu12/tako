@@ -1,6 +1,6 @@
-import type { BotRoutineTemplate } from "../../shared/new-bot-defaults.ts";
-import type { DuskBodyId } from "../../shared/body-migration.ts";
-import type { MausColor } from "../../shared/wire.ts";
+import type { BotRoutineTemplate } from "../../packages/shared/new-bot-defaults.ts";
+import type { DuskBodyId } from "../../packages/shared/body-migration.ts";
+import type { MausColor } from "../../packages/shared/wire.ts";
 
 export type ReadyBotCategory = "everyday" | "work" | "writing" | "design" | "sales" | "personal";
 

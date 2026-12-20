@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { MobileConnectionRecord } from "../../../shared/mobile-link";
+import type { MobileConnectionRecord } from "../../../packages/shared/mobile-link";
 import { PlatformContext, webPlatform, type MobilePlatform } from "../platform";
 import { useConnections } from "./connections";
 

@@ -4,10 +4,10 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { openExternalLink } from "@/lib/app-links";
 import type { Message, OptionCardData } from "@/state/store";
-import type { EmailEdits, EmailReview } from "../../shared/email-review";
-import type { MessageEdits, MessageReview } from "../../shared/message-review";
-import type { PurchaseSummary } from "../../shared/purchase";
-import type { ProductsCard } from "../../shared/products";
+import type { EmailEdits, EmailReview } from "../../packages/shared/email-review";
+import type { MessageEdits, MessageReview } from "../../packages/shared/message-review";
+import type { PurchaseSummary } from "../../packages/shared/purchase";
+import type { ProductsCard } from "../../packages/shared/products";
 
 const FIELD = "w-full min-w-0 rounded-[10px] bg-(--card-fill) px-2.5 py-1.5 text-[14px] leading-5 text-ink placeholder:text-ink-tertiary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/u;

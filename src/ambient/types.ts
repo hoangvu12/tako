@@ -1,10 +1,10 @@
 // The summary the app's page publishes for the notch island and the bot dock, as electron/ambient-state.mjs checks it.
-import type { MausColor } from "../../shared/wire";
+import type { MausColor } from "../../packages/shared/wire";
 
 export type AmbientStatus = "idle" | "thinking" | "working" | "talking" | "needs-you" | "done" | "error";
-/** What a bot waits on the person for: one of shared/person-wait's kinds, or a wait it reports without a card. */
+/** What a bot waits on the person for: one of packages/shared/person-wait's kinds, or a wait it reports without a card. */
 export type AmbientWait = "question" | "approval" | "sign-in" | "password" | "connect" | "review" | "other";
-/** The step a running turn reports (shared/turn-progress), or its thinking and its reply. */
+/** The step a running turn reports (packages/shared/turn-progress), or its thinking and its reply. */
 export type AmbientStep = "thinking" | "reply" | "read" | "fetch" | "web" | "search" | "command" | "write" | "edit" | "tool";
 
 export interface AmbientBot {

@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { REACTIONS, reactorBotId, type Reaction } from "../../shared/reactions";
+import { REACTIONS, reactorBotId, type Reaction } from "../../packages/shared/reactions";
 import { messageActionClass } from "@/components/MessageActions";
 import { Icon } from "./Icon";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";

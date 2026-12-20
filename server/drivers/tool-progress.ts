@@ -2,7 +2,7 @@
 // call's input as it is generated (stream-json with --include-partial-messages); Codex streams an apply_patch as
 // item/fileChange/patchUpdated; ACP agents describe a call in tool_call and tool_call_update. Engines that report none
 // of these leave the chat on its elapsed timer.
-import { progressFile, type TurnProgressActivity, type TurnProgressFields } from "../../shared/turn-progress.ts";
+import { progressFile, type TurnProgressActivity, type TurnProgressFields } from "../../packages/shared/turn-progress.ts";
 
 const CLAUDE_TOOLS: Record<string, TurnProgressActivity> = {
   Write: "write",

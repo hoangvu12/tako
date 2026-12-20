@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { t } from "@/lib/i18n";
-import { widgetNumber, widgetString, type WidgetNode } from "../../../shared/widget";
+import { widgetNumber, widgetString, type WidgetNode } from "../../../packages/shared/widget";
 import { RichTable, type TableAlign, type TableCell, type TableColumn } from "../RichTable";
 import { useWidgetForm } from "./WidgetControls";
 import { COL_SIZE, kids } from "./widget-style";

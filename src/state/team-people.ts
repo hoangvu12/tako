@@ -1,9 +1,9 @@
 // A Team Cloud's people, for "Reports to": who a bot can report to, which of them is this person, and whether this
 // person may change who a bot reports to (an Admin, or the member it reports to now). Null off a team.
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { botOwner, nameFromEmail } from "../../shared/bot-owner";
-import { mentionablePeople } from "../../shared/person-mention";
-import type { NeedsYouItem } from "../../shared/today";
+import { botOwner, nameFromEmail } from "../../packages/shared/bot-owner";
+import { mentionablePeople } from "../../packages/shared/person-mention";
+import type { NeedsYouItem } from "../../packages/shared/today";
 import { api } from "./api";
 import { teamOfConfig } from "./team-chats";
 import { openAsksOf } from "@/lib/bot-unread";

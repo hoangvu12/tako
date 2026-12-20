@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { PackageDocument } from "../shared/package-format.ts";
+import type { PackageDocument } from "../packages/shared/package-format.ts";
 
-const FIXTURES = join(import.meta.dirname, "..", "shared", "package-fixtures");
+const FIXTURES = join(import.meta.dirname, "..", "packages", "shared", "package-fixtures");
 const fixture = (name: string): any => JSON.parse(readFileSync(join(FIXTURES, name), "utf8"));
 let home: string;
 
@@ -20,9 +20,9 @@ async function installation(options: { servers?: Record<string, unknown> } = {})
   const skills = await import("./skills.ts");
   const workspace = await import("./workspace.ts");
   const { saveImage } = await import("./attachments.ts");
-  const { botAvatarUrlFromStoredPath } = await import("../shared/bot-avatar.ts");
+  const { botAvatarUrlFromStoredPath } = await import("../packages/shared/bot-avatar.ts");
   const importer = await import("./package-import.ts");
-  const { parsePackageDocument } = await import("../shared/package-format.ts");
+  const { parsePackageDocument } = await import("../packages/shared/package-format.ts");
   const store = new Store(() => ({ instanceId: "claude", model: "default-model" }));
   const routines = new RoutineManager({
     file: join(home, "routines.json"),
@@ -159,7 +159,7 @@ describe("importing a whole team", () => {
 
   it("adds a bot moved in from another app once, however many times its notes come in", async () => {
     const app = await installation();
-    const { grokMovePlan, readBot } = await import("../shared/grok-import.ts");
+    const { grokMovePlan, readBot } = await import("../packages/shared/grok-import.ts");
     const plan = grokMovePlan(readBot({ name: "Kiln", instructions: "Run the shop admin." }), { from: { name: "Grok Bot", key: "grok-bot" } });
     const document = app.parsePackageDocument(plan.document, { trust: "file" });
     const first = app.importer.importPackageDocument(document, { trust: "file", mode: "add" }, app.deps);
@@ -208,7 +208,7 @@ describe("importing a whole team", () => {
 
   it("adds a Grok Bot marketplace bot as its preview showed it: soul, skills, memory, routines paused on their schedules", async () => {
     const app = await installation();
-    const { grokMarketplacePackage, grokRecipeSchema } = await import("../shared/grok-marketplace.ts");
+    const { grokMarketplacePackage, grokRecipeSchema } = await import("../packages/shared/grok-marketplace.ts");
     const source = grokRecipeSchema.parse(JSON.parse(readFileSync(join(import.meta.dirname, "fixtures", "grok-marketplace", "bot-builder.json"), "utf8")));
     const { document } = grokMarketplacePackage(source, { slug: "bot-builder", name: "bot builder", shareId: "SyntheticShareId00002", creator: { name: "Example Creator" } }, {
       timeZone: "Asia/Tokyo", cronByRoutineIndex: [{ expression: "44 8 * * 1-5", timing: "text" }, null],

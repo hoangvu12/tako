@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlDusk } from "../scripts/control-dusk.ts";
-import type { WireBot } from "../shared/wire.ts";
+import type { WireBot } from "../packages/shared/wire.ts";
 
 it("persists shared user context and includes it in preview and direct turns, never in a room", async () => {
   const fixture = await launchVerificationServer();

@@ -1,6 +1,6 @@
 // POST /api/groups/<room>/holds {botId, held}: holding a member mid-turn ends that member's turn only.
 import { z } from "zod";
-import type { WireGroup } from "../../shared/wire.ts";
+import type { WireGroup } from "../../packages/shared/wire.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 

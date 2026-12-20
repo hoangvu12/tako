@@ -4,15 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { parseMobileLink, type MobilePairingResponse, type MobileRedeemResponse } from "../../shared/mobile-link.ts";
+import { parseMobileLink, type MobilePairingResponse, type MobileRedeemResponse } from "../../packages/shared/mobile-link.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { SessionRegistry } from "../sessions.ts";
 import { createDecipheriv, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, type KeyObject } from "node:crypto";
-import { PUSH_PREVIEW_SEAL } from "../../shared/phone-activity.ts";
+import { PUSH_PREVIEW_SEAL } from "../../packages/shared/phone-activity.ts";
 
 import { BADGE_SYNC_MS, createMobileLink, DESKTOP_ACK_MS, phoneFrame, PUSH_GRACE_MS, pushPreview, type PhonePushLog, type ShownThread } from "./link.ts";
 import { URGENT_HOLD_MS, type HeldPush } from "./desktop-holds.ts";
-import { DESKTOP_PRESENCE_LEASE_MS } from "../../shared/notification.ts";
+import { DESKTOP_PRESENCE_LEASE_MS } from "../../packages/shared/notification.ts";
 import { PRESENCE_OVERDUE_MS } from "./presence.ts";
 import type { PushMessage, PushTarget } from "./push.ts";
 

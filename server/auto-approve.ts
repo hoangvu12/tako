@@ -3,11 +3,11 @@
 // exact saved commands and remembered MCP read tools, Approve for me's web search, app tools that only read, and a bot's plain reads of its own files
 // at every level (own-file-reads.ts). A bot's question always reaches a human.
 
-import { supportsApprovalMode, type ApprovalMode } from "../shared/approval-mode.ts";
-import { autoApprovalChip } from "../shared/auto-approval.ts";
-import { type FailedTurnTool } from "../shared/failed-turn.ts";
+import { supportsApprovalMode, type ApprovalMode } from "../packages/shared/approval-mode.ts";
+import { autoApprovalChip } from "../packages/shared/auto-approval.ts";
+import { type FailedTurnTool } from "../packages/shared/failed-turn.ts";
 import { failedTurnRow } from "./failed-turn-row.ts";
-import { isOutboundTool } from "../shared/outbound.ts";
+import { isOutboundTool } from "../packages/shared/outbound.ts";
 import type { ProviderAdapter, RequestOutcome } from "./contracts.ts";
 
 /** An expired ask must never become a fresh Allow/Deny card. */

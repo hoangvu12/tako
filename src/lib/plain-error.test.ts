@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { friendlyError, isTechnicalError, plainErrorLine } from "./plain-error";
 import { setLocale } from "./i18n";
-import { registrySaveFailure } from "../../shared/registry-save-failure";
-import { requestTooLargeMessage } from "../../shared/request-too-large";
+import { registrySaveFailure } from "../../packages/shared/registry-save-failure";
+import { requestTooLargeMessage } from "../../packages/shared/request-too-large";
 
 describe("plainErrorLine", () => {
   it.each([

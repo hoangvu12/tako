@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { COMPUTER_CONTROL_HEARTBEAT_MS } from "../shared/wire.ts";
+import { COMPUTER_CONTROL_HEARTBEAT_MS } from "../packages/shared/wire.ts";
 import { CONTROL_SILENCE_MS, CONTROL_SILENCE_SWEEP_MS, ComputerControl, type ControlSnapshot } from "./computer-control.ts";
 
 function tracked() {

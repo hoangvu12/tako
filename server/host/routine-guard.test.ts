@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { RuntimeEvent } from "../../shared/runtime-events.ts";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
 import { DRY_RUN_NOTE } from "../routine-execution.ts";
 import { RoutineManager, type RoutineManagerOptions } from "../routines.ts";
 import type { CapHit } from "../spend.ts";

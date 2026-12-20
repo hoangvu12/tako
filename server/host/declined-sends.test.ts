@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DECLINED_BEFORE, outboundSendKey, type SendRow } from "../../shared/declined-sends.ts";
+import { DECLINED_BEFORE, outboundSendKey, type SendRow } from "../../packages/shared/declined-sends.ts";
 import { declinedInternalSend, internalSend } from "./declined-sends.ts";
 
 describe("built-in send routes", () => {

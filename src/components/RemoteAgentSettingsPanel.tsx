@@ -9,8 +9,8 @@ import { VoiceSettings } from "./VoiceSettings";
 import { Switch } from "./SettingsPrimitives";
 import { BotAvatar } from "./Avatar";
 import { imageAttachmentFromFile } from "@/lib/composer-attachments";
-import { botAvatarUrlFromStoredPath } from "../../shared/bot-avatar";
-import { BOT_PROFILE_LIMITS } from "../../shared/bot-profile";
+import { botAvatarUrlFromStoredPath } from "../../packages/shared/bot-avatar";
+import { BOT_PROFILE_LIMITS } from "../../packages/shared/bot-profile";
 import { friendlyError } from "@/lib/plain-error";
 
 type RemoteProfilePatch = Partial<

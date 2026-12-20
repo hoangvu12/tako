@@ -4,7 +4,7 @@ import { BotAvatar, MausAvatar } from "@/components/Avatar";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { api, openBotThread, openRoomThread, useStore } from "@/state/store";
-import type { NotificationLogEntry } from "../../../shared/notification";
+import type { NotificationLogEntry } from "../../../packages/shared/notification";
 import { haptic } from "../haptics";
 import { Sheet } from "../Sheet";
 import { listTime } from "../time";

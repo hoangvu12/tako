@@ -1,4 +1,4 @@
-import { isRoutineProblemRun } from "../shared/routines.ts";
+import { isRoutineProblemRun } from "../packages/shared/routines.ts";
 import type { RoutineRun } from "./routines.ts";
 
 /** However old they are, each automation keeps at least this many of its newest runs in the app's window. */

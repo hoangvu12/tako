@@ -1,4 +1,4 @@
-import { ASK_FIRST_CARDS, type AskFirstCard } from "../shared/ask-first.ts";
+import { ASK_FIRST_CARDS, type AskFirstCard } from "../packages/shared/ask-first.ts";
 import { newId } from "./contracts.ts";
 import { optionCardsForTools } from "./message-db.ts";
 import { buildNotification, type Notification } from "./notify.ts";

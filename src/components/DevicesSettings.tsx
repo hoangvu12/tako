@@ -4,7 +4,7 @@ import { AnimatePresence } from "motion/react";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { api } from "@/state/store";
-import type { DevicesView, WireDevice } from "../../shared/device-link";
+import type { DevicesView, WireDevice } from "../../packages/shared/device-link";
 import { FormDialog, FormField, NavRow, NoteRow, SwitchRow } from "./ListRows";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { textFieldCls } from "./ui/GrokDialog";

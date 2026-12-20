@@ -1,4 +1,4 @@
-import type { YourComputerCall } from "../shared/your-computer.ts";
+import type { YourComputerCall } from "../packages/shared/your-computer.ts";
 
 export interface AutoVmClaimOwner {
   threadId: string;

@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import type { RoutineRunCardData } from "../../shared/routine-run";
+import type { RoutineRunCardData } from "../../packages/shared/routine-run";
 import type { Message } from "@/state/store";
 import { hasRoutineExecutionTask, RoutineRunCard, shownInBotChat } from "./RoutineRunCard";
 

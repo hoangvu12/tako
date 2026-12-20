@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { errorTranscript } from "../../shared/client-cancel.ts";
+import { errorTranscript } from "../../packages/shared/client-cancel.ts";
 import type { ProviderInstance, RuntimeEvent, RuntimeEventListener } from "../contracts.ts";
 import { unaskedStopMessage, withUnaskedStops } from "./unasked-stop.ts";
 

@@ -1,7 +1,7 @@
 // Turns the person ended with Stop. Their chat shows one quiet "You stopped this." row and never an error for a
 // turn they stopped; a Stop that names a turn already over (the second click of a double click) reaches nothing,
 // so it can never land on the queued message that started next.
-import { isStoppedTurnName, PERSON_STOPPED_TURN_NAME, STOPPED_TURN_NAME } from "../shared/client-cancel.ts";
+import { isStoppedTurnName, PERSON_STOPPED_TURN_NAME, STOPPED_TURN_NAME } from "../packages/shared/client-cancel.ts";
 import type { Message } from "./store.ts";
 
 export class PersonStops {

@@ -3,9 +3,9 @@ import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { runControlDusk } from "../scripts/control-dusk.ts";
-import type { HomeView } from "../shared/home.ts";
-import { VAULT_SECRET_TARGET } from "../shared/saved-secrets.ts";
-import { vaultRef } from "../shared/vault-ref.ts";
+import type { HomeView } from "../packages/shared/home.ts";
+import { VAULT_SECRET_TARGET } from "../packages/shared/saved-secrets.ts";
+import { vaultRef } from "../packages/shared/vault-ref.ts";
 import { sealValues } from "../src/lib/card-seal.ts";
 import { startFakeHttpMcp, type FakeHttpMcp } from "./testing/fake-http-mcp-server.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";

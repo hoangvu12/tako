@@ -17,7 +17,7 @@ import {
   type RoutineForecast,
   type SpendCapInput,
   type UsagePeriod,
-} from "../shared/spend.ts";
+} from "../packages/shared/spend.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { nextOccurrence, type RoutineSchedule } from "./routine-schedules.ts";
 import { readUsage, type UsageRow } from "./usage-ledger.ts";

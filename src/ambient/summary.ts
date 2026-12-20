@@ -20,7 +20,7 @@ import type { AmbientBot, AmbientMessage, AmbientSnapshot, AmbientStatus, Ambien
 import { liveReply, shownReplyText } from "@/state/live-reply";
 import { isReceipt } from "@/lib/receipts";
 import { withoutCitationMarkers } from "@/lib/citations";
-import { isClientCancellation } from "../../shared/client-cancel";
+import { isClientCancellation } from "../../packages/shared/client-cancel";
 
 /** A proposal (a routine, a skill, a profile, a model, a team setup) needs its full card: the island only opens it. */
 export function answerableInPlace(pending: Pending): boolean {

@@ -3,7 +3,7 @@ import { augmentedPath } from "./env-path.ts";
 import { killCliTree, spawnCli } from "./procs.ts";
 import type { VpsCommandOptions } from "./vps-computer.ts";
 import { hostLabel } from "./computer-hosts.ts";
-import { COMPUTER_UNREACHABLE } from "../shared/computer-unreachable.ts";
+import { COMPUTER_UNREACHABLE } from "../packages/shared/computer-unreachable.ts";
 
 /** Root's copy of the installer on a server the link service set up; `--repair` brings its units and docker gate back. */
 export const SERVER_REPAIR_SCRIPT = "/usr/local/lib/duskbot/install.sh";

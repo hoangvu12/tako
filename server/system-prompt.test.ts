@@ -35,7 +35,7 @@ import {
   workspacePrompt,
   type ComputerPromptKind,
 } from "./system-prompt.ts";
-import { loginPlace } from "../shared/logins.ts";
+import { loginPlace } from "../packages/shared/logins.ts";
 import { REPLY_HABITS_PROMPT, TALK_HABITS_PROMPT, workHabitsPrompt } from "./reply-habits.ts";
 import { talkingStylePrompt } from "./talking-style.ts";
 import { characterPrompt, DEFAULT_VOICE } from "./character.ts";

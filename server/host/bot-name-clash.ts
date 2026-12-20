@@ -1,7 +1,7 @@
-// A bot named like a person here: "@Bob" reaches the teammate Bob, never a bot of that name (shared/person-mention.ts),
+// A bot named like a person here: "@Bob" reaches the teammate Bob, never a bot of that name (packages/shared/person-mention.ts),
 // so a bot made or renamed with a teammate's name, or the owner's own, says so once in its own chat, and the Chief's
 // create_bot hears it in its result. Nothing is refused: the person may keep the name.
-import { PERSON_TAG, personNameClash, personTagNames } from "../../shared/person-mention.ts";
+import { PERSON_TAG, personNameClash, personTagNames } from "../../packages/shared/person-mention.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
 import type { Store, StoreChange } from "../store.ts";
 

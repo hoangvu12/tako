@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { launchVerificationServer, runControlDusk } from "../scripts/control-dusk.ts";
-import type { WireBot } from "../shared/wire.ts";
+import type { WireBot } from "../packages/shared/wire.ts";
 import { HANDOFF_BRIEF_RULE } from "./handoff-brief.ts";
 import { splitLaunchNote } from "./testing/launch-note.ts";
 import { NEXT_STEP_LEAD } from "./tool-next-step.ts";

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { DataContext } from "../shared/data-context.ts";
+import type { DataContext } from "../packages/shared/data-context.ts";
 
 export type { DataContext };
 

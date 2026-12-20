@@ -21,7 +21,7 @@ import type { BrowserNav } from "@/components/browser/ChromeRow";
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "@/components/browser/StreamSurface";
 import { START_PAGE } from "@/components/bot-panel/LocalBrowser";
 import { tabName, type StripTab } from "@/components/bot-panel/browser-strip";
-import { BROWSER_HELD_ELSEWHERE } from "../../shared/browser-held";
+import { BROWSER_HELD_ELSEWHERE } from "../../packages/shared/browser-held";
 import { haptic } from "./haptics";
 import { usePlatform } from "./platform";
 import { ScreenTrackpad, type RemoteInput } from "./ScreenTrackpad";

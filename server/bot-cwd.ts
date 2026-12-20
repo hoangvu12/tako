@@ -2,7 +2,7 @@ import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, relative, resolve } from "node:path";
 
-import { isOwnThreadFolder } from "../shared/thread-folder.ts";
+import { isOwnThreadFolder } from "../packages/shared/thread-folder.ts";
 import { DATA_DIR } from "./config.ts";
 import { foreignDataDir, pickedFolderLost } from "./own-folders.ts";
 

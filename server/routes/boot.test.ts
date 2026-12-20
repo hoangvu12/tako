@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { BootReply } from "../../shared/boot.ts";
-import type { NotificationLogEntry } from "../../shared/notification.ts";
+import type { BootReply } from "../../packages/shared/boot.ts";
+import type { NotificationLogEntry } from "../../packages/shared/notification.ts";
 import { json, readBody } from "../harness/http.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { createBootRoutes } from "./boot.ts";

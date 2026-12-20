@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Readable } from "node:stream";
 import { z } from "zod";
 
-import type { MacJob, MacJobOutcome, MacJobTool } from "../../shared/mac-control.ts";
+import type { MacJob, MacJobOutcome, MacJobTool } from "../../packages/shared/mac-control.ts";
 
 export const MAC_POLL_MS = 25_000;
 /** How long a job waits for a Mac seen polling just now to take it; a Mac not seen lately gets the short wait. */

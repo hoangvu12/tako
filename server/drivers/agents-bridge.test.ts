@@ -5,8 +5,8 @@
 // to end in agents-proxy.test.ts, and its bytes are pinned in
 // agents-bridge-wire.test.ts.
 import { describe, expect, it } from "vitest";
-import { isOutboundTool } from "../../shared/outbound.ts";
-import { WATCHER_OPTIONS_CARD_BOT_ID } from "../../shared/options-card.ts";
+import { isOutboundTool } from "../../packages/shared/outbound.ts";
+import { WATCHER_OPTIONS_CARD_BOT_ID } from "../../packages/shared/options-card.ts";
 import { READ_ONLY_ANNOTATIONS } from "../agent-tool-policy.ts";
 import { toolDetailPreview } from "../tool-summary.ts";
 import { availableTools, catalogProfileFromEnv, type CatalogProfile } from "./agents-catalog.ts";

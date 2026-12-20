@@ -3,8 +3,8 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { parseSkillMd } from "../shared/skill-md.ts";
-import type { WireMessage } from "../shared/wire.ts";
+import { parseSkillMd } from "../packages/shared/skill-md.ts";
+import type { WireMessage } from "../packages/shared/wire.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { MAX_SKILL_REVIEW_STEPS } from "./config.ts";
 import { type DraftAutomation, sameWorkAs } from "./skill-draft-check.ts";

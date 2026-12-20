@@ -113,7 +113,7 @@ describe("team library", () => {
   });
 
   it("loads a shared team file (package v2) from GitHub as a file, without its claimed publisher", async () => {
-    const shared = JSON.parse(readFileSync(join(import.meta.dirname, "..", "shared", "package-fixtures", "full-team.v2.json"), "utf8"));
+    const shared = JSON.parse(readFileSync(join(import.meta.dirname, "..", "packages", "shared", "package-fixtures", "full-team.v2.json"), "utf8"));
     const fetcher = vi.fn(async () => response(shared)) as unknown as typeof fetch;
     const loaded = await fetchGithubTeam("https://github.com/acme/team/blob/main/sales-desk-1.3.0.dusk.json", fetcher);
     if (loaded.format !== "openmaus.package" || loaded.version !== 2) throw new Error("expected a shared team");
@@ -127,7 +127,7 @@ describe("the team library as a Chief of Staff reads it", () => {
     ...catalog.teams[0]!, slug, name, summary, ...file,
     manifest: `teams/${slug}/team.mausteam.json`, readme: `teams/${slug}/README.md`, members: 2, skills: [],
   });
-  const fixture = (name: string) => readFileSync(join(import.meta.dirname, "..", "shared", "package-fixtures", name), "utf8");
+  const fixture = (name: string) => readFileSync(join(import.meta.dirname, "..", "packages", "shared", "package-fixtures", name), "utf8");
   const long = { ...manifest, team: { ...manifest.team, members: [{ ...manifest.team.members[0]!, description: `Plans the work.\n\n${"Checks every step. ".repeat(30)}` }] } };
   const library = {
     ...catalog,

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { providerIconError } from "../../shared/provider-icon.ts";
+import { providerIconError } from "../../packages/shared/provider-icon.ts";
 import {
   assertSeparateClaudeAccount,
   configuredAccountDirectory,

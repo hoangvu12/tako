@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { MAX_CHAIN_HOPS } from "../shared/routines.ts";
+import { MAX_CHAIN_HOPS } from "../packages/shared/routines.ts";
 import {
   afterRuns, chainReads, chainRefusal, cleanChain, handPrompt, makesLoop, nextHop, requestedChain, routineChainHost, wokenBy,
 } from "./routine-chain.ts";

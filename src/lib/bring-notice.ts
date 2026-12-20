@@ -2,7 +2,7 @@
 // run's bring step can be skipped, or never shown (dusk cloud, an older version), and Settings' import page is quiet.
 import { useEffect, useState } from "react";
 import { useStore } from "@/state/store";
-import type { SetupDetection } from "../../shared/setup-import";
+import type { SetupDetection } from "../../packages/shared/setup-import";
 import { localFinds, memorySource, type LocalFind } from "./first-run-import";
 import { welcomeFinishedThisLaunch } from "./onboarding";
 import { usePlaceSwitchQuiet } from "./place-switch";

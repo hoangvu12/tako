@@ -1,6 +1,6 @@
-import { reactionAnswer } from "../shared/reactions.ts";
-import type { UiCardAction } from "../shared/ui-card.ts";
-import type { WidgetAction } from "../shared/widget.ts";
+import { reactionAnswer } from "../packages/shared/reactions.ts";
+import type { UiCardAction } from "../packages/shared/ui-card.ts";
+import type { WidgetAction } from "../packages/shared/widget.ts";
 import { contextText } from "./delta-context.ts";
 import { cardRecords } from "./records-block.ts";
 import { quotedAttachmentLines } from "./reply-attachments.ts";

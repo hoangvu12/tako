@@ -5,7 +5,7 @@ import {
   summarizeVoiceTurn,
   VOICE_LATENCY_GAP_THRESHOLD_MS,
   type VoiceProbeSample,
-} from "../../shared/voice-latency-probe";
+} from "../../packages/shared/voice-latency-probe";
 
 const sample = (blocks: Array<{ startAt: number; endAt?: number }>, firstDeltaAt?: number): VoiceProbeSample => ({
   messageId: "m1",

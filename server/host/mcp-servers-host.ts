@@ -17,7 +17,7 @@ import { createMcpHealth, nameList, toolLabel, type McpHealthDeps } from "../mcp
 import { MAX_REMOTE_MCP_BYTES, McpHttpError, McpRpcError, REMOTE_MCP_STARTUP_MS, RemoteMcpClient } from "../mcp-http.ts";
 import { probeMcpServer } from "../mcp-probe.ts";
 import { isRemoteMcpServer, parseStoredMcpServer, type StoredStdioMcpServer } from "../mcp-registry.ts";
-import { canUseMcpServer } from "../../shared/tool-scope.ts";
+import { canUseMcpServer } from "../../packages/shared/tool-scope.ts";
 
 type Bot = { id: string; name: string; composio?: boolean; mcpServers?: string[]; toolScope?: unknown };
 

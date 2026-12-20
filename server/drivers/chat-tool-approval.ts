@@ -1,7 +1,7 @@
 // Per-turn ask gate. Register before publishing: a harness listener may answer synchronously.
 import { newId, type RequestOutcome } from "../contracts.ts";
 import { floorBlockForToolCall, type FloorBlock } from "../safety-floor-gate.ts";
-import type { AskQuestion } from "../../shared/ask-question.ts";
+import type { AskQuestion } from "../../packages/shared/ask-question.ts";
 import type { ChatToolCallView } from "./chat-mcp-tools.ts";
 import { REFUSED_NEXT_STEP } from "../reply-habits.ts";
 

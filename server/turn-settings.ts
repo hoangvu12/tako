@@ -1,7 +1,7 @@
 import { lstatSync, mkdirSync, readlinkSync, rmdirSync, statSync, symlinkSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import type { AppSettings } from "../shared/app-settings.ts";
+import type { AppSettings } from "../packages/shared/app-settings.ts";
 import { claudeCodeMcpFor } from "./claude-code-mcp.ts";
 import { mcpCallTimeoutMinutes, type AppConfig } from "./config.ts";
 import { correctiveRounds } from "./host/loop-guard.ts";

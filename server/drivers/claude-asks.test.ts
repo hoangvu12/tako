@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatQuestionAnswers } from "../../shared/ask-question.ts";
+import { formatQuestionAnswers } from "../../packages/shared/ask-question.ts";
 import { canUseToolResponse, sessionQuestionsMcp, type PersonAnswer, type PersonAsk } from "./claude-asks.ts";
 
 /** The shape the real CLI sends (verified against claude 2.1.238). */

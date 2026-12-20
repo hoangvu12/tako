@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { egressRouteState, type EgressStatus } from "../../shared/computer-egress";
+import { egressRouteState, type EgressStatus } from "../../packages/shared/computer-egress";
 import { t } from "@/lib/i18n";
 import { serverHas } from "@/lib/server-compat";
 import { NoteRow, SwitchRow } from "./ListRows";

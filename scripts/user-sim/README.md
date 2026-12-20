@@ -41,7 +41,7 @@ Compare two runs (a run folder, its `summary.json`, or a saved `baseline.json`):
 node --experimental-strip-types scripts/user-sim/summary.ts baseline.json <new-run>/summary.json
 ```
 
-`summary.json` records the checkout and the last commit touching `server/` or `shared/` (`codeCommit`), the bot model,
+`summary.json` records the checkout and the last commit touching `server/` or `packages/shared/` (`codeCommit`), the bot model,
 the totals, failure patterns, per-tag counts and one row per scenario (category, pass, task success, judge scores,
 needless questions, recall, turns, tool steps, time to first text, turn latency, tokens, cost, failed checks, why).
 With one model run per scenario, expect a scenario or two to flip between runs on noise alone; use `--repeat 2` or

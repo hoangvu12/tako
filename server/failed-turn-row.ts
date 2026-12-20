@@ -1,6 +1,6 @@
-import { failedTurnTool, withoutEchoedPrompt, type FailedTurnTool } from "../shared/failed-turn.ts";
-import { redactSecretsInText } from "../shared/redact.ts";
-import { errorKind, newErrorRef, rowFailureKind } from "../shared/failure-plan.ts";
+import { failedTurnTool, withoutEchoedPrompt, type FailedTurnTool } from "../packages/shared/failed-turn.ts";
+import { redactSecretsInText } from "../packages/shared/redact.ts";
+import { errorKind, newErrorRef, rowFailureKind } from "../packages/shared/failure-plan.ts";
 import { failedReplyReason } from "./failed-reply-reason.ts";
 
 type Flags = NonNullable<Parameters<typeof failedTurnTool>[1]> & Parameters<typeof failedReplyReason>[1] & { accountCheck?: { url?: string } };

@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import type { Message } from "@/state/store";
-import type { AskQuestion, QuestionRequestCardData } from "../../shared/ask-question";
-import { formatQuestionAnswers } from "../../shared/ask-question";
+import type { AskQuestion, QuestionRequestCardData } from "../../packages/shared/ask-question";
+import { formatQuestionAnswers } from "../../packages/shared/ask-question";
 
 // The store module touches window and localStorage at import time, so it is stubbed to render under the node
 // environment.

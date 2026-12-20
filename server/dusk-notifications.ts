@@ -1,4 +1,4 @@
-import type { NotificationLogEntry, NotifyKind } from "../shared/notification.ts";
+import type { NotificationLogEntry, NotifyKind } from "../packages/shared/notification.ts";
 import { holdsDuskTools } from "./chief-level.ts";
 import type { BotRecord } from "./store.ts";
 

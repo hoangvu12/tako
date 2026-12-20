@@ -1,10 +1,10 @@
-// a source checkout's server signs in to dusk bot's own OAuth apps (shared/native-connectors.json) with the clients in
+// a source checkout's server signs in to dusk bot's own OAuth apps (packages/shared/native-connectors.json) with the clients in
 // the operator's secrets file, as a release bakes them in; without them every one-click sign-in reads as not set up.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { NATIVE_CLIENT_ENVS } from "../shared/native-connectors.ts";
+import { NATIVE_CLIENT_ENVS } from "../packages/shared/native-connectors.ts";
 
 /** The native client values `text` (a dusk.env) sets that `env` lacks: only those names, never anything else. */
 export function nativeClientsFrom(text: string, env: NodeJS.ProcessEnv, names: readonly string[] = NATIVE_CLIENT_ENVS): Record<string, string> {

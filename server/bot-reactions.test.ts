@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { botReactor } from "../shared/reactions.ts";
+import { botReactor } from "../packages/shared/reactions.ts";
 import { reactAsBot } from "./bot-reactions.ts";
 import { DATA_DIR } from "./config.ts";
 import type { ModelSelection } from "./contracts.ts";

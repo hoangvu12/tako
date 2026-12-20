@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
-import { BROWSER_HELD_ELSEWHERE } from "../../../shared/browser-held.ts";
+import { BROWSER_HELD_ELSEWHERE } from "../../../packages/shared/browser-held.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import type { HoldLimits } from "../hold.ts";
 import { BrowserService } from "../service.ts";

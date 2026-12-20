@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { scrubHeldSecrets } from "../../shared/redact.ts";
+import { scrubHeldSecrets } from "../../packages/shared/redact.ts";
 import { BrowserLanes } from "../browser-lane.ts";
 import { trail } from "../trail.ts";
 import { BROWSER_CALL_DEFAULTS, PERSON_ACTED, PERSON_TYPED_ON_PAGE, type BrowserTiming } from "../browser-runtime.ts";

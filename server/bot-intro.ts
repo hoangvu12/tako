@@ -2,7 +2,7 @@
 // message, as a real turn on its own engine and model with its full instructions, from its name, role, template, skills,
 // apps, where it runs and what it knows about the person. The words to the model are control-plane context, never a line
 // the person wrote, so the chat shows only the bot's reply. When the engine cannot answer, the person gets a fixed hello.
-import type { TalkingStyle } from "../shared/talking-style.ts";
+import type { TalkingStyle } from "../packages/shared/talking-style.ts";
 import type { Message } from "./store.ts";
 import { serverLine } from "./server-lines.ts";
 import { partOfDay, turnClockLine } from "./turn-clock.ts";

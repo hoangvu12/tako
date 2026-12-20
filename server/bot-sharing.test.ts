@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { BOT_SHARING_ENABLED, widensAccess } from "../shared/bot-sharing.ts";
+import { BOT_SHARING_ENABLED, widensAccess } from "../packages/shared/bot-sharing.ts";
 import { DATA_DIR } from "./config.ts";
 import type { ModelSelection } from "./contracts.ts";
 import type { RequestAuth } from "./request-auth.ts";

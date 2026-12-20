@@ -1,4 +1,4 @@
-import { approvalModeWidens, hasNativeAutoReview, supportsApprovalMode } from "../../shared/approval-mode.ts";
+import { approvalModeWidens, hasNativeAutoReview, supportsApprovalMode } from "../../packages/shared/approval-mode.ts";
 import type { Level, LevelSource, OriginKind } from "./types.ts";
 
 export interface LevelInput {

@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
-import { failedTurnTool } from "../shared/failed-turn.ts";
-import type { NeedsYouItem } from "../shared/today.ts";
+import { failedTurnTool } from "../packages/shared/failed-turn.ts";
+import type { NeedsYouItem } from "../packages/shared/today.ts";
 import { SEES_EVERYTHING, VisibleSet, routineVisible } from "./bot-visibility.ts";
 import { DATA_DIR } from "./config.ts";
 import { closeMessageDb } from "./message-db.ts";

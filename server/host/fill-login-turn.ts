@@ -1,5 +1,5 @@
 // fill_login for one turn: filled by the server as one browser action, answered with a status in words, never a value.
-import type { Surface } from "../../shared/wire.ts";
+import type { Surface } from "../../packages/shared/wire.ts";
 import type { BotLogins } from "../bot-logins.ts";
 import { BROWSER_CONTROL_REFUSAL } from "../browser-runtime.ts";
 import type { StepContext } from "../browser-steps.ts";

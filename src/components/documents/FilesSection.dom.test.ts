@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { DocumentMeta } from "../../../shared/documents";
+import type { DocumentMeta } from "../../../packages/shared/documents";
 
 const docs: DocumentMeta[] = [
   { id: "d_spec", title: "X engagement hub: build spec + builder prompt", kind: "markdown", bytes: 19, createdAt: 3, updatedAt: 3, version: 1, by: "bot" } as DocumentMeta,

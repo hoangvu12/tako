@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
-import { mobileTransports, type MobileConnectionRecord, type MobileTransport } from "../../../shared/mobile-link";
+import { mobileTransports, type MobileConnectionRecord, type MobileTransport } from "../../../packages/shared/mobile-link";
 import { usePlatform, type MobilePlatform } from "../platform";
 import type { PhoneTransport } from "../transport/transport";
 import { forgetTranscriptShelf } from "@/state/transcript-cache";

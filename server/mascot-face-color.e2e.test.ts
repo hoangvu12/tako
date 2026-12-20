@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { launchVerificationServer } from "../scripts/control-dusk.ts";
-import type { WireBot } from "../shared/wire.ts";
+import type { WireBot } from "../packages/shared/wire.ts";
 
 it("saves, reads and resets facial feature color through the isolated HTTP routes", async () => {
   const fixture = await launchVerificationServer();

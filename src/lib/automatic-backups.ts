@@ -1,7 +1,7 @@
 import { engineReady } from "@/components/EngineLibrary";
 import type { Bot, InstanceInfo } from "@/state/store";
-import { backupOrder, SUBSCRIPTION_DRIVERS } from "../../shared/ai-ranking";
-import { supportsWorkspaceFiles } from "../../shared/workspace-files";
+import { backupOrder, SUBSCRIPTION_DRIVERS } from "../../packages/shared/ai-ranking";
+import { supportsWorkspaceFiles } from "../../packages/shared/workspace-files";
 
 type Backup = NonNullable<Bot["fallback"]>[number];
 

@@ -6,8 +6,8 @@ import { z } from "zod";
 import {
   MODEL_PROVIDERS, connectedProviders, instanceReady, providerBaseUrl, providerOffer, providerOfInstance, providerOfUrl,
   type ConnectableInstance, type ModelProviderDef, type Place, type ProviderFieldId,
-} from "../../shared/model-providers.ts";
-import { searchModels, type SearchGroup } from "../../shared/model-search.ts";
+} from "../../packages/shared/model-providers.ts";
+import { searchModels, type SearchGroup } from "../../packages/shared/model-search.ts";
 import type { CardSealer } from "../card-seal.ts";
 import type { InstanceConfigMap } from "../contracts.ts";
 import type { ModelCatalogStore } from "../model-catalog/catalog.ts";

@@ -1,6 +1,6 @@
-import type { McpChangeRequest } from "../../shared/mcp-request.ts";
-import type { OptionCardData } from "../../shared/wire.ts";
-import { redactSecretsInText } from "../../shared/redact.ts";
+import type { McpChangeRequest } from "../../packages/shared/mcp-request.ts";
+import type { OptionCardData } from "../../packages/shared/wire.ts";
+import { redactSecretsInText } from "../../packages/shared/redact.ts";
 import { newId } from "../contracts.ts";
 import { serverLine, type ServerLineKey } from "../server-lines.ts";
 

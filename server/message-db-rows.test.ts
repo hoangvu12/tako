@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AUTO_APPROVAL_REASONS, autoApprovalChip, isAutoApprovalChip } from "../shared/auto-approval.ts";
+import { AUTO_APPROVAL_REASONS, autoApprovalChip, isAutoApprovalChip } from "../packages/shared/auto-approval.ts";
 import { threadPreviewRows } from "./message-db-rows.ts";
 import type { Message } from "./store.ts";
 

@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 
-import { TRACKED_TASKS_FRAME, type TrackedTaskView } from "../../shared/tracked-task-view";
+import { TRACKED_TASKS_FRAME, type TrackedTaskView } from "../../packages/shared/tracked-task-view";
 import { listenLiveFrames } from "./live-events";
 import { api } from "@/state/store";
 

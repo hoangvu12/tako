@@ -1,4 +1,4 @@
-import { SEAL_LABELS } from "../electron/legacy-names.mjs";
+import { SEAL_LABELS } from "../../electron/legacy-names.mjs";
 /** A secret saved to the Vault from a bot's card, as Settings shows it: never its value. */
 export interface SavedSecretSummary {
   id: string;

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "../../icons";
 import type { Result } from "vega-embed";
-import { DATA_LIMITS, DATA_ROUTES, type DataPage } from "../../../shared/data-surface";
-import { vegaConfig } from "../../../shared/vega-config";
+import { DATA_LIMITS, DATA_ROUTES, type DataPage } from "../../../packages/shared/data-surface";
+import { vegaConfig } from "../../../packages/shared/vega-config";
 import { api } from "@/state/store";
 import { t } from "@/lib/i18n";
 import type { ColorScheme } from "@/lib/color-scheme";

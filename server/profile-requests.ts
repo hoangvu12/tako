@@ -1,9 +1,9 @@
 // propose_profile applies at once with an Undo. The owner's card (direct-apply.ts) is re-validated at confirm time, since it can sit open for days.
-import { soulDiffLines } from "../shared/line-diff.ts";
-import { BOT_PROFILE_LIMITS } from "../shared/bot-profile.ts";
-import { isMausColor, MAUS_COLOR_NAMES } from "../shared/wire.ts";
-import { REPLY_STYLES, type ReplyStyle } from "../shared/reply-style.ts";
-import { isProfileRequestToggle, PROFILE_REQUEST_FIELDS, type ProfileRequestCardData, type ProfileRequestChanges } from "../shared/profile-request.ts";
+import { soulDiffLines } from "../packages/shared/line-diff.ts";
+import { BOT_PROFILE_LIMITS } from "../packages/shared/bot-profile.ts";
+import { isMausColor, MAUS_COLOR_NAMES } from "../packages/shared/wire.ts";
+import { REPLY_STYLES, type ReplyStyle } from "../packages/shared/reply-style.ts";
+import { isProfileRequestToggle, PROFILE_REQUEST_FIELDS, type ProfileRequestCardData, type ProfileRequestChanges } from "../packages/shared/profile-request.ts";
 import { parseBotProfilePatch, type BotProfilePatchInput } from "./bot-profile.ts";
 import { validateBotCwd } from "./bot-cwd.ts";
 import { newId } from "./contracts.ts";

@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import { RESERVED_MCP_NAMES, slugMcpName } from "../shared/mcp-name.ts";
+import { RESERVED_MCP_NAMES, slugMcpName } from "../packages/shared/mcp-name.ts";
 import type { McpServerSpec, RemoteMcpSpec, StdioMcpSpec } from "./contracts.ts";
 
-export { importedMcpServerName } from "../shared/mcp-name.ts";
+export { importedMcpServerName } from "../packages/shared/mcp-name.ts";
 
 /** The computer a server runs on when its program, files or address are that computer's own: kept with its entry so a
  * bot can reach it through that computer, and never started anywhere else. */

@@ -3,7 +3,7 @@
 // addresses, each element's label by index, from the driver's own answers) and marks a click or an Enter that would
 // finish a purchase; the harness refuses a marked call unless the conversation holds a confirmation. A click by point,
 // or on an element whose label was never seen, cannot be named, so on a checkout or payment page it counts as that step.
-import { CHECKOUT_PAGE, finishesPurchase, PURCHASE_BUTTON } from "../shared/purchase.ts";
+import { CHECKOUT_PAGE, finishesPurchase, PURCHASE_BUTTON } from "../packages/shared/purchase.ts";
 import { PURCHASE_PASS_MS } from "./purchase-gate.ts";
 
 export const COMPUTER_PURCHASE_REFUSAL = "Takodachi did not do this: the screen shows the last step of a purchase or payment, which needs the person's confirmation first. Call confirm_purchase with the order summary on screen (items and quantities, total with shipping, masked payment method, delivery address, expected delivery). It shows the person a card and waits for their tap; once they confirm, take this step again. If they cancel, do not buy.";

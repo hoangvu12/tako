@@ -2,7 +2,7 @@ import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { CLAUDE_CODE_MCP_PREFIX } from "../shared/app-settings.ts";
+import { CLAUDE_CODE_MCP_PREFIX } from "../packages/shared/app-settings.ts";
 import { MAX_MCP_SERVERS, mcpServerNameError } from "./mcp-registry.ts";
 import { topLevelJsonMember } from "./setup-import.ts";
 

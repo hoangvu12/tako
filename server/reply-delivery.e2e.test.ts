@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 
 import { launchVerificationServer } from "../scripts/control-dusk.ts";
-import { botReactor } from "../shared/reactions.ts";
-import { failedTurnCause } from "../shared/failed-turn.ts";
+import { botReactor } from "../packages/shared/reactions.ts";
+import { failedTurnCause } from "../packages/shared/failed-turn.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { openSse } from "./testing/sse.ts";
 

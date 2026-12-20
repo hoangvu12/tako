@@ -1,4 +1,4 @@
-import { NOTIFY_GRACE_MS, type Notification, type NotificationLogEntry } from "../../shared/notification";
+import { NOTIFY_GRACE_MS, type Notification, type NotificationLogEntry } from "../../packages/shared/notification";
 import { chatInFront } from "./chat-in-front";
 import { finishedNotificationsEnabled } from "./notification-preferences";
 import { play } from "./ui-sounds";

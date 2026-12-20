@@ -1,4 +1,4 @@
-import type { WireMessage } from "../shared/wire.ts";
+import type { WireMessage } from "../packages/shared/wire.ts";
 import { turnClockLine } from "./turn-clock.ts";
 
 export const QUIET_GAP_MS = 6 * 60 * 60_000;

@@ -1,6 +1,6 @@
 import { atLocalTime } from "@/lib/routine-calendar";
 import type { RoutineSchedule } from "@/lib/routines";
-import { cronCadence, cronScheduleLabel, type CronCadence } from "../../shared/cron-label";
+import { cronCadence, cronScheduleLabel, type CronCadence } from "../../packages/shared/cron-label";
 import { t } from "@/lib/i18n";
 import { limitResetWhen } from "@/lib/limit-resets";
 import { formatTime } from "@/lib/format-time";

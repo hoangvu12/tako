@@ -12,13 +12,13 @@ import { bootPart, loadSnapshotBoundary, normalizeSnapshotFailure, readFirstChat
 export { backgroundSyncing, loadSnapshotBoundary } from "./startup-reads";
 import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import type { BotMovedTo, BotVisibility, CardAnswerer, CloudBackend, ConnectorToolGrant, EffortLevel, InstalledPackageMetadata, LiveCallState, ServerFrame, GroupThreadUsage, SteerQueueReason, WireBot, WireGroup, WireTask, OptionCardData as WireOptionCard } from "../../shared/wire";
-import { movesThreadToTop } from "../../shared/wire"; import type { DefaultBotFields } from "../../shared/default-bot";
-import { reorderStable } from "../../shared/bot-order"; import { withStartedWorkWaits } from "@/lib/started-work";
-import type { SharedListGap } from "../../shared/home";
-import { withOneChief } from "../../shared/bot-owner";
-import { DATA_ROUTES, type DataSheet, type DataTable } from "../../shared/data-surface";
-import type { NotificationLogEntry } from "../../shared/notification";
+import type { BotMovedTo, BotVisibility, CardAnswerer, CloudBackend, ConnectorToolGrant, EffortLevel, InstalledPackageMetadata, LiveCallState, ServerFrame, GroupThreadUsage, SteerQueueReason, WireBot, WireGroup, WireTask, OptionCardData as WireOptionCard } from "../../packages/shared/wire";
+import { movesThreadToTop } from "../../packages/shared/wire"; import type { DefaultBotFields } from "../../packages/shared/default-bot";
+import { reorderStable } from "../../packages/shared/bot-order"; import { withStartedWorkWaits } from "@/lib/started-work";
+import type { SharedListGap } from "../../packages/shared/home";
+import { withOneChief } from "../../packages/shared/bot-owner";
+import { DATA_ROUTES, type DataSheet, type DataTable } from "../../packages/shared/data-surface";
+import type { NotificationLogEntry } from "../../packages/shared/notification";
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
 import { clearableSettings } from "./index-row";
 import { bumpThreadUpdatedAt, mergeTaskStamps, previewOtherThread, rewindThreadUpdatedAt, withTaskSettings } from "./thread-stamps";
@@ -37,30 +37,30 @@ import { savedSelection, showSaved, withSavedStart, type DataSource } from "./sa
 import { TranscriptShelfScope } from "./transcript-scope";
 export { shownTranscript, visibleMessages } from "./snapshot-navigation";
 export { awayFromMainThread, botOpensTo, markedThread, openBot, openBotRow, openBotThread, openRoomThread, openThread, visibleNotificationThread, type ThreadTarget } from "./thread-navigation";
-import type { TurnDigest } from "../../shared/digest";
-import type { ToolScope } from "../../shared/tool-scope";
-import type { ModelVariantOption, RuntimeEvent } from "../../shared/runtime-events";
+import type { TurnDigest } from "../../packages/shared/digest";
+import type { ToolScope } from "../../packages/shared/tool-scope";
+import type { ModelVariantOption, RuntimeEvent } from "../../packages/shared/runtime-events";
 import type { MausColor, MausMotion } from "@/lib/mascot";
-import type { BotAvatarCrop } from "../../shared/bot-avatar";
-import { approvalModeFor, type ApprovalMode } from "../../shared/approval-mode";
+import type { BotAvatarCrop } from "../../packages/shared/bot-avatar";
+import { approvalModeFor, type ApprovalMode } from "../../packages/shared/approval-mode";
 import { askResetBridge, desktopCapabilitiesNow } from "@/lib/desktop";
-import { sameModelSelection } from "../../shared/thread-model";
-import type { StoredBodyId } from "../../shared/bot-body"; import type { TakoLookId } from "../../shared/tako-looks";
+import { sameModelSelection } from "../../packages/shared/thread-model";
+import type { StoredBodyId } from "../../packages/shared/bot-body"; import type { TakoLookId } from "../../packages/shared/tako-looks";
 import { openCreateBot } from "@/lib/create-bot-request";
 import { publishBotPointer } from "@/lib/bot-pointer";
 import { StoreRefContext } from "./store-ref-context";
-import type { QuestionRequestCardData } from "../../shared/ask-question";
-import type { ProfileRequestCardData } from "../../shared/profile-request";
-import type { ModelRequestCardData } from "../../shared/model-request";
-import type { RoutineRequestCardData } from "../../shared/routine-request";
-import type { RoutineRunCardData } from "../../shared/routine-run";
-import type { GroupGoalRunCardData } from "../../shared/group-goal-run";
-import type { PlaceRow } from "../../shared/place-view";
+import type { QuestionRequestCardData } from "../../packages/shared/ask-question";
+import type { ProfileRequestCardData } from "../../packages/shared/profile-request";
+import type { ModelRequestCardData } from "../../packages/shared/model-request";
+import type { RoutineRequestCardData } from "../../packages/shared/routine-request";
+import type { RoutineRunCardData } from "../../packages/shared/routine-run";
+import type { GroupGoalRunCardData } from "../../packages/shared/group-goal-run";
+import type { PlaceRow } from "../../packages/shared/place-view";
 import {
   reviewedSkillSha256,
   skillRequestBehavior,
   type SkillRequestCardData,
-} from "../../shared/skill-request";
+} from "../../packages/shared/skill-request";
 import type { Routine, RoutineInput, RoutineRun } from "@/lib/routines";
 import type { WebhookAttempt, WebhookIngressStatus, WebhookTrigger } from "@/lib/webhooks";
 import { duplicateBotProfile, duplicateCreateRequest } from "@/lib/bot-duplicate";
@@ -92,7 +92,7 @@ import { useTranscriptCache } from "./use-transcript-cache";
 import { useReadOnArrival } from "./use-read-on-arrival";
 
 export type { MausColor } from "@/lib/mascot";
-export type { RoutineRunCardData } from "../../shared/routine-run";
+export type { RoutineRunCardData } from "../../packages/shared/routine-run";
 
 export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "webhookRequest" | "yourComputer" | "waitRequest" | "stopped" | "accessRequest" | "mcpRequest" | "appAction" | "email" | "messageReview" | "purchase" | "allowTask"> {
   title: string;
@@ -124,33 +124,33 @@ export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "w
   teamMemoryRequest?: { section: string; entryId: string; kind: string; revision?: string };
   profileRequest?: ProfileRequestCardData;
   modelRequest?: ModelRequestCardData;
-  teamSetupRequest?: import("../../shared/team-setup").TeamSetupRequest;
+  teamSetupRequest?: import("../../packages/shared/team-setup").TeamSetupRequest;
   questionRequest?: QuestionRequestCardData;
 }
 
-export type ConnectorCardData = import("../../shared/connector-card").ConnectorCardData;
+export type ConnectorCardData = import("../../packages/shared/connector-card").ConnectorCardData;
 
-export type SecretRequestCardData = Omit<import("../../shared/wire").SecretRequestCardData, "phoneOperationId" | "vm">;
+export type SecretRequestCardData = Omit<import("../../packages/shared/wire").SecretRequestCardData, "phoneOperationId" | "vm">;
 
-export type ComputerControlState = { held: boolean; helpReason: string | null; help?: import("../../shared/wire").ComputerHelpRef | null };
+export type ComputerControlState = { held: boolean; helpReason: string | null; help?: import("../../packages/shared/wire").ComputerHelpRef | null };
 
-export interface Message extends Pick<import("../../shared/wire").WireMessage, "widget" | "ui" | "app" | "fromApp" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "products" | "document" | "sender" | "setupSuggestion" | "offer" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "sentDirectly" | "doneWhen" | "media" | "peerResume" | "autoSummary"> {
+export interface Message extends Pick<import("../../packages/shared/wire").WireMessage, "widget" | "ui" | "app" | "fromApp" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "products" | "document" | "sender" | "setupSuggestion" | "offer" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "sentDirectly" | "doneWhen" | "media" | "peerResume" | "autoSummary"> {
   id: string;
   role: "bot" | "user";
   kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "call" | "widget" | "app" | "ui";
   text?: string;
   digest?: TurnDigest;
-  compaction?: import("../../shared/wire").WireMessage["compaction"];
-  attachments?: import("../../shared/wire").WireMessage["attachments"];
+  compaction?: import("../../packages/shared/wire").WireMessage["compaction"];
+  attachments?: import("../../packages/shared/wire").WireMessage["attachments"];
   card?: OptionCardData;
   connector?: ConnectorCardData;
   secret?: SecretRequestCardData;
-  signIn?: import("../../shared/wire").SignInRequestCardData;
+  signIn?: import("../../packages/shared/wire").SignInRequestCardData;
   routineRun?: RoutineRunCardData;
   goalRun?: GroupGoalRunCardData;
-  call?: import("../../shared/wire").LiveCallRecord;
+  call?: import("../../packages/shared/wire").LiveCallRecord;
   channelMode?: "chat" | "goal";
-  tool?: { name: string; ok?: boolean; spoken?: string; setup?: boolean; signIn?: boolean; pickModel?: boolean; newSession?: true; claudeUpdate?: boolean; place?: PlaceRow; resolvedAt?: number; limitResetsAt?: number; limitHold?: import("../../shared/wire").LimitHoldState; partial?: boolean; owned?: boolean; reason?: import("../../shared/failed-turn").FailedReplyReason; blocker?: import("../../shared/failed-turn").BrowserBlocker; errorRef?: string; verifyUrl?: string; summary?: string; input?: string; output?: string ; itemId?: string; outputPath?: string; fullResult?: boolean; savedOutput?: { file: string; bytes: number; lines: number; cut: boolean }; clipped?: boolean; ms?: number; rescue?: import("../../shared/first-reply-rescue").FirstReplyRescue; step?: import("../../shared/turn-progress").LiveStep; whose?: { person: string; app: string }; label?: string };
+  tool?: { name: string; ok?: boolean; spoken?: string; setup?: boolean; signIn?: boolean; pickModel?: boolean; newSession?: true; claudeUpdate?: boolean; place?: PlaceRow; resolvedAt?: number; limitResetsAt?: number; limitHold?: import("../../packages/shared/wire").LimitHoldState; partial?: boolean; owned?: boolean; reason?: import("../../packages/shared/failed-turn").FailedReplyReason; blocker?: import("../../packages/shared/failed-turn").BrowserBlocker; errorRef?: string; verifyUrl?: string; summary?: string; input?: string; output?: string ; itemId?: string; outputPath?: string; fullResult?: boolean; savedOutput?: { file: string; bytes: number; lines: number; cut: boolean }; clipped?: boolean; ms?: number; rescue?: import("../../packages/shared/first-reply-rescue").FirstReplyRescue; step?: import("../../packages/shared/turn-progress").LiveStep; whose?: { person: string; app: string }; label?: string };
   steered?: boolean;
   via?: "api" | "call";
   callId?: string;
@@ -169,17 +169,17 @@ export interface Message extends Pick<import("../../shared/wire").WireMessage, "
   from?: { botId: string; name: string; color: MausColor };
   peerAsk?: { botId: string; name: string; unattended?: boolean };
   roomRequest?: { id: string; phase: "request" | "result" };
-  handoff?: import("../../shared/handoff-line").HandoffLine;
-  reactions?: import("../../shared/wire").WireMessage["reactions"];
+  handoff?: import("../../packages/shared/handoff-line").HandoffLine;
+  reactions?: import("../../packages/shared/wire").WireMessage["reactions"];
   reaction?: string;
   comm?: { groupId: string; threadId?: string; withBotId: string; withName: string; withColor: MausColor };
-  threadRef?: import("../../shared/wire").WireMessage["threadRef"];
-  dataResult?: import("../../shared/wire").WireMessage["dataResult"];
+  threadRef?: import("../../packages/shared/wire").WireMessage["threadRef"];
+  dataResult?: import("../../packages/shared/wire").WireMessage["dataResult"];
   queued?: boolean;
   queueId?: string;
 }
 
-export type GroupDefaultResponder = import("../../shared/wire").GroupDefaultResponder;
+export type GroupDefaultResponder = import("../../packages/shared/wire").GroupDefaultResponder;
 
 export interface Group extends Pick<WireGroup, "queue" | "speakers" | "busyBotIds"> {
   transcriptLoaded?: boolean;
@@ -209,8 +209,8 @@ export interface Group extends Pick<WireGroup, "queue" | "speakers" | "busyBotId
   setupCompletedAt?: number | null;
   setupSkippedAt?: number | null;
   turnTimeoutMinutes?: number | null;
-  holds?: Record<string, import("../../shared/wire").RoomHold>;
-  heldMessages?: Record<string, import("../../shared/wire").RoomHeldMessage[]>;
+  holds?: Record<string, import("../../packages/shared/wire").RoomHold>;
+  heldMessages?: Record<string, import("../../packages/shared/wire").RoomHeldMessage[]>;
   tasks?: GroupTask[];
   messages: Message[];
   hasMore?: boolean;
@@ -250,7 +250,7 @@ export interface Task extends Pick<WireTask, "private" | "setupRequest" | "inbox
   updatedAt?: number;
   lastThreadOrderAt?: number;
   usage?: TaskUsage;
-  cacheKeepWarm?: import("../../shared/wire").CacheKeepWarmStatus;
+  cacheKeepWarm?: import("../../packages/shared/wire").CacheKeepWarmStatus;
   cwd?: string | null;
   modelSelection?: ModelSelection;
   followsBotModel?: boolean;
@@ -333,7 +333,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" |
   approvalMode?: ApprovalMode;
   alwaysAllow?: string[];
   speakReplies?: boolean;
-  replyStyle?: import("../../shared/wire").WireBot["replyStyle"];
+  replyStyle?: import("../../packages/shared/wire").WireBot["replyStyle"];
   voice?: string;
   voiceNotes?: boolean; xResearch?: boolean; macControl?: boolean; suggestions?: boolean;
   memoryEnabled?: boolean;
@@ -347,7 +347,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" |
   peers?: string[];
   composio?: boolean;
   connectorTools?: Record<string, ConnectorToolGrant>;
-  connectorScopes?: { apps: Record<string, "read" | "write"> }; phoneApps?: import("../../shared/phone-apps").PhoneApps;
+  connectorScopes?: { apps: Record<string, "read" | "write"> }; phoneApps?: import("../../packages/shared/phone-apps").PhoneApps;
   outbound?: { policy: "ask" | "allow"; dailyCap: number };
   fallback?: Array<{ instanceId: string; model: string }>;
   limitMode?: WireBot["limitMode"];
@@ -578,7 +578,7 @@ export interface AppState {
   computerControl: Record<string, ComputerControlState>;
   dataSheets: Record<string, DataSheet>;
   dataTables: Record<string, DataTable[]>;
-  signInFocus: { botId: string; messageId: string; url: string; site: string; place: import("../../shared/wire").Surface; requestId: number; consumed: boolean } | null;
+  signInFocus: { botId: string; messageId: string; url: string; site: string; place: import("../../packages/shared/wire").Surface; requestId: number; consumed: boolean } | null;
   focusMessage: { threadId: string; messageId: string; matchText?: string; nonce: number; consumed: boolean } | null;
   unreadDivider: { threadId: string; messageId: string } | null;
   unreadDividerPending?: string;
@@ -671,7 +671,7 @@ export type Action =
       sendId?: string;
       replyToId?: string;
       threadId?: string;
-      mentions?: string[]; refs?: import("../../shared/references").MessageRefInput[];
+      mentions?: string[]; refs?: import("../../packages/shared/references").MessageRefInput[];
       onError?: () => void;
       /** The server answered the send, or it failed: the composer lets go of its Send button. */
       onSettled?: () => void;
@@ -705,8 +705,8 @@ export type Action =
       sendId?: string;
       replyToId?: string;
       threadId?: string;
-      dataContext?: import("../../shared/data-context").DataContext; pointed?: import("../../shared/app-frame/point").PointedElement[]; mode?: "chat" | "goal";
-      followUp?: import("../../shared/follow-up").FollowUp; mentions?: string[]; refs?: import("../../shared/references").MessageRefInput[]; onError?: () => void; voiceCall?: { callId: string };
+      dataContext?: import("../../packages/shared/data-context").DataContext; pointed?: import("../../packages/shared/app-frame/point").PointedElement[]; mode?: "chat" | "goal";
+      followUp?: import("../../packages/shared/follow-up").FollowUp; mentions?: string[]; refs?: import("../../packages/shared/references").MessageRefInput[]; onError?: () => void; voiceCall?: { callId: string };
       /** The server answered the send, or it failed: the composer lets go of its Send button. */
       onSettled?: () => void;
     }
@@ -734,7 +734,7 @@ export type Action =
       reviewedSha256?: string;
       alwaysAllow?: { botId: string; key: string };
       always?: boolean;
-      rememberCommand?: boolean; edits?: import("../../shared/email-review").EmailEdits | import("../../shared/message-review").MessageEdits;
+      rememberCommand?: boolean; edits?: import("../../packages/shared/email-review").EmailEdits | import("../../packages/shared/message-review").MessageEdits;
       onError?: (message: string) => void;
     }
   | { type: "newTask"; botId: string; projectId?: string; cwd?: string; onCreated?: () => void; onError?: (message: string) => void }
@@ -782,7 +782,7 @@ export type Action =
   | { type: "toggleSettings"; open?: boolean; section?: BotSettingsSection; botId?: string }
   | { type: "togglePlugins"; open?: boolean; surface?: "apps" | "mcp" }
   | { type: "toggleComputer"; open?: boolean; botId?: string }
-  | { type: "openSignIn"; botId: string; messageId: string; url: string; site: string; place: import("../../shared/wire").Surface }
+  | { type: "openSignIn"; botId: string; messageId: string; url: string; site: string; place: import("../../packages/shared/wire").Surface }
   | { type: "signInFocusConsumed"; requestId: number }
   | { type: "focusMessage"; threadId: string; messageId: string; matchText?: string }
   | { type: "focusMessageConsumed"; nonce: number }

@@ -1,5 +1,5 @@
 // A document's text as plain blocks every file format can lay out: headings, paragraphs, list items and tables.
-import { parseSheet, type DocumentKind } from "../../shared/documents.ts";
+import { parseSheet, type DocumentKind } from "../../packages/shared/documents.ts";
 
 export type Block =
   | { type: "heading"; level: 1 | 2 | 3; text: string }

@@ -1,5 +1,5 @@
 import type { Routine, RoutineRun, RoutineSchedule } from "./routines";
-import { nextCronRuns } from "../../shared/routine-schedule";
+import { nextCronRuns } from "../../packages/shared/routine-schedule";
 
 export const CALENDAR_SLOT_MINUTES = 5;
 const ROUTINE_MARKER_MINUTES = 30;

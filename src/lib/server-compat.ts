@@ -2,7 +2,7 @@
 // place's server can be older than the page: a part it cannot answer is hidden, never shown broken.
 import { useEffect, useState } from "react";
 
-import { levelHas, SERVER_API_LEVEL, serverApiLevel, type ServerFeature } from "../../shared/server-api";
+import { levelHas, SERVER_API_LEVEL, serverApiLevel, type ServerFeature } from "../../packages/shared/server-api";
 import { ApiError } from "@/state/api";
 
 export interface ServerCompat {

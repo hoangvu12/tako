@@ -1,4 +1,4 @@
-import type { NewBotDefaults } from "../../shared/new-bot-defaults";
+import type { NewBotDefaults } from "../../packages/shared/new-bot-defaults";
 import { api, type ModelSelection } from "@/state/store";
 
 export interface BotDefaultsAnswer { defaults: NewBotDefaults; modelSelection: ModelSelection; suggestedName: string }

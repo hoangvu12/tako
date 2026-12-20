@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 import { DEFAULT_BOT_NAME } from "@/lib/default-bot";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
-import type { MausColor } from "../../../shared/wire";
+import type { MausColor } from "../../../packages/shared/wire";
 
 export type IslandChoice = "notch" | "dock";
 

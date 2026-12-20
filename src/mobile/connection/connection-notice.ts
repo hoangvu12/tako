@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { MobileConnectionRecord } from "../../../shared/mobile-link";
+import type { MobileConnectionRecord } from "../../../packages/shared/mobile-link";
 
 /** "Reconnecting" shows this long; after it the phone says it can't reach the place and offers to try again */
 export const STUCK_AFTER_MS = 15_000;

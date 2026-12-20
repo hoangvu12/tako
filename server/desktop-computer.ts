@@ -3,7 +3,7 @@
 // app's main process can write to and which plain Node never has. No file, environment variable or HTTP route supplies
 // it, so a second dusk bot server on the same computer (a copy run from source, a demo, a test) never finds this
 // computer, even with the app's own record of its driver in reach.
-import { COMPUTER_HELPER_APP, permissionHolder, THIS_COMPUTER_NOT_GRANTED, THIS_COMPUTER_NOT_READY } from "../shared/your-computer.ts";
+import { COMPUTER_HELPER_APP, permissionHolder, THIS_COMPUTER_NOT_GRANTED, THIS_COMPUTER_NOT_READY } from "../packages/shared/your-computer.ts";
 import { cuaUnavailableReason, decodeCuaConnection, type LocalComputerConnection } from "./local-computer.ts";
 
 export const DESKTOP_COMPUTER_GRANT = "duskbot:local-computer";

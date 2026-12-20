@@ -3,8 +3,8 @@
 // confined turn, so words nobody here wrote can't connect a key or move bots onto one.
 import { z } from "zod";
 
-import { MODEL_PROVIDERS, type ModelProviderDef } from "../../shared/model-providers.ts";
-import type { ModelSelection } from "../../shared/wire.ts";
+import { MODEL_PROVIDERS, type ModelProviderDef } from "../../packages/shared/model-providers.ts";
+import type { ModelSelection } from "../../packages/shared/wire.ts";
 import { pastedSecret } from "../host/pasted-secret.ts";
 import type { BotRecord, Message } from "../store.ts";
 import type { ModelProviderRoutes } from "./model-providers.ts";

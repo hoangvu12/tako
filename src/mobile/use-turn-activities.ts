@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef } from "react";
 
 import type { AppState, Bot } from "@/state/store";
 import { onAnyTurnLive, turnLive, type TurnLive } from "@/state/turn-status";
-import { duskBody } from "../../shared/body-migration";
-import { turnActivityEnded, turnActivityStart, type TurnActivityRegistration, type TurnActivityState } from "../../shared/phone-activity";
+import { duskBody } from "../../packages/shared/body-migration";
+import { turnActivityEnded, turnActivityStart, type TurnActivityRegistration, type TurnActivityState } from "../../packages/shared/phone-activity";
 import { liveActivityEnabled, subscribeLiveActivity } from "./live-activity-setting";
 import type { MobilePlatform } from "./platform";
 import { hasTurnCompletion, localTurnActivity, sameTurnActivity, turnUnderway } from "./turn-activity";

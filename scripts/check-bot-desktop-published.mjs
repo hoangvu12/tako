@@ -1,4 +1,4 @@
-// Refuses when BOT_DESKTOP_IMAGE (shared/bot-desktop.ts) is not published where servers pull it: anonymously, with an
+// Refuses when BOT_DESKTOP_IMAGE (packages/shared/bot-desktop.ts) is not published where servers pull it: anonymously, with an
 // image for both linux/amd64 and linux/arm64. A server build or release pointing at an image nobody can pull leaves
 // every new bot computer unable to start, so both run this first.
 //
@@ -12,9 +12,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const PLATFORMS = ["linux/amd64", "linux/arm64"];
 
 export function botDesktopImage() {
-  const source = readFileSync(join(root, "shared", "bot-desktop.ts"), "utf8");
+  const source = readFileSync(join(root, "packages", "shared", "bot-desktop.ts"), "utf8");
   const match = /^export const BOT_DESKTOP_IMAGE = "([^"]+)";/m.exec(source);
-  if (!match) throw new Error("shared/bot-desktop.ts has no BOT_DESKTOP_IMAGE");
+  if (!match) throw new Error("packages/shared/bot-desktop.ts has no BOT_DESKTOP_IMAGE");
   return match[1];
 }
 

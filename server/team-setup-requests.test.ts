@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { TeamSetupError, TeamSetupRequestService } from "./team-setup-requests.ts";
 import { hasTeamAuthority } from "./peer-roster.ts";
 import type { BotRecord, OptionCardData } from "./store.ts";
-import type { TeamSetupRequest, TeamSetupResult } from "../shared/team-setup.ts";
+import type { TeamSetupRequest, TeamSetupResult } from "../packages/shared/team-setup.ts";
 import type { DirectApply } from "./direct-apply.ts";
 
 function harness(caps?: Record<string, { driverKind: string; agentsMcp: boolean }>) {

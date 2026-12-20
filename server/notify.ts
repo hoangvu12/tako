@@ -1,9 +1,9 @@
-import type { Notification, NotifyKind } from "../shared/notification.ts";
-import { personMentionExcerpt } from "../shared/person-mention.ts";
+import type { Notification, NotifyKind } from "../packages/shared/notification.ts";
+import { personMentionExcerpt } from "../packages/shared/person-mention.ts";
 import { plainPreviewText } from "../src/lib/plain-preview.ts";
 import { conversationLanguage, serverLine, type ServerLineKey } from "./server-lines.ts";
 
-export type { Notification, NotifyKind } from "../shared/notification.ts";
+export type { Notification, NotifyKind } from "../packages/shared/notification.ts";
 
 export function summarize(text: string, max = 140, { markdown = false }: { markdown?: boolean } = {}): string {
   const unfenced = text.replace(/```[\s\S]*?```/g, " ");

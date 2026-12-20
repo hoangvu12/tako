@@ -21,7 +21,7 @@ This guard only applies to agent creation proposals; intentional duplicates
 in the manual editor remain possible. Existing routines are never removed.
 
 ```sh
-pnpm exec vitest run shared/routine-schedule.test.ts server/routine-cron.e2e.test.ts server/routine-requests.test.ts server/routines.test.ts server/routines-startup.test.ts src/lib/routine-calendar.test.ts src/lib/routine-when.test.ts src/lib/schedule-label.test.ts src/components/routines/BotRoutines.test.ts server/bot-package.test.ts server/package-export.test.ts
+pnpm exec vitest run packages/shared/routine-schedule.test.ts server/routine-cron.e2e.test.ts server/routine-requests.test.ts server/routines.test.ts server/routines-startup.test.ts src/lib/routine-calendar.test.ts src/lib/routine-when.test.ts src/lib/schedule-label.test.ts src/components/routines/BotRoutines.test.ts server/bot-package.test.ts server/package-export.test.ts
 ```
 
 ## Launch the isolated renderer
@@ -152,7 +152,7 @@ that launch queues none; the next launch does. A server without the variable,
 such as a standalone one, counts every process start.
 
 ```sh
-pnpm exec vitest run server/routines.test.ts server/routines-startup.test.ts server/routine-requests.test.ts server/drivers/agents-proxy.test.ts shared/package-format.test.ts server/package-export.test.ts server/package-import.test.ts
+pnpm exec vitest run server/routines.test.ts server/routines-startup.test.ts server/routine-requests.test.ts server/drivers/agents-proxy.test.ts packages/shared/package-format.test.ts server/package-export.test.ts server/package-import.test.ts
 node --test electron/server-child-launch.node-test.mjs
 ```
 

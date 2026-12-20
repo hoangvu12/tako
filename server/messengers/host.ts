@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
-import { MESSENGER_LABELS, MESSENGER_PLATFORMS, isMessengerPlatform, type MessengerPlatform, type MessengerStatus, type MessengersStatus } from "../../shared/messengers.ts";
+import { MESSENGER_LABELS, MESSENGER_PLATFORMS, isMessengerPlatform, type MessengerPlatform, type MessengerStatus, type MessengersStatus } from "../../packages/shared/messengers.ts";
 import { MESSENGER_TOOL_PATH } from "../drivers/agents-messenger-tool.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { HELD_SECRET_MASK } from "../redact.ts";

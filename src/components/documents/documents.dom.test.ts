@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ChatDocumentCard, DocumentWithContent } from "../../../shared/documents";
+import type { ChatDocumentCard, DocumentWithContent } from "../../../packages/shared/documents";
 
 const dispatch = vi.fn();
 const openPage = vi.fn();

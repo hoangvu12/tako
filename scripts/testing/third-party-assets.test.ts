@@ -20,7 +20,7 @@ const REMOVED = [
   "src/assets/sounds/gallery-loop.mp3",
   "src/components/mascot-motion-engine.js",
   "src/components/mascot-motion-engine.d.ts",
-  "shared/grok-bodies.ts",
+  "packages/shared/grok-bodies.ts",
   "src/components/mascot-motion-mark.ts",
   "src/components/mascot-motion-view.tsx",
   "src/components/mascot-clips.ts",

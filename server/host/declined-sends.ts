@@ -1,4 +1,4 @@
-import { declinedSendRefusal, type SendRow } from "../../shared/declined-sends.ts";
+import { declinedSendRefusal, type SendRow } from "../../packages/shared/declined-sends.ts";
 import { EMAIL_INTERNAL_MCP_PATH } from "../email/host.ts";
 import { PHONE_INTERNAL_MCP_PATH } from "../phones/rpc.ts";
 

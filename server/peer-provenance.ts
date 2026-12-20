@@ -1,8 +1,8 @@
 import { LEGACY } from "../electron/legacy-names.mjs";
 import { z } from "zod";
-import { redactSecretsInText } from "../shared/redact.ts";
-import type { RoutineRunTrigger } from "../shared/routines.ts";
-import type { WireMessage as Message } from "../shared/wire.ts";
+import { redactSecretsInText } from "../packages/shared/redact.ts";
+import type { RoutineRunTrigger } from "../packages/shared/routines.ts";
+import type { WireMessage as Message } from "../packages/shared/wire.ts";
 import { peerName } from "./peer-roster.ts";
 import { AUTHORITY, botWho, fromNoteWith, informationOnly, lineNote, type LineLabels, type ProvenanceLine } from "./provenance-label.ts";
 

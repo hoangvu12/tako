@@ -6,7 +6,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { connectedProviders, providerOfInstance } from "../shared/model-providers.ts";
+import { connectedProviders, providerOfInstance } from "../packages/shared/model-providers.ts";
 import { createCardSealer } from "./card-seal.ts";
 import type { InstanceConfigMap } from "./contracts.ts";
 import { OpenAICompatDriver } from "./drivers/openai-compat.ts";

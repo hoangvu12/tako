@@ -1,7 +1,7 @@
 import { t } from "./i18n";
-import { APP_SETTINGS_TITLE, DEVICE_THREAD_CARD, DUSK_ACTION_CARD, DUSK_SETTINGS_CARD, RUN_COMMAND_TOOL } from "../../shared/ask-first";
+import { APP_SETTINGS_TITLE, DEVICE_THREAD_CARD, DUSK_ACTION_CARD, DUSK_SETTINGS_CARD, RUN_COMMAND_TOOL } from "../../packages/shared/ask-first";
 import { lowerFirst } from "./lower-first";
-import type { OptionCardData } from "../../shared/wire";
+import type { OptionCardData } from "../../packages/shared/wire";
 
 export function askFirstLine(card: Pick<OptionCardData, "tool" | "title"> | undefined, name: string): string | undefined {
   if (!card?.title) return undefined;

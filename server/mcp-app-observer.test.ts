@@ -9,7 +9,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { APP_EXTENSION_KEY, APP_MIME } from "../shared/app.ts";
+import { APP_EXTENSION_KEY, APP_MIME } from "../packages/shared/app.ts";
 import {
   APP_ONLY_REFUSAL, APP_REPORT_MAX_BYTES, AppObserver, appReportBody, modelVisible, parseAppMount, toolUiResource, toolVisibility,
   withUiExtension, withoutAppOnlyTools, type AppMount, type McpAppReport,

@@ -7,11 +7,11 @@ import type { LocaleKey } from "@/locales";
 import { api, type Action, type Bot, type ConfigStatus } from "@/state/store";
 import {
   aboutMeWithNotes, isNotesPrompt, notesAboutFile, notesAboutText, NOTES_MAX_CHARS, looksLikeNotes, notesMemoryFile, notesMemoryText, notesThreadsFile, notesThreadsText, NOTES_PROMPT, parseNotes, type AssistantNotes,
-} from "../../shared/assistant-notes";
+} from "../../packages/shared/assistant-notes";
 import { notesNoteFacts, postImportNote } from "./import-note";
 import { arrivalFailed, noteArrival, setNotesWork, type NotesVia } from "./notes-arrival";
-import { distillChunks, distillLines } from "../../shared/memory-distill";
-import { GrokImportError } from "../../shared/grok-import";
+import { distillChunks, distillLines } from "../../packages/shared/memory-distill";
+import { GrokImportError } from "../../packages/shared/grok-import";
 import { copyText } from "./copy-text";
 import type { SaveFacts } from "./grok-move";
 import { saveTeamProfile } from "./own-profile";
@@ -300,7 +300,7 @@ async function saveMemories(notes: AssistantNotes, botId: string | null): Promis
  * readable clock are left for the open threads note. */
 async function saveRoutines(notes: AssistantNotes, botId: string | null): Promise<{ made: number; kept: AssistantNotes["recurring"] }> {
   if (!botId || !notes.recurring.length) return { made: 0, kept: notes.recurring };
-  const { notesRoutineSchedule } = await import("../../shared/grok-import");
+  const { notesRoutineSchedule } = await import("../../packages/shared/grok-import");
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const there = await api<{ routines?: Array<{ botId?: string; name?: string; prompt?: string }> }>("/api/routines").then((answer) => answer.routines ?? [], () => []);
   const same = (a = "", b = "") => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -322,7 +322,7 @@ async function saveRoutines(notes: AssistantNotes, botId: string | null): Promis
 /** The person's own skills, on the first bot, switched off until they read them, like any skill that moves in. */
 async function saveSkills(notes: AssistantNotes, botId: string | null): Promise<number> {
   if (!botId || !notes.skills.length) return 0;
-  const { notesSkillTemplate } = await import("../../shared/grok-import");
+  const { notesSkillTemplate } = await import("../../packages/shared/grok-import");
   const there = await api<{ skills?: Array<{ name: string }> }>(`/api/bots/${encodeURIComponent(botId)}/skills`).then((answer) => answer.skills ?? [], () => []);
   const taken = new Set(there.map((skill) => skill.name));
   let added = 0;
@@ -350,7 +350,7 @@ async function saveThreads(notes: AssistantNotes, botId: string | null): Promise
 /** A later part naming a bot an earlier part already made: what it remembers joins that bot rather than making another. */
 async function joinMovedBots(notes: AssistantNotes, bots: readonly Bot[], movedNames: readonly string[]): Promise<number> {
   if (!movedNames.length) return 0;
-  const { grokMovePlan } = await import("../../shared/grok-import");
+  const { grokMovePlan } = await import("../../packages/shared/grok-import");
   let joined = 0;
   for (const bot of notes.bots.filter((one) => movedNames.includes(one.name))) {
     try {

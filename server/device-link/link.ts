@@ -4,7 +4,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 
-import { isoSecond, lastSeen, type DeviceSettings, type DevicesView, type WireDevice } from "../../shared/device-link.ts";
+import { isoSecond, lastSeen, type DeviceSettings, type DevicesView, type WireDevice } from "../../packages/shared/device-link.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import { json, readBody } from "../harness/http.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";

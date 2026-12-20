@@ -41,7 +41,7 @@ import { SettingsRow, SettingsSection, SettingsSwitch } from "./SettingsRow";
 import { UpdatesPage, WhatsNewPage } from "./UpdatesPage";
 import { AdvancedPage } from "./AdvancedPage";
 import type { SheetPageProps } from "./registry";
-import type { MobileConnectionRecord } from "../../../shared/mobile-link";
+import type { MobileConnectionRecord } from "../../../packages/shared/mobile-link";
 
 const APPEARANCES = ["system", THEME_SKINS.light, THEME_SKINS.dark] as const;
 

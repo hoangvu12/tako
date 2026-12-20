@@ -5,7 +5,7 @@ import { useComputers } from "@/lib/computers";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { api } from "@/state/store";
-import type { ComputersView, NewComputer, SshLogin, WireComputer } from "../../shared/computers";
+import type { ComputersView, NewComputer, SshLogin, WireComputer } from "../../packages/shared/computers";
 import { Segmented } from "./bot-panel/rows";
 import { FormDialog, FormField, NavRow, NoteRow } from "./ListRows";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";

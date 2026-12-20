@@ -337,10 +337,10 @@ OK") is preferred over one that did not answer or was not tested.
 
 ## For developers
 
-- Provider table: `shared/model-providers.ts`. It holds every provider's base
+- Provider table: `packages/shared/model-providers.ts`. It holds every provider's base
   URL, extra fields, sign-in engines, local port, and the place rules
   (`providerOffer`, `placeFromEnv`).
-- Search and badges: `shared/model-search.ts`.
+- Search and badges: `packages/shared/model-search.ts`.
 - Server: `server/model-providers.ts` (catalog groups, live model listing,
   local probes, address rules, connection building) and
   `server/routes/model-providers.ts`, which serves:
@@ -357,7 +357,7 @@ OK") is preferred over one that did not answer or was not tested.
   the connected models; a Not connected row hands its connect to the Connect
   an AI dialog on that provider (`ConnectAiDialog` with `start`), and links to
   the directory for the rest.
-- Tests: `shared/model-providers.test.ts`, `shared/model-search.test.ts`,
+- Tests: `packages/shared/model-providers.test.ts`, `packages/shared/model-search.test.ts`,
   `server/model-providers.test.ts`, `server/routes/model-providers.test.ts`,
   and `src/components/models/ModelDirectory.dom.test.ts`. The live check against a real
   gateway, which sends one short message, is

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 
-import { threadsOnOwnModel } from "../../shared/thread-model";
+import { threadsOnOwnModel } from "../../packages/shared/thread-model";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";

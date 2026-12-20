@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { api, useStore, openThread } from "@/state/store";
 import { askingWhom, pictureOf, refreshNeedsYou, useTeamPeople, type TeamPerson } from "@/state/team-people";
-import type { NeedsYouItem } from "../../shared/today";
+import type { NeedsYouItem } from "../../packages/shared/today";
 import { useInboxSupport } from "@/state/inbox";
 import { MENU_SHEET } from "./menu-recipe";
 

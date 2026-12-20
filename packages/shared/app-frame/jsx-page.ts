@@ -1,4 +1,4 @@
-import { LEGACY } from "../../electron/legacy-names.mjs";
+import { LEGACY } from "../../../electron/legacy-names.mjs";
 
 /** Exact versions, each at least two weeks old when pinned; `sucrase` matches the server's own dependency. */
 export const JSX_PAGE_LIBRARIES = {

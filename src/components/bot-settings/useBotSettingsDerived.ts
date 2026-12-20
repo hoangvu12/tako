@@ -2,8 +2,8 @@ import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { browserAvailable, builtInBrowserEnabled } from "@/lib/feature-flags";
 import { stateForBot } from "@/lib/mascot";
 import { useStore, type Bot } from "@/state/store";
-import { approvalModeFor } from "../../../shared/approval-mode";
-import { chiefScope } from "../../../shared/bot-owner";
+import { approvalModeFor } from "../../../packages/shared/approval-mode";
+import { chiefScope } from "../../../packages/shared/bot-owner";
 import { connectorGrantsState, type ConnectorGrantsState } from "@/lib/connector-grants";
 
 export type BotPatch = Partial<

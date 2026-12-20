@@ -1,12 +1,12 @@
 // Security invariants: only an "answer" may name an engine (a decline, or typed words matching no option, is "Not now"),
 // so a bot's own shell with decline-only service trust can never switch the engine or resend the person's message.
 // A request the job runtime still holds is never sent again: the runtime reruns its root itself.
-import { approvalModeFor, modelSwitchNeedsAsk } from "../shared/approval-mode.ts";
-import { failedTurnCause } from "../shared/failed-turn.ts";
+import { approvalModeFor, modelSwitchNeedsAsk } from "../packages/shared/approval-mode.ts";
+import { failedTurnCause } from "../packages/shared/failed-turn.ts";
 import { failedReplyReason } from "./failed-reply-reason.ts";
 import { randomUUID } from "node:crypto";
 
-import type { LimitMode, QuotaSwitchCardData } from "../shared/wire.ts";
+import type { LimitMode, QuotaSwitchCardData } from "../packages/shared/wire.ts";
 import { recoveryCapabilityError } from "./automatic-recovery.ts";
 import type { EngineAccess, ModelCatalog, ModelSelection, ProviderAdapter, ProviderSnapshot } from "./contracts.ts";
 import type { Coordinator } from "./coordinator.ts";

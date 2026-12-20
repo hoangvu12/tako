@@ -3,8 +3,8 @@ import { CalendarClock, ExternalLink, NotebookPen, Plug, Sparkles } from "../ico
 import { t } from "@/lib/i18n";
 import { scheduleLabel } from "@/lib/schedule-label";
 import { routineTime, type PendingTeamImport } from "@/lib/team-import";
-import type { GrokReview } from "../../shared/grok-marketplace";
-import type { PackageDocument } from "../../shared/package-format";
+import type { GrokReview } from "../../packages/shared/grok-marketplace";
+import type { PackageDocument } from "../../packages/shared/package-format";
 
 const SECTION = "mt-4 rounded-xl border border-transparent px-4 py-3 text-[13px] text-ink-secondary";
 

@@ -2,7 +2,7 @@
 import { request } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { DevicesView, WireDevice } from "../shared/device-link.ts";
+import type { DevicesView, WireDevice } from "../packages/shared/device-link.ts";
 import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
 import { launchLinkedServers, OFF_TAILNET_ADDRESS, recentlyOfflineError, STRANGER_ADDRESS, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 

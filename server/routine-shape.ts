@@ -3,7 +3,7 @@
 // morning check reads everything since the last, so nothing is missed. A daily or rarer one made without a timing
 // runs "around" its time. Anything time-critical, or that asks for nights or all day, keeps its schedule, and so does
 // anything unsure. Existing routines are never touched: only a person's or a bot's create passes through here.
-import type { RoutineIntervalWindow, RoutineScheduleInput } from "../shared/routines.ts";
+import type { RoutineIntervalWindow, RoutineScheduleInput } from "../packages/shared/routines.ts";
 import { clockMinutes } from "./routine-intervals.ts";
 import type { RoutineInput } from "./routines.ts";
 import { WAKING_FALLBACK } from "./waking-hours.ts";

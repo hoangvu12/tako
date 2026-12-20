@@ -1,5 +1,5 @@
 import type { Routine, RoutineRun, RoutineStripEntry } from "./routines";
-import { runStrip } from "../../shared/routines";
+import { runStrip } from "../../packages/shared/routines";
 import en from "@/locales/en.json";
 import { activeLocale, t } from "./i18n";
 import { deviceHourCycle } from "@/lib/format-time";

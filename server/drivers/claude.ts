@@ -1,6 +1,6 @@
 // Claude Code over stream-json both ways: prompt on stdin, one retained CLI process per thread,
 // each turn settled by the CLI's own `result` frame.
-import { outboundSendKey } from "../../shared/declined-sends.ts";
+import { outboundSendKey } from "../../packages/shared/declined-sends.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
@@ -19,8 +19,8 @@ import { botSettingsFor, userInstructionsFor, userSettingsFor, withBotSettings }
 import { claudeBilling, claudeCallUsage } from "./claude-billing.ts";
 import { claudeAuthFailure, claudeAuthRecovery } from "./claude-auth-recovery.ts";
 import { claudeModelExtras } from "./claude-model-extras.ts";
-import { claudeToolSearchSetting } from "./claude-tool-search.ts"; import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts"; import { unusableBuiltIns } from "./claude-unusable-tools.ts"; import { EMAIL_READ_TOOL_NAMES } from "../../shared/email.ts";
-import { cliExitCode } from "../../shared/usage-signals.ts";
+import { claudeToolSearchSetting } from "./claude-tool-search.ts"; import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts"; import { unusableBuiltIns } from "./claude-unusable-tools.ts"; import { EMAIL_READ_TOOL_NAMES } from "../../packages/shared/email.ts";
+import { cliExitCode } from "../../packages/shared/usage-signals.ts";
 import { claudeElicitations } from "./claude-elicitation.ts";
 import { canUseToolResponse, sessionQuestionsMcp, type PersonAnswer, type PersonAsk } from "./claude-asks.ts";
 import { ownMcpOverHttp } from "./turn-mcp.ts";
@@ -47,8 +47,8 @@ import type {
 import { appMountFor, customServerGate, gateServer } from "../mcp-gate-config.ts";
 import { botBox } from "../bot-box/box.ts";
 import { claudeDenyRules, engineReadScope } from "./engine-read-scope.ts";
-import { allowsTool, canUseMcpServer } from "../../shared/tool-scope.ts";
-import { assertToolScopeSupported } from "../../shared/tool-scope-support.ts";
+import { allowsTool, canUseMcpServer } from "../../packages/shared/tool-scope.ts";
+import { assertToolScopeSupported } from "../../packages/shared/tool-scope-support.ts";
 import { newEventId, newId } from "../contracts.ts";
 import { askInputSummary, commandSummary, toolDetailPreview } from "../tool-summary.ts";
 import { toolCallFacts } from "../mcp-tool-hints.ts";
@@ -76,7 +76,7 @@ import { appendNative } from "./native.ts";
 import type { KeepWarmContract } from "./claude-keepwarm.ts"; import { claudeForks } from "./claude-forks.ts";
 import { BACKGROUND_CALL_TIMEOUT_MS, backgroundCallArgs, spawnBackgroundCall } from "./claude-background.ts"; import { CLAUDE_SEND_NOW_FLOOR, claudeShellTasks, type ClaudeShellTasks } from "./claude-shell-tasks.ts";
 import { permissionLaunchCwd, shellRequest } from "./permission-command.ts"; import { readToolPaths } from "../own-file-reads.ts";
-import { SPAWNED_PROXIES } from "../proxy-paths.ts"; import { OWN_APPS_SERVER } from "../../shared/own-apps.ts";
+import { SPAWNED_PROXIES } from "../proxy-paths.ts"; import { OWN_APPS_SERVER } from "../../packages/shared/own-apps.ts";
 import { claudeToolDraft } from "./tool-progress.ts"; import { turnTempDir, writeTurnFile } from "../disk-room.ts";
 import {
   ASK_USER_QUESTION_TOOL,
@@ -86,7 +86,7 @@ import {
   parseChoices,
   questionChoices,
   type AskQuestion,
-} from "../../shared/ask-question.ts";
+} from "../../packages/shared/ask-question.ts";
 
 /** Parent-session credentials/routing a named account must not inherit. */
 export const CLAUDE_ACCOUNT_ENV_KEYS = [

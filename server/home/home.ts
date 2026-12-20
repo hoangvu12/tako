@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { z } from "zod";
 
-import type { HomeView } from "../../shared/home.ts";
+import type { HomeView } from "../../packages/shared/home.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";

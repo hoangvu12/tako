@@ -1,4 +1,4 @@
-import { passkeyWallIn, type PasskeyWall } from "../../shared/passkey-wall.ts";
+import { passkeyWallIn, type PasskeyWall } from "../../packages/shared/passkey-wall.ts";
 import { attachesToChrome } from "../browser-runtime.ts";
 
 /** Where the bots' browsers run: only My Cloud has a person's lent PC to offer. */

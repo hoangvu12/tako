@@ -6,7 +6,7 @@ import { isTickable, summarizeDelete } from "@/lib/bulk-select";
 import { currentTaskBot, useStore, type Action, type Bot } from "@/state/store";
 import { bulkDeleteBody, bulkDeleteOutcome, deleteThreadsInBulk } from "./BulkSelectBar";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { apartThread } from "../../shared/wire";
+import { apartThread } from "../../packages/shared/wire";
 
 export function BotDeleteMenuItem({ deleting, onClick, className = "flex w-full items-center gap-3 px-3.5 py-2 text-left text-[14px]", icon, label, labelClassName }: { deleting: boolean; onClick: () => void; className?: string; icon?: ReactNode; label?: string; labelClassName?: string }) {
   return (

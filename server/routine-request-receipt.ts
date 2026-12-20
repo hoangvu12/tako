@@ -1,4 +1,4 @@
-import type { RoutineRequestOperation } from "../shared/routine-request.ts";
+import type { RoutineRequestOperation } from "../packages/shared/routine-request.ts";
 
 export interface RoutineRequestReceipt {
   requestId: string;

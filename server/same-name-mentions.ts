@@ -1,4 +1,4 @@
-import { parseMentionPicks, resolveMentions } from "../shared/room-mentions.ts";
+import { parseMentionPicks, resolveMentions } from "../packages/shared/room-mentions.ts";
 import { clip, peerName, sharedNameChoices } from "./peer-roster.ts";
 import { serverLine } from "./server-lines.ts";
 

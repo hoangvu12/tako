@@ -16,9 +16,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-import { CONFIG_SECRET_PATHS } from "../shared/saved-secrets.ts";
-import { SYNCED_UI_PREFS } from "../shared/synced-prefs.ts";
-import { ADVANCED_FEATURE_KEYS } from "../shared/advanced-features.ts";
+import { CONFIG_SECRET_PATHS } from "../packages/shared/saved-secrets.ts";
+import { SYNCED_UI_PREFS } from "../packages/shared/synced-prefs.ts";
+import { ADVANCED_FEATURE_KEYS } from "../packages/shared/advanced-features.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { addressHere } from "./cloud-connections.ts";
 import { HOME_AWAY, type SidebarOnHome } from "./home/sidebar-on-home.ts";

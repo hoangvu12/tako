@@ -1,11 +1,11 @@
 // Bot-to-bot traffic in a chat folds into one centered line, the way grok's agent-comm groups read:
 // "Messaged <bot>", "Message from <bot>", "3 messages with <bot>".
 import type { Message } from "@/state/store";
-import type { WireMessage } from "../../shared/wire";
-import { failedTurnCause } from "../../shared/failed-turn";
+import type { WireMessage } from "../../packages/shared/wire";
+import { failedTurnCause } from "../../packages/shared/failed-turn";
 import { peerLine, peerRequest } from "@/lib/peer-message";
 import { isStatusActivity } from "@/lib/activity-runs";
-import { isCancelledTranscriptRow } from "../../shared/client-cancel";
+import { isCancelledTranscriptRow } from "../../packages/shared/client-cancel";
 
 export interface PeerRef { id?: string; name: string; color?: string }
 export interface PeerEntry {

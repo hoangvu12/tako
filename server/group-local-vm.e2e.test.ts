@@ -10,7 +10,7 @@ import { freePortBlock } from "./testing/ports.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { engineFreePath } from "./testing/engine-free-path.ts";
 import { appHandsItOver } from "./testing/your-computer.ts";
-import { THIS_COMPUTER_NOT_READY } from "../shared/your-computer.ts";
+import { THIS_COMPUTER_NOT_READY } from "../packages/shared/your-computer.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 import { askMountedComputer } from "./testing/mounted-computer.ts";
 

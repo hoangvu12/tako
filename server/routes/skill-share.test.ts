@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { SkillShareRecord } from "../../shared/skill-request.ts";
+import type { SkillShareRecord } from "../../packages/shared/skill-request.ts";
 import { json, readBody } from "../harness/http.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { createSkillShareRoutes } from "./skill-share.ts";

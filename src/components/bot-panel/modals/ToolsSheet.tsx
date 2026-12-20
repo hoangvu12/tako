@@ -2,7 +2,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { claudeCodeFor, mcpServerLabel, mcpServersForBot, mcpServersOfBot, useMcpServers } from "@/lib/mcp-servers";
 import { useStore, type Bot } from "@/state/store";
-import type { ConnectorScope } from "../../../../shared/connector-scopes";
+import type { ConnectorScope } from "../../../../packages/shared/connector-scopes";
 import { ConnectorGrantPage, ConnectorGrantRows, GRANT_PAGE } from "../../bot-settings/ConnectorGrantRows";
 import { useToolSelection } from "../../bot-settings/ToolSelectionCard";
 import { useBotApps } from "../../bot-settings/useBotApps";

@@ -1,4 +1,4 @@
-import { isOutboundTool } from "../shared/outbound.ts";
+import { isOutboundTool } from "../packages/shared/outbound.ts";
 import { BRIDGE_TOOL, effectfulCall } from "./drivers/openai-chat-habits.ts";
 
 export type StopGate = "follow_up" | "checklist" | "unconfirmed_write" | "automation";

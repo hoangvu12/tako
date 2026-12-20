@@ -1,9 +1,9 @@
 import type { LocaleKey } from "@/locales";
 import { t } from "@/lib/i18n";
 import { HOSTED_MCP_APPS } from "@/lib/hosted-mcp-apps";
-import { TOKEN_APPS, type TokenAppId } from "../../../shared/app-tokens";
-import { NATIVE_CONNECTORS } from "../../../shared/native-connectors";
-import type { DirectoryApp } from "../../../shared/connector-directory";
+import { TOKEN_APPS, type TokenAppId } from "../../../packages/shared/app-tokens";
+import { NATIVE_CONNECTORS } from "../../../packages/shared/native-connectors";
+import type { DirectoryApp } from "../../../packages/shared/connector-directory";
 import type { ToolkitCard } from "../ServiceIcon";
 import { grokCategories, type AppEntry } from "./catalog";
 import { composioLogo } from "./composio-snapshot";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { redactSecretsInText } from "../../shared/redact";
-import type { RuntimeEvent } from "../../shared/runtime-events";
-import type { LiveCallState, LiveCallStatus } from "../../shared/wire";
+import { redactSecretsInText } from "../../packages/shared/redact";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events";
+import type { LiveCallState, LiveCallStatus } from "../../packages/shared/wire";
 import type { ReplySpeechSink, SpokenReplyOwner } from "./spoken-reply-stream";
 import { SpokenReplyStream } from "./spoken-reply-stream";
 

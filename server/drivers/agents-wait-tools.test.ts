@@ -8,7 +8,7 @@ import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";
 import type { Json } from "./agents-client.ts";
 import { agentsMcp } from "./agents-mcp.ts";
 import { callWaitTool, WAIT_TOOL_DEFINITIONS, WAIT_TOOL_NAMES } from "./agents-wait-tools.ts";
-import { WAIT_KINDS } from "../../shared/waits.ts";
+import { WAIT_KINDS } from "../../packages/shared/waits.ts";
 
 type Reply = { ok: boolean; status: number; body: Record<string, unknown> };
 

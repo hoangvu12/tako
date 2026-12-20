@@ -3,7 +3,7 @@ import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-import { DESCRIPTION_MAX, isSkillName, readSkillFrontmatter, SKILL_FILE_MAX_BYTES } from "../shared/skill-md.ts";
+import { DESCRIPTION_MAX, isSkillName, readSkillFrontmatter, SKILL_FILE_MAX_BYTES } from "../packages/shared/skill-md.ts";
 import {
   nativeSkillFolders, piAgentDir, piSettingsSkillFolders, readFileNoFollow, type ImportedSkillView, type SkillTurnEngine,
 } from "./imported-skills.ts";

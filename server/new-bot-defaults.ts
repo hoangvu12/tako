@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { profilePatchSchema, fitsOnOneLine } from "./bot-profile.ts";
-import { EFFORT_LEVELS, MAUS_COLOR_NAMES } from "../shared/wire.ts";
+import { EFFORT_LEVELS, MAUS_COLOR_NAMES } from "../packages/shared/wire.ts";
 import { isModelVariant } from "./contracts.ts";
-import { normalizeCronSchedule } from "../shared/routine-schedule.ts";
-import { parseToolScope, type ToolScope } from "../shared/tool-scope.ts";
-import type { TeamSetupFields } from "../shared/team-setup.ts";
+import { normalizeCronSchedule } from "../packages/shared/routine-schedule.ts";
+import { parseToolScope, type ToolScope } from "../packages/shared/tool-scope.ts";
+import type { TeamSetupFields } from "../packages/shared/team-setup.ts";
 import type { AppConfig } from "./config.ts";
 
 const strings = (max: number, length: number) => z.array(z.string().max(length)).max(max);

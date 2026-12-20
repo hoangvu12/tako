@@ -5,10 +5,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { advancedFeatureOn } from "../shared/advanced-features.ts"; export { advancedStatus } from "../shared/advanced-features.ts";
-import { normalizeImageGenerationUrl, type ImageGenerationConfig } from "../shared/image-generation.ts";
-import { botAvatarUrlSchema } from "../shared/bot-avatar.ts"; import { isProfileEmail, PROFILE_EMAIL_MAX, PROFILE_NAME_MAX } from "../shared/person-profile.ts";
-import type { SyncedAccountFace } from "../shared/user-avatar.ts"; import { TALKING_STYLES, type TalkingStyle } from "../shared/talking-style.ts"; import { SPOKEN_PROGRESS, type SpokenProgress } from "../shared/spoken-progress.ts"; import { syncedVoiceInputSchema, type SyncedVoiceInput } from "../shared/voice-input-sync.ts";
+import { advancedFeatureOn } from "../packages/shared/advanced-features.ts"; export { advancedStatus } from "../packages/shared/advanced-features.ts";
+import { normalizeImageGenerationUrl, type ImageGenerationConfig } from "../packages/shared/image-generation.ts";
+import { botAvatarUrlSchema } from "../packages/shared/bot-avatar.ts"; import { isProfileEmail, PROFILE_EMAIL_MAX, PROFILE_NAME_MAX } from "../packages/shared/person-profile.ts";
+import type { SyncedAccountFace } from "../packages/shared/user-avatar.ts"; import { TALKING_STYLES, type TalkingStyle } from "../packages/shared/talking-style.ts"; import { SPOKEN_PROGRESS, type SpokenProgress } from "../packages/shared/spoken-progress.ts"; import { syncedVoiceInputSchema, type SyncedVoiceInput } from "../packages/shared/voice-input-sync.ts";
 import { accountFaceSchema, storedAccountFaceSchema } from "./account-face-schema.ts";
 import { writeFileAtomic } from "./atomic.ts"; import { configFile } from "./config-file.ts";
 import { defaultBotThreads, MAX_CONCURRENT_BOT_THREADS } from "./bot-thread-limits.ts";
@@ -20,12 +20,12 @@ export { isValidSshAlias, mergeVpsConfig, normalizeVpsConfig, type VpsConfig } f
 import { withoutComputerEngine } from "./computer-engine-removal.ts";
 import { newBotDefaultsSchema, type NewBotDefaults } from "./new-bot-defaults.ts";
 import { replaySettings } from "./replay-settings.ts";
-import { EFFORT_LEVELS, type EffortLevel } from "../shared/wire.ts";
+import { EFFORT_LEVELS, type EffortLevel } from "../packages/shared/wire.ts";
 import { isModelVariant, type InstanceConfigMap, type McpServerSpec, type ModelSelection } from "./contracts.ts";
 import { API_KEY_FLEET, DEFAULT_FLEET, OPENAI_API_INSTANCE, OPENROUTER_API_INSTANCE, CLAUDE_API_INSTANCE, PRODUCT_FLEET_ADDITIONS } from "./instance-fleets.ts";
 export { CLAUDE_API_INSTANCE, OPENAI_API_INSTANCE, OPENROUTER_API_INSTANCE, XAI_API_INSTANCE } from "./instance-fleets.ts";
 import { DEFAULT_WINDOW_MINUTES, MAX_WINDOW_MINUTES } from "./cache-keepwarm.ts";
-import { PROVIDER_ICON_PRESETS, providerIconError } from "../shared/provider-icon.ts";
+import { PROVIDER_ICON_PRESETS, providerIconError } from "../packages/shared/provider-icon.ts";
 import { helperStoredShape, type HelperConfig } from "./side-jobs.ts";
 import { loopGuardConfigSchema, type LoopGuardConfig } from "./host/loop-guard-config.ts";
 import { migrateLegacyFeatureFlags, moveHomeFeatures } from "./legacy-feature-flags.ts";
@@ -221,7 +221,7 @@ const featureConfigSchema = z.object({
   skillReviewSteps: z.number().int().min(3).max(100).optional(),
   /** Ignored: chat shows no tool steps outside advanced mode. */
   showToolCalls: z.boolean().optional(),
-  /** Settings > Advanced's top switch; each piece below is true, false, or unset to follow it (shared/advanced-features.ts). */
+  /** Settings > Advanced's top switch; each piece below is true, false, or unset to follow it (packages/shared/advanced-features.ts). */
   advancedMode: z.boolean().optional(),
   advancedSteps: z.boolean().optional(), replySources: z.boolean().optional(),
   advancedStopStep: z.boolean().optional(), advancedStopInComposer: z.boolean().optional(), advancedTrace: z.boolean().optional(),

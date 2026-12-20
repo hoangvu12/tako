@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
 import { launchVerificationServer } from "../scripts/control-dusk.ts";
-import type { WireBot } from "../shared/wire.ts";
+import type { WireBot } from "../packages/shared/wire.ts";
 
 it("deletes the memory journal, memory index and library with the bot", async () => {
   const fixture = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });

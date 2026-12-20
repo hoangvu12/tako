@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { relative } from "node:path";
 
-import type { McpChangeRequest } from "../../shared/mcp-request.ts";
-import type { WireMessage as Message } from "../../shared/wire.ts";
+import type { McpChangeRequest } from "../../packages/shared/mcp-request.ts";
+import type { WireMessage as Message } from "../../packages/shared/wire.ts";
 import { isClaudeCodeKey } from "../claude-code-mcp.ts";
 import type { AppConfig } from "../config.ts";
 import { SERVER_PREFIXES } from "../drivers/agents-bridge.ts";

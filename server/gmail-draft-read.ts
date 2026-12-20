@@ -1,6 +1,6 @@
 // Reads a saved Gmail draft through the connected-apps relay before it is sent by id, so the review card shows the
 // recipients, subject and text that will go out.
-import { draftReviewOf, type EmailReview } from "../shared/email-review.ts";
+import { draftReviewOf, type EmailReview } from "../packages/shared/email-review.ts";
 
 /** One MCP request through the relay, answered as Composio answers it: JSON or an event stream. */
 export type RelayCall = (payload: Record<string, unknown>) => Promise<{ bytes: Uint8Array; contentType: string }>;

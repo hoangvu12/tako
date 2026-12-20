@@ -3,8 +3,8 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { DATA_ROUTES, type DataSheet } from "../../shared/data-surface";
-import type { ServerFrame } from "../../shared/wire";
+import { DATA_ROUTES, type DataSheet } from "../../packages/shared/data-surface";
+import type { ServerFrame } from "../../packages/shared/wire";
 import type { AppState, BotAnnouncement } from "./store";
 
 class FixtureEventSource {

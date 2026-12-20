@@ -3,7 +3,7 @@ import * as glyphs from "../../icons";
 import { CircleAlert, ImageOff, Maximize2, Pause, Play, type GlyphIcon } from "../../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import type { UiComponent } from "../../../shared/ui-card";
+import type { UiComponent } from "../../../packages/shared/ui-card";
 import { ChatMarkdown } from "../ChatMarkdown";
 import { CodeBlock } from "../CodeBlock";
 import { WidgetBadge, WidgetImage, WidgetProgress } from "../widget/WidgetContent";

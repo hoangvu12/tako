@@ -7,7 +7,7 @@ import {
   type PhoneApps,
   type PhoneCapability,
   type PhoneGrant,
-} from "../../shared/phone-apps";
+} from "../../packages/shared/phone-apps";
 
 export interface PublicPhone {
   key: string;

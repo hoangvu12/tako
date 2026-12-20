@@ -21,8 +21,8 @@ import { CodexDriver, codexNativeIncomingLogMessage, codexUpdateCommand } from "
 import { codexCliOverrides } from "./codex-process.ts";
 import * as codexProcess from "./codex-process.ts";
 import { CODEX_SIGN_IN_EXPIRED, codexLimitFacts, codexNotSignedIn, codexUsageCode, codexSignInRefused, codexUserError } from "./codex-errors.ts";
-import { CODEX_USAGE_LIMIT_REACHED } from "../../shared/codex-usage-limit.ts";
-import { failureOf } from "../../shared/usage-signals.ts";
+import { CODEX_USAGE_LIMIT_REACHED } from "../../packages/shared/codex-usage-limit.ts";
+import { failureOf } from "../../packages/shared/usage-signals.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { TEAM_TOOLS_FAILED } from "./team-tools.ts";
 import { unsupportedCallsNotice } from "./codex-unsupported-calls.ts";
@@ -33,7 +33,7 @@ import { MCP_RESTART_ENV } from "../mcp-app-catalog.ts";
 import * as procs from "../procs.ts";
 import { botBox } from "../bot-box/box.ts";
 import { autoVerdict } from "../auto-approve.ts";
-import { formatQuestionAnswers } from "../../shared/ask-question.ts";
+import { formatQuestionAnswers } from "../../packages/shared/ask-question.ts";
 import { testRunMounts } from "../dry-run-mounts.ts";
 
 vi.mock("./codex-release.ts", async (importOriginal) => ({

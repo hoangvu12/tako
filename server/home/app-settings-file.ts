@@ -2,7 +2,7 @@ import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-import type { AppSettings } from "../../shared/app-settings.ts";
+import type { AppSettings } from "../../packages/shared/app-settings.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 
 export const APP_SETTINGS_FILE = "app-settings.json";

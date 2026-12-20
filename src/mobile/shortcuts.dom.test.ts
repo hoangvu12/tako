@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { askForCall, takeCallAsk } from "@/lib/call";
 import { initialState, type AppState, type Bot } from "@/state/store";
-import type { MobileConnectionRecord } from "../../shared/mobile-link";
+import type { MobileConnectionRecord } from "../../packages/shared/mobile-link";
 import type { MobilePlatform } from "./platform";
 import { getDraft } from "@/lib/drafts";
 import { installSystemDialogs } from "@/lib/system-dialog";

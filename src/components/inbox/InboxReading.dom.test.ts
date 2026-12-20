@@ -17,7 +17,7 @@ vi.mock("../../state/api", () => ({
 
 import { initialState, StoreContext, type AppState } from "@/state/store";
 import { closeInbox, currentInboxPanel, currentInbox, openInbox, readInboxLine, setInboxView } from "@/state/inbox";
-import type { InboxRow, InboxView } from "../../../shared/inbox";
+import type { InboxRow, InboxView } from "../../../packages/shared/inbox";
 import { InboxPanel } from "./InboxPanel";
 import { answerKindOf, choicesLine, headlineOf, nextAfter, recommendedOf } from "./inbox-answer";
 

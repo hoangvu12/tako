@@ -6,8 +6,8 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EngineLimit } from "../../shared/limit-reset";
-import { failedTurnTool } from "../../shared/failed-turn";
+import type { EngineLimit } from "../../packages/shared/limit-reset";
+import { failedTurnTool } from "../../packages/shared/failed-turn";
 import type { Routine } from "@/lib/routines";
 import type { Bot, InstanceInfo } from "@/state/store";
 

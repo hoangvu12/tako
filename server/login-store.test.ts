@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { loginPlace } from "../shared/logins.ts";
-import { addHeldSecretScrubber, redactSecretsInText } from "../shared/redact.ts";
+import { loginPlace } from "../packages/shared/logins.ts";
+import { addHeldSecretScrubber, redactSecretsInText } from "../packages/shared/redact.ts";
 import { decryptBrowserState, encryptBrowserState } from "./browser-sites.ts";
 import { HeldSecrets, LOGINS_FILE, LOGINS_KEY_FILE, LoginStore, secretForms } from "./login-store.ts";
 import { parseTotpKey } from "./totp.ts";

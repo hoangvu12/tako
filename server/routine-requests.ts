@@ -2,20 +2,20 @@ import { createHash } from "node:crypto"; import { shapeNewRoutine } from "./rou
 import { cleanChain } from "./routine-chain.ts"; import { chainLines, consequenceLine } from "./routine-request-copy.ts"; export { consequenceLine } from "./routine-request-copy.ts"; import { serverLine } from "./server-lines.ts";
 import { isDeepStrictEqual } from "node:util";
 
-import { cronScheduleLabel } from "../shared/cron-label.ts";
-import { plainClock, plainTimeZone, plainWeekdays } from "../shared/plain-time-zone.ts";
-import { normalizeCronSchedule, nextCronRuns } from "../shared/routine-schedule.ts";
+import { cronScheduleLabel } from "../packages/shared/cron-label.ts";
+import { plainClock, plainTimeZone, plainWeekdays } from "../packages/shared/plain-time-zone.ts";
+import { normalizeCronSchedule, nextCronRuns } from "../packages/shared/routine-schedule.ts";
 import { newId } from "./contracts.ts";
 import { UNDO_STALE, type DirectApply, type DirectApplyCheck } from "./direct-apply.ts";
 import { redactSecretsInText } from "./redact.ts";
-import { MAX_CATCH_UP_MINUTES, runMinutesOf } from "../shared/routines.ts";
+import { MAX_CATCH_UP_MINUTES, runMinutesOf } from "../packages/shared/routines.ts";
 import { parseJson, schemaIssue, type JsonObject, type JsonValue } from "./schema.ts";
 import {
   cronRule, ENGINE_ID, intervalWindowMinutes, namedTime, jsonObjectSchema, MAX_DATE_MS, ROUTINE_ID, routineProposalSchema, routineRequestCardDataSchema, storedScheduleSchema,
   storedSnapshotSchema, storedUndoSchema, TIME, type ParsedRoutineProposal, type RoutineToolChangesInput, type RoutineToolDefinitionInput,
   type RoutineToolScheduleInput,
 } from "./routine-request-schemas.ts";
-import { runsOnce } from "../shared/limit-reset.ts";
+import { runsOnce } from "../packages/shared/limit-reset.ts";
 import { limitResetOccurrence } from "./routine-schedules.ts";
 import {
   intervalHasRestrictions,
@@ -37,7 +37,7 @@ import type {
   RoutineRequestScheduleChanges,
   RoutineRequestSnapshot,
   RoutineRequestUndo,
-} from "../shared/routine-request.ts";
+} from "../packages/shared/routine-request.ts";
 
 const WEEKDAY_NUMBER = {
   sunday: 0,

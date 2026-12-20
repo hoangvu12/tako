@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { defaultBotPerson } from "../shared/default-bot.ts";
+import { defaultBotPerson } from "../packages/shared/default-bot.ts";
 import type { HomeIndex } from "./home-index/device.ts";
 import type { HostedBot } from "./remote-threads/persona.ts";
 import type { BotRecord, Store } from "./store.ts";

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
-import type { LiveCallRecord } from "../shared/wire.ts";
+import type { LiveCallRecord } from "../packages/shared/wire.ts";
 import { recordLiveCall, spokenLineFields, titleLiveCall, type LiveCallRecordDeps, type LiveCallTitleDeps } from "./live-call-record.ts";
 import { redactSecretsInText } from "./redact.ts";
 import type { Message } from "./store.ts";
@@ -157,6 +157,6 @@ describe("live-call-record.ts", () => {
   it("imports nothing but a pure shared leaf at runtime", () => {
     const source = readFileSync(new URL("./live-call-record.ts", import.meta.url), "utf8");
     const runtimeImports = [...source.matchAll(/^import\s+(?!type\b)(?:[^;"]*?\sfrom\s+)?"([^"]+)"/gm)].map((match) => match[1]);
-    expect(runtimeImports).toEqual(["../shared/live-call.ts"]);
+    expect(runtimeImports).toEqual(["../packages/shared/live-call.ts"]);
   });
 });

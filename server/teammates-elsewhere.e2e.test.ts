@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { DevicesView } from "../shared/device-link.ts";
+import type { DevicesView } from "../packages/shared/device-link.ts";
 import { runControlDusk } from "../scripts/control-dusk.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { ownTurnText } from "./testing/room-handoff-agent.ts";

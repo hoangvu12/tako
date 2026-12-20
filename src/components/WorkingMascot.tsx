@@ -1,6 +1,6 @@
 import { MASCOT_INK, type MausColor } from "@/lib/mascot";
 import type { WorkingMood } from "@/lib/working-mood";
-import { mascotFaceInk, type MascotFaceColor } from "../../shared/bot-avatar";
+import { mascotFaceInk, type MascotFaceColor } from "../../packages/shared/bot-avatar";
 import type { MarkState } from "./mascot-engine";
 import { DuskMark } from "./mascot-view";
 

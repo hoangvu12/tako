@@ -1,7 +1,7 @@
 // The server-built cards beside the brief: meeting prep and the 10-minute reminder. Each is a widget the server writes and
 // only the server may edit; the daily brief itself is a chat message (brief-message.ts). Text from mail and invites is untrusted, so it is shown as plain Text
 // and Caption nodes only, and a link becomes a button only when it is an https link with no username or password.
-import { WEB_URL_MAX, WIDGET_LIMITS, type WidgetRoot } from "../../shared/widget.ts";
+import { WEB_URL_MAX, WIDGET_LIMITS, type WidgetRoot } from "../../packages/shared/widget.ts";
 import type { CalendarEvent } from "../connected-reads.ts";
 import { intlLocale } from "../language.ts";
 import { localDate, validZone } from "./check-plan.ts";

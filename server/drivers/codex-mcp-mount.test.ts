@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { OWN_APPS_SERVER } from "../../shared/own-apps.ts";
+import { OWN_APPS_SERVER } from "../../packages/shared/own-apps.ts";
 import { codexParallelMcpArgs } from "./codex-mcp-mount.ts";
 
 describe("codexParallelMcpArgs", () => {

@@ -6,7 +6,7 @@ import { copyText } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { relativeTime } from "@/lib/relative-time";
 import { api, useStore, type Bot } from "@/state/store";
-import { BOT_API_KEY_PLACEHOLDER, BOT_API_UPGRADE, botApiCurl } from "../../../shared/bot-api";
+import { BOT_API_KEY_PLACEHOLDER, BOT_API_UPGRADE, botApiCurl } from "../../../packages/shared/bot-api";
 import { Switch } from "../SettingsPrimitives";
 import { friendlyError } from "@/lib/plain-error";
 

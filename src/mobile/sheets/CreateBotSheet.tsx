@@ -6,7 +6,7 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { PICKER_COLORS, colorSwatch, type MausColor } from "@/lib/mascot";
 import { useStore } from "@/state/store";
-import { TAKO_LOOK_IDS, type TakoLookId } from "../../../shared/tako-looks";
+import { TAKO_LOOK_IDS, type TakoLookId } from "../../../packages/shared/tako-looks";
 import { Sheet } from "../Sheet";
 import { haptic } from "../haptics";
 import type { SheetPageProps } from "./registry";

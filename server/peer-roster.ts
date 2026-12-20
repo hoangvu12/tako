@@ -1,5 +1,5 @@
-import { botOwner } from "../shared/bot-owner.ts";
-import { sameAudience } from "./bot-visibility.ts"; import type { DefaultBotFields } from "../shared/default-bot.ts";
+import { botOwner } from "../packages/shared/bot-owner.ts";
+import { sameAudience } from "./bot-visibility.ts"; import type { DefaultBotFields } from "../packages/shared/default-bot.ts";
 import type { BotActivity } from "./store.ts";
 
 export interface RosterMember extends Pick<DefaultBotFields, "defaultBot"> {

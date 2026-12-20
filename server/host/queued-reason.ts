@@ -1,4 +1,4 @@
-import type { PersonWaitKind } from "../../shared/person-wait.ts";
+import type { PersonWaitKind } from "../../packages/shared/person-wait.ts";
 import type { HandoffView } from "../coordinator.ts";
 
 export interface QueuedReasonDeps {

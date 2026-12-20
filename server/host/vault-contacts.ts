@@ -8,7 +8,7 @@ import { z } from "zod";
 import { writeFileAtomic } from "../atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "../browser-sites.ts";
 import { normName } from "../memory-library.ts";
-import { CONTACT_NAME_MAX, CONTACT_VALUE_MAX, CONTACT_VALUES_MAX, type ContactField, type ContactInput, type VaultContact } from "../../shared/vault-contacts.ts";
+import { CONTACT_NAME_MAX, CONTACT_VALUE_MAX, CONTACT_VALUES_MAX, type ContactField, type ContactInput, type VaultContact } from "../../packages/shared/vault-contacts.ts";
 
 export const CONTACTS_FILE = "contacts.json.enc";
 export const CONTACTS_KEY_FILE = "contacts-key";

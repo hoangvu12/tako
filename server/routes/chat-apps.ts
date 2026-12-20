@@ -1,6 +1,6 @@
-import { APP_LIMITS, type AppPayload } from "../../shared/app.ts";
-import { APP_RPC_METHODS, type AppRpcMethod } from "../../shared/app-frame/bridge.ts";
-import { webOrigin } from "../../shared/app-frame/csp.ts";
+import { APP_LIMITS, type AppPayload } from "../../packages/shared/app.ts";
+import { APP_RPC_METHODS, type AppRpcMethod } from "../../packages/shared/app-frame/bridge.ts";
+import { webOrigin } from "../../packages/shared/app-frame/csp.ts";
 import { appRow, createChatApps, rowRate, type ChatApps } from "../chat-apps.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { BotRecord, Message, Store } from "../store.ts";

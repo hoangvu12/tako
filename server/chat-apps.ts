@@ -3,9 +3,9 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import {
   APP_LIMITS, APP_PAGE_VERSIONS, appBlockedText, htmlFallbackText, oneLine, parseShowHtmlInput, parseUpdateHtmlInput, utf8Bytes,
   type AppCan, type AppDocument, type AppPayload,
-} from "../shared/app.ts";
-import { BOT_HTML_NETWORK } from "../shared/app-frame/csp.ts";
-import { botHtmlDocument, mcpAppDocument } from "../shared/app-frame/document.ts";
+} from "../packages/shared/app.ts";
+import { BOT_HTML_NETWORK } from "../packages/shared/app-frame/csp.ts";
+import { botHtmlDocument, mcpAppDocument } from "../packages/shared/app-frame/document.ts";
 import { AppDocs, type AppDocData, type AppDocPut } from "./app-docs.ts";
 import type { AgentCardResult, AgentCardStore } from "./chat-widgets.ts";
 import { compileJsxPage } from "./jsx-compile.ts";

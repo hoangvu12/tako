@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { Notification } from "../../shared/notification.ts";
+import type { Notification } from "../../packages/shared/notification.ts";
 import { ADA, key, BEN, CLEO, session, teamInbox } from "../testing/team-inbox-fixture.ts";
 import { PERSON_INBOX_FILE } from "./person-inbox.ts";
 

@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { MIN_MOBILE_APP_LEVEL, SERVER_API_LEVEL } from "../shared/server-api.ts";
+import { MIN_MOBILE_APP_LEVEL, SERVER_API_LEVEL } from "../packages/shared/server-api.ts";
 import { LOCKOUT } from "./sessions.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { openSse } from "./testing/sse.ts";

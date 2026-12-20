@@ -3,7 +3,7 @@
 import { appVersion } from "@/lib/app-links";
 import { readColorScheme, type ColorScheme } from "@/lib/color-scheme";
 import { activeLocale } from "@/lib/i18n";
-import type { AppHostContext } from "../../../shared/app-frame/bridge";
+import type { AppHostContext } from "../../../packages/shared/app-frame/bridge";
 
 const VARIABLES: ReadonlyArray<readonly [string, string]> = [
   ["--color-background-primary", "var(--color-composer)"],

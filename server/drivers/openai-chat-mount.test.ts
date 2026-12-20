@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { RuntimeEvent, SendTurnInput } from "../contracts.ts";
-import { failureOf } from "../../shared/usage-signals.ts";
+import { failureOf } from "../../packages/shared/usage-signals.ts";
 import { OpenAICompatDriver } from "./openai-compat.ts";
 import { TEAM_TOOLS_FAILED } from "./team-tools.ts";
 import { SERVERS_MAX, SERVERS_OVER_LIMIT, TOOLS_MOUNT_FAILED } from "./chat-mcp-tools.ts";

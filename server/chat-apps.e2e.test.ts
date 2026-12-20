@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 
 import { launchVerificationServer } from "../scripts/control-dusk.ts";
-import { BOT_HTML_CSP } from "../shared/app-frame/csp.ts";
-import { CSP_META_PREFIX } from "../shared/app-frame/document.ts";
-import { APP_SAMPLES } from "../shared/app-samples.ts";
+import { BOT_HTML_CSP } from "../packages/shared/app-frame/csp.ts";
+import { CSP_META_PREFIX } from "../packages/shared/app-frame/document.ts";
+import { APP_SAMPLES } from "../packages/shared/app-samples.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 

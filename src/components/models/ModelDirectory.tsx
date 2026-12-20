@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { Loader2, Search, X } from "../../icons";
-import { PROVIDER_SECTIONS, type ProviderSection } from "../../../shared/model-providers";
-import { searchTokens, type SearchHit } from "../../../shared/model-search";
+import { PROVIDER_SECTIONS, type ProviderSection } from "../../../packages/shared/model-providers";
+import { searchTokens, type SearchHit } from "../../../packages/shared/model-search";
 import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";

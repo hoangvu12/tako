@@ -1,7 +1,7 @@
 import { createDecipheriv, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, type KeyObject } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { TURN_LINE_SEAL } from "../../shared/phone-activity.ts";
+import { TURN_LINE_SEAL } from "../../packages/shared/phone-activity.ts";
 import type { ActivityPush } from "./push.ts";
 import { createTurnActivities, sealTurnLine, STEP_PUSH_GAP_MS, turnActivityAttributes, type ActivityTarget } from "./turn-activity.ts";
 

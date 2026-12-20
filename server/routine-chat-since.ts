@@ -1,4 +1,4 @@
-import { routineStartOf } from "../shared/routine-run.ts";
+import { routineStartOf } from "../packages/shared/routine-run.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { outcomesNewestFirst } from "./routine-outcomes.ts";
 import { ranApart } from "./routine-run-definition.ts";

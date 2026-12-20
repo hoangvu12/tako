@@ -11,7 +11,7 @@ import type { CipherSuite } from "@hpke/core";
 import {
   CARD_SECRET_INFO, cardSecretAAD, SEALED_VALUE_INFO, sealedValueAAD, sealKeySigningInput,
   type CardSealKey, type SealedCardSecret, type SealPurpose,
-} from "../shared/saved-secrets.ts";
+} from "../packages/shared/saved-secrets.ts";
 import { phoneSecretKeyIdFromJwk } from "./phone-secret.ts";
 import { SECRET_VALUE_MAX_BYTES } from "./secret-vault.ts";
 

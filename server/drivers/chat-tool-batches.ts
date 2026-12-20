@@ -1,4 +1,4 @@
-import { ASK_USER_TOOL } from "../../shared/ask-question.ts";
+import { ASK_USER_TOOL } from "../../packages/shared/ask-question.ts";
 import type { ChatToolSession } from "./chat-mcp-tools.ts";
 import { object, type ChatToolCall } from "./openai-chat-protocol.ts";
 

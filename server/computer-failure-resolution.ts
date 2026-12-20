@@ -1,6 +1,6 @@
-import { failedTurnCause } from "../shared/failed-turn.ts";
-import type { PlaceState } from "../shared/place-view.ts";
-import type { WireMessage } from "../shared/wire.ts";
+import { failedTurnCause } from "../packages/shared/failed-turn.ts";
+import type { PlaceState } from "../packages/shared/place-view.ts";
+import type { WireMessage } from "../packages/shared/wire.ts";
 
 export const RESOLVE_SCAN = 50;
 

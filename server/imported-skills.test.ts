@@ -9,7 +9,7 @@ import {
   IMPORTED_CHANGED_WARNING, IMPORTED_SKILLS_DIR, importedSkillListings, importedSkillsFor, importedSkillsPrompt,
   nativeSkillFolders, readImportedSkillFile, setImportedSkillEnabled, storeImportedSkills, syncImportedSkillLinks, type ImportedSkillInput,
 } from "./imported-skills.ts";
-import { skillCommandTurnText } from "../shared/skill-command.ts";
+import { skillCommandTurnText } from "../packages/shared/skill-command.ts";
 import { ensureTaskWorkspaceWithSkills } from "./skill-task-links.ts";
 import { installSkill, setSkillEnabled } from "./skills.ts";
 import { removeOwnSkill } from "./routes/bot-skills.ts";

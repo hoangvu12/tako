@@ -1,4 +1,4 @@
-import type { ModelSelection } from "../shared/wire.ts";
+import type { ModelSelection } from "../packages/shared/wire.ts";
 
 export type Backup = Pick<ModelSelection, "instanceId" | "model">;
 

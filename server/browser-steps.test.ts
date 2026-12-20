@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Window } from "happy-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { addHeldSecretScrubber } from "../shared/redact.ts";
+import { addHeldSecretScrubber } from "../packages/shared/redact.ts";
 import { BrowserEvidence } from "./browser-evidence.ts";
 import { RelayPorts, captureFrame } from "./browser-relay.ts";
 import { BrowserSteps, GEOMETRY_SCRIPT, RefIndex, markerFor, stepLabel, type Geometry, type StepCall, type StepContext } from "./browser-steps.ts";

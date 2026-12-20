@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 
 import {
   documentFileName, parseSheet, sheetExportCsv, type ChatDocumentCard, type DocumentKind, type DocumentMeta, type DocumentWithContent,
-} from "../../../shared/documents";
+} from "../../../packages/shared/documents";
 import { t } from "@/lib/i18n";
 import { phoneBridge } from "@/lib/phone-bridge";
 import { api } from "@/state/api";

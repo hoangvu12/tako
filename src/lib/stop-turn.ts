@@ -4,7 +4,7 @@
 // never leaves this client at all.
 import { useSyncExternalStore } from "react";
 
-import type { RuntimeEvent } from "../../shared/runtime-events";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events";
 import { cutLiveReply, liveReply } from "@/state/live-reply";
 
 export const STOP_REPEAT_MS = 1_000;

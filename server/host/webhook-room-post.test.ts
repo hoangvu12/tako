@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
-import type { WebhookTrigger } from "../../shared/webhooks.ts";
+import type { WebhookTrigger } from "../../packages/shared/webhooks.ts";
 import { __resetAttachmentAccountingForTests, ATTACHMENTS_DIR } from "../attachments.ts";
 import type { BotRecord, GroupRecord, Store } from "../store.ts";
 import type { RoomTalksVerdict } from "./room-access.ts";

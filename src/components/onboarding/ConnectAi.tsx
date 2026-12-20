@@ -10,7 +10,7 @@ import { t } from "@/lib/i18n";
 import { prefetchProviders } from "@/lib/model-providers";
 import { aiWorks } from "@/lib/onboarding";
 import { api, useStore } from "@/state/store";
-import { freeFallback } from "../../../shared/ai-ranking";
+import { freeFallback } from "../../../packages/shared/ai-ranking";
 import { AiCards, bringBackAi } from "./AiCards";
 import { StageSwap } from "./ConnectMotion";
 import type { WelcomeAiNow } from "./welcome-ai";

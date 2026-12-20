@@ -1,9 +1,9 @@
 import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { CUSTOM_SECRET_TARGET } from "../../shared/credential-request.ts";
-import type { Notification } from "../../shared/notification.ts";
-import type { SecretRequestCardData } from "../../shared/wire.ts";
+import { CUSTOM_SECRET_TARGET } from "../../packages/shared/credential-request.ts";
+import type { Notification } from "../../packages/shared/notification.ts";
+import type { SecretRequestCardData } from "../../packages/shared/wire.ts";
 import { DATA_DIR } from "../config.ts";
 import { Store, type BotRecord } from "../store.ts";
 import { createAskCards, type AskCardsDeps } from "./ask-cards.ts";

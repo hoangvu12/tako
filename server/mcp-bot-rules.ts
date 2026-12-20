@@ -1,4 +1,4 @@
-import { redactSecretsInText } from "../shared/redact.ts";
+import { redactSecretsInText } from "../packages/shared/redact.ts";
 import { isSecretName } from "./redact.ts";
 import type { McpAuthState } from "./mcp-oauth.ts";
 import { isRemoteMcpServer, type StoredMcpServer } from "./mcp-registry.ts";

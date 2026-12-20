@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ServerFrame } from "../../shared/wire";
+import type { ServerFrame } from "../../packages/shared/wire";
 import { openLiveEvents, publishLiveFrame, publishMissedFrames } from "../lib/live-events";
 import { ApiError } from "./api";
 import { limitSendAttempts, LOST_SEND_RETRY_MS, optimisticMessageId, SEND_ATTEMPT_CUTS, SendAttemptCutError, sendAnswerLost, sendReconciled, type SendDelivery } from "./optimistic-send";

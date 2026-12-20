@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/state/store", () => ({ api: vi.fn() }));
 import { setLocale } from "@/lib/i18n";
-import type { SetupDetection } from "../../shared/setup-import";
+import type { SetupDetection } from "../../packages/shared/setup-import";
 import { detectSetupWithin, importOutcome, localSetupImport, skillsSummary, toolsSummary, type SetupImportClient } from "./setup-import";
 
 const FOUND: SetupDetection = {

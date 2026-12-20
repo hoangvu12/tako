@@ -1,6 +1,6 @@
 // The few HTTP calls the eval makes against a sandbox server: the same routes the app uses.
-import type { LibraryFactView, LibraryView } from "../../shared/memory-library.ts";
-import type { VaultContact } from "../../shared/vault-contacts.ts";
+import type { LibraryFactView, LibraryView } from "../../packages/shared/memory-library.ts";
+import type { VaultContact } from "../../packages/shared/vault-contacts.ts";
 
 export function client(base: string) {
   const call = async (method: string, path: string, body?: unknown): Promise<any> => {

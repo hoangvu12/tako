@@ -1,4 +1,4 @@
-import type { ApprovalMode } from "../../shared/approval-mode.ts";
+import type { ApprovalMode } from "../../packages/shared/approval-mode.ts";
 import type { BotRecord, Store } from "../store.ts";
 
 export interface LiveApprovalDeps {

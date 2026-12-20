@@ -7,8 +7,8 @@ import { localDay } from "@/lib/transcript-derivations";
 import type { TranscriptItem } from "@/lib/activity-runs";
 import { type MausColor } from "@/lib/mascot";
 import type { Message } from "@/state/store";
-import { isCancelledTranscriptRow } from "../../shared/client-cancel";
-import { isPureLeakedSystemHarnessMessage } from "../../shared/system-message-guard.ts";
+import { isCancelledTranscriptRow } from "../../packages/shared/client-cancel";
+import { isPureLeakedSystemHarnessMessage } from "../../packages/shared/system-message-guard.ts";
 
 /** Simple mode's message text: 15/20 on both sides, as Grok Bot's bubbles measure. */
 export const SIMPLE_BUBBLE_TEXT = "text-[15px] leading-5";

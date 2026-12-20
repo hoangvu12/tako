@@ -15,8 +15,8 @@ import { resolveAddressBarInput } from "@/lib/browser-address";
 import { closeBrowserPictureInPicture, openBrowserPictureInPicture, supportsBrowserPictureInPicture, useBrowserPictureInPicture } from "@/lib/browser-pip";
 import { browserStreamAccess, createPreviewStreamClient, type PreviewStreamClient, type PreviewStreamControl, type PreviewStreamInput, type PreviewViewportSetting } from "@/lib/browser-stream-client";
 import { createLiveStreamClient, type LiveResume, type LiveStreamClient } from "@/lib/browser-stream-v1";
-import { BROWSER_HELD_ELSEWHERE } from "../../shared/browser-held";
-import { passkeyWallAt } from "../../shared/passkey-wall";
+import { BROWSER_HELD_ELSEWHERE } from "../../packages/shared/browser-held";
+import { passkeyWallAt } from "../../packages/shared/passkey-wall";
 import { browserScope, withBrowserScope } from "@/lib/team-browser";
 import { friendlyError } from "@/lib/plain-error";
 

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import { DEFAULT_FOLLOW_UP, type FollowUpDefault } from "../../shared/follow-up";
+import { DEFAULT_FOLLOW_UP, type FollowUpDefault } from "../../packages/shared/follow-up";
 import { isMacPlatform } from "./keyboard-shortcuts";
 import type { SendKey } from "./send-key";
 

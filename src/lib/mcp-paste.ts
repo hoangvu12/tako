@@ -1,4 +1,4 @@
-import { importedMcpServerName, slugMcpName } from "../../shared/mcp-name.ts";
+import { importedMcpServerName, slugMcpName } from "../../packages/shared/mcp-name.ts";
 
 /** A value the paste could not give: a variable from the person's terminal, or a placeholder from the instructions. */
 export interface PastedGap {

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
 import { loadLatestFeed } from "@/lib/release-notes";
-import { apkBehind } from "../../../shared/release-notes";
+import { apkBehind } from "../../../packages/shared/release-notes";
 import { X } from "../../icons";
 import { haptic } from "../haptics";
 import { usePlatform } from "../platform";

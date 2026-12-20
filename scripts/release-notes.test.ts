@@ -8,7 +8,7 @@ describe("release notes", () => {
   it("files a change under the area its files belong to, and leaves internal ones out", () => {
     expect(areaOf(["src/components/Chat.tsx"])).toBe("desktop");
     expect(areaOf(["apps/mobile/src/App.tsx"])).toBe("phone");
-    expect(areaOf(["server/routines.ts", "shared/x.ts"])).toBe("server");
+    expect(areaOf(["server/routines.ts", "packages/shared/x.ts"])).toBe("server");
     expect(areaOf(["server/cli-update.ts"])).toBe("cli");
     expect(areaOf(["src/a.tsx", "apps/mobile/b.ts"])).toBe("all");
     expect(areaOf(["scripts/release-all.ts", "docs/releasing.md", "server/x.test.ts"])).toBeNull();

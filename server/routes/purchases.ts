@@ -2,7 +2,7 @@
 // by the person's tap. A confirmation lets the bot's browser take that one step (server/purchase-gate.ts).
 import type { ServerResponse } from "node:http";
 
-import { parsePurchaseSummary } from "../../shared/purchase.ts";
+import { parsePurchaseSummary } from "../../packages/shared/purchase.ts";
 import type { OutboundHold, OutboundHoldBot } from "../outbound-hold.ts";
 import { computerPurchasePasses } from "../computer-purchase.ts";
 import { purchaseGate } from "../purchase-gate.ts";

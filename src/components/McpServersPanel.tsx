@@ -34,7 +34,7 @@ import type { McpMessage } from "./McpResultBudgetField";
 import { McpServerEditor, type McpServerSubmission } from "./McpServerEditor";
 import { isRemoteMcpListing, type McpServerListing } from "./mcp-draft";
 import { HOSTED_MCP_APPS, hostedConnections, hostedMcpApp, hostedServerName, type HostedApp, type HostedConnections, type HostedMcpAppId } from "@/lib/hosted-mcp-apps";
-import { CHAT_TOOL_LIMIT, chatToolBudgetFit } from "../../shared/tool-budget";
+import { CHAT_TOOL_LIMIT, chatToolBudgetFit } from "../../packages/shared/tool-budget";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { closeConnectApps } from "./connect-apps/open";
 import { KitActions, KitBody, KitButton, KitStatus, KitText } from "./connect-apps/detail-kit";

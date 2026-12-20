@@ -1,6 +1,6 @@
 // dusk pixel core: one colour pixel mascots, body and eyes only. still at rest, full body motion while busy. no dom here:
 // a bot paints palette indices (0 empty, 1 body, 2 eye) and the host turns them into pixels
-import { PIXEL_BODIES, type BodyPart, type PartOptions, type PixelBodyDef, type PixelBodyId } from "../../shared/pixel-bodies.ts";
+import { PIXEL_BODIES, type BodyPart, type PartOptions, type PixelBodyDef, type PixelBodyId } from "../../packages/shared/pixel-bodies.ts";
 
 export type PixelState =
   | "idle" | "listening" | "thinking" | "working" | "searching" | "waiting" | "done" | "happy" | "excited" | "love"

@@ -1,4 +1,4 @@
-import { ago, isoSecond, lastSeen } from "../../shared/device-link.ts";
+import { ago, isoSecond, lastSeen } from "../../packages/shared/device-link.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { CatalogProfile } from "./agents-catalog-profile.ts";
 

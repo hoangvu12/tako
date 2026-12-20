@@ -7,12 +7,12 @@ import { execStopText, type ExecStop } from "../exec-outcome.ts";
 import { otherChatMessage, otherChatsText } from "./other-chats-text.ts";
 import { listChatsCall, readChatCall } from "./past-chats-text.ts";
 import { RUNS_NOTHING_NOTE } from "../bot-reach.ts";
-import { agentsCallMember, resolveAgentsCall } from "../../shared/agents-tool-names.ts";
-import { CREDENTIAL_TARGETS, isCredentialTargetId, LOGIN_CREDENTIAL } from "../../shared/credential-request.ts";
-import { EMAIL_CREDENTIAL } from "../../shared/email.ts";
+import { agentsCallMember, resolveAgentsCall } from "../../packages/shared/agents-tool-names.ts";
+import { CREDENTIAL_TARGETS, isCredentialTargetId, LOGIN_CREDENTIAL } from "../../packages/shared/credential-request.ts";
+import { EMAIL_CREDENTIAL } from "../../packages/shared/email.ts";
 import { requestCustomSecret, requestEmailCard, requestLoginCard, useSecret } from "./agents-call-credentials.ts";
 
-import { isoSecond } from "../../shared/device-link.ts";
+import { isoSecond } from "../../packages/shared/device-link.ts";
 import { peerName } from "../peer-roster.ts";
 import { callCardTool, CARD_TOOL_NAMES } from "./agents-call-cards.ts";
 import { callTriggerTool, TRIGGER_TOOL_NAMES } from "./agents-call-triggers.ts";
@@ -44,7 +44,7 @@ import { BOT_SETUP_TOOL_NAMES, callBotSetupTool } from "./agents-skill-tools.ts"
 import { AI_KEY_TOOL_NAMES, callAiKeyTool } from "./agents-ai-key-tool.ts";
 import { MANAGE_TOOL_NAMES, callManageTool } from "./agents-manage-tool.ts"; import { BOT_TOOL_NAMES, callBotTool } from "./agents-bot-tools.ts";
 import { callMessengerTool, MESSENGER_TOOL } from "./agents-messenger-tool.ts";
-import { STATUS_TOOL } from "../../shared/turn-progress.ts";
+import { STATUS_TOOL } from "../../packages/shared/turn-progress.ts";
 import { callStatusTool } from "./agents-status-tool.ts";
 import { callSendMessageTool, SEND_MESSAGE_TOOL } from "./agents-send-message-tool.ts";
 import { recallLink } from "./recall-link.ts"; import { callEngineList } from "./agents-thread-tools.ts";

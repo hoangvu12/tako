@@ -3,7 +3,7 @@ import { AnimatePresence } from "motion/react";
 
 import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
-import { BOT_PROFILE_LIMITS } from "../../../../shared/bot-profile";
+import { BOT_PROFILE_LIMITS } from "../../../../packages/shared/bot-profile";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
 import { showDefaultBot } from "../../DefaultBotControls";
 import { Card, FormDialog, FormField, NavRow, SheetPane } from "../../ListRows";

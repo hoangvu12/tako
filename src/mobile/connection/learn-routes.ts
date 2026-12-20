@@ -1,5 +1,5 @@
 import { BACKGROUND_HEADERS } from "@/lib/cloud-power";
-import { mobileTransports, type MobileConnectionRecord, type MobileRoutesResponse, type MobileTransport } from "../../../shared/mobile-link";
+import { mobileTransports, type MobileConnectionRecord, type MobileRoutesResponse, type MobileTransport } from "../../../packages/shared/mobile-link";
 import type { PhoneTransport } from "../transport/transport";
 
 /** a pairing's routes as saved, an older pairing's one address included */

@@ -3,7 +3,7 @@
 // that is on off, stamped with that cause, so its list says why and nothing runs to fail or to message a person who left.
 // Once no cause holds a stamped routine it turns back on from now, without the runs it skipped. Turning a routine on or
 // off by hand clears its stamp: the person's choice wins, and a later change of cause leaves it alone.
-import { ROUTINE_HOLD_CAUSES, type RoutineHoldCause } from "../shared/routines.ts";
+import { ROUTINE_HOLD_CAUSES, type RoutineHoldCause } from "../packages/shared/routines.ts";
 
 export const isRoutineHoldCause = (value: unknown): value is RoutineHoldCause => ROUTINE_HOLD_CAUSES.includes(value as RoutineHoldCause);
 

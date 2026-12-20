@@ -1,12 +1,12 @@
-import { DECLINED_BEFORE, declinedBefore, sendKey } from "../shared/declined-sends.ts";
+import { DECLINED_BEFORE, declinedBefore, sendKey } from "../packages/shared/declined-sends.ts";
 
-import { draftSent, editedEmailArguments, editedEmailReview, emailReviewOf, type EmailEdits, type EmailReview } from "../shared/email-review.ts";
-import { editedMessageArguments, editedMessageReview, messageReviewOf, type MessageEdits, type MessageReview } from "../shared/message-review.ts";
-import type { ConnectorCall, OutboundPolicy } from "../shared/outbound.ts";
-import { DEFAULT_OUTBOUND_POLICY, OUTBOUND_DEFAULT_CAP } from "../shared/outbound.ts";
-import type { Notification } from "../shared/notification.ts";
-import { isPurchaseTool, type PurchaseSummary } from "../shared/purchase.ts";
-import type { OptionCardData } from "../shared/wire.ts";
+import { draftSent, editedEmailArguments, editedEmailReview, emailReviewOf, type EmailEdits, type EmailReview } from "../packages/shared/email-review.ts";
+import { editedMessageArguments, editedMessageReview, messageReviewOf, type MessageEdits, type MessageReview } from "../packages/shared/message-review.ts";
+import type { ConnectorCall, OutboundPolicy } from "../packages/shared/outbound.ts";
+import { DEFAULT_OUTBOUND_POLICY, OUTBOUND_DEFAULT_CAP } from "../packages/shared/outbound.ts";
+import type { Notification } from "../packages/shared/notification.ts";
+import { isPurchaseTool, type PurchaseSummary } from "../packages/shared/purchase.ts";
+import type { OptionCardData } from "../packages/shared/wire.ts";
 import { HELD_NOTE } from "./auto-approve.ts";
 import { appendDecision } from "./decision-log.ts";
 import { buildNotification } from "./notify.ts";

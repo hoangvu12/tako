@@ -1,5 +1,5 @@
-// The first bot's note after a bring-in (shared/import-note.ts), in the words of the conversation's language.
-import { importNoteSchema, type ImportNoteFacts } from "../shared/import-note.ts";
+// The first bot's note after a bring-in (packages/shared/import-note.ts), in the words of the conversation's language.
+import { importNoteSchema, type ImportNoteFacts } from "../packages/shared/import-note.ts";
 import { serverLine, type ServerLineKey } from "./server-lines.ts";
 
 const MAX_NAMED = 8;

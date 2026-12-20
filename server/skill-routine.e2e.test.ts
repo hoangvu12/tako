@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlDusk } from "../scripts/control-dusk.ts";
-import type { WireBot, WireMessage } from "../shared/wire.ts";
+import type { WireBot, WireMessage } from "../packages/shared/wire.ts";
 import { SKILL_REVIEW_MARKER } from "./skill-review.ts";
 
 const BRIEF = "---\nname: morning-web-brief\ndescription: Reads the two example pages and writes a three-line brief.\n---\n\n# Morning web brief\n\n## Rules\n- Three lines, one per page.\n";

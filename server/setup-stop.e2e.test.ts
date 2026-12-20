@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 
 import { launchVerificationServer, runControlDusk } from "../scripts/control-dusk.ts";
-import { failedTurnCause } from "../shared/failed-turn.ts";
+import { failedTurnCause } from "../packages/shared/failed-turn.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
 it("ends a reply stopped while its setup waits on an MCP server quietly, never as a failed reply", async () => {

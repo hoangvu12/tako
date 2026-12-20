@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readSync } from "node:fs";
 import { join } from "node:path";
 
-import { PROFILE_REQUEST_FIELDS, type ProfileRequestChanges } from "../shared/profile-request.ts";
+import { PROFILE_REQUEST_FIELDS, type ProfileRequestChanges } from "../packages/shared/profile-request.ts";
 import { botFolder } from "./bot-folder.ts";
 import { redactSecrets } from "./redact.ts";
 

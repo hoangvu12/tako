@@ -3,7 +3,7 @@ import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, us
 import { TAKO_VIEWBOX, surfaceInk } from "@/tako/draw";
 import { createTako, stillTakoMarkup, takoReaction, type TakoBot } from "@/tako/engine";
 import { takoMotion } from "@/tako/poses";
-import { takoLookId } from "../../shared/tako-looks";
+import { takoLookId } from "../../packages/shared/tako-looks";
 import { EXPRESSION_STATES, type MarkGaze, type MarkPoke, type MarkReaction } from "./mascot-engine";
 import { usePrefersReducedMotion } from "./mascot-clock";
 import { onMascotCue } from "./mascot-events";

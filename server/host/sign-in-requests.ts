@@ -1,9 +1,9 @@
 // request_sign_in's card: the person signs in themselves where the bot works, for what no saved login can fill.
 // A human check or bot block goes through dusk bot's own recovery first (site-block-ladder.ts): wait, reload, the
 // person's own connection, another route; the card is the last step, and a task asks for a site at most once.
-import type { Surface } from "../../shared/wire.ts";
-import { toolSurfaceKind } from "../../shared/tool-surface.ts";
-import { isPendingSignInRequest, normalizeSignInSite } from "../../shared/sign-in-request.ts";
+import type { Surface } from "../../packages/shared/wire.ts";
+import { toolSurfaceKind } from "../../packages/shared/tool-surface.ts";
+import { isPendingSignInRequest, normalizeSignInSite } from "../../packages/shared/sign-in-request.ts";
 import type { ComputerControl } from "../computer-control.ts";
 import { humanCheckCardText, signInCardText } from "../connector-card-text.ts";
 import type { BotRecord, GroupRecord, Message, Store } from "../store.ts";

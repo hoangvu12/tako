@@ -5,7 +5,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { englishFollowup, FOLLOWUP_ENGLISH } from "../../shared/helper-followup.ts";
+import { englishFollowup, FOLLOWUP_ENGLISH } from "../../packages/shared/helper-followup.ts";
 import { DATA_DIR } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
 import { createDefaultBot } from "../default-bot.ts";

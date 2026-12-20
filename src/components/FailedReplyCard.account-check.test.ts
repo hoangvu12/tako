@@ -21,7 +21,7 @@ vi.mock("@/lib/app-links", async (importOriginal) => ({ ...await importOriginal<
 
 const { FailedReplyCard } = await import("./FailedReplyCard");
 const { trailingRows } = await import("@/lib/failed-reply");
-const { failedTurnTool } = await import("../../shared/failed-turn");
+const { failedTurnTool } = await import("../../packages/shared/failed-turn");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

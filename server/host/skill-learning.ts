@@ -1,7 +1,7 @@
 import { botMade, skillCurator } from "../skill-curator.ts";
 import { automationFor, checkSkillDraft, type DraftAutomation, type DraftVerdict } from "../skill-draft-check.ts";
 import { appendSkillJournal } from "../skill-journal.ts";
-import { parseSkillMd } from "../../shared/skill-md.ts";
+import { parseSkillMd } from "../../packages/shared/skill-md.ts";
 import { askedForSkill, REVIEW_SKILL_SOURCE } from "../skill-learn.ts";
 import { REPEATS_FOR_SKILL, type ReviewChange, type ReviewSkill } from "../skill-review.ts";
 import { listSkills, readSkillFile, setSkillEnabled, STAGED_SKILL_FILE_MAX_BYTES, stageSkillWrite } from "../skills.ts";

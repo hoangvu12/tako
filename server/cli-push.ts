@@ -1,6 +1,6 @@
 // `duskbot push`: which phones can get notifications from this server, and `duskbot push test` sends each one a test
 // notification and says what the push service answered, so a phone that never gets pushes is never a silent mystery.
-import type { MobileDevice, PushTestResponse } from "../shared/mobile-link.ts";
+import type { MobileDevice, PushTestResponse } from "../packages/shared/mobile-link.ts";
 
 type Loopback = (path: string, init?: { method?: string; body?: string; timeoutMs?: number }) => Promise<{ status: number; body: any }>;
 type Io = { log(line: string): void; error(line: string): void };

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { heldMemberLine, isHeldMemberLine } from "./room-holds.ts";
 import { roomTurnTimeoutMessage } from "./room-turn-timeout.ts";
-import { failedTurnTool } from "../shared/failed-turn.ts";
+import { failedTurnTool } from "../packages/shared/failed-turn.ts";
 import "./server-line-packs.ts";
 import { isServerLine } from "./server-lines.ts";
 import { HARNESS_NOTICE } from "./sentinel/normalize.ts";

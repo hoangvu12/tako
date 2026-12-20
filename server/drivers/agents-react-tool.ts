@@ -1,4 +1,4 @@
-import { BOT_REACTIONS } from "../../shared/reactions.ts";
+import { BOT_REACTIONS } from "../../packages/shared/reactions.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 
 export const REACT_TOOL = "react";

@@ -9,11 +9,11 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parse as parseYaml } from "yaml";
 
-import type { BotLook, BotMoveSource, FoundApp } from "../shared/bot-move.ts";
-import type { GrokApp, GrokBot, GrokRoutine, GrokSkill } from "../shared/grok-import.ts";
-import type { PackageRoutineSchedule } from "../shared/package-format.ts";
-import { redactSecretsInText } from "../shared/redact.ts";
-import { parseSkillMd, SKILL_FILE_MAX_BYTES } from "../shared/skill-md.ts";
+import type { BotLook, BotMoveSource, FoundApp } from "../packages/shared/bot-move.ts";
+import type { GrokApp, GrokBot, GrokRoutine, GrokSkill } from "../packages/shared/grok-import.ts";
+import type { PackageRoutineSchedule } from "../packages/shared/package-format.ts";
+import { redactSecretsInText } from "../packages/shared/redact.ts";
+import { parseSkillMd, SKILL_FILE_MAX_BYTES } from "../packages/shared/skill-md.ts";
 import { withoutJsonComments, withoutTrailingCommas, type SetupMachine } from "./setup-import.ts";
 
 const TEXT_MAX = 256 * 1024;

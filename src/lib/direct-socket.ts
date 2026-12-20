@@ -1,7 +1,7 @@
-// A WebSocket that goes direct when it can (shared/screen-direct.ts, "a WebSocket carried on a direct peer"): the bot
+// A WebSocket that goes direct when it can (packages/shared/screen-direct.ts, "a WebSocket carried on a direct peer"): the bot
 // browser's stream asks the server for a peer first and falls back to the relay socket as before. It behaves like a
 // WebSocket for the code that holds it: readyState, binaryType, send, close and the four events.
-import { SOCKET_CHANNEL, SOCKET_DIRECT_PATH, SOCKET_DIRECT_TARGET, SOCKET_KIND, SOCKET_PIECE } from "../../shared/screen-direct";
+import { SOCKET_CHANNEL, SOCKET_DIRECT_PATH, SOCKET_DIRECT_TARGET, SOCKET_KIND, SOCKET_PIECE } from "../../packages/shared/screen-direct";
 import { directScreenWanted, openDirectScreen } from "./screen-direct";
 
 type Opener = typeof openDirectScreen;

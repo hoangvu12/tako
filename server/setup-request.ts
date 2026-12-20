@@ -4,8 +4,8 @@
 // conversation marked as waiting (on its task, so a reload or another device sees it); the person's next line there
 // then runs as setup. Anything else the person writes runs as typed, and the card settles. Setup stays explicit: only
 // a pick, the line after Something else, or a typed /setup ever starts it.
-import { dataContextPrompt } from "../shared/data-context.ts";
-import type { ResolvedSender } from "../shared/wire.ts";
+import { dataContextPrompt } from "../packages/shared/data-context.ts";
+import type { ResolvedSender } from "../packages/shared/wire.ts";
 import { linePersonKey } from "./host/thread-person.ts";
 import { setupRequestLine } from "./initial-greeting.ts";
 import type { RequestAuth } from "./request-auth.ts";

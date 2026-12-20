@@ -4,7 +4,7 @@ import { claudeLimitFacts } from "./claude-limits.ts";
 import { codexLimitResetsAt } from "./codex-errors.ts";
 import { failedReplyReason } from "../failed-reply-reason.ts";
 import { engineFailureKind, engineFailureMessage, errorReplyFailure, httpStatusOf, limitResetFromWords, plainFailureMessage, stopCause } from "./engine-errors.ts";
-import { providerReason } from "../../shared/provider-reason.ts";
+import { providerReason } from "../../packages/shared/provider-reason.ts";
 import { classifyError } from "./retry.ts";
 
 const reason = (text: string) => classifyError({ text }).reason;

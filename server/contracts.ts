@@ -1,20 +1,20 @@
 // Ported from upstream's provider contracts with Promises for Effect and listeners for Stream; shapes and names are kept.
 
-import type { ApprovalMode } from "../shared/approval-mode.ts";
-import type { ToolIdentity, ToolScope } from "../shared/tool-scope.ts";
-import type { EffortLevel } from "../shared/wire.ts";
-import type { ModelsProblem } from "../shared/models-problem.ts";
+import type { ApprovalMode } from "../packages/shared/approval-mode.ts";
+import type { ToolIdentity, ToolScope } from "../packages/shared/tool-scope.ts";
+import type { EffortLevel } from "../packages/shared/wire.ts";
+import type { ModelsProblem } from "../packages/shared/models-problem.ts";
 import type {
   DriverKind, InstanceId, ModelVariantOption, RuntimeEventListener, ThreadId, TurnId,
-} from "../shared/runtime-events.ts";
-import type { ProviderIcon } from "../shared/provider-icon.ts";
+} from "../packages/shared/runtime-events.ts";
+import type { ProviderIcon } from "../packages/shared/provider-icon.ts";
 import type { ChatBackup, ChatCompletion } from "./drivers/chat-fallback.ts";
 
-export type { CloudBackend, EffortLevel, ModelSelection } from "../shared/wire.ts";
+export type { CloudBackend, EffortLevel, ModelSelection } from "../packages/shared/wire.ts";
 export type {
   DriverKind, InstanceId, ModelVariantOption, ModelVariantState, RuntimeEvent,
   RuntimeEventBase, RuntimeEventListener, ThreadId, TurnId,
-} from "../shared/runtime-events.ts";
+} from "../packages/shared/runtime-events.ts";
 
 
 export type ProviderErrorCode =

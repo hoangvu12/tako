@@ -5,7 +5,7 @@ import { appendComposerDraft } from "@/lib/drafts";
 import { t } from "@/lib/i18n";
 import { systemDialogs } from "@/lib/system-dialog";
 import type { Action, AppState } from "@/state/store";
-import type { MobileConnectionRecord } from "../../shared/mobile-link";
+import type { MobileConnectionRecord } from "../../packages/shared/mobile-link";
 import type { MobilePlatform } from "./platform";
 
 export interface ShortcutBot { id: string; name: string }

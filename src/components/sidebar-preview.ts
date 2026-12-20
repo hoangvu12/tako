@@ -1,6 +1,6 @@
 import { approvalCardOutcome } from "./ApprovalCard";
 import type { Bot, Group, InstanceInfo, Message } from "@/state/store";
-import type { RoutineRunCardData } from "../../shared/routine-run";
+import type { RoutineRunCardData } from "../../packages/shared/routine-run";
 import { peerLine } from "@/lib/peer-message";
 import { isReceipt } from "@/lib/receipts"; import { hiddenChatLine } from "@/lib/hidden-chat-line";
 import { activityPreview, botEngine, failedTurnCause, STATUS_MARKER } from "@/lib/failed-turn";
@@ -9,10 +9,10 @@ import { waitLabel } from "@/lib/started-work";
 import { sidebarConnectorPreview, sidebarGoalRunPreview } from "@/lib/sidebar-layout";
 import { withoutCitationMarkers } from "@/lib/citations";
 import { plainPreviewText } from "@/lib/plain-preview";
-import { isAutoApprovalChip } from "../../shared/auto-approval";
-import { isClientCancellation, isStoppedTurnName } from "../../shared/client-cancel";
+import { isAutoApprovalChip } from "../../packages/shared/auto-approval";
+import { isClientCancellation, isStoppedTurnName } from "../../packages/shared/client-cancel";
 import { roomWorkingPreview } from "@/lib/room-threads";
-import { openPersonWait, restingOnPerson, type PersonWait } from "../../shared/person-wait";
+import { openPersonWait, restingOnPerson, type PersonWait } from "../../packages/shared/person-wait";
 
 function isAutoApprovalReceipt(message: { kind: string; tool?: { name?: string } }): boolean {
   return message.kind === "activity" && isAutoApprovalChip(message.tool?.name);

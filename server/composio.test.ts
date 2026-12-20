@@ -23,8 +23,8 @@ import {
 } from "./composio.ts";
 import { forgetProjectAuthConfigs } from "./composio-project.ts";
 import { CONNECTOR_ALLOWED_TOOLS_ENV } from "./connector-advertisement.ts";
-import type { ConnectorToolGrant } from "../shared/wire.ts";
-import { CURATED_CONNECTOR_SLUGS } from "../shared/connector-curated.ts";
+import type { ConnectorToolGrant } from "../packages/shared/wire.ts";
+import { CURATED_CONNECTOR_SLUGS } from "../packages/shared/connector-curated.ts";
 
 let api: Server;
 it("lists exactly the curated apps product analytics may name, in the same order", () => {

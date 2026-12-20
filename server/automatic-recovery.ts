@@ -1,8 +1,8 @@
 import type { ProviderAdapter } from "./contracts.ts";
 import { supportsWorkspaceFiles } from "./workspace.ts";
-import type { ModelSelection } from "../shared/wire.ts";
-import { backupOrder } from "../shared/ai-ranking.ts";
-import { accountsLike } from "../shared/engine-accounts.ts";
+import type { ModelSelection } from "../packages/shared/wire.ts";
+import { backupOrder } from "../packages/shared/ai-ranking.ts";
+import { accountsLike } from "../packages/shared/engine-accounts.ts";
 import { readyToRun, type DefaultSelectionContext, type SelectableInstance } from "./default-model-selection.ts";
 
 type Engine = { driverKind: string; capabilities: ProviderAdapter["capabilities"] };

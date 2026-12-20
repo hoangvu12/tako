@@ -23,9 +23,9 @@ import { describeSpawnFailure, execCli, killCliTree, spawnCli, type CliOwner } f
 import { redactSecretsInText } from "../redact.ts";
 import { answersAlone } from "./permission-command.ts";
 import { commandSummary, toolDetailPreview } from "../tool-summary.ts";
-import type { ApprovalMode } from "../../shared/approval-mode.ts";
-import { parseProtocolAskQuestions, questionAnswersById, type ProtocolAskQuestion } from "../../shared/ask-question.ts";
-import type { EffortLevel } from "../../shared/wire.ts";
+import type { ApprovalMode } from "../../packages/shared/approval-mode.ts";
+import { parseProtocolAskQuestions, questionAnswersById, type ProtocolAskQuestion } from "../../packages/shared/ask-question.ts";
+import type { EffortLevel } from "../../packages/shared/wire.ts";
 import { promptHalves, readPromptSplitReceipt, splitSessionPrompt, writePromptSplitReceipt, type PromptSplitReceipt } from "./prompt-split.ts";
 import { turnStdioMcpServers } from "./turn-mcp.ts";
 import { museMcpConfig, museMcpToolReferences } from "./muse-mcp.ts";

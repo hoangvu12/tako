@@ -1,4 +1,4 @@
-import { isRecord } from "../shared/json.ts";
+import { isRecord } from "../packages/shared/json.ts";
 import { parseJson } from "./schema.ts";
 import type { ProjectProfile } from "./project-scout.ts";
 

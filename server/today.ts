@@ -1,14 +1,14 @@
 // What a person's bots finished in a window, what only the person can fix,
 // and the time it saved, computed on each read from the transcript rows and
 // routine runs the server already keeps.
-import { isPersistentQuestionCard, type QuestionRequestCardData } from "../shared/ask-question.ts";
-import type { TurnDigest } from "../shared/digest.ts";
-import { isClientCancellation } from "../shared/client-cancel.ts";
-import { failedTurnCause } from "../shared/failed-turn.ts";
-import type { PlaceRow, PlaceState } from "../shared/place-view.ts";
-import type { RoutineRunReport, RoutineRunStatus, RoutineRunTrigger } from "../shared/routines.ts";
-import { classifyToolCall, isReportRoutine, minutesSaved, OUTCOME_CATEGORIES, toolApps, type OutcomeCategory, type OutcomeCounts } from "../shared/today-outcomes.ts";
-import { NEEDS_YOU_WINDOW_MS, TODAY_MAX_LINES, TODAY_MAX_WINDOW_MS, type NeedsYouItem, type TodayLine, type TodayReport, type TodayStarter } from "../shared/today.ts";
+import { isPersistentQuestionCard, type QuestionRequestCardData } from "../packages/shared/ask-question.ts";
+import type { TurnDigest } from "../packages/shared/digest.ts";
+import { isClientCancellation } from "../packages/shared/client-cancel.ts";
+import { failedTurnCause } from "../packages/shared/failed-turn.ts";
+import type { PlaceRow, PlaceState } from "../packages/shared/place-view.ts";
+import type { RoutineRunReport, RoutineRunStatus, RoutineRunTrigger } from "../packages/shared/routines.ts";
+import { classifyToolCall, isReportRoutine, minutesSaved, OUTCOME_CATEGORIES, toolApps, type OutcomeCategory, type OutcomeCounts } from "../packages/shared/today-outcomes.ts";
+import { NEEDS_YOU_WINDOW_MS, TODAY_MAX_LINES, TODAY_MAX_WINDOW_MS, type NeedsYouItem, type TodayLine, type TodayReport, type TodayStarter } from "../packages/shared/today.ts";
 import { toolkitName } from "./activity.ts";
 import { classifyError } from "./drivers/retry.ts";
 import { attentionRows, requestSenders, successfulCallsMentioning, workRows, type AttentionRow, type WorkRow } from "./message-db.ts";

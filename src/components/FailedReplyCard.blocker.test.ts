@@ -19,7 +19,7 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
 
 const { FailedReplyCard } = await import("./FailedReplyCard");
 const { trailingRows } = await import("@/lib/failed-reply");
-const { failedTurnTool } = await import("../../shared/failed-turn");
+const { failedTurnTool } = await import("../../packages/shared/failed-turn");
 
 // failures older than a day leave the card, so these rows are recent
 const T0 = Date.now();

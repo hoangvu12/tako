@@ -5,7 +5,7 @@ import { chiefFor, chiefStepFits, createChiefPatch, myDefaultBot, stageIntro, us
 import { completionPatch, firstRunPatch, markWelcomeFinished, resumeBeat, showWelcome, type BeatId } from "@/lib/onboarding";
 import { clearWelcomeDraft, readWelcomeDraft, saveWelcomeDraft } from "@/lib/welcome-draft";
 import { looksLikeNotes } from "@/lib/assistant-notes";
-import { freeFallback } from "../../../shared/ai-ranking";
+import { freeFallback } from "../../../packages/shared/ai-ranking";
 import { usePlaceSetupOpen } from "@/lib/place-setup";
 import { api, useStore } from "@/state/store";
 import { engineReady } from "@/components/EngineLibrary";

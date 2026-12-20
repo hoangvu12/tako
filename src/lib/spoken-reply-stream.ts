@@ -7,7 +7,7 @@
 // Streamed text can differ from completed text, so nothing may be spoken that
 // the completed frame would redact. A block is only spoken once a later block
 // exists, and every separator the splitter cuts on carries whitespace, while
-// the credential shapes in shared/redact.ts are whitespace-free: masking the
+// the credential shapes in packages/shared/redact.ts are whitespace-free: masking the
 // whole buffer before splitting keeps closed blocks within what the completed
 // frame shows, and a credential prefix straddling chunk boundaries stays in
 // the open tail. The one redaction shape that spans a separator is a
@@ -15,11 +15,11 @@
 // holds the rest of the buffer back until the block closes or the
 // authoritative frame lands. Held secret values are known only to the server,
 // so `/api/tts/prepare` masks those itself.
-import { redactSecretsInText } from "../../shared/redact";
-import type { RuntimeEvent } from "../../shared/runtime-events";
+import { redactSecretsInText } from "../../packages/shared/redact";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events";
 import { currentCall } from "@/lib/call";
 import { speaker, type SpeechStream } from "@/lib/tts";
-import type { LiveCallState } from "../../shared/wire";
+import type { LiveCallState } from "../../packages/shared/wire";
 
 /** The bot whose reply may speak, when the store's speak gates pass. */
 export interface SpokenReplyOwner {

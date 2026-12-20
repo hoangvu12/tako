@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlDusk, verificationServerEnvironment } from "../../scripts/control-dusk.ts";
-import { DATA_ROUTES, DATA_TOOL_NAMES, type DataCard, type DataSheet } from "../../shared/data-surface.ts";
+import { DATA_ROUTES, DATA_TOOL_NAMES, type DataCard, type DataSheet } from "../../packages/shared/data-surface.ts";
 import { waitForExit } from "../testing/cleanup.ts";
 
 const CAPABILITY_KEY = "data-surface-e2e-capability";

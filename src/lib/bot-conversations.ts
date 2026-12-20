@@ -4,7 +4,7 @@ import type { Action, Bot, Group, Task } from "@/state/store";
 import { botOpensTo } from "@/state/thread-navigation";
 import { t } from "./i18n";
 import { localizedTaskTitle } from "./task-title";
-import { apartThread } from "../../shared/wire";
+import { apartThread } from "../../packages/shared/wire";
 
 export interface BotConversation {
   threadId: string;

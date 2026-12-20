@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { api } from "@/state/store";
-import type { ComputersView, WireComputer } from "../../shared/computers";
+import type { ComputersView, WireComputer } from "../../packages/shared/computers";
 
 export function useComputers(pollMs?: number): [WireComputer[] | null, (computers: WireComputer[]) => void] {
   const [computers, setComputers] = useState<WireComputer[] | null>(null);

@@ -6,7 +6,7 @@ import { createReadStream } from "node:fs";
 import { appendFile, mkdir, readdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import type { TraceStatus, TraceTokens } from "../../shared/usage-trace.ts";
+import type { TraceStatus, TraceTokens } from "../../packages/shared/usage-trace.ts";
 
 export interface StepSpan {
   kind: "step";

@@ -11,7 +11,7 @@ import { Card as RowsCard, FormDialog, ItemRow, NavRow, NoteRow, rowCls } from "
 import { textFieldCls } from "./ui/GrokDialog";
 import { SettingsSelect } from "./SettingsSelect";
 import { cn } from "@/lib/cn";
-import type { SkillsLibrarySkillWire } from "../../shared/wire";
+import type { SkillsLibrarySkillWire } from "../../packages/shared/wire";
 import { friendlyError } from "@/lib/plain-error";
 import { ArtState } from "./ui/Art";
 

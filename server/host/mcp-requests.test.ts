@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { OptionCardData } from "../../shared/wire.ts";
+import type { OptionCardData } from "../../packages/shared/wire.ts";
 import type { Store } from "../store.ts";
 import { McpRequestService, type McpApplied, type McpRequestOptions } from "./mcp-requests.ts";
 import { closedByStop, resumableCards } from "./resumable-cards.ts";

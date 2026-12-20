@@ -1,4 +1,4 @@
-import type { SharedListGap } from "../../shared/home.ts";
+import type { SharedListGap } from "../../packages/shared/home.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { indexOrder, indexRead, indexWrite, type IndexView, type OwnRows } from "./rows.ts";
 

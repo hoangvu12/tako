@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlDusk } from "../scripts/control-dusk.ts";
 import { appendUsage, flushUsageLedger } from "./usage-ledger.ts";
-import type { WireBot, WireGroup } from "../shared/wire.ts";
+import type { WireBot, WireGroup } from "../packages/shared/wire.ts";
 
 it("projects historical usage, clears it on thread switch, and refreshes after a real fixture turn", async () => {
   const fixture = await launchVerificationServer();

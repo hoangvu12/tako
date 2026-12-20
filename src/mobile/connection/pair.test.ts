@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mobileLinkUrl, pairingFromPayload, type MobileLinkPayload, type MobilePairingPayload, type MobileRedeemResponse } from "../../../shared/mobile-link";
+import { mobileLinkUrl, pairingFromPayload, type MobileLinkPayload, type MobilePairingPayload, type MobileRedeemResponse } from "../../../packages/shared/mobile-link";
 import type { MobilePlatform } from "../platform";
 import { connectToWorkspace, createConnectionStore, PlaceGoneError } from "./connections";
 import { LINK_DEADLINE_MS, linkDeadline, PairError, pairError, pairingLinkIsNewer, parseTypedPairing, readScanned, redeemPairing } from "./pair";
-import { MOBILE_LINK_VERSION, pairingQrLink } from "../../../shared/mobile-link";
+import { MOBILE_LINK_VERSION, pairingQrLink } from "../../../packages/shared/mobile-link";
 import { installAbortSignalAny } from "../abort-any";
 import { registerPushForConnection } from "./push";
 import { outboxKey } from "./active";

@@ -1,7 +1,7 @@
 import { pageServer } from "@/lib/page-server";
 import type { AppState } from "@/state/store";
 import { threadsNeedingPages } from "@/state/use-selected-transcript";
-import type { MobileConnectionRecord } from "../../shared/mobile-link";
+import type { MobileConnectionRecord } from "../../packages/shared/mobile-link";
 
 const OPEN_CHAT_KEY = "dusk.mobile.openChat";
 const SAME_ORIGIN = "same-origin";

@@ -1,4 +1,4 @@
-import type { ConnectorToolGrant } from "../shared/wire.ts";
+import type { ConnectorToolGrant } from "../packages/shared/wire.ts";
 
 export interface ConnectedTool {
   kind: "MCP server" | "connected app" | "skill";

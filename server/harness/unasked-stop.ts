@@ -1,7 +1,7 @@
 // Engines and gateways may end a turn by saying only that its request was cancelled or aborted (Claude Code's
 // "Request was aborted.", a gateway's "context canceled"). After a Stop that sentence is the stop. When nothing asked
 // this engine to stop, it is a failure, and the person must read that in words, not see "Stopped" as if they had.
-import { clientCancellation } from "../../shared/client-cancel.ts";
+import { clientCancellation } from "../../packages/shared/client-cancel.ts";
 import type { ProviderInstance, RuntimeEvent } from "../contracts.ts";
 
 const SAID_CHARS = 120;

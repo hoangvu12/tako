@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ECHOED_PROMPT } from "../../../shared/failed-turn.ts";
+import { ECHOED_PROMPT } from "../../../packages/shared/failed-turn.ts";
 import { acpRpcError } from "./rpc-error.ts";
 
 describe("an ACP error that repeats the prompt back", () => {

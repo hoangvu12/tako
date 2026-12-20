@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 
-import { BOT_PROFILE_LIMITS } from "../../../../shared/bot-profile";
+import { BOT_PROFILE_LIMITS } from "../../../../packages/shared/bot-profile";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { soulPatchFor, utf8Bytes } from "@/lib/soul";

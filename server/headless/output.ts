@@ -1,6 +1,6 @@
 // With --json, stdout carries exactly one JSON document, errors included ({ ok: false, error, hint, exitCode }); progress
 // goes to stderr, dropped by --quiet. Every printed string passes through the transcript's secret redaction.
-import { redactSecretsInText } from "../../shared/redact.ts";
+import { redactSecretsInText } from "../../packages/shared/redact.ts";
 import type { HeadlessError } from "./args.ts";
 
 export interface HeadlessIo {

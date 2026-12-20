@@ -1,4 +1,4 @@
-import { directoryKey } from "../../../shared/connector-directory";
+import { directoryKey } from "../../../packages/shared/connector-directory";
 import type { AppEntry } from "./catalog";
 
 /** Known pairs that share no slug, name or domain: our id, then the other sources' names for the same app. */

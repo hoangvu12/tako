@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
 
 import { launchVerificationServer, runControlDusk } from "../scripts/control-dusk.ts";
-import type { WireBot, WireGroup } from "../shared/wire.ts";
+import type { WireBot, WireGroup } from "../packages/shared/wire.ts";
 import { roomTurnVoiceNote } from "./group-voice.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { withoutTurnClock } from "./testing/turn-clock-text.ts";

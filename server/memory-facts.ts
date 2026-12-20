@@ -11,7 +11,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { parseGeneral, type HistoryEntry } from "./general-memory.ts";
 import { factIdentity, isExpired, parseMemoryEntries } from "./memory-entries.ts";
 import { factDates } from "./memory-time.ts";
-import { parseTopicHeader } from "../shared/memory-topics.ts";
+import { parseTopicHeader } from "../packages/shared/memory-topics.ts";
 import { memoryStoreDb } from "./message-db.ts";
 import { isArchiveTopic, isMemorySeed, listMemoryTopics, memoryDate, readMemoryText, workspaceDir } from "./workspace.ts";
 

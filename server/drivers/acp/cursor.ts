@@ -11,7 +11,7 @@ import type { AcpQuestionRequest } from "./question-requests.ts";
 import {
   capAnswerEcho, formatQuestionAnswers, MAX_QUESTIONS, parseChoices, parseProtocolAskQuestions, pickedOptionLabels, questionAnswersById,
   repeatsQuestionText,
-} from "../../../shared/ask-question.ts";
+} from "../../../packages/shared/ask-question.ts";
 
 /** Cursor keeps two model namespaces: `cursor-agent models` and `--model` use flat slugs (`auto`,
  * `gpt-5.3-codex`), while the ACP session advertises parameterised ids (`default[]`,

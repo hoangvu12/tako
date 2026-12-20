@@ -2,7 +2,7 @@
 import { capTitle, HARNESS_NOTICE, normalizeSignatureText, signatureOf } from "../normalize.ts";
 import type { Detector, Observation, Origin } from "../types.ts";
 import { isServerLine } from "../../server-lines.ts";
-import { failedTurnCause } from "../../../shared/failed-turn.ts";
+import { failedTurnCause } from "../../../packages/shared/failed-turn.ts";
 
 export const TURN_TIMEOUT_NOTICE = /\b(?:exceeded|made no progress for) \d+ minutes?\b/i;
 /** A stopped room turn's row, as written before rows were in the room's language, or in any language now. */

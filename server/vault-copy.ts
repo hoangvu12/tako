@@ -3,8 +3,8 @@
 // sealed for this server, or plain from this computer's own app over its loopback.
 import { z } from "zod";
 
-import type { LoginBots } from "../shared/logins.ts";
-import { VAULT_SECRET_TARGET, type SavedSecretSummary } from "../shared/saved-secrets.ts";
+import type { LoginBots } from "../packages/shared/logins.ts";
+import { VAULT_SECRET_TARGET, type SavedSecretSummary } from "../packages/shared/saved-secrets.ts";
 import type { CardSealer } from "./card-seal.ts";
 import { HomeOffline } from "./home/vault.ts";
 import type { RequestAuth } from "./request-auth.ts";

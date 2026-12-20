@@ -1,7 +1,7 @@
 // The Mac tools the device server lists beside the phone's: small flat inputs validated against their advertised schema.
 import type { ValidateFunction } from "ajv";
 
-import { MAC_TOOL_NAMES, type MacToolName } from "../../shared/mac-control.ts";
+import { MAC_TOOL_NAMES, type MacToolName } from "../../packages/shared/mac-control.ts";
 import { compileToolSchema, schemaProblems } from "../mcp-schema-validator.ts";
 
 export const MAC_EXEC_DEFAULT_SECONDS = 120;

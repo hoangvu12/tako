@@ -1,7 +1,7 @@
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ApprovalMode } from "../../shared/approval-mode";
+import type { ApprovalMode } from "../../packages/shared/approval-mode";
 
 const fixture = vi.hoisted(() => ({ open: false }));
 vi.mock("react", async (original) => ({

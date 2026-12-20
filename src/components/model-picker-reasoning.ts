@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type { AppState, InstanceInfo, ModelSelection } from "@/state/store";
-import type { EffortLevel } from "../../shared/wire";
+import type { EffortLevel } from "../../packages/shared/wire";
 
 /** The thinking levels `model` takes on `instance`: the engine's own, or the model's where only some of its models think. */
 export function effortLevelsFor(instance: InstanceInfo | undefined, model: string): readonly EffortLevel[] | undefined {

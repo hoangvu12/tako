@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { api } from "@/state/store";
-import type { AppSettings, AppSettingsView } from "../../shared/app-settings";
+import type { AppSettings, AppSettingsView } from "../../packages/shared/app-settings";
 import { Switch } from "./SettingsPrimitives";
 
 const POLL_MS = 3_000;

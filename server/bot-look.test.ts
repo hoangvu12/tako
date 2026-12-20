@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_BOT_BODY } from "../shared/body-migration.ts";
-import { TAKO_LOOK_IDS } from "../shared/tako-looks.ts";
+import { DEFAULT_BOT_BODY } from "../packages/shared/body-migration.ts";
+import { TAKO_LOOK_IDS } from "../packages/shared/tako-looks.ts";
 import { freshLook, STARTER_COLORS } from "./bot-look.ts";
 
 describe("a new bot's first look", () => {

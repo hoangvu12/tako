@@ -28,7 +28,7 @@ describe("a source checkout's own OAuth clients", () => {
   });
 
   it("lists every name the release bakes in", async () => {
-    const { NATIVE_CLIENT_ENVS } = await import("../shared/native-connectors.ts");
+    const { NATIVE_CLIENT_ENVS } = await import("../packages/shared/native-connectors.ts");
     expect(nativeClientsFrom("DUSK_OAUTH_TRELLO_API_KEY=k", {})).toEqual(NATIVE_CLIENT_ENVS.includes("DUSK_OAUTH_TRELLO_API_KEY") ? { DUSK_OAUTH_TRELLO_API_KEY: "k" } : {});
   });
 });

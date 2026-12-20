@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { MobileTransport } from "../../../shared/mobile-link";
+import type { MobileTransport } from "../../../packages/shared/mobile-link";
 import {
   COMPANION_HEAD_START_MS, HTTPS_HEAD_START_MS, raceRoutes, RACED_COMPANION_TRY_MS, routeHeadStart, routeKey, routeOrder, routeTryMs, ROUTE_TRY_MS, type RouteOutcome,
 } from "./route-order";

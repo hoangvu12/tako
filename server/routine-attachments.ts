@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { MAX_CATCH_UP_MINUTES, type RoutineContextAttachment } from "../shared/routines.ts";
+import { MAX_CATCH_UP_MINUTES, type RoutineContextAttachment } from "../packages/shared/routines.ts";
 
 const MAX_ATTACHMENTS = 50;
 const attachmentSchema = z.object({

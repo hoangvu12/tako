@@ -1,4 +1,4 @@
-import type { ConnectorCall } from "../shared/outbound.ts";
+import type { ConnectorCall } from "../packages/shared/outbound.ts";
 
 // Security invariant: reserve before dispatch, including concurrent batches and uncertain upstream failures.
 export function reserveGmailDrafts(calls: readonly ConnectorCall[], reserved: Set<string>): string | null {

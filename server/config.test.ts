@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, st
 import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ADVANCED_FEATURE_KEYS } from "../shared/advanced-features.ts";
+import { ADVANCED_FEATURE_KEYS } from "../packages/shared/advanced-features.ts";
 import { botThreadLimitText, defaultBotThreads, maxConcurrentBotThreads } from "./bot-thread-limits.ts";
 import type { JsonValue } from "./schema.ts";
 

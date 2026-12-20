@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { AudioLines, ChevronRight } from "../icons";
 
-import { formatCallDuration } from "../../shared/live-call";
+import { formatCallDuration } from "../../packages/shared/live-call";
 import { callRecordIsPartial, callRecordLines } from "@/lib/call-record";
 import { t } from "@/lib/i18n";
 import type { Message } from "@/state/store";

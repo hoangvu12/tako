@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
-import { skillCalls, skillCommandTurnText, type SkillReading } from "../../shared/skill-command.ts";
-import type { SkillRequestCardData, SkillShareRecord } from "../../shared/skill-request.ts";
+import { skillCalls, skillCommandTurnText, type SkillReading } from "../../packages/shared/skill-command.ts";
+import type { SkillRequestCardData, SkillShareRecord } from "../../packages/shared/skill-request.ts";
 import { narrowestAudience, intersectAudience } from "../bot-visibility.ts";
 import { DATA_DIR, type AppConfig } from "../config.ts";
 import { appendDecision } from "../decision-log.ts";

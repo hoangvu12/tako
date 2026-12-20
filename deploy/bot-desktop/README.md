@@ -4,7 +4,7 @@ The bot's own computer: a small dark Linux desktop in a hardened container, one 
 locally in Docker). Bots drive it through Cua Driver exactly as they drive the Cua XFCE image (screenshots, clicks,
 typing, AT-SPI, Chromium over CDP); people see it through noVNC when they take control.
 
-Image: `ghcr.io/hoangvu12/dusk-desktop:v6` (`BOT_DESKTOP_IMAGE` in `shared/bot-desktop.ts`). linux/arm64 and
+Image: `ghcr.io/hoangvu12/dusk-desktop:v6` (`BOT_DESKTOP_IMAGE` in `packages/shared/bot-desktop.ts`). linux/arm64 and
 linux/amd64, pushed with `deploy/bot-desktop/build.sh --push` and pulled anonymously, so the package is public. Earlier builds were tagged `ghcr.io/sidddevz/omb-bot-desktop` (up to v5) and `ghcr.io/duskbotai/bot-desktop` (v5); desktops made from those keep running.
 
 ## What is inside
@@ -178,7 +178,7 @@ harness then finds the image by its tag and skips the pull.
 A desktop whose version label differs from `BOT_DESKTOP_VERSION` updates itself on its home volume (see step 4), so roll
 out in this order:
 
-1. Bump `BOT_DESKTOP_VERSION` and `BOT_DESKTOP_IMAGE` in `shared/bot-desktop.ts` and `ARG BOT_DESKTOP_VERSION` in the
+1. Bump `BOT_DESKTOP_VERSION` and `BOT_DESKTOP_IMAGE` in `packages/shared/bot-desktop.ts` and `ARG BOT_DESKTOP_VERSION` in the
    Dockerfile together; the server builds only a kit whose Dockerfile matches.
 2. Push the tag with `deploy/bot-desktop/build.sh --push` and make the package public. A published tag is never rebuilt,
    so kit changes need a version bump. `node scripts/check-bot-desktop-published.mjs` says whether it can be pulled

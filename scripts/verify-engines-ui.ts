@@ -5,7 +5,7 @@ import { createServer as createHttpServer, type IncomingMessage } from "node:htt
 import { createServer } from "vite";
 import type { InstanceInfo } from "../src/state/store.tsx";
 import { launchVerificationServer } from "./control-dusk.ts";
-import { providerIconError, type ProviderIcon } from "../shared/provider-icon.ts";
+import { providerIconError, type ProviderIcon } from "../packages/shared/provider-icon.ts";
 
 async function requestJson(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];

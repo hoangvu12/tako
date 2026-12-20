@@ -318,7 +318,7 @@ The level set follows the provider-boundary approach in
 Supervised, Auto-accept edits, Auto, and Full access, each a provider mode
 rather than an app rule, with a remembered approval that belongs to the
 provider's session. Its default is Full access, and so is dusk bot's
-(`DEFAULT_APPROVAL_MODE` in `shared/approval-mode.ts`).
+(`DEFAULT_APPROVAL_MODE` in `packages/shared/approval-mode.ts`).
 
 ## Verification for contributors
 

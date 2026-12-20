@@ -1,6 +1,6 @@
 import { api, type Action, type Bot } from "@/state/store";
-import { moveFrom, readBotLook, EMPTY_LOOK, type BotLook } from "../../shared/bot-move";
-import { GROK_FROM, type GrokBot, type MoveFrom } from "../../shared/grok-import";
+import { moveFrom, readBotLook, EMPTY_LOOK, type BotLook } from "../../packages/shared/bot-move";
+import { GROK_FROM, type GrokBot, type MoveFrom } from "../../packages/shared/grok-import";
 import { foundExports, previewGrokMove, runGrokMove, type GrokLook, type GrokPreview, type GrokReport, type SaveFacts } from "./grok-move";
 
 export const BOTS_LOOK_TIME_BOX_MS = 2_500;

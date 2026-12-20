@@ -3,7 +3,7 @@ import { answeredAboveNote, cleanBotVoice, mentionCueNote, roomTalkRules, roomTu
 import { teammatesNote } from "./teammates-note.ts";
 import { buildMentionNotification } from "./notify.ts";
 import { buildSystemPrompt } from "./system-prompt.ts";
-import { TALKING_STYLES } from "../shared/talking-style.ts";
+import { TALKING_STYLES } from "../packages/shared/talking-style.ts";
 
 const EM = String.fromCharCode(0x2014);
 const clean = (text: string, name = "Basil") => cleanBotVoice(text, name).text;

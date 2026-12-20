@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { delimiter, join, posix, win32 } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { addHeldSecretScrubber, HELD_SECRET_MASK } from "../shared/redact.ts";
+import { addHeldSecretScrubber, HELD_SECRET_MASK } from "../packages/shared/redact.ts";
 import { BROWSER_VIEWPORT } from "./browser-page-size.ts";
 import { pageRecords } from "./browser-tool-shape.ts";
 import { recordsBody } from "./records-block.ts";
@@ -328,7 +328,7 @@ describe("server-owned browser MCP runtime", () => {
 
   it("hands no held secret back to the bot: snapshot, eval, page text, console and network results are all scrubbed", async () => {
     const leaked = "fake-filled-Passw0rd";
-    // The default scrubber is the server's registry (shared/redact.ts), as in production.
+    // The default scrubber is the server's registry (packages/shared/redact.ts), as in production.
     const remove = addHeldSecretScrubber((text) => text.split(leaked).join(HELD_SECRET_MASK));
     try {
       const value = runtime();

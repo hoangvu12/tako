@@ -1,4 +1,4 @@
-import type { TurnDigest } from "../../shared/digest.ts";
+import type { TurnDigest } from "../../packages/shared/digest.ts";
 import { digestPromptLine } from "../digest.ts";
 import { escapeNotes, peerProvenanceNote, webhookPostNote } from "../peer-provenance.ts";
 import { lineNote } from "../provenance-label.ts";

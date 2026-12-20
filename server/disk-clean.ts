@@ -5,7 +5,7 @@
 import { lstat, opendir, rm, statfs } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join, resolve, sep } from "node:path";
-import type { DiskNumbers, StorageItem, StorageReport } from "../shared/storage-api.ts";
+import type { DiskNumbers, StorageItem, StorageReport } from "../packages/shared/storage-api.ts";
 import { DISK_ROOM_FILE } from "./disk-room.ts";
 
 const GIB = 1024 ** 3;
@@ -33,7 +33,7 @@ export const BROWSER_ROOT_CACHES = ["GrShaderCache", "ShaderCache", "GraphiteDaw
 export const BROWSER_PROFILE_CACHES = ["Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache", "Service Worker/CacheStorage", "Service Worker/ScriptCache"] as const;
 const CHROMIUM_PROFILE = /^(?:Default|Profile \d+|Guest Profile)$/;
 
-export type { DiskNumbers, StorageItem, StorageReport } from "../shared/storage-api.ts";
+export type { DiskNumbers, StorageItem, StorageReport } from "../packages/shared/storage-api.ts";
 type StorageKind = StorageItem["kind"];
 export interface CleanPlan {
   dataDir: string;

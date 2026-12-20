@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Message } from "@/state/store";
 import { friendlyNowPhrases } from "./friendly-activity";
 import { commandWords, stepPhrases, turnCalls } from "./live-step-words";
-import { sayableName } from "../../shared/step-words";
+import { sayableName } from "../../packages/shared/step-words";
 import { wordGroup, workingMood } from "./working-mood";
 
 type Tool = NonNullable<Message["tool"]>;

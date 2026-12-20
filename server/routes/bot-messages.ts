@@ -3,14 +3,14 @@ import { parseVoiceCall, VOICE_CALL_NOTE } from "../local-voice/call-note.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
 
-import { approvalModeFor } from "../../shared/approval-mode.ts";
-import { isPersistentQuestionCard } from "../../shared/ask-question.ts";
-import { normalizeReaction, reactionAnswer } from "../../shared/reactions.ts";
-import type { WidgetAction } from "../../shared/widget.ts";
-import { parseFollowUp } from "../../shared/follow-up.ts";
-import { isSkillName } from "../../shared/skill-md.ts";
-import { parseChatCommand } from "../../shared/chat-commands.ts";
-import type { ResolvedSender } from "../../shared/wire.ts";
+import { approvalModeFor } from "../../packages/shared/approval-mode.ts";
+import { isPersistentQuestionCard } from "../../packages/shared/ask-question.ts";
+import { normalizeReaction, reactionAnswer } from "../../packages/shared/reactions.ts";
+import type { WidgetAction } from "../../packages/shared/widget.ts";
+import { parseFollowUp } from "../../packages/shared/follow-up.ts";
+import { isSkillName } from "../../packages/shared/skill-md.ts";
+import { parseChatCommand } from "../../packages/shared/chat-commands.ts";
+import type { ResolvedSender } from "../../packages/shared/wire.ts";
 import { admit } from "../admission.ts";
 import { dismissQuestionCard } from "../card-dismissal.ts";
 import { AppMessageRate, appContextBlock, prepareAppMessage } from "../chat-apps.ts";
@@ -36,12 +36,12 @@ import { cancelSteeredMessage, holdSteeredQueue, queuedSteeredMessage, restoreHe
 import type { BotRecord, GroupRecord, Message, Store } from "../store.ts";
 import { extractSteerImages } from "../turn-images.ts";
 import { followupFacts, helperFollowup, helperFollowupBody, mayFollowUp } from "../helper-followup.ts";
-import { importNoteSchema } from "../../shared/import-note.ts";
+import { importNoteSchema } from "../../packages/shared/import-note.ts";
 import { importNoteText } from "../import-note.ts";
 import { conversationLanguage } from "../server-lines.ts";
 import type { UsageTrigger } from "../usage-ledger.ts";
 import { noteTypedSend } from "../typed-sends.ts";
-import { parseMentionPicks, resolveMentions } from "../../shared/room-mentions.ts";
+import { parseMentionPicks, resolveMentions } from "../../packages/shared/room-mentions.ts";
 import { pinnedClientThreadGuard } from "./pinned-client-thread.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 

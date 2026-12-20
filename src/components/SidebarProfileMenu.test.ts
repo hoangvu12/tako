@@ -373,7 +373,7 @@ describe("personFace", () => {
 
   it("shows the person's own photo over a kept one unless they picked a drawing", async () => {
     const { personFace } = await import("./SidebarProfileMenu");
-    const { userAvatarFace } = await import("../../shared/user-avatar");
+    const { userAvatarFace } = await import("../../packages/shared/user-avatar");
     const own = { email: "ada@example.test", avatarUrl: "https://photos.example.test/own.png" };
     const kept = { id: "acc_1", email: "ada@example.test", avatarUrl: "https://photos.example.test/google.png" };
     expect(userAvatarFace(personFace({ ...own, accountFace: kept })!)).toEqual({ kind: "photo", url: own.avatarUrl });

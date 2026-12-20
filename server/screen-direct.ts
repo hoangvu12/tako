@@ -1,4 +1,4 @@
-// The server's end of the direct screen path (shared/screen-direct.ts): answers an app's WebRTC offer with
+// The server's end of the direct screen path (packages/shared/screen-direct.ts): answers an app's WebRTC offer with
 // node-datachannel, then carries the desktop's RFB bytes on the "screen" data channel instead of the link relay.
 // The offer arrives on an authenticated request, so the DTLS fingerprint in it is the only peer that can complete the
 // handshake; nothing reaches the desktop before the channel opens and the route's own checks still pass.
@@ -9,7 +9,7 @@ import type { DataChannel, PeerConnection } from "node-datachannel";
 import {
   SCREEN_CANDIDATE_TYPES, SCREEN_CHANNEL, SCREEN_DIRECT_CONNECT_MS, SCREEN_DIRECT_GATHER_MS, SCREEN_DIRECT_ICE_SERVERS,
   SCREEN_DIRECT_MESSAGE, SCREEN_FALLBACK_REASONS, SCREEN_SDP_MAX, type ScreenCandidateType, type ScreenFallbackReason, type ScreenPath,
-} from "../shared/screen-direct.ts";
+} from "../packages/shared/screen-direct.ts";
 import { nativeRequire } from "./data/engine.ts";
 import { readFrame, writeFrame } from "./routes/rfb-handshake.ts";
 import { trail } from "./trail.ts";

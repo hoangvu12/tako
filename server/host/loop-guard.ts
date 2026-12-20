@@ -3,7 +3,7 @@
 // because a wait that fails until ready (`curl -f …/health`) is the same failure repeated. A turn waiting on a person
 // or a computer is never acted on.
 import { failedTurnRow } from "../failed-turn-row.ts";
-import { nameIsCommand } from "../../shared/tool-name.ts";
+import { nameIsCommand } from "../../packages/shared/tool-name.ts";
 import type { RuntimeEvent, SteerOutcome } from "../contracts.ts";
 import { quoteInNote } from "../peer-provenance.ts";
 import { RepeatDetector, callKey, toolItemKey } from "../repeat-detector.ts";

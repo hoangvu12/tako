@@ -4,7 +4,7 @@ import { ClipboardList } from "../icons";
 import { t } from "@/lib/i18n";
 import { formatDuration } from "@/lib/usage-trace";
 import type { Message } from "@/state/store";
-import { traceRootId } from "../../shared/usage-trace";
+import { traceRootId } from "../../packages/shared/usage-trace";
 import { TraceDialog } from "./lazy-screens";
 
 export function DigestChip({ message }: { message: Message }) {

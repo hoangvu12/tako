@@ -6,9 +6,9 @@
 // Chromium managed policy inside each running bot computer: a PAC script that tries the proxy and falls back to a
 // direct connection, written only while the route is up and the box can reach the proxy, removed otherwise. Chromium
 // rereads the policy folder on its own, so a change applies to new connections without restarting the browser.
-import { BOT_DESKTOP_LABEL } from "../shared/bot-desktop.ts";
+import { BOT_DESKTOP_LABEL } from "../packages/shared/bot-desktop.ts";
 import { VPS_MANAGED_LABEL } from "./vps-managed-names.ts";
-import type { EgressStatus } from "../shared/computer-egress.ts";
+import type { EgressStatus } from "../packages/shared/computer-egress.ts";
 
 export type { EgressStatus };
 

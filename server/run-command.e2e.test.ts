@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { DevicesView } from "../shared/device-link.ts";
+import type { DevicesView } from "../packages/shared/device-link.ts";
 import { runControlDusk } from "../scripts/control-dusk.ts";
 import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
 import { removeTempDir } from "./testing/cleanup.ts";

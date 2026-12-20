@@ -9,8 +9,8 @@ import { createOpenAIChatRuntime } from "./openai-chat.ts";
 import { intendedModel } from "./model-intent.ts";
 import { modelsProblemOf, unreachableModels } from "./models-problem.ts";
 import { geminiEffortLevels, openAiEffortLevels, type ModelEffort } from "./api-effort.ts";
-import { EFFORT_LEVELS, isEffortLevel, type EffortLevel } from "../../shared/wire.ts";
-import type { ModelsProblem } from "../../shared/models-problem.ts";
+import { EFFORT_LEVELS, isEffortLevel, type EffortLevel } from "../../packages/shared/wire.ts";
+import type { ModelsProblem } from "../../packages/shared/models-problem.ts";
 import { isOpenAIAddress } from "./openai-responses.ts";
 import {
   freeDefault, freeFallbackCatalog, freeLabel, freeToolModels, freeToolsFirst, isOpenRouterOrigin, openRouterFreeTier,

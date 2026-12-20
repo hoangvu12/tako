@@ -3,7 +3,7 @@ import type { Message } from "@/state/store";
 import type { LiveStatus } from "@/state/turn-status";
 import { tOptional } from "./i18n";
 import type { LiveActivityPhrases } from "./live-activity";
-import { commandKind, commandName, sayableName, sayableSite, type CommandKind } from "../../shared/step-words";
+import { commandKind, commandName, sayableName, sayableSite, type CommandKind } from "../../packages/shared/step-words";
 
 type Tool = NonNullable<Message["tool"]>;
 

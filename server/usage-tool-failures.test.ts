@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toolErrorClass } from "../shared/usage-signals.ts";
+import { toolErrorClass } from "../packages/shared/usage-signals.ts";
 import { toolErrorLine } from "./usage-trace/detail.ts";
 
 describe("tool error class", () => {

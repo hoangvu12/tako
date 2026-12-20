@@ -13,7 +13,7 @@ import {
   isCredentialTargetId,
   type ConfigCredentialTargetId,
   type CredentialConfig,
-} from "../shared/credential-request.ts";
+} from "../packages/shared/credential-request.ts";
 
 const MAPPINGS: Array<[ConfigCredentialTargetId, CredentialConfig]> = [
   ["xaiApiKey", { xai: { key: "secret" } }],

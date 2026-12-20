@@ -1,7 +1,7 @@
 import { LEGACY } from "../electron/legacy-names.mjs";
 import { transform } from "sucrase";
 
-import { JSX_PAGE_MODULES, JSX_TRANSFORM_OPTIONS } from "../shared/app-frame/jsx-page.ts";
+import { JSX_PAGE_MODULES, JSX_TRANSFORM_OPTIONS } from "../packages/shared/app-frame/jsx-page.ts";
 
 export type JsxCompiled = { ok: true; code: string } | { ok: false; error: string };
 

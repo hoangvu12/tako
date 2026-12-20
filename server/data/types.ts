@@ -7,7 +7,7 @@ import type {
   DataReduction,
   DataSource,
   DuskChartSpec,
-} from "../../shared/data-surface.ts";
+} from "../../packages/shared/data-surface.ts";
 
 export type { DataColumn, DataColumnStats, DataError, DataHistogram, DataPage, DataReduction, DataSource, DuskChartSpec };
 

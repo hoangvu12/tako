@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { WATCHER_OPTIONS_CARD_BOT_ID } from "../../shared/options-card.ts";
+import { WATCHER_OPTIONS_CARD_BOT_ID } from "../../packages/shared/options-card.ts";
 import { callTool, type ToolCallContext } from "./agents-call.ts";
 import { availableTools, catalogProfileFromEnv, fullInputSchema } from "./agents-catalog.ts";
 import type { Json } from "./agents-client.ts";

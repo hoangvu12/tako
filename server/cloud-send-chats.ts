@@ -8,8 +8,8 @@ import { lstat, open } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 
-import type { ApprovalMode } from "../shared/approval-mode.ts";
-import type { BotVisibility, ModelSelection } from "../shared/wire.ts";
+import type { ApprovalMode } from "../packages/shared/approval-mode.ts";
+import type { BotVisibility, ModelSelection } from "../packages/shared/wire.ts";
 import { ATTACHMENTS_DIR, FILE_MAX_BYTES, saveNamedAttachment } from "./attachments.ts";
 import { audienceEquals, narrowestAudience } from "./bot-visibility.ts";
 import { activePath, addSentChats, attachmentNames, ATTACHMENT_NAME, type ChatStore, type SentConversation, type SentRoom } from "./cloud-chat-merge.ts";

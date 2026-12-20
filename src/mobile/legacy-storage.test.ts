@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import type { MobileConnectionRecord } from "../../shared/mobile-link";
+import type { MobileConnectionRecord } from "../../packages/shared/mobile-link";
 import { createConnectionStore } from "./connection/connections";
 import { LEGACY_MOVED_KEY, moveLegacyStorage } from "./legacy-storage";
 import type { MobilePlatform } from "./platform";

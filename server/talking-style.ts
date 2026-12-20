@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { talkingStyleOf, type TalkingStyle } from "../shared/talking-style.ts";
+import { talkingStyleOf, type TalkingStyle } from "../packages/shared/talking-style.ts";
 import { VOICE_RULES } from "./group-voice.ts";
 
 const guides = new Map<TalkingStyle, string>();

@@ -3,17 +3,17 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { APP_LIMITS, APP_PAGE_VERSIONS, type AppPayload } from "../shared/app.ts";
-import { BOT_HTML_CSP, BOT_HTML_NETWORK } from "../shared/app-frame/csp.ts";
-import { APP_RTC_GUARD_LABEL, CSP_META_PREFIX } from "../shared/app-frame/document.ts";
-import { APP_HELPER_SOURCE } from "../shared/app-frame/helper.ts";
-import { rtcGuardScript } from "../shared/app-frame/rtc-guard.ts";
+import { APP_LIMITS, APP_PAGE_VERSIONS, type AppPayload } from "../packages/shared/app.ts";
+import { BOT_HTML_CSP, BOT_HTML_NETWORK } from "../packages/shared/app-frame/csp.ts";
+import { APP_RTC_GUARD_LABEL, CSP_META_PREFIX } from "../packages/shared/app-frame/document.ts";
+import { APP_HELPER_SOURCE } from "../packages/shared/app-frame/helper.ts";
+import { rtcGuardScript } from "../packages/shared/app-frame/rtc-guard.ts";
 import { AppDocs } from "./app-docs.ts";
 import {
   appContextBlock, appDocument, AppMessageRate, createAppCard, createChatApps, pageVersion, prepareAppMessage, rowRate, setAppContext,
   withAppContext, type ChatApps,
 } from "./chat-apps.ts";
-import { folderPageCsp } from "../shared/app-frame/csp.ts";
+import { folderPageCsp } from "../packages/shared/app-frame/csp.ts";
 import { readPageBundle } from "./pages/bundle.ts";
 import { createAgentCard, type AgentCardStore } from "./chat-widgets.ts";
 import type { Message, StoreChange } from "./store.ts";

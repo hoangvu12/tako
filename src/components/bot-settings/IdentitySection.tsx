@@ -4,7 +4,7 @@ import { phoneAppEnabled } from "@/lib/feature-flags";
 import { useStore, type Bot } from "@/state/store";
 import type { MausMotion, MausState } from "@/lib/mascot";
 import { cn } from "@/lib/cn";
-import { BOT_PROFILE_LIMITS } from "../../../shared/bot-profile";
+import { BOT_PROFILE_LIMITS } from "../../../packages/shared/bot-profile";
 import { BotProfileAvatarCard } from "../BotProfileAvatarCard";
 import { Field, inputCls } from "./field";
 import type { BotPatch } from "./useBotSettingsDerived";

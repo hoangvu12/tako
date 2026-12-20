@@ -2,7 +2,7 @@ import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { botEngine, signedOutWithoutBackup } from "@/lib/failed-turn";
 import { useStore, type Bot, type ConfigStatus, type InstanceInfo } from "@/state/store";
-import { freeFallback } from "../../shared/ai-ranking";
+import { freeFallback } from "../../packages/shared/ai-ranking";
 import { engineReady } from "./EngineLibrary";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
 import { NOTICE_LINE } from "./ChatErrorBanner";

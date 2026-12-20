@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { MAX_CAP_USD, NEAR_SHARE, type AllowanceReport, type AllowanceSpender, type AutoTopUp } from "../shared/spend.ts";
+import { MAX_CAP_USD, NEAR_SHARE, type AllowanceReport, type AllowanceSpender, type AutoTopUp } from "../packages/shared/spend.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { serverLine } from "./server-lines.ts";
 import type { Entry } from "./spend.ts";

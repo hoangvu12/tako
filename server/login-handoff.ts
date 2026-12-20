@@ -2,7 +2,7 @@
 // person's own Cloud. The ask and the answer travel only over Electron's private utility-process port, which no page,
 // bot, browser or other local process can reach (a plain Node server has no such port, so this never answers there).
 // Nothing here is an HTTP answer, a log line or a chat message, and nothing is kept.
-import type { LoginBots } from "../shared/logins.ts";
+import type { LoginBots } from "../packages/shared/logins.ts";
 import { parseConnectorHandoff, type ConnectorHandoffWhat } from "./connector-sync.ts";
 import { parseSettingsHandoff, type SettingsHandoffWhat } from "./settings-sync.ts";
 import { loginFingerprints, VERIFY_NONCE } from "./cloud-send-verify.ts";

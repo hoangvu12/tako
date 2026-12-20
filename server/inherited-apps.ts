@@ -1,6 +1,6 @@
-import { botOwner, type OwnedBot } from "../shared/bot-owner.ts";
-import type { ConnectorScopes } from "../shared/connector-scopes.ts";
-import type { BotVisibility, ConnectorToolGrant } from "../shared/wire.ts";
+import { botOwner, type OwnedBot } from "../packages/shared/bot-owner.ts";
+import type { ConnectorScopes } from "../packages/shared/connector-scopes.ts";
+import type { BotVisibility, ConnectorToolGrant } from "../packages/shared/wire.ts";
 
 /** What a bot may use of the connected apps: the switch, each app's tools and read or write level, its MCP servers. */
 export interface AppGrants {

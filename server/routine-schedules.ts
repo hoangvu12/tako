@@ -1,7 +1,7 @@
 // What a routine's schedule is and when it next runs: parsed from input, loaded from disk, cloned and merged on edits.
-import { AFTER_RESET_MS, type LimitResetSchedule, type LimitResetScheduleInput } from "../shared/limit-reset.ts";
-import { normalizeCronSchedule, nextCronRuns, type RoutineCronSchedule } from "../shared/routine-schedule.ts";
-import type { RoutineIntervalWindow } from "../shared/routines.ts";
+import { AFTER_RESET_MS, type LimitResetSchedule, type LimitResetScheduleInput } from "../packages/shared/limit-reset.ts";
+import { normalizeCronSchedule, nextCronRuns, type RoutineCronSchedule } from "../packages/shared/routine-schedule.ts";
+import type { RoutineIntervalWindow } from "../packages/shared/routines.ts";
 import { clockMinutes, INTERVAL_RESTRICTION_SEARCH_MS, intervalAllowsOccurrence, intervalHasRestrictions, isSameLocalDay, latestIntervalOccurrence, MAX_DATE_MS, nextAlignedInterval } from "./routine-intervals.ts";
 
 export interface RoutineIntervalSchedule {

@@ -15,7 +15,7 @@ import { usePageVisible } from "@/lib/page-visible";
 import { panelRest, panelWide, setPanelWide, usePanelWidth } from "@/lib/panel-wide";
 import { browserScope, withBrowserScope } from "@/lib/team-browser";
 import { api, useStore, type Bot } from "@/state/store";
-import { BROWSER_HELD_ELSEWHERE } from "../../../shared/browser-held";
+import { BROWSER_HELD_ELSEWHERE } from "../../../packages/shared/browser-held";
 import type { BrowserNav } from "../browser/ChromeRow";
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "../browser/StreamSurface";
 import { SignInBanner } from "../SignInRequestCard";

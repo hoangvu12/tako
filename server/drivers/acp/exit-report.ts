@@ -1,7 +1,7 @@
 // What an engine's exit means, in plain words, and the last lines it wrote to stderr with anything secret-shaped masked.
 // The one description of an ACP engine's exit: a turn's (host.ts, core.ts) and Antigravity's setup (antigravity-acp.ts).
 // Lines are masked as they arrive and only the last few are kept, so no raw sign-in code or key is held.
-import { mask, redactSecretsInText } from "../../../shared/redact.ts";
+import { mask, redactSecretsInText } from "../../../packages/shared/redact.ts";
 
 const SIGNAL_WORDS: Partial<Record<NodeJS.Signals, string>> = {
   SIGABRT: "it stopped itself (abort)",
@@ -38,7 +38,7 @@ export function exitInWords(code: number | null, signal: NodeJS.Signals | null =
   return wrapped ? SIGNAL_WORDS[wrapped] ?? null : null;
 }
 
-// Beyond shared/redact.ts: what a sign-in prints. A link's query (state, code, PKCE challenge), Google's token and code
+// Beyond packages/shared/redact.ts: what a sign-in prints. A link's query (state, code, PKCE challenge), Google's token and code
 // shapes, a value after a secret-sounding name, and any long opaque run.
 const LINK_QUERY = /\b(https?:\/\/[^\s?#"'<>]+)[?#][^\s"'<>]*/gi;
 const GOOGLE_SHAPES = [/\bya29\.[\w.-]+/g, /\b1\/\/[\w.-]{16,}/g, /\b4\/[\w-]{16,}/g, /\bGOCSPX-[\w-]+/g];

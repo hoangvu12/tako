@@ -7,8 +7,8 @@ import { randomUUID } from "node:crypto";
 import {
   MODEL_PROVIDERS, modelProvider, providerBaseUrl, requiredFields,
   type ModelProviderDef, type Place, type ProviderFieldId,
-} from "../shared/model-providers.ts";
-import type { SearchGroup, SearchModel } from "../shared/model-search.ts";
+} from "../packages/shared/model-providers.ts";
+import type { SearchGroup, SearchModel } from "../packages/shared/model-search.ts";
 import { addressHere } from "./cloud-connections.ts";
 import type { InstanceConfig } from "./contracts.ts";
 import type { ModelCatalog } from "./model-catalog/catalog.ts";

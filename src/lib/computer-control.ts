@@ -1,4 +1,4 @@
-import type { ComputerHelpRef } from "../../shared/wire";
+import type { ComputerHelpRef } from "../../packages/shared/wire";
 import { productName } from "@/lib/brand";
 
 export type ComputerControlAction = "take" | "release";

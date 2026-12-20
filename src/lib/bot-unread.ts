@@ -1,5 +1,5 @@
 
-import { apartThread } from "../../shared/wire";
+import { apartThread } from "../../packages/shared/wire";
 
 type UnreadBot = {
   unread?: boolean;

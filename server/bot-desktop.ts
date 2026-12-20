@@ -12,7 +12,7 @@ import {
   BOT_DESKTOP_NETWORK,
   BOT_DESKTOP_NETWORK_LABEL,
   BOT_DESKTOP_VERSION,
-} from "../shared/bot-desktop.ts";
+} from "../packages/shared/bot-desktop.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";

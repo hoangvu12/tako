@@ -1,6 +1,6 @@
 // The bot's own words for its status line, from its set_status tool, however an engine spells or bridges the call. The
 // call itself is never a step: the bus logs it but delivers only the label it sets.
-import { SEND_MESSAGE_TOOL, STATUS_LABEL_MAX, STATUS_TOOL } from "../../shared/turn-progress.ts";
+import { SEND_MESSAGE_TOOL, STATUS_LABEL_MAX, STATUS_TOOL } from "../../packages/shared/turn-progress.ts";
 import { SERVER_PREFIXES, USE_TOOL } from "../drivers/agents-bridge.ts";
 import { newId, type RuntimeEvent } from "../contracts.ts";
 import { redactSecretsInText } from "../redact.ts";

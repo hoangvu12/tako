@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { NotificationLogEntry, NotifyKind } from "../shared/notification.ts";
+import type { NotificationLogEntry, NotifyKind } from "../packages/shared/notification.ts";
 import { DUSK_TOOL_DEFINITIONS, DUSK_TOOL_NAMES } from "./drivers/agents-dusk-tools.ts";
 import { listUnread, markRead, type NotificationsHost } from "./dusk-notifications.ts";
 import { createDuskNotificationRoutes } from "./routes/dusk-notifications.ts";

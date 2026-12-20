@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { COMPUTER_UNREACHABLE, plainComputerFailure } from "../shared/computer-unreachable.ts";
-import { failedTurnTool, failedTurnCause } from "../shared/failed-turn.ts";
+import { COMPUTER_UNREACHABLE, plainComputerFailure } from "../packages/shared/computer-unreachable.ts";
+import { failedTurnTool, failedTurnCause } from "../packages/shared/failed-turn.ts";
 import { computerSkippedNote, continuesWithoutComputer } from "./surface.ts";
 import { SERVER_REPAIR_COMMAND, dockerUnreachableProblem, gateDockerHost, isGateSocket, isTransientDockerTransport, retryTransient } from "./vps-docker-transport.ts";
 

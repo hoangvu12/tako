@@ -23,7 +23,7 @@ import { BotEditorContext } from "./bot-settings/BotEditorContext";
 import { inputCls } from "./bot-settings/field";
 import { RoutineForm } from "./routines/RoutineForm";
 import { SharePresetDialog } from "./SharePresetDialog";
-import { BOT_SHARING_ENABLED } from "../../shared/bot-sharing";
+import { BOT_SHARING_ENABLED } from "../../packages/shared/bot-sharing";
 import { Select } from "./Select";
 import { rowButtonCls } from "./ui/GrokDialog";
 import { SIMPLE_BUTTONS, SettingRow, SettingsRows } from "./SettingsPrimitives";

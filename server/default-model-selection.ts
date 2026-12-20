@@ -1,4 +1,4 @@
-import { freeFallback, rankAis } from "../shared/ai-ranking.ts";
+import { freeFallback, rankAis } from "../packages/shared/ai-ranking.ts";
 import type { EffortLevel, EngineAccess, InstanceConfigMap, ModelCatalog, ModelSelection, ProviderSnapshot } from "./contracts.ts";
 
 export interface SelectableInstance {
@@ -20,7 +20,7 @@ export interface DefaultSelectionContext {
   preferredChosen?: boolean;
 }
 
-/** The shared ranking (shared/ai-ranking.ts), with an AI that answered its test ahead of one that didn't or wasn't tested.
+/** The shared ranking (packages/shared/ai-ranking.ts), with an AI that answered its test ahead of one that didn't or wasn't tested.
  * OpenCode's free backup comes in only once every other AI didn't answer. */
 const best = (instances: readonly SelectableInstance[], context: DefaultSelectionContext) => {
   const ranked = rankAis(instances);

@@ -6,9 +6,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BotEditorStore, type Message, type useStore } from "@/state/store";
-import type { AppDocument, AppPayload } from "../../../shared/app";
-import { APP_SAMPLES, MCP_APP_SAMPLES } from "../../../shared/app-samples";
-import { botHtmlDocument, mcpAppDocument } from "../../../shared/app-frame/document";
+import type { AppDocument, AppPayload } from "../../../packages/shared/app";
+import { APP_SAMPLES, MCP_APP_SAMPLES } from "../../../packages/shared/app-samples";
+import { botHtmlDocument, mcpAppDocument } from "../../../packages/shared/app-frame/document";
 import { createAppPool, type AppPool } from "./app-pool";
 import { AppMessage, forgetAppRows } from "./AppMessage";
 import { SIMPLE_BUBBLE_MAX } from "../chat-bubble";

@@ -10,7 +10,7 @@ import {
   hasNativeAutoReview,
   isEmergencyApprovalDowngrade,
   isApprovalMode,
-} from "../shared/approval-mode.ts";
+} from "../packages/shared/approval-mode.ts";
 import { BUILT_IN_DRIVERS } from "./drivers/builtIn.ts";
 import { createApprovalModeSupport } from "./harness-capabilities.ts";
 

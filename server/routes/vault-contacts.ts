@@ -1,5 +1,5 @@
 import type { VaultContacts } from "../host/vault-contacts.ts";
-import type { ContactInput } from "../../shared/vault-contacts.ts";
+import type { ContactInput } from "../../packages/shared/vault-contacts.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 const BASE = "/api/vault/contacts";

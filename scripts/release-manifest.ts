@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { parseReleaseKeys, PINNED_RELEASE_KEYS, signRelease, verifyRelease } from "../server/release-signing.ts";
-import { RELEASE_VERSION } from "../shared/update-guard.ts";
+import { RELEASE_VERSION } from "../packages/shared/update-guard.ts";
 
 /** the versioned files the apps update from and their block maps, and the stable names the download page links to (the same bytes) */
 export const INSTALLER = /^(?:DuskBot|Takodachi)-\d+\.\d+\.\d+(-[a-z0-9]+)?(-setup)?\.(dmg|zip|exe|AppImage|deb)$|^(?:DuskBot|Takodachi)-\d+\.\d+\.\d+-(win-)?(arm64|x64|amd64|x86_64)\.(dmg|zip|AppImage|deb)$|^(?:DuskBot|Takodachi)(-intel)?\.dmg$|^(?:DuskBot|Takodachi)-setup\.exe$|^(?:DuskBot|Takodachi)-amd64\.deb$|^(?:DuskBot|Takodachi)\.(AppImage|apk)$|^(?:DuskBot|Takodachi)-windows\.zip$|^duskbot(-\d+\.\d+\.\d+)?\.tgz$|^(?:DuskBot|Takodachi)-\d+\.\d+\.\d+-(arm64\.zip|x64\.zip|setup\.exe|x86_64\.AppImage)\.blocks$/;

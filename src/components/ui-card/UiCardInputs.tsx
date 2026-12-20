@@ -2,9 +2,9 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Minus, Plus } from "../../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import type { JsonValue } from "../../../shared/json";
-import { uiInputValue, uiString, type UiComponent, type UiScope } from "../../../shared/ui-card";
-import type { WidgetNode, WidgetValues } from "../../../shared/widget";
+import type { JsonValue } from "../../../packages/shared/json";
+import { uiInputValue, uiString, type UiComponent, type UiScope } from "../../../packages/shared/ui-card";
+import type { WidgetNode, WidgetValues } from "../../../packages/shared/widget";
 import {
   WIDGET_FIELD_ACTION, WidgetCheckbox, WidgetDatePicker, WidgetFormProvider, widgetFieldId, type WidgetForm,
 } from "../widget/WidgetControls";

@@ -1,7 +1,7 @@
 // The exact shapes the drivers write (ACP `env: [{name,value}]` and claude's mcpServers object), so a shape change breaks the test, not the secret.
 import { describe, expect, it } from "vitest";
 
-import { firstCredential, holdsCredential } from "../shared/redact.ts";
+import { firstCredential, holdsCredential } from "../packages/shared/redact.ts";
 import { redactSecrets } from "./redact.ts";
 
 const flat = (value: unknown) => JSON.stringify(value);

@@ -1,6 +1,6 @@
 import type { FocusEvent as ReactFocusEvent, PointerEvent as ReactPointerEvent } from "react";
-import { TAKO_LOOK_IDS, type TakoLookId } from "../../shared/tako-looks";
-import type { MascotFaceColor } from "../../shared/bot-avatar";
+import { TAKO_LOOK_IDS, type TakoLookId } from "../../packages/shared/tako-looks";
+import type { MascotFaceColor } from "../../packages/shared/bot-avatar";
 import { t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
 import { cn } from "@/lib/cn";

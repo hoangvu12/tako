@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createTeamVpsFixture } from "../scripts/testing/team-vps-fixture.ts";
-import type { WireComputer } from "../shared/computers.ts";
+import type { WireComputer } from "../packages/shared/computers.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 import { startFakeE2b } from "./testing/fake-e2b.ts";
 import { vpsContainerName } from "./vps-computer.ts";

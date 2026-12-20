@@ -11,7 +11,7 @@ import { t } from "@/lib/i18n";
 import {
   PHONE_PAIRING_ACTION, widgetActions, widgetChoiceRuns, widgetFields, widgetInitialValues, widgetScope, widgetString, type WidgetField, type WidgetNode, type WidgetOther, type WidgetPayload,
   type WidgetSettled, type WidgetValues,
-} from "../../../shared/widget";
+} from "../../../packages/shared/widget";
 import { ASK_CARD_LIFT, ASK_CARD_RING, ASK_QUIET_BUTTON, AskSettledLine, choiceLetter, returnFocusToComposer } from "../AskCard";
 import { AnsweredQuestion } from "../QuestionCard";
 import { plainBotBubble } from "../chat-bubble";

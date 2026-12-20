@@ -1,6 +1,6 @@
 import { basename, join } from "node:path";
 
-import type { WireBot, WireGroup } from "../../shared/wire.ts";
+import type { WireBot, WireGroup } from "../../packages/shared/wire.ts";
 import {
   ATTACHMENTS_DIR, attachmentStorageUsage, clearAttachments, deleteAttachment, extensionForMime, FILE_MAX_BYTES, IMAGE_MAX_BYTES, imageMimeOf,
   parseAudioRange, readAttachment, saveFile, saveImageUpload, heifUploadAsPicture, refuseDamagedDocument, validateAttachmentUploadId, type SavedAttachment,

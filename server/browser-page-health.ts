@@ -1,8 +1,8 @@
 // Best effort, never proof of absence: CDP events wait in a 4,096-event buffer dropped on overflow, browser-generated
 // console lines (CSP, CORS, "Failed to load resource") and network-level failures never reach agent-browser's lists, and
 // `errors --clear` is ignored. Page text is untrusted: one stripped, capped, JSON-quoted line per sample.
-import { scrubHeldSecrets } from "../shared/redact.ts";
-import { siteOf } from "../shared/site.ts";
+import { scrubHeldSecrets } from "../packages/shared/redact.ts";
+import { siteOf } from "../packages/shared/site.ts";
 import type { RelayAnswer } from "./browser-relay.ts";
 
 export interface FailedRequest {

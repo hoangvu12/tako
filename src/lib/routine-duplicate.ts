@@ -1,4 +1,4 @@
-import { runMinutesOf } from "../../shared/routines";
+import { runMinutesOf } from "../../packages/shared/routines";
 import type { Routine, RoutineInput } from "./routines";
 
 const NAME_LIMIT = 80;

@@ -12,7 +12,7 @@ import { pollConnector } from "@/lib/connector-poll";
 import { lacksAdminScope } from "@/lib/admin-scope";
 import { accountAliasTaken, accountToReconnect, hasActiveConnection, requiresAccountAlias, type ConnectorAccount, type ConnectorInventoryPhase, type ConnectorStatus } from "@/lib/connector-status";
 import { mergeCompleteConnectorStatus, mergeCurrentConnectorStatus, onlyLatestConnectorResponses } from "@/lib/connector-status-merge";
-import { COMPOSIO_AUTH_CONFIGS_URL, needsComposioAuthConfig } from "../../../shared/connector-availability";
+import { COMPOSIO_AUTH_CONFIGS_URL, needsComposioAuthConfig } from "../../../packages/shared/connector-availability";
 import type { ToolkitCard } from "../ServiceIcon";
 import { cachedComposioSnapshot, loadComposioSnapshot, mergeCatalog } from "./composio-snapshot";
 import { plainConnectError } from "./connector-helpers";

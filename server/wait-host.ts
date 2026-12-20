@@ -1,4 +1,4 @@
-import type { Notification } from "../shared/notification.ts";
+import type { Notification } from "../packages/shared/notification.ts";
 import { buildNotification } from "./notify.ts";
 import type { RoutineManager } from "./routines.ts";
 import type { BotRecord, Store } from "./store.ts";

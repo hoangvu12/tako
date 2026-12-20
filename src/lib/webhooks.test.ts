@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { recentDeliveries, webhookActivationDefaults, webhookMaxPendingRunsInput } from "./webhooks.js";
-import type { WebhookAttempt } from "../../shared/webhooks";
+import type { WebhookAttempt } from "../../packages/shared/webhooks";
 
 describe("webhookActivationDefaults", () => {
   it("makes a newly created local webhook executable on its first request", () => {

@@ -4,12 +4,12 @@
 // the person's inbox, which has the card itself. At Full access a teammate's question goes to its requester instead: its
 // card says who decides and what was picked, and blocks nothing. A card whose work ended, or that a newer question
 // replaced, closes, so nothing stale waits on the person.
-import { formatQuestionAnswers, isPersistentQuestionCard } from "../../shared/ask-question.ts";
-import { liveCardKind } from "../../shared/live-approval.ts";
+import { formatQuestionAnswers, isPersistentQuestionCard } from "../../packages/shared/ask-question.ts";
+import { liveCardKind } from "../../packages/shared/live-approval.ts";
 import { splitTranscriptAttachments } from "../../src/lib/composer-attachments.ts";
-import { movesPastCards, personWait } from "../../shared/person-wait.ts";
-import { allowsTool, type ToolIdentity } from "../../shared/tool-scope.ts";
-import type { OptionCardData } from "../../shared/wire.ts";
+import { movesPastCards, personWait } from "../../packages/shared/person-wait.ts";
+import { allowsTool, type ToolIdentity } from "../../packages/shared/tool-scope.ts";
+import type { OptionCardData } from "../../packages/shared/wire.ts";
 import type { RuntimeEvent } from "../contracts.ts";
 import type { HandoffView } from "../coordinator.ts";
 import { buildNotification, type Notification } from "../notify.ts";

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { Surface } from "../../shared/wire.ts";
+import type { Surface } from "../../packages/shared/wire.ts";
 import type { BotRecord } from "../store.ts";
 import { FakeLoginPage, LOGIN_FORM } from "../testing/fake-login-page.ts";
 import { createFillLoginTurn, DESKTOP_TAKEN, type FillLoginTurnDeps } from "./fill-login-turn.ts";

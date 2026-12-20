@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ApprovalMode } from "../../shared/approval-mode.ts";
+import type { ApprovalMode } from "../../packages/shared/approval-mode.ts";
 import type { BotRecord } from "../store.ts";
 import { createDelegatedLevel, type DelegatedLevelDeps, type Hop } from "./delegated-level.ts";
 

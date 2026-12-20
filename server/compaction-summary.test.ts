@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { EXCERPT_SUMMARY_HEADER } from "../shared/wire.ts";
+import { EXCERPT_SUMMARY_HEADER } from "../packages/shared/wire.ts";
 import { checkpointAnchors, checkpointChunks, checkpointPrompt, deterministicSummary, draftSummary, extractIdentifiers, foldPoint, nativeCompactionAnchors, OPEN_WORK_HEADING, openWork, personWords } from "./compaction-summary.ts";
 import type { ReplayEntry } from "./context-rebuild.ts";
 import type { Message } from "./store.ts";

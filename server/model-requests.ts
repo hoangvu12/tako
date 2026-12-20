@@ -1,5 +1,5 @@
-import type { ModelRequestCardData } from "../shared/model-request.ts";
-import type { ModelSelection } from "../shared/wire.ts";
+import type { ModelRequestCardData } from "../packages/shared/model-request.ts";
+import type { ModelSelection } from "../packages/shared/wire.ts";
 import { harnessCapabilityLines, type DriverCapabilities } from "./harness-capabilities.ts";
 import { newId } from "./contracts.ts";
 import { UNDO_STALE, type DirectApply, type DirectApplyCheck } from "./direct-apply.ts";

@@ -33,7 +33,7 @@ import { ShortcutHint } from "./ShortcutHint";
 import { useSidebarPhoneStatus } from "./SidebarPhoneButton";
 import { api, useStore } from "@/state/store";
 import { serverCheckPhase, serverUpdateRow, type ServerUpdateCheck, type ServerUpdatePhase } from "@/lib/server-update";
-import type { SyncedAccountFace } from "../../shared/user-avatar";
+import type { SyncedAccountFace } from "../../packages/shared/user-avatar";
 import { cloudColor } from "@/lib/cloud-look";
 import { cn } from "@/lib/cn";
 import { shownShare, useUsageDisplay, type UsageDisplay } from "@/lib/usage-display";

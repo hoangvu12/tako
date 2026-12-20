@@ -1,7 +1,7 @@
 // The DREAM step: one call that reads a bot's recent chats together, so it can notice what only shows across them
 // (after the Dreams of Claude Managed Agents, which does the same over hosted sessions). It saves nothing to memory:
 // its ideas go into the person's brief.
-import { apartThread, type ResolvedSender } from "../shared/wire.ts";
+import { apartThread, type ResolvedSender } from "../packages/shared/wire.ts";
 
 export const DREAM_MARKER = "You are the DREAM step of a memory system";
 export const DREAM_MIN_CONVERSATIONS = 2;

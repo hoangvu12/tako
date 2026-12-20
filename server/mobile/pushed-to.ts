@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { NotificationLogEntry } from "../../shared/notification.ts";
+import type { NotificationLogEntry } from "../../packages/shared/notification.ts";
 
 export type PushRegistrationDigest = string;
 

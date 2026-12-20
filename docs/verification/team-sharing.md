@@ -8,11 +8,11 @@ See [the package guide](../team-sharing.md) for the format.
 ## Format, export and import units
 
 ```sh
-pnpm exec vitest run shared/package-format.test.ts server/package-export.test.ts server/package-import.test.ts server/bot-package.test.ts
+pnpm exec vitest run packages/shared/package-format.test.ts server/package-export.test.ts server/package-import.test.ts server/bot-package.test.ts
 ```
 
-- `shared/package-format.test.ts` parses every file in
-  `shared/package-fixtures/` to the sha256, keys, summary, secret findings and
+- `packages/shared/package-format.test.ts` parses every file in
+  `packages/shared/package-fixtures/` to the sha256, keys, summary, secret findings and
   v1 downgrade recorded in `manifest.json` (Admin reads the same files), and
   covers the 4 MiB boundary, stripped authority fields, the publisher rule,
   each refusal sentence, redaction and the canonical form.

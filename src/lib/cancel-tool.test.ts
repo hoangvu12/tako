@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runtimeFrameAction } from "@/state/store";
-import type { RuntimeEvent } from "../../shared/runtime-events";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events";
 import { CANCEL_TOOL_REPEAT_MS, forgetCancelToolPresses, sendCancelTool } from "./cancel-tool";
 import { forgetStops } from "./stop-turn";
 

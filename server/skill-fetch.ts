@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { SKILL_FILE_MAX_BYTES } from "../shared/skill-md.ts";
+import { SKILL_FILE_MAX_BYTES } from "../packages/shared/skill-md.ts";
 
 const MAX_FILES = 30;
 const MAX_FILE_BYTES = SKILL_FILE_MAX_BYTES;

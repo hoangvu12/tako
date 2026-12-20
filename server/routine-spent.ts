@@ -1,4 +1,4 @@
-import { isSpentOnceRoutine } from "../shared/routines.ts";
+import { isSpentOnceRoutine } from "../packages/shared/routines.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
 
 /** One-time routines that are done: their time passed, nothing of them is still to come or under way, any failure was

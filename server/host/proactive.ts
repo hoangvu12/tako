@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-import type { NeedsYouItem } from "../../shared/today.ts";
-import type { RuntimeEvent } from "../../shared/runtime-events.ts";
-import { connectorAccessDecision } from "../../shared/connector-scopes.ts";
-import type { Notification } from "../../shared/notification.ts";
+import type { NeedsYouItem } from "../../packages/shared/today.ts";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
+import { connectorAccessDecision } from "../../packages/shared/connector-scopes.ts";
+import type { Notification } from "../../packages/shared/notification.ts";
 import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import type { AppConfig } from "../config.ts";

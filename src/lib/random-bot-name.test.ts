@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import female from "../data/given-names/female.json";
 import male from "../data/given-names/male.json";
-import { BOT_PROFILE_LIMITS } from "../../shared/bot-profile";
+import { BOT_PROFILE_LIMITS } from "../../packages/shared/bot-profile";
 import { randomBotName } from "./random-bot-name";
 
 afterEach(() => vi.restoreAllMocks());

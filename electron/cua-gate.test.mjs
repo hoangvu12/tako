@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { driverGateFromReason, driverGateReason, parseDriverGate } from "./cua-gate.mjs";
-import { COMPUTER_HELPER_APP, permissionHolder } from "../shared/your-computer.ts";
+import { COMPUTER_HELPER_APP, permissionHolder } from "../packages/shared/your-computer.ts";
 
 const PS = [
   "/usr/sbin/cfprefsd agent",

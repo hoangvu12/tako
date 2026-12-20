@@ -1,7 +1,7 @@
 // The provider key is never read or written here; without one a start answers 409 `needsKey`. A phone can never send device-revoked.
 import type { IncomingMessage } from "node:http";
 import { z } from "zod";
-import type { LiveProvider, LiveSettings } from "../../shared/wire.ts";
+import type { LiveProvider, LiveSettings } from "../../packages/shared/wire.ts";
 import { azureLiveDeployment, azureOpenAiRoot, LiveSessionError, MAX_SDP_BYTES } from "../live-call.ts";
 import { LiveCallBusyError, type LiveCallController } from "../live-call-controller.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";

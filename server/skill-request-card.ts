@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { redactSecretsInText } from "./redact.ts";
 import { listSkills, readSkillFile, readSkillReferences } from "./skills.ts";
-import type { SkillRequestCardData } from "../shared/skill-request.ts";
+import type { SkillRequestCardData } from "../packages/shared/skill-request.ts";
 
 type SkillFile = { path: string; content: string };
 

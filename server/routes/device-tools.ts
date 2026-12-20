@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import { RUN_COMMAND_TOOL } from "../../shared/ask-first.ts";
+import { RUN_COMMAND_TOOL } from "../../packages/shared/ask-first.ts";
 import type { AskFirstOutcome, AskFirstRequest } from "../ask-first.ts";
 import { runCommandRoute } from "../device-commands.ts";
-import type { WireDevice } from "../../shared/device-link.ts";
+import type { WireDevice } from "../../packages/shared/device-link.ts";
 import { offlineState, onlineDevice, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
 import { RUN_COMMAND_DEFAULT_SECONDS, RUN_COMMAND_MAX_SECONDS } from "../drivers/agents-device-tools.ts";

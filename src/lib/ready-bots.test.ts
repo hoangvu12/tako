@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { MAUS_COLORS } from "./mascot";
 import { CLASSIC_ROLE_IDS, READY_BOT_CATEGORIES, READY_BOTS, matchesReadyBot, readyBot, readyBotTemplate } from "./ready-bots";
-import { DUSK_BODY_IDS, DUSK_BODY_NAMES } from "../../shared/body-migration";
-import type { NewBotDefaults } from "../../shared/new-bot-defaults";
+import { DUSK_BODY_IDS, DUSK_BODY_NAMES } from "../../packages/shared/body-migration";
+import type { NewBotDefaults } from "../../packages/shared/new-bot-defaults";
 
 const defaults = (): NewBotDefaults => ({
   profile: {

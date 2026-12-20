@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { factIdentity, isExpired, lineFactIdentity, notebookIdentities, parseMemoryEntries, withoutExpired } from "./memory-entries.ts";
-import { parseTopicHeader } from "../shared/memory-topics.ts";
+import { parseTopicHeader } from "../packages/shared/memory-topics.ts";
 
 describe("memory entry grammar", () => {
   it("parses dates, sources, until marks and strike-throughs", () => {

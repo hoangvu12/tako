@@ -5,8 +5,8 @@ import { createCipheriv, createPublicKey, diffieHellman, generateKeyPairSync, hk
 import {
   nextTurnActivity, replyFirstLine, turnActivityEnded, turnActivityStart, TURN_ACTIVITY_DISMISS_S, TURN_LINE_SEAL,
   type TurnActivityAttributes, type TurnActivityEvent, type TurnActivityRegistration, type TurnActivityState,
-} from "../../shared/phone-activity.ts";
-import { duskBody } from "../../shared/body-migration.ts";
+} from "../../packages/shared/phone-activity.ts";
+import { duskBody } from "../../packages/shared/body-migration.ts";
 import type { ActivityPush, PushOutcome } from "./push.ts";
 
 /** ActivityKit ends an activity after eight hours whatever it is told */

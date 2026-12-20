@@ -4,7 +4,7 @@
 // refused model is kept per engine instance and never picked for a quick turn or background text there again.
 import { readFileSync } from "node:fs";
 
-import type { EffortLevel } from "../shared/wire.ts";
+import type { EffortLevel } from "../packages/shared/wire.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import type { ProviderAdapter, RuntimeEvent, SendTurnInput, TurnStartResult } from "./contracts.ts";
 

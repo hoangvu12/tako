@@ -1,6 +1,6 @@
-import { DEFAULT_BOT_BODY, type DuskBodyId } from "../shared/body-migration.ts";
-import { TAKO_LOOK_IDS, type TakoLookId } from "../shared/tako-looks.ts";
-import { MAUS_COLOR_NAMES, type MausColor } from "../shared/wire.ts";
+import { DEFAULT_BOT_BODY, type DuskBodyId } from "../packages/shared/body-migration.ts";
+import { TAKO_LOOK_IDS, type TakoLookId } from "../packages/shared/tako-looks.ts";
+import { MAUS_COLOR_NAMES, type MausColor } from "../packages/shared/wire.ts";
 
 export const STARTER_COLORS: readonly MausColor[] = MAUS_COLOR_NAMES.filter((color) => color !== "silver" && color !== "chrome");
 const ROTATION: readonly MausColor[] = ["green", "blue", "red", "orange", "purple", "cyan", "pink", "yellow", "teal", "coral"];

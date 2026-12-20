@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { readFileSync, unlinkSync } from "node:fs";
 
-import { redactSecretsInText, scrubHeldSecrets } from "../shared/redact.ts";
+import { redactSecretsInText, scrubHeldSecrets } from "../packages/shared/redact.ts";
 import { BrowserEvidence, type StepRecord } from "./browser-evidence.ts";
 import { DATA_DIR } from "./config.ts";
 import {

@@ -1,7 +1,7 @@
 import * as vps from "../vps-computer.ts";
 import { vpsAliasesInPlay, vpsSshAliasForBot } from "../vps-hosts.ts";
 import type { ComputerControl } from "../computer-control.ts";
-import type { MapComputer, MapComputersPayload } from "../../shared/map-computer.ts";
+import type { MapComputer, MapComputersPayload } from "../../packages/shared/map-computer.ts";
 import { createComputerFrames, mapComputerState, type ComputerFrames, type FrameMachine } from "../computer-frames.ts";
 import { vpsSshAlias, type AppConfig } from "../config.ts";
 import { latestTurnFrame } from "../screen-frame-source.ts";

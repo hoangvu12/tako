@@ -1,6 +1,6 @@
-import { approvalModeFor, approvalModeWidens, isApprovalMode, type ApprovalMode } from "../../shared/approval-mode.ts";
-import { threadLinkUrl } from "../../shared/thread-link.ts";
-import type { WireBot, WireTask } from "../../shared/wire.ts";
+import { approvalModeFor, approvalModeWidens, isApprovalMode, type ApprovalMode } from "../../packages/shared/approval-mode.ts";
+import { threadLinkUrl } from "../../packages/shared/thread-link.ts";
+import type { WireBot, WireTask } from "../../packages/shared/wire.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import type { ModelSelection, ProviderInstance } from "../contracts.ts";
 import type { Coordinator } from "../coordinator.ts";

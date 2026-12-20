@@ -1,14 +1,14 @@
 
-import { approvalModeFor, isApprovalMode, type ApprovalMode } from "../../shared/approval-mode.ts";
-import { normalizeConnectorScopes } from "../../shared/connector-scopes.ts";
-import { normalizeOutboundPolicy } from "../../shared/outbound.ts";
-import { normalizePhoneApps } from "../../shared/phone-apps.ts";
-import { parseToolScope, toolScopeWidens } from "../../shared/tool-scope.ts";
-import { apartThread, isMausColor, LIMIT_MODES, MAUS_COLOR_NAMES, type LimitMode, type WireBot, type WireGroup } from "../../shared/wire.ts";
+import { approvalModeFor, isApprovalMode, type ApprovalMode } from "../../packages/shared/approval-mode.ts";
+import { normalizeConnectorScopes } from "../../packages/shared/connector-scopes.ts";
+import { normalizeOutboundPolicy } from "../../packages/shared/outbound.ts";
+import { normalizePhoneApps } from "../../packages/shared/phone-apps.ts";
+import { parseToolScope, toolScopeWidens } from "../../packages/shared/tool-scope.ts";
+import { apartThread, isMausColor, LIMIT_MODES, MAUS_COLOR_NAMES, type LimitMode, type WireBot, type WireGroup } from "../../packages/shared/wire.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
-import { accessFromVisibility } from "../../shared/bot-access.ts";
-import { BOT_SHARING_OFF_ERROR, widensAccess } from "../../shared/bot-sharing.ts";
+import { accessFromVisibility } from "../../packages/shared/bot-access.ts";
+import { BOT_SHARING_OFF_ERROR, widensAccess } from "../../packages/shared/bot-sharing.ts";
 import { accessOf, parseVisibility } from "../bot-visibility.ts";
 import { botSharingOn } from "../bot-sharing.ts";
 import type { BrowserLive } from "../browser-live.ts";

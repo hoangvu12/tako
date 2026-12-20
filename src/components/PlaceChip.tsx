@@ -9,7 +9,7 @@ import { instanceSupportsLocalComputer, localComputerDisabledReason, localComput
 import { effectivePlace, personPin, PLACES, placeLabelKey, placeOffered, type Place } from "@/lib/place";
 import { placeBlocked, placeFacts, placeHasIssue, placeViewFor, usePlaceSeat } from "@/lib/place-view";
 import { useStore, type Bot, type Task } from "@/state/store";
-import type { PlaceView } from "../../shared/place-view";
+import type { PlaceView } from "../../packages/shared/place-view";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { PlaceIcon } from "./PlaceIcon";
 import type { SidebarMenuItem } from "./SidebarPopoverMenu";

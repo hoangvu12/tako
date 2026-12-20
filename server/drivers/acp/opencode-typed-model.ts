@@ -1,4 +1,4 @@
-import { typedOpenCodeModel } from "../../../shared/opencode-model-id.ts";
+import { typedOpenCodeModel } from "../../../packages/shared/opencode-model-id.ts";
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};

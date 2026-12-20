@@ -11,7 +11,7 @@ vi.mock("@/state/store", async (original) => ({
   useStore: () => ({ state: { bots: [], config: {} }, dispatch: fixture.dispatch }),
 }));
 vi.mock("./CreateBotDialog", () => ({ openCreateBot: vi.fn() }));
-import { RELEASES_PAGE } from "../../shared/release-notes";
+import { RELEASES_PAGE } from "../../packages/shared/release-notes";
 import { OwnServerSetup, PlaceSetup } from "./PlaceSetup";
 import { MacEmptyMain, useMacEmptyPrompt } from "./MacEmptyMain";
 

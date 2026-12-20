@@ -1,7 +1,7 @@
 import type { HandoffView } from "../coordinator.ts";
 import type { EngineWaits } from "../engine-memory.ts";
 import { serverLine } from "../server-lines.ts";
-import type { SteerQueueReason } from "../../shared/wire.ts";
+import type { SteerQueueReason } from "../../packages/shared/wire.ts";
 import type { QueuedReasonDeps } from "./queued-reason.ts";
 
 /** Long enough that a hand-off held by a turn about to finish says nothing. */

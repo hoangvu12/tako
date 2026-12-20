@@ -2,10 +2,10 @@
 // Security invariant: a bridged call is never judged more permissively than the same call made directly.
 // use_tool hands the name back to the proxy's one unknown-tool check and callTool path, and a tool judged
 // by its name (an outbound tool, a tool selection, an engine's own rules) never runs through it.
-import { isOutboundTool } from "../../shared/outbound.ts";
+import { isOutboundTool } from "../../packages/shared/outbound.ts";
 import { READ_ONLY_ANNOTATIONS } from "../agent-tool-policy.ts";
 import { bm25Ranker } from "../mcp-directory.ts";
-import { AGENTS_TOOL_ALIASES } from "../../shared/agents-tool-names.ts";
+import { AGENTS_TOOL_ALIASES } from "../../packages/shared/agents-tool-names.ts";
 import type { Json } from "./agents-client.ts";
 
 /** The proxy's switch: "1" lists through the bridge, anything else lists the whole catalog. */

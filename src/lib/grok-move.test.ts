@@ -16,7 +16,7 @@ vi.mock("@/state/store", () => ({
   }),
 }));
 
-import { GROK_EXPORT_FORMAT, parseGrokExport } from "../../shared/grok-import";
+import { GROK_EXPORT_FORMAT, parseGrokExport } from "../../packages/shared/grok-import";
 import { foundExports, previewGrokMove, runGrokMove, type GrokPreviewFacts } from "./grok-move";
 
 const bots = (...list: unknown[]) => parseGrokExport(JSON.stringify({ format: GROK_EXPORT_FORMAT, bots: list }));

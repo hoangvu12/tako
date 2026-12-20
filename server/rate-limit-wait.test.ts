@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { RuntimeEvent } from "../shared/runtime-events.ts";
+import type { RuntimeEvent } from "../packages/shared/runtime-events.ts";
 import { EventBus } from "./harness/bus.ts";
 import { makeFakeDriver } from "./testing/fake-driver.ts";
 import { createRateLimitWaits, isRateLimitFailure, RATE_LIMIT_FIRST_WAIT_MS, RATE_LIMIT_MAX_WAIT_MS } from "./rate-limit-wait.ts";

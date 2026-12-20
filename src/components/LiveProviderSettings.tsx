@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { api, useStore } from "@/state/store";
-import type { LiveProvider, LiveSettings } from "../../shared/wire";
+import type { LiveProvider, LiveSettings } from "../../packages/shared/wire";
 import { cn } from "@/lib/cn";
 import { SettingsSelect } from "./SettingsSelect";
 import { SettingRow, SettingsRows } from "./SettingsPrimitives";

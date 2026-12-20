@@ -4,9 +4,9 @@
 // Inside: the app's routes to switch it on, mint a key and switch it off, open only to whoever may edit the bot.
 import { z } from "zod";
 
-import { isErrorDump } from "../shared/failed-turn.ts";
-import { redactSecretsInText } from "../shared/redact.ts";
-import { BOT_API_UPGRADE, botApiEndpoint, type BotApiReply } from "../shared/bot-api.ts";
+import { isErrorDump } from "../packages/shared/failed-turn.ts";
+import { redactSecretsInText } from "../packages/shared/redact.ts";
+import { BOT_API_UPGRADE, botApiEndpoint, type BotApiReply } from "../packages/shared/bot-api.ts";
 import type { AdminActionRow } from "./admin-activity.ts";
 import { BOT_API_MAX_MESSAGE_CHARS, BOT_API_MAX_PENDING, BotApiManager, botApiPrompt, withoutAttachedImages, type BotApiAttempt, type BotApiStatus } from "./bot-api.ts";
 import { personKey } from "./person-key.ts";

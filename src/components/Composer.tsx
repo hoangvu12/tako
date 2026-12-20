@@ -14,7 +14,7 @@ import { ELEVATED_CARD, ELEVATED_FLOAT } from "./elevated";
 import { activeLocale, t } from "@/lib/i18n";
 import { imeComposing, sendKeyLabel, sendsMessage, useSendKey } from "@/lib/send-key";
 import { phoneApp } from "@/lib/store-app";
-import { alternateSend, useFollowUpDefault } from "@/lib/follow-up"; import { sentFollowUp, type FollowUp } from "../../shared/follow-up";
+import { alternateSend, useFollowUpDefault } from "@/lib/follow-up"; import { sentFollowUp, type FollowUp } from "../../packages/shared/follow-up";
 import {
   draftRevision,
   appendDraftAttachments,
@@ -42,7 +42,7 @@ import { ComposerAttachments, ComposerAttachmentStrip, pathForFile } from "./Com
 import { PointedChips } from "./app/PointedChips"; import { SetupRequestChip, setupRequestPlaceholder } from "./SetupOffer";
 import { takePointedChips } from "@/lib/pointed-chips";
 import { withoutCitationMarkers } from "@/lib/citations";
-import { approvalModeFor } from "../../shared/approval-mode";
+import { approvalModeFor } from "../../packages/shared/approval-mode";
 import { useOnCall } from "@/lib/call";
 import { isLiveCallRunning, useLiveMedia } from "@/lib/live-call-media";
 import {

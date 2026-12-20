@@ -1,6 +1,6 @@
 // Every statement ends with `LIMIT CHART_SQL_LIMIT`: exactly that many rows means the reduction overflowed and
 // the caller answers output_too_large. Output columns are named for their Vega-Lite channel, never the source column.
-import { DATA_LIMITS } from "../../shared/data-surface.ts";
+import { DATA_LIMITS } from "../../packages/shared/data-surface.ts";
 import { DataFailure, type ChartCompiler, type CompiledChart, type DataColumn, type DuskChartSpec } from "./types.ts";
 
 export const CHART_SQL_LIMIT = DATA_LIMITS.chartMaxMarks + 1;

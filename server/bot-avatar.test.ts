@@ -8,7 +8,7 @@ import {
   botAvatarUrlSchema,
   clampAvatarFocus,
   clampAvatarZoom,
-} from "../shared/bot-avatar.ts";
+} from "../packages/shared/bot-avatar.ts";
 
 describe("bot avatar profile schema", () => {
   it("accepts the four supported display shapes", () => {

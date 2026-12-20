@@ -7,12 +7,12 @@ import { SIMPLE_CARD, SettingRow, Switch } from "./SettingsPrimitives";
 import { cn } from "@/lib/cn";
 import { LearnedSkillsSettings } from "./ShareLearnedSkillsSettings";
 import { effortLabel } from "./ModelPicker";
-import { EFFORT_LEVELS, isEffortLevel } from "../../shared/wire";
+import { EFFORT_LEVELS, isEffortLevel } from "../../packages/shared/wire";
 import { parseSendKey, SEND_KEYS, sendKeyLabel, setSendKey, useSendKey } from "@/lib/send-key";
 import { alternateSendLabel, parseFollowUpDefault, setFollowUpDefault, useFollowUpDefault } from "@/lib/follow-up";
 import { effectiveLanguage, setLanguageChoice, useLanguageChoice } from "@/lib/language-preference";
 import { SettingsSelect } from "./SettingsSelect";
-import { TALKING_STYLES, talkingStyleOf } from "../../shared/talking-style";
+import { TALKING_STYLES, talkingStyleOf } from "../../packages/shared/talking-style";
 import { friendlyError } from "@/lib/plain-error";
 import {
   parseSidebarBotOrder, setSidebarBotOrder, setSidebarNeedsYou, useSidebarBotOrder, useSidebarNeedsYou,

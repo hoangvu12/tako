@@ -1,5 +1,5 @@
-import { approvalModeFor, approvalModeWidens, type ApprovalFields } from "../shared/approval-mode.ts";
-import { registrySaveFailure, type RegistryFile } from "../shared/registry-save-failure.ts";
+import { approvalModeFor, approvalModeWidens, type ApprovalFields } from "../packages/shared/approval-mode.ts";
+import { registrySaveFailure, type RegistryFile } from "../packages/shared/registry-save-failure.ts";
 import type { TaskPatch } from "./store.ts";
 
 export class RegistrySaveError extends Error {

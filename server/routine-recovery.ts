@@ -2,9 +2,9 @@
 // second start could only repeat or undo it (a stall the turn watchdog stopped, a stop someone pressed or typed, a
 // refusal, a turn cap); a busy target is waited for, a usage limit with a known reset is waited out, and what only the
 // owner can fix fails at once and is told to them once per bot and cause, until one of that bot's runs completes.
-import type { RuntimeEvent } from "../shared/runtime-events.ts";
-import type { RoutineRetryCause } from "../shared/routines.ts";
-import { failureCode, failureOf, type RoutineFailedFor, type UsageReason } from "../shared/usage-signals.ts";
+import type { RuntimeEvent } from "../packages/shared/runtime-events.ts";
+import type { RoutineRetryCause } from "../packages/shared/routines.ts";
+import { failureCode, failureOf, type RoutineFailedFor, type UsageReason } from "../packages/shared/usage-signals.ts";
 import { engineFailureKind, limitResetFromWords } from "./drivers/engine-errors.ts";
 import { classifyError } from "./drivers/retry.ts";
 import { isRateLimitFailure, RATE_LIMIT_FIRST_WAIT_MS, rateLimitWait } from "./rate-limit-wait.ts";

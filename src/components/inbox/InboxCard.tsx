@@ -4,7 +4,7 @@
 // With nothing open it shrinks to one line.
 import { useEffect, useState } from "react";
 import { Check, CornerUpLeft, Inbox } from "../../icons";
-import type { InboxRow, InboxView } from "../../../shared/inbox";
+import type { InboxRow, InboxView } from "../../../packages/shared/inbox";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { openInbox, readInboxRow, useInboxView } from "@/state/inbox";

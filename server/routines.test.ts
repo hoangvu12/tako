@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { GroupGoalRunStatus } from "../shared/group-goal-run.ts";
-import { runOutcome } from "../shared/usage-signals.ts";
-import { isRoutineProblemRun } from "../shared/routines.ts";
+import type { GroupGoalRunStatus } from "../packages/shared/group-goal-run.ts";
+import { runOutcome } from "../packages/shared/usage-signals.ts";
+import { isRoutineProblemRun } from "../packages/shared/routines.ts";
 import { ROUTINE_SKIPPED_WHILE_WAITING, ROUTINE_SUPERSEDED } from "./routine-execution.ts";
 import { ranApart, runWorksInChat } from "./routine-run-definition.ts";
 import { schedulerDueOf } from "./routine-due.ts";

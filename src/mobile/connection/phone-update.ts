@@ -1,8 +1,8 @@
-// whether the server this phone talks to needs a newer phone app (shared/server-api.ts phoneTooOld), and where to get one.
+// whether the server this phone talks to needs a newer phone app (packages/shared/server-api.ts phoneTooOld), and where to get one.
 // a server older than the phone needs is never the person's job: a VPS or dusk cloud server updates itself.
 import { useEffect, useState } from "react";
-import { RELEASES_PAGE } from "../../../shared/release-notes";
-import { MIN_SERVER_API_LEVEL, phoneTooOld, serverApiLevel } from "../../../shared/server-api";
+import { RELEASES_PAGE } from "../../../packages/shared/release-notes";
+import { MIN_SERVER_API_LEVEL, phoneTooOld, serverApiLevel } from "../../../packages/shared/server-api";
 import type { MobilePlatform } from "../platform";
 
 /** the App Store's numeric id for the iPhone app (apps/site/releases.json "ios") */

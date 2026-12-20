@@ -5,8 +5,8 @@ import { Type, type TObjectOptions, type TSchema, type TSchemaOptions } from "ty
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { request as httpRequest, type ClientRequest } from "node:http";
-import { allowsTool, canUseMcpServer, parseToolScope, type ToolIdentity } from "../../shared/tool-scope.ts";
-import { ASK_USER_TOOL, formatQuestionAnswers, MAX_OPTIONS, MAX_QUESTIONS, parseAskQuestions } from "../../shared/ask-question.ts";
+import { allowsTool, canUseMcpServer, parseToolScope, type ToolIdentity } from "../../packages/shared/tool-scope.ts";
+import { ASK_USER_TOOL, formatQuestionAnswers, MAX_OPTIONS, MAX_QUESTIONS, parseAskQuestions } from "../../packages/shared/ask-question.ts";
 import { CALL_TOOL, directoryCallTarget, isDirectoryTool } from "../mcp-directory.ts";
 import { PLAIN_PLACEHOLDER_REFUSAL, plainPlaceholder } from "../placeholder-guard.ts";
 import { REMOTE_MCP_STARTUP_MS } from "../mcp-http.ts";

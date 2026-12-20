@@ -11,11 +11,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-import { botOwner } from "../../shared/bot-owner.ts";
-import type { InboxItem, InboxRow, InboxTab, InboxTask, InboxView } from "../../shared/inbox.ts";
-import { liveCardKind } from "../../shared/live-approval.ts";
-import { apartThread } from "../../shared/wire.ts";
-import type { Notification } from "../../shared/notification.ts";
+import { botOwner } from "../../packages/shared/bot-owner.ts";
+import type { InboxItem, InboxRow, InboxTab, InboxTask, InboxView } from "../../packages/shared/inbox.ts";
+import { liveCardKind } from "../../packages/shared/live-approval.ts";
+import { apartThread } from "../../packages/shared/wire.ts";
+import type { Notification } from "../../packages/shared/notification.ts";
 import { ASK_NOTIFICATIONS } from "../ask-routing.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { audienceMember, type Audience } from "../audience.ts";

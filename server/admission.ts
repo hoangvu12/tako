@@ -1,6 +1,6 @@
 // Purity is the contract: no IO, no store reads, no adapter calls. Callers gather state, call admit(), and apply the decision.
 
-import type { FollowUp } from "../shared/follow-up.ts";
+import type { FollowUp } from "../packages/shared/follow-up.ts";
 
 export type AdmissionSurface =
   | "direct-busy" // 1:1 send to a thread whose turn is live: steer-first

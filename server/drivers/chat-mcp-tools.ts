@@ -7,7 +7,7 @@ import type { SendTurnInput } from "../contracts.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { augmentedPath } from "../env-path.ts";
 import { killCliTree, spawnCli } from "../procs.ts";
-import { AGENTS_TOOL_ALIASES } from "../../shared/agents-tool-names.ts";
+import { AGENTS_TOOL_ALIASES } from "../../packages/shared/agents-tool-names.ts";
 import { bridgedCallTarget, unbridgedServer } from "./agents-bridge.ts";
 import { chatImage, type ChatImagePart } from "./chat-images.ts";
 import { CALL_TOOL, DESCRIBE_TOOL, SEARCH_TOOL, ToolDirectory, catalogExceedsSize, directoryCallTarget, isDirectoryTool, type CatalogTool, type DirectoryResult } from "../mcp-directory.ts";
@@ -29,10 +29,10 @@ import { agentsMcp } from "./agents-mcp.ts";
 import { TEAM_TOOLS_FAILED } from "./team-tools.ts";
 import type { Json } from "./agents-client.ts";
 import type { ToolSchemaProfile } from "../tool-schema-profile.ts";
-import { allowsTool, canUseMcpServer, parseToolScope, type ToolScope } from "../../shared/tool-scope.ts";
-import { OWN_APPS_SERVER } from "../../shared/own-apps.ts";
-import { thrownCode } from "../../shared/usage-signals.ts";
-import { CHAT_TOOL_LIMIT, type ToolBudget } from "../../shared/tool-budget.ts";
+import { allowsTool, canUseMcpServer, parseToolScope, type ToolScope } from "../../packages/shared/tool-scope.ts";
+import { OWN_APPS_SERVER } from "../../packages/shared/own-apps.ts";
+import { thrownCode } from "../../packages/shared/usage-signals.ts";
+import { CHAT_TOOL_LIMIT, type ToolBudget } from "../../packages/shared/tool-budget.ts";
 
 export interface ChatToolDefinition {
   type: "function";

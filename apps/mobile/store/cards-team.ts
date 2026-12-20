@@ -2,7 +2,7 @@ import {
   BOOKED, BOOKING_AT_EIGHT, BOOKING_FORM, BOOKING_PICKED, BOOKING_SENT, FROM_THE_RESTAURANT, MENU_BY_EMAIL, PLACE, PLACE_DATA, PREFERENCES,
   RUNS_BY_ENGINE, RUNS_THIS_WEEK, uiCardRow,
 } from "../../../scripts/testing/chat-gallery/ui-card-samples.ts";
-import { UI_DUSK_CATALOG } from "../../../shared/ui-card-functions.ts";
+import { UI_DUSK_CATALOG } from "../../../packages/shared/ui-card-functions.ts";
 
 const card = (...args: Parameters<typeof uiCardRow>) => ({ kind: "ui", ...uiCardRow(...args) });
 const dusk = { catalogId: UI_DUSK_CATALOG };

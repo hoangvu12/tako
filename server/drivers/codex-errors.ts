@@ -1,7 +1,7 @@
 import { hostTimeZone } from "../turn-clock.ts";
 import { USAGE_LIMIT } from "./retry.ts";
-import { CODEX_USAGE_LIMIT_REACHED } from "../../shared/codex-usage-limit.ts";
-import { failureCode, failureOf, policyRefusalCode, rpcFailureCode } from "../../shared/usage-signals.ts";
+import { CODEX_USAGE_LIMIT_REACHED } from "../../packages/shared/codex-usage-limit.ts";
+import { failureCode, failureOf, policyRefusalCode, rpcFailureCode } from "../../packages/shared/usage-signals.ts";
 
 /** How a Codex turn reaches OpenAI: dusk bot's ChatGPT plan, Codex's own sign-in, or any other provider. */
 export type CodexRoute = "plan" | "own" | "other";

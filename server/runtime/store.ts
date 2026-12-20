@@ -6,7 +6,7 @@ import { z } from "zod";
 import { rollbackKeeping } from "../sqlite-rollback.ts";
 import { ensureRoom } from "../disk-room.ts";
 
-import { APPROVAL_MODES } from "../../shared/approval-mode.ts";
+import { APPROVAL_MODES } from "../../packages/shared/approval-mode.ts";
 import { TERMINAL, type Assignment, type AssignmentEvent, type EventKind, type InboxItem, type Owner } from "./types.ts";
 
 const assignmentSchema = z.object({

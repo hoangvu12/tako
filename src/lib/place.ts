@@ -1,7 +1,7 @@
-import { cloudHomeOffersPlace } from "../../shared/cloud-home";
-import { buildOffersPlace } from "../../shared/removed-places";
+import { cloudHomeOffersPlace } from "../../packages/shared/cloud-home";
+import { buildOffersPlace } from "../../packages/shared/removed-places";
 import { builtInBrowserEnabled, type FeatureFlagConfig } from "./feature-flags";
-import { toolSurfaceKind } from "../../shared/tool-surface";
+import { toolSurfaceKind } from "../../packages/shared/tool-surface";
 import type { Bot, Task } from "@/state/store";
 import type { LocaleKey } from "@/locales";
 

@@ -1,7 +1,7 @@
 // A BotDatabase for tests: answers the Data tools' SQL without DuckDB, records every call, and scripts the next answer.
 import { writeFileSync } from "node:fs";
 
-import type { DataColumn, DataColumnStats, DataHistogram, DataPage } from "../../shared/data-surface.ts";
+import type { DataColumn, DataColumnStats, DataHistogram, DataPage } from "../../packages/shared/data-surface.ts";
 import { DataFailure, type BotDatabase, type DataConnection, type DescribeResult, type MaterialiseResult, type RunOptions, type RunResult } from "../data/types.ts";
 
 type Rows = RunResult["rows"];

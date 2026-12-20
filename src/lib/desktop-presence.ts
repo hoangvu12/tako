@@ -1,4 +1,4 @@
-import { DESKTOP_HERE_IDLE_MS, DESKTOP_PRESENCE_BEAT_MS, type DesktopPresenceReport, type NotifyPhoneState } from "../../shared/notification";
+import { DESKTOP_HERE_IDLE_MS, DESKTOP_PRESENCE_BEAT_MS, type DesktopPresenceReport, type NotifyPhoneState } from "../../packages/shared/notification";
 import { BACKGROUND_HEADERS, cloudAsleep } from "./cloud-power";
 
 export const PRESENCE_POLL_MS = 5_000;

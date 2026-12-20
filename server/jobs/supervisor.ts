@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { writeFileAtomic } from "../atomic.ts";
 
-import type { WireThreadJob } from "../../shared/wire.ts";
+import type { WireThreadJob } from "../../packages/shared/wire.ts";
 
 export type JobState = "running" | "stopped" | "done";
 

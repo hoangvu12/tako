@@ -6,7 +6,7 @@ import { Readable } from "node:stream";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { MAC_TOOL_NAMES } from "../../shared/mac-control.ts";
+import { MAC_TOOL_NAMES } from "../../packages/shared/mac-control.ts";
 import { json, readBody } from "../harness/http.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { SessionRecord } from "../sessions.ts";

@@ -1,4 +1,4 @@
-import { buildOffersPlace } from "../shared/removed-places.ts";
+import { buildOffersPlace } from "../packages/shared/removed-places.ts";
 import { serverLine } from "./server-lines.ts";
 import type { Store } from "./store.ts";
 

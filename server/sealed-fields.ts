@@ -2,7 +2,7 @@
 // key, a 1Password token or an API key arrives only sealed for this server process (server/card-seal.ts), so whatever
 // relays the request never carries it in the clear. Sealed values are opened here and merged into the body; a plain one
 // from a session is refused with `seal_required` and the key to seal for.
-import { configSecrets, CONFIG_SECRET_MAPS, CONFIG_SECRET_PATHS, type SealPurpose } from "../shared/saved-secrets.ts";
+import { configSecrets, CONFIG_SECRET_MAPS, CONFIG_SECRET_PATHS, type SealPurpose } from "../packages/shared/saved-secrets.ts";
 import { CardSealError, sealedCardSecret, type CardSealer } from "./card-seal.ts";
 import type { RequestAuth } from "./request-auth.ts";
 

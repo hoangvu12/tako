@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { launchVerificationServer } from "../scripts/control-dusk.ts";
-import { GROK_EXPORT_FORMAT, grokMovePlan, parseGrokExport } from "../shared/grok-import.ts";
+import { GROK_EXPORT_FORMAT, grokMovePlan, parseGrokExport } from "../packages/shared/grok-import.ts";
 
 type Bot = { id: string; name: string; mcpServers?: string[] };
 

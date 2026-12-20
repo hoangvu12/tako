@@ -8,7 +8,7 @@ import { HARNESS_CALL_BUDGET_MS } from "./harness-budget.ts";
 import { harnessMcpTokenEnv } from "./harness-mcp-token.ts";
 import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "./proxy-paths.ts";
 import { trail, trailError } from "./trail.ts";
-import { plainComputerFailure } from "../shared/computer-unreachable.ts";
+import { plainComputerFailure } from "../packages/shared/computer-unreachable.ts";
 
 export interface RelayBridge { command: string; args: string[]; env: Record<string, string> }
 

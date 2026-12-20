@@ -1,5 +1,5 @@
-import { parseShowUi, uiCardFallbackText, type UiCardPayload } from "../../../shared/ui-card.ts";
-import { UI_BASIC_CATALOG } from "../../../shared/ui-card-functions.ts";
+import { parseShowUi, uiCardFallbackText, type UiCardPayload } from "../../../packages/shared/ui-card.ts";
+import { UI_BASIC_CATALOG } from "../../../packages/shared/ui-card-functions.ts";
 
 export function uiCardRow(components: unknown[], state: Pick<UiCardPayload, "version" | "done" | "deleted">, surface: Record<string, unknown> = {}) {
   const parsed = parseShowUi([

@@ -3,7 +3,7 @@
 // name. While they are written the card takes no pick, and they change only in the change that ends that wait, so a
 // letter key always picks a job the person could read. Without anything to go on the fixed answers (initial-greeting.ts)
 // show; when no one can write them, the card keeps what it shows.
-import { redactSecretsInText } from "../shared/redact.ts";
+import { redactSecretsInText } from "../packages/shared/redact.ts";
 import type { AppConfig } from "./config.ts";
 import type { ProviderAdapter } from "./contracts.ts";
 import { hasSetupChoices, setupChoices } from "./initial-greeting.ts";
@@ -155,7 +155,7 @@ const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
 const PHONE = /\+?\d[\d\s().-]{7,}\d/g;
 
 /** What the prompt may quote of About me: never the lines learned from chats, never secrets, email addresses or phone
- * numbers. `redact` is shared/redact.ts's redactSecretsInText. */
+ * numbers. `redact` is packages/shared/redact.ts's redactSecretsInText. */
 export function aboutMeExcerpt(text: string | undefined, redact: (text: string) => string): string | undefined {
   const kept = (text ?? "").split("\n").filter((line) => !LEARNED_LINE.test(line)).join(" ");
   const clean = factLine(redact(kept).replace(EMAIL, "[email]").replace(PHONE, "[phone]"), 1600);

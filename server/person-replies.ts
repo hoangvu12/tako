@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { ResolvedSender } from "../shared/wire.ts";
+import type { ResolvedSender } from "../packages/shared/wire.ts";
 import { cancelChannelMessage, queuedChannelMessage, queueChannelMessage } from "./channel-queue.ts";
 import type { ReplyTarget } from "./replies.ts";
 import type { RequestAuth } from "./request-auth.ts";

@@ -1,9 +1,9 @@
-import { compareVersions } from "../../shared/update-guard";
+import { compareVersions } from "../../packages/shared/update-guard";
 import { appVersion } from "./app-links";
 import { t } from "./i18n";
 
-import type { UpdateCheck as ServerUpdateCheck } from "../../shared/server-update";
-export type { UpdateCheck as ServerUpdateCheck } from "../../shared/server-update";
+import type { UpdateCheck as ServerUpdateCheck } from "../../packages/shared/server-update";
+export type { UpdateCheck as ServerUpdateCheck } from "../../packages/shared/server-update";
 
 export type ServerUpdatePhase = "idle" | "checking" | "up-to-date" | "available" | "reload" | "error";
 

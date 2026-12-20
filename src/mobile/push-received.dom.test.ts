@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { MobileOpenTarget } from "../../shared/mobile-link";
+import type { MobileOpenTarget } from "../../packages/shared/mobile-link";
 import { MobileApp } from "./MobileApp";
 import { PlatformContext, webPlatform } from "./platform";
 import { ActiveConnection } from "./connection/active";

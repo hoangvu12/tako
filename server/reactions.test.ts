@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { OptionCardData } from "../shared/wire.ts";
+import type { OptionCardData } from "../packages/shared/wire.ts";
 import { DATA_DIR } from "./config.ts";
 import type { ModelSelection } from "./contracts.ts";
 import { cardReply, createReactions, reactionSendPrefix, roomReactionNote, withReactionNotes, type ReactionDeps } from "./reactions.ts";

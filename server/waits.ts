@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 
-import { WAIT_HOURS, type BotWaitView, type WaitKind } from "../shared/waits.ts";
+import { WAIT_HOURS, type BotWaitView, type WaitKind } from "../packages/shared/waits.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { startDueTimer, type DueTimer } from "./due-timer.ts";

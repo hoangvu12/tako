@@ -1,8 +1,8 @@
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
-import { BOT_DESKTOP_LABEL } from "../shared/bot-desktop.ts";
+import { BOT_DESKTOP_LABEL } from "../packages/shared/bot-desktop.ts";
 import { VPS_MANAGED_LABEL } from "./vps-managed-names.ts";
-import { egressRouteState } from "../shared/computer-egress.ts";
+import { egressRouteState } from "../packages/shared/computer-egress.ts";
 import { DIRECT_ASSET_SITES, EGRESS_POLICY_PATH, FAST_DIAL_MS, HOME_ONLY_SITES, SLOW_DIAL_MS, createComputerEgress, egressPac, egressPolicy, parseEgressReport, type EgressAgentReport } from "./computer-egress.ts";
 import { createComputerEgressRoutes } from "./routes/computer-egress.ts";
 import { PASS, type RouteContext } from "./routes/table.ts";

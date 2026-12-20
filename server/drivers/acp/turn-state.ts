@@ -5,7 +5,7 @@ import type { ProviderErrorCode, RequestOutcome, SendTurnInput, TurnImageInput }
 import type { spawnCli } from "../../procs.ts";
 import { errorReplyFailure, type ErrorReplyFailure } from "../engine-errors.ts";
 import { decodeInjectId } from "../local-inject.ts";
-import type { TurnProgressFields } from "../../../shared/turn-progress.ts";
+import type { TurnProgressFields } from "../../../packages/shared/turn-progress.ts";
 import type { BackgroundCall } from "./background-wait.ts";
 import type { AcpHost, AcpLink } from "./host.ts";
 

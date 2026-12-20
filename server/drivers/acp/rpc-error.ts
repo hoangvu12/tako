@@ -1,4 +1,4 @@
-import { withoutEchoedPrompt } from "../../../shared/failed-turn.ts";
+import { withoutEchoedPrompt } from "../../../packages/shared/failed-turn.ts";
 import { redactSecretsInText } from "../../redact.ts";
 
 /** ACP vendors put the actionable cause in error.data under a generic JSON-RPC message. Only known

@@ -8,7 +8,7 @@ process.env.FAKE_CHAT_RETRY_SCALE = "0.001";
 import type { SendTurnInput } from "../contracts.ts";
 import { recordEvents } from "../testing/events.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
-import { requestTooLargeMessage } from "../../shared/request-too-large.ts";
+import { requestTooLargeMessage } from "../../packages/shared/request-too-large.ts";
 import { retryLine } from "../retry-line.ts";
 import { IMAGE_OMITTED, refusesRequestSize, smallerResend, TOOL_OUTPUT_SHORTENED } from "./chat-size-limit.ts";
 import type { OpenAIChatMessage } from "./openai-chat.ts";

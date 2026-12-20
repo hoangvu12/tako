@@ -11,8 +11,8 @@ import { client, factLines } from "./client.ts";
 import { gatewayFromEnv, launchSandbox, type Gateway } from "./sandbox.ts";
 import { FAKE_TOKEN, IMPORTED, OVERNIGHT, PROBES, STORE_CHECKS, WEEKS, type StoreCheck } from "./scenario.ts";
 import { aboutMeEntries, contactsText, duplicateFacts, factEntries, uniqueFacts } from "./entries.ts";
-import type { LibraryFactView } from "../../shared/memory-library.ts";
-import type { VaultContact } from "../../shared/vault-contacts.ts";
+import type { LibraryFactView } from "../../packages/shared/memory-library.ts";
+import type { VaultContact } from "../../packages/shared/vault-contacts.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const { values } = parseArgs({ options: {
@@ -115,7 +115,7 @@ async function main() {
   try {
     const bots = { Scout: await api.createBot("Scout", gateway.model), Forge: await api.createBot("Forge", gateway.model) };
     // the import, as the app does it: the checkout's own aboutMeWithNotes, saved through the profile route
-    const notes = await import(pathToFileURL(join(values.repo!, "shared", "assistant-notes.ts")).href);
+    const notes = await import(pathToFileURL(join(values.repo!, "packages", "shared", "assistant-notes.ts")).href);
     const imported = notes.aboutMeWithNotes(await api.aboutMe(), { from: { name: IMPORTED.from, key: "chatgpt" }, aboutMe: IMPORTED.aboutMe, instructions: "" });
     if (imported) await api.call("PUT", "/api/config", { profile: { aboutMe: imported.text } });
     log(`imported ${IMPORTED.aboutMe.length} facts from ${IMPORTED.from}`);

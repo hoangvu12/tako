@@ -1,4 +1,4 @@
-export { TOOL_CANCELLED } from "../../shared/tool-cancel.ts";
+export { TOOL_CANCELLED } from "../../packages/shared/tool-cancel.ts";
 export const TOOL_INTERRUPTED = "Tool interrupted; an operation already dispatched may have taken effect. Verify its state before retrying.";
 
 export type ActiveChatTurn = {

@@ -1,4 +1,4 @@
-import type { DiskNumbers, StorageItem, StorageReport } from "../../shared/storage-api";
+import type { DiskNumbers, StorageItem, StorageReport } from "../../packages/shared/storage-api";
 import { activeLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 

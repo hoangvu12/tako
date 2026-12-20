@@ -1,7 +1,7 @@
 import { parse as parseYaml } from "yaml";
-import { parseTeamBackup, TEAM_BACKUP_CONTENTS } from "../../shared/team-backup";
-import type { GrokReview } from "../../shared/grok-marketplace";
-import { NEWER_PACKAGE_MESSAGE, PACKAGE_VERSION, parsePackageDocument, type PackageDocument } from "../../shared/package-format";
+import { parseTeamBackup, TEAM_BACKUP_CONTENTS } from "../../packages/shared/team-backup";
+import type { GrokReview } from "../../packages/shared/grok-marketplace";
+import { NEWER_PACKAGE_MESSAGE, PACKAGE_VERSION, parsePackageDocument, type PackageDocument } from "../../packages/shared/package-format";
 import type { TemplateOpening } from "@/lib/template-add";
 import { withCurrentFormat } from "../../electron/legacy-names.mjs";
 

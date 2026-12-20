@@ -1,4 +1,4 @@
-import { COMPUTER_HELPER_APP, permissionHolder } from "../../shared/your-computer";
+import { COMPUTER_HELPER_APP, permissionHolder } from "../../packages/shared/your-computer";
 import { t } from "./i18n";
 import { MAC_PERMISSIONS, type MacPermissionStatus } from "./mac-permissions";
 

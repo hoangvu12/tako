@@ -4,7 +4,7 @@ import { MascotLoader } from "@/components/MascotLoader";
 import { readSessionState } from "@/lib/session";
 import { resetSessionEnded, useSessionEnded } from "@/lib/session-ended";
 import { THEME_SKINS } from "@/lib/skins";
-import { parseMobilePairingLink, type MobileConnectionRecord } from "../../../shared/mobile-link";
+import { parseMobilePairingLink, type MobileConnectionRecord } from "../../../packages/shared/mobile-link";
 import { SecretsLocked, usePlatform, waitForFront } from "../platform";
 import { installTransport, type PhoneTransport } from "../transport/transport";
 import { connectToWorkspace, createConnectionStore, openLastRoute, PlaceGoneError } from "./connections";

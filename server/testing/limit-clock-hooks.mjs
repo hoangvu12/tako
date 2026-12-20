@@ -8,7 +8,7 @@ if (!dataDir || dataDir !== process.env.HOME || process.env.DUSK_TEST_LIMIT_CLOC
   throw new Error('The limit clock requires an explicitly isolated fixture');
 }
 const seams = new Map([
-  [new URL('../../shared/limit-reset.ts', import.meta.url).href, [['export const AFTER_RESET_MS = 60_000;', 'export const AFTER_RESET_MS = 1_000;']]],
+  [new URL('../../packages/shared/limit-reset.ts', import.meta.url).href, [['export const AFTER_RESET_MS = 60_000;', 'export const AFTER_RESET_MS = 1_000;']]],
   [new URL('../routines.ts', import.meta.url).href, [['startDueTimer({ run: () => this.tick(),', 'startDueTimer({ retryMs: 250, run: () => this.tick(),']]],
   [new URL('../rate-limit-wait.ts', import.meta.url).href, [['export const RATE_LIMIT_FIRST_WAIT_MS = 60_000;', 'export const RATE_LIMIT_FIRST_WAIT_MS = 3_000;']]],
   [new URL('../host/limit-hold.ts', import.meta.url).href, [

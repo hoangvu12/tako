@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { botAppScope } from "@/lib/bot-app-access";
 import { t } from "@/lib/i18n";
 import { api, type Bot } from "@/state/store";
-import type { ConnectorScope } from "../../../shared/connector-scopes";
-import { EMAIL_SLUG, type EmailStatus } from "../../../shared/email";
+import type { ConnectorScope } from "../../../packages/shared/connector-scopes";
+import { EMAIL_SLUG, type EmailStatus } from "../../../packages/shared/email";
 import { preloadConnectedApps, type ConnectorInventory } from "@/lib/connected-apps";
 import type { ToolkitCard } from "../ServiceIcon";
 

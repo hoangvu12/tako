@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { setLocale } from "@/lib/i18n";
-import { parseLatestFeed } from "../../../shared/release-notes";
+import { parseLatestFeed } from "../../../packages/shared/release-notes";
 import { phoneAppRow, serverRow } from "./UpdatesPage";
 
 beforeAll(() => setLocale("en"));

@@ -11,7 +11,7 @@ import {
   MAX_CUSTOM_ANSWER,
   questionAnswersByQuestion,
   type AskQuestion,
-} from "../../shared/ask-question";
+} from "../../packages/shared/ask-question";
 import {
   AskCard,
   AskChoices,

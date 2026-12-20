@@ -1,11 +1,11 @@
 // The chat gallery's transcripts: every row kind the chat can draw, in its states, as the store holds them. Each
 // scenario is one conversation, so the layout check sees each card between real bubbles, not alone on a page.
 import type { Message } from "../../../src/state/store";
-import { CUSTOM_SECRET_TARGET } from "../../../shared/credential-request";
-import { WIDGET_SAMPLES } from "../../../shared/widget-samples";
-import { parseWidgetInput, widgetToText, type WidgetPayload } from "../../../shared/widget";
-import { uiCardAction, type UiCardPayload } from "../../../shared/ui-card";
-import { UI_DUSK_CATALOG } from "../../../shared/ui-card-functions";
+import { CUSTOM_SECRET_TARGET } from "../../../packages/shared/credential-request";
+import { WIDGET_SAMPLES } from "../../../packages/shared/widget-samples";
+import { parseWidgetInput, widgetToText, type WidgetPayload } from "../../../packages/shared/widget";
+import { uiCardAction, type UiCardPayload } from "../../../packages/shared/ui-card";
+import { UI_DUSK_CATALOG } from "../../../packages/shared/ui-card-functions";
 import { ADVANCED_SCENARIOS } from "./advanced-fixtures";
 import { BOOKED, BOOKING_AT_EIGHT, BOOKING_FORM, BOOKING_PICKED, BOOKING_SENT, FROM_THE_RESTAURANT, MENU_BY_EMAIL, PLACE, PLACE_DATA, PREFERENCES, RUNS_BY_ENGINE, RUNS_THIS_WEEK, uiCardRow } from "./ui-card-samples";
 

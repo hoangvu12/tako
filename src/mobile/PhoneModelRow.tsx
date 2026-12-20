@@ -6,7 +6,7 @@ import { effortLevelsFor } from "@/components/model-picker-reasoning";
 import { t } from "@/lib/i18n";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useStore, type Bot } from "@/state/store";
-import type { EffortLevel } from "../../shared/wire";
+import type { EffortLevel } from "../../packages/shared/wire";
 import { haptic } from "./haptics";
 import { SheetPush } from "./SheetPush";
 import { SettingsSection } from "./sheets/SettingsRow";

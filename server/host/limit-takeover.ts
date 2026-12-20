@@ -4,7 +4,7 @@
 // is saved, so every new turn and thread of every bot starts on the AI that carries on, a restart included.
 import { readFileSync } from "node:fs";
 
-import { approvalModeFor, modelSwitchNeedsAsk, type ApprovalMode } from "../../shared/approval-mode.ts";
+import { approvalModeFor, modelSwitchNeedsAsk, type ApprovalMode } from "../../packages/shared/approval-mode.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { recoveryCapabilityError } from "../automatic-recovery.ts";
 import type { InstanceConfigMap, ProviderAdapter, RuntimeEvent } from "../contracts.ts";
@@ -15,8 +15,8 @@ import { classifyError } from "../drivers/retry.ts";
 import { failoverLine, limitBackupAllowed, signedOutLine, type LimitFailover } from "../limit-failover.ts";
 import { LimitNotices, limitNoticeText, signedOutNoticeText } from "../limit-notices.ts";
 import { UNNAMED_LIMIT_MS } from "../limit-resets.ts";
-import type { LimitMode, ModelSelection } from "../../shared/wire.ts";
-import { freeFallback } from "../../shared/ai-ranking.ts";
+import type { LimitMode, ModelSelection } from "../../packages/shared/wire.ts";
+import { freeFallback } from "../../packages/shared/ai-ranking.ts";
 
 /** What a usage limit refused (the runtime error's `limit`): the account on that engine, one model's own window, or
  * one model's extra usage credits. */

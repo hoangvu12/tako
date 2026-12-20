@@ -1,5 +1,5 @@
 import { api } from "@/state/store";
-import type { DigestView, LibraryFactView, LibraryImportReport, LibraryView } from "../../shared/memory-library";
+import type { DigestView, LibraryFactView, LibraryImportReport, LibraryView } from "../../packages/shared/memory-library";
 
 export type { DigestView, LibraryFactView, LibraryImportReport, LibraryView };
 

@@ -1,13 +1,13 @@
 import { UNTITLED_TASK, UNTITLED_THREAD, threadTitleFrom, titleFromMessage } from "./thread-title.ts";
-import { routineStartOf } from "../shared/routine-run.ts";
+import { routineStartOf } from "../packages/shared/routine-run.ts";
 import { chmodSync, existsSync, mkdirSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path"; import { isDeepStrictEqual } from "node:util";
 
 import { OwnedFile, writeFileAtomic } from "./atomic.ts"; import { readRegistryFile } from "./registry-file.ts"; import { saveDeferred, saveSoon } from "./save-batch.ts"; import { backupsWithout } from "./own-models.ts"; import { discardNativeLog } from "./drivers/native.ts";
 import { commitRegistryChange, keptRevocation, saveRegistryFor, touchesPermissions } from "./registry-save.ts";
-import { parseToolScope, toolScopeWidens } from "../shared/tool-scope.ts"; import { grantScopedApps } from "../shared/connector-scopes.ts";
-import { reorderStable } from "../shared/bot-order.ts"; import { mentionedBots, roomDefaultResponder, roomResponders } from "./group-responder.ts";
-import { botOwner, chiefConflict, chiefScope, ownerEmail } from "../shared/bot-owner.ts";
+import { parseToolScope, toolScopeWidens } from "../packages/shared/tool-scope.ts"; import { grantScopedApps } from "../packages/shared/connector-scopes.ts";
+import { reorderStable } from "../packages/shared/bot-order.ts"; import { mentionedBots, roomDefaultResponder, roomResponders } from "./group-responder.ts";
+import { botOwner, chiefConflict, chiefScope, ownerEmail } from "../packages/shared/bot-owner.ts";
 import { FILE_SECTIONS, type SectionList } from "./section-context.ts";
 import type { TeamComputers } from "./team-computers.ts";
 import { removeBotFolder, soulFile, soulHash, writeSoulMirror } from "./bot-folder.ts";
@@ -28,23 +28,23 @@ import { newId, type ModelSelection } from "./contracts.ts";
 import { pickBotName } from "./names.ts";
 import { rotationColor } from "./bot-look.ts";
 import { redactBotAuthored } from "./message-redaction.ts"; import { missingMediaSizes, withMediaSizes } from "./media-size.ts";
-import { AVATAR_FOCUS_CENTER, AVATAR_ZOOM_MIN, botAvatarProfile, clampAvatarFocus, clampAvatarZoom } from "../shared/bot-avatar.ts";
-import { approvalModeFor, isApprovalMode, modelSwitchNeedsAsk, threadApproval, type ApprovalMode } from "../shared/approval-mode.ts";
-import { lastChangeRequestUrl } from "../shared/thread-link.ts";
+import { AVATAR_FOCUS_CENTER, AVATAR_ZOOM_MIN, botAvatarProfile, clampAvatarFocus, clampAvatarZoom } from "../packages/shared/bot-avatar.ts";
+import { approvalModeFor, isApprovalMode, modelSwitchNeedsAsk, threadApproval, type ApprovalMode } from "../packages/shared/approval-mode.ts";
+import { lastChangeRequestUrl } from "../packages/shared/thread-link.ts";
 import { REMOVED_COMPUTER_DRIVER, type ComputerEngineMove } from "./computer-engine-removal.ts";
-import type { TeamSetupRequest, TeamSetupResult } from "../shared/team-setup.ts";
-import type { GroupGoalRunCardData } from "../shared/group-goal-run.ts";
+import type { TeamSetupRequest, TeamSetupResult } from "../packages/shared/team-setup.ts";
+import type { GroupGoalRunCardData } from "../packages/shared/group-goal-run.ts";
 import type { HandedState } from "./delta-context.ts";
 import type { AgentPart, PartPair, RoomPart } from "./package-parts.ts";
 import type {
   BotActivity, GroupTask as GroupTaskRecord,
   TaskClosedBy, TaskOpenedBy, TaskUsage, WireBot, WireGroup,
   WireMessage, WireTask, BotProject as BotProjectRecord,
-} from "../shared/wire.ts";
-import { apartThread, movesThreadToTop, nextOpenThread, type BotMovedTo } from "../shared/wire.ts";
+} from "../packages/shared/wire.ts";
+import { apartThread, movesThreadToTop, nextOpenThread, type BotMovedTo } from "../packages/shared/wire.ts";
 import { seatTeamBots, teamBotProfile } from "./team-bots.ts";
 import { parseConnectorTools } from "./connector-tools.ts";
-import { sameModelSelection } from "../shared/thread-model.ts";
+import { sameModelSelection } from "../packages/shared/thread-model.ts";
 import { initialGreetingMessage } from "./initial-greeting.ts"; import { createDefaultBot, defaultBotRefusal } from "./default-bot.ts";
 import { appsFromCreator } from "./inherited-apps.ts";
 import { ThreadCache, type ThreadState } from "./thread-cache.ts";
@@ -57,9 +57,9 @@ export { isProjectEmoji };
 export type {
   BotActivity, GroupDefaultResponder, OptionCardData,
   SecretRequestCardData, Surface, TaskClosedBy, TaskOpenedBy, TaskUsage,
-} from "../shared/wire.ts";
-export type { GroupTask as GroupTaskRecord, BotProject as BotProjectRecord } from "../shared/wire.ts";
-export type { InstalledPlaybook, InstalledPackageMetadata, MausColor, MausExpression } from "../shared/wire.ts";
+} from "../packages/shared/wire.ts";
+export type { GroupTask as GroupTaskRecord, BotProject as BotProjectRecord } from "../packages/shared/wire.ts";
+export type { InstalledPlaybook, InstalledPackageMetadata, MausColor, MausExpression } from "../packages/shared/wire.ts";
 
 export type Message = WireMessage;
 
@@ -2033,7 +2033,7 @@ export class Store {
     return bot.projects;
   }
 
-  /** A stable partial reorder of the fleet (shared/bot-order.ts): the listed bots take, in the order given, the positions
+  /** A stable partial reorder of the fleet (packages/shared/bot-order.ts): the listed bots take, in the order given, the positions
    * they already share; every other bot stays put. Empty, repeated or unknown ids change nothing and give null. */
   reorderBots(botIds: string[]): BotRecord[] | null {
     if (!botIds.length || new Set(botIds).size !== botIds.length) return null;

@@ -4,10 +4,10 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { Notification } from "../shared/notification.ts";
+import type { Notification } from "../packages/shared/notification.ts";
 import { flushDecisionLog, readDecisions } from "./decision-log.ts";
 import { OutboundCounts } from "./outbound-counts.ts";
-import { DECLINED_BEFORE, sendKey } from "../shared/declined-sends.ts";
+import { DECLINED_BEFORE, sendKey } from "../packages/shared/declined-sends.ts";
 import { APP_PURCHASE_REFUSAL, createOutboundHold, holdOwnEmail, type OutboundHold, type OutboundHoldDeps } from "./outbound-hold.ts";
 import { OutboundRequestService } from "./outbound-requests.ts";
 

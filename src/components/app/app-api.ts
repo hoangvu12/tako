@@ -1,6 +1,6 @@
 import { api, ApiError } from "@/state/store";
-import type { AppBlockedReason, AppDocument } from "../../../shared/app";
-import { RPC_HOST_REFUSED, type AppContextUpdate, type AppRpcMethod, type JsonRpcError } from "../../../shared/app-frame/bridge";
+import type { AppBlockedReason, AppDocument } from "../../../packages/shared/app";
+import { RPC_HOST_REFUSED, type AppContextUpdate, type AppRpcMethod, type JsonRpcError } from "../../../packages/shared/app-frame/bridge";
 import { randomUuid } from "@/lib/random-uuid";
 import { friendlyError } from "@/lib/plain-error";
 

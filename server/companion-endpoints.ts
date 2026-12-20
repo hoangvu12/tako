@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { CompanionEndpoint } from "../shared/pairing-link.ts";
+import type { CompanionEndpoint } from "../packages/shared/pairing-link.ts";
 
 /** asked of the desktop main process: `endpoints` is null unless the Mac companion already runs and remote access is allowed */
 export type CompanionEndpointsRequest = { type: "duskbot:companion-endpoints"; requestId: string };

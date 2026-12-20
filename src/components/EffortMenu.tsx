@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown } from "../icons";
-import type { EffortLevel } from "../../shared/wire";
+import type { EffortLevel } from "../../packages/shared/wire";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { triggerSystemControl, useSystemControl } from "@/lib/system-control";

@@ -1,5 +1,5 @@
-import { NO, YES } from "../../../shared/call-consent";
-import { DEFAULT_SPOKEN_PROGRESS, spokenProgressLine, type ProgressLineKey, type SpokenProgress } from "../../../shared/spoken-progress";
+import { NO, YES } from "../../../packages/shared/call-consent";
+import { DEFAULT_SPOKEN_PROGRESS, spokenProgressLine, type ProgressLineKey, type SpokenProgress } from "../../../packages/shared/spoken-progress";
 import { t } from "../i18n";
 import { claimCallReplies } from "../spoken-reply-stream";
 import type { SpeechStream } from "../tts";

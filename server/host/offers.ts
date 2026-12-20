@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
-import type { Notification } from "../../shared/notification.ts";
-import type { OfferAnswer, OfferCard } from "../../shared/offer.ts";
+import type { Notification } from "../../packages/shared/notification.ts";
+import type { OfferAnswer, OfferCard } from "../../packages/shared/offer.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import type { DreamConversation } from "../memory-dream.ts";
 import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";

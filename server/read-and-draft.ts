@@ -7,8 +7,8 @@
 //   checks handed it, to that thread's sender, once;
 // - what those reads return reaches it only as records;
 // - no browser, computer, phone or other tools are mounted, and nothing it says is captured into memory.
-import { connectorCallsIn, isReadOnlyTool, KNOWN_READ_SLUGS } from "../shared/outbound.ts";
-import type { RuntimeEvent } from "../shared/runtime-events.ts";
+import { connectorCallsIn, isReadOnlyTool, KNOWN_READ_SLUGS } from "../packages/shared/outbound.ts";
+import type { RuntimeEvent } from "../packages/shared/runtime-events.ts";
 import type { ProviderAdapter } from "./contracts.ts";
 import { SEND_MESSAGE_PATH } from "./drivers/agents-send-message-tool.ts";
 import type { DecisionRow } from "./decision-log.ts";

@@ -1,4 +1,4 @@
-import { SEND_MESSAGE_TOOL } from "../../shared/turn-progress.ts";
+import { SEND_MESSAGE_TOOL } from "../../packages/shared/turn-progress.ts";
 import type { HarnessClient } from "./agents-client.ts";
 import type { ToolCallResult } from "./agents-call.ts";
 

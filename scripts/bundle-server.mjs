@@ -68,9 +68,9 @@ const ENTRY_POINTS = [
   "jobs/telegram-watch.ts",
 ];
 
-/** The values of the env names shared/native-connectors.json lists, the ones this build's environment has. */
+/** The values of the env names packages/shared/native-connectors.json lists, the ones this build's environment has. */
 function nativeClients() {
-  const { connectors } = JSON.parse(readFileSync(join(root, "shared", "native-connectors.json"), "utf8"));
+  const { connectors } = JSON.parse(readFileSync(join(root, "packages", "shared", "native-connectors.json"), "utf8"));
   const names = connectors.flatMap((one) => [one.clientIdEnv, one.clientSecretEnv].filter(Boolean));
   return Object.fromEntries(names.flatMap((name) => process.env[name] ? [[name, process.env[name]]] : []));
 }
@@ -94,7 +94,7 @@ await build({
   banner: NODE_REQUIRE,
   // every entry reads the old env names first, whichever process starts it
   inject: [join(root, "electron", "legacy-names.mjs")],
-  // dusk bot's own OAuth clients (shared/native-connectors.json), from the release environment
+  // dusk bot's own OAuth clients (packages/shared/native-connectors.json), from the release environment
   define: { DUSK_BUILD_DEVICE_CLIENTS: JSON.stringify(JSON.stringify(nativeClients())) },
 });
 

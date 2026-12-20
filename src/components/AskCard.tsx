@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { hasHiddenCharacters } from "../../shared/hidden-characters";
+import { hasHiddenCharacters } from "../../packages/shared/hidden-characters";
 import { ArrowUp, Check, Clock3, LoaderCircle, Square, X } from "../icons";
 import { botButton, type BotButton } from "@/lib/bot-button";
 import { cn } from "@/lib/cn";

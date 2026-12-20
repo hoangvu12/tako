@@ -10,7 +10,7 @@ import { applyLibraryImport, backupSealer, importMemoryText, planLibraryImport, 
 import { memoryUpdate } from "../memory-library-tools.ts";
 import type { LibraryDigest } from "../memory-digests.ts";
 import type { ImportReport } from "../memory-library-import.ts";
-import type { LibraryFactView, LibraryView } from "../../shared/memory-library.ts";
+import type { LibraryFactView, LibraryView } from "../../packages/shared/memory-library.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface MemoryLibraryRouteDeps {

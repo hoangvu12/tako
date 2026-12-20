@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { RoutineIntervalWindow } from "../shared/routines.ts";
+import type { RoutineIntervalWindow } from "../packages/shared/routines.ts";
 import { writeFileAtomic } from "./atomic.ts";
 
 export const WAKING_FALLBACK: RoutineIntervalWindow = { start: "07:00", end: "23:00" };

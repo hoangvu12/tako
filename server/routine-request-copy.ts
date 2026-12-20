@@ -1,5 +1,5 @@
-import { plainTimeZone } from "../shared/plain-time-zone.ts";
-import type { RoutineRequestDefinition, RoutineRequestSchedule } from "../shared/routine-request.ts";
+import { plainTimeZone } from "../packages/shared/plain-time-zone.ts";
+import type { RoutineRequestDefinition, RoutineRequestSchedule } from "../packages/shared/routine-request.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { plainCronWhen } from "./routine-cron-words.ts";
 import { intervalHasRestrictions, type RoutineManager } from "./routines.ts";

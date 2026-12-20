@@ -1,5 +1,5 @@
-import { plainTimeZone } from "../shared/plain-time-zone.ts";
-import type { RoutineRequestSchedule } from "../shared/routine-request.ts";
+import { plainTimeZone } from "../packages/shared/plain-time-zone.ts";
+import type { RoutineRequestSchedule } from "../packages/shared/routine-request.ts";
 import { serverLine } from "./server-lines.ts";
 
 const CRON_DAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];

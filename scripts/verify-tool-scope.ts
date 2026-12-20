@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import type { ToolScope } from "../shared/tool-scope.ts";
+import type { ToolScope } from "../packages/shared/tool-scope.ts";
 
 const cli = resolve(process.argv[2] ?? "grok");
 const home = mkdtempSync(join(tmpdir(), "dusk-grok-selection-"));

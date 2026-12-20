@@ -1,6 +1,6 @@
-import { isMentionBoundary, isMentionNameContinuation } from "../../shared/mention-boundary.ts";
-import { resolveMentions } from "../../shared/room-mentions.ts";
-import type { WireMessage } from "../../shared/wire.ts";
+import { isMentionBoundary, isMentionNameContinuation } from "../../packages/shared/mention-boundary.ts";
+import { resolveMentions } from "../../packages/shared/room-mentions.ts";
+import type { WireMessage } from "../../packages/shared/wire.ts";
 import { escapeAttribute } from "./composer-attachments.ts";
 import { peerLine } from "./peer-message.ts";
 

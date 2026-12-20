@@ -5,7 +5,7 @@ import { createServer, type Server } from "node:http";
 
 import { handoffPage } from "../electron/pixel-page.mjs";
 
-import { MCP_CLIENT_ID, MCP_CLIENT_METADATA_FIRST, MCP_CLIENT_METADATA_PORT } from "../shared/mcp-client-metadata.ts";
+import { MCP_CLIENT_ID, MCP_CLIENT_METADATA_FIRST, MCP_CLIENT_METADATA_PORT } from "../packages/shared/mcp-client-metadata.ts";
 import type { McpServerSpec } from "./contracts.ts";
 import { discoverMcpAuth, type McpAuthMetadata } from "./mcp-oauth-discovery.ts";
 import { McpOAuthStore, type McpOAuthRecord, type McpOAuthTokens } from "./mcp-oauth-store.ts";

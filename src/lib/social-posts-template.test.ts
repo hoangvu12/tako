@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { APP_LIMITS } from "../../shared/app";
+import { APP_LIMITS } from "../../packages/shared/app";
 
 const folder = join(process.cwd(), "skills", "social-posts");
 const template = readFileSync(join(folder, "posts.html"), "utf8");

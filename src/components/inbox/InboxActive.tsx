@@ -1,6 +1,6 @@
 // Under the inbox's lines: what else is going on, each opening where it is. What a team's person has to fix, and the
 // conversations at work.
-import type { InboxView } from "../../../shared/inbox";
+import type { InboxView } from "../../../packages/shared/inbox";
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
 import { useTeamPeople } from "@/state/team-people";

@@ -5,7 +5,7 @@ import { BotCreationDraft, EMPTY_BOT_DEFAULTS } from "./bot-creation-draft";
 import { chosenPreset, presetDraftPatch, presetGroups, presetPictureFile, presetSummaryLines, type BotPreset } from "./bot-presets";
 import { createConfiguredBot } from "./create-configured-bot";
 import { describePart, describeSkip, shareRequestBody } from "./team-share";
-import { parsePackageDocument } from "../../shared/package-format";
+import { parsePackageDocument } from "../../packages/shared/package-format";
 
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 

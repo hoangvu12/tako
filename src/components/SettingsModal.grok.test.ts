@@ -45,7 +45,7 @@ vi.mock("./McpServersPanel", () => ({ McpServersPanel: marker("mcp") }));
 vi.mock("./SkillsSection", () => ({ SkillsSection: marker("skills") }));
 vi.mock("./LoginsSettings", () => ({ LoginsSettings: marker("logins"), VaultNewItem: () => null }));
 const sharing = vi.hoisted(() => ({ on: false }));
-vi.mock("../../shared/bot-sharing", async (importOriginal) => ({ ...await importOriginal<typeof import("../../shared/bot-sharing")>(), get BOT_SHARING_ENABLED() { return sharing.on; } }));
+vi.mock("../../packages/shared/bot-sharing", async (importOriginal) => ({ ...await importOriginal<typeof import("../../packages/shared/bot-sharing")>(), get BOT_SHARING_ENABLED() { return sharing.on; } }));
 vi.mock("./bot-access/AccessOverview", () => ({ AccessOverview: marker("botAccess") }));
 vi.mock("./WorkspaceBackupSettings", () => ({ WorkspaceBackupSettings: marker("backups") }));
 vi.mock("./ImportSettings", () => ({ ImportSettings: marker("import") }));

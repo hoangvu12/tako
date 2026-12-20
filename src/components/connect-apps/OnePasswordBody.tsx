@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { connectOnePassword, disconnectOnePassword, refreshOnePassword } from "@/lib/logins";
-import type { OnePasswordStatus } from "../../../shared/logins";
+import type { OnePasswordStatus } from "../../../packages/shared/logins";
 import { KitActions, KitBody, KitButton, KitField, KitLink, KitStatus, KitText } from "./detail-kit";
 import { friendlyError } from "@/lib/plain-error";
 

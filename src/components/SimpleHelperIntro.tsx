@@ -8,9 +8,9 @@ import { detectSetupWithin, localSetupImport, setupImportApi } from "@/lib/setup
 import { api, useStore, type Bot, type InstanceInfo, type Message } from "@/state/store";
 import type { LocaleKey } from "@/locales";
 import { useTeamPeople, type TeamPeople } from "@/state/team-people";
-import { freeFallback } from "../../shared/ai-ranking";
-import { greetingName } from "../../shared/greeting-name";
-import { followupText, type HelperFollowupFacts } from "../../shared/helper-followup";
+import { freeFallback } from "../../packages/shared/ai-ranking";
+import { greetingName } from "../../packages/shared/greeting-name";
+import { followupText, type HelperFollowupFacts } from "../../packages/shared/helper-followup";
 import { joinedCorners, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX } from "./chat-bubble";
 import { loadAppCards } from "./bot-settings/useBotApps";
 import { engineReady } from "./EngineLibrary";

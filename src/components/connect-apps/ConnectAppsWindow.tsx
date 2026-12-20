@@ -13,7 +13,7 @@ import { connectorStatusMemory, preloadConnectedApps } from "@/lib/connected-app
 import { useMcpServers } from "@/lib/mcp-servers";
 import { HOSTED_MCP_APPS, type HostedConnections, type HostedMcpAppId } from "@/lib/hosted-mcp-apps";
 import { skillsLibraryEnabled } from "@/lib/feature-flags";
-import type { SkillsLibrarySkillWire } from "../../../shared/wire";
+import type { SkillsLibrarySkillWire } from "../../../packages/shared/wire";
 import { Icon } from "../Icon";
 import { DuskMark } from "../mascot-view";
 import { AppsSection } from "../AppsSection";
@@ -27,8 +27,8 @@ import { AppFacts, AppPage, appFacts, type AppPageModel, type Way } from "./AppP
 import { OnePasswordBody } from "./OnePasswordBody";
 import { GmailPasswordNote, TokenCard } from "./TokenCard";
 import { useTokenApps } from "./use-token-apps";
-import { tokenApp, type TokenAppId } from "../../../shared/app-tokens";
-import type { OnePasswordStatus } from "../../../shared/logins";
+import { tokenApp, type TokenAppId } from "../../../packages/shared/app-tokens";
+import type { OnePasswordStatus } from "../../../packages/shared/logins";
 import { CategoryMenu } from "./CategoryMenu";
 import { useDialogExit } from "../dialog-exit";
 import { takeConnectAppsReturn } from "../SidebarTemplates";

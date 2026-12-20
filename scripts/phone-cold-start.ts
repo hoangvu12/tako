@@ -13,7 +13,7 @@ import { build } from "esbuild";
 
 import { createMobileSessions } from "../apps/companion/src/mobile.ts";
 import { createProxyHandler } from "../apps/companion/src/proxy.ts";
-import { pairingQrLink, type MobilePairingResponse } from "../shared/mobile-link.ts";
+import { pairingQrLink, type MobilePairingResponse } from "../packages/shared/mobile-link.ts";
 import { launchVerificationServer } from "./control-dusk.ts";
 import { fakePlatform, loadShippedPhone, SHIPPED_PHONES, type PhoneRecord, type ShippedPhone } from "./testing/shipped-phone.ts";
 
@@ -53,7 +53,7 @@ async function loadThisTree(scratch: string): Promise<ShippedPhone> {
 async function releasedCompanion(scratch: string): Promise<typeof createProxyHandler> {
   const at = join(scratch, RELEASED_DESKTOP);
   mkdirSync(at, { recursive: true });
-  const archive = execFileSync("git", ["archive", RELEASED_DESKTOP, "apps/companion/src", "shared", "electron/legacy-names.mjs"], { cwd: ROOT, maxBuffer: 256 * 1024 * 1024 });
+  const archive = execFileSync("git", ["archive", RELEASED_DESKTOP, "apps/companion/src", "packages/shared", "electron/legacy-names.mjs"], { cwd: ROOT, maxBuffer: 256 * 1024 * 1024 });
   execFileSync("tar", ["-x", "-C", at], { input: archive });
   return (await import(pathToFileURL(join(at, "apps/companion/src/proxy.ts")).href) as { createProxyHandler: typeof createProxyHandler }).createProxyHandler;
 }

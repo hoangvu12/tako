@@ -8,7 +8,7 @@ import {
 } from "@/lib/usage-trace";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { modelName } from "@/lib/model-label";
-import type { TraceDetail, TraceNode, TraceRootSummary, TraceTotals } from "../../../shared/usage-trace";
+import type { TraceDetail, TraceNode, TraceRootSummary, TraceTotals } from "../../../packages/shared/usage-trace";
 import { appName, StepIcon, ToolIcon, TurnAvatar, useAppCards } from "./TraceIcon";
 
 export { modelName } from "@/lib/model-label";

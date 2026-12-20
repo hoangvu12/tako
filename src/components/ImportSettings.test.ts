@@ -5,8 +5,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import { bringRunNow, resetBringRunForTests } from "@/lib/first-run-import";
-import { GROK_EXPORT_FORMAT } from "../../shared/grok-import";
-import type { SetupDetection } from "../../shared/setup-import";
+import { GROK_EXPORT_FORMAT } from "../../packages/shared/grok-import";
+import type { SetupDetection } from "../../packages/shared/setup-import";
 
 const f = vi.hoisted(() => ({ state: {} as Record<string, unknown>, dispatch: vi.fn(), api: vi.fn() }));
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: f.state, dispatch: f.dispatch }), api: f.api }));

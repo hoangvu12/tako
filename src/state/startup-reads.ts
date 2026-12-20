@@ -1,7 +1,7 @@
 import { answerOf, ApiError, snapshotArrays } from "./api";
 import { bootPath, chatSnapshotPath, takeBootReply } from "./boot-reads";
 import { ROUTINE_RUNS_WINDOW_MS } from "./routine-runs";
-import type { BootReply } from "../../shared/boot";
+import type { BootReply } from "../../packages/shared/boot";
 import type { AppState } from "./store";
 
 export type SyncPart = "peripherals" | "transcripts";

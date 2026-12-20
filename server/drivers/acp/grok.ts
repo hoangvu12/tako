@@ -11,9 +11,9 @@ import type { DeviceSignIn } from "../device-auth.ts";
 import { decodeInjectId, hostApiKey, localHost, mergeLocalInject } from "../local-inject.ts";
 import { createAcpDriver, type AcpSupport } from "./core.ts";
 import type { AcpQuestionRequest } from "./question-requests.ts";
-import { allowsTool, canUseMcpServer, narrowsNativeTools, parseToolScope } from "../../../shared/tool-scope.ts";
-import { OWN_APPS_SERVER } from "../../../shared/own-apps.ts";
-import { MAX_QUESTIONS, parseProtocolAskQuestions, pickedOptionLabels, questionAnswersById, repeatsQuestionText } from "../../../shared/ask-question.ts";
+import { allowsTool, canUseMcpServer, narrowsNativeTools, parseToolScope } from "../../../packages/shared/tool-scope.ts";
+import { OWN_APPS_SERVER } from "../../../packages/shared/own-apps.ts";
+import { MAX_QUESTIONS, parseProtocolAskQuestions, pickedOptionLabels, questionAnswersById, repeatsQuestionText } from "../../../packages/shared/ask-question.ts";
 
 export const STATIC_GROK_MODELS: ModelCatalog = {
   default: "grok-4.7",

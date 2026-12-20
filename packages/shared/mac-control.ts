@@ -3,7 +3,7 @@
 export const MAC_TOOL_NAMES = [
   "mac_exec", "mac_read_file", "mac_write_file", "mac_list", "mac_open", "mac_save_from_cloud", "mac_screenshot",
 ] as const;
-/** Only a dusk cloud's bots get these (shared/cloud-mac.ts). */
+/** Only a dusk cloud's bots get these (packages/shared/cloud-mac.ts). */
 export const CLOUD_ONLY_MAC_TOOL_NAMES = ["mac_download", "mac_send_file"] as const;
 export type MacToolName = (typeof MAC_TOOL_NAMES)[number] | (typeof CLOUD_ONLY_MAC_TOOL_NAMES)[number];
 /** What a job asks the Mac to do: a bot's Mac tool, or on a dusk cloud a call to the Mac's computer-control driver. */

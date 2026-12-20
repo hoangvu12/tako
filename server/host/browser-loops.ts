@@ -2,7 +2,7 @@
 // times, ends the turn with a blocker card (Take over, Skip, Stop). A page that says the sign-in details are wrong, the
 // account has no credit, or the site blocks automated visitors is told to the bot once as final; any further action
 // on that site in the same turn ends the turn the same way, so none of the three is ever retried.
-import type { BrowserBlocker } from "../../shared/failed-turn.ts";
+import type { BrowserBlocker } from "../../packages/shared/failed-turn.ts";
 
 export const SAME_STEP_LIMIT = 3;
 

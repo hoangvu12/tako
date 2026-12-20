@@ -4,7 +4,7 @@ import { createServer, type AddressInfo } from "node:net";
 import { dirname } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { WireComputer } from "../shared/computers.ts";
+import type { WireComputer } from "../packages/shared/computers.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { startFakeE2b } from "./testing/fake-e2b.ts";
 

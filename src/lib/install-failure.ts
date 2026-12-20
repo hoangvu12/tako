@@ -1,4 +1,4 @@
-import { INSTALL_FAIL_REASONS, type InstallFailReason } from "../../shared/install-fail-reasons";
+import { INSTALL_FAIL_REASONS, type InstallFailReason } from "../../packages/shared/install-fail-reasons";
 import { t } from "@/lib/i18n";
 
 export function installReasonOf(cause: unknown): InstallFailReason | null {

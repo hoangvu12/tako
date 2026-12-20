@@ -4,7 +4,7 @@ import { redactSecretsInText } from "./redact.ts";
 import { replayToolHistoryEnabled } from "./replay-settings.ts";
 import type { Message } from "./store.ts";
 
-import { nameIsCommand } from "../shared/tool-name.ts";
+import { nameIsCommand } from "../packages/shared/tool-name.ts";
 
 /** For sessions that need history rebuilt; native resumes still receive deltas. */
 export interface ReplayEntry {

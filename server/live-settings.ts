@@ -1,4 +1,4 @@
-import type { LiveKeySource, LiveSettings } from "../shared/wire.ts";
+import type { LiveKeySource, LiveSettings } from "../packages/shared/wire.ts";
 import { saveConfig, syncCredentialEnv, type AppConfig } from "./config.ts";
 import { azureLiveEndpoint, LIVE_NEEDS_AZURE, LIVE_NEEDS_KEY, openAiLiveEndpoint, type LiveEndpoint } from "./live-call.ts";
 import { liveSavePatch, usableLiveKey, type LiveConfig as LiveConfigSection } from "./live-config.ts";

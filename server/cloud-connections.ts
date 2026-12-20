@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { basename, isAbsolute, join } from "node:path";
 
-import { canonicalJson } from "../shared/package-format.ts";
+import { canonicalJson } from "../packages/shared/package-format.ts";
 import { fingerprint } from "./cloud-send-verify.ts";
 import type { ComposioIdentity } from "./composio-share.ts";
 import type { AppConfig } from "./config.ts";

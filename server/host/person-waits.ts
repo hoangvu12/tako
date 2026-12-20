@@ -2,9 +2,9 @@
 // The state follows the card rows, so every way a card opens or closes (saved, declined, replaced, stopped, answered in
 // the chat, a restart, another branch) reads the same. A card a person isn't looking at reaches them by notification,
 // and a turn that ends resting on them says so instead of "finished".
-import { openPersonWait, personWait, restingOnPerson, type PersonWait } from "../../shared/person-wait.ts";
-import type { Notification } from "../../shared/notification.ts";
-import { NEEDS_YOU_WINDOW_MS } from "../../shared/today.ts";
+import { openPersonWait, personWait, restingOnPerson, type PersonWait } from "../../packages/shared/person-wait.ts";
+import type { Notification } from "../../packages/shared/notification.ts";
+import { NEEDS_YOU_WINDOW_MS } from "../../packages/shared/today.ts";
 import { buildNotification } from "../notify.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
 import type { BotRecord, Message, Store } from "../store.ts";

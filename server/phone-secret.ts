@@ -1,7 +1,7 @@
 import { SEAL_LABELS } from "../electron/legacy-names.mjs";
 import { createECDH, createHash, type webcrypto } from "node:crypto";
 
-import { desktopCredentialSlot, isCredentialTargetId } from "../shared/credential-request.ts";
+import { desktopCredentialSlot, isCredentialTargetId } from "../packages/shared/credential-request.ts";
 import type { CipherSuite } from "@hpke/core";
 
 export const PHONE_SECRET_PROTOCOL_VERSION = 1 as const;

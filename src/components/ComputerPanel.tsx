@@ -1,7 +1,7 @@
 import { trailHeaders } from "@/lib/trail";
 import { computerCapableEngine, cloudEngineOf } from "@/lib/remote-desktop";
-import { canWorkOnCloud } from "../../shared/cloud-computer";
-import { viewerTargetId } from "../../shared/desktop-viewer";
+import { canWorkOnCloud } from "../../packages/shared/cloud-computer";
+import { viewerTargetId } from "../../packages/shared/desktop-viewer";
 import { Switch } from "./SettingsPrimitives";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLiveDesktop } from "./live-desktop-module";
@@ -18,7 +18,7 @@ import { AsleepMascot, COMPUTER_FRAME_CLASS, COMPUTER_SCREEN_ASPECT, COMPUTER_WA
 import { takeQueuedComputerWake } from "./bot-panel/computer-wake-queue";
 import { startComputerWake, useComputerWake } from "./bot-panel/computer-wake";
 import { effectivePlace, isComputerPlace, personPin, placeLabelKey, placeOffered } from "@/lib/place";
-import type { CloudBackend } from "../../shared/wire";
+import type { CloudBackend } from "../../packages/shared/wire";
 
 import { cn } from "@/lib/cn";
 import { useCaptionChrome } from "@/components/DesktopCapabilities";
@@ -55,7 +55,7 @@ import {
 } from "@/lib/computer-panel-view";
 import { lowerFirst } from "@/lib/lower-first";
 import { openPlaceAction, placeBlocked, placeFacts, placeViewFor, usePlaceSeat, worksOnSimpleLabel } from "@/lib/place-view";
-import { type PlaceActionId, type PlaceFacts, type PlaceView } from "../../shared/place-view";
+import { type PlaceActionId, type PlaceFacts, type PlaceView } from "../../packages/shared/place-view";
 import { t } from "@/lib/i18n";
 import { LocalizedPanelError, panelErrorText } from "@/lib/computer-messages";
 import { computerProblem, type ComputerFix } from "@/lib/computer-problem";

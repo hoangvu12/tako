@@ -1,4 +1,4 @@
-import type { GroupThreadUsage } from "../../shared/wire";
+import type { GroupThreadUsage } from "../../packages/shared/wire";
 import { formatTokens, formatUsd, hasFiniteCost } from "@/lib/usage";
 import { t } from "@/lib/i18n";
 

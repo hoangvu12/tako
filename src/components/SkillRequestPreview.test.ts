@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { SkillRequestPreview } from "./SkillRequestPreview";
-import type { SkillRequestCardData } from "../../shared/skill-request";
+import type { SkillRequestCardData } from "../../packages/shared/skill-request";
 
 const request = (extra: Partial<SkillRequestCardData> = {}): SkillRequestCardData => ({
   version: 1,

@@ -22,7 +22,7 @@ export function normalizeLoginHost(raw: unknown): string | null {
   return host;
 }
 
-/** What a login saved from Settings is sealed for (shared/saved-secrets.ts sealedValueAAD): its normalized host and
+/** What a login saved from Settings is sealed for (packages/shared/saved-secrets.ts sealedValueAAD): its normalized host and
  * trimmed username, so a relay cannot move the password to another site or account. */
 export function loginSealTarget(host: string, username: unknown): string[] {
   return [host, typeof username === "string" ? username.trim() : ""];

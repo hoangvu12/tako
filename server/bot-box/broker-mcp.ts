@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { remoteMcpCacheIdentity, remoteMcpCacheKey } from "../mcp-remote-proxy-cache.ts";
 import { remoteMcpSpec } from "../mcp-http.ts";
 
-import { listNames } from "../../shared/place-view.ts";
+import { listNames } from "../../packages/shared/place-view.ts";
 import type { McpServerSpec } from "../contracts.ts";
 import { serverLine } from "../server-lines.ts";
 import { botBox, type BoxBroker } from "./box.ts";

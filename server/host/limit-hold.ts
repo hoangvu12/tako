@@ -16,7 +16,7 @@ import { RATE_LIMIT_FIRST_WAIT_MS } from "../rate-limit-wait.ts";
 import { serverLine } from "../server-lines.ts";
 import type { RuntimeEvent, TextGenerationOptions } from "../contracts.ts";
 import { classifyError } from "../drivers/retry.ts";
-import type { LimitHoldState } from "../../shared/wire.ts";
+import type { LimitHoldState } from "../../packages/shared/wire.ts";
 
 export const AFTER_RESET_MS = 30_000;
 export const UNKNOWN_RESET_RECHECK_MS = 15 * 60_000;

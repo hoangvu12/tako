@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 
-import { canUseMcpServer } from "../../shared/tool-scope.ts";
+import { canUseMcpServer } from "../../packages/shared/tool-scope.ts";
 import { DATA_DIR, type AppConfig } from "../config.ts";
 import { appendDecision } from "../decision-log.ts";
 import { json } from "../harness/http.ts";

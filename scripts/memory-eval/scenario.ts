@@ -33,7 +33,7 @@ export interface Probe {
 }
 
 /** Before the first week the person brings in what another AI app knew about them, through the app's import
- * (shared/assistant-notes.ts of the checkout under test). Lisbon here must give way when they move. */
+ * (packages/shared/assistant-notes.ts of the checkout under test). Lisbon here must give way when they move. */
 export const IMPORTED = {
   from: "ChatGPT",
   aboutMe: ["Name is Priya Nair.", "Lives in Lisbon.", "Has a cat named Miso.", "Works as a product designer at Fernhill."],

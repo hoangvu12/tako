@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { botAvatarUrlSchema } from "../shared/bot-avatar.ts";
+import { botAvatarUrlSchema } from "../packages/shared/bot-avatar.ts";
 import { writeFileAtomic } from "./atomic.ts";
 
 export const ABOUT_ME_MAX = 4_000;

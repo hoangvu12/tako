@@ -1,6 +1,6 @@
 // What a one-to-one send carries into acceptDirectSend (server/index.ts), and the receipt it answers with.
-import type { FollowUp } from "../shared/follow-up.ts";
-import type { ResolvedSender, SteerQueueReason } from "../shared/wire.ts";
+import type { FollowUp } from "../packages/shared/follow-up.ts";
+import type { ResolvedSender, SteerQueueReason } from "../packages/shared/wire.ts";
 import type { DataContext } from "./data-context.ts";
 import type { Message } from "./store.ts";
 import type { UsageTrigger } from "./usage-ledger.ts";
@@ -20,7 +20,7 @@ export interface DirectSendInput {
   app?: { context?: string; fromApp?: Message["fromApp"]; pointed?: Message["pointed"] };
   /** What the message points at with @, checked at send; each turn that reads the line checks them again. */
   refs?: Message["refs"];
-  /** Sent while the bot works: steer into the running turn, queue after it, or restart it (shared/follow-up.ts). */
+  /** Sent while the bot works: steer into the running turn, queue after it, or restart it (packages/shared/follow-up.ts). */
   followUp?: FollowUp;
   /** Bot ids the person picked from the @ list. */
   mentions?: string[];

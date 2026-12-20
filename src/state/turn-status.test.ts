@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { RuntimeEvent } from "../../shared/runtime-events";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events";
 import { forgetTurnStatuses, noteTurnEvent, resetTurnLive, turnLive } from "./turn-status";
 
 let seq = 0;

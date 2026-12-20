@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
 import { expect, it } from "vitest";
-import { SOCKET_PIECE } from "../../shared/screen-direct.ts";
+import { SOCKET_PIECE } from "../../packages/shared/screen-direct.ts";
 import { carriedHeaders, socketFraming } from "./direct-sockets.ts";
 
 /** `ipc` is a gateway's IPC listener: a socket with no address at all */

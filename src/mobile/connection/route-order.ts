@@ -1,4 +1,4 @@
-import type { MobileTransport } from "../../../shared/mobile-link";
+import type { MobileTransport } from "../../../packages/shared/mobile-link";
 import type { PhoneTransport } from "../transport/transport";
 
 export const routeKey = (route: MobileTransport | PhoneTransport): string => "url" in route ? route.url : route.origin;

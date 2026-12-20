@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { ConnectorCardData } from "../../shared/connector-card.ts";
-import type { McpChangeRequest } from "../../shared/mcp-request.ts";
-import type { OptionCardData } from "../../shared/wire.ts";
+import type { ConnectorCardData } from "../../packages/shared/connector-card.ts";
+import type { McpChangeRequest } from "../../packages/shared/mcp-request.ts";
+import type { OptionCardData } from "../../packages/shared/wire.ts";
 import type { Store } from "../store.ts";
 import { anyCardLive, resumableCards } from "./resumable-cards.ts";
 

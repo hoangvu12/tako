@@ -3,15 +3,15 @@ import { join } from "node:path";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { parsePackageDocument } from "../../shared/package-format.ts";
-import { parseTeamBackup } from "../../shared/team-backup.ts";
+import { parsePackageDocument } from "../../packages/shared/package-format.ts";
+import { parseTeamBackup } from "../../packages/shared/team-backup.ts";
 import { DATA_DIR } from "../config.ts";
 import { RoutineManager } from "../routines.ts";
 import { Store, roomDefaultResponder, roomResponders } from "../store.ts";
 import { createTeamBackup } from "../team-backup.ts";
 import { parseTeamManifest } from "../team-manifest.ts";
 
-const FIXTURES = join(import.meta.dirname, "..", "..", "shared", "package-fixtures");
+const FIXTURES = join(import.meta.dirname, "..", "..", "packages", "shared", "package-fixtures");
 const fixture = (name: string) => JSON.parse(readFileSync(join(FIXTURES, name), "utf8"));
 const MEMBERS = [
   { id: "maya", name: "Maya" },

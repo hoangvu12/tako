@@ -1,4 +1,4 @@
-import { toolPhrase } from "../../shared/spoken-progress.ts";
+import { toolPhrase } from "../../packages/shared/spoken-progress.ts";
 
 function describeCodeBlock(fence: string): string {
   const lang = fence.trim().split(/\s+/)[0]?.replace(/[^a-z0-9+#]/gi, "") ?? "";

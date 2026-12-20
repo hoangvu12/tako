@@ -5,10 +5,10 @@ import { z } from "zod";
 
 import { EMPTY, MOVE_BOT_PARTS, itemKey } from "../electron/cloud-send-parts.mjs";
 import type { MoveKind } from "../electron/cloud-send-parts.mjs";
-import { canonicalJson } from "../shared/package-format.ts";
-import { isSkillName } from "../shared/skill-md.ts";
-import type { InstalledPlaybook, InstalledPackageMetadata } from "../shared/wire.ts";
-import type { WebhookTrigger } from "../shared/webhooks.ts";
+import { canonicalJson } from "../packages/shared/package-format.ts";
+import { isSkillName } from "../packages/shared/skill-md.ts";
+import type { InstalledPlaybook, InstalledPackageMetadata } from "../packages/shared/wire.ts";
+import type { WebhookTrigger } from "../packages/shared/webhooks.ts";
 import type { CloudOwner } from "./cloud-owner-lines.ts";
 import type { CloudSendItem } from "./cloud-send.ts";
 import { retireUnusedStarter, takeArrivingDefaultBot } from "./default-bot.ts";

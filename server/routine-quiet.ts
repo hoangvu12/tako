@@ -1,7 +1,7 @@
 // Quiet, honest routines: what a probe check may read, when a routine may move ("around this time"), and the strip of
 // its last seven outcomes, which tells "didn't fire" from "fired, nothing new". Pure over a routine and its runs.
-import { ROUTINE_AROUND_MS, runStrip, STRIP_RUNS, type RoutineCheck, type RoutineCheckTick, type RoutineProbe, type RoutineStripEntry, type RoutineTiming } from "../shared/routines.ts";
-export { SELF_CAP_STOP } from "../shared/routines.ts";
+import { ROUTINE_AROUND_MS, runStrip, STRIP_RUNS, type RoutineCheck, type RoutineCheckTick, type RoutineProbe, type RoutineStripEntry, type RoutineTiming } from "../packages/shared/routines.ts";
+export { SELF_CAP_STOP } from "../packages/shared/routines.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
 import type { RoutineSchedule } from "./routine-schedules.ts";
 

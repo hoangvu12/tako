@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { launchVerificationServer } from "../scripts/control-dusk.ts";
-import type { LiveSettings } from "../shared/wire.ts";
+import type { LiveSettings } from "../packages/shared/wire.ts";
 import { sealedConfigBody } from "./testing/sealed-config.ts";
 
 describe("Live credential config authorization", () => {

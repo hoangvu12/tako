@@ -1,10 +1,10 @@
-// The app's offline check of the account service's signed entitlements (shared/entitlement.ts is the reference; a parity
+// The app's offline check of the account service's signed entitlements (packages/shared/entitlement.ts is the reference; a parity
 // test keeps the two in step). A managed cloud desktop is offered only with a token that verifies for its cloud.
 import { createPublicKey, verify } from "node:crypto";
 
 export const ENTITLEMENT_SKEW_MS = 5 * 60_000;
 export const ENTITLEMENT_MAX_TTL_MS = 7 * 24 * 3_600_000;
-/** kept equal to PINNED_ENTITLEMENT_KEYS in shared/entitlement.ts */
+/** kept equal to PINNED_ENTITLEMENT_KEYS in packages/shared/entitlement.ts */
 export const PINNED_ENTITLEMENT_KEYS = Object.freeze([
   Object.freeze({ kid: "ent-2026-11", x: "h4GwuuVu6HGLupu68zCsKbN2CWf7lt0cCNxBjWIZ-HI" }),
 ]);

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { engineName, resetTime } from "@/lib/limit-resets";
 import type { Bot, ModelSelection } from "@/state/store";
-import { sameModelSelection } from "../../shared/thread-model";
+import { sameModelSelection } from "../../packages/shared/thread-model";
 
 export interface ThreadBackup {
   from: ModelSelection;

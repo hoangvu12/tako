@@ -12,7 +12,7 @@ import { FileKindIcon } from "../bot-panel/FileKindIcon";
 import { shortAge } from "../bot-panel/LibraryTab";
 import { htmlPreviewDocument } from "../HtmlFilePreview";
 import { SidebarPopoverMenu } from "../SidebarPopoverMenu";
-import { parseSheet, sheetCsv } from "../../../shared/documents";
+import { parseSheet, sheetCsv } from "../../../packages/shared/documents";
 import { documentApi, documentShapeLine, downloadDocument, glyphName, useOpenDocument, type DocumentWithContent } from "./document-data";
 import { SheetGrid } from "./SheetGrid";
 

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { plainCauseReason } from "../../shared/failure-plan";
+import { plainCauseReason } from "../../packages/shared/failure-plan";
 import { ApiError } from "./api";
 
 export const CHAT_ERROR_CLEAR_MS = 6_000;

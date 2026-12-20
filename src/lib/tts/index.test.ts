@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { VoiceProbeSample } from "../../../shared/voice-latency-probe";
+import type { VoiceProbeSample } from "../../../packages/shared/voice-latency-probe";
 
 import { Speaker } from "./index";
 

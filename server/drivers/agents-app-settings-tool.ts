@@ -1,4 +1,4 @@
-import { APP_PREF_NAMES } from "../../shared/app-prefs.ts";
+import { APP_PREF_NAMES } from "../../packages/shared/app-prefs.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 

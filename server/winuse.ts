@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
 
-import { WINUSE_INSTALL } from "../shared/winuse.ts";
+import { WINUSE_INSTALL } from "../packages/shared/winuse.ts";
 import type { ComputerWant } from "./surface.ts";
 
 /** winuse's installer puts it in %LOCALAPPDATA%\winuse and adds that folder to the user PATH, which a server started

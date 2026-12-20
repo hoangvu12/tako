@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 
-import { formatQuestionAnswers } from "../shared/ask-question.ts";
-import { NO, YES } from "../shared/call-consent.ts";
-import { liveCardKind } from "../shared/live-approval.ts";
-import { isPurchaseTool } from "../shared/purchase.ts";
-import { reactionAnswer, type Reaction, type ReactionDelivery } from "../shared/reactions.ts";
-import type { OptionCardData } from "../shared/wire.ts";
+import { formatQuestionAnswers } from "../packages/shared/ask-question.ts";
+import { NO, YES } from "../packages/shared/call-consent.ts";
+import { liveCardKind } from "../packages/shared/live-approval.ts";
+import { isPurchaseTool } from "../packages/shared/purchase.ts";
+import { reactionAnswer, type Reaction, type ReactionDelivery } from "../packages/shared/reactions.ts";
+import type { OptionCardData } from "../packages/shared/wire.ts";
 import { peerName } from "./peer-roster.ts";
 import { personOf, replyExcerpt, type PersonName, type ReplyTarget } from "./replies.ts";
 import type { RequestAuth } from "./request-auth.ts";

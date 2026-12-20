@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { E2B_COMPUTER_ALIAS_PREFIX } from "../shared/computers.ts";
+import { E2B_COMPUTER_ALIAS_PREFIX } from "../packages/shared/computers.ts";
 import type { BotRecord } from "./store.ts";
 
 export const AUTO_HOST_PREFIX = "dusk-auto-";

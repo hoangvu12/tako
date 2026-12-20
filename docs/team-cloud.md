@@ -461,7 +461,7 @@ Can edit never reaches what only an admin sets on any bot: what it may do on its
 allow, folders), where it runs, its department, whom it answers to or directs, connecting an app or making a webhook.
 
 - **Sharing.** `bot.access` is `{ everyone: "none" | "view" | "chat" | "edit", people: { <address>: "view" | "chat" |
-  "edit" } }` (`shared/bot-access.ts`); "none" for everyone is "Only people added". It is sent only on the copy of
+  "edit" } }` (`packages/shared/bot-access.ts`); "none" for everyone is "Only people added". It is sent only on the copy of
   someone who can edit the bot; everyone's copy carries `yourAccess`, their own level. `PUT /api/bots/<id>/access` with
   the whole value sets it (Undo puts the previous one back): someone who can edit it only, a new person must be a
   current member of the team (an older list's address or `@domain` may stay), and the owner is never stored. The bot's
@@ -525,7 +525,7 @@ turned on: every member of a team has one, and off a team none exists. The app s
 each line that waits on the person; a line marked done leaves the list (its `tab` on the wire stays "needs-you",
 "info" or "done" as before).
 
-Each thing addressed to the person is one line there, `WireMessage.inbox` (`shared/inbox.ts`): who it is from (a
+Each thing addressed to the person is one line there, `WireMessage.inbox` (`packages/shared/inbox.ts`): who it is from (a
 teammate or a bot), the bot that passed it on, and the conversation it came from, linked only when the person may read
 it. The person gets **one notification** for it, from the inbox (`forPerson`, the usual live and phone path), and the
 inbox is unread.
@@ -574,7 +574,7 @@ whenever one is asked or settled), which the app shows on the person's own row u
 count: the browser tab's title and the app's icon.
 
 **The inbox's list and its card.** `GET /api/inbox` lists the session's own person's inbox (`InboxView`,
-`shared/inbox.ts`), newest first, each line in one tab: **Needs you** while it waits on them (an ask, by the rule above;
+`packages/shared/inbox.ts`), newest first, each line in one tab: **Needs you** while it waits on them (an ask, by the rule above;
 their count is the badge), **For your info** for news until they answer it or mark it done, and **Done** once it is
 settled or marked done. `POST /api/inbox/<line>/done` marks news done (an open ask refuses, 409: only its answer settles
 it) and `POST /api/inbox/<line>/read` marks one line read; each answers with the list as it is now. The app shows the
@@ -610,7 +610,7 @@ inbox here, and more than 10 passes an hour from one conversation (answers from 
 **People.** The composer's @ list offers the teammates after the bots, with their picture and a "Person" tag; the
 sidebar lists the team's people with their pictures: your own row opens your inbox, a teammate's puts their @name in
 the composer on screen. Each person is tagged by their whole name, and by their first name when no other teammate shares
-it (`shared/person-mention.ts`). A tag a bot shares is the person's: "@Ben" reaches Ben even with a bot called Ben, and
+it (`packages/shared/person-mention.ts`). A tag a bot shares is the person's: "@Ben" reaches Ben even with a bot called Ben, and
 that bot is not told it was named; only a longer bot name ("@Ben Bot") reaches a bot. A bot made or renamed with a
 person's name says so once in its own chat, and the Chief's `create_bot` result warns (`server/host/bot-name-clash.ts`).
 Deleting a Chief of Staff offers to archive it instead, which keeps its chats. `message_person` takes a person's name and,

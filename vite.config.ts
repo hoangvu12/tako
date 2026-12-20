@@ -78,7 +78,7 @@ const include = [
   "server/**/*.test.ts",
   "electron/**/*.test.mjs",
   "src/**/*.test.ts",
-  "shared/**/*.test.ts",
+  "packages/shared/**/*.test.ts",
   "apps/companion/**/*.test.ts",
   "scripts/**/*.test.mjs",
   "scripts/**/*.test.ts",

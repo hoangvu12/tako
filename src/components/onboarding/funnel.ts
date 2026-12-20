@@ -1,6 +1,6 @@
 // The first-run funnel's order and its AI grid, kept free of React so both can be tested on their own.
 import { BEAT_ORDER, type BeatId } from "@/lib/onboarding";
-import { freeFallback } from "../../../shared/ai-ranking";
+import { freeFallback } from "../../../packages/shared/ai-ranking";
 
 export const FUNNEL_STEPS = BEAT_ORDER;
 export type FunnelStep = BeatId;
