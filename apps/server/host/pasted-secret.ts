@@ -95,6 +95,42 @@ export function pastedSecret(path: readonly Message[], wanted: readonly string[]
   return null;
 }
 
+const USERNAME_LABEL = /^(?:user(?:\s*name)?|login|e-?mail|account|id)$/iu;
+const PASSWORD_LABEL = /^(?:pass(?:word)?|pw|pwd)$/iu;
+const LOGIN_LINE = /^[\s>*\-•]*([\p{L} -]{1,20}?)\s*[:=]\s*["'`]?(\S+?)["'`]?\s*$/u;
+const BARE_TOKEN = /^\s*["'`]?(\S{3,})["'`]?\s*$/u;
+const SEPARATED_PAIR = /^\s*(\S{3,})\s+[/|]\s+(\S{3,})\s*$/u;
+
+export type PastedLogin = { username: string; password: string };
+
+export function loginIn(text: string): PastedLogin | null {
+  const lines = text.split(/\r?\n/u).filter((line) => line.trim());
+  let username: string | undefined, password: string | undefined;
+  for (const line of lines) {
+    const pair = LOGIN_LINE.exec(line);
+    if (!pair) continue;
+    if (USERNAME_LABEL.test(pair[1]!.trim())) username ??= pair[2]!;
+    else if (PASSWORD_LABEL.test(pair[1]!.trim())) password ??= pair[2]!;
+  }
+  if (username && password) return { username, password };
+  const bare = lines.map((line) => BARE_TOKEN.exec(line)?.[1]).filter((word): word is string => word !== undefined);
+  if (bare.length === 2) return { username: bare[0]!, password: bare[1]! };
+  const separated = lines.length === 1 ? SEPARATED_PAIR.exec(lines[0]!) : null;
+  return separated ? { username: separated[1]!, password: separated[2]! } : null;
+}
+
+export function pastedLogin(path: readonly Message[]): PastedLogin | null {
+  let seen = 0;
+  for (let index = path.length - 1; index >= 0 && seen < RECENT_PERSON_MESSAGES; index--) {
+    const message = path[index]!;
+    if (message.role !== "user" || typeof message.text !== "string") continue;
+    seen++;
+    const login = loginIn(message.text);
+    if (login) return login;
+  }
+  return null;
+}
+
 const LINK_WORDS = new Set(["link", "links", "url", "urls", "address", "addresses", "endpoint", "uri"]);
 
 /** A name for a web address rather than a key: "Tally MCP link", ZAPIER_MCP_URL. */

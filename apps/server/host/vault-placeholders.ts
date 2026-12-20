@@ -5,12 +5,16 @@ import type { BotLogins } from "../bot-logins.ts";
 import { HomeOffline, type Vault } from "../home/vault.ts";
 import { secretForms } from "../login-store.ts";
 import { scrubHeldSecrets } from "../redact.ts";
-import { mapStrings, SecretPlaceholders, type PlaceholderOwner, type Resolved, type VaultSecret } from "../secret-placeholders.ts";
+import { mapStrings, placeholdersIn, SecretPlaceholders, type PlaceholderOwner, type Resolved, type SecretUse, type VaultSecret } from "../secret-placeholders.ts";
 import { SECRET_RUN_COMMAND } from "../secret-run-command.ts";
 import type { VaultOps } from "../vault-ops.ts";
 import { sameSecretName } from "./pasted-secret.ts";
 
 type Answer = { status: number; body: Record<string, unknown> };
+
+export type CommandSecrets = { values: Record<string, string>; mask: string[] };
+
+const hiddenForms = (used: SecretUse[]): string[] => used.filter((one) => one.hidden).flatMap((one) => secretForms(one.value));
 
 const useSchema = z.object({ name: z.string().trim().min(1).max(200), field: z.enum(["username", "password"]).optional() });
 const runSchema = z.object({
@@ -82,8 +86,14 @@ export function createVaultPlaceholders(deps: {
     if (!parsed.success) return { status: 400, body: { error: "tako-secret sent a command Takodachi can't read." } };
     const resolved = await swap(owner, parsed.data);
     if (!resolved.ok) return { status: 400, body: { error: resolved.error } };
-    const mask = resolved.used.filter((one) => one.hidden).flatMap((one) => secretForms(one.value));
-    return { status: 200, body: { argv: resolved.value.argv, env: resolved.value.env, mask } };
+    return { status: 200, body: { argv: resolved.value.argv, env: resolved.value.env, mask: hiddenForms(resolved.used) } };
+  }
+
+  async function forCommand(owner: PlaceholderOwner, command: string): Promise<{ error: string } | CommandSecrets> {
+    const shapes = placeholdersIn(command);
+    const resolved = await swap(owner, shapes);
+    if (!resolved.ok) return { error: resolved.error };
+    return { values: Object.fromEntries(shapes.map((shape, index) => [shape, resolved.value[index]!])), mask: hiddenForms(resolved.used) };
   }
 
   async function swappedOrRefused<T>(owner: PlaceholderOwner, input: T, allowed: (path: readonly string[]) => boolean): Promise<T> {
@@ -92,7 +102,7 @@ export function createVaultPlaceholders(deps: {
     return resolved.value;
   }
 
-  return { use, run, swappedOrRefused };
+  return { use, run, forCommand, swappedOrRefused };
 }
 
 export const TOOL_ARGUMENTS = (path: readonly string[]): boolean => path[0] === "params" && path[1] === "arguments";

@@ -2,11 +2,15 @@ import { z } from "zod";
 
 import { RUN_COMMAND_TOOL } from "../../../packages/shared/ask-first.ts";
 import type { AskFirstOutcome, AskFirstRequest } from "../ask-first.ts";
-import { runCommandRoute } from "../device-commands.ts";
+import { runCommandRoute, sealForDevice } from "../device-commands.ts";
 import type { WireDevice } from "../../../packages/shared/device-link.ts";
 import { offlineState, onlineDevice, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
 import { RUN_COMMAND_DEFAULT_SECONDS, RUN_COMMAND_MAX_SECONDS } from "../drivers/agents-device-tools.ts";
+import type { CommandSecrets } from "../host/vault-placeholders.ts";
+import { PLAIN_PLACEHOLDER_REFUSAL, plainPlaceholder } from "../placeholder-guard.ts";
+import { scrubHeldSecrets } from "../redact.ts";
+import { hasPlaceholder } from "../secret-placeholders.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 const LINK_GRACE_MS = 15_000;
@@ -26,7 +30,7 @@ function resultText(device: string, seconds: number, ran: Ran): { text: string; 
   if (ran.stdout) lines.push("--- stdout ---", ran.stdout.replace(/\s+$/, ""));
   if (ran.stderr) lines.push("--- stderr ---", ran.stderr.replace(/\s+$/, ""));
   if (!ran.stdout && !ran.stderr && !ran.timedOut) lines.push("(no output)");
-  return { text: lines.join("\n"), ...(ran.exitCode !== 0 || ran.timedOut ? { isError: true as const } : {}) };
+  return { text: scrubHeldSecrets(lines.join("\n")), ...(ran.exitCode !== 0 || ran.timedOut ? { isError: true as const } : {}) };
 }
 
 const PLATFORM_NAMES: Record<string, string> = { darwin: "macOS", win32: "Windows", linux: "Linux" };
@@ -43,6 +47,7 @@ export function createDeviceToolRoutes(deps: {
   link: Pick<DeviceLink, "devices" | "call">;
   home(): string | null;
   ask(request: AskFirstRequest): Promise<AskFirstOutcome>;
+  secretsFor(command: string): Promise<{ error: string } | CommandSecrets>;
 }): RouteHandler {
   return async ({ req, res, path, method, json, readBody }) => {
     if (method === "GET" && path === "/api/internal/devices") return json(res, 200, { text: devicesText(deps.link.devices(), deps.home()) });
@@ -50,13 +55,17 @@ export function createDeviceToolRoutes(deps: {
     const parsed = body.safeParse(await readBody(req));
     if (!parsed.success) return json(res, 400, { error: z.prettifyError(parsed.error) });
     const { device: wanted, command, timeout_seconds: seconds } = parsed.data;
+    if (plainPlaceholder(command)) return json(res, 400, { error: PLAIN_PLACEHOLDER_REFUSAL });
     const device = onlineDevice(deps.link, wanted);
     if (device instanceof DeviceLinkError) return json(res, device.status, { error: device.message });
     if (await deps.ask({ tool: RUN_COMMAND_TOOL, subject: device.name, change: command }) === "deny") {
       return json(res, 403, { error: `The person did not allow running this on ${device.name}, so it did not run.` });
     }
+    const secrets = hasPlaceholder(command) ? await deps.secretsFor(command) : null;
+    if (secrets && "error" in secrets) return json(res, 400, { error: secrets.error });
     try {
-      const ran = await deps.link.call(device.id, runCommandRoute, { command, timeoutSeconds: seconds }, { timeoutMs: seconds * 1000 + LINK_GRACE_MS });
+      const sealed = secrets ? await sealForDevice(deps.link, device.id, secrets) : undefined;
+      const ran = await deps.link.call(device.id, runCommandRoute, { command, timeoutSeconds: seconds, ...(sealed ? { secrets: sealed } : {}) }, { timeoutMs: seconds * 1000 + LINK_GRACE_MS });
       return json(res, 200, resultText(device.name, seconds, ran));
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
