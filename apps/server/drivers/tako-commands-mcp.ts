@@ -11,7 +11,7 @@ import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts";
 import { sendToolReceipt } from "./agents-timing.ts";
 import { commandName, TAKO_ACTION_TOOL, TAKO_CLI_ENV, TAKO_COMMANDS, TAKO_REFUSED_CODE } from "./tako-commands.ts";
 
-const READS_THAT_REACH_OUT: ReadonlySet<string> = new Set(["pairing.list", "mcp.sign-in-status", "setup-import.notes", "web-panel.framing", "limits"]);
+const READS_THAT_REACH_OUT: ReadonlySet<string> = new Set(["pairing.list", "mcp.sign-in-status", "setup-import.notes", "web-panel.framing", "limits", "plan-usage"]);
 
 export function takoActionReads(args: Json): boolean {
   if (typeof args.search === "string") return Object.keys(args).length === 1;

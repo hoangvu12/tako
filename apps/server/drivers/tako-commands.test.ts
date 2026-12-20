@@ -48,6 +48,8 @@ describe("tako_action as a command", () => {
     expect(takoActionReads({ action: "webhook.address", input: { id: "w1" } })).toBe(false);
     expect(takoActionReads({ action: "web-panel.framing", input: { url: "https://example.com" } })).toBe(false);
     expect(takoActionReads({ action: "limits", input: { refresh: "1" } })).toBe(false);
+    expect(takoActionReads({ action: "plan-usage", input: {} })).toBe(false);
+    expect(takoActionReads({ action: "plan-usage", input: { refresh: "1" } })).toBe(false);
     expect(takoActionReads({ action: "bot.list", input: {}, device: "laptop" })).toBe(false);
     expect(takoActionReads({ search: "x", action: "bot.delete" })).toBe(false);
     expect(takoActionReads({ action: "no.such.action" })).toBe(false);

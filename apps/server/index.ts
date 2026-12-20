@@ -1308,15 +1308,17 @@ function mintInternalCapability(capability: Omit<InternalCapability, "orphanExpi
   return token;
 }
 
+function dropInternalCapability(token: string, capability: InternalCapability): void {
+  internalCapabilities.delete(token);
+  if (capability.kind === "cli") rmSync(takoTokenFile(DATA_DIR, capability.botId, capability.threadId), { force: true });
+}
+
 function revokeInternalCapabilityGeneration(threadId: string, generation: string): void {
   gmailDrafts.endTurn(generation);
   if (standInRoots.delete(generation)) coordinator.endTurn(generation, { ok: true, text: "" });
   if (guestDrivenTurns.get(threadId) === generation) guestDrivenTurns.delete(threadId);
   for (const [token, capability] of internalCapabilities) {
-    if (capability.threadId === threadId && capability.generation === generation) {
-      internalCapabilities.delete(token);
-      if (capability.kind === "cli") rmSync(takoTokenFile(DATA_DIR, capability.botId, threadId), { force: true });
-    }
+    if (capability.threadId === threadId && capability.generation === generation) dropInternalCapability(token, capability);
   }
   if (activeInternalGenerationByThread.get(threadId) === generation) {
     activeInternalGenerationByThread.delete(threadId);
@@ -1330,7 +1332,7 @@ function revokeEarlierTurnCapabilities(threadId: string): void {
   const generation = activeInternalGenerationByThread.get(threadId);
   if (generation) revokeInternalCapabilityGeneration(threadId, generation);
   for (const [token, capability] of internalCapabilities) {
-    if (capability.threadId === threadId) internalCapabilities.delete(token);
+    if (capability.threadId === threadId) dropInternalCapability(token, capability);
   }
 }
 
@@ -1365,7 +1367,7 @@ ROUTES.push(createOwnMcpHttpRoutes(ownMcpBearer));
 
 function revokeAllInternalCapabilities(): void {
   computerSelectionTurns.clear();
-  internalCapabilities.clear();
+  for (const [token, capability] of internalCapabilities) dropInternalCapability(token, capability);
   sessionCredentials.clear();
   activeInternalGenerationByThread.clear();
   internalGenerationByProviderTurn.clear();
