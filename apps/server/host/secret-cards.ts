@@ -43,6 +43,7 @@ import {
 import type { BotLogins } from "../bot-logins.ts";
 import { normalizeSignInSite } from "../../../packages/shared/sign-in-request.ts";
 import { parseLoginFields, parseTotpField } from "../routes/logins.ts";
+import type { SavedLogin } from "../login-store.ts";
 import type { TotpKey } from "../totp.ts";
 import type { BotRecord, GroupRecord, Message, Store } from "../store.ts";
 import { serverLine } from "../server-lines.ts";
@@ -95,7 +96,7 @@ export interface SecretCardsDeps {
   logins?: {
     /** A saved login this bot may use already fills on this host. */
     has(botId: string, host: string): Promise<boolean>;
-    saved(botId: string, host: string, username: string): Promise<{ password: string; totp: boolean } | null>;
+    keepPasted(login: { botId: string; host: string; username: string; password: string; mayReplace: boolean }): Promise<Pick<SavedLogin, "saved" | "keptTotp">>;
     keep(login: { botId: string; host: string; username: string; password: string; totp: TotpKey | null; remember: boolean }): Promise<void>;
   };
 }
@@ -459,12 +460,12 @@ export function createSecretCards(deps: SecretCardsDeps) {
   }
 
   /** request_credential's card: the id is the whole authority, and a newer request supersedes the pending ones. */
-  async function requestCredential(from: BotRecord, fromThreadId: string, body: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> {
+  async function requestCredential(from: BotRecord, fromThreadId: string, body: Record<string, unknown>, personsAsk?: string): Promise<{ status: number; body: Record<string, unknown> }> {
     const owner = connectorThread(from.id, fromThreadId);
     if (!owner) return { status: 403, body: { error: "source conversation does not belong to sender" } };
     if (body.credentialId === undefined) return requestCustomSecret(from, fromThreadId, Boolean(owner.group), body);
     if (body.credentialId === EMAIL_CREDENTIAL) return requestEmailCard(from, fromThreadId, Boolean(owner.group), body);
-    if (body.credentialId === LOGIN_CREDENTIAL) return requestLoginCard(from, fromThreadId, Boolean(owner.group), body);
+    if (body.credentialId === LOGIN_CREDENTIAL) return requestLoginCard(from, fromThreadId, Boolean(owner.group), body, personsAsk);
     if (!isCredentialTargetId(body.credentialId)) {
       return { status: 400, body: { error: "unsupported credential id" } };
     }
@@ -536,12 +537,12 @@ export function createSecretCards(deps: SecretCardsDeps) {
 
   /** One card for a website's username, password and 2FA key, typed by the person and filled by fill_login. A login the bot
    * may use already fills there: no card. */
-  async function requestLoginCard(from: BotRecord, threadId: string, room: boolean, body: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> {
+  async function requestLoginCard(from: BotRecord, threadId: string, room: boolean, body: Record<string, unknown>, personsAsk: string | undefined): Promise<{ status: number; body: Record<string, unknown> }> {
     if (!deps.logins) return { status: 403, body: { error: "Logins can't be saved here. Call request_sign_in so the person signs in themselves." } };
     const target = normalizeSignInSite(body.site);
     if (!target) return { status: 400, body: { error: "site must be the login page's address or the site's domain, such as example.com" } };
     const host = new URL(target.url).hostname.toLowerCase();
-    const pasted = typeof body.pastedAs === "string" && body.pastedAs.trim() ? pastedLogin(store.activePath(threadId)) : null;
+    const pasted = typeof body.pastedAs === "string" && body.pastedAs.trim() ? pastedLogin(store.activePath(threadId), personsAsk) : null;
     if (pasted) return keepPastedLogin(deps.logins, from.id, target.site, host, pasted);
     if (await deps.logins.has(from.id, host)) {
       return { status: 200, body: { site: target.site, text: `A saved login for ${target.site} is already yours to use, so no card was needed. Open its login page where you work and call fill_login.` } };
@@ -555,18 +556,17 @@ export function createSecretCards(deps: SecretCardsDeps) {
     const parsed = parseLoginFields(pasted, { passwordRequired: true });
     if (!parsed.ok) return { status: 400, body: { error: parsed.error } };
     const username = parsed.value.username ?? "", password = parsed.value.password!;
-    let saved: Awaited<ReturnType<typeof logins.saved>>;
+    let kept: Pick<SavedLogin, "saved" | "keptTotp">;
     try {
-      saved = await logins.saved(botId, host, username);
-      if (saved && saved.password !== password && !pasted.inAsk) {
-        return { status: 200, body: { site, text: `A different password for ${username} on ${site} is saved already, and the one the person wrote came before their latest message, so it was not saved over it. Use the saved one, or ask them to paste the login again if it changed.` } };
-      }
-      await logins.keep({ botId, host, username, password, totp: null, remember: true });
+      kept = await logins.keepPasted({ botId, host, username, password, mayReplace: pasted.inAsk });
     } catch (error) {
       console.warn(`login card: could not keep a pasted login: ${error instanceof Error ? error.name : "error"}`);
       return { status: 500, body: { error: "The login could not be kept safely. Nothing was saved.", code: "secret_store_failed" } };
     }
-    const twoFactor = saved?.totp ? " The 2FA key saved with this login before was kept with it." : "";
+    if (kept.saved === "refused") {
+      return { status: 200, body: { site, text: `A login for ${username} on ${site} is saved already, and the one the person wrote came before their latest message, so it was not saved over it. Use the saved one if it is yours to use, or ask them to paste the login again.` } };
+    }
+    const twoFactor = kept.keptTotp ? " The 2FA key saved with this login before was kept with it." : "";
     return { status: 200, body: { site, fromMessage: true, vault: "saved", text: `Takodachi saved the login the person wrote in their message to their Vault as ${site}, so no card was needed.${twoFactor} Never repeat, quote or confirm it in a reply. Use it now: fill_login on a web login page, or use_secret with name ${site} and field username or password for anywhere else.` } };
   }
 

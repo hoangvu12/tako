@@ -8,7 +8,11 @@ import type { BotRecord, Message } from "../store.ts";
 import { fileSavedSecretsKey, SavedSecretStore } from "../saved-secrets.ts";
 import { localVault } from "../home/vault.ts";
 import { vaultOps } from "../vault-ops.ts";
-import { createSecretCards } from "./secret-cards.ts";
+import { BotLogins } from "../bot-logins.ts";
+import { LoginStore } from "../login-store.ts";
+import { parseTotpKey } from "../totp.ts";
+import { loginPlace } from "../../../packages/shared/logins.ts";
+import { createSecretCards, type SecretCardsDeps } from "./secret-cards.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
@@ -180,7 +184,7 @@ describe("the mailbox card", () => {
 
 describe("the login card", () => {
   const PASSWORD = "fake-Card!pass";
-  function loginCards(options: { saved?: boolean; existing?: { password: string; totp: boolean } } = {}) {
+  function loginCards(options: { saved?: boolean; logins?: SecretCardsDeps["logins"] } = {}) {
     const dataDir = mkdtempSync(join(tmpdir(), "dusk-secret-cards-"));
     dirs.push(dataDir);
     const lines: Message[] = [];
@@ -200,7 +204,7 @@ describe("the login card", () => {
       phoneSecrets: { provide: async () => {}, open: async () => PASSWORD } as never, phoneSecretSubmissions: { has: () => false, run: async (_card: unknown, _op: unknown, work: () => Promise<void>) => work() } as never,
       connectorThread: () => ({ bot, group: undefined }), answerCardNode: (_thread, _id, text) => { resumed.push(text); return true; }, followCard: () => {}, dataDir,
       layerFolder: () => dataDir, turnVm: () => undefined,
-      logins: { has: async () => options.saved === true, saved: async () => options.existing ?? null, keep: async (login) => { kept.push(login); } },
+      logins: options.logins ?? { has: async () => options.saved === true, keepPasted: async () => { throw new Error("no paste here"); }, keep: async (login) => { kept.push(login); } },
     });
     return { cards, lines, kept, resumed, bot };
   }
@@ -247,34 +251,58 @@ describe("the login card", () => {
   describe("pasted in the person's own message", () => {
     const person = (text: string) => ({ id: text, at: 0, role: "user", kind: "text", text }) as Message;
     const pasted = { credentialId: "login", site: "game.test", pastedAs: "game.test" };
+    function pastedCards(existing?: { username: string; password: string; totp?: boolean; bots?: string[] }) {
+      const dataDir = mkdtempSync(join(tmpdir(), "dusk-pasted-logins-"));
+      dirs.push(dataDir);
+      const vault = new LoginStore({ dataDir });
+      const saved = existing ? vault.create({ ...loginPlace("game.test"), username: existing.username, password: existing.password,
+        totp: existing.totp ? parseTotpKey("JBSWY3DPEHPK3PXP") : null, source: "card", bots: existing.bots ?? ["vaultie"] }) : null;
+      const onePassword = { fresh: async () => {}, candidates: () => [], sitesFor: () => [] };
+      const logins = new BotLogins(localVault(vaultOps({ logins: vault, onePassword: onePassword as never, secrets: {} as never }))).cardLogins();
+      const cards = loginCards({ logins });
+      const ask = (...texts: string[]) => {
+        cards.lines.push(...texts.map(person));
+        return cards.cards.requestCredential(cards.bot, "t1", pasted, texts.at(-1));
+      };
+      return { ...cards, vault, ask, stored: () => vault.get(saved?.id ?? vault.list()[0]!.id) };
+    }
 
     it("saves the login and needs no card, and never says the password", async () => {
-      const { cards, lines, kept, bot } = loginCards();
-      lines.push(person("player.one\ncorrect horse battery"));
-      const answer = await cards.requestCredential(bot, "t1", pasted);
-      expect(kept).toEqual([{ botId: "vaultie", host: "game.test", username: "player.one", password: "correct horse battery", totp: null, remember: true }]);
+      const { lines, ask, stored } = pastedCards();
+      const answer = await ask("player.one\ncorrect horse battery");
+      expect(stored()).toMatchObject({ username: "player.one", password: "correct horse battery", bots: ["vaultie"] });
       expect(lines.filter((line) => line.kind === "secret")).toEqual([]);
       expect(JSON.stringify(answer.body)).not.toContain("correct horse battery");
     });
 
     it("replaces a saved password only from this turn's own ask", async () => {
-      const changed = loginCards({ existing: { password: "the-old-one", totp: false } });
-      changed.lines.push(person("player.one\nthe-new-one"));
-      await changed.cards.requestCredential(changed.bot, "t1", pasted);
-      expect(changed.kept).toMatchObject([{ username: "player.one", password: "the-new-one" }]);
+      const changed = pastedCards({ username: "player.one", password: "the-old-one" });
+      await changed.ask("player.one\nthe-new-one");
+      expect(changed.stored()).toMatchObject({ password: "the-new-one" });
 
-      const earlier = loginCards({ existing: { password: "the-old-one", totp: false } });
-      earlier.lines.push(person("player.one\nthe-new-one"), person("now sign me in"));
-      const answer = await earlier.cards.requestCredential(earlier.bot, "t1", pasted);
-      expect(earlier.kept).toEqual([]);
+      const earlier = pastedCards({ username: "player.one", password: "the-old-one" });
+      const answer = await earlier.ask("player.one\nthe-new-one", "now sign me in");
+      expect(earlier.stored()).toMatchObject({ password: "the-old-one" });
       expect(String(answer.body.text)).toContain("not saved over it");
     });
 
+    it("never replaces, from an earlier message, the same account under another case or one this bot can't use", async () => {
+      const cased = pastedCards({ username: "Player.One", password: "the-old-one" });
+      await cased.ask("player.one\nthe-new-one", "now sign me in");
+      expect(cased.vault.list()).toHaveLength(1);
+      expect(cased.stored()).toMatchObject({ username: "Player.One", password: "the-old-one" });
+
+      const unseen = pastedCards({ username: "player.one", password: "the-old-one", bots: ["someone-else"] });
+      await unseen.ask("player.one\nthe-new-one", "now sign me in");
+      expect(unseen.stored()).toMatchObject({ password: "the-old-one", bots: ["someone-else"] });
+      await unseen.ask("player.one\nthe-old-one", "go ahead");
+      expect(unseen.stored()).toMatchObject({ password: "the-old-one", bots: ["someone-else"] });
+    });
+
     it("says the 2FA key saved with the login before was kept", async () => {
-      const { cards, lines, kept, bot } = loginCards({ existing: { password: "the-old-one", totp: true } });
-      lines.push(person("player.one\nthe-new-one"));
-      const answer = await cards.requestCredential(bot, "t1", pasted);
-      expect(kept).toHaveLength(1);
+      const { ask, stored } = pastedCards({ username: "player.one", password: "the-old-one", totp: true });
+      const answer = await ask("player.one\nthe-new-one");
+      expect(stored()).toMatchObject({ password: "the-new-one", totp: { secret: "JBSWY3DPEHPK3PXP" } });
       expect(String(answer.body.text)).toContain("The 2FA key saved with this login before was kept with it.");
     });
   });
@@ -310,7 +338,7 @@ describe("a Vault secret the service refused", () => {
       phoneSecrets: { provide: async () => {}, open: () => {} } as never, phoneSecretSubmissions: {} as never,
       connectorThread: () => ({ bot, group: undefined }), answerCardNode: () => true, followCard: () => {}, dataDir,
       layerFolder: () => dataDir, turnVm: () => undefined, savedSecrets: localVault(vaultOps({ logins: {} as never, onePassword: {} as never, secrets: savedSecrets })),
-      logins: { has: async () => false, saved: async () => null, keep: async () => {} },
+      logins: { has: async () => false, keepPasted: async () => { throw new Error("no paste here"); }, keep: async () => {} },
     });
     savedSecrets.save({ label: "Stripe key", botId: bot.id, value: VALUE });
     const ask = (extra: Record<string, unknown> = {}) => cards.requestCredential(bot, "t1", { label: "Stripe key", reason: "For Stripe.", delivery: "ref", ...extra });

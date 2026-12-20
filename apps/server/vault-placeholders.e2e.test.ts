@@ -176,8 +176,8 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     const [user, password] = [...new Set(readFileSync(file("tool-results.jsonl"), "utf8").trim().split("\n").slice(-2).join("\n").match(PLACEHOLDER))] as [string, string];
     expect(user).toMatch(/^⟦dusk:EXAMPLE_TEST_LOGIN_USERNAME:/u);
     writeFileSync(join(unsearchedDir, "winuse.log"), "");
-    const shellEnv = join(unsearchedDir, "device-shell-env"), siblingEnv = join(unsearchedDir, "device-sibling-env");
-    const command = `/usr/bin/env > '${shellEnv}'; /bin/sh -c /usr/bin/env > '${siblingEnv}' & wait; tako-secret '${fakeWinuse}' type-text 1 --into id:user "${user}" && tako-secret '${fakeWinuse}' type-text 1 --into id:pw "${password}" && tako-secret /usr/bin/printf 'typed %s\\n' "${password}"`;
+    const shellEnv = join(unsearchedDir, "device-shell-env"), siblingEnv = join(unsearchedDir, "device-sibling-env"), wrappedEnv = join(unsearchedDir, "device-wrapped-env");
+    const command = `/usr/bin/env > '${shellEnv}'; /bin/sh -c /usr/bin/env > '${siblingEnv}' & wait; tako-secret /usr/bin/env "TYPED=${password}" > '${wrappedEnv}' && tako-secret '${fakeWinuse}' type-text 1 --into id:user "${user}" && tako-secret '${fakeWinuse}' type-text 1 --into id:pw "${password}" && tako-secret /usr/bin/printf 'typed %s\\n' "${password}"`;
     writeFileSync(file("tool-calls.json"), JSON.stringify([{ server: "agents", name: "run_command", input: { device: "server-a", command } }]));
     const rows = await turn(bots.rook, "Go on");
     const result = readFileSync(file("tool-results.jsonl"), "utf8").trim().split("\n").at(-1)!;
@@ -191,6 +191,9 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
       expect(seen).not.toContain(USERNAME);
       expect(seen).not.toContain(PASSWORD_MARKER);
     }
+    const wrapped = readFileSync(wrappedEnv, "utf8");
+    expect(wrapped).toContain(`TYPED=${MASK}`);
+    expect(wrapped).not.toMatch(/^DUSK_PLACEHOLDER_(TOKEN|URL)=/mu);
   }, 90_000);
 
   it("refuses a run_command on another device whose placeholder does not go through tako-secret, and types nothing", async () => {

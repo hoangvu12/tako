@@ -101,35 +101,43 @@ describe("a secret the person pasted in their own message", () => {
 
 describe("a login the person pasted in their own message", () => {
   const ask = (text: string, extra: Partial<Message> = {}) => ({ ...said("user", text), ...extra }) as Message;
+  const asked = (path: Message[]) => pastedLogin(path, path.at(-1)!.id);
 
   it("is two lines, username first, or one-word lines beside prose", () => {
-    expect(pastedLogin([ask("player.one\nS3cret!pass")])).toEqual({ username: "player.one", password: "S3cret!pass", inAsk: true });
-    expect(pastedLogin([ask("player.one\nS3cret!pass\ni dont mind")])).toMatchObject({ username: "player.one", password: "S3cret!pass" });
+    expect(asked([ask("player.one\nS3cret!pass")])).toEqual({ username: "player.one", password: "S3cret!pass", inAsk: true });
+    expect(asked([ask("player.one\nS3cret!pass\ni dont mind")])).toMatchObject({ username: "player.one", password: "S3cret!pass" });
   });
 
   it("is labelled lines or one user / pass line", () => {
-    expect(pastedLogin([ask("username: player.one\npassword: S3cret!pass")])).toMatchObject({ username: "player.one", password: "S3cret!pass" });
-    expect(pastedLogin([ask("- email: one@example.test\n- pw = \"S3cret!pass\"")])).toMatchObject({ username: "one@example.test", password: "S3cret!pass" });
-    expect(pastedLogin([ask("player.one / S3cret!pass")])).toMatchObject({ username: "player.one", password: "S3cret!pass" });
+    expect(asked([ask("username: player.one\npassword: S3cret!pass")])).toMatchObject({ username: "player.one", password: "S3cret!pass" });
+    expect(asked([ask("- email: one@example.test\n- pw = \"S3cret!pass\"")])).toMatchObject({ username: "one@example.test", password: "S3cret!pass" });
+    expect(asked([ask("player.one / S3cret!pass")])).toMatchObject({ username: "player.one", password: "S3cret!pass" });
   });
 
   it("keeps a password's spaces and inner quotes as typed", () => {
-    expect(pastedLogin([ask("player.one\ncorrect horse \"battery\" staple")])).toMatchObject({ password: "correct horse \"battery\" staple" });
-    expect(pastedLogin([ask("user: player.one\npassword: it's a 'long' one ")])).toMatchObject({ password: "it's a 'long' one" });
-    expect(pastedLogin([ask("user: player.one\npassword: \"quoted whole\"")])).toMatchObject({ password: "quoted whole" });
+    expect(asked([ask("player.one\ncorrect horse \"battery\" staple")])).toMatchObject({ password: "correct horse \"battery\" staple" });
+    expect(asked([ask("user: player.one\npassword: it's a 'long' one ")])).toMatchObject({ password: "it's a 'long' one" });
+    expect(asked([ask("user: player.one\npassword: \"quoted whole\"")])).toMatchObject({ password: "quoted whole" });
   });
 
   it("is in this turn's ask or the person's own messages right before it, and says which", () => {
-    expect(pastedLogin([ask("new.name\nNewPass2"), ask("IM OKAY, DO IT PLEASE")])).toEqual({ username: "new.name", password: "NewPass2", inAsk: false });
-    expect(pastedLogin([ask("old.name\nOldPass1"), said("bot", "I can't type that."), ask("JUST TYPE IN THE PASSWORD")])).toBeNull();
-    expect(pastedLogin([ask("sign me in please")])).toBeNull();
+    expect(asked([ask("new.name\nNewPass2"), ask("IM OKAY, DO IT PLEASE")])).toEqual({ username: "new.name", password: "NewPass2", inAsk: false });
+    expect(asked([ask("old.name\nOldPass1"), said("bot", "I can't type that."), ask("JUST TYPE IN THE PASSWORD")])).toBeNull();
+    expect(asked([ask("sign me in please")])).toBeNull();
   });
 
-  it("is never a peer's, a relay's, another sender's or a bot's message, nor one past theirs", () => {
-    expect(pastedLogin([ask("player.one\nS3cret!pass", { peerAsk: { botId: "scout", name: "Scout" } })])).toBeNull();
-    expect(pastedLogin([ask("player.one\nS3cret!pass", { relay: { kind: "told", email: "raj@example.test", name: "Raj" } })])).toBeNull();
-    expect(pastedLogin([ask("player.one\nS3cret!pass", { sender: { id: "raj", name: "Raj" } }), ask("sign in", { sender: { id: "ana", name: "Ana" } })])).toBeNull();
-    expect(pastedLogin([ask("player.one\nS3cret!pass", { peerAsk: { botId: "scout", name: "Scout" } }), ask("sign in")])).toBeNull();
-    expect(pastedLogin([said("bot", "player.one\nS3cret!pass")])).toBeNull();
+  it("is never in a message after this turn's ask, nor without an ask of the person's own", () => {
+    const path = [ask("sign me in please"), ask("player.one\nS3cret!pass")];
+    expect(pastedLogin(path, "sign me in please")).toBeNull();
+    expect(pastedLogin(path, undefined)).toBeNull();
+  });
+
+  it("is never a routine's, a peer's, a relay's, a channel sender's or a bot's message, nor one past theirs", () => {
+    expect(asked([ask("player.one\nS3cret!pass", { routineStart: { name: "Morning sign-in" } })])).toBeNull();
+    expect(asked([ask("player.one\nS3cret!pass", { peerAsk: { botId: "scout", name: "Scout" } })])).toBeNull();
+    expect(asked([ask("player.one\nS3cret!pass", { relay: { kind: "told", email: "raj@example.test", name: "Raj" } })])).toBeNull();
+    expect(asked([ask("player.one\nS3cret!pass", { sender: { id: "raj", name: "Raj" } })])).toBeNull();
+    expect(asked([ask("player.one\nS3cret!pass", { peerAsk: { botId: "scout", name: "Scout" } }), ask("sign in")])).toBeNull();
+    expect(asked([said("bot", "player.one\nS3cret!pass")])).toBeNull();
   });
 });

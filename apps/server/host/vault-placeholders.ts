@@ -12,7 +12,7 @@ import { sameSecretName } from "./pasted-secret.ts";
 
 type Answer = { status: number; body: Record<string, unknown> };
 
-export type CommandSecrets = { values: Record<string, string>; mask: string[] };
+export type CommandSecrets = Record<string, { value: string; mask: string[] }>;
 
 const hiddenForms = (used: SecretUse[]): string[] => used.filter((one) => one.hidden).flatMap((one) => secretForms(one.value));
 
@@ -89,11 +89,11 @@ export function createVaultPlaceholders(deps: {
     return { status: 200, body: { argv: resolved.value.argv, env: resolved.value.env, mask: hiddenForms(resolved.used) } };
   }
 
-  async function forCommand(owner: PlaceholderOwner, command: string): Promise<{ error: string } | CommandSecrets> {
+  async function forCommand(owner: PlaceholderOwner, command: string): Promise<{ error: string } | { secrets: CommandSecrets }> {
     const shapes = placeholdersIn(command);
     const resolved = await swap(owner, shapes);
     if (!resolved.ok) return { error: resolved.error };
-    return { values: Object.fromEntries(shapes.map((shape, index) => [shape, resolved.value[index]!])), mask: hiddenForms(resolved.used) };
+    return { secrets: Object.fromEntries(shapes.map((shape, index) => [shape, { value: resolved.value[index]!, mask: hiddenForms(resolved.used.slice(index, index + 1)) }])) };
   }
 
   async function swappedOrRefused<T>(owner: PlaceholderOwner, input: T, allowed: (path: readonly string[]) => boolean): Promise<T> {

@@ -95,6 +95,8 @@ export function summarizeLogin(login: StoredLogin): LoginSummary {
   };
 }
 
+export type SavedLogin = { login: LoginSummary; saved: "added" | "replaced" | "same" | "refused"; keptTotp: boolean };
+
 /** The same account: one username on one site, unless either is kept to hosts the other does not share. */
 function sameAccount(login: StoredLogin, input: NewLogin): boolean {
   if (login.username.toLowerCase() !== input.username.toLowerCase() || login.site !== input.site) return false;
@@ -187,17 +189,24 @@ export class LoginStore {
   /** The same account saved again replaces its password, adds its sign-in hosts and widens who may use it; being kept
    * to exact hosts is never undone here. */
   create(input: NewLogin): LoginSummary {
+    return this.save(input, { mayReplace: true }).login;
+  }
+
+  save(input: NewLogin, options: { mayReplace: boolean }): SavedLogin {
     const data = this.read();
     const at = this.now();
     const same = data.logins.find((login) => sameAccount(login, input));
     if (same) {
+      const replaced = same.password !== input.password;
+      const widens = same.bots !== "all" && (input.bots === "all" || input.bots.some((bot) => !same.bots.includes(bot)));
+      if ((replaced || widens) && !options.mayReplace) return { login: summarizeLogin(same), saved: "refused", keptTotp: false };
       const bots: LoginBots = same.bots === "all" || input.bots === "all" ? "all" : [...new Set([...same.bots, ...input.bots])];
       const { needsCheck: _checked, ...rest } = same;
       const updated: StoredLogin = { ...rest, username: input.username, password: input.password, bots, updatedAt: at,
         hosts: [...new Set([...same.hosts, ...input.hosts])].slice(0, LOGIN_HOSTS_MAX), exactHost: same.exactHost || input.exactHost,
         ...(input.totp ? { totp: input.totp } : {}) };
       this.write({ ...data, logins: data.logins.map((login) => login.id === same.id ? updated : login) });
-      return summarizeLogin(updated);
+      return { login: summarizeLogin(updated), saved: replaced ? "replaced" : "same", keptTotp: !input.totp && Boolean(same.totp) };
     }
     const login: StoredLogin = {
       id: randomUUID(), site: input.site, hosts: input.hosts.slice(0, LOGIN_HOSTS_MAX), exactHost: input.exactHost,
@@ -206,7 +215,7 @@ export class LoginStore {
       source: input.source, bots: input.bots, createdAt: at, updatedAt: at,
     };
     this.write({ ...data, logins: [...data.logins, login] });
-    return summarizeLogin(login);
+    return { login: summarizeLogin(login), saved: "added", keptTotp: false };
   }
 
   update(id: string, patch: LoginPatch): LoginSummary | null {
