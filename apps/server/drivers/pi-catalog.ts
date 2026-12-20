@@ -1,4 +1,5 @@
 import type { ModelCatalog } from "../contracts.ts";
+import { decodeInjectId } from "./local-inject.ts";
 
 interface PiModelEntry {
   provider: string;
@@ -43,4 +44,13 @@ export function parsePiCatalog(stdout: string, fallbackDefault = ""): ModelCatal
     if (catalog) return catalog;
   }
   return { default: fallbackDefault, options: [] };
+}
+
+export function splitPiModel(id: string): { provider: string; modelId: string } | null {
+  const inject = decodeInjectId(id);
+  if (inject) return { provider: inject.host, modelId: inject.model };
+  if (!id.includes("/")) return null;
+  const [provider, ...rest] = id.split("/");
+  if (!provider || !rest.length) return null;
+  return { provider, modelId: rest.join("/") };
 }

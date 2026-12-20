@@ -51,7 +51,7 @@ export function claudeSideQuestions(write: (frame: unknown) => Promise<boolean>)
       return true;
     },
     close(): void {
-      for (const settle of [...pending.values()]) settle(new Error("session closed"));
+      for (const settle of pending.values()) settle(new Error("session closed"));
     },
   };
 }

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Connection } from "@muse-code/sdk";
@@ -220,13 +220,13 @@ describe("Muse Code's process", () => {
   }, 20_000);
 
   it("refuses a call that must have no tools, since Muse Code cannot prove it, and starts no host", async () => {
-    const { cli } = fakeMuse();
-    const spawned = vi.spyOn(procs, "spawnCli");
+    const { cli, log } = fakeMuse();
     const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
       environment: { HOME: root }, config: MuseCodeDriver.decodeConfig({ cli }) });
     try {
       await expect(instance.generateMemoryText!("what time is it there?", { toolFree: true })).rejects.toThrow("cannot prove a call has no tools");
-      expect(spawned.mock.calls.some((call) => call[3] === "bot")).toBe(false);
+      const launches = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { argv?: string[] }) : [];
+      expect(launches.filter((launch) => launch.argv?.includes("--trust-workspace"))).toEqual([]);
     } finally {
       await instance.dispose();
     }

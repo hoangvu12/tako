@@ -49,7 +49,7 @@ import { allowsTool, parseToolScope } from "../../../packages/shared/tool-scope.
 import { buildMcpServers } from "./pi-mcp-servers.ts";
 
 import { decodePiFrame, PiRpcChunks, piLineReader, readPiPromptImages } from "./pi-rpc.ts";
-import { piCatalogFromFrame, piModelId } from "./pi-catalog.ts";
+import { piCatalogFromFrame, piModelId, splitPiModel } from "./pi-catalog.ts";
 import { PiRunUsage, type PiUsage, type TurnUsage } from "./pi-usage.ts";
 export { decodePiFrame, PiRpcChunks, piLineReader } from "./pi-rpc.ts";
 
@@ -87,15 +87,6 @@ function piNativeLogMessage(message: Record<string, unknown>): Record<string, un
 
 export function piThinkingLevel(effort: EffortLevel): (typeof EFFORT_LEVELS)[number] | "off" {
   return effort === "none" ? "off" : effort;
-}
-
-export function splitPiModel(id: string): { provider: string; modelId: string } | null {
-  const inject = decodeInjectId(id);
-  if (inject) return { provider: inject.host, modelId: inject.model };
-  if (!id.includes("/")) return null;
-  const [provider, ...rest] = id.split("/");
-  if (!provider || !rest.length) return null;
-  return { provider, modelId: rest.join("/") };
 }
 
 export function preferPiInjectRows(catalog: ModelCatalog): ModelCatalog {
@@ -794,17 +785,16 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       }
       if (settled) return { turnId };
 
-      const named = typeof turn.model === "string" ? turn.model : undefined;
-      const chosen = named ? splitPiModel(named) : null;
-      const mustRunOnNamed = named !== undefined && threadId.startsWith(HIDDEN_TURN_PREFIX);
+      const chosen = typeof turn.model === "string" ? splitPiModel(turn.model) : null;
+      const mustRunOnNamed = typeof turn.model === "string" && threadId.startsWith(HIDDEN_TURN_PREFIX);
       if (chosen || mustRunOnNamed) {
         try {
-          if (!chosen) throw new Error(`Pi cannot select the model ${named}`);
+          if (!chosen) throw new Error(`Pi cannot select the model ${turn.model}`);
           const modelPromise = awaitResponse("set_model");
           send({ type: "set_model", provider: chosen.provider, modelId: chosen.modelId });
           confirmedModel = piModelId(await modelPromise);
           if (!confirmedModel) throw new Error("Pi did not confirm the selected model");
-          if (mustRunOnNamed && confirmedModel !== `${chosen.provider}/${chosen.modelId}`) throw new Error(`Pi selected ${confirmedModel}, not ${named}`);
+          if (mustRunOnNamed && confirmedModel !== `${chosen.provider}/${chosen.modelId}`) throw new Error(`Pi selected ${confirmedModel}, not ${turn.model}`);
         } catch (error) {
           if (!settled) {
             emit({ ...base(threadId, turnId), type: "runtime.error", message: String((error as Error).message) });
