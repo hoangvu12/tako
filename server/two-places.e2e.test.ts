@@ -1,7 +1,6 @@
-// Bots in two places noticed, end to end: this computer's server and two servers of the person's own, one theirs alone
-// and one with other people on it (scripts/testing/own-home-fixture.ts), with main's own wiring for the suggestion
-// (electron/two-places-main.mjs) over the move to a server of their own (electron/own-home-main.mjs). Disposable homes;
-// no network.
+// Bots in two places noticed, end to end: this computer's server and a server of the person's own
+// (scripts/testing/own-home-fixture.ts), with main's own wiring for the suggestion (electron/two-places-main.mjs) over the
+// move to a server of their own (electron/own-home-main.mjs). Disposable homes; no network.
 import { join } from "node:path";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -10,12 +9,11 @@ import { launchOwnHomeFixture, type OwnHomeFixture, type OwnServer } from "../sc
 import { hostTimeout } from "./testing/host-timeout.ts";
 
 let fx: OwnHomeFixture;
-let garage: OwnServer, family: OwnServer;
+let garage: OwnServer;
 
 beforeAll(async () => {
   fx = await launchOwnHomeFixture();
   garage = await fx.addServer("Garage server");
-  family = await fx.addServer("Family server", { DUSK_SIGNIN_MEMBER_EMAILS: "friend@example.test" });
 }, hostTimeout(120_000));
 afterAll(async () => { await fx?.close(); });
 
@@ -36,7 +34,7 @@ function install(dismissed = "two-places.json") {
     ipcMain: { handle: (channel: string, handler: (...args: unknown[]) => unknown) => { handlers.set(channel, handler); } },
     guard: (_channel: string, handler: (...args: unknown[]) => unknown) => handler,
     localRequest: (route: string, init: RequestInit = {}) => fetch(`${fx.desktopBase}${route}`, { ...init, headers: { "x-dusk-desktop-owner": fx.ownerCapability } }),
-    fetch: fx.windowFetch, environments: () => [garage.place, family.place], cloud: () => ({ origin: null, asleep: false }),
+    fetch: fx.windowFetch, environments: () => [garage.place], cloud: () => ({ origin: null, asleep: false }),
     oneHome: { journal: () => null, keep: { state: () => ({ shown: false, on: false, moved: false }), set: async () => {} } },
     ownHome: fx.main, dismissed: file(dismissed), tell: () => {},
   });
@@ -44,7 +42,7 @@ function install(dismissed = "two-places.json") {
   return { main, call };
 }
 
-it("appears once this computer and a server of the person's own both have bots, never for a server shared with others; Not now is remembered", async () => {
+it("appears once this computer and a server of the person's own both have bots; Not now is remembered", async () => {
   fx.main.refresh();
   await expect.poll(() => fx.main.offers(garage.place), { timeout: 10_000, interval: 100 }).toBe(true);
   const first = install();
@@ -52,14 +50,12 @@ it("appears once this computer and a server of the person's own both have bots, 
     await first.main.refresh({ force: true });
     expect(await first.call("two-places:state"), "each place's untouched first bot doesn't count").toEqual({ suggest: null });
     await made(fx.local, "Scout");
-    await made(family.as, "Helper");
     await first.main.refresh({ force: true });
-    expect(await first.call("two-places:state"), "bots here, and bots only where others sign in").toEqual({ suggest: null });
+    expect(await first.call("two-places:state"), "bots only here").toEqual({ suggest: null });
     await made(garage.as, "Ledger");
     await first.main.refresh({ force: true });
     const shown = await first.call("two-places:state");
     expect(shown).toEqual({ suggest: { key: `server:${garage.base}`, name: "Garage server", kind: "server" } });
-    expect(first.main.bots().places[`server:${family.base}`], "the shared server was never asked").toBeUndefined();
     expect(await first.call("two-places:dismiss", shown.suggest!.key)).toEqual({ suggest: null });
   } finally { first.main.close(); }
   // The app opens again: the place dismissed stays dismissed.

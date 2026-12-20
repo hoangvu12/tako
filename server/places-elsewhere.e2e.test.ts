@@ -12,12 +12,11 @@ import { ONE_PLACE } from "./places-elsewhere.ts";
 
 const KEY = randomBytes(16).toString("hex");
 let fx: OwnHomeFixture;
-let garage: OwnServer, family: OwnServer;
+let garage: OwnServer;
 
 beforeAll(async () => {
   fx = await launchOwnHomeFixture({ env: { DUSK_TEST_INTERNAL_CAPABILITY_KEY: KEY } });
   garage = await fx.addServer("Garage server", { FAKE_CLAUDE_DUMP: join(fx.root, "garage-turn.json") });
-  family = await fx.addServer("Family server", { DUSK_SIGNIN_MEMBER_EMAILS: "friend@example.test" });
 }, hostTimeout(120_000));
 afterAll(async () => { await fx?.close(); });
 
@@ -38,10 +37,9 @@ async function coordinate(base: string, bot: Bot, name: string): Promise<{ statu
   return { status: asked.status, error: ((await asked.json()) as { error: string }).error };
 }
 
-it("a bot asking for a teammate on the person's other place hears where it lives and how to bring them together; never on a server shared with others", async () => {
+it("a bot asking for a teammate on the person's other place hears where it lives and how to bring them together", async () => {
   const scout = await made(fx.local, "Scout");
   const ledger = await made(garage.as, "Ledger");
-  const helper = await made(family.as, "Helper");
 
   // Before the app said anything: no such bot, and that bots work together only within one place.
   const before = await coordinate(garage.base, ledger, "Scout");
@@ -55,7 +53,7 @@ it("a bot asking for a teammate on the person's other place hears where it lives
   const main = installTwoPlacesMain({
     ipcMain: { handle: () => {} }, guard: (_channel: string, handler: (...args: unknown[]) => unknown) => handler,
     localRequest: (route: string, init: RequestInit = {}) => fetch(`${fx.desktopBase}${route}`, { ...init, headers: { ...init.headers as Record<string, string>, "x-dusk-desktop-owner": fx.ownerCapability } }),
-    fetch: fx.windowFetch, environments: () => [garage.place, family.place], cloud: () => ({ origin: null, asleep: false }),
+    fetch: fx.windowFetch, environments: () => [garage.place], cloud: () => ({ origin: null, asleep: false }),
     oneHome: { journal: () => null, keep: { state: () => ({ shown: false, on: false, moved: false }), set: async () => {} } },
     ownHome: fx.main, tell: () => {},
     dismissed: { read: () => JSON.parse(readFileSync(file, "utf8")), write: (value: unknown) => { writeFileSync(`${file}.tmp`, JSON.stringify(value)); renameSync(`${file}.tmp`, file); } },
@@ -66,11 +64,6 @@ it("a bot asking for a teammate on the person's other place hears where it lives
       places: [{ name: "Work laptop", kind: "computer", bots: ["Scout"] }] });
     expect((await fx.local("GET", "/api/places/elsewhere")).body).toMatchObject({ v: 1, self: { name: "this computer", kind: "computer" },
       places: [{ name: "Garage server", kind: "server", bots: ["Ledger"] }] });
-    expect((await family.as("GET", "/api/places/elsewhere")).status, "a server others sign in to is never told").toBe(403);
-    expect((await family.as("PUT", "/api/places/elsewhere", { v: 1, self: { name: "Family server", kind: "server" }, places: [] })).status).toBe(403);
-    const fromItself = await fetch(`${family.base}/api/places/elsewhere`, { method: "PUT", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ v: 1, self: { name: "Family server", kind: "server" }, places: [{ name: "Work laptop", kind: "computer", bots: ["Scout"] }] }) });
-    expect(fromItself.status, "not even from a program on that server").toBe(403);
   } finally { main.close(); }
 
   const onGarage = await coordinate(garage.base, ledger, "scout");
@@ -82,8 +75,6 @@ it("a bot asking for a teammate on the person's other place hears where it lives
   const typo = await coordinate(fx.desktopBase, scout, "Ledgr");
   expect(typo.error, "told, and nowhere: no such bot, as before").toMatch(/^No bot with id or name "Ledgr": call list_bots/u);
   expect(typo.error).not.toContain("Bots work together");
-  const shared = await coordinate(family.base, helper, "Scout");
-  expect(shared.error, "never told where the person's other bots live").not.toContain("Work laptop");
 
   // The person @mentions Scout to Ledger: the turn is told where Scout lives, and a room says it once in plain words.
   expect((await garage.as("POST", `/api/bots/${ledger.id}/messages`, { text: "@Scout can you check this month's numbers?", threadId: ledger.threadId })).status).toBe(202);

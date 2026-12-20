@@ -14,8 +14,8 @@ const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const PORT = workerPort(28800, 10_000);
 const BASE = `http://127.0.0.1:${PORT}`;
 const posixOnly = describe.skipIf(process.platform === "win32");
-const BOSS = "boss@example.test";
-const ADA = "ada@example.test";
+const BOSS = "Boss's laptop";
+const ADA = "Ada's laptop";
 const SECRET = "sk-ant-api03-activity-fixture-secret-0123456789abcdef";
 const MCP_SECRET = "mcp-activity-fixture-secret-value";
 const ARG_SECRET = "acme_live_9f8e7d6c5b4a3f2e1d0c";
@@ -26,6 +26,7 @@ let data: string;
 let log = "";
 const tokens: Record<string, string> = {};
 let oldPhone = "";
+let adaSession = "";
 
 const api = async (method: string, path: string, body?: unknown, as?: string, extra: Record<string, string> = {}): Promise<{ status: number; body: any; text: string; headers: Headers }> => {
   const auth: Record<string, string> = { ...(as ? { authorization: `Bearer ${tokens[as]}` } : {}), ...extra };
@@ -107,16 +108,17 @@ posixOnly("admin activity log", () => {
     home = mkdtempSync(join(tmpdir(), "dusk-admin-activity-"));
     data = join(home, ".duskbot");
     mkdirSync(join(data, "decisions"), { recursive: true });
-    writeFileSync(join(data, "config.json"), JSON.stringify({ signIn: { admins: [BOSS], members: [ADA] } }));
     // One card Ada answered earlier, as the decision log recorded it.
     writeFileSync(join(data, "decisions", `${month()}.ndjson`), [
       { at: new Date(Date.now() - 60_000).toISOString(), threadId: "t1", requestId: "r1", botName: "Ops", tool: "Bash", summary: "echo hi",
-        decision: "user-approved", source: "user", actor: { kind: "session", sessionId: "s-ada", label: "ada's laptop", email: ADA } },
+        decision: "user-approved", source: "user", actor: { kind: "session", sessionId: "s-ada", label: ADA } },
       { at: new Date(Date.now() - 50_000).toISOString(), threadId: "t1", requestId: "r2", tool: "Read", decision: "auto-approved", source: "full-access" },
     ].map((row) => JSON.stringify(row)).join("\n") + "\n");
-    const role = (email: string) => (email === BOSS ? ["admin", "client"] as const : ["client"] as const);
-    const registry = new SessionRegistry({ file: join(data, "sessions.json"), emailScopes: (email) => [...role(email)] });
-    for (const email of [BOSS, ADA]) tokens[email] = registry.issue({ label: `${email.split("@")[0]}'s laptop`, email, scopes: [...role(email)] }).token;
+    const registry = new SessionRegistry({ file: join(data, "sessions.json") });
+    tokens[BOSS] = registry.issue({ label: BOSS, scopes: ["admin", "client"] }).token;
+    const ada = registry.issue({ label: ADA, scopes: ["client"] });
+    tokens[ADA] = ada.token;
+    adaSession = ada.session.id;
     oldPhone = registry.issue({ label: "Old phone", scopes: ["client"] }).session.id;
     registry.close();
     await start();
@@ -134,15 +136,11 @@ posixOnly("admin activity log", () => {
     expect((await api("GET", "/api/admin-activity?from=2026-02-31", undefined, BOSS)).status).toBe(400);
   });
 
-  it("records settings, people and keys with who changed them, never a secret", async () => {
-    expect((await api("PUT", "/api/config", { signIn: { admins: [BOSS], members: [ADA, "carol@example.test"] } }, BOSS)).status).toBe(200);
+  it("records settings and keys with who changed them, never a secret", async () => {
     expect((await api("PUT", "/api/config", { anthropic: { key: SECRET } }, BOSS)).status).toBe(200);
     expect((await api("PUT", "/api/config", { decisions: { retentionDays: 400 } })).status).toBe(200); // the owner, on this machine
     expect((await api("PUT", "/api/config", { profile: { name: "Ops desk" } }, undefined, { "x-dusk-cli": "1" })).status).toBe(200);
 
-    const people = (await activity("?what=people"))[0];
-    expect(people).toMatchObject({ type: "admin", who: BOSS, what: "people", action: "people.update", changed: ["signIn.members"],
-      before: { "signIn.members": [ADA] }, after: { "signIn.members": [ADA, "carol@example.test"] } });
     const engine = (await activity("?what=engine"))[0];
     expect(engine).toMatchObject({ who: BOSS, action: "engine.update", changed: ["anthropic.key"], after: { "anthropic.key": "[hidden]" } });
     const config = await activity("?what=config");
@@ -162,9 +160,9 @@ posixOnly("admin activity log", () => {
     const bot = await api("POST", "/api/bots", { name: "Audit Owl" }, BOSS);
     expect(bot.status).toBe(201);
     const botId = bot.body.bot.id as string;
-    expect((await api("PATCH", `/api/bots/${botId}`, { visibility: { people: [ADA] } }, BOSS)).status).toBe(200);
-    expect((await api("PATCH", `/api/bots/${botId}`, { approvePeerComms: true }, BOSS)).status).toBe(200);
     expect((await api("PATCH", `/api/bots/${botId}`, { pinned: true }, ADA)).status).toBe(200);
+    expect((await api("PATCH", `/api/bots/${botId}`, { visibility: "admins" }, BOSS)).status).toBe(200);
+    expect((await api("PATCH", `/api/bots/${botId}`, { approvePeerComms: true }, BOSS)).status).toBe(200);
     expect((await api("PATCH", `/api/bots/${botId}`, { visibility: { people: ["nope"] } }, BOSS)).status).toBe(400);
     const signOut = await api("POST", "/api/instances/no-such-engine/auth/sign-out", {}, BOSS);
     expect(signOut.status, JSON.stringify(signOut.body)).toBeGreaterThanOrEqual(400);
@@ -184,7 +182,7 @@ posixOnly("admin activity log", () => {
     expect(actions).not.toContain("engine.auth-sign-out");
     expect(actions.filter((action) => action === "visibility.update")).toHaveLength(1);
     const audience = rows.find((entry) => entry.action === "visibility.update");
-    expect(audience).toMatchObject({ who: BOSS, target: { kind: "bot", id: botId, name: "Audit Owl" }, before: { visibility: "everyone" }, after: { visibility: { people: [ADA] } } });
+    expect(audience).toMatchObject({ who: BOSS, target: { kind: "bot", id: botId, name: "Audit Owl" }, before: { visibility: "everyone" }, after: { visibility: "admins" } });
     const mcpRow = rows.find((entry) => entry.action === "mcp.update");
     expect(JSON.stringify(mcpRow)).not.toContain(MCP_SECRET);
     expect(JSON.stringify(mcpRow)).not.toContain(ARG_SECRET);
@@ -192,7 +190,7 @@ posixOnly("admin activity log", () => {
     expect(JSON.stringify(mcpRow)).toContain("FIXTURE_TOKEN");
     expect(rows.find((entry) => entry.action === "session.revoke")).toMatchObject({ target: { id: oldPhone, name: "Old phone" } });
     expect(rows.find((entry) => entry.action === "pairing.create")).toMatchObject({ after: { label: "Reception iPad", scopes: ["client"] } });
-    expect(rows.find((entry) => entry.action === "bot.delete")).toMatchObject({ target: { id: botId }, before: { visibility: { people: [ADA] } } });
+    expect(rows.find((entry) => entry.action === "bot.delete")).toMatchObject({ target: { id: botId }, before: { visibility: "admins" } });
   });
 
   it("shows answered cards with admin actions, filtered by who, what and when, and exports them", async () => {
@@ -202,7 +200,7 @@ posixOnly("admin activity log", () => {
     expect(all.some((entry) => entry.what === "auto-approved")).toBe(false);
     expect((await activity("?what=decisions")).map((entry) => entry.what).sort()).toEqual(["auto-approved", "user-approved"]);
     expect((await activity("?what=approvals")).map((entry) => entry.who)).toEqual([ADA]);
-    expect((await activity(`?who=${encodeURIComponent("ADA@")}`)).map((entry) => entry.type)).toEqual(["approval"]);
+    expect((await activity(`?who=${encodeURIComponent("ADA'S")}`)).map((entry) => entry.type)).toEqual(["approval"]);
     expect((await activity("?who=command")).map((entry) => entry.action)).toEqual(["config.update"]);
     const times = all.map((entry) => entry.at);
     expect([...times].sort().reverse()).toEqual(times);
@@ -247,8 +245,8 @@ posixOnly("admin activity log", () => {
   });
 
   it("records only while the workspace is shared, including the change that ends or starts sharing", async () => {
-    expect((await api("PUT", "/api/config", { signIn: { admins: [BOSS], members: [] } }, BOSS)).status).toBe(200);
-    expect((await activity("?what=people"))[0]).toMatchObject({ who: BOSS, changed: ["signIn.members"] });
+    expect((await api("DELETE", `/api/auth/sessions/${adaSession}`, undefined, BOSS)).status).toBe(200);
+    expect((await activity("?what=session")).find((entry) => entry.target?.id === adaSession)).toMatchObject({ who: BOSS, action: "session.revoke" });
     // (an unused chat-only pairing code from earlier also counts as sharing)
     for (const pairing of (await api("GET", "/api/auth/pairing", undefined, BOSS)).body.pairings ?? []) {
       expect((await api("DELETE", `/api/auth/pairing/${pairing.id}`, undefined, BOSS)).status).toBe(200);
