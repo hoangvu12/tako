@@ -55,11 +55,13 @@ describe("a Codex side question on a fork of the live thread", () => {
     await expect(answer).rejects.toThrow("the fork asked the client: item/tool/requestUserInput");
   });
 
-  it("fails on abort", async () => {
-    const { forks } = appServer(() => undefined);
+  it("fails and stops the fork when aborted while it runs", async () => {
+    const { forks, sent } = appServer(() => undefined);
     const abort = new AbortController();
     const answer = ask(forks, abort.signal);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     abort.abort();
     await expect(answer).rejects.toThrow("aborted");
+    expect(sent.map((call) => call.method)).toContain("turn/interrupt");
   });
 });
