@@ -15,21 +15,22 @@ const OUTLINE_WIDTH = 6.4;
 const BRIM_LINE_WIDTH = 2.3;
 const EAR_RADIUS = 8.6;
 const FACE_DEPTH = 0.5, EAR_DEPTH = 0.14, ITEM_DEPTH = 0.06;
+const SIDE_ON_WIDTH = 0.6;
 const HEM_WAVE = [0, 1, 2, 3].map((i) => 9 + 2 * Math.sin(i * 1.7));
 const LOOK_HEAD_TOP = -30, LOOK_HEAD_HALF_WIDTH = 34, LOOK_BODY_HEIGHT = 56;
 const SIDE_LOOKS: ReadonlySet<TakoLookId> = new Set(["headphones", "wings"]);
 
 export const SMALL_SLOT_PX = 48;
 
-interface Body { w: number; h: number; ball?: true; faceScale?: number; smallSlotScale?: number }
+interface Body { w: number; h: number; ball?: true; faceScale?: number; smallSlotScale?: number; rollScale?: number }
 
 const BODIES: Record<TakoBodyId, Body> = {
   regular: { w: 30, h: 56 },
-  tall: { w: 26, h: 78 },
+  tall: { w: 26, h: 78, rollScale: 0.6 },
   squat: { w: 36, h: 40 },
   ball: { w: 31, h: 58, ball: true },
   tiny: { w: 20, h: 36, faceScale: 0.88, smallSlotScale: 1.25 },
-  big: { w: 36, h: 68 },
+  big: { w: 36, h: 68, rollScale: 0.65 },
 };
 
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
@@ -52,13 +53,13 @@ function ears({ w, h, ball }: Body, turn: Turn): string {
   return each((side) => `<circle cx="${f(side * x + dx)}" cy="${f(y + dy)}" r="${EAR_RADIUS}"/>`);
 }
 
-interface Turn { yaw: number; pitch: number; side: number; down: number }
+interface Turn { yaw: number; pitch: number; side: number; down: number; width: number }
 
 function turnOf([pitchDegrees, yawDegrees]: TakoPose["degrees"]): Turn {
   const pitch = radians(pitchDegrees);
   let yaw = radians(((((yawDegrees + 180) % 360) + 360) % 360) - 180);
   if (Math.cos(yaw) < 0) yaw -= Math.sign(yaw) * Math.PI;
-  return { yaw, pitch, side: Math.sin(2 * yaw) / 2, down: Math.sin(pitch) };
+  return { yaw, pitch, side: Math.sin(2 * yaw) / 2, down: Math.sin(pitch), width: 1 - (1 - SIDE_ON_WIDTH) * (1 - Math.cos(yaw)) };
 }
 
 type Lens = { w: number; h: number; r: number; drop: number; turn: number };
@@ -186,7 +187,7 @@ export function takoMarkup(p: TakoPose, paint: TakoPaint): string {
   const pivot = p.squashFrom === "floor" ? centre * (1 - zoom) : centre;
   const shapes = item.behind + torso(body) + ears(body, turn), clip = `tako-face-${bodyId}`;
   const front = item.front && `<g transform="translate(${f(-ITEM_DEPTH * body.w * turn.side)} 0)">${item.front}</g>`;
-  return `<g transform="translate(${f(p.move[0] * body.w * zoom)} ${f(-p.move[1] * body.w * zoom + pivot)}) scale(${fine(p.squash[0])} ${fine(p.squash[1])}) translate(0 ${f(centre - pivot)}) scale(${fine(zoom)}) rotate(${f(-p.degrees[2])}) translate(0 ${f(FLOOR_TO_HEM - centre)})">`
+  return `<g transform="translate(${f(p.move[0] * body.w * zoom)} ${f(-p.move[1] * body.w * zoom + pivot)}) scale(${fine(p.squash[0])} ${fine(p.squash[1])}) translate(0 ${f(centre - pivot)}) scale(${fine(zoom)}) rotate(${f(-p.degrees[2] * (body.rollScale ?? 1))}) scale(${fine(turn.width)} 1) translate(0 ${f(FLOOR_TO_HEM - centre)})">`
     + `<clipPath id="${clip}">${torso(body)}</clipPath>`
     + `<g fill="${TAKO_LINE}" stroke="${TAKO_LINE}" stroke-width="${OUTLINE_WIDTH}" stroke-linejoin="round">${shapes}</g>`
     + `<g style="fill:${ink}">${shapes}</g><g clip-path="url(#${clip})">${face(body, p, turn, look, line)}</g>${front}</g>`;
