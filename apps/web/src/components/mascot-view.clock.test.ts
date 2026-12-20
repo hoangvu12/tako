@@ -97,6 +97,18 @@ describe("marks on the shared loop", () => {
     expect(framesOver(2000)).toBe(0);
   });
 
+  it("draws a sleeping mascot asleep even after it has moved, not in the resting face", () => {
+    const drawing = () => document.getElementById(markOf().querySelector("use")!.getAttribute("href")!.slice(1))!.innerHTML;
+    render([{ state: "working", animated: true }]);
+    run(500);
+    render([{ state: "idle", animated: false }]);
+    run(3000);
+    const resting = drawing();
+    render([{ state: "sleeping", animated: false }]);
+    run(3000);
+    expect(drawing()).not.toBe(resting);
+  });
+
   it("lets an idle mascot settle to no frames, and wakes it for a blink", () => {
     const ref = createRef<MausAvatarHandle>();
     render([{ state: "idle", size: 24, ref }]);

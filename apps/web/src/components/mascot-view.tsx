@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 import type { Poke } from "@/tako/animator";
-import { markState } from "@/tako/director";
+import { markMoves, markState } from "@/tako/director";
 import { SMALL_SLOT_PX, TAKO_LINE, TAKO_VIEWBOX, smallSlotGrowth, surfaceInk } from "@/tako/draw";
 import { holdTako, stillTakoMarkup, takoSourceId, type TakoHold } from "@/tako/engine";
 import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks";
@@ -68,7 +68,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   const source = takoSourceId(who, paint);
   const shownStill = useRef(!live);
   if (!live) shownStill.current = true;
-  const moving = animated ? shown : "idle";
+  const moving = animated || !markMoves(shown) ? shown : "idle";
   const watching = useRef(false);
   const latest = useRef({ moving, paint, gaze, hovered, idleBeats });
   latest.current = { moving, paint, gaze, hovered, idleBeats };
