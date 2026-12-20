@@ -62,7 +62,6 @@ export const EXPRESSION_STATES: MarkState[] = ["idle", "happy", "surprised", "sa
 const f2 = (v: number) => Math.round(v * 100) / 100;
 const HOVER_REACH_MARKS = 0.5;
 
-/** Where a mark drawn in rect looks for a pointer at (x, y): -1..1 on each axis (x right, y down), full at half a mark's width away. */
 export function hoverGaze(rect: { left: number; top: number; width: number; height: number }, x: number, y: number): MarkGaze {
   const reach = Math.max(rect.width, 1) * HOVER_REACH_MARKS;
   const toward = (offset: number) => f2(Math.min(1, Math.max(-1, offset / reach)));

@@ -49,7 +49,7 @@ describe("tako bodies", () => {
 });
 
 describe("a tako's face", () => {
-  const stillFace = (state: MarkState) => faceLook(state, { face: settledFace(state), faceFrom: null, faceChange: 1, lids: 0, degrees: [0, 0, 0] }).face;
+  const stillFace = (state: MarkState) => faceLook(state, { face: settledFace(state), faceChange: null, lidsShut: 0, degrees: [0, 0, 0] }).face;
 
   it("rests with closed eyes and opens them only to watch you", () => {
     expect(stillFace("idle")).toBe("content");
@@ -65,10 +65,10 @@ describe("a tako's face", () => {
 
   it("peeks with one eye when the pointer rests on a resting tako, and shuts it again after", () => {
     const { animator, director, face } = tako();
-    director.setEmphasis(true);
+    director.setHovered(true);
     for (let i = 0; i < 30; i += 1) animator.advance(FRAME);
     expect(face()).toBe("peek");
-    director.setEmphasis(false);
+    director.setHovered(false);
     for (let i = 0; i < 30; i += 1) animator.advance(FRAME);
     expect(face()).toBe("content");
     expect(animator.status().settled).toBe(true);

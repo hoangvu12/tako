@@ -41,11 +41,11 @@ function drawn(state: MarkState, name: FaceName, yaw: number): FaceLook {
   return plain("working");
 }
 
-export function faceLook(state: MarkState, frame: Pick<TakoFrame, "face" | "faceFrom" | "faceChange" | "lids" | "degrees">): FaceLook {
-  const yaw = frame.degrees[1], lidsOpen = 1 - frame.lids;
+export function faceLook(state: MarkState, frame: Pick<TakoFrame, "face" | "faceChange" | "lidsShut" | "degrees">): FaceLook {
+  const yaw = frame.degrees[1], lidsOpen = 1 - frame.lidsShut;
   const to = drawn(state, frame.face, yaw);
-  if (!frame.faceFrom) return { ...to, eyesOpen: to.eyesOpen * lidsOpen };
-  const from = drawn(state, frame.faceFrom, yaw), mix = frame.faceChange;
+  if (!frame.faceChange) return { ...to, eyesOpen: to.eyesOpen * lidsOpen };
+  const from = drawn(state, frame.faceChange.from, yaw), mix = frame.faceChange.progress;
   if (from.face === to.face) {
     const between = (a: number, b: number) => a + (b - a) * mix;
     return { face: to.face, eyesOpen: between(from.eyesOpen, to.eyesOpen) * lidsOpen, eyeGrow: [between(from.eyeGrow[0], to.eyeGrow[0]), between(from.eyeGrow[1], to.eyeGrow[1])] };

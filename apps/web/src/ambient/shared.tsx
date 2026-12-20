@@ -230,7 +230,7 @@ export function BotMark({ bot, size, state, animated, awake = false, shown, inde
         animated={animated}
         trackPointer={animated && awake}
         idleBeats={animated && awake}
-        cueKey={bot.id}
+        botId={bot.id}
       />
     );
   const visible = shown ?? true;
