@@ -70,6 +70,8 @@ export type MausAvatarProps = {
   cueKey?: string;
   /** The pointer is on the row or tile around the mark. */
   hovered?: boolean;
+  /** A resting mark blinks or glances about now and then. */
+  idleBeats?: boolean;
 };
 
 function MausAvatarComponent(
@@ -91,6 +93,7 @@ function MausAvatarComponent(
     faceColor,
     cueKey,
     hovered = false,
+    idleBeats,
   }: MausAvatarProps,
   ref: React.Ref<MausAvatarHandle>,
 ) {
@@ -143,6 +146,7 @@ function MausAvatarComponent(
         label={label ?? null}
         cueKey={cueKey}
         emphasized={hovered || pointer !== null}
+        idleBeats={idleBeats}
       />
     </span>
   );

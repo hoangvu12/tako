@@ -33,6 +33,8 @@ export interface DuskMarkProps {
   label?: string | null;
   /** The pointer is on the mark or its row. */
   emphasized?: boolean;
+  /** A resting mark blinks or glances about now and then. */
+  idleBeats?: boolean;
   /** The bot this mark shows. Every mark of one bot moves as one, and answers its app moments (a message typed). */
   cueKey?: string;
   className?: string;
@@ -51,7 +53,7 @@ export interface DuskMarkHandle {
 const expressionState = (index: number) => EXPRESSION_STATES[((index % EXPRESSION_STATES.length) + EXPRESSION_STATES.length) % EXPRESSION_STATES.length]!;
 
 export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskMark(
-  { look, body, colour, eyes, state = "idle", size = 44, animated = true, gaze = null, expression, label, emphasized = false, cueKey, className, style },
+  { look, body, colour, eyes, state = "idle", size = 44, animated = true, gaze = null, expression, label, emphasized = false, idleBeats = false, cueKey, className, style },
   ref,
 ) {
   const lookId = takoLookId(look), bodyId = takoBodyId(body);
@@ -79,7 +81,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   useClientLayoutEffect(() => {
     if (!live) return;
     const p = latest.current;
-    const made = holdTako(key, { state: p.moving, paint: p.paint, small: cueKey !== undefined || size < SMALL_SLOT_PX, onlySurface: cueKey ? undefined : svg.current ?? undefined });
+    const made = holdTako(key, { state: p.moving, paint: p.paint, small: cueKey !== undefined || size < SMALL_SLOT_PX, onlySurface: cueKey ? undefined : svg.current ?? undefined, idleBeats });
     hold.current = made;
     made.setEmphasis(p.emphasized);
     applyGaze();
