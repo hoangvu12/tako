@@ -1,37 +1,10 @@
-//   node build/art/render.mjs            writes the shipped assets
-//   node build/art/render.mjs --preview <dir>   also writes png previews of the splash and a sample share card
+//   node build/art/render.mjs --preview <dir>   writes a sample share card
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { C, renderPng, scene } from "./pixel-scene.mjs";
 
-const root = new URL("../../", import.meta.url).pathname;
 const preview = process.argv.includes("--preview") ? process.argv[process.argv.indexOf("--preview") + 1] : null;
 if (preview) mkdirSync(preview, { recursive: true });
-
-const KIT = { body: C.cloud, eyes: "#212121" };
-const DUSK = { sky0: "#2e2c86", sky1: "#4744e2", sky2: "#7a5ae8", sky3: "#b896f2", glow: "#ffc4dd", ground: "#7fb51c", groundDeep: "#73a618" };
-
-/** the phone's launch screen: kit on the hill in the middle, light by day and a dusk sky in dark mode */
-function splash(W, H, dark) {
-  const short = Math.min(W, H);
-  const cell = Math.max(4, Math.round(short / 40));
-  const s = scene(W, H, { cell, seed: 21 });
-  const rows = Math.ceil(H / cell);
-  const g = Math.round(rows * 0.64);
-  const p = dark ? DUSK : null;
-  s.sky(dark
-    ? [[p.sky0, 0], [p.sky1, Math.round(g * 0.25)], [p.sky2, Math.round(g * 0.55)], [p.sky3, Math.round(g * 0.78)], [p.glow, g - 4]]
-    : [[C.sky0, 0], [C.sky1, Math.round(g * 0.18)], [C.sky2, Math.round(g * 0.5)], [C.sky3, Math.round(g * 0.75)], [C.canvas, g - 4]]);
-  const cols = Math.ceil(W / cell);
-  s.cloud(W * 0.3, Math.round(g * 0.22), Math.max(8, Math.round(cols * 0.22)), dark ? C.lilac : C.pink);
-  s.cloud(W * 0.74, Math.round(g * 0.36), Math.max(6, Math.round(cols * 0.15)), C.lemon);
-  s.ground(g, { flowers: 10, speckle: 0.05 });
-  if (dark) s.raw(`<rect x="0" y="${g * cell}" width="${W}" height="${H - g * cell}" fill="${p.ground}" opacity="0.35"/>`);
-  s.hill(W / 2, g, Math.max(18, Math.round(short / cell / 1.8)), 3);
-  const px = Math.max(2, Math.round(short * 0.34 / 16));
-  s.bot("kit", KIT.body, W / 2, (g - 3) * cell, px, { eyes: KIT.eyes });
-  return s.svg();
-}
 
 /** a bot's share card, 1200 by 630: the bot big on its hill and its name in a speech bubble */
 export function botCard({ name, body, colour, line }) {
@@ -48,24 +21,6 @@ export function botCard({ name, body, colour, line }) {
   return s.svg();
 }
 
-const res = join(root, "apps/mobile");
-for (const [file, dark] of [["splash-light.png", false], ["splash-dark.png", true]]) {
-  const out = join(res, "ios/App/App/Assets.xcassets/Splash.imageset", file);
-  writeFileSync(out, renderPng(splash(2732, 2732, dark)));
-  console.log(out.replace(root, ""));
-}
-for (const [dir, W, H] of [
-  ["drawable", 480, 320], ["drawable-land-mdpi", 480, 320], ["drawable-land-hdpi", 800, 480], ["drawable-land-xhdpi", 1280, 720],
-  ["drawable-land-xxhdpi", 1600, 960], ["drawable-land-xxxhdpi", 1920, 1280], ["drawable-port-mdpi", 320, 480], ["drawable-port-hdpi", 480, 800],
-  ["drawable-port-xhdpi", 720, 1280], ["drawable-port-xxhdpi", 960, 1600], ["drawable-port-xxxhdpi", 1280, 1920],
-]) {
-  const out = join(res, "android/app/src/main/res", dir, "splash.png");
-  writeFileSync(out, renderPng(splash(W, H, false)));
-  console.log(out.replace(root, ""));
-}
-
 if (preview) {
-  writeFileSync(join(preview, "splash-phone-light.png"), renderPng(splash(390, 844, false), 2));
-  writeFileSync(join(preview, "splash-phone-dark.png"), renderPng(splash(390, 844, true), 2));
   writeFileSync(join(preview, "share-card.png"), renderPng(botCard({ name: "quill", body: "hoot", colour: C.violet, line: "writes your weekly update every friday" })));
 }
