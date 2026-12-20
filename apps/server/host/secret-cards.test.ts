@@ -180,7 +180,7 @@ describe("the mailbox card", () => {
 
 describe("the login card", () => {
   const PASSWORD = "fake-Card!pass";
-  function loginCards(options: { saved?: boolean } = {}) {
+  function loginCards(options: { saved?: boolean; existing?: { password: string; totp: boolean } } = {}) {
     const dataDir = mkdtempSync(join(tmpdir(), "dusk-secret-cards-"));
     dirs.push(dataDir);
     const lines: Message[] = [];
@@ -200,7 +200,7 @@ describe("the login card", () => {
       phoneSecrets: { provide: async () => {}, open: async () => PASSWORD } as never, phoneSecretSubmissions: { has: () => false, run: async (_card: unknown, _op: unknown, work: () => Promise<void>) => work() } as never,
       connectorThread: () => ({ bot, group: undefined }), answerCardNode: (_thread, _id, text) => { resumed.push(text); return true; }, followCard: () => {}, dataDir,
       layerFolder: () => dataDir, turnVm: () => undefined,
-      logins: { has: async () => options.saved === true, keep: async (login) => { kept.push(login); } },
+      logins: { has: async () => options.saved === true, saved: async () => options.existing ?? null, keep: async (login) => { kept.push(login); } },
     });
     return { cards, lines, kept, resumed, bot };
   }
@@ -244,6 +244,41 @@ describe("the login card", () => {
     expect((await cards.requestCredential(bot, "t1", { credentialId: "login", site: "javascript:alert(1)" })).status).toBe(400);
   });
 
+  describe("pasted in the person's own message", () => {
+    const person = (text: string) => ({ id: text, at: 0, role: "user", kind: "text", text }) as Message;
+    const pasted = { credentialId: "login", site: "game.test", pastedAs: "game.test" };
+
+    it("saves the login and needs no card, and never says the password", async () => {
+      const { cards, lines, kept, bot } = loginCards();
+      lines.push(person("player.one\ncorrect horse battery"));
+      const answer = await cards.requestCredential(bot, "t1", pasted);
+      expect(kept).toEqual([{ botId: "vaultie", host: "game.test", username: "player.one", password: "correct horse battery", totp: null, remember: true }]);
+      expect(lines.filter((line) => line.kind === "secret")).toEqual([]);
+      expect(JSON.stringify(answer.body)).not.toContain("correct horse battery");
+    });
+
+    it("replaces a saved password only from this turn's own ask", async () => {
+      const changed = loginCards({ existing: { password: "the-old-one", totp: false } });
+      changed.lines.push(person("player.one\nthe-new-one"));
+      await changed.cards.requestCredential(changed.bot, "t1", pasted);
+      expect(changed.kept).toMatchObject([{ username: "player.one", password: "the-new-one" }]);
+
+      const earlier = loginCards({ existing: { password: "the-old-one", totp: false } });
+      earlier.lines.push(person("player.one\nthe-new-one"), person("now sign me in"));
+      const answer = await earlier.cards.requestCredential(earlier.bot, "t1", pasted);
+      expect(earlier.kept).toEqual([]);
+      expect(String(answer.body.text)).toContain("not saved over it");
+    });
+
+    it("says the 2FA key saved with the login before was kept", async () => {
+      const { cards, lines, kept, bot } = loginCards({ existing: { password: "the-old-one", totp: true } });
+      lines.push(person("player.one\nthe-new-one"));
+      const answer = await cards.requestCredential(bot, "t1", pasted);
+      expect(kept).toHaveLength(1);
+      expect(String(answer.body.text)).toContain("The 2FA key saved with this login before was kept with it.");
+    });
+  });
+
   it("tells the bot what to do when the person declines", async () => {
     const { cards, resumed, bot } = loginCards();
     await cards.requestCredential(bot, "t1", { credentialId: "login", site: "example.com" });
@@ -275,7 +310,7 @@ describe("a Vault secret the service refused", () => {
       phoneSecrets: { provide: async () => {}, open: () => {} } as never, phoneSecretSubmissions: {} as never,
       connectorThread: () => ({ bot, group: undefined }), answerCardNode: () => true, followCard: () => {}, dataDir,
       layerFolder: () => dataDir, turnVm: () => undefined, savedSecrets: localVault(vaultOps({ logins: {} as never, onePassword: {} as never, secrets: savedSecrets })),
-      logins: { has: async () => false, keep: async () => {} },
+      logins: { has: async () => false, saved: async () => null, keep: async () => {} },
     });
     savedSecrets.save({ label: "Stripe key", botId: bot.id, value: VALUE });
     const ask = (extra: Record<string, unknown> = {}) => cards.requestCredential(bot, "t1", { label: "Stripe key", reason: "For Stripe.", delivery: "ref", ...extra });

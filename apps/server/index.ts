@@ -12097,7 +12097,7 @@ const teammates = createTeammates({ dataDir: DATA_DIR, link: deviceLink, rows: d
   canStart: canAdmitDirectTurn, busy: threadBusy, threadState: workerThreadHost.workers.state, unsettled: (botId, threadId) => threadBusy(botId, threadId) || queuedThreadPosition(botId, threadId) !== null || hasQueuedSteeredMessages(botId, threadId) || coordinator.awaitingAnswer(threadId) || coordinator.awaitingTeammateThreads().has(threadId) || coordinator.outstandingFor(threadId).length > 0 });
 setInterval(() => void retireDuskBotOffHome({ store, self: deviceLink.id, chosenHome: () => home?.home() ?? null, index: deviceBots.index, keepUnder: remoteThreads.keepUnder, moveTo: deviceMoves.moveDuskTo, holdsForHome: () => home?.holdsForHome() ?? true, handOver: vault.handOverBot }), 2_000).unref();
 // `routines` is assigned at boot, so it is read per request.
-serveDeviceCommands(deviceLink, shellIntegrations.commandDir); const references = createReferences({ store, documentsDir: join(DATA_DIR, "bot-documents"), messageFileRoots: messageFileRootsForThread, attachmentsDir: ATTACHMENTS_DIR, readsThread: (auth, id) => visibleTo(viewerFor(auth)).thread(id), filesAllowed: ownerOrAdmin }); ROUTES.push(createBotMessageRoutes({ clearConversation, typedOverHeldCards: (threadId) => { outboundRequests.replied(threadId); xAccountCards.replied(threadId); routines?.personWrote(threadId); },
+const deviceCommands = serveDeviceCommands(deviceLink, { commandDir: shellIntegrations.commandDir, url: `http://127.0.0.1:${PORT}` }); const references = createReferences({ store, documentsDir: join(DATA_DIR, "bot-documents"), messageFileRoots: messageFileRootsForThread, attachmentsDir: ATTACHMENTS_DIR, readsThread: (auth, id) => visibleTo(viewerFor(auth)).thread(id), filesAllowed: ownerOrAdmin }); ROUTES.push(createBotMessageRoutes({ clearConversation, typedOverHeldCards: (threadId) => { outboundRequests.replied(threadId); xAccountCards.replied(threadId); routines?.personWrote(threadId); },
   store, registry, introduceBot, handoffs, liveTurn: (threadId) => liveTurns.running(threadId), phoneSecretSubmissions, directTurnDispatchClaims, groupSpeakers,
   routines: () => routines, automationTurn: automationTurnIn,
   fromPhone: phones.fromPhone, notePhoneSend: phones.noteSend,
@@ -12893,7 +12893,9 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       });
       return json(res, 201, { token });
     }
-    if (path === JOB_NOTIFY_PATH) return jobs.notifyRoute(req, res, json, () => readBody(req)); if (path.startsWith("/api/internal/")) {
+    if (path === JOB_NOTIFY_PATH) return jobs.notifyRoute(req, res, json, () => readBody(req));
+    if (method === "POST" && path === SECRET_RUN_PATH && deviceCommands.holds(req.headers.authorization)) { const answer = deviceCommands.secretRun(req.headers.authorization, await readBody(req)); return json(res, answer.status, answer.body); }
+    if (path.startsWith("/api/internal/")) {
       const internalCapability = authorizedInternalCapability(req.headers.authorization);
       if (!internalCapability) {
         return json(res, 401, { error: "unauthorized" });

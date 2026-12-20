@@ -1,6 +1,7 @@
 // A secret the person already wrote in their own message (a NAME=value line, "Hindsight token: x"): the server takes it
 // from the stored message, so the model never has to copy the value into a tool call and no card asks for it again.
 import type { Message } from "../store.ts";
+import { senderOf, typedByPerson } from "../memory-trust.ts";
 import { VAULT_REF_ADDRESS } from "../../../packages/shared/vault-ref.ts";
 import { SECRET_VALUE_MAX_BYTES } from "../secret-vault.ts";
 
@@ -97,11 +98,16 @@ export function pastedSecret(path: readonly Message[], wanted: readonly string[]
 
 const USERNAME_LABEL = /^(?:user(?:\s*name)?|login|e-?mail|account|id)$/iu;
 const PASSWORD_LABEL = /^(?:pass(?:word)?|pw|pwd)$/iu;
-const LOGIN_LINE = /^[\s>*\-•]*([\p{L} -]{1,20}?)\s*[:=]\s*["'`]?(\S+?)["'`]?\s*$/u;
-const BARE_TOKEN = /^\s*["'`]?(\S{3,})["'`]?\s*$/u;
+const LOGIN_LINE = /^[\s>*\-•]*([\p{L} -]{1,20}?)\s*[:=]\s*(.+?)\s*$/u;
+const BARE_TOKEN = /^\s*(\S{3,})\s*$/u;
 const SEPARATED_PAIR = /^\s*(\S{3,})\s+[/|]\s+(\S{3,})\s*$/u;
+const QUOTED = /^(["'`])(.+)\1$/u;
+const MIN_PASSWORD = 3;
+const PERSON_RUN_MAX = 10;
 
 export type PastedLogin = { username: string; password: string };
+
+const unquoted = (value: string): string => QUOTED.exec(value)?.[2] ?? value;
 
 export function loginIn(text: string): PastedLogin | null {
   const lines = text.split(/\r?\n/u).filter((line) => line.trim());
@@ -109,24 +115,28 @@ export function loginIn(text: string): PastedLogin | null {
   for (const line of lines) {
     const pair = LOGIN_LINE.exec(line);
     if (!pair) continue;
-    if (USERNAME_LABEL.test(pair[1]!.trim())) username ??= pair[2]!;
-    else if (PASSWORD_LABEL.test(pair[1]!.trim())) password ??= pair[2]!;
+    if (USERNAME_LABEL.test(pair[1]!.trim())) username ??= unquoted(pair[2]!);
+    else if (PASSWORD_LABEL.test(pair[1]!.trim())) password ??= unquoted(pair[2]!);
   }
   if (username && password) return { username, password };
+  const [first, second] = lines;
+  const user = first === undefined ? undefined : BARE_TOKEN.exec(first)?.[1];
+  if (lines.length === 2 && user && second!.trim().length >= MIN_PASSWORD) return { username: user, password: second!.trim() };
   const bare = lines.map((line) => BARE_TOKEN.exec(line)?.[1]).filter((word): word is string => word !== undefined);
   if (bare.length === 2) return { username: bare[0]!, password: bare[1]! };
   const separated = lines.length === 1 ? SEPARATED_PAIR.exec(lines[0]!) : null;
   return separated ? { username: separated[1]!, password: separated[2]! } : null;
 }
 
-export function pastedLogin(path: readonly Message[]): PastedLogin | null {
-  let seen = 0;
-  for (let index = path.length - 1; index >= 0 && seen < RECENT_PERSON_MESSAGES; index--) {
+export function pastedLogin(path: readonly Message[]): (PastedLogin & { inAsk: boolean }) | null {
+  const at = path.findLastIndex((message) => message.role === "user" && message.kind === "text");
+  const ask = path[at];
+  if (!ask || !typedByPerson(ask)) return null;
+  for (let index = at; index >= 0 && at - index < PERSON_RUN_MAX; index--) {
     const message = path[index]!;
-    if (message.role !== "user" || typeof message.text !== "string") continue;
-    seen++;
-    const login = loginIn(message.text);
-    if (login) return login;
+    if (!typedByPerson(message) || senderOf(message) !== senderOf(ask)) return null;
+    const login = loginIn(message.text!);
+    if (login) return { ...login, inAsk: index === at };
   }
   return null;
 }

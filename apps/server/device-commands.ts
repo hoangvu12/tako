@@ -1,3 +1,4 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { delimiter } from "node:path";
 import { homedir, userInfo } from "node:os";
 import { z } from "zod";
@@ -7,26 +8,46 @@ import { DeviceLinkError, linkRoute } from "./device-link/route.ts";
 import { RUN_COMMAND_MAX_SECONDS } from "./drivers/agents-device-tools.ts";
 import { createSealer } from "./home/seal.ts";
 import { commandEnvironment, runProcess, shellInvocation } from "./host-shell-mcp.ts";
-import type { CommandSecrets } from "./host/vault-placeholders.ts";
-import { PLACEHOLDER_VALUES_ENV } from "./placeholder-guard.ts";
+import { secretRunRequest, type CommandSecrets } from "./host/vault-placeholders.ts";
+import { SHAPED } from "./placeholder-guard.ts";
+import { mapStrings } from "./secret-placeholders.ts";
 
 const COMMAND_LIMIT = 20_000;
 const MASK = "••••••";
+const SEALED_FOR_MS = 120_000;
 
-const sealedSecrets = z.object({ key: z.string(), sealed: z.string() });
-const commandSecrets = z.object({ values: z.record(z.string(), z.string()), mask: z.array(z.string()) });
+export const OLDER_DEVICE = "That device runs an older dusk that can't take saved secrets, so nothing was run. Update dusk there, then try again.";
+
+const sealedSecrets = z.object({ from: z.string(), to: z.string(), sealed: z.string() });
+const sealedPayload = z.object({
+  device: z.string(), commandId: z.string(), command: z.string(), expiresAt: z.number(),
+  values: z.record(z.string(), z.string()), mask: z.array(z.string()),
+});
 
 export const runCommandRoute = linkRoute("run-command",
   z.object({ command: z.string().min(1).max(COMMAND_LIMIT), timeoutSeconds: z.number().int().min(1).max(RUN_COMMAND_MAX_SECONDS), secrets: sealedSecrets.optional() }),
   z.object({ exitCode: z.number().nullable(), stdout: z.string(), stderr: z.string(), timedOut: z.boolean() }));
 
-const commandKeyRoute = linkRoute("run-command-key", z.object({}), z.object({ key: z.string() }));
+export const commandKeyRoute = linkRoute("run-command-key", z.object({}), z.object({ key: z.string() }));
 
-const sealer = createSealer();
+type Ran = z.output<typeof runCommandRoute.output>;
+type Answer = { status: number; body: Record<string, unknown> };
 
-export async function sealForDevice(link: Pick<DeviceLink, "call">, deviceId: string, secrets: CommandSecrets): Promise<z.infer<typeof sealedSecrets>> {
-  const { key } = await link.call(deviceId, commandKeyRoute, {}, { timeoutMs: 10_000 });
-  return { key: sealer.publicKey, sealed: sealer.seal(secrets, key) };
+const senderSealer = createSealer();
+
+const digest = (command: string): string => createHash("sha256").update(command).digest("hex");
+
+export async function runOnDevice(link: Pick<DeviceLink, "call">, deviceId: string, input: { command: string; timeoutSeconds: number }, secrets: CommandSecrets | null, timeoutMs: number): Promise<Ran> {
+  if (!secrets) return link.call(deviceId, runCommandRoute, input, { timeoutMs });
+  let key: string;
+  try {
+    ({ key } = await link.call(deviceId, commandKeyRoute, {}, { timeoutMs: 10_000 }));
+  } catch (error) {
+    if (error instanceof DeviceLinkError && error.status === 404) throw new DeviceLinkError(426, OLDER_DEVICE);
+    throw error;
+  }
+  const payload: z.input<typeof sealedPayload> = { device: deviceId, commandId: randomUUID(), command: digest(input.command), expiresAt: Date.now() + SEALED_FOR_MS, ...secrets };
+  return link.call(deviceId, runCommandRoute, { ...input, secrets: { from: senderSealer.publicKey, to: key, sealed: senderSealer.seal(payload, key) } }, { timeoutMs });
 }
 
 function terminalShell(command: string, platform: NodeJS.Platform, env: NodeJS.ProcessEnv, loginShell: string | null): { file: string; args: string[] } {
@@ -43,28 +64,64 @@ function masked(text: string, forms: readonly string[]): string {
   return [...forms].sort((a, b) => b.length - a.length).reduce((out, form) => out.split(form).join(MASK), text);
 }
 
-function withSecrets(env: NodeJS.ProcessEnv, secrets: CommandSecrets, commandDir: string): NodeJS.ProcessEnv {
-  const pathKey = Object.keys(env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
-  return { ...env, [pathKey]: [commandDir, env[pathKey]].filter(Boolean).join(delimiter), [PLACEHOLDER_VALUES_ENV]: JSON.stringify(secrets) };
-}
+const bearer = (authorization: string | undefined): string => /^Bearer (\S+)$/.exec(authorization ?? "")?.[1] ?? "";
 
-export function serveDeviceCommands(link: Pick<DeviceLink, "handle">, commandDir: string): void {
+export function serveDeviceCommands(link: Pick<DeviceLink, "handle" | "id">, place: { commandDir: string; url: string }) {
+  const sealer = createSealer();
+  const used = new Map<string, number>();
+  const held = new Map<string, CommandSecrets>();
+
+  function opened(sealed: z.infer<typeof sealedSecrets>, command: string): CommandSecrets {
+    const refuse = (why: string) => new DeviceLinkError(409, `${why}, so nothing was run.`);
+    if (sealed.to !== sealer.publicKey) throw refuse("The command's secrets were sealed for another key of this device, which restarted since");
+    let payload: z.infer<typeof sealedPayload>;
+    try {
+      payload = sealedPayload.parse(sealer.open(sealed.sealed, sealed.from));
+    } catch {
+      throw refuse("The command's secrets could not be opened on this device");
+    }
+    const now = Date.now();
+    for (const [id, until] of used) if (until <= now) used.delete(id);
+    if (payload.device !== link.id) throw refuse("The command's secrets were sealed for another device");
+    if (payload.command !== digest(command)) throw refuse("The command's secrets were sealed for another command");
+    if (payload.expiresAt <= now) throw refuse("The command's secrets expired before they arrived");
+    if (used.has(payload.commandId)) throw refuse("The command's secrets were already used once");
+    used.set(payload.commandId, payload.expiresAt);
+    return { values: payload.values, mask: payload.mask };
+  }
+
   link.handle(commandKeyRoute, async () => ({ key: sealer.publicKey }));
   link.handle(runCommandRoute, async ({ command, timeoutSeconds, secrets: sealed }) => {
-    let secrets: CommandSecrets = { values: {}, mask: [] };
-    if (sealed) {
-      try {
-        secrets = commandSecrets.parse(sealer.open(sealed.sealed, sealed.key));
-      } catch {
-        throw new DeviceLinkError(400, "The command's secrets were not sealed for this device, so nothing was run.");
-      }
+    const secrets = sealed ? opened(sealed, command) : null;
+    const token = secrets ? randomBytes(32).toString("hex") : null;
+    let env = commandEnvironment(process.env);
+    let line = command;
+    if (secrets && token) {
+      held.set(token, secrets);
+      const pathKey = Object.keys(env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
+      env = { ...env, [pathKey]: [place.commandDir, env[pathKey]].filter(Boolean).join(delimiter), DUSK_PLACEHOLDER_URL: place.url, DUSK_PLACEHOLDER_TOKEN: token };
+      if (process.platform !== "win32") line = commandDirFirst(command, userInfo().shell || "/bin/sh", place.commandDir);
     }
-    const base = commandEnvironment(process.env);
-    const env = sealed ? withSecrets(base, secrets, commandDir) : base;
-    const shell = userInfo().shell;
-    const posix = process.platform !== "win32";
-    const { file, args } = terminalShell(sealed && posix ? commandDirFirst(command, shell || "/bin/sh", commandDir) : command, process.platform, env, shell);
-    const result = await runProcess(file, args, { cwd: homedir(), env, timeoutMs: timeoutSeconds * 1000 });
-    return { exitCode: result.code, stdout: masked(result.stdout, secrets.mask), stderr: masked(result.stderr, secrets.mask), timedOut: result.timedOut };
+    try {
+      const { file, args } = terminalShell(line, process.platform, env, userInfo().shell);
+      const result = await runProcess(file, args, { cwd: homedir(), env, timeoutMs: timeoutSeconds * 1000 });
+      const mask = secrets?.mask ?? [];
+      return { exitCode: result.code, stdout: masked(result.stdout, mask), stderr: masked(result.stderr, mask), timedOut: result.timedOut };
+    } finally {
+      if (token) held.delete(token);
+    }
   });
+
+  return {
+    holds: (authorization: string | undefined): boolean => held.has(bearer(authorization)),
+    secretRun(authorization: string | undefined, raw: unknown): Answer {
+      const secrets = held.get(bearer(authorization));
+      const parsed = secretRunRequest.safeParse(raw);
+      if (!secrets || !parsed.success) return { status: 400, body: { error: "tako-secret sent a command this device can't read." } };
+      const missing = (JSON.stringify(parsed.data).match(SHAPED) ?? []).find((shape) => !Object.hasOwn(secrets.values, shape));
+      if (missing) return { status: 400, body: { error: `${missing} was not sent with this command, so nothing was run.` } };
+      const swapped = mapStrings(parsed.data, (text) => text.replace(SHAPED, (shape) => secrets.values[shape]!)) as typeof parsed.data;
+      return { status: 200, body: { argv: swapped.argv, env: swapped.env, mask: secrets.mask } };
+    },
+  };
 }

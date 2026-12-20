@@ -2,8 +2,6 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { constants } from "node:os";
 
-import { PLACEHOLDER_VALUES_ENV, SHAPED } from "./placeholder-guard.ts";
-
 const MASK = Buffer.from("••••••");
 const PLACEHOLDER = "⟦dusk:";
 
@@ -40,9 +38,9 @@ function chunkSafeMasker(forms: Buffer[], out: NodeJS.WritableStream) {
 async function resolve(argv: string[], env: Record<string, string>): Promise<{ argv: string[]; env: Record<string, string>; mask: string[] }> {
   const url = process.env.DUSK_PLACEHOLDER_URL ?? "";
   const file = process.env.DUSK_PLACEHOLDER_FILE ?? "";
-  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url) || !file) fail("this shell was not started by dusk, so it can't use Vault secrets.");
-  let token = "";
-  try { token = readFileSync(file, "utf8").trim(); } catch {}
+  let token = process.env.DUSK_PLACEHOLDER_TOKEN ?? "";
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url) || (!file && !token)) fail("this shell was not started by dusk, so it can't use Vault secrets.");
+  if (!token) try { token = readFileSync(file, "utf8").trim(); } catch {}
   if (!token) fail("this turn's access to the Vault is gone. Try again in a new turn.");
   let response: Response;
   try {
@@ -59,22 +57,11 @@ async function resolve(argv: string[], env: Record<string, string>): Promise<{ a
   return { argv: body.argv, env: body.env ?? {}, mask: body.mask ?? [] };
 }
 
-function resolveHanded(argv: string[], env: Record<string, string>, handed: string): { argv: string[]; env: Record<string, string>; mask: string[] } {
-  let secrets: { values?: Record<string, string>; mask?: string[] } = {};
-  try { secrets = JSON.parse(handed) as typeof secrets; } catch {}
-  const values = secrets.values ?? {};
-  const swap = (text: string) => text.replace(SHAPED, (shape) => values[shape] ?? fail(`${shape} was not sent with this command, so nothing was run.`));
-  return { argv: argv.map(swap), env: Object.fromEntries(Object.entries(env).map(([name, value]) => [name, swap(value)])), mask: secrets.mask ?? [] };
-}
-
 async function main(): Promise<void> {
-  const handed = process.env[PLACEHOLDER_VALUES_ENV];
-  delete process.env[PLACEHOLDER_VALUES_ENV];
   const args = process.argv.slice(2);
   if (!args.length) fail("usage: tako-secret <command> [args…], with ⟦dusk:…⟧ placeholders from use_secret in its arguments or environment.");
   const wanted = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1]?.includes(PLACEHOLDER) === true));
-  const needed = args.some((arg) => arg.includes(PLACEHOLDER)) || Object.keys(wanted).length > 0;
-  const resolved = !needed ? { argv: args, env: {}, mask: [] } : handed ? resolveHanded(args, wanted, handed) : await resolve(args, wanted);
+  const resolved = args.some((arg) => arg.includes(PLACEHOLDER)) || Object.keys(wanted).length ? await resolve(args, wanted) : { argv: args, env: {}, mask: [] };
   const forms = resolved.mask.map((form) => Buffer.from(form)).filter((form) => form.length > 0).sort((a, b) => b.length - a.length);
   const [command, ...rest] = resolved.argv;
   const child = spawn(command!, rest, { env: { ...process.env, ...resolved.env }, stdio: ["inherit", "pipe", "pipe"] });
