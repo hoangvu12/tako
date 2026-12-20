@@ -2267,6 +2267,16 @@ describe("Antigravity background waits", () => {
     expect(instance!.adapter.backgroundRunning?.(threadId)).toBe(false);
   });
 
+  it("says each of two background commands ended as it ends, the other still running, and wakes for both", async () => {
+    const { turnId, threadId, said } = await replay("antigravity-1.5.13-two-commands-wake.ndjson", "antigravity-two-commands");
+    const ended = (itemId: string) => recorder!.until((event) => event.type === "item.completed" && event.itemType === "tool" && event.itemId === itemId, 15_000);
+    expect(await ended("call_first")).toMatchObject({ ok: true, backgroundEnded: true });
+    expect(instance!.adapter.backgroundRunning?.(threadId)).toBe(true);
+    expect(await ended("call_second")).toMatchObject({ ok: true, backgroundEnded: true });
+    expect(await recorder!.until((event) => event.turnId === turnId && event.type === "turn.completed", 15_000)).toMatchObject({ ok: true });
+    expect(said().join(" ").replace(/\s+/gu, " ")).toBe("Both builds are running. FIRST ready SECOND ready");
+  });
+
   it("ends the wait at once when the person stops it, and cancels Antigravity's timer", async () => {
     const { turnId, threadId, said, rpc } = await replay("antigravity-1.5.13-schedule-cancel.ndjson", "antigravity-wait-stop");
     await recorder!.until((event) => event.turnId === turnId && event.type === "item.completed" && event.itemType === "assistant_text");

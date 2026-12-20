@@ -880,7 +880,8 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           const finished = u.status === "completed" || u.status === "failed";
           const toolEnded = (itemId: string | undefined) => {
             current.state.producedItem = true;
-            for (const event of acpToolEndEvents(u, itemId, current.endedToolIds)) emit({ ...base(threadId, current.turnId), ...event });
+            const backgroundEnded = support.backgroundWakes && itemId !== undefined && current.backgroundCalls.get(itemId)?.kind === "wakes";
+            for (const event of acpToolEndEvents(u, itemId, current.endedToolIds)) emit({ ...base(threadId, current.turnId), ...event, ...(backgroundEnded ? { backgroundEnded: true as const } : {}) });
           };
           switch (u.sessionUpdate) {
             case "agent_message_chunk": {
