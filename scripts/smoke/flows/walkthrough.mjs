@@ -62,11 +62,8 @@ async function runAll() {
   return results;
 }
 
-async function cleanup(sections) {
+async function cleanup() {
   const items = [];
-  for (const section of sections) {
-    const dir = sectionDir(section);
-  }
   // the flows' own app profiles
   const kept = profilesNow().filter((name) => !profilesBefore.has(name));
   items.push({ kind: "check", id: "smoke app profiles", outcome: kept.length ? `kept: ${kept.join(", ")}` : "removed by the flows" });
@@ -205,7 +202,7 @@ if (!reportOnly) {
   log(`out: ${out}; sections ${chosen.map((section) => section.id).join(", ")}; ${parallel} at a time`);
   await runAll();
   log("cleanup: servers");
-  const fresh = await cleanup(chosen);
+  const fresh = await cleanup();
   cleanupItems = [...cleanupItems.filter((item) => !chosen.some((section) => section.id === item.section) && item.kind !== "check"), ...fresh];
   writeFileSync(join(out, "cleanup.json"), `${JSON.stringify(cleanupItems, null, 2)}\n`);
   ownerProblems = compare(before, ["dusk-smoke-srv", "dusk-smoke-s2c"]);

@@ -6,7 +6,6 @@ import { setLocale } from "@/lib/i18n";
 import { PlatformContext, webPlatform, type MobilePlatform } from "../platform";
 import { Onboarding } from "./Onboarding";
 import { redeemPairing } from "../connection/pair";
-import { MOBILE_LINK_VERSION, type MobileLinkPayload } from "../../../shared/mobile-link";
 
 vi.mock("@/components/Avatar", () => ({ MausAvatar: () => createElement("span"), BotAvatar: () => createElement("span") }));
 // steps swap without waiting on exit animations, so each choice lands on its screen at once

@@ -556,8 +556,6 @@ const bridge = {
       return () => ipcRenderer.removeListener("start-fresh:changed", handler);
     },
   },
-    },
-  },
   // lending this computer to a server is gone: a stub until pages of the last two releases stop calling it (bridge-contract.json).
   computerSharing: Object.fromEntries(["state", "chooseFolder", "save", "revoke", "activity"].map(name => [name, () => Promise.reject(new Error("Lending this computer is no longer available."))])),
   confirm: message => ipcRenderer.invoke("dialog:confirm", message),
