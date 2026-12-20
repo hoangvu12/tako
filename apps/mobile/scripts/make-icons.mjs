@@ -63,10 +63,11 @@ const splash = (ground) => svg(2732, 2732, `<rect width="2732" height="2732" fil
 
 const ios = join(root, "apps/mobile/ios/App/App/Assets.xcassets");
 write(join(ios, "AppIcon.appiconset/AppIcon-512@2x.png"), png(iosIcon, 1024));
-/** ios 18 picks these two by appearance: the mark on a dark ground, and a greyscale mark on black that the system tints */
-const iosVariant = (ground) => svg(1024, 1024, `<rect width="1024" height="1024" fill="${ground}"/><path fill="${INK}" d="${logoTako({ unit: 8 })}"/>`);
-write(join(ios, "AppIcon.appiconset/AppIcon-dark.png"), png(iosVariant("#241a30"), 1024));
-write(join(ios, "AppIcon.appiconset/AppIcon-tinted.png"), png(iosVariant("#000000"), 1024));
+/** xcode's asset catalog wants the dark icon on a transparent background, which the system fills in, and the tinted icon
+ * as a greyscale image; the white tako alone is both */
+const iosMark = png(svg(1024, 1024, `<path fill="${INK}" d="${logoTako({ unit: 8 })}"/>`), 1024, true);
+write(join(ios, "AppIcon.appiconset/AppIcon-dark.png"), iosMark);
+write(join(ios, "AppIcon.appiconset/AppIcon-tinted.png"), iosMark);
 write(join(ios, "Splash.imageset/splash-light.png"), png(splash(LIGHT), 2732));
 write(join(ios, "Splash.imageset/splash-dark.png"), png(splash(DARK), 2732));
 writeFileSync(join(ios, "Splash.imageset/Contents.json"), `${JSON.stringify({
