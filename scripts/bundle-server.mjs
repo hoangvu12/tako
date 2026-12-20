@@ -45,6 +45,7 @@ const ENTRY_POINTS = [
   // the hook helper Claude Code runs at PostToolUse/PreCompact/SessionStart/Stop
   "hooks/dusk-hook.ts",
   "secret-run.ts",
+  "tako-cli.ts",
   "container-mcp.ts",
   "vps-container-mcp.ts",
   "e2b-ssh-bridge.ts",

@@ -67,6 +67,7 @@ export interface ToolCallResult {
   text: string;
   isError?: boolean;
   passthrough?: Json;
+  structured?: Json;
 }
 
 export function toolCallContextFromEnv(env: NodeJS.ProcessEnv, stop?: AbortSignal): ToolCallContext {
@@ -441,7 +442,8 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const threads = Array.isArray(r.threads) ? r.threads.filter(jsonRecord) : [];
     const remote = await remoteThreadLines(context), away = awayThreadLines(Array.isArray(r.away) ? r.away.filter(jsonRecord) : []);
     const elsewhere = `${remote.length ? `\n\nThreads you started on other devices, newest first:\n${remote.join("\n")}` : ""}${away.length ? `\n\nThreads you opened on teammates on other devices:\n${away.join("\n")}` : ""}${typeof r.incomplete === "string" ? `\nincomplete: ${r.incomplete}` : ""}`;
-    if (!threads.length) return { text: elsewhere.trim() || "No threads yet: you have none of your own beyond this one, and you have not opened any on a teammate." };
+    const structured = { threads, ...(typeof r.incomplete === "string" ? { incomplete: r.incomplete } : {}) };
+    if (!threads.length) return { text: elsewhere.trim() || "No threads yet: you have none of your own beyond this one, and you have not opened any on a teammate.", structured };
     const lines = threads.map((thread) => {
       const where = thread.own === true ? "yours" : `on @${String(thread.botName)}${typeof thread.openedBy === "string" && thread.openedBy ? `, opened by @${thread.openedBy}` : ""}`;
       const state = threadState(thread);
@@ -452,7 +454,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
         : asked ? `: asks the person ${JSON.stringify(asked.question)}, since ${isoSecond(Number(asked.since))}` : "";
       return `- #${String(thread.title)} (${where}, ${state}${waiting}${unread}) [thread id: ${String(thread.threadId)}]${handoff}`;
     });
-    return { text: `Threads, newest first:\n${lines.join("\n")}${elsewhere}` };
+    return { text: `Threads, newest first:\n${lines.join("\n")}${elsewhere}`, structured };
   }
   if (name === "close_thread") {
     const threadId = String(args.thread_id ?? "").trim();

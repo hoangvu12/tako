@@ -29,6 +29,7 @@ import { READ_PAGES_DEFINITION, READ_PAGES_TOOL } from "./agents-read-pages.ts";
 import { STATUS_TOOL_DEFINITION } from "./agents-status-tool.ts";
 import { SEND_MESSAGE_TOOL_DEFINITION } from "./agents-send-message-tool.ts";
 import type { CatalogProfile } from "./agents-catalog-profile.ts";
+import { listedOn } from "./tako-commands.ts";
 import { TRACKED_TASK_TOOL_DEFINITIONS, TRACKED_TASK_TOOL_NAMES } from "./agents-tracked-tasks.ts";
 import { advertisedSchema } from "./agents-schema.ts"; import { withDeviceOption } from "./agents-remote-threads.ts"; import { withOfferedPlaces } from "./agents-offered-places.ts"; import { withWorkerThreadTools } from "./agents-thread-messages.ts"; import { ENGINE_IDS, THREAD_TOOL_DEFINITIONS } from "./agents-thread-tools.ts";
 import { OTHER_CHATS, withoutOtherChats } from "./other-chats-catalog.ts"; import { CHAIN_FIELDS_SCHEMA, SCRIPT_SAVE_SCHEMA } from "./trigger-chain-schema.ts";
@@ -52,7 +53,7 @@ const ROUTINE_SCHEDULE_SCHEMA = {
     expression: {
       type: "string",
       maxLength: 256,
-      description: "Only for cron: five fields, minute hour day-of-month month weekday. Examples: 0 9 1 * * = monthly on day 1 at 09:00; 0 9 L * * = last day of each month; 0 9 * * MON#2 = second Monday of each month. L and # are this scheduler's own; in cron lines you write for other systems use standard five fields, where a day-of-month and a weekday together match either one (first Monday: 15 2 1-7 * * plus a weekday test in the command). Lists, ranges and steps are supported. No seconds, year, or @ macros. Never substitute daily AI date checks for a calendar rule.",
+      description: "Only for cron: five fields, minute hour day-of-month month weekday. Examples: 0 9 1 * * = monthly on day 1 at 09:00; 0 9 L * * = last day of each month; 0 9 * * MON#2 = second Monday of each month. L and # are this scheduler's own. Lists, ranges and steps are supported. No seconds, year, or @ macros.",
     },
     timeZone: {
       type: "string",
@@ -127,7 +128,7 @@ const TRIGGER_FIELDS_SCHEMA = {
     type: "string",
     minLength: 1,
     maxLength: 20_000,
-    description: "Complete steps for each run, which does not see this conversation, in the person's plain words (\"draft a reply\"), never \"event data\", \"payload\", \"webhook\" or \"trigger\". Put judgement here, e.g. \"if it is not about an order, stop\". Read incoming fields by meaning, under any label; a missing id never drops one; dedupe people by email, not submission id. Telegram or Discord alerts: chat_app_bots send.",
+    description: "Complete steps for each run, which does not see this conversation, in the person's plain words (\"draft a reply\"), never \"event data\", \"payload\", \"webhook\" or \"trigger\". Put judgement here, e.g. \"if it is not about an order, stop\".",
   },
   schedule: { ...ROUTINE_SCHEDULE_SCHEMA, description: `Only for when=schedule. ${ROUTINE_SCHEDULE_SCHEMA.description}` },
   webhook_event_types: {
@@ -630,7 +631,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "trigger",
     description:
-      "Create, change or run work that happens on its own: when <something happens>, a bot does <instructions>. The person calls these automations. Create one in this turn for recurring, later or event-based work (\"remind me tomorrow at 9\"), without asking first, even before its app is connected. Not for coming back to this chat later (wait_until kind=time with follow_up), a live source that pushes or checks more often than every 5 minutes (background_job), or something to do once, now. One job is one automation: read trigger_info before a create, and update the one it shows rather than adding another. A series of runs for one goal, a nag, a watch or a calendar rule follows the automations skill (read_skill name automations). when: schedule runs on a time rule, cron included; webhook gives an address another app calls (paste it into that app's setup yourself, never into chat); limit_reset runs when an AI usage limit resets. A schedule watching for something new gets check, so no AI runs until something changed. update (only the fields to change), pause, resume and run_now act on one trigger by trigger_id; run_now on a webhook runs its real steps once on payload. Changes apply at once, with Edit, Pause and Undo for the person. One whose steps need an app that isn't connected yet is created paused, with that app's Connect card; one another app calls by link stays on. Tidy your own without asking: delete_trigger one that is finished, superseded or a duplicate (its tidy field says so), fix or delete one that keeps failing the same way, and pause a monitor whose goal is met. for_bot_id: another bot's trigger, from list_bots, keeping that bot's engine and permissions. note, fail and again work only inside a run.",
+      "Create, change or run work that happens on its own: when <something happens>, a bot does <instructions>. The person calls these automations. Create one in this turn for recurring, later or event-based work (\"remind me tomorrow at 9\"), without asking first, even before its app is connected. Not for coming back to this chat later (wait_until kind=time with follow_up), a live source that pushes or checks more often than every 5 minutes (background_job), or something to do once, now. One job is one automation: read trigger_info before a create, and update the one it shows rather than adding another. A series of runs for one goal, a nag, a watch or a calendar rule follows the automations skill (read_skill name automations). when: schedule runs on a time rule, cron included; webhook gives an address another app calls (paste it into that app's setup yourself, never into chat); limit_reset runs when an AI usage limit resets. A schedule watching for something new gets check, so no AI runs until something changed. update (only the fields to change), pause, resume and run_now act on one trigger by trigger_id; run_now on a webhook runs its real steps once on payload. Changes apply at once, with Edit, Pause and Undo for the person. for_bot_id: another bot's trigger, from list_bots, keeping that bot's engine and permissions. note, fail and again work only inside a run.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -944,5 +945,5 @@ function catalogTools(profile: CatalogProfile) {
       return { ...tool, description: tool.description.replace(CHIEF_PROFILE_TARGET, ""), inputSchema: { ...tool.inputSchema, properties } };
     });
   const READ_TOOLS = profile.readsOtherChats === true ? ROLE_TOOLS : ROLE_TOOLS.map((tool) => tool.name === "session_search" ? withoutOtherChats(tool) : tool);
-  return [...READ_TOOLS, ...(profile.dusk === true ? DUSK_TOOL_DEFINITIONS : [])];
+  return [...READ_TOOLS, ...(profile.dusk === true ? DUSK_TOOL_DEFINITIONS : [])].filter((tool) => listedOn(profile.takoCli, tool.name));
 }
