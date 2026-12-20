@@ -12,7 +12,7 @@ on:
         description: Branch or commit to test
         required: true
       command:
-        description: Shell command run in the checkout after pnpm install
+        description: Shell command run in the checkout after vp install
         required: true
       os:
         description: Runner to use

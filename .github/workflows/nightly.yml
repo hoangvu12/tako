@@ -115,7 +115,7 @@ jobs:
       - working-directory: src
         run: |
           pnpm i18n:check
-          pnpm lint
+          vp check --deny-warnings
           pnpm typecheck
           pnpm check:electron
           pnpm --filter @duskbot/mobile typecheck
@@ -146,7 +146,7 @@ jobs:
           DUSK_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
           DUSK_VITEST_E2E: all
           DUSK_VITEST_WORKERS: "4"
-        run: pnpm exec vitest run --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions
+        run: vp test run --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions
       - if: ${{ !cancelled() }}
         working-directory: src
         env:
@@ -252,7 +252,7 @@ jobs:
       - name: build and pack
         working-directory: src
         run: |
-          pnpm exec vite build
+          vp build --config vite.config.ts
           pnpm build:server
           node --input-type=module -e "import { packCli } from './scripts/release-assets.ts'; console.log(packCli('release', process.argv[1]))" "${{ needs.prepare.outputs.version }}"
       - name: install the package and start its server

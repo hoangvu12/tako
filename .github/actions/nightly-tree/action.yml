@@ -1,12 +1,12 @@
 name: nightly tree
-description: In the checkout at src/, stamp the nightly version and install its dependencies with Node 24 and pnpm.
+description: In the checkout at src/, stamp the nightly version and install its dependencies with Vite+ (Node 24, pnpm).
 
 inputs:
   version:
     description: The nightly version stamped into package.json
     required: true
   install:
-    description: Run pnpm install
+    description: Run vp install
     default: "true"
 
 runs:
@@ -18,14 +18,12 @@ runs:
       env:
         VERSION: ${{ inputs.version }}
       run: python3 .github/nightly/version.py --set "$VERSION"
-    - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3 # v6.0.10
+    - uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
       with:
-        package_json_file: src/package.json
-    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-      with:
+        working-directory: src
         node-version: 24
-        cache: pnpm
-        cache-dependency-path: src/pnpm-lock.yaml
+        cache: true
+        run-install: false
     - name: CPU
       shell: bash
       run: |
@@ -33,4 +31,4 @@ runs:
     - if: inputs.install == 'true'
       shell: bash
       working-directory: src
-      run: pnpm install --frozen-lockfile
+      run: vp install --frozen-lockfile
