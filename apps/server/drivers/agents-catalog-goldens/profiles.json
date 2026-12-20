@@ -1,7 +1,7 @@
 {
   "default": {
     "bytes": 91283,
-    "sha256": "3ac9d1821688c9c951884724ee1dda03fcbb84df91ff38b8a3d01528c9a53377",
+    "sha256": "8161ca0ccae2884a2d3a0568b7bdffd03ee1cf8253ea89beec57aea9c263c610",
     "tools": [
       "set_status",
       "send_message",
@@ -56,8 +56,8 @@
       "tell_me_about",
       "commitment",
       "app_settings",
-      "manage_dusk",
-      "dusk_action",
+      "manage_tako",
+      "tako_action",
       "manage_bot_skills",
       "connect_ai_key",
       "chat_app_bots",
@@ -83,7 +83,7 @@
   },
   "voice": {
     "bytes": 92079,
-    "sha256": "41f8771a01bb6ab1fd71267077b3cfebe116da02e368b5890ecded6a105df4a7",
+    "sha256": "36d7f2e3bccded5e829ddd41f5ca53feff6cda5423c844f18d5cc4508bb079a6",
     "tools": [
       "set_status",
       "send_message",
@@ -139,8 +139,8 @@
       "tell_me_about",
       "commitment",
       "app_settings",
-      "manage_dusk",
-      "dusk_action",
+      "manage_tako",
+      "tako_action",
       "manage_bot_skills",
       "connect_ai_key",
       "chat_app_bots",
@@ -166,7 +166,7 @@
   },
   "skills": {
     "bytes": 94250,
-    "sha256": "aad37c8169b860a5b94960c482df9e82c6853316575cbf8a0eeb9c2885254c24",
+    "sha256": "cb865ed8c06d99a60d5955e885d5f753123b0c8561b1b9d04faaa2ace8307c47",
     "tools": [
       "set_status",
       "send_message",
@@ -221,8 +221,8 @@
       "tell_me_about",
       "commitment",
       "app_settings",
-      "manage_dusk",
-      "dusk_action",
+      "manage_tako",
+      "tako_action",
       "manage_bot_skills",
       "connect_ai_key",
       "chat_app_bots",
@@ -250,7 +250,7 @@
   },
   "skills+voice": {
     "bytes": 95046,
-    "sha256": "77ee61fb40215ba88adc02033171e6c0098480c8fd1e46b40089efdb8859ab7e",
+    "sha256": "0d3ddf47d822d1d53526e9d01b8d38842d6d03298cbec3dabb4292e9c8f35a30",
     "tools": [
       "set_status",
       "send_message",
@@ -306,8 +306,8 @@
       "tell_me_about",
       "commitment",
       "app_settings",
-      "manage_dusk",
-      "dusk_action",
+      "manage_tako",
+      "tako_action",
       "manage_bot_skills",
       "connect_ai_key",
       "chat_app_bots",
@@ -335,7 +335,7 @@
   },
   "non-chief": {
     "bytes": 83801,
-    "sha256": "e52c86cf3bbda63f40bfc3b0f4209ebfc5835b575adef6ab08ba5dabd6946158",
+    "sha256": "1a3b398c7816fa1247f3bb9540bd8fecc7d82c73cd27cb869c073affa8526150",
     "tools": [
       "set_status",
       "send_message",
@@ -386,8 +386,8 @@
       "tell_me_about",
       "commitment",
       "app_settings",
-      "manage_dusk",
-      "dusk_action",
+      "manage_tako",
+      "tako_action",
       "manage_bot_skills",
       "connect_ai_key",
       "chat_app_bots",
@@ -412,7 +412,7 @@
   },
   "voice+non-chief": {
     "bytes": 84597,
-    "sha256": "390acb8901befee0c15ad064fc62afc8dc25f2ab513006b05224ea57c97dbd92",
+    "sha256": "7f9339b26470cef411438c8b0173ed72bf87ccbdb0ddb68efc60eca587b63595",
     "tools": [
       "set_status",
       "send_message",
@@ -464,8 +464,8 @@
       "tell_me_about",
       "commitment",
       "app_settings",
-      "manage_dusk",
-      "dusk_action",
+      "manage_tako",
+      "tako_action",
       "manage_bot_skills",
       "connect_ai_key",
       "chat_app_bots",
@@ -490,7 +490,7 @@
   },
   "skills+non-chief": {
     "bytes": 86768,
-    "sha256": "28d635a3f7b0cbe048a1ae5357984a1eda1ef5a5b76821992eb09b839a32228c",
+    "sha256": "2edb96c9a1cdcabf0a7f417bd5ed80845dc3e02906cc3fa1e4cba53f9eb6389f",
     "tools": [
       "set_status",
       "send_message",
@@ -541,8 +541,8 @@
       "tell_me_about",
       "commitment",
       "app_settings",
-      "manage_dusk",
-      "dusk_action",
+      "manage_tako",
+      "tako_action",
       "manage_bot_skills",
       "connect_ai_key",
       "chat_app_bots",
@@ -569,7 +569,7 @@
   },
   "skills+voice+non-chief": {
     "bytes": 87564,
-    "sha256": "a3bdffdf61d373d0aed26eab4556636229d11cc797258b5c433f628ad93d38d4",
+    "sha256": "6d652744756d058f2c0836659abfa61e157b2bfc8753454dbd925d6f40e43075",
     "tools": [
       "set_status",
       "send_message",
@@ -621,8 +621,8 @@
       "tell_me_about",
       "commitment",
       "app_settings",
-      "manage_dusk",
-      "dusk_action",
+      "manage_tako",
+      "tako_action",
       "manage_bot_skills",
       "connect_ai_key",
       "chat_app_bots",
@@ -649,7 +649,7 @@
   },
   "skills+voice+x": {
     "bytes": 100488,
-    "sha256": "b05ac2d835ee2398da6a03da78013a5a0b670ede6e6ebb4c117a3c71021c8bc8",
+    "sha256": "87d13cce8776041d3908616c2f714f25a3a155e3084a12ccc72720d5f8619a04",
     "tools": [
       "set_status",
       "send_message",
@@ -710,8 +710,8 @@
       "tell_me_about",
       "commitment",
       "app_settings",
-      "manage_dusk",
-      "dusk_action",
+      "manage_tako",
+      "tako_action",
       "manage_bot_skills",
       "connect_ai_key",
       "chat_app_bots",
@@ -739,7 +739,7 @@
   },
   "skills+voice+x+team": {
     "bytes": 100488,
-    "sha256": "b05ac2d835ee2398da6a03da78013a5a0b670ede6e6ebb4c117a3c71021c8bc8",
+    "sha256": "87d13cce8776041d3908616c2f714f25a3a155e3084a12ccc72720d5f8619a04",
     "tools": [
       "set_status",
       "send_message",
@@ -800,8 +800,8 @@
       "tell_me_about",
       "commitment",
       "app_settings",
-      "manage_dusk",
-      "dusk_action",
+      "manage_tako",
+      "tako_action",
       "manage_bot_skills",
       "connect_ai_key",
       "chat_app_bots",
@@ -829,7 +829,7 @@
   },
   "default+legacy-switches": {
     "bytes": 91283,
-    "sha256": "3ac9d1821688c9c951884724ee1dda03fcbb84df91ff38b8a3d01528c9a53377",
+    "sha256": "8161ca0ccae2884a2d3a0568b7bdffd03ee1cf8253ea89beec57aea9c263c610",
     "tools": [
       "set_status",
       "send_message",
@@ -884,8 +884,8 @@
       "tell_me_about",
       "commitment",
       "app_settings",
-      "manage_dusk",
-      "dusk_action",
+      "manage_tako",
+      "tako_action",
       "manage_bot_skills",
       "connect_ai_key",
       "chat_app_bots",
@@ -911,7 +911,7 @@
   },
   "default+dusk": {
     "bytes": 91934,
-    "sha256": "c95c2c3e82df5eae04f4c7dceb91b802069d40ea3cee664515bc0b03e565deaf",
+    "sha256": "68097c4e76bcc2088a46535bad30c215875f686cf8e08fd427718efdca1ab1cb",
     "tools": [
       "set_status",
       "send_message",
@@ -966,8 +966,8 @@
       "tell_me_about",
       "commitment",
       "app_settings",
-      "manage_dusk",
-      "dusk_action",
+      "manage_tako",
+      "tako_action",
       "manage_bot_skills",
       "connect_ai_key",
       "chat_app_bots",
@@ -995,7 +995,7 @@
   },
   "skills+voice+dusk": {
     "bytes": 95697,
-    "sha256": "51cb783f9387fbe8c41924377e069bca179919457dd739855c962020429932e3",
+    "sha256": "473ad933da8e303d0376114e305abbab1cffe54fbeaf24e821b13472dc4ca422",
     "tools": [
       "set_status",
       "send_message",
@@ -1051,8 +1051,8 @@
       "tell_me_about",
       "commitment",
       "app_settings",
-      "manage_dusk",
-      "dusk_action",
+      "manage_tako",
+      "tako_action",
       "manage_bot_skills",
       "connect_ai_key",
       "chat_app_bots",
@@ -1082,7 +1082,7 @@
   },
   "default+no-computer-pick": {
     "bytes": 89661,
-    "sha256": "79de705447d577ad93712d705292b34f3efbffe6d02921c36f95427ee1d34c95",
+    "sha256": "5c442d070f9f2180619398cc60948284fbd8f459ca6f694c89abb63de28209a7",
     "tools": [
       "set_status",
       "send_message",
@@ -1136,8 +1136,8 @@
       "tell_me_about",
       "commitment",
       "app_settings",
-      "manage_dusk",
-      "dusk_action",
+      "manage_tako",
+      "tako_action",
       "manage_bot_skills",
       "connect_ai_key",
       "chat_app_bots",
@@ -1280,7 +1280,7 @@
   },
   "default+opened": {
     "bytes": 68940,
-    "sha256": "c481d24806c0020e0603609b6f3c82d93492b54098ba791263f4e7d925a3f6cc",
+    "sha256": "c5bdadffa9be2fc5944fbf24baf93a334a32bbd3cc1123c9fe4b3d843d1050fa",
     "tools": [
       "set_status",
       "send_message",
@@ -1332,8 +1332,8 @@
       "tell_me_about",
       "commitment",
       "app_settings",
-      "manage_dusk",
-      "dusk_action",
+      "manage_tako",
+      "tako_action",
       "connect_ai_key",
       "chat_app_bots",
       "list_devices",

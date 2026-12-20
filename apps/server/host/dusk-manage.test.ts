@@ -10,7 +10,7 @@ async function call(body: unknown) {
   return answer!;
 }
 
-describe("manage_dusk", () => {
+describe("manage_tako", () => {
   it("reads the app's settings, never a key", async () => {
     const got = await call({});
     expect(got.status).toBe(200);
@@ -19,6 +19,6 @@ describe("manage_dusk", () => {
   });
 
   it("sends a bot's settings to get_bot", async () => {
-    expect(await call({ bot: "quill" })).toEqual({ status: 400, body: { error: "manage_dusk takes nothing; read a bot's settings with get_bot." } });
+    expect(await call({ bot: "quill" })).toEqual({ status: 400, body: { error: "manage_tako takes nothing; read a bot's settings with get_bot." } });
   });
 });

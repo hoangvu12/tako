@@ -92,15 +92,15 @@ describe("engines on a Device, asked live", () => {
 
   it("gives dusk bot on server-a laptop-b's own answer, and laptop-b signing an engine out changes the next one", async () => {
     const [onB, here] = await duskBotTurn("T48-READ", [
-      { tool: "dusk_action", arguments: { action: "device.engines", input: {}, device: "laptop-b" } },
-      { tool: "dusk_action", arguments: { action: "device.engines", input: {} } },
+      { tool: "tako_action", arguments: { action: "device.engines", input: {}, device: "laptop-b" } },
+      { tool: "tako_action", arguments: { action: "device.engines", input: {} } },
     ]);
     expect(enginesIn(onB!).find((engine) => engine.id === WORK)).toMatchObject({ name: ONLY_ON_B, installed: true, enabled: true, signedIn: true, connected: true });
     expect(enginesIn(here!).map((engine) => engine.name)).not.toContain(ONLY_ON_B);
 
     await signOutOnB(WORK);
     const [after] = await duskBotTurn("T48-RECHECK", [
-      { tool: "dusk_action", arguments: { action: "device.engines", input: {}, device: "laptop-b" } },
+      { tool: "tako_action", arguments: { action: "device.engines", input: {}, device: "laptop-b" } },
     ]);
     expect(enginesIn(after!).find((engine) => engine.id === WORK)).toMatchObject({ installed: true, enabled: true, signedIn: false, connected: false });
   }, 240_000);
@@ -137,7 +137,7 @@ describe("engines on a Device, asked live", () => {
     const asked = await api(serverA, "GET", `/api/engines?onDevice=${laptopB.id}`);
     expect(asked).toMatchObject({ status: 503, body: { error: expect.stringMatching(recentlyOfflineError("laptop-b", ".")) } });
     const [offline] = await duskBotTurn("T48-OFFLINE", [
-      { tool: "dusk_action", arguments: { action: "device.engines", input: {}, device: "laptop-b" }, expectError: true },
+      { tool: "tako_action", arguments: { action: "device.engines", input: {}, device: "laptop-b" }, expectError: true },
     ]);
     expect(offline).toMatch(recentlyOfflineError("laptop-b", "."));
   }, 240_000);
