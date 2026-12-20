@@ -12,7 +12,7 @@ const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "testing", "fake-
 const HELD = [{ name: "Bash", input: { command: "sleep 600" }, hold: true }];
 
 type Host = "desktopD" | "serverA" | "serverB";
-type Call = { tool: string; arguments: Record<string, unknown>; for?: string };
+type Call = { tool: string; arguments: Record<string, unknown>; for?: string; hold?: boolean };
 type Bot = { id: string; name: string; threadId: string; busy?: boolean; tasks: Array<{ threadId: string; title: string; busy?: boolean; hostedOn?: string }> };
 type Line = { role: string; kind: string; text?: string; tool?: { name: string }; peerAsk?: { name: string } };
 
@@ -56,7 +56,7 @@ async function quiet(): Promise<void> {
 
 async function scripted(host: Host, calls: Call[], trigger: () => Promise<unknown>): Promise<string[]> {
   const before = results(host).length;
-  tools(host, calls.map((call) => ({ server: "agents", name: call.tool, input: call.arguments, for: call.for })));
+  tools(host, calls.map((call) => ({ server: "agents", name: call.tool, input: call.arguments, for: call.for, hold: call.hold })));
   await trigger();
   await expect.poll(() => results(host).length, { timeout: 60_000 }).toBeGreaterThanOrEqual(before + calls.length);
   tools(host, []);
@@ -75,7 +75,7 @@ async function engines(host: Host): Promise<void> {
   await server.stop();
   const environment = {
     FAKE_CLAUDE_TOOL_CALLS_FILE: file(`${host}-tools.json`), FAKE_CLAUDE_TOOL_RESULTS: file(`${host}-results.jsonl`),
-    FAKE_CLAUDE_RELEASE: file("release"), FAKE_CLAUDE_STEER_RECEIVED: file(`${host}-steered`),
+    FAKE_CLAUDE_RELEASE: file(host === "serverB" ? "parent-ready" : "release"), FAKE_CLAUDE_STEER_RECEIVED: file(`${host}-steered`),
   };
   writeFileSync(join(server.dataDir, "config.json"), JSON.stringify({ language: "en", instances: { claude: { driver: "claudeAgent", displayName: "Fixture", config: { cli: FAKE_CLI }, environment } } }));
   await server.start();
@@ -151,7 +151,10 @@ describe("messages between threads on different devices", () => {
     expect(await activities("serverA", helpers.desktopD.id, left)).toContain("Sent a message to #Right on server-b");
     await quiet();
 
-    const said = await scripted("serverB", [message(left, "Fine, I take N to Z."), message(parent.threadId, "We split the files.")], () => desktopDTurn(parent, [message(right, "Answer Left.")]));
+    const said = await scripted("serverB", [message(left, "Fine, I take N to Z."), { ...message(parent.threadId, "We split the files."), hold: true }], async () => {
+      await desktopDTurn(parent, [message(right, "Answer Left.")]);
+      writeFileSync(file("parent-ready"), "");
+    });
     expect(said).toEqual([
       "Sent to #Left on server-a. It was not running, so this starts a new turn there.",
       `Sent to ${await threadLabel("desktopD", parent.threadId)} on desktop-d. It was not running, so this starts a new turn there.`,
