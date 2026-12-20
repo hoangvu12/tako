@@ -1,5 +1,3 @@
-// Settings > Storage in the real renderer against a disposable data dir: made-up bots, chat folders of known sizes, a
-// real clean-up and the refusals. Screenshots and what was read off the page go to check-out/.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

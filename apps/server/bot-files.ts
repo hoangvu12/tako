@@ -76,9 +76,6 @@ function createFolderSizes(now: () => number) {
   };
 }
 
-/** Security invariant: the only thing deleted here is `<data dir>/task-workspaces/<bot>/<chat>`, reached through no
- * link, for ids that are plain ids, while nothing is working in it. A bot's own folder (`workspaces/<bot>`: memory,
- * skills, notes) and the rest of the data dir are only measured. Links are never followed, measuring or deleting. */
 export function createBotFiles(deps: BotFilesDeps) {
   const now = deps.now ?? Date.now;
   const sizes = createFolderSizes(now);
@@ -112,21 +109,27 @@ export function createBotFiles(deps: BotFilesDeps) {
     return { folder: chatsRoot, bots, scratchBytes: sizes.contents(deps.scratchRoot)?.bytes, measuring: paths.some((path) => sizes.measuring(path) || !sizes.contents(path)) };
   }
 
-  async function clean(botId: string, chatId: string): Promise<Cleaned> {
-    if (!ID.test(botId) || !ID.test(chatId)) return { ok: false, refusal: "invalid" };
-    const target = join(chatsRoot, botId, chatId);
-    for (const path of [chatsRoot, join(chatsRoot, botId), target]) {
-      const kind = await plainFolder(path);
-      if (kind !== "folder") return { ok: false, refusal: kind === "missing" ? "missing" : "linked" };
+  async function removableChatFolder(botId: string, chatId: string): Promise<{ path: string } | { refusal: BotFilesRefusal }> {
+    if (!ID.test(botId) || !ID.test(chatId)) return { refusal: "invalid" };
+    const path = join(chatsRoot, botId, chatId);
+    for (const step of [chatsRoot, join(chatsRoot, botId), path]) {
+      const kind = await plainFolder(step);
+      if (kind !== "folder") return { refusal: kind === "missing" ? "missing" : "linked" };
     }
-    const real = await Promise.all([realpath(target), realpath(chatsRoot)]).catch(() => null);
-    if (!real) return { ok: false, refusal: "missing" };
-    if (real[0] !== join(real[1], botId, chatId)) return { ok: false, refusal: "linked" };
-    if (deps.chatOwning(botId, chatId)?.folderInUse) return { ok: false, refusal: "working" };
-    const before = (sizes.contents(target) ?? await contentsOf(target)).bytes;
-    sizes.forget(target);
+    const real = await Promise.all([realpath(path), realpath(chatsRoot)]).catch(() => null);
+    if (!real) return { refusal: "missing" };
+    if (real[0] !== join(real[1], botId, chatId)) return { refusal: "linked" };
+    if (deps.chatOwning(botId, chatId)?.folderInUse) return { refusal: "working" };
+    return { path };
+  }
+
+  async function clean(botId: string, chatId: string): Promise<Cleaned> {
+    const removable = await removableChatFolder(botId, chatId);
+    if ("refusal" in removable) return { ok: false, refusal: removable.refusal };
+    const before = (sizes.contents(removable.path) ?? await contentsOf(removable.path)).bytes;
+    sizes.forget(removable.path);
     try {
-      await rm(target, { recursive: true });
+      await rm(removable.path, { recursive: true });
     } catch (error) {
       console.warn(`[bot-files] could not finish removing a chat's work folder: ${(error as Error).message}`);
       return { ok: false, refusal: "failed" };
