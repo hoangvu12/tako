@@ -59,14 +59,13 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   const [held, setHeld] = useState<string | null>(null);
   const shown = markState(held ?? (expression !== undefined ? expressionState(expression) : state));
   const reducedMotion = usePrefersReducedMotion();
-  const awake = animated && !reducedMotion;
-  const [woken, setWoken] = useState(awake);
-  if (awake && !woken) setWoken(true);
+  const [woken, setWoken] = useState(animated);
+  if (animated && !woken) setWoken(true);
   const live = woken && !reducedMotion;
   const paint = { ink: surfaceInk(colour), face: eyes || undefined, look: lookId, body: bodyId };
   const own = useId();
   const key = `${botId ? `bot:${botId}` : `own:${own}`}|${paint.ink}|${paint.face ?? ""}|${lookId}|${bodyId}`;
-  const moving = awake ? shown : "idle";
+  const moving = animated ? shown : "idle";
   const watching = useRef(false);
   const latest = useRef({ moving, paint, gaze, hovered });
   latest.current = { moving, paint, gaze, hovered };
@@ -132,7 +131,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
       aria-hidden={label ? undefined : true}
       className={className}
       style={{ display: "inline-block", position: "relative", width: size, height: size, flexShrink: 0, ...style }}
-      onDoubleClick={awake ? () => poke() : undefined}
+      onDoubleClick={animated ? () => poke() : undefined}
     >
       <svg
         ref={svg}

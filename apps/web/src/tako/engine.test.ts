@@ -211,15 +211,15 @@ describe("a tako's movement", () => {
   });
 
   it("follows the pointer only while resting", () => {
-    const { animator, start, run } = tako();
-    animator.setGaze([1, 0]);
-    for (let i = 0; i < 120; i += 1) animator.advance(FRAME);
-    expect(animator.frame().degrees[1]).toBeCloseTo(18, 1);
-    start("working");
-    run(1);
-    const playing = animator.frame().degrees;
-    animator.setGaze([-1, 0]);
-    expect(animator.frame().degrees).toEqual(playing);
+    const watched = tako(), unwatched = tako();
+    watched.animator.setGaze([1, 0]);
+    for (let i = 0; i < 120; i += 1) watched.animator.advance(FRAME);
+    expect(watched.animator.frame().degrees[1]).toBeCloseTo(18, 1);
+    for (const one of [watched, unwatched]) {
+      one.start("working");
+      one.run(1);
+    }
+    expect(watched.animator.frame().degrees).toEqual(unwatched.animator.frame().degrees);
   });
 
   it("spins once round on a poke and lands where it was", () => {
