@@ -158,6 +158,7 @@ export const NOT_ACTIONS: readonly ({ route: string; reason: string } | { prefix
   { prefix: "/api/workspace-backup/", reason: "workspace backups: not in the action maps yet" },
   { route: "/api/storage", reason: "storage cleanup: not in the action maps yet" },
   { route: "/api/storage/clean", reason: "storage cleanup: not in the action maps yet" },
+  { prefix: "/api/storage/bot-files", reason: "storage cleanup: not in the action maps yet" },
   { route: "/api/settings/custom-domain", reason: "custom domain: not in the action maps yet" },
   { route: "/api/start-fresh", reason: "start fresh: not in the action maps yet" },
   { route: "/api/instances/([\\w.-]+)/leftover-files(/remove)?", reason: "engine leftovers: not in the action maps yet" },

@@ -12,7 +12,7 @@ export const ADVANCED_PAGES: ReadonlyArray<{ id: AdvancedPage; icon: IconName; s
   { id: "data", icon: "database", sections: ["data", "backups"] },
 ];
 
-export type SettingsPane = "general" | "voice" | "texting" | "computer" | "permissions" | "vault" | "models" | "bots" | "usage" | "updates" | "advanced";
+export type SettingsPane = "general" | "voice" | "texting" | "computer" | "permissions" | "vault" | "models" | "bots" | "usage" | "storage" | "updates" | "advanced";
 
 /** Grok's panes, with Phone, Models and Advanced features for what Grok has no pane for. Bots is not on the rail: a bot
  * is set up in its own panel, and Bots only hosts the page one of the panel's rows opens. */
@@ -28,6 +28,7 @@ export const SETTINGS_PANES: ReadonlyArray<{ id: SettingsPane; labelKey: LocaleK
   { id: "models", labelKey: "settings.pane.models", icon: "sparkle", sections: ["engines", "connections"] },
   { id: "bots", labelKey: "settings.pane.bots", icon: "robot", sections: ["bots"], rail: false },
   { id: "usage", labelKey: "settings.pane.usage", icon: "chart-bars", sections: ["usage"] },
+  { id: "storage", labelKey: "settings.pane.storage", icon: "hard-drive", sections: ["storage"] },
   { id: "updates", labelKey: "settings.simple.page.updates", icon: "cloud-download", sections: ["updates", "about"] },
   { id: "advanced", labelKey: "settings.pane.advanced", icon: "sliders", sections: ["advanced", ...ADVANCED_PAGES.flatMap((page) => page.sections)] },
 ];

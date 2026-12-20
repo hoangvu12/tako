@@ -543,6 +543,8 @@ describe("resolveRequestAuth", () => {
     ["GET", "/api/computers/usage"],
     ["GET", "/api/storage"],
     ["POST", "/api/storage/clean"],
+    ["GET", "/api/storage/bot-files"],
+    ["DELETE", "/api/storage/bot-files/bot1/chat1"],
   ])("requires admin for server Settings: %s %s", (method, path) => {
     expect(requiredScope(method, path.split("?")[0]!)).toBe("admin");
     const client = pairedToken(["client"]);
