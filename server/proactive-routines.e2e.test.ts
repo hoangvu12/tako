@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { launchVerificationServer } from "../scripts/control-dusk.ts";
+import { CALENDAR_LIST_TOOL, GMAIL_PROFILE_TOOL } from "./connected-reads.ts";
 import { startFakeConnectedApps, type FakeConnectedApps } from "./testing/fake-connected-apps.ts";
 
 // The proactive main agent end to end on a real server (temporary home, the fake Claude CLI) against a stand-in for the
@@ -39,6 +40,11 @@ async function defaultWatch(api: ReturnType<typeof client>, botId: string) {
     if (found.length !== 1) throw new Error("no watch yet");
     return found[0] as { id: string };
   }, { timeout: 70_000, interval: 500 });
+}
+
+async function startupSelfTestRead(apps: FakeConnectedApps) {
+  await vi.waitFor(() => expect(apps.calls.map((call) => call.tool)).toEqual(expect.arrayContaining([GMAIL_PROFILE_TOOL, CALENDAR_LIST_TOOL])),
+    { timeout: 60_000, interval: 250 });
 }
 
 function inbox(apps: FakeConnectedApps, now: number) {
@@ -77,6 +83,7 @@ describe("Dusk keeps an eye on the day, hidden from the sidebar", () => {
     await api("PATCH", `/api/bots/${found.id}`, { sidebarHidden: true });
     chief = { id: found.id, threadId: found.mainThreadId ?? found.threadId };
     watch = await defaultWatch(api, chief.id);
+    await startupSelfTestRead(apps);
   }, 120_000);
 
   afterAll(async () => {
@@ -109,14 +116,14 @@ describe("Dusk keeps an eye on the day, hidden from the sidebar", () => {
   });
 
   it("with nothing connected yet, a check reads nothing and starts no turn", async () => {
-    // reads the server made on its own before this (address, calendars, the next minute's meetings) happened while connected
     const seen = apps.calls.length;
     apps.connected = { gmail: false, googlecalendar: false };
     const run = await settled((await runNow()).id);
+    const calls = apps.calls.slice(seen);
+    apps.connected = { gmail: true, googlecalendar: true };
     expect(run).toMatchObject({ status: "completed", report: { state: "quiet" } });
     expect(run.threadId).toBeUndefined();
-    expect(apps.calls.slice(seen)).toEqual([]);
-    apps.connected = { gmail: true, googlecalendar: true };
+    expect(calls).toEqual([]);
   });
 
   it("new mail and a meeting become one read-and-draft run; the reminder needs no AI; the brief and prep are posted", async () => {
