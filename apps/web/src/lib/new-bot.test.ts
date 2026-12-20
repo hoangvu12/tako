@@ -82,6 +82,13 @@ describe("new bot", () => {
     expect(calls.find((call) => call.method === "PATCH")!.body).toMatchObject({ color: "plum" });
   });
 
+  it("makes the bot in what was picked even when the saved defaults name another colour, body or item", async () => {
+    const saved = { color: "plum", look: "crown", takoBody: "tall" } as never;
+    const { request } = server({ defaults: { profile: saved, memory: {}, skills: [], routines: [] } });
+    const sent = await newBot(request, { choices: { name: "Ada", color: "blue", look: "halo", body: "tiny" } });
+    expect(sent[0]).toMatchObject({ type: "botAdded", bot: { color: "blue", look: "halo", takoBody: "tiny" } });
+  });
+
   it("with no AI set up, still makes the bot, without one, for the first AI connected later", async () => {
     const { calls, request, created } = server({ modelSelection: { instanceId: "", model: "" } });
     const sent = await newBot(request);

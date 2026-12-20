@@ -30,7 +30,8 @@ export async function createConfiguredBot(
   takoBody?: TakoBodyId,
 ): Promise<{ bot: Bot; warnings: string[] }> {
   const template = await preparedBotTemplate(draft);
-  const { chiefOfStaff, toolScope, modelSelection, ...profile } = template.profile;
+  const { chiefOfStaff, toolScope, modelSelection, ...saved } = template.profile;
+  const profile = { ...saved, ...(look ? { look } : {}), ...(takoBody ? { takoBody } : {}) };
   if (!profile.name?.trim()) throw new Error("Give the bot a name");
   const preset = draft.preset;
   const chosenAi = modelSelection?.instanceId && modelSelection.model ? { modelSelection, requireAvailableModel: true } : {};

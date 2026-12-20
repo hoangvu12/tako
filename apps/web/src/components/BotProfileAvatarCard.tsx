@@ -19,6 +19,7 @@ import { AvatarFraming, RESET_MASCOT_PATCH, useAvatarImage, type AvatarPatch } f
 import { t } from "@/lib/i18n";
 import { MascotFaceColorPicker } from "./MascotFaceColorPicker";
 import { rowButtonCls, smallButtonCls } from "./ui/GrokDialog";
+import { useBotEditor } from "./bot-settings/BotEditorContext";
 
 const LABEL = "mb-2 mt-5 pl-0.5 text-[12px] leading-4 tracking-[0.01em] text-ink/68";
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
@@ -35,6 +36,7 @@ export function BotProfileAvatarCard({
   onPatch: (patch: AvatarPatch) => void;
 }) {
   const { fileRef, crop, uploading, generating, setSavingConnection, busy, error, upload, removeImage, generate } = useAvatarImage(bot, onPatch);
+  const editingDefaults = useBotEditor().draft === true;
 
   return (
     <div className="overflow-hidden rounded-[14px] border border-transparent bg-menu">
@@ -169,10 +171,12 @@ export function BotProfileAvatarCard({
               ))}
             </div>
 
-            <div className={LABEL}>
-              {t("botPanel.avatar.body")}
-            </div>
-            <BodyGrid color={bot.color} faceColor={bot.mascotFaceColor} selected={takoBodyId(bot.takoBody)} disabled={busy} onPick={(takoBody) => onPatch({ takoBody })} />
+            {!editingDefaults && <>
+              <div className={LABEL}>
+                {t("botPanel.avatar.body")}
+              </div>
+              <BodyGrid color={bot.color} faceColor={bot.mascotFaceColor} selected={takoBodyId(bot.takoBody)} disabled={busy} onPick={(takoBody) => onPatch({ takoBody })} />
+            </>}
 
             <div className={LABEL}>
               {t("botPanel.avatar.item")}

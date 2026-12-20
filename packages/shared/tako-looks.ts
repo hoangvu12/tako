@@ -1,12 +1,15 @@
-export const TAKO_LOOK_IDS = [
+/** Looks every released version reads. Saved New bot defaults name only these: an older version refuses a whole
+ * settings file whose defaults name a look it does not know. */
+export const RELEASED_TAKO_LOOK_IDS = [
   "plain", "halo", "top-hat", "bowler", "cowboy", "party-hat", "wizard", "santa",
   "beanie", "chef", "crown", "tiara", "grad-cap", "beret", "propeller", "straw-hat",
   "bow", "flower", "sprout", "leaf", "mushroom", "antenna", "feelers", "antlers",
   "horns", "unicorn", "bunny-ears", "shark-fin", "spikes", "flame", "curl", "buns",
   "headphones", "star", "heart", "moon", "bolt", "candle", "umbrella", "balloon",
   "flag", "wings", "planet", "cloud", "cherry", "drop", "note", "wind-up-key",
-  "shades", "moustache",
+  "shades",
 ] as const;
+export const TAKO_LOOK_IDS = [...RELEASED_TAKO_LOOK_IDS, "moustache"] as const;
 export type TakoLookId = (typeof TAKO_LOOK_IDS)[number];
 
 export const DEFAULT_TAKO_LOOK: TakoLookId = "plain";

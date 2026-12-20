@@ -30,6 +30,8 @@ import { SIMPLE_BUTTONS, SettingRow, SettingsRows } from "./SettingsPrimitives";
 import { compactBackdropStyle } from "./compact-settings-sheet";
 import "../styles/settings.css";
 import { friendlyError } from "@/lib/plain-error";
+import type { BotDefaultsProfile } from "../../../../packages/shared/new-bot-defaults";
+import { RELEASED_TAKO_LOOK_IDS } from "../../../../packages/shared/tako-looks";
 
 const SECTIONS = ["Identity", "Soul", "Skills", "Memory", "Routines", "Access", "Permissions", "Voice & alerts"] as const;
 type Section = typeof SECTIONS[number];
@@ -92,7 +94,7 @@ export function BotDefaultsDialog({ onClose }: { onClose: () => void }) {
     if (!ready || savingRef.current) return;
     savingRef.current = true; setSaving(true); setError("");
     try {
-      await api("/api/config", { method: "PATCH", body: JSON.stringify({ newBotDefaults: await preparedBotTemplate(draft) }) });
+      await api("/api/config", { method: "PATCH", body: JSON.stringify({ newBotDefaults: await savedDefaults(draft) }) });
       savingRef.current = false; if (alive.current) closeRef.current();
     } catch (cause) { if (alive.current) setError(friendlyError(cause)); }
     finally {
@@ -150,6 +152,13 @@ export function BotDefaultsDialog({ onClose }: { onClose: () => void }) {
       </div>
     </div>
   </div></ModalLayer>;
+}
+
+async function savedDefaults(draft: BotCreationDraft) {
+  const template = await preparedBotTemplate(draft);
+  const { takoBody: _picked, look, ...profile }: BotDefaultsProfile & { look?: unknown; takoBody?: unknown } = template.profile;
+  const released = (RELEASED_TAKO_LOOK_IDS as readonly unknown[]).includes(look);
+  return { ...template, profile: released ? { ...profile, look } : profile };
 }
 
 function DraftSection({ active, draft }: { active: Section; draft: BotCreationDraft }) {

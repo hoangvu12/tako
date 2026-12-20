@@ -29,7 +29,7 @@ export function duplicateCreateRequest(source: Bot) {
     ...(source.color ? { color: source.color } : {}),
     ...(source.mascotBody ? { mascotBody: source.mascotBody } : {}),
     look: takoLookId(source.look),
-    ...(source.takoBody ? { takoBody: takoBodyId(source.takoBody) } : {}),
+    takoBody: takoBodyId(source.takoBody),
   };
 }
 
