@@ -1,4 +1,4 @@
-import type { NotificationLogEntry, NotifyPhoneState } from "../../shared/notification";
+import type { NotificationLogEntry, NotifyPhoneState } from "../../packages/shared/notification";
 import { chatInFront } from "@/lib/chat-in-front";
 import { ownPhone, reportShown } from "@/lib/desktop-presence";
 import { readOnArrival, showNotification, withdrawNotifications } from "@/lib/notify";

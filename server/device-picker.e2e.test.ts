@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { ON_DEVICE_PARAM, type WireDevice } from "../shared/device-link.ts";
+import { ON_DEVICE_PARAM, type WireDevice } from "../packages/shared/device-link.ts";
 import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 

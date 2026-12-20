@@ -1,6 +1,6 @@
 // Who a Team Cloud bot reports to, kept on its record: `reportsTo`, and `createdBy`, recorded once.
-import { visibilityFromAccess, type BotAccess } from "../shared/bot-access.ts";
-import { botOwner, chiefConflict, ownerEmail } from "../shared/bot-owner.ts";
+import { visibilityFromAccess, type BotAccess } from "../packages/shared/bot-access.ts";
+import { botOwner, chiefConflict, ownerEmail } from "../packages/shared/bot-owner.ts";
 import { accessOf } from "./bot-visibility.ts";
 import type { BotRecord, Store } from "./store.ts";
 

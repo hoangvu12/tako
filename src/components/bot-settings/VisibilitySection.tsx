@@ -4,7 +4,7 @@ import { Check, Loader2 } from "../../icons";
 import { api, useStore, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import type { BotVisibility } from "../../../shared/wire";
+import type { BotVisibility } from "../../../packages/shared/wire";
 import { friendlyError } from "@/lib/plain-error";
 
 export type VisibilityMode = "everyone" | "admins" | "people";

@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { launchVerificationServer, verificationServerEnvironment } from "../scripts/control-dusk.ts";
-import { PERSON_STOPPED_TURN_NAME } from "../shared/client-cancel.ts";
-import { failedTurnCause } from "../shared/failed-turn.ts";
+import { PERSON_STOPPED_TURN_NAME } from "../packages/shared/client-cancel.ts";
+import { failedTurnCause } from "../packages/shared/failed-turn.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 import { openSse } from "./testing/sse.ts";
 

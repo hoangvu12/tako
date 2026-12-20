@@ -1,4 +1,4 @@
-import { routinePromptName } from "../../shared/routine-run";
+import { routinePromptName } from "../../packages/shared/routine-run";
 import type { Message } from "@/state/store";
 
 /** A routine run's opening turn: the server marks it (`routineStart`); older lines are known by the prompt's header. The

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { DevicesView } from "../shared/device-link.ts";
+import type { DevicesView } from "../packages/shared/device-link.ts";
 import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
 import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";

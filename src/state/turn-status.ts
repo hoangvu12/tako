@@ -3,8 +3,8 @@
 // reducer, so a frame re-renders only the chat that shows that thread, and only when what it shows changes.
 import { useSyncExternalStore } from "react";
 
-import type { RuntimeEvent } from "../../shared/runtime-events";
-import { progressKey, SEND_MESSAGE_TOOL, STATUS_TOOL, type TurnProgressActivity, type TurnProgressFields } from "../../shared/turn-progress";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events";
+import { progressKey, SEND_MESSAGE_TOOL, STATUS_TOOL, type TurnProgressActivity, type TurnProgressFields } from "../../packages/shared/turn-progress";
 
 export type LiveStatus =
   | ({ activity: TurnProgressActivity } & Omit<TurnProgressFields, "type" | "activity">)

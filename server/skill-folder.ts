@@ -5,7 +5,7 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { isSkillName, parseSkillMd, SKILL_FILE_MAX_BYTES } from "../shared/skill-md.ts";
+import { isSkillName, parseSkillMd, SKILL_FILE_MAX_BYTES } from "../packages/shared/skill-md.ts";
 import { directoryEntryState } from "./skill-storage.ts";
 
 export const FOLDER_SKILL_SOURCE = "folder";

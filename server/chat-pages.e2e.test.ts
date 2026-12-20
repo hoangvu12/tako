@@ -3,8 +3,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { launchVerificationServer, runControlDusk } from "../scripts/control-dusk.ts";
-import { BOT_HTML_CSP } from "../shared/app-frame/csp.ts";
-import { CSP_META_PREFIX } from "../shared/app-frame/document.ts";
+import { BOT_HTML_CSP } from "../packages/shared/app-frame/csp.ts";
+import { CSP_META_PREFIX } from "../packages/shared/app-frame/document.ts";
 
 const owner = randomBytes(32).toString("base64url");
 const realFetch = globalThis.fetch;

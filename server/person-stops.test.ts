@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PERSON_STOPPED_TURN_NAME, STOPPED_TURN_NAME } from "../shared/client-cancel.ts";
+import { PERSON_STOPPED_TURN_NAME, STOPPED_TURN_NAME } from "../packages/shared/client-cancel.ts";
 import { LiveTurns } from "./live-turns.ts";
 import { PersonStops, stopReachesLiveTurn, stoppedTurnRow } from "./person-stops.ts";
 import type { Message } from "./store.ts";

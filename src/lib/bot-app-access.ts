@@ -1,5 +1,5 @@
-import type { ConnectorScope, ConnectorScopes } from "../../shared/connector-scopes";
-import type { ConnectorToolGrant } from "../../shared/wire";
+import type { ConnectorScope, ConnectorScopes } from "../../packages/shared/connector-scopes";
+import type { ConnectorToolGrant } from "../../packages/shared/wire";
 import { isConnectorToolsRecordShape } from "./connector-grants";
 
 interface AccessBot {

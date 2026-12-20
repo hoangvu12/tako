@@ -1,5 +1,5 @@
 // Per-bot checks for phone tool calls: the phone's grant decides which apps exist, the bot's grant decides read or write.
-import { PHONE_SLUG, ALL_PHONE_APPS, isPhoneToolName, isPhoneWrite, phoneToolCapability, type PhoneApps, type PhoneCapability, type PhonePlatform } from "../../shared/phone-apps.ts";
+import { PHONE_SLUG, ALL_PHONE_APPS, isPhoneToolName, isPhoneWrite, phoneToolCapability, type PhoneApps, type PhoneCapability, type PhonePlatform } from "../../packages/shared/phone-apps.ts";
 import { connectorScopeRefusalText } from "../connector-verdict.ts";
 import { PHONE_PROMPT, PHONE_WITHHELD_PROMPT, type PHONE_PLACE_PROMPT } from "./instructions.ts";
 

@@ -10,7 +10,7 @@ export interface BotOrderRouteDeps {
 }
 
 /** The fleet's order is one list every client shows (the desktop sidebar, a phone's roster). A reorder names only
- * the bots it moves (shared/bot-order.ts); the rest keep their places. */
+ * the bots it moves (packages/shared/bot-order.ts); the rest keep their places. */
 export function createBotOrderRoutes(deps: BotOrderRouteDeps): RouteHandler {
   const { store, visibleFor } = deps;
   return async ({ req, res, path, method, auth, json, readBody }) => {

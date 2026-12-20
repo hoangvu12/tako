@@ -58,7 +58,7 @@ vi.mock("./connector-helpers", () => ({ botsUsingService: () => [], connectorSet
 import { ConnectAppsWindow } from "./ConnectAppsWindow";
 import { markConnectAppsReturn } from "../SidebarTemplates";
 import { ApiError } from "@/state/api";
-import { customAuthReason } from "../../../shared/connector-availability";
+import { customAuthReason } from "../../../packages/shared/connector-availability";
 
 // server/composio-project.ts noAuthConfigReason, as an app with its own Composio key hears it
 const noAuthConfigReason = 'attio has no Composio-managed sign-in. In your Composio project, create an auth config for "attio" '

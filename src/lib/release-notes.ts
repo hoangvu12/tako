@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 
 import { api } from "@/state/store";
-import { compareVersions } from "../../shared/update-guard";
-import { GITHUB_RELEASES_URL, LATEST_URL, RELEASE_KINDS, parseChangelog, parseGitHubReleases, parseLatestFeed, releasesBetween, releasesFor, type LatestFeed, type Release, type ReleaseArea, type ReleaseItem, type ReleaseKind } from "../../shared/release-notes";
+import { compareVersions } from "../../packages/shared/update-guard";
+import { GITHUB_RELEASES_URL, LATEST_URL, RELEASE_KINDS, parseChangelog, parseGitHubReleases, parseLatestFeed, releasesBetween, releasesFor, type LatestFeed, type Release, type ReleaseArea, type ReleaseItem, type ReleaseKind } from "../../packages/shared/release-notes";
 
-export type { LatestFeed, Release, ReleaseArea, ReleaseIcon, ReleaseItem, ReleaseKind } from "../../shared/release-notes";
+export type { LatestFeed, Release, ReleaseArea, ReleaseIcon, ReleaseItem, ReleaseKind } from "../../packages/shared/release-notes";
 
 /** what each surface shows: the desktop app carries its own server, the phone talks to one */
 export const DESKTOP_AREAS: readonly ReleaseArea[] = ["desktop", "server", "cli"];

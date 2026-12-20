@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { signInResumePrompt } from "../../shared/sign-in-request.ts";
+import { signInResumePrompt } from "../../packages/shared/sign-in-request.ts";
 import { createSignInRequests, type SignInRequestDeps } from "./sign-in-requests.ts";
 import type { LadderResult } from "./site-block-ladder.ts";
 import type { BotRecord, Message } from "../store.ts";
-import type { Surface } from "../../shared/wire.ts";
+import type { Surface } from "../../packages/shared/wire.ts";
 
 const bot = { id: "b1", name: "Pepper", color: "green" } as BotRecord;
 

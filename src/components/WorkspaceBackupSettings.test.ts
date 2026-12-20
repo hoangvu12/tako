@@ -1,7 +1,7 @@
 import { Children, createElement, isValidElement, type EffectCallback, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { WorkspaceBackupSummary } from "../../shared/workspace-backup";
+import type { WorkspaceBackupSummary } from "../../packages/shared/workspace-backup";
 
 const fixture = vi.hoisted(() => ({ values: [] as unknown[], index: 0, effects: [] as EffectCallback[], api: vi.fn() }));
 vi.mock("react", async (original) => ({ ...await original<typeof import("react")>(),

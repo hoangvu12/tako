@@ -1,4 +1,4 @@
-import { approvalModeFor } from "../shared/approval-mode.ts";
+import { approvalModeFor } from "../packages/shared/approval-mode.ts";
 import type { BotRecord, GroupRecord } from "./store.ts";
 
 export const TEAM_BOTS_SECTION = "Team Bots";

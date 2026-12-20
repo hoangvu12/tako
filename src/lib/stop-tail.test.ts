@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Message } from "@/state/store";
-import { PERSON_STOPPED_TURN_NAME } from "../../shared/client-cancel";
+import { PERSON_STOPPED_TURN_NAME } from "../../packages/shared/client-cancel";
 import { personStoppedLastTurn } from "./stop-tail";
 
 const row = (id: string, extra: Partial<Message>): Message => ({ id, role: "bot", kind: "text", at: 1, ...extra } as Message);

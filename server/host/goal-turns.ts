@@ -1,5 +1,5 @@
 // A goal lead's own turns: their text is held back until the private envelope is stripped, in a room or a one-on-one chat.
-import type { RuntimeEvent } from "../../shared/runtime-events.ts";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
 
 export type GoalLeadTurn = {
   token: symbol;

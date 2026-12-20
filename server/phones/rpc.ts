@@ -2,7 +2,7 @@
 // owner's phones) and tools/call (validate → verdict → pick the phone → run as a phone job). dusk bot adds no card of
 // its own: a send opens a sheet on the phone and goes only when the person taps Send there. The turn's capability must
 // still be live before and after the call.
-import { isPhoneToolName, isPhoneWrite, type PhonePlatform, type PhoneToolName } from "../../shared/phone-apps.ts";
+import { isPhoneToolName, isPhoneWrite, type PhonePlatform, type PhoneToolName } from "../../packages/shared/phone-apps.ts";
 import { describeAction } from "./access.ts";
 import { PHONE_INSTRUCTIONS, PHONE_NO_PHONE_TEXT } from "./instructions.ts";
 import type { PhoneJobOutcome } from "./jobs.ts";

@@ -1,4 +1,4 @@
-import { reviewedSkillSha256, type SkillRequestCardData } from "../../shared/skill-request";
+import { reviewedSkillSha256, type SkillRequestCardData } from "../../packages/shared/skill-request";
 
 /**
  * Security: learned instructions render as inert plain text; the approval hash binds this exact preview to the staged

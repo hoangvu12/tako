@@ -5,8 +5,8 @@
 // and a reminder or a time the person named keeps the time it was asked for.
 import { createHash } from "node:crypto";
 
-import type { RoutineRequestDefinition } from "../shared/routine-request.ts";
-import type { RoutineProbe } from "../shared/routines.ts";
+import type { RoutineRequestDefinition } from "../packages/shared/routine-request.ts";
+import type { RoutineProbe } from "../packages/shared/routines.ts";
 import { timeCritical } from "./routine-shape.ts";
 
 export const WATCH_MAX_DAYS = 30;

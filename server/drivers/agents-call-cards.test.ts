@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { WIDGET_SAMPLES } from "../../shared/widget-samples.ts";
+import { WIDGET_SAMPLES } from "../../packages/shared/widget-samples.ts";
 import { callTool, type ToolCallContext } from "./agents-call.ts";
 import { availableTools, type CatalogProfile } from "./agents-catalog.ts";
 import type { HarnessClient } from "./agents-client.ts";

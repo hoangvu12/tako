@@ -6,7 +6,7 @@ import { DATA_DIR } from "./config.ts";
 import type { ModelSelection, ProviderSnapshot } from "./contracts.ts";
 import { Store, toWireTask, type BotRecord, type TaskRecord } from "./store.ts";
 import { threadModelFallback, type ThreadEngine } from "./thread-model.ts";
-import type { TeamSetupRequest } from "../shared/team-setup.ts";
+import type { TeamSetupRequest } from "../packages/shared/team-setup.ts";
 
 const sonnet: ModelSelection = { instanceId: "claude", model: "claude-sonnet-5" };
 const opus: ModelSelection = { instanceId: "claude", model: "claude-opus-5" };

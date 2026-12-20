@@ -1,4 +1,4 @@
-import { redactSecretsInText } from "../../shared/redact.ts";
+import { redactSecretsInText } from "../../packages/shared/redact.ts";
 import { FILE_MAX_BYTES, SPILL_BYTES, unsavedOutput, utf8Prefix } from "../tool-output-file.ts";
 
 export const TOOL_OUTPUT_PATH = "/api/internal/tool-output";

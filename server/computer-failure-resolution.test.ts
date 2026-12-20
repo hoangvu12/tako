@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { WireMessage } from "../shared/wire.ts";
+import type { WireMessage } from "../packages/shared/wire.ts";
 import { computerFailuresToResolve, computerFixesPlace } from "./computer-failure-resolution.ts";
 
 const row = (id: string, tool: Partial<NonNullable<WireMessage["tool"]>>): WireMessage => ({

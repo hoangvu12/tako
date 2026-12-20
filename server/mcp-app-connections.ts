@@ -2,7 +2,7 @@
 // after the turn that called the tool has ended. A command server is spawned with the probe environment.
 import { createHash } from "node:crypto";
 
-import { APP_EXTENSION_KEY } from "../shared/app.ts";
+import { APP_EXTENSION_KEY } from "../packages/shared/app.ts";
 import type { McpServerSpec, RemoteMcpSpec, StdioMcpSpec } from "./contracts.ts";
 import { createLineSplitter } from "./mcp-bridge.ts";
 import { UI_EXTENSION, withUiExtension } from "./mcp-app-observer.ts";

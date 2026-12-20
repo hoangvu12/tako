@@ -9,7 +9,7 @@
 // `rtcGuardMain` is self-contained: pages carry its source text and run it as `(rtcGuardMain)(window, label)`, so it
 // may use nothing from outside its own body.
 
-// typed loosely: shared/ also compiles for the server, which has no DOM lib
+// typed loosely: packages/shared/ also compiles for the server, which has no DOM lib
 type Any = any;
 type Win = Any;
 

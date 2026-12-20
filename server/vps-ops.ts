@@ -4,7 +4,7 @@ import { statfs } from "node:fs/promises";
 import { freemem, loadavg, totalmem, uptime } from "node:os";
 import { stripVTControlCharacters } from "node:util";
 
-import { redactSecretsInText } from "../shared/redact.ts";
+import { redactSecretsInText } from "../packages/shared/redact.ts";
 
 const SERVICES = {
   server: "duskbot.service",

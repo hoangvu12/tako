@@ -1,4 +1,4 @@
-import { failedTurnCause } from "../shared/failed-turn.ts";
+import { failedTurnCause } from "../packages/shared/failed-turn.ts";
 
 type Row = { role: string; kind: string; at: number; text?: string; attachments?: readonly unknown[]; reaction?: unknown; autoSummary?: boolean;
   peerResume?: unknown; tool?: { name?: string; newSession?: unknown } };

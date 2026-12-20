@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { api } from "@/state/store";
-import type { HomeView } from "../../shared/home";
+import type { HomeView } from "../../packages/shared/home";
 import { NoteRow, SelectRow } from "./ListRows";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { InboxRow } from "../../../shared/inbox";
+import type { InboxRow } from "../../../packages/shared/inbox";
 import type { Message } from "@/state/store";
 import { api } from "@/state/api";
 

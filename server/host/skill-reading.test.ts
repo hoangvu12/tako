@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { skillCommandTurnText } from "../../shared/skill-command.ts";
+import { skillCommandTurnText } from "../../packages/shared/skill-command.ts";
 import { agentsServerEnv } from "../agents-turn.ts";
 import type { AppConfig } from "../config.ts";
 import { availableTools } from "../drivers/agents-catalog.ts";

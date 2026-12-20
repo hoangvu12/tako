@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { NOT_PAIRED, type MobileDeviceAdoptRequest, type MobilePushRegistration, type PushTestResponse } from "../../../shared/mobile-link";
+import { NOT_PAIRED, type MobileDeviceAdoptRequest, type MobilePushRegistration, type PushTestResponse } from "../../../packages/shared/mobile-link";
 import type { MobilePlatform } from "../platform";
 import { createConnectionStore } from "./connections";
 import { installId } from "./pair";

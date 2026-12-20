@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Link2, Link2Off, Pin } from "../icons";
 import { t } from "@/lib/i18n";
 import { copyText } from "@/lib/copy-text";
-import { threadLinkUrl } from "../../shared/thread-link";
+import { threadLinkUrl } from "../../packages/shared/thread-link";
 import { MENU_ITEM, MENU_SHEET } from "./menu-recipe";
 import { cn } from "@/lib/cn";
 

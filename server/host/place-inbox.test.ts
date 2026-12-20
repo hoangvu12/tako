@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { Notification } from "../../shared/notification.ts";
-import type { PersonWait } from "../../shared/person-wait.ts";
-import type { OptionCardData } from "../../shared/wire.ts";
+import type { Notification } from "../../packages/shared/notification.ts";
+import type { PersonWait } from "../../packages/shared/person-wait.ts";
+import type { OptionCardData } from "../../packages/shared/wire.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { createPlaceInbox, PLACE_MESSAGES_HOURLY, placeInboxViewer, type InboxViewer, type OpenCardRow, type PlaceInboxDeps } from "./place-inbox.ts";
 

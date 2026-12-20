@@ -1,6 +1,6 @@
 import type { Action, AppState } from "./store";
 import { openOwnTeamChat, teamChats } from "./team-chats";
-import { apartThread } from "../../shared/wire";
+import { apartThread } from "../../packages/shared/wire";
 
 interface NotificationThreadOwner {
   id: string;

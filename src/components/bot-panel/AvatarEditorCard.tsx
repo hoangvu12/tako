@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { MAUS_COLOR_LABEL, PICKER_COLORS, colorSwatch, type MausState } from "@/lib/mascot";
 import type { Bot } from "@/state/store";
-import { takoLookId } from "../../../shared/tako-looks";
+import { takoLookId } from "../../../packages/shared/tako-looks";
 import { LookGrid } from "../LookGrid";
 import { useAvatarImage, type AvatarPatch } from "../avatar-editing";
 

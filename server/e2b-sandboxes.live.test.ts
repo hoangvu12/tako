@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { BOT_DESKTOP_HOME } from "../shared/bot-desktop.ts";
+import { BOT_DESKTOP_HOME } from "../packages/shared/bot-desktop.ts";
 import { provisionBotDesktop } from "./bot-desktop.ts";
 import { E2B_API_URL } from "./e2b-api.ts";
 import { createE2bSandboxes, E2B_TEMPLATE } from "./e2b-sandboxes.ts";

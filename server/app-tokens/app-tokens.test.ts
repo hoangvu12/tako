@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { TOKEN_APPS } from "../../shared/app-tokens.ts";
+import { TOKEN_APPS } from "../../packages/shared/app-tokens.ts";
 import type { StoredMcpServer } from "../mcp-registry.ts";
 import { PASS, type RouteContext } from "../routes/table.ts";
 import { authorizePage, exchangeCode, pollDevice, refreshDevice, startDevice } from "./device.ts";
-import { nativeConnector, type NativeConnector } from "../../shared/native-connectors.ts";
+import { nativeConnector, type NativeConnector } from "../../packages/shared/native-connectors.ts";
 import { apiUrl, callApi, handleApiRpc } from "./mcp.ts";
 import { APP_TOKENS_MCP_PREFIX, createTokenApps, freeName } from "./service.ts";
 import { APP_TOKENS_FILE } from "./store.ts";

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { loginMatchesHost, loginPlace, type LoginPlace } from "../shared/logins.ts";
+import { loginMatchesHost, loginPlace, type LoginPlace } from "../packages/shared/logins.ts";
 import { fillLogin, SECRET_HOLD_MS, type FillCandidate, type FillLoginDeps } from "./login-fill.ts";
 import { FakeLoginPage, LOGIN_FORM } from "./testing/fake-login-page.ts";
 import { parseTotpKey, totpCode, type TotpKey } from "./totp.ts";

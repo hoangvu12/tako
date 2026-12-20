@@ -1,5 +1,5 @@
-import { isRecord, type JsonValue } from "../shared/json.ts";
-import { parseShowUi, parseUiUpdate, uiCardAction, uiCardFallbackText, uiInputWrite, UI_CARD_LIMITS, type UiCard, type UiCardAction, type UiCardPayload, type UiComponent } from "../shared/ui-card.ts";
+import { isRecord, type JsonValue } from "../packages/shared/json.ts";
+import { parseShowUi, parseUiUpdate, uiCardAction, uiCardFallbackText, uiInputWrite, UI_CARD_LIMITS, type UiCard, type UiCardAction, type UiCardPayload, type UiComponent } from "../packages/shared/ui-card.ts";
 import type { AgentCardStore } from "./chat-widgets.ts";
 import { isSecretName, mask, redactSecretsInText } from "./redact.ts";
 import { conversationLanguage, serverLine } from "./server-lines.ts";

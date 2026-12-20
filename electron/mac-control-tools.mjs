@@ -1,4 +1,4 @@
-// "Your Mac": what a linked server's bot asks this Mac to do (shared/mac-control.ts MacJob), run here as the person who
+// "Your Mac": what a linked server's bot asks this Mac to do (packages/shared/mac-control.ts MacJob), run here as the person who
 // is signed in, with every action appended to ~/Library/Logs/Dusk Bot/mac-control.log (never file contents).
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";

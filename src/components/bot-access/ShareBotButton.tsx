@@ -2,7 +2,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { Share } from "../../icons";
 
 import { t } from "@/lib/i18n";
-import { BOT_SHARING_ENABLED } from "../../../shared/bot-sharing";
+import { BOT_SHARING_ENABLED } from "../../../packages/shared/bot-sharing";
 import { useStore, type Bot } from "@/state/store";
 import { Toast } from "../ui/Toast";
 import { saveAccess } from "./access";

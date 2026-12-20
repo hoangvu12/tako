@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { WireMessage as Message } from "../shared/wire.ts";
+import type { WireMessage as Message } from "../packages/shared/wire.ts";
 import type { AppConfig } from "./config.ts";
 import type { McpServerSpec } from "./contracts.ts";
 import { createMcpSignInCards, isCardOwnerLive } from "./host/mcp-sign-in-cards.ts";

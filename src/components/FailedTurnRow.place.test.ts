@@ -3,8 +3,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
-import { failedTurnCause, failedTurnTool } from "../../shared/failed-turn";
-import { placeRowText, type PlaceRow } from "../../shared/place-view";
+import { failedTurnCause, failedTurnTool } from "../../packages/shared/failed-turn";
+import { placeRowText, type PlaceRow } from "../../packages/shared/place-view";
 import en from "@/locales/en.json";
 
 const fixture = vi.hoisted(() => {

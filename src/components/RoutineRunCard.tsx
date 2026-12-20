@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { routineDateTime } from "@/lib/routine-display";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
-import type { RoutineRunCardData } from "../../shared/routine-run";
+import type { RoutineRunCardData } from "../../packages/shared/routine-run";
 import { openThread, useStore, type Message } from "@/state/store";
 
 const DETAIL_LIMIT = 280;

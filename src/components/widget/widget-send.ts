@@ -1,5 +1,5 @@
 import { api } from "@/state/store";
-import type { WidgetOther, WidgetValues } from "../../../shared/widget";
+import type { WidgetOther, WidgetValues } from "../../../packages/shared/widget";
 import { randomUuid } from "@/lib/random-uuid";
 import { friendlyError } from "@/lib/plain-error";
 

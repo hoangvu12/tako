@@ -1,5 +1,5 @@
-import type { MobileOpenTarget } from "../../shared/mobile-link";
-import { PHONE_ACTION } from "../../shared/phone-activity";
+import type { MobileOpenTarget } from "../../packages/shared/mobile-link";
+import { PHONE_ACTION } from "../../packages/shared/phone-activity";
 
 /** What a notification button, its reply field or a Live Activity button asks the app to do. */
 export type PhoneAction =

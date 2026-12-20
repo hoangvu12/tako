@@ -2,7 +2,7 @@
 // works, and whether the bots have a voice at all.
 import { useEffect, useId, useState } from "react";
 import { ExternalLink } from "../icons";
-import { SPOKEN_PROGRESS, spokenProgressOf } from "../../shared/spoken-progress";
+import { SPOKEN_PROGRESS, spokenProgressOf } from "../../packages/shared/spoken-progress";
 import { openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";

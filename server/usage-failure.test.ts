@@ -1,7 +1,7 @@
 // real-shaped failures per engine, as each driver emits them in runtime.error, read into a usage reason and a detail
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { FAILURE_DETAIL, cliExitCode, failureOf, rpcCode, rpcFailureCode, thrownCode } from "../shared/usage-signals.ts";
+import { FAILURE_DETAIL, cliExitCode, failureOf, rpcCode, rpcFailureCode, thrownCode } from "../packages/shared/usage-signals.ts";
 import { codexErrorCode } from "./drivers/codex-errors.ts";
 import { engineFailureMessage } from "./drivers/engine-errors.ts";
 import { completionError } from "./drivers/openai-chat-refusals.ts";

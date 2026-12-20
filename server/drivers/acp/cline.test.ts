@@ -10,8 +10,8 @@ import { recordEvents, type EventRecorder } from "../../testing/events.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { BUILT_IN_DRIVERS } from "../builtIn.ts";
 import { ClineAgentDriver } from "./cline.ts";
-import { supportsApprovalMode } from "../../../shared/approval-mode.ts";
-import { assertToolScopeSupported } from "../../../shared/tool-scope-support.ts";
+import { supportsApprovalMode } from "../../../packages/shared/approval-mode.ts";
+import { assertToolScopeSupported } from "../../../packages/shared/tool-scope-support.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "../../testing/fake-acp-cli.ts");
 

@@ -2,8 +2,8 @@
 // kept per server configuration, so an approval can read "Create a page in Notion" and a plain read need not ask.
 // Security: annotations are the server's own claims. A read-only claim only skips the ask when the tool's name has no
 // write word in it and the server doesn't also call it destructive; anything unsure keeps asking.
-import { isReadOnlyTool, isOutboundTool } from "../shared/outbound.ts";
-import { isConnectedAppsServer } from "../shared/own-apps.ts";
+import { isReadOnlyTool, isOutboundTool } from "../packages/shared/outbound.ts";
+import { isConnectedAppsServer } from "../packages/shared/own-apps.ts";
 import type { McpServerSpec } from "./contracts.ts";
 import { mcpServerConfigHash } from "./mcp-app-catalog.ts";
 import { redactSecretsInText } from "./redact.ts";
@@ -176,7 +176,7 @@ export function toolActionPhrase(tool: string, hint: McpToolHint | undefined, ap
   return phrase.charAt(0).toUpperCase() + phrase.slice(1);
 }
 
-/** A connected app's tool call as an approval card shows it (shared/wire.ts OptionCardData.appAction). */
+/** A connected app's tool call as an approval card shows it (packages/shared/wire.ts OptionCardData.appAction). */
 export function appActionCard(tool: string, app: { id?: string; label: string; domain?: string | null }, hint: McpToolHint | undefined, facts: ToolCallFacts): { app: string; domain?: string; action: string; target?: string } {
   const action = tool === "api_request" && facts.method
     ? facts.method === "GET" ? "Read" : facts.method === "DELETE" ? "Delete something" : "Make a change"

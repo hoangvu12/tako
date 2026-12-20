@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Cloud, Users, X } from "../icons";
 
 const LINE_CLOSED = "dusk.homeLineClosed";
-import { freeFallback } from "../../shared/ai-ranking";
+import { freeFallback } from "../../packages/shared/ai-ranking";
 import { engineReady } from "@/components/EngineLibrary";
 import { ConnectAiDialog } from "@/components/onboarding/ConnectAi";
 import { t } from "@/lib/i18n";

@@ -20,7 +20,7 @@ import { loadComposioSnapshot, mergeCatalog } from "@/components/connect-apps/co
 import { remoteConnection, sameEndpoint } from "@/components/connect-apps/use-remote-apps";
 import { connectAppsState, openConnectApps, subscribeConnectApps } from "@/components/connect-apps/open";
 import { preloadConnectApps } from "@/components/connect-apps/ConnectAppsHost";
-import type { DirectoryAnswer } from "../../../shared/connector-directory";
+import type { DirectoryAnswer } from "../../../packages/shared/connector-directory";
 import { Sheet } from "../Sheet";
 import { haptic } from "../haptics";
 import { dur, ease } from "../motion";

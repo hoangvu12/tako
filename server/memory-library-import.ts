@@ -14,7 +14,7 @@ import {
 import { looksLikeInstruction } from "./memory-trust.ts";
 import { memoryStoreDb } from "./message-db.ts";
 import { contactDetail } from "./host/vault-contacts.ts";
-import { isArchiveTopic, parseTopicHeader, topicBody } from "../shared/memory-topics.ts";
+import { isArchiveTopic, parseTopicHeader, topicBody } from "../packages/shared/memory-topics.ts";
 import { isMemorySeed, syncMemoryIndex, workspaceDir, WORKSPACES_DIR } from "./workspace.ts";
 
 const UNVERIFIED_FILE = "memory/unverified.md";

@@ -1,7 +1,7 @@
 // Whether an engine can work on the VPS computer is one rule over one fact: it has computer tools (computerMcp).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { canWorkOnCloud } from "../../shared/cloud-computer.ts";
+import { canWorkOnCloud } from "../../packages/shared/cloud-computer.ts";
 import { cloudPlaceRefusal } from "../surface.ts";
 import { ensureDirs } from "../config.ts";
 import type { ProviderInstance } from "../contracts.ts";

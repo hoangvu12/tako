@@ -1,6 +1,6 @@
 // The api_request tool behind an "api" token app: a JSON-RPC MCP endpoint (Streamable HTTP, JSON answers only) that the
 // app's MCP server entry points at. The token stays in this process; the bot names a path, never a host.
-import { tokenApp, type TokenAppId } from "../../shared/app-tokens.ts";
+import { tokenApp, type TokenAppId } from "../../packages/shared/app-tokens.ts";
 import type { ApiAccess } from "./vendors.ts";
 
 export const API_TOOL = "api_request";

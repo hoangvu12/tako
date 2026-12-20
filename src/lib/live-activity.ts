@@ -2,7 +2,7 @@ import type { Message } from "@/state/store";
 import type { LiveStatus } from "@/state/turn-status";
 import { activeLocale, t } from "./i18n";
 import type { LocaleKey } from "@/locales";
-import { progressSize, type LiveStep } from "../../shared/turn-progress";
+import { progressSize, type LiveStep } from "../../packages/shared/turn-progress";
 
 // Keys, not labels: this array is built at import time, and t() reads the active pack when called.
 const FALLBACK_LABELS: Array<[RegExp, LocaleKey]> = [

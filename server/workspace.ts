@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { untilMark, withoutExpired, withoutSuperseded } from "./memory-entries.ts";
-import { ARCHIVE_TOPIC, isArchiveTopic } from "../shared/memory-topics.ts";
+import { ARCHIVE_TOPIC, isArchiveTopic } from "../packages/shared/memory-topics.ts";
 import { indexMemoryFile, indexedMemoryFiles, removeMemoryFile } from "./message-db.ts";
 import { redactSecretsInText } from "./redact.ts";
 
@@ -13,7 +13,7 @@ import { DATA_DIR } from "./config.ts";
 export const WORKSPACES_DIR = join(DATA_DIR, "workspaces");
 export const TASK_WORKSPACES_DIR = join(DATA_DIR, "task-workspaces");
 
-export { supportsWorkspaceFiles } from "../shared/workspace-files.ts";
+export { supportsWorkspaceFiles } from "../packages/shared/workspace-files.ts";
 
 /** Directory organization, not a shell sandbox. */
 export function ensureTaskWorkspace(botId: string, threadId: string): string {

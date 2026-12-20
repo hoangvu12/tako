@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MARK_STATES } from "../components/mascot-engine";
-import { takoLookId } from "../../shared/tako-looks";
+import { takoLookId } from "../../packages/shared/tako-looks";
 import { BRIDGE_SECONDS, TakoPlayer, bridged, poseAt, stillPose, takoMotion } from "./poses";
 
 describe("tako looks", () => {

@@ -18,9 +18,9 @@ import {
   isPendingCustomSecretRequest,
   type CredentialTargetId,
   type SecretDelivery,
-} from "../../shared/credential-request.ts";
-import { EMAIL_CREDENTIAL, type EmailConnectAnswer, type EmailConnectRequest, type EmailServerFields } from "../../shared/email.ts";
-import type { SecretRequestCardData } from "../../shared/wire.ts";
+} from "../../packages/shared/credential-request.ts";
+import { EMAIL_CREDENTIAL, type EmailConnectAnswer, type EmailConnectRequest, type EmailServerFields } from "../../packages/shared/email.ts";
+import type { SecretRequestCardData } from "../../packages/shared/wire.ts";
 import type { AppConfig } from "../config.ts";
 import { perBotLocalVmTarget, poolLocalVmTarget, SHARED_LOCAL_VM_TARGET, VM_WORKSPACE_GUEST } from "../container-computer.ts";
 import { addHeldSecretScrubber } from "../redact.ts";
@@ -28,7 +28,7 @@ import { CardSealError, createCardSealer, type CardSealer } from "../card-seal.t
 import { HomeOffline, type Vault } from "../home/vault.ts";
 import { SavedSecretsUnavailable } from "../saved-secrets.ts";
 import type { VaultOps } from "../vault-ops.ts";
-import type { SealedCardSecret } from "../../shared/saved-secrets.ts";
+import type { SealedCardSecret } from "../../packages/shared/saved-secrets.ts";
 import { SECRET_FILE_TTL_MS, SECRET_FOLDER, SECRET_VALUE_MAX_BYTES, SecretVault, type SavedSecret, type SecretFileHome } from "../secret-vault.ts";
 import type { HandedCardFile } from "../vault-move.ts";
 import {
@@ -41,7 +41,7 @@ import {
   type PhoneSecretSubmissionRegistry,
 } from "../phone-secret.ts";
 import type { BotLogins } from "../bot-logins.ts";
-import { normalizeSignInSite } from "../../shared/sign-in-request.ts";
+import { normalizeSignInSite } from "../../packages/shared/sign-in-request.ts";
 import { parseLoginFields, parseTotpField } from "../routes/logins.ts";
 import type { TotpKey } from "../totp.ts";
 import type { BotRecord, GroupRecord, Message, Store } from "../store.ts";

@@ -1,12 +1,12 @@
-import { liveCardKind } from "../shared/live-approval.ts";
-import type { AutomationLine } from "../shared/routine-run.ts";
-import { signInWaits } from "../shared/sign-in-request.ts";
+import { liveCardKind } from "../packages/shared/live-approval.ts";
+import type { AutomationLine } from "../packages/shared/routine-run.ts";
+import { signInWaits } from "../packages/shared/sign-in-request.ts";
 import { intlLocale } from "./language.ts";
 import { needsInputQuestion } from "./runtime-coordinator.ts";
 import type { RoutineManager, RoutineRun } from "./routines.ts";
 import { serverLine } from "./server-lines.ts";
 import { failedReplyReason } from "./failed-reply-reason.ts";
-import { failurePlan } from "../shared/failure-plan.ts";
+import { failurePlan } from "../packages/shared/failure-plan.ts";
 import type { BotRecord, Message, Store } from "./store.ts";
 import { hostTimeZone } from "./turn-clock.ts";
 import { AUTHORITY, botWho, fromNote, routineWho, webhookWho } from "./provenance-label.ts";

@@ -1,10 +1,10 @@
-// Security: on a Team Cloud what a member may do with a bot is its level (shared/bot-access.ts): viewing reads, chatting
+// Security: on a Team Cloud what a member may do with a bot is its level (packages/shared/bot-access.ts): viewing reads, chatting
 // writes, editing changes its setup. Seeing at all is the visibility gate's (404 for a bot they cannot see); this is the
 // second check every member request passes, on the bot its path names, the bot of the conversation it names, and every
 // bot of a room. Admins pass: they can edit every bot.
 import type { IncomingMessage } from "node:http";
 
-import { atLeast, type BotAccessLevel } from "../../shared/bot-access.ts";
+import { atLeast, type BotAccessLevel } from "../../packages/shared/bot-access.ts";
 import { bodyThreadIds, pathSubject, type ThreadOwner, type VisibleSet } from "../bot-visibility.ts";
 import { onParsedBody } from "../harness/http.ts";
 import { personKey } from "../person-key.ts";

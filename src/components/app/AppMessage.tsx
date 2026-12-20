@@ -2,9 +2,9 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useStore, type Message } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
-import type { AppDocument, AppPayload } from "../../../shared/app";
-import { appBlockedText } from "../../../shared/app";
-import { APP_FRAME_LIMITS } from "../../../shared/app-frame/bridge";
+import type { AppDocument, AppPayload } from "../../../packages/shared/app";
+import { appBlockedText } from "../../../packages/shared/app";
+import { APP_FRAME_LIMITS } from "../../../packages/shared/app-frame/bridge";
 import { AppDocumentError, fetchAppDocument, type AppFetchFailure } from "./app-api";
 import { APP_POOL_LIMITS, useAppPoolSlot, type AppPool } from "./app-pool";
 import { AppHeader, AppInfo, AppOpenButton, AppPlaceholder, AppStrip, APP_SURFACE } from "./AppChrome";

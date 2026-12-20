@@ -2,8 +2,8 @@
 // once under its intro as a real bot message. Its client says what it saw (an AI, the apps); the counts are the server's.
 import { z } from "zod";
 
-import { defaultBotPerson } from "../shared/default-bot.ts";
-import { englishFollowup, type HelperFollowupFacts } from "../shared/helper-followup.ts";
+import { defaultBotPerson } from "../packages/shared/default-bot.ts";
+import { englishFollowup, type HelperFollowupFacts } from "../packages/shared/helper-followup.ts";
 import { isJob } from "./first-message-job.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import type { BotRecord, Message } from "./store.ts";

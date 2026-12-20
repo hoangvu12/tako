@@ -1,6 +1,6 @@
 // The store is the only state: tick() is the only place work is admitted or dispatched, and no timer lives here.
 import { randomUUID } from "node:crypto";
-import { plainComputerFailure } from "../../shared/computer-unreachable.ts";
+import { plainComputerFailure } from "../../packages/shared/computer-unreachable.ts";
 
 import { composeEnvelope } from "./envelope.ts";
 import { askerCap, assignmentLevel } from "./level.ts";

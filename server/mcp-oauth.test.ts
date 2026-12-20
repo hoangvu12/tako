@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cardOwner, McpOAuthError, McpOAuthManager, mcpCallbackOrigin, mcpOAuthRedirectUri, type McpSignInPhase, type McpSignInStatus, withMcpSignIn, withoutPendingSignIn } from "./mcp-oauth.ts";
 import type { McpOAuthClientConfig } from "./mcp-registry.ts";
-import { MCP_CLIENT_ID, MCP_CLIENT_METADATA, MCP_CLIENT_METADATA_REDIRECT } from "../shared/mcp-client-metadata.ts";
+import { MCP_CLIENT_ID, MCP_CLIENT_METADATA, MCP_CLIENT_METADATA_REDIRECT } from "../packages/shared/mcp-client-metadata.ts";
 import { startFakeHttpMcp, type FakeHttpMcp } from "./testing/fake-http-mcp-server.ts";
 import { startFakeOAuth, type FakeOAuth, type FakeOAuthOptions } from "./testing/fake-oauth-server.ts";
 import { engineMcpSignIn, MCP_OAUTH_PROXY_PATH, mcpOAuthProxyRoutes } from "./mcp-oauth-proxy.ts";

@@ -11,7 +11,7 @@ import {
   type LocalVmTarget,
   type Runtime,
 } from "../container-computer.ts";
-import { viewerTargetId } from "../../shared/desktop-viewer.ts";
+import { viewerTargetId } from "../../packages/shared/desktop-viewer.ts";
 import { localVmViewerStatus } from "../desktop-viewer-targets.ts";
 import { keepFirefoxProfileBeforeRemove } from "../local-vm-profiles.ts";
 import type { ComputerIdleTimer } from "../computer-idle.ts";

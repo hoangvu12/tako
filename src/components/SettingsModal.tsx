@@ -30,7 +30,7 @@ import type { LocaleKey } from "@/locales";
 import { VaultNewItem } from "./LoginsSettings";
 import { VoiceInputSettings } from "./VoiceInputSettings";
 import { BotsPane, chooseBotsScope, scopeOf, targetPage } from "./SettingsBots";
-import { BOT_SHARING_ENABLED } from "../../shared/bot-sharing";
+import { BOT_SHARING_ENABLED } from "../../packages/shared/bot-sharing";
 import { hasSharedPeople } from "./bot-access/access";
 import { prefetchProviders } from "@/lib/model-providers";
 import "../styles/settings.css";

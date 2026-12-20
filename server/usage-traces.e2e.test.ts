@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlDusk } from "../scripts/control-dusk.ts";
 import { request } from "../scripts/mcp-server.ts";
-import type { TraceDetail, TraceList, TraceNode, TraceTool, TraceTurn } from "../shared/usage-trace.ts";
+import type { TraceDetail, TraceList, TraceNode, TraceTool, TraceTurn } from "../packages/shared/usage-trace.ts";
 
 const turnsOf = (node: TraceNode): TraceTurn[] => node.kind === "turn" ? [node, ...node.children.flatMap(turnsOf)] : [];
 const toolsOf = (turn: TraceTurn): TraceTool[] => turn.children.flatMap((child) =>

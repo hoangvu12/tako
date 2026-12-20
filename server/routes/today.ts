@@ -1,6 +1,6 @@
 import { routineVisible, type VisibleSet } from "../bot-visibility.ts";
 import type { RequestAuth } from "../request-auth.ts";
-import type { NeedsYouItem } from "../../shared/today.ts";
+import type { NeedsYouItem } from "../../packages/shared/today.ts";
 import { needsYouNow, todayReport, type TodaySources, type TodayViewer } from "../today.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 

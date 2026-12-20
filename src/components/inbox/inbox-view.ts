@@ -1,7 +1,7 @@
-import { formatQuestionAnswers, questionChoices } from "../../../shared/ask-question";
-import type { InboxRow, InboxTab, InboxView } from "../../../shared/inbox";
-import type { NeedsYouItem } from "../../../shared/today";
-import { liveCardKind } from "../../../shared/live-approval";
+import { formatQuestionAnswers, questionChoices } from "../../../packages/shared/ask-question";
+import type { InboxRow, InboxTab, InboxView } from "../../../packages/shared/inbox";
+import type { NeedsYouItem } from "../../../packages/shared/today";
+import { liveCardKind } from "../../../packages/shared/live-approval";
 import { t } from "@/lib/i18n";
 import { dismissResponse, type CardResponse } from "@/lib/card-answer";
 import { accessRequestWords, cardAnswerFor } from "../bot-access/access-card";

@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from "react";
 
 import { api } from "@/state/api";
-import { chiefScope, type OwnedBot } from "../../shared/bot-owner";
-import { defaultBotPerson, viewersDefaultBot, type DefaultBotFields } from "../../shared/default-bot";
+import { chiefScope, type OwnedBot } from "../../packages/shared/bot-owner";
+import { defaultBotPerson, viewersDefaultBot, type DefaultBotFields } from "../../packages/shared/default-bot";
 
-export { DEFAULT_BOT_NAME } from "../../shared/default-bot";
+export { DEFAULT_BOT_NAME } from "../../packages/shared/default-bot";
 
 let email: string | null | undefined;
 const listeners = new Set<() => void>();

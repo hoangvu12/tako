@@ -21,9 +21,9 @@ import {
   type MobileRoutesResponse,
   type MobileTransport,
   type PushTestResponse,
-} from "../../shared/mobile-link.ts";
-import type { CompanionEndpoint } from "../../shared/pairing-link.ts";
-import { DESKTOP_PRESENCE_LEASE_MS, NOTIFY_GRACE_MS, type NotificationLogEntry, type NotifyPhoneState } from "../../shared/notification.ts";
+} from "../../packages/shared/mobile-link.ts";
+import type { CompanionEndpoint } from "../../packages/shared/pairing-link.ts";
+import { DESKTOP_PRESENCE_LEASE_MS, NOTIFY_GRACE_MS, type NotificationLogEntry, type NotifyPhoneState } from "../../packages/shared/notification.ts";
 import { personKey } from "../person-key.ts";
 import { labelFromUserAgent, ownerOrAdmin, requestSource, type RequestAuth } from "../request-auth.ts";
 import type { Scope, SessionRegistry } from "../sessions.ts";
@@ -32,7 +32,7 @@ import { createDesktopPresence, createPhonePresence } from "./presence.ts";
 import { createPushSender, READ_KIND, type PushMessage, type PushSender } from "./push.ts";
 import { pushDigest, reportPushedTo, type NotifyPhonesOptions } from "./pushed-to.ts";
 import { createTurnActivities, sealToPhone } from "./turn-activity.ts";
-import { PUSH_PREVIEW_SEAL, type TurnActivityAttributes, type TurnActivityEvent } from "../../shared/phone-activity.ts";
+import { PUSH_PREVIEW_SEAL, type TurnActivityAttributes, type TurnActivityEvent } from "../../packages/shared/phone-activity.ts";
 
 const B64URL_KEY = /^[A-Za-z0-9_-]{43}$/;
 const ORIGIN_CHECK_MS = 4_000;

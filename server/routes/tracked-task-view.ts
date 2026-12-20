@@ -1,4 +1,4 @@
-import type { TrackedTaskView } from "../../shared/tracked-task-view.ts";
+import type { TrackedTaskView } from "../../packages/shared/tracked-task-view.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { archiveTrackedTask, botTasks, firstLine, setTrackedState, type TrackedTask, trackedTask } from "../tracked-tasks.ts";
 import { PASS, type RouteHandler } from "./table.ts";

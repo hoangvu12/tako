@@ -4,7 +4,7 @@ import { appVersion, openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 
 import type { AppUpdateBridge, AppUpdateState } from "../../electron/app-update.mjs";
-import { RELEASES_PAGE } from "../../shared/release-notes";
+import { RELEASES_PAGE } from "../../packages/shared/release-notes";
 import { productName } from "../lib/brand";
 import { ItemRow, NavRow } from "./ListRows";
 

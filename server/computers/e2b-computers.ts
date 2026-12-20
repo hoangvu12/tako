@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { E2B_COMPUTER_ALIAS_PREFIX } from "../../shared/computers.ts";
+import { E2B_COMPUTER_ALIAS_PREFIX } from "../../packages/shared/computers.ts";
 import { createE2bSandboxes, type E2bSandboxes } from "../e2b-sandboxes.ts";
 import { e2bBotHost } from "../computer-hosts.ts";
 

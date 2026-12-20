@@ -24,7 +24,7 @@ import { peerAllowKey } from "./peer-approval-key.ts";
 import { Store, toWireTask, type BotRecord } from "./store.ts";
 import { messagePages } from "./host/message-pages.ts";
 import { quotedAttachmentLines } from "./reply-attachments.ts";
-import type { TeamSetupRequest } from "../shared/team-setup.ts";
+import type { TeamSetupRequest } from "../packages/shared/team-setup.ts";
 import { SECTION_CONTEXTS_FILE } from "./section-context.ts";
 
 // shared instructions an older version left in the sections file
@@ -37,7 +37,7 @@ function writeSectionContext(section: string, text: string) {
 }
 const readSectionContext = (section: string): { text: string } | null => legacyFile().contexts?.[section] ?? null;
 import { TeamComputers } from "./team-computers.ts";
-import { allowsTool } from "../shared/tool-scope.ts";
+import { allowsTool } from "../packages/shared/tool-scope.ts";
 
 const selection = (): ModelSelection => ({ instanceId: "claude", model: "claude-sonnet-5" });
 const TEAM = { teamBot: true } as const;

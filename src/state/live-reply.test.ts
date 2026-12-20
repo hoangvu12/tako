@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { RuntimeEvent } from "../../shared/runtime-events";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events";
 import { cutLiveReply, forgetLiveReplies, LIVE_REPLY_ORPHAN_MS, liveReply, noteReplyEvent, noteReplyLanded, replacedLiveReply, resetLiveReplies, shownReplyText } from "./live-reply";
 
 const frame = (event: Partial<RuntimeEvent>) => ({ eventId: "e", threadId: "t", ...event }) as RuntimeEvent;

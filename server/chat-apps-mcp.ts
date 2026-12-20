@@ -1,7 +1,7 @@
-import { approvalModeFor } from "../shared/approval-mode.ts";
-import { APP_LIMITS, APP_MIME, appBlockedText, mcpAppFallbackText, oneLine, type AppBlockedReason, type AppCan, type AppDocument, type AppPayload, type AppToolResult } from "../shared/app.ts";
-import { mcpAppNetwork } from "../shared/app-frame/csp.ts";
-import { allowsTool, canUseMcpServer } from "../shared/tool-scope.ts";
+import { approvalModeFor } from "../packages/shared/approval-mode.ts";
+import { APP_LIMITS, APP_MIME, appBlockedText, mcpAppFallbackText, oneLine, type AppBlockedReason, type AppCan, type AppDocument, type AppPayload, type AppToolResult } from "../packages/shared/app.ts";
+import { mcpAppNetwork } from "../packages/shared/app-frame/csp.ts";
+import { allowsTool, canUseMcpServer } from "../packages/shared/tool-scope.ts";
 import { rowRate, type ChatApps } from "./chat-apps.ts";
 import type { AgentCardResult } from "./chat-widgets.ts";
 import type { McpServerSpec } from "./contracts.ts";

@@ -1,4 +1,4 @@
-// What the desktop app may find about Grok Bot on this computer. The Bot writes its own export (shared/grok-import.ts);
+// What the desktop app may find about Grok Bot on this computer. The Bot writes its own export (packages/shared/grok-import.ts);
 // the only things read here are those files in Downloads and the roster slice of the UI cache the Grok Bot app keeps, for
 // the names of the Bots on this computer. Security: login material lives beside that cache (sand-secrets.json, cookies,
 // ~/.grokbot) and is never opened, nor is any other slice, chats included; no path here is built from anything but the two
@@ -9,8 +9,8 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { GROK_EXPORT_FILE, GROK_EXPORT_MAX_CHARS } from "../shared/grok-import.ts";
-import { redactSecretsInText } from "../shared/redact.ts";
+import { GROK_EXPORT_FILE, GROK_EXPORT_MAX_CHARS } from "../packages/shared/grok-import.ts";
+import { redactSecretsInText } from "../packages/shared/redact.ts";
 import type { SetupMachine } from "./setup-import.ts";
 
 const USER_DATA_FOLDERS = [["Library", "Application Support", "Grok Bot"], ["AppData", "Roaming", "Grok Bot"], [".config", "Grok Bot"]];

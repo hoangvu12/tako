@@ -12,7 +12,7 @@ import { cn } from "@/lib/cn";
 import { MASCOT_INK, type MausColor, type MausMotion, type MausState } from "@/lib/mascot";
 import { DuskMark, type DuskMarkHandle } from "./mascot-view";
 import { hoverGaze, type MarkReaction } from "./mascot-engine";
-import { avatarCropRadius, botAvatarProfile, clampAvatarFocus, clampAvatarZoom, mascotFaceInk, type BotAvatarCrop, type MascotFaceColor } from "../../shared/bot-avatar";
+import { avatarCropRadius, botAvatarProfile, clampAvatarFocus, clampAvatarZoom, mascotFaceInk, type BotAvatarCrop, type MascotFaceColor } from "../../packages/shared/bot-avatar";
 
 export const EYE_SCALE = 1.12;
 export const MOUTH_WEIGHT = 11;

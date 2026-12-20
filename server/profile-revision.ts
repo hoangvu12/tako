@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { ProfileRequestChanges } from "../shared/profile-request.ts";
+import type { ProfileRequestChanges } from "../packages/shared/profile-request.ts";
 
 type ProfileBot = {
   name: string; title: string; description: string; soul?: string; cwd?: string; notifications?: boolean; speakReplies?: boolean;

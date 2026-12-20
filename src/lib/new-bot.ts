@@ -1,4 +1,4 @@
-import type { NewBotDefaults } from "../../shared/new-bot-defaults";
+import type { NewBotDefaults } from "../../packages/shared/new-bot-defaults";
 import { api, type Action, type Bot } from "@/state/store";
 import { teamChats } from "@/state/team-chats";
 import { currentTeamPeople, departmentOwner, type TeamPeople } from "@/state/team-people";

@@ -2,7 +2,7 @@
 // seconds, and once the check is gone the card settles as done and the bot carries on, so nobody has to press Done.
 // Reading only: nothing here clicks, types or answers a check.
 import { classifyChallenge, PROBE_EXPRESSION, widgetShown, type PageProbe } from "../browser/cdp/settle.ts";
-import type { Surface } from "../../shared/wire.ts";
+import type { Surface } from "../../packages/shared/wire.ts";
 import { openBoxLoginPage } from "../box-login-page.ts";
 
 export interface HumanCheckRef { botId: string; threadId: string; messageId: string; site: string; place: Surface }

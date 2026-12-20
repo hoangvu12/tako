@@ -3,7 +3,7 @@
 // and "Connect your subscription". The notice settles once the AI's first output arrives, and is over (history,
 // no live buttons) once its turn ends without one. Silence later in a turn stays the engine's own business (the ACP
 // quiet watch speaks at 60 s and 180 s).
-import { firstReplyOverName, firstReplySettledName, firstReplyWaitingName, type FirstReplyRescue } from "../shared/first-reply-rescue.ts";
+import { firstReplyOverName, firstReplySettledName, firstReplyWaitingName, type FirstReplyRescue } from "../packages/shared/first-reply-rescue.ts";
 import type { RuntimeEvent } from "./contracts.ts";
 import { openRescueMessages } from "./message-db.ts";
 import type { BotRecord, Message, Store } from "./store.ts";

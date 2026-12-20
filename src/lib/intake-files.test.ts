@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { TURN_IMAGE_MAX_BYTES as SERVER_TURN_IMAGE_MAX_BYTES, TURN_IMAGE_MAX_COUNT as SERVER_TURN_IMAGE_MAX_COUNT } from "../../server/turn-images";
 import { AttachmentEmptyError, AttachmentTooLargeError, fitImagesToSlots, IMAGE_MAX_BYTES, imageBytesLeft, imageSlotsLeft, TURN_IMAGE_MAX_BYTES, TURN_IMAGE_MAX_COUNT, type Attachment } from "./composer-attachments";
 import { imagesThatFit, intakeFiles } from "./intake-files";
-import { FILE_MAX_BYTES } from "../../shared/upload-limits";
+import { FILE_MAX_BYTES } from "../../packages/shared/upload-limits";
 
 type Fake = { name: string; size: number; type: string; text: () => Promise<string> };
 const file = (name: string, type: string, size = 10): Fake => ({

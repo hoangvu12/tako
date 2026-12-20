@@ -1,7 +1,7 @@
 import type { ShortcutsBridge } from "./shortcuts";
 import { createContext, useContext } from "react";
-import type { MobileOpenTarget } from "../../shared/mobile-link";
-import type { TurnActivityAttributes, TurnActivityState } from "../../shared/phone-activity";
+import type { MobileOpenTarget } from "../../packages/shared/mobile-link";
+import type { TurnActivityAttributes, TurnActivityState } from "../../packages/shared/phone-activity";
 import type { NativeAction } from "./phone-actions";
 import { friendlyError } from "@/lib/plain-error";
 import { copyText } from "@/lib/copy-text";

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { NotificationLogEntry } from "../../../shared/notification";
+import type { NotificationLogEntry } from "../../../packages/shared/notification";
 import { groupNotifications } from "./NotificationsSheet";
 import { normalizeSearch, searchSnippetParts } from "./SearchSheet";
 

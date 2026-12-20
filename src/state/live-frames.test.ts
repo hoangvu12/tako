@@ -3,8 +3,8 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import type { RuntimeEvent } from "../../shared/runtime-events";
-import type { LiveCallState, ServerFrame } from "../../shared/wire";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events";
+import type { LiveCallState, ServerFrame } from "../../packages/shared/wire";
 import type { AppState, BotAnnouncement } from "./store";
 
 class FixtureEventSource {

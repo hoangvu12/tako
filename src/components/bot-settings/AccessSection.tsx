@@ -10,7 +10,7 @@ import type { LocaleKey } from "@/locales";
 import { claudeCodeFor, mcpServerLabel, mcpServersForBot, mcpServersOfBot, useMcpServers } from "@/lib/mcp-servers";
 import { placeFacts, placeViewFor, usePlaceSeat } from "@/lib/place-view";
 import { shortPath } from "@/lib/short-path";
-import { isOwnThreadFolder } from "../../../shared/thread-folder";
+import { isOwnThreadFolder } from "../../../packages/shared/thread-folder";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { Switch } from "../SettingsPrimitives";
 import { PhoneAppsCard } from "./PhoneAppsCard";
@@ -28,7 +28,7 @@ import {
 } from "@/lib/connector-grants";
 import { inputCls } from "./field";
 import { openKeySettings } from "../keys/key-focus";
-import type { ConnectorScope, ConnectorScopes } from "../../../shared/connector-scopes";
+import type { ConnectorScope, ConnectorScopes } from "../../../packages/shared/connector-scopes";
 import type { useBotSettingsDerived } from "./useBotSettingsDerived";
 import { friendlyError } from "@/lib/plain-error";
 

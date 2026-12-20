@@ -11,7 +11,7 @@ import { keptWebhookAddress, loadWebhookCredentials, removeWebhookCredential, sa
 import type { WebhookCredential } from "@/lib/webhooks";
 import { api, openBot, openBotThread, useStore, type Bot } from "@/state/store";
 import { friendlyError } from "@/lib/plain-error";
-import { apartThread } from "../../../shared/wire";
+import { apartThread } from "../../../packages/shared/wire";
 
 export function useAutomationActions() {
   const { state, dispatch } = useStore();

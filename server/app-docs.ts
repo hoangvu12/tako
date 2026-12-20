@@ -5,7 +5,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { AppNetwork, AppSource, AppToolDefinition, AppToolResult } from "../shared/app.ts";
+import type { AppNetwork, AppSource, AppToolDefinition, AppToolResult } from "../packages/shared/app.ts";
 import type { PageVideo } from "./pages/bundle.ts";
 
 export const APP_DOCS_MAX_BYTES = 512 * 1024 * 1024;

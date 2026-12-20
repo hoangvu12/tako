@@ -3,8 +3,8 @@
 import { createInterface } from "node:readline";
 import { homedir } from "node:os";
 import { RemoteMcpMetadataCache, REMOTE_MCP_CACHE_ENV, REMOTE_MCP_CACHE_ID_ENV, remoteMcpCacheDirectory } from "./mcp-remote-proxy-cache.ts";
-import { redactSecretsInText } from "../shared/redact.ts";
-import { allowsTool, parseToolScope, type ToolScope } from "../shared/tool-scope.ts";
+import { redactSecretsInText } from "../packages/shared/redact.ts";
+import { allowsTool, parseToolScope, type ToolScope } from "../packages/shared/tool-scope.ts";
 
 import type { ValidateFunction } from "ajv";
 import { withNextStepResult } from "./tool-next-step.ts";
@@ -35,7 +35,7 @@ import { lenientToolValidator, schemaProblems } from "./mcp-schema-validator.ts"
 import { fitToolListResult } from "./mcp-tool-schema.ts";
 import { toolSchemaProfileFromEnv } from "./tool-schema-profile.ts";
 import { capToolListResult, toolLimitFromEnv } from "./tool-count-limit.ts";
-import { APP_EXTENSION_KEY } from "../shared/app.ts";
+import { APP_EXTENSION_KEY } from "../packages/shared/app.ts";
 
 type Json = Record<string, unknown>;
 function isRecord(value: unknown): value is Json {

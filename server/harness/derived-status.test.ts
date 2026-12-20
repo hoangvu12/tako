@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { STATUS_LABEL_MAX, STATUS_TOOL } from "../../shared/turn-progress.ts";
+import { STATUS_LABEL_MAX, STATUS_TOOL } from "../../packages/shared/turn-progress.ts";
 import type { RuntimeEvent } from "../contracts.ts";
 import { toolStep } from "../step-summary.ts";
 import { derivedLabel, LABEL_HOLD_MS, MODEL_HOLD_MS, searchTopic } from "./derived-status.ts";

@@ -1,4 +1,4 @@
-import type { WireMessage as Message } from "../shared/wire.ts";
+import type { WireMessage as Message } from "../packages/shared/wire.ts";
 
 export function roomTurnNarrationIds(messages: readonly Message[]): Set<string> {
   const settled = new Set<string>();

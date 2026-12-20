@@ -4,9 +4,9 @@
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { EMAIL_MCP_SERVER, EMAIL_SLUG, type EmailToolName } from "../../shared/email.ts";
-import { connectorAccessDecision, describeConnectorScopes, type ConnectorScopes } from "../../shared/connector-scopes.ts";
-import type { ConnectorToolGrant } from "../../shared/wire.ts";
+import { EMAIL_MCP_SERVER, EMAIL_SLUG, type EmailToolName } from "../../packages/shared/email.ts";
+import { connectorAccessDecision, describeConnectorScopes, type ConnectorScopes } from "../../packages/shared/connector-scopes.ts";
+import type { ConnectorToolGrant } from "../../packages/shared/wire.ts";
 import { connectorRefusalText, connectorScopeRefusalText, evaluateConnectorTools } from "../connector-verdict.ts";
 import { appendDecision } from "../decision-log.ts";
 import { boxUploadsDir } from "../bot-box/plan.ts";

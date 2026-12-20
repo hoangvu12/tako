@@ -1,4 +1,4 @@
-import type { DirectoryApp } from "../shared/connector-directory.ts";
+import type { DirectoryApp } from "../packages/shared/connector-directory.ts";
 import { REMOTE_MCP_APPS } from "./connectors/remote-mcp.ts";
 
 const endpoint = (value: string): string | null => {

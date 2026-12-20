@@ -1,6 +1,6 @@
 import { liveToolIds, type LiveToolRun } from "./tool-liveness.js";
-import { failedTurnCause } from "../../shared/failed-turn.js";
-import { redactSecretsInText } from "../../shared/redact.js";
+import { failedTurnCause } from "../../packages/shared/failed-turn.js";
+import { redactSecretsInText } from "../../packages/shared/redact.js";
 
 export interface TimelineMessage {
   id: string;

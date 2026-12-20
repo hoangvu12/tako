@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { RuntimeEvent, SendTurnInput } from "../contracts.ts";
 import { failedReplyReason } from "../failed-reply-reason.ts";
-import { failureOf } from "../../shared/usage-signals.ts";
+import { failureOf } from "../../packages/shared/usage-signals.ts";
 import { startFakeHttpMcp, type FakeHttpMcp } from "../testing/fake-http-mcp-server.ts";
 import { OpenAICompatDriver } from "./openai-compat.ts";
 import { continuesCut, MAX_CUT_CONTINUES, unfinishedReply } from "./openai-chat-final.ts";

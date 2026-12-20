@@ -35,7 +35,7 @@ import { BRIDGE_HOT_TOOL_NAMES, FIND_TOOL, USE_TOOL, agentsToolBridged } from ".
 import { SPAWNED_PROXIES } from "./proxy-paths.ts";
 import { availableTools } from "./drivers/agents-catalog.ts";
 import { catalogProfileFromEnv } from "./drivers/agents-catalog-profile.ts";
-import { WATCHER_OPTIONS_CARD_BOT_ID } from "../shared/options-card.ts";
+import { WATCHER_OPTIONS_CARD_BOT_ID } from "../packages/shared/options-card.ts";
 import { AGENTS_TOOL_BRIDGE_PROMPT, AGENTS_TOOL_SEARCH_PROMPT, agentsToolMap, buildSystemPrompt, type PromptPart } from "./system-prompt.ts";
 
 const ON = { features: { agentsToolBridge: true } };

@@ -11,7 +11,7 @@ import {
 import { t } from "@/lib/i18n";
 import { AlertTriangle, Check, Loader2, Zap } from "../icons";
 import { PairingQr } from "./PairingQr";
-import { phonePairingLink } from "../../shared/pairing-link";
+import { phonePairingLink } from "../../packages/shared/pairing-link";
 import {
   companionPairingRoute,
   companionPairingRoutePin,

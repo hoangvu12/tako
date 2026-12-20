@@ -1,6 +1,6 @@
-import { normalizeCronSchedule } from "../../shared/routine-schedule.ts";
-import { MAX_CATCH_UP_MINUTES } from "../../shared/routines.ts";
-import { plainTimeZone } from "../../shared/plain-time-zone.ts";
+import { normalizeCronSchedule } from "../../packages/shared/routine-schedule.ts";
+import { MAX_CATCH_UP_MINUTES } from "../../packages/shared/routines.ts";
+import { plainTimeZone } from "../../packages/shared/plain-time-zone.ts";
 import { plainWhen } from "../plain-time.ts";
 import { redactSecretsInText } from "../redact.ts";
 

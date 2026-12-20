@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AppWindow, CircleAlert, Info, Loader2, RotateCw } from "../../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import type { AppNetwork } from "../../../shared/app";
+import type { AppNetwork } from "../../../packages/shared/app";
 import { ASK_CHIP, ASK_CHIP_IDLE, ASK_QUIET_BUTTON } from "../AskCard";
 
 export const APP_SURFACE = "w-full overflow-hidden rounded-2xl bg-composer ring-1 ring-transparent";

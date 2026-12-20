@@ -9,7 +9,7 @@
 // that traces to a person's request or their routine is on their behalf at the reader's level; everything else is
 // information only. Only the harness opens a note: escapeNotes (peer-provenance.ts) defuses every imitation, because
 // "from" is one of the openings it knows, so a bot, a relay, an API caller or a webhook cannot write one that survives.
-import type { WireMessage as Message } from "../shared/wire.ts";
+import type { WireMessage as Message } from "../packages/shared/wire.ts";
 import { clip } from "./peer-roster.ts";
 
 export const AUTHORITY = {

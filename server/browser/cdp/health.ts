@@ -4,7 +4,7 @@
 // PromiseRejectionEvent to isolated-world listeners (measured), and console
 // output needs Runtime, so uncaught errors and console lines are not seen.
 
-import { siteOf } from "../../../shared/site.ts";
+import { siteOf } from "../../../packages/shared/site.ts";
 import type { CdpSession, Params } from "./connection.ts";
 import type { FrameRecord } from "./frames.ts";
 

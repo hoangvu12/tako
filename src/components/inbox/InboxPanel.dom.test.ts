@@ -18,7 +18,7 @@ import { initialState, StoreContext, type AppState, type Bot } from "@/state/sto
 import { BOT_BUTTON } from "@/lib/bot-button";
 import { closeInbox, currentInboxPanel, inboxVersion, openInbox, setInboxView, useInboxLoader } from "@/state/inbox";
 import { approvalRow, inboxView, messageRow, questionRow, reportRow, settledRow } from "@/testing/inbox-fixture";
-import type { InboxView } from "../../../shared/inbox";
+import type { InboxView } from "../../../packages/shared/inbox";
 import { InboxCardSlot } from "./InboxCard";
 import { InboxPanel } from "./InboxPanel";
 

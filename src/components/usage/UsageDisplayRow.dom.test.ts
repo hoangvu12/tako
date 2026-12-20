@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EngineLimit } from "../../../shared/limit-reset";
+import type { EngineLimit } from "../../../packages/shared/limit-reset";
 
 const fixture = vi.hoisted(() => ({ api: vi.fn(async (..._args: unknown[]) => ({}) as unknown) }));
 vi.mock("@/state/store", async (importOriginal) => ({

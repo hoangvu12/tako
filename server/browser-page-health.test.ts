@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { addHeldSecretScrubber, HELD_SECRET_MASK } from "../shared/redact.ts";
-import { siteOf } from "../shared/site.ts";
+import { addHeldSecretScrubber, HELD_SECRET_MASK } from "../packages/shared/redact.ts";
+import { siteOf } from "../packages/shared/site.ts";
 import {
   PageHealthReader, collapsePath, healthLine, newEntries, reduceRequest, sanitizePageText, unansweredWorthSaying,
   type FailedRequest, type HealthDelta, type RelayRead,

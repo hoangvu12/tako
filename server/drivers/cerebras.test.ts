@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ASK_USER_TOOL_DEFINITION } from "../../shared/ask-question.ts";
+import { ASK_USER_TOOL_DEFINITION } from "../../packages/shared/ask-question.ts";
 import { recordEvents } from "../testing/events.ts";
 import { contextWindowFor } from "../context-budget.ts";
 import { CerebrasDriver } from "./cerebras.ts";

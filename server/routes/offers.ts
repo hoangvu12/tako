@@ -1,6 +1,6 @@
 // Do it, Not now or Don't suggest this on a suggestion. Only the owner or an admin answers, and only the line the
 // suggestion posted.
-import type { OfferAnswer } from "../../shared/offer.ts";
+import type { OfferAnswer } from "../../packages/shared/offer.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { AnswerOutcome } from "../host/offers.ts";
 import { PASS, type RouteHandler } from "./table.ts";

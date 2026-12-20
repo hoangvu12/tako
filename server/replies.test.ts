@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { WIDGET_SAMPLES } from "../shared/widget-samples.ts";
-import { parseWidgetInput, widgetActions, widgetToText, type WidgetAction, type WidgetRoot } from "../shared/widget.ts";
+import { WIDGET_SAMPLES } from "../packages/shared/widget-samples.ts";
+import { parseWidgetInput, widgetActions, widgetToText, type WidgetAction, type WidgetRoot } from "../packages/shared/widget.ts";
 import { MAX_QUOTED_CHARS, promptWithReply, quotedRoomBlock, quotedText, replyExcerpt, replyTargetIn, transcriptText, type ReplyTarget } from "./replies.ts";
 import type { Message } from "./store.ts";
 

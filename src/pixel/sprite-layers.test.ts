@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PIXEL_BODY_IDS } from "../../shared/pixel-bodies";
+import { PIXEL_BODY_IDS } from "../../packages/shared/pixel-bodies";
 import { stillSvgPaths } from "./engine";
 import { spriteLayers, type EyeKind } from "./sprite-layers";
 

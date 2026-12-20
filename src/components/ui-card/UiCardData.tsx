@@ -4,9 +4,9 @@ import { Inbox } from "../../icons";
 import { useColorScheme } from "@/lib/color-scheme";
 import { friendlyError } from "@/lib/plain-error";
 import { t } from "@/lib/i18n";
-import type { JsonValue } from "../../../shared/json";
-import { vegaConfig } from "../../../shared/vega-config";
-import { uiString, uiValue, type UiComponent, type UiScope } from "../../../shared/ui-card";
+import type { JsonValue } from "../../../packages/shared/json";
+import { vegaConfig } from "../../../packages/shared/vega-config";
+import { uiString, uiValue, type UiComponent, type UiScope } from "../../../packages/shared/ui-card";
 import { RichTable, type TableAlign } from "../RichTable";
 import { WidgetChart } from "../widget/WidgetChart";
 

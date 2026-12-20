@@ -3,8 +3,8 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { rememberConversation } from "@/lib/last-conversation";
 import { dataShown } from "@/state/saved-chat-list";
 import type { Action, AppState } from "@/state/store";
-import type { MobileConnectionRecord, MobileOpenTarget } from "../../shared/mobile-link";
-import { PHONE_ACTION } from "../../shared/phone-activity";
+import type { MobileConnectionRecord, MobileOpenTarget } from "../../packages/shared/mobile-link";
+import { PHONE_ACTION } from "../../packages/shared/phone-activity";
 import { phoneActionFrom, type PhoneAction } from "./phone-actions";
 import type { MobilePlatform } from "./platform";
 

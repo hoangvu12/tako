@@ -11,7 +11,7 @@ or summary row.
 ```sh
 pnpm exec vitest run server/context-compaction.e2e.test.ts server/chat-commands.e2e.test.ts server/past-chats.e2e.test.ts
 pnpm exec vitest run server/context-overflow.test.ts server/context-rebuild.test.ts server/compaction-summary.test.ts server/compaction-archive.test.ts server/context-budget.test.ts server/message-db.test.ts
-pnpm exec vitest run server/side-jobs.test.ts server/store.test.ts server/config.test.ts shared/chat-commands.test.ts
+pnpm exec vitest run server/side-jobs.test.ts server/store.test.ts server/config.test.ts packages/shared/chat-commands.test.ts
 pnpm test:packaged-server
 ```
 

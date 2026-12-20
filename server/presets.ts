@@ -26,8 +26,8 @@ import {
   type PackagePlaybook,
   type PackagePreset,
   type PackageSkill,
-} from "../shared/package-format.ts";
-import { parseSkillMd } from "../shared/skill-md.ts";
+} from "../packages/shared/package-format.ts";
+import { parseSkillMd } from "../packages/shared/skill-md.ts";
 
 export const PRESETS_FILE = join(DATA_DIR, "org-library", "presets.json");
 export const PUBLISHED_LIBRARY_FILE = join(DATA_DIR, "published-library.json");

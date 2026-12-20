@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { failedTurnTool } from "../shared/failed-turn.ts";
+import { failedTurnTool } from "../packages/shared/failed-turn.ts";
 import { turnEndsUnread, turnShows } from "./turn-unread.ts";
 
 const turn = { shows: true, routineReportThread: null, ranInItsChat: false, quietInItsChat: false, internal: false, reviewAnswer: false };

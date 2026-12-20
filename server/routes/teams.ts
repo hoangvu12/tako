@@ -1,6 +1,6 @@
-import { MAX_TEAM_BACKUP_BYTES } from "../../shared/team-backup.ts";
-import type { BotVisibility, WireBot, WireGroup } from "../../shared/wire.ts";
-import { BOT_SHARING_OFF_ERROR } from "../../shared/bot-sharing.ts";
+import { MAX_TEAM_BACKUP_BYTES } from "../../packages/shared/team-backup.ts";
+import type { BotVisibility, WireBot, WireGroup } from "../../packages/shared/wire.ts";
+import { BOT_SHARING_OFF_ERROR } from "../../packages/shared/bot-sharing.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { botSharingOn } from "../bot-sharing.ts";
 import { fetchBotDirectory, matchDirectoryBots, type MatchedDirectoryBot } from "../bot-directory.ts";
@@ -28,7 +28,7 @@ import type { BotRecord, GroupRecord, Store } from "../store.ts";
 import { createTeamBackup, importTeamBackup } from "../team-backup.ts";
 import { fetchGithubTeam, fetchLibraryTeam, fetchTeamCatalog } from "../team-library.ts";
 import { GrokMarketplaceError, grokMarketplaceImport, type ScheduleWriter } from "../grok-marketplace.ts";
-import type { GrokImportReply } from "../../shared/grok-marketplace.ts";
+import type { GrokImportReply } from "../../packages/shared/grok-marketplace.ts";
 import { createTeamManifest, parseTeamManifest } from "../team-manifest.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";

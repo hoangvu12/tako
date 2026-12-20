@@ -9,7 +9,7 @@ vi.mock("./bot-move", async (actual) => ({
   planCounts: (app: { preview: { plans: Array<{ counts?: object }> } }) => ({ bots: app.preview.plans.length, skills: 0, routines: 0, memories: 0, facts: 0, ...app.preview.plans[0]?.counts }),
 }));
 import { setLocale } from "@/lib/i18n";
-import type { SetupDetection } from "../../shared/setup-import";
+import type { SetupDetection } from "../../packages/shared/setup-import";
 import type { AppMove, BotMovePlan } from "./bot-move";
 import { bringChosen, bringRunNow, knowsLine, localFinds, memorySource, resetBringRunForTests, sourceScore } from "./first-run-import";
 

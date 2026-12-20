@@ -6,12 +6,12 @@
 import type { ServerResponse } from "node:http";
 import { z } from "zod";
 
-import { nameFromEmail, ownerEmail } from "../../shared/bot-owner.ts";
-import type { Notification } from "../../shared/notification.ts";
-import { mentionablePeople, teammateMentions } from "../../shared/person-mention.ts";
-import type { InboxView } from "../../shared/inbox.ts";
-import type { NeedsYouItem } from "../../shared/today.ts";
-import type { ResolvedSender } from "../../shared/wire.ts";
+import { nameFromEmail, ownerEmail } from "../../packages/shared/bot-owner.ts";
+import type { Notification } from "../../packages/shared/notification.ts";
+import { mentionablePeople, teammateMentions } from "../../packages/shared/person-mention.ts";
+import type { InboxView } from "../../packages/shared/inbox.ts";
+import type { NeedsYouItem } from "../../packages/shared/today.ts";
+import type { ResolvedSender } from "../../packages/shared/wire.ts";
 import { audienceMember, type Audience } from "../audience.ts";
 import type { CloudTeam, TeamRole } from "../cloud-team.ts";
 import type { json as sendJson } from "../harness/http.ts";
@@ -316,7 +316,7 @@ export function createTeamMessages(deps: TeamMessagesDeps) {
     pass,
     inbox,
     /** Each teammate here and the tags that reach them ("@Ada", "@Ada Lovelace"); empty off a team. A bot sharing a tag
-     * is never reached by it: a tie is the person's (shared/person-mention.ts). */
+     * is never reached by it: a tie is the person's (packages/shared/person-mention.ts). */
     people(): Array<{ name: string; tags: readonly string[] }> {
       if (!team) return [];
       const tags = new Map(mentionable().map((person) => [person.key, person.names]));

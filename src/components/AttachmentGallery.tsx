@@ -7,8 +7,8 @@ import { attachmentBasename, FILE_MAX_BYTES, type TranscriptFileAttachment, type
 import { cn } from "@/lib/cn";
 import type { MediaSize } from "@/lib/image-cache";
 import { t } from "@/lib/i18n";
-import { closeUnclosedFileLinks } from "../../shared/markdown-unclosed-destinations";
-import { windowsPathDestinations } from "../../shared/markdown-windows-paths";
+import { closeUnclosedFileLinks } from "../../packages/shared/markdown-unclosed-destinations";
+import { windowsPathDestinations } from "../../packages/shared/markdown-windows-paths";
 import { localFilePath } from "./ChatMarkdown";
 import { ImageRow } from "./ImageRow";
 import {

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
-import { isPhoneWrite } from "../../shared/phone-apps.ts";
+import { isPhoneWrite } from "../../packages/shared/phone-apps.ts";
 
 export const PHONE_JOB_CODES = ["denied", "foreground_required", "not_found", "too_large", "unsupported", "offline", "timeout", "turn_ended"] as const;
 export type PhoneJobCode = (typeof PHONE_JOB_CODES)[number];

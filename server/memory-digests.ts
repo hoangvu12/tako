@@ -1,4 +1,4 @@
-import { apartThread } from "../shared/wire.ts";
+import { apartThread } from "../packages/shared/wire.ts";
 import { contactDetail } from "./host/vault-contacts.ts";
 import { ownersPath, type DreamSource, type IsOwner } from "./memory-dream.ts";
 import type { Scope } from "./memory-library.ts";

@@ -1,4 +1,4 @@
-import type { RoomQueueEntry } from "../shared/wire.ts";
+import type { RoomQueueEntry } from "../packages/shared/wire.ts";
 
 export interface RoomLineItem {
   botId: string;

@@ -1,4 +1,4 @@
-import { blankCode, offersSkillCommand } from "../../shared/skill-command";
+import { blankCode, offersSkillCommand } from "../../packages/shared/skill-command";
 
 export type ComposerSlashCommandId = "goal" | "learn" | "setup" | "new" | "clear";
 

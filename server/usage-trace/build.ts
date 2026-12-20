@@ -2,7 +2,7 @@
 import {
   traceRootId, traceToolLook, type TraceGroup, type TraceNode, type TraceParent, type TraceRootSummary, type TraceSource,
   type TraceStatus, type TraceStep, type TraceTokens, type TraceTool, type TraceTotals, type TraceTurn, type TraceUsageStatus,
-} from "../../shared/usage-trace.ts";
+} from "../../packages/shared/usage-trace.ts";
 import { usageRowKey, type UsageRow, type UsageTrigger } from "../usage-ledger.ts";
 import type { LiveTurnView } from "./recorder.ts";
 import type { SpanRecord, StepSpan, ToolSpan } from "./spans.ts";

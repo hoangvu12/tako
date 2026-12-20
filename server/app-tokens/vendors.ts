@@ -1,7 +1,7 @@
 // How each token app is reached: the live check that proves a pasted token works, and either the vendor's own MCP
 // server (which takes the token in a header) or the API origin dusk bot's own api_request tool calls with it.
 // Endpoints and header formats are from each vendor's API docs (checked 2026-11-13).
-import { nativeConnector, type NativeConnector } from "../../shared/native-connectors.ts";
+import { nativeConnector, type NativeConnector } from "../../packages/shared/native-connectors.ts";
 
 export type TokenFields = Partial<Record<"token" | "key" | "email" | "site" | "shop" | "refresh", string>>;
 

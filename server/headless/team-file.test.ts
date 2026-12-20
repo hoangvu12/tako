@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { BOT_PROFILE_LIMITS } from "../../shared/bot-profile.ts";
+import { BOT_PROFILE_LIMITS } from "../../packages/shared/bot-profile.ts";
 import { botSkillTemplateSchema } from "../new-bot-defaults.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { loadTeamFile, ROOM_BRIEF_MAX_CHARS, serverFolder, SKILL_MAX_BYTES, TEAM_BRIEF_MAX_BYTES } from "./team-file.ts";

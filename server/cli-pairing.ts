@@ -2,7 +2,7 @@
 // owner just by being here, so it signs in once with the link printed for it.
 import qrcode from "qrcode-terminal";
 
-import { pairingQrLink, type MobilePairingResponse } from "../shared/mobile-link.ts";
+import { pairingQrLink, type MobilePairingResponse } from "../packages/shared/mobile-link.ts";
 
 /** A sign-in code for a web browser: `url` opens the web app's /pair, `localUrl` signs in a browser on this computer.
  * It never pairs the phone app (that is `duskbot pair --phone`), so it says so: a phone signed in this way gets no

@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { MobileConnectionRecord } from "../../../shared/mobile-link";
+import type { MobileConnectionRecord } from "../../../packages/shared/mobile-link";
 import { PlatformContext, type MobilePlatform } from "../platform";
 import { NotificationSettings } from "../sheets/NotificationSettings";
 import { CONNECTIONS_KEY } from "./connections";

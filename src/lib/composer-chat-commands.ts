@@ -1,4 +1,4 @@
-import { parseChatCommand } from "../../shared/chat-commands";
+import { parseChatCommand } from "../../packages/shared/chat-commands";
 import { askConfirm } from "@/components/ConfirmDialog";
 import type { ComposerSlashCommand } from "./composer-commands";
 import { t } from "./i18n";

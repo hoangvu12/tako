@@ -1,11 +1,11 @@
 // Follow-ups sent while a channel works stay off the transcript until it settles, so the current responder cannot appear
 // to answer words it never saw.
 
-import type { MessageRef } from "../shared/references.ts";
+import type { MessageRef } from "../packages/shared/references.ts";
 import { newId } from "./contracts.ts";
 import { chatFollowups, saveChatFollowup, settleChatFollowups } from "./message-db.ts";
 import { drainCoalesceHead, DRAIN_COALESCE_MAX_ITEMS } from "./admission.ts";
-import type { ResolvedSender } from "../shared/wire.ts";
+import type { ResolvedSender } from "../packages/shared/wire.ts";
 import type { UsageTrigger } from "./usage-ledger.ts";
 
 export interface ChannelQueueItem {

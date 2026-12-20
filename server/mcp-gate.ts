@@ -1,9 +1,9 @@
 // stdout is the MCP transport. Never log there.
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import { allowsTool, parseToolScope, type ToolScope } from "../shared/tool-scope.ts";
-import { ERROR_DUMP_REFUSAL, sendsErrorDump } from "../shared/failed-turn.ts";
-import { isOutboundTool } from "../shared/outbound.ts";
+import { allowsTool, parseToolScope, type ToolScope } from "../packages/shared/tool-scope.ts";
+import { ERROR_DUMP_REFUSAL, sendsErrorDump } from "../packages/shared/failed-turn.ts";
+import { isOutboundTool } from "../packages/shared/outbound.ts";
 
 import { bridgedCallTarget } from "./drivers/agents-bridge.ts";
 import { resolveCliSpawn } from "./env-path.ts";

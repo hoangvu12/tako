@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { accessFromVisibility, atLeast, sharedLevel, visibilityFromAccess } from "../shared/bot-access.ts";
+import { accessFromVisibility, atLeast, sharedLevel, visibilityFromAccess } from "../packages/shared/bot-access.ts";
 import { accessOf, memberBot, memberLevel, parseBotAccess, VisibleSet } from "./bot-visibility.ts";
 import { levelNeeded } from "./host/bot-access-gate.ts";
 import { memberBotPatchViolation } from "./request-auth.ts";
-import type { BotVisibility } from "../shared/wire.ts";
+import type { BotVisibility } from "../packages/shared/wire.ts";
 
 const BOB = "bob@acme.test", CARA = "cara@acme.test", DAN = "dan@acme.test";
 

@@ -1,4 +1,4 @@
-import { SAVE_RUN_AS_SKILL_LINE } from "../../shared/learn-request";
+import { SAVE_RUN_AS_SKILL_LINE } from "../../packages/shared/learn-request";
 import type { Message } from "@/state/store";
 import { t } from "./i18n";
 
@@ -10,7 +10,7 @@ export type RunStep = {
   dryRun: boolean;
   verified: boolean;
 };
-export { nameIsCommand } from "../../shared/tool-name";
+export { nameIsCommand } from "../../packages/shared/tool-name";
 
 /** The driver's summary, never the name: server status chips quote commands in their name. */
 export function commandOf(m: Message): string | undefined {

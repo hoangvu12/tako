@@ -5,8 +5,8 @@ import { createHash } from "node:crypto";
 
 import { BOT_PARTS, EMPTY, PICTURE_PART, itemKey } from "../electron/cloud-send-parts.mjs";
 import type { SendKind } from "../electron/cloud-send-parts.mjs";
-import type { LoginBots } from "../shared/logins.ts";
-import { canonicalJson } from "../shared/package-format.ts";
+import type { LoginBots } from "../packages/shared/logins.ts";
+import { canonicalJson } from "../packages/shared/package-format.ts";
 import type { BotRecord } from "./store.ts";
 
 export interface CloudSendItem {

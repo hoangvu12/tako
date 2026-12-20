@@ -1,6 +1,6 @@
 // The person's one-time answer before a bot uses their own computer, given the way the app gives it: find the open card in
 // the conversation and answer it through the same route as the Allow once and Deny buttons.
-import { YOUR_COMPUTER_TOOL } from "../../shared/your-computer.ts";
+import { YOUR_COMPUTER_TOOL } from "../../packages/shared/your-computer.ts";
 
 type Card = { requestId?: string; tool?: string; answered?: string; dismissed?: boolean; title?: string; subtitle?: string };
 

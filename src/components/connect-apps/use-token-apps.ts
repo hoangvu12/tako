@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "@/state/store";
 import { openExternalLink } from "@/lib/app-links";
-import type { DevicePoll, DeviceStart, TokenAccountView, TokenAppId, TokenAppsStatus } from "../../../shared/app-tokens";
+import type { DevicePoll, DeviceStart, TokenAccountView, TokenAppId, TokenAppsStatus } from "../../../packages/shared/app-tokens";
 import { friendlyError } from "@/lib/plain-error";
 
 // kept across opens, so the window's first frame already knows what is connected

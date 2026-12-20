@@ -1,4 +1,4 @@
-import { capabilityBadges, contextLabel, priceLabel, type SearchModel } from "../../../shared/model-search";
+import { capabilityBadges, contextLabel, priceLabel, type SearchModel } from "../../../packages/shared/model-search";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 

@@ -1,11 +1,11 @@
 import type { MarkState } from "@/components/mascot-engine";
 import { botShowsUnread } from "./bot-unread";
 import { lastNonReceipt } from "./receipts";
-import type { MausColor } from "../../shared/wire";
-import { ELECTRIC } from "../../shared/pixel-bodies";
+import type { MausColor } from "../../packages/shared/wire";
+import { ELECTRIC } from "../../packages/shared/pixel-bodies";
 import type { LocaleKey } from "@/locales";
 
-export { MAUS_COLOR_NAMES, type MausColor } from "../../shared/wire";
+export { MAUS_COLOR_NAMES, type MausColor } from "../../packages/shared/wire";
 
 /** The states a bot's face can be pinned to or streamed as. */
 export const MAUS_STATES = [

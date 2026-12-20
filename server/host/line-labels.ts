@@ -4,7 +4,7 @@ import { labelledLine } from "../peer-provenance.ts";
 import { AUTHORITY, fromNoteWith, routineWho, type LineLabels } from "../provenance-label.ts";
 import { speakerOf, type PersonName } from "../replies.ts";
 import type { RoutineRunTrigger } from "../routines.ts";
-import type { ResolvedSender } from "../../shared/wire.ts";
+import type { ResolvedSender } from "../../packages/shared/wire.ts";
 
 export interface LineLabelDeps {
   sharedChat(threadId: string): boolean;

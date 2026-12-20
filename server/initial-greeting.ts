@@ -1,5 +1,5 @@
 import { byLanguage } from "./language.ts";
-import { greetingName } from "../shared/greeting-name.ts";
+import { greetingName } from "../packages/shared/greeting-name.ts";
 
 type Greeting = (name: string, person?: string) => string;
 

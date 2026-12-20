@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { effectivePlace, isComputerPlace, PLACES, placeLabelKey, placeOffered, toolPlace } from "./place";
-import { toolSurfaceKind } from "../../shared/tool-surface";
+import { toolSurfaceKind } from "../../packages/shared/tool-surface";
 
 describe("where a conversation works", () => {
   it("lets the conversation's pin win over the bot's Works on, except Off", () => {

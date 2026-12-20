@@ -1,6 +1,6 @@
 // A webhook automation's private address, given to the bot that owns it (or a Chief of Staff that manages that bot) so
 // it can set up the app that sends to it. Never in a turn a guest or an outside event drives: event data must not be able
-// to fetch the address and send it on. It travels only in that tool result; transcripts and logs mask it (shared/redact.ts).
+// to fetch the address and send it on. It travels only in that tool result; transcripts and logs mask it (packages/shared/redact.ts).
 import { canManage, type RosterMember } from "./peer-roster.ts"; import { chiefLevel } from "./chief-level.ts";
 import { webhookCredential } from "./webhook-ingress.ts";
 import type { WebhookManager } from "./webhooks.ts";

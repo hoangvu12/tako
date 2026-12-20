@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { failedTurnCause } from "../shared/failed-turn.ts";
-import { isErrorRef } from "../shared/failure-plan.ts";
+import { failedTurnCause } from "../packages/shared/failed-turn.ts";
+import { isErrorRef } from "../packages/shared/failure-plan.ts";
 import { failedTurnRow } from "./failed-turn-row.ts";
 
 describe("a failed reply's row", () => {

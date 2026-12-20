@@ -1,6 +1,6 @@
-import { isMentionBoundary, isMentionNameContinuation } from "../shared/mention-boundary.ts";
-import { resolveMentions } from "../shared/room-mentions.ts";
-import type { GroupDefaultResponder } from "../shared/wire.ts";
+import { isMentionBoundary, isMentionNameContinuation } from "../packages/shared/mention-boundary.ts";
+import { resolveMentions } from "../packages/shared/room-mentions.ts";
+import type { GroupDefaultResponder } from "../packages/shared/wire.ts";
 
 export function roomDefaultResponder(dm: boolean): GroupDefaultResponder {
   return dm ? { kind: "mentions" } : { kind: "everyone" };

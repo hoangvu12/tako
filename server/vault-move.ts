@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
-import { VAULT_SECRET_TARGET } from "../shared/saved-secrets.ts";
+import { VAULT_SECRET_TARGET } from "../packages/shared/saved-secrets.ts";
 import { fingerprint } from "./cloud-send-verify.ts";
 import type { CardSealer } from "./card-seal.ts";
 import type { RequestAuth } from "./request-auth.ts";

@@ -33,9 +33,9 @@ import type {
   SendTurnInput,
   SteerOutcome,
 } from "../contracts.ts";
-import { EFFORT_LEVELS } from "../../shared/wire.ts";
+import { EFFORT_LEVELS } from "../../packages/shared/wire.ts";
 import { newEventId, newId } from "../contracts.ts";
-import { ASK_USER_TOOL, MAX_QUESTION_TEXT, parseAskQuestions, parseChoices, questionAnswersByQuestion } from "../../shared/ask-question.ts";
+import { ASK_USER_TOOL, MAX_QUESTION_TEXT, parseAskQuestions, parseChoices, questionAnswersByQuestion } from "../../packages/shared/ask-question.ts";
 import {
   decodeInjectId,
   encodeInjectId,
@@ -45,7 +45,7 @@ import {
 } from "./local-inject.ts";
 import { appendNative } from "./native.ts";
 import { createHiddenTurns } from "./hidden-turn-text.ts";
-import { allowsTool, parseToolScope } from "../../shared/tool-scope.ts";
+import { allowsTool, parseToolScope } from "../../packages/shared/tool-scope.ts";
 import { buildMcpServers } from "./pi-mcp-servers.ts";
 
 import { decodePiFrame, PiRpcChunks, piLineReader, readPiPromptImages } from "./pi-rpc.ts";

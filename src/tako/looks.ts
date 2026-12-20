@@ -1,4 +1,4 @@
-import type { TakoLookId } from "../../shared/tako-looks.ts";
+import type { TakoLookId } from "../../packages/shared/tako-looks.ts";
 
 const P = (d: string, extra = "") => `<path d="${d}"${extra}/>`;
 const S = (d: string, w = 4.5) => `<path d="${d}" fill="none" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;

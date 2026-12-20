@@ -2,7 +2,7 @@
 // read again whenever what it depends on changes, and the panel's own place (open, the line read). A server older than this
 // page has none off a team: it answers 404, and the sidebar falls back to what it showed before.
 import { useEffect, useSyncExternalStore } from "react";
-import type { InboxRow, InboxView } from "../../shared/inbox";
+import type { InboxRow, InboxView } from "../../packages/shared/inbox";
 import { api } from "./api";
 import { randomUuid } from "../lib/random-uuid";
 

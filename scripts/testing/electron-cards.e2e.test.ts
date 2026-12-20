@@ -16,7 +16,7 @@ import { launchVerificationServer, runControlDusk, type VerificationServer } fro
 import { waitForExit } from "../../server/testing/cleanup.ts";
 import { REPO_ROOT } from "./preview-fixture.ts";
 import { auditLayout, type LayoutIssue } from "./chat-gallery/layout-audit.ts";
-import { WIDGET_SAMPLES } from "../../shared/widget-samples.ts";
+import { WIDGET_SAMPLES } from "../../packages/shared/widget-samples.ts";
 import { NOTICES } from "../../src/lib/notices.ts";
 
 const enabled = process.env.DUSK_ELECTRON_E2E === "1";

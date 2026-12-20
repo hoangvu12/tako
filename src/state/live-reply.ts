@@ -2,8 +2,8 @@
 // delta re-renders only the one row that shows it. It stays until the reply's message lands in the transcript.
 import { useSyncExternalStore } from "react";
 
-import type { RuntimeEvent } from "../../shared/runtime-events";
-import { redactSecretsInText } from "../../shared/redact";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events";
+import { redactSecretsInText } from "../../packages/shared/redact";
 
 export interface LiveReply {
   text: string;

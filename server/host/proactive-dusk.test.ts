@@ -2,7 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { Notification } from "../../shared/notification.ts";
+import type { Notification } from "../../packages/shared/notification.ts";
 import { cloudSendSummary, type CloudSendSources } from "../cloud-send.ts";
 import { automatedBot, kindRecord, MOVE_BOT_FIELDS, moveItems, moveKindsRoute, type MoveKindsDeps } from "../cloud-send-kinds.ts";
 import { DATA_DIR, type AppConfig } from "../config.ts";

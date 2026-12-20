@@ -4,8 +4,8 @@ import { ChevronLeft, ChevronRight, Crosshair, Maximize2, X } from "../../icons"
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { addPointedChip } from "@/lib/pointed-chips";
-import type { AppDocument, AppPayload } from "../../../shared/app";
-import { pointMessage, readPointEvent } from "../../../shared/app-frame/point";
+import type { AppDocument, AppPayload } from "../../../packages/shared/app";
+import { pointMessage, readPointEvent } from "../../../packages/shared/app-frame/point";
 import { AppFrame, type AppFrameHandle } from "./AppFrame";
 import { ASK_CHIP, ASK_CHIP_IDLE, ASK_CHIP_PICKED } from "../AskCard";
 

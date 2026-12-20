@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync, renameSync, unlinkSync, writeSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { redactSecretsInText } from "../shared/redact.ts";
+import { redactSecretsInText } from "../packages/shared/redact.ts";
 
 export const SPILL_BYTES = 24_000;
 export const PREVIEW_BYTES = 16_000;

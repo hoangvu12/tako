@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { setLocale } from "@/lib/i18n";
 import { sessionCheck, sessionEnded } from "@/lib/session-ended";
 import { api } from "@/state/api";
-import type { MobileConnectionRecord } from "../../../shared/mobile-link";
+import type { MobileConnectionRecord } from "../../../packages/shared/mobile-link";
 import { PlatformContext, SecretsLocked, webPlatform, type MobilePlatform } from "../platform";
 import { ConnectionGate, pairedButUnreachable } from "./ConnectionGate";
 import { PairError } from "./pair";

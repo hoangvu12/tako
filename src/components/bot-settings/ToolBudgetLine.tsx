@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { activeLocale, t } from "@/lib/i18n";
 import { api } from "@/state/store";
-import type { ToolBudget } from "../../../shared/tool-budget";
+import type { ToolBudget } from "../../../packages/shared/tool-budget";
 
 export function ToolBudgetView({ budget }: { budget: ToolBudget }) {
   const searched = budget.servers.filter((server) => !server.direct).map((server) => server.name);

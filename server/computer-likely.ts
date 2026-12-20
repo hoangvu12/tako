@@ -1,5 +1,5 @@
-import { toolSurfaceKind } from "../shared/tool-surface.ts";
-import type { WireMessage } from "../shared/wire.ts";
+import { toolSurfaceKind } from "../packages/shared/tool-surface.ts";
+import type { WireMessage } from "../packages/shared/wire.ts";
 
 type HistoryRow = Pick<WireMessage, "role" | "kind" | "turnId" | "tool" | "id">;
 const lastComputerTurns = new Map<string, boolean>();

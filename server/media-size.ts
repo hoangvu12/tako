@@ -1,6 +1,6 @@
 import { closeSync, openSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { MediaSize, WireMessage } from "../shared/wire.ts";
+import type { MediaSize, WireMessage } from "../packages/shared/wire.ts";
 import { ATTACHMENTS_DIR } from "./attachments.ts";
 
 const HEAD_BYTES = 256 * 1024;

@@ -4,8 +4,8 @@
 import { hostTimeZone } from "../turn-clock.ts";
 import { toolCountLimitFromError } from "../tool-count-limit.ts";
 import { classifyError, USAGE_LIMIT } from "./retry.ts";
-import { failureOf, type UsageReason } from "../../shared/usage-signals.ts";
-import { providerReason } from "../../shared/provider-reason.ts";
+import { failureOf, type UsageReason } from "../../packages/shared/usage-signals.ts";
+import { providerReason } from "../../packages/shared/provider-reason.ts";
 import { usageLimitWait } from "./acp/quiet-status.ts";
 
 export type EngineFailureKind = "credits" | "usage_limit" | "rate_limit" | "overloaded" | "server" | "tool_schema" | "tool_count" | "refused" | "network" | "session_id";

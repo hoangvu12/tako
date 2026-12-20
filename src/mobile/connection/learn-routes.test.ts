@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { MobileConnectionRecord, MobileTransport } from "../../../shared/mobile-link";
+import type { MobileConnectionRecord, MobileTransport } from "../../../packages/shared/mobile-link";
 import { learnRoutes, mergedRoutes } from "./learn-routes";
 
 const oldWifi: MobileTransport = { kind: "companion", url: "http://192.168.1.4:8810", net: "lan", priority: 200 };

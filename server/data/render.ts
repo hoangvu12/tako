@@ -3,7 +3,7 @@ import type { Resvg as ResvgClass } from "@resvg/resvg-js";
 import { None, logger, parse, View } from "vega";
 import { compile, type Config, type TopLevelSpec } from "vega-lite";
 
-import { vegaConfig, vegaSurface, type VegaTheme } from "../../shared/vega-config.ts";
+import { vegaConfig, vegaSurface, type VegaTheme } from "../../packages/shared/vega-config.ts";
 import { columnClass } from "./chart-compiler.ts";
 import { nativeRequire } from "./engine.ts";
 import type { ChartRenderer, DataColumn, RunResult } from "./types.ts";

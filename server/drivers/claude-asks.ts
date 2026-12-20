@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { ASK_USER_QUESTION_TOOL, ASK_USER_TOOL, parseAskQuestions, questionAnswersByQuestion, type AskQuestion } from "../../shared/ask-question.ts";
+import { ASK_USER_QUESTION_TOOL, ASK_USER_TOOL, parseAskQuestions, questionAnswersByQuestion, type AskQuestion } from "../../packages/shared/ask-question.ts";
 import type { Json } from "./agents-client.ts";
 import type { McpAnswer } from "../session-mcp.ts";
 import { REFUSED_NEXT_STEP } from "../reply-habits.ts";

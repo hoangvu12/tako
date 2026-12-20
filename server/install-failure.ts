@@ -1,4 +1,4 @@
-import { INSTALL_FAIL_REASONS, type InstallFailReason } from "../shared/install-fail-reasons.ts";
+import { INSTALL_FAIL_REASONS, type InstallFailReason } from "../packages/shared/install-fail-reasons.ts";
 
 export { INSTALL_FAIL_REASONS, type InstallFailReason };
 

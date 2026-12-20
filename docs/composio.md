@@ -22,7 +22,7 @@ folder (key in `app-tokens-key`, both 0600) and added as an MCP server:
   token in the server, answers only loopback callers with that entry's random 256-bit bearer, and keeps every call on
   the app's own API origin.
 
-Native sign-ins are rows in `shared/native-connectors.json`: a device-code flow (the person types a code on the
+Native sign-ins are rows in `packages/shared/native-connectors.json`: a device-code flow (the person types a code on the
 vendor's page), a code flow with PKCE, or Trello's token page (the token comes back in the address's fragment, which a
 small same-origin page posts to the server). Every code and token page sign-in comes back straight to the server's own
 callback, `http://127.0.0.1:<port>/api/app-tokens/callback` (`APP_TOKENS_CALLBACK_PATH` in
@@ -59,7 +59,7 @@ rate limiting.
 `server/connectors/remote-mcp.ts` lists vendors' own MCP servers. They sign in with dynamic client registration, or,
 where a vendor registers nobody but supports OAuth client ID metadata documents (Railway, MongoDB Atlas, and Vercel,
 which admits only reviewed clients otherwise), with `https://hoangvu12.github.io/takodachi/oauth/mcp-client.json`: the
-fork's GitHub Pages serves it (`MCP_CLIENT_METADATA` in `shared/mcp-client-metadata.ts`) and its only redirect is
+fork's GitHub Pages serves it (`MCP_CLIENT_METADATA` in `packages/shared/mcp-client-metadata.ts`) and its only redirect is
 `http://127.0.0.1:47615/mcp-oauth/callback`. Run
 `node --experimental-strip-types scripts/probe-remote-mcp.ts` to check every row live with no account.
 

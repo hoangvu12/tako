@@ -14,7 +14,7 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { z } from "zod";
 
-import { isSkillName } from "../shared/skill-md.ts";
+import { isSkillName } from "../packages/shared/skill-md.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { choiceOff, readSkillChoices, withSkillChoice, writeSkillChoices, type SkillChoices } from "./skill-choices.ts";

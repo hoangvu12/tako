@@ -1,4 +1,4 @@
-import { botOwner, nameFromEmail } from "../shared/bot-owner.ts";
+import { botOwner, nameFromEmail } from "../packages/shared/bot-owner.ts";
 import { canManage, peerName, type RosterMember } from "./peer-roster.ts"; import { chiefLevel } from "./chief-level.ts";
 import type { TaskRecord } from "./store.ts";
 import { HANDOFF_BRIEF_RULE } from "./handoff-brief.ts";

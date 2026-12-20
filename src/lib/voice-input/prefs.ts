@@ -4,7 +4,7 @@
 // preferences, which iOS never clears the way it can a web view's storage.
 import { useSyncExternalStore } from "react";
 import { isVoiceProvider, type VoiceProvider } from "../../../electron/voice-catalog.mjs";
-import type { SyncedVoiceInput } from "../../../shared/voice-input-sync";
+import type { SyncedVoiceInput } from "../../../packages/shared/voice-input-sync";
 import { onPhoneVoice, phoneVoice } from "./device";
 
 export interface VoicePrefs {

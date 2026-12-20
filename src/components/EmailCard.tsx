@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { api } from "@/state/store";
 import { t } from "@/lib/i18n";
-import type { EmailConnectAnswer, EmailServerFields, EmailStatus } from "../../shared/email";
+import type { EmailConnectAnswer, EmailServerFields, EmailStatus } from "../../packages/shared/email";
 import { KitActions, KitBody, KitButton, KitCard, KitField, KitLink, KitRow, KitStatus, KitText } from "./connect-apps/detail-kit";
 import { friendlyError } from "@/lib/plain-error";
 

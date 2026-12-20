@@ -1,5 +1,5 @@
 // What GET /api/config tells the app about the server and its settings (re-exported by store.tsx).
-import type { EffortLevel, LiveSettings } from "../../shared/wire";
+import type { EffortLevel, LiveSettings } from "../../packages/shared/wire";
 import type { OnboardingStatus } from "@/lib/onboarding";
 import type { ModelSelection } from "./store";
 
@@ -126,17 +126,17 @@ export interface ConfigStatus {
     customKeyConfigured?: boolean;
   };
   /** who's using the app, collected in onboarding, shown in the sidebar */
-  profile?: { name: string; email: string; aboutMe?: string; avatarUrl?: string; accountName?: string; accountFace?: import("../../shared/user-avatar").SyncedAccountFace };
+  profile?: { name: string; email: string; aboutMe?: string; avatarUrl?: string; accountName?: string; accountFace?: import("../../packages/shared/user-avatar").SyncedAccountFace };
   /** UI language override; "" (or absent) follows the system language. */
   language?: string;
   /** What a paired phone calls this computer; "" uses the default. */
   computerName?: string;
   /** How every bot talks; the server sends warm when none was chosen. */
-  talkingStyle?: import("../../shared/talking-style").TalkingStyle;
+  talkingStyle?: import("../../packages/shared/talking-style").TalkingStyle;
   /** What a voice call says while a bot works. Absent from older servers, which means human. */
-  spokenProgress?: import("../../shared/spoken-progress").SpokenProgress;
+  spokenProgress?: import("../../packages/shared/spoken-progress").SpokenProgress;
   /** Dictation choices that follow the person; null while none were shared, absent from older servers. */
-  voiceInput?: import("../../shared/voice-input-sync").SyncedVoiceInput | null;
+  voiceInput?: import("../../packages/shared/voice-input-sync").SyncedVoiceInput | null;
   /** Opt-in flags. Absent means off. */
   features?: { skillAuthoring: boolean; skillReview?: boolean; skillReviewSteps?: number; showToolCalls?: boolean; advancedMode?: boolean; browser?: boolean; acpPlanLines?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; suggestions?: boolean };
   /** First-run progress: whether the welcome tour was finished and which

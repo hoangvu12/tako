@@ -1,7 +1,7 @@
 // Answers the trace routes: the period's roots with totals, and one root's span tree, limited to the threads a viewer may see.
-import type { TraceDetail, TraceList, TraceRootSummary } from "../../shared/usage-trace.ts";
-import type { WireMessage } from "../../shared/wire.ts";
-import { routineStartOf } from "../../shared/routine-run.ts";
+import type { TraceDetail, TraceList, TraceRootSummary } from "../../packages/shared/usage-trace.ts";
+import type { WireMessage } from "../../packages/shared/wire.ts";
+import { routineStartOf } from "../../packages/shared/routine-run.ts";
 import { ledgerRows } from "./ledger.ts";
 import { addTotals, emptyTotals, linkTurns, summarizeRoot, subtree, traceTurn, type LiveBot, type TurnNode } from "./build.ts";
 import type { TraceRecorder } from "./recorder.ts";

@@ -4,7 +4,7 @@ import { advancedFeature, advancedModeEnabled } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import type { LocaleKey } from "@/locales";
-import { ADVANCED_FEATURES, advancedModePatch, type AdvancedFeatureKey, type AdvancedGroup } from "../../shared/advanced-features";
+import { ADVANCED_FEATURES, advancedModePatch, type AdvancedFeatureKey, type AdvancedGroup } from "../../packages/shared/advanced-features";
 import { SettingRow, SettingsGroup, SettingsRows, Switch } from "./SettingsPrimitives";
 import type { IconName } from "./Icon";
 

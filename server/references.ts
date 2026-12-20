@@ -3,7 +3,7 @@ import { readdir, realpath, stat } from "node:fs/promises";
 import { extname, join, posix, win32 } from "node:path";
 import { z } from "zod";
 
-import { fileRefLabel, MESSAGE_REFS_MAX, messageRefKey, type MessageRef, type ReferenceFile } from "../shared/references.ts";
+import { fileRefLabel, MESSAGE_REFS_MAX, messageRefKey, type MessageRef, type ReferenceFile } from "../packages/shared/references.ts";
 import { ATTACHED_TEXT_MAX_CHARS, DOCUMENT_INLINE_CHARS } from "./attached-documents.ts";
 import { SCRIPT_EXTENSIONS } from "./attachments.ts";
 import { DOCUMENT_EXTENSIONS, documentText, DocumentTextError } from "./document-text.ts";

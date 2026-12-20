@@ -1,8 +1,8 @@
 import { createHash, createPrivateKey, sign, type KeyObject } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { connect, constants, type ClientHttp2Session } from "node:http2";
-import type { PushService } from "../../shared/mobile-link.ts";
-import { pushCategory, TURN_ACTIVITY_TYPE, type TurnActivityAttributes, type TurnActivityState } from "../../shared/phone-activity.ts";
+import type { PushService } from "../../packages/shared/mobile-link.ts";
+import { pushCategory, TURN_ACTIVITY_TYPE, type TurnActivityAttributes, type TurnActivityState } from "../../packages/shared/phone-activity.ts";
 
 /** What a push carries: never a message body in the clear. The preview line goes sealed to the phone's own key, so only
  * that phone shows what was said; Apple and Google see who wrote. */

@@ -6,7 +6,7 @@ import { DATA_DIR, loadConfig, parseConfigPatch, saveConfig } from "./config.ts"
 import { buildSystemPrompt } from "./system-prompt.ts";
 import { TALK_HABITS_PROMPT } from "./reply-habits.ts";
 import { talkingStylePrompt } from "./talking-style.ts";
-import { DEFAULT_TALKING_STYLE, TALKING_STYLES, talkingStyleOf } from "../shared/talking-style.ts";
+import { DEFAULT_TALKING_STYLE, TALKING_STYLES, talkingStyleOf } from "../packages/shared/talking-style.ts";
 
 /** the guide as it sits in the prompt: one heading level under the prompt's own "# How you talk" */
 const guide = (style: string) => readFileSync(new URL(`./prompts/talking-style/${style}.md`, import.meta.url), "utf8").trim().replace(/^(#+) /gm, "#$1 ");

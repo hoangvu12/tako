@@ -1,4 +1,4 @@
-import { WORKSPACE_BACKUP_CLIENT_KEYS, type WorkspaceBackupClientState } from "../../shared/workspace-backup-client";
+import { WORKSPACE_BACKUP_CLIENT_KEYS, type WorkspaceBackupClientState } from "../../packages/shared/workspace-backup-client";
 
 export const WORKSPACE_RESTORE_MARKER = "dusk-pending-workspace-restore";
 

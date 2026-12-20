@@ -2,8 +2,8 @@
 // every model, and connecting a provider there. A key is always sealed for that server before it leaves the app.
 import { useEffect, useState } from "react";
 
-import type { ModelProviderDef, Place, ProviderFieldId } from "../../shared/model-providers";
-import type { SearchHit } from "../../shared/model-search";
+import type { ModelProviderDef, Place, ProviderFieldId } from "../../packages/shared/model-providers";
+import type { SearchHit } from "../../packages/shared/model-search";
 import { api } from "@/state/api";
 import { sendSealed } from "@/lib/sealed-send";
 import { t } from "@/lib/i18n";

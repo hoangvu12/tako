@@ -166,18 +166,18 @@ how chat routine proposals failed in the field hours after 0.1.38 shipped (#544)
 
 ## Changing a shared version constant
 
-Five numbers in [`shared/`](../shared) gate compatibility between two sides that update on their own schedules. Change one
+Five numbers in [`packages/shared/`](../packages/shared) gate compatibility between two sides that update on their own schedules. Change one
 together with every reader below, and make the older side refuse rather than misread.
 
 | Constant | Lives in | What it gates | Who has to move with it |
 |---|---|---|---|
-| `SERVER_API_LEVEL` | `shared/server-api.ts` | the API level a server advertises, and the features `levelHas` proves | `server/environment.ts` (advertises it), `src/lib/server-compat.ts` (reads it) |
-| `PACKAGE_VERSION` | `shared/package-format.ts` | the bot-package format | writers `shared/package-format.ts`, `server/package-export.ts`, `server/presets.ts`, `shared/grok-import.ts`; readers that refuse a newer one `server/org-library.ts`, `server/bot-package.ts`, `src/lib/team-import.ts`, `electron/org-library.mjs` (whose `LIBRARY_FORMAT_SUPPORTED` is its own copy, since Electron main cannot import the TypeScript constant: `electron/org-library.node-test.mjs` keeps the two equal) |
-| `APP_PROTOCOL_VERSION` | `shared/app.ts` | the version a chat app's helper and bridge report to the window embedding them | `shared/app-frame/helper.ts`, `shared/app-frame/bridge.ts` |
-| `MOBILE_LINK_VERSION` | `shared/mobile-link.ts` | the `v` of a pairing link, and the payload a phone accepts | the writer `server/mobile/link.ts`, and every phone app already installed |
+| `SERVER_API_LEVEL` | `packages/shared/server-api.ts` | the API level a server advertises, and the features `levelHas` proves | `server/environment.ts` (advertises it), `src/lib/server-compat.ts` (reads it) |
+| `PACKAGE_VERSION` | `packages/shared/package-format.ts` | the bot-package format | writers `packages/shared/package-format.ts`, `server/package-export.ts`, `server/presets.ts`, `packages/shared/grok-import.ts`; readers that refuse a newer one `server/org-library.ts`, `server/bot-package.ts`, `src/lib/team-import.ts`, `electron/org-library.mjs` (whose `LIBRARY_FORMAT_SUPPORTED` is its own copy, since Electron main cannot import the TypeScript constant: `electron/org-library.node-test.mjs` keeps the two equal) |
+| `APP_PROTOCOL_VERSION` | `packages/shared/app.ts` | the version a chat app's helper and bridge report to the window embedding them | `packages/shared/app-frame/helper.ts`, `packages/shared/app-frame/bridge.ts` |
+| `MOBILE_LINK_VERSION` | `packages/shared/mobile-link.ts` | the `v` of a pairing link, and the payload a phone accepts | the writer `server/mobile/link.ts`, and every phone app already installed |
 
 A reader handed a version newer than it knows must refuse with a clear message or a typed refusal, never guess:
-`shared/package-format.ts` rejects a `version` above `PACKAGE_VERSION` instead of reading it, and `server/org-library.ts`
+`packages/shared/package-format.ts` rejects a `version` above `PACKAGE_VERSION` instead of reading it, and `server/org-library.ts`
 answers `unsupported` for a package exported by a newer app.
 
 ## Adding a language

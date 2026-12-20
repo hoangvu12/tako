@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "../scripts/control-dusk.ts";
-import { botApiCurl } from "../shared/bot-api.ts";
+import { botApiCurl } from "../packages/shared/bot-api.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { BOT_API_REFUSAL } from "./bot-api-fence.ts";
 

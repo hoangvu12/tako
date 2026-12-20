@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { grokBotLink, grokMarketplacePackage, grokRecipeSchema, isGrokAddress, type GrokListing } from "./grok-marketplace.ts";
 
 const recipe = (slug: string) =>
-  grokRecipeSchema.parse(JSON.parse(readFileSync(join(import.meta.dirname, "..", "server", "fixtures", "grok-marketplace", `${slug}.json`), "utf8")));
+  grokRecipeSchema.parse(JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "server", "fixtures", "grok-marketplace", `${slug}.json`), "utf8")));
 const listing = (slug: string, shareId: string): GrokListing => ({ slug, name: slug, shareId, creator: { name: "Example Creator" }, category: "Personal" });
 const ZONE = "Asia/Tokyo";
 const body = (skill: string) => skill.replace(/^---\n[\s\S]*?\n---\n/, "").trim();

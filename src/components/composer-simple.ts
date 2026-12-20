@@ -3,7 +3,7 @@ import { isQuestionCard } from "@/lib/question-card";
 import { t } from "@/lib/i18n";
 import { followUpKeyGlyphs } from "@/lib/follow-up";
 import type { SendKey } from "@/lib/send-key";
-import type { FollowUpDefault } from "../../shared/follow-up";
+import type { FollowUpDefault } from "../../packages/shared/follow-up";
 import type { CSSProperties } from "react";
 import { BOT_BUTTON, botButtonStyle, botButtonTone, type BotButton } from "@/lib/bot-button";
 import { cn } from "@/lib/cn";

@@ -1,7 +1,7 @@
-import { approvalModeFor, type ApprovalMode } from "../../shared/approval-mode.ts";
-import { botAvatarUrlFromStoredPath } from "../../shared/bot-avatar.ts";
-import type { CommandAllowlistResponse } from "../../shared/command-allowlist.ts";
-import type { WireBot } from "../../shared/wire.ts";
+import { approvalModeFor, type ApprovalMode } from "../../packages/shared/approval-mode.ts";
+import { botAvatarUrlFromStoredPath } from "../../packages/shared/bot-avatar.ts";
+import type { CommandAllowlistResponse } from "../../packages/shared/command-allowlist.ts";
+import type { WireBot } from "../../packages/shared/wire.ts";
 import { deleteAttachment, saveImage } from "../attachments.ts";
 import { avatarGenerationRequestSchema, avatarGenerationStateMatches, generateAvatarImage, snapshotAvatarGenerationState } from "../avatar-image.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";

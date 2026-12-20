@@ -1,5 +1,5 @@
 // A routine as a person, a bot or an import asked for it, checked and cleaned before RoutineManager keeps it.
-import { runsOnce } from "../shared/limit-reset.ts";
+import { runsOnce } from "../packages/shared/limit-reset.ts";
 import { cleanPick, parseBackups } from "./own-models.ts";
 import { cleanAttachments, cleanCatchUpMinutes, cleanTimeoutMinutes } from "./routine-attachments.ts";
 import { cleanChain } from "./routine-chain.ts";

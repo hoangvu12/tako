@@ -8,7 +8,7 @@ import { t } from "@/lib/i18n";
 import type { AppUpdateBridge, AppUpdateState } from "../../electron/app-update.mjs";
 import { Art } from "./ui/Art";
 import { UpdatedDialog } from "./UpdatedDialog";
-import { RELEASES_PAGE } from "../../shared/release-notes";
+import { RELEASES_PAGE } from "../../packages/shared/release-notes";
 
 /** this app's own updater, wherever main gives this page one (electron/preload.cjs) */
 function ownBridge() {

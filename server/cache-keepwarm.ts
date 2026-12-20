@@ -8,7 +8,7 @@
 // CLI relaunches with a fresh system prompt that misses the cache anyway.
 
 import type { CacheWarmPingResult } from "./contracts.ts";
-import type { CacheKeepWarmStatus } from "../shared/wire.ts";
+import type { CacheKeepWarmStatus } from "../packages/shared/wire.ts";
 
 export const CACHE_TTL_MS = 60 * 60_000;
 export const PING_AFTER_MS = 50 * 60_000;

@@ -11,7 +11,7 @@ import { api } from "./api";
 import type { Action, Bot } from "./store";
 import { readSessionState } from "@/lib/session";
 import { friendlyError } from "@/lib/plain-error";
-import { apartThread } from "../../shared/wire";
+import { apartThread } from "../../packages/shared/wire";
 
 /** The team on screen, whether this person is a Member (no admin scope), and the conversations the server says they
  * opened: null anywhere but a team's Cloud. */

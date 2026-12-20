@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { basename, isAbsolute, join, relative } from "node:path";
 import { promisify } from "node:util";
 
-import { BROWSER_UPLOAD_MAX_BYTES, FILE_MAX_BYTES } from "../shared/upload-limits.ts";
+import { BROWSER_UPLOAD_MAX_BYTES, FILE_MAX_BYTES } from "../packages/shared/upload-limits.ts";
 import { safeFileName } from "./browser/cdp/downloads.ts";
 import { inSecretFolder, SECRET_FILE_REFUSAL } from "./secret-folder.ts";
 

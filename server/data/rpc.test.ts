@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { DATA_TOOL_NAMES } from "../../shared/data-surface.ts";
+import { DATA_TOOL_NAMES } from "../../packages/shared/data-surface.ts";
 import { FakeDataDatabase } from "../testing/fake-data-database.ts";
 import { DATA_INSTRUCTIONS } from "./instructions.ts";
 import { dataRpc, type DataRpcDeps } from "./rpc.ts";

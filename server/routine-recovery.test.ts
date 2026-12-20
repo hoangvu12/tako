@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { RuntimeEvent } from "../shared/runtime-events.ts";
+import type { RuntimeEvent } from "../packages/shared/runtime-events.ts";
 import {
   classifyRoutineFailure, dispatchRefusal, LIMIT_RECHECK_MS, MAX_LIMIT_WAITS, retryNote, ROUTINE_BUSY_RECHECK_MS, ROUTINE_BUSY_WAIT_MS, weekRuns, type RoutineAlert,
 } from "./routine-recovery.ts";

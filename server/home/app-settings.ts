@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { AppSettings, AppSettingsView } from "../../shared/app-settings.ts";
+import type { AppSettings, AppSettingsView } from "../../packages/shared/app-settings.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";

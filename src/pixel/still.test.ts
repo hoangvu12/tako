@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DUSK_BODY_IDS } from "../../shared/body-migration";
+import { DUSK_BODY_IDS } from "../../packages/shared/body-migration";
 import { PIXEL_STATES, PixelCore, stillFrame } from "./core";
 
 describe("pixel still frames", () => {

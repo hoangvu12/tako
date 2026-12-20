@@ -1,4 +1,4 @@
-import type { LoginBots } from "../shared/logins.ts";
+import type { LoginBots } from "../packages/shared/logins.ts";
 import type { FillCandidate } from "./login-fill.ts";
 import type { LoginPatch, LoginStore, NewLogin } from "./login-store.ts";
 import type { OnePasswordLogins } from "./onepassword.ts";

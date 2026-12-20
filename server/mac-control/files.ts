@@ -3,7 +3,7 @@
 import { posix } from "node:path";
 import { Readable } from "node:stream";
 
-import { BOT_DESKTOP_HOME } from "../../shared/bot-desktop.ts";
+import { BOT_DESKTOP_HOME } from "../../packages/shared/bot-desktop.ts";
 import { openMessageFile } from "../message-file.ts";
 import type { MacDownload } from "./jobs.ts";
 

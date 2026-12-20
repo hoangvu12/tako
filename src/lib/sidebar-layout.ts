@@ -1,8 +1,8 @@
-import type { GroupGoalRunCardData } from "../../shared/group-goal-run";
-import type { ConnectorCardData } from "../../shared/connector-card";
-import type { DefaultBotFields } from "../../shared/default-bot";
+import type { GroupGoalRunCardData } from "../../packages/shared/group-goal-run";
+import type { ConnectorCardData } from "../../packages/shared/connector-card";
+import type { DefaultBotFields } from "../../packages/shared/default-bot";
 import { hiddenFromSidebar } from "./default-bot";
-import { apartThread } from "../../shared/wire";
+import { apartThread } from "../../packages/shared/wire";
 
 export const PINNED_SECTION_ID = "builtin:pinned";
 export const CHANNELS_SECTION_ID = "builtin:channels";

@@ -3,7 +3,7 @@ import { api } from "@/state/api";
 import { StoreContext, type Message } from "@/state/store";
 import type { ThreadRefCandidate } from "./thread-refs";
 import { refPicksFor } from "./mention-picks";
-import { fileRefLabel, messageRefKey, type MessageRef, type ReferenceFile } from "../../shared/references";
+import { fileRefLabel, messageRefKey, type MessageRef, type ReferenceFile } from "../../packages/shared/references";
 
 export type RefSection = "made" | "chats" | "files";
 

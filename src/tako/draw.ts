@@ -1,4 +1,4 @@
-import { takoLookId } from "../../shared/tako-looks.ts";
+import { takoLookId } from "../../packages/shared/tako-looks.ts";
 import { TAKO_LOOKS } from "./looks.ts";
 import type { TakoEye, TakoPose } from "./poses.ts";
 

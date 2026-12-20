@@ -2,9 +2,9 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-import { approvalModeFor, approvalModeWidens } from "../../shared/approval-mode.ts";
-import { DEVICE_THREAD_CARD } from "../../shared/ask-first.ts";
-import { PERSON_STOPPED_TURN_NAME } from "../../shared/client-cancel.ts";
+import { approvalModeFor, approvalModeWidens } from "../../packages/shared/approval-mode.ts";
+import { DEVICE_THREAD_CARD } from "../../packages/shared/ask-first.ts";
+import { PERSON_STOPPED_TURN_NAME } from "../../packages/shared/client-cancel.ts";
 import type { AskFirstOutcome, AskFirstRequest } from "../ask-first.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import { soulHash } from "../bot-folder.ts";

@@ -1,4 +1,4 @@
-import { widgetString, type WidgetNode } from "../../../shared/widget";
+import { widgetString, type WidgetNode } from "../../../packages/shared/widget";
 import { AskChoices } from "../AskCard";
 import { kids } from "./widget-style";
 import { useWidgetForm, type WidgetForm } from "./WidgetControls";

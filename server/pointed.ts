@@ -2,8 +2,8 @@
 // word (its scripts can describe any element any way), so it reaches the model only inside a records block.
 import { z } from "zod";
 
-import type { AppPointedRef } from "../shared/app.ts";
-import { POINT_LIMITS, pointedLabel } from "../shared/app-frame/point.ts";
+import type { AppPointedRef } from "../packages/shared/app.ts";
+import { POINT_LIMITS, pointedLabel } from "../packages/shared/app-frame/point.ts";
 import { appRow } from "./chat-apps.ts";
 import type { AgentCardStore } from "./chat-widgets.ts";
 import { clean, recordsBlock } from "./records-block.ts";

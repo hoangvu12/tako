@@ -20,7 +20,7 @@ import { draftSummary, foldPoint, nativeCompactionAnchors, openWork } from "./co
 import { compactionReading } from "./context-budget.ts";
 import { moveCodexModels } from "./codex-model-moves.ts";
 import { RoomContextTracker } from "./room-context.ts";
-import { sinceCleared } from "../shared/chat-commands.ts";
+import { sinceCleared } from "../packages/shared/chat-commands.ts";
 import { createRoomTranscript } from "./host/room-transcript.ts";
 import { createRoomSessions } from "./host/room-sessions.ts";
 import { ROOM_WALL_REFUSAL, roomWallRefused, isGroupRoom } from "./room-wall.ts"; import { createGroupTools } from "./host/group-tools.ts"; import { seatsToMake } from "./team-bots.ts";
@@ -29,23 +29,23 @@ import { STATUS_REPLY_TIMEOUT_MS } from "./runtime/status-reply.ts"; import { ou
 import { queuedBehindPersonText, turnWaitedOnPerson, UnansweredApprovals } from "./waiting-on-person.ts";
 import { createPersonWaits } from "./host/person-waits.ts"; import { askToolName, createAskCards } from "./host/ask-cards.ts"; import { createQuestionRouting } from "./host/question-routing.ts"; import { createAssignmentControl } from "./host/assignment-control.ts"; import { createAssignmentControlRoute } from "./routes/internal-assignment-control.ts"; import { workThreadFor } from "./host/work-thread.ts"; import { anyCardLive, closedByStop, resumableCards as cardsWaitedOn } from "./host/resumable-cards.ts"; import { createMcpChat } from "./host/mcp-chat.ts"; import { isCardOwnerLive, isMcpSignInCard } from "./host/mcp-sign-in-cards.ts";
 import { assertRequestTarget, guardedRequestPath, requestConflict, requestNeedsInput } from "./guarded-requests.ts";
-import { botAvatarUrlFromStoredPath } from "../shared/bot-avatar.ts";
-import { BOT_PROFILE_LIMITS } from "../shared/bot-profile.ts";
-import { ERROR_DUMP_REFUSAL, sendsErrorDump, withoutEchoedPrompt } from "../shared/failed-turn.ts"; import { failedTurnRow } from "./failed-turn-row.ts"; import { turnEndsUnread, turnShows } from "./turn-unread.ts"; import { hasHiddenCharacters } from "../shared/hidden-characters.ts";
-import { plainComputerFailure } from "../shared/computer-unreachable.ts";
-import { routinePromptName, routineStartMark, routineStartOf } from "../shared/routine-run.ts";
-import { assistantTranscript, errorTranscript } from "../shared/client-cancel.ts"; import { PersonStops, stoppedTurnRow } from "./person-stops.ts"; import { LiveTurns } from "./live-turns.ts"; import { askedElsewhereAt, personClock, previousPersonMessageAt, withoutStaleGreetingIn } from "./turn-gap.ts";
-import { phonePairingLink } from "../shared/pairing-link.ts"; import { personTagNames, withoutPersonTags } from "../shared/person-mention.ts";
-import { canWorkOnCloud, type CloudEngine } from "../shared/cloud-computer.ts";
+import { botAvatarUrlFromStoredPath } from "../packages/shared/bot-avatar.ts";
+import { BOT_PROFILE_LIMITS } from "../packages/shared/bot-profile.ts";
+import { ERROR_DUMP_REFUSAL, sendsErrorDump, withoutEchoedPrompt } from "../packages/shared/failed-turn.ts"; import { failedTurnRow } from "./failed-turn-row.ts"; import { turnEndsUnread, turnShows } from "./turn-unread.ts"; import { hasHiddenCharacters } from "../packages/shared/hidden-characters.ts";
+import { plainComputerFailure } from "../packages/shared/computer-unreachable.ts";
+import { routinePromptName, routineStartMark, routineStartOf } from "../packages/shared/routine-run.ts";
+import { assistantTranscript, errorTranscript } from "../packages/shared/client-cancel.ts"; import { PersonStops, stoppedTurnRow } from "./person-stops.ts"; import { LiveTurns } from "./live-turns.ts"; import { askedElsewhereAt, personClock, previousPersonMessageAt, withoutStaleGreetingIn } from "./turn-gap.ts";
+import { phonePairingLink } from "../packages/shared/pairing-link.ts"; import { personTagNames, withoutPersonTags } from "../packages/shared/person-mention.ts";
+import { canWorkOnCloud, type CloudEngine } from "../packages/shared/cloud-computer.ts";
 import {
   approvalModeFor,
   modelSwitchNeedsAsk,
   isEmergencyApprovalDowngrade,
   isApprovalMode,
   type ApprovalMode,
-} from "../shared/approval-mode.ts";
+} from "../packages/shared/approval-mode.ts";
 import { createApprovalModeSupport } from "./harness-capabilities.ts";
-import { signInOutcome, signInResumePrompt, signInWaits } from "../shared/sign-in-request.ts";
+import { signInOutcome, signInResumePrompt, signInWaits } from "../packages/shared/sign-in-request.ts";
 
 import { createRoomTurnLevels } from "./room-turn-level.ts";
 import { createSignInSettle, lineSettlesSignIn } from "./host/sign-in-settle.ts"; import { createPersonLanguages, THIS_COMPUTER } from "./host/person-languages.ts"; import "./server-line-packs.ts"; import { conversationLanguage, serverLine, setConversationLanguage } from "./server-lines.ts";
@@ -55,7 +55,7 @@ import { approvalHeldNote, approvalHeldReason, approvalModeForOrigin, autoVerdic
 import { bindSafetyFloor, denyAtSafetyFloor, heldAtSafetyFloor, safetyFloorOn } from "./safety-floor-gate.ts";
 import { CommandAllowlistStore, commandAllowlistCandidate } from "./command-allowlist.ts";
 import { providerMcpTool, providerToolAllowKey } from "./provider-tool-allow.ts";
-import type { CommandAllowlistCandidate, CommandAllowlistResponse } from "../shared/command-allowlist.ts";
+import type { CommandAllowlistCandidate, CommandAllowlistResponse } from "../packages/shared/command-allowlist.ts";
 import { claudeAccountInfo } from "./claude-accounts.ts";
 import {
   BrowserCleanupCoordinator,
@@ -92,7 +92,7 @@ import { keyHint, keyStatus, nestedKeyStatus, withoutKeyHints } from "./key-hint
 import { chartRenderer, compileChart, dataEngine, validateVegaLite } from "./data/deps.ts";
 import { BUILT_IN_DATA_SYSTEM_PROMPT } from "./data/instructions.ts";
 import { DATA_INTERNAL_MCP_PATH, dataRpc } from "./data/rpc.ts";
-import { APP_TOKENS_MCP_PREFIX, createTokenApps } from "./app-tokens/service.ts"; import { channelPrompt } from "./messengers/channel-prompt.ts"; import { appActionCard, McpToolHints, toolCallFactsFromSummary } from "./mcp-tool-hints.ts"; import { tokenApp } from "../shared/app-tokens.ts"; import { remoteMcpAppFor } from "./remote-mcp-label.ts"; import { createEmailRoutes } from "./routes/email.ts"; import { createEmailHost, EMAIL_INTERNAL_MCP_PATH } from "./email/host.ts"; import { createEmailService } from "./email/service.ts"; import { createMessengerHost, messengerSendAs } from "./messengers/host.ts";import { readMessengerAttachment, saveMessengerAttachment } from "./messengers/attachments.ts";
+import { APP_TOKENS_MCP_PREFIX, createTokenApps } from "./app-tokens/service.ts"; import { channelPrompt } from "./messengers/channel-prompt.ts"; import { appActionCard, McpToolHints, toolCallFactsFromSummary } from "./mcp-tool-hints.ts"; import { tokenApp } from "../packages/shared/app-tokens.ts"; import { remoteMcpAppFor } from "./remote-mcp-label.ts"; import { createEmailRoutes } from "./routes/email.ts"; import { createEmailHost, EMAIL_INTERNAL_MCP_PATH } from "./email/host.ts"; import { createEmailService } from "./email/service.ts"; import { createMessengerHost, messengerSendAs } from "./messengers/host.ts";import { readMessengerAttachment, saveMessengerAttachment } from "./messengers/attachments.ts";
 import { createPhones } from "./host/phones.ts"; import { createDevices } from "./host/devices.ts";
 import { desktopPhonesOffered, NOT_THE_OWNER } from "./phones/owner.ts";
 import { PHONE_INTERNAL_MCP_PATH } from "./phones/rpc.ts";
@@ -114,12 +114,12 @@ import { containerMemory, createMemoryGate, outOfMemoryText } from "./vps-contai
 import { compareVpsContainerStarts } from "./vps-container-start.ts";
 import { createSharedScreenBroker, independentScreenExecArgs, type IndependentScreenLease, type ScreenContainer } from "./shared-desktop-screens.ts";
 import { createVpsScreenRuntime } from "./vps-screen.ts";
-import { apartThread, isEffortLevel, isMausColor, MAUS_COLOR_NAMES, type MausColor, type CardAnswerer, type ResolvedSender, type SignInRequestCardData, type WireBot, type WireGroup, type WireTask } from "../shared/wire.ts";
-import { talkingStyleOf } from "../shared/talking-style.ts"; import { spokenProgressOf } from "../shared/spoken-progress.ts";
-import { isPersistentQuestionCard, shouldSettleRequestCard } from "../shared/ask-question.ts";
-import { parseToolScope } from "../shared/tool-scope.ts";
-import type { TeamComputersPayload } from "../shared/team-computer.ts";
-import { liveDecisionRefusal } from "../shared/live-approval.ts"; import type { PersonWaitKind } from "../shared/person-wait.ts";
+import { apartThread, isEffortLevel, isMausColor, MAUS_COLOR_NAMES, type MausColor, type CardAnswerer, type ResolvedSender, type SignInRequestCardData, type WireBot, type WireGroup, type WireTask } from "../packages/shared/wire.ts";
+import { talkingStyleOf } from "../packages/shared/talking-style.ts"; import { spokenProgressOf } from "../packages/shared/spoken-progress.ts";
+import { isPersistentQuestionCard, shouldSettleRequestCard } from "../packages/shared/ask-question.ts";
+import { parseToolScope } from "../packages/shared/tool-scope.ts";
+import type { TeamComputersPayload } from "../packages/shared/team-computer.ts";
+import { liveDecisionRefusal } from "../packages/shared/live-approval.ts"; import type { PersonWaitKind } from "../packages/shared/person-wait.ts";
 import { vpsLeftBehindNotice } from "./cloud-backend.ts";
 import * as composio from "./composio.ts";
 import { connectorCallFromFrame, connectorRefusalText, connectorScopeRefusalText, connectorUnrecognizedText, evaluateConnectorTools } from "./connector-verdict.ts";
@@ -137,7 +137,7 @@ import { createCacheKeepWarm, type KeepWarmStatus, type KeepWarmTarget } from ".
 import { bigWorkflowIn, createSkillReview, turnToolSteps } from "./skill-review.ts"; import { createLearningOrigins } from "./learning-origins.ts";
 import { createSideJobs, helperSelection } from "./side-jobs.ts";
 import { factsMentioning, memoryProjection, notesText, memoryRecall, memoryUpdate, type MemoryTurn } from "./memory-library-tools.ts"; import { importLegacyMemory, importMemoryText } from "./memory-library-import.ts"; import { createMemoryLibraryRoutes } from "./routes/memory-library.ts"; import { dayConversations, digestsOf } from "./memory-digests.ts"; import { botScope, userScope } from "./memory-library.ts";
-import { createVaultContacts } from "./host/vault-contacts.ts"; import { createVaultContactRoutes } from "./routes/vault-contacts.ts"; import { CONTACT_FIELDS } from "../shared/vault-contacts.ts"; import { proactiveUpdate } from "./host/proactive-tools.ts";
+import { createVaultContacts } from "./host/vault-contacts.ts"; import { createVaultContactRoutes } from "./routes/vault-contacts.ts"; import { CONTACT_FIELDS } from "../packages/shared/vault-contacts.ts"; import { proactiveUpdate } from "./host/proactive-tools.ts";
 import { canManage, canReach, hasTeamAuthority, peerAllowed, reachRefusal, peerName, peerRosterSystemPrompt, reachablePeers, ROOM_OUTSIDE_PROMPT, roomRosterLine } from "./peer-roster.ts"; import { createBotDirectory } from "./bot-directory/bot-directory.ts"; import { changeHere, createAutomationsAcross } from "./bot-directory/automations.ts"; import { roomPostRefusal, sharedNamesNote, unreachedMentionLines } from "./same-name-mentions.ts";
 import {
   containerComputerAction,
@@ -245,7 +245,7 @@ import { createHandoffTicks } from "./handoff-ticks.ts"; import { IDLE_HTTP_SERV
 const SESSION_READ_MAX_CHARS = 8_000;
 import { promptWithReply, quotedRoomBlock, replyTargetIn, speakerOf, transcriptText, type PersonName, type ReplyTarget } from "./replies.ts"; import { quotedAttachmentBlock, withQuotedImages } from "./reply-attachments.ts";
 import type { DataContext } from "./data-context.ts";
-import { promptWithDataContext } from "../shared/data-context.ts";
+import { promptWithDataContext } from "../packages/shared/data-context.ts";
 import { admit, roomTurnHolds } from "./admission.ts";
 import {
   cancelSteeredMessage, drainSteeredMessages,
@@ -277,10 +277,10 @@ import { createUpdateHost } from "./host/update-host.ts"; import type { UpdateSt
 import { RESTART_EXIT_CODE } from "./restart.ts";
 import { researchCredential } from "./service-credentials.ts"; import { createResearchClient } from "./research.ts"; import { webSearchMany } from "./web-search-many.ts"; import { createOffers } from "./host/offers.ts"; import { createOfferRoutes } from "./routes/offers.ts"; import { createProactiveStopRoutes } from "./routes/proactive-stop.ts"; import { proactiveOwner } from "./host/proactive-owner.ts";
 import type { McpServerSpec, ProviderInstance } from "./contracts.ts";
-import { rankAis } from "../shared/ai-ranking.ts"; import type { ProviderSnapshot } from "./contracts.ts";
+import { rankAis } from "../packages/shared/ai-ranking.ts"; import type { ProviderSnapshot } from "./contracts.ts";
 import { connectedOnly, freeBackupOverConnected, leavesFreeBackup, readyToRun, selectDefaultModelSelection, withInstanceConfig, withNewBotEffort, type SelectableInstance } from "./default-model-selection.ts"; import { configIdentity, createTestedAi } from "./tested-ai.ts"; import { instanceIcon } from "./provider-icon.ts";
 import { threadModelFallback, type ThreadEngine } from "./thread-model.ts";
-import { computerEngineMoveText, removedComputerInstanceIds, writeComputerEngineMoveLines } from "./computer-engine-removal.ts"; import { LOCAL_VM_REMOVED, moveOffRemovedPlaces } from "./removed-places.ts"; import { buildOffersPlace } from "../shared/removed-places.ts";
+import { computerEngineMoveText, removedComputerInstanceIds, writeComputerEngineMoveLines } from "./computer-engine-removal.ts"; import { LOCAL_VM_REMOVED, moveOffRemovedPlaces } from "./removed-places.ts"; import { buildOffersPlace } from "../packages/shared/removed-places.ts";
 import { cancelPeerApprovalsFor, cancelPeerApprovalsForThread, dismissStalePeerCards, peerApprovalFailure, peerReviewRequired as peerReviewNeeded, requestPeerApproval, resolvePeerComms, type ApprovalBus } from "./peer-approval.ts";
 import { peerDeliveryReceipt, type PeerDeliveryReceipt } from "./peer-delivery.ts";
 import { createRoomAccess, PRIVATE_CHAT_ROOM_WRITE } from "./host/room-access.ts";
@@ -322,7 +322,7 @@ import { TurnStops, cutTurnProgress, outwardActions, stoppedTurnOutcome, turnEvi
 import { replaysTranscriptNatively } from "./runtime/capabilities.ts";
 import { buildRecoveryText, buildTurnContext, engineIsFresh } from "./turn-context.ts";
 import { Handoffs, handedStateUsable, isContextMessage, recordHanded, renderUnseen, sessionStart, unseenMessages, withUnseenMessages, type ContextMessage } from "./delta-context.ts";
-import { engineRefusedImage, extractReplayImages, extractTurnImages, TURN_IMAGE_MAX_COUNT } from "./turn-images.ts"; import { prepareAttachedDocuments, withAttachedDocuments, withReplayedDocuments } from "./attached-documents.ts"; import { createReferences } from "./references.ts"; import type { MessageRef } from "../shared/references.ts";
+import { engineRefusedImage, extractReplayImages, extractTurnImages, TURN_IMAGE_MAX_COUNT } from "./turn-images.ts"; import { prepareAttachedDocuments, withAttachedDocuments, withReplayedDocuments } from "./attached-documents.ts"; import { createReferences } from "./references.ts"; import type { MessageRef } from "../packages/shared/references.ts";
 import { callTitleExcerpt } from "./thread-title.ts";
 import { generateThreadTitle, llmThreadTitlesEnabled } from "./thread-title-generate.ts";
 import { stallLimitMs, TurnWatchdog } from "./turn-watchdog.ts"; import { takeStartRecovery } from "./message-db-recover.ts";
@@ -376,7 +376,7 @@ import { botMadeDefaults, botSkillTemplateSchema, newBotDefaultsSchema } from ".
 import { expandLearnTurnText, learnSource } from "./skill-learn.ts";
 import { skillCurator, skillsReadInTurn } from "./skill-curator.ts"; import { createSkillLearning } from "./host/skill-learning.ts"; import { startFocused } from "./skill-choices.ts"; import { setThreadSkills, withThreadMcp } from "./thread-picks.ts";
 import { connectedAppsForSetup, expandSetupTurnText, setupModeActive, setupSystemPrompt, type SetupConnectedApps } from "./setup-mode.ts"; import { setupPresser, setupTurnText, takeSetupRequest } from "./setup-request.ts"; import { setupSuggestionsFor } from "./setup-suggestions.ts"; import { createSetupRequestRoutes } from "./routes/setup-request.ts";
-import type { SkillRequestCardData } from "../shared/skill-request.ts";
+import type { SkillRequestCardData } from "../packages/shared/skill-request.ts";
 import { checkSoulDrift, readSoulDrift, soulFile, writeSoulMirror } from "./bot-folder.ts";
 import {
   botPersona,
@@ -413,7 +413,7 @@ import { localVmStopReason, recordLocalVmIdleStop } from "./local-vm-stop-reason
 import { ComputerIdleTimer } from "./computer-idle.ts";
 import { LocalVmLease, LocalVmLeasePool } from "./local-vm-lease.ts";
 import { LocalVmSeatPool, type LocalVmSeatHolder } from "./local-vm-seat-pool.ts";
-import { createLoopGuard, loopGuardSettings } from "./host/loop-guard.ts"; import { opensWithCommand } from "../shared/skill-command.ts";
+import { createLoopGuard, loopGuardSettings } from "./host/loop-guard.ts"; import { opensWithCommand } from "../packages/shared/skill-command.ts";
 import { settingsTurnFields } from "./turn-settings.ts"; import { claudeCodeServers } from "./claude-code-mcp.ts"; import { mcpListsToPin, pinMcpListsOnce } from "./mcp-lists-pinned.ts";
 import { addHeldSecretScrubber, redactSecretsInText, scrubHeldSecrets } from "./redact.ts";
 import * as vps from "./vps-computer.ts";
@@ -439,7 +439,7 @@ import { relayFrame } from "./browser-relay.ts";
 import { recentTabs } from "./browser-recent-tabs.ts";
 import { browserEvidence, stepContext } from "./browser-steps.ts"; import { WakeGate } from "./wake-gate.ts"; import { startRunHealth } from "./run-health.ts"; import { codexAutoUpdateEnabled, codexUpkeepFor, startCodexUpkeep } from "./codex-upkeep.ts"; import { registerManagedCodexBin } from "./codex-versions.ts";
 import { parseLoginFields, parseTotpField, createLoginRoutes } from "./routes/logins.ts";
-import { loginSite } from "../shared/logins.ts";
+import { loginSite } from "../packages/shared/logins.ts";
 import { browserEngineStatus, browserMissingPrompt, browserMissingWhy, type BrowserMissing, whichBrowserLine } from "./browser-engine.ts";
 import { chromeLauncher } from "./browser/chrome/launcher.ts";
 import { botThreadLimitText, maxConcurrentBotThreads } from "./bot-thread-limits.ts"; import { createBrowserSeats } from "./host/browser-seats.ts"; import { createBrowserHost } from "./host/browser.ts";import { createScreenFrameSource, rememberTurnFrame, type ScreenCapture } from "./screen-frame-source.ts";
@@ -455,15 +455,15 @@ import { buildBotOverview, type BotOverview, connectedAppsFacts } from "./bot-ov
 import { ProfileRequestService } from "./profile-requests.ts";
 import { ModelRequestService } from "./model-requests.ts";
 import { TeamSetupError, TeamSetupRequestService } from "./team-setup-requests.ts";
-import type { TeamSetupRequest } from "../shared/team-setup.ts";
+import type { TeamSetupRequest } from "../packages/shared/team-setup.ts";
 import { profileRevision, profileSnapshot } from "./profile-revision.ts";
 import { flushAllProfileHistory, flushProfileHistory, readHistory, recordProfileChange } from "./profile-versions.ts";
 import { describeTool } from "./activity.ts";
 import { OutboundCounts } from "./outbound-counts.ts";
 import { OutboundRequestService } from "./outbound-requests.ts";
 import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS, type OutboundHoldAnswer } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerPurchasePasses } from "./computer-purchase.ts"; import { readGmailDraft } from "./gmail-draft-read.ts";
-import { connectorCallsIn, outboundCallsIn } from "../shared/outbound.ts";
-import { connectorAccessDecision, describeConnectorScopes } from "../shared/connector-scopes.ts";
+import { connectorCallsIn, outboundCallsIn } from "../packages/shared/outbound.ts";
+import { connectorAccessDecision, describeConnectorScopes } from "../packages/shared/connector-scopes.ts";
 import { bindThreadLogCapProvider } from "./thread-log-rotation.ts";
 import { listenWebhookIngress, type WebhookIngress } from "./webhook-ingress.ts"; import { createBotApiHost } from "./bot-api-host.ts"; import { BOT_API_ENGINE_REFUSAL, BOT_API_PARTS, BOT_API_REFUSAL, BOT_API_TOOLS, botApiRouteRefused } from "./bot-api-fence.ts";
 import { addressFor } from "./webhook-address.ts";
@@ -550,7 +550,7 @@ import {
 import { deliverSseFrame, openSseHeartbeat } from "./sse-fanout.ts";
 import { PhoneSecretBridge, PhoneSecretSubmissionRegistry } from "./phone-secret.ts";
 // Keep these two last, so loading the route table leaves module start-up order as is.
-import { gzipTunnelReplies, json, onJsonBody, onParsedBody, readBody } from "./harness/http.ts"; import { DECLINED_BEFORE, declinedBefore } from "../shared/declined-sends.ts"; import { declinedInternalSend } from "./host/declined-sends.ts"; import { openEventStream, type EventStreamOut } from "./harness/sse-gzip.ts";
+import { gzipTunnelReplies, json, onJsonBody, onParsedBody, readBody } from "./harness/http.ts"; import { DECLINED_BEFORE, declinedBefore } from "../packages/shared/declined-sends.ts"; import { declinedInternalSend } from "./host/declined-sends.ts"; import { openEventStream, type EventStreamOut } from "./harness/sse-gzip.ts";
 import { PASS, ROUTES, dispatchRoutes } from "./routes/table.ts"; import { createOwnMcpHttpRoutes, type OwnMcpKind } from "./routes/own-mcp-http.ts"; import { createSecretCards, mcpSecretField } from "./host/secret-cards.ts"; import { createInternalCredentialRequestRoutes, createSavedSecretRoutes, createSecretCardRoutes } from "./routes/secret-cards.ts"; import { SavedSecretStore, desktopSavedSecretsKey, fileSavedSecretsKey } from "./saved-secrets.ts"; import { createVaultCopyRoutes } from "./vault-copy.ts"; import { createInternalToolRoutes } from "./routes/internal-tools.ts"; import { createPurchaseRoutes } from "./routes/purchases.ts"; import { createHelperSuggestionRoutes } from "./routes/helper-suggestion.ts"; import { createWatchSuggestionRoutes } from "./routes/watch-suggestion.ts"; import { createMoveFreeze, switchAutomationsOff } from "./move-freeze.ts"; import { createMoveFreezeRoutes } from "./routes/move-freeze.ts"; import { applyPendingStartFresh, createStartFreshRoutes } from "./start-fresh.ts"; import { createMoveWaits } from "./move-waits.ts"; import { assertBotHere } from "./bot-moves.ts";  import { createCardSealer, loadSealIdentity } from "./card-seal.ts"; import { createSealKeyRoutes } from "./routes/seal-key.ts";
 import { createConnectorDirectoryRoutes } from "./routes/connector-directory.ts"; import { composioConnectActive, composioConnectServer, createComposioConnectRoutes, hasComposioConnectMounted } from "./composio-connect.ts"; import { withMcpSignIn as signedInMcp } from "./mcp-oauth.ts"; import { harnessPort } from "./harness-port.ts"; import { composioProvider } from "./connectors/composio-provider.ts"; import { remoteMcpProvider } from "./connectors/remote-mcp.ts"; import { mcpServersPrompt } from "./mcp-apps-prompt.ts";
 import { createBotPresetRoutes } from "./routes/bot-presets.ts"; import { createWorkspaceBannerRoutes, workspaceBannerStore, workspaceBannerSummary } from "./routes/workspace-banner.ts";
@@ -583,8 +583,8 @@ import { createScreenDirect, directPortRange } from "./screen-direct.ts";
 import { createDirectSockets } from "./routes/direct-sockets.ts";
 import { createBrowserViewerRoutes } from "./routes/browser-viewers.ts";
 import { localDesktopTarget, localVmViewerStatus } from "./desktop-viewer-targets.ts";
-import { viewerTargetId } from "../shared/desktop-viewer.ts";
-import { endedTurnActivity } from "../shared/phone-activity.ts";
+import { viewerTargetId } from "../packages/shared/desktop-viewer.ts";
+import { endedTurnActivity } from "../packages/shared/phone-activity.ts";
 import { createComputerPreviews } from "./computer-previews.ts";
 import { createAntigravityLeftoverRoutes } from "./routes/antigravity-leftovers.ts";
 import { createAntigravityAccountRoutes } from "./routes/antigravity-accounts.ts";
@@ -593,7 +593,7 @@ import { createInstanceRoutes } from "./routes/instances.ts";
 import { deviceEngineRoutes, engineListRoutes } from "./device-engines.ts";
 import { createModelProviderRoutes, savedKeyNamed } from "./routes/model-providers.ts"; import { createInternalAiKeyRoutes } from "./routes/internal-ai-keys.ts";
 import { ModelCatalogStore } from "./model-catalog/catalog.ts";
-import { placeFromEnv } from "../shared/model-providers.ts";
+import { placeFromEnv } from "../packages/shared/model-providers.ts";
 import { createMcpConfig } from "./host/mcp-config.ts";
 import { createMcpServerRoutes } from "./routes/mcp-servers.ts";
 import { createSetupImportRoutes } from "./routes/setup-import.ts";
@@ -603,9 +603,9 @@ import { findAntigravityLeftovers, removeAntigravityLeftovers } from "./drivers/
 import { createLiveRoutes } from "./routes/live.ts";
 import { createNotificationRoutes } from "./routes/notifications.ts";
 import { createTodayRoutes } from "./routes/today.ts"; import { createInboxRoutes } from "./routes/inbox.ts"; import { createSidebarSectionRoutes } from "./routes/sidebar-sections.ts";
-import { createTrackedTaskRoute } from "./routes/tracked-tasks.ts"; import { WORKER_WRITE_REFUSAL, workerWriteRefused } from "./agent-tool-policy.ts"; import { createTrackedTaskViewRoutes } from "./routes/tracked-task-view.ts"; import { TRACKED_TASKS_FRAME } from "../shared/tracked-task-view.ts"; import { createTrackedTaskLifecycle } from "./host/tracked-task-lifecycle.ts"; import { createTrackedTasks, type LedgerContext, trackedTask } from "./tracked-tasks.ts";
+import { createTrackedTaskRoute } from "./routes/tracked-tasks.ts"; import { WORKER_WRITE_REFUSAL, workerWriteRefused } from "./agent-tool-policy.ts"; import { createTrackedTaskViewRoutes } from "./routes/tracked-task-view.ts"; import { TRACKED_TASKS_FRAME } from "../packages/shared/tracked-task-view.ts"; import { createTrackedTaskLifecycle } from "./host/tracked-task-lifecycle.ts"; import { createTrackedTasks, type LedgerContext, trackedTask } from "./tracked-tasks.ts";
 import { createToolTimingRoute, createUsageRoutes } from "./routes/usage.ts"; import { createSpendRoutes } from "./routes/spend.ts"; import { createSpend } from "./spend.ts"; import { createRoutineGuard, DRY_RUN_REFUSAL } from "./host/routine-guard.ts"; import { testRunMounts } from "./dry-run-mounts.ts"; import { createRoutineHost } from "./host/routine-quiet-host.ts"; import { appLabel, reconnectCard, signedOutApps } from "./host/routine-auth.ts";
-import { createReconnectResume } from "./host/reconnect-resume.ts"; import { createSilenceRestart } from "./host/silence-restart.ts"; import { mcpServerLabel } from "./remote-mcp-label.ts"; import { tokenApp as tokenAppSpec } from "../shared/app-tokens.ts";
+import { createReconnectResume } from "./host/reconnect-resume.ts"; import { createSilenceRestart } from "./host/silence-restart.ts"; import { mcpServerLabel } from "./remote-mcp-label.ts"; import { tokenApp as tokenAppSpec } from "../packages/shared/app-tokens.ts";
 import { createFinishGuard } from "./host/finish-guard.ts"; import { createDeliverableCheck } from "./host/deliverable-check.ts"; import { connectedTools, createToolFirst } from "./tools-before-computer.ts"; import { createTurnWorkers } from "./host/turn-workers.ts"; import { runsCommands } from "./bot-reach.ts"; import { createLimitHold, probeEngine, refusedStartWaits } from "./host/limit-hold.ts"; import { createBatchContinue } from "./host/batch-continue.ts"; import { checklistDir, readChecklist } from "./batch-checklist.ts"; import { createChecklistRoutes } from "./routes/checklist.ts"; import { createDocumentRoutes } from "./routes/bot-documents.ts"; import { BotDocuments } from "./bot-documents.ts"; import { carryIntoNextTurn } from "./drivers/openai-chat-carry.ts";
 import { createBrowserLoops } from "./host/browser-loops.ts"; import { createBotMessageRoutes } from "./routes/bot-messages.ts";
 import { clearInternalTurn, isInternalTurn, markInternalTurn } from "./internal-turns.ts"; import { createFirstReplyRescue } from "./first-reply-rescue.ts"; import { createTurnBeats } from "./turn-beats.ts"; import { createSideReplies, repliesWhileWorking, type SideRequest, type SideSendFacts } from "./host/side-replies.ts";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { phonePairingLink } from "../../shared/pairing-link";
+import { phonePairingLink } from "../../packages/shared/pairing-link";
 import {
   companionPairingRoute,
   companionPairingRoutePin,

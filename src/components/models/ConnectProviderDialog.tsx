@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, Loader2 } from "../../icons";
-import { requiredFields, type Place } from "../../../shared/model-providers";
+import { requiredFields, type Place } from "../../../packages/shared/model-providers";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";

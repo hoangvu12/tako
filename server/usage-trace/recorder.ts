@@ -1,10 +1,10 @@
 // Records each turn's AI steps and tool calls from the runtime events every engine emits, plus the receipts dusk bot's own tools
 // send, and hands the turn's timing, parent and outcome to its usage row when the turn is booked.
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { RuntimeEvent } from "../../shared/runtime-events.ts";
-import { TOOL_NAMESPACE } from "../../shared/tool-surface.ts";
-import { failureOf, type UsageFailure } from "../../shared/usage-signals.ts";
-import { type TraceParent, type TraceStatus, type TraceTokens, type TraceUsageStatus } from "../../shared/usage-trace.ts";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
+import { TOOL_NAMESPACE } from "../../packages/shared/tool-surface.ts";
+import { failureOf, type UsageFailure } from "../../packages/shared/usage-signals.ts";
+import { type TraceParent, type TraceStatus, type TraceTokens, type TraceUsageStatus } from "../../packages/shared/usage-trace.ts";
 import { onJsonBody, parsedBodyOf } from "../harness/http.ts";
 import { errorLine, pageTitle, toolDetail, toolErrorLine } from "./detail.ts";
 import { appendSpans, type SpanRecord, type StepSpan, type ToolSpan } from "./spans.ts";

@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 import { createMobileSessions } from "../apps/companion/src/mobile.ts";
 import { createProxyHandler } from "../apps/companion/src/proxy.ts";
-import { parseMobileLink, type MobilePairingResponse, type MobileRedeemResponse } from "../shared/mobile-link.ts";
+import { parseMobileLink, type MobilePairingResponse, type MobileRedeemResponse } from "../packages/shared/mobile-link.ts";
 
 const results: Array<{ path: string; step: string; ok: boolean; detail?: string }> = [];
 function check(path: string, step: string, ok: boolean, detail?: string) {

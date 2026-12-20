@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import { t } from "@/lib/i18n";
 import { listenLiveFrames } from "@/lib/live-events";
-import type { ServerFrame } from "../../shared/wire";
+import type { ServerFrame } from "../../packages/shared/wire";
 
 export type ComputerStart = Pick<Extract<ServerFrame, { kind: "computer" }>, "state" | "place">;
 

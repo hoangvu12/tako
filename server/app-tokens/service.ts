@@ -3,8 +3,8 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { tokenApp, type DevicePoll, type DeviceStart, type TokenAccountView, type TokenAppId, type TokenAppsStatus } from "../../shared/app-tokens.ts";
-import { NATIVE_CONNECTORS, nativeConnector, type NativeConnector } from "../../shared/native-connectors.ts";
+import { tokenApp, type DevicePoll, type DeviceStart, type TokenAccountView, type TokenAppId, type TokenAppsStatus } from "../../packages/shared/app-tokens.ts";
+import { NATIVE_CONNECTORS, nativeConnector, type NativeConnector } from "../../packages/shared/native-connectors.ts";
 import type { StoredMcpServer } from "../mcp-registry.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import { handleApiRpc } from "./mcp.ts";

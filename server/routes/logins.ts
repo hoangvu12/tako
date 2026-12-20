@@ -4,7 +4,7 @@
 import type { CardSealer } from "../card-seal.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { unsealFields } from "../sealed-fields.ts";
-import { LOGIN_FIELD_MAX, loginPlace, loginSealTarget, normalizeLoginHost, type LoginBots, type LoginSummary, type OnePasswordStatus } from "../../shared/logins.ts";
+import { LOGIN_FIELD_MAX, loginPlace, loginSealTarget, normalizeLoginHost, type LoginBots, type LoginSummary, type OnePasswordStatus } from "../../packages/shared/logins.ts";
 import type { LoginPatch, NewLogin } from "../login-store.ts";
 import { parseTotpKey, type TotpKey } from "../totp.ts";
 import { PASS, type RouteHandler } from "./table.ts";

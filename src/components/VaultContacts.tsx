@@ -8,7 +8,7 @@ import type { LocaleKey } from "@/locales";
 import { api, ApiError } from "@/state/store";
 import {
   CONTACT_NAME_MAX, CONTACT_VALUE_MAX, CONTACT_VALUES_MAX, type ContactField, type ContactInput, type VaultContact,
-} from "../../shared/vault-contacts";
+} from "../../packages/shared/vault-contacts";
 import { askConfirm } from "./ConfirmDialog";
 import { Card, FormDialog, FormField, LabelAction, NavRow, NoteRow } from "./ListRows";
 import { mdSecondaryCls, RowIconButton, textFieldCls } from "./ui/GrokDialog";

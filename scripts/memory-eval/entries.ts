@@ -1,5 +1,5 @@
-import type { LibraryFactView } from "../../shared/memory-library.ts";
-import type { VaultContact } from "../../shared/vault-contacts.ts";
+import type { LibraryFactView } from "../../packages/shared/memory-library.ts";
+import type { VaultContact } from "../../packages/shared/vault-contacts.ts";
 
 export interface Entry {
   source: string;

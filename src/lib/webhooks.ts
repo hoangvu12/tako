@@ -1,5 +1,5 @@
 import type { LocaleKey } from "@/locales";
-import type { WebhookAttempt, WebhookTrigger, WebhookTriggerInput } from "../../shared/webhooks";
+import type { WebhookAttempt, WebhookTrigger, WebhookTriggerInput } from "../../packages/shared/webhooks";
 
 export type {
   WebhookTrigger,
@@ -8,7 +8,7 @@ export type {
   WebhookAttemptOutcome,
   WebhookAttempt,
   WebhookIngressStatus,
-} from "../../shared/webhooks";
+} from "../../packages/shared/webhooks";
 
 export interface WebhookCredential {
   endpointUrl: string;

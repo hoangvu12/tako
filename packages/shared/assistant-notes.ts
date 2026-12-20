@@ -1,6 +1,6 @@
 // Notes from an assistant whose files this computer can't read (ChatGPT, Claude, Gemini, Grok, a bot in another app):
 // the person pastes NOTES_PROMPT there, and that assistant writes everything it knows into one markdown file whose front
-// matter names NOTES_FORMAT (shared/notes-markdown.ts; the older JSON block is still read). Pasted or dropped into any
+// matter names NOTES_FORMAT (packages/shared/notes-markdown.ts; the older JSON block is still read). Pasted or dropped into any
 // chat here, or saved to Downloads, it is split into About me, the first bot's memory, skills and routines, and a bot
 // each for its custom assistants. One combined block, not a file per bot: one copy and one paste whatever the
 // assistant holds, and the importer, not the person, does the sorting. Pure text: the renderer and tests both read it.

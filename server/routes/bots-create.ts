@@ -1,9 +1,9 @@
-import { accessFromVisibility } from "../../shared/bot-access.ts";
-import { BOT_SHARING_OFF_ERROR, widensAccess } from "../../shared/bot-sharing.ts";
-import type { WireBot } from "../../shared/wire.ts";
+import { accessFromVisibility } from "../../packages/shared/bot-access.ts";
+import { BOT_SHARING_OFF_ERROR, widensAccess } from "../../packages/shared/bot-sharing.ts";
+import type { WireBot } from "../../packages/shared/wire.ts";
 import { botSharingOn } from "../bot-sharing.ts";
 import { freshLook } from "../bot-look.ts";
-import { takeImportName } from "../../shared/import-name.ts";
+import { takeImportName } from "../../packages/shared/import-name.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
 import { parseVisibility } from "../bot-visibility.ts";

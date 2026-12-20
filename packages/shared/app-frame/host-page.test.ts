@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { Window } from "happy-dom";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { APP_HOST_HTML, appHostHash, appHostHashOf, buildAppHostHtml } from "../../scripts/build-app-host.ts";
+import { APP_HOST_HTML, appHostHash, appHostHashOf, buildAppHostHtml } from "../../../scripts/build-app-host.ts";
 import type { AppDocument } from "../app.ts";
 import { BOT_HTML_CSP, BOT_HTML_NETWORK } from "./csp.ts";
 import { startAppHostPage, type AppHostFromNative, type AppHostToNative } from "./host-page.ts";

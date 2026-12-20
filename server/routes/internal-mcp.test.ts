@@ -16,7 +16,7 @@ import { sharedServerJoins } from "../mcp-shared-join.ts";
 import * as probeModule from "../mcp-probe.ts";
 import { listMcpServers, parseStoredMcpServer, type StoredMcpServer } from "../mcp-registry.ts";
 import { SecretVault } from "../secret-vault.ts";
-import type { OptionCardData, WireMessage } from "../../shared/wire.ts";
+import type { OptionCardData, WireMessage } from "../../packages/shared/wire.ts";
 import { McpRequestService } from "../host/mcp-requests.ts";
 import { MCP_SECRET_FIELDS, mcpSecretField } from "../host/secret-cards.ts";
 import { applyMcpChange, askMcpServerForThread, createInternalMcpRoutes, showMcpActivity, type InternalMcpDeps } from "./internal-mcp.ts";

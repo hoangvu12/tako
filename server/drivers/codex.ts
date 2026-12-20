@@ -53,8 +53,8 @@ import { answersAlone, permissionLaunchCwd, shellRequest } from "./permission-co
 import { commandSummary, toolDetailPreview } from "../tool-summary.ts";
 import { codexDeveloperInstructions, forgetCodexVolatile, syncCodexInstructions } from "./codex-instructions.ts";
 import { volatileContextNote, withContextNote } from "./prompt-split.ts";
-import type { ApprovalMode } from "../../shared/approval-mode.ts";
-import { cliExitCode } from "../../shared/usage-signals.ts";
+import type { ApprovalMode } from "../../packages/shared/approval-mode.ts";
+import { cliExitCode } from "../../packages/shared/usage-signals.ts";
 import { CodexDeviceAuthController } from "./codex-device-auth.ts";
 import { codexAccountEmail, codexHome } from "./codex-identity.ts";
 import { boundedLabel, containsControlCharacter, mcpAppApprovalForm, plainRecord } from "./codex-app-approval.ts";
@@ -63,14 +63,14 @@ import { codexLoginCheck, codexLoginStatus, enterCodexRenewal, codexSignInIdenti
 import { keyRejected, noteKeyAccepted, noteKeyRejected } from "../key-rejections.ts";
 import { classifyResumeFailure, mayReplay, rebuiltSessionNotice, recoveryPromptFor } from "../resume-recovery.ts";
 import { codexImageInputs, withoutInlineImages } from "./codex-images.ts";
-import { parseProtocolAskQuestions, questionChoices } from "../../shared/ask-question.ts";
+import { parseProtocolAskQuestions, questionChoices } from "../../packages/shared/ask-question.ts";
 import { codexQuestionReply, openAsyncQuestion, type CodexAsk } from "./codex-questions.ts";
 import { codexReleaseUpdate, codexUpdateCommand } from "./codex-update.ts";
 export { codexUpdateCommand };
 import { effectiveApprovalPolicy, effectiveApprovalsReviewer } from "./codex-approval-config.ts"; import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts"; import { COMPUTER_TOOL_TIMEOUT_SECONDS, DEVICE_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
-import { canUseMcpServer } from "../../shared/tool-scope.ts";
-import { assertToolScopeSupported } from "../../shared/tool-scope-support.ts";
-import { appMountFor, gateServer, mcpStdioServer } from "../mcp-gate-config.ts"; import { OWN_APPS_SERVER } from "../../shared/own-apps.ts";
+import { canUseMcpServer } from "../../packages/shared/tool-scope.ts";
+import { assertToolScopeSupported } from "../../packages/shared/tool-scope-support.ts";
+import { appMountFor, gateServer, mcpStdioServer } from "../mcp-gate-config.ts"; import { OWN_APPS_SERVER } from "../../packages/shared/own-apps.ts";
 import { CALL_TOOL, DESCRIBE_TOOL, SEARCH_TOOL, directoryCallTarget } from "../mcp-directory.ts"; import { codexCommandOutput, codexPatchProgress } from "./tool-progress.ts";
 
 export { decodeCodexSelection, readCodexModelCatalog, STATIC_CODEX_MODELS } from "./codex-catalog.ts";

@@ -19,7 +19,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
   useStore: () => ({ state: { config: server.team ? { team: { id: "team-acme", name: "Acme" } } : {} }, dispatch: vi.fn() }),
 }));
 
-vi.mock("../../../shared/bot-sharing", async (importOriginal) => ({ ...await importOriginal<typeof import("../../../shared/bot-sharing")>(), BOT_SHARING_ENABLED: true }));
+vi.mock("../../../packages/shared/bot-sharing", async (importOriginal) => ({ ...await importOriginal<typeof import("../../../packages/shared/bot-sharing")>(), BOT_SHARING_ENABLED: true }));
 
 const { setTeamPeople } = await import("@/state/team-people");
 const { ShareBotButton } = await import("./ShareBotButton");

@@ -2,7 +2,7 @@ import type { DragEvent, KeyboardEvent, ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { Check, ChevronDown, ChevronRight, ChevronUp, GripVertical, History, Link2Off, Loader2, LogIn, Plus, RefreshCw, Search, Star, X } from "../icons";
 import type { Bot, InstanceInfo } from "@/state/store";
-import type { EffortLevel } from "../../shared/wire";
+import type { EffortLevel } from "../../packages/shared/wire";
 import type { MenuGroup, MenuModelRow, NotConnectedRow, SimpleMenu } from "@/lib/simple-model-menu";
 import { modelBlurb } from "@/lib/model-friendly";
 import { cn } from "@/lib/cn";

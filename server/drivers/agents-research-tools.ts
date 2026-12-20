@@ -2,7 +2,7 @@
 // first (server/x-providers), so every bot whose research switch is on is shown it; the research tools are paid, from the
 // person's own treg balance or their Cloud plan's allowance, so they are shown only when research works for a held
 // credential (a plan's relay can have X without research); each route checks again before it spends.
-import { agentsCallMember } from "../../shared/agents-tool-names.ts";
+import { agentsCallMember } from "../../packages/shared/agents-tool-names.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 import { recordsText } from "../records-block.ts";

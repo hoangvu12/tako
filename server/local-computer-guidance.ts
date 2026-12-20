@@ -2,7 +2,7 @@
 // --grant existing-profile or an authorization host, and its embedded host (SDK through 0.37.0) takes neither. The refusal
 // names only those two, so a bot relays them to the person, who has no way to act on either.
 import { MAX_PACED_CHARACTERS, typeOneCharacterAtATime, typesInOneBurst, typingUnits } from "../electron/paced-typing.mjs";
-import { describeComputerCall } from "../shared/your-computer.ts";
+import { describeComputerCall } from "../packages/shared/your-computer.ts";
 import { type TypeLine, typeWithLineBreaks, typesLineBreaks } from "./line-break-typing.ts";
 import type { ChildCalls, ToolCall } from "./mcp-bridge.ts";
 import { CLICK_TOOLS, unconfirmedClickResult } from "./unconfirmed-click.ts";

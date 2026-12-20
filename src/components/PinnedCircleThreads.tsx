@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type DragEvent, type KeyboardEvent } from "react";
 import { openBotRow, type Bot } from "@/state/store";
-import { avatarCropRadius, botAvatarProfile } from "../../shared/bot-avatar";
+import { avatarCropRadius, botAvatarProfile } from "../../packages/shared/bot-avatar";
 import { BotAvatar } from "./Avatar";
 import { useBotMarkState } from "./mascot-presence";
 import { botShowsUnread } from "@/lib/bot-unread";

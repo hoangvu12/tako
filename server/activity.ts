@@ -1,12 +1,12 @@
 import { join } from "node:path";
 
-import { AGENTS_ACTION_TOOLS, agentsCallMember } from "../shared/agents-tool-names.ts";
+import { AGENTS_ACTION_TOOLS, agentsCallMember } from "../packages/shared/agents-tool-names.ts";
 import { bridgedCallName } from "./agents-bridge-names.ts";
 import { readDecisions, type DecisionKind, type DecisionRow } from "./decision-log.ts";
 import { statusCallText } from "./harness/status-calls.ts";
 import { isRuntimeEvent, readRecentLines } from "./thread-events.ts";
 
-import type { ActivityOutcome, ActivityRow } from "../shared/activity.ts";
+import type { ActivityOutcome, ActivityRow } from "../packages/shared/activity.ts";
 
 export type { ActivityOutcome, ActivityRow };
 

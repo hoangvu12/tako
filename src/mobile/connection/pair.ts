@@ -1,4 +1,4 @@
-import { appLinkFromUniversal, MOBILE_LINK_VERSION, mobileLinkVersionOf, parseMobilePairingLink, type MobileRedeemRequest, type MobileRedeemResponse, type MobileCapabilities, type MobileConnectionRecord, type MobilePairingPayload, type MobileTransport } from "../../../shared/mobile-link";
+import { appLinkFromUniversal, MOBILE_LINK_VERSION, mobileLinkVersionOf, parseMobilePairingLink, type MobileRedeemRequest, type MobileRedeemResponse, type MobileCapabilities, type MobileConnectionRecord, type MobilePairingPayload, type MobileTransport } from "../../../packages/shared/mobile-link";
 import { randomUuid } from "@/lib/random-uuid";
 import type { MobilePlatform } from "../platform";
 import { raceRoutes, routeHeadStart, routeOrder, type RouteOutcome } from "./route-order";

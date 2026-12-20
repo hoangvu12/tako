@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { DirectoryApp } from "../../../shared/connector-directory";
+import type { DirectoryApp } from "../../../packages/shared/connector-directory";
 import type { RemoteMcpListing } from "../mcp-draft";
 import { freeServerName, remoteConnection, sameEndpoint } from "./use-remote-apps";
 

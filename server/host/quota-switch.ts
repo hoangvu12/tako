@@ -1,4 +1,4 @@
-import type { ResolvedSender } from "../../shared/wire.ts";
+import type { ResolvedSender } from "../../packages/shared/wire.ts";
 import type { InstanceConfigMap } from "../contracts.ts";
 import type { DataContext } from "../data-context.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";

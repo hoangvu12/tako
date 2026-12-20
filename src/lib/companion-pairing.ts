@@ -1,6 +1,6 @@
-import { qrEndpoints, type CompanionEndpoint } from "../../shared/pairing-link";
+import { qrEndpoints, type CompanionEndpoint } from "../../packages/shared/pairing-link";
 
-export type { CompanionEndpoint, CompanionEndpointKind } from "../../shared/pairing-link";
+export type { CompanionEndpoint, CompanionEndpointKind } from "../../packages/shared/pairing-link";
 
 export type CompanionPairingRouteMode = "local" | "tailscale";
 

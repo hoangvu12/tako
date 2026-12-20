@@ -12,7 +12,7 @@ import { json, readBody } from "../harness/http.ts";
 import { SHARED_LOCAL_VM_TARGET, perBotLocalVmTarget, poolLocalVmTarget, type ContainerComputerStatus } from "../container-computer.ts";
 import { createDesktopViewer, desktopViewerUrl, type DesktopTarget, rfbInput } from "./desktop-viewer.ts";
 import { readFrame, writeFrame } from "./rfb-handshake.ts";
-import { viewerTargetId } from "../../shared/desktop-viewer.ts";
+import { viewerTargetId } from "../../packages/shared/desktop-viewer.ts";
 import { localDesktopTarget, localVmViewerStatus } from "../desktop-viewer-targets.ts";
 
 let dir: string;

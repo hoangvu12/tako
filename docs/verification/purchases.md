@@ -13,12 +13,12 @@ chat; a photo the shop will not serve falls back to the shop mark.
 ## Run
 
 ```sh
-DUSK_VITEST_WORKERS=2 pnpm exec vitest run shared/purchase.test.ts server/purchase-gate.test.ts server/computer-purchase.test.ts server/gmail-draft-read.test.ts server/routes/purchases.test.ts server/outbound-hold.test.ts server/email/host.test.ts src/components/ReviewCards.dom.test.ts
+DUSK_VITEST_WORKERS=2 pnpm exec vitest run packages/shared/purchase.test.ts server/purchase-gate.test.ts server/computer-purchase.test.ts server/gmail-draft-read.test.ts server/routes/purchases.test.ts server/outbound-hold.test.ts server/email/host.test.ts src/components/ReviewCards.dom.test.ts
 ```
 
 ## What it checks
 
-- `shared/purchase.test.ts`: which app tools buy (create an order, a payment, a
+- `packages/shared/purchase.test.ts`: which app tools buy (create an order, a payment, a
   booking, a subscription, a transfer) and which do not (reads, refunds,
   cancellations, updates); which button names on which pages are a purchase's
   last step, in several languages, and which only look like one (Add to cart,
@@ -61,7 +61,7 @@ DUSK_VITEST_WORKERS=2 pnpm exec vitest run shared/purchase.test.ts server/purcha
 - `server/gmail-draft-read.test.ts`: a Gmail draft sent by id is read first, so
   its card shows the recipients, subject and text that go out.
 - A purchase card is reviewed on screen: a spoken yes on a voice call and a 👍
-  reaction never confirm one (`shared/purchase.test.ts`).
+  reaction never confirm one (`packages/shared/purchase.test.ts`).
 
 ## In the real renderer
 

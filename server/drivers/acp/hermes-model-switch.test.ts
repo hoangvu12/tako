@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { RuntimeEvent } from "../../contracts.ts";
 import { recordEvents } from "../../testing/events.ts";
-import { failureOf } from "../../../shared/usage-signals.ts";
+import { failureOf } from "../../../packages/shared/usage-signals.ts";
 import { HERMES_CONFIG_MODEL_ID, HermesAgentDriver } from "./hermes.ts";
 
 const FAKE_HERMES = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "testing", "fake-hermes-acp.ts");

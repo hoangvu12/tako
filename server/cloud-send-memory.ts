@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { CloudOwner } from "./cloud-owner-lines.ts";
 import { factIdentity, parseMemoryEntries } from "./memory-entries.ts";
 import { botScope, factsIn, restoreFact, type Scope } from "./memory-library.ts";
-import { carriedFactSchema, type CarriedFact } from "../shared/memory-library.ts";
+import { carriedFactSchema, type CarriedFact } from "../packages/shared/memory-library.ts";
 import { adoptMemoryJournal, journalMemoryWrite, readMemoryJournal, type MemoryJournalEntry } from "./memory-journal.ts";
 import { MEMORY_INDEX, memoryOverview, parseMemoryPath, readMemoryDoc } from "./memory-store.ts";
 import { adoptLearned, learnedState, type LearnedFact } from "./profile-learned.ts";

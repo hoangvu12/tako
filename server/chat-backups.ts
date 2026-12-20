@@ -1,6 +1,6 @@
 import type { ProviderAdapter } from "./contracts.ts";
 import type { ChatBackup } from "./drivers/chat-fallback.ts";
-import type { ModelSelection } from "../shared/wire.ts";
+import type { ModelSelection } from "../packages/shared/wire.ts";
 
 type Engine = { instanceId: string; driverKind: string; enabled?: boolean; adapter: Pick<ProviderAdapter, "chatCompletion"> };
 

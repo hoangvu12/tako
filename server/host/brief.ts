@@ -6,8 +6,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-import type { NeedsYouItem } from "../../shared/today.ts";
-import type { WidgetAction } from "../../shared/widget.ts";
+import type { NeedsYouItem } from "../../packages/shared/today.ts";
+import type { WidgetAction } from "../../packages/shared/widget.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { createAgentCard } from "../chat-widgets.ts";
 import type { CalendarEvent, EmailHeader, ReadSession } from "../connected-reads.ts";

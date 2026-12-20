@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 
 import { launchVerificationServer, runControlDusk } from "../scripts/control-dusk.ts";
 import { request } from "../scripts/mcp-server.ts";
-import type { WireMessage } from "../shared/wire.ts";
+import type { WireMessage } from "../packages/shared/wire.ts";
 import { withoutTurnClock } from "./testing/turn-clock-text.ts";
 
 it("names earlier tool calls in a rebuilt session only when switched on", async () => {

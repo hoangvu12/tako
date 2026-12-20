@@ -1,4 +1,4 @@
-import type { GroupGoalRunStatus } from "../shared/group-goal-run.ts";
+import type { GroupGoalRunStatus } from "../packages/shared/group-goal-run.ts";
 
 export const GROUP_GOAL_MAX_TURNS = 13;
 export const GROUP_GOAL_WAIT_MAX_MS = Math.max(1_000, Number(process.env.DUSK_GOAL_WAIT_MAX_MS) || 30 * 60_000);

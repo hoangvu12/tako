@@ -2,7 +2,7 @@
 // engine's normal approval quiets them and asks about a send.
 import type { ValidateFunction } from "ajv";
 
-import { EMAIL_TOOL_NAMES, type EmailToolName } from "../../shared/email.ts";
+import { EMAIL_TOOL_NAMES, type EmailToolName } from "../../packages/shared/email.ts";
 import { compileToolSchema, schemaProblems } from "../mcp-schema-validator.ts";
 import { LIST_MAX } from "./client.ts";
 

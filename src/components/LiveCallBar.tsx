@@ -9,7 +9,7 @@ import {
 } from "@/lib/live-call-media";
 import { api, liveCallFromFrame, nextLiveCallLookup, useStore, type Action, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
-import type { LiveCallState, LiveClient } from "../../shared/wire";
+import type { LiveCallState, LiveClient } from "../../packages/shared/wire";
 import { LiveCallSettings } from "./LiveCallSettings";
 import { OpenSystemSettings } from "./OpenSystemSettings";
 

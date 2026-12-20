@@ -10,7 +10,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import type { ToolScope } from "../shared/tool-scope.ts";
+import type { ToolScope } from "../packages/shared/tool-scope.ts";
 import type { EngineInstance, RuntimeEvent } from "../server/contracts.ts";
 
 const [engine, cliArgument, providerArgument, model] = process.argv.slice(2);

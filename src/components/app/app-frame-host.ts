@@ -1,5 +1,5 @@
-import type { AppDocument } from "../../../shared/app";
-import { APP_FRAME_LIMITS, createAppBridge, type AppBridgeAdapter, type AppHostContext } from "../../../shared/app-frame/bridge";
+import type { AppDocument } from "../../../packages/shared/app";
+import { APP_FRAME_LIMITS, createAppBridge, type AppBridgeAdapter, type AppHostContext } from "../../../packages/shared/app-frame/bridge";
 
 /** Exactly these two tokens: never allow-same-origin, allow-popups or allow-top-navigation, and no `allow`
  * attribute. */

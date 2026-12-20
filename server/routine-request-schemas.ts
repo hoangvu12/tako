@@ -1,8 +1,8 @@
 // The shapes a routine request takes: the tool input a bot sends, and the normalized operation a card stores.
 import { z } from "zod";
 
-import { normalizeCronSchedule } from "../shared/routine-schedule.ts";
-import { MAX_CATCH_UP_MINUTES } from "../shared/routines.ts";
+import { normalizeCronSchedule } from "../packages/shared/routine-schedule.ts";
+import { MAX_CATCH_UP_MINUTES } from "../packages/shared/routines.ts";
 import type { JsonValue } from "./schema.ts";
 
 export const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;

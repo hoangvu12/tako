@@ -8,8 +8,8 @@ import type { Action, Bot, ConfigStatus, InstanceInfo } from "@/state/store";
 import type { LocaleKey } from "@/locales";
 import {
   placeRowView, placeView, type Place, type PlaceActionId, type PlaceFacts, type PlaceRow, type PlaceTranslate, type PlaceView, type ServerKind,
-} from "../../shared/place-view";
-import { canUseMcpServer } from "../../shared/tool-scope";
+} from "../../packages/shared/place-view";
+import { canUseMcpServer } from "../../packages/shared/tool-scope";
 
 export const placeTranslate: PlaceTranslate = (key, params) => t(key as LocaleKey, params);
 

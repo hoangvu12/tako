@@ -6,13 +6,13 @@ import { peerLine } from "@/lib/peer-message";
 import { isReceipt } from "@/lib/receipts";
 import type { LocaleKey } from "@/locales";
 import type { InstanceInfo, Message } from "@/state/store";
-import { failedTurnCause, type BrowserBlocker } from "../../shared/failed-turn";
-import { isCancelledTranscriptRow } from "../../shared/client-cancel";
-import { freeFallback } from "../../shared/ai-ranking";
-import { errorKind, rowFailureKind, type ErrorKind, type FailureKind } from "../../shared/failure-plan";
-import { failureOf, type UsageReason } from "../../shared/usage-signals";
-import { providerReason } from "../../shared/provider-reason";
-import { rawDetailIn } from "../../shared/raw-detail";
+import { failedTurnCause, type BrowserBlocker } from "../../packages/shared/failed-turn";
+import { isCancelledTranscriptRow } from "../../packages/shared/client-cancel";
+import { freeFallback } from "../../packages/shared/ai-ranking";
+import { errorKind, rowFailureKind, type ErrorKind, type FailureKind } from "../../packages/shared/failure-plan";
+import { failureOf, type UsageReason } from "../../packages/shared/usage-signals";
+import { providerReason } from "../../packages/shared/provider-reason";
+import { rawDetailIn } from "../../packages/shared/raw-detail";
 
 export type FailedReplyKind = FailureKind;
 

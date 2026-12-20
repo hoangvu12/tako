@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Hand, Loader2, RefreshCw } from "../icons";
 
-import type { ComputerHelpRef } from "../../shared/wire";
-import { signInOutcome } from "../../shared/sign-in-request";
+import type { ComputerHelpRef } from "../../packages/shared/wire";
+import { signInOutcome } from "../../packages/shared/sign-in-request";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { cardSaveTarget, saveLoginFromCard } from "@/lib/logins";

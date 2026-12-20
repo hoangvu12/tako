@@ -1,6 +1,6 @@
 import { FilePen, Hand, Settings, ShieldAlert, ShieldCheck } from "../icons";
 
-import { hasNativeAutoReview, supportsApprovalMode, type ApprovalMode } from "../../shared/approval-mode";
+import { hasNativeAutoReview, supportsApprovalMode, type ApprovalMode } from "../../packages/shared/approval-mode";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 

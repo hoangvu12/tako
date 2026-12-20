@@ -1,4 +1,4 @@
-import { PERSON_STOPPED_TURN_NAME } from "../../shared/client-cancel";
+import { PERSON_STOPPED_TURN_NAME } from "../../packages/shared/client-cancel";
 import type { Message } from "@/state/store";
 
 export function personStoppedLastTurn(messages: readonly Message[]): boolean {

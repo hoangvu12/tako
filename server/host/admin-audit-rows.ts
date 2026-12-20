@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
 
-import type { WebhookTrigger } from "../../shared/webhooks.ts";
+import type { WebhookTrigger } from "../../packages/shared/webhooks.ts";
 import { botAuditSnapshot, botChangeRows, type AdminActionRow } from "../admin-activity.ts";
 import { requestedBotFields, type AuditPlan } from "../admin-audit-plan.ts";
 import { parsedBodyOf } from "../harness/http.ts";

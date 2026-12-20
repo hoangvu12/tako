@@ -1,6 +1,6 @@
 // A routine run that asks the person something waits for them: its run limit bounds active work only, and an
 // approval nobody answered ends the run with that reason. The engines' own prompts stay the only gates.
-import type { RuntimeEvent } from "../shared/runtime-events.ts";
+import type { RuntimeEvent } from "../packages/shared/runtime-events.ts";
 import { redactSecretsInText } from "./redact.ts";
 import type { RoutineRun } from "./routines.ts";
 

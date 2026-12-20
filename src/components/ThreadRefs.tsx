@@ -6,7 +6,7 @@ import { botOpensTo, openBot, openThread, useStore, type Action, type AppState, 
 import { useStoreRef } from "@/state/store-ref";
 import { t } from "@/lib/i18n";
 import { parseBotRefUrl, parseThreadRefUrl, resolveThreadRefAddress, splitThreadRefsForDisplay, type ThreadRefCandidate } from "@/lib/thread-refs";
-import { splitVaultRefs } from "../../shared/vault-ref";
+import { splitVaultRefs } from "../../packages/shared/vault-ref";
 
 export interface ThreadRefsValue {
   threads: ThreadRefCandidate[];

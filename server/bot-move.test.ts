@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { moveFrom } from "../shared/bot-move.ts";
-import { grokMovePlan } from "../shared/grok-import.ts";
+import { moveFrom } from "../packages/shared/bot-move.ts";
+import { grokMovePlan } from "../packages/shared/grok-import.ts";
 import { lookForBots } from "./bot-move-local.ts";
 import { thisMachine } from "./setup-import.ts";
 import { plantAgentTools, plantHermes, plantOpenClawList, plantOpenMausBot, SENTINEL } from "./testing/agent-app-fixtures.ts";

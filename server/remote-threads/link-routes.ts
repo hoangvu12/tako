@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { APPROVAL_MODES } from "../../shared/approval-mode.ts";
+import { APPROVAL_MODES } from "../../packages/shared/approval-mode.ts";
 import { workOriginSchema } from "../peer-provenance.ts";
 import { linkRoute } from "../device-link/route.ts";
 

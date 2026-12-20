@@ -1,6 +1,6 @@
 import type { Bot, Message } from "@/state/store";
 import type { TurnLive } from "@/state/turn-status";
-import { replyFirstLine, turnActivityEnded, type TurnActivityState } from "../../shared/phone-activity";
+import { replyFirstLine, turnActivityEnded, type TurnActivityState } from "../../packages/shared/phone-activity";
 
 const STEPS = new Set(["write", "edit", "command", "web", "read", "fetch", "search", "tool"]);
 

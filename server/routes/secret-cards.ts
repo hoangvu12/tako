@@ -4,7 +4,7 @@
 // computer's own app, .../save takes only a value sealed for this server ({prepare: true} gets its key), so whatever
 // relays the request (the VPS link tunnel, a Cloud's proxy) never carries it in the clear. GET /api/saved-secrets lists
 // the Vault's saved secrets by label and bots, DELETE /api/saved-secrets/<id> removes one; neither ever has a value.
-import { CUSTOM_SECRET_TARGET, credentialResumeOutcome, isCredentialTargetId } from "../../shared/credential-request.ts";
+import { CUSTOM_SECRET_TARGET, credentialResumeOutcome, isCredentialTargetId } from "../../packages/shared/credential-request.ts";
 import { CardSealError, sealedCardSecret } from "../card-seal.ts";
 import { phoneSecretEnvelopeSchema, type SecretCards } from "../host/secret-cards.ts";
 import type { Vault } from "../home/vault.ts";

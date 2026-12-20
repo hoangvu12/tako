@@ -1,7 +1,7 @@
 import type { ServerResponse } from "node:http";
 import { z } from "zod";
 
-import { DUSK_ACTION_CARD } from "../../shared/ask-first.ts";
+import { DUSK_ACTION_CARD } from "../../packages/shared/ask-first.ts";
 import { describeAction, routeCall, searchActions } from "../action-catalog/call.ts";
 import { findAction } from "../action-catalog/index.ts";
 import type { RouteAnswer, RouteCall } from "../answer-as.ts";

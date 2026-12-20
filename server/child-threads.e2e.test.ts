@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { DevicesView } from "../shared/device-link.ts";
+import type { DevicesView } from "../packages/shared/device-link.ts";
 import { runControlDusk } from "../scripts/control-dusk.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 

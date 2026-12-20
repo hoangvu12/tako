@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot } from "@/state/store";
 
 const sharing = vi.hoisted(() => ({ on: false }));
-vi.mock("../../../shared/bot-sharing", async (importOriginal) => ({
-  ...await importOriginal<typeof import("../../../shared/bot-sharing")>(),
+vi.mock("../../../packages/shared/bot-sharing", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../../packages/shared/bot-sharing")>(),
   get BOT_SHARING_ENABLED() { return sharing.on; },
 }));
 vi.mock("@/state/store", async (importOriginal) => ({

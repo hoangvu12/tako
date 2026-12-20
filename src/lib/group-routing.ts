@@ -1,6 +1,6 @@
 import type { Group } from "@/state/store";
-import { isMentionBoundary, isMentionNameContinuation } from "../../shared/mention-boundary";
-import { resolveMentions } from "../../shared/room-mentions";
+import { isMentionBoundary, isMentionNameContinuation } from "../../packages/shared/mention-boundary";
+import { resolveMentions } from "../../packages/shared/room-mentions";
 
 export function openTaskWorking(group: Pick<Group, "threadId" | "working" | "tasks">): boolean {
   const task = group.tasks?.find((candidate) => candidate.threadId === group.threadId);

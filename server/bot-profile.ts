@@ -7,15 +7,15 @@ import {
   botAvatarCropSchema,
   botAvatarUrlSchema,
   mascotFaceColorSchema,
-} from "../shared/bot-avatar.ts";
-import { BOT_PROFILE_LIMITS, fitsOnOneLine } from "../shared/bot-profile.ts";
-import { REPLY_STYLES } from "../shared/reply-style.ts";
-import { BOT_BODY_IDS, botBodySchema } from "../shared/bot-body.ts";
-import { TAKO_LOOK_IDS } from "../shared/tako-looks.ts";
+} from "../packages/shared/bot-avatar.ts";
+import { BOT_PROFILE_LIMITS, fitsOnOneLine } from "../packages/shared/bot-profile.ts";
+import { REPLY_STYLES } from "../packages/shared/reply-style.ts";
+import { BOT_BODY_IDS, botBodySchema } from "../packages/shared/bot-body.ts";
+import { TAKO_LOOK_IDS } from "../packages/shared/tako-looks.ts";
 
 import type { BotRecord } from "./store.ts";
 
-export { fitsOnOneLine } from "../shared/bot-profile.ts";
+export { fitsOnOneLine } from "../packages/shared/bot-profile.ts";
 
 export const BOT_PROFILE_PATCH_FIELDS = [
   "name",

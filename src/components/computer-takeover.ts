@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { productName } from "@/lib/brand";
 import { lastScreen, newTrailId, trail, trailError } from "@/lib/trail";
-import { COMPUTER_CONTROL_HEARTBEAT_MS } from "../../shared/wire";
+import { COMPUTER_CONTROL_HEARTBEAT_MS } from "../../packages/shared/wire";
 
 export interface TakeoverSnapshot {
   held: boolean;

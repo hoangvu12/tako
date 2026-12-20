@@ -1,7 +1,7 @@
 import type { ServerResponse } from "node:http";
 import { z } from "zod";
 
-import { APP_PREF_NAMES, APP_PREF_SETTINGS, isAppPrefSetting } from "../../shared/app-prefs.ts";
+import { APP_PREF_NAMES, APP_PREF_SETTINGS, isAppPrefSetting } from "../../packages/shared/app-prefs.ts";
 import { APP_SETTINGS_PATH } from "../drivers/agents-app-settings-tool.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { PASS } from "../routes/table.ts";

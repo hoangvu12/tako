@@ -1,6 +1,6 @@
 import type { Message } from "@/state/store";
 import { isStatusActivity } from "@/lib/activity-runs";
-import { failedTurnCause } from "../../shared/failed-turn";
+import { failedTurnCause } from "../../packages/shared/failed-turn";
 
 export function roomActivityVisible(message: Message, showToolCalls: boolean): boolean {
   const tool = message.tool;

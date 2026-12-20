@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { json, readBody } from "../harness/http.ts";
-import type { NotificationLogEntry } from "../../shared/notification.ts";
+import type { NotificationLogEntry } from "../../packages/shared/notification.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { createNotificationRoutes } from "./notifications.ts";
 import { dispatchRoutes } from "./table.ts";

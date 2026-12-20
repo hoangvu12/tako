@@ -1,4 +1,4 @@
-import type { ComputerHelpRef } from "../../shared/wire";
+import type { ComputerHelpRef } from "../../packages/shared/wire";
 import { api } from "@/state/store";
 
 export async function answerSignIn(ref: Pick<ComputerHelpRef, "botId" | "threadId" | "messageId" | "place">, answer: "done" | "cancel"): Promise<void> {

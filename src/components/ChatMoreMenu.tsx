@@ -20,7 +20,7 @@ import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { ShareBotButton, useTeamName } from "./bot-access/ShareBotButton";
 import { UsageBars } from "./EngineUsage";
-import { BOT_SHARING_ENABLED } from "../../shared/bot-sharing";
+import { BOT_SHARING_ENABLED } from "../../packages/shared/bot-sharing";
 
 /** One item list for the chat's ⋯ menu wherever it sits. The Simple bot panel draws the same items as rows, and its
  * Share button holds the two that export. */

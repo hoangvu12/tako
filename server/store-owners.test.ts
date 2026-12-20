@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { botOwner, chiefScope, nameFromEmail } from "../shared/bot-owner.ts";
+import { botOwner, chiefScope, nameFromEmail } from "../packages/shared/bot-owner.ts";
 import { DATA_DIR } from "./config.ts";
 import type { ModelSelection } from "./contracts.ts";
 import { setCreatedBy, setReportsTo } from "./bot-owners.ts";

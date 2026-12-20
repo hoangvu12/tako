@@ -3,16 +3,16 @@
 import { lowerFirst } from "./lower-first";
 import { useEffect, useState } from "react";
 
-import { AFTER_RESET_MS, NEAR_LIMIT_PERCENT, nearLimit, type EngineLimit, type EngineLimitsReport, type LimitResetSchedule, type LimitWindowName } from "../../shared/limit-reset";
+import { AFTER_RESET_MS, NEAR_LIMIT_PERCENT, nearLimit, type EngineLimit, type EngineLimitsReport, type LimitResetSchedule, type LimitWindowName } from "../../packages/shared/limit-reset";
 import { t } from "@/lib/i18n";
 import type { Routine } from "@/lib/routines";
 import { unlessRefused } from "@/lib/admin-scope";
 import { shownShare, type UsageDisplay } from "@/lib/usage-display";
 import { api } from "@/state/store";
 import { listenLiveFrames } from "@/lib/live-events";
-import type { RuntimeEvent } from "../../shared/runtime-events";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events";
 
-export { AFTER_RESET_MS, nearLimit, NEAR_LIMIT_PERCENT, isLimitResetSchedule, type EngineLimit, type LimitResetSchedule } from "../../shared/limit-reset";
+export { AFTER_RESET_MS, nearLimit, NEAR_LIMIT_PERCENT, isLimitResetSchedule, type EngineLimit, type LimitResetSchedule } from "../../packages/shared/limit-reset";
 
 const POLL_MS = 60_000;
 const names = new Map<string, string>();

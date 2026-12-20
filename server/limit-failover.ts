@@ -2,9 +2,9 @@
 // its own engine once that limit has reset or it is signed in again.
 import { readFileSync } from "node:fs";
 
-import { SUBSCRIPTION_DRIVERS } from "../shared/ai-ranking.ts";
-import { sameModelSelection } from "../shared/thread-model.ts";
-import type { ModelSelection } from "../shared/wire.ts";
+import { SUBSCRIPTION_DRIVERS } from "../packages/shared/ai-ranking.ts";
+import { sameModelSelection } from "../packages/shared/thread-model.ts";
+import type { ModelSelection } from "../packages/shared/wire.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import type { InstanceConfig } from "./contracts.ts";
 import { serverLine } from "./server-lines.ts";

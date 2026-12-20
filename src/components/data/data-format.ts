@@ -1,4 +1,4 @@
-import type { DataColumn, DataPage } from "../../../shared/data-surface";
+import type { DataColumn, DataPage } from "../../../packages/shared/data-surface";
 
 export type Cell = DataPage["rows"][number][number];
 

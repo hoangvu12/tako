@@ -3,7 +3,7 @@
 // and waits for a control_response on stdin; a control_cancel_request withdraws the question (the server gave up).
 // Unanswered, the tool call failed "No response to elicitation prompt within the allowed time". A plain confirmation
 // becomes an approval card; a form with fields or a link to open is declined at once with a note in the chat.
-import type { RuntimeEvent } from "../../shared/runtime-events.ts";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
 
 type Body<T> = T extends unknown ? Omit<T, "threadId" | "turnId" | "provider" | "providerInstanceId" | "createdAt" | "eventId"> : never;
 type ElicitationEvent = Body<Extract<RuntimeEvent, { type: "request.opened" | "request.resolved" | "runtime.notice" }>>;

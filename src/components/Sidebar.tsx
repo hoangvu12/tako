@@ -6,7 +6,7 @@ import { Bot as BotIcon, Crown, Library, Loader2, MoreHorizontal, Phone, Pin, Pl
 import { api, useStore, formatTime, visibleMessages, openBot, openThread, type Action, type AppState, type Bot, type Group, type InstanceInfo, type Message } from "@/state/store";
 import { SidebarWorkingStep, SidebarWorkingWord, useWorkingLabel } from "./SidebarWorkingStep";
 import { awayFromMainThread, openBotRow } from "@/state/thread-navigation";
-import { apartThread } from "../../shared/wire";
+import { apartThread } from "../../packages/shared/wire";
 import { useMainThreadLine } from "./main-thread-line";
 import { liveCallEnabled, llmThreadTitlesEnabled } from "@/lib/feature-flags";
 

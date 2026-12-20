@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { reorderStable } from "../../shared/bot-order.ts";
-import { ago, type WireDevice } from "../../shared/device-link.ts";
+import { reorderStable } from "../../packages/shared/bot-order.ts";
+import { ago, type WireDevice } from "../../packages/shared/device-link.ts";
 import { offlineState, whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
 import { indexRead, type BotRow } from "../home-index/rows.ts";

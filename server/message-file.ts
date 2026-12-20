@@ -7,9 +7,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { fromMarkdown } from "mdast-util-from-markdown";
 
-import { closeUnclosedFileLinks } from "../shared/markdown-unclosed-destinations.ts";
-import { windowsPathDestinations } from "../shared/markdown-windows-paths.ts";
-import { FILE_MAX_BYTES } from "../shared/upload-limits.ts";
+import { closeUnclosedFileLinks } from "../packages/shared/markdown-unclosed-destinations.ts";
+import { windowsPathDestinations } from "../packages/shared/markdown-windows-paths.ts";
+import { FILE_MAX_BYTES } from "../packages/shared/upload-limits.ts";
 import { inSecretFolder, SECRET_FILE_REFUSAL } from "./secret-folder.ts";
 
 export const MESSAGE_FILE_MAX_BYTES = FILE_MAX_BYTES;

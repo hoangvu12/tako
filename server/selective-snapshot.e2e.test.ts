@@ -1,8 +1,8 @@
 import { writeFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlDusk } from "../scripts/control-dusk.ts";
-import type { BackupTask, TeamBackup } from "../shared/team-backup.ts";
-import type { WireBot, WireGroup, WireMessage } from "../shared/wire.ts";
+import type { BackupTask, TeamBackup } from "../packages/shared/team-backup.ts";
+import type { WireBot, WireGroup, WireMessage } from "../packages/shared/wire.ts";
 
 type SnapshotBot = WireBot & { messages: WireMessage[]; previewMessages?: WireMessage[] };
 type SnapshotGroup = WireGroup & { messages: WireMessage[]; previewMessages?: WireMessage[] };

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { RuntimeEvent } from "../../shared/runtime-events";
-import type { VoiceProbeSample } from "../../shared/voice-latency-probe";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events";
+import type { VoiceProbeSample } from "../../packages/shared/voice-latency-probe";
 import { recordBotTextMessage, recordRuntimeEvent } from "./voice-latency-probe";
 
 const delta = (threadId: string): RuntimeEvent => ({

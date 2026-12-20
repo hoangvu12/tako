@@ -3,7 +3,7 @@ import { AnimatePresence } from "motion/react";
 import { ArtState } from "./ui/Art";
 import { Loader2 } from "../icons";
 
-import type { LoginBots, LoginSummary, OnePasswordStatus, OnePasswordVault } from "../../shared/logins";
+import type { LoginBots, LoginSummary, OnePasswordStatus, OnePasswordVault } from "../../packages/shared/logins";
 import { t } from "@/lib/i18n";
 import { addLogin, changeLogin, connectOnePassword, deleteLogin, disconnectOnePassword, grantVault, listLogins, refreshOnePassword } from "@/lib/logins";
 import { relativeTime } from "@/lib/relative-time";
@@ -11,7 +11,7 @@ import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useStore } from "@/state/store";
 import { LoginBotPicker, LoginForm } from "./LoginForm";
 import { SavedSecretDialog, useSavedSecrets } from "./SavedSecretsSettings";
-import type { SavedSecretSummary } from "../../shared/saved-secrets";
+import type { SavedSecretSummary } from "../../packages/shared/saved-secrets";
 import { ItemRow, NavRow, NoteRow, SwitchRow } from "./ListRows";
 import { Card, SettingsGroup, SettingsRows, SIMPLE_CARD } from "./SettingsPrimitives";
 import { DialogPane, GrokDialog, mdPrimaryCls, mdSecondaryCls, textFieldCls } from "./ui/GrokDialog";

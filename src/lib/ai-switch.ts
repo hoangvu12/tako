@@ -10,7 +10,7 @@ import { askResetBridge } from "@/lib/desktop";
 import { t } from "@/lib/i18n";
 import { api } from "@/state/api";
 import { currentTaskBot, type Action, type Bot, type Message } from "@/state/store";
-import { approvalModeFor } from "../../shared/approval-mode";
+import { approvalModeFor } from "../../packages/shared/approval-mode";
 import { turnStartCount } from "./stop-turn";
 
 /** How long the chat must stay idle before the switch lands: a queued message starts its turn right after the stop. */

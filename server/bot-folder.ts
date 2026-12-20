@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
-import { BOT_PROFILE_LIMITS } from "../shared/bot-profile.ts";
+import { BOT_PROFILE_LIMITS } from "../packages/shared/bot-profile.ts";
 
 export const BOTS_DIR = join(DATA_DIR, "bots");
 export const SOUL_FILE = "SOUL.md";

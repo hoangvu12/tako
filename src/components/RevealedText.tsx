@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { findHiddenCharacters, revealHiddenCharacters, type HiddenCharacter } from "../../shared/hidden-characters";
+import { findHiddenCharacters, revealHiddenCharacters, type HiddenCharacter } from "../../packages/shared/hidden-characters";
 import { TriangleAlert } from "../icons";
 
 import { t } from "@/lib/i18n";

@@ -1,7 +1,7 @@
 // Automations as a person reads them: one plain sentence, one status word, "last ran" and "next". Built from the
 // store's schedules (routines), webhooks and runs, so the Automations page, its panel and the chat card never disagree.
-import { cronCadence, cronScheduleLabel } from "../../shared/cron-label";
-import { plainTimeZone } from "../../shared/plain-time-zone";
+import { cronCadence, cronScheduleLabel } from "../../packages/shared/cron-label";
+import { plainTimeZone } from "../../packages/shared/plain-time-zone";
 import { activeLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { isRoutineProblemRun, type Routine, type RoutineRun, type RoutineSchedule } from "@/lib/routines";

@@ -1,5 +1,5 @@
-import { errorTranscript } from "../shared/client-cancel.ts";
-import { isOutboundTool } from "../shared/outbound.ts";
+import { errorTranscript } from "../packages/shared/client-cancel.ts";
+import { isOutboundTool } from "../packages/shared/outbound.ts";
 import type { RuntimeEvent } from "./contracts.ts";
 import { buildTurnDigest, digestTools } from "./digest.ts";
 import { stopCause } from "./drivers/engine-errors.ts";

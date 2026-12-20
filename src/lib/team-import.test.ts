@@ -3,12 +3,12 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { grokImportPreview, grokOpening, routineTime, teamImportPreview, withRoutineTime } from "./team-import";
-import { grokMarketplacePackage, grokRecipeSchema } from "../../shared/grok-marketplace";
-import { takeImportName } from "../../shared/import-name";
-import { NEWER_PACKAGE_MESSAGE, type PackageDocument } from "../../shared/package-format";
+import { grokMarketplacePackage, grokRecipeSchema } from "../../packages/shared/grok-marketplace";
+import { takeImportName } from "../../packages/shared/import-name";
+import { NEWER_PACKAGE_MESSAGE, type PackageDocument } from "../../packages/shared/package-format";
 
 const fixture = (name: string) =>
-  JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "shared", "package-fixtures", name), "utf8"));
+  JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "packages", "shared", "package-fixtures", name), "utf8"));
 
 describe("team import preview", () => {
   it("previews numbered copies using the same name allocator as the importer", () => {

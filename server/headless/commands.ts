@@ -1,6 +1,6 @@
 // `--json` prints a tool's result unchanged; plain output is a line per item.
 import { isOwnAppId } from "../../electron/legacy-names.mjs";
-import { type ConnectableInstance, instanceReady } from "../../shared/model-providers.ts";
+import { type ConnectableInstance, instanceReady } from "../../packages/shared/model-providers.ts";
 import { EXIT, flag, parseCount, parseDuration, requiredFlag, usageError } from "./args.ts";
 import { newSendId, readMessage, resolveTarget, type Target, type VerbContext, type VerbOutcome } from "./context.ts";
 import { oneLine, shortId } from "./output.ts";

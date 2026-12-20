@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlDusk } from "../scripts/control-dusk.ts";
-import type { WireMessage } from "../shared/wire.ts";
+import type { WireMessage } from "../packages/shared/wire.ts";
 import { agentsProxyLaunch } from "./agents-bridge-switch.ts";
 import { createToolBridge, type BridgeTool } from "./drivers/agents-bridge.ts";
 import { gateServer } from "./mcp-gate-config.ts";

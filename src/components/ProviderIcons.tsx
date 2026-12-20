@@ -4,7 +4,7 @@ import { HermesMark } from "./HermesMark";
 import { CursorMark } from "./CursorMark";
 import { GrokBotMark } from "./GrokBotMark";
 import type { InstanceInfo } from "@/state/store";
-import type { ProviderIconPreset } from "../../shared/provider-icon";
+import type { ProviderIconPreset } from "../../packages/shared/provider-icon";
 import { FADED_PROVIDER_MARK, providerMarkTone } from "./provider-mark-fade";
 
 export { HermesMark, CursorMark, GrokBotMark };

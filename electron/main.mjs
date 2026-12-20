@@ -832,7 +832,7 @@ async function startDevServer() {
   });
   if (!(await devServer.start())) return false;
   if (process.env.DUSK_DEV_SERVER_WATCH !== "0") {
-    const unwatch = watchServerSource({ watch: fs.watch, dirs: [path.join(root, "server"), path.join(root, "shared")], restart: () => {
+    const unwatch = watchServerSource({ watch: fs.watch, dirs: [path.join(root, "server"), path.join(root, "packages", "shared")], restart: () => {
       console.log("[dev-server] source changed, restarting");
       devServer.restart();
     } });

@@ -1,4 +1,4 @@
-import type { CacheKeepWarmStatus } from "../../shared/wire";
+import type { CacheKeepWarmStatus } from "../../packages/shared/wire";
 import { t } from "./i18n";
 import { formatTokens, formatUsd, hasFiniteCost } from "./usage";
 

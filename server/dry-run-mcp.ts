@@ -5,7 +5,7 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
-import { isReadOnlyTool } from "../shared/outbound.ts";
+import { isReadOnlyTool } from "../packages/shared/outbound.ts";
 import { DRY_RUN_NAME_ENV, DRY_RUN_UPSTREAM_ENV } from "./dry-run-env.ts";
 import { readsByHint, toolHint, type McpToolHint } from "./mcp-tool-hints.ts";
 

@@ -1,4 +1,4 @@
-import type { WebhookTrigger } from "../../shared/webhooks.ts";
+import type { WebhookTrigger } from "../../packages/shared/webhooks.ts";
 
 export type RoomPostAttachment =
   | { kind: "image"; path: string; mime: string }

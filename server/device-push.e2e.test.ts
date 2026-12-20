@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { runControlDusk } from "../scripts/control-dusk.ts";
-import type { MobilePairingResponse, MobileRedeemResponse } from "../shared/mobile-link.ts";
+import type { MobilePairingResponse, MobileRedeemResponse } from "../packages/shared/mobile-link.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { openSse } from "./testing/sse.ts";
 import { startFakeFcm } from "./testing/fake-fcm.ts";

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { MIN_MOBILE_APP_LEVEL, SERVER_API_LEVEL } from "../shared/server-api.ts";
+import { MIN_MOBILE_APP_LEVEL, SERVER_API_LEVEL } from "../packages/shared/server-api.ts";
 import { environmentDescriptor, loadEnvironmentId, serverVersion } from "./environment.ts";
 
 const dirs: string[] = [];

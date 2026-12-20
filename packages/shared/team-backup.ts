@@ -4,7 +4,7 @@ import { carriedFactSchema } from "./memory-library.ts";
 import { MAX_CATCH_UP_MINUTES } from "./routines.ts";
 import { CONNECTOR_SLUG_PATTERN, CONNECTOR_TOOL_NAME_PATTERN, MAUS_COLOR_NAMES } from "./wire.ts";
 import { parseToolScope, type ToolScope } from "./tool-scope.ts";
-import { withCurrentFormat } from "../electron/legacy-names.mjs";
+import { withCurrentFormat } from "../../electron/legacy-names.mjs";
 
 export const MAX_TEAM_BACKUP_BYTES = 50 * 1024 * 1024;
 export const TEAM_BACKUP_CONTENTS = "Bot profiles, instructions, sections, rooms, playbooks, routines, each bot's memory (its library facts and any older MEMORY.md, topic notes and daily logs) and conversation text (all tasks and branches).";

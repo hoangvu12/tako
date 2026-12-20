@@ -7,7 +7,7 @@ import { createInterface } from "node:readline";
 import { once } from "node:events";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ERROR_DUMP_REFUSAL } from "../shared/failed-turn.ts";
+import { ERROR_DUMP_REFUSAL } from "../packages/shared/failed-turn.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { createPageSchema } from "./testing/oversized-tool-schema.ts";
 import { schemaBytes, TOOL_SCHEMA_PROFILE_ENV } from "./tool-schema-profile.ts";

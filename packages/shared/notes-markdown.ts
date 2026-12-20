@@ -1,4 +1,4 @@
-// The notes file NOTES_PROMPT asks for (shared/assistant-notes.ts), read back: front matter naming the format, a setup
+// The notes file NOTES_PROMPT asks for (packages/shared/assistant-notes.ts), read back: front matter naming the format, a setup
 // block the other AI wrote for dusk bot, then sections by heading. Verbatim text sits between ~~~ (or ```) fences so a
 // heading inside someone's instructions stays part of them. Each file (or part of a split one) becomes one document in
 // the same shape as the JSON notes, so everything after reading is shared. Pure text: the renderer and tests read it.

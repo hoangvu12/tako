@@ -10,8 +10,8 @@ import {
   type MausMotion,
   type MausState,
 } from "@/lib/mascot";
-import { BOT_AVATAR_CROPS } from "../../shared/bot-avatar";
-import { takoLookId } from "../../shared/tako-looks";
+import { BOT_AVATAR_CROPS } from "../../packages/shared/bot-avatar";
+import { takoLookId } from "../../packages/shared/tako-looks";
 import { LookGrid } from "./LookGrid";
 import { BotAvatar, MausAvatar } from "./Avatar";
 import { AvatarImageGenerator } from "./AvatarImageGenerator";

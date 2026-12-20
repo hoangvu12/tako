@@ -6,7 +6,7 @@
 // both are client-scoped, so visiblePhones is the gate: a member's own phones only; an owner's or admin's, everyone's.
 import type { IncomingMessage } from "node:http";
 
-import { phonePairingLink } from "../../shared/pairing-link.ts";
+import { phonePairingLink } from "../../packages/shared/pairing-link.ts";
 import { teamRoleScopes, type CloudTeam, type TeamMember } from "../cloud-team.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { formatPairingCode, type PublicSession, type SessionRecord, type SessionRegistry } from "../sessions.ts";

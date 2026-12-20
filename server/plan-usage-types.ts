@@ -1,4 +1,4 @@
-import type { PlanDriver } from "../shared/limit-reset.ts";
+import type { PlanDriver } from "../packages/shared/limit-reset.ts";
 import type { AntigravityUsageReader } from "./drivers/antigravity-usage.ts";
 import type {
   CredentialStoreTarget,

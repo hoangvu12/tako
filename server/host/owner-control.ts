@@ -4,7 +4,7 @@
 // Cloud guests, chat apps (anyone can write there), rooms and work another bot handed on never do:
 // their words are not the owner's. A page, mail or tool result read since the owner's line holds only a change that
 // writes standing instructions (a SOUL, a skill), which outside text could plant to steer every later turn.
-import type { RoutineRunTrigger } from "../../shared/routines.ts";
+import type { RoutineRunTrigger } from "../../packages/shared/routines.ts";
 
 export interface ControlTurn {
   owned: boolean;

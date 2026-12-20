@@ -1,6 +1,6 @@
 import { t } from "./i18n";
 import type { Bot, ConfigStatus, InstanceInfo } from "@/state/store";
-import { WINUSE_INSTALL } from "../../shared/winuse";
+import { WINUSE_INSTALL } from "../../packages/shared/winuse";
 
 export function instanceSupportsLocalComputer(
   instances: InstanceInfo[],

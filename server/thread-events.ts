@@ -1,10 +1,10 @@
-import { isRecord } from "../shared/json.ts";
+import { isRecord } from "../packages/shared/json.ts";
 import { closeSync, fstatSync, openSync, readSync, type Stats } from "node:fs";
 import { join } from "node:path";
 import type { RuntimeEvent } from "./contracts.ts";
-import type { InspectorEntry, InspectorPage, NativeRecord } from "../shared/inspector.ts";
+import type { InspectorEntry, InspectorPage, NativeRecord } from "../packages/shared/inspector.ts";
 
-export type { InspectorEntry, InspectorPage, NativeRecord } from "../shared/inspector.ts";
+export type { InspectorEntry, InspectorPage, NativeRecord } from "../packages/shared/inspector.ts";
 
 const DEFAULT_LIMIT = 300;
 const MAX_LIMIT = 2000;

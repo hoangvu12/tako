@@ -1,7 +1,7 @@
 import { redactSecretsInText } from "./redact.ts";
 import { scrubbedSkillRequest } from "./skill-request-card.ts";
-import type { ProfileRequestChanges } from "../shared/profile-request.ts";
-import type { OptionCardData, WireMessage } from "../shared/wire.ts";
+import type { ProfileRequestChanges } from "../packages/shared/profile-request.ts";
+import type { OptionCardData, WireMessage } from "../packages/shared/wire.ts";
 
 /** Bot-authored text is scrubbed of secrets before it is stored (the transcript replays into every rebuild); what the user typed stays as typed. */
 export function redactBotAuthored<T extends Omit<WireMessage, "id" | "at"> & { at?: number }>(message: T): T {

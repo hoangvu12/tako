@@ -16,8 +16,8 @@ vi.mock("@/state/store", () => ({
   }),
 }));
 
-import type { GrokBot } from "../../shared/grok-import";
-import { GROK_EXPORT_FORMAT } from "../../shared/grok-import";
+import type { GrokBot } from "../../packages/shared/grok-import";
+import { GROK_EXPORT_FORMAT } from "../../packages/shared/grok-import";
 import { planBotMove, runBotMove, type BotMoveLook } from "./bot-move";
 
 const bot = (name: string, over: Partial<GrokBot> = {}): GrokBot => ({

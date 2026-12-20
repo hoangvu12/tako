@@ -1,8 +1,8 @@
 import type { BotRecord } from "./store.ts";
 import type { Routine } from "./routines.ts";
-import type { RoutineRequestSchedule } from "../shared/routine-request.ts";
-import { approvalModeFor } from "../shared/approval-mode.ts";
-import { cronScheduleLabel } from "../shared/cron-label.ts";
+import type { RoutineRequestSchedule } from "../packages/shared/routine-request.ts";
+import { approvalModeFor } from "../packages/shared/approval-mode.ts";
+import { cronScheduleLabel } from "../packages/shared/cron-label.ts";
 
 export interface BotOverview {
   who: { name: string; title: string; blurb: string; soulLead: string };

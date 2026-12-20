@@ -3,10 +3,10 @@
 import type { MemoryJournalEntry } from "./memory-journal.ts";
 import type { Message } from "./store.ts";
 
-import type { DigestFiles, DigestTool, HookCoverage, TurnDigest } from "../shared/digest.ts";
-import { redactSecretsInText } from "../shared/redact.ts";
-import { toolIdentity } from "../shared/tool-name.ts";
-export type { DigestFiles, DigestTool, HookCoverage, TurnDigest } from "../shared/digest.ts";
+import type { DigestFiles, DigestTool, HookCoverage, TurnDigest } from "../packages/shared/digest.ts";
+import { redactSecretsInText } from "../packages/shared/redact.ts";
+import { toolIdentity } from "../packages/shared/tool-name.ts";
+export type { DigestFiles, DigestTool, HookCoverage, TurnDigest } from "../packages/shared/digest.ts";
 
 /** Evidence is observed, never inferred from a provider's brand. */
 export function coverageForDriver(_driverKind: string | undefined, fullResults = false, observedTools = false): HookCoverage {

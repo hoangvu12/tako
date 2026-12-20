@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { DataColumn } from "../../shared/data-surface.ts";
+import type { DataColumn } from "../../packages/shared/data-surface.ts";
 import { compileChart } from "./chart-compiler.ts";
 import { chartRenderer, coerceRows, parseTemporal } from "./render.ts";
 import { hostTimeout } from "../testing/host-timeout.ts";

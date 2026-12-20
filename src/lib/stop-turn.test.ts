@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runtimeFrameAction } from "@/state/store";
-import type { RuntimeEvent } from "../../shared/runtime-events";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events";
 import { forgetStopPress, forgetStops, isLateRow, noteLateRow, sendStop, STOP_REPEAT_MS, stopPress } from "./stop-turn";
 import { liveReply, noteReplyEvent, resetLiveReplies } from "@/state/live-reply";
 

@@ -25,7 +25,7 @@ import {
 } from "./skill-library.ts";
 import { archiveSkillDirectory, readPendingAssignments, writePendingAssignments } from "./skills-library-migration.ts";
 import { listMigratableSkills, listSkills, preparedLearnedSkill, removeManifestEntry, STAGED_SKILL_FILE_MAX_BYTES } from "./skills.ts";
-import type { SkillShareRecord } from "../shared/skill-request.ts";
+import type { SkillShareRecord } from "../packages/shared/skill-request.ts";
 
 export type ShareLearnedSkillsMode = "off" | "ask" | "auto";
 

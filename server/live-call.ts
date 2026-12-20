@@ -1,5 +1,5 @@
 // The provider key never leaves the harness: the renderer only ever holds the SDP answer and its media connection.
-import type { LiveProvider } from "../shared/wire.ts";
+import type { LiveProvider } from "../packages/shared/wire.ts";
 import type { Message } from "./store.ts";
 
 export const LIVE_MODEL = "gpt-live-1";

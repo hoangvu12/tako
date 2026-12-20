@@ -3,9 +3,9 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { APP_LIMITS } from "../shared/app.ts";
-import { JSX_PAGE_LIBRARIES, JSX_PAGE_MODULES } from "../shared/app-frame/jsx-page.ts";
-import { BOT_HTML_CDNS } from "../shared/app-frame/csp.ts";
+import { APP_LIMITS } from "../packages/shared/app.ts";
+import { JSX_PAGE_LIBRARIES, JSX_PAGE_MODULES } from "../packages/shared/app-frame/jsx-page.ts";
+import { BOT_HTML_CDNS } from "../packages/shared/app-frame/csp.ts";
 import { loadBundledSkills, loadUserSkills, mergeSkills, parseSkillManifest, renderSkillInstructions, selectBundledSkills, type BundledSkill } from "./skill-library.ts";
 
 const instructionsFor = (text: string, capabilities: string[], skills: BundledSkill[], options?: { includeRoot?: boolean }) =>

@@ -1,6 +1,6 @@
 import type { DatabaseSync, StatementSync } from "node:sqlite";
-import { AUTO_APPROVAL_REASONS } from "../shared/auto-approval.ts";
-import { personWait } from "../shared/person-wait.ts";
+import { AUTO_APPROVAL_REASONS } from "../packages/shared/auto-approval.ts";
+import { personWait } from "../packages/shared/person-wait.ts";
 import type { Message } from "./store.ts";
 
 export interface ThreadRows {

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { setLocale } from "@/lib/i18n";
-import { SAVE_RUN_AS_SKILL_LINE } from "../../shared/learn-request";
+import { SAVE_RUN_AS_SKILL_LINE } from "../../packages/shared/learn-request";
 import {
   askText,
   commandOf,

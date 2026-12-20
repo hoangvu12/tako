@@ -16,7 +16,7 @@ import { callLanguage } from "@/lib/voice-call/language";
 import { voicePrefs as voiceInputPrefs } from "@/lib/voice-input/prefs";
 import { VoiceCallSession, type CallFacts, type CallSnapshot } from "@/lib/voice-call/session";
 import { useStore, visibleMessages, type Bot } from "@/state/store";
-import { spokenProgressOf, type SpokenProgress } from "../../shared/spoken-progress";
+import { spokenProgressOf, type SpokenProgress } from "../../packages/shared/spoken-progress";
 import { BotAvatar } from "./Avatar";
 import { OpenSystemSettings } from "./OpenSystemSettings";
 import { pendingApprovals, spokenApprovalPrompt } from "./PendingApproval";

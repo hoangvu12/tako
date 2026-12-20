@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { RoutinePause } from "../../shared/routines.ts";
+import type { RoutinePause } from "../../packages/shared/routines.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { endsOnReport, watchExpired, WATCH_MAX_DAYS } from "../routine-bot-guard.ts";
 import { outcomesNewestFirst } from "../routine-outcomes.ts";

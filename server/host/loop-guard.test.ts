@@ -6,7 +6,7 @@
 // the same output) or only waiting is never touched.
 import { describe, expect, it, vi } from "vitest";
 
-import { failedTurnCause } from "../../shared/failed-turn.ts";
+import { failedTurnCause } from "../../packages/shared/failed-turn.ts";
 import { parseConfigPatch, parseStoredConfig } from "../config.ts";
 import type { RuntimeEvent, SteerOutcome } from "../contracts.ts";
 import { correctiveRounds, createLoopGuard, loopGuardSettings, type LoopGuardSettings } from "./loop-guard.ts";

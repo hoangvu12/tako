@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DEVICE_PROXY_TIMEOUT_MS, HARNESS_PROXY_TIMEOUT_MS, MAC_CALL_BUDGET_MS, PHONE_SEND_BUDGET_MS } from "./harness-budget.ts";
 import { MAC_EXEC_MAX_SECONDS, macJobTimeoutMs } from "./mac-control/tools.ts";
-import { MAC_TOOL_NAMES } from "../shared/mac-control.ts";
+import { MAC_TOOL_NAMES } from "../packages/shared/mac-control.ts";
 import { OUTBOUND_HOLD_MS } from "./outbound-hold.ts";
 import { PHONE_RECOVERY } from "./phones/instructions.ts";
 import { PHONE_RECONNECT_WAIT_MS, PHONE_SEND_TIMEOUT_MS } from "./phones/jobs.ts";

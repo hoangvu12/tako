@@ -1,4 +1,4 @@
-import type { DocumentKind } from "../../shared/documents.ts";
+import type { DocumentKind } from "../../packages/shared/documents.ts";
 import { documentBlocks, documentTable } from "./blocks.ts";
 import { docx, xlsx } from "./office.ts";
 import { pdf } from "./pdf.ts";

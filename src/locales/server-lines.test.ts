@@ -18,7 +18,7 @@ import de from "./de.json";
 import en from "./en.json";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
-const SCANNED = ["server", "shared"];
+const SCANNED = ["server", "packages/shared"];
 const SKIPPED_DIRS = new Set(["node_modules", "testing", "dist", "resources"]);
 const isSource = (name: string) => name.endsWith(".ts") && !/\.test\.|\.d\.ts$/.test(name);
 
@@ -328,7 +328,7 @@ const readTree = (path: string) => (existsSync(path) ? readFileSync(path, "utf8"
 /** English on purpose: what reaches a line here is not words a person reads in it. */
 const ALLOWED: ReadonlyArray<{ file: string; snippet: string; why: string }> = [
   { file: "server/host/helper-suggestion.ts", snippet: "Want me to sort your email for free?", why: "the app draws this suggestion in its own words (setupSuggestion)" },
-  { file: "shared/client-cancel.ts", snippet: "You stopped this.", why: "a stopped turn's marker: the app says it in the reader's language (chat.turnStopped)" },
+  { file: "packages/shared/client-cancel.ts", snippet: "You stopped this.", why: "a stopped turn's marker: the app says it in the reader's language (chat.turnStopped)" },
 ];
 
 /** Lines written before this guard, by area: a file and the line's words (" … " where a value goes). Only shrinks. */
@@ -373,7 +373,7 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["server/routine-requests.ts", "Runs only on its schedule"],
     ["server/webhook-requests.ts", "When another app sends something … ,  …   …"],
     ["server/webhook-requests.ts", "does what it is asked"],
-    ["shared/plain-time-zone.ts", "every day"],
+    ["packages/shared/plain-time-zone.ts", "every day"],
   ],
   "rooms and teammates": [
     ["server/host/delegated-level.ts", "… : handed on by  … ,  … a Chief of Staff on  …"],
@@ -485,13 +485,13 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["server/index.ts", "generated image could not be attached:  …"],
     ["server/index.ts", "invalid image"],
     ["server/index.ts", "Queued follow-up interrupted by restart or restore: it may have alrea"],
-    ["shared/first-reply-rescue.ts", "notice:  …  hasn't heard back from  …  yet."],
+    ["packages/shared/first-reply-rescue.ts", "notice:  …  hasn't heard back from  …  yet."],
   ],
   "moves to the Cloud": [
     ["server/cloud-send-arrived.ts", "I'm back on this computer, so my webhook \" … \" has an address here aga"],
   ],
   "calls": [
-    ["shared/live-call.ts", "Call with  …  ·  …"],
+    ["packages/shared/live-call.ts", "Call with  …  ·  …"],
   ],
 };
 

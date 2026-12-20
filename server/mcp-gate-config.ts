@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { parseToolScope, type ToolScope } from "../shared/tool-scope.ts";
+import { parseToolScope, type ToolScope } from "../packages/shared/tool-scope.ts";
 
 import { REMOTE_MCP_CACHE_ENV, REMOTE_MCP_CACHE_ID_ENV, remoteMcpCacheIdentity } from "./mcp-remote-proxy-cache.ts";
 import { DATA_DIR } from "./config.ts";

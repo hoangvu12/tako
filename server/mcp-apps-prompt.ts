@@ -1,4 +1,4 @@
-import type { DirectoryApp } from "../shared/connector-directory.ts";
+import type { DirectoryApp } from "../packages/shared/connector-directory.ts";
 import { isComposioConnectUrl } from "./composio-connect.ts";
 import { mcpServerLabel, remoteMcpAppFor } from "./remote-mcp-label.ts";
 import { customMcpPrompt } from "./system-prompt.ts";

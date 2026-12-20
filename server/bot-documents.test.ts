@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { DOCUMENT_MAX_BYTES, DOCUMENT_VERSIONS_KEPT, documentCard, documentFileName, markdownLines, parseSheet, sheetExportCsv } from "../shared/documents.ts";
+import { DOCUMENT_MAX_BYTES, DOCUMENT_VERSIONS_KEPT, documentCard, documentFileName, markdownLines, parseSheet, sheetExportCsv } from "../packages/shared/documents.ts";
 import { BotDocuments } from "./bot-documents.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 

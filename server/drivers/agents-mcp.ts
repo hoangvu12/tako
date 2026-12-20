@@ -1,7 +1,7 @@
 // The "agents" MCP server's answers (JSON-RPC 2.0, no MCP SDK), every tool routed through the harness. `env` is what the
 // harness sets for it (see agents-proxy.ts): the stdio proxy an engine starts and the HTTP endpoint an engine reaches
 // both answer through it.
-import { resolveAgentsCall } from "../../shared/agents-tool-names.ts";
+import { resolveAgentsCall } from "../../packages/shared/agents-tool-names.ts";
 import { BRIDGE_HOT_TOOL_NAMES, TOOL_BRIDGE_ENV, createToolBridge } from "./agents-bridge.ts";
 import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts";
 import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";

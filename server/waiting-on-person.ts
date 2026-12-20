@@ -1,5 +1,5 @@
 // The engines' own prompts stay the only gates: nothing here answers, holds or grants anything.
-import type { PersonWaitKind } from "../shared/person-wait.ts";
+import type { PersonWaitKind } from "../packages/shared/person-wait.ts";
 import type { RuntimeEvent } from "./contracts.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { serverLine } from "./server-lines.ts";

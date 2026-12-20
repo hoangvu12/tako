@@ -3,9 +3,9 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AppPayload } from "../../shared/app.ts";
-import { BOT_HTML_CSP } from "../../shared/app-frame/csp.ts";
-import { CSP_META_PREFIX } from "../../shared/app-frame/document.ts";
+import type { AppPayload } from "../../packages/shared/app.ts";
+import { BOT_HTML_CSP } from "../../packages/shared/app-frame/csp.ts";
+import { CSP_META_PREFIX } from "../../packages/shared/app-frame/document.ts";
 import { createChatApps, type ChatApps } from "../chat-apps.ts";
 import { DATA_DIR } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";

@@ -1,8 +1,8 @@
 import { t } from "./i18n";
 import { MAUS_COLORS, type MausColor } from "./mascot";
 import type { BotAvatarProps } from "@/components/Avatar";
-import { isMentionBoundary, isMentionNameContinuation } from "../../shared/mention-boundary";
-import { personTagAt, personTagNames } from "../../shared/person-mention";
+import { isMentionBoundary, isMentionNameContinuation } from "../../packages/shared/mention-boundary";
+import { personTagAt, personTagNames } from "../../packages/shared/person-mention";
 
 /** A name the @ list offers: a bot's, or (`person`) a teammate's on a Team Cloud. */
 export type MentionPeer = { name: string; hidden?: boolean; color?: MausColor; person?: true }

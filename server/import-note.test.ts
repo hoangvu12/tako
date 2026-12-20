@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { importNoteSchema } from "../shared/import-note.ts";
-import { importedSoul } from "../shared/imported-soul.ts";
+import { importNoteSchema } from "../packages/shared/import-note.ts";
+import { importedSoul } from "../packages/shared/imported-soul.ts";
 import { importNoteText } from "./import-note.ts";
 
 describe("the first bot's note after a bring-in", () => {

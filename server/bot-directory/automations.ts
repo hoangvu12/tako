@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { WireDevice } from "../../shared/device-link.ts";
+import type { WireDevice } from "../../packages/shared/device-link.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute, type LinkRoute } from "../device-link/route.ts";
 import type { RosterMember } from "../peer-roster.ts";

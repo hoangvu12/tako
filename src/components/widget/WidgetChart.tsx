@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Result } from "vega-embed";
 import { useColorScheme } from "@/lib/color-scheme";
 import { t } from "@/lib/i18n";
-import { vegaConfig } from "../../../shared/vega-config";
-import type { WidgetNode } from "../../../shared/widget";
-import { WIDGET_CHART_WIDTH, widgetChartHeight, widgetChartSpec } from "../../../shared/widget-chart";
+import { vegaConfig } from "../../../packages/shared/vega-config";
+import type { WidgetNode } from "../../../packages/shared/widget";
+import { WIDGET_CHART_WIDTH, widgetChartHeight, widgetChartSpec } from "../../../packages/shared/widget-chart";
 import { boxStyle } from "./widget-style";
 import { friendlyError } from "@/lib/plain-error";
 

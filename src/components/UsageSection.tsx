@@ -7,7 +7,7 @@ import { formatTokens, hasFiniteCost, headlineTokens } from "@/lib/usage";
 import { fetchTraces, formatCost, formatDuration, traceRootTitle, USAGE_PERIODS, usageExportHref, usagePeriodRange, type UsagePeriod } from "@/lib/usage-trace";
 import { api, useStore } from "@/state/store";
 import type { LocaleKey } from "@/locales";
-import type { TraceList, TraceRootSummary } from "../../shared/usage-trace";
+import type { TraceList, TraceRootSummary } from "../../packages/shared/usage-trace";
 import { BotAvatar } from "./Avatar";
 import { PlanUsage } from "./PlanUsage";
 import { SettingsSelect } from "./SettingsSelect";

@@ -2,8 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { WIDGET_SAMPLES } from "../../../shared/widget-samples";
-import { parseWidgetInput } from "../../../shared/widget";
+import { WIDGET_SAMPLES } from "../../../packages/shared/widget-samples";
+import { parseWidgetInput } from "../../../packages/shared/widget";
 import { WidgetChart } from "./WidgetChart";
 
 describe("WidgetChart", () => {

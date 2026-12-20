@@ -1,5 +1,5 @@
 import { t } from "@/lib/i18n";
-import type { BotDefaultsProfile } from "../../shared/new-bot-defaults";
+import type { BotDefaultsProfile } from "../../packages/shared/new-bot-defaults";
 
 export interface BotPreset {
   id: string;

@@ -5,7 +5,7 @@
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 
-import { APP_EXTENSION_KEY, APP_MIME } from "../shared/app.ts";
+import { APP_EXTENSION_KEY, APP_MIME } from "../packages/shared/app.ts";
 
 export const APP_ONLY_REFUSAL = "This tool belongs to an app view.";
 export const APP_REPORT_MAX_BYTES = 900 * 1024;

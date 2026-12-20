@@ -1,4 +1,4 @@
-import type { MediaSize } from "../../shared/wire.ts";
+import type { MediaSize } from "../../packages/shared/wire.ts";
 
 export type { MediaSize };
 

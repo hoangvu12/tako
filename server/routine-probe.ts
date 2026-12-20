@@ -7,8 +7,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { RoutineProbe } from "../shared/routines.ts";
-import { failureOf } from "../shared/usage-signals.ts";
+import type { RoutineProbe } from "../packages/shared/routines.ts";
+import { failureOf } from "../packages/shared/usage-signals.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { clean, recordsBlock, recordsText } from "./records-block.ts";
 import type { Routine, RoutineCheckResult, RoutineChecks, RoutineRun } from "./routines.ts";

@@ -1,6 +1,6 @@
 import { t } from "@/lib/i18n";
 import type { Group, GroupTask } from "@/state/store";
-import type { RoomQueueEntry } from "../../shared/wire";
+import type { RoomQueueEntry } from "../../packages/shared/wire";
 
 type RoomThreads = Pick<Group, "threadId" | "working" | "busyBotId" | "tasks">;
 type RoomThread = Pick<GroupTask, "threadId" | "working" | "busyBotId">;

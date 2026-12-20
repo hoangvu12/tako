@@ -1,7 +1,7 @@
 // Security: every word here comes from the call's display summary and input preview, which are already redacted, and is
 // redacted again before it is cut. An environment assignment's value never leaves: the target skips assignments and the
 // detail masks their values.
-import { progressFile, type LiveStep } from "../shared/turn-progress.ts";
+import { progressFile, type LiveStep } from "../packages/shared/turn-progress.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { COMMAND_SUMMARY_MAX } from "./tool-summary.ts";
 

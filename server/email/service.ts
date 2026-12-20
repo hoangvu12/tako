@@ -1,7 +1,7 @@
 // The person's mailboxes: connecting one (find its servers, prove it reads a real header, keep the password sealed),
 // what the app shows of them, and a guard over where they connect. Shared by the Apps card, the card in a chat and a
 // move from the person's computer.
-import { EMAIL_SLUG, type EmailAccountView, type EmailConnectAnswer, type EmailConnectRequest, type EmailStatus } from "../../shared/email.ts";
+import { EMAIL_SLUG, type EmailAccountView, type EmailConnectAnswer, type EmailConnectRequest, type EmailStatus } from "../../packages/shared/email.ts";
 import { secretForms } from "../login-store.ts";
 import { HELD_SECRET_MASK } from "../redact.ts";
 import { EmailError, openGuard, testMailbox, testSending, type EmailGuard } from "./client.ts";

@@ -1,4 +1,4 @@
-import { APP_EXTENSION_KEY } from "../shared/app.ts";
+import { APP_EXTENSION_KEY } from "../packages/shared/app.ts";
 import { augmentedPath } from "./env-path.ts";
 import {
   PROVIDER_CREDENTIAL_ENV,

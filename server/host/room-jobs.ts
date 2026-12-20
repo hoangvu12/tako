@@ -4,7 +4,7 @@ import { peerDeliveryReceipt, type PeerDeliveryReceipt } from "../peer-delivery.
 import { peerName } from "../peer-roster.ts";
 import { queuedJobDetail, roomQueue, sequentialRoomNotice, type RoomLineItem } from "../room-queue.ts";
 import type { GroupRecord, Store } from "../store.ts";
-import type { RoomQueueEntry } from "../../shared/wire.ts";
+import type { RoomQueueEntry } from "../../packages/shared/wire.ts";
 
 export interface RoomRoundLine { current?: string; pending: string[] }
 

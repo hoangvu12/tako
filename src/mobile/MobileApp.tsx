@@ -13,7 +13,7 @@ import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/componen
 import { closeConnectApps, connectAppsState } from "@/components/connect-apps/open";
 import { openChatLink } from "@/components/ThreadRefs";
 import { parseBotRefUrl, parseThreadRefUrl } from "@/lib/thread-refs";import { effectiveLanguage, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
-import { parseMobileOpenLink, type MobileOpenTarget } from "../../shared/mobile-link";
+import { parseMobileOpenLink, type MobileOpenTarget } from "../../packages/shared/mobile-link";
 import { setAppAway, setAppSaysAway, setChatCovered } from "@/lib/chat-in-front";
 import { readSkinChoice, subscribeSkin, THEME_SKINS } from "@/lib/skins";
 import { AiConsentProvider, AiConsentSheet } from "./consent/AiConsent";

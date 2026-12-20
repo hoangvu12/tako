@@ -2,10 +2,10 @@ import { z } from "zod";
 
 import { DATA_DIR, type AppConfig } from "../config.ts";
 import { channelLinks, lookForBots } from "../bot-move-local.ts";
-import type { MessengerStatus } from "../../shared/messengers.ts";
+import type { MessengerStatus } from "../../packages/shared/messengers.ts";
 import { lookForGrokBot, lookForNotes, removeOldCursorSignIn } from "../grok-local.ts";
 import { applySetupImport, detectSetup, thisMachine, type SetupHost, type SetupMachine } from "../setup-import.ts";
-import { SETUP_SOURCES } from "../../shared/setup-import.ts";
+import { SETUP_SOURCES } from "../../packages/shared/setup-import.ts";
 import type { BusyFlag } from "./config.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 

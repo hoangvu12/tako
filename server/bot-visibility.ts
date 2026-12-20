@@ -5,11 +5,11 @@
 // transcript or a delegation would otherwise carry a restricted bot's words to people who cannot see it.
 import { z } from "zod";
 
-import { accessFromVisibility, entryMatches, higherLevel, sharedLevel, type BotAccess, type BotAccessLevel } from "../shared/bot-access.ts";
-import { botOwner, type OwnedBot } from "../shared/bot-owner.ts";
-import type { BotVisibility } from "../shared/wire.ts";
+import { accessFromVisibility, entryMatches, higherLevel, sharedLevel, type BotAccess, type BotAccessLevel } from "../packages/shared/bot-access.ts";
+import { botOwner, type OwnedBot } from "../packages/shared/bot-owner.ts";
+import type { BotVisibility } from "../packages/shared/wire.ts";
 import { audienceIncludes, type Audience } from "./audience.ts";
-import { apartThread, SHARED_CHAT_TITLE } from "../shared/wire.ts";
+import { apartThread, SHARED_CHAT_TITLE } from "../packages/shared/wire.ts";
 
 export type { BotVisibility };
 

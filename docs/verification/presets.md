@@ -45,7 +45,7 @@ The printed JSON line names the fixture's data directory and server log.
 ## Units
 
 ```sh
-pnpm exec vitest run server/presets.test.ts server/routes/bot-presets.test.ts server/package-import.test.ts server/package-export.test.ts shared/package-format.test.ts
+pnpm exec vitest run server/presets.test.ts server/routes/bot-presets.test.ts server/package-import.test.ts server/package-export.test.ts packages/shared/package-format.test.ts
 ```
 
 - `server/presets.test.ts` imports into a real store, skill store and memory

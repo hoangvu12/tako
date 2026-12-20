@@ -5,7 +5,7 @@ import type { Bot } from "@/state/store";
 import { t } from "@/lib/i18n";
 import {
   WRITTEN_SKILL_SOURCE, writtenSkillMd, writtenSkillProblem, type WrittenSkillProblem,
-} from "../../../shared/written-skill";
+} from "../../../packages/shared/written-skill";
 import { useBotEditor } from "./BotEditorContext";
 import { inputCls } from "./field";
 import { friendlyError } from "@/lib/plain-error";

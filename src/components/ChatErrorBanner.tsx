@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
-import { plainCauseReason } from "../../shared/failure-plan";
-import type { FailedReplyReason } from "../../shared/failed-turn";
+import { plainCauseReason } from "../../packages/shared/failure-plan";
+import type { FailedReplyReason } from "../../packages/shared/failed-turn";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { errorWaitsForFix } from "@/state/chat-error";
 import { api, useStore, type AppState } from "@/state/store";

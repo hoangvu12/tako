@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { launchVerificationServer, runControlDusk } from "../scripts/control-dusk.ts";
-import type { WireGroup } from "../shared/wire.ts";
+import type { WireGroup } from "../packages/shared/wire.ts";
 
 type Message = { id: string; at: number; role: string; kind: string; text?: string; from?: { botId: string } };
 const POLL = { timeout: 30_000, interval: 50 };

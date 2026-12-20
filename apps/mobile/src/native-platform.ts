@@ -32,7 +32,7 @@ import type { SystemAlertOptions, SystemAlertOutcome, SystemDialogs, SystemFormO
 import type { NativeAction } from "@/mobile/phone-actions";
 import { shortcutAction, type ShortcutBot, type ShortcutsBridge } from "@/mobile/shortcuts";
 import { createNotificationTaps, pushedChat } from "@/mobile/notification-taps";
-import type { TurnActivityAttributes, TurnActivityState } from "../../../shared/phone-activity";
+import type { TurnActivityAttributes, TurnActivityState } from "../../../packages/shared/phone-activity";
 import type { FloatingPillGlassState, GlassBridge, GlassEvent, GlassGlyphs, GlassState, PullRefreshGlassState, SwipeReplyGlassState, TakeoverGlassState, ViewerGlassState } from "@/mobile/native-glass";
 import type { HomeGlassState } from "@/mobile/native-home-glass";
 import type { SlidePath } from "@/mobile/NavStack";
@@ -41,8 +41,8 @@ import { createVoiceEvents, type VoiceBridge, type VoiceEnd } from "@/lib/voice-
 import type { DeviceSpeaker } from "@/lib/device-voice";
 import { registerPhoneVoice } from "@/lib/voice-input/device";
 import { attachToComposer, PickProblem, setNativeAttach } from "@/lib/native-attach";
-import { FILE_MAX_BYTES } from "../../../shared/upload-limits";
-import { appLinkFromUniversal } from "../../../shared/mobile-link";
+import { FILE_MAX_BYTES } from "../../../packages/shared/upload-limits";
+import { appLinkFromUniversal } from "../../../packages/shared/mobile-link";
 import { t } from "@/lib/i18n";
 
 /** The app's own scanner on ios (ios/App/App/QrScannerPlugin.swift): the ML Kit plugin ships for CocoaPods only, and this

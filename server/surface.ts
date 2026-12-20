@@ -1,7 +1,7 @@
-import type { Surface } from "../shared/wire.ts";
-import { canWorkOnCloud, type CloudEngine } from "../shared/cloud-computer.ts";
-import { canUseMcpServer } from "../shared/tool-scope.ts";
-import { placeRowText, type PlaceRow, type PlaceSource } from "../shared/place-view.ts";
+import type { Surface } from "../packages/shared/wire.ts";
+import { canWorkOnCloud, type CloudEngine } from "../packages/shared/cloud-computer.ts";
+import { canUseMcpServer } from "../packages/shared/tool-scope.ts";
+import { placeRowText, type PlaceRow, type PlaceSource } from "../packages/shared/place-view.ts";
 import { PLAIN_WORDS } from "./local-computer-guidance.ts";
 export type { Surface, PlaceSource };
 

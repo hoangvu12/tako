@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { approvalModeFor } from "../../shared/approval-mode.ts";
+import { approvalModeFor } from "../../packages/shared/approval-mode.ts";
 import type { BotRecord } from "../store.ts";
 import { createLiveApprovalMode, type LiveApprovalDeps } from "./live-approval.ts";
 

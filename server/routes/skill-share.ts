@@ -1,4 +1,4 @@
-import type { SkillShareRecord } from "../../shared/skill-request.ts";
+import type { SkillShareRecord } from "../../packages/shared/skill-request.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 

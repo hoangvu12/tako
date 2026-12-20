@@ -9,8 +9,8 @@ import { cn } from "@/lib/cn";
 import { SettingRow, SettingsGroup, SettingsRows, SIMPLE_BUTTONS, SIMPLE_CARD, Switch } from "./SettingsPrimitives";
 import { compactBackdropStyle, compactSheetStyle } from "./compact-settings-sheet";
 import "../styles/settings.css";
-import type { NewBotDefaults } from "../../shared/new-bot-defaults";
-import type { PackageDocument, PackageSummary } from "../../shared/package-format";
+import type { NewBotDefaults } from "../../packages/shared/new-bot-defaults";
+import type { PackageDocument, PackageSummary } from "../../packages/shared/package-format";
 import { friendlyError } from "@/lib/plain-error";
 
 export interface PresetShareResponse {

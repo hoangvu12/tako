@@ -6,7 +6,7 @@ import { runMcpSignIn } from "@/lib/mcp-sign-in";
 import { updateMcpServers } from "@/lib/mcp-servers";
 import { t } from "@/lib/i18n";
 import { whenServerHas } from "@/lib/server-compat";
-import type { DirectoryAnswer, DirectoryApp } from "../../../shared/connector-directory";
+import type { DirectoryAnswer, DirectoryApp } from "../../../packages/shared/connector-directory";
 import { isRemoteMcpListing, type McpServerListing, type RemoteMcpListing } from "../mcp-draft";
 import type { Connection } from "./catalog";
 import { VIA_DEADLINE_MS, VIA_STALL_MS, watchReturn } from "./via-flow";

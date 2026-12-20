@@ -2,7 +2,7 @@ import { createElement, useEffect, useRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BotAvatar, type BotAvatarProps } from "@/components/Avatar";
 import { MASCOT_INK } from "@/lib/mascot";
-import { botAvatarProfile, clampAvatarFocus, clampAvatarZoom } from "../../shared/bot-avatar";
+import { botAvatarProfile, clampAvatarFocus, clampAvatarZoom } from "../../packages/shared/bot-avatar";
 import type { MobilePlatform, NotificationAvatar } from "./platform";
 
 type AvatarBot = BotAvatarProps["bot"] & { id: string };

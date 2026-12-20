@@ -1,10 +1,10 @@
-// The app's end of the direct screen path (shared/screen-direct.ts): one WebRTC data channel to the server, signalled
+// The app's end of the direct screen path (packages/shared/screen-direct.ts): one WebRTC data channel to the server, signalled
 // over the signed-in link, handed to noVNC in place of the relay's WebSocket. Any failure returns a reason instead of
 // throwing, and the caller opens the relay as before; nothing is shown to the person.
 import {
   SCREEN_CHANNEL, SCREEN_DIRECT_CONNECT_MS, SCREEN_DIRECT_GATHER_MS, SCREEN_DIRECT_ICE_SERVERS, SCREEN_DIRECT_RETRY_MS,
   type ScreenFallbackReason, type ScreenPath,
-} from "../../shared/screen-direct";
+} from "../../packages/shared/screen-direct";
 
 export type DirectScreen = { channel: RTCDataChannel; close(): void; path?: ScreenPath } | { fallback: ScreenFallbackReason };
 

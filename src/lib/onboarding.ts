@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { WELCOME_VERSION } from "../../electron/onboarding-record.mjs";
-import { freeFallback, rankAis, type AiTestState, type RankableAi } from "../../shared/ai-ranking";
+import { freeFallback, rankAis, type AiTestState, type RankableAi } from "../../packages/shared/ai-ranking";
 
 export interface OnboardingStatus {
   completedAt: string;
@@ -141,7 +141,7 @@ interface AiChoice {
   snapshot?: { freeFallback?: boolean };
 }
 
-/** The one way the welcome recommends to connect an AI, in the new-bot default's own order (shared/ai-ranking.ts: a Claude
+/** The one way the welcome recommends to connect an AI, in the new-bot default's own order (packages/shared/ai-ranking.ts: a Claude
  * account first, then a ChatGPT plan), and every other way. */
 export function aiChoices<Instance extends AiChoice>(instances: readonly Instance[]): { recommended?: Instance; others: Instance[] } {
   const plan = (instance: Instance) => instance.access !== "api" && instance.access !== "custom";

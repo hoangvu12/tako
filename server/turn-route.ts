@@ -1,6 +1,6 @@
 import type { ModelCatalog, ModelSelection } from "./contracts.ts";
-import { isConversational, type ReplyStyle } from "../shared/reply-style.ts";
-import type { EffortLevel } from "../shared/wire.ts";
+import { isConversational, type ReplyStyle } from "../packages/shared/reply-style.ts";
+import type { EffortLevel } from "../packages/shared/wire.ts";
 
 export type TurnTier = "simple" | "complex";
 

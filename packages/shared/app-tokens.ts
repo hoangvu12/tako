@@ -4,7 +4,7 @@
 
 import { NATIVE_CONNECTORS } from "./native-connectors.ts";
 
-/** A pasted-token app's id, or a native connector's (shared/native-connectors.json). */
+/** A pasted-token app's id, or a native connector's (packages/shared/native-connectors.json). */
 export type TokenAppId = string;
 
 /** One thing the person pastes or types. `secret` fields are never shown again. */
@@ -22,7 +22,7 @@ export interface TokenAppSpec {
   /** Where the person makes the token: opened from the card. */
   settingsUrl: string;
   fields: readonly TokenField[];
-  /** Signs in to dusk bot's own OAuth app (shared/native-connectors.json) when this build has its client. An app with
+  /** Signs in to dusk bot's own OAuth app (packages/shared/native-connectors.json) when this build has its client. An app with
    * no fields signs in only that way. */
   native?: boolean;
 }

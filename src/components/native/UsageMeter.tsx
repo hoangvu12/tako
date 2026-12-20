@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
 import { reportsUsage, rowShare, usageRows, useEngineLimits, windowLabel, type EngineLimit } from "@/lib/limit-resets";
 import { shownShare, useUsageDisplay } from "@/lib/usage-display";
-import { NEAR_LIMIT_PERCENT } from "../../../shared/limit-reset";
+import { NEAR_LIMIT_PERCENT } from "../../../packages/shared/limit-reset";
 import { Icon } from "../Icon";
 
 const MINUTE = 60_000;

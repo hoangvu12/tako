@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { assertToolScopeSupported, TOOL_SCOPE_SUPPORT } from "../../shared/tool-scope-support.ts";
+import { assertToolScopeSupported, TOOL_SCOPE_SUPPORT } from "../../packages/shared/tool-scope-support.ts";
 import { BUILT_IN_DRIVERS } from "./builtIn.ts";
 
 it("covers every registered adapter and refuses unsupported native restrictions", () => {

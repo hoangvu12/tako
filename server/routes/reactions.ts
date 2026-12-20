@@ -1,4 +1,4 @@
-import { normalizeReaction, REACTIONS, type Reaction, type ReactionDelivery } from "../../shared/reactions.ts";
+import { normalizeReaction, REACTIONS, type Reaction, type ReactionDelivery } from "../../packages/shared/reactions.ts";
 import type { Reactor } from "../reactions.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { Message } from "../store.ts";

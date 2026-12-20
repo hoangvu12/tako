@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Loader2, LockKeyhole } from "../icons";
 
-import type { LoginBots } from "../../shared/logins";
+import type { LoginBots } from "../../packages/shared/logins";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { fieldLabelCls, textFieldCls } from "./ui/GrokDialog";

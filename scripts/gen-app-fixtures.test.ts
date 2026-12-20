@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { BOT_HTML_CSP } from "../shared/app-frame/csp.ts";
-import { CSP_META_PREFIX } from "../shared/app-frame/document.ts";
-import { APP_SAMPLES, MCP_APP_SAMPLES } from "../shared/app-samples.ts";
+import { BOT_HTML_CSP } from "../packages/shared/app-frame/csp.ts";
+import { CSP_META_PREFIX } from "../packages/shared/app-frame/document.ts";
+import { APP_SAMPLES, MCP_APP_SAMPLES } from "../packages/shared/app-samples.ts";
 import { APP_HOST_HTML, appHostHashOf } from "./build-app-host.ts";
 import { buildAppFixtures, writeAppFixtures } from "./gen-app-fixtures.ts";
 

@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { openThread } from "@/state/thread-navigation";
 import { api, useStore, type Message } from "@/state/store";
-import type { OfferAnswer } from "../../shared/offer";
+import type { OfferAnswer } from "../../packages/shared/offer";
 import { CARD_BUTTON_MD, cardPrimary, cardSecondary, cardTertiary } from "./AskCard";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX } from "./chat-bubble";

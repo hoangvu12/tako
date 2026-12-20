@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { codelessSignIn, deviceSignInLink, deviceSignInPrompt } from "../../../shared/device-sign-in.ts";
+import { codelessSignIn, deviceSignInLink, deviceSignInPrompt } from "../../../packages/shared/device-sign-in.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { DeviceAuthController } from "../device-auth.ts";
 import { COPILOT_DEVICE_SIGN_IN } from "./copilot.ts";

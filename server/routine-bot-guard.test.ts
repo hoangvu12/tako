@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { RoutineRequestDefinition } from "../shared/routine-request.ts";
+import type { RoutineRequestDefinition } from "../packages/shared/routine-request.ts";
 import { duplicateOf, duplicateRefusal, endsOnReport, guardBotDefinition, jitter, jitterTime, looksOneOff, MAX_PENDING_ONCE, onceSiblingOf, PENDING_ONCE_DAYS, onceSiblingRefusal, repeatRefusal, WATCH_MAX_DAYS, watchExpired } from "./routine-bot-guard.ts";
 
 const NOW = Date.parse("2026-11-20T10:00:00Z");

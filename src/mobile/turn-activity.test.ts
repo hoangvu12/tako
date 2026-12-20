@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Bot, Message } from "@/state/store";
 import type { TurnLive } from "@/state/turn-status";
-import { turnActivityStart } from "../../shared/phone-activity";
+import { turnActivityStart } from "../../packages/shared/phone-activity";
 import { localTurnActivity, sameTurnActivity } from "./turn-activity";
 
 const user = (id: string, text: string): Message => ({ id, role: "user", kind: "text", text } as Message);

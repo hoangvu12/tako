@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { ADVANCED_FEATURE_KEYS } from "../../shared/advanced-features.ts";
+import { ADVANCED_FEATURE_KEYS } from "../../packages/shared/advanced-features.ts";
 import { action, type Action } from "./action.ts";
 
 const EVERYDAY_FEATURES = z.strictObject({

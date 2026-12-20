@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COMPUTER_UNREACHABLE } from "../../shared/computer-unreachable.ts";
+import { COMPUTER_UNREACHABLE } from "../../packages/shared/computer-unreachable.ts";
 
 import { checkInvariants } from "./invariants.ts";
 import { PARENT_NOT_ACTIVE, Runtime, type BeginRequest } from "./runtime.ts";

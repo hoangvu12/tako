@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { modelProvider } from "../shared/model-providers.ts";
+import { modelProvider } from "../packages/shared/model-providers.ts";
 import { ModelCatalogStore } from "./model-catalog/catalog.ts";
 import {
   CatalogIndex, addressProblem, buildConnection, catalogGroups, listProviderModels, localBaseUrl, moreProviders, probeLocalProviders, resolveProvider,

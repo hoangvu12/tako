@@ -2,8 +2,8 @@
 // conversation unless it is a question, which answers every sign-in request still open there, an answer passed on by another bot, or the bot
 // carrying on with the site after asking, which shows the sign-in went through. Work handed on that waited on the card
 // carries on with the person's line; a person's own conversation goes on with the turn their line starts.
-import { savedLoginResumePrompt } from "../../shared/logins.ts";
-import { signInOutcome, signInResumePrompt, signInWaits } from "../../shared/sign-in-request.ts";
+import { savedLoginResumePrompt } from "../../packages/shared/logins.ts";
+import { signInOutcome, signInResumePrompt, signInWaits } from "../../packages/shared/sign-in-request.ts";
 import type { HandoffView } from "../coordinator.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
 import type { Surface } from "../surface.ts";

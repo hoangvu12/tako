@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { drawUserAvatar, userAvatarFace } from "../../shared/user-avatar";
+import { drawUserAvatar, userAvatarFace } from "../../packages/shared/user-avatar";
 import { cn } from "@/lib/cn";
 
 /** The drawn avatar for a seed, as crisp pixels: the art scales by whole cells and the tile fills what is left. */

@@ -13,7 +13,7 @@ import { DialogWatch, localDevToolsUrl } from "./browser-dialogs.ts";
 import type { Cdp, CdpListeners } from "./browser-sites.ts";
 import { relay } from "./browser-relay.ts";
 import { HOLD_LIMITS, HoldClock, type HoldLimits } from "./browser/hold.ts";
-import { BROWSER_HELD_ELSEWHERE } from "../shared/browser-held.ts";
+import { BROWSER_HELD_ELSEWHERE } from "../packages/shared/browser-held.ts";
 
 const execute = promisify(execFile);
 /** A frame of the largest page the view sizes (MAX_PAGE_PIXELS) is up to about 2.8 MB of base64 for a page of noise, and two

@@ -8,11 +8,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { json, readBody } from "../harness/http.ts";
 import { createPresetStore } from "../presets.ts";
 import { requiredScope } from "../request-auth.ts";
-import { parsePackageDocument } from "../../shared/package-format.ts";
+import { parsePackageDocument } from "../../packages/shared/package-format.ts";
 import { createBotPresetRoutes } from "./bot-presets.ts";
 import { dispatchRoutes } from "./table.ts";
 
-const library = () => parsePackageDocument(JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "shared", "package-fixtures", "library-only.v2.json"), "utf8")));
+const library = () => parsePackageDocument(JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "packages", "shared", "package-fixtures", "library-only.v2.json"), "utf8")));
 const servers: Server[] = [];
 const folders: string[] = [];
 afterEach(async () => {

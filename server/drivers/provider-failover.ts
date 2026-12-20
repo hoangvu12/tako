@@ -1,5 +1,5 @@
 import type { RuntimeEvent } from "../contracts.ts";
-import { failureOf } from "../../shared/usage-signals.ts";
+import { failureOf } from "../../packages/shared/usage-signals.ts";
 import { classifyError } from "./retry.ts";
 
 /** A model whose provider failed a turn before it did anything is skipped this long, unless a turn on it works first. */

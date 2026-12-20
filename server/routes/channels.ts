@@ -1,7 +1,7 @@
-import type { MessageRef } from "../../shared/references.ts";
+import type { MessageRef } from "../../packages/shared/references.ts";
 import { checkRefs, type ReferenceSources } from "../references.ts";
 import { z } from "zod";
-import type { ResolvedSender, WireGroup } from "../../shared/wire.ts";
+import type { ResolvedSender, WireGroup } from "../../packages/shared/wire.ts";
 import { admit } from "../admission.ts";
 import {
   cancelChannelMessage,
@@ -26,7 +26,7 @@ import type { BotRecord, GroupRecord, GroupTaskPatch, Message, Store } from "../
 import type { ThreadStarters } from "../thread-starters.ts";
 import { extractSteerImages } from "../turn-images.ts";
 import type { UsageTrigger } from "../usage-ledger.ts";
-import { parseMentionPicks } from "../../shared/room-mentions.ts";
+import { parseMentionPicks } from "../../packages/shared/room-mentions.ts";
 import { sameNameRefusal, sameNameRefusalForBots } from "../same-name-mentions.ts";
 import { conversationLanguage } from "../server-lines.ts";
 import { bulkDeleteThreadIds, type BulkDeleteRefusal } from "./bulk-delete.ts";

@@ -7,7 +7,7 @@ import { requiredScope } from "../request-auth.ts";
 import type { UpdateCheck } from "../update-check.ts";
 import { dispatchRoutes } from "./table.ts";
 import { createUpdateCheckRoutes } from "./update-check.ts";
-import type { Release } from "../../shared/release-notes.ts";
+import type { Release } from "../../packages/shared/release-notes.ts";
 
 const servers: Server[] = [];
 afterEach(async () => {

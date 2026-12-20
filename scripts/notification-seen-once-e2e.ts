@@ -1,8 +1,8 @@
 //   node --experimental-strip-types scripts/notification-seen-once-e2e.ts
 import { spawn } from "node:child_process";
 
-import type { MobilePairingResponse, MobileRedeemResponse } from "../shared/mobile-link.ts";
-import { NOTIFY_GRACE_MS, type NotifyLiveFrame } from "../shared/notification.ts";
+import type { MobilePairingResponse, MobileRedeemResponse } from "../packages/shared/mobile-link.ts";
+import { NOTIFY_GRACE_MS, type NotifyLiveFrame } from "../packages/shared/notification.ts";
 import { startFakeFcm } from "../server/testing/fake-fcm.ts";
 
 async function main(): Promise<boolean> {

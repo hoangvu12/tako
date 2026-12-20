@@ -1,4 +1,4 @@
-import type { PackageDocument } from "../../shared/package-format.js";
+import type { PackageDocument } from "../../packages/shared/package-format.js";
 
 export function skillChoicesFrom(value: unknown): string[] | null {
   const skills = (value as { choices?: { skills?: unknown } } | null | undefined)?.choices?.skills;

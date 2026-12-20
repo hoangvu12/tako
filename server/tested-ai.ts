@@ -1,6 +1,6 @@
 // Test before trusting: a new bot's default is an AI that answered one tiny test message whenever any AI did.
 //
-// Nothing waits for a test. The default is chosen by ranking at once (shared/ai-ranking.ts); the person's own AIs are
+// Nothing waits for a test. The default is chosen by ranking at once (packages/shared/ai-ranking.ts); the person's own AIs are
 // tested in the background in the order the default takes them, one at a time, stopping at the first that answers. One
 // miss demotes nothing: that AI is tried again in two minutes, and only two misses in a row count as "didn't answer"
 // (selectDefaultModelSelection's `answered`), when the default moves to the best AI that did; a failed AI is tried once
@@ -9,7 +9,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { aiSignInKey, rankAis, type AiTestState } from "../shared/ai-ranking.ts";
+import { aiSignInKey, rankAis, type AiTestState } from "../packages/shared/ai-ranking.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import type { ModelSelection, ProviderSnapshot } from "./contracts.ts";
 import { keyOnly, readyToRun, signedOut, type DefaultSelectionContext, type SelectableInstance } from "./default-model-selection.ts";

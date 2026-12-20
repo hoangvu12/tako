@@ -4,9 +4,9 @@
 // report starts its turn as an outside event (triggerSource "webhook"), never as the person's own words.
 import { canManage, canReach, type RosterMember } from "./peer-roster.ts";
 import { redactSecretsInText } from "./redact.ts";
-import { MAX_CHAIN_HOPS, MAX_CHAIN_LINKS, type RoutineChain } from "../shared/routines.ts";
+import { MAX_CHAIN_HOPS, MAX_CHAIN_LINKS, type RoutineChain } from "../packages/shared/routines.ts";
 import type { Routine, RoutineInput, RoutineManager, RoutineRun } from "./routines.ts";
-import type { RoutineCheck } from "../shared/routines.ts";
+import type { RoutineCheck } from "../packages/shared/routines.ts";
 
 /** What a run reads of each routine it reads from, and how much of a finished run's report a chained run is shown. */
 export const CHAIN_READ_CHARS = 2_000;

@@ -4,9 +4,9 @@ import { aiTileOf } from "@/components/onboarding/funnel";
 import { t } from "@/lib/i18n";
 import { failurePreviewLine } from "@/lib/failed-reply";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
-import { failedTurnCause } from "../../shared/failed-turn";
+import { failedTurnCause } from "../../packages/shared/failed-turn";
 import { toolStepLabel } from "@/lib/tool-step-label";
-import { isClientCancellation, isStoppedTurnName } from "../../shared/client-cancel";
+import { isClientCancellation, isStoppedTurnName } from "../../packages/shared/client-cancel";
 
 export const STATUS_MARKER = /^(?:recovery|notice):\s*/;
 

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { isPhoneToolName } from "../../shared/phone-apps.ts";
+import { isPhoneToolName } from "../../packages/shared/phone-apps.ts";
 import { phoneJobOutcome } from "./jobs.ts";
 import { phoneRegistration } from "./registry.ts";
 import { PHONE_TOOLS, phoneToolCallProblem } from "./tools.ts";

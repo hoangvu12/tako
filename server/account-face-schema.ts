@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseAccountAvatarUrl, parseUserAvatarChoice, type UserAvatarChoice } from "../shared/user-avatar.ts";
+import { parseAccountAvatarUrl, parseUserAvatarChoice, type UserAvatarChoice } from "../packages/shared/user-avatar.ts";
 
 const accountAvatarUrlSchema = z.string().max(1024).refine(
   (value) => parseAccountAvatarUrl(value) !== null,

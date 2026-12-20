@@ -14,7 +14,7 @@ import {
   yourComputerQuestion,
   yourComputerText,
   type YourComputerCall,
-} from "../shared/your-computer.ts";
+} from "../packages/shared/your-computer.ts";
 
 export interface YourComputerBus {
   store: Store;

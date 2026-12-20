@@ -9,7 +9,7 @@ import {
   type Message,
   type TaskRecord,
 } from "./store.ts";
-import type { WireBot, WireGroup, WireMessage, WireTask } from "../shared/wire.ts";
+import type { WireBot, WireGroup, WireMessage, WireTask } from "../packages/shared/wire.ts";
 
 const fullTask: TaskRecord = {
   threadId: "thread-1",

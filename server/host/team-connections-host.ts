@@ -12,7 +12,7 @@ import { engineMcpSignIn } from "../mcp-oauth-proxy.ts";
 import { isRemoteMcpServer, parseStoredMcpServer } from "../mcp-registry.ts";
 import { ConnectionScopes, PeopleConnections, SCOPES_FILE } from "../team-connections.ts";
 import { APP_TOOL_NAMES_ENV, APP_TOOLS_ENV, appToolsFor } from "../connector-app-tools.ts";
-import type { ConnectorScopes } from "../../shared/connector-scopes.ts";
+import type { ConnectorScopes } from "../../packages/shared/connector-scopes.ts";
 
 type Bot = { id: string; name: string; connectorTools?: Parameters<typeof Composio.mcpIntegration>[1]["connectorTools"]; connectorScopes?: ConnectorScopes };
 type Integration = { command: string; args: string[]; env: Record<string, string> };

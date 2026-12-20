@@ -1,6 +1,6 @@
 import { runWorksInChat } from "./routine-run-definition.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
-import { apartThread } from "../shared/wire.ts";
+import { apartThread } from "../packages/shared/wire.ts";
 import type { Store } from "./store.ts";
 
 export interface AutomationDestinationDeps {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PHONE_TOOL_NAMES } from "../../shared/phone-apps.ts";
+import { PHONE_TOOL_NAMES } from "../../packages/shared/phone-apps.ts";
 import { PHONE_TOOLS, phoneOkResult, phoneToolCallProblem } from "./tools.ts";
 
 describe("phone tools", () => {

@@ -154,18 +154,18 @@ Bots on this computer. Nothing else in that folder is opened, nor `~/.grokbot`.
 A `cursor-session.json` left in the data folder by an older version is deleted at
 start.
 
-The mapping lives in `shared/grok-import.ts`, the local look in
+The mapping lives in `packages/shared/grok-import.ts`, the local look in
 `server/grok-local.ts`, the move in `src/lib/grok-move.ts` and `src/lib/bot-move.ts`, the
 row in `src/components/ImportSettings.tsx`.
 
 ## The file format
 
-`openmaus.package` version 2, defined in `shared/package-format.ts`, the one
+`openmaus.package` version 2, defined in `packages/shared/package-format.ts`, the one
 module the app, the import preview and Admin all validate with. It still
 reads version 1 files (JSON and the BotMRR Markdown playbook). Older apps
 refuse version 2 files with their existing "not supported" message; Admin can
 produce a version 1 download for them. A file is at most 4 MB. Example files
-and their expected hashes live in `shared/package-fixtures/`.
+and their expected hashes live in `packages/shared/package-fixtures/`.
 
 The HTTP route is `POST /api/teams/export` with
 `{"format":"package","version":2,"team":"Sales desk"}` (admin scope). Optional

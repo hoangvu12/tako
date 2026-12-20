@@ -6,7 +6,7 @@ import * as ReactDOMClient from "react-dom/client";
 import { transform } from "sucrase";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import packageJson from "../../package.json" with { type: "json" };
+import packageJson from "../../../package.json" with { type: "json" };
 import { BOT_HTML_CDNS } from "./csp.ts";
 import {
   JSX_PAGE_IMPORTS, JSX_PAGE_LIBRARIES, JSX_PAGE_MODULES, JSX_PAGE_SUCRASE, JSX_PAGE_TAILWIND, JSX_RUNTIME_SOURCE,

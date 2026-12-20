@@ -9,7 +9,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { launchVerificationServer } from "./control-dusk.ts";
 import { openHeadlessChrome, type HeadlessPage } from "./testing/headless-chrome.ts";
 import { fixtureApi, mountPreview } from "./testing/preview-fixture.ts";
-import { advancedModePatch } from "../shared/advanced-features.ts";
+import { advancedModePatch } from "../packages/shared/advanced-features.ts";
 
 const shots = resolve(process.argv[2] ?? "advanced-tab-shots");
 const only = process.argv[3] ? new RegExp(process.argv[3]) : null;

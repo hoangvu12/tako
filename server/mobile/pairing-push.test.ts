@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { MobilePairingResponse, PushTestResponse } from "../../shared/mobile-link.ts";
+import type { MobilePairingResponse, PushTestResponse } from "../../packages/shared/mobile-link.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { SessionRegistry, type SessionRecord } from "../sessions.ts";
 import { createMobileLink } from "./link.ts";

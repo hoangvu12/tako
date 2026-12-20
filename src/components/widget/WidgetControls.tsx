@@ -5,7 +5,7 @@ import { CARD_FIELD } from "../AskCard";
 import { t } from "@/lib/i18n";
 import {
   WIDGET_LIMITS, threadActionTarget, widgetNumber, widgetString, widgetTakesOther, type WidgetActionEntry, type WidgetField, type WidgetNode, type WidgetOther, type WidgetValues,
-} from "../../../shared/widget";
+} from "../../../packages/shared/widget";
 import { isWidgetDot, widgetIcon, widgetIconFilled } from "./widget-icons";
 
 export interface WidgetForm {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { levelHas, SERVER_API_LEVEL, SERVER_FEATURES, serverApiLevel } from "../../shared/server-api";
+import { levelHas, SERVER_API_LEVEL, SERVER_FEATURES, serverApiLevel } from "../../packages/shared/server-api";
 import { ApiError } from "@/state/api";
 import { currentServerCompat, isMissingRoute, readServerCompat, resetServerCompat, serverBehind, serverHas, whenServerHas } from "./server-compat";
 import { serverBehindHint } from "./server-behind";

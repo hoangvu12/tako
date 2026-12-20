@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, sep } from "node:path";
 
-import type { CommandAllowlistCandidate, CommandAllowlistRule } from "../shared/command-allowlist.ts";
-import { hasHiddenCharacters } from "../shared/hidden-characters.ts";
+import type { CommandAllowlistCandidate, CommandAllowlistRule } from "../packages/shared/command-allowlist.ts";
+import { hasHiddenCharacters } from "../packages/shared/hidden-characters.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { redactSecretsInText } from "./redact.ts";
 

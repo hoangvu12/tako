@@ -8,7 +8,7 @@ import { enabledSkillFile, installSkill, setSkillEnabled } from "./skills.ts";
 import type { BotRecord, Store } from "./store.ts";
 import { noteTypedSend, typedWords } from "./typed-sends.ts";
 import { workspaceDir } from "./workspace.ts";
-import { blankCode, BUILT_IN_SLASH_COMMANDS, offersSkillCommand, opensWithCommand, parseSkillCommand, skillCalls, skillMentions } from "../shared/skill-command.ts";
+import { blankCode, BUILT_IN_SLASH_COMMANDS, offersSkillCommand, opensWithCommand, parseSkillCommand, skillCalls, skillMentions } from "../packages/shared/skill-command.ts";
 
 const SKILL = (name: string) =>
   `---\nname: ${name}\ndescription: Writes the weekly standup note.\n---\n\n# Standup\n\nSummarize {input} as three bullets.\n`;

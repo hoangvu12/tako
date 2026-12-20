@@ -1,4 +1,4 @@
-import { widgetString, type WidgetNode } from "../../../shared/widget";
+import { widgetString, type WidgetNode } from "../../../packages/shared/widget";
 import {
   useWidgetForm, widgetFieldId, WidgetCheckbox, WidgetDatePicker, WidgetInput, WidgetRadioGroup, WidgetSelect, WidgetTextarea,
 } from "./WidgetControls";

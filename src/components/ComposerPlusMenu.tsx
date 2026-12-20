@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Camera, Check, Images, ListChecks, Paperclip, Plus, Target, X } from "../icons";
-import { approvalModeFor } from "../../shared/approval-mode";
+import { approvalModeFor } from "../../packages/shared/approval-mode";
 import {
   approvalModeOptions,
   approvalModeOptionsFor,

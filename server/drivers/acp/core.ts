@@ -19,7 +19,7 @@ import { closedOrKilled, describeSpawnFailure, killCliTree, readOnlyBotFolders, 
 import { runAcpOneShot } from "./background-text.ts";
 import { observeBackground, waitForWake } from "./background-wait.ts";
 import { sanitizeAcpToolMessage } from "./tool-log.ts";
-import { createSystemHarnessStreamFilter, stripLeakedSystemHarnessMessages } from "../../../shared/system-message-guard.ts";
+import { createSystemHarnessStreamFilter, stripLeakedSystemHarnessMessages } from "../../../packages/shared/system-message-guard.ts";
 import {
   classifyQuiet, describeQuiet, firstReplyMs, freeTurnMs, formatQuietLimit, FREE_MODEL_ATTEMPTS, lastSeenPhrase, LIMIT_WORDS, LogTail, promptIdleTimeoutMs, quietKey, quietNoticeMs, quietTickMs, quietVerdict, sampleProcessTree,
   type LogSignal, type ProcessSample, type QuietState,
@@ -50,8 +50,8 @@ import type {
 import { newEventId, newId, TurnNotStartedError } from "../../contracts.ts";
 import { conversationLanguage, serverLine } from "../../server-lines.ts";
 import { augmentedPath } from "../../env-path.ts";
-import { supportsApprovalMode } from "../../../shared/approval-mode.ts";
-import { MAX_QUESTION_TEXT, parseAskQuestions, parseChoices, questionAnswersByQuestion } from "../../../shared/ask-question.ts";
+import { supportsApprovalMode } from "../../../packages/shared/approval-mode.ts";
+import { MAX_QUESTION_TEXT, parseAskQuestions, parseChoices, questionAnswersByQuestion } from "../../../packages/shared/ask-question.ts";
 
 import { appendNative } from "../native.ts";
 import { acpSessionOperationKey, acpShellRequest, answersAlone, permissionLaunchCwd } from "../permission-command.ts"; import { acpReadPaths } from "../../own-file-reads.ts";
@@ -67,8 +67,8 @@ import { engineIdleMs, keepWarm, sessionIdlePolicy, stopIdleClose } from "../ses
 import { classifyError } from "../retry.ts";
 import { authenticateWithRetry, type AuthenticateRetryPolicy } from "./authenticate-retry.ts";
 import { engineFailureKind, engineFailureMessage, stopCause } from "../engine-errors.ts";
-import { cliExitCode, failureCode, rpcFailureCode } from "../../../shared/usage-signals.ts";
-import { narrowsNativeTools, parseToolScope } from "../../../shared/tool-scope.ts";
+import { cliExitCode, failureCode, rpcFailureCode } from "../../../packages/shared/usage-signals.ts";
+import { narrowsNativeTools, parseToolScope } from "../../../packages/shared/tool-scope.ts";
 import { acpDirectoryPermission, acpMcpMountKey, acpMcpServers, directoryMcpServers, type AcpMcpServer } from "../turn-mcp.ts"; import { mountChanged, recordMount } from "./session-mounts.ts"; import { acpToolOutput, acpToolProgress } from "../tool-progress.ts";
 import { learnedMcpToolBudget, retryUnderToolLimit } from "../../tool-count-limit.ts"; import { instanceEnvNames } from "../../bot-box/env.ts"; import { botBox } from "../../bot-box/box.ts";
 

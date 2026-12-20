@@ -8,7 +8,7 @@ import { z } from "zod";
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { defuse } from "./records-block.ts";
-import { redactSecretsInText } from "../shared/redact.ts";
+import { redactSecretsInText } from "../packages/shared/redact.ts";
 import { API_WHO, AUTHORITY, fromNote } from "./provenance-label.ts";
 import { parseJson } from "./schema.ts";
 

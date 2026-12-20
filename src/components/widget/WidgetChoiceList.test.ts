@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BotEditorStore, type Message, type useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
-import { WIDGET_SAMPLES } from "../../../shared/widget-samples";
-import { parseWidgetInput, widgetActions, type WidgetPayload, type WidgetRoot } from "../../../shared/widget";
+import { WIDGET_SAMPLES } from "../../../packages/shared/widget-samples";
+import { parseWidgetInput, widgetActions, type WidgetPayload, type WidgetRoot } from "../../../packages/shared/widget";
 import { WidgetMessage } from "./WidgetMessage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

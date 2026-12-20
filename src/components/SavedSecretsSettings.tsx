@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import type { SavedSecretSummary } from "../../shared/saved-secrets";
+import type { SavedSecretSummary } from "../../packages/shared/saved-secrets";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { api } from "@/state/store";

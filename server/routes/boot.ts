@@ -1,5 +1,5 @@
 import { ServerResponse, type IncomingMessage } from "node:http";
-import type { BootRefusal, BootReply } from "../../shared/boot.ts";
+import type { BootRefusal, BootReply } from "../../packages/shared/boot.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 type RequestHandler = (req: IncomingMessage, res: ServerResponse) => unknown;

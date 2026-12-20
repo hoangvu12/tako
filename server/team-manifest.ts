@@ -2,12 +2,12 @@ import { z } from "zod";
 
 import { schemaIssue, type JsonValue } from "./schema.ts";
 import type { MausColor } from "./store.ts";
-import { botBodyId, type BotBodyId } from "../shared/bot-body.ts";
-import { takoLookId, type TakoLookId } from "../shared/tako-looks.ts";
-import { takeImportName } from "../shared/import-name.ts";
-import { MAUS_COLOR_NAMES } from "../shared/wire.ts";
-import { BOT_PROFILE_LIMITS } from "../shared/bot-profile.ts";
-import { optionalText, requiredText } from "../shared/package-format.ts";
+import { botBodyId, type BotBodyId } from "../packages/shared/bot-body.ts";
+import { takoLookId, type TakoLookId } from "../packages/shared/tako-looks.ts";
+import { takeImportName } from "../packages/shared/import-name.ts";
+import { MAUS_COLOR_NAMES } from "../packages/shared/wire.ts";
+import { BOT_PROFILE_LIMITS } from "../packages/shared/bot-profile.ts";
+import { optionalText, requiredText } from "../packages/shared/package-format.ts";
 import { withCurrentFormat } from "../electron/legacy-names.mjs";
 
 export const TEAM_MANIFEST_FORMAT = "dusk.team" as const;

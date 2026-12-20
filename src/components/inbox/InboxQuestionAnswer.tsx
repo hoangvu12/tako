@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowUp, Check, LoaderCircle, X } from "../../icons";
-import { formatQuestionAnswers, MAX_CUSTOM_ANSWER, type AskQuestion } from "../../../shared/ask-question";
-import type { InboxRow } from "../../../shared/inbox";
+import { formatQuestionAnswers, MAX_CUSTOM_ANSWER, type AskQuestion } from "../../../packages/shared/ask-question";
+import type { InboxRow } from "../../../packages/shared/inbox";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { CardResponse } from "@/lib/card-answer";

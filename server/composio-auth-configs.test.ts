@@ -12,7 +12,7 @@ import {
   relayMcp,
 } from "./composio.ts";
 import { forgetProjectAuthConfigs, noAuthConfigReason } from "./composio-project.ts";
-import { needsComposioAuthConfig } from "../shared/connector-availability.ts";
+import { needsComposioAuthConfig } from "../packages/shared/connector-availability.ts";
 
 // Composio's own wording for a toolkit it has no managed sign-in for (Xero, Buffer) when the Session names no auth config.
 const NO_MANAGED_AUTH = (toolkit: string) =>

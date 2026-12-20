@@ -8,7 +8,7 @@ vi.mock("@/state/store", async (original) => ({ ...await original<typeof import(
 
 import { RemoteAccounts } from "./AppPage";
 import { needsReconnect } from "./use-remote-apps";
-import type { DirectoryApp } from "../../../shared/connector-directory";
+import type { DirectoryApp } from "../../../packages/shared/connector-directory";
 
 let root: Root | undefined;
 const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });

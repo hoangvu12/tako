@@ -1,4 +1,4 @@
-import { DEFAULT_OUTBOUND_POLICY } from "../../shared/outbound.ts";
+import { DEFAULT_OUTBOUND_POLICY } from "../../packages/shared/outbound.ts";
 import { readBotActivity } from "../activity.ts";
 import { activityCsv, activityEntries, parseActivityWhat, readAdminActivityRange } from "../admin-activity.ts";
 import { browserEngineStatus, ensureChrome, installAgentBrowserBinary, resolveAgentBrowserBinary } from "../browser-engine.ts";

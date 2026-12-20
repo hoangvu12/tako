@@ -4,8 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BotEditorStore, type Message, type useStore } from "@/state/store";
-import { parseShowUi, uiCardFallbackText } from "../../../shared/ui-card";
-import { UI_ICON_NAMES } from "../../../shared/ui-icons";
+import { parseShowUi, uiCardFallbackText } from "../../../packages/shared/ui-card";
+import { UI_ICON_NAMES } from "../../../packages/shared/ui-icons";
 import { UiCardMessage } from "./UiCardMessage";
 
 vi.mock("vega-embed", async (importOriginal) => {

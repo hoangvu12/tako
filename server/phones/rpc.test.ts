@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { isOutboundTool } from "../../shared/outbound.ts";
-import { PHONE_TOOL_NAMES, phoneToolCapability } from "../../shared/phone-apps.ts";
+import { isOutboundTool } from "../../packages/shared/outbound.ts";
+import { PHONE_TOOL_NAMES, phoneToolCapability } from "../../packages/shared/phone-apps.ts";
 import { flushDecisionLog, readDecisions } from "../decision-log.ts";
 import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "../proxy-paths.ts";
 import type { BotRecord } from "../store.ts";

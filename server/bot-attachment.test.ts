@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { FILE_MAX_BYTES } from "../shared/upload-limits.ts";
+import { FILE_MAX_BYTES } from "../packages/shared/upload-limits.ts";
 
 // attachments.ts reads DATA_DIR at import time.
 const DATA_ROOT = mkdtempSync(join(tmpdir(), "dusk-bot-attachment-"));

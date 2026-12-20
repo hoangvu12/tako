@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { routineStartOf } from "../../shared/routine-run";
-import type { Routine } from "../../shared/routines";
+import { routineStartOf } from "../../packages/shared/routine-run";
+import type { Routine } from "../../packages/shared/routines";
 import type { Message } from "@/state/store";
 
 /** How a failed turn started by an automation is tried again: as a new run of its routine, never by sending its prompt

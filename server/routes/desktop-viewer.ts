@@ -8,7 +8,7 @@ import { isMobileOrigin, mobileBearer } from "../mobile/request.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 import { joinViewer, openDesktop, readFrame, writeFrame } from "./rfb-handshake.ts";
 import { createUpgrades, type Upgrades } from "./upgrades.ts";
-import { isScreenFallbackReason, SCREEN_DIRECT_CONNECT_MS } from "../../shared/screen-direct.ts";
+import { isScreenFallbackReason, SCREEN_DIRECT_CONNECT_MS } from "../../packages/shared/screen-direct.ts";
 import { bridgeScreen, DirectRefused, type ScreenChannel, type ScreenDirect } from "../screen-direct.ts";
 
 const ROUTE = /^\/api\/desktop-viewer\/(local\/(?:shared|bot-[a-f0-9]{64}|pool-\d+)|vps\/[\w-]+)(\/websockify|\/direct)?$/;

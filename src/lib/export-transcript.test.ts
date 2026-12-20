@@ -3,8 +3,8 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 
 import { visibleMessages, type Bot, type Message } from "@/state/store";
 import { composeMessage, fileAttachment } from "./composer-attachments";
-import { WIDGET_SAMPLES } from "../../shared/widget-samples";
-import { parseWidgetInput, widgetToText } from "../../shared/widget";
+import { WIDGET_SAMPLES } from "../../packages/shared/widget-samples";
+import { parseWidgetInput, widgetToText } from "../../packages/shared/widget";
 import {
   copyTranscriptToClipboard,
   downloadMarkdownTranscript,

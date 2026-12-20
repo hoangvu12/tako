@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { EngineLimit } from "../../shared/limit-reset";
+import type { EngineLimit } from "../../packages/shared/limit-reset";
 
 const api = vi.fn((_path: string) => Promise.resolve({ checkedAt: 2, engines: [] }));
 vi.mock("@/state/store", () => ({ api: (path: string) => api(path) }));

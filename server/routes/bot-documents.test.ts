@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { ChatDocumentCard } from "../../shared/documents.ts";
+import type { ChatDocumentCard } from "../../packages/shared/documents.ts";
 import { BotDocuments } from "../bot-documents.ts";
 import { callDocumentTool, DOCUMENT_TOOL_DEFINITIONS, DOCUMENT_TOOL_NAMES } from "../drivers/agents-document-tools.ts";
 import { removeTempDir } from "../testing/cleanup.ts";

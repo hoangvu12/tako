@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { z } from "zod";
 
-import { PHONE_CAPABILITIES, PHONE_PLATFORMS } from "../../shared/phone-apps.ts";
+import { PHONE_CAPABILITIES, PHONE_PLATFORMS } from "../../packages/shared/phone-apps.ts";
 import { writeFileAtomic } from "../atomic.ts";
 
 const KNOWN_CAPABILITIES: readonly string[] = PHONE_CAPABILITIES;

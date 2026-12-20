@@ -4,7 +4,7 @@ import { Loader2, X } from "../../icons";
 import { t } from "@/lib/i18n";
 import { listenLiveFrames } from "@/lib/live-events";
 import { fetchTrace } from "@/lib/usage-trace";
-import type { TraceDetail } from "../../../shared/usage-trace";
+import type { TraceDetail } from "../../../packages/shared/usage-trace";
 import { TraceWaterfall } from "./TraceWaterfall";
 import { friendlyError } from "@/lib/plain-error";
 import { formCloseCls } from "../ui/GrokDialog";

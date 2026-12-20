@@ -1,6 +1,6 @@
 // How bots sound in a group chat: the room's talk rules, the per-turn reminder, and a last safety net on what a bot wrote.
-import { isMentionBoundary, isMentionNameContinuation } from "../shared/mention-boundary.ts";
-import { proseOnly } from "../shared/person-mention.ts";
+import { isMentionBoundary, isMentionNameContinuation } from "../packages/shared/mention-boundary.ts";
+import { proseOnly } from "../packages/shared/person-mention.ts";
 
 const nameList = (names: readonly string[]) => names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 

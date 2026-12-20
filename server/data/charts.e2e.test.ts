@@ -1,7 +1,7 @@
 import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { DATA_LIMITS, type DataColumn, type DuskChartSpec } from "../../shared/data-surface.ts";
+import { DATA_LIMITS, type DataColumn, type DuskChartSpec } from "../../packages/shared/data-surface.ts";
 import { CHART_SQL_LIMIT, compileChart } from "./chart-compiler.ts";
 import { chartRenderer } from "./render.ts";
 

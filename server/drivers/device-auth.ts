@@ -6,7 +6,7 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import { deviceSignInPrompt, type DeviceSignInProvider } from "../../shared/device-sign-in.ts";
+import { deviceSignInPrompt, type DeviceSignInProvider } from "../../packages/shared/device-sign-in.ts";
 import type { ProviderAuthenticationOptions, ProviderAuthenticationStart, ProviderAuthenticationStatus } from "../contracts.ts";
 import { killCliTree, spawnCli } from "../procs.ts";
 import { browserRecorder, checkLoopbackCallback, forwardLoopbackCallback, loopbackOf, type Loopback } from "./loopback-callback.ts";

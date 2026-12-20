@@ -1,4 +1,4 @@
-import { redactSecretsInText } from "../../shared/redact.ts";
+import { redactSecretsInText } from "../../packages/shared/redact.ts";
 import type { PriceList } from "../prices.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import {

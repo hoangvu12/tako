@@ -2,7 +2,7 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-import { DISTILL_CHUNK_CHARS } from "../shared/memory-distill.ts";
+import { DISTILL_CHUNK_CHARS } from "../packages/shared/memory-distill.ts";
 import { importMemoryText } from "./memory-library-import.ts";
 import { memoryDate, memoryEntry } from "./workspace.ts";
 

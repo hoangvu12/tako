@@ -1,6 +1,6 @@
 // Where each paired phone is: away (in the background, closed, or silent past its lease), or open and on which
 // conversation. A phone open on a conversation is reading it, so nothing about that conversation pushes to it.
-import { DESKTOP_PRESENCE_LEASE_MS } from "../../shared/notification.ts";
+import { DESKTOP_PRESENCE_LEASE_MS } from "../../packages/shared/notification.ts";
 /** an open app says so at least this often; one that stops (killed, suspended, out of signal) counts as away */
 export const PRESENCE_LEASE_MS = 60_000;
 /** an open app checks in every 25 s; one silent this long may have been suspended before its "away" got out (iOS stops

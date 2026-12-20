@@ -1,6 +1,6 @@
-import { MENTION_PICKS_MAX, resolveMentions } from "../../shared/room-mentions";
-import { isMentionBoundary, isMentionNameContinuation } from "../../shared/mention-boundary";
-import { MESSAGE_REFS_MAX, messageRefKey, type MessageRef, type MessageRefInput } from "../../shared/references";
+import { MENTION_PICKS_MAX, resolveMentions } from "../../packages/shared/room-mentions";
+import { isMentionBoundary, isMentionNameContinuation } from "../../packages/shared/mention-boundary";
+import { MESSAGE_REFS_MAX, messageRefKey, type MessageRef, type MessageRefInput } from "../../packages/shared/references";
 
 type Picked = { id: string; name: string };
 

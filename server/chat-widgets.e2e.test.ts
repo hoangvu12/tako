@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 
 import { launchVerificationServer, runControlDusk } from "../scripts/control-dusk.ts";
-import { WIDGET_SAMPLES } from "../shared/widget-samples.ts";
+import { WIDGET_SAMPLES } from "../packages/shared/widget-samples.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 

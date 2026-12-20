@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { TraceDetail, TraceTurn } from "../../shared/usage-trace";
+import type { TraceDetail, TraceTurn } from "../../packages/shared/usage-trace";
 import { formatDuration, groupLabel, timeAxis, toolLabel, traceBadges, traceRootTitle, traceRows, usagePeriodRange } from "./usage-trace";
 
 vi.mock("@/state/store", async (original) => {

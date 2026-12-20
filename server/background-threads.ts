@@ -4,7 +4,7 @@
 // Nothing is written into a chat while a turn runs or settles there: a line waits for the next flush.
 // Security invariant: the line is an automation line, so the chat's session reads it as information only
 // (automationContextText) and nothing counts it as the person's words; it never marks the chat it lands in as outside.
-import type { AutomationLine } from "../shared/routine-run.ts";
+import type { AutomationLine } from "../packages/shared/routine-run.ts";
 import { openedOnItself } from "./host/thread-results.ts";
 import type { BotRecord, Message, Store, TaskRecord } from "./store.ts";
 

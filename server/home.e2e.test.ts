@@ -3,7 +3,7 @@ import { request } from "node:http";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { HomeView } from "../shared/home.ts";
+import type { HomeView } from "../packages/shared/home.ts";
 import { TokenStore } from "./app-tokens/store.ts";
 import { createSealer } from "./home/seal.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";

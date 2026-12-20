@@ -1,4 +1,4 @@
-import { nameIsCommand } from "../shared/tool-name.ts";
+import { nameIsCommand } from "../packages/shared/tool-name.ts";
 import type { FactSource } from "./memory-facts.ts";
 
 // Memory loads into every later turn, so it is where a planted instruction would persist (SpAIware, 2024; MINJA,

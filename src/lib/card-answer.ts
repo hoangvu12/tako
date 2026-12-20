@@ -1,5 +1,5 @@
 // The kind comes from the card, never the pressed label: a question answered allow/deny is refused and the bot waits out its timeout.
-import { QUESTION_DISMISS_MESSAGE } from "../../shared/ask-question";
+import { QUESTION_DISMISS_MESSAGE } from "../../packages/shared/ask-question";
 
 interface CardKind {
   tool?: string;

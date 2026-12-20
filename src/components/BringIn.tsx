@@ -6,7 +6,7 @@ import { Check, CircleAlert, Copy, ChevronDown, Laptop } from "../icons";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { copyNotesPrompt, looksLikeNotes, notesInFiles } from "@/lib/assistant-notes";
-import { NOTES_PROMPT } from "../../shared/assistant-notes";
+import { NOTES_PROMPT } from "../../packages/shared/assistant-notes";
 import { amountLine, bringFocus, broughtIds, knowsLine, memorySource, type BringRun, type LocalFind } from "@/lib/first-run-import";
 import { MausAvatar } from "./Avatar";
 import { GrokBotMark } from "./GrokBotMark";

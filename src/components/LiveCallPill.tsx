@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { hangUpLiveCall, isLiveCallRunning, liveCallChord, setLiveMuted, useLiveMedia, type LiveMediaState } from "@/lib/live-call-media";
 import { useStore } from "@/state/store";
-import type { LiveCallState } from "../../shared/wire";
+import type { LiveCallState } from "../../packages/shared/wire";
 
 export function liveBadgeFor(botId: string, media: LiveMediaState, server: LiveCallState | null): boolean {
   if (media.botId === botId && isLiveCallRunning(media.phase)) return true;

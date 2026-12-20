@@ -3,12 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { RuntimeEvent } from "../shared/runtime-events.ts";
-import type { RoutineProbe } from "../shared/routines.ts";
+import type { RuntimeEvent } from "../packages/shared/runtime-events.ts";
+import type { RoutineProbe } from "../packages/shared/routines.ts";
 import { createRoutineProbes } from "./routine-probe.ts";
 import type { ScriptResult } from "./routine-script.ts";
 import { RoutineManager, type Routine, type RoutineManagerOptions, type RoutineRun } from "./routines.ts";
-import { runOutcome } from "../shared/usage-signals.ts";
+import { runOutcome } from "../packages/shared/usage-signals.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ExternalLink, Loader2, LockKeyhole, RefreshCw } from "../icons";
 
-import { CUSTOM_SECRET_TARGET, credentialConfigPatch, credentialResumeOutcome, desktopCredentialSlot, isConfigCredentialTarget, isCredentialTargetId } from "../../shared/credential-request";
+import { CUSTOM_SECRET_TARGET, credentialConfigPatch, credentialResumeOutcome, desktopCredentialSlot, isConfigCredentialTarget, isCredentialTargetId } from "../../packages/shared/credential-request";
 import { cn } from "@/lib/cn";
 import { connectOnePassword } from "@/lib/logins";
 import { putConfig } from "@/lib/sealed-send";
@@ -10,10 +10,10 @@ import { api, ApiError, useStore, type Bot, type ConfigStatus, type Message } fr
 import { friendlyError, plainErrorLine } from "@/lib/plain-error";
 import { ASK_QUIET_BUTTON, AskCard, CARD_FIELD, CardSettledRow, cardPrimary, returnFocusToComposer } from "./AskCard";
 import { EmailServerInputs } from "./EmailCard";
-import type { EmailServerFields } from "../../shared/email";
+import type { EmailServerFields } from "../../packages/shared/email";
 import { productName } from "@/lib/brand";
 import { sealCardSecret, SealTrustError } from "@/lib/card-seal";
-import type { CardSealKey } from "../../shared/saved-secrets";
+import type { CardSealKey } from "../../packages/shared/saved-secrets";
 import { Icon } from "./Icon";
 import { Toggle } from "./ui/Toggle";
 import { useSettleFold } from "./settle-fold";

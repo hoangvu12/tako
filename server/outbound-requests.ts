@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import type { ConnectorCall } from "../shared/outbound.ts";
+import type { ConnectorCall } from "../packages/shared/outbound.ts";
 import { describeTool } from "./activity.ts";
-import { normalizeEmailEdits, type EmailEdits } from "../shared/email-review.ts";
-import { normalizeMessageEdits, type MessageEdits } from "../shared/message-review.ts";
+import { normalizeEmailEdits, type EmailEdits } from "../packages/shared/email-review.ts";
+import { normalizeMessageEdits, type MessageEdits } from "../packages/shared/message-review.ts";
 
 /** What a card's Edit changes: an email's fields or a message's text. */
 export type CardEdits = EmailEdits | MessageEdits;

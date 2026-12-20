@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { AppConfig } from "../config.ts";
-import type { DirectoryApp } from "../../shared/connector-directory.ts";
+import type { DirectoryApp } from "../../packages/shared/connector-directory.ts";
 import { mcpServerNameError } from "../mcp-registry.ts";
 import { composioProvider } from "./composio-provider.ts";
 import { connectorDirectory, type ConnectorProvider } from "./provider.ts";

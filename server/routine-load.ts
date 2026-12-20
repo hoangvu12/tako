@@ -2,8 +2,8 @@
 // edit or an older version left out of range is dropped, never trusted.
 import { z } from "zod";
 
-import type { RoutineRequestOperation } from "../shared/routine-request.ts";
-import { ROUTINE_CHECKS, type RoutineCheck } from "../shared/routines.ts";
+import type { RoutineRequestOperation } from "../packages/shared/routine-request.ts";
+import { ROUTINE_CHECKS, type RoutineCheck } from "../packages/shared/routines.ts";
 import { loadProbe, loadTicks, mayMove } from "./routine-quiet.ts";
 import { ROUTINE_PARTS, type PartPair, type RoutinePart } from "./package-parts.ts";
 import { loadAttachments, loadCatchUpMinutes, loadTimeoutMinutes } from "./routine-attachments.ts";

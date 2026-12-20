@@ -27,7 +27,7 @@ export interface FailedComposerSend {
   /** Bot ids picked from the @ list. */
   mentions?: string[];
   /** Chats, documents, artifacts and files picked from the @ list. */
-  refs?: import("../../shared/references.ts").MessageRef[];
+  refs?: import("../../packages/shared/references.ts").MessageRef[];
   /** The files it carried, so Edit can hand them back to the composer. */
   attachments?: Attachment[];
 }

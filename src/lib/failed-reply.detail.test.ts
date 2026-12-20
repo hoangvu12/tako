@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { failedReplyDetail, failedReplyKind, failurePreviewLine } from "./failed-reply";
 import type { InstanceInfo } from "@/state/store";
-import { failedTurnTool } from "../../shared/failed-turn";
-import { ERROR_KIND_OF, errorKind, type FailureKind } from "../../shared/failure-plan";
-import { rawDetailIn } from "../../shared/raw-detail";
+import { failedTurnTool } from "../../packages/shared/failed-turn";
+import { ERROR_KIND_OF, errorKind, type FailureKind } from "../../packages/shared/failure-plan";
+import { rawDetailIn } from "../../packages/shared/raw-detail";
 
 const claude = { instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude", snapshot: { state: "available", authenticated: true } } as InstanceInfo;
 

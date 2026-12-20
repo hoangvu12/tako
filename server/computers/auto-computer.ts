@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { WireComputer } from "../../shared/computers.ts";
+import type { WireComputer } from "../../packages/shared/computers.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import { desktopCapacity } from "../vps-capacity.ts";
 import { defaultRunner, VPS_ENVIRONMENT_LABEL, vpsContainerName, vpsDockerArgs } from "../vps-computer.ts";

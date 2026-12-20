@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { persistableInstanceConfigs, type AppConfig } from "./config.ts";
 import type { InstanceConfig } from "./contracts.ts";
-import { providerOfUrl } from "../shared/model-providers.ts";
-import { PROVIDER_ICON_PRESETS, type ProviderIcon, type ProviderIconPreset } from "../shared/provider-icon.ts";
+import { providerOfUrl } from "../packages/shared/model-providers.ts";
+import { PROVIDER_ICON_PRESETS, type ProviderIcon, type ProviderIconPreset } from "../packages/shared/provider-icon.ts";
 
 const iconSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("preset"), preset: z.enum(PROVIDER_ICON_PRESETS) }).strict(),

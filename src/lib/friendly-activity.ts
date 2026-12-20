@@ -3,7 +3,7 @@ import type { Message } from "@/state/store";
 import type { LiveStatus } from "@/state/turn-status";
 import { t, tOptional } from "./i18n";
 import { phraseCycle, turnNowPhrases, type LiveActivityPhrases } from "./live-activity";
-import { tokenApp } from "../../shared/app-tokens";
+import { tokenApp } from "../../packages/shared/app-tokens";
 import { stepPhrases } from "./live-step-words";
 
 // The working line's words, all in one place. A pool says its `words` wherever the active language has them, else its

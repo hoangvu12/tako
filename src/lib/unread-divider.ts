@@ -1,6 +1,6 @@
 import { peerLine } from "@/lib/peer-message";
 import type { Message } from "@/state/store";
-import { apartThread } from "../../shared/wire";
+import { apartThread } from "../../packages/shared/wire";
 
 type Line = Pick<Message, "id" | "role" | "text" | "peerAsk">;
 

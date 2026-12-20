@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { api } from "@/state/store";
-import { CLAUDE_CODE_MCP_PREFIX } from "../../shared/app-settings";
+import { CLAUDE_CODE_MCP_PREFIX } from "../../packages/shared/app-settings";
 
 export interface McpServerSummary {
   name: string;

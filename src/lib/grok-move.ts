@@ -2,8 +2,8 @@ import { t } from "@/lib/i18n";
 import { addTemplate } from "@/lib/template-add";
 import { api, type Action, type Bot } from "@/state/store";
 import type { LocaleKey } from "@/locales";
-import { takeImportName } from "../../shared/import-name";
-import { factsTopic, GrokImportError, grokMovePlan, mergeGrokBots, parseGrokExport, type GrokBot, type GrokMovePlan, type MoveFrom } from "../../shared/grok-import";
+import { takeImportName } from "../../packages/shared/import-name";
+import { factsTopic, GrokImportError, grokMovePlan, mergeGrokBots, parseGrokExport, type GrokBot, type GrokMovePlan, type MoveFrom } from "../../packages/shared/grok-import";
 
 /** What the desktop app found on this computer. */
 export interface GrokLook {

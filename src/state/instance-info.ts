@@ -1,6 +1,6 @@
-import type { EffortLevel } from "../../shared/wire";
-import type { ModelsProblem } from "../../shared/models-problem";
-import type { ModelVariantOption } from "../../shared/runtime-events";
+import type { EffortLevel } from "../../packages/shared/wire";
+import type { ModelsProblem } from "../../packages/shared/models-problem";
+import type { ModelVariantOption } from "../../packages/shared/runtime-events";
 import type { EngineInstall } from "./engine-install";
 
 export interface InstanceInfo {
@@ -9,7 +9,7 @@ export interface InstanceInfo {
   displayName: string;
   /** The provider a saved API key connection belongs to (minimax, groq...), named by the server. */
   providerId?: string;
-  icon?: import("../../shared/provider-icon").ProviderIcon;
+  icon?: import("../../packages/shared/provider-icon").ProviderIcon;
   snapshot: {
     state: "available" | "unavailable";
     reason?: string;
@@ -25,7 +25,7 @@ export interface InstanceInfo {
     warning?: { title: string; message: string };
   };
   /** What one tiny test message through this AI showed, for its current sign-in; absent until one is sent. */
-  aiTest?: import("../../shared/ai-ranking").AiTestState;
+  aiTest?: import("../../packages/shared/ai-ranking").AiTestState;
   /** Why it didn't answer, in plain words, when it said (signed out, a used-up limit…). */
   aiTestError?: string;
   models: { default: string; options: Array<{ id: string; label: string; custom?: boolean; loaded?: boolean; provider?: string; variants?: ModelVariantOption[]; effortLevels?: readonly EffortLevel[]; orgBlocked?: true }> };

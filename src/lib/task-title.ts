@@ -1,4 +1,4 @@
-import { SHARED_CHAT_TITLE } from "../../shared/wire";
+import { SHARED_CHAT_TITLE } from "../../packages/shared/wire";
 import { t } from "./i18n";
 
 /** Localize the factory title while preserving titles chosen by the user. */

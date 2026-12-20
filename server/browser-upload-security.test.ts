@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { FILE_MAX_BYTES } from "../shared/upload-limits.ts";
+import { FILE_MAX_BYTES } from "../packages/shared/upload-limits.ts";
 
 const hooks = vi.hoisted(() => ({
   beforeRead: null as ((input: number) => void) | null,

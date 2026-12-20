@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { botOwner } from "../../shared/bot-owner.ts";
-import type { Notification } from "../../shared/notification.ts";
+import { botOwner } from "../../packages/shared/bot-owner.ts";
+import type { Notification } from "../../packages/shared/notification.ts";
 import { audienceMember, memberAudience, roomAudience, type Audience } from "../audience.ts";
 import { createTeamMessages, type TeamMessagesDeps } from "../host/team-messages.ts";
 import { personKey } from "../person-key.ts";

@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import { botOwner, chiefScope } from "../shared/bot-owner.ts";
+import { botOwner, chiefScope } from "../packages/shared/bot-owner.ts";
 import { z } from "zod";
-import { MAUS_COLOR_NAMES } from "../shared/wire.ts";
-import { soulDiffLines } from "../shared/line-diff.ts";
+import { MAUS_COLOR_NAMES } from "../packages/shared/wire.ts";
+import { soulDiffLines } from "../packages/shared/line-diff.ts";
 import { newId, type ModelSelection } from "./contracts.ts";
 import { fitsOnOneLine, parseBotProfilePatch } from "./bot-profile.ts";
 import { profileSnapshot } from "./profile-revision.ts";
@@ -11,7 +11,7 @@ import { UNDO_STALE, type DirectApply } from "./direct-apply.ts";
 import { harnessCapabilityLines, type DriverCapabilities } from "./harness-capabilities.ts";
 import { redactSecretsInText } from "./redact.ts"; import { chiefLevel } from "./chief-level.ts";
 import type { BotRecord, OptionCardData } from "./store.ts";
-import type { TeamSetupFields, TeamSetupOperation, TeamSetupRequest, TeamSetupResult, TeamSetupUndo } from "../shared/team-setup.ts";
+import type { TeamSetupFields, TeamSetupOperation, TeamSetupRequest, TeamSetupResult, TeamSetupUndo } from "../packages/shared/team-setup.ts";
 
 const section = (value?: string) => value?.trim() || "";
 const teamName = z.string().trim().min(1).max(60).refine(fitsOnOneLine).refine((value) => redactSecretsInText(value) === value, "Team names cannot contain credentials");

@@ -1,7 +1,7 @@
-import { credentialResumeOutcome } from "../../shared/credential-request";
-import { credentialName, firstCredential } from "../../shared/redact";
-import { VAULT_SECRET_TARGET } from "../../shared/saved-secrets";
-import { VAULT_REF_ADDRESS, vaultRef } from "../../shared/vault-ref";
+import { credentialResumeOutcome } from "../../packages/shared/credential-request";
+import { credentialName, firstCredential } from "../../packages/shared/redact";
+import { VAULT_SECRET_TARGET } from "../../packages/shared/saved-secrets";
+import { VAULT_REF_ADDRESS, vaultRef } from "../../packages/shared/vault-ref";
 import { sendSealed } from "@/lib/sealed-send";
 import { api } from "@/state/api";
 import type { Message } from "@/state/store";

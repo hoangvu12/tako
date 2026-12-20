@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { api } from "@/state/store";
-import type { DevicesView, WireDevice } from "../../shared/device-link";
+import type { DevicesView, WireDevice } from "../../packages/shared/device-link";
 
 export function useOtherOnlineDevices(open: boolean): WireDevice[] {
   const [devices, setDevices] = useState<WireDevice[]>([]);

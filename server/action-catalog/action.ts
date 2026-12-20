@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { CONFIG_SECRET_MAPS, CONFIG_SECRET_PATHS, configSecrets } from "../../shared/saved-secrets.ts";
+import { CONFIG_SECRET_MAPS, CONFIG_SECRET_PATHS, configSecrets } from "../../packages/shared/saved-secrets.ts";
 import { BORDERLINE } from "./borderline.ts";
 
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";

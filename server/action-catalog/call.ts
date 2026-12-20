@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { ON_DEVICE_PARAM } from "../../shared/device-link.ts";
+import { ON_DEVICE_PARAM } from "../../packages/shared/device-link.ts";
 import type { RouteCall } from "../answer-as.ts";
 import type { Action } from "./action.ts";
 import { ACTION_CATALOG } from "./index.ts";

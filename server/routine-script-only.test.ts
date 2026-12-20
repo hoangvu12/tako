@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { RoutineProbe } from "../shared/routines.ts";
+import type { RoutineProbe } from "../packages/shared/routines.ts";
 import { CHECK_BOOT_HOLD_MS, CHECK_RUNS_PER_DAY, checkRunsLeft, type RoutineCheckContext } from "./routine-check-pacing.ts";
 import { createRoutineProbes } from "./routine-probe.ts";
 import { scriptRunOptions, SCRIPT_TIMEOUT_MS, type ScriptResult } from "./routine-script.ts";

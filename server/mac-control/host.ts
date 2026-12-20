@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 
-import { isMacToolName, type MacControlStatus, type MacToolName } from "../../shared/mac-control.ts";
+import { isMacToolName, type MacControlStatus, type MacToolName } from "../../packages/shared/mac-control.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { PromptPart } from "../system-prompt.ts";

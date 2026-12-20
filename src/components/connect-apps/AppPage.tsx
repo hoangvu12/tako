@@ -11,7 +11,7 @@ import { Select } from "../Select";
 import { AppTile, ConnectedMark, RowPill, type RowAction } from "./AppRow";
 import type { AppEntry, Connection } from "./catalog";
 import type { ConnectorPhase, Connectors } from "./use-connectors";
-import { COMPOSIO_AUTH_CONFIGS_URL } from "../../../shared/connector-availability";
+import { COMPOSIO_AUTH_CONFIGS_URL } from "../../../packages/shared/connector-availability";
 import { composioPage, loadToolkitActions, type SnapshotToolkit, type ToolkitActions } from "./composio-snapshot";
 import { abilityLines } from "./ability-lines";
 import { ComposioKeyStep, viaLine } from "./ComposioKeyStep";

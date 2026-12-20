@@ -3,10 +3,10 @@
 // straight to another AI while one is held. The holds are saved: a restart or a sleep the Cloud was stopped for keeps them.
 import { readFileSync } from "node:fs";
 
-import { NEAR_LIMIT_PERCENT, type EngineLimit, type EngineLimitsReport, type LimitWindowName, type PlanDriver } from "../shared/limit-reset.ts";
+import { NEAR_LIMIT_PERCENT, type EngineLimit, type EngineLimitsReport, type LimitWindowName, type PlanDriver } from "../packages/shared/limit-reset.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { loadPlanUsage, usageNeedsSignIn, type PlanAccount, type PlanProviderRow, type PlanUsageReport, type PlanWindow } from "./plan-usage.ts";
-import type { RuntimeEvent } from "../shared/runtime-events.ts";
+import type { RuntimeEvent } from "../packages/shared/runtime-events.ts";
 
 /** How often a waiting limit-reset automation checks usage again, and how fresh a shown limit must be. */
 export const LIMIT_POLL_MS = 5 * 60_000;

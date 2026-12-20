@@ -4,7 +4,7 @@ import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { openExternalLink } from "@/lib/app-links";
 import { copyText } from "@/lib/copy-text";
-import { tokenApp, type TokenAppId, type TokenField } from "../../../shared/app-tokens";
+import { tokenApp, type TokenAppId, type TokenField } from "../../../packages/shared/app-tokens";
 import { KitActions, KitBody, KitButton, KitCard, KitRow, KitStatus, KitText } from "./detail-kit";
 import { StepGuide, type GuideStep } from "./StepGuide";
 import type { TokenApps } from "./use-token-apps";

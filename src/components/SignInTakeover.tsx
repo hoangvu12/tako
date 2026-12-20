@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLiveDesktop } from "./live-desktop-module";
-import { viewerTargetId } from "../../shared/desktop-viewer";
+import { viewerTargetId } from "../../packages/shared/desktop-viewer";
 import { parseComputerHelp } from "@/lib/computer-control";
 import { trailHeaders } from "@/lib/trail";
 import { friendlyError } from "@/lib/plain-error";

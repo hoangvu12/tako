@@ -5,9 +5,9 @@ import { z } from "zod";
 import {
   grokBotLink, grokListingSchema, grokMarketplacePackage, grokRecipeSchema, writtenCron,
   type GrokBotLink, type GrokListing, type GrokMarketplaceErrorCode, type GrokRecipe, type GrokRecipeRoutine, type GrokReview, type RoutineCron,
-} from "../shared/grok-marketplace.ts";
-import { PackageFormatError, type PackageDocument } from "../shared/package-format.ts";
-import { normalizeCronSchedule } from "../shared/routine-schedule.ts";
+} from "../packages/shared/grok-marketplace.ts";
+import { PackageFormatError, type PackageDocument } from "../packages/shared/package-format.ts";
+import { normalizeCronSchedule } from "../packages/shared/routine-schedule.ts";
 
 const API = "https://api2.cursor.sh/aiserver.v1.GrokBotService/";
 const TEMPLATE_HOST = "grok-bot-marketplace-public-assets.s3.us-east-1.amazonaws.com";

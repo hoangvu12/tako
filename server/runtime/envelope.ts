@@ -1,6 +1,6 @@
 // Every model- or person-written field passes quoteInNote or escapeEnvelope; the result is also
 // JSON-encoded, so it cannot start a line that reads as the harness or the user.
-import { isoSecond } from "../../shared/device-link.ts";
+import { isoSecond } from "../../packages/shared/device-link.ts";
 import { escapeNotes, quoteInNote } from "../peer-provenance.ts";
 import { AUTHORITY, botWho, fromNote, type Authority } from "../provenance-label.ts";
 import { outputInstructions } from "./output.ts";

@@ -4,10 +4,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-import type { InboxItem, InboxRow, InboxView } from "../../shared/inbox.ts";
-import type { Notification } from "../../shared/notification.ts";
-import { personWait, type PersonWait } from "../../shared/person-wait.ts";
-import type { OptionCardData } from "../../shared/wire.ts";
+import type { InboxItem, InboxRow, InboxView } from "../../packages/shared/inbox.ts";
+import type { Notification } from "../../packages/shared/notification.ts";
+import { personWait, type PersonWait } from "../../packages/shared/person-wait.ts";
+import type { OptionCardData } from "../../packages/shared/wire.ts";
 import { ASK_NOTIFICATIONS } from "../ask-routing.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import type { RequestAuth } from "../request-auth.ts";

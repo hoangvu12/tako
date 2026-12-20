@@ -7,11 +7,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { AppDocument, AppPayload } from "../shared/app.ts";
-import { mcpAppFallbackText } from "../shared/app.ts";
-import { mcpAppNetwork } from "../shared/app-frame/csp.ts";
-import { APP_HELPER_SOURCE } from "../shared/app-frame/helper.ts";
-import { APP_SAMPLES, MCP_APP_SAMPLES } from "../shared/app-samples.ts";
+import type { AppDocument, AppPayload } from "../packages/shared/app.ts";
+import { mcpAppFallbackText } from "../packages/shared/app.ts";
+import { mcpAppNetwork } from "../packages/shared/app-frame/csp.ts";
+import { APP_HELPER_SOURCE } from "../packages/shared/app-frame/helper.ts";
+import { APP_SAMPLES, MCP_APP_SAMPLES } from "../packages/shared/app-samples.ts";
 import { AppDocs } from "../server/app-docs.ts";
 import { appDocument, createAppCard, setAppContext } from "../server/chat-apps.ts";
 import type { Message } from "../server/store.ts";

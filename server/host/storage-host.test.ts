@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { StorageCleanResult, StorageReport } from "../../shared/storage-api.ts";
+import type { StorageCleanResult, StorageReport } from "../../packages/shared/storage-api.ts";
 import { PASS, type RouteContext } from "../routes/table.ts";
 import { createStorageHost } from "./storage-host.ts";
 

@@ -8,7 +8,7 @@ import { quietText } from "@/lib/now-steps";
 import { t } from "@/lib/i18n";
 import { plainWord, startsAnywhere, TYPING_PHASE, workingWord } from "@/lib/friendly-activity";
 import { wordGroup } from "@/lib/working-mood";
-import type { StepQuiet } from "../../shared/turn-progress";
+import type { StepQuiet } from "../../packages/shared/turn-progress";
 
 const FADE_MS = 320;
 export const STATUS_EXIT_MS = LINE_SPECS[WORKING_LINE].exitMs;

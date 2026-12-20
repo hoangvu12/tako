@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { RuntimeEvent } from "../../shared/runtime-events.ts";
-import type { ModelSelection } from "../../shared/wire.ts";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
+import type { ModelSelection } from "../../packages/shared/wire.ts";
 import type { InstanceConfigMap } from "../contracts.ts";
 import { PROVIDER_FAILURE_HOLD_MS } from "../drivers/provider-failover.ts";
 import { LimitResetClock, UNNAMED_LIMIT_MS } from "../limit-resets.ts";

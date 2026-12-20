@@ -6,7 +6,7 @@
 import { createHmac } from "node:crypto";
 
 import { itemKey } from "../electron/cloud-send-parts.mjs";
-import { canonicalJson } from "../shared/package-format.ts";
+import { canonicalJson } from "../packages/shared/package-format.ts";
 import type { LoginStore } from "./login-store.ts";
 
 /** At least 32 random bytes, base64url. */

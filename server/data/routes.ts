@@ -2,7 +2,7 @@
 import type { ServerResponse } from "node:http";
 import { z } from "zod";
 
-import { DATA_LIMITS, type DataError, type DataErrorCode } from "../../shared/data-surface.ts";
+import { DATA_LIMITS, type DataError, type DataErrorCode } from "../../packages/shared/data-surface.ts";
 import { PASS, type RouteContext, type RouteHandler } from "../routes/table.ts";
 import type { DataSheetRegistry } from "./sheet.ts";
 import { renderCard, resultRelation, toDataError, type DataContext } from "./tools.ts";

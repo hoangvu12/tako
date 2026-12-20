@@ -7,7 +7,7 @@ import {
   botPersona, buildSystemPrompt, composioSystemPrompt, computerPrompt, CREDENTIAL_PROMPT, JUST_DO_IT_PROMPT, longCommandsPrompt,
   userProfileSystemPrompt, WIDGET_PROMPT, workspacePrompt, type PromptPart,
 } from "../system-prompt.ts";
-import type { ConnectorToolGrant } from "../../shared/wire.ts";
+import type { ConnectorToolGrant } from "../../packages/shared/wire.ts";
 
 export type Family = "connector" | "browser" | "computer" | "web" | "files" | "shell" | "dusk";
 export type Slack = "composio" | null;

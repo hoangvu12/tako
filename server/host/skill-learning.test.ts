@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { WRITTEN_SKILL_SOURCE } from "../../shared/written-skill.ts";
+import { WRITTEN_SKILL_SOURCE } from "../../packages/shared/written-skill.ts";
 import { skillCurator } from "../skill-curator.ts";
 import { readSkillJournal } from "../skill-journal.ts";
 import { learnSource, REVIEW_SKILL_SOURCE } from "../skill-learn.ts";

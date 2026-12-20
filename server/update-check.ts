@@ -2,10 +2,10 @@ import { createPublicKey, verify } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join, sep } from "node:path";
 
-import { GITHUB_RELEASES_URL, parseGitHubReleases, type Release } from "../shared/release-notes.ts";
-import { compareVersions, RELEASE_VERSION } from "../shared/update-guard.ts";
-import type { InstallKind, UpdateCheck } from "../shared/server-update.ts";
-export type { InstallKind, UpdateCheck } from "../shared/server-update.ts";
+import { GITHUB_RELEASES_URL, parseGitHubReleases, type Release } from "../packages/shared/release-notes.ts";
+import { compareVersions, RELEASE_VERSION } from "../packages/shared/update-guard.ts";
+import type { InstallKind, UpdateCheck } from "../packages/shared/server-update.ts";
+export type { InstallKind, UpdateCheck } from "../packages/shared/server-update.ts";
 
 export const OFFICIAL_SERVER_IMAGE = "ghcr.io/duskbotai/duskbot";
 export function tracksOfficialLatest(image: string | undefined): boolean {

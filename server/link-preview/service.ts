@@ -5,7 +5,7 @@ import { mkdirSync } from "node:fs";
 import { readdir, readFile, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { LINK_PREVIEW_IMAGE_PATH, type LinkPreview } from "../../shared/link-preview.ts";
+import { LINK_PREVIEW_IMAGE_PATH, type LinkPreview } from "../../packages/shared/link-preview.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { MAX_IMAGE_BYTES, sniffImage } from "./image.ts";
 import { cleanText, declaredCharset, EMPTY_META, isThin, LIMITS, mergeMeta, parseOembed, parsePageMeta, tidyTitle, type PageMeta } from "./meta.ts";

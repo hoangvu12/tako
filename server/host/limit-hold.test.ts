@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Checklist } from "../batch-checklist.ts";
 import type { RuntimeEvent } from "../contracts.ts";
-import type { LimitHoldState } from "../../shared/wire.ts";
+import type { LimitHoldState } from "../../packages/shared/wire.ts";
 import { AFTER_RESET_MS, AFTER_START_MS, createLimitHold, MAX_HOLD_MS, MAX_RATE_RESUMES, MAX_RESUMES, RATE_SPREAD_MAX_MS, OPEN_RECHECK_MS, PROBE_RECHECK_MS, probeEngine, refusedStartWaits, resumeNote, UNKNOWN_RESET_RECHECK_MS, wallClockTimer, type HeldTurn } from "./limit-hold.ts";
 
 const START = Date.parse("2026-11-17T10:00:00Z");

@@ -1,6 +1,6 @@
 // The parts of a bot's page the person pointed at, waiting in the composer for their next message.
 import { useSyncExternalStore } from "react";
-import { POINT_LIMITS, type PointedElement } from "../../shared/app-frame/point";
+import { POINT_LIMITS, type PointedElement } from "../../packages/shared/app-frame/point";
 import { randomUuid } from "./random-uuid";
 
 export interface PointedChip extends PointedElement {

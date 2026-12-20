@@ -1,7 +1,7 @@
 import {
   CARD_SECRET_INFO, cardSecretAAD, SEALED_VALUE_INFO, sealedValueAAD, sealKeySigningInput,
   type CardSealKey, type SealedCardSecret, type SealPurpose,
-} from "../../shared/saved-secrets.ts";
+} from "../../packages/shared/saved-secrets.ts";
 
 // Security: a secret leaves this app only sealed for the server that keeps it, so the relay between them (the VPS
 // link tunnel, a Cloud's proxy) never carries it in the clear. A key is sealed for only once the server's identity
@@ -66,7 +66,7 @@ export async function sealCardSecret(
   return hpkeSeal(new TextEncoder().encode(value), key, CARD_SECRET_INFO, cardSecretAAD({ keyId: key.keyId, ...context }));
 }
 
-/** Named values sealed together for one purpose and target (shared/saved-secrets.ts sealedValueAAD). */
+/** Named values sealed together for one purpose and target (packages/shared/saved-secrets.ts sealedValueAAD). */
 export async function sealValues(values: Record<string, string>, key: CardSealKey, purpose: SealPurpose, target: readonly string[]): Promise<SealedCardSecret> {
   return hpkeSeal(new TextEncoder().encode(JSON.stringify({ values })), key, SEALED_VALUE_INFO, sealedValueAAD(key.keyId, purpose, target));
 }

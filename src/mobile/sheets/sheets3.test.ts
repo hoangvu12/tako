@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AppEntry } from "@/components/connect-apps/catalog";
-import type { NotificationLogEntry } from "../../../shared/notification";
+import type { NotificationLogEntry } from "../../../packages/shared/notification";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppFace, CATEGORY_SHOWN, connectedApps, connectPageFor, groupApps } from "./ConnectorsSheet";

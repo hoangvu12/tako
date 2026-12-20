@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import type { GroupGoalRunCardData } from "../../shared/group-goal-run";
+import type { GroupGoalRunCardData } from "../../packages/shared/group-goal-run";
 import type { Message } from "@/state/store";
 import { GoalRunCard } from "./GoalRunCard";
 

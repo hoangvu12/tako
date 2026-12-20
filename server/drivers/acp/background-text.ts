@@ -2,7 +2,7 @@
 // folder. It fails closed: any agent request, or any tool call it reports, ends the call.
 import type { TextGenerationOptions, TextGenerationUsage } from "../../contracts.ts";
 import type { killCliTree, spawnCli } from "../../procs.ts";
-import { stripLeakedSystemHarnessMessages } from "../../../shared/system-message-guard.ts";
+import { stripLeakedSystemHarnessMessages } from "../../../packages/shared/system-message-guard.ts";
 import { availableCommandNames } from "./turn-state.ts";
 
 export const BACKGROUND_TEXT_TIMEOUT_MS = 120_000;

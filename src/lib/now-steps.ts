@@ -1,7 +1,7 @@
 import type { LocaleKey } from "@/locales";
 import type { Message } from "@/state/store";
 import type { LiveStatus } from "@/state/turn-status";
-import type { StepQuiet } from "../../shared/turn-progress";
+import type { StepQuiet } from "../../packages/shared/turn-progress";
 import { t } from "./i18n";
 import { toolActivityPhrases, turnNowPhrases } from "./live-activity";
 import { withWhose } from "./tool-step-label";

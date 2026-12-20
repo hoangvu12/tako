@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { NewBotDefaults } from "./new-bot-defaults.ts";
 
-const FIXTURES = join(import.meta.dirname, "..", "shared", "package-fixtures");
+const FIXTURES = join(import.meta.dirname, "..", "packages", "shared", "package-fixtures");
 const fixture = (name: string): any => JSON.parse(readFileSync(join(FIXTURES, name), "utf8"));
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 const skillText = (name: string, body = "Do it well.") => `---\nname: ${name}\ndescription: ${name} steps.\n---\n\n# ${name}\n\n${body}\n`;
@@ -24,7 +24,7 @@ async function installation() {
   const importer = await import("./package-import.ts");
   const exporter = await import("./package-export.ts");
   const parts = await import("./package-parts.ts");
-  const { parsePackageDocument } = await import("../shared/package-format.ts");
+  const { parsePackageDocument } = await import("../packages/shared/package-format.ts");
   const store = new Store(() => ({ instanceId: "claude", model: "default-model" }));
   const routines = new RoutineManager({
     file: join(home, "routines.json"),

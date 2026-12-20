@@ -1,6 +1,6 @@
 // Antigravity CLI 1.5 answers a prompt with end_turn while a timer (`schedule`) or a command it backgrounded still runs.
 // When that work ends it wakes itself, and the wake's tool calls and reply arrive as session/update with no prompt open.
-import type { TurnProgressFields } from "../../../shared/turn-progress.ts";
+import type { TurnProgressFields } from "../../../packages/shared/turn-progress.ts";
 import { trail } from "../../trail.ts";
 
 /** What a call is to a turn that ended while it ran: work whose end wakes the agent, work that never ends on its own

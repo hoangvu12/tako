@@ -1,6 +1,6 @@
-// After something came in from other apps, the first bot says so in its chat, briefly (shared/import-note.ts).
+// After something came in from other apps, the first bot says so in its chat, briefly (packages/shared/import-note.ts).
 import { api } from "@/state/store";
-import type { ImportNoteFacts } from "../../shared/import-note";
+import type { ImportNoteFacts } from "../../packages/shared/import-note";
 import type { NotesOutcome } from "./assistant-notes";
 
 /** Never throws: the note is a courtesy, what came in is already in. */

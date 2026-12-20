@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 import { runControlDusk } from "../scripts/control-dusk.ts";
-import type { AppSettingsView } from "../shared/app-settings.ts";
-import type { HomeView } from "../shared/home.ts";
+import type { AppSettingsView } from "../packages/shared/app-settings.ts";
+import type { HomeView } from "../packages/shared/home.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 let linked: LinkedServers;

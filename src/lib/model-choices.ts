@@ -1,5 +1,5 @@
 import type { InstanceInfo, ModelSelection } from "@/state/store";
-import { typedOpenCodeModel, typedOpenCodeModelId } from "../../shared/opencode-model-id";
+import { typedOpenCodeModel, typedOpenCodeModelId } from "../../packages/shared/opencode-model-id";
 import { t } from "./i18n";
 
 type ModelOption = InstanceInfo["models"]["options"][number];

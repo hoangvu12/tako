@@ -2,8 +2,8 @@ import { useMemo, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AudioLines, Check, Minus, X } from "../icons";
 
-import { formatCallDuration } from "../../shared/live-call";
-import { botTextForDisplay } from "../../shared/system-message-guard";
+import { formatCallDuration } from "../../packages/shared/live-call";
+import { botTextForDisplay } from "../../packages/shared/system-message-guard";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { callConversation, type CallConversationEntry, type CallRecordLine } from "@/lib/call-record";
 import { t } from "@/lib/i18n";

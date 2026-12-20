@@ -1,6 +1,6 @@
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
-import { REPLY_STYLES, type ReplyStyle } from "../../../shared/reply-style";
+import { REPLY_STYLES, type ReplyStyle } from "../../../packages/shared/reply-style";
 import type { BotPatch } from "./useBotSettingsDerived";
 
 const LABELS = {

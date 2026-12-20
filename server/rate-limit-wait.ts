@@ -2,7 +2,7 @@
 // failure carries `limit: "engine"` and the time it is worth trying again, so the engine is held, the person's turn waits
 // and carries on, queued work waits and routines defer instead of failing. That time is the provider's own Retry-After or
 // reset when the failure names one, else a backoff that doubles with each rate limit in a row on that engine, up to a cap.
-import type { RuntimeEvent } from "../shared/runtime-events.ts";
+import type { RuntimeEvent } from "../packages/shared/runtime-events.ts";
 import { engineFailureKind, limitResetFromWords } from "./drivers/engine-errors.ts";
 import { classifyError } from "./drivers/retry.ts";
 

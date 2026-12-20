@@ -30,7 +30,7 @@ import { closeMessageDb,
   updateMessage } from "./message-db.ts";
 import { describeMissingFts5 } from "./message-text-index.ts";
 import { phonePushLog } from "./mobile/push-log.ts";
-import type { NotificationLogEntry } from "../shared/notification.ts";
+import type { NotificationLogEntry } from "../packages/shared/notification.ts";
 import { withPeerProvenance } from "./peer-provenance.ts";
 import { Store, type Message } from "./store.ts";
 import type { ModelSelection } from "./contracts.ts";

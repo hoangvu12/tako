@@ -6,7 +6,7 @@ import { classifyQuiet, quietNoticeMs, quietTickMs, sampleProcessTree, type Proc
 import { redactSecretsInText } from "../redact.ts";
 import { toolStep } from "../step-summary.ts";
 import { newId, type RuntimeEvent } from "../contracts.ts";
-import type { StepQuiet } from "../../shared/turn-progress.ts";
+import type { StepQuiet } from "../../packages/shared/turn-progress.ts";
 import type { ProgressEvent } from "./progress-gate.ts";
 
 type OutputEvent = Extract<RuntimeEvent, { type: "item.output" }>;

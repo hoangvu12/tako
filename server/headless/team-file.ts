@@ -5,9 +5,9 @@ import { dirname, posix, resolve, win32 } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
-import { BOT_PROFILE_LIMITS, fitsOnOneLine } from "../../shared/bot-profile.ts";
-import { parseSkillMd } from "../../shared/skill-md.ts";
-import { parseToolScope, type ToolScope } from "../../shared/tool-scope.ts";
+import { BOT_PROFILE_LIMITS, fitsOnOneLine } from "../../packages/shared/bot-profile.ts";
+import { parseSkillMd } from "../../packages/shared/skill-md.ts";
+import { parseToolScope, type ToolScope } from "../../packages/shared/tool-scope.ts";
 import { usageError } from "./args.ts";
 
 export const TEAM_BRIEF_MAX_BYTES = 24_000;

@@ -2,7 +2,7 @@
 // GET /api/link-preview/image/<id>: that preview's picture, fetched by this server.
 import { join } from "node:path";
 
-import { LINK_PREVIEW_IMAGE_PATH } from "../../shared/link-preview.ts";
+import { LINK_PREVIEW_IMAGE_PATH } from "../../packages/shared/link-preview.ts";
 import { DATA_DIR } from "../config.ts";
 import { createLinkPreviews, type LinkPreviews } from "../link-preview/service.ts";
 import { PASS, type RouteHandler } from "./table.ts";

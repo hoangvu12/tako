@@ -23,7 +23,7 @@ import {
   type PictureTools,
   type ShareResponse,
 } from "./team-share";
-import { packageSummary, parsePackageDocument } from "../../shared/package-format";
+import { packageSummary, parsePackageDocument } from "../../packages/shared/package-format";
 
 const document = parsePackageDocument({
   format: "openmaus.package", version: 2,
@@ -37,7 +37,7 @@ const document = parsePackageDocument({
 });
 
 // Lead holds pricing-policy; Scout holds pricing-policy and research-brief.
-const full = parsePackageDocument(JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "shared", "package-fixtures", "full-team.v2.json"), "utf8")));
+const full = parsePackageDocument(JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "packages", "shared", "package-fixtures", "full-team.v2.json"), "utf8")));
 const leadOverLimit = { part: "agents[lead].skills[pricing-policy]", reason: "bot_skill_limit" };
 
 describe("share team request", () => {

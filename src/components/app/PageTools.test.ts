@@ -7,9 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BotEditorStore, type Message, type useStore } from "@/state/store";
 import { addPointedChip, forgetPointedChips, takePointedChips, usePointedChips } from "@/lib/pointed-chips";
-import type { AppPayload } from "../../../shared/app";
-import { botHtmlDocument } from "../../../shared/app-frame/document";
-import { POINT_LIMITS, POINTED_METHOD } from "../../../shared/app-frame/point";
+import type { AppPayload } from "../../../packages/shared/app";
+import { botHtmlDocument } from "../../../packages/shared/app-frame/document";
+import { POINT_LIMITS, POINTED_METHOD } from "../../../packages/shared/app-frame/point";
 import { createAppPool, type AppPool } from "./app-pool";
 import { AppMessage, forgetAppRows } from "./AppMessage";
 import { PAGE_HEIGHT } from "./PageTools";

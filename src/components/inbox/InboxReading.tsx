@@ -1,5 +1,5 @@
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ExternalLink, MoreHorizontal, UserRound, X } from "../../icons";
-import type { InboxRow, InboxView } from "../../../shared/inbox";
+import type { InboxRow, InboxView } from "../../../packages/shared/inbox";
 import { t } from "@/lib/i18n";
 import { readInboxLine } from "@/state/inbox";
 import { ChatMarkdown } from "../ChatMarkdown";

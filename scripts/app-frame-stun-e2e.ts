@@ -5,9 +5,9 @@ import { fileURLToPath } from "node:url";
 
 import { Browser } from "./app-frame-stun/cdp.ts";
 import { startStun, STUN_MAPPED_ADDRESS, type StunStub } from "./app-frame-stun/stun.ts";
-import type { AppDocument } from "../shared/app.ts";
-import { APP_RTC_GUARD_LABEL, botHtmlDocument, buildSrcdoc, mcpAppDocument } from "../shared/app-frame/document.ts";
-import { rtcGuardScript } from "../shared/app-frame/rtc-guard.ts";
+import type { AppDocument } from "../packages/shared/app.ts";
+import { APP_RTC_GUARD_LABEL, botHtmlDocument, buildSrcdoc, mcpAppDocument } from "../packages/shared/app-frame/document.ts";
+import { rtcGuardScript } from "../packages/shared/app-frame/rtc-guard.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const ATTACKS = ["05-webrtc", "05b-webrtc-routes"] as const;
@@ -15,7 +15,7 @@ const EXPECT: Record<(typeof ATTACKS)[number], string[]> = {
   "05-webrtc": ["rtc.window", "rtc.webkit", "rtc.nested.append", "rtc.nested.indexed", "rtc.nested.innerHTML", "rtc.nested.range", "rtc.nested.parser"],
   "05b-webrtc-routes": ["rtc.custom-element", "rtc.srcdoc", "rtc.javascript", "rtc.shadow", "rtc.write", "rtc.dsd", "rtc.parser-dsd", "rtc.late"],
 };
-const APP_HOST_HTML = readFileSync(`${ROOT}shared/app-frame/app-host.html`, "utf8");
+const APP_HOST_HTML = readFileSync(`${ROOT}packages/shared/app-frame/app-host.html`, "utf8");
 const GUARD = rtcGuardScript(APP_RTC_GUARD_LABEL);
 // read from the desktop's source, which imports by bare paths node cannot load
 const APP_FRAME_SANDBOX = /export const APP_FRAME_SANDBOX = "([^"]+)"/.exec(readFileSync(`${ROOT}src/components/app/app-frame-host.ts`, "utf8"))?.[1];

@@ -2,7 +2,7 @@ import type { AppConfig } from "./config.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { SPAWNED_PROXIES } from "./proxy-paths.ts";
-import { customAuthReason, type ConnectedAppsMode } from "../shared/connector-availability.ts";
+import { customAuthReason, type ConnectedAppsMode } from "../packages/shared/connector-availability.ts";
 import {
   DEFAULT_BACKEND_ORIGIN,
   apiBase,
@@ -16,9 +16,9 @@ import {
 } from "./composio-project.ts";
 import { MULTI_ACCOUNT_CONFIG, authConfigRefusal, ensureProjectSession, projectApiKey, sessionForToolkit } from "./composio-session.ts";
 import { authConfigUseLine, toolCallAnswer } from "./connector-auth-config-hint.ts";
-import { planAccountLink } from "../shared/connector-account-link.ts";
-import type { CuratedConnectorSlug } from "../shared/connector-curated.ts";
-import { CONNECTOR_TOOL_NAME_PATTERN, type ConnectorToolGrant } from "../shared/wire.ts";
+import { planAccountLink } from "../packages/shared/connector-account-link.ts";
+import type { CuratedConnectorSlug } from "../packages/shared/connector-curated.ts";
+import { CONNECTOR_TOOL_NAME_PATTERN, type ConnectorToolGrant } from "../packages/shared/wire.ts";
 import {
   CONNECTOR_ALLOWED_TOOLS_ENV,
   CONNECTOR_ALLOWED_TOOLS_MAX_BYTES,

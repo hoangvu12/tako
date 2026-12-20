@@ -2,8 +2,8 @@
 // happy-dom runs no script in the frame, so the View is played by message events whose source is its window.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { APP_SAMPLES } from "../../../shared/app-samples";
-import { botHtmlDocument } from "../../../shared/app-frame/document";
+import { APP_SAMPLES } from "../../../packages/shared/app-samples";
+import { botHtmlDocument } from "../../../packages/shared/app-frame/document";
 import { APP_FRAME_SANDBOX, createAppIframe, mountAppFrame, trackAppEngagement, type AppFrameAdapter } from "./app-frame-host";
 
 const doc = botHtmlDocument({ messageId: "m1", rev: 0, html: APP_SAMPLES.counter!.html });

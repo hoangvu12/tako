@@ -1,8 +1,8 @@
 import type { Message } from "@/state/store";
 import { formatElapsed } from "@/lib/working-time";
 import { t } from "@/lib/i18n";
-import { failedTurnCause } from "../../shared/failed-turn";
-import { isStoppedTurnName } from "../../shared/client-cancel";
+import { failedTurnCause } from "../../packages/shared/failed-turn";
+import { isStoppedTurnName } from "../../packages/shared/client-cancel";
 import { localDay } from "@/lib/transcript-derivations";
 
 export type ActivityTranscriptItem =

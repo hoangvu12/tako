@@ -2,7 +2,7 @@
 import { act, createElement, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MobileConnectionRecord, MobileOpenTarget } from "../../shared/mobile-link";
+import type { MobileConnectionRecord, MobileOpenTarget } from "../../packages/shared/mobile-link";
 import type { Action, AppState } from "@/state/store";
 import { LAST_CONVERSATION_KEY } from "@/lib/last-conversation";
 import type { MobilePlatform } from "./platform";

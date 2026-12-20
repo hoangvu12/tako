@@ -1,12 +1,12 @@
 // Nothing said on the call is logged; the summary line has counters only.
 import { randomUUID } from "node:crypto";
-import { spokenConsent } from "../shared/call-consent.ts";
+import { spokenConsent } from "../packages/shared/call-consent.ts";
 import {
   LIVE_COPY, liveCardKind, liveStepLabel, spokenApprovalPrompt, spokenConnectorPrompt, spokenQuestionPrompt, spokenReviewPrompt, spokenSecretPrompt, spokenSignInPrompt,
-} from "../shared/live-approval.ts";
-import { clampAppend, commentaryChunks, LiveTranscript } from "../shared/live-call.ts";
-import { signInWaits } from "../shared/sign-in-request.ts";
-import type { LiveCallRecord, LiveCallState, LiveClient, LiveEndReason, LiveProvider } from "../shared/wire.ts";
+} from "../packages/shared/live-approval.ts";
+import { clampAppend, commentaryChunks, LiveTranscript } from "../packages/shared/live-call.ts";
+import { signInWaits } from "../packages/shared/sign-in-request.ts";
+import type { LiveCallRecord, LiveCallState, LiveClient, LiveEndReason, LiveProvider } from "../packages/shared/wire.ts";
 import { LIVE_NEEDS_KEY, liveAuthHeaders, liveCallSummaryLine, liveProviderName, LiveSessionError, liveVoice, spokenHangUp, type LiveEndpoint } from "./live-call.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import type { Message, StoreChange } from "./store.ts";

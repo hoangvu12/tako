@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import type { InboxRow, InboxView } from "../../../shared/inbox";
+import type { InboxRow, InboxView } from "../../../packages/shared/inbox";
 import { openThread, useStore } from "@/state/store";
 import { doneInboxRow, openInbox, readInboxRow, refreshInbox, settleInboxRow } from "@/state/inbox";
 import type { CardResponse } from "@/lib/card-answer";

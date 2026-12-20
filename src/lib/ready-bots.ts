@@ -1,4 +1,4 @@
-import type { NewBotDefaults } from "../../shared/new-bot-defaults.ts";
+import type { NewBotDefaults } from "../../packages/shared/new-bot-defaults.ts";
 import type { ReadyBot } from "./ready-bot-kit.ts";
 import { assistant, callCoach, designCritic, ops, outreach, research, study, travel, writer } from "./ready-bots-catalog.ts";
 import { analyst, bookkeeper, coder, community, inbox, meetingNotes, social, support } from "./ready-bots-work.ts";

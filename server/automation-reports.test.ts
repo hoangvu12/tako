@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { RoutineRunReport } from "../shared/routines.ts";
+import type { RoutineRunReport } from "../packages/shared/routines.ts";
 import "./server-line-packs.ts";
 import { automationContextText, createAutomationReports, newestAutomationLines, plainRunDetail, readRunReply, recoveredText } from "./automation-reports.ts";
 import { DATA_DIR } from "./config.ts";

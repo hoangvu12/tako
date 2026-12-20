@@ -1,6 +1,6 @@
-import { loginSealTarget, normalizeLoginHost } from "../../shared/login-host";
-import type { LoginBots, LoginSummary, OnePasswordStatus } from "../../shared/logins";
-import type { ComputerHelpRef } from "../../shared/wire";
+import { loginSealTarget, normalizeLoginHost } from "../../packages/shared/login-host";
+import type { LoginBots, LoginSummary, OnePasswordStatus } from "../../packages/shared/logins";
+import type { ComputerHelpRef } from "../../packages/shared/wire";
 import { sendSealed } from "@/lib/sealed-send";
 import { api } from "@/state/store";
 

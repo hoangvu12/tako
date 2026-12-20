@@ -1,4 +1,4 @@
-import { EXCERPT_SUMMARY_HEADER } from "../shared/wire.ts";
+import { EXCERPT_SUMMARY_HEADER } from "../packages/shared/wire.ts";
 import { boundedContextText, MAX_SUMMARY_BYTES, type ReplayEntry } from "./context-rebuild.ts";
 import { planSteps } from "./host/finish-guard.ts";
 import { redactSecretsInText } from "./redact.ts";

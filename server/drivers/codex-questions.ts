@@ -1,6 +1,6 @@
 import {
   askQuestionSummary, parseAsyncQuestions, questionAnswersById, questionChoices, type AskQuestion, type ProtocolAskQuestion,
-} from "../../shared/ask-question.ts";
+} from "../../packages/shared/ask-question.ts";
 import { newId, type RequestOutcome, type SteerOutcome } from "../contracts.ts";
 
 /** A pending ask on a Codex turn; an async question's answer settles only once the steer does. */

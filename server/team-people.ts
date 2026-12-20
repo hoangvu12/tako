@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-import { ownerEmail } from "../shared/bot-owner.ts";
+import { ownerEmail } from "../packages/shared/bot-owner.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import type { TeamRole } from "./cloud-team.ts";
 

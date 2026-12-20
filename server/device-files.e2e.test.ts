@@ -6,7 +6,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { runControlDusk } from "../scripts/control-dusk.ts";
-import { FILE_MAX_BYTES } from "../shared/upload-limits.ts";
+import { FILE_MAX_BYTES } from "../packages/shared/upload-limits.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { buildZip } from "./testing/zip-fixture.ts";

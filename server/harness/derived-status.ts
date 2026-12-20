@@ -1,10 +1,10 @@
 // The status line's label while the bot sets none of its own: what its tool calls are doing, in a few words of the
 // person's language ("Searching for keyboard reviews", "Reading theverge.com", "Using the computer").
-import { STATUS_LABEL_MAX, type LiveStep } from "../../shared/turn-progress.ts";
+import { STATUS_LABEL_MAX, type LiveStep } from "../../packages/shared/turn-progress.ts";
 import { USE_TOOL } from "../drivers/agents-bridge.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { hasServerLine, serverLine, type ServerLineKey } from "../server-lines.ts";
-import { commandKind, commandName, sayableName, sayableSite, type CommandKind } from "../../shared/step-words.ts";
+import { commandKind, commandName, sayableName, sayableSite, type CommandKind } from "../../packages/shared/step-words.ts";
 
 /** The least time a derived label shows before the next replaces it. */
 export const LABEL_HOLD_MS = 2_500;

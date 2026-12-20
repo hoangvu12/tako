@@ -11,7 +11,7 @@ import { sidebarPreviewMessages } from "@/components/sidebar-preview";
 import { workingThreadId } from "@/components/SidebarWorkingStep";
 import { cardQuestions } from "@/components/QuestionCard";
 import { roomThreadWorking } from "@/lib/room-threads";
-import { formatQuestionAnswers } from "../../shared/ask-question";
+import { formatQuestionAnswers } from "../../packages/shared/ask-question";
 import { VIEWED_MAX, ambientSnapshot, answerableInPlace, questionOf } from "./summary";
 import { onAnyLiveReply } from "@/state/live-reply";
 import { DesktopBots } from "./DesktopBots";

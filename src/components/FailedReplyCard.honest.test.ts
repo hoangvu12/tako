@@ -3,8 +3,8 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
-import type { FailedReplyReason } from "../../shared/failed-turn";
-import { rawDetailIn, shortenHomePaths } from "../../shared/raw-detail";
+import type { FailedReplyReason } from "../../packages/shared/failed-turn";
+import { rawDetailIn, shortenHomePaths } from "../../packages/shared/raw-detail";
 
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("fetch", () => new Promise(() => {}));

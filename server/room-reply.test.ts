@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { WireMessage as Message } from "../shared/wire.ts";
+import type { WireMessage as Message } from "../packages/shared/wire.ts";
 import { roomTurnNarrationIds } from "./room-reply.ts";
 
 const text = (id: string, turnId: string | undefined, extra: Partial<Message> = {}): Message => ({

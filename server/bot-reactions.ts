@@ -1,6 +1,6 @@
 import type { ServerResponse } from "node:http";
 
-import { BOT_REACTIONS, botReactor, normalizeReaction } from "../shared/reactions.ts";
+import { BOT_REACTIONS, botReactor, normalizeReaction } from "../packages/shared/reactions.ts";
 import type { json as sendJson } from "./harness/http.ts";
 import { PASS } from "./routes/table.ts";
 import type { Message, Store } from "./store.ts";

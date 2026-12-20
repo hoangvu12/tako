@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { botAvatarUrlSchema } from "../../shared/bot-avatar.ts";
+import { botAvatarUrlSchema } from "../../packages/shared/bot-avatar.ts";
 import { readAttachment } from "../attachments.ts";
 import { arrivedRoute, homeRoute } from "../cloud-send-arrived.ts";
 import { moveFilesRoute } from "../cloud-send-files.ts";

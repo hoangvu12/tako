@@ -15,7 +15,7 @@ import { saveAccess } from "../bot-access/access";
 import { UndoToast, useTeamName } from "../bot-access/ShareBotButton";
 import { ShareBotDialog, type AccessChange } from "../bot-access/ShareBotDialog";
 import { roundButtonCls } from "./rows";
-import { BOT_SHARING_ENABLED } from "../../../shared/bot-sharing";
+import { BOT_SHARING_ENABLED } from "../../../packages/shared/bot-sharing";
 
 const GAP = 4;
 

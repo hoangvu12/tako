@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Archive, Search } from "../../icons";
 
-import type { TrackedTaskView } from "../../../shared/tracked-task-view";
+import type { TrackedTaskView } from "../../../packages/shared/tracked-task-view";
 import { CONVERSATION_SEARCH_FROM } from "@/lib/bot-conversations";
 import { t } from "@/lib/i18n";
 import { actOnTrackedTask, groupOf, matchesTask, type TrackedTaskGroup, useTrackedTasks } from "@/lib/tracked-tasks";

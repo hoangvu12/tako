@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { PROVIDER_ICON_PRESETS } from "../../shared/provider-icon";
+import { PROVIDER_ICON_PRESETS } from "../../packages/shared/provider-icon";
 import { FADED_PROVIDER_MARK, providerMarkTone } from "./provider-mark-fade";
 import { InstanceProviderMark, PresetProviderMark, ProviderMark } from "./ProviderIcons";
 

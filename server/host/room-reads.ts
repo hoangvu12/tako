@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-import type { WireGroup } from "../../shared/wire.ts";
+import type { WireGroup } from "../../packages/shared/wire.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { personKey } from "../person-key.ts";
 import type { RequestAuth } from "../request-auth.ts";

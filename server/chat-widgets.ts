@@ -1,11 +1,11 @@
-import { isRecord } from "../shared/json.ts";
-import { parseProductsCard, productsText } from "../shared/products.ts";
+import { isRecord } from "../packages/shared/json.ts";
+import { parseProductsCard, productsText } from "../packages/shared/products.ts";
 // A bot's widget tree is normalised, scrubbed of secrets and given its text fallback here, once; everything after reads the stored message.
 import {
   parseWidgetInput, resolveWidgetAction, widgetActions, widgetFields, widgetToText, WIDGET_LIMITS,
   type WidgetAction, type WidgetNode, type WidgetPayload, type WidgetRoot, type WidgetSettled,
-} from "../shared/widget.ts";
-import type { MausColor } from "../shared/wire.ts";
+} from "../packages/shared/widget.ts";
+import type { MausColor } from "../packages/shared/wire.ts";
 import type { ChatApps } from "./chat-apps.ts";
 import type { BotFolders } from "./pages/bundle.ts";
 import { createOptionsCard } from "./options-card.ts";

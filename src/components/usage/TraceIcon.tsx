@@ -5,7 +5,7 @@ import {
 } from "../../icons";
 import { cn } from "@/lib/cn";
 import type { Bot } from "@/state/store";
-import type { TraceToolIcon } from "../../../shared/usage-trace";
+import type { TraceToolIcon } from "../../../packages/shared/usage-trace";
 import { BotAvatar } from "../Avatar";
 import { loadAppCards } from "../bot-settings/useBotApps";
 import { ServiceIcon, type ToolkitCard } from "../ServiceIcon";

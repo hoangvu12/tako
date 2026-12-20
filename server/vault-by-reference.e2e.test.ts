@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { runControlDusk } from "../scripts/control-dusk.ts";
-import type { HomeView } from "../shared/home.ts";
+import type { HomeView } from "../packages/shared/home.ts";
 import { fakeAgentBrowser } from "./testing/fake-agent-browser.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 

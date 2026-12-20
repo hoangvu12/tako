@@ -1,5 +1,5 @@
 // The time rides each turn's text, never the system prompt (whose stable half must stay byte-identical); engines add the date at most.
-import { plainTimeZone } from "../shared/plain-time-zone.ts";
+import { plainTimeZone } from "../packages/shared/plain-time-zone.ts";
 
 export function hostTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";

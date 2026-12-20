@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import { openExternalLink, openSignInPage } from "@/lib/app-links";
 import { useCopyFeedback } from "@/lib/copy-text";
 import type { LocaleKey } from "@/locales";
-import { deviceSignInLink, isDeviceSignInCode, type DeviceSignInProvider } from "../../shared/device-sign-in";
+import { deviceSignInLink, isDeviceSignInCode, type DeviceSignInProvider } from "../../packages/shared/device-sign-in";
 import { CodexMark } from "./ProviderIcons";
 import { friendlyError } from "@/lib/plain-error";
 

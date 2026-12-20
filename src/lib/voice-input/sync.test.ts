@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SyncedVoiceInput } from "../../../shared/voice-input-sync";
+import type { SyncedVoiceInput } from "../../../packages/shared/voice-input-sync";
 
 const sent = vi.hoisted(() => [] as Array<{ path: string; body: unknown }>);
 vi.mock("@/state/api", () => ({

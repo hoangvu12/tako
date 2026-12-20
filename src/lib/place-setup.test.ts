@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pairingBlock } from "../../server/cli-pairing";
-import { RELEASES_PAGE } from "../../shared/release-notes";
+import { RELEASES_PAGE } from "../../packages/shared/release-notes";
 import { onlyServerLocalLink, pairingLink, pastedPairingLink, serverInstallCommand } from "./place-setup";
 
 describe("installing a server of one's own", () => {

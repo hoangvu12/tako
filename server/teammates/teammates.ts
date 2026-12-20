@@ -1,12 +1,12 @@
 import { join } from "node:path";
 import { z } from "zod";
 
-import { APPROVAL_MODES, approvalModeFor, type ApprovalMode } from "../../shared/approval-mode.ts";
-import type { DefaultBotFields } from "../../shared/default-bot.ts";
-import type { BotActivity } from "../../shared/wire.ts";
+import { APPROVAL_MODES, approvalModeFor, type ApprovalMode } from "../../packages/shared/approval-mode.ts";
+import type { DefaultBotFields } from "../../packages/shared/default-bot.ts";
+import type { BotActivity } from "../../packages/shared/wire.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import type { HandoffView } from "../coordinator.ts";
-import { isoSecond, lastSeen } from "../../shared/device-link.ts";
+import { isoSecond, lastSeen } from "../../packages/shared/device-link.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
 import type { BotRow } from "../home-index/rows.ts";

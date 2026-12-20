@@ -1,4 +1,4 @@
-import type { InboxView } from "../../shared/inbox.ts";
+import type { InboxView } from "../../packages/shared/inbox.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 

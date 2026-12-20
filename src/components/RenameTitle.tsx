@@ -4,7 +4,7 @@ import { Pencil } from "../icons";
 
 import { nextRename } from "@/lib/rename";
 import { cn } from "@/lib/cn";
-import { BOT_PROFILE_LIMITS } from "../../shared/bot-profile";
+import { BOT_PROFILE_LIMITS } from "../../packages/shared/bot-profile";
 
 export function RenameTitle({
   value,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { notesForUpdate, updatedFrom } from "./release-notes";
-import { parseChangelog } from "../../shared/release-notes";
+import { parseChangelog } from "../../packages/shared/release-notes";
 
 function memory(): Storage {
   const map = new Map<string, string>();

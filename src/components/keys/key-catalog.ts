@@ -4,7 +4,7 @@ import type { SavedKey } from "@/state/config-status";
 import { liveCallEnabled } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
-import type { ProviderIconPreset } from "../../../shared/provider-icon";
+import type { ProviderIconPreset } from "../../../packages/shared/provider-icon";
 
 export type KeySectionId = "ai" | "servers" | "voice" | "computers" | "apps" | "helpers";
 

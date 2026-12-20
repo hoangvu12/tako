@@ -2,9 +2,9 @@ import { api, desktopApprovalBridge, persistBotUpdate, persistTaskApproval, type
 import type { Routine } from "./routines";
 import type { BotCreationDraft } from "./bot-creation-draft";
 import { imageAttachmentFromFile } from "./composer-attachments";
-import type { BotVisibility } from "../../shared/wire";
-import type { TakoLookId } from "../../shared/tako-looks";
-import { botAvatarUrlFromStoredPath } from "../../shared/bot-avatar";
+import type { BotVisibility } from "../../packages/shared/wire";
+import type { TakoLookId } from "../../packages/shared/tako-looks";
+import { botAvatarUrlFromStoredPath } from "../../packages/shared/bot-avatar";
 
 export async function preparedBotTemplate(draft: BotCreationDraft) {
   const template = draft.export();

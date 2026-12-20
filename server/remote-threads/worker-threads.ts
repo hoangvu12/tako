@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { isoSecond } from "../../shared/device-link.ts";
+import { isoSecond } from "../../packages/shared/device-link.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
 import { workOriginSchema, type WorkOrigin } from "../peer-provenance.ts";

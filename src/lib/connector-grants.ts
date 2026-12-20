@@ -1,4 +1,4 @@
-import { CONNECTOR_TOOL_NAME_PATTERN, type ConnectorToolGrant } from "../../shared/wire";
+import { CONNECTOR_TOOL_NAME_PATTERN, type ConnectorToolGrant } from "../../packages/shared/wire";
 
 /** Preset hints, not a security boundary: the grant always stores the expanded explicit list. */
 export type ConnectorVerb = "read" | "draft" | "send" | "modify" | "delete";

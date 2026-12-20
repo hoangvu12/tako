@@ -13,10 +13,10 @@ import type { Routine, RoutineInput, RoutineManager } from "./routines.ts";
 import type { SkillListing, SkillPackageStamp } from "./skills.ts";
 import type { BotRecord, GroupRecord, InstalledPackageMetadata, Store } from "./store.ts";
 import { importedMemberProfile, type ParsedTeamManifest, type TeamManifestMember } from "./team-manifest.ts";
-import { chiefTaken } from "../shared/bot-owner.ts";
-import { takeImportName } from "../shared/import-name.ts";
-import { decodeBase64, type PackageAgent, type PackageDocument, type PackageTrust } from "../shared/package-format.ts";
-import type { BotVisibility, ModelSelection } from "../shared/wire.ts";
+import { chiefTaken } from "../packages/shared/bot-owner.ts";
+import { takeImportName } from "../packages/shared/import-name.ts";
+import { decodeBase64, type PackageAgent, type PackageDocument, type PackageTrust } from "../packages/shared/package-format.ts";
+import type { BotVisibility, ModelSelection } from "../packages/shared/wire.ts";
 
 export const NO_BOTS_MESSAGE = "This package has no bots. Add it from your organization's shelf, or update Takodachi.";
 export const NO_PRESETS_MESSAGE = "This file has no bots or preset bots to add. Its skills can be added from your organization's shelf.";

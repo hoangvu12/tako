@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { COMPUTER_CONTROL_HEARTBEAT_MS } from "../../shared/wire";
+import { COMPUTER_CONTROL_HEARTBEAT_MS } from "../../packages/shared/wire";
 import { useComputerTakeover, type TakeoverSnapshot } from "./computer-takeover";
 
 let root: Root;

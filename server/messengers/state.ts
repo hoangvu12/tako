@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { MESSENGER_PLATFORMS, isMessengerPlatform } from "../../shared/messengers.ts";
+import { MESSENGER_PLATFORMS, isMessengerPlatform } from "../../packages/shared/messengers.ts";
 import { writeFileAtomic } from "../atomic.ts";
 
 export const MESSENGER_STATE_FILE = "messenger-state.json";

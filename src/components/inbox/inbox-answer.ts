@@ -1,6 +1,6 @@
-import type { AskQuestion } from "../../../shared/ask-question";
-import type { InboxRow } from "../../../shared/inbox";
-import { personWait, type PersonWaitKind } from "../../../shared/person-wait";
+import type { AskQuestion } from "../../../packages/shared/ask-question";
+import type { InboxRow } from "../../../packages/shared/inbox";
+import { personWait, type PersonWaitKind } from "../../../packages/shared/person-wait";
 import type { Message } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { cardQuestions } from "../QuestionCard";

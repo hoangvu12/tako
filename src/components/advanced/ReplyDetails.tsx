@@ -1,4 +1,4 @@
-import type { TurnDigest } from "../../../shared/digest";
+import type { TurnDigest } from "../../../packages/shared/digest";
 import { t } from "@/lib/i18n";
 import { formatDuration, formatTokens } from "@/lib/tool-call-view";
 import { formatCost } from "@/lib/usage-trace";

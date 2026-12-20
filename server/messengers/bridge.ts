@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
-import { MESSENGER_LABELS, MESSENGER_PLATFORMS, type MessengerPlatform } from "../../shared/messengers.ts";
-import { isErrorDump } from "../../shared/failed-turn.ts";
-import { parseChatCommand } from "../../shared/chat-commands.ts";
-import { liveCardKind } from "../../shared/live-approval.ts";
+import { MESSENGER_LABELS, MESSENGER_PLATFORMS, type MessengerPlatform } from "../../packages/shared/messengers.ts";
+import { isErrorDump } from "../../packages/shared/failed-turn.ts";
+import { parseChatCommand } from "../../packages/shared/chat-commands.ts";
+import { liveCardKind } from "../../packages/shared/live-approval.ts";
 import { requestNeedsInput } from "../guarded-requests.ts";
 import type { Message } from "../store.ts";
 import type { MessengerLink } from "./secrets.ts";

@@ -1,7 +1,7 @@
 // A secret the person already wrote in their own message (a NAME=value line, "Hindsight token: x"): the server takes it
 // from the stored message, so the model never has to copy the value into a tool call and no card asks for it again.
 import type { Message } from "../store.ts";
-import { VAULT_REF_ADDRESS } from "../../shared/vault-ref.ts";
+import { VAULT_REF_ADDRESS } from "../../packages/shared/vault-ref.ts";
 import { SECRET_VALUE_MAX_BYTES } from "../secret-vault.ts";
 
 /** A pasted block counts for the whole recent conversation, not only the last few turns. */

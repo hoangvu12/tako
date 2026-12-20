@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import { MESSENGER_PLATFORMS, isMessengerPlatform, type MessengerPlatform } from "../../shared/messengers.ts";
+import { MESSENGER_PLATFORMS, isMessengerPlatform, type MessengerPlatform } from "../../packages/shared/messengers.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "../browser-sites.ts";
 import type { SavedSecretsKey } from "../saved-secrets.ts";

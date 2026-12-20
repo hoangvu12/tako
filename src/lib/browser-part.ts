@@ -1,4 +1,4 @@
-import type { ServerFrame } from "../../shared/wire";
+import type { ServerFrame } from "../../packages/shared/wire";
 
 type Frame = Extract<ServerFrame, { kind: "browser-part" }>;
 export type BrowserPart = Omit<Frame, "kind" | "phase"> & { phase: Exclude<Frame["phase"], "ready"> };

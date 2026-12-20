@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { writeComputerPanelView } from "@/lib/computer-panel-view";
 import { listenLiveFrames } from "@/lib/live-events";
 import type { Action, Bot } from "@/state/store";
-import { toolSurfaceKind } from "../../shared/tool-surface";
+import { toolSurfaceKind } from "../../packages/shared/tool-surface";
 
 type BrowserStart = { kind: string; event?: { type?: string; itemType?: string; title?: string; threadId?: string; turnId?: string } };
 

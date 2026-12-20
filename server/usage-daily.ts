@@ -1,4 +1,4 @@
-import type { DailyUsageReport, DailyUsageSeries } from "../shared/spend.ts";
+import type { DailyUsageReport, DailyUsageSeries } from "../packages/shared/spend.ts";
 
 const DAY_MS = 24 * 60 * 60_000;
 export const MAX_DAILY_DAYS = 90;

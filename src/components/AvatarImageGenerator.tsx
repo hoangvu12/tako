@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "../icons";
 
 import { api, useStore, type ConfigStatus } from "@/state/store";
-import { normalizeImageGenerationUrl, type AvatarImageProvider } from "../../shared/image-generation";
+import { normalizeImageGenerationUrl, type AvatarImageProvider } from "../../packages/shared/image-generation";
 import { Select } from "./Select";
 import { t } from "@/lib/i18n";
 import { putConfig } from "@/lib/sealed-send";

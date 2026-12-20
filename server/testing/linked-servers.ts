@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { DevicesView } from "../../shared/device-link.ts";
+import type { DevicesView } from "../../packages/shared/device-link.ts";
 import type { FakeNode } from "./fake-tailscale.ts";
 import { removeTempDir } from "./cleanup.ts";
 import { freePortBlock } from "./ports.ts";

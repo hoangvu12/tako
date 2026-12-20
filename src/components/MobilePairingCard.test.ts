@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import en from "../locales/en.json";
 import { describe, expect, it } from "vitest";
 
-import type { MobileDevice } from "../../shared/mobile-link";
+import type { MobileDevice } from "../../packages/shared/mobile-link";
 import { newDeviceSince, noRouteFix, platformLabelKey } from "./MobilePairingCard";
 
 const device = (id: string, name = id): MobileDevice => ({

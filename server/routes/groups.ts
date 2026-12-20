@@ -1,4 +1,4 @@
-import type { WireGroup } from "../../shared/wire.ts";
+import type { WireGroup } from "../../packages/shared/wire.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import type { VisibleSet } from "../bot-visibility.ts";
 import type { RequestAuth } from "../request-auth.ts";

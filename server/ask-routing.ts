@@ -3,8 +3,8 @@
 // Anywhere else (the bot's shared chats, a group chat, a routine the team made) it is the bot's owner's, or the Admins'
 // when nobody owns it. Everyone who sees the conversation still sees the card there; this decides only whose Needs you,
 // brief and notifications it reaches. Off a team nothing is routed.
-import { botOwner, type OwnedBot } from "../shared/bot-owner.ts";
-import type { NotifyKind } from "../shared/notification.ts";
+import { botOwner, type OwnedBot } from "../packages/shared/bot-owner.ts";
+import type { NotifyKind } from "../packages/shared/notification.ts";
 import { audienceMember, type Audience } from "./audience.ts";
 
 /** The notifications that are a bot asking a person for something; "done", "mention" and the rest reach whoever sees

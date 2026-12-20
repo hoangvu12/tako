@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type K
 import { AnimatePresence } from "motion/react";
 import { ChevronLeft, ChevronRight, CircleAlert, LoaderCircle } from "../../icons";
 import { api, ApiError, currentTaskBot, useStore, type Message } from "@/state/store";
-import { isRecord, type JsonValue } from "../../../shared/json";
+import { isRecord, type JsonValue } from "../../../packages/shared/json";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/plain-error";
 import { randomUuid } from "@/lib/random-uuid";
@@ -10,7 +10,7 @@ import { openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 import {
   UI_INPUTS, UI_ROOT_SCOPE, uiAccessibleLabel, uiButtonLabel, uiButtonLink, uiChildIds, uiChildren, uiFailedCheck, uiHeading, uiInputWrite, uiString, type UiCardPayload, type UiComponent, type UiScope,
-} from "../../../shared/ui-card";
+} from "../../../packages/shared/ui-card";
 import { ASK_CARD_LIFT, ASK_CARD_RING } from "../AskCard";
 import { formCloseCls, GrokDialog } from "../ui/GrokDialog";
 import { SegmentedTabs } from "../ui/SegmentedTabs";

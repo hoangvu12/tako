@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
-import { BROWSER_HELD_ELSEWHERE } from "../../shared/browser-held";
+import { BROWSER_HELD_ELSEWHERE } from "../../packages/shared/browser-held";
 
 const fixture = vi.hoisted(() => ({
   api: vi.fn(),

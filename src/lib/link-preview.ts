@@ -1,4 +1,4 @@
-import type { LinkPreview } from "../../shared/link-preview";
+import type { LinkPreview } from "../../packages/shared/link-preview";
 
 /** Null means the server had nothing to show (or could not be asked): the card falls back to the address. */
 export type LoadedPreview = LinkPreview | null;

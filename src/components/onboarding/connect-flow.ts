@@ -2,9 +2,9 @@
 // then the provider's official helper downloaded when it is missing), opening its sign-in, waiting for the person, and
 // confirming. A stage that runs past its deadline ends in a plain message with Try again, never a spinner left alone.
 // Kept free of React so a remount (StrictMode, a closed dialog) can't strand it and each transition is testable.
-import type { InstallFailReason } from "../../../shared/install-fail-reasons";
+import type { InstallFailReason } from "../../../packages/shared/install-fail-reasons";
 import { installReasonOf } from "@/lib/install-failure";
-import { deviceSignInLink, isDeviceSignInCode, type DeviceSignInProvider } from "../../../shared/device-sign-in";
+import { deviceSignInLink, isDeviceSignInCode, type DeviceSignInProvider } from "../../../packages/shared/device-sign-in";
 import { friendlyError } from "@/lib/plain-error";
 
 export type ConnectStageName = "waking" | "preparing" | "installing" | "opening" | "waiting" | "confirming";

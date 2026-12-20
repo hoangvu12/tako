@@ -9,13 +9,13 @@ import { json, readBody } from "../harness/http.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { WorkspaceBackupMaintenance } from "../workspace-backup-maintenance.ts";
 import { PASS, type RouteHandler } from "./table.ts";
-import type { Release } from "../../shared/release-notes.ts";
+import type { Release } from "../../packages/shared/release-notes.ts";
 
 export interface UpdateCheckRouteDeps {
   check(): Promise<UpdateCheck>;
   compose?: ComposeUpdates;
   owner?: (auth: RequestAuth) => boolean;
-  /** GET /api/updates/changelog: what each release changed (shared/release-notes.ts), empty when there is no list */
+  /** GET /api/updates/changelog: what each release changed (packages/shared/release-notes.ts), empty when there is no list */
   changelog?: () => Promise<Release[]>;
 }
 

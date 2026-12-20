@@ -182,7 +182,7 @@ section named after it. Logins, keys, sessions, transcripts and chat history (`.
 nothing in the app's folder is written, and a file that can't be read is skipped and counted.
 
 ```sh
-pnpm exec vitest run server/bot-move-local.test.ts server/bot-move.test.ts server/routes/setup-import.test.ts src/lib/bot-move.test.ts src/lib/grok-move.test.ts shared/grok-import.test.ts src/components/onboarding/WelcomeFlow.test.ts
+pnpm exec vitest run server/bot-move-local.test.ts server/bot-move.test.ts server/routes/setup-import.test.ts src/lib/bot-move.test.ts src/lib/grok-move.test.ts packages/shared/grok-import.test.ts src/components/onboarding/WelcomeFlow.test.ts
 ```
 
 The fixtures (`server/testing/agent-app-fixtures.ts`) lay out each app's folder as it does on disk, with a sentinel in

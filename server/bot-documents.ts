@@ -1,4 +1,4 @@
-// Each bot's documents (shared/documents.ts) under DATA_DIR/bot-documents/<botId>/<id>.json, one file per document
+// Each bot's documents (packages/shared/documents.ts) under DATA_DIR/bot-documents/<botId>/<id>.json, one file per document
 // holding its text and up to DOCUMENT_VERSIONS_KEPT earlier versions.
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -7,7 +7,7 @@ import { join } from "node:path";
 import {
   DOCUMENT_ID, DOCUMENT_MAX_BYTES, DOCUMENT_TITLE_MAX, DOCUMENT_VERSIONS_KEPT, DOCUMENTS_PER_BOT, documentShape, isDocumentKind,
   type DocumentAuthor, type DocumentKind, type DocumentMeta, type DocumentWithContent,
-} from "../shared/documents.ts";
+} from "../packages/shared/documents.ts";
 import { writeFileAtomic } from "./atomic.ts";
 
 const BOT_ID = /^[\w-]{1,128}$/;

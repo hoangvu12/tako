@@ -3,7 +3,7 @@
 // call names from the page as the bot last saw it (the snapshot lines with refs and the page's address), so it holds
 // for both browser engines. A click by point (x, y) is named by the control the page has there (withPointNames); one
 // that cannot be named counts as the last step on a checkout page.
-import { CHECKOUT_PAGE, finishesPurchase } from "../shared/purchase.ts";
+import { CHECKOUT_PAGE, finishesPurchase } from "../packages/shared/purchase.ts";
 
 /** How long one confirmation lets the browser finish the purchase it covers. */
 export const PURCHASE_PASS_MS = 10 * 60_000;

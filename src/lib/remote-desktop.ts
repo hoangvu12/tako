@@ -1,5 +1,5 @@
 import type { InstanceInfo } from "@/state/store";
-import { canWorkOnCloud, type CloudEngine } from "../../shared/cloud-computer";
+import { canWorkOnCloud, type CloudEngine } from "../../packages/shared/cloud-computer";
 
 export function isRemoteScreenshotContention(error: { status: number; message: string }): boolean {
   return error.status === 409 && [

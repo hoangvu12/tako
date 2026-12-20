@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { COMPUTER_UNREACHABLE } from "../../shared/computer-unreachable.ts";
+import { COMPUTER_UNREACHABLE } from "../../packages/shared/computer-unreachable.ts";
 import { createUpdateHost } from "./update-host.ts";
 
 const dirs: string[] = [];

@@ -5,10 +5,10 @@ import { basename, dirname, join, posix, resolve } from "node:path";
 
 import { stringify as stringifyYaml } from "yaml";
 
-import { approvalModeFor } from "../../shared/approval-mode.ts";
-import { assertToolScopeSupported } from "../../shared/tool-scope-support.ts";
-import { lineDiff } from "../../shared/line-diff.ts";
-import { mask, redactSecretsInText } from "../../shared/redact.ts";
+import { approvalModeFor } from "../../packages/shared/approval-mode.ts";
+import { assertToolScopeSupported } from "../../packages/shared/tool-scope-support.ts";
+import { lineDiff } from "../../packages/shared/line-diff.ts";
+import { mask, redactSecretsInText } from "../../packages/shared/redact.ts";
 import { botMadeDefaults } from "../new-bot-defaults.ts";
 import { describeMs, EXIT, flag, HeadlessError, parseDuration, usageError } from "./args.ts";
 import { explain, type HeadlessClient } from "./client.ts";

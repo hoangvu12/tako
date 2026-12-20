@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { ADVANCED_FEATURE_KEYS, advancedModePatch } from "../../shared/advanced-features";
+import { ADVANCED_FEATURE_KEYS, advancedModePatch } from "../../packages/shared/advanced-features";
 import { advancedFeature, advancedModeEnabled, composerStopEnabled, builtInBrowserEnabled, llmThreadTitlesEnabled, parseSkillReviewSteps, phoneAppEnabled, phoneAppPrompted, shareLearnedSkillsMode, showToolCallsEnabled, skillAuthoringEnabled, skillReviewEnabled, skillReviewSteps, skillReviewUnavailableEngines } from "./feature-flags";
 
 describe("experimental feature flags", () => {

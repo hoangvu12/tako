@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { publishLiveFrame } from "@/lib/live-events";
-import type { ServerFrame } from "../../shared/wire";
+import type { ServerFrame } from "../../packages/shared/wire";
 
 const { useBrowserPanelReveal } = await import("./use-browser-panel-reveal");
 

@@ -1,6 +1,6 @@
 import { t, tFromServer } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
-import type { PackageDocument, PackageSummary } from "../../shared/package-format";
+import type { PackageDocument, PackageSummary } from "../../packages/shared/package-format";
 import { skillChoicesFrom, startingTicks } from "./team-share-skills";
 
 export { includedSkills, requestedSkills, skillChoicesFrom, startingTicks, tickedSkills } from "./team-share-skills";

@@ -1,5 +1,5 @@
 import RFB from "@novnc/novnc";
-import { DESKTOP_VIEWER_TARGET } from "../../shared/desktop-viewer";
+import { DESKTOP_VIEWER_TARGET } from "../../packages/shared/desktop-viewer";
 import { directScreenWanted, openDirectScreen, type DirectScreen } from "./screen-direct";
 import { noteScreen, trail } from "./trail";
 

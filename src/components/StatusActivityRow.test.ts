@@ -4,8 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { StoreContext, type Bot, type InstanceInfo, type Message } from "@/state/store";
-import type { FirstReplyRescue } from "../../shared/first-reply-rescue";
-import { PERSON_STOPPED_TURN_NAME, STOPPED_TURN_NAME } from "../../shared/client-cancel";
+import type { FirstReplyRescue } from "../../packages/shared/first-reply-rescue";
+import { PERSON_STOPPED_TURN_NAME, STOPPED_TURN_NAME } from "../../packages/shared/client-cancel";
 import { CancelledTurnRow } from "./CancelledTurnRow";
 import { StatusActivityRow } from "./StatusActivityRow";
 

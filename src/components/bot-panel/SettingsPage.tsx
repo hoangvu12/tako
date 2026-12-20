@@ -10,7 +10,7 @@ import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerive
 import { useDeleteAllThreads } from "../BotMenuDelete";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { SoulField } from "../SoulField";
-import { LIMIT_MODES } from "../../../shared/wire";
+import { LIMIT_MODES } from "../../../packages/shared/wire";
 import { BackupAis } from "./BackupAis";
 import { radioArrows, RadioRow } from "./rows";
 import { BotConversations } from "./Conversations";

@@ -1,8 +1,8 @@
 import { gzipSync } from "node:zlib";
 import { expect, it } from "vitest";
 import { launchVerificationServer } from "../scripts/control-dusk.ts";
-import type { BackupTask, TeamBackup } from "../shared/team-backup.ts";
-import type { WireBot, WireGroup, WireMessage } from "../shared/wire.ts";
+import type { BackupTask, TeamBackup } from "../packages/shared/team-backup.ts";
+import type { WireBot, WireGroup, WireMessage } from "../packages/shared/wire.ts";
 
 function history(key: string, length: number): BackupTask {
   const messages = Array.from({ length }, (_, index) => ({

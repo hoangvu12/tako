@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { loginLabel } from "../../shared/logins.ts";
+import { loginLabel } from "../../packages/shared/logins.ts";
 import type { BotLogins } from "../bot-logins.ts";
 import { HomeOffline, type Vault } from "../home/vault.ts";
 import { secretForms } from "../login-store.ts";

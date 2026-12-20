@@ -7,7 +7,7 @@ import { setLocale } from "@/lib/i18n";
 import { parseGithubUrl } from "@/lib/github-refs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { forgetLinkPreviews } from "@/lib/link-preview";
-import type { LinkPreview } from "../../shared/link-preview";
+import type { LinkPreview } from "../../packages/shared/link-preview";
 import { CARD_EXIT_MS, HOVER_CLOSE_GRACE_MS, HOVER_OPEN_DELAY_MS, imageRatio, LinkHoverCard, LinkPreviewCard, LONG_PRESS_MS, placeCard, PREVIEW_WAIT_MS } from "./LinkHoverCard";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { activeLocale, t } from "@/lib/i18n";
 import { formatCost } from "@/lib/usage-trace";
 import { api } from "@/state/store";
-import type { AllowanceReport, AutoTopUp, BatteryReport, DailyUsageReport, RoutineForecast, SpendCapInput, UsagePeriod } from "../../shared/spend";
-import type { RoutineSchedule } from "../../shared/routines";
+import type { AllowanceReport, AutoTopUp, BatteryReport, DailyUsageReport, RoutineForecast, SpendCapInput, UsagePeriod } from "../../packages/shared/spend";
+import type { RoutineSchedule } from "../../packages/shared/routines";
 import { formatTokens } from "@/lib/usage";
-import type { RoutinePause } from "../../shared/routines";
+import type { RoutinePause } from "../../packages/shared/routines";
 import { deviceHourCycle } from "@/lib/format-time";
 
-export type { AllowanceReport, BatteryReport, BatteryRow, DailyUsageReport, DailyUsageSeries, RoutineForecast } from "../../shared/spend";
+export type { AllowanceReport, BatteryReport, BatteryRow, DailyUsageReport, DailyUsageSeries, RoutineForecast } from "../../packages/shared/spend";
 
 export const fetchBattery = (): Promise<BatteryReport> => api("/api/usage/battery");
 export const fetchDaily = (days: number): Promise<DailyUsageReport> => api(`/api/usage/daily?days=${days}&tz=${new Date().getTimezoneOffset()}`);

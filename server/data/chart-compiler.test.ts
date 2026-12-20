@@ -1,7 +1,7 @@
 import { compile as toVega, type TopLevelSpec } from "vega-lite";
 import { describe, expect, it } from "vitest";
 
-import { DATA_LIMITS, type DataColumn, type DuskChartSpec } from "../../shared/data-surface.ts";
+import { DATA_LIMITS, type DataColumn, type DuskChartSpec } from "../../packages/shared/data-surface.ts";
 import { CHART_SQL_LIMIT, columnClass, compileChart, quoteIdentifier } from "./chart-compiler.ts";
 import { DataFailure } from "./types.ts";
 

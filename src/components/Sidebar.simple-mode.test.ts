@@ -17,7 +17,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 import { BotContextMenu, BotListItem, botRowProps, GroupListItem, PinnedBotCircle, type BotRowProps } from "./Sidebar";
 import { sidebarBotActivityTasks } from "./SidebarBotActivity";
 import { noteTurnEvent, resetTurnLive } from "@/state/turn-status";
-import type { RuntimeEvent } from "../../shared/runtime-events";
+import type { RuntimeEvent } from "../../packages/shared/runtime-events";
 
 const bot: Bot = {
   id: "atlas", threadId: "last-selected", name: "Atlas", title: "", description: "",

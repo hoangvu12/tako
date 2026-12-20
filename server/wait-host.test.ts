@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Notification } from "../shared/notification.ts";
+import type { Notification } from "../packages/shared/notification.ts";
 import type { Message } from "./store.ts";
 import { cancelWaitFromCard, createWaitHost, type WaitHostDeps } from "./wait-host.ts";
 import type { WaitRecord } from "./waits.ts";

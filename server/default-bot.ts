@@ -3,8 +3,8 @@ import { join } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { serverLine } from "./server-lines.ts";
-import { DEFAULT_BOT_COLOR, DEFAULT_BOT_NAME, defaultBotPerson } from "../shared/default-bot.ts";
-import { takeImportName } from "../shared/import-name.ts";
+import { DEFAULT_BOT_COLOR, DEFAULT_BOT_NAME, defaultBotPerson } from "../packages/shared/default-bot.ts";
+import { takeImportName } from "../packages/shared/import-name.ts";
 import type { BotRecord, Message, Store } from "./store.ts";
 
 export type DefaultBotStore = Pick<Store, "bots" | "bot" | "createBot" | "patchBot" | "appendMessage" | "messagesFor" | "setChiefOfStaff">;

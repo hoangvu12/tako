@@ -1,10 +1,10 @@
 // The agents tools that put something in front of the person: the Watcher's options card, the widget tools and the
 // page tools.
-import { agentsCallMember } from "../../shared/agents-tool-names.ts";
-import { parseShowHtmlInput, parseUpdateHtmlInput } from "../../shared/app.ts";
-import { parseOptionsCardInput, WATCHER_OPTIONS_CARD_BOT_ID } from "../../shared/options-card.ts";
-import { parseShowUi } from "../../shared/ui-card.ts";
-import { parseWidgetInput, widgetAdvice } from "../../shared/widget.ts";
+import { agentsCallMember } from "../../packages/shared/agents-tool-names.ts";
+import { parseShowHtmlInput, parseUpdateHtmlInput } from "../../packages/shared/app.ts";
+import { parseOptionsCardInput, WATCHER_OPTIONS_CARD_BOT_ID } from "../../packages/shared/options-card.ts";
+import { parseShowUi } from "../../packages/shared/ui-card.ts";
+import { parseWidgetInput, widgetAdvice } from "../../packages/shared/widget.ts";
 
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";

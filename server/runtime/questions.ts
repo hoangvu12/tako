@@ -1,5 +1,5 @@
 // A bot's question to the person, read the same way wherever it was asked.
-import type { AskQuestion } from "../../shared/ask-question.ts";
+import type { AskQuestion } from "../../packages/shared/ask-question.ts";
 import type { Assignment } from "./types.ts";
 
 /** At Full access ("Just do it") a teammate's question is its requester's to answer, in work the person or their routine

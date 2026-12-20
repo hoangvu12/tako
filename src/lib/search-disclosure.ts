@@ -1,5 +1,5 @@
 import { useEffect, useState, type SetStateAction } from "react";
-import { apartThread } from "../../shared/wire";
+import { apartThread } from "../../packages/shared/wire";
 
 const chosen = new Map<string, boolean>();
 const listeners = new Map<string, Set<() => void>>();

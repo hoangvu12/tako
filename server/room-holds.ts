@@ -2,8 +2,8 @@
  * The design follows Hermes Agent's desktop group chat (MIT), ported to this
  * room model rather than copied.
  */
-import { isMentionBoundary, isMentionNameContinuation } from "../shared/mention-boundary.ts";
-import type { RoomHold, RoomHeldMessage } from "../shared/wire.ts";
+import { isMentionBoundary, isMentionNameContinuation } from "../packages/shared/mention-boundary.ts";
+import type { RoomHold, RoomHeldMessage } from "../packages/shared/wire.ts";
 import { isServerLine, serverLine } from "./server-lines.ts";
 
 const STOP_WINDOW = 2;

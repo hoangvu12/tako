@@ -1,5 +1,5 @@
-import { buildOffersPlace } from "../../shared/removed-places.ts";
-import type { Surface } from "../../shared/wire.ts";
+import { buildOffersPlace } from "../../packages/shared/removed-places.ts";
+import type { Surface } from "../../packages/shared/wire.ts";
 import type { CatalogProfile } from "./agents-catalog-profile.ts";
 
 type PlaceChoice = { enum: string[]; description: string };

@@ -1,5 +1,5 @@
-import { botOwner } from "../../../shared/bot-owner";
-import { accessFromVisibility, type BotAccess, type BotAccessLevel, type GrantedLevel } from "../../../shared/bot-access";
+import { botOwner } from "../../../packages/shared/bot-owner";
+import { accessFromVisibility, type BotAccess, type BotAccessLevel, type GrantedLevel } from "../../../packages/shared/bot-access";
 import { api, type Bot } from "@/state/store";
 import type { TeamPeople, TeamPerson } from "@/state/team-people";
 

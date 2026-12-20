@@ -10,7 +10,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, isAbsolute } from "node:path";
 import { z } from "zod";
 
-import { vaultLabelKey, type SavedSecretSummary } from "../shared/saved-secrets.ts";
+import { vaultLabelKey, type SavedSecretSummary } from "../packages/shared/saved-secrets.ts";
 import { LEGACY } from "../electron/legacy-names.mjs";
 import { writeFileAtomic } from "./atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "./browser-sites.ts";

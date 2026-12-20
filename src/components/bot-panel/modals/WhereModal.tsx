@@ -4,7 +4,7 @@ import { useStore, type Bot } from "@/state/store";
 import { usePlaceViews } from "../../PlaceChip";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
 import { Card, CheckRow, NavRow, SheetPane } from "../../ListRows";
-import type { PlaceActionId } from "../../../../shared/place-view";
+import type { PlaceActionId } from "../../../../packages/shared/place-view";
 import { BotServerField } from "../../bot-settings/AccessSection";
 import { usePlacePicker, type PlaceChoice } from "../ComputerTab";
 

@@ -9,7 +9,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { z } from "zod";
 
-import type { Notification } from "../../shared/notification.ts";
+import type { Notification } from "../../packages/shared/notification.ts";
 import { mergeEventBlock } from "../app-events.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { buildNotification } from "../notify.ts";

@@ -4,7 +4,7 @@ import { isAbsolute } from "node:path";
 
 import { under } from "../bot-box/plan.ts";
 import { plainRecord } from "./codex-app-approval.ts";
-import type { ApprovalMode } from "../../shared/approval-mode.ts";
+import type { ApprovalMode } from "../../packages/shared/approval-mode.ts";
 import { CODEX_WORKSPACE_PROFILE, codexWorkspaceFilesystem, type EngineReadScope } from "./engine-read-scope.ts";
 
 /** The profile keeps what config.toml's `[sandbox_workspace_write]` gives the legacy sandbox (codex-cli 0.167). */

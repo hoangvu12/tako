@@ -4,9 +4,9 @@
 import { createConnectedReads, READ_APPS, type ConnectedReadDeps, type ReadApp } from "../connected-reads.ts";
 import { createUpdateState, type FinishedRun } from "../update-state.ts";
 import { browserPageCheck } from "../update-selftest.ts";
-import { COMPUTER_UNREACHABLE, isRawComputerTransportError } from "../../shared/computer-unreachable.ts";
-import { taskFailure } from "../../shared/update-guard.ts";
-import type { RunFailure } from "../../shared/usage-signals.ts";
+import { COMPUTER_UNREACHABLE, isRawComputerTransportError } from "../../packages/shared/computer-unreachable.ts";
+import { taskFailure } from "../../packages/shared/update-guard.ts";
+import type { RunFailure } from "../../packages/shared/usage-signals.ts";
 
 const computerUnreachable = (error: string | undefined) => !!error && (error.includes(COMPUTER_UNREACHABLE) || isRawComputerTransportError(error));
 

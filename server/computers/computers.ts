@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:f
 import { join } from "node:path";
 import { z } from "zod";
 
-import { COMPUTER_ALIAS_PREFIX, E2B_COMPUTER_ALIAS_PREFIX, type WireComputer } from "../../shared/computers.ts";
+import { COMPUTER_ALIAS_PREFIX, E2B_COMPUTER_ALIAS_PREFIX, type WireComputer } from "../../packages/shared/computers.ts";
 import { autoHostName, serveComputerHosts } from "../computer-hosts.ts";
 import { loadEnvironmentId } from "../environment.ts";
 import { createAutoComputer, probeBox, type Trouble } from "./auto-computer.ts";

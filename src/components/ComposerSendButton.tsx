@@ -1,7 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import { ArrowUp, ChevronUp, Clock, CornerDownRight, RotateCcw } from "../icons";
 
-import type { FollowUp, FollowUpDefault } from "../../shared/follow-up";
+import type { FollowUp, FollowUpDefault } from "../../packages/shared/follow-up";
 import type { SendKey } from "@/lib/send-key";
 import { followUpHintWords, SIMPLE_CONTROL } from "./composer-simple";
 import { cn } from "@/lib/cn";

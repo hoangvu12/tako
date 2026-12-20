@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { splitConversationalReply } from "../../shared/reply-style";
+import { splitConversationalReply } from "../../packages/shared/reply-style";
 import { joinedCorners, SIMPLE_BOT_BUBBLE, type BubbleJoin } from "./chat-bubble";
 
-export { isConversational } from "../../shared/reply-style";
+export { isConversational } from "../../packages/shared/reply-style";
 
 /** A reply that arrives while its thread is open plays its parts in; parts already shown never replay. */
 export function useReplySegments(show: boolean, text: string): { segments: string[]; firstNew: number } {

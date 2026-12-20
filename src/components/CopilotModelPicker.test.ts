@@ -6,7 +6,7 @@ import { Children, createElement, isValidElement, type ChangeEvent, type Compone
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { AppState, Bot, InstanceInfo } from "@/state/store";
-import { modelSwitchNeedsAsk } from "../../shared/approval-mode";
+import { modelSwitchNeedsAsk } from "../../packages/shared/approval-mode";
 import { Select } from "./Select";
 import { resolveCopilotModels } from "../../server/drivers/acp/copilot";
 

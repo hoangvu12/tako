@@ -1,7 +1,7 @@
 import type { ReadableStreamReadResult } from "node:stream/web";
 import { z } from "zod";
 
-import { normalizeImageGenerationUrl, type ImageGenerationConfig } from "../shared/image-generation.ts";
+import { normalizeImageGenerationUrl, type ImageGenerationConfig } from "../packages/shared/image-generation.ts";
 import { decodeGeneratedImage } from "./generated-image.ts";
 import type { BotRecord } from "./store.ts";
 

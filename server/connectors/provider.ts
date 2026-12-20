@@ -1,4 +1,4 @@
-import { directoryKey, type DirectoryAnswer, type DirectoryApp, type DirectoryProviderState, type DirectorySource } from "../../shared/connector-directory.ts";
+import { directoryKey, type DirectoryAnswer, type DirectoryApp, type DirectoryProviderState, type DirectorySource } from "../../packages/shared/connector-directory.ts";
 
 /** A source of connectable apps. Each one owns its own sign-in; this only lists what it can connect. */
 export interface ConnectorProvider {

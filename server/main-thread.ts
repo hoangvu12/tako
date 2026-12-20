@@ -1,4 +1,4 @@
-import { apartThread } from "../shared/wire.ts";
+import { apartThread } from "../packages/shared/wire.ts";
 
 interface MainThreadCandidate {
   threadId: string;

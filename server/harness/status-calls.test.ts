@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { STATUS_LABEL_MAX } from "../../shared/turn-progress.ts";
+import { STATUS_LABEL_MAX } from "../../packages/shared/turn-progress.ts";
 import type { RuntimeEvent } from "../contracts.ts";
 import { isStatusToolName, sendCall, statusCallText, statusLabel, TurnStatus } from "./status-calls.ts";
 

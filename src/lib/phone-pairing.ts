@@ -1,7 +1,7 @@
 import type { LocaleKey } from "@/locales";
 import type { Action } from "@/state/store";
 import { isOwnerOrAdmin, readSessionState, type SessionState } from "./session";
-import { PHONE_PAIRING_ACTION as PHONE_PAIRING_WIDGET_ACTION, type WidgetNode, type WidgetRoot } from "../../shared/widget";
+import { PHONE_PAIRING_ACTION as PHONE_PAIRING_WIDGET_ACTION, type WidgetNode, type WidgetRoot } from "../../packages/shared/widget";
 
 export type PhonePairingTarget = "computer" | "cloud" | "server";
 

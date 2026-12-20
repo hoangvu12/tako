@@ -9,7 +9,7 @@ import { outsideRouteRefused } from "../host/outside-fence.ts";
 import { createEmailHost, EMAIL_INTERNAL_MCP_PATH, emailAccess, emailAllowedFor, type EmailBot, type EmailHostDeps } from "./host.ts";
 import { createEmailService } from "./service.ts";
 import type { EmailToolResult } from "./tools.ts";
-import { EMAIL_READ_TOOL_NAMES, EMAIL_TOOL_NAMES } from "../../shared/email.ts";
+import { EMAIL_READ_TOOL_NAMES, EMAIL_TOOL_NAMES } from "../../packages/shared/email.ts";
 
 const PASSWORD = "fake-mailbox-password-1";
 const dirs: string[] = [];

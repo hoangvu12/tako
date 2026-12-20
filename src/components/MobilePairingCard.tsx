@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { Apple, ChevronLeft, CircleAlert, Clock, Link, Smartphone } from "../icons";
 import { PairingQr } from "./PairingQr";
 
-import { pairingQrLink, type MobileDevice, type MobilePairingRequest, type MobilePairingResponse } from "../../shared/mobile-link";
+import { pairingQrLink, type MobileDevice, type MobilePairingRequest, type MobilePairingResponse } from "../../packages/shared/mobile-link";
 import { companionBridge } from "@/lib/companion-bridge";
 import { desktopShowsOtherServer } from "@/lib/other-server";
 import { copyText } from "@/lib/copy-text";

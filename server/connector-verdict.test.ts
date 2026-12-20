@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ConnectorToolGrant } from "../shared/wire.ts";
+import type { ConnectorToolGrant } from "../packages/shared/wire.ts";
 import {
   COMPOSIO_MULTI_EXECUTE_TOOL,
   connectorCallFromFrame,
