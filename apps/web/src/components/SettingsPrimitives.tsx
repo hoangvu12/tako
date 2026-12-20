@@ -2,7 +2,6 @@ import { useId, useRef, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { useOptimisticSwitch } from "./ui/optimistic-switch";
 import { SYSTEM_SWITCH_ROOM, useSystemControl } from "@/lib/system-control";
-import { HeadArt, type ArtName } from "./ui/Art";
 import { Icon, type IconName } from "./Icon";
 
 /** The panel's card: white, 12px corners on a half-pixel edge, 4px in, its rows drawing their own hover pill. */
@@ -118,9 +117,8 @@ export function SettingRow({
   );
 }
 
-export function SettingsGroup({ label, art, hint, block, actions, footnote, children }: {
+export function SettingsGroup({ label, hint, block, actions, footnote, children }: {
   label?: string;
-  art?: ArtName;
   hint?: ReactNode;
   block?: string;
   actions?: ReactNode;
@@ -131,13 +129,11 @@ export function SettingsGroup({ label, art, hint, block, actions, footnote, chil
   return (
     <section
       data-settings-block={block}
-      data-settings-art={art}
       aria-labelledby={label ? labelId : undefined}
       className="flex scroll-mt-4 flex-col gap-2.5 has-[>[data-settings-rows]:empty]:hidden has-[>[data-settings-rows]>:only-child:empty]:hidden"
     >
       {(label || actions) && (
         <div data-settings-group-head="" className="flex min-h-[18px] items-center gap-3 px-3">
-          {art && <HeadArt name={art} />}
           <div className="min-w-0 flex-1">
             <div className="flex w-full items-center justify-between gap-3">
               {label && <h3 id={labelId} data-settings-heading="" className="text-[13px] leading-[18px] font-normal tracking-[0.015em] text-ink-secondary">{label}</h3>}

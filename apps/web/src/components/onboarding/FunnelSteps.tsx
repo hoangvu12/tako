@@ -105,7 +105,7 @@ export function StepFrame({ art, title, sub, children, footer, wide = false }: {
 }
 
 export function StepArt({ art }: { art: ArtName }) {
-  return <Art name={art} size="xl" className="place-mark h-16" />;
+  return <Art name={art} size={64} className="place-mark" />;
 }
 
 export function WelcomeStep({ onStart }: { onStart: () => void }) {

@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 
 import type { AppUpdateBridge, AppUpdateState } from "../../../desktop/app-update.mjs";
-import { Art } from "./ui/Art";
+import { ArtObject } from "./ui/Art";
 import { UpdatedDialog } from "./UpdatedDialog";
 import { RELEASES_PAGE } from "../../../../packages/shared/release-notes";
 
@@ -135,7 +135,7 @@ function UpdateCard({ spot, act, className }: { spot: Exclude<SpotState, { kind:
         <span aria-hidden="true" data-app-update-progress="" className="absolute inset-0 -z-10 origin-left bg-[color-mix(in_srgb,var(--color-accent)_80%,black)] transition-transform duration-300 ease-out motion-reduce:transition-none"
           style={{ transform: `scaleX(${spot.percent / 100})` }} />
       )}
-      <Art name="parcel" className="h-5 w-5 shrink-0 object-contain" />
+      <ArtObject name="parcel" className="size-5" />
       <span className="min-w-0 flex-1 truncate text-[14px] font-medium leading-5">{title}</span>
       {end !== null && <span className="hidden shrink-0 text-[12px] tabular-nums leading-4 text-accent-ink/75 @min-[13.5rem]:inline">{end}</span>}
     </button>
@@ -158,7 +158,7 @@ export function RailSpot({ bridge }: { bridge?: AppUpdateBridge }) {
       onClick={act}
       className={cn("flex size-8 shrink-0 items-center justify-center rounded-full", PRESS, FOCUS, BLUE)}
     >
-      <Art name="parcel" className="h-[18px] object-contain" />
+      <ArtObject name="parcel" className="h-[18px]" />
     </button>
   );
 }

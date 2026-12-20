@@ -6,14 +6,14 @@ import { t } from "@/lib/i18n";
 import { MAC_PERMISSIONS, openMacPermissionPane, screenNeedsReopen, type MacPermission, type MacPermissionState, type MacPermissionStatus, type MacPermissionsBridge } from "@/lib/mac-permissions";
 import { macCuaPermissionHelper, missingMacCuaPermissions } from "@/lib/mac-cua-permissions";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
-import { Art, type ArtName } from "../ui/Art";
+import { ArtObject, type ArtObjectName } from "../ui/Art";
 import { GrokDialog, mdPrimaryCls } from "../ui/GrokDialog";
 import { QUIET } from "./FunnelSteps";
 
 /** How often the screen reads the grants while it is open: they are made in System Settings, outside this window. */
 export const PERMISSIONS_POLL_MS = 1_500;
 
-const ROWS: Record<MacPermission, { art: ArtName; name: Parameters<typeof t>[0]; why: Parameters<typeof t>[0] }> = {
+const ROWS: Record<MacPermission, { art: ArtObjectName; name: Parameters<typeof t>[0]; why: Parameters<typeof t>[0] }> = {
   accessibility: { art: "click", name: "funnel.permissions.accessibility", why: "funnel.permissions.accessibilityWhy" },
   screen: { art: "computer", name: "funnel.permissions.screen", why: "funnel.permissions.screenWhy" },
 };
@@ -85,7 +85,7 @@ export function MacPermissionList({ bridge, relaunch, onStatus }: {
           return (
             <li key={kind} data-permission={kind} data-permission-state={state}
               className="flex min-h-14 items-center gap-3.5 rounded-2xl bg-ink/[0.035] py-2.5 pe-2.5 ps-4">
-              <Art name={row.art} className="size-8 object-contain" />
+              <ArtObject name={row.art} className="size-8" />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-[14px] font-medium leading-5 text-ink">{t(row.name)}</span>
                 <span className="text-[13px] leading-[18px] text-ink-secondary">{t(row.why)}</span>

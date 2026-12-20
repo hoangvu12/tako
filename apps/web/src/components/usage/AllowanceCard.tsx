@@ -10,7 +10,7 @@ import { formatCost } from "@/lib/usage-trace";
 import { api } from "@/state/store";
 import { buttonCls, fieldCls } from "../bot-panel/rows";
 import { Card as RowsCard, NoteRow, rowCls, SwitchRow } from "../ListRows";
-import { Art } from "../ui/Art";
+import { ArtObject } from "../ui/Art";
 import { LoadFailedRow } from "./LoadFailedRow";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -78,7 +78,7 @@ export function AllowanceCard() {
       footnote={set ? t("usage.allowance.footnote") : undefined}>
       {!set && editing !== "weekly" && (
         <div className="flex items-center gap-3 px-2 py-2" data-allowance="none">
-          <Art name="coins" className="size-8 shrink-0 object-contain" />
+          <ArtObject name="coins" className="size-8" />
           <span className="min-w-0 flex-1">
             <span className="block text-[13px] leading-[18px] text-ink">{t("usage.allowance.noneTitle")}</span>
             <span className="block text-[12px] leading-4 text-ink-secondary">{t("usage.allowance.none")}</span>

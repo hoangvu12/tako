@@ -1,30 +1,10 @@
 import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/cn";
+import { Art, type ArtName } from "@/components/ui/Art";
 import { MausAvatar } from "@/components/Avatar";
 import type { MausColor } from "@/lib/mascot";
-import key from "@/assets/pixel-art/key.webp";
-import clock from "@/assets/pixel-art/clock.webp";
-import plug from "@/assets/pixel-art/plug.webp";
-import mailbox from "@/assets/pixel-art/mailbox.webp";
-import phone from "@/assets/pixel-art/phone.webp";
-import computer from "@/assets/pixel-art/computer.webp";
-import signpost from "@/assets/pixel-art/signpost.webp";
-import cloud from "@/assets/pixel-art/cloud.webp";
-import books from "@/assets/pixel-art/books.webp";
-import parcel from "@/assets/pixel-art/parcel.webp";
-import server from "@/assets/pixel-art/server.webp";
-import map from "@/assets/pixel-art/map.webp";
 import { spring } from "./motion";
-
-/** the dusk.bot site's small pixel objects, the same set its docs explain things with */
-export const PIXEL_ART = { key, clock, plug, mailbox, phone, computer, signpost, cloud, books, parcel, server, map } as const;
-export type PixelArtName = keyof typeof PIXEL_ART;
-
-/** One small piece of explanatory pixel art: decorative, so it carries no name. */
-export function PixelArt({ name, size = 88, className }: { name: PixelArtName; size?: number; className?: string }) {
-  return <img src={PIXEL_ART[name]} alt="" aria-hidden draggable={false} className={cn("pointer-events-none select-none object-contain", className)} style={{ width: size, height: size }} />;
-}
 
 /** A single mascot standing in for the art, for the moments that are about a bot rather than a thing. */
 export function PixelMascot({ color = "blue", size = 64 }: { color?: MausColor; size?: number }) {
@@ -42,7 +22,7 @@ export function LoadingMascot({ size = 56, color = "green" }: { size?: number; c
  * most one action. Used everywhere a list has nothing in it or a load failed, so they all read the same.
  */
 export function EmptyState({ art, mascot, title, body, action, secondary, tone = "empty", className }: {
-  art?: PixelArtName;
+  art?: ArtName;
   mascot?: MausColor;
   title: string;
   body?: ReactNode;
@@ -61,7 +41,7 @@ export function EmptyState({ art, mascot, title, body, action, secondary, tone =
       transition={{ ...spring.settle, opacity: { duration: 0.2 } }}
       className={cn("mx-auto flex w-full max-w-[300px] flex-col items-center px-6 py-10 text-center", className)}
     >
-      {art ? <PixelArt name={art} /> : mascot ? <PixelMascot color={mascot} /> : null}
+      {art ? <Art name={art} size={88} /> : mascot ? <PixelMascot color={mascot} /> : null}
       <h2 className="mt-5 text-[18px] font-semibold leading-6 text-ink">{title}</h2>
       {body && <p className="mt-1.5 text-[15px] leading-[22px] text-ink-secondary">{body}</p>}
       {action && (

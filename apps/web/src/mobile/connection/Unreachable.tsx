@@ -4,7 +4,8 @@ import { WorkingDots } from "@/components/WorkingIndicator";
 import { t } from "@/lib/i18n";
 import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
 import { HEADLINE, LINE, PRIMARY, QUIET, Screen, TONAL } from "../onboarding/parts";
-import { LoadingMascot, PixelArt } from "../Illustration";
+import { Art } from "@/components/ui/Art";
+import { LoadingMascot } from "../Illustration";
 import { usePlatform } from "../platform";
 
 /** seconds before each automatic retry; the last one repeats */
@@ -50,7 +51,7 @@ export function Unreachable({ record, others, attempts, trying, gone = false, re
 
   return (
     <main className="dusk-mobile relative flex size-full flex-col overflow-hidden bg-app text-ink" aria-busy={trying}>
-      <Screen art={<PixelArt name={gone ? "cloud" : "computer"} size={84} />} actions={gone
+      <Screen art={<Art name={gone ? "server" : "computer"} size={84} />} actions={gone
         ? <>
           <button type="button" data-testid="mobile-gone-remove" className={PRIMARY} onClick={onRemove}>{t("mobile.gone.remove")}</button>
           {onAddPlace && <button type="button" data-testid="mobile-unreachable-add" className={TONAL} onClick={onAddPlace}>{t("mobile.unreachable.otherPlace")}</button>}
