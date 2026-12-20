@@ -36,8 +36,6 @@ export function helperSelection(cfg: HelperConfig, env: Record<string, string | 
 
 /** "representative": a person's assistant answering a teammate's question for them, which must never get tools. */
 /** "turn-beat": the short ack and progress lines sent while a turn works (turn-beats.ts), on the engine's quick model. */
-/** "side-reply": the quick reply to the person's message sent while a turn works (host/side-replies.ts), on the bot's own
- * model; with neither an engine call nor a helper, OpenCode's free backup writes it. */
 /** "deliverable-check": one fresh look at a finished document, page or file against the person's ask (host/deliverable-check.ts). */
 /** "new-chat-greeting": the bot's first line in a chat the person opened (new-chat-greeting.ts), on the engine's quick model. */
 /** "thread-title": a conversation's title from its first message, on the engine's quick model. */

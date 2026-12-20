@@ -1329,7 +1329,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         authRecovery.frame(threadId, o, session.costTotal);
         // A replayed stdin message carries its images again: keep their bytes out of the log.
         appendNative(threadId, { dir: "in", source: "claude.sdk.message", msg: o?.type === "user" && o.isReplay === true && o.message ? diagnosticClaudeUserMessage(o) : o });
-        if (session.elicit.frame(o) || session.side.frame(o)) return;
+        if (session.elicit.frame(o) || session.side.consumes(o)) return;
         if (o.type === "control_request" && o.request?.subtype === "can_use_tool" && typeof o.request_id === "string") {
           const id: string = o.request_id;
           const ask = session.broker?.ask ?? (async () => systemEndedReply("permission"));

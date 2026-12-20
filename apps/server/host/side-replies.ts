@@ -24,7 +24,7 @@ export interface SideAuthor {
   folder?: string;
 }
 
-export type EngineQuestion = (question: string, history: readonly SideExchange[], signal: AbortSignal) => Promise<string>;
+export type RunningTurnQuestion = (question: string, history: readonly SideExchange[], signal: AbortSignal) => Promise<string>;
 
 export interface SideRequest {
   botId: string;
@@ -67,10 +67,8 @@ export interface SideRepliesDeps<R extends SideRequest> {
   writer(botId: string, threadId: string): SideAuthor | null;
   bot(botId: string): { name: string; soul?: string } | null | undefined;
   transcript(threadId: string): readonly TranscriptRow[];
-  /** A tool's whole redacted result, saved beside the chat. */
-  savedResult(botId: string, threadId: string, file: string): string | null;
-  /** The running turn's own engine answering beside the turn, where it can. */
-  engineQuestion(threadId: string): EngineQuestion | null;
+  redactedToolResult(botId: string, threadId: string, file: string): string | null;
+  runningTurnQuestion(threadId: string): RunningTurnQuestion | null;
   checklist(botId: string, threadId: string): Checklist | null;
   threads(botId: string, threadId: string): readonly SideRunning[];
   /** The thread's turn still runs. */
@@ -187,7 +185,7 @@ export function createSideReplies<R extends SideRequest>(deps: SideRepliesDeps<R
     const bot = deps.bot(request.botId);
     if (!bot) return null;
     const live = progress.get(request.threadId);
-    const ask = live && deps.busy(request.botId, request.threadId) ? deps.engineQuestion(request.threadId) : null;
+    const ask = live && deps.busy(request.botId, request.threadId) ? deps.runningTurnQuestion(request.threadId) : null;
     if (ask) {
       const question = `${engineFraming({ name: bot.name, notesNow: steerable(request) })}\n\n${request.text}`;
       const history = live?.asked ?? [];
@@ -210,8 +208,8 @@ export function createSideReplies<R extends SideRequest>(deps: SideRepliesDeps<R
         alongside: [...[...(live?.subagents.values() ?? [])].map((sub) => ({ label: sub.title, ms: at - sub.at })), ...deps.threads(request.botId, request.threadId)],
         checklist: checklistState(deps.checklist(request.botId, request.threadId)),
       },
-      transcript: sideTranscript(rows.filter((row) => row.id !== request.messageId), bot.name, (file) => deps.savedResult(request.botId, request.threadId, file)),
-      history: live?.asked ?? [],
+      conversation: sideTranscript(rows.filter((row) => row.id !== request.messageId), bot.name, (file) => deps.redactedToolResult(request.botId, request.threadId, file)),
+      earlierAsides: live?.asked ?? [],
       message: request.text,
       notesNow: steerable(request),
     };
