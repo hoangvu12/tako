@@ -219,6 +219,19 @@ describe("Muse Code's process", () => {
     }
   }, 20_000);
 
+  it("refuses a call that must have no tools, since Muse Code cannot prove it, and starts no host", async () => {
+    const { cli } = fakeMuse();
+    const spawned = vi.spyOn(procs, "spawnCli");
+    const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
+      environment: { HOME: root }, config: MuseCodeDriver.decodeConfig({ cli }) });
+    try {
+      await expect(instance.generateMemoryText!("what time is it there?", { toolFree: true })).rejects.toThrow("cannot prove a call has no tools");
+      expect(spawned.mock.calls.some((call) => call[3] === "bot")).toBe(false);
+    } finally {
+      await instance.dispose();
+    }
+  });
+
   it.skipIf(process.platform === "win32")("writes background text as a hidden turn in an empty folder and ends its host", async () => {
     const { cli } = fakeMuse();
     const spawned = vi.spyOn(procs, "spawnCli");

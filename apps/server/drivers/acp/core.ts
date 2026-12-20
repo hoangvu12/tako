@@ -204,6 +204,10 @@ export interface AcpSupport {
     env: Record<string, string | undefined>,
     ctx: { model?: string; requestedModel?: string; fullAuto: boolean; botId?: string; cwd: string; toolScope?: SendTurnInput["toolScope"]; threadId: string; mcpServers: AcpMcpServer[] },
   ): void;
+  /** How a one-shot that must have no tools gets there: the engine's own deny-all switch set on the child env, or nothing
+   * where every write, command and network action already waits for the permission the one-shot refuses. Unset: such a
+   * call is refused. */
+  toolFreeOneShot?(env: Record<string, string | undefined>): void;
   /** The authenticate methodId from initialize's authMethods; null skips authenticate. */
   pickAuthMethod(authMethods: Array<{ id?: string }>, env: Record<string, string | undefined>): string | null;
   /** "fail": abort if auth is missing/errors (subscription CLIs).
@@ -1754,6 +1758,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
       };
       // `rung`: run on this model and lighter setting rather than the session's default (the free probe)
       const oneShotText = async (prompt: string, options: TextGenerationOptions, rung?: FreeRung): Promise<string> => {
+        if (options.toolFree && !support.toolFreeOneShot) throw new Error(`${support.displayName} cannot prove a call has no tools.`);
         if (startupModelRefresh) await startupModelRefresh;
         const turnConfig: AcpConfig = { ...config, fullAuto: false };
         const env = childEnv(turnConfig);
@@ -1767,6 +1772,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           support.applyTurnEnv?.(env, { fullAuto: false, cwd, threadId: turn.threadId, mcpServers: [], ...(resolved ? { model: resolved, requestedModel: options.model } : {}) });
           const launch = support.resolveCommand ? await support.resolveCommand(env, turnConfig, instanceId) : { command: turnConfig.cli };
           const spawnEnv = launch.env ?? env;
+          if (options.toolFree) support.toolFreeOneShot!(spawnEnv);
           return await runAcpOneShot({
             displayName: support.displayName,
             spawn: spawnCli,

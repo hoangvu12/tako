@@ -733,6 +733,13 @@ export function configuredOpenCodeFolderAction(
   return typeof rule === "string" ? rule : undefined;
 }
 
+// A wildcard alone leaves OpenCode's more-specific external-directory and read rules in place.
+const everyOpenCodePermission = (action: "allow" | "deny") => JSON.stringify(Object.fromEntries([
+  "*", "external_directory", "read", "edit", "bash", "glob", "grep",
+  "list", "task", "lsp", "skill", "webfetch", "websearch", "codesearch",
+  "todoread", "todowrite", "doom_loop",
+].map((permission) => [permission, action])));
+
 /** OpenCode asks before a tool touches a folder outside the working folder (`external_directory`). */
 function allowOwnedDirectories(env: Record<string, string | undefined>, botId: string | undefined, cwd: string): void {
   let permission: Record<string, unknown> = {};
@@ -854,12 +861,10 @@ const support = (loadCatalog: OpenCodeCatalogLoader, ownAccess = new Map<string,
       allowOwnedDirectories(env, botId, cwd);
       return;
     }
-      // A wildcard alone leaves OpenCode's more-specific external-directory and read rules in place.
-    env.OPENCODE_PERMISSION = JSON.stringify(Object.fromEntries([
-      "*", "external_directory", "read", "edit", "bash", "glob", "grep",
-      "list", "task", "lsp", "skill", "webfetch", "websearch", "codesearch",
-      "todoread", "todowrite", "doom_loop",
-    ].map((permission) => [permission, "allow"])));
+    env.OPENCODE_PERMISSION = everyOpenCodePermission("allow");
+  },
+  toolFreeOneShot: (env) => {
+    env.OPENCODE_PERMISSION = everyOpenCodePermission("deny");
   },
   pickAuthMethod: () => null,
   authFailure: "continue",

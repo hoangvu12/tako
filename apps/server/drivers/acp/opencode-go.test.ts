@@ -357,6 +357,30 @@ describe("OpenCode catalog", () => {
     expect(describeOpenCodeAccountError("inactive_subscription", "opencode-go/minimax-m3")).toContain("OpenCode Go subscription");
   });
 
+  it("runs a call that must have no tools with every OpenCode permission denied", async () => {
+    const scratch = mkdtempSync(join(tmpdir(), "dusk-opencode-go-"));
+    try {
+      const dump = join(scratch, "env.json");
+      const instance = await createOpenCodeDriver(async () => catalog("opencode-go/minimax-m3")).create({
+        instanceId: "opencode-go",
+        displayName: "OpenCode",
+        environment: { OPENCODE_API_KEY: "secret-value", FAKE_ACP_DUMP: dump, FAKE_ACP_TEXT_REPLY: "It's 1 PM in Vietnam." },
+        enabled: true,
+        config: { cli: FAKE_CLI, fullAuto: false },
+      });
+      try {
+        await expect(instance.generateMemoryText!("what time is it there?", { model: "opencode-go/minimax-m3", toolFree: true })).resolves.toBe("It's 1 PM in Vietnam.");
+        const permission = JSON.parse((JSON.parse(readFileSync(dump, "utf8")) as { env: Record<string, string> }).env.OPENCODE_PERMISSION!) as Record<string, string>;
+        expect(permission).toMatchObject({ "*": "deny", edit: "deny", bash: "deny", webfetch: "deny", websearch: "deny", external_directory: "deny" });
+        expect(Object.values(permission).every((action) => action === "deny")).toBe(true);
+      } finally {
+        await instance.dispose();
+      }
+    } finally {
+      await removeTempDir(scratch);
+    }
+  });
+
   it("passes the person's provider keys through, as the CLI would see them", async () => {
     const scratch = mkdtempSync(join(tmpdir(), "dusk-opencode-go-"));
     try {
