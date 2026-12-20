@@ -101,8 +101,7 @@ describe("a Codex side question on a fork of the live thread", () => {
 
   it("never passes on what Codex said when it refused the fork", async () => {
     const { forks } = appServer(() => undefined, () => { throw new Error("invalid transport in mcp_servers.notes: token canary-5150"); });
-    const error = await ask(forks).catch((caught: Error) => caught);
-    expect(error.message).toBe("Codex refused to fork the thread");
+    await expect(ask(forks)).rejects.toThrow(/^Codex refused to fork the thread$/);
   });
 });
 
