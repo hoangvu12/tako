@@ -64,14 +64,12 @@ export function trailingRows(messages: readonly Message[], scan = 200, now = Dat
 // the runtime's own words for a turn a restart cut, whose steps it lists (server/runtime/tree.ts INTERRUPTED_OUTWARD)
 const RESTART_DID = /\bafter it already (.+?); not resumed\b/;
 
-// the app's names before it became Takodachi, as older stored errors still say them
-const OLD_NAMES = /\b(?:OpenMausBot|OpenMaus|Open Maus Bot|MausBot|Maus Bot)\b/g;
+const FORMER_APP_NAMES = /\b(?:OpenMausBot|OpenMaus|Open Maus Bot|MausBot|Maus Bot)\b/g;
 const OLD_IMAGE = /^The VPS container uses an incompatible or untrusted (?:OpenMausBot|OpenMaus|MausBot|dusk bot) image\b/i;
 
-/** A stored error in today's words: a known old computer error becomes its plain line, old app names become Takodachi. */
 export function currentFailureWords(text: string): string {
   if (OLD_IMAGE.test(text.trim())) return t("failedReply.computerOutdated");
-  return text.replace(OLD_NAMES, "Takodachi");
+  return text.replace(FORMER_APP_NAMES, "Takodachi");
 }
 
 /** What a turn a restart cut had already done outside, in the server's words: "sent an email (gmail_send)". */
