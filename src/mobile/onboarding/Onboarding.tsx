@@ -11,7 +11,7 @@ import { haptic } from "../haptics";
 import { PixelArt, PixelMascot } from "../Illustration";
 import { useKeyboardSync } from "../keyboard";
 import { usePlatform, type CameraPermission } from "../platform";
-import { LINK_DEADLINE_MS, linkDeadline, PairError, pairingLinkIsNewer, readScanned, redeemPairing, resolveTypedCode, type TypedPairing } from "../connection/pair";
+import { LINK_DEADLINE_MS, linkDeadline, PairError, pairingLinkIsNewer, readScanned, redeemPairing, type TypedPairing } from "../connection/pair";
 import { followSignInService, signInServiceSwitch } from "../account/environment";
 import { Scanner } from "./Scanner";
 import { CloudPicker, placeChoices, type PlaceChoice } from "../account/CloudPicker";
@@ -21,7 +21,7 @@ import { LoadingMascot } from "../Illustration";
 import { MobileSignIn } from "../account/MobileSignIn";
 import { useMobileAccount } from "../account/AccountGate";
 import { MascotTrio } from "./SkyScene";
-import { editCode, formatCode, fullCode, typedCodeComplete } from "./code-field";
+import { editCode, formatCode, typedCodeComplete } from "./code-field";
 import { BackButton, ErrorLine, FIELD, HEADLINE, LINE, PRIMARY, QUIET, Screen, StepPane, TONAL } from "./parts";
 
 export type Step = "welcome" | "signin" | "clouds" | "switch" | "confirm" | "scan" | "code" | "paste" | "place";
@@ -82,9 +82,7 @@ function Failed({ failure, onSignIn }: { failure: Failure; onSignIn?: () => void
   );
 }
 
-/** First launch to linked. Pairing with your own computer needs no account (App Store guideline 5.1.1(v)): scan its QR
- * code first, or type its code. Signing in is only for a dusk cloud (the account finds it and pairs with it). The success moment and the hand-off
- * to Home belong to the connection gate. */
+/** Pairing with your own computer needs no account (App Store guideline 5.1.1(v)). */
 export function Onboarding({ initial = null, initialSignIn, reason = null, startAtLink = false, startAt = "welcome", email, signInCode, signInCloud, onLinked, onKept, onOpen, onCancel }: {
   /** keeps a link without opening it, for a computer linked beside the place the person picked to open */
   onKept?(record: MobileConnectionRecord, token: string): Promise<void>;
@@ -139,8 +137,6 @@ export function Onboarding({ initial = null, initialSignIn, reason = null, start
   const fieldId = useId();
   const codeField = useRef<HTMLInputElement>(null);
   const caret = useRef<number | null>(null);
-  // a full code goes once by itself; typing it again after a change sends it again
-  const sentCode = useRef<string | null>(null);
   useLayoutEffect(() => {
     const at = caret.current, input = codeField.current;
     caret.current = null;
@@ -178,7 +174,6 @@ export function Onboarding({ initial = null, initialSignIn, reason = null, start
     setFailure(null);
     setScanFailed(false);
     let payload: TypedPairing | null = typeof text === "string" ? null : text;
-    let typedCode: string | null = null;
     try {
       if (typeof text === "string") {
         const scanned = readScanned(text);
@@ -200,18 +195,12 @@ export function Onboarding({ initial = null, initialSignIn, reason = null, start
         }
         if (scanned?.kind === "account") { await codeSignIn(scanned.code, null, from); return; }
         if (scanned?.kind === "pair") payload = scanned.payload;
-        else if (scanned?.kind === "code") typedCode = scanned.code;
         else throw new PairError("invalid");
       }
-      let carried = carriedSignIn.current ?? payload?.signIn;
+      const carried = carriedSignIn.current ?? payload?.signIn;
       carriedSignIn.current = undefined;
-      // the code's lookup, the sign-in the QR carries and the pairing share one deadline; its end stops their requests
       const work = new AbortController();
       const result = await linkDeadline((async () => {
-        if (!payload && typedCode) {
-          payload = await resolveTypedCode(typedCode);
-          carried ??= payload.signIn;
-        }
         if (!payload) throw new PairError("invalid");
         if (carried && !(await signInWithPairing(carried, payload))) return null;
         return redeemPairing(payload, platform, work.signal);
@@ -532,11 +521,8 @@ export function Onboarding({ initial = null, initialSignIn, reason = null, start
                         caret.current = next.caret;
                         setValue(next.value);
                         if (failure) setFailure(null);
-                        const full = fullCode(next.value);
-                        if (full && sentCode.current !== full) { sentCode.current = full; void redeem(next.value, "code"); }
-                        else if (!full) sentCode.current = null;
                       }}
-                      inputMode="text" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="one-time-code" placeholder="XXXX-XXXX-XXXX"
+                      inputMode="text" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="one-time-code" placeholder="XXXX-XXXX"
                       aria-invalid={Boolean(failure) || undefined}
                       className={`${FIELD} text-center font-mono text-[19px] tracking-[0.1em] placeholder:text-ink/[0.3]`} />
                   ) : (

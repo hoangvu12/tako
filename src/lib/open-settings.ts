@@ -24,7 +24,7 @@ export const SETTINGS_PANES: ReadonlyArray<{ id: SettingsPane; labelKey: LocaleK
   // what the person's bots made them and what others shared, on this computer's dusk sign-in; the desktop and phone apps only
   { id: "artifacts", labelKey: "settings.pane.artifacts", icon: "browser", sections: ["artifacts"] },
   { id: "texting", labelKey: "settings.grok.group.phone", icon: "chat-bubbles", sections: ["texting", "companion"] },
-  { id: "computer", labelKey: "settings.simple.page.computer", icon: "display", sections: ["computer", "desktopWorkspaces", "remote", "transfer"] },
+  { id: "computer", labelKey: "settings.simple.page.computer", icon: "display", sections: ["computer", "desktopWorkspaces", "remote"] },
   { id: "permissions", labelKey: "settings.pane.permissions", icon: "shield", sections: ["permissions", "botAccess", "activity"] },
   { id: "vault", labelKey: "settings.w6.pane.vault", icon: "vault", sections: ["logins"] },
   { id: "models", labelKey: "settings.pane.models", icon: "sparkle", sections: ["engines", "connections"] },

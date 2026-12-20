@@ -3,7 +3,7 @@ import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { removePlace, usePlaces, type RailPlace } from "@/lib/places";
-import { thisComputerPage, vpsLinkAvailable } from "@/lib/vps-link";
+import { thisComputerPage } from "@/lib/place-setup";
 import { openCloudMove } from "@/lib/cloud-move";
 import { sellsDuskCloud } from "@/lib/cloud-sales";
 import { desktopShowsOtherServer } from "@/lib/other-server";
@@ -171,30 +171,6 @@ export function WorkspacesGroup({ onAdd }: { onAdd: () => void }) {
         {thisComputerPage() && <NavRow data-settings-open="add-workspace" icon={Plus} title={t("settings.docs.ws.add")} hint={t("settings.docs.ws.addHint")} onClick={onAdd} />}
         {(error || here.error) && <NoteRow tone="danger">{error || here.error}</NoteRow>}
       </SettingsRows>
-    </SettingsGroup>
-  );
-}
-
-/** Installing dusk on a server of one's own, in three short steps; the line itself comes from the add-a-VPS flow, which
- * makes a fresh one each time and watches for the server to answer. */
-export function InstallOnVpsGroup({ onStart }: { onStart: () => void }) {
-  if (!vpsLinkAvailable()) return null;
-  const steps = ["settings.docs.vps.step1", "settings.docs.vps.step2", "settings.docs.vps.step3"] as const;
-  return (
-    <SettingsGroup label={t("settings.docs.vps.title")} block="install-vps">
-      <div className="flex flex-col gap-3 px-2.5">
-        <ol className="m-0 flex list-none flex-col gap-2 p-0">
-          {steps.map((step, index) => (
-            <li key={step} className="flex items-start gap-3 text-[13px] leading-[19px] text-ink">
-              <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ink/[0.06] text-[11px] font-semibold tabular-nums text-ink-secondary">{index + 1}</span>
-              <span className="min-w-0">{t(step)}</span>
-            </li>
-          ))}
-        </ol>
-        <div>
-          <button type="button" data-settings-open="install-vps" className="ui-button ui-button-primary" onClick={onStart}>{t("settings.docs.vps.cta")}</button>
-        </div>
-      </div>
     </SettingsGroup>
   );
 }

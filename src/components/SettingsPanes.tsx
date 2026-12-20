@@ -42,10 +42,10 @@ import { EnginesSettings, enginePageOf } from "./EnginesSettings";
 import { ImportSettings } from "./ImportSettings";
 import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
 import { LocalComputerSection } from "./LocalComputerSection";
-import { ADD_PLACE_PAGE, CLOUD_SETUP_PAGE, PHONE_ADVANCED_PAGE, PLACE_INSTALL_PAGE, PRIVATE_SETUP_PAGE } from "./settings-page-ids";
+import { ADD_PLACE_PAGE, CLOUD_SETUP_PAGE, PHONE_ADVANCED_PAGE, PRIVATE_SETUP_PAGE } from "./settings-page-ids";
 import { AddPlacePage, isAddPlacePage } from "./AddPlaceSettings";
 import { CloudDesktopKeys } from "./keys/KeysPage";
-import { InstallOnVpsGroup, WorkspacesGroup } from "./WorkspacesSettings";
+import { WorkspacesGroup } from "./WorkspacesSettings";
 import { DevicesGroup } from "./DevicesSettings";
 import { HomeGroup } from "./HomeSettings";
 import { ComputersGroup } from "./ComputersSettings";
@@ -307,7 +307,7 @@ function PhonePaneBody({ advanced, children }: { advanced: boolean; children: Re
   return <div ref={block} data-settings-block={advanced ? "companion-advanced" : "companion"} data-settled={shown ? "" : undefined} className={cn("flex flex-col gap-5", !shown && "invisible")}>{children}</div>;
 }
 
-export function ComputerPane({ has, remoteAccess, transfer, remoteActive = false }: { has: Has; remoteAccess: RemoteAccessCards; transfer?: ReactNode; remoteActive?: boolean }) {
+export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: RemoteAccessCards }) {
   const sub = useSubPage();
   const { at } = sub;
   const [more, setMore] = useState(false);
@@ -323,7 +323,6 @@ export function ComputerPane({ has, remoteAccess, transfer, remoteActive = false
       <DevicesGroup />
       <HomeGroup />
       <ComputersGroup />
-      {!remoteActive && <InstallOnVpsGroup onStart={() => sub.open(PLACE_INSTALL_PAGE, t("placeSetup.relay"))} />}
       <AdvancedFold open={more} onToggle={() => setMore(!more)}>
         {has("computer") && (
           <SettingsRows>
@@ -340,7 +339,6 @@ export function ComputerPane({ has, remoteAccess, transfer, remoteActive = false
             </SettingsRows>
           </SettingsGroup>
         )}
-        {transfer}
       </AdvancedFold>
     </>
   );

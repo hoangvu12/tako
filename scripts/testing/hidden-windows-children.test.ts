@@ -8,7 +8,7 @@ const STARTED_FROM_A_WINDOWLESS_PROCESS = [
   "server/container-computer.ts",
   "server/local-vm-profiles.ts",
   "electron/cua.mjs",
-  "apps/companion/src/listener.ts",
+  "server/device-link/network-addresses.ts",
   "server/vps-computer-relay.ts",
   "server/drivers/pi-mcp-extension.ts",
 ];

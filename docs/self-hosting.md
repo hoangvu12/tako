@@ -15,70 +15,34 @@ The npm CLI supports a managed public tunnel, Tailscale, or your own proxy.
 > [Loopback trust](#loopback-trust-owner-or-service) below.
 
 Step by step, for a server you do not have yet: [Deploy dusk bot on a
-VPS](deploy-vps.md) walks through the three ways in (the app's one line, own
-domain, Tailscale), signing engines in, pairing, keeping it running,
-updating and backups. This page is the reference behind it.
+VPS](deploy-vps.md) walks through the ways in (Tailscale, own domain), signing
+engines in, pairing, keeping it running, updating and backups. This page is the
+reference behind it.
 
-## From the app: one line, any way in
+## Your own server, linked to the app
 
-The app's **add a place > your own server** sheet gives one line to paste on a
-fresh Ubuntu 20.04+ or Debian 11+ server (as root, or a user with sudo). It
-installs dusk bot as a systemd service, links it to the app through
-link.dusk.bot (which also carries its live progress), and sets up the way you
-picked. Nothing is typed back into the app: no address, no code, no password.
-Cloudflare is the recommended way and the first one the sheet offers.
+On a Linux server with Node 24 or newer, as the unprivileged user that will run
+dusk bot, install the server package from a release on
+https://github.com/hoangvu12/takodachi/releases, keep it running, and make a
+pairing link for the app:
 
 ```sh
-curl -fsSL https://dusk.bot/s/<code>/cloudflare | sh   # a quick Cloudflare tunnel (recommended)
-curl -fsSL https://dusk.bot/s/<code> | sh              # the relay
-curl -fsSL https://dusk.bot/s/<code>/tailscale | sh    # your tailnet
-curl -fsSL https://dusk.bot/s/<code>/ssh | sh          # over your SSH port
+npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/takodachi/releases/download/v<version>/duskbot-<version>.tgz
+export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
+duskbot service install --tailscale    # writes the systemd unit and prints the sudo lines that start it
+duskbot pair --label desktop
 ```
 
-`<code>` is the setup's own code, which only the app's sheet shows (copying these examples gives a 404): 7 characters, good only for that setup while it waits for the server or installs,
-and gone once the server is linked, the setup is cancelled or two hours pass. Wrong codes are counted, and an address
-that keeps guessing is refused for the hour. dusk.bot (behind Cloudflare) answers with a tiny script that fetches the
-whole installer from link.dusk.bot and runs it: five tries 2 s apart, every other one over IPv4, the installer run only
-once it arrived whole, and a plain message with exit 1 when every try fails.
+`<version>` is the release's number. `--tailscale` needs Tailscale signed in on
+the server and HTTPS certificates on for the tailnet; `--domain HOST` (your own
+domain, ports 80 and 443 open) works in its place. To try it before making it a
+service, `duskbot serve --tailscale` runs it in the foreground and prints a
+pairing link itself.
 
-The longer form an older app shows still works the same way:
-`curl -fsSL https://link.dusk.bot/i/<token> | sh -s -- --cloudflare`, or its retry loop,
-`(for f in "" -4 "" -4 ""; do s=$(curl -fsSL $f …) && … done; echo '…; exit 1') | sh -s -- --cloudflare`.
-
-| Way | What it needs | What the line does |
-|---|---|---|
-| `--cloudflare` | nothing | Installs `cloudflared` from Cloudflare's apt repository and runs a quick tunnel (`*.trycloudflare.com`, no account or sign-in) as `duskbot-cloudflared.service`. Its name changes when the tunnel restarts; the link agent tells the app the new one inside the sealed tunnel and the app follows it. When the link service hands the server a tunnel of its own, that one runs instead. |
-| relay (no option) | nothing | Links through the private relay. Nothing inbound is opened. |
-| `--tailscale` | Tailscale on the computer you use | Installs Tailscale if missing, prints the sign-in link (also shown in the app), then runs `tailscale serve` for HTTPS; if HTTPS is off for the tailnet it prints the one admin link that turns it on, and carries on by itself once it is on. Without `/dev/net/tun` it uses Tailscale's userspace networking. `--tailscale-key KEY` (or `DUSK_TAILSCALE_KEY`) signs in with an auth key instead. |
-| `--ssh` | SSH on port 22 | Links through the relay; the app then talks over the server's own sshd with a restricted key, the relay only as a backup. It also prints `ssh -N -L 8790:127.0.0.1:8799 <user>@<ip>` for opening dusk bot in a browser on your computer. |
-
-The line no longer takes `--domain`, `--direct` or `--cloudflare-token`: an old
-line with one of them prints a short note and sets up a Cloudflare tunnel
-instead (or the way the line also names).
-
-Whatever needs you (a Tailscale sign-in) shows in the terminal and in the app's
-sheet at the same time, with a live "waiting" that turns into "found". A way
-that cannot finish (no sign-in within 30 minutes, a tunnel that does not start)
-links through the relay instead and says why, in amber. Later, when an address the app uses stops answering (a quick
-tunnel that restarted under a new name, a tailnet this computer left), the app
-asks the server where it is now and, until the address answers again, goes
-through the relay. Running the install again with `--repair` and another way moves
-the server to it; the app follows. The line is single use and expires after 30
-minutes; [the link service](../apps/link-service/README.md) has the details.
-
-The line also puts `duskbot` on the server's PATH for every login (a small
-`/usr/local/bin/duskbot` that runs the server account's own build as that
-account), so `duskbot pair --label desktop` there makes a code for another
-computer. A server installed before this has it after its next update; until
-then run `sudo -u dusk /home/dusk/.local/bin/duskbot pair --label desktop`.
-
-Already running dusk bot? The sheet's last choice takes what
-`duskbot pair --label desktop` prints on it: paste the whole output into the first
-field and the app picks the server's public pairing link out of it. With no
-public address it prints only a code; then enter the address and that code.
-A server linked only through the relay has no address to enter: a new line from
-the other computer's app moves its link there (the server keeps one link, so the
-computer it was linked to before stops reaching it).
+In the app, **Add your own server** takes what `duskbot pair --label desktop`
+printed: paste the whole output into the first field and the app picks the
+server's pairing link out of it. With no public address it prints only a code;
+then enter the address and that code.
 
 ## What works headless (and what doesn't)
 
@@ -152,11 +116,8 @@ is present. Ways to make the server reachable from elsewhere:
   own certificate and the link uses this machine's MagicDNS name, so only
   devices on your tailnet can reach it. Needs Tailscale signed in and HTTPS
   certificates enabled for the tailnet (admin console → DNS).
-- **No domain, no proxy, no open port:** use [the app's one line](#from-the-app-one-line-any-way-in)
-  instead of `npx`. It links the server to your app through the dusk bot
-  relay or a Cloudflare quick tunnel, with no account or sign-in.
-  `duskbot login` and `duskbot serve --tunnel` sign in to a secure
-  access service that dusk.bot does not run today, so they fail and say so.
+- `duskbot login` and `duskbot serve --tunnel` sign in to a secure access
+  service that dusk.bot does not run today, so they fail and say so.
 - **Your own domain, still one command:**
 
   ```sh
@@ -176,10 +137,9 @@ is present. Ways to make the server reachable from elsewhere:
 Later: `duskbot pair --label "Kitchen iPad"` for another device
 (`--client` for one that may chat but not change settings), and
 `duskbot sessions` to see or revoke them. `duskbot serve` is a
-plain foreground process. For unattended use, follow the
-[systemd example](deploy-vps.md#keep-it-running), which installs a chosen
-release and runs its binary directly. Restarting that service does not
-implicitly download a new release.
+plain foreground process. For unattended use, `duskbot service install`
+writes a systemd unit for the same options ([keep it
+running](deploy-vps.md#keep-it-running)).
 
 ## Connect ChatGPT from the browser
 
@@ -845,11 +805,10 @@ docker compose exec dusk node dist-server/duskbot.js pair --phone android --publ
 ```
 
 It prints a QR (scan it with the camera, or in the app under **Add a computer or
-server**) and a typed code when the server has the link service. The phone
-reaches the server at its HTTPS address (`DUSK_PUBLIC_URL`, `--domain`,
-`--tailscale`, `--tunnel`, or the `--public-url` you pass, which the server first
-checks answers as itself) or over the link service's relay. With none of those it
-makes no code and says so, with what to run. `--phone` also names the push
+server**). The phone reaches the server at its HTTPS address (`DUSK_PUBLIC_URL`,
+`--domain`, `--tailscale`, `--tunnel`, or the `--public-url` you pass, which the
+server first checks answers as itself). With none of those it makes no code and
+says so, with what to run. `--phone` also names the push
 service the line under the QR checks: `ios` is APNs, `android` is FCM. Pass it
 whenever nothing is watching the terminal, since a scripted run never reaches the
 question the interactive `duskbot pair` asks.
@@ -866,10 +825,9 @@ duskbot push test   # sends each a test notification and prints what the push se
 
 The phone has the same check under **Settings → Send a test notification**.
 
-Push to a closed app goes through the public relay at `link.dusk.bot` unless the
-server has APNs or FCM keys of its own. The relay holds both the APNs key and
-the FCM service account, so iPhones and Android phones get pushes with nothing
-to set up. Details: [`docs/phone-push.md`](phone-push.md#what-a-self-hosted-server-does-today).
+Push to a closed app needs APNs or FCM keys on the server itself, which work
+only with an app signed by the same accounts. Details:
+[`docs/phone-push.md`](phone-push.md#setup-you-have-to-do).
 
 Older way, still supported, and only useful on a LAN or a tailnet: run the
 companion sidecar next to the harness and pair by its own QR. It advertises
@@ -1257,7 +1215,6 @@ What `duskbot update` does, by how the server was installed:
 | Install | What `duskbot update` does |
 |---|---|
 | npm (`npm install --global --prefix …`) | Downloads the release's `duskbot-X.Y.Z.tgz`, checks its sha256 against the release's `SHA256SUMS`, whose own hash the signed `latest.json` vouches for, installs it beside the running copy, starts it once (`--version`) and swaps it in, keeping the copy before as `.duskbot-previous`. A download on a terminal shows one progress line. Asks first; `--yes` skips the question, and without a terminal it only looks. Then restart the server (`sudo systemctl restart duskbot` for a `duskbot service install` unit). A server started with `duskbot serve` or its service does all of this by itself (below). |
-| Linked from the app (the one line) | Nothing to do: the server installs new versions itself while no bot is working, looking every 15 minutes. `sudo duskbot update --yes` (or `sudo systemctl start duskbot-server-update.service`) looks now. |
 | Docker or Podman | Prints the host step: `docker compose pull dusk && docker compose up -d` in the deploy folder, or the tag to set when `DUSK_IMAGE` is pinned. |
 | Desktop app | The app runs and updates its server. |
 | git checkout | Prints `git pull && pnpm install && pnpm build:server`, then restart. |
@@ -1282,24 +1239,8 @@ DUSK_AUTO_UPDATE=0              # in the service's environment: off for this mac
 
 It does not run, and says why in the server log (`update: automatic updates are not running: …`), when the server was
 not started by `duskbot serve`, when the account running it cannot write the npm prefix (a root-owned global install:
-run `sudo duskbot update` instead), for a linked server (its own updater does it) and for an `npx` copy. A server
+run `sudo duskbot update` instead) and for an `npx` copy. A server
 installed before this release gets it after one `duskbot update` and a restart.
-
-### A server set up with the app's one line updates itself
-
-You don't have to do anything. Its link agent asks link.dusk.bot for a newer signed build every 10 to 15 minutes
-and downloads it; `duskbot-server-update.timer` then looks every 15 minutes and installs it only while no bot is
-working (no turn, routine run, call or computer in use), restarts the server, and puts the build before back if the
-new one does not answer or fails its self-test. A new release usually lands within half an hour of going out, longer
-while your bots are busy or during a staged rollout.
-
-```sh
-duskbot version                                          # what runs now, and that it is a linked server
-duskbot update --check                                   # is a newer one out, and what changed
-sudo tail -n 50 /var/log/duskbot-link/server-update.log  # what the updater did, with times
-sudo systemctl start duskbot-server-update.service       # install a downloaded build now (still waits for idle)
-sudo systemctl disable --now duskbot-server-update.timer # stop updating by itself; enable --now turns it back on
-```
 
 Every release also attaches the server package to its GitHub release:
 `duskbot-X.Y.Z.tgz` at

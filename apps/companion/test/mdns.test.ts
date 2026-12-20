@@ -6,7 +6,7 @@ import { EventEmitter } from "node:events";
 import type { NetworkInterfaceInfoIPv4 } from "node:os";
 import { describe, expect, it } from "vitest";
 
-import { lanAddresses, tailscaleAddress } from "../src/listener.ts";
+import { lanAddresses, tailscaleAddress } from "../../../server/device-link/network-addresses.ts";
 import {
   advertisableAddresses,
   announcement,

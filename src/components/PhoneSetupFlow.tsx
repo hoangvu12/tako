@@ -58,9 +58,7 @@ import {
 } from "../lib/companion-state";
 import { ConnectionDetail } from "./ConnectionDetail";
 import { requireUserPresence } from "@/lib/user-presence";
-import { phoneRelayBridge, relayPairingUsable } from "@/lib/phone-relay";
-import type { PhoneRelayState } from "../types/duskDesktop";
-import { AnywhereUnavailableRows, ErrorLine, FIELD, FlowRow, RelayPairingRows, WifiRow } from "./PhoneFlowRows";
+import { AnywhereUnavailableRows, ErrorLine, FIELD, FlowRow, WifiRow } from "./PhoneFlowRows";
 
 export interface PhoneDevice {
   id: string;
@@ -157,12 +155,6 @@ export const companionAccountActionError = (
 export interface PhoneSetupController {
   state: CompanionState | null;
   account: CompanionAccountState | null;
-  /** this computer's relay to its phones; null in a build without one */
-  relay: PhoneRelayState | null;
-  /** the secure route is the relay: the pairing code reaches this computer from any network */
-  relayPairing: boolean;
-  /** the relay's state was asked for at least once, so a null relay means this build has none */
-  relayChecked: boolean;
   phase: PhoneSetupPhase;
   email: string;
   code: string;
@@ -192,7 +184,6 @@ export interface PhoneSetupController {
   requestCode: () => void;
   verifyCode: () => void;
   retryAccount: () => void;
-  retryRelay: () => void;
   cancel: () => void;
   refreshCode: () => void;
   finish: () => void;
@@ -203,8 +194,6 @@ export interface PhoneSetupController {
 export function usePhoneSetupController(profileEmail = ""): PhoneSetupController {
   const [state, setState] = useState<CompanionState | null>(null);
   const [account, setAccount] = useState<CompanionAccountState | null>(null);
-  const [relay, setRelay] = useState<PhoneRelayState | null>(null);
-  const [relayChecked, setRelayChecked] = useState(false);
   const [email, setEmailState] = useState(profileEmail);
   const [code, setCodeState] = useState("");
   const [codeSent, setCodeSent] = useState(false);
@@ -239,20 +228,8 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
     setPairingRoutePinState(pin);
   }, []);
 
-  const loadRelay = useCallback((ask: "state" | "ready" = "state") => {
-    const bridge = phoneRelayBridge();
-    if (!bridge) {
-      setRelayChecked(true);
-      return;
-    }
-    void bridge[ask]()
-      .then((next) => { if (mounted.current) setRelay(next); }, () => {})
-      .finally(() => { if (mounted.current) setRelayChecked(true); });
-  }, []);
-
   useEffect(() => {
     mounted.current = true;
-    loadRelay();
     return () => {
       mounted.current = false;
       setupGeneration.current += 1;
@@ -523,8 +500,6 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
     setError(null);
     setAccountError(null);
     setSetupTimedOut(false);
-    loadRelay();
-    if (relayPairingUsable(relay) && phonePairingGate(account, state, false) !== "open") return;
     if (
       phonePairingGate(account, state, false) === "open"
       || (account?.available && (account.status === "ready" || account.status === "connecting"))
@@ -532,7 +507,7 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
       setProvisioning(true);
       void openPairing("automatic", account, generation);
     }
-  }, [account, loadRelay, openPairing, relay, state]);
+  }, [account, openPairing, state]);
 
   const useLocalNow = useCallback(() => {
     const baseline = phoneSetupBaseline(state?.devices ?? null);
@@ -692,19 +667,10 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
     ),
   });
 
-  const onlyWifi = phase === "sign-in" && !account?.available && relayChecked && relay === null
-    && !flow.localFallback && !flow.tailscaleFallback;
+  const onlyWifi = phase === "sign-in" && !account?.available && !flow.localFallback && !flow.tailscaleFallback;
   useEffect(() => {
     if (onlyWifi) entries.current.useLocalNow();
   }, [onlyWifi]);
-
-  const signingIn = phase === "sign-in";
-  useEffect(() => {
-    if (!signingIn) return;
-    const refresh = () => loadRelay();
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [loadRelay, signingIn]);
 
   useEffect(() => {
     if (
@@ -876,10 +842,6 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
   return {
     state,
     account,
-    relay,
-    relayPairing: flow.active && !flow.localFallback && !flow.tailscaleFallback && relayPairingUsable(relay)
-      && !state?.endpoints?.some((endpoint) => endpoint.kind === "hosted"),
-    relayChecked,
     phase,
     email,
     code,
@@ -918,7 +880,6 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
     requestCode,
     verifyCode,
     retryAccount,
-    retryRelay: () => loadRelay("ready"),
     cancel,
     refreshCode: () => afterPresence(() => {
       const generation = ++setupGeneration.current;
@@ -966,8 +927,6 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
       </>
     );
   }
-
-  if (c.relayPairing) return <RelayPairingRows onCancel={c.cancel} onDone={c.finish} />;
 
   if (c.phase === "sign-in" && !c.account?.available) return <AnywhereUnavailableRows c={c} />;
 

@@ -15,7 +15,7 @@ import { dataDirFor } from "../electron/legacy-names.mjs";
 import { cloudHomeConfigured } from "./cloud-home.ts";
 import { automaticOff, updateSelfUpdate } from "./self-update-state.ts";
 import { LAUNCHD_LABEL, SYSTEMD_UNIT_NAME } from "./service-unit.ts";
-import { DESKTOP_RELEASE_KEYS, installKind, LINKED_MARKER, newerVersion, OFFICIAL_SERVER_IMAGE, RELEASES_PAGE, tracksOfficialLatest, verifiedDesktopRelease } from "./update-check.ts";
+import { DESKTOP_RELEASE_KEYS, installKind, newerVersion, OFFICIAL_SERVER_IMAGE, RELEASES_PAGE, tracksOfficialLatest, verifiedDesktopRelease } from "./update-check.ts";
 
 export const RELEASE_FEED = `${RELEASES_PAGE}/download`;
 export const CHANGELOG_PAGE = "https://github.com/hoangvu12/dusk-nightly/releases";
@@ -23,12 +23,9 @@ export const SERVER_DOCS = "https://dusk.bot/docs/your-own-server";
 const ISSUES = "https://github.com/DuskBotAI/duskbot";
 /** exit code of `update --check` (and of an `update` that did not install) when a newer release is out */
 export const EXIT_UPDATE_AVAILABLE = 10;
-const LINK_TIMER = "/etc/systemd/system/duskbot-server-update.timer";
-const LINK_UPDATE_SERVICE = "duskbot-server-update.service";
-const LINK_UPDATE_LOG = "/var/log/duskbot-link/server-update.log";
 const PACKAGE_CAP = 512 * 1024 * 1024;
 
-export type UpdateInstall = "desktop" | "managed" | "docker" | "podman" | "link" | "npm" | "git" | "unknown";
+export type UpdateInstall = "desktop" | "managed" | "docker" | "podman" | "npm" | "git" | "unknown";
 
 export interface UpdateArgs {
   command: "update" | "version";
@@ -66,7 +63,6 @@ export interface UpdateProbes {
   env: NodeJS.ProcessEnv;
   platform: NodeJS.Platform;
   home: string;
-  isRoot: boolean;
   isTTY: boolean;
   fetch: typeof fetch;
   exists(path: string): boolean;
@@ -82,14 +78,11 @@ export interface UpdateProbes {
 
 export function defaultUpdateProbes(current: string, serverRoot: string, dataDir = dataDirFor(process.env.DUSK_DATA_DIR, homedir())): UpdateProbes {
   const env = process.env;
-  // a test feed may also stand in for the machine's own marker files (/.dockerenv, the link's state), never the real feed
-  const fsRoot = env.DUSK_RELEASE_FEED && env.DUSK_UPDATE_FS_ROOT ? env.DUSK_UPDATE_FS_ROOT : "";
   return {
     current, serverRoot, dataDir, env, platform: process.platform, home: homedir(),
-    isRoot: typeof process.getuid === "function" && process.getuid() === 0,
     isTTY: process.stdin.isTTY === true && process.stdout.isTTY === true,
     fetch: (...args) => fetch(...args),
-    exists: (path) => existsSync(fsRoot && path.startsWith("/") ? join(fsRoot, path) : path),
+    exists: existsSync,
     writable: (path) => { try { accessSync(path, constants.W_OK); return true; } catch { return false; } },
     run: (file, args) => new Promise((done) => {
       execFile(file, args, { encoding: "utf8", timeout: 15 * 60_000, maxBuffer: 32 * 1024 * 1024, windowsHide: true }, (error, stdout, stderr) => {
@@ -120,15 +113,12 @@ export function npmInstallOf(serverRoot: string, platform: NodeJS.Platform): { p
 }
 
 export function detectInstall(probes: Pick<UpdateProbes, "env" | "serverRoot" | "exists">): UpdateInstall {
-  const kind = installKind({
+  return installKind({
     desktopManaged: probes.env.DUSK_DESKTOP_PARENT === "1",
     managed: cloudHomeConfigured(probes.env),
     serverRoot: probes.serverRoot,
     exists: probes.exists,
   });
-  // the link's installer puts an npm global install under its own account and updates it from a timer
-  if (kind === "npm" && probes.exists(LINKED_MARKER) && probes.exists(LINK_TIMER)) return "link";
-  return kind;
 }
 
 export interface ChangeItem { text: string; area: string; issue?: number; pr?: number; url?: string }
@@ -219,7 +209,7 @@ export interface UpdateReport {
   install: UpdateInstall;
   changes: ChangeRelease[];
   changelog: string;
-  action: { kind: "none" | "install" | "command" | "automatic" | "app" | "managed" | "manual"; message: string; command?: string };
+  action: { kind: "none" | "install" | "command" | "app" | "managed" | "manual"; message: string; command?: string };
   installed?: string;
   error?: string;
 }
@@ -241,8 +231,6 @@ function actionFor(install: UpdateInstall, latest: string, probes: UpdateProbes)
       const command = `${tool} pull dusk && ${tool} up -d`;
       return { kind: "command", command, message: `This server runs in a container and is updated from the host. In the folder with its compose file, run: ${command}` };
     }
-    case "link":
-      return { kind: "automatic", command: `sudo systemctl start ${LINK_UPDATE_SERVICE}`, message: "This server was set up from the dusk bot app and installs new versions itself while no bot is working. It looks every 15 minutes." };
     case "npm": {
       const where = npmInstallOf(probes.serverRoot, probes.platform);
       if (!where) return { kind: "manual", message: `This copy of duskbot does not run from a lasting npm install, so it can't update itself. Install it as ${SERVER_DOCS} shows.` };
@@ -498,7 +486,7 @@ export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise
   const say = (line: string) => (args.json ? probes.error(line) : probes.log(line));
   if (args.auto !== undefined) {
     if (install !== "npm") {
-      probes.error(`Automatic updates are switched here only for a server installed from the release package. ${install === "link" ? "This linked server's updater: sudo systemctl disable --now duskbot-server-update.timer" : "This install updates as duskbot update --check says."}`);
+      probes.error(`Automatic updates are switched here only for a server installed from the release package. This install updates as duskbot update --check says.`);
       return 1;
     }
     updateSelfUpdate(probes.dataDir, (state) => { state.automatic = args.auto!; });
@@ -506,10 +494,10 @@ export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise
     return 0;
   }
   if (args.command === "version" && !args.check) {
-    const where = install === "npm" || install === "link" ? npmInstallOf(probes.serverRoot, probes.platform)?.prefix : undefined;
+    const where = install === "npm" ? npmInstallOf(probes.serverRoot, probes.platform)?.prefix : undefined;
     const automatic = install === "npm" ? automaticOff(probes.env, probes.dataDir) === null : undefined;
     if (args.json) probes.log(JSON.stringify({ version: probes.current, install, ...(where ? { prefix: where } : {}), ...(automatic === undefined ? {} : { automatic }) }, null, 2));
-    else probes.log(`dusk bot ${probes.current} (${install === "link" ? "linked server" : install}${where ? `, ${where}` : ""}${automatic === undefined ? "" : automatic ? ", updates itself" : ", automatic updates off"})`);
+    else probes.log(`dusk bot ${probes.current} (${install}${where ? `, ${where}` : ""}${automatic === undefined ? "" : automatic ? ", updates itself" : ", automatic updates off"})`);
     return 0;
   }
   const report: UpdateReport = {
@@ -543,24 +531,13 @@ export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise
       return 0;
     }
     report.action = actionFor(install, latest, probes);
-    if (args.json && (args.check || !(args.yes && (install === "npm" || install === "link")))) {
+    if (args.json && (args.check || !(args.yes && install === "npm"))) {
       probes.log(JSON.stringify(report, null, 2));
       return EXIT_UPDATE_AVAILABLE;
     }
     if (!args.json) printReport(report, probes);
     if (args.check) return EXIT_UPDATE_AVAILABLE;
 
-    if (install === "link") {
-      if (!args.yes || !probes.isRoot) {
-        say(`To look for it now instead of waiting: ${report.action.command}`);
-        return EXIT_UPDATE_AVAILABLE;
-      }
-      const result = await probes.run("systemctl", ["start", "--no-block", LINK_UPDATE_SERVICE]);
-      if (result.code !== 0) throw new UpdateError("The server's updater didn't start. Its log may say why: " + LINK_UPDATE_LOG, new Error(result.stderr.trim()));
-      say(`Started the server's updater. It installs ${latest} once no bot is working; its log is ${LINK_UPDATE_LOG}`);
-      if (args.json) probes.log(JSON.stringify(report, null, 2));
-      return 0;
-    }
     if (install !== "npm" || report.action.kind !== "install") return EXIT_UPDATE_AVAILABLE;
     if (!args.yes) {
       if (!probes.isTTY) {

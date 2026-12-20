@@ -5,7 +5,6 @@ import { ACCOUNT_ROUTES, APP_AUTH_REDIRECT, cleanPhoneSignInCode, OAUTH_PROVIDER
 import type { CloudSignInStart } from "../../../electron/cloud-account.mjs";
 import type { SignInVerify } from "@/components/account-gate/bridge";
 import type { MobilePlatform } from "../platform";
-import { cleanIce, type IceServer } from "../transport/direct-rtc";
 
 /** `name`, `avatarUrl` (https) and `avatar` (shared/user-avatar.ts): the profile the account service names, all optional. */
 export type MobileAccount = { id: string; email: string; name?: string; avatarUrl?: string; avatar?: string };
@@ -174,7 +173,6 @@ export function createMobileAccount({ platform, origin, fetch: requestFetch = gl
   let others: StoredGrant[] = [];
   let attempt: { id: string; email: string; expiresAt: number; wrong: number } | null = null;
   let generation = 0;
-  let iceCache: { grant: StoredGrant; until: number; servers: IceServer[] } | null = null;
   const analytics = () => configureAnalytics({ origin, token: grant?.token ?? null, platform: analyticsPlatform(platform.kind, globalThis.navigator?.userAgent ?? ""), version: platform.appVersion, kind: "mobile" });
   analytics();
   const device = () => ({ deviceName: platform.deviceName().trim().slice(0, 100), platform: platform.kind === "web" ? "linux" : platform.kind,
@@ -239,7 +237,7 @@ export function createMobileAccount({ platform, origin, fetch: requestFetch = gl
     if (next) await secrets.set(SECRET, JSON.stringify(next));
     else await secrets.remove(SECRET);
     await writeOthers([...keepBefore, ...kept]);
-    grant = next; iceCache = null; analytics();
+    grant = next; analytics();
     if (before && next && before.account.id === next.account.id && before.token !== next.token) void endSession(before.token);
   };
   const usable = (one: StoredGrant) => one.origin === origin && one.expiresAt > Date.now();
@@ -485,7 +483,7 @@ export function createMobileAccount({ platform, origin, fetch: requestFetch = gl
         outcome = "signed-out";
       }
       ++generation;
-      grant = null; attempt = null; iceCache = null; analytics();
+      grant = null; attempt = null; analytics();
       await Promise.all([secrets.remove(SECRET), secrets.remove(PENDING)]);
       await promote();
       return outcome;
@@ -565,19 +563,6 @@ export function createMobileAccount({ platform, origin, fetch: requestFetch = gl
       const token = tokenOf(accountId);
       if (!token) return false;
       try { await request(CLOUD_WAKE, "POST", { intent: "click" }, token); return true; } catch { return false; }
-    },
-    /** Cloudflare TURN for the phone's direct link to its server, minted for this sign-in; none when signed out. */
-    async screenIce(): Promise<IceServer[]> {
-      const signedIn = grant;
-      if (!signedIn) return [];
-      if (iceCache?.grant === signedIn && iceCache.until > Date.now()) return iceCache.servers;
-      try {
-        const value = await request(ACCOUNT_ROUTES.screenIce, "POST", {}, signedIn.token);
-        if (!object(value) || value.v !== 1 || !expiry(value.expiresAt)) return [];
-        const servers = cleanIce(value.iceServers);
-        iceCache = { grant: signedIn, until: Math.min(value.expiresAt - 10 * 60_000, Date.now() + 60 * 60_000), servers };
-        return servers;
-      } catch { return []; }
     },
     async setAvatar(choice: UserAvatarChoice | null): Promise<"saved" | "signed-out" | "failed"> {
       const signedIn = grant;

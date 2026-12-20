@@ -196,7 +196,7 @@ describe("accounts across the website, desktop, workspace and phone", () => {
     };
     const reporter = createDashboardReporter({ dataDir: join(f.dir, "workspace"), collect, fetch: f.fetch, now: f.now,
       execute: async command => ({ id: command.id, ok: true, message: "Fixture command.", at: f.now() }) });
-    const route = createDashboardRoutes({ reporter, linkAgentBase: () => null, env: {}, fetch: f.fetch });
+    const route = createDashboardRoutes({ reporter, env: {} });
     const link = { memory: null, answers: [], reporter };
     link.enroll = createAccountEnroll({ client: getClient, readMemory: () => link.memory, writeMemory: value => { link.memory = value; },
       localRequest: async (path, init) => {

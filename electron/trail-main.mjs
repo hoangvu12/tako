@@ -26,9 +26,9 @@ export const usageLogFileName = (date = new Date()) => `dusk-bot-usage-log-${dat
 
 /**
  * @param {{ ipcMain: any, app: any, dialog: any, shell: any, powerMonitor?: any, BrowserWindow: any, logDir: string,
- *   writer: { flush(): Promise<void>, flushSync(): void }, accept(event: any): boolean, linkPath(event: any): object | null }} deps
+ *   writer: { flush(): Promise<void>, flushSync(): void }, accept(event: any): boolean }} deps
  */
-export function installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, BrowserWindow, logDir, writer, accept, linkPath }) {
+export function installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, BrowserWindow, logDir, writer, accept }) {
   let windowStart = 0, inWindow = 0;
   ipcMain.on("trail:write", (event, batch) => {
     try {
@@ -37,13 +37,7 @@ export function installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, Br
       if (now - windowStart > 60_000) { windowStart = now; inWindow = 0; }
       if (inWindow > RENDERER_PER_MINUTE) return;
       inWindow += batch.length;
-      // which way this page reaches its server right now, on the events that ask "was it direct or relay?"
-      let path = null;
-      trailFrom("renderer", batch, (ev) => {
-        if (!/^(takeover|desktop|chat\.send|files)\b/.test(ev)) return {};
-        path ??= linkPath(event) ?? { place: "local" };
-        return { link: path };
-      });
+      trailFrom("renderer", batch);
     } catch {}
   });
 

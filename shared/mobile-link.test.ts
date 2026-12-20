@@ -7,24 +7,22 @@ const payload: MobileLinkPayload = {
   v: MOBILE_LINK_VERSION,
   workspace: { name: "My VPS", environmentId: "env_1", kind: "vps" },
   grant: { id: "g1", secret: "s3cret", expiresAt: 1_900_000_000_000 },
-  via: [
-    { kind: "https", url: "https://vps.example.com" },
-    { kind: "relay", base: "https://link.dusk.bot", channel: "abcdefghij", token: "tok_1", key: "k".repeat(43) },
-  ],
+  via: [{ kind: "https", url: "https://vps.example.com" }],
 };
 
 describe("mobile pairing link adapter", () => {
   it("reads a v2 link into the phone's view", () => {
     expect(parseMobilePairingLink(mobileLinkUrl(payload))).toMatchObject({
       v: 2, transport: "https", origin: "https://vps.example.com", credential: "s3cret", name: "My VPS", environmentId: "env_1",
-      relay: { base: "https://link.dusk.bot", channel: "abcdefghij", token: "tok_1" }, grantId: "g1", workspaceKind: "vps",
+      grantId: "g1", workspaceKind: "vps",
     });
   });
 
-  it("reads a relay-only v2 link", () => {
-    const link = mobileLinkUrl({ ...payload, via: [payload.via[1]!] });
-    expect(parseMobilePairingLink(link)).toMatchObject({ transport: "relay", relay: { channel: "abcdefghij" } });
-    expect(parseMobilePairingLink(link)?.origin).toBeUndefined();
+  it("drops a relay route a link still lists, and refuses one with no other route", () => {
+    const relay = { kind: "relay", base: "https://relay.example", channel: "abcdefghij", token: "tok_1", key: "k".repeat(43) };
+    const both = mobileLinkUrl({ ...payload, via: [relay, ...payload.via] } as unknown as MobileLinkPayload);
+    expect(parseMobilePairingLink(both)?.via).toEqual(payload.via);
+    expect(parseMobilePairingLink(mobileLinkUrl({ ...payload, via: [relay] } as unknown as MobileLinkPayload))).toBeNull();
   });
 
   it("still reads an older server or companion link", () => {
@@ -59,12 +57,9 @@ describe("mobile pairing link adapter", () => {
     expect(appLinkFromUniversal(`https://dusk.bot/m/pair?${pair.split("?")[1]}`)).toBeNull();
   });
 
-  it("the desktop's one qr: a duskbot:// link any dusk bot app opens from the camera, carrying the typed code too", () => {
-    const link = pairingQrLink(mobileLinkUrl(payload), "ABCD-EFGH-JKLM");
-    expect(link.startsWith("duskbot://pair?m=")).toBe(true);
-    expect(link.endsWith("&c=ABCDEFGHJKLM")).toBe(true);
-    expect(parseMobilePairingLink(link)).toEqual(parseMobilePairingLink(mobileLinkUrl(payload)));
-    expect(pairingQrLink(mobileLinkUrl(payload), null)).toBe(mobileLinkUrl(payload));
+  it("the desktop's one qr: the duskbot:// link any dusk bot app opens from the camera", () => {
+    expect(pairingQrLink(mobileLinkUrl(payload))).toBe(mobileLinkUrl(payload));
+    expect(parseMobilePairingLink(`${mobileLinkUrl(payload)}&c=ABCDEFGHJKLM`), "an older desktop's qr with a typed code still pairs").toEqual(parseMobilePairingLink(mobileLinkUrl(payload)));
   });
 
   it("an older desktop's https qr still pairs", () => {
@@ -93,13 +88,13 @@ describe("mobile pairing link adapter", () => {
   });
 
   it("a signed-in desktop's pairing qr carries the account's sign-in beside the pairing", () => {
-    const link = pairingQrLink("duskbot://pair?m=abc", "ABCD-EFGH-JKLM", { code: "WXYZ-QRST", email: "o@b.test", serviceOrigin: "https://dusk.bot" });
-    expect(link).toBe("duskbot://pair?m=abc&c=ABCDEFGHJKLM&a=WXYZQRST&ae=o%40b.test&as=production");
+    const link = pairingQrLink("duskbot://pair?m=abc", { code: "WXYZ-QRST", email: "o@b.test", serviceOrigin: "https://dusk.bot" });
+    expect(link).toBe("duskbot://pair?m=abc&a=WXYZQRST&ae=o%40b.test&as=production");
     expect(pairSignIn(link)).toEqual({ code: "WXYZQRST", email: "o@b.test", service: "production" });
     expect(pairSignIn("https://dusk.bot/m/pair#m=abc&a=WXYZQRST&ae=o%40b.test")).toEqual({ code: "WXYZQRST", email: "o@b.test" });
-    const real = pairingQrLink(mobileLinkUrl(payload), null, { code: "WXYZQRST", email: "o@b.test" });
+    const real = pairingQrLink(mobileLinkUrl(payload), { code: "WXYZQRST", email: "o@b.test" });
     expect(parseMobilePairingLink(real), "apps that predate it still pair").toEqual(parseMobilePairingLink(mobileLinkUrl(payload)));
-    expect(pairSignIn(pairingQrLink("duskbot://pair?m=abc", null))).toBeNull();
+    expect(pairSignIn(pairingQrLink("duskbot://pair?m=abc"))).toBeNull();
     const carried = cleanPairSignIn({ code: "wxyz-qrst", email: " o@b.test ", serviceOrigin: "https://preview.dusk.bot" });
     expect(carried).toEqual({ code: "WXYZQRST", email: "o@b.test", service: "preview" });
     const withSignIn = mobileLinkUrl({ ...payload, signIn: carried! });

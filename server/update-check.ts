@@ -12,9 +12,6 @@ export function tracksOfficialLatest(image: string | undefined): boolean {
   return image === OFFICIAL_SERVER_IMAGE || image === `${OFFICIAL_SERVER_IMAGE}:latest`;
 }
 
-/** written by apps/link-service/install.sh once a server is linked; its duskbot-server-update.timer installs new builds */
-export const LINKED_MARKER = "/var/lib/duskbot-link/linked";
-
 export const LATEST_RELEASE_URL = "https://api.github.com/repos/DuskBotAI/duskbot/releases/latest";
 
 export function installKind(input: {
@@ -83,8 +80,6 @@ export function createUpdateChecker(options: {
   keys?: readonly { kid: string; x: string }[];
   composeImage?: string;
   releaseImage?: string;
-  /** a server the link service installed: it updates itself, so no restart is asked for */
-  linked?: boolean;
 }) {
   const now = options.now ?? Date.now;
   let release: { expires: number; result: Promise<string> } | undefined;
@@ -123,11 +118,10 @@ export function createUpdateChecker(options: {
       else desktopCache = { at: now(), latest: verifiedDesktopVersion(await response.json().catch(() => null), options.keys) };
     }
     const latest = desktopCache.latest;
-    // an npm (or link) install has one updater for every way it was installed: `duskbot update` on that machine
     if (options.install === "npm") {
       if (!latest) return base;
       return newerVersion(latest, options.current)
-        ? { ...base, latest, available: true, releaseUrl: `${RELEASES_PAGE}/tag/v${latest}`, command: "duskbot update", restart: !options.linked }
+        ? { ...base, latest, available: true, releaseUrl: `${RELEASES_PAGE}/tag/v${latest}`, command: "duskbot update", restart: true }
         : { ...base, latest };
     }
     return latest && newerVersion(latest, options.current) ? { ...base, latest, available: true, releaseUrl: DESKTOP_DOWNLOAD_URL } : base;

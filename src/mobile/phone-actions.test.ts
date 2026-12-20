@@ -5,9 +5,9 @@ import { phoneActionFrom } from "./phone-actions";
 const dusk = { dusk: { id: "n1", kind: "approval", botId: "b1", threadId: "t1", requestId: "req-1" }, aps: { category: "dusk.approval" } };
 
 describe("phone actions", () => {
-  it("approves or denies the exact ask, from the bot host's or the relay's block", () => {
+  it("approves or denies the exact ask from the bot host's block", () => {
     expect(phoneActionFrom({ actionId: "dusk.approve", data: dusk })).toEqual({ kind: "decide", target: { botId: "b1", threadId: "t1" }, requestId: "req-1", behavior: "allow" });
-    expect(phoneActionFrom({ actionId: "dusk.deny", data: { omb: dusk.dusk } })).toMatchObject({ kind: "decide", behavior: "deny" });
+    expect(phoneActionFrom({ actionId: "dusk.deny", data: dusk })).toMatchObject({ kind: "decide", behavior: "deny" });
   });
 
   it("takes a Live Activity's ids at the top level", () => {

@@ -1,6 +1,3 @@
-// Phone sync end to end against an isolated fixture (docs/verification/README.md): a fake phone pairs from the QR payload,
-// lists bots, sends and hears the reply on the event stream, uploads and downloads a file, opens a websocket, and is
-// refused once revoked, over the VPS relay path (link service + link agent) and the Mac companion path.
 //   node --experimental-strip-types scripts/mobile-sync-e2e.ts
 import { spawn } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -11,11 +8,7 @@ import { join } from "node:path";
 
 import { createMobileSessions } from "../apps/companion/src/mobile.ts";
 import { createProxyHandler } from "../apps/companion/src/proxy.ts";
-import { createTunnelProxy, sealKeyOf, sha256hex, x25519Pair } from "../electron/vps-link-protocol.mjs";
-import { createPhoneHub, harnessSync } from "../apps/link-service/agent.mjs";
-import { createLinkService } from "../apps/link-service/src/app.mjs";
 import { parseMobileLink, type MobilePairingResponse, type MobileRedeemResponse } from "../shared/mobile-link.ts";
-import { lookupKeys, openLookup } from "../server/mobile/lookup.ts";
 
 const results: Array<{ path: string; step: string; ok: boolean; detail?: string }> = [];
 function check(path: string, step: string, ok: boolean, detail?: string) {
@@ -157,61 +150,6 @@ async function exercise(label: string, harness: string, phone: ReturnType<typeof
   stream.close();
 }
 
-async function relayPath(harness: string, botId: string, cleanups: Array<() => unknown>) {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-mobile-relay-"));
-  cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
-  const service = createLinkService({ base: "http://link.test", dataDir: join(dir, "data"), scriptPath: "apps/link-service/install.sh", agentPath: "apps/link-service/agent.mjs", trustProxy: false });
-  const relayServer = createServer((req, res) => void service.handler(req, res));
-  const base = `http://127.0.0.1:${await listen(relayServer)}`;
-  cleanups.push(() => { relayServer.closeAllConnections(); relayServer.close(); service.close(); });
-  // the vps's tunnel as `agent.mjs link` would have left it
-  const tunnel = "mobiletest", vpsToken = randomBytes(32).toString("base64url");
-  service.store.tunnels.set(tunnel, { id: tunnel, createdAt: Date.now(), vpsVerifier: sha256hex(vpsToken), appVerifier: sha256hex(randomBytes(32).toString("base64url")), seenAt: null });
-  const port = Number(new URL(harness).port);
-  const hub = createPhoneHub({ base, id: tunnel, token: vpsToken, keys: x25519Pair(), server: { host: "127.0.0.1", port }, sync: harnessSync({ host: "127.0.0.1", port }), log: () => {} });
-  void hub.run();
-  cleanups.push(() => hub.stop());
-
-  let pairing: { status: number; body: MobilePairingResponse } | null = null;
-  for (let attempt = 0; attempt < 30; attempt += 1) {
-    pairing = await owner(harness, "POST", "/api/mobile/pairing", {});
-    if (pairing.status === 200 && pairing.body.payload.via.some((one) => one.kind === "relay")) break;
-    await sleep(300);
-  }
-  const payload = pairing?.status === 200 ? parseMobileLink(pairing.body.link) : null;
-  const via = payload?.via.find((one) => one.kind === "relay");
-  check("vps", "QR payload carries the phone's relay channel", Boolean(via && payload?.workspace.kind === "vps"), payload ? payload.via.map((one) => one.kind).join(",") : `${pairing?.status} ${JSON.stringify(pairing?.body).slice(0, 120)}`);
-  if (!payload || via?.kind !== "relay") return;
-  if (pairing!.body.code) {
-    const found = await fetch(`${base}/v1/lookups/${lookupKeys(pairing!.body.code).id}`).then((response) => response.json()) as { sealed?: string };
-    check("vps", "typed code finds the same payload on the relay", JSON.stringify(found.sealed ? openLookup(pairing!.body.code, found.sealed) : null) === JSON.stringify(payload));
-  } else check("vps", "typed code finds the same payload on the relay", false, "no code");
-
-  const grantProxy = createTunnelProxy({ base: via.base, id: via.channel, route: `${via.base}/v1/channels/${via.channel}`, key: via.key, token: via.token });
-  const grantOrigin = await grantProxy.start();
-  cleanups.push(() => grantProxy.close());
-  const grantPhone = phoneClient(grantOrigin, new URL(grantOrigin).host, () => null);
-  const sneak = await grantPhone.json("GET", "/api/bots?messages=0");
-  check("vps", "the grant's channel reaches nothing but redeem", sneak.status === 502 && /pairing channel/.test(JSON.stringify(sneak.body)), `${sneak.status}`);
-
-  const keys = x25519Pair(), relayToken = randomBytes(32).toString("base64url");
-  const redeemed = await grantPhone.json("POST", "/api/mobile/redeem", { secret: payload.grant.secret, attemptId: randomUUID(), device: { name: "Relay phone", platform: "ios" }, relay: { pub: keys.pub, verifier: sha256hex(relayToken) } });
-  const phoneAnswer = redeemed.body as MobileRedeemResponse;
-  check("vps", "redeem over the relay gives a session and the phone's own channel", redeemed.status === 200 && Boolean(phoneAnswer.relay), `${redeemed.status}`);
-  await grantProxy.close();
-  if (!phoneAnswer.relay) return;
-
-  const key = sealKeyOf(keys.priv, keys.pub, phoneAnswer.relay.agentPub, phoneAnswer.relay.channel).toString("base64url");
-  const deviceProxy = createTunnelProxy({ base, id: phoneAnswer.relay.channel, route: `${base}/v1/channels/${phoneAnswer.relay.channel}`, key, token: relayToken });
-  const origin = await deviceProxy.start();
-  cleanups.push(() => deviceProxy.close());
-  const phone = phoneClient(origin, new URL(origin).host, () => phoneAnswer.token);
-  await exercise("vps", harness, phone, botId, phoneAnswer.device.id, async () => {
-    const gone = await waitFor(() => (service.store.channels.has(phoneAnswer.relay!.channel) ? null : true), 5000);
-    check("vps", "the relay forgets the phone's channel", Boolean(gone));
-  });
-}
-
 async function companionPath(harness: string, botId: string, cleanups: Array<() => unknown>) {
   const dir = mkdtempSync(join(tmpdir(), "dusk-mobile-companion-"));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
@@ -248,7 +186,6 @@ async function main() {
     const bot = await owner(harness, "POST", "/api/bots", { name: "Probe" });
     const botId = bot.body?.bot?.id;
     check("setup", "create a test bot in the fixture", bot.status < 300 && typeof botId === "string", `${bot.status}`);
-    await relayPath(harness, botId, cleanups);
     await companionPath(harness, botId, cleanups);
   } finally {
     for (const cleanup of cleanups.reverse()) { try { await cleanup(); } catch { /* best effort */ } }

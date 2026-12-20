@@ -10,7 +10,7 @@ dusk bot is local-first. Your bots, chats, files, memory and settings stay on yo
 
 | Name | Purpose | Data involved | Location |
 | --- | --- | --- | --- |
-| Contabo GmbH | Hosting of the website, account service, link service and our database | Account records, service records, analytics records, error reports and access logs; sealed relay traffic it cannot read | European Union |
+| Contabo GmbH | Hosting of the website, account service and our database | Account records, service records, analytics records, error reports and access logs | European Union |
 | Cloudflare, Inc. | Proxy and content delivery for dusk.bot, DNS, the connected-apps broker, the cloud desktops' public edge, forwarding of mail sent to dusk.bot addresses and storage of encrypted backups | Website and API traffic, including IP addresses; tool traffic and broker token hashes; cloud edge traffic; mail sent to dusk.bot addresses | Global network |
 | Oracle Corporation (Oracle Cloud) | Storage of encrypted backups | Encrypted backups of account service data it cannot read | India |
 | InstaBox, on Amazon Web Services | dusk cloud desktops | Your hosted bots, chats, files and desktop data | United States (AWS us-west-2) |

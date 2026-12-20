@@ -1,7 +1,5 @@
 // publish once, everything updates (docs/releases-auto-update.md). Run on the Mac from a clean checkout of the release
-// tag after Release published v<version>: it stages the desktop rollout, puts the desktop build on dusk.bot, builds and
-// signs the dusk cloud home package and offers it to the canary clouds, watches them and the desktops' error rate, then
-// widens to every cloud and desktop, publishes the own-server build to the link service and ships a changed link agent.
+// tag after Release published v<version>.
 // Each step is recorded in release/auto/<version>.json, so a rerun goes on where it stopped; --dry-run changes nothing.
 //
 //   node scripts/release-all.ts 0.2.26 [--dry-run] [--now] [--canary <cloud id,...>] [--desktop-steps 10,50,100] [--watch 30] [--skip-build]
@@ -10,7 +8,7 @@
 //
 // env (names only, never printed): DUSK_RELEASE_SIGNING_KEY (release key), DUSK_OPS_TOKEN (the account service's fleet
 // view), RELEASE_ACCOUNT_URL (https://dusk.bot), RELEASE_SSH (contabo), RELEASE_HOME_DIR (/var/lib/dusk-account-prod/home),
-// RELEASE_LINK_PACKAGES (/root/omb-link-data/packages), RELEASE_LINK_URL (https://link.dusk.bot), DUSK_RELEASE_CANARY_CLOUDS.
+// DUSK_RELEASE_CANARY_CLOUDS.
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -32,7 +30,7 @@ export function macUpdateSigned(codesignOutput: string): boolean {
   return /^Authority=Developer ID Application: /m.test(codesignOutput) && new RegExp(`^TeamIdentifier=${MAC_TEAM_ID}$`, "m").test(codesignOutput);
 }
 export interface Config {
-  account: string; ssh: string; homeDir: string; linkPackages: string; linkUrl: string;
+  account: string; ssh: string; homeDir: string;
   /** the account service's DUSK_UPDATE_POLICY_FILE and DUSK_MANAGED_HOME_RELEASE_FILE */
   policyFile: string; releaseFile: string;
 }
@@ -44,7 +42,6 @@ export function shellQuote(text: string): string {
 export function configOf(env: Record<string, string | undefined>): Config {
   const homeDir = env.RELEASE_HOME_DIR || "/var/lib/dusk-account-prod/home";
   return { account: (env.RELEASE_ACCOUNT_URL || "https://dusk.bot").replace(/\/$/, ""), ssh: env.RELEASE_SSH || "contabo", homeDir,
-    linkPackages: env.RELEASE_LINK_PACKAGES || "/root/omb-link-data/packages", linkUrl: (env.RELEASE_LINK_URL || "https://link.dusk.bot").replace(/\/$/, ""),
     policyFile: `${homeDir}/update-policy.json`, releaseFile: `${homeDir}/release.json` };
 }
 
@@ -129,14 +126,12 @@ export function createRelease(o: { cfg: Config; env: Record<string, string | und
     return { ...NO_POLICY, blocked: [] };
   }
 
-  /** signs the next policy and puts it where every kind of install reads it: the account service, the link service, dusk.bot */
   async function publishPolicy(state: Pick<State, "serial">, change: Parameters<typeof nextPolicy>[2]) {
     const policy = nextPolicy(await currentPolicy(), state.serial, change);
     const key = signingKey();
     const text = `${JSON.stringify(key ? signPolicy(policy, key) : { body: JSON.stringify(policy), signature: "(dry run)" })}\n`;
     log(`policy ${policy.serial}: floor ${policy.floor ?? "none"}, blocked ${policy.blocked.join(",") || "none"}${policy.paused ? ", paused" : ""}${policy.rollout ? `, rollout ${JSON.stringify(policy.rollout)}` : ""}`);
     place(cfg.policyFile, text);
-    place(`${cfg.linkPackages}/update-policy.json`, text);
     const site = o.siteDir ?? join(ROOT, "apps", "site", "public", "landing", "releases");
     if (!dryRun) { mkdirSync(site, { recursive: true }); writeFileSync(join(site, "update-policy.json"), text); }
     act("sh", ["-c", "cd apps/site && ./deploy.sh landing"]);
@@ -288,44 +283,6 @@ export async function release(r: Release, opt: ReleaseOptions): Promise<"done" |
     await step(`desktop-${share}`, () => r.publishPolicy(state, { rollout: [version, share] }));
     if (share < 100 && (await watch(`desktop-${share}-watch`, [])) !== "healthy") return state.halted ? "halted" : "waiting";
   }
-  await step("vps-package", () => {
-    r.act("node", ["scripts/build-vps-package.mjs", "--skip-build"]);
-    const manifest = dryRun ? null : JSON.parse(readFileSync(join(ROOT, "release", "vps", "manifest.json"), "utf8")) as { sha256: string; version: string; commit: string; builtAt: string; file: string; signature?: string; desktop: { sha256: string; image: string; file: string } };
-    if (manifest && (!manifest.signature || manifest.version !== version)) throw new Error("the server build is not signed for this version");
-    for (const [name, sha] of manifest ? [[manifest.file, manifest.sha256], [manifest.desktop.file, manifest.desktop.sha256]] : [["<build>.tgz", "<sha256>"]]) {
-      const remote = `${r.cfg.linkPackages}/${sha}.tgz`;
-      r.act("scp", ["-q", join(ROOT, "release", "vps", name!), `${r.cfg.ssh}:${remote}.part`]);
-      r.act("ssh", ["-o", "BatchMode=yes", r.cfg.ssh, `test "$(sha256sum ${shellQuote(`${remote}.part`)} | cut -c1-64)" = ${shellQuote(sha)} && mv -f ${shellQuote(`${remote}.part`)} ${shellQuote(remote)}`]);
-    }
-    if (manifest) r.place(`${r.cfg.linkPackages}/current.json`, `${JSON.stringify({ sha256: manifest.sha256, version, commit: manifest.commit, builtAt: manifest.builtAt, signature: manifest.signature, desktop: { sha256: manifest.desktop.sha256, image: manifest.desktop.image } })}\n`);
-    else r.log("  would write current.json");
-  });
-  await step("link-agent", async () => {
-    const agentVersion = (ref: string) => /^export const AGENT_VERSION = "(\d+\.\d+\.\d+)";$/m.exec(r.sh("git", ["show", `${ref}:apps/link-service/agent.mjs`]))?.[1] ?? null;
-    let ref = V;
-    try { r.sh("git", ["rev-parse", "--verify", "--quiet", `${V}^{commit}`]); } catch { if (!dryRun) throw new Error(`there is no tag ${V}`); ref = "HEAD"; }
-    const want = agentVersion(ref);
-    const served = (await (await r.fetchImpl(`${r.cfg.linkUrl}/v1/release`, { cache: "no-store" })).json().catch(() => null) as { agent?: { version?: string } } | null)?.agent ?? null;
-    if (!want || (served?.version && compareVersions(served.version, want) >= 0)) { r.log(`  the link service serves agent ${served?.version ?? "?"}; nothing to ship`); return; }
-    // ci re-signs agent.mjs on main (link-agent-sign.yml); the deploy waits for that signature, then ships main's link service
-    for (let tries = 0; ; tries += 1) {
-      r.sh("git", ["fetch", "-q", "origin", "main"]);
-      const agentAt = r.sh("git", ["log", "-1", "--format=%H", "origin/main", "--", "apps/link-service/agent.mjs"]);
-      const sigAt = r.sh("git", ["log", "-1", "--format=%H", "origin/main", "--", "apps/link-service/agent.mjs.sig"]);
-      const onMain = agentVersion("origin/main"), reached = onMain !== null && compareVersions(onMain, want) >= 0;
-      let signed = false;
-      try { r.sh("git", ["merge-base", "--is-ancestor", agentAt, sigAt]); signed = true; } catch { /* not yet */ }
-      r.log(`  agent ${want} wanted, main has ${onMain ?? "?"}${signed ? " (signed)" : ""}, the link service serves ${served?.version ?? "?"}`);
-      if (reached && signed) break;
-      if (!reached) { if (dryRun) break; throw new Error(`origin/main's agent is older than ${V}'s: merge the release into main first`); }
-      if (dryRun || tries >= 30) { r.log(`  agent.mjs.sig on main is not re-signed yet${dryRun ? "" : "; rerun once link-agent-sign.yml passed"}`); if (!dryRun) throw new Error("agent not signed yet"); break; }
-      await r.sleep(30_000);
-    }
-    const tree = mkdtempSync(join(tmpdir(), "dusk-link-main-"));
-    rmSync(tree, { recursive: true, force: true });
-    r.act("git", ["worktree", "add", "--detach", tree, "origin/main"]);
-    try { r.act(join(tree, "apps", "link-service", "deploy", "deploy.sh"), []); } finally { r.act("git", ["worktree", "remove", "--force", tree]); }
-  });
   r.log(`${version} is out everywhere`);
   return "done";
 }

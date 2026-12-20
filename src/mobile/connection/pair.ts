@@ -1,15 +1,12 @@
 import { observePairing } from "@/lib/product-analytics";
-import { appLinkFromUniversal, parseSignInLink, DEFAULT_MOBILE_RELAY, MOBILE_LINK_VERSION, MOBILE_LOOKUP_SALT, mobileLinkVersionOf, pairingFromPayload, parseMobilePayload, parseMobilePairingLink, type MobileRedeemRequest, type MobileRedeemResponse, type MobileCapabilities, type MobileConnectionRecord, type MobilePairingPayload, type MobileTransport, type SignInService } from "../../../shared/mobile-link";
+import { appLinkFromUniversal, parseSignInLink, MOBILE_LINK_VERSION, mobileLinkVersionOf, parseMobilePairingLink, type MobileRedeemRequest, type MobileRedeemResponse, type MobileCapabilities, type MobileConnectionRecord, type MobilePairingPayload, type MobileTransport, type SignInService } from "../../../shared/mobile-link";
 import { randomUuid } from "@/lib/random-uuid";
 import { cleanPhoneSignInCode } from "../../../shared/account-api";
 import type { MobilePlatform } from "../platform";
-import { createRelaySecrets, hex, parseRelaySecrets, hkdf, sha256hex, subtle, unbase64, unseal, UnsupportedCryptoError, utf8, type RelaySecrets } from "../transport/link-crypto";
-import { open as openRelay } from "../transport/relay";
-import { raceRoutes, routeHeadStart, routeOrder, routeTimeout, type RouteOutcome } from "./route-order";
+import { raceRoutes, routeHeadStart, routeOrder, type RouteOutcome } from "./route-order";
 
 export type TypedPairing = MobilePairingPayload;
-export type TypedCode = { kind: "code"; code: string };
-type PairErrorCode = "expired" | "unknown" | "store-qr" | "used" | "sign-in" | "limited" | "unreachable" | "mismatch" | "refused" | "relay-unavailable" | "invalid" | "newer-app" | "unsupported";
+type PairErrorCode = "expired" | "unknown" | "store-qr" | "used" | "sign-in" | "limited" | "unreachable" | "mismatch" | "refused" | "invalid" | "newer-app" | "unsupported";
 
 // the desktop's clock stamps a grant's end; a phone a little ahead of it still tries, and the desktop decides
 const CLOCK_SKEW_MS = 10 * 60_000;
@@ -56,9 +53,7 @@ export function isStoreLink(input: string): boolean {
   return /^https:\/\/(apps\.apple\.com|play\.google\.com)\//i.test(input.trim()) || /^https:\/\/dusk\.bot\/download\/?$/i.test(input.trim());
 }
 
-/** What a scanned qr is, whichever kind the desktop, the site or an older build drew: the https universal links and their
- * duskbot:// forms (a pairing, a dusk cloud log in), the old store qr, or a typed code. Null for anything else. */
-export type Scanned = { kind: "store" } | { kind: "signin"; email: string; code?: string; service?: SignInService; cloud?: string } | { kind: "pair"; payload: TypedPairing } | TypedCode
+export type Scanned = { kind: "store" } | { kind: "signin"; email: string; code?: string; service?: SignInService; cloud?: string } | { kind: "pair"; payload: TypedPairing }
   /** a desktop's dusk cloud code (8 letters): it logs the phone in to the account */
   | { kind: "account"; code: string };
 export function readScanned(input: string): Scanned | null {
@@ -68,8 +63,7 @@ export function readScanned(input: string): Scanned | null {
   const account = cleanPhoneSignInCode(input);
   if (account) return { kind: "account", code: account };
   const parsed = parseTypedPairing(input);
-  if (!parsed) return null;
-  return "kind" in parsed ? parsed : { kind: "pair", payload: parsed };
+  return parsed ? { kind: "pair", payload: parsed } : null;
 }
 
 /** Whether a link carries a version this phone does not know: it must refuse rather than guess (docs/development.md,
@@ -80,13 +74,11 @@ export function pairingLinkIsNewer(input: string): boolean {
   return version !== null && version > MOBILE_LINK_VERSION;
 }
 
-export function parseTypedPairing(input: string): MobilePairingPayload | TypedCode | null {
+export function parseTypedPairing(input: string): MobilePairingPayload | null {
   const value = appLinkFromUniversal(input) ?? input.trim();
   if (value.startsWith("duskbot:")) return parseMobilePairingLink(value);
   const browserQr = serverSignInQr(value);
   if (browserQr) return browserQr;
-  const code = value.replace(/[-\s]/g, "").toUpperCase();
-  if (/^[A-Z0-9]{12}$/.test(code)) return { kind: "code", code };
   const match = /^(\S+)\s+([A-Za-z0-9]{12})$/.exec(value);
   if (!match) return null;
   try {
@@ -121,7 +113,9 @@ export async function installId(platform: MobilePlatform): Promise<string> {
 }
 
 async function attemptId(payload: TypedPairing, platform: MobilePlatform, origin: string): Promise<string> {
-  const digest = await subtle().digest("SHA-256", new TextEncoder().encode(payload.credential || `${origin}\0${payload.code}`));
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) throw new PairError("unsupported");
+  const digest = await subtle.digest("SHA-256", new TextEncoder().encode(payload.credential || `${origin}\0${payload.code}`));
   const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("").slice(0, 12);
   const key = payload.via ? `dusk.mobile.attempt.${payload.grantId}` : `dusk.mobile.pairAttempt.${hash}`;
   let attempts = pendingAttempts.get(platform);
@@ -167,7 +161,6 @@ function responseError(status: number, answer: PairAnswer): PairError {
 }
 
 async function redeemLegacyPairing(payload: MobilePairingPayload, platform: MobilePlatform, signal?: AbortSignal): Promise<{ record: MobileConnectionRecord; token: string }> {
-  if (payload.transport === "relay") throw new PairError("relay-unavailable");
   let origin: URL;
   try {
     origin = new URL(payload.origin ?? "");
@@ -221,49 +214,8 @@ const missingApi = (error: unknown) => error instanceof ReferenceError || error 
 
 export function pairError(error: unknown): PairError {
   if (error instanceof PairError) return error;
-  if (error instanceof UnsupportedCryptoError) return new PairError("unsupported");
   console.warn("Pairing failed", error);
   return new PairError(missingApi(error) ? "unsupported" : "unreachable");
-}
-
-async function resolveTypedCodeResult(code: string, relayBase = DEFAULT_MOBILE_RELAY): Promise<MobilePairingPayload> {
-  const normalized = code.replace(/[-\s]/g, "").toUpperCase();
-  if (!/^[A-Z0-9]{12}$/.test(normalized)) throw new PairError("invalid");
-  try {
-    const id = hex(await hkdf(utf8(normalized), MOBILE_LOOKUP_SALT, "lookup", 16));
-    const key = await hkdf(utf8(normalized), MOBILE_LOOKUP_SALT, "seal", 32);
-    const response = await fetch(`${relayBase.replace(/\/$/, "")}/v1/lookups/${id}`, { credentials: "omit", redirect: "error", signal: AbortSignal.timeout(15_000) });
-    // the relay forgets a lookup when its code ends, and never had one for a code made elsewhere (a browser's /pair code)
-    if (response.status === 404) throw new PairError("unknown");
-    if (!response.ok) throw responseError(response.status, await answerOf(response));
-    let payload;
-    try {
-      const answer = await response.json() as { sealed: string };
-      payload = parseMobilePayload(JSON.parse(new TextDecoder().decode(await unseal(key, id, answer.sealed))));
-    } catch { throw new PairError("invalid"); }
-    if (!payload) throw new PairError("invalid");
-    if (payload.grant.issuedAt === undefined && lapsed(payload.grant.expiresAt)) throw new PairError("expired");
-    return pairingFromPayload(payload);
-  } catch (error) { throw pairError(error); }
-}
-
-const pendingKeys = new WeakMap<MobilePlatform, Map<string, Promise<RelaySecrets>>>();
-
-export async function relaySecrets(platform: MobilePlatform, id: string): Promise<RelaySecrets> {
-  let pending = pendingKeys.get(platform);
-  if (!pending) { pending = new Map(); pendingKeys.set(platform, pending); }
-  const existing = pending.get(id);
-  if (existing) return existing;
-  const request = (async () => {
-    const saved = await platform.secrets.get(`relay.${id}`);
-    const kept = saved ? parseRelaySecrets(saved) : null;
-    if (kept) return kept;
-    const keys = await createRelaySecrets();
-    await platform.secrets.set(`relay.${id}`, JSON.stringify(keys));
-    return keys;
-  })().finally(() => pending.delete(id));
-  pending.set(id, request);
-  return request;
 }
 
 async function redeemPairingResult(payload: MobilePairingPayload, platform: MobilePlatform, signal?: AbortSignal): Promise<{ record: MobileConnectionRecord; token: string }> {
@@ -272,52 +224,26 @@ async function redeemPairingResult(payload: MobilePairingPayload, platform: Mobi
   if (await grantLapsed(payload, platform)) throw new PairError("expired");
   try {
     const id = await attemptId(payload, platform, payload.origin ?? "");
-    const grantRelay = payload.via.find((route) => route.kind === "relay");
-    let keys: RelaySecrets | undefined;
-    if (grantRelay) {
-      try { keys = await relaySecrets(platform, id); }
-      catch (error) { if (!(error instanceof UnsupportedCryptoError)) throw error; }
-    }
     const request: MobileRedeemRequest = {
       secret: payload.credential, attemptId: id,
       device: { name: platform.deviceName(), platform: platform.kind === "web" ? "other" : platform.kind, app: platform.appVersion, install: await installId(platform) },
-      ...(keys ? { relay: { pub: keys.pub, verifier: await sha256hex(keys.token) } } : {}),
     };
     type Paired = { record: MobileConnectionRecord; token: string };
     const via = payload.via;
-    const ordered = routeOrder(via, platform.kind);
+    const ordered = routeOrder(via);
     const errors: PairError[] = [];
     const attempt = async (route: MobileTransport, raced: AbortSignal): Promise<RouteOutcome<Paired>> => {
       const index = ordered.indexOf(route);
       const fail = (error: PairError): RouteOutcome<Paired> => { errors[index] = error; return { kind: "failed" }; };
-      if (route.kind === "relay" && !keys) return fail(new PairError("unsupported"));
       if (route.kind === "companion" && !platform.native) return fail(new PairError("unsupported"));
-      let channel: ReturnType<typeof openRelay> | undefined;
       let response: Response;
       let answer: unknown;
       try {
-        const headers = { "Content-Type": "application/json" };
-        const body = JSON.stringify(request);
-        if (route.kind === "relay") {
-          const grant = openRelay(route.base, route.channel, route.token, unbase64(route.key));
-          channel = grant;
-          const ask = async () => {
-            const reply = await grant.request("POST", "/api/mobile/redeem", headers, utf8(body), limit(12_000, raced));
-            return { reply, answer: await reply.json().catch(() => null) as unknown };
-          };
-          ({ reply: response, answer } = await ask());
-          // without its device channel the phone could never use the relay again; the same attempt asked again gets the device
-          // it already opened, now with the channel once the desktop's link agent has opened it
-          if (response.ok && !(answer as MobileRedeemResponse | null)?.relay) {
-            const again = await ask().catch(() => null);
-            if (again?.reply.ok && (again.answer as MobileRedeemResponse | null)?.relay) ({ reply: response, answer } = again);
-          }
-        } else {
-          response = await fetch(`${route.url}/api/mobile/redeem`, { method: "POST", headers, body, credentials: "omit", redirect: "error", signal: limit(routeTimeout(route, via, 15_000, platform.kind), raced) });
-          answer = await response.json().catch(() => null);
-        }
+        response = await fetch(`${route.url}/api/mobile/redeem`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), credentials: "omit", redirect: "error", signal: limit(15_000, raced),
+        });
+        answer = await response.json().catch(() => null);
       } catch (error) { return fail(pairError(error)); }
-      finally { channel?.close(); }
       if (!response.ok) {
         const refusal = responseError(response.status, answer && typeof answer === "object" ? answer as PairAnswer : {});
         // Cloudflare answers 502/530 for a tunnel whose server is not connected: that route is down, not the grant
@@ -328,12 +254,10 @@ async function redeemPairingResult(payload: MobilePairingPayload, platform: Mobi
       const paired = answer as MobileRedeemResponse | null;
       if (!paired || typeof paired.token !== "string" || !paired.token || typeof paired.device?.id !== "string" || typeof paired.workspace?.name !== "string" || !Array.isArray(paired.scopes)) { errors[index] = new PairError("invalid"); return { kind: "final" }; }
       if (payload.environmentId && paired.workspace.environmentId && payload.environmentId !== paired.workspace.environmentId) { errors[index] = new PairError("mismatch"); return { kind: "final" }; }
-      const origin = route.kind === "relay" ? undefined : route.url;
-      const relay = paired.relay ?? (route.kind === "relay" ? { base: route.base, channel: route.channel } : undefined);
       const now = Date.now();
       const record: MobileConnectionRecord = {
-        id, environmentId: paired.workspace.environmentId ?? origin ?? relay!.channel, label: paired.workspace.name,
-        transport: route.kind, ...(origin ? { origin } : {}), ...(relay ? { relay } : {}), via,
+        id, environmentId: paired.workspace.environmentId ?? route.url, label: paired.workspace.name,
+        transport: route.kind, origin: route.url, via,
         deviceId: paired.device.id, sessionRef: `token.${id}`,
         capabilities: {
           chat: true, uploads: true, computerView: true, computerControl: route.kind !== "companion", routines: route.kind !== "companion",
@@ -343,9 +267,7 @@ async function redeemPairingResult(payload: MobilePairingPayload, platform: Mobi
       };
       return { kind: "ok", value: { record, token: paired.token } };
     };
-    // the routes race with head starts, so on mobile data the relay is not left the seconds the computer's Wi-Fi and
-    // https addresses spent failing; every route redeems the same attempt, which the computer answers with one device
-    const result = await raceRoutes(ordered, { headStart: (route) => routeHeadStart(route, via, platform.kind), attempt, signal: signal ?? new AbortController().signal });
+    const result = await raceRoutes(ordered, { headStart: routeHeadStart, attempt, signal: signal ?? new AbortController().signal });
     if ("won" in result) return result.won;
     const final = result.outcomes.findIndex((outcome) => outcome?.kind === "final");
     if (final >= 0 && errors[final]) throw errors[final];
@@ -355,6 +277,5 @@ async function redeemPairingResult(payload: MobilePairingPayload, platform: Mobi
   } catch (error) { throw pairError(error); }
 }
 
-export const resolveTypedCode = (code: string, relayBase = DEFAULT_MOBILE_RELAY) => observePairing(() => linkDeadline(resolveTypedCodeResult(code, relayBase)));
 export const redeemPairing = (payload: MobilePairingPayload, platform: MobilePlatform, signal?: AbortSignal) =>
   observePairing(() => linkDeadline(redeemPairingResult(payload, platform, signal), LINK_DEADLINE_MS, signal));

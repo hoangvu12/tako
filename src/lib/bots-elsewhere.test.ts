@@ -58,11 +58,10 @@ describe("bots elsewhere", () => {
   });
 
   it("steps aside for the sheets its ways out open, so adding a place shows its setup rather than this screen", () => {
-    const none = { settings: false, cloudAdd: false, addVps: false, cloudMove: false };
+    const none = { settings: false, cloudAdd: false, cloudMove: false };
     expect(elsewhereCovered(none)).toBe(false);
     expect(elsewhereCovered({ ...none, settings: true })).toBe(true);
     expect(elsewhereCovered({ ...none, cloudAdd: true })).toBe(true);
-    expect(elsewhereCovered({ ...none, addVps: true })).toBe(true);
     expect(elsewhereCovered({ ...none, cloudMove: true })).toBe(true);
     expect(elsewhereCovered({ ...none, placeSetup: true })).toBe(true);
   });

@@ -4,9 +4,6 @@
 // sealed, signed-in channel the relay uses. One rule for the server (server/screen-direct.ts) and the app
 // (src/lib/screen-direct.ts).
 
-/** Public STUN on both sides. The app adds short-lived Cloudflare Realtime TURN servers when its account has them
- * (SCREEN_ICE_PATH on the app's link proxy, minted by the account service), so a network that cannot punch still
- * goes through Cloudflare's TURN (UDP, TCP, TLS on 443) before the link relay. */
 export const SCREEN_DIRECT_ICE_SERVERS: readonly string[] = ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"];
 
 /** Each data channel on a peer carries one thing; files can open their own label on the same peer later. */
@@ -16,8 +13,6 @@ export const SCREEN_CHANNEL = "screen";
 export const SCREEN_DIRECT_GATHER_MS = 1_500;
 /** From the answer to an open channel, direct and TURN pairs both tried: past this, the link relay carries the screen. */
 export const SCREEN_DIRECT_CONNECT_MS = 5_000;
-/** The app's link proxy answers this itself with { iceServers } (electron/vps-link-protocol.mjs). */
-export const SCREEN_ICE_PATH = "/__dusk/screen-ice";
 
 /** How a screen reached the app: peer to peer, through Cloudflare's TURN, or over our link relay. */
 export const SCREEN_PATHS = ["direct", "cloudflare-turn", "our-relay"] as const;

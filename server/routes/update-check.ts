@@ -1,7 +1,6 @@
-import { existsSync } from "node:fs";
 import { serverVersion } from "../environment.ts";
 import { SERVER_ROOT } from "../proxy-paths.ts";
-import { createChangelogReader, createUpdateChecker, installKind, LINKED_MARKER, tracksOfficialLatest, type UpdateCheck } from "../update-check.ts";
+import { createChangelogReader, createUpdateChecker, installKind, tracksOfficialLatest, type UpdateCheck } from "../update-check.ts";
 import { createComposeUpdates, type ComposeUpdates } from "../compose-updates.ts";
 import { createSelfUpdater, selfUpdateBlocked } from "../self-update.ts";
 import { defaultUpdateProbes } from "../cli-update.ts";
@@ -59,11 +58,10 @@ export function serverUpdatesFor(where: { desktopManaged: boolean; managed: bool
   eligible: () => boolean, busy: () => string[], maintenance: WorkspaceBackupMaintenance, restart: () => void) {
   const image = process.env.DUSK_COMPOSE_IMAGE;
   const install = installKind({ ...where, serverRoot: SERVER_ROOT });
-  const linked = existsSync(LINKED_MARKER);
-  const released = createUpdateChecker({ current: serverVersion(), composeImage: image, releaseImage: process.env.DUSK_RELEASE_IMAGE, install, linked });
+  const released = createUpdateChecker({ current: serverVersion(), composeImage: image, releaseImage: process.env.DUSK_RELEASE_IMAGE, install });
   const idle = () => busy().length === 0;
-  const self = install === "npm" && !linked ? (() => {
-    const deps = { install, linked, current: serverVersion(), serverRoot: SERVER_ROOT, dataDir: where.dataDir, env: process.env };
+  const self = install === "npm" ? (() => {
+    const deps = { install, current: serverVersion(), serverRoot: SERVER_ROOT, dataDir: where.dataDir, env: process.env };
     const probes = defaultUpdateProbes(deps.current, SERVER_ROOT, where.dataDir);
     const updater = createSelfUpdater({ ...deps, probes, idle, reserve: () => maintenance.reserveUpdate(idle), restart,
       log: (line) => console.log(line) });

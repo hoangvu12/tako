@@ -34,16 +34,14 @@ function link(extra: Partial<Parameters<typeof createMobileLink>[0]> = {}) {
     workspace: () => ({ name: "Ram's server", environmentId: "env-1", kind: "server" }),
     publicOrigin: () => null,
     refusal: () => null,
-    lookupRelay: null,
     fetch: (async (url: string) => {
       const origin = new URL(url).origin;
       if (url.endsWith("/.well-known/duskbot/environment") && origin in descriptors) return Response.json(descriptors[origin]);
       throw new Error(`offline: ${url}`);
     }) as typeof fetch,
     push: {
-      configured: [], delivers: () => true,
+      configured: ["apns", "fcm"],
       send: async (target, message) => { sent.push({ target, message }); return outcome; },
-      status: async () => ({ own: [], relay: "https://relay.test", relayServices: ["apns", "fcm"] }),
     },
     log: () => {},
     ...extra,
@@ -132,14 +130,13 @@ describe("push test", () => {
     await call(mobile, one, "PUT", "/api/mobile/push", { service: "fcm", token: "f".repeat(80) });
     outcome = "gone";
     const answer = (await call(mobile, owner, "POST", "/api/mobile/push/test")).body as PushTestResponse;
-    expect(answer.relay).toBe("https://relay.test");
     expect(answer.results.map((r) => [r.name, r.outcome])).toEqual([["Pixel", "gone"], ["iPad", "unregistered"]]);
     expect((await call(mobile, one, "GET", "/api/mobile/device")).body.device.push).toBeNull();
   });
 
   // QA A5: the server said delivering:false and nothing read it
   it("tells a registered phone whether its pushes can leave this server at all", async () => {
-    const mobile = link({ push: { configured: [], delivers: () => false, send: async () => "skipped" } });
+    const mobile = link({ push: { configured: [], send: async () => "skipped" } });
     const phone = signedIn();
     await call(mobile, phone, "POST", "/api/mobile/device", { platform: "ios" });
     expect(await call(mobile, phone, "PUT", "/api/mobile/push", { service: "apns", token: "a".repeat(64) })).toMatchObject({ status: 200, body: { delivering: false } });

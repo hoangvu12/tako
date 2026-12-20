@@ -92,7 +92,6 @@ function ConsentBody({ providers, covered, onAllow, onDecline, onDone }: { provi
     t("mobile.consent.computer", { computer }),
     providers.length ? t("mobile.consent.ai", { providers: providers.join(", ") }) : t("mobile.consent.aiUnknown"),
     t("mobile.consent.apps"),
-    t("mobile.consent.relay"),
   ];
   return (
     <div className="px-5 pb-4" data-ai-consent>

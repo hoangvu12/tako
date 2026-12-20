@@ -27,15 +27,6 @@ const fromB64url = (text: string) => Uint8Array.from(atob(text.replace(/-/g, "+"
 
 const trusted = new Set<string>();
 
-type SealTrustBridge = { check(identity: string): Promise<{ ok: boolean; pinned: boolean }> };
-
-/** The desktop app's pin for the server this page belongs to; absent outside it. */
-function pinCheck(): SealTrustBridge["check"] | null {
-  const bridge = (globalThis as { duskDesktop?: { sealTrust?: SealTrustBridge } }).duskDesktop?.sealTrust;
-  return bridge ? (identity) => bridge.check(identity) : null;
-}
-
-/** Throws SealTrustError unless the server's identity signed this key and, where the desktop app pins one, it is the pinned identity. */
 export async function trustSealKey(key: CardSealKey): Promise<void> {
   const { identity, signature } = key;
   if (typeof identity !== "string" || typeof signature !== "string") throw new SealTrustError();
@@ -51,8 +42,6 @@ export async function trustSealKey(key: CardSealKey): Promise<void> {
     signed = false;
   }
   if (!signed) throw new SealTrustError();
-  const check = pinCheck();
-  if (check && !(await check(identity).catch(() => ({ ok: false, pinned: true }))).ok) throw new SealTrustError();
   trusted.add(memo);
 }
 

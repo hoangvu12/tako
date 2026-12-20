@@ -1,13 +1,7 @@
-// The visual walkthrough: every user flow of the desktop app and its browser pages, step by step, as a brand-new person
-// meets them, on the current checkout. Each section is one of the flow smokes run with the recorder on (recorder.mjs):
-// a screenshot at every visible state change of the app's window (its normal size, light) and of each browser page, the
-// person's action and the time between steps under each, and a short video per surface. Then every test account it made
-// is deleted (its clouds with it), every throwaway server is gone, and index.html (plus index.pdf) is written.
-//
-// Sink addresses only (*@qa.dusk.test), Dodo TEST mode only, throwaway InstaBox machines (deleted), the smoke app only
+// Sink addresses only (*@qa.dusk.test), Dodo TEST mode only, the smoke app only
 // through the never-visible shim, headless Chrome with a mock keychain. The owner's own app is checked untouched after.
 //
-//   node scripts/smoke/flows/walkthrough.mjs [--out DIR] [--only 1,3] [--parallel 3] [--report-only]
+//   node scripts/smoke/flows/walkthrough.mjs [--out DIR] [--only 1,2] [--parallel 3] [--report-only]
 //
 // ⚠ captions: what the recorder spots by itself (error words, off-brand names, sideways scrolling), every friction and
 // failed step of the flows, and the reviewed notes in walkthrough-notes.json (matched to a screen by its words, so a
@@ -19,7 +13,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { PREVIEW_ORIGIN, smokeAccount } from "../account.mjs";
 import { compare, snapshot } from "../owner-guard.mjs";
 import { launchBrowser } from "./browser.mjs";
-import { leftoverVms, removeVm } from "./instabox-vm.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..", "..");
@@ -39,10 +32,6 @@ const SECTIONS = [
     blurb: "A new person opens the app: where the bots live, this Mac's sheet, connecting an AI (the cards and the full list), bringing notes from another AI, then the first chat with dusk bot, its working row and first reply (with no AI connected, the Connect your AI card)." },
   { id: "2", slug: "account", title: "Sign in and your account", script: "account-entry.mjs", args: [], account: true,
     blurb: "The account menu signed out, sign-in continuing in the browser (the website's sign-up, the approve page, the app signing itself in), billing, the signed-in account card and menu, and signing in again from the menu." },
-  { id: "3", slug: "own-server", title: "Your own server (VPS)", script: "add-server.mjs", args: ["--signed-out"], account: true, vm: true,
-    blurb: "Use your own server: the account in the browser, the short install line, the install's steps in the app while it runs on a throwaway Linux server, linked, the bots moved there, and a chat on the server." },
-  { id: "4", slug: "server-to-cloud", title: "Getting dusk cloud from a server-linked app", script: "server-to-cloud.mjs", args: ["--move-first"], account: true, vm: true,
-    blurb: "A server linked and the bots moved onto it, the app signed out: Get dusk cloud from the server's chat (the Server menu, the bot panel's Computer tab if that fails), continue in the browser, the website's plans, Dodo's TEST-mode checkout with the test card, you're all set, the app picking it up, the move (buying, copying, finishing, done), then the bots in the cloud's chat." },
   { id: "5", slug: "cloud-onboarding", title: "Getting dusk cloud from the first run", script: "onboarding.mjs", args: ["--path", "cloud", "--tour"], account: true,
     blurb: "The welcome's dusk cloud: straight to the browser (sign-up, approve, plans, TEST-mode checkout), the app noticing the payment, connecting an AI while the cloud is made, the cloud's chat and a reply (with no AI connected, the Connect your AI card)." },
   { id: "6", slug: "connect-later", title: "Connect apps and an AI later", script: "connect-later.mjs", args: [], account: false,
@@ -121,23 +110,12 @@ async function cleanup(sections) {
   for (const section of sections) {
     const dir = sectionDir(section);
     const manifest = readJson(join(dir, "manifest.json"));
-    const report = readJson(join(dir, "flow", "report.json"));
-    if (report?.facts?.vm) items.push({ kind: "server (InstaBox)", id: report.facts.vm, section: section.id, outcome: "made and deleted by the flow" });
     if (!section.account || !manifest?.email) continue;
     log(`cleanup: ${manifest.email}`);
     const result = await deleteTestAccount(manifest.email, dir).catch((error) => ({ outcome: `failed: ${error.message}`, clouds: [] }));
     items.push({ kind: "test account", id: manifest.email, section: section.id, outcome: result.outcome });
     for (const cloud of result.clouds) items.push({ kind: "dusk cloud (preview, test mode)", id: `${cloud.name ?? "cloud"} ${cloud.id}`, section: section.id, origin: cloud.origin, outcome: result.outcome === "deleted" ? `ended with the account (was ${cloud.status})` : `still there (${cloud.status})` });
   }
-  // a machine a killed flow left behind
-  let left = [];
-  try { left = await leftoverVms(); } catch (error) { items.push({ kind: "server (InstaBox)", id: "sweep", outcome: `could not list machines: ${error.message}` }); }
-  for (const vm of left) {
-    const outcome = await removeVm(vm.id).then(() => "left over; deleted now", (error) => `left over; delete failed: ${error.message}`);
-    items.push({ kind: "server (InstaBox)", id: `${vm.name ?? ""} ${vm.id}`.trim(), outcome });
-  }
-  const after = await leftoverVms().catch(() => null);
-  items.push({ kind: "check", id: "InstaBox machines from the flows", outcome: after === null ? "could not list" : after.length ? `${after.length} still there` : "none left" });
   // the clouds stop answering once the account's deletion ended them (checked for a few minutes)
   for (const item of items.filter((entry) => entry.origin)) {
     let gone = false;

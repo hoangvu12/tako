@@ -34,7 +34,7 @@ export const USAGE = `duskbot: your team of AI bots, ready in a few steps
   duskbot update [--check] [--yes] [--json] | --auto | --no-auto
   duskbot version [--check] [--json]   (duskbot --version: the number only)
   duskbot vps status|doctor [--port N] [--data-dir DIR] [--json]
-  duskbot vps logs [--service server|link|fence] [--lines 100] [--json]
+  duskbot vps logs [--service server|fence] [--lines 100] [--json]
   duskbot login [--email you@example.com]
   duskbot logout
   duskbot access list | add EMAIL [--chat-only] | remove EMAIL
@@ -55,7 +55,7 @@ pair    mints a pairing code against a running server (--client: chat only).
         Without --phone it signs in a web browser. --phone ios|android pairs
         the dusk bot phone app instead, the only way a phone gets
         notifications; it needs an HTTPS address the phone can reach (the
-        server's own, --public-url https://host, or the link service) and
+        server's own or --public-url https://host) and
         says so plainly when there is none. --public-url names that address
         for this one code; the server checks it really is this server.
 push    which paired phones can get notifications; "push test" sends each a
@@ -65,8 +65,8 @@ status  what the server says about itself
 update  whether a newer dusk bot is out, what changed for the server, and
         the right way to update this install: an npm install downloads it,
         checks it against the signed release and installs it (asks first;
-        --yes skips the question); Docker, the desktop app, a linked server
-        and a git checkout get the exact step instead. --check only looks.
+        --yes skips the question); Docker, the desktop app and a git
+        checkout get the exact step instead. --check only looks.
         A server run by duskbot serve installs new versions itself while no
         bot is working; --no-auto turns that off, --auto back on.
         Exit code: 0 up to date or updated, 10 an update is available and

@@ -4,7 +4,7 @@ import { connect, createServer, type ClientHttp2Session, type Http2Server, type 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { apnsAlertBody, createPushSender, fcmMessage, pushRelayBase, READ_KIND, RELAY_RECHECK_MS, RELAY_TIMEOUT_MS, SERVICE_TIMEOUT_MS, type PushMessage } from "./push.ts";
+import { apnsAlertBody, createPushSender, fcmMessage, READ_KIND, SERVICE_TIMEOUT_MS, type PushMessage } from "./push.ts";
 
 const ec = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -259,7 +259,7 @@ describe("APNs push", () => {
     expect(received).toHaveLength(1);
   });
 
-  it("fails a push whose second connection does not answer either, inside the workspace's wait for the relay", async () => {
+  it("fails a push whose second connection does not answer either", async () => {
     server.removeAllListeners("stream");
     server.on("stream", (stream) => { stream.resume(); });
     const push = sender();
@@ -268,7 +268,6 @@ describe("APNs push", () => {
       const outcome = push.send(target, message);
       await vi.advanceTimersByTimeAsync(SERVICE_TIMEOUT_MS * 2);
       expect(await outcome).toBe("failed");
-      expect(SERVICE_TIMEOUT_MS * 2).toBeLessThan(RELAY_TIMEOUT_MS);
     } finally {
       vi.useRealTimers();
     }
@@ -409,7 +408,7 @@ describe("push configuration", () => {
     expect(log).not.toHaveBeenCalled();
     expect(await push.send({ service: "apns", token: "fixture" }, message)).toBe("skipped");
     expect(await push.send({ service: "fcm", token: "fixture" }, message)).toBe("skipped");
-    expect(log).toHaveBeenCalledExactlyOnceWith("mobile push: no APNs or FCM credentials and no push relay on this server; phones get notifications only while the app is open");
+    expect(log).toHaveBeenCalledExactlyOnceWith("mobile push: no APNs or FCM credentials on this server; phones get notifications only while the app is open");
   });
 
   it("loads each service independently and logs credential failures without error details", async () => {
@@ -441,109 +440,5 @@ describe("push configuration", () => {
     const log = vi.fn();
     expect(createPushSender({ DUSK_APNS_KEY_ID: "key-id" }, { log }).configured).toEqual([]);
     expect(log).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("push relay", () => {
-  function relayFetch(status: number, body: unknown) {
-    return vi.fn<typeof fetch>(async () => new Response(JSON.stringify(body), { status }));
-  }
-
-  it("sends through the relay when this server has no keys for the service, without the title", async () => {
-    const fetch = relayFetch(200, { outcome: "sent" });
-    const push = createPushSender({}, { fetch, relay: () => "https://relay.example", log: vi.fn() });
-    expect(push.delivers?.("apns")).toBe(true);
-    expect(await push.send({ service: "apns", token: "fixture-token", environment: "sandbox" }, message)).toBe("sent");
-    const [url, init] = fetch.mock.calls[0]!;
-    expect(url).toBe("https://relay.example/v1/push");
-    const sent = JSON.parse(String(init?.body));
-    expect(sent).toEqual({ service: "apns", token: "fixture-token", environment: "sandbox", message: { ...data, botName: "Maus" } });
-    expect(JSON.stringify(sent)).not.toContain("body text");
-  });
-
-  it("passes on a push the relay's service refused, so it is not tried again; an older relay's answers read as before", async () => {
-    const refused = createPushSender({}, { fetch: relayFetch(200, { outcome: "refused" }), relay: () => "https://relay.example", log: vi.fn() });
-    expect(await refused.send({ service: "fcm", token: "fixture-token" }, message)).toBe("refused");
-    const odd = createPushSender({}, { fetch: relayFetch(200, { outcome: "something-new" }), relay: () => "https://relay.example", log: vi.fn() });
-    expect(await odd.send({ service: "fcm", token: "fixture-token" }, message)).toBe("failed");
-  });
-
-  it("sends a Live Activity push through the relay, and none for FCM", async () => {
-    const fetch = relayFetch(200, { outcome: "sent" });
-    const push = createPushSender({}, { fetch, relay: () => "https://relay.example", log: vi.fn() });
-    const activity = { event: "end" as const, state: { phase: "done" as const, steps: 2, startedAt: 1_799_999_000 }, timestamp: 1_800_000_000, dismissAt: 1_800_000_240, priority: 10 as const };
-    expect(await push.sendActivity!({ service: "apns", token: "abcdef0123456789" }, activity)).toBe("sent");
-    expect(JSON.parse(String(fetch.mock.calls[0]![1]?.body))).toEqual({ service: "apns", token: "abcdef0123456789", activity });
-    expect(await push.sendActivity!({ service: "fcm", token: "abcdef0123456789" }, activity)).toBe("skipped");
-  });
-
-  it("sends an iPhone's count alone through a relay that says it draws one, and never through one that does not", async () => {
-    const answers = (badges: boolean) => vi.fn<typeof fetch>(async (_url, init) => new Response(JSON.stringify(init?.method === "POST" ? { outcome: "sent" } : { services: ["apns"], ...(badges ? { badges: true } : {}) }), { status: 200 }));
-    const older = answers(false);
-    expect(await createPushSender({}, { fetch: older, relay: () => "https://relay.example" }).sendBadge!({ service: "apns", token: "abcdef0123456789" }, 0)).toBe("skipped");
-    expect(older.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
-    const current = answers(true);
-    const push = createPushSender({}, { fetch: current, relay: () => "https://relay.example" });
-    expect(await push.sendBadge!({ service: "apns", token: "abcdef0123456789", environment: "sandbox" }, 3)).toBe("sent");
-    expect(await push.sendBadge!({ service: "apns", token: "abcdef0123456789" }, 0)).toBe("sent");
-    const posts = current.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => JSON.parse(String(init?.body)));
-    expect(posts[0]).toEqual({ service: "apns", token: "abcdef0123456789", environment: "sandbox", message: { id: "badge", kind: "badge", botId: "badge", botName: "dusk bot", threadId: "badge", badge: 3 } });
-    expect(current.mock.calls.filter(([, init]) => init?.method !== "POST")).toHaveLength(1);
-    expect(await push.sendBadge!({ service: "fcm", token: "abcdef0123456789" }, 1)).toBe("skipped");
-  });
-
-  it("sends an iPhone's read through a relay that says it sends one, and never through one that would show it as an alert", async () => {
-    const answers = (reads: boolean) => vi.fn<typeof fetch>(async (_url, init) => new Response(JSON.stringify(init?.method === "POST" ? { outcome: "sent" } : { services: ["apns", "fcm"], badges: true, ...(reads ? { reads: true } : {}) }), { status: 200 }));
-    const read = { id: "n1", kind: "read", title: "", botId: "b1", botName: "Nova", threadId: "t1", ids: ["n0", "n1"] };
-    const older = answers(false);
-    const old = createPushSender({}, { fetch: older, relay: () => "https://relay.example" });
-    expect(await old.send({ service: "apns", token: "abcdef0123456789" }, read)).toBe("skipped");
-    expect(await old.send({ service: "fcm", token: "abcdef0123456789", draws: true }, read)).toBe("sent");
-    expect(older.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => JSON.parse(String(init?.body)).service)).toEqual(["fcm"]);
-    const current = answers(true);
-    expect(await createPushSender({}, { fetch: current, relay: () => "https://relay.example" }).send({ service: "apns", token: "abcdef0123456789" }, read)).toBe("sent");
-    expect(current.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => JSON.parse(String(init?.body)).message)).toEqual([{ id: "n1", kind: "read", botId: "b1", botName: "Nova", threadId: "t1", ids: "n0,n1" }]);
-  });
-
-  it("keeps its own keys ahead of the relay", async () => {
-    const fetch = relayFetch(200, { outcome: "sent" });
-    const push = createPushSender(apnsEnv, { fetch, relay: () => "https://relay.example", http2Connect: (() => { throw new Error("no network"); }) as never });
-    expect(await push.send({ service: "apns", token: "fixture" }, message)).toBe("failed");
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it("maps the relay's answers", async () => {
-    const send = (status: number, body: unknown) => createPushSender({}, { fetch: relayFetch(status, body), relay: () => "https://relay.example" }).send({ service: "fcm", token: "fixture" }, message);
-    expect(await send(200, { outcome: "gone" })).toBe("gone");
-    expect(await send(200, { outcome: "weird" })).toBe("failed");
-    expect(await send(503, { code: "not_configured" })).toBe("skipped");
-    expect(await send(429, { code: "rate_limited" })).toBe("failed");
-  });
-
-  it("stops sending a service the relay has no keys for, says so once, and asks again later", async () => {
-    const fetch = relayFetch(503, { code: "not_configured" });
-    const log = vi.fn();
-    let at = 1_000;
-    const push = createPushSender({}, { fetch, relay: () => "https://relay.example", log, now: () => at });
-    const android = { service: "fcm" as const, token: "fixture-token" };
-    expect(push.delivers?.("fcm")).toBe(true);
-    expect(await push.send(android, message)).toBe("skipped");
-    expect(await push.send(android, message)).toBe("skipped");
-    expect(fetch).toHaveBeenCalledTimes(1);
-    expect(push.delivers?.("fcm")).toBe(false);
-    expect(push.delivers?.("apns")).toBe(true);
-    expect(log).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("the push relay at https://relay.example has no FCM keys"));
-    at += RELAY_RECHECK_MS;
-    expect(push.delivers?.("fcm")).toBe(true);
-    expect(await push.send(android, message)).toBe("skipped");
-    expect(fetch).toHaveBeenCalledTimes(2);
-    expect(log).toHaveBeenCalledTimes(1);
-  });
-
-  it("reads DUSK_PUSH_RELAY", () => {
-    expect(pushRelayBase({}, "https://link.example")).toBe("https://link.example");
-    expect(pushRelayBase({ DUSK_PUSH_RELAY: "off" }, "https://link.example")).toBeNull();
-    expect(pushRelayBase({ DUSK_PUSH_RELAY: "https://push.example/" }, null)).toBe("https://push.example");
-    expect(pushRelayBase({ DUSK_PUSH_RELAY: "not a url" }, "https://link.example")).toBeNull();
   });
 });

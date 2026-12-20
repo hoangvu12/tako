@@ -26,7 +26,7 @@ passphrase, and never runs an agent remotely.
 - **Locally:** an OpenSSH client (`ssh`). No Docker is needed on this computer.
 - **On the VPS:** a running Docker daemon (`dockerd`) on arm64 or x86_64 Linux. For a box the bot can fully use
   (sudo, installs, servers), also gVisor or user-namespace remapping and the network fence: see
-  [the bot desktop's host setup](../deploy/bot-desktop/README.md#host-setup-the-box-expects-for-the-installer).
+  [the bot desktop's host setup](../deploy/bot-desktop/README.md#host-setup-the-box-expects).
   Without them the box still works, in its strict mode (read-only, no sudo, fenced from inside), picked automatically; when the box has neither gVisor nor user-namespace remapping, the bot's chat says so once when its computer is created.
 - **The SSH user** must be in the `docker` group on the VPS, so `docker info` works without sudo.
 
@@ -140,8 +140,6 @@ A bot can never take its own VPS down:
   memory and restart policy `no`, so a reboot leaves desktops asleep instead of starting them all at once.
   A stopped desktop made under the old 4 GB, `unless-stopped` defaults is updated in place
   (`docker update`) before it next starts; a running one keeps its settings until then.
-- **Host services first.** The installer gives `duskbot.service` `OOMScoreAdjust=-800`, the link
-  `-700`, and sshd `-1000` with `MemoryMin=64M`, so the kernel kills a desktop's tab long before SSH.
 
 - **Provision** (choosing **Cloud** for the bot, or the panel's button): pulls the bot desktop image on
   the VPS if needed (or builds the pinned Cua image when it cannot), creates the container if missing, starts it if stopped, and waits until the desktop answers.

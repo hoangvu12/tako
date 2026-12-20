@@ -37,27 +37,20 @@ interstitial still working by itself), `check` (a person must answer it), `block
 
 ## Home route for blocked sites
 
-`computer-egress.ts` already ran "Route traffic through this computer" for a linked VPS: the link agent serves a SOCKS
-proxy on the bot computers' bridge and streams each connection to the person's app over the existing link, direct
-first, then their tunnel, then our relay. Per-site routing reuses it unchanged:
+A blocked site's connections go out through the person's own computer, carried by their app:
 
 - The PAC in each bot computer's Chromium policy lists the blocked sites (plus the sites that always go home while the
   whole route is on). Everything else stays on the server's network.
 - Setting: Settings > Computer > Your computer, "let your bot browse through this computer's connection when a site
   blocks the cloud", saved as `vps.routeBlockedSites`, on unless turned off (`PUT /api/computer/egress
-  {blockedSitesEnabled}`). The link agent is told to take streams when either setting is on.
+  {blockedSitesEnabled}`).
 - Offline: the policy is removed and the site is back on the server's network by itself; it returns when the app says
-  hello again. Streams that go over the relay count toward the account's relay fair use, as the relay already meters
-  them.
-- dusk cloud homes have no link agent and no direct, tunnel or relay path: the app reaches them over their own https.
-  So the app keeps one websocket to My Cloud (`/api/computer/egress/link`, `electron/home-egress-link.mjs`, using its
+  hello again.
+- The app reaches a dusk cloud home over its own https, so it keeps one websocket to My Cloud (`/api/computer/egress/link`, `electron/home-egress-link.mjs`, using its
   existing session cookie) only while the home is awake, never dialling a sleeping one awake, and hands it to the same
   egress endpoint. The home (`server/home-egress-link.ts`) carries those streams for the built-in browser's gate
   (blocked sites only; the gate's open connections to the site are dropped so the reload takes the new route) and as
-  SOCKS on the bot computers' bridge for their PAC. That traffic does not cross our relay, so relay fair use does not
-  apply. The all-traffic route stays off on cloud homes; the setting there shows only "when a site blocks the cloud".
-- Where it does not apply: the built-in browser on a linked VPS (the link agent's proxy refuses host processes). The
-  ladder skips the step and moves on.
+  SOCKS on the bot computers' bridge for their PAC. The all-traffic route stays off on cloud homes; the setting there shows only "when a site blocks the cloud".
 
 ## One ask on screen
 

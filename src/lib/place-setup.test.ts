@@ -1,36 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_VIEW, type VpsLinkView } from "./vps-link";
 import { pairingBlock } from "../../server/cli-pairing";
-import { installChecklist, installPhase, onlyServerLocalLink, pairingLink, pastedPairingLink } from "./place-setup";
+import { RELEASES_PAGE } from "../../shared/release-notes";
+import { onlyServerLocalLink, pairingLink, pastedPairingLink, serverInstallCommand } from "./place-setup";
 
-const at = (view: Partial<VpsLinkView>): VpsLinkView => ({ ...EMPTY_VIEW, ...view });
-const states = (view: VpsLinkView, now = 0) => installChecklist(view, now).map((step) => `${step.key}:${step.state}`);
-const SERVER = { id: "s", name: "my-vps", origin: "https://s.example.com" };
-
-describe("adding a server by one line", () => {
-  it("goes waiting, found, setting it up, then done as main's view moves", () => {
-    expect(installPhase(at({}), 0)).toBe("starting");
-    const waiting = at({ stage: "command", command: "curl x | sh", expiresAt: 10_000 });
-    expect(installPhase(waiting, 0)).toBe("waiting");
-    expect(states(waiting)).toEqual(["waiting:now", "found:next", "connecting:next", "done:next"]);
-    const found = at({ stage: "installing", steps: EMPTY_VIEW.steps.map((step, index) => (index === 0 ? { ...step, status: "running" } : step)) });
-    expect(installPhase(found, 0)).toBe("found");
-    expect(states(found)).toEqual(["waiting:done", "found:now", "connecting:next", "done:next"]);
-    const setting = at({ stage: "installing", steps: EMPTY_VIEW.steps.map((step, index) => ({ ...step, status: index < 3 ? "done" : index === 3 ? "running" : "waiting" })) });
-    expect(installPhase(setting, 0)).toBe("connecting");
-    expect(states(setting)).toEqual(["waiting:done", "found:done", "connecting:now", "done:next"]);
-    const linked = at({ stage: "linked", server: SERVER });
-    expect(installPhase(linked, 0)).toBe("done");
-    expect(states(linked)).toEqual(["waiting:done", "found:done", "connecting:done", "done:done"]);
-  });
-
-  it("a line out of time, an error or a failed step stops on the step it reached, for a retry", () => {
-    expect(installPhase(at({ stage: "command", command: "x", expiresAt: 5 }), 10)).toBe("expired");
-    expect(states(at({ stage: "command", command: "x", expiresAt: 5 }), 10)[0]).toBe("waiting:now");
-    const failed = at({ stage: "installing", steps: EMPTY_VIEW.steps.map((step, index) => ({ ...step, status: index === 0 ? "done" : index === 1 ? "failed" : "waiting" })) });
-    expect(installPhase(failed, 0)).toBe("failed");
-    expect(states(failed)).toEqual(["waiting:done", "found:done", "connecting:now", "done:next"]);
-    expect(installPhase(at({ error: "relay down" }), 0)).toBe("failed");
+describe("installing a server of one's own", () => {
+  it("installs the server package of this app's own release from the fork's GitHub releases", () => {
+    expect(RELEASES_PAGE).toMatch(/^https:\/\/github\.com\/hoangvu12\//);
+    expect(serverInstallCommand("0.2.49-nightly.202612190342")).toBe(
+      `npm install -g ${RELEASES_PAGE}/download/v0.2.49-nightly.202612190342/duskbot-0.2.49-nightly.202612190342.tgz`,
+    );
   });
 });
 

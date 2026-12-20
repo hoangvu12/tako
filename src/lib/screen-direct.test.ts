@@ -92,31 +92,6 @@ it("remembers a path that drops after opening, so the reconnect takes the relay"
   expect(await open(answering())).toEqual({ fallback: "recent-failure" });
 });
 
-it("adds the account's TURN servers to STUN, and goes on without them when they are slow or missing", async () => {
-  const turn = { urls: ["turns:turn.cloudflare.com:443?transport=tcp"], username: "u", credential: "c" };
-  expect("channel" in await open(answering(), { turn: async () => [turn] })).toBe(true);
-  expect(FakePeer.made[0]!.config.iceServers).toEqual([{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }, turn]);
-  expect("channel" in await open(answering(), { turn: async () => { throw new Error("signed out"); } })).toBe(true);
-  expect(FakePeer.made[1]!.config.iceServers).toHaveLength(1);
-});
-
-it("reads TURN servers only from the app's link proxy", async () => {
-  const { linkProxyTurn, onLinkProxy } = await import("./screen-direct");
-  expect(onLinkProxy("vps-abc123.localhost")).toBe(true);
-  expect(onLinkProxy("home.example.com")).toBe(false);
-  const fetcher = vi.fn(async () => Response.json({ iceServers: [{ urls: ["turn:turn.cloudflare.com:3478"], username: "u", credential: "c" }, "junk"] })) as unknown as typeof fetch;
-  expect(await linkProxyTurn(fetcher)).toHaveLength(1);
-  expect((fetcher as unknown as ReturnType<typeof vi.fn>).mock.calls[0]![0]).toBe("/__dusk/screen-ice");
-});
-
-it("makes no second peer when the app's whole link already goes direct", async () => {
-  const fetcher = answering();
-  expect(await open(fetcher, { linkDirect: async () => true })).toEqual({ fallback: "link-direct" });
-  expect(fetcher).not.toHaveBeenCalled();
-  expect(FakePeer.made).toHaveLength(0);
-  expect("channel" in await open(answering(), { linkDirect: async () => false })).toBe(true);
-});
-
 it("lets the caller's abort win", async () => {
   const controller = new AbortController();
   controller.abort();

@@ -80,7 +80,6 @@ Import a data folder of JSON files once: `node apps/dashboard/scripts/import-jso
 | dusk.bot waitlist | `dusk.waitlist` + `dusk.counters` (`apps/site`) | live |
 | dusk Artifacts | `dusk_artifacts` (artifacts.dusk.bot, user `dusk_artifacts`) and `dusk_artifacts_preview` (user `dusk_artifacts_preview`), `apps/artifacts`, tables below | phase 1 |
 | composio broker installs, triggers, events | Cloudflare D1 `duskbot-composio` | stays (runs on Workers, cannot reach a loopback DB) |
-| link-service sessions and tunnels | `link-service/src/store.mjs` JSON | stays for now (ephemeral) |
 | companion, self-hosted bot | local files on the user's machine | stays (user-side data) |
 | sealed cloud backups, secrets files, error spool | files under `DUSK_DASHBOARD_DATA` | blobs and keys stay on disk |
 

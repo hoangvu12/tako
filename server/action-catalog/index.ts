@@ -105,7 +105,6 @@ export const NOT_ACTIONS: readonly ({ route: string; reason: string } | { prefix
   { route: "/api/live/device-revoked", reason: "the companion app's plumbing" },
   { route: "/api/computer/egress/agent", reason: "the link agent" },
   { route: "/api/computer/egress/link", reason: "the desktop app lending its connection" },
-  { route: "/api/computer/screen-transport", reason: "a live screen's stream" },
   { prefix: "/api/desktop-viewer/", reason: "a live desktop's stream, opened after computer.join" },
   { route: "/api/events", reason: "the app's event stream" },
   { route: "/api/threads/([\\w-]+)/events", reason: "the app's event stream" },

@@ -510,7 +510,7 @@ export type AppSettingsSection =
   | "activity"
   | "backups"
   | "skills" | "import" | "updates"
-  | "texting" | "permissions" | "advanced" | "apps" | "looks" | "bots" | "data" | "builder" | "about" | "transfer" | "voice" | "artifacts";
+  | "texting" | "permissions" | "advanced" | "apps" | "looks" | "bots" | "data" | "builder" | "about" | "voice" | "artifacts";
 
 export type BotSettingsSection =
   | "overview"

@@ -1,9 +1,9 @@
 # Slack bots
 
 Each bot can join a Slack workspace as its own Slack app, with its own name, avatar, @handle and DMs. All Slack
-traffic goes between the harness and Slack directly over Socket Mode; nothing hosted sees a message or a token. The
-one hosted piece is the stateless `GET /slack/callback` page on the link service, which only turns Slack's OAuth
-return into a `duskbot://slack/oauth` link.
+traffic goes between the harness and Slack directly over Socket Mode; nothing hosted sees a message or a token.
+Slack's OAuth return goes to the page named by `DUSK_SLACK_REDIRECT_URL`, which only turns it into a
+`duskbot://slack/oauth` link.
 
 ## What to verify without Slack
 
@@ -45,7 +45,7 @@ reconnects and acks, mrkdwn and splitting, files out, needs-input notices, tools
 ```sh
 pnpm exec vitest run server/slack/ server/routes/slack.test.ts server/testing/fake-slack.test.ts \
   server/drivers/agents-slack-tools.test.ts shared/slack.test.ts shared/outbound.test.ts \
-  apps/link-service/test/slack-callback.test.mjs src/lib/slack-oauth-link.test.ts src/components/slack/
+  src/lib/slack-oauth-link.test.ts src/components/slack/
 node --test electron/slack-link.node-test.mjs
 ```
 

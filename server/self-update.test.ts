@@ -51,7 +51,7 @@ function setup(patch: Partial<SelfUpdaterDeps> = {}, probePatch: Partial<UpdateP
   });
   const env = { DUSK_RELEASE_FEED: FEED, DUSK_RELEASE_PUBLIC_KEYS: `${kid}:${x}`, DUSK_SERVE_PARENT: "1" };
   const probes: UpdateProbes = {
-    current: "0.2.46", serverRoot: at.serverRoot, dataDir: at.dataDir, env, platform: "linux", home: "/home/me", isRoot: false, isTTY: false,
+    current: "0.2.46", serverRoot: at.serverRoot, dataDir: at.dataDir, env, platform: "linux", home: "/home/me", isTTY: false,
     fetch: vi.fn(async (url: string | URL | Request) => {
       const body = files[String(url)];
       return body === undefined ? new Response("missing", { status: 404 }) : new Response(body);
@@ -64,7 +64,7 @@ function setup(patch: Partial<SelfUpdaterDeps> = {}, probePatch: Partial<UpdateP
   let idle = true, reservable = true;
   const released = vi.fn();
   const deps: SelfUpdaterDeps = {
-    install: "npm", linked: false, current: "0.2.46", serverRoot: at.serverRoot, dataDir: at.dataDir, env,
+    install: "npm", current: "0.2.46", serverRoot: at.serverRoot, dataDir: at.dataDir, env,
     idle: () => idle,
     reserve: () => (reservable ? released : null),
     restart: vi.fn(),
@@ -76,12 +76,11 @@ function setup(patch: Partial<SelfUpdaterDeps> = {}, probePatch: Partial<UpdateP
 }
 
 describe("the server updating itself", () => {
-  it("says why it does not run: another kind of install, a linked server, switched off, no serve parent, no rights", () => {
+  it("says why it does not run: another kind of install, switched off, no serve parent, no rights", () => {
     const { deps } = setup();
     const probes = deps.probes!;
     expect(selfUpdateBlocked(deps, probes)).toBeNull();
     expect(selfUpdateBlocked({ ...deps, install: "docker" }, probes)).toMatch(/updated another way/);
-    expect(selfUpdateBlocked({ ...deps, linked: true }, probes)).toMatch(/linked server/);
     expect(selfUpdateBlocked({ ...deps, env: { ...deps.env, DUSK_AUTO_UPDATE: "off" } }, probes)).toMatch(/DUSK_AUTO_UPDATE/);
     expect(selfUpdateBlocked({ ...deps, env: { ...deps.env, DUSK_SERVE_PARENT: undefined } }, probes)).toMatch(/not started by duskbot serve/);
     expect(selfUpdateBlocked(deps, { ...probes, writable: () => false })).toMatch(/cannot write/);

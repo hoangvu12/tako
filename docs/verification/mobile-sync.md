@@ -1,33 +1,4 @@
-# Phone sync: pairing, relay and companion routes
-
-One fake phone pairs from the QR payload, lists bots, sends and hears the reply on the event stream, uploads a file and
-downloads it back from the chat, opens a websocket, and is refused once the owner revokes it. It runs twice: through an
-in-process link service and link agent (a VPS without public ingress) and through the companion sidecar (a Mac).
-
-```sh
-node --experimental-strip-types scripts/mobile-sync-e2e.ts
-```
-
-It launches its own isolated fixture (`scripts/control-dusk.ts launch`) and never touches the live relay or the user's
-app. The fixture has no desktop, so the websocket check proves the upgrade reaches the harness's viewer gate with the
-phone's session (409), not a live desktop; the byte-for-byte websocket echo is covered by
-`apps/link-service/test/phone-hub.test.mjs` and `apps/companion/test/mobile.test.ts`.
-
-## The phone apps already shipped, against this desktop
-
-The connection code of iPhone 1.2 and Android 1.2.1, taken from the commits they were built from
-(`scripts/testing/shipped-phone.ts`), against a harness in desktop mode, the desktop's own phone relay
-(`electron/phone-relay.mjs` with the link agent's hub), a local link service and the companion's handler: pair by QR and
-typed code, chat with a streamed reply, then the relay down (both phones go on over Wi-Fi), a link node restart, a
-harness restart (unreachable, never unpaired), a tunnel the link service dropped (made again with the same channels),
-a Wi-Fi-only phone, and removal from the desktop and from the phone.
-
-```sh
-node --experimental-strip-types scripts/phone-shipped-e2e.ts
-```
-
-Everything listens on 127.0.0.1. WebRTC direct is not driven (node has no RTCPeerConnection, so the phones stay on the
-relay); `src/mobile/transport/direct.e2e.test.ts` covers it.
+# Phone sync: launch, two clients and notifications
 
 ## Launch to first content, and a reply heard live
 
@@ -56,8 +27,8 @@ node --experimental-strip-types scripts/mobile-two-client-e2e.ts
 ```
 
 It starts its own fixture and two dev servers on free ports. The phone page reaches the fixture as a same-origin client,
-so the bearer, relay and companion routes stay with the script above and the tests beside `src/mobile/transport`.
-Permission asks, group chats, attachments, a workspace restart and push are not driven here.
+so the bearer and companion routes stay with `apps/companion/test/mobile.test.ts` and the tests beside
+`src/mobile/transport`. Permission asks, group chats, attachments, a workspace restart and push are not driven here.
 
 ## A notification seen on one device
 

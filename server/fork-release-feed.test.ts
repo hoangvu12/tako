@@ -97,7 +97,7 @@ describe("updates come from the fork's own releases", () => {
       writeFileSync(join(packageDir, "package.json"), JSON.stringify({ name: "duskbot", version: RUNNING }));
       const installed: string[] = [], out: string[] = [], err: string[] = [];
       const probes: UpdateProbes = {
-        current: RUNNING, serverRoot: join(packageDir, "dist-server"), dataDir: join(prefix, "data"), platform: "linux", home: prefix, isRoot: false, isTTY: false,
+        current: RUNNING, serverRoot: join(packageDir, "dist-server"), dataDir: join(prefix, "data"), platform: "linux", home: prefix, isTTY: false,
         env: { DUSK_RELEASE_FEED: `${feed.base}/download`, DUSK_RELEASE_PUBLIC_KEYS: `${ours.kid}:${ours.x}` },
         fetch: network(feed.base), exists: () => false, writable: () => true, confirm: async () => true,
         run: async (_file, args) => {

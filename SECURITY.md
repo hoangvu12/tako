@@ -6,7 +6,7 @@ Email **security@dusk.bot**. Please do not open a public issue, pull request or 
 
 Include:
 
-- the affected app, domain or installer, with version and platform;
+- the affected app or domain, with version and platform;
 - what the issue is and the impact you believe it has;
 - steps to reproduce it with your own account or an isolated test setup;
 - a minimal proof of concept, with secrets and personal data removed.
@@ -20,7 +20,7 @@ public disclosure with us. There is no bug bounty yet.
 
 ## Scope
 
-dusk.bot (including the dashboard and API), link.dusk.bot, the dusk bot desktop and phone apps, and the VPS installer.
+dusk.bot (including the dashboard and API) and the dusk bot desktop and phone apps.
 Denial of service, social engineering and third-party providers are out of scope.
 
 The full policy, including safe harbour for good-faith research, is at [dusk.bot/security](https://dusk.bot/security)

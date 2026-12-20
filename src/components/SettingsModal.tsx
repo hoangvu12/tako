@@ -20,8 +20,6 @@ import { ServerPairingCard } from "./ServerPairingCard";
 import { MobilePairingCard, type PhoneParts } from "./MobilePairingCard";
 import { RemoteComputerSection } from "./RemoteComputerSection";
 import { CloudAccountSettings } from "./CloudAccountSettings";
-import { TransferSettings } from "./vps-link/TransferSettings";
-import { vpsLinkAvailable } from "@/lib/vps-link";
 import { Icon } from "./Icon";
 import { SIMPLE_BUTTONS } from "./SettingsPrimitives";
 import { PaneHeader, PanelSections, SubPageContext, WipeStack, type SubPage } from "./ListRows";
@@ -119,7 +117,7 @@ export function SettingsModal() {
   const offered: Record<AppSettingsSection, boolean> = {
     general: true, appearance: true, texting: true, companion: true, remote: true, computer: true, logins: true, updates: true,
     advanced: true, apps: true, looks: true, bots: true, data: true, builder: true, about: true, engines: true, connections: true,
-    skills: true, usage: true, backups: true, import: true, experimental: true, voice: true, transfer: vpsLinkAvailable(),
+    skills: true, usage: true, backups: true, import: true, experimental: true, voice: true,
     artifacts: artifactsEnabled(state.config) && (Boolean(window.duskDesktop) || phoneApp()),
     desktopWorkspaces: Boolean(window.duskDesktop?.environments),
     organization: Boolean(window.duskDesktop?.organization),
@@ -275,7 +273,7 @@ export function SettingsModal() {
       case "voice": return <VoiceInputSettings />;
       case "artifacts": return <ArtifactsPane />;
       case "texting": return <TextingPane has={has} remoteAccess={remoteAccess} />;
-      case "computer": return <ComputerPane has={has} remoteActive={remoteActive} remoteAccess={remoteAccess} transfer={has("transfer") ? <TransferSettings /> : null} />;
+      case "computer": return <ComputerPane has={has} remoteAccess={remoteAccess} />;
       case "permissions": return <PermissionsPane has={has} />;
       case "vault": return <VaultPane />;
       case "models": return <ModelsPane has={has} disclose={disclose} connections={<AdminOnly><KeysPage /><SlackWorkspaceCard /></AdminOnly>} />;
