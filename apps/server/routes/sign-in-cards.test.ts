@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createCardSealer } from "../card-seal.ts";
 import { json, readBody } from "../harness/http.ts";
 import type { RequestAuth } from "../request-auth.ts";
-import { sealValues } from "../../../src/lib/card-seal.ts";
+import { sealValues } from "../../web/src/lib/card-seal.ts";
 import { createSignInCardRoutes, type SignInOutcome } from "./sign-in-cards.ts";
 import { dispatchRoutes } from "./table.ts";
 

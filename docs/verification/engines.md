@@ -75,7 +75,7 @@ prove real OAuth login or native Windows execution.
 ## Groq API setup
 
 ```sh
-pnpm exec vitest run apps/server/drivers/groq.test.ts apps/server/provider-key-check.test.ts apps/server/config.test.ts apps/server/openai-tools.e2e.test.ts src/components/keys/key-catalog.test.ts src/components/keys/KeyRow.test.ts src/state/store.test.ts
+pnpm exec vitest run apps/server/drivers/groq.test.ts apps/server/provider-key-check.test.ts apps/server/config.test.ts apps/server/openai-tools.e2e.test.ts apps/web/src/components/keys/key-catalog.test.ts apps/web/src/components/keys/KeyRow.test.ts apps/web/src/state/store.test.ts
 ```
 
 These fixtures use disposable data and local HTTP providers. They check the
@@ -93,7 +93,7 @@ this recipe.
 ## Greenference API setup
 
 ```sh
-pnpm exec vitest run apps/server/drivers/greenference.test.ts apps/server/provider-key-check.test.ts apps/server/credential-request.test.ts src/components/keys/key-catalog.test.ts
+pnpm exec vitest run apps/server/drivers/greenference.test.ts apps/server/provider-key-check.test.ts apps/server/credential-request.test.ts apps/web/src/components/keys/key-catalog.test.ts
 ```
 
 These use a local stand-in for `https://llm.eu.greenference.com/v1`. They check
@@ -110,7 +110,7 @@ chat without a key answers 401. A real chat turn needs a real key.
 ## Meta Muse: Model API and Muse Code
 
 ```sh
-pnpm exec vitest run apps/server/drivers/meta.test.ts apps/server/drivers/muse-code.test.ts apps/server/provider-key-check.test.ts apps/server/config.test.ts apps/server/openai-tools.e2e.test.ts src/components/keys/key-catalog.test.ts src/components/keys/KeyRow.test.ts src/state/store.test.ts
+pnpm exec vitest run apps/server/drivers/meta.test.ts apps/server/drivers/muse-code.test.ts apps/server/provider-key-check.test.ts apps/server/config.test.ts apps/server/openai-tools.e2e.test.ts apps/web/src/components/keys/key-catalog.test.ts apps/web/src/components/keys/KeyRow.test.ts apps/web/src/state/store.test.ts
 ```
 
 The Meta Model API fixtures use a local HTTP provider: preset endpoint,

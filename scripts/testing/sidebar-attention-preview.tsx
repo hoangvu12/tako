@@ -3,12 +3,12 @@
 // localStorage once, at mount, as it shows on a server with no inbox, the only
 // place the popover still opens.
 import { createRoot } from "react-dom/client";
-import { saveSidebarDensity } from "../../src/lib/sidebar-preferences";
-import { Sidebar } from "../../src/components/Sidebar";
-import { setInboxSupport } from "../../src/state/inbox";
-import { StoreProvider } from "../../src/state/store";
-import { applySkin, readSkin } from "../../src/lib/skins";
-import "../../src/styles.css";
+import { saveSidebarDensity } from "../../apps/web/src/lib/sidebar-preferences";
+import { Sidebar } from "../../apps/web/src/components/Sidebar";
+import { setInboxSupport } from "../../apps/web/src/state/inbox";
+import { StoreProvider } from "../../apps/web/src/state/store";
+import { applySkin, readSkin } from "../../apps/web/src/lib/skins";
+import "../../apps/web/src/styles.css";
 
 const density = new URLSearchParams(window.location.search).get("density");
 if (density === "comfortable" || density === "icons") {

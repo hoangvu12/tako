@@ -24,7 +24,7 @@ const id = (prefix: string) => `${prefix}-${(serial += 1).toString(36).padStart(
 
 mkdirSync(ATTACHMENTS_DIR, { recursive: true, mode: 0o700 });
 const image = join(ATTACHMENTS_DIR, "bench-image.png");
-copyFileSync(fileURLToPath(new URL("../../public/app-icon-192.png", import.meta.url)), image);
+copyFileSync(fileURLToPath(new URL("../../apps/web/public/app-icon-192.png", import.meta.url)), image);
 
 const CODE = Array.from({ length: 18 }, (_, i) => `  const value${i} = await load("item-${i}", { retries: ${i % 3}, timeoutMs: ${(i + 1) * 250} });`).join("\n");
 const TABLE = ["| Region | Q1 | Q2 | Q3 | Change |", "|---|---:|---:|---:|---|",

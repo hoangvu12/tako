@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
-import { BOT_ROLES } from "../../src/lib/bot-roles.ts";
+import { BOT_ROLES } from "../../apps/web/src/lib/bot-roles.ts";
 import { runControlDusk } from "../control-dusk.ts";
 import { UI_TOOLS_DIR } from "./control-dusk-ui.ts";
 import { closeBotPanel, openBotSheet, openPanelMenu, openTemplates } from "./grok-nav.ts";

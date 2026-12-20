@@ -14,8 +14,8 @@ import { fixtureApi, mountPreview, REPO_ROOT, type MountedPreview } from "./prev
 import { openGalleryTab, type GalleryTab } from "./chat-gallery/cdp.ts";
 import { runLanes, uiLanes } from "./ui-lanes.ts";
 import type { LayoutIssue } from "./chat-gallery/layout-audit.ts";
-import type { AppSettingsSection, BotSettingsSection } from "../../src/state/store.tsx";
-import { NOTICES } from "../../src/lib/notices.ts";
+import type { AppSettingsSection, BotSettingsSection } from "../../apps/web/src/state/store.tsx";
+import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 
 const enabled = process.env.DUSK_UI_E2E === "1";
 if (!enabled) console.log("skipping the surfaces gallery: set DUSK_UI_E2E=1 for isolated browser qualification");

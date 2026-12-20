@@ -42,7 +42,7 @@ with **Open API keys**, which opens Settings at API keys.
 
 ```sh
 pnpm exec vitest run apps/server/live-settings.test.ts apps/server/live-call-controller.test.ts apps/server/routes/live.test.ts apps/companion/test/proxy-response.test.ts
-pnpm exec vitest run src/lib/live-call-media.test.ts src/components/CallView.live-mode.test.ts src/components/LiveKeyNeeded.test.ts src/components/LiveCallBar.render.test.ts
+pnpm exec vitest run apps/web/src/lib/live-call-media.test.ts apps/web/src/components/CallView.live-mode.test.ts apps/web/src/components/LiveKeyNeeded.test.ts apps/web/src/components/LiveCallBar.render.test.ts
 ```
 
 `apps/server/live-call.e2e.test.ts` boots a server with no plan and no key: a
@@ -129,7 +129,7 @@ scripted voice, so their recipe is the end-to-end test:
 ```sh
 pnpm exec vitest run apps/server/live-call.e2e.test.ts apps/server/chat-followups-restart.test.ts
 pnpm exec vitest run apps/server/live-call-record.test.ts apps/server/live-call-controller.test.ts apps/server/steer-queue.test.ts apps/server/thread-title.test.ts apps/server/delta-context.test.ts apps/server/live-call.test.ts apps/server/store.test.ts
-pnpm exec vitest run src/lib/call-record.test.ts src/lib/live-activity.test.ts src/lib/activity-runs.test.ts src/components/CallRecordRow.test.ts src/components/ChatView.via-call.test.ts src/components/ChatView.rows.test.ts
+pnpm exec vitest run apps/web/src/lib/call-record.test.ts apps/web/src/lib/live-activity.test.ts apps/web/src/lib/activity-runs.test.ts apps/web/src/components/CallRecordRow.test.ts apps/web/src/components/ChatView.via-call.test.ts apps/web/src/components/ChatView.rows.test.ts
 pnpm typecheck
 pnpm i18n:check
 ```
@@ -219,8 +219,8 @@ no `title`, because nothing was asked; and the snapshot's transcript has
   hang-up while a turn is still working, a step that never reported how it went
   (running only while the chat works) and a call that began before the loaded
   page (the record says some of it may be in earlier messages) are covered by
-  `src/lib/call-record.test.ts`, `src/components/CallRecordRow.test.ts` and
-  `src/components/ChatView.via-call.test.ts`, and a spoken yes by the e2e's
+  `apps/web/src/lib/call-record.test.ts`, `apps/web/src/components/CallRecordRow.test.ts` and
+  `apps/web/src/components/ChatView.via-call.test.ts`, and a spoken yes by the e2e's
   approval test. The fixture run below does not draw them.
 
 ## Last exercised
@@ -292,7 +292,7 @@ call, titles off, one spoken request ("what is six times seven"), hung up.
 - Not driven here, because the fake engine settles every tool call it makes and
   a page of more than 200 messages is out of reach of a hand run: a step with no
   outcome (the dash), "Expired", and the partial-record hint. The component
-  tests pin them (`src/components/CallRecordRow.test.ts`,
-  `src/components/ChatView.via-call.test.ts`).
+  tests pin them (`apps/web/src/components/CallRecordRow.test.ts`,
+  `apps/web/src/components/ChatView.via-call.test.ts`).
 - SIGINT to the exact `ui launch` pid removed its data directory and the driver
   was stopped; `ps` showed no fixture, preview, driver or browser process left.

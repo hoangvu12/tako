@@ -1,6 +1,6 @@
 // When the island and the dock hold still: while the person is in another app, the screen is locked or the Mac sleeps,
 // or nobody has touched it for a minute. A looping mascot there makes macOS redraw over whatever the person is doing.
-// The surfaces still move under the pointer and for a moment after a change (src/ambient/shared.tsx).
+// The surfaces still move under the pointer and for a moment after a change (apps/web/src/ambient/shared.tsx).
 
 export const IDLE_AFTER_S = 60;
 /** How often idleness is checked, only while this app is frontmost (anywhere else the surfaces are already still). */

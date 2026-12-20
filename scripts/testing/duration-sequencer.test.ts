@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BaseSequencer, type TestSequencerConstructor, type TestSpecification, type Vitest } from "vitest/node";
-import viteConfig from "../../vite.config.ts";
+import viteConfig from "../../vitest.config.ts";
 import { VITEST_SHARDS } from "../ci-scope.mjs";
 import { DurationSequencer, durationShards, SHARD_WEIGHTS_FILE, loadPlatformShardWeights, loadShardWeights, planShards, weightKey } from "./duration-sequencer.ts";
 import { isPortableE2e } from "./host-e2e.ts";
@@ -136,8 +136,8 @@ describe("vitest shard balance", () => {
     expect(lines[1]).toMatch(/^::warning title=duration-sequencer::Only 0 of \d+ weighted test files were found/);
 
     lines.length = 0;
-    vi.stubEnv("DUSK_VITEST_SUBSET", "src/ scripts/generate-locale.test.mjs");
-    await new DurationSequencer(context(1, 2, (line) => lines.push(line))).shard(specs(FILES.filter((file) => file.startsWith("src/"))));
+    vi.stubEnv("DUSK_VITEST_SUBSET", "apps/web/src/ scripts/generate-locale.test.mjs");
+    await new DurationSequencer(context(1, 2, (line) => lines.push(line))).shard(specs(FILES.filter((file) => file.startsWith("apps/web/src/"))));
     expect(lines).toEqual([expect.stringMatching(/^duration-sequencer: shard 1\/2 runs \d+ of \d+ files/)]);
   });
 });

@@ -15,7 +15,7 @@ import { vaultOps } from "../vault-ops.ts";
 import { ONE_PASSWORD_REFUSED, OnePasswordLogins, sdkOnePasswordClient } from "../onepassword.ts";
 import { fakeOnePasswordSdk } from "../testing/fake-onepassword.ts";
 import { requiredScope, type RequestAuth } from "../request-auth.ts";
-import { sealValues } from "../../../src/lib/card-seal.ts";
+import { sealValues } from "../../web/src/lib/card-seal.ts";
 import { createLoginRoutes, LOGIN_ERRORS } from "./logins.ts";
 import { dispatchRoutes } from "./table.ts";
 

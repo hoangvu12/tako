@@ -72,7 +72,7 @@ that the steps below can run (an agent can do them through the browser once Crea
 | Upload keystore | made, outside the repo (below) |
 | Screenshots | made for both stores (`docs/store/ios`, `docs/store/play`), photographed as the iPhone store app (no screen view, no plan lines) |
 | Privacy manifest | present, matches the nutrition label below |
-| In-app review fixes (consent, deletion, demo login, report, purchase UI) | **another branch** (src/mobile, cloud service); listed under "Review risks" |
+| In-app review fixes (consent, deletion, demo login, report, purchase UI) | **another branch** (apps/web/src/mobile, cloud service); listed under "Review risks" |
 
 ## Mac App Store: not viable for the desktop app
 
@@ -442,7 +442,7 @@ allows both, but drop the apps shot if a reviewer cites impersonation or tradema
 - Cleartext http: allowed in `network_security_config.xml`'s base config (dusk.bot pinned to HTTPS), because Wi-Fi
   pairing dials `http://<the computer's IPv4>:<port>` (`apps/companion/src/endpoints.ts`, kind `lan`) and a `<domain>`
   matches only a name exactly or by suffix, so no private range can be written. The app scopes it instead: on Android
-  every fetch goes through `guardCleartext` (`src/mobile/cleartext.ts`), which refuses plain http to anything but an IP
+  every fetch goes through `guardCleartext` (`apps/web/src/mobile/cleartext.ts`), which refuses plain http to anything but an IP
   address, a `.local` or `.ts.net` name, or localhost. Play accepts a base cleartext config (a lint and pre-launch report
   note); the guard keeps the app from sending cleartext anywhere public. Pairing through the encrypted link or https is
   unaffected.

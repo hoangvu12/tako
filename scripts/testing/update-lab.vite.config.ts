@@ -17,7 +17,7 @@ export default defineConfig({
   base: "./",
   cacheDir: join(tmpdir(), "dusk-update-lab-cache"),
   plugins: [react(), tailwindcss()],
-  resolve: { alias: { "@": join(root, "src") } },
+  resolve: { alias: { "@": join(root, "apps", "web", "src") } },
   define: { __APP_VERSION__: JSON.stringify("0.2.15") },
   server: { host: "127.0.0.1", port: 5341, strictPort: true },
   build: { outDir: process.env.UPDATE_LAB_OUT || join(tmpdir(), "dusk-update-lab"), emptyOutDir: true, rollupOptions: { input: { index: join(root, "scripts/testing/update-lab.html") } } },

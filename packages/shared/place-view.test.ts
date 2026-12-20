@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import en from "../../src/locales/en.json";
+import en from "../../apps/web/src/locales/en.json";
 import { cloudRefusal, PLACE_ACTIONS, PLACE_EN, PLACE_STATES, PLACE_WORDS, placeRowText, placeRowView, placeState, placeView, placeViewOf, type PlaceFacts, type PlaceSource, type PlaceState } from "./place-view.ts";
 
 const params = { bot: "Scout", engine: "Claude", model: "Claude Fable 5", computer: "Team desk", reason: "Enable screen access.", cause: "The desktop did not answer." };

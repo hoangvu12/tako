@@ -17,7 +17,7 @@ import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { REPO_ROOT } from "./preview-fixture.ts";
 import { auditLayout, type LayoutIssue } from "./chat-gallery/layout-audit.ts";
 import { WIDGET_SAMPLES } from "../../packages/shared/widget-samples.ts";
-import { NOTICES } from "../../src/lib/notices.ts";
+import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 
 const enabled = process.env.DUSK_ELECTRON_E2E === "1";
 if (!enabled) console.log("skipping the hidden desktop run: set DUSK_ELECTRON_E2E=1");
@@ -56,7 +56,7 @@ const CARD_TOOLS = [
     const uiPort = await freePort();
     // vite.config.ts reads DUSK_PORT for its /api proxy when it loads
     process.env.DUSK_PORT = String(port);
-    vite = await createServer({ root: REPO_ROOT, logLevel: "warn", cacheDir: join(REPO_ROOT, ".dusk-scratch", "vite-electron-cards"), server: { host: "127.0.0.1", port: uiPort, strictPort: true, hmr: false, fs: { allow: [REPO_ROOT, realpathSync(join(REPO_ROOT, "node_modules"))] } } });
+    vite = await createServer({ root: join(REPO_ROOT, "apps", "web"), logLevel: "warn", cacheDir: join(REPO_ROOT, ".dusk-scratch", "vite-electron-cards"), server: { host: "127.0.0.1", port: uiPort, strictPort: true, hmr: false, fs: { allow: [REPO_ROOT, realpathSync(join(REPO_ROOT, "node_modules"))] } } });
     await vite.listen();
     const home = join(dataDir, "home");
     mkdirSync(home, { recursive: true });

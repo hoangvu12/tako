@@ -28,7 +28,7 @@ node --experimental-strip-types scripts/mobile-two-client-e2e.ts
 
 It starts its own fixture and two dev servers on free ports. The phone page reaches the fixture as a same-origin client,
 so the bearer and companion routes stay with `apps/companion/test/mobile.test.ts` and the tests beside
-`src/mobile/transport`. Permission asks, group chats, attachments, a workspace restart and push are not driven here.
+`apps/web/src/mobile/transport`. Permission asks, group chats, attachments, a workspace restart and push are not driven here.
 
 ## A notification seen on one device
 
@@ -43,4 +43,4 @@ node --experimental-strip-types scripts/notification-seen-once-e2e.ts
 ```
 
 A harness restart between the push and the read, the desktop's banners and the phone apps themselves are covered by
-`apps/server/mobile/link.test.ts`, `apps/desktop/desktop-notifications.node-test.mjs` and `src/lib/notify.test.ts`, not here.
+`apps/server/mobile/link.test.ts`, `apps/desktop/desktop-notifications.node-test.mjs` and `apps/web/src/lib/notify.test.ts`, not here.

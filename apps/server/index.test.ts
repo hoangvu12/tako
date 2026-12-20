@@ -1215,7 +1215,7 @@ describe("harness HTTP API", () => {
     expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     expect(await asset.text()).toContain("color: white");
     // That holds only while every /assets/ file is Vite-hashed; an unhashed public/assets/ file would be pinned too.
-    expect(existsSync(join(ROOT, "public", "assets"))).toBe(false);
+    expect(existsSync(join(ROOT, "apps", "web", "public", "assets"))).toBe(false);
 
     const spa = await fetch(`${BASE}/settings/desktop`);
     expect(spa.status).toBe(200);

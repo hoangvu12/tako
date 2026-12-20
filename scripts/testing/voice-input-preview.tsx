@@ -2,17 +2,17 @@
 // speech-like envelope so the waveform moves as it would while someone talks; words arrive through
 // window.voiceFixture. Served only by scripts/testing/voice-input.e2e.test.ts.
 import { createRoot } from "react-dom/client";
-import { Composer } from "../../src/components/Composer";
-import { DesktopCapabilitiesProvider } from "../../src/components/DesktopCapabilities";
-import { initialDesktopCapabilities } from "../../src/lib/desktop";
-import { setLocale } from "../../src/lib/i18n";
-import { applySkin, SKINS } from "../../src/lib/skins";
-import { setEmailGateDone } from "../../src/lib/email-gate";
-import { DEFAULT_VOICE_PREFS, setVoicePrefs } from "../../src/lib/voice-input/prefs";
-import { StoreProvider, useStore } from "../../src/state/store";
-import "../../src/styles.css";
-import "../../src/styles/overlays.css";
-import "../../src/styles/motion.css";
+import { Composer } from "../../apps/web/src/components/Composer";
+import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
+import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
+import { setLocale } from "../../apps/web/src/lib/i18n";
+import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
+import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
+import { DEFAULT_VOICE_PREFS, setVoicePrefs } from "../../apps/web/src/lib/voice-input/prefs";
+import { StoreProvider, useStore } from "../../apps/web/src/state/store";
+import "../../apps/web/src/styles.css";
+import "../../apps/web/src/styles/overlays.css";
+import "../../apps/web/src/styles/motion.css";
 
 setLocale("en");
 setEmailGateDone("skipped");

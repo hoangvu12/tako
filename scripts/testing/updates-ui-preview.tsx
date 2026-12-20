@@ -4,21 +4,21 @@
 // after an update: the sidebar spot's line), ?skin=. Served only by scripts/verify-updates-ui.ts.
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { DesktopCapabilitiesProvider } from "../../src/components/DesktopCapabilities";
-import { SettingsModal } from "../../src/components/SettingsModal";
-import { SidebarSpot } from "../../src/components/SidebarSpot";
-import { setEmailGateDone } from "../../src/lib/email-gate";
-import { initialDesktopCapabilities } from "../../src/lib/desktop";
-import { setLocale } from "../../src/lib/i18n";
-import { openSettings } from "../../src/lib/open-settings";
-import { applySkin, type SkinId } from "../../src/lib/skins";
-import { StoreProvider, useStore } from "../../src/state/store";
+import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
+import { SettingsModal } from "../../apps/web/src/components/SettingsModal";
+import { SidebarSpot } from "../../apps/web/src/components/SidebarSpot";
+import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
+import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
+import { setLocale } from "../../apps/web/src/lib/i18n";
+import { openSettings } from "../../apps/web/src/lib/open-settings";
+import { applySkin, type SkinId } from "../../apps/web/src/lib/skins";
+import { StoreProvider, useStore } from "../../apps/web/src/state/store";
 import { installUpdateFakes } from "./updates-ui-fakes";
-import "../../src/font-faces.css";
-import "../../src/styles.css";
-import "../../src/styles/overlays.css";
-import "../../src/styles/motion.css";
-import "../../src/styles/desktop-motion.css";
+import "../../apps/web/src/font-faces.css";
+import "../../apps/web/src/styles.css";
+import "../../apps/web/src/styles/overlays.css";
+import "../../apps/web/src/styles/motion.css";
+import "../../apps/web/src/styles/desktop-motion.css";
 
 const params = new URLSearchParams(location.search);
 setLocale("en");

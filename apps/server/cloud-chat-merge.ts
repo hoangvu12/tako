@@ -5,7 +5,7 @@
 import { chmodSync, constants, copyFileSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { splitTranscriptAttachments } from "../../src/lib/composer-attachments.ts";
+import { splitTranscriptAttachments } from "../web/src/lib/composer-attachments.ts";
 import { movesThreadToTop } from "../../packages/shared/wire.ts";
 import { cleanupStaleAttachmentPartials } from "./attachments.ts";
 import { stampOwner, type CloudOwner } from "./cloud-owner-lines.ts";

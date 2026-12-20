@@ -6,7 +6,7 @@ import { renameSync } from "node:fs";
 import { LEGACY } from "../desktop/legacy-names.mjs";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { sealCardSecret } from "../../src/lib/card-seal.ts";
+import { sealCardSecret } from "../web/src/lib/card-seal.ts";
 import { createCardSealer, CardSealError } from "./card-seal.ts";
 import { HeldSecrets } from "./login-store.ts";
 import { addHeldSecretScrubber, redactSecretsInText } from "./redact.ts";

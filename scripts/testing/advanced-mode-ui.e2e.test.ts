@@ -15,7 +15,7 @@ import { ensureUiBrowser } from "./control-dusk-ui.ts";
 import { fixtureApi, mountPreview, REPO_ROOT, type MountedPreview } from "./preview-fixture.ts";
 import { ADVANCED_SCENARIOS } from "./chat-gallery/advanced-fixtures.ts";
 import { connect } from "./chat-gallery/cdp.ts";
-import { NOTICES } from "../../src/lib/notices.ts";
+import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 import { analyzeTrace, RECORDER, unpinned, type TraceFrame } from "./advanced-mode/frame-trace.ts";
 
 const enabled = process.env.DUSK_UI_E2E === "1";

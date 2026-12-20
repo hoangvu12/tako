@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import en from "../../src/locales/en.json" with { type: "json" };
+import en from "../web/src/locales/en.json" with { type: "json" };
 import { CODEX_SIGN_IN_EXPIRED, codexNotSignedIn, codexUserError } from "./drivers/codex-errors.ts";
 import { ENGLISH_BRIEF } from "./host/brief-words.ts";
 import { signedOutNoticeText } from "./limit-notices.ts";
@@ -36,9 +36,9 @@ describe("messages that send people to sign in or set up an AI", () => {
     expect(`${MODELS} → ChatGPT`).not.toMatch(RETIRED);
     const code = (name: string) => /\.(ts|tsx|mts|mjs)$/.test(name) && !/\.test\./.test(name);
     const files = [
-      ...["apps/server", "packages/shared", "src", "apps/desktop"].flatMap((dir) => sources(join(ROOT, dir), code)),
+      ...["apps/server", "packages/shared", "apps/web/src", "apps/desktop"].flatMap((dir) => sources(join(ROOT, dir), code)),
       ...sources(join(ROOT, "docs"), (name) => name.endsWith(".md")),
-      join(ROOT, "src/locales/en.json"),
+      join(ROOT, "apps/web/src/locales/en.json"),
     ];
     const stale = files.flatMap((file) => readFileSync(file, "utf8").split("\n")
       .map((text, index) => ({ at: `${relative(ROOT, file)}:${index + 1}`, text }))

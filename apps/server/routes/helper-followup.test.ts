@@ -121,7 +121,7 @@ describe("Dusk's follow-up", () => {
 
 describe("its words", () => {
   it("are the English the app shows, so the model and the person read the same", () => {
-    const en = JSON.parse(readFileSync(new URL("../../../src/locales/en.json", import.meta.url), "utf8")) as Record<string, string>;
+    const en = JSON.parse(readFileSync(new URL("../../web/src/locales/en.json", import.meta.url), "utf8")) as Record<string, string>;
     for (const [key, value] of Object.entries(FOLLOWUP_ENGLISH)) expect(en[key], key).toBe(value);
   });
 });

@@ -1,6 +1,6 @@
 // The ready-made bots the app's gallery offers, for a bot that creates one by chat (create_bot template). The same data as
 // the gallery, so a bot made by chat is as good as one picked by hand.
-import { READY_BOTS, readyBot, type ReadyBot } from "../../src/lib/ready-bots.ts";
+import { READY_BOTS, readyBot, type ReadyBot } from "../web/src/lib/ready-bots.ts";
 
 export type ReadyBotSummary = { template: string; name: string; title: string; description: string; category: string; apps: string[] };
 

@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import { STOPPED_TURN_NAME } from "../../packages/shared/client-cancel.ts";
 import { unaskedStopMessage } from "./harness/unasked-stop.ts";
-import { roomRetryRequest } from "../../src/lib/room-retry.ts";
+import { roomRetryRequest } from "../web/src/lib/room-retry.ts";
 
 const CANCELLED = "The request was cancelled by the client.";
 const PARTIAL = "Partial answer before the stop.";

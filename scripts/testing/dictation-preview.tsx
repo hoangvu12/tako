@@ -1,12 +1,12 @@
 import { createRoot } from "react-dom/client";
-import { Composer } from "../../src/components/Composer";
-import { DesktopCapabilitiesProvider } from "../../src/components/DesktopCapabilities";
-import { initialDesktopCapabilities } from "../../src/lib/desktop";
-import { setLocale } from "../../src/lib/i18n";
-import { DEFAULT_VOICE_PREFS, setVoicePrefs } from "../../src/lib/voice-input/prefs";
-import { StoreProvider, useStore } from "../../src/state/store";
+import { Composer } from "../../apps/web/src/components/Composer";
+import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
+import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
+import { setLocale } from "../../apps/web/src/lib/i18n";
+import { DEFAULT_VOICE_PREFS, setVoicePrefs } from "../../apps/web/src/lib/voice-input/prefs";
+import { StoreProvider, useStore } from "../../apps/web/src/state/store";
 import { createSpeechTranscript } from "../../apps/desktop/speech-transcript.mjs";
-import "../../src/styles.css";
+import "../../apps/web/src/styles.css";
 
 setLocale("en");
 // the first press would show which recognizer listens (92025211a); this fixture has seen it

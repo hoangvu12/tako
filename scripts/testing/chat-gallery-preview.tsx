@@ -2,18 +2,18 @@
 // (?scenario=, ?skin=). Served only by scripts/testing/chat-gallery.e2e.test.ts; window.__galleryAudit runs the check.
 import { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ChatView } from "../../src/components/ChatView";
-import { DesktopCapabilitiesProvider } from "../../src/components/DesktopCapabilities";
-import { StoreProvider, useStore, type Bot } from "../../src/state/store";
-import { applySkin, SKINS } from "../../src/lib/skins";
-import { setEmailGateDone } from "../../src/lib/email-gate";
+import { ChatView } from "../../apps/web/src/components/ChatView";
+import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
+import { StoreProvider, useStore, type Bot } from "../../apps/web/src/state/store";
+import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
+import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
 import { SCENARIOS } from "./chat-gallery/fixtures";
 import { liveEvents } from "./chat-gallery/advanced-fixtures";
-import { noteTurnEvent } from "../../src/state/turn-status";
+import { noteTurnEvent } from "../../apps/web/src/state/turn-status";
 import { auditLayout } from "./chat-gallery/layout-audit";
-import "../../src/styles.css";
-import "../../src/styles/overlays.css";
-import "../../src/styles/motion.css";
+import "../../apps/web/src/styles.css";
+import "../../apps/web/src/styles/overlays.css";
+import "../../apps/web/src/styles/motion.css";
 
 const params = new URLSearchParams(location.search);
 const scenario = SCENARIOS.find((one) => one.id === params.get("scenario")) ?? SCENARIOS[0]!;

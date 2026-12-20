@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { ChatNotice } from "../../src/components/ChatErrorBanner";
-import { DetailsTab } from "../../src/components/bot-panel/DetailsTab";
-import { DesktopCapabilitiesProvider } from "../../src/components/DesktopCapabilities";
-import { setEmailGateDone } from "../../src/lib/email-gate";
-import { applySkin, type SkinId } from "../../src/lib/skins";
-import { StoreProvider, useStore } from "../../src/state/store";
-import "../../src/styles.css";
-import "../../src/styles/overlays.css";
+import { ChatNotice } from "../../apps/web/src/components/ChatErrorBanner";
+import { DetailsTab } from "../../apps/web/src/components/bot-panel/DetailsTab";
+import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
+import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
+import { applySkin, type SkinId } from "../../apps/web/src/lib/skins";
+import { StoreProvider, useStore } from "../../apps/web/src/state/store";
+import "../../apps/web/src/styles.css";
+import "../../apps/web/src/styles/overlays.css";
 
 // Served only by scripts/verify-backup-row.ts: the bot panel's Details tab, which has no backup row (backups live on
 // Advanced), and the note a send with no AI connected gets. ?view=details|note, ?skin=.

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import en from "../../../src/locales/en.json" with { type: "json" };
+import en from "../../web/src/locales/en.json" with { type: "json" };
 import { ACTION_CATALOG, BORDERLINE, NOT_ACTIONS, findAction } from "./index.ts";
 
 const SERVER = new URL("..", import.meta.url).pathname;

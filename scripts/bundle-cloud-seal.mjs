@@ -1,4 +1,4 @@
-// Bundle what apps/desktop/cloud-seal.mjs needs from src/ and packages/shared/ into one plain module Electron main can import:
+// Bundle what apps/desktop/cloud-seal.mjs needs from apps/web/src/ and packages/shared/ into one plain module Electron main can import:
 // the packaged app ships no .ts and no node_modules. Runs in package:prepare; the output is not committed.
 import { build } from "esbuild";
 import { fileURLToPath } from "node:url";

@@ -13,8 +13,8 @@ import { fileURLToPath } from "node:url";
 const REPO = "ComposioHQ/composio";
 const BRANCH = "next";
 const PATH = "docs/public/data/toolkits.json";
-const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "data", "composio");
-// keep in sync with src/components/connect-apps/composio-snapshot.ts
+const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "apps", "web", "src", "data", "composio");
+// keep in sync with apps/web/src/components/connect-apps/composio-snapshot.ts
 const SHARDS = 16;
 const ACTIONS_KEPT = 30;
 

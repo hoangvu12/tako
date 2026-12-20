@@ -244,7 +244,7 @@ async function buildUi(outDir: string, profiling: boolean) {
   const assets: Array<{ fileName: string; bytes: number }> = [];
   const started = performance.now();
   await build({
-    configFile: join(ROOT, "vite.config.ts"), root: ROOT, logLevel: "warn", mode: "production",
+    configFile: join(ROOT, "apps", "web", "vite.config.ts"), logLevel: "warn", mode: "production",
     build: { outDir, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000 },
     ...(profiling ? { resolve: { alias: [{ find: /^react-dom\/client$/, replacement: "react-dom/profiling" }] }, esbuild: { keepNames: true } } : {}),
     plugins: [{

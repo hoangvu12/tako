@@ -126,7 +126,7 @@ export function parseAct(raw) {
 }
 
 export const AMBIENT_DEFAULTS = Object.freeze({ island: true, dock: true, size: "medium", display: "active", order: [], seen: [] });
-/** Finished replies and failures the person has seen (src/ambient/seen.ts keys): the newest this many are kept. */
+/** Finished replies and failures the person has seen (apps/web/src/ambient/seen.ts keys): the newest this many are kept. */
 export const MAX_SEEN = 300;
 const SEEN_KEY = /^[\w.:-]{1,160}$/;
 

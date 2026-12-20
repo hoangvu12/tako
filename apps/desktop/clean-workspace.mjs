@@ -16,9 +16,9 @@ import path from "node:path";
 
 import { WELCOME_VERSION } from "./onboarding-record.mjs";
 
-/** This first conversation stays quiet: no corner notices until a reply, no spotlights (src/lib/onboarding.ts MET_CHIEF_HINT). */
+/** This first conversation stays quiet: no corner notices until a reply, no spotlights (apps/web/src/lib/onboarding.ts MET_CHIEF_HINT). */
 const QUIET_HINT = "met-chief-v1";
-/** The popup that offers to bring bots here (src/lib/notices.ts GROK_MOVE_NOTICE) would read badly beside a line saying they're safe in the Cloud. */
+/** The popup that offers to bring bots here (apps/web/src/lib/notices.ts GROK_MOVE_NOTICE) would read badly beside a line saying they're safe in the Cloud. */
 const NO_MOVE_POPUP = "grok-move-2026-11";
 const CLEAN = "clean-workspace";
 

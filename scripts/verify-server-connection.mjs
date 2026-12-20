@@ -230,7 +230,7 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
   const ui = await createServer({
     // its own deps cache: the developer's running dev server keeps node_modules/.vite
     cacheDir: `${root}/.dusk-scratch/vite-server-connection`,
-    configFile: false, root, resolve: { alias: { "@": join(root, "src") } },
+    configFile: false, root, resolve: { alias: { "@": join(root, "apps", "web", "src") } },
     server: { host: "127.0.0.1", port: 0, proxy: { "/api": { target: fixture.info.url } } },
     plugins: [react(), tailwindcss(), {
       name: "server-connection-fixture",

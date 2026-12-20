@@ -1,5 +1,5 @@
 /** The twenty pixel bodies a bot can wear and the electric palette they are painted from. Pure data: the engine in
- * src/pixel draws them. Each body sits on an N by N grid (16 unless set), floor at N, centre at N / 2. */
+ * apps/web/src/pixel draws them. Each body sits on an N by N grid (16 unless set), floor at N, centre at N / 2. */
 
 /** One colour per bot; the eyes are white. */
 export const ELECTRIC = {

@@ -15,7 +15,7 @@ const machine = thisMachine();
 const look = lookForBots(machine);
 const rows: Record<string, Record<string, number>> = {};
 const add = (tool: string, key: string, n: number) => { (rows[tool] ??= {})[key] = (rows[tool]![key] ?? 0) + n; };
-// the same bot kept in two apps comes over once, as the copy with the most in it (src/lib/bot-move.ts)
+// the same bot kept in two apps comes over once, as the copy with the most in it (apps/web/src/lib/bot-move.ts)
 const weight = (bot: (typeof look.apps)[number]["bots"][number]) => bot.instructions.length + 400 * bot.skills.length
   + 200 * (bot.memories.length + bot.userFacts.length) + 300 * bot.routines.length + Object.values(bot.memoryFiles ?? {}).reduce((sum, text) => sum + text.length, 0);
 const best = new Map<string, unknown>();

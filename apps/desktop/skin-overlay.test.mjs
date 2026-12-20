@@ -8,8 +8,8 @@ const require = createRequire(import.meta.url);
 const { SKIN_CHROME, DEFAULT_SKIN, skinChrome, isKnownSkin, skinIsLight } = require("./skin-overlay.cjs");
 
 const here = dirname(fileURLToPath(import.meta.url));
-const css = readFileSync(join(here, "../../src/styles.css"), "utf8");
-const skinIds = readFileSync(join(here, "../../src/lib/skins.ts"), "utf8");
+const css = readFileSync(join(here, "../web/src/styles.css"), "utf8");
+const skinIds = readFileSync(join(here, "../web/src/lib/skins.ts"), "utf8");
 
 function cssToken(skin, name) {
   const block = css.match(new RegExp(`\\[data-skin="${skin}"\\]\\s*\\{([^}]*)\\}`))?.[1] ?? "";
@@ -18,7 +18,7 @@ function cssToken(skin, name) {
 
 describe("skin overlay chrome", () => {
   it("covers exactly the skins the renderer ships", () => {
-    // SKIN_IDS (src/lib/skins.ts) is the source of truth: a skin without a chrome entry keeps the previous caption colour.
+    // SKIN_IDS (apps/web/src/lib/skins.ts) is the source of truth: a skin without a chrome entry keeps the previous caption colour.
     const registered = [...skinIds.matchAll(/"([a-z-]+)"/g)]
       .map(([, id]) => id)
       .filter((id) => css.includes(`[data-skin="${id}"]`));

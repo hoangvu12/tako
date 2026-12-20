@@ -1,6 +1,6 @@
 // The panel's own stream client, frame painter and control rules in a page, timed: bench.ts bundles this and drives it.
-import { createBrowserControl, streamTransport } from "../../src/lib/browser-control";
-import { createPreviewFramePainter, createPreviewStreamClient, type PreviewStreamControl, type PreviewStreamInput } from "../../src/lib/browser-stream-client";
+import { createBrowserControl, streamTransport } from "../../apps/web/src/lib/browser-control";
+import { createPreviewFramePainter, createPreviewStreamClient, type PreviewStreamControl, type PreviewStreamInput } from "../../apps/web/src/lib/browser-stream-client";
 
 interface Feel {
   frames: number[];

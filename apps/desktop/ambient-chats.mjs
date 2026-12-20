@@ -27,7 +27,7 @@ export function chatText(text) {
     .slice(0, CHAT_TEXT);
 }
 
-/** The newest things said in a page of messages, as the summary's `chat` (src/ambient/summary.ts chatOf). */
+/** The newest things said in a page of messages, as the summary's `chat` (apps/web/src/ambient/summary.ts chatOf). */
 export function chatOfPage(messages) {
   if (!Array.isArray(messages)) return [];
   const said = [];

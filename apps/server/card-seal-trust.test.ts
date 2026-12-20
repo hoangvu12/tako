@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createCardSealer } from "./card-seal.ts";
-import { sealCardSecret, sealValues, SealTrustError, trustSealKey } from "../../src/lib/card-seal.ts";
+import { sealCardSecret, sealValues, SealTrustError, trustSealKey } from "../web/src/lib/card-seal.ts";
 
 describe("sealing only for a key the server's identity signed", () => {
   it("seals for the server's signed key", async () => {

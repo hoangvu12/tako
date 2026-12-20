@@ -1,10 +1,10 @@
 import { createRoot } from "react-dom/client";
-import App from "../../src/App";
-import { setEmailGateDone } from "../../src/lib/email-gate";
-import { GROK_MOVE_NOTICE } from "../../src/lib/notices";
-import "../../src/styles.css";
-import "../../src/styles/overlays.css";
-import "../../src/styles/motion.css";
+import App from "../../apps/web/src/App";
+import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
+import { GROK_MOVE_NOTICE } from "../../apps/web/src/lib/notices";
+import "../../apps/web/src/styles.css";
+import "../../apps/web/src/styles/overlays.css";
+import "../../apps/web/src/styles/motion.css";
 
 setEmailGateDone("skipped");
 localStorage.setItem(GROK_MOVE_NOTICE, "1");

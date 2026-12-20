@@ -1,10 +1,10 @@
 import { createRoot } from "react-dom/client";
-import { BrowserPanel } from "../../src/components/BrowserPanel";
-import { StoreProvider, useStore } from "../../src/state/store";
-import { applySkin } from "../../src/lib/skins";
-import "../../src/styles.css";
-import "../../src/styles/overlays.css";
-import "../../src/styles/motion.css";
+import { BrowserPanel } from "../../apps/web/src/components/BrowserPanel";
+import { StoreProvider, useStore } from "../../apps/web/src/state/store";
+import { applySkin } from "../../apps/web/src/lib/skins";
+import "../../apps/web/src/styles.css";
+import "../../apps/web/src/styles/overlays.css";
+import "../../apps/web/src/styles/motion.css";
 
 function Fixture() {
   const { state } = useStore();

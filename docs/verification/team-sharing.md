@@ -37,7 +37,7 @@ pnpm exec vitest run packages/shared/package-format.test.ts apps/server/package-
 ## Renderer state helpers
 
 ```sh
-pnpm exec vitest run src/lib/team-share.test.ts src/lib/team-import.test.ts
+pnpm exec vitest run apps/web/src/lib/team-share.test.ts apps/web/src/lib/team-import.test.ts
 ```
 
 These pure-function tests cover export-body construction, skill choices and

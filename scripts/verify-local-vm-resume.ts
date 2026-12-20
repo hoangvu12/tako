@@ -7,7 +7,7 @@ import { join, dirname, resolve } from "node:path";
 import { launchVerificationServer, runControlDusk } from "./control-dusk.ts";
 import { mountPreview } from "./testing/preview-fixture.ts";
 import { agentBrowser, ensureUiBrowser, sessionEnv } from "./testing/control-dusk-ui.ts";
-import en from "../src/locales/en.json" with { type: "json" };
+import en from "../apps/web/src/locales/en.json" with { type: "json" };
 
 const text = (key: keyof typeof en) => JSON.stringify(en[key]);
 

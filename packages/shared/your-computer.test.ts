@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import en from "../../src/locales/en.json";
+import en from "../../apps/web/src/locales/en.json";
 import {
   cleanAppName,
   cleanSiteName,

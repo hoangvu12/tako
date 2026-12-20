@@ -6,7 +6,7 @@ Run the regression tests with synthetic Japanese text:
 
 ```sh
 node --test apps/desktop/speech-transcript.node-test.mjs
-pnpm exec vitest run apps/desktop/speech.test.mjs src/components/Composer.dictation.test.ts src/components/Composer.ime.test.ts src/components/CallView.composer.test.ts src/components/CallView.voiceSetup.test.ts src/components/ChatView.voice.test.ts --maxWorkers=1
+pnpm exec vitest run apps/desktop/speech.test.mjs apps/web/src/components/Composer.dictation.test.ts apps/web/src/components/Composer.ime.test.ts apps/web/src/components/CallView.composer.test.ts apps/web/src/components/CallView.voiceSetup.test.ts apps/web/src/components/ChatView.voice.test.ts --maxWorkers=1
 pnpm exec vitest run scripts/testing/dictation.e2e.test.ts --maxWorkers=1
 ```
 
@@ -86,7 +86,7 @@ This checks actual recognition boundaries, but not physical microphone quality.
 
 ## Names (vocabulary)
 
-`src/lib/voice-input/vocabulary.ts` builds the names to listen for (the
+`apps/web/src/lib/voice-input/vocabulary.ts` builds the names to listen for (the
 person's name, their bots, common products) and mends every transcript: spacing
 and case always ("Duskbot" to "dusk bot", "git hub" to "GitHub"), a near miss
 only where this computer's spelling dictionary (`duskDesktop.spellingKnows`)

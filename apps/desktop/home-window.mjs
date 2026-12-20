@@ -16,7 +16,7 @@ import { awayIn, parseJournal } from "./one-home.mjs";
 
 export const HOME_SCREEN_PATH = "/home";
 /** My Cloud opened from this computer, where the person met dusk bot: the Cloud's own welcome ends before it shows
- * (src/lib/cloud-welcome.ts WELCOMED_QUERY). One welcome only. */
+ * (apps/web/src/lib/cloud-welcome.ts WELCOMED_QUERY). One welcome only. */
 export const WELCOMED_ROUTE = "/?welcomed=1";
 /** The look at an awake My Cloud before the window moves there: under 3 s, so the offline screen shows within 3 s. */
 export const LOOK_MS = 2_500;

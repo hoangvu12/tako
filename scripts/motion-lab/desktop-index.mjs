@@ -85,7 +85,7 @@ a { color: var(--ink); }
 </style>
 <header>
   <h1>Desktop motion lab</h1>
-  <p>Each clip plays one desktop surface three times side by side, frame by frame at 60 fps: <b>A</b> as dev ships it now, <b>B</b> fast and soft on Emil Kowalski's rules, <b>C</b> more expressive (springs, a gliding highlight, a small stagger). All three sit on your global pick B (every duration x1.4, ease-out cubic-bezier(0.25, 0.85, 0.3, 1)), so B and C only change what moves and how. The surfaces are drawn stand-ins; every duration, scale, blur and curve comes from src/lib/desktop-motion.ts, the same values the app plays. Pick A, B or C per row (mixing is fine). <a href="live.html">Open the live version</a>.</p>
+  <p>Each clip plays one desktop surface three times side by side, frame by frame at 60 fps: <b>A</b> as dev ships it now, <b>B</b> fast and soft on Emil Kowalski's rules, <b>C</b> more expressive (springs, a gliding highlight, a small stagger). All three sit on your global pick B (every duration x1.4, ease-out cubic-bezier(0.25, 0.85, 0.3, 1)), so B and C only change what moves and how. The surfaces are drawn stand-ins; every duration, scale, blur and curve comes from apps/web/src/lib/desktop-motion.ts, the same values the app plays. Pick A, B or C per row (mixing is fine). <a href="live.html">Open the live version</a>.</p>
   <nav aria-label="scenes">${Object.entries(DESKTOP_NOTES).map(([scene, [title]], i) => `<a href="#${scene}">${i + 1}. ${esc(title.split(":")[0].split(",")[0])}</a>`).join("")}</nav>
   <div class="rate" role="group" aria-label="playback speed">
     <button type="button" data-rate="1" aria-pressed="true">Real speed</button>

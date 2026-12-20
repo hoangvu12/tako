@@ -67,7 +67,7 @@ function walk(dir) {
 function record() {
   const lines = [];
   for (const [file, label] of FLAGGED_SOURCES) if (existsSync(join(root, file))) lines.push(`${sha1(join(root, file))} ${label} (${file})`);
-  const logos = join(root, "src/assets/app-logos");
+  const logos = join(root, "apps/web/src/assets/app-logos");
   if (existsSync(logos)) for (const name of readdirSync(logos).sort()) if (FLAGGED_LOGO(name)) lines.push(`${sha1(join(logos, name))} app logo from Grok Bot's plugin catalog (src/assets/app-logos/${name})`);
   const kept = existsSync(FLAGGED) ? readFileSync(FLAGGED, "utf8").split("\n").filter((line) => /^[0-9a-f]{40} /.test(line)) : [];
   // a file already replaced in the repo keeps its line: the gate must still know the copy it replaced

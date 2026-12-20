@@ -34,5 +34,5 @@ CDP, which carries no macOS editing command, so the recipe calls the browser's
 undo command directly rather than pressing ⌘Z.
 
 ```sh
-pnpm exec vitest run src/lib/composer-markdown.test.ts src/lib/composer-markdown.dom.test.ts
+pnpm exec vitest run apps/web/src/lib/composer-markdown.test.ts apps/web/src/lib/composer-markdown.dom.test.ts
 ```

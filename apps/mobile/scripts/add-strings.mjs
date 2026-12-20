@@ -3,7 +3,7 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const target = fileURLToPath(new URL("../../../src/locales/en.json", import.meta.url));
+const target = fileURLToPath(new URL("../../web/src/locales/en.json", import.meta.url));
 const add = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const en = JSON.parse(readFileSync(target, "utf8"));
 let added = 0;

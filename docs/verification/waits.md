@@ -6,7 +6,7 @@ code checks it on a timer, and no model runs until it fires.
 ## Automated checks
 
 ```sh
-pnpm exec vitest run apps/server/wait-probes.test.ts apps/server/waits.test.ts apps/server/wait-host.test.ts apps/server/routes/waits.test.ts apps/server/drivers/agents-wait-tools.test.ts apps/server/bot-moves.test.ts apps/server/move-freeze.test.ts apps/server/waits.e2e.test.ts src/components/ApprovalCard.test.ts
+pnpm exec vitest run apps/server/wait-probes.test.ts apps/server/waits.test.ts apps/server/wait-host.test.ts apps/server/routes/waits.test.ts apps/server/drivers/agents-wait-tools.test.ts apps/server/bot-moves.test.ts apps/server/move-freeze.test.ts apps/server/waits.e2e.test.ts apps/web/src/components/ApprovalCard.test.ts
 ```
 
 ## In a fixture

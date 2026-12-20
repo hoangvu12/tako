@@ -61,7 +61,7 @@ describe("buildTurnDigest", () => {
       ...base,
       activities: [
         activity('/bin/zsh -lc "jq \'.routines[]?\' ~/.duskbot/bots/main/routines.json"', true, "jq '.routines[]?' routines.json"),
-        activity('/bin/zsh -lc "rg -n todo src/"', true, "rg -n todo src/"),
+        activity('/bin/zsh -lc "rg -n todo apps/web/src/"', true, "rg -n todo apps/web/src/"),
         activity("list_routines", true),
       ],
       memory: [],

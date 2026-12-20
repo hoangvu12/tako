@@ -15,7 +15,7 @@ import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { ensureUiBrowser } from "./control-dusk-ui.ts";
 import { fixtureApi, mountPreview, REPO_ROOT, type MountedPreview } from "./preview-fixture.ts";
 import { connect } from "./chat-gallery/cdp.ts";
-import { NOTICES } from "../../src/lib/notices.ts";
+import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 
 const enabled = process.env.DUSK_UI_E2E === "1";
 if (!enabled) console.log("skipping the smoothness check: set DUSK_UI_E2E=1 for isolated browser qualification");

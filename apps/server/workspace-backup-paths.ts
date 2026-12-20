@@ -1,6 +1,6 @@
 import { isAbsolute, join } from "node:path";
 import { fromMarkdown } from "mdast-util-from-markdown";
-import { escapeAttribute, splitTranscriptAttachments } from "../../src/lib/composer-attachments.ts";
+import { escapeAttribute, splitTranscriptAttachments } from "../web/src/lib/composer-attachments.ts";
 import type { WorkspaceLeftBehind } from "../../packages/shared/workspace-backup.ts";
 
 const PATH_KEYS = new Set(["cwd", "pinnedCwd", "workspace", "configDir", "profileDirectory", "agentDir", "dataDir", "home", "cli", "path", "filePath", "localPath"]);

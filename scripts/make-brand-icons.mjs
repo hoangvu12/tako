@@ -80,7 +80,7 @@ for (const [name, fill] of [["white", "#fff"], ["black", "#000"]]) {
   write(`apps/desktop/resources/tray-${name}.png`, png(svg(16, 16, `<path fill="${fill}" d="${markPath({ cx: 8, cy: 8, width: 15 })}"/>`), 32));
 }
 
-write("public/app-icon.svg", `${FAVICON}\n`);
-write("public/app-icon-192.png", png(FULL, 192));
-write("public/app-icon-512.png", png(FULL, 512));
-write("public/apple-touch-icon.png", png(FULL, 180));
+write("apps/web/public/app-icon.svg", `${FAVICON}\n`);
+write("apps/web/public/app-icon-192.png", png(FULL, 192));
+write("apps/web/public/app-icon-512.png", png(FULL, 512));
+write("apps/web/public/apple-touch-icon.png", png(FULL, 180));

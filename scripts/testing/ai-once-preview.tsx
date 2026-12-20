@@ -4,19 +4,19 @@
 // when nothing came along. ?beat=: the screen to open (a resumed run).
 // ?cloud=1: the run picked dusk cloud. Served by scripts/verify-ai-once.ts.
 import { createRoot } from "react-dom/client";
-import { WelcomeFlow } from "../../src/components/onboarding/WelcomeFlow";
-import { SimpleHelperIntro } from "../../src/components/SimpleHelperIntro";
-import { DesktopCapabilitiesProvider } from "../../src/components/DesktopCapabilities";
-import { setEmailGateDone } from "../../src/lib/email-gate";
-import { initialDesktopCapabilities } from "../../src/lib/desktop";
-import { setLocale } from "../../src/lib/i18n";
-import { applySkinChoice } from "../../src/lib/skins";
-import { saveWelcomeDraft } from "../../src/lib/welcome-draft";
-import type { BeatId } from "../../src/lib/onboarding";
-import { StoreProvider, useStore } from "../../src/state/store";
-import "../../src/styles.css";
-import "../../src/styles/overlays.css";
-import "../../src/styles/motion.css";
+import { WelcomeFlow } from "../../apps/web/src/components/onboarding/WelcomeFlow";
+import { SimpleHelperIntro } from "../../apps/web/src/components/SimpleHelperIntro";
+import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
+import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
+import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
+import { setLocale } from "../../apps/web/src/lib/i18n";
+import { applySkinChoice } from "../../apps/web/src/lib/skins";
+import { saveWelcomeDraft } from "../../apps/web/src/lib/welcome-draft";
+import type { BeatId } from "../../apps/web/src/lib/onboarding";
+import { StoreProvider, useStore } from "../../apps/web/src/state/store";
+import "../../apps/web/src/styles.css";
+import "../../apps/web/src/styles/overlays.css";
+import "../../apps/web/src/styles/motion.css";
 
 setLocale("en");
 setEmailGateDone("skipped");

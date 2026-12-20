@@ -1,5 +1,5 @@
 /** Voice-latency probe: the wire types and the pure accounting the
- * measurement harness runs on. The recorder in `src/lib/voice-latency-probe.ts`
+ * measurement harness runs on. The recorder in `apps/web/src/lib/voice-latency-probe.ts`
  * is inert unless the harness installs a sink in the page; these shapes are
  * shared so the offline harness and the in-page recorder cannot drift. */
 

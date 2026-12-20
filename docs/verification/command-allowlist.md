@@ -58,7 +58,7 @@ and that eligible cards send one atomic remember-and-allow action. They also
 cover owner/admin gating and the existing once/session/peer choices:
 
 ```sh
-pnpm exec vitest run src/components/ApprovalModeSelector.allowlist.test.ts src/components/PendingApproval.command-allowlist.test.ts src/components/ApprovalModeSelector.test.ts
+pnpm exec vitest run apps/web/src/components/ApprovalModeSelector.allowlist.test.ts apps/web/src/components/PendingApproval.command-allowlist.test.ts apps/web/src/components/ApprovalModeSelector.test.ts
 ```
 
 ## Hidden characters
@@ -105,7 +105,7 @@ The printed server log and screenshots remain.
 ## Server and provider verification
 
 ```sh
-pnpm exec vitest run apps/server/command-allowlist.e2e.test.ts apps/server/command-allowlist.test.ts apps/server/auto-approve.test.ts apps/server/workspace-backup-policy.test.ts packages/shared/hidden-characters.test.ts src/components/RevealedText.test.ts
+pnpm exec vitest run apps/server/command-allowlist.e2e.test.ts apps/server/command-allowlist.test.ts apps/server/auto-approve.test.ts apps/server/workspace-backup-policy.test.ts packages/shared/hidden-characters.test.ts apps/web/src/components/RevealedText.test.ts
 pnpm exec vitest run apps/server/drivers/claude.test.ts apps/server/drivers/codex.test.ts apps/server/drivers/acp/acp.test.ts
 ```
 

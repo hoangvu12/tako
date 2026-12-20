@@ -3,17 +3,17 @@
 // layout-shift log on window.__shifts. ?firstRun shows the voice first-run sheet on the first mic press.
 import { useMemo } from "react";
 import { createRoot } from "react-dom/client";
-import { ChatView } from "../../src/components/ChatView";
-import { DesktopCapabilitiesProvider } from "../../src/components/DesktopCapabilities";
-import { initialDesktopCapabilities } from "../../src/lib/desktop";
-import { setLocale } from "../../src/lib/i18n";
-import { applySkin, SKINS } from "../../src/lib/skins";
-import { setEmailGateDone } from "../../src/lib/email-gate";
-import { DEFAULT_VOICE_PREFS, setVoicePrefs } from "../../src/lib/voice-input/prefs";
-import { StoreProvider, useStore, type Message } from "../../src/state/store";
-import "../../src/styles.css";
-import "../../src/styles/overlays.css";
-import "../../src/styles/motion.css";
+import { ChatView } from "../../apps/web/src/components/ChatView";
+import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
+import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
+import { setLocale } from "../../apps/web/src/lib/i18n";
+import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
+import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
+import { DEFAULT_VOICE_PREFS, setVoicePrefs } from "../../apps/web/src/lib/voice-input/prefs";
+import { StoreProvider, useStore, type Message } from "../../apps/web/src/state/store";
+import "../../apps/web/src/styles.css";
+import "../../apps/web/src/styles/overlays.css";
+import "../../apps/web/src/styles/motion.css";
 
 setLocale("en");
 setEmailGateDone("skipped");

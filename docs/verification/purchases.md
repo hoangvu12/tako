@@ -13,7 +13,7 @@ chat; a photo the shop will not serve falls back to the shop mark.
 ## Run
 
 ```sh
-DUSK_VITEST_WORKERS=2 pnpm exec vitest run packages/shared/purchase.test.ts apps/server/purchase-gate.test.ts apps/server/computer-purchase.test.ts apps/server/gmail-draft-read.test.ts apps/server/routes/purchases.test.ts apps/server/outbound-hold.test.ts apps/server/email/host.test.ts src/components/ReviewCards.dom.test.ts
+DUSK_VITEST_WORKERS=2 pnpm exec vitest run packages/shared/purchase.test.ts apps/server/purchase-gate.test.ts apps/server/computer-purchase.test.ts apps/server/gmail-draft-read.test.ts apps/server/routes/purchases.test.ts apps/server/outbound-hold.test.ts apps/server/email/host.test.ts apps/web/src/components/ReviewCards.dom.test.ts
 ```
 
 ## What it checks
@@ -43,7 +43,7 @@ DUSK_VITEST_WORKERS=2 pnpm exec vitest run packages/shared/purchase.test.ts apps
   sending rule waits on its review card, and goes out as the person edited it;
   edits with an address that is not one send nothing; a daily allowance the
   person set still sends on its own.
-- `src/components/ReviewCards.dom.test.ts`: the cards as the composer and the
+- `apps/web/src/components/ReviewCards.dom.test.ts`: the cards as the composer and the
   transcript draw them, on desktop and phone alike (the phone renders the same
   chat): the whole order with Cancel and Confirm purchase and no Always allow;
   the email with Edit and Send email carrying the edits; the record once

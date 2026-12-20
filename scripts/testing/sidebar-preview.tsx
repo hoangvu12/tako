@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Sidebar } from "../../src/components/Sidebar";
-import { StoreProvider } from "../../src/state/store";
-import { applySkin, readSkin } from "../../src/lib/skins";
-import "../../src/styles.css";
+import { Sidebar } from "../../apps/web/src/components/Sidebar";
+import { StoreProvider } from "../../apps/web/src/state/store";
+import { applySkin, readSkin } from "../../apps/web/src/lib/skins";
+import "../../apps/web/src/styles.css";
 
 function Fixture() {
   const [open, setOpen] = useState(true);

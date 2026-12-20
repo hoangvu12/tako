@@ -1,4 +1,4 @@
-// Renders the desktop motion lab: every desktop surface at picks a, b and c of src/lib/desktop-motion.ts side by side,
+// Renders the desktop motion lab: every desktop surface at picks a, b and c of apps/web/src/lib/desktop-motion.ts side by side,
 // light and dark, as 60 fps clips with an index. Run: node scripts/motion-lab/desktop-record.mjs <out dir> [scene ...]
 import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";

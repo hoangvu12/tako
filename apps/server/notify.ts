@@ -1,6 +1,6 @@
 import type { Notification, NotifyKind } from "../../packages/shared/notification.ts";
 import { personMentionExcerpt } from "../../packages/shared/person-mention.ts";
-import { plainPreviewText } from "../../src/lib/plain-preview.ts";
+import { plainPreviewText } from "../web/src/lib/plain-preview.ts";
 import { conversationLanguage, serverLine, type ServerLineKey } from "./server-lines.ts";
 
 export type { Notification, NotifyKind } from "../../packages/shared/notification.ts";

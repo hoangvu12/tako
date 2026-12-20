@@ -70,7 +70,7 @@ let localeArg: String? = {
 }()
 
 /// Loudness for the composer's waveform: rms lifted by a square root so a soft
-/// voice still moves it. Matches levelOf in src/lib/voice-input/bridge.ts.
+/// voice still moves it. Matches levelOf in apps/web/src/lib/voice-input/bridge.ts.
 var lastLevelAt = DispatchTime(uptimeNanoseconds: 0)
 func emitLevel(_ buffer: AVAudioPCMBuffer) {
   guard let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }

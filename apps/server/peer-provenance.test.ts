@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { peerLine } from "../../src/lib/peer-message.ts";
+import { peerLine } from "../web/src/lib/peer-message.ts";
 import {
   escapeNotes, OUTSIDE, peerLineText, peerProvenanceAuthor, peerProvenanceNote, reportNote, requestWorkOrigin,
   withPeerProvenance, workOrigin, type PeerProvenance, type WorkOrigin,

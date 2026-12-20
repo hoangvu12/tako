@@ -20,17 +20,17 @@ const LINES: Record<string, number> = {
   "apps/server/routines.ts": 1565,
   "apps/server/config.ts": 1272,
   "apps/server/routine-requests.ts": 1469,
-  "src/components/GroupView.tsx": 1182,
+  "apps/web/src/components/GroupView.tsx": 1182,
   "apps/server/skills.ts": 1385,
-  "src/components/PhoneSetupFlow.tsx": 1091,
-  "src/components/AttachmentPreview.tsx": 1073,
+  "apps/web/src/components/PhoneSetupFlow.tsx": 1091,
+  "apps/web/src/components/AttachmentPreview.tsx": 1073,
   // DELIBERATE EXCEPTION (2026-11-14): these files were over their limit while several agents were editing them at
   // once, so splitting them now would have caused conflicts. Their numbers were raised to the size then plus a small
   // margin to get CI green; they still may not grow past these numbers, and tighten-ratchets.mjs lowers them at the
   // next release as usual. docs/todo-file-splits.md has the extraction plan for each one. Remove this note once the
   // splits land. Raised again on 2026-11-14 (afternoon), same reason: apps/desktop/cloud-account.mjs (account intents),
   // apps/desktop/vps-link.mjs (own-server first run) and apps/server/drivers/acp/core.ts (free model fallback) grew under
-  // active work; acp/core.ts joined the block then. By evening those three had grown again, src/components/Composer.tsx
+  // active work; acp/core.ts joined the block then. By evening those three had grown again, apps/web/src/components/Composer.tsx
   // (voice input, import notes, stop button) passed its number and apps/server/memory-upkeep.ts (general memory, a7eb42f23)
   // arrived at 1,107 lines, all under edits made within the hour: raised once more, see docs/todo-file-splits.md.
   // Raised again on 2026-11-16 to get the main gate green for release 0.2.13 while agents are still editing these
@@ -38,7 +38,7 @@ const LINES: Record<string, number> = {
   // (browser-live, the viewers core, message-db and setup-import arrived over 1,000 lines). Same rules: never grow.
   "apps/server/index.ts": 16977,
   "apps/desktop/main.mjs": 3817,
-  "src/state/store.tsx": 3450,
+  "apps/web/src/state/store.tsx": 3450,
   "apps/server/drivers/codex.ts": 1839,
   "apps/server/vps-computer.ts": 1499,
   "scripts/mcp-server.ts": 1427,
@@ -49,7 +49,7 @@ const LINES: Record<string, number> = {
   "apps/server/browser-runtime.ts": 1132,
   "packages/shared/wire.ts": 1067,
   "apps/server/drivers/acp/core.ts": 1920,
-  "src/components/Composer.tsx": 1229,
+  "apps/web/src/components/Composer.tsx": 1229,
   "apps/server/memory-upkeep.ts": 1400,
   "apps/server/browser-live.ts": 1100,
   "apps/server/browser/viewers/core.ts": 1030,
@@ -57,13 +57,13 @@ const LINES: Record<string, number> = {
   "apps/desktop/preload.cjs": 1005,
   "apps/server/drivers/agents-catalog.ts": 1005,
   "apps/server/store.ts": 2363,
-  "src/components/Sidebar.tsx": 1447,
-  "src/components/ComputerPanel.tsx": 1695,
-  "src/components/ChatView.tsx": 1523,
+  "apps/web/src/components/Sidebar.tsx": 1447,
+  "apps/web/src/components/ComputerPanel.tsx": 1695,
+  "apps/web/src/components/ChatView.tsx": 1523,
 };
 
 function sourceFiles(): string[] {
-  const out = execFileSync("git", ["ls-files", "apps/server", "packages/shared", "src", "scripts", "evals", "apps/desktop", "apps/companion"], { cwd: ROOT, encoding: "utf8" });
+  const out = execFileSync("git", ["ls-files", "apps/server", "packages/shared", "apps/web/src", "scripts", "evals", "apps/desktop", "apps/companion"], { cwd: ROOT, encoding: "utf8" });
   return out.split("\n").filter((file) => /\.(ts|tsx|mjs|cjs)$/.test(file))
     .filter((file) => !file.includes(".test.") && !file.includes(".node-test.") && !file.includes("/testing/") && !file.includes("goldens") && !file.startsWith("apps/desktop/vendor/"))
     // git still lists a file deleted in the working tree until the deletion is committed

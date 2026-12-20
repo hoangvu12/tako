@@ -13,8 +13,8 @@ const guards = (files: string[]) => checksFor(files).find((check: { name: string
 
 describe("what a push's changed files call for", () => {
   it("lints only the changed code", () => {
-    const [lint] = checksFor(["apps/server/a.ts", "docs/a.md", "src/b.tsx", "apps/desktop/c.mjs"]);
-    expect(lint.args).toEqual(["--deny-warnings", "apps/server/a.ts", "src/b.tsx", "apps/desktop/c.mjs"]);
+    const [lint] = checksFor(["apps/server/a.ts", "docs/a.md", "apps/web/src/b.tsx", "apps/desktop/c.mjs"]);
+    expect(lint.args).toEqual(["--deny-warnings", "apps/server/a.ts", "apps/web/src/b.tsx", "apps/desktop/c.mjs"]);
   });
 
   it("checks nothing for docs alone", () => {
@@ -22,14 +22,14 @@ describe("what a push's changed files call for", () => {
   });
 
   it("checks the catalogs only when one changed", () => {
-    expect(names(["src/locales/de.json"])).toContain("locale catalogs");
+    expect(names(["apps/web/src/locales/de.json"])).toContain("locale catalogs");
     expect(names(["apps/server/a.ts"])).not.toContain("locale catalogs");
   });
 
   it("runs a guard only when a source it reads changed", () => {
-    expect(guards(["apps/server/index.ts"])).toEqual(["scripts/testing/file-size-ratchet.test.ts", "src/locales/vocabulary.test.ts"]);
+    expect(guards(["apps/server/index.ts"])).toEqual(["scripts/testing/file-size-ratchet.test.ts", "apps/web/src/locales/vocabulary.test.ts"]);
     expect(guards(["scripts/release-ci.mjs"])).toEqual(["scripts/testing/file-size-ratchet.test.ts"]);
-    expect(guards(["src/locales/en.json"])).toEqual(["src/locales/vocabulary.test.ts"]);
+    expect(guards(["apps/web/src/locales/en.json"])).toEqual(["apps/web/src/locales/vocabulary.test.ts"]);
     expect(guards(["apps/server/a.test.ts", "apps/server/testing/fake.ts"])).toEqual([]);
   });
 

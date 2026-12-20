@@ -46,7 +46,7 @@ has no such service, so the move's check still passes.
 ## Bots in two places, noticed
 
 ```sh
-pnpm exec vitest run apps/server/two-places.e2e.test.ts src/components/AppNotices.test.ts src/lib/notices.test.ts
+pnpm exec vitest run apps/server/two-places.e2e.test.ts apps/web/src/components/AppNotices.test.ts apps/web/src/lib/notices.test.ts
 node --test apps/desktop/two-places.node-test.mjs
 ```
 
@@ -62,7 +62,7 @@ The node tests cover the rest: a bot counts as the move would carry it, My Cloud
 comes first and only while the person keeps this computer's bots here, nothing
 is suggested while a move is under way, after this computer's bots were deleted,
 or for a place that couldn't say, and each place is read again at most every ten
-minutes unless the places changed. `src/components/AppNotices.test.ts` shows the
+minutes unless the places changed. `apps/web/src/components/AppNotices.test.ts` shows the
 card once on this computer's page before any promotion, never during the welcome
 or the tour, and never on a Cloud's or a server's page, which never get the bridge.
 

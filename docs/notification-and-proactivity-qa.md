@@ -34,8 +34,8 @@ reached by APNs and a closed Android app by FCM, from the workspace's own keys
 | Contract | Test |
 |---|---|
 | Per-agent off means quiet; empty completions stay quiet; summaries are bounded | `apps/server/notify.test.ts` |
-| Browser click returns the exact bot/task target | `src/lib/notify.test.ts` |
-| Store navigation selects the bot and switches the task | `src/state/store.test.ts` |
+| Browser click returns the exact bot/task target | `apps/web/src/lib/notify.test.ts` |
+| Store navigation selects the bot and switches the task | `apps/web/src/state/store.test.ts` |
 | Opening a conversation reads only its own feed entries, live in every open app | `apps/server/notification-read.e2e.test.ts` |
 | Routine failure receipt and callback occur once | `apps/server/routines.test.ts` |
 | Real failed routine emits one `routine-failed` notification and no duplicate `done` | `apps/server/notification-wiring.test.ts` |

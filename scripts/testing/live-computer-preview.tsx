@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { BotPanel } from "../../src/components/bot-panel/PanelShell";
-import { useBotSettingsDerived } from "../../src/components/bot-settings/useBotSettingsDerived";
-import type { Bot } from "../../src/state/store";
-import { ComputerPanel } from "../../src/components/ComputerPanel";
-import { ComputerLingerHost } from "../../src/components/bot-panel/computer-linger";
-import { StoreProvider, useStore } from "../../src/state/store";
-import { applySkin, readSkin } from "../../src/lib/skins";
-import "../../src/styles.css";
+import { BotPanel } from "../../apps/web/src/components/bot-panel/PanelShell";
+import { useBotSettingsDerived } from "../../apps/web/src/components/bot-settings/useBotSettingsDerived";
+import type { Bot } from "../../apps/web/src/state/store";
+import { ComputerPanel } from "../../apps/web/src/components/ComputerPanel";
+import { ComputerLingerHost } from "../../apps/web/src/components/bot-panel/computer-linger";
+import { StoreProvider, useStore } from "../../apps/web/src/state/store";
+import { applySkin, readSkin } from "../../apps/web/src/lib/skins";
+import "../../apps/web/src/styles.css";
 
 const stats = { status: {} as Record<string, unknown>, screenshots: 0, requests: [] as Array<{ url: string; method: string; status: number }> };
 Object.assign(window, { liveComputerFixture: stats });

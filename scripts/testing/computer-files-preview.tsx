@@ -1,9 +1,9 @@
 import { createRoot } from "react-dom/client";
-import { ComputerFilesPane } from "../../src/components/ComputerFilesPane";
-import { BotEditorStore, initialState, type Bot } from "../../src/state/store";
-import { applySkin } from "../../src/lib/skins";
-import { setLocale } from "../../src/lib/i18n";
-import "../../src/styles.css";
+import { ComputerFilesPane } from "../../apps/web/src/components/ComputerFilesPane";
+import { BotEditorStore, initialState, type Bot } from "../../apps/web/src/state/store";
+import { applySkin } from "../../apps/web/src/lib/skins";
+import { setLocale } from "../../apps/web/src/lib/i18n";
+import "../../apps/web/src/styles.css";
 
 setLocale("en");
 applySkin(new URLSearchParams(location.search).get("skin") === "atelier" ? "atelier" : "midnight");

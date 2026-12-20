@@ -1,6 +1,6 @@
 // What the harness tells GPT-Live about the bot's cards during a Live call.
 // English only (the voice speaks the user's language on its own), mirroring
-// src/locales/en.json approval.voice.* and approval.tool.*.
+// apps/web/src/locales/en.json approval.voice.* and approval.tool.*.
 import { isPurchaseTool } from "./purchase.ts";
 import type { OptionCardData } from "./wire.ts";
 

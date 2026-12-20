@@ -5,8 +5,8 @@ import type { AddressInfo } from "node:net";
 import { performance } from "node:perf_hooks";
 import { expect, it, vi } from "vitest";
 import { launchVerificationServer, runControlDusk } from "../control-dusk.ts";
-import { publishLiveFrame } from "../../src/lib/live-events.ts";
-import { sendReconciled } from "../../src/state/optimistic-send.ts";
+import { publishLiveFrame } from "../../apps/web/src/lib/live-events.ts";
+import { sendReconciled } from "../../apps/web/src/state/optimistic-send.ts";
 import type { WireBot, WireMessage } from "../../packages/shared/wire.ts";
 import { openSse } from "../../apps/server/testing/sse.ts";
 

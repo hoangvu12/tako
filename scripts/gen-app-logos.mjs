@@ -1,4 +1,4 @@
-// writes the Connect Apps tiles in src/assets/app-logos as <id>.tile.svg: the brand's simple-icons mark (CC0) in its
+// writes the Connect Apps tiles in apps/web/src/assets/app-logos as <id>.tile.svg: the brand's simple-icons mark (CC0) in its
 // brand colour on a light tile. an app simple-icons has no mark for keeps Composio's own mark as a bare <id>.svg instead;
 // a lettered tile would hide the real logo the catalog has, so none is written.
 // run: npm i --prefix <dir> simple-icons && node scripts/gen-app-logos.mjs <dir>/node_modules/simple-icons
@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const simpleIcons = process.argv[2];
 if (!simpleIcons) throw new Error("pass the simple-icons package folder");
-const out = join(dirname(fileURLToPath(import.meta.url)), "../src/assets/app-logos");
+const out = join(dirname(fileURLToPath(import.meta.url)), "../apps/web/src/assets/app-logos");
 
 /** id -> simple-icons slug */
 const MARKS = {

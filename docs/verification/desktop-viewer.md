@@ -105,7 +105,7 @@ VPS tunnel tests retain multiple viewers, release each once, preserve native
 viewer ownership and reclaim remote-only tunnels after the 30-second reconnect
 grace period. The VPS desktop uses the same authenticated proxy.
 
-The consolidated `public/novnc-NOTICE.txt` contains the source and MPL-2.0
+The consolidated `apps/web/public/novnc-NOTICE.txt` contains the source and MPL-2.0
 links plus the bundled Pako and DES notices. Vite includes this static asset
 in `dist`, which existing web, npm and desktop packaging already ship. The
 fixture checks the served notice against that file and the dependency notices.

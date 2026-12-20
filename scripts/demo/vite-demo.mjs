@@ -8,7 +8,7 @@ const port = Number(process.env.DUSK_UI_PORT);
 if (!Number.isInteger(port) || !process.env.DUSK_PORT) throw new Error("vite-demo needs DUSK_UI_PORT and DUSK_PORT");
 
 const server = await createServer({
-  configFile: fileURLToPath(new URL("../../vite.config.ts", import.meta.url)),
+  configFile: fileURLToPath(new URL("../../apps/web/vite.config.ts", import.meta.url)),
   root: repo,
   cacheDir: fileURLToPath(new URL("../../node_modules/.vite-demo", import.meta.url)),
   clearScreen: false,

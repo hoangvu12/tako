@@ -1,6 +1,6 @@
 // a settings patch sealed as the app sends it from a remote client; "" (remove a key) is no secret and stays plain.
 import { configSecrets, type CardSealKey } from "../../../packages/shared/saved-secrets.ts";
-import { sealValues } from "../../../src/lib/card-seal.ts";
+import { sealValues } from "../../web/src/lib/card-seal.ts";
 
 /** The server's seal key, as GET /api/seal-key hands it to any client. */
 export async function fetchSealKey(baseUrl: string, headers: Record<string, string> = {}): Promise<CardSealKey> {

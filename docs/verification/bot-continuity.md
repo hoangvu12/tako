@@ -48,9 +48,9 @@ a missing Codex installation. The signed-out account stays in the picker's
 never its cloud models. The missing Codex, which no bot uses, stays in Settings
 only, and the picker keeps an **Engines and accounts** shortcut. A missing
 engine that a bot already runs on stays in that bot's picker with its install
-card, so the model never silently vanishes. `src/lib/engine-rail.test.ts`
+card, so the model never silently vanishes. `apps/web/src/lib/engine-rail.test.ts`
 covers these rules for each Claude account, empty catalogs and leaving the
-source catalog unchanged. `src/components/ModelPicker.interaction.test.ts`
+source catalog unchanged. `apps/web/src/components/ModelPicker.interaction.test.ts`
 opens the real picker component and checks the sign-in and install cards, that
 no cloud model can be picked on a signed-out account while its local models
 still can, and that opening local models re-probes local servers behind a
@@ -74,7 +74,7 @@ with Claude's own "Not logged in" frame. Pepper is on that Claude.
 - Opening the picker shows **Claude** on the rail with **Sign-in required**,
   the **Sign in to Claude** card and **Use a local model**; no Claude model row
   is offered. Before this fix the filter returned no engine at all for this
-  fixture; that reproduction is now a test in `src/lib/engine-rail.test.ts`.
+  fixture; that reproduction is now a test in `apps/web/src/lib/engine-rail.test.ts`.
 - **Use a local model** sent one `POST /api/instances/claude/refresh-models`
   and showed **Looking for local models…** (held for three seconds by delaying
   that request in the page), then **No local models found**.

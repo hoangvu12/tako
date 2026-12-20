@@ -126,7 +126,7 @@ describe("a failed turn's stored row", () => {
 
 describe("the copy a failure card shows", () => {
   it("never carries developer detail in any language", () => {
-    const dir = new URL("../../src/locales/", import.meta.url);
+    const dir = new URL("../../apps/web/src/locales/", import.meta.url);
     const card = /^(?:failedReply|error\.plain|chat\.rescue|chat\.blocker|chat\.error|liveConnection|cloudAsleep)\./;
     for (const file of ["en.json", "de.json", "ja.json", "es.json"]) {
       const pack = JSON.parse(readFileSync(new URL(file, dir), "utf8")) as Record<string, string>;

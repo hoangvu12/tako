@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BUILT_IN_INSTANCE_DRIVERS } from "../../src/lib/built-in-instances.ts";
+import { BUILT_IN_INSTANCE_DRIVERS } from "../web/src/lib/built-in-instances.ts";
 import { instanceConfigs } from "./config.ts";
 
 describe("the built-in instances the app's analytics names without the instance list", () => {

@@ -12,7 +12,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { Resvg } from "@resvg/resvg-js";
 import { openHeadlessChrome } from "../../../scripts/testing/headless-chrome.ts";
 import { C, opaquePng72, scene } from "../../../build/art/pixel-scene.mjs";
-import { stillSvgPaths } from "../../../src/pixel/core.ts";
+import { stillSvgPaths } from "../../web/src/pixel/core.ts";
 import { FEATURE, IOS_SHOTS, PLAY_SHOTS, SHOTS, SIZES } from "./story.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));

@@ -102,7 +102,7 @@ function redactValue(key, value, depth) {
     if (secretKey(key)) return MASK;
     if (contentKey(key)) return undefined;
     // an address-like field keeps its path, never its query or fragment, even when it has no scheme
-    if (/^(?:path|route|url|href|src|target|page|location)$/i.test(key)) return scrubString(value.replace(/[?#].*$/s, ""));
+    if (/^(?:path|route|url|href|apps\/web\/src|target|page|location)$/i.test(key)) return scrubString(value.replace(/[?#].*$/s, ""));
     return scrubString(value);
   }
   if (value instanceof Error) return { code: typeof value.code === "string" ? scrubString(value.code) : undefined, msg: scrubString(value.message) };

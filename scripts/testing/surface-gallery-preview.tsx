@@ -4,23 +4,23 @@
 // Served only by scripts/testing/surface-gallery.e2e.test.ts.
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ConnectAiDialog } from "../../src/components/onboarding/ConnectAi";
-import { Toast } from "../../src/components/ui/Toast";
+import { ConnectAiDialog } from "../../apps/web/src/components/onboarding/ConnectAi";
+import { Toast } from "../../apps/web/src/components/ui/Toast";
 import { createRoot } from "react-dom/client";
-import App from "../../src/App";
-import { setEmailGateDone } from "../../src/lib/email-gate";
-import { GROK_MOVE_NOTICE } from "../../src/lib/notices";
-import { applySkin, SKINS } from "../../src/lib/skins";
-import { saveWelcomeDraft } from "../../src/lib/welcome-draft";
-import { BEAT_ORDER, type BeatId } from "../../src/lib/onboarding";
-import { useStore } from "../../src/state/store";
-import { SidebarSpot } from "../../src/components/SidebarSpot";
-import { useSidebarFooterSlot } from "../../src/lib/sidebar-footer-slot";
+import App from "../../apps/web/src/App";
+import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
+import { GROK_MOVE_NOTICE } from "../../apps/web/src/lib/notices";
+import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
+import { saveWelcomeDraft } from "../../apps/web/src/lib/welcome-draft";
+import { BEAT_ORDER, type BeatId } from "../../apps/web/src/lib/onboarding";
+import { useStore } from "../../apps/web/src/state/store";
+import { SidebarSpot } from "../../apps/web/src/components/SidebarSpot";
+import { useSidebarFooterSlot } from "../../apps/web/src/lib/sidebar-footer-slot";
 import { auditLayout } from "./chat-gallery/layout-audit";
-import { setLocalBrowserFixture } from "../../src/lib/local-browser";
-import "../../src/styles.css";
-import "../../src/styles/overlays.css";
-import "../../src/styles/motion.css";
+import { setLocalBrowserFixture } from "../../apps/web/src/lib/local-browser";
+import "../../apps/web/src/styles.css";
+import "../../apps/web/src/styles/overlays.css";
+import "../../apps/web/src/styles/motion.css";
 
 const params = new URLSearchParams(location.search);
 const step = params.get("onboarding");

@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 import { Resvg } from "@resvg/resvg-js";
-import { stillSvgPaths } from "../../src/pixel/core.ts";
+import { stillSvgPaths } from "../../apps/web/src/pixel/core.ts";
 
 export const C = {
   sky0: "#06bafd", sky1: "#3cd0fd", sky2: "#90e4fc", sky3: "#c2ecfc", canvas: "#eaf6fd",

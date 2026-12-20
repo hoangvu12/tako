@@ -1,8 +1,8 @@
 // Side-by-side stand-ins for the desktop's surfaces, each played at desktop motion picks a, b and c of
-// src/lib/desktop-motion.ts on top of the shipped global speed. The surfaces are drawn here; the timings come from the
+// apps/web/src/lib/desktop-motion.ts on top of the shipped global speed. The surfaces are drawn here; the timings come from the
 // app's own tokens and functions.
-import { cssCurve, DESKTOP_MOTIONS, type DesktopMotion, type Enter } from "../../src/lib/desktop-motion";
-import { cssBezier, MOTION, pacedMs, pacedOut, pacedSpring, springTiming } from "../../src/lib/motion-speed";
+import { cssCurve, DESKTOP_MOTIONS, type DesktopMotion, type Enter } from "../../apps/web/src/lib/desktop-motion";
+import { cssBezier, MOTION, pacedMs, pacedOut, pacedSpring, springTiming } from "../../apps/web/src/lib/motion-speed";
 
 export type Theme = "light" | "dark";
 export type DesktopScene = "palette" | "settings" | "panel" | "menus" | "dialogs" | "sidebar" | "toasts" | "press";

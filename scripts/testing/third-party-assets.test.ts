@@ -11,22 +11,22 @@ const SELF = ["scripts/testing/third-party-assets.test.ts", "scripts/testing/thi
 const DETECTORS = ["apps/mobile/scripts/flagged-assets.txt", "apps/mobile/scripts/release-gate.mjs", "docs/mobile-readiness.md", "scripts/testing/mobile-release-gate.test.ts"];
 
 const REMOVED = [
-  "src/assets/fonts/xvf.woff2",
-  "src/assets/fonts/xvf-mono.woff2",
-  "src/assets/fonts/grok-icons.woff2",
-  "src/components/grok-icon-glyphs.ts",
-  "src/components/GrokIcon.tsx",
-  "src/styles/grok-icon.css",
-  "src/assets/sounds/gallery-loop.mp3",
-  "src/components/mascot-motion-engine.js",
-  "src/components/mascot-motion-engine.d.ts",
+  "apps/web/src/assets/fonts/xvf.woff2",
+  "apps/web/src/assets/fonts/xvf-mono.woff2",
+  "apps/web/src/assets/fonts/grok-icons.woff2",
+  "apps/web/src/components/grok-icon-glyphs.ts",
+  "apps/web/src/components/GrokIcon.tsx",
+  "apps/web/src/styles/grok-icon.css",
+  "apps/web/src/assets/sounds/gallery-loop.mp3",
+  "apps/web/src/components/mascot-motion-engine.js",
+  "apps/web/src/components/mascot-motion-engine.d.ts",
   "packages/shared/grok-bodies.ts",
-  "src/components/mascot-motion-mark.ts",
-  "src/components/mascot-motion-view.tsx",
-  "src/components/mascot-clips.ts",
-  "src/components/mascot-click.ts",
-  "src/components/mascot-personality.ts",
-  "src/components/mascot-optics.ts",
+  "apps/web/src/components/mascot-motion-mark.ts",
+  "apps/web/src/components/mascot-motion-view.tsx",
+  "apps/web/src/components/mascot-clips.ts",
+  "apps/web/src/components/mascot-click.ts",
+  "apps/web/src/components/mascot-personality.ts",
+  "apps/web/src/components/mascot-optics.ts",
 ];
 
 const MARKERS: Array<[RegExp, string]> = [
@@ -40,7 +40,7 @@ const MARKERS: Array<[RegExp, string]> = [
 
 // files the mascot and look-and-feel rewrites are replacing; each entry goes once its file no longer matches
 const PENDING: Record<string, string> = {
-  "src/lib/motion-presets.ts": "the look and feel rewrite",
+  "apps/web/src/lib/motion-presets.ts": "the look and feel rewrite",
 };
 
 const TEXT = /\.(ts|tsx|js|jsx|mjs|cjs|css|html|json|md|svg|yml|yaml|txt)$/;

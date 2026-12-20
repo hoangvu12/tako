@@ -146,7 +146,7 @@ native verification is implied by the local macOS measurements.
 ## Selective startup history
 
 ```sh
-pnpm exec vitest run apps/server/selective-snapshot.e2e.test.ts apps/server/message-db-rows.test.ts src/state/startup-hydration.test.ts src/state/startup-transcripts.test.ts src/components/sidebar-preview.test.ts
+pnpm exec vitest run apps/server/selective-snapshot.e2e.test.ts apps/server/message-db-rows.test.ts apps/web/src/state/startup-hydration.test.ts apps/web/src/state/startup-transcripts.test.ts apps/web/src/components/sidebar-preview.test.ts
 ```
 
 The HTTP fixture launches a disposable server with the fake engine and imports
@@ -177,7 +177,7 @@ or a customer's network.
 
 ```sh
 node scripts/bench-send.mjs
-pnpm exec vitest run src/state/send-confirmation.test.ts src/state/lost-send.test.ts scripts/testing/send-confirmation.e2e.test.ts src/components/live-reply-arrival.test.ts
+pnpm exec vitest run apps/web/src/state/send-confirmation.test.ts apps/web/src/state/lost-send.test.ts scripts/testing/send-confirmation.e2e.test.ts apps/web/src/components/live-reply-arrival.test.ts
 ```
 
 The renderer benchmark uses a disposable fake-engine server and synthetic

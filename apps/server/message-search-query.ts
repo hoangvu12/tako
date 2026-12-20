@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { plainPreviewText } from "../../src/lib/plain-preview.ts";
+import { plainPreviewText } from "../web/src/lib/plain-preview.ts";
 
 export interface SearchHit {
   threadId: string;
