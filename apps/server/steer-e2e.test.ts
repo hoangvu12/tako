@@ -25,7 +25,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const posixOnly = describe.skipIf(process.platform === "win32");
 const QUICK_ACK = "On it.";
 const WHATSAPP = "Linh: the call is at 8:00 AM Paris time on Friday.";
-const SIDE_SCRIPT = JSON.stringify([{ tool: { name: "mcp__whatsapp__read_chat", input: { chat: "Linh" }, ok: true, output: WHATSAPP } }, { untilRelease: true }, { text: "All done." }]);
+const SIDE_SCRIPT = JSON.stringify([{ text: "On it, reading Linh's chat." }, { tool: { name: "mcp__whatsapp__read_chat", input: { chat: "Linh" }, ok: true, output: WHATSAPP } }, { untilRelease: true }, { text: "All done." }]);
 /** a stored picture is read only when its bytes start as one */
 const png = (text: string) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(text)]);
 
@@ -848,17 +848,20 @@ posixOnly("mid-turn steering e2e", () => {
     const created = (await api("POST", "/api/bots")).body.bot;
     await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId, model: "claude-fake" } });
     const person = await asPairedPerson();
-    expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "read Linh's latest WhatsApp message, then wait" })).status).toBe(202);
-    await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.kind === "activity" && /whatsapp/.test(JSON.stringify(m.tool ?? {})) && m.tool?.output), "the WhatsApp read to finish");
-    expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "what is 8am there in Vietnam time?" })).status).toBe(202);
-    await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.sideReply), "the quick reply", 30_000);
-    const reply = (await getBot(created.id)).messages.find((m: any) => m.sideReply).text as string;
     const steers = () => (existsSync(sideSteers) ? readFileSync(sideSteers, "utf8").trim().split("\n").map((line) => JSON.parse(line) as string) : []);
-    await waitFor(async () => steers().length === 1, "the message to reach the running turn");
-    const helperPrompts = existsSync(sideTextLog) ? readFileSync(sideTextLog, "utf8").trim().split("\n").map((line) => JSON.parse(line).prompt as string).filter((prompt) => prompt.includes("This is an aside:")) : [];
-    writeFileSync(sideRelease, "release");
+    try {
+      expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "read Linh's latest WhatsApp message, then wait" })).status).toBe(202);
+      await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.kind === "activity" && /whatsapp/.test(JSON.stringify(m.tool ?? {})) && m.tool?.output), "the WhatsApp read to finish");
+      expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "what is 8am there in Vietnam time?" })).status).toBe(202);
+      await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.sideReply), "the quick reply", 50_000);
+      await waitFor(async () => steers().length === 1, "the message to reach the running turn");
+    } finally {
+      writeFileSync(sideRelease, "release");
+    }
     await waitFor(async () => (await getBot(created.id)).busy === false, "the turn to finish");
-    return { reply, steer: steers()[0]!, helperPrompts, messages: (await getBot(created.id)).messages };
+    const messages = (await getBot(created.id)).messages;
+    const helperPrompts = existsSync(sideTextLog) ? readFileSync(sideTextLog, "utf8").trim().split("\n").map((line) => JSON.parse(line).prompt as string).filter((prompt) => prompt.includes("This is an aside:")) : [];
+    return { reply: messages.find((m: any) => m.sideReply).text as string, steer: steers()[0]!, helperPrompts, messages };
   };
 
   it("a Claude bot's quick reply comes from the running engine and quotes what the turn read; the turn hears it as already said", async () => {
@@ -868,7 +871,7 @@ posixOnly("mid-turn steering e2e", () => {
     expect(steer).toContain("what is 8am there in Vietnam time?");
     expect(steer).toContain(`you already replied in the chat: ${JSON.stringify(reply)}`);
     expect(messages.filter((m: any) => m.sideReply)).toHaveLength(1);
-  }, 60_000);
+  }, 90_000);
 
   it("when the running Claude refuses the side question, the reply is written from the whole conversation, the read included", async () => {
     const { reply, steer, helperPrompts } = await sideTurn("claudeSideRefused");
@@ -876,7 +879,7 @@ posixOnly("mid-turn steering e2e", () => {
     expect(helperPrompts.length).toBeGreaterThanOrEqual(1);
     expect(helperPrompts.at(-1)).toContain(WHATSAPP);
     expect(steer).toContain('you already replied in the chat: "It\'s 1 PM in Vietnam."');
-  }, 60_000);
+  }, 90_000);
 
   it("on an engine that cannot take a message mid-turn, a message during a long step waits for the next turn and the step is never stopped", async () => {
     rmSync(acpToolGate, { force: true });
