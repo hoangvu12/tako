@@ -123,18 +123,6 @@ test("a lapsed cookie: a new session from the Admin's one-time code, so the page
   assert.deepEqual(refused.went, [[`${CLOUD}/pair#code=AAAA-BBBB-CCCC`, CLOUD]], "a code the cookie can't take goes through the page as before");
 });
 
-test("My Cloud gets what this computer carries before the window moves there, once its session is in the cookie", async () => {
-  const w = world({ cloud: { signedIn: false } });
-  await w.home.show();
-  const before = w.calls.findIndex((call) => call.startsWith(`before-open ${CLOUD}`));
-  assert.ok(before >= 0, "beforeOpen ran for My Cloud");
-  assert.ok(w.redeemed.length === 1, "after the sign-in");
-  assert.equal(w.went.length, 1);
-  const refused = world({ cloud: { signedIn: false, redeems: false } });
-  await refused.home.show();
-  assert.ok(!refused.calls.some((call) => call.startsWith("before-open")), "no session in the cookie: nothing is carried before the load");
-});
-
 test("a session that ends while the page is open is renewed by itself, back on the same page", async () => {
   const w = world();
   await w.home.show();

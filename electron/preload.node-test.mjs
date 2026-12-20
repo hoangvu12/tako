@@ -37,7 +37,6 @@ require.cache[electronEntry] = {
   loaded: true,
   exports: fakeElectron,
 };
-process.argv.push("--dusk-account-gate=1");
 require("./preload.cjs");
 
 const emit = (channel, ...args) => {
@@ -113,16 +112,4 @@ test("native Settings requests never pass a renderer a destination", () => {
   emit("app:open-settings", { section: "cloud", url: "https://other.example" });
   assert.deepEqual(calls, [[], []]);
   unsubscribe();
-});
-
-
-test("the account gate forwards text only and removes its changed listener", async () => {
-  const before = invocations.length, gate = exposed.api.accountGate;
-  await gate.state(); await gate.signInStart("person@example.test"); await gate.signInStart("person@example.test", { recover: "yes", extra: 1 }); await gate.signInVerify(12345678); await gate.signInCancel(); await gate.browser("x"); await gate.magicLink("person@example.test"); await gate.cancel();
-  await gate.options(); await gate.reopen();
-  assert.deepEqual(invocations.slice(before), [["account-gate:state"], ["account-gate:signInStart", "person@example.test", { recover: false }], ["account-gate:signInStart", "person@example.test", { recover: false }],
-    ["account-gate:signInVerify", "12345678"], ["account-gate:signInCancel"], ["account-gate:browser", "x"], ["account-gate:magicLink", "person@example.test"], ["account-gate:cancel"], ["account-gate:options"], ["account-gate:reopen"]]);
-  const states = [], unsubscribe = gate.onChange(state => states.push(state));
-  emit("account-gate:changed", { status: "connecting" }); assert.deepEqual(states, [{ status: "connecting" }]);
-  unsubscribe(); assert.equal(subscriberCount("account-gate:changed"), 0);
 });

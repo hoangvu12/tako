@@ -184,12 +184,12 @@ test("an early window trusts only the confirmed local port on each new navigatio
     return result;
   }
   assert.equal(bridge(oldOrigin).app.ownPage, false, "an occupied guessed port is untrusted before child identity is verified");
-  assert.equal(bridge(oldOrigin).cloudAccount, undefined);
+  assert.equal(bridge(oldOrigin).environments, undefined);
   context.SERVER_PORT = 18799; context.serverReady = true;
   context.ownOriginSettled();
   assert.deepEqual(context.held.map(event => event.returnValue), [actualOrigin, actualOrigin], "a page held at the guessed port learns the confirmed origin, which it is not");
   assert.equal(bridge(actualOrigin).app.ownPage, true);
-  assert.ok(bridge(actualOrigin).cloudAccount);
+  assert.ok(bridge(actualOrigin).environments);
   assert.equal(bridge(oldOrigin).app.ownPage, false);
   assert.equal(bridge(actualOrigin, true).app.ownPage, false, "origin IPC failure must not use the stale argument");
   context.app.isPackaged = false; context.serverReady = false;

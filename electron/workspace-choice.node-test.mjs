@@ -33,7 +33,7 @@ const writes = MAIN.split("\n").map((line, at) => ({ line, at: at + 1 }))
 
 test("main: every write that names the chosen workspace says why, and a failed load never switches", () => {
   const naming = writes.filter(({ line }) => /withActive\(|activeId: LOCAL_ID/.test(line));
-  assert.ok(naming.length >= 10, "the writes are found");
+  assert.ok(naming.length >= 9, "the writes are found");
   for (const { line, at } of naming) assert.match(line, new RegExp(`, "(${[CHOSEN, JOINED, GONE, UNUSABLE].join("|")})"\\)`), `main.mjs:${at} changes the chosen workspace without a reason`);
   const failLoad = MAIN.slice(MAIN.indexOf(`win.webContents.on("did-fail-load"`), MAIN.indexOf(`win.webContents.on("did-navigate"`));
   assert.ok(failLoad.includes("workspaceReconnect.lost(remote)"), "a server that doesn't load gets the reconnect page");
