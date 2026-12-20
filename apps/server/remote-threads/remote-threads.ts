@@ -23,7 +23,7 @@ import { conversationLanguage, serverLine } from "../server-lines.ts";
 import { hasQueuedSteeredMessages, queuedThreadPosition } from "../steer-queue.ts";
 import { savedTask, threadTitleFrom, type BotRecord, type Message, type Store, type TaskRecord } from "../store.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
-import { remoteParent, remoteScope, remoteThreadState, remoteThreadStates, reportRemoteThread, startRemoteThread, type RemoteThreadState } from "./link-routes.ts";
+import { remoteParent, remoteScope, remoteThreadState, remoteThreadStates, registerRemoteThread, reportRemoteThread, startRemoteThread, type RemoteThreadState } from "./link-routes.ts";
 import { createPersonas, hostedBot, type HostedBot, type PersonasDeps } from "./persona.ts";
 import { createThreadMessages } from "./thread-messages.ts";
 import { createWorkerThreads, notYoursToMessage, type WorkerThreadsDeps } from "./worker-threads.ts";
@@ -269,6 +269,18 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   }, REDELIVER_MS);
   redeliver.unref();
 
+  const starting = new Map<string, Pick<Saved["started"][number], "deviceId" | "parent" | "origin">>();
+  link.handle(registerRemoteThread, async ({ startId, threadId, title }, caller) => {
+    const pending = starting.get(startId);
+    if (!pending || pending.deviceId !== caller.id || saved.started.some((child) => child.threadId === threadId)) {
+      throw new DeviceLinkError(409, "No matching thread start is pending.");
+    }
+    starting.delete(startId);
+    saved.started.push({ ...pending, threadId, title, startedAt: Date.now(), state: "running" });
+    save();
+    return { registered: true };
+  });
+
   link.handle(startRemoteThread, async (input, caller) => {
     const engines = await deps.engines();
     const picked = deps.checkModel(threadEngine(engines, input.modelSelection, input.engineNamed, deps.engineContext));
@@ -293,6 +305,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
       hostedBotRecord(bot, input.botName, task);
     }
     store.patchTask(bot.botId, task.threadId, { parent: { botId: input.parent.botId, threadId: input.parent.threadId }, approvalMode: input.approvalMode, autoApprove: input.approvalMode === "auto" });
+    if (input.startId) await link.call(caller.id, registerRemoteThread, { startId: input.startId, threadId: task.threadId, title: task.title });
     const opened = await deps.openThread(bot.botId, task.threadId, input.message, input.origin, { botId: input.botId, name: input.botName });
     if (opened.state === "failed") {
       record.reported = { messageId: "not-started", ok: false, result: opened.error, delivered: true };
@@ -354,18 +367,28 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     if (asked === "deny") return { status: 403, body: { error: `The person did not allow starting #${title} on ${device.name}, so it did not start.` } };
     const parent = { botId: from.id, botName: from.name, threadId: fromThreadId };
     const sentOrigin: WorkOrigin = origin.kind === "user" ? { kind: "user", request: origin.request } : origin;
+    const startId = newId();
+    starting.set(startId, { deviceId: device.id, parent, origin });
     let opened: z.output<typeof startRemoteThread.output>;
     try {
       const threadId = worker === from ? fromThreadId : worker.threadId;
       const threadMode = deps.sourceApprovalMode(worker.id, threadId), botMode = approvalModeFor(worker);
       const approvalMode = approvalModeWidens(botMode, threadMode) ? botMode : threadMode;
-      opened = await link.call(device.id, startRemoteThread, { parent, title, message, origin: sentOrigin, approvalMode, toolScope: toolScope(threadId) ?? worker.toolScope, computerAllowed: worker.computer !== "off", depth: deps.threadDepth(fromThreadId) + 1, botId: worker.id, ownerDeviceId: hosted.get(threadId)?.bot.ownerDeviceId, botName: worker.name, plain: body.plain === true, engineNamed: body.modelSelection !== undefined, modelSelection: (body.modelSelection as { instanceId: string; model: string } | undefined) ?? { instanceId: worker.modelSelection.instanceId, model: worker.modelSelection.model } });
+      opened = await link.call(device.id, startRemoteThread, { startId, parent, title, message, origin: sentOrigin, approvalMode, toolScope: toolScope(threadId) ?? worker.toolScope, computerAllowed: worker.computer !== "off", depth: deps.threadDepth(fromThreadId) + 1, botId: worker.id, ownerDeviceId: hosted.get(threadId)?.bot.ownerDeviceId, botName: worker.name, plain: body.plain === true, engineNamed: body.modelSelection !== undefined, modelSelection: (body.modelSelection as { instanceId: string; model: string } | undefined) ?? { instanceId: worker.modelSelection.instanceId, model: worker.modelSelection.model } });
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
       const text = error.status === 504 ? error.message : `${device.name} refused it: ${error.message}`;
       return { status: error.status === 400 || error.status === 409 ? error.status : 502, body: { error: text } };
+    } finally {
+      starting.delete(startId);
     }
-    saved.started.push({ threadId: opened.threadId, deviceId: device.id, title: opened.title, parent, origin, startedAt: Date.now(), state: opened.state, heardAt: Date.now() });
+    const registered = saved.started.find((child) => child.threadId === opened.threadId && child.deviceId === device.id);
+    if (!registered) {
+      saved.started.push({ threadId: opened.threadId, deviceId: device.id, title: opened.title, parent, origin, startedAt: Date.now(), state: opened.state, heardAt: Date.now() });
+    } else if (!registered.heardAt) {
+      registered.state = opened.state;
+      registered.heardAt = Date.now();
+    }
     save();
     store.appendMessage(fromThreadId, {
       role: "bot", kind: "activity",
