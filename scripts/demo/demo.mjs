@@ -193,7 +193,7 @@ function openBrowser() {
 
 function summary() {
   console.log(`
-dusk bot demo is running
+Takodachi demo is running
   open      ${URL_UI}
   harness   ${API} (webhooks on ${PORT + 1})
   data      ${DEMO_DIR}

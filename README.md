@@ -35,7 +35,7 @@ Bots, chats and files stay on your machine, or on a server you choose. There is 
 | ![A bot's routines: an inbox sweep every two hours and a trigger on new support email](docs/readme/shots/panel-routines.webp) | ![A room where four bots each report in](docs/readme/shots/chat-room.webp) |
 | Ask once and it becomes a routine: every weekday at 8, every two hours, or when an app event arrives. | Put bots in a room and they hand work to each other. You step in when one needs a yes. |
 
-**Use the AI you already have.** Sign in once to ChatGPT, Claude, Grok, Gemini, Cursor or GitHub Copilot, use an API key, or run a local model. Each bot can use a different one.
+**Use the AI you already have.** Sign in once to ChatGPT, Claude, Grok, Antigravity, Cursor or GitHub Copilot, use an API key, or run a local model. Each bot can use a different one.
 
 ![Settings, Models: ChatGPT, Claude, Grok, Antigravity, Cursor, GitHub Copilot, OpenRouter and a local model](docs/readme/shots/connect-ai.webp)
 
