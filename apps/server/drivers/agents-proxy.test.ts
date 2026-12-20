@@ -9,6 +9,7 @@ import { childEnv } from "../testing/dusk-env.ts";
 import { readToolOutput, saveToolOutput } from "../tool-output.ts";
 import { waitForExit } from "../testing/cleanup.ts";
 import { fullInputSchema } from "./agents-catalog.ts";
+import { loadBundledSkills } from "../skill-library.ts";
 
 const PROXY = join(dirname(fileURLToPath(import.meta.url)), "agents-proxy.ts");
 const TOKEN = "test-comms-token";
@@ -843,7 +844,8 @@ describe("agents-proxy MCP surface", () => {
     expect(schedule.properties.expression.description).toContain("0 9 L * *");
     expect(schedule.properties.expression.description).toContain("MON#2");
     expect(schedule.properties.timeZone.description).toContain("IANA");
-    expect(create.description).toContain("without asking first");
+    const automations = loadBundledSkills(join(import.meta.dirname, "..", "..", "..", "skills")).find((skill) => skill.manifest.id === "automations")!;
+    expect(automations.instructions).toContain("without asking first");
     expect(fullInputSchema("trigger")).toMatchObject({ properties: { timeout_minutes: { minimum: 5, maximum: 240 }, schedule: { properties: { every_minutes: { minimum: 5, maximum: 1_440 } } } } });
     expect(schedule.properties.weekdays.items.enum).toEqual([
       "monday",
