@@ -25,12 +25,12 @@ export const SMALL_SLOT_PX = 48;
 interface Body { w: number; h: number; ball?: true; faceScale?: number; smallSlotScale?: number; rollScale?: number; mouthDrop?: number; snoreAt: [left: number, bottom: number, scale: number] }
 
 const BODIES: Record<TakoBodyId, Body> = {
-  regular: { w: 30, h: 56, snoreAt: [18.5, -65, 1] },
-  tall: { w: 26, h: 78, rollScale: 0.6, snoreAt: [29.5, -66, 0.95] },
-  squat: { w: 36, h: 40, rollScale: 0.6, snoreAt: [24.5, -49.5, 1] },
-  ball: { w: 31, h: 58, ball: true, snoreAt: [15.6, -63.5, 1] },
-  tiny: { w: 20, h: 36, faceScale: 0.88, smallSlotScale: 1.25, mouthDrop: 2.6, snoreAt: [9, -42, 0.9] },
-  big: { w: 36, h: 68, rollScale: 0.65, snoreAt: [4, -72.5, 0.65] },
+  regular: { w: 30, h: 56, snoreAt: [19.5, -63, 1] },
+  tall: { w: 26, h: 78, rollScale: 0.6, snoreAt: [28, -65, 1] },
+  squat: { w: 36, h: 40, rollScale: 0.6, snoreAt: [23.5, -49.5, 1.2] },
+  ball: { w: 31, h: 58, ball: true, snoreAt: [15.5, -62.5, 1] },
+  tiny: { w: 20, h: 36, faceScale: 0.88, smallSlotScale: 1.25, mouthDrop: 2.6, snoreAt: [8.5, -42, 1.1] },
+  big: { w: 36, h: 68, rollScale: 0.65, snoreAt: [6, -66, 1] },
 };
 
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
