@@ -16,9 +16,7 @@ chips for what is still missing (Connect an AI, Connect email & calendar,
 Connect your phone, Try cloud), all gone once the person writes. Dusk becomes
 Chief only when there is no existing Chief. Which steps, in which order, are
 in `src/components/onboarding/funnel.ts`. The packaged app's account gate
-(`src/components/account-gate`) still comes before the app itself. The "help
-improve dusk bot" switch (`src/lib/help-improve.ts`) is on by default and is
-not in the first run; it is in Settings → General → Privacy.
+(`src/components/account-gate`) still comes before the app itself.
 
 On a Mac the desktop app asks for no system permission during the first run:
 Accessibility and Screen Recording are asked by the card in a chat when a bot
@@ -84,7 +82,7 @@ and organization policy. Dialog tests cover blank saved new-bot templates withou
 replacing deliberate choices. Real provider authentication and packaged native
 installation are not exercised by these offline fixtures.
 
-## Organization row, hosted beats and member note (Sep 23 2026)
+## Hosted beats and member note (Sep 23 2026)
 
 What each first-run surface depends on, and how it was checked:
 
@@ -92,7 +90,6 @@ What each first-run surface depends on, and how it was checked:
 |---|---|---|
 | Desktop app, own server (full bridge, `remoteClient` present) | The current first run, decided without a new request | `src/components/onboarding/WelcomeGate.test.ts`, `src/components/onboarding/WelcomeFlow.test.ts` |
 | Hosted workspace opened inside the desktop app (reduced bridge, no `remoteClient`) | Treated like a browser: the server is asked | `src/components/onboarding/WelcomeGate.test.ts` |
-| Packaged desktop with the organization bridge | An optional "Using dusk bot at work?" row under Other ways in Connect an AI; a signed-in Company engine counts as ready | `src/components/onboarding/beats/OrganisationRow.test.ts`, `src/components/onboarding/ConnectAi.test.ts` (fake bridge) |
 | Browser, admin of a hosted workspace | The first screen only, with the shared-workspace line, then the chat | `src/components/onboarding/WelcomeGate.test.ts`, `src/components/onboarding/WelcomeFlow.test.ts`, `src/lib/onboarding.test.ts` |
 | Browser, hosted member (no admin scope) | No welcome flow; one dismissible note kept in browser storage; no first-conversation spotlights | `src/components/onboarding/WelcomeGate.test.ts` |
 | Browser, client-scope session on a server that is not hosted | Nothing new: the flow does not open itself (it could not be saved); Settings replay and spotlights as before | `src/components/onboarding/WelcomeGate.test.ts`, `src/lib/onboarding.test.ts` |
@@ -103,43 +100,10 @@ paired session with the server's onboarding record reset got no welcome flow.
 That run also showed the member note, which review then limited to hosted
 workspaces (the fixture is not hosted). The hosted-only rule is covered by the
 tests above, not by a rerun. In that run, "Got it" made no `/api/config`
-write, and the note stayed away after a reload. Connect an AI was mounted from the Vite preview with a fake
-`window.duskDesktop.organization` injected before mount; it showed the row signed out,
-then connecting with the code, then connected. `begin` ran once, with the
-default Admin. Screenshots are in `.dusk-scratch/verify-evidence/onboarding/`.
+write, and the note stayed away after a reload. Screenshots are in `.dusk-scratch/verify-evidence/onboarding/`.
 
 Not covered here: the real Electron preload bridge and a real hosted tenant's browser. The hosted beat set was rendered
-from a temporary preview entry, not reached through a hosted sign-in. The
-organization row now sits under Other ways on the first screen; its states are
-covered by the tests in the table.
-
-## A new Cloud's welcome
-
-```sh
-node --experimental-strip-types scripts/verify-cloud-welcome.ts
-```
-
-It launches the isolated fake-engine fixture and mounts the whole app
-(`scripts/testing/cloud-welcome-preview.tsx`) in a Vite preview whose
-session and config answer as a Cloud home's owner, with Claude signed out. Open the printed `previewUrl`:
-
-- `?desktop=1` adds the reduced bridge a Cloud's page gets in the desktop app;
-  `?move=copy` or `?move=done` shows the one-time move on its way or landed
-  (6 bots, 142 chats, 4 routines).
-- `?step=engine`, `?step=files` or `?step=done` opens the welcome on that step;
-  `?skin=daylight` (or any skin) picks the skin.
-- `POST /__fixture/engines?mode=signed-in` (or `signed-out`) changes
-  the engine list for the next load.
-
-What was checked this way (Oct 16 2026): every step and the done state in
-Midnight and Daylight at 1280×860, 1024×760 and 390×844, the bring and engine
-steps in the other seven skins, and
-the setup card in short beside Routines. Steps finished there are written to
-the fixture's onboarding record; the record can be cleared with
-`PUT /api/config` (`{"onboarding":{"hintsSeen":[]}}`). The real move and the
-desktop's preload bridge are not exercised here; they are covered by
-`server/one-home.e2e.test.ts` and
-`src/components/cloud-welcome/CloudWelcome.test.ts`.
+from a temporary preview entry, not reached through a hosted sign-in.
 
 ## Bring what you already use (Oct 16 2026)
 

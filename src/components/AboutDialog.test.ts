@@ -32,7 +32,7 @@ describe("about", () => {
     const html = about({ location: { host: "bots.example.test" } });
     expect(html).toContain("Source-available. Free for personal use.");
     expect(html).not.toMatch(/open.?source|apache|github/i);
-    for (const label of ["Docs", "Releases", "License", "Third-party notices"]) expect(html).toContain(`>${label}</`);
+    for (const label of ["Releases", "License", "Third-party notices"]) expect(html).toContain(`>${label}</`);
     expect(html).toContain('href="/third-party-notices.txt"');
   });
 

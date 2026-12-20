@@ -75,7 +75,7 @@ Use only mapped, tested commands:
 - [Waits: tell me when, with no AI while waiting](waits.md)
 - [Chat widgets](widgets.md)
 - [Lists and quotes in the message box](composer-lists.md)
-- [The Inbox on every plan](inbox.md)
+- [The Inbox](inbox.md)
 - [Reactions](reactions.md)
 - [SMS (Twilio) chat channel](sms.md)
 - [Task fidelity: right place, right route, draft first](task-fidelity.md)
@@ -87,7 +87,6 @@ Use only mapped, tested commands:
 - [Welcome flow](onboarding.md)
 - [Channels](channels.md)
 - [In-chat team coordination](room-coordination.md)
-- [Question cards: a teammate's question, in its chat and the person's inbox](question-cards.md)
 - [Engines and Doctor](engines.md)
 - [Cline engine and native loopback qualification](cline.md)
 - [Claude coordination and turn-scoped tools](claude-tool-lifecycle.md)
@@ -100,10 +99,8 @@ Use only mapped, tested commands:
 - [Preset bots](presets.md)
 - [Teams and shared instructions](teams.md)
 - [Full workspace backups](workspace-backups.md)
-- [Optional company cloud backups](company-backups.md)
 - [Shared-workspace trust: loopback, card answerers, decision log](shared-workspace-trust.md)
 - [Shared-workspace governance: bot visibility and admin activity](shared-workspace-governance.md)
-- [Who can see, chat with and change each team bot](team-bot-access.md)
 - [Usage ledger](usage-ledger.md)
 - [Saved tool output](tool-output.md)
 - [PDF extraction and assigned library files](pdf-extraction.md)
@@ -126,20 +123,6 @@ The [talk shortcut recipe](talk-shortcut.md) checks hold-to-talk from any app, t
 reply box and the Quick asks chat by hand on a packaged side-by-side build; the
 control surface cannot drive a global shortcut or the microphone, so it is not
 in the map above.
-
-The [move to My Cloud fixture](cloud-send.md) runs this computer's server and a
-Cloud home with the desktop's own wiring between them, and runs and checks the
-one-time move as main does.
-
-The [connectors fixture](connector-sync.md) runs the same two servers with a
-fake connector service and checks that a server and its sign-in connected on
-one side are connected and usable on the other, through the move, a sign-out,
-the way home and a removal.
-
-The [settings fixture](settings-sync.md) runs this computer, My Cloud and a
-stand-in for a server of the person's own, and checks that a setting changed in
-any one of them reaches the others, the last change winning, that keys travel
-only over the person's own links, and that a Team Cloud keeps none.
 
 The [server of the person's own as home fixture](own-home.md) runs this
 computer's server and servers of the person's own with main's wiring for
@@ -167,9 +150,6 @@ real Settings connection component in disposable Electron windows.
 
 The [loading screen and tray smoke](startup-tray.md) checks the startup close
 button, hidden handoff, tray restore, and Quit in a disposable Electron profile.
-
-The [personal Cloud account smoke](cloud-account.md) checks optional browser
-sign-in, server-verified Pro status and sign-out in a disposable Electron profile.
 
 The [rail of Clouds](cloud-rail.md) checks the session's list of Clouds, which
 pages may read the rail, opening a place by its id, hiding the rail, and buying

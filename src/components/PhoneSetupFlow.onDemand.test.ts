@@ -101,14 +101,14 @@ describe("choosing how a phone reaches this computer", () => {
     expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it("asks for a sign-in to pair from anywhere in one line, with Wi-Fi beside it", async () => {
+  it("says in one line why a relay with no tunnel can't pair from anywhere, with Try again and Wi-Fi beside it", async () => {
     const fake = desktop();
     const relay = { state: vi.fn(async () => ({ status: "signed-out" as const })), ready: vi.fn(async () => ({ status: "signed-out" as const })) };
     await startPairing({ ...fake, bridge: { ...fake.bridge, phoneRelay: relay } as typeof fake.bridge });
 
     await vi.waitFor(() => expect(text()).toContain("Pair from anywhere"));
-    expect(text()).toContain("Sign in to your dusk bot account to pair from anywhere");
-    expect(button("Sign in")).not.toBeNull();
+    expect(text()).toContain("to pair from anywhere");
+    expect(button("Try again")).not.toBeNull();
     expect(button("Use Wi-Fi")).not.toBeNull();
     expect(text()).not.toMatch(/Secure access|isn’t offered|Tailscale/);
     expect(host.querySelectorAll('[role="alert"]')).toHaveLength(0);

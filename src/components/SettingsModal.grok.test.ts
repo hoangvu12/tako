@@ -144,10 +144,10 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(markers(open("connections"))).toEqual(["apiKeys"]);
   });
 
-  it("opens Usage & Billing as Grok's pane: the limits, an empty state when none report, then the plan", () => {
+  it("opens Usage as Grok's pane: the limits, an empty state when none report, then the breakdown", () => {
     const html = open("usage");
     expect(current(html)).toBe("usage");
-    expect(title(html)).toBe("Usage &amp; billing");
+    expect(title(html)).toBe("Usage");
     expect(html).toContain("No usage limits to show");
     expect(html).toContain("Usage breakdown");
   });
@@ -230,7 +230,7 @@ describe("Settings, drawn as Grok Bot's", () => {
   it("shows a paired remote client General, Computer and Updates (Texting while the phone app is offered), with its look in General", () => {
     vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { remoteClient: { active: true }, environments: {} } });
     expect(panes(open("general"))).toEqual(["general", "voice", "computer", "texting", "updates"]);
-    expect(groups(open("general"))).toEqual(["How it looks", "Notifications", "More"]);
+    expect(groups(open("general"))).toEqual(["How it looks", "Notifications"]);
     expect(current(open("looks"))).toBe("general");
     expect(current(open("engines"))).toBe("general");
   });

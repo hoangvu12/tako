@@ -2,13 +2,10 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { act, createElement } from "react";
+import { createElement } from "react";
 import * as React from "react";
-import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 import {
   ChatMarkdown,
@@ -26,7 +23,7 @@ import {
 } from "./ChatMarkdown";
 import { parseFenceInfo } from "@/lib/code-block";
 import { markdownImageName, markdownImageOpenUrl } from "@/lib/markdown-image";
-import { BotEditorStore, initialState, StoreProvider } from "@/state/store";
+import { StoreProvider } from "@/state/store";
 import { setLocale } from "@/lib/i18n";
 import { ThreadRefsContext } from "./ThreadRefs";
 import * as AttachmentPreview from "./AttachmentPreview";
@@ -638,54 +635,6 @@ describe("application and rejected Markdown links", () => {
     }));
     expect(host.querySelector("img, a, button")).toBeNull();
     expect(host.querySelector('[role="alert"]')?.textContent).toBe("Image unavailable");
-  });
-});
-
-describe("a bot's link to a page it published", () => {
-  const PAGE = "https://abcdefghijklmnopqrstuvwxyz.page.dusk.bot/";
-  const text = `Here is your dashboard: [Sales dashboard](${PAGE})`;
-  async function clickPage(store?: Parameters<typeof BotEditorStore>[0]["value"]) {
-    const host = document.createElement("div");
-    document.body.append(host);
-    const root = createRoot(host);
-    try {
-      const markdown = createElement(ChatMarkdown, { text });
-      await act(async () => root.render(store ? createElement(BotEditorStore, { value: store, children: markdown }) : markdown));
-      const link = host.querySelector<HTMLAnchorElement>(`a[href="${PAGE}"]`)!;
-      expect(link.textContent).toBe("Sales dashboard");
-      const click = new MouseEvent("click", { bubbles: true, cancelable: true });
-      await act(async () => { link.dispatchEvent(click); });
-      return click;
-    } finally {
-      await act(async () => root.unmount());
-      host.remove();
-    }
-  }
-
-  it("in the desktop app, opens like the card's Open: in the bot's browser panel, never as a message", async () => {
-    const openExternal = vi.fn(async () => {});
-    window.duskDesktop = { platform: "darwin", openExternal } as unknown as typeof window.duskDesktop;
-    const dispatch = vi.fn();
-    try {
-      const state = { ...initialState, selectedId: "pepper", bots: [{ id: "pepper" }], config: { features: { browser: true }, browserEngine: { kind: "engine" } } };
-      const click = await clickPage({ state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} } as never);
-      expect(click.defaultPrevented).toBe(true);
-      expect(dispatch.mock.calls).toEqual([[{ type: "toggleComputer", open: true }]]);
-      expect(openExternal).not.toHaveBeenCalled();
-    } finally {
-      delete window.duskDesktop;
-    }
-  });
-
-  it("elsewhere, opens it outside the chat, as any web link", async () => {
-    const opened = vi.spyOn(window, "open").mockReturnValue(null);
-    try {
-      const click = await clickPage();
-      expect(click.defaultPrevented).toBe(true);
-      expect(opened).toHaveBeenCalledWith(PAGE, "_blank", "noopener,noreferrer");
-    } finally {
-      opened.mockRestore();
-    }
   });
 });
 

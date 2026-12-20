@@ -74,46 +74,6 @@
       "expires": "2027-02-25"
     },
     {
-      "file": "server/settings-sync.e2e.test.ts",
-      "test": "a setting changed in any one place reaches the others, and the last change wins",
-      "owner": "Yabuku-xD",
-      "reason": "Failed on Dec 1 in CI of PRs #479 (run 46726301408, all five), #481 (run 46636209589) and #483 (run 46637592516): a loopback request with no forwarding header was answered 403 'this request came through a proxy'. Passed in the other PR runs that day; passes locally (macOS, Node 26) alone, as four copies at once and in its full ubuntu shard 7/8 with 4 workers.",
-      "since": "2026-12-01",
-      "expires": "2027-03-01"
-    },
-    {
-      "file": "server/settings-sync.e2e.test.ts",
-      "test": "what belongs to one computer stays there",
-      "owner": "Yabuku-xD",
-      "reason": "Failed on Dec 1 in CI of PRs #479 (run 46726301408, all five), #481 (run 46636209589) and #483 (run 46637592516): a loopback request with no forwarding header was answered 403 'this request came through a proxy'. Passed in the other PR runs that day; passes locally (macOS, Node 26) alone, as four copies at once and in its full ubuntu shard 7/8 with 4 workers.",
-      "since": "2026-12-01",
-      "expires": "2027-03-01"
-    },
-    {
-      "file": "server/settings-sync.e2e.test.ts",
-      "test": "keys travel only over the person's own links, and a Team Cloud keeps no person's settings",
-      "owner": "Yabuku-xD",
-      "reason": "Failed on Dec 1 in CI of PRs #479 (run 46726301408, all five), #481 (run 46636209589) and #483 (run 46637592516): a loopback request with no forwarding header was answered 403 'this request came through a proxy'. Passed in the other PR runs that day; passes locally (macOS, Node 26) alone, as four copies at once and in its full ubuntu shard 7/8 with 4 workers.",
-      "since": "2026-12-01",
-      "expires": "2027-03-01"
-    },
-    {
-      "file": "server/settings-sync.e2e.test.ts",
-      "test": "the move to My Cloud and the way home keep settings level",
-      "owner": "Yabuku-xD",
-      "reason": "Failed on Dec 1 in CI of PRs #479 (run 46726301408, all five), #481 (run 46636209589) and #483 (run 46637592516): a loopback request with no forwarding header was answered 403 'this request came through a proxy'. Passed in the other PR runs that day; passes locally (macOS, Node 26) alone, as four copies at once and in its full ubuntu shard 7/8 with 4 workers.",
-      "since": "2026-12-01",
-      "expires": "2027-03-01"
-    },
-    {
-      "file": "server/settings-sync.e2e.test.ts",
-      "test": "a computer whose bots moved to My Cloud is left as it was, with nothing failing, until they come back",
-      "owner": "Yabuku-xD",
-      "reason": "Failed on Dec 1 in CI of PRs #479 (run 46726301408, all five), #481 (run 46636209589) and #483 (run 46637592516): a loopback request with no forwarding header was answered 403 'this request came through a proxy'. Passed in the other PR runs that day; passes locally (macOS, Node 26) alone, as four copies at once and in its full ubuntu shard 7/8 with 4 workers.",
-      "since": "2026-12-01",
-      "expires": "2027-03-01"
-    },
-    {
       "file": "server/steer-e2e.test.ts",
       "test": "mid-turn steering e2e > a steer the CLI runs as its next native turn keeps the turn, its busy state and its internal tool pass until that reply lands",
       "owner": "Yabuku-xD",
@@ -210,26 +170,10 @@
       "expires": "2027-03-01"
     },
     {
-      "file": "apps/artifacts/server/moderation/rules.test.ts",
-      "test": "bounds > scans 2 MB of the worst inputs, and a 4 MB doc, in bounded time, reading at most the limits",
-      "owner": "hoangvu12",
-      "reason": "A 3 s wall-clock bound; took 3.12 s in takodachi's ubuntu shard 7/8 (run 49652739412) with 4 files at once. Passes locally.",
-      "since": "2026-12-15",
-      "expires": "2027-03-15"
-    },
-    {
       "file": "server/vps-routing.test.ts",
       "test": "VPS turn routing e2e (fake ACP fleet + fake docker over SSH) > keeps each bot on its own SSH alias: per-bot routing, a merged inventory, and the move guards",
       "owner": "hoangvu12",
       "reason": "takodachi: a move guard answered 409 in nightly run 49700757499; locally it failed only while other test jobs shared the machine and passed 10 of 10 runs alone.",
-      "since": "2026-12-16",
-      "expires": "2027-03-16"
-    },
-    {
-      "file": "server/cloud-mac.e2e.test.ts",
-      "test": "a dusk cloud's bot uses the person's screen through the Mac's computer control only once they allow it, and Stop stops it",
-      "owner": "hoangvu12",
-      "reason": "takodachi: the prompt dump was still empty when read in nightly run 49698521650; passed when the job was rerun.",
       "since": "2026-12-16",
       "expires": "2027-03-16"
     },
