@@ -14,26 +14,25 @@ import { ClaudeDriver } from "./claude.ts";
 
 const FAKE_CLAUDE = join(dirname(fileURLToPath(import.meta.url)), "..", "testing", "fake-claude-cli.ts");
 
-let made: string | undefined;
+let outsideHome: string | undefined;
 let instance: ProviderInstance | undefined;
 
 afterEach(async () => {
   await instance?.dispose?.();
   instance = undefined;
   await botBox.stop();
-  if (made) await removeTempDir(made);
-  made = undefined;
+  if (outsideHome) await removeTempDir(outsideHome);
+  outsideHome = undefined;
 });
 
 describe.skipIf(process.platform === "win32")("a boxed turn's scratch folder", () => {
   it("is bound writable at its own path, and no other conversation's is", async () => {
     ensureDirs();
     chmodSync(FAKE_CLAUDE, 0o755);
-    // Outside the test HOME, as /tmp is outside a Cloud's HOME, so the box binds the folder itself.
-    made = mkdtempSync(join("/tmp", "dusk-turn-scratch-"));
-    const root = join(made, "takodachi-scratch");
-    const argv = join(made, "bwrap-argv.txt");
-    const fakeBwrap = join(made, "fake-bwrap.sh");
+    outsideHome = mkdtempSync(join("/tmp", "dusk-turn-scratch-"));
+    const root = join(outsideHome, "takodachi-scratch");
+    const argv = join(outsideHome, "bwrap-argv.txt");
+    const fakeBwrap = join(outsideHome, "fake-bwrap.sh");
     writeFileSync(fakeBwrap, `#!/bin/sh\nprintf '%s\\n' "$@" >> '${argv}'\nwhile [ "$1" != "--" ]; do shift; done; shift\nexec "$@"\n`);
     chmodSync(fakeBwrap, 0o755);
     await botBox.start({
