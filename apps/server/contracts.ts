@@ -313,6 +313,9 @@ export interface ProviderAdapter {
   /** A chat-completions engine's one streamed request, for another chat engine's turn to fall back to. */
   chatCompletion?: ChatCompletion;
   interruptTurn(threadId: ThreadId, turnId?: TurnId): Promise<void>;
+  /** A subagent or command the engine runs in the background is still running, and its end wakes the turn. Absent when
+   * the engine never holds a turn for background work. */
+  backgroundRunning?(threadId: ThreadId): boolean;
   /** Abort one in-flight tool/command of the live turn; leave the turn running. Absent when the engine cannot. */
   cancelTool?(threadId: ThreadId, itemId: string, turnId?: TurnId): Promise<"cancelled" | "not-running">;
   /** Never throws for a vanished ask: `unavailable` means nobody could take the answer, and the caller treats it as a deny. */

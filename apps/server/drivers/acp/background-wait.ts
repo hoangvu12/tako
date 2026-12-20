@@ -62,12 +62,17 @@ export function observeBackground(turn: WaitingTurn, update: any, progress: Turn
   turn.backgroundWait?.observe(update.sessionUpdate);
 }
 
+const wakingCalls = (turn: Pick<WaitingTurn, "runningTools" | "backgroundCalls">) =>
+  [...turn.runningTools].filter((id) => turn.backgroundCalls.get(id)?.kind === "wakes");
+
+export const wakesLater = (turn: Pick<WaitingTurn, "runningTools" | "backgroundCalls">): boolean => wakingCalls(turn).length > 0;
+
 /** Called when the prompt answered end_turn: opens the wait and returns true while work that wakes the agent still runs.
  * `say` puts the awaited call's progress back on the status line, the reply having just taken it; `end` settles the turn. */
 export function waitForWake(turn: WaitingTurn, say: (progress: TurnProgressFields) => void, end: () => void): boolean {
   if (turn.asks.size) return false;
   const running = [...turn.runningTools];
-  const waking = running.filter((id) => turn.backgroundCalls.get(id)?.kind === "wakes");
+  const waking = wakingCalls(turn);
   if (!waking.length) return false;
   // calls still marked running that do not wake the agent say nothing about the wake
   const before = new Set(running.filter((id) => !waking.includes(id)));

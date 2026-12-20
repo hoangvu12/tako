@@ -17,7 +17,7 @@ import { deletePromptSplitReceipt, promptHalves, readPromptSplitReceipt, splitSe
 import type { PromptSplitReceipt } from "../prompt-split.ts";
 import { closedOrKilled, describeSpawnFailure, killCliTree, readOnlyBotFolders, spawnCli } from "../../procs.ts";
 import { runAcpOneShot } from "./background-text.ts";
-import { observeBackground, waitForWake } from "./background-wait.ts";
+import { observeBackground, waitForWake, wakesLater } from "./background-wait.ts";
 import { sanitizeAcpToolMessage } from "./tool-log.ts";
 import { createSystemHarnessStreamFilter, stripLeakedSystemHarnessMessages } from "../../../../packages/shared/system-message-guard.ts";
 import {
@@ -1867,6 +1867,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           },
           sendTurn,
           interruptTurn: async (threadId) => active.get(threadId)?.interrupt(),
+          ...(support.backgroundWakes ? { backgroundRunning: (threadId: string) => { const current = sessions.get(threadId)?.current; return current != null && wakesLater(current); } } : {}),
           respondToRequest: async (threadId, requestId, decision) => {
             const turn = active.get(threadId);
             const finish = turn?.asks.get(requestId);

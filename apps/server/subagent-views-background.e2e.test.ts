@@ -8,6 +8,7 @@ type Task = { threadId: string; title: string; parent?: { threadId: string }; su
 type Message = { role: string; kind: string; text?: string; tool?: { name: string; ok?: boolean; output?: string } };
 
 const PROMPT = "Run `echo gamma` and report its output.";
+const WAITING = "Gamma is being checked; I'll send the result when it's back.";
 const fromSubagent = (role: "assistant" | "user", content: unknown[]) =>
   ({ frame: { type: role, parent_tool_use_id: "toolu_gamma", message: { role, content } } });
 
@@ -20,7 +21,10 @@ const SCRIPT = [
     message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_gamma", content: [{ type: "text", text: "Async agent launched successfully.\nagentId: a5e1c0 (internal ID - do not mention to user.)" }] }] },
     tool_use_result: { status: "async_launched", isAsync: true, agentId: "a5e1c0", description: "Check gamma", prompt: PROMPT, outputFile: "/tmp/a5e1c0.output", canReadOutputFile: true },
   } },
-  { text: "Gamma is being checked." },
+  { frame: { type: "assistant", message: { id: "m-2", role: "assistant", content: [
+    { type: "tool_use", id: "toolu_wait", name: "mcp__agents__send_message", input: { text: WAITING, end_turn: true } },
+  ] } } },
+  { frame: { type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_wait", content: "Sent." }] } } },
   { endTurn: true },
   fromSubagent("assistant", [{ type: "tool_use", id: "toolu_g1", name: "Bash", input: { command: "echo gamma" } }]),
   { untilRelease: true },
@@ -55,7 +59,7 @@ afterAll(async () => {
 }, 60_000);
 
 describe("a Claude bot's subagent that Claude Code runs in the background", () => {
-  it("stays running after its call returns and its turn's result arrives, and is done once its task_notification reports", async () => {
+  it("stays running after a send that ends its turn and the turn's result, is done once its task_notification reports, and wakes the bot to send the result", async () => {
     await expect.poll(async () => {
       const view = await gamma();
       return { status: view?.subagent?.status, ranAfterTurnResult: view ? (await messages(view.threadId)).some((m) => m.tool?.name === "Bash") : false };
@@ -69,5 +73,7 @@ describe("a Claude bot's subagent that Claude Code runs in the background", () =
     expect(shown).toEqual(["Bash -> gamma (true)", "Gamma report: it printed gamma."]);
     const row = (await messages(mainThread)).find((m) => m.kind === "activity" && m.tool?.name === "Subagent #Check gamma");
     expect(row?.tool?.ok).toBe(true);
+    const said = (await messages(mainThread)).filter((m) => m.role === "bot" && m.kind !== "activity").map((m) => m.text);
+    expect(said).toEqual([WAITING, "The background command finished."]);
   }, 120_000);
 });
