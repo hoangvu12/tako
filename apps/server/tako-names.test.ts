@@ -44,9 +44,11 @@ it("renames whole tool names and duskbot commands, and leaves paths, file names,
     .toBe("Run `tako doctor`, Bash(tako run:*), tako team apply x.yaml, tako  status and tako\tpair");
   expect(withTakoNames("Run dusk-secret gh api user; allow Bash(dusk-secret:*) and `dusk-secret curl`."))
     .toBe("Run tako-secret gh api user; allow Bash(tako-secret:*) and `tako-secret curl`.");
+  expect(withTakoNames("On Windows: dusk-secret.cmd gh api user, Bash(dusk-secret.cmd:*) and duskbot.cmd doctor."))
+    .toBe("On Windows: tako-secret.cmd gh api user, Bash(tako-secret.cmd:*) and tako.cmd doctor.");
   const kept = "~/.duskbot/config.json, ./duskbot-private.tgz, duskbot is our name, duskbot runner, my_dusk_action, dusk_actions, systemctl restart duskbot, "
     + "~/.duskbot/dusk_action.md, C:\\notes\\manage_dusk, dusk_action.md, /opt/bin/duskbot serve, duskbot serve.log, dusk_action/guide.md, manage_dusk\\notes.md, duskbot run/x, "
-    + "x-dusk-secret, dusk-secret-cards, ~/.duskbot/dusk-secret.md, dusk-secret/notes, /usr/local/bin/dusk-secret";
+    + "x-dusk-secret, dusk-secret-cards, ~/.duskbot/dusk-secret.md, dusk-secret/notes, /usr/local/bin/dusk-secret, dusk-secret.log, duskbot.exe doctor";
   expect(withTakoNames(kept)).toBe(kept);
 });
 
@@ -241,4 +243,52 @@ it("leaves a MEMORY.md that is a symlink as it is and says so", () => {
 
   expect(migrateTakoNames(deps)?.left).toContain("Scout: MEMORY.md is a symlink");
   expect(readFileSync(elsewhere, "utf8")).toBe("- Rename bots with dusk_action\n");
+});
+
+it("renames the program in a saved command or permission rule, and never an argument that has an old name", () => {
+  const { store, commandAllowlist, deps } = installation();
+  const bot = store.createBot({ name: "Scout" }, { seedMessages: false });
+  const program = commandAllowlist.add(bot.id, { command: "GH_TOKEN=x dusk-secret gh api user", cwd: DATA_DIR, providerInstanceId: "claude" });
+  commandAllowlist.add(bot.id, { command: "git branch -d dusk-secret", cwd: DATA_DIR, providerInstanceId: "claude" });
+  const settings = join(bot.cwd ?? workspaceDir(bot.id), ".claude", "settings.local.json");
+  writeJson(settings, { permissions: {
+    allow: ["Bash(git branch -d dusk-secret)", "Bash(dusk-secret.cmd:*)", "Bash(A=1 duskbot doctor)", "manage_dusk", "mcp__agents__dusk_action"],
+    deny: ["Bash(echo dusk_action)"],
+  } });
+
+  const report = migrateTakoNames(deps);
+  expect(report?.failed).toEqual([]);
+  expect(commandAllowlist.list(bot.id).map((rule) => [rule.id, rule.command])).toEqual([[program.id, "GH_TOKEN=x tako-secret gh api user"], [expect.any(String), "git branch -d dusk-secret"]]);
+  expect(readJson(settings)).toEqual({ permissions: {
+    allow: ["Bash(git branch -d dusk-secret)", "Bash(tako-secret.cmd:*)", "Bash(A=1 tako doctor)", "manage_tako", "mcp__agents__tako_action"],
+    deny: ["Bash(echo dusk_action)"],
+  } });
+  expect(report?.left).toEqual(expect.arrayContaining([
+    "Scout: allowed command git branch -d dusk-secret (the old name is only an argument)",
+    `Scout: engine settings: ${settings}: Bash(git branch -d dusk-secret) (the old name is only an argument)`,
+    `Scout: engine settings: ${settings}: Bash(echo dusk_action) (the old name is only an argument)`,
+  ]));
+});
+
+it("goes on past a file it cannot read, and finishes it on a later start", () => {
+  const { store, routines, deps } = installation();
+  const blocked = store.createBot({ name: "Scout" }, { seedMessages: false });
+  const other = store.createBot({ name: "Wren", soul: "Use dusk_action." }, { seedMessages: false });
+  const routine = routines.create({ name: "Morning", prompt: "Check it with manage_dusk.", botId: other.id, schedule: { type: "daily", time: "09:00", weekdays: [1] } });
+  const memory = join(workspaceDir(blocked.id), "MEMORY.md");
+  rmSync(memory, { recursive: true, force: true });
+  mkdirSync(memory, { recursive: true });
+
+  let first: ReturnType<typeof migrateTakoNames> = null;
+  expect(() => { first = migrateTakoNames({ ...deps, now: new Date(Date.UTC(2026, 11, 20)) }); }).not.toThrow();
+  expect(first!.failed).toEqual(["Scout: MEMORY.md: it is not a file"]);
+  expect(store.bot(other.id)?.soul).toBe("Use tako_action.");
+  expect(routines.listRoutines().find((one) => one.id === routine.id)?.prompt).toBe("Check it with manage_tako.");
+  expect(existsSync(join(DATA_DIR, TAKO_NAMES_MARKER))).toBe(false);
+
+  rmSync(memory, { recursive: true });
+  writeFileSync(memory, "- Rename bots with dusk_action\n");
+  expect(migrateTakoNames({ ...deps, now: new Date(Date.UTC(2026, 11, 21)) })?.failed).toEqual([]);
+  expect(readFileSync(memory, "utf8")).toContain("Rename bots with tako_action");
+  expect(existsSync(join(DATA_DIR, TAKO_NAMES_MARKER))).toBe(true);
 });

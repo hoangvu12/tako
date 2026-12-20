@@ -87,7 +87,7 @@ root, sign in again as `maus`; those accounts have different homes and credentia
 
 Tailscale terminates HTTPS with its own certificate and the pairing link uses the server's MagicDNS name (`https://maus.tail1234.ts.net`). Only devices on your tailnet can reach it, which is a very good property for a server that can run tools.
 
-Older guides used `tako login` and `tako serve --tunnel`. Those sign in to a secure access service that dusk.bot does not run today, so they fail; use path A or B.
+Older guides used `duskbot login` and `duskbot serve --tunnel`. Those sign in to a secure access service that dusk.bot does not run today, so they fail; use path A or B.
 
 ## Path B: your own domain, with Docker
 
