@@ -4,14 +4,12 @@ import { AnimatePresence } from "motion/react";
 import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
 import { BOT_PROFILE_LIMITS } from "../../../../shared/bot-profile";
-import { PackageProvenance } from "../../bot-settings/PackageProvenance";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
 import { showDefaultBot } from "../../DefaultBotControls";
 import { Card, FormDialog, FormField, NavRow, SheetPane } from "../../ListRows";
 import { textAreaCls, textFieldCls } from "../../ui/GrokDialog";
 import { PermissionsSheet } from "./PermissionsSheet";
 import { ToolsSheet } from "./ToolsSheet";
-import { SlackBotPage } from "../../slack/SlackBotPage";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
@@ -54,7 +52,6 @@ export function IdentityModal({ bot, derived }: { bot: Bot; derived: Derived; on
           <NavRow drill={false} data-sheet-row="default-bot-hide" title={t("botPanel.ui.defaultBotHide")} onClick={() => showDefaultBot(dispatch, bot, false)} />
         </Card>
       )}
-      <PackageProvenance bot={bot} rows />
       <AnimatePresence>{editing && <ProfileDialog key="profile-dialog" bot={bot} focus={editing} onSave={(patch) => { derived.patch(patch); setEditing(null); }} onClose={() => setEditing(null)} />}</AnimatePresence>
     </SheetPane>
   );
@@ -147,15 +144,5 @@ function ProfileDialog({ bot, focus, onSave, onClose }: {
         />
       </FormField>
     </FormDialog>
-  );
-}
-
-export function SlackModal({ bot }: { bot: Bot; onClose: () => void }) {
-  return (
-    <SheetPane data-panel-modal="slack" title={t("botPanel.page.slack")}>
-      <div data-bot-settings-section="slack" className="contents">
-        <SlackBotPage bot={bot} />
-      </div>
-    </SheetPane>
   );
 }

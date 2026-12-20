@@ -16,7 +16,6 @@ const SETTING_ROWS: readonly SettingRow[] = [
   { id: "language", titleKey: "settings.language.title", paneKey: "settings.section.general", icon: "globe", target: "general" },
   { id: "send-key", titleKey: "settings.sendKey.title", paneKey: "settings.section.general", icon: "keyboard", target: "general" },
   { id: "import", titleKey: "settings.section.import", paneKey: "settings.section.general", icon: "arrow-bracket-to-down", target: "import" },
-  { id: "people", titleKey: "settings.section.people", paneKey: "settings.pane.advanced", icon: "person-add", target: "people" },
   { id: "backups", titleKey: "settings.section.backups", paneKey: "settings.pane.advanced", icon: "database", target: "backups" },
   { id: "skills", titleKey: "settings.section.skills", paneKey: "settings.pane.advanced", icon: "skills", target: "skills" },
   { id: "archived", titleKey: "settings.advanced.bots.archived", paneKey: "settings.pane.advanced", icon: "archive", target: "advanced" },
@@ -42,9 +41,8 @@ function searchWords(id: string, englishName: string): string | undefined {
   return [local, englishName, en[key]].filter(Boolean).join(" ");
 }
 
-/** `artifacts`: the Artifacts pane is on (DUSK_ARTIFACTS on the server). */
-export function settingsCommands({ artifacts = false }: { artifacts?: boolean } = {}): SettingsCommand[] {
-  const panes = SETTINGS_PANES.filter((pane) => pane.rail !== false && (artifacts || pane.id !== "artifacts")).map((pane): SettingsCommand => ({
+export function settingsCommands(): SettingsCommand[] {
+  const panes = SETTINGS_PANES.filter((pane) => pane.rail !== false).map((pane): SettingsCommand => ({
     id: `settings-${pane.id}`,
     name: t("palette.settingsPane", { pane: t(pane.labelKey) }),
     detail: t("settings.title"),

@@ -15,7 +15,7 @@ let counter = 0;
 const id = (name: string) => `${name}-${process.pid}-${Date.now()}-${counter++}`;
 
 const OWNER_TURN: ControlTurn = {
-  owned: true, team: false, cloudHome: false, cloudOwners: false, room: false, chatApp: false, guest: false, botApi: false,
+  owned: true, room: false, chatApp: false, guest: false, botApi: false,
   outsideDriven: false, fenced: false, handedOn: false, personStarted: true, routineRun: null, readOutside: false,
   writesInstructions: false,
 };
@@ -39,7 +39,7 @@ describe("manage_bot_skills: which turns may change another bot's skills", () =>
     expect(ownerControlRefusal({ ...OWNER_TURN, personStarted: false, routineRun: { triggerSource: "schedule" } })).toBeNull();
     for (const [over, refusal] of [
       [{ personStarted: false, routineRun: { triggerSource: "webhook" as const } }, CONTROL_REFUSALS.notOwner],
-      [{ botApi: true }, CONTROL_REFUSALS.notOwner], [{ guest: true }, CONTROL_REFUSALS.notOwner], [{ team: true }, CONTROL_REFUSALS.team],
+      [{ botApi: true }, CONTROL_REFUSALS.notOwner], [{ guest: true }, CONTROL_REFUSALS.notOwner],
       [{ room: true }, CONTROL_REFUSALS.room], [{ chatApp: true }, CONTROL_REFUSALS.chatApp], [{ handedOn: true }, CONTROL_REFUSALS.handedOn],
     ] as const) expect(ownerControlRefusal({ ...OWNER_TURN, ...over })).toBe(refusal);
   });
@@ -99,7 +99,7 @@ describe("manage_bot_skills: the internal route", () => {
   it("changes nothing on a turn the owner did not start, or on another owner's bot", async () => {
     const chief = { id: id("chief"), name: "Chief" };
     const writer = { id: id("writer"), name: "Writer" };
-    for (const turn of [{ ...OWNER_TURN, outsideDriven: true }, { ...OWNER_TURN, guest: true }, { ...OWNER_TURN, team: true }, { ...OWNER_TURN, room: true }, { ...OWNER_TURN, handedOn: true }, { ...OWNER_TURN, personStarted: false }]) {
+    for (const turn of [{ ...OWNER_TURN, outsideDriven: true }, { ...OWNER_TURN, guest: true }, { ...OWNER_TURN, room: true }, { ...OWNER_TURN, handedOn: true }, { ...OWNER_TURN, personStarted: false }]) {
       const { answer } = await call(chief, [chief, writer], { action: "install", forBotId: writer.id, skillMd: SKILL("blog-writer") }, turn);
       expect(answer.status).toBe(403);
     }

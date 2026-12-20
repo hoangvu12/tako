@@ -42,23 +42,18 @@ export function ownsDefaultBot(bot: BotRecord | null | undefined, email: string 
 
 /** The English intro: who Dusk is, what it does here, and what to start with, its options the first jobs. Clients that
  * know `helperIntro` say it in the viewer's own language. */
-export function helperIntroMessage(bot: Pick<BotRecord, "name" | "chiefOfStaff">, team?: string | null): Omit<Message, "id" | "at"> {
+export function helperIntroMessage(bot: Pick<BotRecord, "name" | "chiefOfStaff">): Omit<Message, "id" | "at"> {
   // the Chief's own chat opens on one line and the first jobs, as the app shows it
-  if (bot.chiefOfStaff && !team) {
+  if (bot.chiefOfStaff) {
     const title = serverLine(undefined, "server.helperIntro.chiefTitle", { name: bot.name });
     const subtitle = serverLine(undefined, "server.helperIntro.start");
     return { role: "bot", kind: "options", text: `${title} ${subtitle}`, helperIntro: true, card: { title, subtitle, options: [...HELPER_ASKS], fixedOptions: true } };
   }
-  const title = bot.chiefOfStaff ? `Hey! I'm ${bot.name}. I'm new here.` : `Hi! I'm ${bot.name}, your helper for everything here.`;
+  const title = `Hi! I'm ${bot.name}, your helper for everything here.`;
   const subtitle = [
-    bot.chiefOfStaff
-      ? "I'm here to be your Chief of Staff. I can manage your other bots. Task me with anything. I'll make sure it gets to the right bot."
-      : team
-        ? "Ask me how to do anything here. I can set up bots, apps and routines with you."
-        : "Ask me how to do anything here. I can set up bots, apps and routines with you, and keep an eye on your day.",
-    team ? `On ${team}, I'm here for you and look after your own bots.` : "",
+    "Ask me how to do anything here. I can set up bots, apps and routines with you, and keep an eye on your day.",
     serverLine(undefined, "server.helperIntro.start"),
-  ].filter(Boolean).join(" ");
+  ].join(" ");
   return { role: "bot", kind: "options", text: `${title} ${subtitle}`, helperIntro: true, card: { title, subtitle, options: [...HELPER_ASKS], fixedOptions: true } };
 }
 
@@ -97,12 +92,11 @@ export function seededDusk(bots: readonly BotRecord[], legacy = false): BotRecor
 }
 
 /** Puts the intro where its person sees it next: at the end of its open conversation. */
-function introduce(store: DefaultBotStore, bot: BotRecord, team?: string | null): void {
-  store.appendMessage(bot.threadId, helperIntroMessage(bot, team));
+function introduce(store: DefaultBotStore, bot: BotRecord): void {
+  store.appendMessage(bot.threadId, helperIntroMessage(bot));
 }
 
-/** A new Dusk, with its intro as its first message. On a Team Cloud it is its member's alone. */
-export function createDefaultBot(store: DefaultBotStore, options: { person?: string; team?: string | null; chief?: (id: string) => void } = {}): BotRecord {
+export function createDefaultBot(store: DefaultBotStore, options: { person?: string; chief?: (id: string) => void } = {}): BotRecord {
   const person = options.person?.trim().toLowerCase() ?? "";
   const taken = new Set(person ? [] : store.bots.map((bot) => bot.name.trim().toLowerCase()));
   const created = store.createBot({
@@ -112,7 +106,7 @@ export function createDefaultBot(store: DefaultBotStore, options: { person?: str
   }, { seedMessages: false });
   options.chief?.(created.id);
   const bot = store.patchBot(created.id, { defaultBot: person ? { person } : {} }) ?? created;
-  store.appendMessage(bot.threadId, helperIntroMessage(bot, options.team));
+  store.appendMessage(bot.threadId, helperIntroMessage(bot));
   return bot;
 }
 
@@ -154,7 +148,7 @@ export function renameLegacyDefaultBots(store: LegacyNameStore): number {
  * place with no Chief of Staff at all gets Dusk as its Chief, so someone keeps an eye on the day; one that has a
  * Chief keeps it. */
 
-export function ensureDefaultBot(store: DefaultBotStore, options: { dataDir: string; person?: string; team?: string | null }): BotRecord | null {
+export function ensureDefaultBot(store: DefaultBotStore, options: { dataDir: string; person?: string }): BotRecord | null {
   const person = options.person?.trim().toLowerCase() ?? "";
   const marked = store.bots.filter((bot) => bot.defaultBot && defaultBotPerson(bot) === person)
     .sort((a, b) => a.createdAt - b.createdAt);
@@ -170,9 +164,9 @@ export function ensureDefaultBot(store: DefaultBotStore, options: { dataDir: str
   if (adoptable) {
     bot = store.patchBot(adoptable.id, { defaultBot: {}, ...(adoptable.color === STARTER_COLOR ? { color: DEFAULT_BOT_COLOR } : {}) }) ?? adoptable;
     chief?.(bot.id);
-    introduce(store, bot, options.team);
+    introduce(store, bot);
   } else {
-    bot = createDefaultBot(store, { person, team: options.team, chief });
+    bot = createDefaultBot(store, { person, chief });
   }
   remember(options.dataDir, person, bot.id);
   return bot;

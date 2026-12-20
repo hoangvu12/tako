@@ -14,7 +14,7 @@ through `vault_contact`. See [the memory guide](../memory.md).
 pnpm exec vitest run server/memory-library.test.ts server/memory-library-tools.test.ts server/memory-library-import.test.ts
 pnpm exec vitest run server/memory-digests.test.ts server/memory-upkeep.test.ts server/memory-upkeep-lifecycle.test.ts server/memory-upkeep-writes.test.ts server/memory-dream.test.ts
 pnpm exec vitest run server/host/vault-contacts.test.ts server/host/proactive-tools.test.ts server/drivers/agents-catalog-wire.test.ts
-pnpm exec vitest run server/remote-thread-persona.e2e.test.ts server/outside-lineage.e2e.test.ts server/prompt-surface.e2e.test.ts server/memory-room-prompt.e2e.test.ts
+pnpm exec vitest run server/remote-thread-persona.e2e.test.ts server/prompt-surface.e2e.test.ts server/memory-room-prompt.e2e.test.ts
 pnpm exec vitest run src/components/bot-panel/MemoryPage.library.dom.test.ts src/components/VaultContacts.dom.test.ts src/lib/memory-library.test.ts
 ```
 
@@ -26,7 +26,7 @@ What they cover:
 - **Updates** (`server/memory-digests.test.ts`): one update per active day citing its source and a closed week rolled up; a failed day left for the next run and a finished day never written twice; updates citing a deleted chat dropped with their week and rebuilt without it; contact details and instructions kept out.
 - **Upkeep** (`memory-upkeep*.test.ts`, `server/memory-dream.test.ts`): once a day after the hour, never while the bot is busy, single-flight across a restart, one state write per tick; the dream writes nothing to memory and offers only ideas seen in two chats.
 - **Vault contacts** (`server/host/vault-contacts.test.ts`, `src/components/VaultContacts.dom.test.ts`): one field of one contact, the file sealed on disk, owners kept apart, a name that fits two asked about, a bot's new detail merged, contact details recognised in a sentence; Settings lists contacts with counts, never the details.
-- **Wire and end to end**: `server/drivers/agents-catalog-wire.test.ts` lists the memory tools' schemas; `remote-thread-persona.e2e` saves a thread's note on the bot's own device and nowhere else; `outside-lineage.e2e` holds a confined turn's memory write on a card; `prompt-surface.e2e` keeps the prompt under its cap; `memory-room-prompt.e2e` gives a room turn the `memory_update` guidance; `server/host/proactive-tools.test.ts` applies the same person-only trust to standing preferences and promises.
+- **Wire and end to end**: `server/drivers/agents-catalog-wire.test.ts` lists the memory tools' schemas; `remote-thread-persona.e2e` saves a thread's note on the bot's own device and nowhere else; `prompt-surface.e2e` keeps the prompt under its cap; `memory-room-prompt.e2e` gives a room turn the `memory_update` guidance; `server/host/proactive-tools.test.ts` applies the same person-only trust to standing preferences and promises.
 - **Panel** (`src/components/bot-panel/MemoryPage.library.dom.test.ts`, `src/lib/memory-library.test.ts`): rules, the shared profile with who saved it and people by name; forget by id and Undo; too late to undo; keep or remove a line waiting for review; no updates yet.
 
 ## Exercise the real path

@@ -30,11 +30,11 @@ const session = (scopes: string[]): RequestAuth => ({ kind: "session", scopes, s
 const owner: RequestAuth = { kind: "loopback", scopes: [] } as unknown as RequestAuth;
 const service: RequestAuth = { kind: "loopback", scopes: [], trust: "service" } as unknown as RequestAuth;
 
-async function ask(auth: RequestAuth, { method = "POST", isOwner = false, managed = false } = {}) {
+async function ask(auth: RequestAuth, { method = "POST", isOwner = false } = {}) {
   const dir = seeded();
   const restart = vi.fn();
   const answers: Array<{ status: number; body: unknown }> = [];
-  const route = createStartFreshRoutes({ dataDir: dir, owner: () => isOwner, managed: () => managed, restart });
+  const route = createStartFreshRoutes({ dataDir: dir, owner: () => isOwner, restart });
   const out = await route({ req: {} as never, res: {} as never, url: new URL("http://x/api/start-fresh"), path: "/api/start-fresh", method, auth,
     json: ((_res: unknown, status: number, body: unknown) => { answers.push({ status, body }); }) as never, readBody: (async () => ({})) as never });
   return { dir, restart, answer: answers[0], out };
@@ -59,7 +59,6 @@ describe("start fresh on a dusk bot server", () => {
     ["a shared server's bot shell", service, {}],
     ["someone who isn't this server's owner", session(["admin"]), { isOwner: false }],
     ["a member", session(["member"]), { isOwner: false }],
-    ["even the owner, on a managed Cloud", owner, { managed: true }],
   ])("refuses %s, and touches nothing", async (_who, auth, options) => {
     const { dir, restart, answer } = await ask(auth, options);
     expect(answer?.status).toBe(403);
@@ -69,7 +68,7 @@ describe("start fresh on a dusk bot server", () => {
 
   it("answers only POST and leaves every other path to the next route", async () => {
     expect((await ask(owner, { method: "GET" })).answer?.status).toBe(405);
-    const route = createStartFreshRoutes({ dataDir: folder(), owner: () => true, managed: () => false, restart: vi.fn() });
+    const route = createStartFreshRoutes({ dataDir: folder(), owner: () => true, restart: vi.fn() });
     expect(await route({ path: "/api/bots", method: "POST", auth: owner } as never)).toBe(PASS);
   });
 

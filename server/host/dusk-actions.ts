@@ -79,7 +79,7 @@ export function createDuskActions(deps: DuskActionsDeps) {
       const refused = deps.refusal(ctx.bot.id, ctx.threadId, action.id === "bot.set-soul", acting.person);
       if (refused) return ctx.json(ctx.res, 403, { error: refused });
       const writes = action.method !== "GET";
-      if (writes && deps.workspaceMoving()) return ctx.json(ctx.res, 409, { error: "dusk bot is moving or restoring this workspace; try again when it is done." });
+      if (writes && deps.workspaceMoving()) return ctx.json(ctx.res, 409, { error: "Takodachi is moving or restoring this workspace; try again when it is done." });
       const kinds = kindsByParam(action.path);
       const line = (name: string, value: unknown) => {
         const kind = kinds.get(name);

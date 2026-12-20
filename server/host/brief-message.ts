@@ -1,14 +1,12 @@
-// The daily brief as an ordinary chat message from the proactive bot: a line or two, then a short list of what needs the
-// person, in the language set for them, with no AI. Senders, subjects, invites, questions, errors and ideas are untrusted,
-// so every visible piece is escaped and can never become a link, image, heading or math. The only links are the server's
-// own: a chat in this app, a Gmail thread by id, a published page.
-import { clockTime, gmailUrl, httpsLink, type OpenTarget } from "./brief-cards.ts";
+// Senders, subjects, invites, questions, errors and ideas are untrusted, so every visible piece is escaped and can
+// never become a link, image, heading or math. The only links are the server's own: a chat in this app or a Gmail
+// thread by id.
+import { clockTime, gmailUrl, type OpenTarget } from "./brief-cards.ts";
 import { briefWords, type BriefWords } from "./brief-words.ts";
 import { oneLine } from "./text-clip.ts";
 
 export interface BriefEmail { messageId: string; threadId: string; from: string; subject: string; why?: string; needsReply: boolean }
-/** `page`: the live page a routine's run published, linked beside the run's chat. */
-export interface BriefRow { text: string; note: string; open?: OpenTarget; page?: string }
+export interface BriefRow { text: string; note: string; open?: OpenTarget }
 /** A row that needs the person. `key` names what it is about in no particular language, so a new language is not news. */
 export type NeedRow = BriefRow & { key: string };
 export interface BriefMeeting { title: string; start: number; joinUrl?: string }
@@ -92,9 +90,7 @@ function emailItem(email: BriefEmail, w: BriefWords): string {
   return item(sender(email, w), why ? `${subjectOf(email, w)} · ${why}` : subjectOf(email, w), w, gmailLink(email));
 }
 function routineItem(row: BriefRow, w: BriefWords): string {
-  const page = httpsLink(row.page);
-  const line = item(row.text, row.note, w, row.open ? threadUrl(row.open) : undefined);
-  return page ? `${line} · ${link(plain(w.openPage), page)}` : line;
+  return item(row.text, row.note, w, row.open ? threadUrl(row.open) : undefined);
 }
 const ideaItem = (row: BriefRow, w: BriefWords): string => `- ${plain(w.idea(oneLine(row.text, TEXT.note)))}`;
 

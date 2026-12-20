@@ -1,16 +1,12 @@
 import "../electron/legacy-names.mjs";
-import { rootErrorOptions } from "./lib/error-reports";
 import { installTrailCapture } from "./lib/trail";
 import { watchStaleChunks } from "./lib/stale-chunks";
-import { startDesktopAnalytics } from "./lib/product-analytics-app";
-import { screen as productScreen } from "./lib/product-analytics";
-import { AccountGate, reloadWhenSignedOut } from "./components/account-gate/AccountGate";
 import { WindowDragStrip } from "./components/DesktopCapabilities";
 import { StrictMode, useLayoutEffect } from "react";
 import { HOLD_ID } from "./lib/switch-hold-key";
 import { createRoot } from "react-dom/client";
 import {
-  BROWSER_SIGN_IN_FAILED, previewBrowserSignIn, readSessionState, SERVICE_TRUST_REASON, takeBrowserSignInFromLocation, takePairingCodeFromLocation, takeInvitedEmailFromLocation,
+  BROWSER_SIGN_IN_FAILED, previewBrowserSignIn, readSessionState, SERVICE_TRUST_REASON, takeBrowserSignInFromLocation, takePairingCodeFromLocation,
 } from "./lib/session";
 import { productName } from "./lib/brand";
 import { PAGES_WITHOUT_THE_APP } from "./lib/pages-without-the-app";
@@ -44,7 +40,6 @@ watchStaleChunks();
 onCloudGone(() => location.reload());
 
 // Before first paint.
-startDesktopAnalytics();
 applySkinChoice(readSkinChoice());
 applyFont(readFont());
 applyChatWidth(readChatWidth());
@@ -60,9 +55,8 @@ const loadApp = () => import("./App").catch((error: unknown) => ({ default: (): 
 const appPage = PAGES_WITHOUT_THE_APP.has(location.pathname) ? null : loadApp();
 
 async function chooseRoot(): Promise<React.ReactNode> {
-  productScreen(PAGES_WITHOUT_THE_APP.has(location.pathname) ? location.pathname : "/");
   const home = window.duskDesktop?.home;
-  if (location.pathname === "/home" && home) return <HomeScreen bridge={home} manage={window.duskDesktop?.cloudPlan?.manage} />;
+  if (location.pathname === "/home" && home) return <HomeScreen bridge={home} />;
   const reconnect = window.duskDesktop?.reconnect;
   if (location.pathname === "/reconnect" && reconnect) return <ReconnectScreen bridge={reconnect} />;
   if (location.pathname === "/pair") {
@@ -71,11 +65,8 @@ async function chooseRoot(): Promise<React.ReactNode> {
       const preview = await previewBrowserSignIn(signIn);
       return preview ? <BrowserSignInPage credential={signIn} owner={preview.owner} /> : <PairPage initialCode={null} reason={BROWSER_SIGN_IN_FAILED} />;
     }
-    return <PairPage initialCode={takePairingCodeFromLocation()} initialEmail={takeInvitedEmailFromLocation()} />;
+    return <PairPage initialCode={takePairingCodeFromLocation()} />;
   }
-  const accountGate = window.duskDesktop?.accountGate;
-  if (!PAGES_WITHOUT_THE_APP.has(location.pathname) && accountGate && (await accountGate.state()).blocked) { productScreen("/sign-in"); return <><WindowDragStrip /><AccountGate bridge={accountGate} /></>; }
-  if (!PAGES_WITHOUT_THE_APP.has(location.pathname) && accountGate) reloadWhenSignedOut(accountGate);
   let session = await readSessionState();
   if (session.kind === "unauthenticated" && window.duskDesktop?.ownerResync) {
     const recovered = await recoverDesktopOwner(window.duskDesktop);
@@ -106,5 +97,5 @@ function SwitchHoldGone() {
 document.title = productName();
 void Promise.all([chooseRoot(), loadPageLanguage()]).then(([root]) => {
   installTrailCapture();
-  createRoot(document.getElementById("root")!, rootErrorOptions).render(<StrictMode><SwitchHoldGone /><PageBoundary>{root}</PageBoundary></StrictMode>);
+  createRoot(document.getElementById("root")!).render(<StrictMode><SwitchHoldGone /><PageBoundary>{root}</PageBoundary></StrictMode>);
 });

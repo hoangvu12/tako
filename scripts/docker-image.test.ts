@@ -4,14 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { cloudHomeConfiguration } from "../server/cloud-home.ts";
-import { cloudHomeChildEnvironments } from "../server/cloud-home-start.ts";
 import { directPortRange } from "../server/screen-direct.ts";
-import { HOME_SCREEN_DIRECT_PORTS } from "../apps/cloud-service/src/home.ts";
 
-// The published images: the self-hosted server (the default target) and the
-// Cloud home. A pull downloads every layer whose digest changed, and a layer's
-// digest changes when anything beneath it does.
 const dockerfile = readFileSync(new URL("../deploy/docker/Dockerfile", import.meta.url), "utf8");
 
 interface Step { op: string; args: string }
@@ -41,10 +35,9 @@ function chain(target: string): Step[] {
   if (!stage) throw new Error(`the Dockerfile has no ${target} stage`);
   return [...(all.some(s => s.name === stage.from) ? chain(stage.from) : []), ...stage.steps];
 }
-const shipped = () => all.filter(s => s.name !== "build" && s.name !== "edge").flatMap(s => s.steps);
+const shipped = () => all.filter(s => s.name !== "build").flatMap(s => s.steps);
 const npmInstall = (step: Step) => step.op === "RUN" && /\bnpm install\b/.test(step.args);
 const browserRun = () => chain("runtime").find(step => step.op === "RUN" && step.args.includes("agent-browser install"))!;
-const grokRun = (steps: Step[]) => steps.findIndex(step => step.op === "RUN" && step.args.includes("https://x.ai/cli/install.sh"));
 
 const temporaryDirectories: string[] = [];
 afterEach(() => {
@@ -52,158 +45,72 @@ afterEach(() => {
 });
 
 describe("container images", () => {
-  it("keeps the self-hosted server the default target, and Cloud home a target of the same file", () => {
+  it("keeps the self-hosted server the default target", () => {
     expect(all.at(-1)!.name).toBe("server");
-    expect(all.find(s => s.name === "cloud-home")!.from).toBe("runtime");
     expect(all.find(s => s.name === "server")!.from).toBe("runtime");
     // the build arg docker-compose.yml passes keeps its name and empty default
     expect(chain("server")).toContainEqual({ op: "ARG", args: 'ENGINES=""' });
   });
 
   it("puts the browser and the engines beneath the per-commit app files, so a code change leaves them as they were", () => {
-    for (const target of ["server", "cloud-home"]) {
-      const steps = chain(target);
-      const heavy = steps.flatMap((step, i) => (npmInstall(step) ? [i] : []));
-      const app = steps.flatMap((step, i) => (step.op === "COPY" && !step.args.includes("--from=edge") ? [i] : []));
-      // agent-browser + Chrome, then (Cloud home only) pnpm in the tools layer, then the engines, then the app files
-      // (and the Cloud home's Caddyfile)
-      expect(heavy, target).toHaveLength(target === "cloud-home" ? 3 : 2);
-      const fromBuild = steps.flatMap((step, i) => (step.op === "COPY" && step.args.includes("--from=build") ? [i] : []));
-      expect(fromBuild, target).toHaveLength(4);
-      expect(Math.max(...heavy), target).toBeLessThan(Math.min(...app));
-      // The Data engine's native tree (DuckDB, resvg) changes on a version bump,
-      // not per commit, so it is copied before the per-commit app files.
-      const native = steps.findIndex(step => step.op === "COPY" && step.args.includes("/dist-native/duckdb/"));
-      expect(native, target).toBeGreaterThan(-1);
-      expect(native, target).toBeLessThan(Math.min(...fromBuild.filter(i => i !== native)));
-    }
+    const steps = chain("server");
+    const heavy = steps.flatMap((step, i) => (npmInstall(step) ? [i] : []));
+    const app = steps.flatMap((step, i) => (step.op === "COPY" ? [i] : []));
+    expect(heavy).toHaveLength(2);
+    const fromBuild = steps.flatMap((step, i) => (step.op === "COPY" && step.args.includes("--from=build") ? [i] : []));
+    expect(fromBuild).toHaveLength(4);
+    expect(Math.max(...heavy)).toBeLessThan(Math.min(...app));
+    const native = steps.findIndex(step => step.op === "COPY" && step.args.includes("/dist-native/duckdb/"));
+    expect(native).toBeGreaterThan(-1);
+    expect(native).toBeLessThan(Math.min(...fromBuild.filter(i => i !== native)));
   });
 
   it("leaves no npm or compile cache in a layer: each install removes its own in the same step", () => {
     const installs = shipped().filter(npmInstall);
-    expect(installs.length).toBeGreaterThanOrEqual(3);
+    expect(installs.length).toBeGreaterThanOrEqual(2);
     for (const { args } of installs) {
       const cache = /--cache (\S+)/.exec(args)?.[1] ?? /\bHOME=(\S+) npm install\b/.exec(args)?.[1];
       expect(cache, args).toMatch(/^\/tmp\//);
-      // Every `rm -rf` in the step counts: the Cloud home's tools layer clears apt's lists before its pnpm install.
       const removed = [...args.matchAll(/\brm -rf ([^;&|]+)/g)].flatMap((match) => match[1]!.trim().split(/\s+/));
       expect(removed, args).toEqual(expect.arrayContaining([cache, "/tmp/node-compile-cache"]));
     }
   });
 
-  it("ships Caddy once, without its file capability, and the app files once, root's without a rewrite", () => {
+  it("ships the app files once, without a recursive rewrite", () => {
     for (const { args } of shipped()) expect(args).not.toMatch(/\bch(own|mod) -R\b/);
     // modes are fixed where the files are built, in a stage that is not shipped
     const build = all.find(s => s.name === "build")!.steps.find(step => step.op === "RUN" && step.args.startsWith("pnpm build:server"))!;
     expect(build.args).toMatch(/ && chmod -R go-w dist dist-server skills$/);
-    // a plain copy to a fresh inode drops the privileged-port capability and the 1001 owner
-    expect(all.find(s => s.name === "edge")!.steps).toContainEqual({ op: "RUN", args: "cp /usr/bin/caddy /caddy" });
-    const home = chain("cloud-home");
-    expect(home.filter(step => step.args.includes("/usr/local/bin/caddy") && step.op === "COPY")).toEqual([
-      { op: "COPY", args: "--from=edge /caddy /usr/local/bin/caddy" },
-    ]);
-    // pinned, so beneath the engines: an engine release does not re-pull it
-    expect(home.findIndex(step => step.args.startsWith("--from=edge "))).toBeLessThan(home.findLastIndex(npmInstall));
-    expect(home.filter(step => step.op === "RUN" && /\b(cp|mv)\b[^&]*caddy/.test(step.args))).toEqual([]);
-    expect(home.filter(step => step.args.includes("--from=build")).map(step => step.args)).toEqual([
-      "/src/dist-native/duckdb/target ./duckdb", "/src/dist-server ./dist-server", "/src/dist ./dist", "/src/skills ./skills",
-    ].map(path => `--from=build ${path}`));
     expect(chain("server").filter(step => step.args.includes("--from=build")).every(step => step.args.startsWith("--from=build --chown=maus:maus "))).toBe(true);
   });
 
-  it("installs the pinned Grok in Cloud home only, beneath the engines and the app, from a home the same step removes", () => {
-    const home = chain("cloud-home");
-    const grok = grokRun(home);
-    expect(grok).toBeGreaterThan(-1);
-    expect(home.slice(0, grok)).toContainEqual({ op: "ARG", args: "GROK_VERSION=1.0.41" });
-    // pinned, so an engine release or a code change does not re-pull it
-    expect(grok).toBeLessThan(home.findLastIndex(npmInstall));
-    expect(grok).toBeGreaterThan(home.indexOf(browserRun()));
-    expect(grok).toBeLessThan(home.findIndex(step => step.args.includes("--from=build")));
-    const { args } = home[grok];
-    // the installer and the version check write only to a throwaway home, gone by the end of the step
-    expect(args.match(/\bHOME=\S+/g)).toEqual(["HOME=/tmp/grok-install", "HOME=/tmp/grok-install"]);
-    expect(args).toMatch(/ && install -m 0755 "\$\(readlink -f \/tmp\/grok-install\/\.grok\/bin\/grok\)" \/usr\/local\/bin\/grok /);
-    expect(args).toContain('grep -qF "grok $GROK_VERSION "');
-    expect(args).toMatch(/ && rm -rf \/tmp\/grok-install; +fi$/);
-    expect(grokRun(chain("server"))).toBe(-1);
-  });
-
-  // A boxed shell cannot write /usr, so what a bot needs to make a PDF, a deck, a sheet, a chart or a video must be in
-  // the image; each was missing in a live run of the cloud home's box.
-  it("gives the Cloud home's bots their file, media and document tools, beneath the engines and the app", () => {
-    const home = chain("cloud-home");
-    const tools = home.findIndex(step => step.op === "RUN" && step.args.includes("$BOT_PYTHON_PACKAGES"));
-    expect(tools).toBeGreaterThan(-1);
-    const { args } = home[tools];
-    for (const pkg of ["python3-pip", "python3-venv", "python-is-python3", "ffmpeg", "imagemagick", "librsvg2-bin", "zip", "libreoffice-writer-nogui", "libreoffice-calc-nogui", "libreoffice-impress-nogui", "fonts-liberation2"]) {
-      expect(args, pkg).toMatch(new RegExp(`\\s${pkg}\\s`));
-    }
-    const pinned = home.find(step => step.op === "ARG" && step.args.startsWith("BOT_PYTHON_PACKAGES="))!.args;
-    for (const name of ["reportlab", "python-docx", "python-pptx", "openpyxl", "matplotlib", "pandas", "pillow", "requests", "beautifulsoup4"]) {
-      expect(pinned, name).toMatch(new RegExp(`\\b${name}==\\d`));
-    }
-    expect(args).toContain("pip install --no-cache-dir --break-system-packages $BOT_PYTHON_PACKAGES");
-    expect(args).toContain("break-system-packages = true");
-    expect(args).toContain('insteadOf "git@github.com:"');
-    expect(args).toContain("rm -rf /var/lib/apt/lists/*");
-    expect(tools).toBeLessThan(home.findLastIndex(npmInstall));
-    expect(tools).toBeLessThan(home.findIndex(step => step.args.includes("--from=build")));
-    expect(chain("server").some(step => step.args.includes("$BOT_PYTHON_PACKAGES"))).toBe(false);
-  });
-
-  it("keeps each image's runtime contract", () => {
+  it("keeps the image's runtime contract", () => {
     const last = (steps: Step[], op: string) => steps.filter(step => step.op === op).at(-1)?.args;
     const server = chain("server");
     expect(last(server, "USER")).toBe("maus");
     expect(last(server, "VOLUME")).toBe('["/data"]');
     expect(last(server, "CMD")).toBe('["node", "dist-server/server-launcher.js"]');
     expect(last(server, "HEALTHCHECK")).toContain("http://127.0.0.1:8799/api/health");
-    const home = chain("cloud-home");
-    expect(last(home, "USER")).toBe("root");
-    expect(last(home, "VOLUME")).toBe('["/data"]');
-    expect(last(home, "EXPOSE")).toBe("8080");
-    expect(last(home, "CMD")).toBe('["node", "/app/dist-server/cloud-home-start.js"]');
-    expect(last(home, "HEALTHCHECK")).toContain("http://127.0.0.1:8080/api/health");
     expect(last(chain("runtime"), "ENV")).toMatch(/^AGENT_BROWSER_EXECUTABLE_PATH=\/opt\/duskbot-browser\/chrome .*NODE_ENV=production$/);
   });
 
-  it("hands the Cloud home's server every setting the image's ENV gives it", () => {
-    // The root supervisor passes the server an allow-listed environment; a setting the image sets but the list drops is
-    // lost silently (DUSK_DUCKDB_DIR was: the server then found neither the 1Password SDK nor DuckDB in /app/duckdb).
-    const image: Record<string, string> = {};
-    for (const step of chain("cloud-home").filter(step => step.op === "ENV")) {
-      for (const [, name, value] of step.args.matchAll(/(?:^|\s)([A-Z][A-Z0-9_]*)=(\S*)/g)) image[name] = value;
-    }
-    expect(image.DUSK_DUCKDB_DIR).toBe("/app/duckdb");
-    const contract = { DUSK_CLOUD_ROLE: "home", DUSK_CLOUD_MACHINE_ID: "3f9c2a4e-8b1d-4c6e-9a7f-2d5e8c1b0a93", DUSK_CLOUD_ADMIN_URL: "https://cloud.example.test",
-      DUSK_PUBLIC_URL: "https://dusk-u-1a2b3c4d5e6f.fly.dev", DUSK_CLOUD_BOOTSTRAP_SECRET: "S".repeat(43) };
-    const { server } = cloudHomeChildEnvironments(cloudHomeConfiguration(contract)!, { ...image, ...contract }, "/data");
-    // The launcher sets HOME, the ports and the data folder itself; everything else must come through unchanged.
-    for (const name of Object.keys(image)) expect(server, name).toHaveProperty(name);
-    expect(server.DUSK_DUCKDB_DIR).toBe("/app/duckdb");
-  });
-
-  it("pins the direct screen path's UDP range once: the image's ENV, each target's EXPOSE, compose's ports, the cloud home's", () => {
+  it("pins the direct screen path's UDP range once: the image's ENV, the server's EXPOSE, compose's ports", () => {
     const range = /(?:^|\s)DUSK_SCREEN_DIRECT_PORTS=(\S+)/.exec(chain("runtime").filter(step => step.op === "ENV").map(step => step.args).join(" "))?.[1];
     expect(range).toBeDefined();
     // the server reads it, and it stays below Linux's ephemeral ports (32768 and up), so outgoing sockets never hold one
     const parsed = directPortRange(range)!;
     expect(parsed).toBeDefined();
     expect(parsed.portRangeEnd).toBeLessThan(32768);
-    for (const target of ["server", "cloud-home"]) expect(chain(target).filter(step => step.op === "EXPOSE").map(step => step.args), target).toContain(`${range}/udp`);
+    expect(chain("server").filter(step => step.op === "EXPOSE").map(step => step.args)).toContain(`${range}/udp`);
     const compose = parse(readFileSync(new URL("../deploy/docker-compose.yml", import.meta.url), "utf8"));
     expect(compose.services.dusk.ports).toContain(`${range}:${range}/udp`);
-    expect(HOME_SCREEN_DIRECT_PORTS).toBe(range);
   });
 
   it("never runs a build step with HOME on the volume, so nothing lands in what a fresh volume starts with", () => {
-    for (const target of ["server", "cloud-home"]) {
-      const steps = chain(target);
-      const home = steps.findIndex(step => step.op === "ENV" && /(^|\s)HOME=\/data\b/.test(step.args));
-      expect(home, target).toBeGreaterThan(-1);
-      expect(steps.slice(home).filter(step => step.op === "RUN"), target).toEqual([]);
-    }
+    const steps = chain("server");
+    const home = steps.findIndex(step => step.op === "ENV" && /(^|\s)HOME=\/data\b/.test(step.args));
+    expect(home).toBeGreaterThan(-1);
+    expect(steps.slice(home).filter(step => step.op === "RUN")).toEqual([]);
   });
 
   it.skipIf(process.platform === "win32")("keeps only agent-browser's native binary, and refuses when the command is not one", () => {
@@ -262,7 +169,7 @@ describe("container images", () => {
     expect(browserRun().args).toMatch(/if \[ "\$TARGETARCH" = arm64 \]; then .*apt-get install -y --no-install-recommends chromium .*ln -s \/usr\/lib\/chromium\/chromium \/opt\/duskbot-browser\/chrome; +else .*agent-browser install .*; +fi/);
   });
 
-  it("keys the browser and engine layers on the versions they install, so a release rebuilds them", () => {
+  it("keys the browser layer on the versions it installs, so a release rebuilds it", () => {
     const runtime = all.find(s => s.name === "runtime")!.steps;
     const declared = runtime.findIndex(step => step.op === "ARG" && step.args.startsWith("CHROME_CACHE_TAG="));
     // declared after the apt step, so a Chrome release rebuilds only the browser layer
@@ -271,11 +178,6 @@ describe("container images", () => {
     expect(browserRun().args).toContain("${CHROME_CACHE_TAG");
     expect(runtime.findIndex(step => step.op === "ARG" && step.args.startsWith("CHROMIUM_CACHE_TAG="))).toBeLessThan(runtime.indexOf(browserRun()));
     expect(browserRun().args).toContain("${CHROMIUM_CACHE_TAG");
-    const home = all.find(s => s.name === "cloud-home")!.steps;
-    expect(home).toContainEqual({ op: "ARG", args: 'CLOUD_HOME_ENGINES="@anthropic-ai/claude-code @openai/codex"' });
-    // the engines' install, not the tools layer's pinned pnpm beneath it
-    const engines = home.find(step => npmInstall(step) && step.args.includes("$CLOUD_HOME_ENGINES"));
-    expect(engines?.args).toContain("${ENGINES_CACHE_TAG");
   });
 
   it("names the compose server after its domain, so phones and pairing links keep one name across updates", () => {

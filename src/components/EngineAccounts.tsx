@@ -13,7 +13,7 @@ import { EngineCard, engineReady, providerName, type EngineCardSummary } from ".
 import { CommandRow, EngineSetup, EngineUpdateNotice, EngineWarningNotice } from "./EngineSetup";
 import { MENU_SHEET } from "./menu-recipe";
 import { useMenuMotion } from "./MenuMotion";
-import { Card as RowsCard, FormDialog, FormField, NavRow, NoteRow, rowCls } from "./ListRows";
+import { Card as RowsCard, FormDialog, FormField, NavRow, rowCls } from "./ListRows";
 import { textFieldCls } from "./ui/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -21,7 +21,7 @@ import { friendlyError } from "@/lib/plain-error";
 export type AccountGroup = "claude" | "chatgpt";
 
 export function accountGroupOf(instance: InstanceInfo): AccountGroup | null {
-  if (instance.readOnly || instance.access === "custom" || instance.access === "api") return null;
+  if (instance.access === "custom" || instance.access === "api") return null;
   if (instance.driverKind === "claudeAgent") return "claude";
   const method = instance.authentication?.method;
   return instance.snapshot.chatgptPlan === true || ((method === "device-code" || method === "browser-pkce") && deviceSignInProvider(instance.driverKind) === "codex")
@@ -318,10 +318,8 @@ export function AccountsCard({ group, accounts, advanced, bare = false }: { grou
   const [signingIn, setSigningIn] = useState<string | null>(null);
   const primary = accounts[0]!;
   const installed = accounts.some((instance) => instance.snapshot.state === "available");
-  const policy = accounts.find((instance) => instance.policy)?.policy;
   return (
     <EngineCard instance={primary} summary={summaryFor(group, accounts)} bare={bare}>
-      {policy && <RowsCard><NoteRow><span className="text-ink">{t("policy.managedBy", { organization: policy.organizationName })}</span> · {policy.reason}</NoteRow></RowsCard>}
       {!installed ? <EngineSetup instance={primary} unframed rows={bare} /> : (
         <RowsCard>
           <ul data-accounts={group} className="contents">

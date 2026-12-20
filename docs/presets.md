@@ -8,10 +8,8 @@ name, title, description, standing instructions and look, and when you press
 notes. You can change every field before creating the bot.
 
 Presets come from a shared file (a team file or a preset file someone sent
-you) or from your organization's shelf (**Templates → From {Organization}**,
-see [org-library.md](org-library.md)). In that review's **Starting role** list,
-your organization's presets come first under **From {Organization}**, then
-**Imported presets**, then the built-in roles.
+you). In that review's **Starting role** list, **Imported presets** come
+first, then the built-in roles.
 
 ## What a preset holds
 
@@ -49,16 +47,8 @@ skills and starter notes win over your New bot defaults' own skill or note of
 the same name. The bot records where it came from (`installedPackage` with
 `presetKey`).
 
-A preset from an organization release that was withdrawn, or from a team you
-deleted, is no longer offered, and a bot already made from a withdrawn one
-has that release's skills switched off (once; switching them back on is
-yours). Which presets are offered follows the organization library's own
-state (`OrgLibrary.installStatuses()` in `server/org-library.ts`), not a
-separate read of `state.json`, so the review and the shelf never disagree. With
-no organization there are no installs and nothing is hidden. Adding the same organization package again, for example a
-team you deleted, refreshes its presets in place rather than adding copies. Organization presets are
-managed in Admin; an imported preset can be removed with **Remove from New
-bot** under the Starting role list (no confirmation step).
+An imported preset can be removed with **Remove from New bot** under the
+Starting role list (no confirmation step).
 
 ## Sharing presets
 
@@ -113,8 +103,5 @@ All admin scope.
   `dryRun` as for a team).
 - `POST /api/teams/import` adds a preset file's presets and answers
   `{presets: [{id, key, name}], offeredSkills, bots: [], section: ""}`.
-  `POST /api/org-library/add` answers with the same `presets` list, and the
-  install's entry in `org-library/state.json` records them under `presets`
-  (`{<key>: {presetId, r}}`, `r` the release-side hash of contract §1.6).
 
 See [verification/presets.md](verification/presets.md) for how this is tested.

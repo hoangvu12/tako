@@ -123,8 +123,6 @@ export async function openBotPanel(ui: Ui, botName: string): Promise<void> {
 /** The bot's settings page now open on Settings' Bots pane ("tools", "permissions", "identity"...), or null. */
 export const BOT_PAGE = "document.querySelector('[data-settings-sheet] .settings-wipe-layer:not([data-wipe-out]) [data-bot-page]')?.dataset.botPage ?? null";
 
-/** Panel > Advanced > a row of the bot's settings ("tools", "permissions", "identity", "slack"...): Settings' Bots pane
- * on this bot, open at that row's page. A row's name carries its value, so the row is found by its page. */
 export async function openBotSheet(ui: Ui, botName: string, page: string): Promise<void> {
   await openBotPanel(ui, botName);
   await clickByName(ui, "Advanced", "tab");

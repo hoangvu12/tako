@@ -3,7 +3,7 @@ import { mobileLinkUrl, pairingFromPayload, type MobileLinkPayload, type MobileP
 import type { MobilePlatform } from "../platform";
 import { connectToWorkspace, createConnectionStore, PlaceGoneError } from "./connections";
 import { LINK_DEADLINE_MS, linkDeadline, PairError, pairError, pairingLinkIsNewer, parseTypedPairing, readScanned, redeemPairing } from "./pair";
-import { MOBILE_LINK_VERSION, pairingQrLink, universalSignInLink } from "../../../shared/mobile-link";
+import { MOBILE_LINK_VERSION, pairingQrLink } from "../../../shared/mobile-link";
 import { installAbortSignalAny } from "../abort-any";
 import { registerPushForConnection } from "./push";
 import { outboxKey } from "./active";
@@ -508,16 +508,8 @@ describe("the app's own scanner reads every qr the desktop, the site or an older
     expect(readScanned(`https://dusk.bot/m/pair#address=https%3A%2F%2Fworkspace.test&token=${credential}`)).toMatchObject({ kind: "pair" });
   });
 
-  it("opens the dusk cloud log in from a cloud's qr, with its email, the https link and duskbot:// alike", () => {
-    expect(readScanned(universalSignInLink("owner@example.test"))).toEqual({ kind: "signin", email: "owner@example.test" });
-    expect(readScanned("duskbot://signin?email=owner%40example.test")).toEqual({ kind: "signin", email: "owner@example.test" });
-    expect(readScanned(universalSignInLink(null))).toEqual({ kind: "signin", email: "" });
-  });
-
-  it("a cloud qr with a code, or 8 typed letters, is a dusk cloud log in by code; 12 are nothing", () => {
-    expect(readScanned(universalSignInLink("owner@example.test", "ABCD-EFGH"))).toEqual({ kind: "signin", email: "owner@example.test", code: "ABCDEFGH" });
-    expect(readScanned("abcd-efgh")).toEqual({ kind: "account", code: "ABCDEFGH" });
-    expect(readScanned(" ABCD EFGH ")).toEqual({ kind: "account", code: "ABCDEFGH" });
+  it("takes no typed code, of 8 letters or 12", () => {
+    expect(readScanned("abcd-efgh")).toBeNull();
     expect(readScanned("ABCD-EFGH-JKLM")).toBeNull();
   });
 

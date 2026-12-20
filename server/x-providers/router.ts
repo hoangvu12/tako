@@ -24,7 +24,7 @@ const CACHE_ENTRIES = 500;
 /** Failures that say a route is unwell; others (a bad query, a missing post, a key to fix) are the ask's. */
 const UNWELL: ReadonlySet<XResearchErrorCode> = new Set(["unavailable", "rate_limited", "in_progress"]);
 /** The person's to fix, and worth saying over "X isn't answering" when nothing else answered. */
-const ACTIONABLE: ReadonlySet<XResearchErrorCode> = new Set(["bad_key", "no_credit", "off"]);
+const ACTIONABLE: ReadonlySet<XResearchErrorCode> = new Set(["bad_key", "no_credit"]);
 
 type Answer = XPostList | XPostWithReplies | XProfile;
 
@@ -92,7 +92,7 @@ export class XRouter {
 
   async #ask(action: XAction, input: SearchInput | UserPostsInput | PostInput | { handle: string }, call: XCall, link: string, run: (provider: XProvider, call: XCall) => Promise<Answer> | undefined): Promise<Answer> {
     const live = (await this.#session?.usable(call)) ?? null;
-    const paidBy = call.credential ? `${call.credential.included ? "plan" : "own"}:${call.credential.api}` : "";
+    const paidBy = call.credential?.api ?? "";
     const key = `${action}\n${JSON.stringify(input)}\n${live?.key ?? ""}\n${paidBy}`;
     const kept = this.#cache.get(key);
     if (kept && kept.until > this.#now()) return kept.answer;
@@ -154,7 +154,7 @@ export class XRouter {
         // One route refusing the query (its own operators, its own rules) leaves the others to try it.
         if (failure.code === "bad_input") refused ??= failure;
         else if (failure.code === "not_found") notFound ??= failure;
-        else if (ACTIONABLE.has(failure.code) || (failure.code === "rate_limited" && id === "treg" && failure.message !== X_MESSAGES.rateLimited)) actionable ??= failure;
+        else if (ACTIONABLE.has(failure.code) || (failure.code === "rate_limited" && id === "treg")) actionable ??= failure;
         continue;
       }
       breaker.trying = false;

@@ -345,8 +345,6 @@ export function createConnectorSyncRoutes(deps: {
   sync: ConnectorSync;
   /** The person's own place, answering the person: a Cloud home, or a server of one person's own from their session. */
   owners(auth: RequestAuth): boolean;
-  /** A Team Cloud refuses a person's own connections. */
-  refusal?(what: string): string | null;
 }): RouteHandler {
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
     if (path !== "/api/connector-sync" && !path.startsWith("/api/connector-sync/")) return PASS;
@@ -355,8 +353,6 @@ export function createConnectorSyncRoutes(deps: {
     const m = SERVER.exec(path);
     if (!m) return json(res, 404, { error: "not found" });
     const [, name, action] = m as unknown as [string, string, string | undefined];
-    const refused = deps.refusal?.(name);
-    if (refused) { req.resume(); return json(res, 403, { error: refused }); }
     const answer = (done: { ok: true; body: Record<string, unknown> } | { ok: false; status: number; error: string }) =>
       done.ok ? json(res, 200, done.body) : json(res, done.status, { error: done.error });
     const body = async () => {

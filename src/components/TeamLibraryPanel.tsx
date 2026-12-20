@@ -1,15 +1,11 @@
-import { track } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { grokImportPreview, grokOpening, teamImportPreview, withRoutineTime, type PendingTeamImport } from "@/lib/team-import";
 import { addTemplate } from "@/lib/template-add";
-import { orgCardAction, orgPackagePreview, type OrgLibraryListing, type OrgLibraryPackage } from "@/lib/org-library";
-import type { PackageDocument } from "../../shared/package-format";
 import { isGrokAddress, type GrokImportReply, type GrokMarketplaceErrorCode } from "../../shared/grok-marketplace";
 import type { LocaleKey } from "@/locales";
-import type { Routine } from "@/lib/routines";
 import { api, ApiError, useStore, type Bot, type Group } from "@/state/store";
-import { ArrowLeft, Check, Compass, ExternalLink, FolderOpen, Link, Loader2, Search, UploadCloud, X } from "../icons";
+import { ArrowLeft, Compass, ExternalLink, FolderOpen, Link, Loader2, Search, UploadCloud, X } from "../icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import "../styles/settings.css";
@@ -17,7 +13,6 @@ import "../styles/settings.css";
 import { TEAM_GLYPHS, TeamImportDetails } from "./TeamImportDetails";
 import { GrokImportDetails } from "./GrokImportDetails";
 import { ReadyBotGallery } from "./ReadyBotGallery";
-import { OrgLibraryTab } from "./TeamLibraryPanelOrg";
 import { MAX_TEAM_BACKUP_BYTES } from "../../shared/team-backup";
 import { takeImportName } from "../../shared/import-name";
 import { friendlyError } from "@/lib/plain-error";
@@ -34,7 +29,6 @@ export interface TeamImportResult {
   connections?: number;
 }
 
-type ImportSource = "library" | "file" | "github" | "grok";
 
 const GROK_ERRORS: Record<GrokMarketplaceErrorCode, LocaleKey> = {
   bad_link: "grokImport.error.badLink",
@@ -48,7 +42,7 @@ function linkError(cause: unknown): string {
   const code = cause instanceof ApiError ? cause.body?.code : undefined;
   return typeof code === "string" && Object.hasOwn(GROK_ERRORS, code) ? t(GROK_ERRORS[code as GrokMarketplaceErrorCode]) : friendlyError(cause);
 }
-type TeamTab = "org" | "explore" | "import" | "scout";
+type TeamTab = "explore" | "import" | "scout";
 
 interface ScoutResult {
   profile: { name: string; summary: string; stacks: string[] };
@@ -104,7 +98,6 @@ export function TeamLibraryPanel({
   const [slideIn, setSlideIn] = useState(handoff);
   const [pending, setPending] = useState<PendingTeamImport | null>(null);
   const [retimedRoutines, setRetimedRoutines] = useState<ReadonlySet<string>>(new Set());
-  const [source, setSource] = useState<ImportSource>("file");
   const [linkUrl, setLinkUrl] = useState("");
   const [linkLoading, setLinkLoading] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -121,12 +114,6 @@ export function TeamLibraryPanel({
   const [roomName, setRoomName] = useState("");
   const [creating, setCreating] = useState(false);
   const [nestedDialog, setNestedDialog] = useState(false);
-  const [orgListing, setOrgListing] = useState<OrgLibraryListing | null>(null);
-  const [orgBusy, setOrgBusy] = useState<string | null>(null);
-  const [orgNotice, setOrgNotice] = useState("");
-  const [orgError, setOrgError] = useState("");
-  const [pendingOrg, setPendingOrg] = useState<OrgLibraryPackage | null>(null);
-  const tabChosen = useRef(false);
   const [leaving, setLeaving] = useState(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -145,21 +132,6 @@ export function TeamLibraryPanel({
   const takenNames = new Set(state.bots.map((bot) => bot.name.trim().toLowerCase()));
   const importedNames = pending?.members.map((member) => takeImportName(member.name, takenNames)) ?? [];
 
-  const loadOrgLibrary = useCallback(async () => {
-    try {
-      // SAFETY: this endpoint is owned by the app and returns OrgLibraryListing.
-      const listing = (await api("/api/org-library")) as OrgLibraryListing;
-      setOrgListing(listing);
-      if (listing.organization && !tabChosen.current) setTab("org");
-    } catch {
-      setOrgListing({ organization: null, packages: [] });
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadOrgLibrary();
-  }, [loadOrgLibrary]);
-
   useEffect(() => {
     dialogRef.current?.focus();
     return () => returnFocusRef.current?.focus();
@@ -171,10 +143,8 @@ export function TeamLibraryPanel({
       if (event.key === "Escape" && !importing) {
         event.preventDefault();
         event.stopPropagation();
-        if (pending) {
-          setPending(null);
-          setPendingOrg(null);
-        } else leave();
+        if (pending) setPending(null);
+        else leave();
         return;
       }
       if (event.key !== "Tab") return;
@@ -199,10 +169,9 @@ export function TeamLibraryPanel({
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [importing, leave, pending, nestedDialog]);
 
-  const previewManifest = (preview: PendingTeamImport, nextSource: ImportSource) => {
+  const previewManifest = (preview: PendingTeamImport) => {
     setPending(preview);
     setRetimedRoutines(new Set());
-    setSource(nextSource);
     setError("");
   };
 
@@ -218,7 +187,7 @@ export function TeamLibraryPanel({
         throw cause;
       }
     }
-    previewManifest(teamImportPreview(manifest), "file");
+    previewManifest(teamImportPreview(manifest));
   };
 
   const loadLink = async (requestedUrl: string) => {
@@ -228,14 +197,14 @@ export function TeamLibraryPanel({
     try {
       if (isGrokAddress(requestedUrl)) {
         const loaded = (await api("/api/team-library/grok", { method: "POST", body: JSON.stringify({ url: requestedUrl.trim() }) })) as GrokImportReply;
-        previewManifest(grokImportPreview(loaded.document, loaded.grok), "grok");
+        previewManifest(grokImportPreview(loaded.document, loaded.grok));
         return;
       }
       const manifest = await api("/api/team-library/github", {
         method: "POST",
         body: JSON.stringify({ url: requestedUrl.trim() }),
       });
-      previewManifest(teamImportPreview(manifest), "github");
+      previewManifest(teamImportPreview(manifest));
     } catch (cause) {
       setError(linkError(cause));
     } finally {
@@ -245,7 +214,6 @@ export function TeamLibraryPanel({
 
   useEffect(() => {
     if (!initialUrl) return;
-    tabChosen.current = true;
     setTab("import");
     setLinkUrl(initialUrl);
     void loadLink(initialUrl);
@@ -258,7 +226,6 @@ export function TeamLibraryPanel({
     setError("");
     try {
       const response = await addTemplate(pending.manifest, dispatch, grokOpening(pending));
-      track("team_imported", { members: response.bots.length, source, mode: "add", format: pending.kind });
       onImported({
         name: pending.name,
         members: response.bots.length,
@@ -268,64 +235,6 @@ export function TeamLibraryPanel({
     } catch (cause) {
       setError(friendlyError(cause));
     } finally {
-      setImporting(false);
-    }
-  };
-
-  const loadOrgDetails = async (entry: OrgLibraryPackage) => {
-    setOrgBusy(entry.packageId);
-    setOrgError("");
-    try {
-      // SAFETY: this endpoint is owned by the app and returns the verified release.
-      const preview = (await api(`/api/org-library/packages/${entry.packageId}`)) as { document: PackageDocument };
-      setPending(orgPackagePreview(preview.document));
-      setPendingOrg(entry);
-      setError("");
-    } catch (cause) {
-      setOrgError(friendlyError(cause));
-    } finally {
-      setOrgBusy(null);
-    }
-  };
-
-  const addOrgPackage = async (entry: OrgLibraryPackage) => {
-    setOrgBusy(entry.packageId);
-    setImporting(true);
-    setOrgError("");
-    setOrgNotice("");
-    setError("");
-    try {
-      // SAFETY: this endpoint is owned by the app and returns the added records.
-      const response = (await api("/api/org-library/add", {
-        method: "POST",
-        body: JSON.stringify({ packageId: entry.packageId }),
-      })) as { alreadyAdded: boolean; bots?: Bot[]; groups?: Group[]; routines?: Routine[]; connections?: unknown[] };
-      for (const bot of response.bots ?? []) dispatch({ type: "botAdded", bot });
-      for (const group of response.groups ?? []) dispatch({ type: "groupPatched", group });
-      for (const routine of response.routines ?? []) dispatch({ type: "routinePatched", routine });
-      const first = response.bots?.find((bot) => !bot.hidden);
-      track("team_imported", { members: response.bots?.length ?? 0, source: "organization", mode: "add", format: "package" });
-      if (first) {
-        dispatch({ type: "select", id: first.id });
-        void api(`/api/bots/${first.id}/intro`, { method: "POST", body: JSON.stringify({ origin: "import" }) }).catch(() => {});
-        onImported({
-          name: entry.name,
-          members: response.bots!.length,
-          ...(response.connections?.length ? { connections: response.connections.length } : {}),
-        });
-        return;
-      }
-      setPending(null);
-      setPendingOrg(null);
-      if (!response.alreadyAdded) setOrgNotice(t("orgLibrary.addedSkills", { name: entry.name }));
-      await loadOrgLibrary();
-    } catch (cause) {
-      const message = friendlyError(cause);
-      if (pendingOrg) setError(message);
-      else setOrgError(message);
-      await loadOrgLibrary();
-    } finally {
-      setOrgBusy(null);
       setImporting(false);
     }
   };
@@ -346,7 +255,6 @@ export function TeamLibraryPanel({
       setScouted(result);
       setScoutedFolder(folder);
       setRoomName(result.suggestion.roomName);
-      track("team_scouted", { signals: result.suggestion.manifest.team.members.length - 1 });
       void api(`/api/teams/scout/directory?cwd=${encodeURIComponent(folder)}`)
         // SAFETY: this endpoint is owned by the app and returns candidates.
         .then((extra) => {
@@ -404,7 +312,6 @@ export function TeamLibraryPanel({
         dispatch({ type: "groupPatched", group: { ...response.group, messages: [] } });
         dispatch({ type: "select", id: response.group.id });
       }
-      track("team_imported", { members: response.bots.length, source: "scout", mode: "project" });
       onImported({
         name: room,
         members: response.bots.length,
@@ -462,7 +369,6 @@ export function TeamLibraryPanel({
                 <button
                   onClick={() => {
                     setPending(null);
-                    setPendingOrg(null);
                     setError("");
                   }}
                   disabled={importing}
@@ -496,7 +402,7 @@ export function TeamLibraryPanel({
         {pending ? (
           <>
             <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-6 sm:px-8">
-              <TeamImportDetails pending={pending} importedNames={importedNames} org={pendingOrg !== null} />
+              <TeamImportDetails pending={pending} importedNames={importedNames} />
               {pending.grok && (
                 <GrokImportDetails
                   pending={pending}
@@ -523,23 +429,7 @@ export function TeamLibraryPanel({
                   ? ""
                   : t("teamImport.newSection", { name: pending.teamName ?? pending.name })}
               </div>
-              {pendingOrg ? (
-                orgCardAction(pendingOrg) === "add" ? (
-                  <button
-                    onClick={() => void addOrgPackage(pendingOrg)}
-                    disabled={importing}
-                    aria-label={t("orgLibrary.addAria", { name: pendingOrg.name })}
-                    className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[14px] font-medium text-app hover:bg-ink/85 disabled:opacity-60"
-                  >
-                    {importing && <Loader2 size={15} className="animate-spin" />}
-                    {importing ? t("orgLibrary.adding") : t("orgLibrary.add")}
-                  </button>
-                ) : (
-                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-raised px-4 py-2 text-[13px] text-ink-secondary">
-                    <Check size={14} className="text-success" />{t("orgLibrary.added")}
-                  </span>
-                )
-              ) : <button
+              <button
                 onClick={() => void importTeam()}
                 disabled={importing}
                 className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[14px] font-medium text-app hover:bg-ink/85 disabled:opacity-60"
@@ -548,35 +438,17 @@ export function TeamLibraryPanel({
                 {importing
                   ? t("templates.importing")
                   : pending.kind === "backup" ? t("templates.importBackup") : pending.library ? t("teamImport.addPresets") : t("templates.addTeam")}
-              </button>}
+              </button>
             </footer>
           </>
         ) : (
           <>
             <div className="flex flex-col gap-3 px-6 pb-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex w-fit gap-0.5" role="tablist" aria-label={t("templates.source") }>
-                {orgListing?.organization && (
-                  <button
-                    role="tab"
-                    aria-selected={tab === "org"}
-                    onClick={() => {
-                      tabChosen.current = true;
-                      setTab("org");
-                      setError("");
-                    }}
-                    className={cn(
-                      "max-w-[220px] truncate rounded-full px-2.5 py-1 text-[13px] leading-[18px] tracking-[0.015em] transition-[background-color,color] duration-[120ms] ease-[ease]",
-                      tab === "org" ? "bg-ink/6 text-ink" : "text-ink/68 hover:bg-ink/6 hover:text-ink",
-                    )}
-                  >
-                    {t("orgLibrary.tab", { name: orgListing.organization.name })}
-                  </button>
-                )}
                 <button
                   role="tab"
                   aria-selected={tab === "explore"}
                   onClick={() => {
-                    tabChosen.current = true;
                     setTab("explore");
                     setError("");
                   }}
@@ -591,7 +463,6 @@ export function TeamLibraryPanel({
                   role="tab"
                   aria-selected={tab === "import"}
                   onClick={() => {
-                    tabChosen.current = true;
                     setTab("import");
                     setError("");
                   }}
@@ -606,7 +477,6 @@ export function TeamLibraryPanel({
                   role="tab"
                   aria-selected={tab === "scout"}
                   onClick={() => {
-                    tabChosen.current = true;
                     setTab("scout");
                     setError("");
                   }}
@@ -633,16 +503,6 @@ export function TeamLibraryPanel({
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-7 pt-3">
-              {tab === "org" && orgListing?.organization && (
-                <OrgLibraryTab
-                  listing={orgListing as OrgLibraryListing & { organization: { id: string; name: string } }}
-                  busy={orgBusy}
-                  notice={orgNotice}
-                  error={orgError}
-                  onAdd={(entry) => void addOrgPackage(entry)}
-                  onDetails={(entry) => void loadOrgDetails(entry)}
-                />
-              )}
               {tab === "explore" && (
                 <div>
                   <ReadyBotGallery search={search} onDialog={setNestedDialog} onAdded={onClose} />

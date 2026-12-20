@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { reportShownError } from "@/lib/error-reports";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { plainCauseReason } from "../../shared/failure-plan";
@@ -105,7 +104,7 @@ export function ChatErrorCard({ tone = "danger", icon, title, details, children,
 export function ChatErrorBanner({ message, onDismiss, botId }: { message: string | null; onDismiss: () => void; botId?: string }) {
   if (!message) return null;
   const refused = errorWaitsForFix(message) ? plainCauseReason(message) : undefined;
-  if (refused) return <RefusedSendCard reason={refused} cause={message} botId={botId} onDismiss={onDismiss} />;
+  if (refused) return <RefusedSendCard reason={refused} botId={botId} onDismiss={onDismiss} />;
   const plain = friendlyError(message);
   return (
     <div className="mb-2 w-full px-5">
@@ -114,11 +113,8 @@ export function ChatErrorBanner({ message, onDismiss, botId }: { message: string
   );
 }
 
-/** A send dusk bot itself turned down (the bot's model is gone, its key was refused, the plan is full, its folder moved):
- * a title, one plain sentence and the button that fixes it; the server's own words go to the error report only. */
-function RefusedSendCard({ reason, cause, botId, onDismiss }: { reason: FailedReplyReason; cause: string; botId?: string; onDismiss: () => void }) {
+function RefusedSendCard({ reason, botId, onDismiss }: { reason: FailedReplyReason; botId?: string; onDismiss: () => void }) {
   const { state, dispatch } = useStore();
-  useEffect(() => reportShownError(cause), [cause]);
   // it was about this chat's bot as it was set: another chat, or a model picked since, leaves nothing to fix here
   const selection = state.bots.find((bot) => bot.id === botId)?.modelSelection;
   const setAs = `${botId ?? ""}/${selection?.instanceId ?? ""}/${selection?.model ?? ""}`;
@@ -128,7 +124,7 @@ function RefusedSendCard({ reason, cause, botId, onDismiss }: { reason: FailedRe
   const [sentence, fix] = reason === "key_rejected"
     ? [t("failedReply.keyRejected", { engine: t("failedReply.yourAi") }), { label: t("failedReply.updateKey"), onClick: fixWith(() => dispatch({ type: "toggleAppSettings", open: true, section: "connections" })) }]
     : reason === "plan_limit"
-      ? [t("failedReply.plan"), { label: t("failedReply.seePlan"), onClick: fixWith(() => dispatch({ type: "toggleAppSettings", open: true, section: "cloudAccount" })) }]
+      ? [t("failedReply.plan"), null]
       : reason === "folder_gone"
         ? [t("failedReply.folder"), botId ? { label: t("botPanel.page.folder"), onClick: fixWith(() => openBotSettings(dispatch, "access", { botId, page: "folder" })) } : null]
         : [t("chat.refused.model"), { label: t("chat.refused.pickModel"), onClick: fixWith(() => openBotSettings(dispatch, "model", botId ? { botId } : {})) }];

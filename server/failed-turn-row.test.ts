@@ -22,7 +22,7 @@ describe("a failed reply's row", () => {
 
   it("never logs the bot's system prompt an engine echoed back", () => {
     const lines: string[] = [];
-    const tool = failedTurnRow("bad request: You are Kai, a personal bot in dusk bot. secret rules follow", {}, (line) => lines.push(line));
+    const tool = failedTurnRow("bad request: You are Kai, a personal bot in Takodachi. secret rules follow", {}, (line) => lines.push(line));
     expect(lines[0]).not.toContain("secret rules");
     expect(failedTurnCause(tool.name)).not.toContain("secret rules");
   });

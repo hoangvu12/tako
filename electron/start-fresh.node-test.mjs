@@ -7,17 +7,14 @@ import { test } from "node:test";
 import { applyPendingDesktopStartFresh, CONFIRM_PHRASE, confirmed, createStartFresh, DESKTOP_MARKER, markDesktopStartFresh } from "./start-fresh.mjs";
 import { SERVER_LEASE_NAME } from "./legacy-names.mjs";
 
-function harness({ signedIn = true, fail = {} } = {}) {
+function harness({ fail = {} } = {}) {
   const calls = [];
   const failing = { ...fail };
   const maybe = (name) => {
     if (failing[name] > 0) { failing[name]--; throw Object.assign(new Error(`${name} is offline`), { code: "offline" }); }
   };
-  let account = signedIn ? { email: "tester@qa.dusk.test" } : null;
   const views = [];
   const fresh = createStartFresh({
-    account: () => account,
-    signOut: async () => { calls.push("signout"); maybe("signout"); account = null; },
     removeAiKeys: async () => { calls.push("ai"); maybe("ai"); },
     markLocal: () => calls.push("mark"),
     relaunch: () => calls.push("relaunch"),
@@ -40,45 +37,38 @@ test("nothing is reset until the confirm words are typed, whatever the page send
 
 test("the preview lists only this computer's parts, without touching anything", () => {
   const { fresh, calls } = harness();
-  assert.deepEqual(fresh.preview().steps.map((step) => [step.id, step.kind, step.status]), [["signout", "signout", "pending"], ["ai", "ai", "pending"], ["local", "local", "pending"]]);
+  assert.deepEqual(fresh.preview().steps.map((step) => [step.id, step.kind, step.status]), [["ai", "ai", "pending"], ["local", "local", "pending"]]);
   assert.deepEqual(calls, []);
 });
 
-test("it never deletes the account, cancels a plan or touches a server or cloud: it signs this computer out and clears it", async () => {
-  // the deps have no way to reach the account's plan, clouds or servers at all; a run only signs out and clears keys
+test("it never touches a server: it clears this computer", async () => {
   const { fresh, calls } = harness();
   const view = await fresh.run(CONFIRM_PHRASE);
   assert.equal(view.phase, "done");
-  assert.deepEqual(calls, ["mark", "signout", "ai"]);
-  assert.ok(!view.steps.some((step) => ["account", "plan", "server"].includes(step.kind)));
+  assert.deepEqual(calls, ["mark", "ai"]);
+  assert.ok(!view.steps.some((step) => step.kind === "server"));
   await fresh.finish();
   assert.equal(calls.at(-1), "relaunch");
   assert.equal(fresh.view().phase, "restarting");
 });
 
-test("a failed sign-out doesn't stop the rest; a retry runs only it", async () => {
-  const { fresh, calls } = harness({ fail: { signout: 1 } });
+test("a failed step doesn't stop the rest; a retry runs only it", async () => {
+  const { fresh, calls } = harness({ fail: { ai: 1 } });
   const view = await fresh.run(CONFIRM_PHRASE);
   assert.equal(view.phase, "partial");
-  assert.deepEqual(view.steps.filter((step) => step.status === "failed").map((step) => [step.id, step.error]), [["signout", "signout is offline"]]);
-  assert.ok(calls.includes("ai"));
+  assert.deepEqual(view.steps.filter((step) => step.status === "failed").map((step) => [step.id, step.error]), [["ai", "ai is offline"]]);
+  assert.equal(view.steps.find((step) => step.id === "local")?.status, "done");
   calls.length = 0;
   const again = await fresh.retry();
   assert.equal(again.phase, "done");
-  assert.deepEqual(calls, ["signout"]);
-});
-
-test("signed out: no sign-out step, the rest still goes", async () => {
-  const { fresh } = harness({ signedIn: false });
-  assert.deepEqual(fresh.preview().steps.map((step) => step.id), ["ai", "local"]);
-  assert.equal((await fresh.run(CONFIRM_PHRASE)).phase, "done");
+  assert.deepEqual(calls, ["ai"]);
 });
 
 test("a second run while one is going is the same run", async () => {
   const { fresh, calls } = harness();
   const [a, b] = await Promise.all([fresh.run(CONFIRM_PHRASE), fresh.run(CONFIRM_PHRASE)]);
   assert.deepEqual(a, b);
-  assert.equal(calls.filter((call) => call === "signout").length, 1);
+  assert.equal(calls.filter((call) => call === "ai").length, 1);
 });
 
 test("finish is refused before a run", async () => {

@@ -177,8 +177,6 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
     // FAKE_CLAUDE_DUMP stays the launcher's: assertions read fixtureDumpPath.
     if ((key.startsWith("FAKE_CLAUDE_") || key.startsWith("FAKE_CODEX_TEXT_") || key.startsWith("FAKE_CODEX_COMMAND") || key === "FAKE_ACP_HANG_ON") && key !== "FAKE_CLAUDE_DUMP" && value) childEnv[key] = value;
   }
-  // Enables POST /api/testing/org-library; the route does not exist without it.
-  if (parentEnv.DUSK_TEST_ORG_LIBRARY_KEY) childEnv.DUSK_TEST_ORG_LIBRARY_KEY = parentEnv.DUSK_TEST_ORG_LIBRARY_KEY;
   // One log line per browser call and preview frame.
   if (parentEnv.DUSK_BROWSER_TIMING === "1") childEnv.DUSK_BROWSER_TIMING = "1";
   for (const key of ["DUSK_CODEX_WARM", "DUSK_QUOTA_SWITCH", "DUSK_BOT_SHARING", "DUSK_DISK_RESERVE_MB"]) if (parentEnv[key]) childEnv[key] = parentEnv[key];
@@ -200,31 +198,15 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   // A Tailscale CLI in the temp folder only (a fake): a fixture never joins this machine's tailnet.
   if (isAbsolute(parentEnv.DUSK_TAILSCALE_CLI ?? "") && !relative(tmpdir(), parentEnv.DUSK_TAILSCALE_CLI!).startsWith("..")) childEnv.DUSK_TAILSCALE_CLI = parentEnv.DUSK_TAILSCALE_CLI;
   if (/^\d{1,5}$/.test(parentEnv.DUSK_LINK_PORT ?? "")) childEnv.DUSK_LINK_PORT = parentEnv.DUSK_LINK_PORT;
-  // A loopback account service only (apps/dashboard/scripts/fixture.ts): a fixture's reports and feedback never reach dusk.bot.
-  const reportUrl = parentEnv.DUSK_BUG_REPORT_URL?.trim() ?? "";
-  if (/^http:\/\/127\.0\.0\.1:\d{1,5}\/api\/bug-reports$/.test(reportUrl)) childEnv.DUSK_BUG_REPORT_URL = reportUrl;
-  // A loopback connected-apps service only (server/testing/broker-fake.ts): its token never reaches the real one.
-  const brokerUrl = parentEnv.DUSK_COMPOSIO_BROKER_URL?.trim() ?? "";
-  if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(brokerUrl) && parentEnv.DUSK_COMPOSIO_BROKER_TOKEN) {
-    childEnv.DUSK_COMPOSIO_BROKER_URL = brokerUrl;
-    childEnv.DUSK_COMPOSIO_BROKER_TOKEN = parentEnv.DUSK_COMPOSIO_BROKER_TOKEN;
+  // Composio on a loopback stand-in only: a test's project key never reaches the real one.
+  const composioApi = parentEnv.DUSK_COMPOSIO_API?.trim() ?? "";
+  if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(composioApi) && parentEnv.COMPOSIO_API_KEY) {
+    childEnv.DUSK_COMPOSIO_API = composioApi;
+    childEnv.COMPOSIO_API_KEY = parentEnv.COMPOSIO_API_KEY;
   }
-  // Research against loopback stubs only (server/x-research.e2e.test.ts): the relay token crosses only with its stub,
-  // and a treg stand-in replaces treg.to, so no test reaches a real relay or treg.
-  const xUrl = parentEnv.DUSK_CLOUD_X_URL?.trim() ?? "";
-  if (/^http:\/\/127\.0\.0\.1:\d{1,5}(?:\/[A-Za-z0-9_-]+)*$/.test(xUrl)) {
-    childEnv.DUSK_CLOUD_X_URL = xUrl;
-    if (parentEnv.DUSK_CLOUD_X_TOKEN) childEnv.DUSK_CLOUD_X_TOKEN = parentEnv.DUSK_CLOUD_X_TOKEN;
-  }
-  // @devs reports reach a loopback fake only, else a closed port: never the Dusk team.
-  const bugReportUrl = parentEnv.DUSK_BUG_REPORT_URL?.trim() ?? "";
-  childEnv.DUSK_BUG_REPORT_URL = /^http:\/\/127\.0\.0\.1:\d{1,5}\/[A-Za-z0-9/_-]*$/.test(bugReportUrl) ? bugReportUrl : "http://127.0.0.1:9/api/bug-reports";
   // A Vault key file a test made outside the fixture's data folder (the default sits inside it there, so none is used).
   const keyFile = parentEnv.DUSK_SAVED_SECRETS_KEY_FILE?.trim() ?? "";
   if (isAbsolute(keyFile) && relative(dataDir, keyFile).startsWith("..")) childEnv.DUSK_SAVED_SECRETS_KEY_FILE = keyFile;
-  // Slack reaches a loopback fake only (server/testing/fake-slack.ts), else a closed port: a fixture never talks to slack.com.
-  const slackUrl = parentEnv.DUSK_SLACK_API_URL?.trim() ?? "";
-  childEnv.DUSK_SLACK_API_URL = /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(slackUrl) ? slackUrl : "http://127.0.0.1:9";
   // Routine probe checks may read this one loopback page server (server/host/routine-quiet-host.ts), and nothing else local.
   const probeOrigin = parentEnv.DUSK_PROBE_LOOPBACK_ORIGIN?.trim() ?? "";
   if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(probeOrigin)) childEnv.DUSK_PROBE_LOOPBACK_ORIGIN = probeOrigin;
@@ -262,8 +244,6 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   if (parentEnv.DUSK_TEST_LOCAL_BROWSER_GUARD === "1") childEnv.DUSK_TEST_LOCAL_BROWSER_GUARD = "1";
   // The first-reply rescue's delay in ms, so a check need not sit through 20 s of silence.
   if (/^\d{1,6}$/.test(parentEnv.DUSK_FIRST_REPLY_NOTICE_MS ?? "")) childEnv.DUSK_FIRST_REPLY_NOTICE_MS = parentEnv.DUSK_FIRST_REPLY_NOTICE_MS;
-  // How often @devs reports are asked about, in ms, so a check sees a fix arrive without an hour's wait.
-  if (/^\d{1,7}$/.test(parentEnv.DUSK_DEVS_STATUS_MS ?? "")) childEnv.DUSK_DEVS_STATUS_MS = parentEnv.DUSK_DEVS_STATUS_MS;
   // The quiet-status knobs in ms, so a long tool call shows its sign of life without a minute's wait.
   for (const knob of ["DUSK_ACP_QUIET_NOTICE_MS", "DUSK_ACP_QUIET_TICK_MS"] as const) {
     if (/^\d{1,7}$/.test(parentEnv[knob] ?? "")) childEnv[knob] = parentEnv[knob];
@@ -274,14 +254,9 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   if (parentEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN) {
     childEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN = parentEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN;
     childEnv.DUSK_DESKTOP_PARENT = "1";
-    if (parentEnv.DUSK_TEST_DESKTOP_PAGES_ACCESS) childEnv.DUSK_TEST_DESKTOP_PAGES_ACCESS = parentEnv.DUSK_TEST_DESKTOP_PAGES_ACCESS;
   }
   // The driver record the app hands its own server: without it, no server may use this computer.
   if (parentEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION) childEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION = parentEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION;
-  // The artifacts access a signed-in app hands its server; alone it needs no owner token, so the UI checks can drive the fixture.
-  if (parentEnv.DUSK_TEST_DESKTOP_ARTIFACTS_ACCESS) childEnv.DUSK_TEST_DESKTOP_ARTIFACTS_ACCESS = parentEnv.DUSK_TEST_DESKTOP_ARTIFACTS_ACCESS;
-  // Artifacts are on by default; DUSK_ARTIFACTS=0 on the launcher turns them off in the fixture.
-  if (parentEnv.DUSK_ARTIFACTS === "0" || parentEnv.DUSK_ARTIFACTS === "1") childEnv.DUSK_ARTIFACTS = parentEnv.DUSK_ARTIFACTS;
   return childEnv;
 }
 
@@ -291,7 +266,7 @@ export function verificationServerArgs(childEnv: NodeJS.ProcessEnv): string[] {
   return [
     "--experimental-strip-types",
     ...(childEnv.DUSK_TEST_FAIL_AUDIO_APPEND_ONCE === "1" ? hook("fail-audio-append-once.mjs") : []),
-    ...(childEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN || childEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION || childEnv.DUSK_TEST_DESKTOP_ARTIFACTS_ACCESS ? hook("desktop-parent.mjs") : []),
+    ...(childEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN || childEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION ? hook("desktop-parent.mjs") : []),
     ...(childEnv.DUSK_TEST_APPROVAL_CLOCK === "1" ? hook("approval-clock-hooks.mjs") : []),
     ...(childEnv.DUSK_TEST_STALL_CLOCK === "1" ? hook("stall-clock-hooks.mjs") : []),
     ...(childEnv.DUSK_TEST_RESUME_CLOCK === "1" ? hook("resume-clock-hooks.mjs") : []),

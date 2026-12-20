@@ -6,7 +6,7 @@ import { RECORDS_END } from "../records-block.ts";
 import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";
 import { callReadPages } from "./agents-read-pages.ts";
 
-const HOST: AgentsConversation["host"] = { skillAuthoring: false, cloudHome: false, team: false, voiceNotes: false, x: true, research: true };
+const HOST: AgentsConversation["host"] = { skillAuthoring: false, voiceNotes: false, x: true, research: true };
 const listedFor = (engine: string | undefined) => {
   const env = agentsServerEnv({ threadId: "t", bot: { id: "b" }, room: false, teamComputer: false, host: HOST, engine }, { generation: "g", depth: 0, skillAuthoring: false }, () => "token", "http://127.0.0.1:9");
   return availableTools(catalogProfileFromEnv(env)).map((tool) => tool.name);

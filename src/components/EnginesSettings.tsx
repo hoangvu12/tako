@@ -300,7 +300,6 @@ export function DisconnectProvider({ instance }: { instance: InstanceInfo }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (instance.readOnly) return null;
   const path = `/api/instances/${encodeURIComponent(instance.instanceId)}`;
   const signsOut = instance.authentication?.signOut === true && instance.snapshot.authenticated === true;
   const disconnect = async (signOut: boolean) => {
@@ -344,22 +343,12 @@ function EngineRow({ instance, bare = false, autoSignIn = false, onAutoSignIn, o
   onAntigravityAdded?: (instanceId: string) => void;
 }) {
   const { open } = useSubPage();
-  const policy = instance.policy && <NoteRow><span className="text-ink">{t("policy.managedBy", { organization: instance.policy.organizationName })}</span> · {instance.policy.reason}</NoteRow>;
-  if (instance.readOnly) return <EngineCard instance={instance} bare={bare}>
-    <RowsCard>
-      {policy}
-      <NoteRow>{t("organization.managedEngine")}</NoteRow>
-      {!engineReady(instance) && <NoteRow>{t("organization.engineUnavailable")}</NoteRow>}
-    </RowsCard>
-  </EngineCard>;
-
   const signedIn = engineReady(instance) && instance.snapshot.authenticated === true && (
     instance.authentication?.method === "device-code" ? t(DEVICE_SIGN_IN_COPY[deviceSignInProvider(instance.driverKind)].connectedAccount)
       : instance.authentication?.method === "paste-code" && instance.driverKind === "claudeAgent" ? t("engineSetup.claude.connectedAccount") : null);
   return (
     <EngineCard instance={instance} bare={bare}>
       <FoundProvider instance={instance} />
-      {policy && <RowsCard>{policy}</RowsCard>}
       {!engineReady(instance) && <EngineSetup instance={instance} intent={instance.access === "custom" ? "inject" : "cloud"} unframed rows={bare} autoSignIn={bare && autoSignIn} onAutoSignIn={onAutoSignIn} />}
       {engineReady(instance) && <ApiKeyEngineManage instance={instance} />}
       {/* The setup panel that first said so is gone once the engine is Ready. */}
@@ -514,7 +503,7 @@ export function HiddenEngines() {
 }
 
 function listedEngines(instances: readonly InstanceInfo[]): InstanceInfo[] {
-  return instances.filter((i) => i.readOnly || i.cli !== undefined || i.cliDefault !== undefined || i.snapshot.state === "unavailable" || isApiKeyEngine(i));
+  return instances.filter((i) => i.cli !== undefined || i.cliDefault !== undefined || i.snapshot.state === "unavailable" || isApiKeyEngine(i));
 }
 
 /** The Settings page that shows `instance`: its account group's page (named after the group's first account), or its own. */

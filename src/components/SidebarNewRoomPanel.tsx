@@ -1,5 +1,4 @@
 import { useId, useState, type KeyboardEvent } from "react";
-import { track } from "@/lib/analytics";
 import { useStore } from "@/state/store";
 import { activeLocale, t } from "@/lib/i18n";
 import { BotPickerList } from "./BotPickerList";
@@ -41,7 +40,6 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
       memberIds: [...picked],
       name: name.trim() || fallbackName || undefined,
     });
-    track("room_created", { members: picked.size, context: false });
     onClose();
   };
   const onKey = (event: KeyboardEvent<HTMLInputElement>) => {

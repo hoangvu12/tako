@@ -159,7 +159,7 @@ describe("SMS helpers", () => {
   it("caps a reply at one message and finds pasted Twilio keys without the model copying them", () => {
     const long = smsBody("word ".repeat(400));
     expect(long.length).toBeLessThanOrEqual(SMS_REPLY_MAX);
-    expect(long.endsWith("(Full reply in dusk bot.)")).toBe(true);
+    expect(long.endsWith("(Full reply in Takodachi.)")).toBe(true);
     expect(smsBody("short")).toBe("short");
     expect(pastedTwilioCredentials([`sid ${ACCOUNT_SID}`, `token: ${AUTH_TOKEN} thanks`])).toEqual({ accountSid: ACCOUNT_SID, authToken: AUTH_TOKEN });
     expect(pastedTwilioCredentials([`only the sid ${ACCOUNT_SID}`])).toEqual({ accountSid: ACCOUNT_SID });

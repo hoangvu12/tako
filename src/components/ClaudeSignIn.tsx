@@ -3,7 +3,6 @@ import { ExternalLink, Loader2, LogIn } from "../icons";
 import { api, ApiError, useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { openExternalLink, openSignInPage } from "@/lib/app-links";
-import { engineSignedIn } from "@/lib/product-events";
 import { type DeviceSignInStatus } from "./DeviceSignIn";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -48,7 +47,6 @@ export function ClaudeSignIn({ instanceId, autoStart = false, onDone }: {
   const succeeded = async () => {
     setAuth({ phase: "succeeded", flowId: null, authorizationUrl: null, expiresAt: null });
     setCode("");
-    engineSignedIn("claude", "code");
     // The sign-in already succeeded: a failed catalog refresh must not read as a failed sign-in.
     try { await refreshInstances(); } catch {}
     try { await refreshModels(instanceId); } catch {}

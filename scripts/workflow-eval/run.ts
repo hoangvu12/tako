@@ -104,14 +104,10 @@ function workspaceFiles(dir: string, depth = 0, out: string[] = []): string[] {
 
 async function groundTruth(srv: StressServer, api: ReturnType<typeof client>, botIds: string[], statePath: string, tools: string[]): Promise<{ text: string; data: any }> {
   const { routines, runs } = await api.call("GET", "/api/routines?since=0").catch(() => ({ routines: [], runs: [] }));
-  const [webhooks, appTriggers] = await Promise.all([
-    api.call("GET", "/api/webhooks").then((r) => r.webhooks ?? r).catch(() => []),
-    api.call("GET", "/api/app-triggers").then((r) => r.triggers ?? []).catch(() => []),
-  ]);
+  const webhooks = await api.call("GET", "/api/webhooks").then((r) => r.webhooks ?? r).catch(() => []);
   const mine = [
     ...(routines as any[]),
     ...(Array.isArray(webhooks) ? webhooks : []).map((w: any) => ({ ...w, kind: "webhook", schedule: "when its address is called" })),
-    ...(appTriggers as any[]).map((t: any) => ({ ...t, kind: "app_event", schedule: `when ${t.app} ${t.event}` })),
   ].filter((r) => botIds.includes(r.botId));
   const ids = new Set(mine.map((r) => r.id));
   const theirRuns = (runs as any[]).filter((r) => ids.has(r.routineId)).map((r) => ({ routine: mine.find((m) => m.id === r.routineId)?.name, status: r.status, trigger: r.trigger ?? r.kind, at: r.startedAt ?? r.scheduledFor, dryRun: r.dryRun === true, result: String(r.output ?? r.error ?? r.attention ?? "").slice(0, 600) }));

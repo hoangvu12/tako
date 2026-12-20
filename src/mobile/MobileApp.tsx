@@ -1,4 +1,3 @@
-import { useProductScreen } from "@/lib/product-analytics-app";
 import { useNoteConnectedAis } from "@/lib/ai-connected-before";
 import { PhoneUpdatedLine } from "./PhoneUpdatedLine";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
@@ -13,13 +12,11 @@ import { liveCallEnabled } from "@/lib/feature-flags";
 import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/components/connect-apps";
 import { closeConnectApps, connectAppsState } from "@/components/connect-apps/open";
 import { openChatLink } from "@/components/ThreadRefs";
-import { parseBotRefUrl, parseThreadRefUrl } from "@/lib/thread-refs"; import { completeSlackOAuth } from "@/lib/slack-oauth-link"; import { parseSlackOAuthLink } from "../../shared/slack";
-import { effectiveLanguage, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
+import { parseBotRefUrl, parseThreadRefUrl } from "@/lib/thread-refs";import { effectiveLanguage, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
 import { parseMobileOpenLink, type MobileOpenTarget } from "../../shared/mobile-link";
 import { setAppAway, setAppSaysAway, setChatCovered } from "@/lib/chat-in-front";
 import { readSkinChoice, subscribeSkin, THEME_SKINS } from "@/lib/skins";
 import { AiConsentProvider, AiConsentSheet } from "./consent/AiConsent";
-import { installAiReport } from "@/lib/ai-report";
 import { registerPushForConnection } from "./connection/push";
 import { ActiveConnection } from "./connection/active"; import { useConnections } from "./connection/connections";
 import { useExternalPages } from "./external-pages";
@@ -27,7 +24,6 @@ import { setPresenceThread } from "./connection/presence";
 import { useNotificationAvatars } from "./notification-avatars";
 import { useSeenNotifications } from "./connection/seen-notifications";
 import { visibleNotificationThread } from "@/state/thread-navigation";
-import { supportMail } from "./legal";
 import { NavStack } from "./NavStack";
 import { ChatScreen } from "./ChatScreen";
 import { prefetchChat } from "@/state/push-prefetch";
@@ -80,7 +76,6 @@ function Shell() {
   useEffect(() => { if (!restoring.current) rememberOpenChat(chatId, place); }, [chatId, place]);
   const [sheet, setSheet] = useState<MobileSheet | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  useProductScreen(sheetOpen && sheet ? `/${sheet.kind}` : chatId ? "/chats/:id" : "/", chatId);
   useTeamChats(state.config);
   useWarmChatImages(state.bots);
   useNotificationAvatars(platform, state.bots);
@@ -99,10 +94,6 @@ function Shell() {
   }, [platform, startTurnActivity]));
   useOutbox();
   useEffect(() => { const root = rootRef.current; return root ? installPress(root) : undefined; }, []);
-  // a bot's reply someone finds harmful or wrong goes to a person at dusk bot, with the reply in the mail they send
-  useEffect(() => installAiReport(({ text, messageId }) => {
-    void platform.openExternal(supportMail(t("mobile.report.subject"), t("mobile.report.body", { text: text.slice(0, 1500), id: messageId })));
-  }), [platform]);
 
   const latest = useRef(state);
   latest.current = state;
@@ -246,7 +237,6 @@ function Shell() {
   }, [dispatch, openBrowserTakeover, openChat, openSheet, place]);
 
   useEffect(() => platform.onAppUrl?.((url) => {
-    if (parseSlackOAuthLink(url)) { void completeSlackOAuth(url); return true; }
     const target = parseMobileOpenLink(url);
     if (target) { openTarget(target); return true; }
     // the desktop's own chat links open the same chat here

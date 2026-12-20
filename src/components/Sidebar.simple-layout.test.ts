@@ -68,10 +68,10 @@ function nodes(value: ReactNode): ReactElement<Props>[] {
     return [child, ...nodes(child.props.children)];
   });
 }
-function render(collapseToIcons = false) {
+function render() {
   fixture.index = 0;
   fixture.effects = [];
-  const root = Sidebar({ open: false, onClose: () => {}, collapseToIcons }) as ReactElement<Props>;
+  const root = Sidebar({ open: false, onClose: () => {} }) as ReactElement<Props>;
   return { root, tree: [root, ...nodes(root.props.children)] };
 }
 const sectionOrder = (tree: ReactElement<Props>[]) => tree.map((node) => node.props["data-sidebar-section-id"]).filter(Boolean);
@@ -320,11 +320,10 @@ describe("Simple-mode sidebar layout", () => {
     fixture.values = [];
   });
 
-  it("keeps no search button on the rail, collapsed by hand or by a side panel", () => {
+  it("keeps no search button on the rail", () => {
     setSidebarDensity("icons");
     const searchButton = (tree: ReactElement<Props>[]) => tree.some((node) => node.type === "button" && node.props["aria-label"] === "Search bots and messages");
     expect(searchButton(render().tree)).toBe(false);
-    expect(searchButton(render(true).tree)).toBe(false);
-    expect(render(true).tree.some((node) => node.type === SimpleRailFooter)).toBe(true);
+    expect(render().tree.some((node) => node.type === SimpleRailFooter)).toBe(true);
   });
 });

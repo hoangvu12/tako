@@ -53,7 +53,6 @@ describe("failed turn text", () => {
     expect(activityPreview({ name: "error: rate limited", ok: false }, engine())).toBe("Claude is busy right now. Try again in a moment.");
     expect(activityPreview(loginRow, undefined)).toBe("Your AI isn't signed in on this computer. Sign in to keep going.");
     expect(activityPreview({ ...loginRow, name: "error: needs a newer Claude Code", claudeUpdate: true }, engine())).toBe("This model needs a newer Claude Code. I can update Claude for you.");
-    expect(signedOutEngine({ ...loginRow, claudeUpdate: true }, engine({ readOnly: true }))).toBeUndefined();
   });
 
   it("previews a plan limit by its kind's one line, never its words, and leaves ordinary steps alone", () => {

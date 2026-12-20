@@ -54,7 +54,6 @@ const {
   attachmentsMaxBytes,
   clearAttachments,
   keptAttachmentNames,
-  offerAttachmentClear,
   cleanupStaleAttachmentPartials,
   deleteAttachment,
   extensionForFileMime,
@@ -816,18 +815,6 @@ describe("clearing attachments from Settings", () => {
     expect(existsSync(busy.path)).toBe(true);
     expect(readdirSync(dir)).toEqual([nameOf(busy.path)]);
     rmSync(join(dirname(ATTACHMENTS_DIR), "box-uploads"), { recursive: true, force: true });
-  });
-
-  it("does not point a Team Cloud, which has no clear, to Settings", () => {
-    const full = saveImage(Buffer.from("x"), "image/png");
-    truncateSync(full.path, ATTACHMENTS_MAX_BYTES);
-    __resetAttachmentAccountingForTests();
-    offerAttachmentClear(false);
-    try {
-      expect(() => saveImage(Buffer.from("y"), "image/png")).toThrow(/^attachments storage is full \(512 MB limit\)$/);
-    } finally {
-      offerAttachmentClear(true);
-    }
   });
 
   it("counts files it could not remove instead of hiding them", () => {

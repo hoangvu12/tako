@@ -2,7 +2,7 @@ import { createPublicKey, verify } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join, sep } from "node:path";
 
-import { CHANGELOG_URL, parseChangelog, type Release } from "../shared/release-notes.ts";
+import { GITHUB_RELEASES_URL, parseGitHubReleases, type Release } from "../shared/release-notes.ts";
 import { compareVersions, RELEASE_VERSION } from "../shared/update-guard.ts";
 import type { InstallKind, UpdateCheck } from "../shared/server-update.ts";
 export type { InstallKind, UpdateCheck } from "../shared/server-update.ts";
@@ -12,17 +12,15 @@ export function tracksOfficialLatest(image: string | undefined): boolean {
   return image === OFFICIAL_SERVER_IMAGE || image === `${OFFICIAL_SERVER_IMAGE}:latest`;
 }
 
-export const LATEST_RELEASE_URL = "https://api.github.com/repos/DuskBotAI/duskbot/releases/latest";
+export const LATEST_RELEASE_URL = "https://api.github.com/repos/hoangvu12/takodachi/releases/latest";
 
 export function installKind(input: {
   desktopManaged: boolean;
-  managed: boolean;
   serverRoot: string;
   exists?: (path: string) => boolean;
 }): InstallKind {
   const exists = input.exists ?? existsSync;
   if (input.desktopManaged) return "desktop";
-  if (input.managed) return "managed";
   if (exists("/.dockerenv")) return "docker";
   if (exists("/run/.containerenv")) return "podman";
   if (input.serverRoot.split(sep).includes("node_modules")) return "npm";
@@ -30,12 +28,11 @@ export function installKind(input: {
   return "unknown";
 }
 
-export const RELEASES_PAGE = "https://github.com/hoangvu12/dusk-nightly/releases";
+export const RELEASES_PAGE = "https://github.com/hoangvu12/takodachi/releases";
 /** the signed desktop release manifest: `{ v: 1, signature: "r1.<kid>.<manifest>.<sig>" }`, written by scripts/release-manifest.ts */
 export const DESKTOP_MANIFEST_URL = `${RELEASES_PAGE}/download/feed/latest.json`;
 export const DESKTOP_DOWNLOAD_URL = RELEASES_PAGE;
 
-/** CI's release keys (apps/cloud-service/src/release-signing.ts pins the same ones; a test keeps them equal) */
 export const DESKTOP_RELEASE_KEYS: readonly { kid: string; x: string }[] = [
   { kid: "nightly-2026-12", x: "YoWj-lmUhEIsImxR8izZQK3mQ2mMr6HvuloIYwmMprQ" },
 ];
@@ -91,7 +88,7 @@ export function createUpdateChecker(options: {
       if (!response.ok) throw new Error(`GitHub releases answered ${response.status}. Try again later.`);
       const body = await response.json() as { tag_name?: unknown; draft?: unknown; prerelease?: unknown } | null;
       const tag = typeof body?.tag_name === "string" && /^v(\d+\.\d+\.\d+)$/.exec(body.tag_name);
-      if (!tag || body.draft !== false || body.prerelease !== false) throw new Error("GitHub did not return a stable dusk bot release.");
+      if (!tag || body.draft !== false || body.prerelease !== false) throw new Error("GitHub did not return a stable Takodachi release.");
       return tag[1]!;
     }).catch(error => { release = undefined; throw error; });
     release = { expires: now() + RELEASE_CHECK_TTL_MS, result };
@@ -104,7 +101,7 @@ export function createUpdateChecker(options: {
     if (options.install === "docker" && official) {
       const latest = await stableRelease();
       const result = { ...base, latest, available: newerVersion(latest, options.current),
-        releaseUrl: `https://github.com/DuskBotAI/duskbot/releases/tag/v${latest}` };
+        releaseUrl: `https://github.com/hoangvu12/takodachi/releases/tag/v${latest}` };
       if (!image) return result;
       return tracksOfficialLatest(image)
         ? { ...result, command: "docker compose pull dusk && docker compose up -d" }
@@ -130,19 +127,18 @@ export function createUpdateChecker(options: {
 
 export function resetDesktopUpdateCacheForTests() { desktopCache = null; }
 
-/** changelog.json read through this server (a page can't read dusk.bot itself), kept an hour; a missing or broken file is
- * no releases, and a failed read keeps the last good list */
-export function createChangelogReader(options: { fetch?: typeof fetch; now?: () => number; url?: string } = {}) {
+/** GitHub allows 60 unauthenticated REST reads an hour per IP. */
+export function createChangelogReader(options: { fetch?: typeof fetch; now?: () => number } = {}) {
   const now = options.now ?? Date.now;
   let cached: { at: number; releases: Release[] } | null = null;
   let reading: Promise<Release[]> | null = null;
   return function releases(): Promise<Release[]> {
     if (cached && now() - cached.at < RELEASE_CHECK_TTL_MS) return Promise.resolve(cached.releases);
-    reading ??= (options.fetch ?? fetch)(options.url ?? CHANGELOG_URL, { redirect: "error", signal: AbortSignal.timeout(10_000), headers: { accept: "application/json" } })
+    reading ??= (options.fetch ?? fetch)(GITHUB_RELEASES_URL, { redirect: "error", signal: AbortSignal.timeout(10_000), headers: { accept: "application/json" } })
       .then(async (response) => {
         if (response.status === 404) return [];
         if (!response.ok) throw new Error(`the changelog answered ${response.status}`);
-        return parseChangelog(await response.json().catch(() => null));
+        return parseGitHubReleases(await response.json().catch(() => null));
       })
       .then((list) => { cached = { at: now(), releases: list }; return list; }, () => cached?.releases ?? [])
       .finally(() => { reading = null; });

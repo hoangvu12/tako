@@ -42,7 +42,6 @@ export interface MenuStarredRow {
 }
 
 export type MenuGroupBody =
-  | { kind: "policy"; organization: string; team?: boolean }
   | { kind: "setUp" }
   | { kind: "signIn" }
   /** connected here before, signed out or not answering now: it keeps its place, with Reconnect */
@@ -242,7 +241,6 @@ function currentRow(input: SimpleMenuInput): MenuCurrent {
   if (!active) return loading ? { ...row, pending: true } : { ...row, meta: t("model.simple.unavailable"), warning: true };
   if (!option && input.refreshing === active.instanceId) return { ...row, pending: true };
   if (option?.orgBlocked) return { ...row, meta: t("model.orgBlocked"), warning: true, blocked: true };
-  if (active.policy) return { ...row, meta: t("policy.managedBy", { organization: active.policy.organizationName }), warning: true };
   if (needsCli(active)) return { ...row, meta: t("model.setupRequired"), warning: true };
   if (needsSignIn(active) && !isCustomOnly(active) && !option?.custom) return { ...row, meta: t("model.signInRequired"), warning: true };
   if (bot.follows === true) return { ...row, meta: t("model.simple.botsModel", { name: bot.name }) };
@@ -276,7 +274,7 @@ export function withoutFoundTwins(listed: readonly InstanceInfo[], keep: string)
   return listed.filter((instance) => {
     const family = signInFamily(instance);
     if (!instance.found || !family || instance.instanceId === keep) return true;
-    return !listed.some((other) => other !== instance && !other.found && engineReady(other) && !other.policy && signInFamily(other) === family &&
+    return !listed.some((other) => other !== instance && !other.found && engineReady(other) && signInFamily(other) === family &&
       (email(other) === null || email(instance) === null || email(other) === email(instance)));
   });
 }
@@ -286,16 +284,15 @@ export function simpleModelMenu(input: SimpleMenuInput): SimpleMenu {
   const listed = withoutFoundTwins(input.listed, selection.instanceId);
   const starred = input.starred ?? [];
   const models = new Map(listed.map((instance) => [instance.instanceId, listedModels(instance)]));
-  const total = listed.filter((instance) => !instance.policy && !needsCli(instance))
+  const total = listed.filter((instance) => !needsCli(instance))
     .reduce((sum, instance) => sum + models.get(instance.instanceId)!.all.length, 0);
-  const search = input.searchAll === true || total > SIMPLE_SEARCH_AFTER || listed.some((instance) => takesTypedModels(instance) && !instance.policy && !needsCli(instance));
+  const search = input.searchAll === true || total > SIMPLE_SEARCH_AFTER || listed.some((instance) => takesTypedModels(instance) && !needsCli(instance));
   const query = search ? input.query.trim() : "";
   const { subscription, api, custom } = splitEngineRail(listed);
   const ordered = inAiOrder([...subscription, ...api, ...custom], input.order ?? []);
   const hoisted = input.order?.length ? undefined : ordered.find((instance) => instance.instanceId === selection.instanceId);
 
   function groupBody(instance: InstanceInfo, provider: string): MenuGroupBody | null {
-    if (instance.policy) return query ? null : { kind: "policy", organization: instance.policy.organizationName, ...(instance.policy.team ? { team: true } : {}) };
     if (needsCli(instance)) return query ? null : { kind: "setUp" };
     const { signedOut, own, all } = models.get(instance.instanceId)!;
     if (all.length === 0) return query ? null : signedOut ? { kind: "signIn" } : {
@@ -371,7 +368,7 @@ export function simpleModelMenu(input: SimpleMenuInput): SimpleMenu {
   // starred and recent models of providers that have models to pick now
   const pickable = (key: string): MenuStarredRow[] => {
     for (const instance of ordered) {
-      if (instance.policy || needsCli(instance)) continue;
+      if (needsCli(instance)) continue;
       const all = models.get(instance.instanceId)!.all as ModelChoice[];
       const option = all.find((one) => starKey(instance.instanceId, one.nativeModel ?? one.id, one.variant) === key);
       if (option && !option.orgBlocked) {

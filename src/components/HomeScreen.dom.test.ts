@@ -90,13 +90,9 @@ it("remove from list shows only where the Admin says so and the app can; a Cloud
   expect(offline.retry.mock.calls.length).toBe(retried + 1);
 });
 
-it("a checkout that wasn't finished continues where this app keeps its page, else on the Cloud page", async () => {
-  const reopen = vi.fn(async () => false), manage = vi.fn(async () => {});
-  Object.assign(window, { duskDesktop: { cloudAdd: { reopen } } });
+it("a checkout that wasn't finished continues on the Cloud page", async () => {
+  const manage = vi.fn(async () => {});
   await mount(bridgeOf({ screen: "checkout", name: "Client B" }), manage);
   await click("[data-home-action='continue']");
-  expect([reopen.mock.calls.length, manage.mock.calls.length]).toEqual([1, 1]);
-  reopen.mockResolvedValue(true);
-  await click("[data-home-action='continue']");
-  expect([reopen.mock.calls.length, manage.mock.calls.length]).toEqual([2, 1]);
+  expect(manage).toHaveBeenCalledOnce();
 });

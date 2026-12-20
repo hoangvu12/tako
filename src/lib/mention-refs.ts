@@ -1,5 +1,3 @@
-// The @ list's rows for things rather than bots: documents and artifacts made in this chat, other chats, and files on
-// the computer the bot runs on.
 import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "@/state/api";
 import { StoreContext, type Message } from "@/state/store";
@@ -23,15 +21,13 @@ const FILES_DELAY_MS = 150;
 
 const matches = (label: string, query: string) => !query || label.toLowerCase().includes(query);
 
-/** The documents and artifacts the visible messages carry, newest first, each once. */
-export function madeInChat(messages: readonly Pick<Message, "document" | "artifact">[]): RefChoice[] {
+export function madeInChat(messages: readonly Pick<Message, "document">[]): RefChoice[] {
   const seen = new Set<string>();
   const made: RefChoice[] = [];
   for (const message of [...messages].reverse()) {
-    const value: MessageRef | null = message.document
-      ? { kind: "document", id: message.document.id, botId: message.document.botId, label: message.document.title }
-      : message.artifact ? { kind: "artifact", id: message.artifact.id, label: message.artifact.title } : null;
-    if (!value || seen.has(messageRefKey(value)) || !value.label.trim()) continue;
+    if (!message.document) continue;
+    const value: MessageRef = { kind: "document", id: message.document.id, botId: message.document.botId, label: message.document.title };
+    if (seen.has(messageRefKey(value)) || !value.label.trim()) continue;
     seen.add(messageRefKey(value));
     made.push({ value, section: "made" });
   }
@@ -103,7 +99,7 @@ export function useRefMentions({ draftId, threadId, query, messages, names, thre
   threadId: string;
   /** The open @ list's query; null while it is closed. */
   query: string | null;
-  messages: readonly Pick<Message, "document" | "artifact">[] | undefined;
+  messages: readonly Pick<Message, "document">[] | undefined;
   /** Bots' names: a query that runs past one is the message going on. */
   names: readonly string[];
   threads: readonly ThreadRefCandidate[];

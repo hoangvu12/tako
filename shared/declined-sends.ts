@@ -1,12 +1,8 @@
-// A send the person declined is final for its chat: the same content to the same place is refused, with no new card,
-// until the person asks for a send again in their own words. Every send path keys its content the same way here, so a
-// decline on an approval card stops the same send through the built-in email, phone, Slack or person tools as well as
-// a connected app. The key is a hash: the content itself is never kept.
 import { createHash } from "node:crypto";
 
 import { isOutboundTool } from "./outbound.ts";
 
-export const DECLINED_BEFORE = "dusk bot did not send this: the person already said no to this exact message in this chat. Do not send it again, reword it or reach them another way; tell them it was not sent, unless they ask you to send it again.";
+export const DECLINED_BEFORE = "Takodachi did not send this: the person already said no to this exact message in this chat. Do not send it again, reword it or reach them another way; tell them it was not sent, unless they ask you to send it again.";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 

@@ -15,7 +15,7 @@ export interface ConfigStatus {
   configFile?: { file: string; reason: string; lastGood: boolean } | null;
   /** The workspace's banner picture (GET /api/workspace/banner), by a version that changes with it; null without one. */
   workspaceBanner?: import("@/lib/place-banner").BannerSummary | null;
-  /** The server reads chats, documents, artifacts and files a message points at with @; absent on an older server.
+  /** The server reads chats, documents and files a message points at with @; absent on an older server.
    * `files`: this person may point at the bot's files (the owner or an admin). */
   references?: { files: boolean };
   xai?: SavedKey;
@@ -25,9 +25,6 @@ export interface ConfigStatus {
   greenference?: SavedKey;
   deepseek?: SavedKey;
   meta?: SavedKey;
-  /** X research comes with dusk cloud plans: `included` while this server holds the plan's relay credential;
-   * `unavailable` when the Admin said no to this desktop's paid sign-in. */
-  xResearch?: { included: boolean; unavailable?: boolean };
   /** The person's own treg key for research: configured or not, never the key. */
   treg?: SavedKey;
   /** `everyClaudeBot`: the key runs every Claude bot, not only "Claude (API key)". */
@@ -38,7 +35,7 @@ export interface ConfigStatus {
   /** what this server is entitled to; Settings shows only what works here.
    * `license` reaches admins only, and only while the key is inside its
    * warning window or grace period. */
-  composio: SavedKey & { mode?: "managed" | "self-hosted" | "unavailable"; viaConnect?: boolean };
+  composio: SavedKey & { mode?: "self-hosted" | "unavailable"; viaConnect?: boolean };
   /** `included`: cloud computers come with Cloud Pro, no key is saved. */
   box: SavedKey & { included?: boolean };
   vps: {
@@ -60,10 +57,6 @@ export interface ConfigStatus {
   newBots?: { effort?: EffortLevel };
   /** The model new bots start on, when one was chosen. The provider it names can't be removed while it is. */
   defaultModelSelection?: ModelSelection;
-  /** This Cloud is on the Starter plan, as the Admin last said; absent or false otherwise. */
-  cloudStarter?: boolean;
-  /** The most bots this Cloud's plan makes, its Dusk aside; absent when its plan has no such limit. */
-  botLimit?: number;
   /** A task on this Cloud is waiting for memory right now. */
   waitingForRoom?: boolean;
   /** The free models are still downloading at this server's start; absent once they landed, failed or were never asked for. */
@@ -89,8 +82,6 @@ export interface ConfigStatus {
     model?: string;
     /** Fish Audio speech model; present only while Fish is the provider. */
     fishModel?: "s2.1-pro" | "s2.1-pro-free";
-    /** ElevenLabs voice comes with Cloud Pro; no key is saved. */
-    included?: boolean;
     /** The provider picked has no key or server address yet, so the computer's own voice speaks for it. */
     standIn?: "system";
     /** Whether POST /api/tts/transcribe can hear speech, and the service name it would use. */
@@ -98,9 +89,9 @@ export interface ConfigStatus {
   };
   /** The decision model: switches and whether a key is on file. The key
    * itself never comes back. `enabled` is the switch as it takes effect
-   * (off while no key is saved). `included`: Cloud Pro's decisions, no key
-   * saved. OpenRouter only: `keySource` says which key is in use (its own, or
-   * the one under Settings → API keys); `sharedKey`: that one is on file. */
+   * (off while no key is saved). OpenRouter only: `keySource` says which key
+   * is in use (its own, or the one under Settings → API keys); `sharedKey`:
+   * that one is on file. */
   decider?: {
     provider: "jev" | "workersai" | "openrouter" | "gateway";
     /** The model in use; present only while OpenRouter or Vercel AI Gateway is the provider. */
@@ -109,7 +100,6 @@ export interface ConfigStatus {
     configured: boolean;
     keySource?: "own" | "shared";
     sharedKey?: boolean;
-    included?: boolean;
     enabled: boolean;
     jobs: { roomRouting: boolean };
   };
@@ -118,7 +108,7 @@ export interface ConfigStatus {
     own: { jev: boolean; workersAi: boolean; openrouter: boolean; gateway?: boolean };
     sharedKey?: boolean;
     workersAiAccountId?: string;
-    extraction: { provider?: "jev" | "workersai" | "openrouter"; included?: boolean; ready: boolean };
+    extraction: { provider?: "workersai" | "openrouter"; ready: boolean };
   };
   /** Live calls (OpenAI GPT-Live): configured-or-not, never the key. */
   live?: LiveSettings;
@@ -148,9 +138,7 @@ export interface ConfigStatus {
   /** Dictation choices that follow the person; null while none were shared, absent from older servers. */
   voiceInput?: import("../../shared/voice-input-sync").SyncedVoiceInput | null;
   /** Opt-in flags. Absent means off. */
-  features?: { skillAuthoring: boolean; skillReview?: boolean; skillReviewSteps?: number; showToolCalls?: boolean; advancedMode?: boolean; browser?: boolean; acpPlanLines?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; suggestions?: boolean; artifacts?: boolean;
-    /** A self-hosted server with no working link to its owner's dusk account: artifacts wait for the owner's app to link it. */
-    artifactsLink?: "needed" };
+  features?: { skillAuthoring: boolean; skillReview?: boolean; skillReviewSteps?: number; showToolCalls?: boolean; advancedMode?: boolean; browser?: boolean; acpPlanLines?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; suggestions?: boolean };
   /** First-run progress: whether the welcome tour was finished and which
    * one-time hints were dismissed. Server-owned so it follows the workspace. */
   onboarding?: OnboardingStatus;
@@ -159,9 +147,6 @@ export interface ConfigStatus {
   browserEngine?: BrowserEngineSummary;
   /** Named browser sessions any bot can be pointed at. */
   browserProfiles?: BrowserProfile[];
-  /** The enrolled organisation's read-only desktop policy; null when this
-   * desktop is not enrolled or its Admin sends no policy. */
-  managedPolicy?: ManagedPolicySummary | null;
   /** This server is a dusk bot Cloud home: it offers no "this computer" and no
    * Local VM (server/cloud-home.ts). Absent everywhere else. */
   cloudHome?: boolean;
@@ -173,20 +158,6 @@ export interface ConfigStatus {
   /** A Team Cloud: the team this server is the home of, and the Plan page (dusk cloud) where its people and plan
    * are managed. Absent everywhere else. */
   team?: { id: string; name: string; cloudPage?: string };
-}
-
-export interface ManagedPolicySummary {
-  organizationName: string;
-  version: number;
-  companyModelsOnly: boolean;
-  allowedEngines: "all" | string[];
-  mcp: { allowCustom: boolean; allowlist: string[] };
-  computers: { thisComputer: boolean; localVm: boolean; box: boolean; vps: boolean };
-  remoteAccess: boolean;
-  /** Connected apps by service slug; absent from an older Team Cloud and from an organisation's policy. */
-  apps?: { allowAll: boolean; allowlist: string[] };
-  /** A Team Cloud's rules rather than an organisation's. */
-  team?: true;
 }
 
 export interface BrowserEngineSummary {

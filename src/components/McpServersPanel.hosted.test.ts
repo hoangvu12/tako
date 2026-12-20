@@ -27,7 +27,7 @@ vi.mock("./bot-panel/panel-link", () => ({ openBotSettings: fixture.openBotSetti
 
 import { McpServersPanel } from "./McpServersPanel";
 
-interface Listing { name: string; type: "http"; url: string; headerKeys: string[]; enabled: boolean; auth: "signed-in" | "needs-sign-in"; managedBy?: string }
+interface Listing { name: string; type: "http"; url: string; headerKeys: string[]; enabled: boolean; auth: "signed-in" | "needs-sign-in" }
 const listing = (app: HostedApp, extra: Partial<Listing> = {}): Listing => ({ name: app.id, type: "http", url: app.url, headerKeys: [], enabled: false, auth: "needs-sign-in", ...extra });
 
 let host: HTMLDivElement;
@@ -192,18 +192,6 @@ describe.each(HOSTED_MCP_APPS)("The $label card", (app) => {
     await settle();
     expect(fixture.api.mock.calls.map(([path]) => path).slice(-2)).toEqual([`/api/mcp/servers/${app.id}`, `/api/mcp/servers/${app.id}/sign-out`]);
     expect(calls("PATCH")).toEqual([[`/api/mcp/servers/${app.id}`, { enabled: false }]]);
-  });
-
-  it("cannot connect a server the organization manages or a policy that allows no custom servers", async () => {
-    servers = [listing(app, { managedBy: "Acme" })];
-    await mount();
-    expect((button(app, "Connect") as HTMLButtonElement).disabled).toBe(true);
-    await act(async () => root.unmount());
-    host.remove();
-    servers = [];
-    fixture.store = { ...fixture.store, config: { managedPolicy: { organizationName: "Acme", mcp: { allowCustom: false, allowlist: [] } } } };
-    await mount();
-    expect((button(app, "Connect") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("opens each visible bot's Access settings on its MCP page from Bot access", async () => {

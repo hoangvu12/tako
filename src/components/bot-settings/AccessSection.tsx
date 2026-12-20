@@ -19,8 +19,6 @@ import { ProposalStatus } from "./ProposalStatus";
 import { ToolSelectionCard } from "./ToolSelectionCard";
 import { BotApiCard } from "./BotApiCard";
 import { ToolBudgetLine } from "./ToolBudgetLine";
-import { useCloudPlan } from "../ProIntroduction";
-import { xResearchAction } from "@/lib/cloud-plan";
 import { useBotApps } from "./useBotApps";
 import {
   classifyConnectorTool,
@@ -477,22 +475,17 @@ export function ConnectorToolsGrants({
   );
 }
 
-/** Research through treg (the X tools and the general research tools): on for every bot whenever this server holds a
- * treg key or a Cloud plan's research credential, and switchable off per bot. */
 function ResearchCard({ bot, patch }: { bot: Bot; patch: (patch: { xResearch: boolean }) => void }) {
   const { state, dispatch } = useStore();
-  const connecting = xResearchAction(useCloudPlan()?.view ?? null) === "connecting" && state.config?.xResearch?.unavailable !== true;
-  const ownKey = state.config?.treg?.configured === true, included = state.config?.xResearch?.included === true;
-  const available = ownKey || included;
+  const available = state.config?.treg?.configured === true;
   const on = bot.xResearch !== false;
-  const line = !available ? t(connecting ? "research.connecting" : "research.addKey")
-    : !on ? t("research.off") : t(ownKey ? "research.ownOn" : "research.planOn");
+  const line = !available ? t("research.addKey") : !on ? t("research.off") : t("research.ownOn");
   return (
     <div className="flex items-center justify-between gap-4 rounded-xl bg-card p-4" data-testid="access-x-research">
       <div>
         <div className="text-[15px] font-medium text-ink">{t("research.title")}</div>
         <div className="mt-0.5 text-[13px] text-ink-secondary">{line}</div>
-        {!available && !connecting && (
+        {!available && (
           <button type="button" className="ui-button mt-2" onClick={() => dispatch(openKeySettings("treg"))}>
             {t("research.openKeys")}
           </button>
@@ -600,8 +593,8 @@ export function VpsAliasField({ bot }: { bot: Bot }) {
 
 /** A saved bot's own server, offered wherever the person picks where it works: before any server is named the cloud row
  * cannot be chosen, so the field shows whatever the bot's place is. */
-export function vpsAliasOffered(bot: Pick<Bot, "yourAccess">, config: Pick<ConfigStatus, "cloudHome" | "managedPolicy"> | null | undefined): boolean {
-  return !config?.cloudHome && config?.managedPolicy?.computers?.vps !== false && bot.yourAccess !== "view";
+export function vpsAliasOffered(bot: Pick<Bot, "yourAccess">, config: Pick<ConfigStatus, "cloudHome"> | null | undefined): boolean {
+  return !config?.cloudHome && bot.yourAccess !== "view";
 }
 
 export function BotServerField({ bot }: { bot: Bot }) {

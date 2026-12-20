@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { phoneAppPrompted } from "@/lib/feature-flags";
-import { track } from "@/lib/analytics";
 import { DEFAULT_BOT_NAME, introAsks, introAsksOffered, introChips, introStaged, stageIntro, useWelcomingBot, type IntroAsk } from "@/lib/default-bot";
 import { activeLocale, t } from "@/lib/i18n";
 import { detectSetupWithin, localSetupImport, setupImportApi } from "@/lib/setup-import";
@@ -11,8 +10,6 @@ import type { LocaleKey } from "@/locales";
 import { useTeamPeople, type TeamPeople } from "@/state/team-people";
 import { freeFallback } from "../../shared/ai-ranking";
 import { greetingName } from "../../shared/greeting-name";
-import { CLOUD_FROM_COMPUTER } from "../../shared/cloud-hints";
-import { hintSeen } from "@/lib/onboarding";
 import { followupText, type HelperFollowupFacts } from "../../shared/helper-followup";
 import { joinedCorners, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX } from "./chat-bubble";
 import { loadAppCards } from "./bot-settings/useBotApps";
@@ -21,7 +18,6 @@ import { AskCard, AskChoices, AskReply, choiceLetter, returnFocusToComposer } fr
 import { IntroChips } from "./HelperSetup";
 import { usePrefersReducedMotion } from "./mascot-clock";
 import { preloadConnectedApps } from "@/lib/connected-apps";
-import { CloudSignInLine, useMissingCloudAi } from "./onboarding/CloudSignInLine";
 
 /** How long after the part before each part arrives, when a first run has just landed here: Dusk's one message, then
  * its starter card and the chips. */
@@ -41,26 +37,20 @@ const ASK_LABEL: Record<IntroAsk, LocaleKey> = {
 
 /** Dusk's one opening message: who it is and that it wants one real job. A Dusk that is not the Chief keeps its helper's
  * hello and what it does; a Team Cloud member's says what it does on the team. */
-export function introLine(input: { name: string; chief: boolean; person?: string; team?: string; fromComputer?: boolean; carried?: boolean }): string {
-  if (input.chief && !input.team) {
-    const hello = input.person && input.fromComputer ? t("helperIntro.singleNamed", { name: input.name, person: input.person }) : t("helperIntro.single", { name: input.name });
-    return input.carried ? `${hello} ${t("helperIntro.carried")}` : hello;
-  }
+export function introLine(input: { name: string; chief: boolean; person?: string; team?: string }): string {
+  if (input.chief && !input.team) return t("helperIntro.single", { name: input.name });
   const [hello, lead] = introLines(input);
   return `${hello} ${lead}`;
 }
 
 /** Dusk's three lines: who it is, what it does here, and that it is looking around. A Dusk that is not the Chief
  * keeps its helper's lines; a Team Cloud member's leaves their day to the team's Chief. */
-/** `fromComputer`: a cloud the desktop app set up, where the Chief greets the person by the name it brought along;
- * `carried`: what they told dusk bot there about themselves came too. */
-export function introLines(input: { name: string; chief: boolean; person?: string; team?: string; fromComputer?: boolean; carried?: boolean }): string[] {
+export function introLines(input: { name: string; chief: boolean; person?: string; team?: string }): string[] {
   const team = input.team ? t("helperIntro.team", { team: input.team }) : "";
-  const carried = input.carried ? t("helperIntro.carried") : "";
   const lead = input.chief ? t("helperIntro.lead.chiefOfStaff") : input.team ? t("helperIntro.lead.member") : t("helperIntro.lead.helper");
-  const hello = input.chief ? (input.person && input.fromComputer ? t("helperIntro.helloNamed", { name: input.name, person: input.person }) : t("helperIntro.hello", { name: input.name }))
+  const hello = input.chief ? t("helperIntro.hello", { name: input.name })
     : input.person ? t("helperIntro.hi.helperNamed", { name: input.name, person: input.person }) : t("helperIntro.hi.helper", { name: input.name });
-  return [hello, [lead, team, carried].filter(Boolean).join(" "), t("helperIntro.lookingAround")];
+  return [hello, [lead, team].filter(Boolean).join(" "), t("helperIntro.lookingAround")];
 }
 
 /** The follow-up in the viewer's language. */
@@ -132,16 +122,16 @@ function useArrival(first: boolean, ready: boolean): { shown: number; staged: bo
 }
 
 /** The first jobs, one tap each, and the person's own words: whichever they pick is sent as their first message. */
-function StarterCard({ asks, color, onSend }: { asks: readonly IntroAsk[]; color: Bot["color"] | undefined; onSend: (text: string, ask: IntroAsk | "own") => void }) {
+function StarterCard({ asks, color, onSend }: { asks: readonly IntroAsk[]; color: Bot["color"] | undefined; onSend: (text: string) => void }) {
   const [own, setOwn] = useState("");
   const title = t("helperIntro.start");
   return (
     <div data-helper-start="" className="animate-msg-in mt-1.5 w-full">
       <AskCard title={title} ariaLabel={title}>
         <AskChoices choices={asks.map((ask) => ({ label: t(ASK_LABEL[ask]) }))} label={title} tag="data-helper-ask"
-          onPick={(label) => onSend(label, asks.find((ask) => t(ASK_LABEL[ask]) === label) ?? "own")} />
+          onPick={onSend} />
         <AskReply label={t("helperIntro.startOther")} placeholder={t("helperIntro.startOther")} color={color} value={own} onChange={setOwn}
-          letter={choiceLetter(asks.length)} onSend={(text) => onSend(text, "own")} />
+          letter={choiceLetter(asks.length)} onSend={onSend} />
       </AskCard>
     </div>
   );
@@ -159,13 +149,9 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
   const bot = state.bots.find((candidate) => candidate.id === botId);
   const team = bot?.defaultBot?.person ? state.config?.team?.name : undefined;
   const person = greetingName(state.config?.profile?.name) || undefined;
-  const fromComputer = hintSeen(state.config?.onboarding, CLOUD_FROM_COMPUTER);
-  const carried = fromComputer && Boolean(state.config?.profile?.aboutMe?.trim());
-  const line = introLine({ name: bot?.name ?? DEFAULT_BOT_NAME, chief: Boolean(bot?.chiefOfStaff), person, team, fromComputer, carried });
+  const line = introLine({ name: bot?.name ?? DEFAULT_BOT_NAME, chief: Boolean(bot?.chiefOfStaff), person, team });
   const look = useLookAround(!answered);
   const ai = thinksWith(bot, state.instances);
-  // a new cloud whose AIs didn't come along: the one it misses is named, with its sign-in, in place of the AI chip
-  const missing = useMissingCloudAi(fromComputer && state.config?.cloudHome === true, ai === "own");
   const connects = whoConnectsAi(useTeamPeople());
 
   const [first, setFirst] = useState(false);
@@ -186,18 +172,15 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
   const onScreen = state.connected && bot?.transcriptLoaded !== false && bubbles.length > 0;
   const open = !answered && onScreen && shown >= ALL && look.settled;
   const chips = !open ? [] : introChips({
-    aiReady: ai === "own" || missing !== null,
+    aiReady: ai === "own",
     ownBots: state.bots.filter((candidate) => !candidate.hidden && !candidate.defaultBot).length,
-    onCloud: state.config?.cloudHome === true,
     team: Boolean(state.config?.team),
-    remote: typeof window !== "undefined" && window.duskDesktop?.remoteClient?.active === true,
     appsConnected: Boolean(look.apps?.length),
     phonePaired: look.phonePaired,
     phoneApp: phoneAppPrompted(),
     importFound: look.importFound,
   });
-  const send = (text: string, ask: IntroAsk | "own") => {
-    track("onboarding_starter", { task: ask });
+  const send = (text: string) => {
     dispatch({ type: "answerCard", botId, threadId, messageId: message.id, answer: text });
     returnFocusToComposer();
   };
@@ -215,7 +198,6 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
           {text}
         </div>
       ))}
-      {missing && onScreen && shown >= ALL && <CloudSignInLine tile={missing} />}
       {open && introAsksOffered(ai) && <StarterCard asks={introAsks(look.slugs ?? [])} color={bot?.color} onSend={send} />}
       <IntroChips chips={chips} />
     </div>

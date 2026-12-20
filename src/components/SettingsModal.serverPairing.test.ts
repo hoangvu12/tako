@@ -15,7 +15,6 @@ vi.mock("@/state/store", async (importOriginal) => ({
 }));
 vi.mock("./RemoteComputerSection", () => ({ RemoteComputerSection: () => null }));
 vi.mock("./CompanionSection", () => ({ CompanionSection: ({ focusRequest }: { focusRequest?: number }) => `COMPANION_SECTION focus=${focusRequest ?? 0}` }));
-vi.mock("./PeopleSection", () => ({ PeopleSection: () => "PEOPLE" }));
 vi.mock("./ServerPairingCard", () => ({ ServerPairingCard: ({ cloudHome, focusRequest }: { cloudHome?: boolean; focusRequest?: number }) => `SERVER_PAIRING_CARD_MARKER${cloudHome ? " cloud" : ""} focus=${focusRequest ?? 0}` }));
 
 beforeEach(() => {
@@ -51,12 +50,9 @@ describe("Settings → Remote access: server pairing card visibility", () => {
     expect(render()).toContain("SERVER_PAIRING_CARD_MARKER");
   });
 
-  it("on a dusk bot Cloud home, which is personal, tells the card so and offers no People section to invite anyone", () => {
+  it("on a dusk bot Cloud home, which is personal, tells the card so", () => {
     vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn(),});
-    fixture.section = "people";
-    expect(render()).toContain('data-panel-page="people"');
     fixture.config = { cloudHome: true };
-    expect(render()).not.toContain('data-panel-page="people"');
     fixture.section = "companion";
     expect(render()).toContain("SERVER_PAIRING_CARD_MARKER cloud");
   });

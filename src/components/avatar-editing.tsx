@@ -2,7 +2,6 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEve
 
 import { useStore, type Bot } from "@/state/store";
 import { imageAttachmentFromFile } from "@/lib/composer-attachments";
-import { useOrganizationBranding } from "@/lib/use-organization-branding";
 import { AVATAR_FOCUS_CENTER, AVATAR_ZOOM_MAX, AVATAR_ZOOM_MIN, botAvatarUrlFromStoredPath, clampAvatarFocus, clampAvatarZoom } from "../../shared/bot-avatar";
 import { BotAvatar } from "./Avatar";
 import { useBotEditor } from "./bot-settings/BotEditorContext";
@@ -97,20 +96,6 @@ export function AvatarFraming({
           </button>
         )}
       </div>
-    </div>
-  );
-}
-
-export function OrganizationAvatarIcons({ busy, onUpload }: { busy: boolean; onUpload: (file: File) => void }) {
-  const organization = useOrganizationBranding();
-  if (!organization?.icons.length) return null;
-  return (
-    <div className="mb-3 flex flex-col gap-2">
-      <div className="text-[12px] leading-4 tracking-[0.01em] text-ink/68">{organization.name} icons</div>
-      <div className="flex flex-wrap gap-2">{organization.icons.map(icon => <button key={icon.id} type="button" disabled={busy} title={icon.name} aria-label={`Use ${icon.name} icon`} className="flex size-12 cursor-pointer items-center justify-center rounded-[10px] border border-transparent hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:opacity-50" onClick={() => {
-        const bytes = Uint8Array.from(atob(icon.image.slice(22)), byte => byte.charCodeAt(0));
-        onUpload(new File([bytes], `${icon.id}.png`, { type: "image/png" }));
-      }}><img src={icon.image} alt="" className="size-10 rounded-md object-contain" /></button>)}</div>
     </div>
   );
 }

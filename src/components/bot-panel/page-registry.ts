@@ -16,7 +16,7 @@ export type PageId =
   | "setup" | "model" | "instructions" | "approvals" | "always" | "routines" | "apps"
   | "memory" | "skills"
   | "browser" | "folder" | "android"
-  | "voice" | "blurb" | "team" | "mcp" | "tools" | "webhooks" | "visibility" | "slack"
+  | "voice" | "blurb" | "team" | "mcp" | "tools" | "webhooks" | "visibility"
   | "overview" | "prompt" | "history"
   | "backups" | "threads" | "api" | "library" | "files" | "document";
 
@@ -57,7 +57,6 @@ export const PAGES: Record<PageId, PageMeta> = {
   webhooks: { title: "botPanel.page.webhooks", home: "details" },
   always: { title: "botPanel.page.always", home: "details" },
   visibility: { title: "botPanel.ui.botSettingsVisibilityTitle", home: "details" },
-  slack: { title: "botPanel.page.slack", home: "details" },
   overview: { title: "botPanel.page.overview", home: "details" },
   prompt: { title: "botPanel.page.prompt", home: "details" },
   history: { title: "botPanel.page.history", home: "details" },
@@ -84,7 +83,6 @@ export interface PanelTarget {
 const SECTION_TARGET: Record<BotSettingsSection, PanelTarget> = {
   overview: { tab: "details" },
   identity: { tab: "advanced", sheet: "identity" },
-  slack: { tab: "advanced", sheet: "slack" },
   soul: { tab: "details", page: "instructions" },
   skills: { tab: "advanced", page: "skills" },
   memory: { tab: "advanced", page: "memory" },

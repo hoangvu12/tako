@@ -26,7 +26,7 @@ import { keychainSecrets } from "@/mobile/keychain";
 import { guardCleartext } from "@/mobile/cleartext";
 import { friendlyError } from "@/lib/plain-error";
 import type { FlightGlide, FlightTarget } from "@/lib/composer-words";
-import { handleBack, type AppleCredential, type BackGestureEvent, type BarConfig, type CameraPermission, type CameraScanner, type DeliveredNotification, type MobileChrome, type NotificationAvatar, type MobilePlatform, type OrientationBridge, type ScanOverlay, type SystemMenuAction, type TurnActivityBridge } from "@/mobile/platform";
+import { handleBack, type BackGestureEvent, type BarConfig, type CameraPermission, type CameraScanner, type DeliveredNotification, type MobileChrome, type NotificationAvatar, type MobilePlatform, type OrientationBridge, type ScanOverlay, type SystemMenuAction, type TurnActivityBridge } from "@/mobile/platform";
 import type { ControlPlace, SystemControl } from "@/lib/system-control";
 import type { SystemAlertOptions, SystemAlertOutcome, SystemDialogs, SystemFormOptions, SystemFormResult } from "@/lib/system-dialog";
 import type { NativeAction } from "@/mobile/phone-actions";
@@ -60,8 +60,6 @@ interface QrScannerPlugin {
   addListener(event: "scannerAction", listener: (event: { key?: string }) => void): Promise<PluginListenerHandle>;
 }
 const QrScanner = registerPlugin<QrScannerPlugin>("QrScanner");
-/** The app's own Sign in with Apple (ios/App/App/AppleSignInPlugin.swift): AuthenticationServices, no SDK. */
-const AppleSignIn = registerPlugin<{ signIn(options: { nonce: string }): Promise<AppleCredential> }>("AppleSignIn");
 /** @capacitor/filesystem 8's native methods, reached by name so a build without the plugin still loads. */
 const Filesystem = registerPlugin<{
   writeFile(options: { path: string; data: string; directory: "CACHE"; recursive: boolean }): Promise<{ uri: string }>;
@@ -1298,12 +1296,6 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     closeBrowser() { void (kind === "ios" ? DuskBrowser : Browser).close().catch(() => {}); },
     share: async (data) => { await Share.share(data); },
     shareFile: Capacitor.isPluginAvailable("Filesystem") ? shareFileNatively : undefined,
-    appleSignIn: kind === "ios" && Capacitor.isPluginAvailable("AppleSignIn") ? async (nonceHash) => {
-      try { return await AppleSignIn.signIn({ nonce: nonceHash }); } catch (error) {
-        if ((error as { code?: unknown }).code === "canceled") return null;
-        throw error;
-      }
-    } : undefined,
     registerPush: pushOn ? async (options) => {
       try {
         const asked = (await PushNotifications.checkPermissions()).receive;

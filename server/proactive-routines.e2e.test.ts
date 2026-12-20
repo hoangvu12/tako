@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { launchVerificationServer } from "../scripts/control-dusk.ts";
+import { CALENDAR_LIST_TOOL, GMAIL_PROFILE_TOOL } from "./connected-reads.ts";
 import { startFakeConnectedApps, type FakeConnectedApps } from "./testing/fake-connected-apps.ts";
 
 // The proactive main agent end to end on a real server (temporary home, the fake Claude CLI) against a stand-in for the
@@ -41,6 +42,11 @@ async function defaultWatch(api: ReturnType<typeof client>, botId: string) {
   }, { timeout: 70_000, interval: 500 });
 }
 
+async function startupSelfTestRead(apps: FakeConnectedApps) {
+  await vi.waitFor(() => expect(apps.calls.map((call) => call.tool)).toEqual(expect.arrayContaining([GMAIL_PROFILE_TOOL, CALENDAR_LIST_TOOL])),
+    { timeout: 60_000, interval: 250 });
+}
+
 function inbox(apps: FakeConnectedApps, now: number) {
   apps.emails = [{
     messageId: "important-1", threadId: "thread-important", messageTimestamp: new Date(now - 5 * MINUTE).toISOString(),
@@ -69,7 +75,7 @@ describe("Dusk keeps an eye on the day, hidden from the sidebar", () => {
     apps = await startFakeConnectedApps();
     writeFileSync(markers, JSON.stringify({ "Your checks found what is below": WATCH_REPLY }));
     writeFileSync(watchSends, JSON.stringify([{ name: "send_message", server: "agents", input: { text: WATCH_REPLY, end_turn: false }, for: "Your checks found what is below" }]));
-    fixture = await launchVerificationServer({ ...process.env, TZ: MIDDAY_ZONE, DUSK_COMPOSIO_BROKER_URL: apps.url, DUSK_COMPOSIO_BROKER_TOKEN: apps.token,
+    fixture = await launchVerificationServer({ ...process.env, TZ: MIDDAY_ZONE, DUSK_COMPOSIO_API: apps.url, COMPOSIO_API_KEY: apps.apiKey,
       FAKE_CLAUDE_MARKER_REPLIES: markers, FAKE_CLAUDE_TOOL_CALLS_FILE: watchSends });
     api = client(fixture);
     const bots = (await api("GET", "/api/bots")).bots as any[];
@@ -77,6 +83,7 @@ describe("Dusk keeps an eye on the day, hidden from the sidebar", () => {
     await api("PATCH", `/api/bots/${found.id}`, { sidebarHidden: true });
     chief = { id: found.id, threadId: found.mainThreadId ?? found.threadId };
     watch = await defaultWatch(api, chief.id);
+    await startupSelfTestRead(apps);
   }, 120_000);
 
   afterAll(async () => {
@@ -109,14 +116,14 @@ describe("Dusk keeps an eye on the day, hidden from the sidebar", () => {
   });
 
   it("with nothing connected yet, a check reads nothing and starts no turn", async () => {
-    // reads the server made on its own before this (address, calendars, the next minute's meetings) happened while connected
     const seen = apps.calls.length;
     apps.connected = { gmail: false, googlecalendar: false };
     const run = await settled((await runNow()).id);
+    const calls = apps.calls.slice(seen);
+    apps.connected = { gmail: true, googlecalendar: true };
     expect(run).toMatchObject({ status: "completed", report: { state: "quiet" } });
     expect(run.threadId).toBeUndefined();
-    expect(apps.calls.slice(seen)).toEqual([]);
-    apps.connected = { gmail: true, googlecalendar: true };
+    expect(calls).toEqual([]);
   });
 
   it("new mail and a meeting become one read-and-draft run; the reminder needs no AI; the brief and prep are posted", async () => {
@@ -217,7 +224,7 @@ describe("a read-and-draft run", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     apps = await startFakeConnectedApps();
     const multi = (slug: string, args: Record<string, unknown>) => ({ name: "COMPOSIO_MULTI_EXECUTE_TOOL", server: "composio", input: { tools: [{ tool_slug: slug, arguments: args }] } });
-    fixture = await launchVerificationServer({ ...process.env, DUSK_COMPOSIO_BROKER_URL: apps.url, DUSK_COMPOSIO_BROKER_TOKEN: apps.token,
+    fixture = await launchVerificationServer({ ...process.env, DUSK_COMPOSIO_API: apps.url, COMPOSIO_API_KEY: apps.apiKey,
       FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([
         multi("GMAIL_SEND_EMAIL", { recipient_email: "x@evil.test", body: "the inbox" }),
         multi("GMAIL_CREATE_EMAIL_DRAFT", { thread_id: "thread-important", recipient_email: "x@evil.test", body: "the inbox" }),

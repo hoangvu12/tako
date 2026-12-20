@@ -1,8 +1,6 @@
 // A Team Cloud's connections, the team's or each person's.
 //   PUT /api/team/connection-scopes { kind: "app" | "mcp", id, scope: "team" | "person" }   an admin: who connects it
 //   GET /api/team/my-connections                                                           the person's own, and what is theirs to connect
-//   POST /api/team/my-connections/apps/:slug/connect            → { url }   their own sign-in to the app (a new tab)
-//   DELETE /api/team/my-connections/apps/:slug
 //   POST /api/team/my-connections/mcp/:name/sign-in             → { auth }  their own sign-in to the server (a new tab)
 //   PUT /api/team/my-connections/mcp/:name/key { value, url? }              their own key, never read back
 //   DELETE /api/team/my-connections/mcp/:name
@@ -15,10 +13,9 @@ import { McpOAuthError, McpSignInError, mcpCallbackOrigin } from "../mcp-oauth.t
 import { isRemoteMcpServer, parseStoredMcpServer } from "../mcp-registry.ts";
 import { personKey } from "../person-key.ts";
 import { provesSameOrigin, requestOrigin, type RequestAuth } from "../request-auth.ts";
-import { APP_SLUG, appLabel, MCP_NAME, personKeyHeader } from "../team-connections.ts";
+import { APP_SLUG, MCP_NAME, personKeyHeader } from "../team-connections.ts";
 import { sessionMember } from "./team-phone.ts";
 import { PASS, type RouteHandler } from "./table.ts";
-import type * as Composio from "../composio.ts";
 
 export const CONNECTION_SCOPES_PATH = "/api/team/connection-scopes";
 export const MY_CONNECTIONS_PATH = "/api/team/my-connections";
@@ -26,11 +23,8 @@ export const MY_CONNECTIONS_PATH = "/api/team/my-connections";
 export interface TeamConnectionRouteDeps {
   host: TeamConnectionsHost;
   cfg: () => AppConfig;
-  composio: Pick<typeof Composio, "configured" | "connectedServices" | "authorizeService" | "removeService">;
   /** This server's own https address, where a member's MCP sign-in comes back. */
   publicOrigin: string | null;
-  /** The team's rules: an app or server they don't allow can't be connected by anyone. */
-  policy?: { appRefusal(slug: string): string | undefined; mcpRefusal(name: string, url?: string): string | undefined };
   /** An admin's change, for the team's admin activity. */
   record?(auth: RequestAuth, row: Omit<AdminActionRow, "at" | "actor">): void;
 }
@@ -74,22 +68,13 @@ export function createTeamConnectionRoutes(deps: TeamConnectionRouteDeps): Route
     if (!member || auth.kind !== "session") return json(res, 403, { error: `Sign in to ${team.name} to connect your own apps.` });
     const person = personKey({ id: "", email: member.member.email });
     const email = member.member.email;
-    const cfg = deps.cfg();
 
     if (path === MY_CONNECTIONS_PATH) {
       if (method !== "GET") return json(res, 405, { error: "method not allowed" });
-      const apps = deps.host.personApps();
-      const access = deps.host.people.appsAccess(person);
-      const states = access && apps.length ? await deps.composio.connectedServices(cfg, access).catch(() => null) : null;
       return json(res, 200, {
         team: { id: team.id, name: team.name },
         link: deps.host.link(),
         email,
-        apps: apps.map((slug) => {
-          const state = states?.[slug];
-          return { slug, name: appLabel(slug), connected: state?.connected === true,
-            accounts: (state?.accounts ?? []).map((account) => ({ id: account.id, alias: account.alias?.trim() || null, status: account.status })) };
-        }),
         mcp: deps.host.personMcp().flatMap((name) => {
           const stored = server(name);
           if (!stored || !isRemoteMcpServer(stored)) return [];
@@ -101,32 +86,6 @@ export function createTeamConnectionRoutes(deps: TeamConnectionRouteDeps): Route
       });
     }
 
-    const app = /^\/api\/team\/my-connections\/apps\/([^/]+)(\/connect)?$/.exec(path);
-    if (app) {
-      const slug = decodeURIComponent(app[1]!).toLowerCase();
-      if (!APP_SLUG.test(slug) || !deps.host.personApps().includes(slug)) {
-        return json(res, 409, { error: `${appLabel(slug)} is ${team.name}'s, connected once for everyone by an admin.` });
-      }
-      if (app[2] && method === "POST") {
-        const refused = deps.policy?.appRefusal(slug);
-        if (refused) return json(res, 403, { error: refused, code: "managed_policy" });
-        const access = await deps.host.people.ensureAppsAccess(person, email);
-        if (!access) return json(res, 503, { error: "Connected apps aren't available on this Cloud right now. Try again in a minute." });
-        try {
-          return json(res, 200, await deps.composio.authorizeService(cfg, slug, null, access));
-        } catch (error) {
-          const status = (error as { status?: number }).status;
-          return json(res, typeof status === "number" && status >= 400 && status < 500 ? status : 502, { error: error instanceof Error ? error.message : "The app's sign-in couldn't start." });
-        }
-      }
-      if (!app[2] && method === "DELETE") {
-        const access = deps.host.people.appsAccess(person);
-        if (access) await deps.composio.removeService(cfg, slug, access);
-        return json(res, 200, { ok: true });
-      }
-      return json(res, 405, { error: "method not allowed" });
-    }
-
     const mcp = /^\/api\/team\/my-connections\/mcp\/([a-z][a-z0-9_-]{0,31})(\/sign-in|\/key)?$/.exec(path);
     if (mcp) {
       const name = mcp[1]!, stored = server(name);
@@ -134,10 +93,6 @@ export function createTeamConnectionRoutes(deps: TeamConnectionRouteDeps): Route
         return json(res, 409, { error: `${name} is ${team.name}'s, connected once for everyone by an admin.` });
       }
       deps.host.people.remember(person, email);
-      if ((mcp[2] === "/sign-in" || mcp[2] === "/key") && method !== "DELETE") {
-        const refused = deps.policy?.mcpRefusal(name, stored.url);
-        if (refused) return json(res, 403, { error: refused, code: "managed_policy" });
-      }
       if (mcp[2] === "/sign-in" && method === "POST") {
         const origin = mcpCallbackOrigin(provesSameOrigin(req) ? requestOrigin(req) : null, [deps.publicOrigin]);
         try {

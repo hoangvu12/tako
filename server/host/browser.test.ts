@@ -46,8 +46,8 @@ afterEach(async () => { vi.unstubAllEnvs(); vi.mocked(ChromeEngine.prototype.sum
 
 const turn = { threadId: "thread-1", generation: "gen-1" };
 
-function setup(engine: "chrome" | "agent-browser" | undefined, { cloudHome = false, server = false, holder, audienceOf, bots: botIds = ["scout"], browserBox, turnResources, boxChrome, generations }: {
-  cloudHome?: boolean; server?: boolean; holder?: (resource: string) => TurnOwner | undefined;
+function setup(engine: "chrome" | "agent-browser" | undefined, { server = false, holder, audienceOf, bots: botIds = ["scout"], browserBox, turnResources, boxChrome, generations }: {
+  server?: boolean; holder?: (resource: string) => TurnOwner | undefined;
   audienceOf?: BrowserHostDeps["audienceOf"]; bots?: string[]; browserBox?: BrowserHostDeps["browserBox"];
   turnResources?: BrowserHostDeps["turnResources"]; boxChrome?: BrowserHostDeps["boxChrome"]; generations?: Map<string, string>;
 } = {}) {
@@ -67,8 +67,7 @@ function setup(engine: "chrome" | "agent-browser" | undefined, { cloudHome = fal
     turnResources: turnResources ?? { free: () => true, holder: holder ?? (() => undefined), onClaim: () => () => {}, onRelease: () => () => {} },
     activeInternalGenerationByThread: generations ?? new Map([turn.threadId, "ada-chat", "cleo-chat", "room-chat", "main-chat"].map((threadId) => [threadId, turn.generation])),
     mintInternalCapability: (capability) => { minted.push(capability); return "capability-token"; },
-    DESKTOP_MANAGED: !cloudHome && !server,
-    CLOUD_HOME: cloudHome ? { machineId: "m-1" } : null,
+    DESKTOP_MANAGED: !server,
     PORT: 4100,
     audienceOf,
     browserBox, boxChrome,
@@ -87,7 +86,6 @@ describe("the bots' browser host and the engine memory guard", () => {
       activeInternalGenerationByThread: new Map(),
       mintInternalCapability: () => "capability-token",
       DESKTOP_MANAGED: false,
-      CLOUD_HOME: { machineId: "m-1" },
       PORT: 4100,
       engineMemory: { useBrowsers: (browsers) => { told.push(browsers); } },
     });
@@ -272,7 +270,7 @@ describe("the browser on an assigned VPS computer", () => {
 
 describe("what the memory guard sees of a bot's browser", () => {
   it("counts a browser a bot's turn may start, but not one it can't use or the person's own Chrome", () => {
-    const { host, bots } = setup(undefined, { cloudHome: true });
+    const { host, bots } = setup(undefined, { server: true });
     const bot = bots[0] as { browser: boolean; browserProfile?: string };
     expect(host.engineBrowsers.starts("thread-1")).toBe(true);
     bot.browser = false;
@@ -283,29 +281,19 @@ describe("what the memory guard sees of a bot's browser", () => {
   });
 
   it("counts a temporary browser before its first call without making its session", () => {
-    const { host, bots } = setup(undefined, { cloudHome: true });
+    const { host, bots } = setup(undefined, { server: true });
     (bots[0] as { browserProfile?: string }).browserProfile = "guest";
     expect(host.engineBrowsers.starts("thread-1")).toBe(true);
     expect(host.temporaryBrowserSessions.size).toBe(0);
   });
 
   it("closes nothing for a stopped turn whose bot's browser is not running", async () => {
-    const { host } = setup(undefined, { cloudHome: true });
+    const { host } = setup(undefined, { server: true });
     await host.browserIntegration("scout", undefined, turn);
     vi.mocked(closeBrowserSession).mockClear();
     host.engineBrowsers.stopped("thread-1");
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(closeBrowserSession).not.toHaveBeenCalled();
-  });
-});
-
-describe("how long an unused browser stays open", () => {
-  it("is three minutes on a Cloud home and forty on a desktop, unless config.json sets it", () => {
-    const cloud = setup(undefined, { cloudHome: true });
-    expect(cloud.host.browserIdleMs()).toBe(3 * 60_000);
-    cloud.cfg.browserEngine = { idleTimeoutMinutes: 20 };
-    expect(cloud.host.browserIdleMs()).toBe(20 * 60_000);
-    expect(setup(undefined).host.browserIdleMs()).toBe(40 * 60_000);
   });
 });
 
@@ -345,15 +333,6 @@ describe("a deleted bot's browser", () => {
   const deleted = { type: "duskbot:browser-bot-deleted" as const, requestId: "00000000-0000-4000-8000-000000000000", botId: "gone" };
   const closed = () => vi.mocked(closeBrowserSession).mock.calls.map(([binary, env]) => `${binary} ${env.AGENT_BROWSER_SESSION}`);
 
-  it("on a Cloud home, is closed and its sign-ins erased with the image's agent-browser", async () => {
-    engines();
-    const { host } = setup(undefined, { cloudHome: true });
-    expect(await host.eraseDeletedBrowser(deleted)).toBe(true);
-    expect(vi.mocked(clearBrowserSessionState).mock.calls.map(([binary, session]) => `${binary} ${session}`)).toEqual([`${PATH_ENGINE} bot-gone`]);
-    vi.mocked(clearBrowserSessionState).mockResolvedValue(false);
-    expect(await host.eraseDeletedBrowser(deleted)).toBe(false);
-  });
-
   it("elsewhere, is erased only with the agent-browser dusk bot installed, and otherwise just closed", async () => {
     engines();
     const { host } = setup(undefined);
@@ -365,48 +344,7 @@ describe("a deleted bot's browser", () => {
     expect(vi.mocked(clearBrowserSessionState).mock.calls.map(([binary, session]) => `${binary} ${session}`)).toEqual([`${MANAGED_ENGINE} bot-gone`]);
   });
 
-  it("on a Cloud home, is closed by the minute's sweep even after this run used it, and nobody else's browser is", async () => {
-    engines();
-    daemons(["bot-gone", "default", "work-own"]);
-    const { host } = setup(undefined, { cloudHome: true });
-    host.usedBrowserSessions.set("bot-gone", { command: PATH_ENGINE, env: {} });
-    host.browserSweep.start();
-    await vi.waitFor(() => expect(closed()).toContain(`${PATH_ENGINE} bot-gone`));
-    expect(closed()).toEqual([`${PATH_ENGINE} bot-gone`]);
-    await host.browserSweep.closeAll();
-  });
-
-  it("on a Team Cloud, is erased for every audience it had: each member's, each group chat's and the team's", async () => {
-    engines();
-    forgetAudiences();
-    const { host } = setup(undefined, { cloudHome: true, audienceOf: teamAudiences });
-    host.currentBrowserSession("gone", undefined, "member:p_ada");
-    host.currentBrowserSession("gone", undefined, "room:launch");
-    expect(await host.eraseDeletedBrowser(deleted)).toBe(true);
-    expect(vi.mocked(clearBrowserSessionState).mock.calls.map(([, session]) => session)).toEqual(["bot-gone", `bot-gone${ADA}`, `bot-gone${ROOM}`]);
-    vi.mocked(clearBrowserSessionState).mockClear();
-    // After a restart too: which audiences had browsers is kept on disk.
-    const again = setup(undefined, { cloudHome: true, audienceOf: teamAudiences });
-    expect(await again.host.eraseDeletedBrowser({ ...deleted, type: "duskbot:browser-profile-deleted", botId: undefined, partitionId: "p-work" })).toBe(true);
-    expect(vi.mocked(clearBrowserSessionState).mock.calls.map(([, session]) => session)).toEqual(["p-work", `p-work${ADA}`, `p-work${ROOM}`]);
-  });
-
-  it("on a Team Cloud, keeps each member's browser of a live bot open between turns, and closes a deleted bot's", async () => {
-    engines();
-    forgetAudiences();
-    daemons([`bot-scout${ADA}`, `bot-gone${ADA}`]);
-    const { host } = setup(undefined, { cloudHome: true, audienceOf: teamAudiences });
-    host.currentBrowserSession("scout", undefined, "member:p_ada");
-    for (const session of [`bot-scout${ADA}`, `bot-gone${ADA}`]) host.usedBrowserSessions.set(session, { command: PATH_ENGINE, env: {} });
-    host.browserSweep.start();
-    await vi.waitFor(() => expect(closed()).toContain(`${PATH_ENGINE} bot-gone${ADA}`));
-    expect(closed()).toEqual([`${PATH_ENGINE} bot-gone${ADA}`]);
-    await host.browserSweep.closeAll();
-  });
-
-  afterEach(() => forgetAudiences());
-
-  it("off a Cloud home, is left to the deletion, as anything else under the same HOME", async () => {
+  it("is left to the deletion, as anything else under the same HOME", async () => {
     engines();
     daemons(["bot-gone", "default"]);
     const { host } = setup(undefined);
@@ -510,7 +448,7 @@ describe("a Team Cloud's boxed browsers and the files a turn uploads", () => {
       const checked = uploadableFiles([source], [workspace]);
       if ("error" in checked) throw new Error(checked.error);
       const box = { bwrap: "/usr/bin/bwrap", options: ["--unshare-pid"], seccomp: null };
-      const { host } = setup("chrome", { cloudHome: true, ...(boxed ? { browserBox: () => box } : {}) });
+      const { host } = setup("chrome", { server: true, ...(boxed ? { browserBox: () => box } : {}) });
       const paths = await host.uploadPaths(checked.files.map((file) => ({ file, name: null })), "bot-scout", { command: "dusk-cdp", args: ["bot:scout"], env: {} });
       const choosers = new FileChoosers();
       let opened!: (params: Params) => void;
@@ -538,12 +476,12 @@ describe("a Team Cloud's boxed browsers and the files a turn uploads", () => {
     const file = join(work, "report.txt");
     writeFileSync(file, "report");
     const box = { bwrap: "/usr/bin/bwrap", options: ["--unshare-pid"], seccomp: null };
-    const boxed = setup(undefined, { cloudHome: true, browserBox: () => box }).host;
+    const boxed = setup(undefined, { server: true, browserBox: () => box }).host;
     const session = `bot-scout${ADA}`;
     const [linked] = await boxed.uploadPaths([{ file, name: null }], session, { command: "agent-browser", env: {} });
     expect(linked!.startsWith(join(DATA_DIR, "agent-browser-profiles"))).toBe(true);
     expect(readFileSync(linked!, "utf8")).toBe("report");
-    const plain = setup(undefined, { cloudHome: true }).host;
+    const plain = setup(undefined, { server: true }).host;
     expect(await plain.uploadPaths([{ file, name: null }], session, { command: "agent-browser", env: {} }), "unboxed, the file is given as it is").toEqual([file]);
     rmSync(work, { recursive: true, force: true });
   });

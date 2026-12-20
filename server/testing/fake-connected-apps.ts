@@ -1,12 +1,13 @@
-// A loopback stand-in for the managed connected-apps service (cloudflare/composio-broker): the connected list, and an MCP
-// endpoint that answers the Google tools the way Composio's multi-execute tool does, as the default connected account.
+// A loopback stand-in for Composio's project API (DUSK_COMPOSIO_API): one Tool Router Session, its connected accounts, and
+// the Session's MCP endpoint, which answers the Google tools the way Composio's multi-execute tool does, as the default
+// connected account.
 import { createServer } from "node:http";
 
 import { CALENDAR_LIST_TOOL, CALENDARS_TOOL, GMAIL_FETCH_TOOL, GMAIL_MESSAGE_TOOL, GMAIL_PROFILE_TOOL, GMAIL_THREAD_TOOL } from "../connected-reads.ts";
 
 export interface FakeConnectedApps {
   url: string;
-  token: string;
+  apiKey: string;
   connected: Record<string, boolean>;
   address: string;
   /** Google Calendar event resources of the primary calendar. */
@@ -28,10 +29,12 @@ type Frame = { id?: unknown; method?: string; params?: { name?: string; argument
 class ToolFailure extends Error {}
 // Google's own answer for a message that is gone, as Composio passes it on.
 const NOT_FOUND = "Requested entity was not found.";
+const SESSION_ID = "trs_fake_connected_apps";
+const MCP_PATH = `/tool_router/${SESSION_ID}/mcp`;
 const field = (value: unknown, name: string): unknown => (value && typeof value === "object" ? (value as Record<string, unknown>)[name] : undefined);
 
 export async function startFakeConnectedApps(): Promise<FakeConnectedApps> {
-  const fake: Omit<FakeConnectedApps, "url" | "token" | "close"> = {
+  const fake: Omit<FakeConnectedApps, "url" | "apiKey" | "close"> = {
     connected: { gmail: true, googlecalendar: true }, address: "me@example.test", events: [], emails: [], calls: [], threads: {},
     calendars: [{ id: "me@example.test", primary: true, accessRole: "owner", selected: true }],
   };
@@ -57,19 +60,35 @@ export async function startFakeConnectedApps(): Promise<FakeConnectedApps> {
     return { id: `fake-${slug.toLowerCase()}` };
   }
 
+  const apiKey = "ak_fake_connected_apps";
+  let origin = "";
+  let userId = "";
+  const connectedSlugs = () => Object.keys(fake.connected).filter((slug) => fake.connected[slug]);
+  const session = () => ({ session_id: SESSION_ID, mcp: { type: "http", url: `${origin}${MCP_PATH}` }, config: { user_id: userId, multi_account: { enable: true } } });
+
   const server = createServer(async (req, res) => {
     let raw = "";
     for await (const chunk of req) raw += chunk;
     res.setHeader("content-type", "application/json");
-    if (req.method === "GET" && req.url === "/v1/connectors/connected") {
-      return res.end(JSON.stringify({ services: Object.fromEntries(Object.entries(fake.connected).map(([slug, connected]) => [slug, { connected }])) }));
+    const path = new URL(req.url ?? "/", "http://fake").pathname;
+    if (req.headers["x-api-key"] !== apiKey) {
+      res.statusCode = 401;
+      return res.end(JSON.stringify({ error: { message: "invalid project key" } }));
     }
-    // A connection card's status check: the services it names.
-    if (req.method === "GET" && req.url?.startsWith("/v1/connectors?")) {
-      const asked = (new URL(req.url, "http://fake").searchParams.get("services") ?? "").split(",").filter(Boolean);
-      return res.end(JSON.stringify({ services: Object.fromEntries(asked.map((slug) => [slug, { connected: fake.connected[slug] === true }])) }));
+    if (req.method === "GET" && path === "/auth_configs") return res.end(JSON.stringify({ items: [] }));
+    if (req.method === "GET" && path === "/connected_accounts") {
+      return res.end(JSON.stringify({ items: connectedSlugs().map((slug) => ({ id: `ca_${slug}`, status: "ACTIVE", toolkit: { slug } })) }));
     }
-    if (req.method === "POST" && req.url === "/v1/mcp") {
+    if (req.method === "POST" && path === "/tool_router/session") {
+      userId = String((JSON.parse(raw) as { user_id?: unknown }).user_id ?? "");
+      res.statusCode = 201;
+      return res.end(JSON.stringify(session()));
+    }
+    if (req.method === "GET" && path === `/tool_router/session/${SESSION_ID}` && userId) return res.end(JSON.stringify(session()));
+    if (req.method === "GET" && path === `/tool_router/session/${SESSION_ID}/toolkits`) {
+      return res.end(JSON.stringify({ items: connectedSlugs().map((slug) => ({ slug, connected_account: { id: `ca_${slug}`, status: "ACTIVE" } })) }));
+    }
+    if (req.method === "POST" && path === MCP_PATH) {
       const body = (raw ? JSON.parse(raw) : {}) as Frame;
       if (body.method === "initialize") {
         res.setHeader("mcp-session-id", "fake-session");
@@ -102,10 +121,10 @@ export async function startFakeConnectedApps(): Promise<FakeConnectedApps> {
     res.end(JSON.stringify({ error: "fake connected apps: unknown path" }));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as { port: number }).port;
+  origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   return Object.assign(fake, {
-    url: `http://127.0.0.1:${port}`,
-    token: "c".repeat(64),
+    url: origin,
+    apiKey,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   });
 }

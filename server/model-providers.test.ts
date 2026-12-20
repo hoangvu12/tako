@@ -51,17 +51,15 @@ describe("the bundled catalog", () => {
 
 describe("addressProblem", () => {
   it("allows https anywhere and http only on this machine or its network", () => {
-    expect(addressProblem("https://api.example.com/v1", "cloud")).toBeNull();
-    expect(addressProblem("http://127.0.0.1:8317/v1", "computer")).toBeNull();
-    expect(addressProblem("http://192.168.1.20:11434/v1", "server")).toBeNull();
-    expect(addressProblem("http://api.example.com/v1", "computer")).toMatch(/https/);
+    expect(addressProblem("https://api.example.com/v1")).toBeNull();
+    expect(addressProblem("http://127.0.0.1:8317/v1")).toBeNull();
+    expect(addressProblem("http://192.168.1.20:11434/v1")).toBeNull();
+    expect(addressProblem("http://api.example.com/v1")).toMatch(/https/);
   });
 
-  it("keeps dusk cloud off its own network and everyone off link-local metadata", () => {
-    expect(addressProblem("http://127.0.0.1:8317/v1", "cloud")).toMatch(/dusk cloud/);
-    expect(addressProblem("https://10.0.0.5/v1", "cloud")).toMatch(/dusk cloud/);
-    expect(addressProblem("http://169.254.169.254/latest", "computer")).toBeTruthy();
-    expect(addressProblem("https://user:pass@example.com/v1", "computer")).toBeTruthy();
+  it("keeps everyone off link-local metadata and credentials out of the address", () => {
+    expect(addressProblem("http://169.254.169.254/latest")).toBeTruthy();
+    expect(addressProblem("https://user:pass@example.com/v1")).toBeTruthy();
   });
 });
 

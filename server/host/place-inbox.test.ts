@@ -68,19 +68,11 @@ describe("who is asking for the inbox", () => {
   const session = { kind: "session", session: { id: "s" } } as unknown as RequestAuth;
   const ownerShell = { kind: "loopback", trust: "owner" } as unknown as RequestAuth;
   const service = { kind: "loopback", trust: "service" } as unknown as RequestAuth;
-  const cloud = (personal: boolean, owner: boolean) => ({ personal, owner: () => owner, personOf: () => "p_someone" });
 
-  it("on someone's Cloud: the owner's session is theirs, another is a guest, and loopback is a bot's shell", () => {
-    expect(placeInboxViewer(session, cloud(true, true))).toEqual({ kind: "owner" });
-    expect(placeInboxViewer(session, cloud(true, false))).toEqual({ kind: "guest", key: "p_someone" });
-    expect(placeInboxViewer(ownerShell, cloud(true, false))).toEqual({ kind: "nobody" });
-    expect(placeInboxViewer(service, cloud(true, false))).toEqual({ kind: "nobody" });
-  });
-
-  it("anywhere else: the desktop's page and a paired device are the person's, and a local service nobody's", () => {
-    expect(placeInboxViewer(ownerShell, cloud(false, false))).toEqual({ kind: "owner" });
-    expect(placeInboxViewer(session, cloud(false, false))).toEqual({ kind: "owner" });
-    expect(placeInboxViewer(service, cloud(false, false))).toEqual({ kind: "nobody" });
+  it("the desktop's page and a paired device are the person's, and a local service nobody's", () => {
+    expect(placeInboxViewer(ownerShell)).toEqual({ kind: "owner" });
+    expect(placeInboxViewer(session)).toEqual({ kind: "owner" });
+    expect(placeInboxViewer(service)).toEqual({ kind: "nobody" });
   });
 });
 

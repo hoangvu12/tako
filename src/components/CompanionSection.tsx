@@ -2,30 +2,17 @@ import { useEffect, useRef } from "react";
 import { t } from "@/lib/i18n";
 import {
   PhoneSetupFlowView,
-  companionAccountActionError,
   companionBridge,
-  loadCompanionBridgeState,
-  shouldHydrateCompanionEmail,
   type CompanionState,
-  type PhoneSetupController,
   usePhoneSetupController,
 } from "./PhoneSetupFlow";
-import { companionPairingMode } from "../lib/phone-setup";
 import { revealPhonePairing } from "../lib/phone-pairing";
 import { PhonesList } from "./PhonesList";
 import { ConnectionDetail } from "./ConnectionDetail";
 import { SettingRow, SettingsGroup, SettingsRows, Switch } from "./SettingsPrimitives";
 import { NavRow, NoteRow, useSubPage } from "./ListRows";
-import { useStore } from "@/state/store";
 import { PHONE_ADVANCED_PAGE } from "./settings-page-ids";
 import { SlidersHorizontal } from "../icons";
-
-export {
-  companionAccountActionError,
-  companionPairingMode,
-  loadCompanionBridgeState,
-  shouldHydrateCompanionEmail,
-};
 
 export interface CompanionPanelStatus {
   label: string;
@@ -77,27 +64,6 @@ export function deriveTailscalePairingStatus(
   };
 }
 
-export function pairingSurfaceCopy(
-  route: Pick<PhoneSetupController, "localFallback" | "tailscaleFallback">,
-): { title: string; subtitle: string } {
-  if (route.tailscaleFallback) {
-    return {
-      title: t("remote.pairing.tailscale.title"),
-      subtitle: t("remote.pairing.tailscale.subtitle"),
-    };
-  }
-  if (route.localFallback) {
-    return {
-      title: t("remote.pairing.wifi.title"),
-      subtitle: t("remote.pairing.wifi.subtitle"),
-    };
-  }
-  return {
-    title: t("remote.pairing.https.title"),
-    subtitle: t("remote.pairing.https.subtitle"),
-  };
-}
-
 export function deriveCompanionPanelStatus(
   state: Pick<CompanionState, "enabled" | "devices" | "error">,
 ): CompanionPanelStatus | null {
@@ -121,16 +87,8 @@ export const relative = (at: number) => {
   return t("remote.time.days", { count: Math.round(hours / 24) });
 };
 
-const endpointHost = (url: string): string => {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-};
-
-export function CompanionSection({ profileEmail = "", focusRequest = 0 }: { profileEmail?: string; focusRequest?: number }) {
-  const c = usePhoneSetupController(profileEmail);
+export function CompanionSection({ focusRequest = 0 }: { focusRequest?: number }) {
+  const c = usePhoneSetupController();
   const state = c.state;
   const pairingFlow = useRef<HTMLDivElement>(null);
   const revealed = useRef(0);
@@ -141,9 +99,6 @@ export function CompanionSection({ profileEmail = "", focusRequest = 0 }: { prof
     if (!focusRequest) revealed.current = 0;
     else if (revealed.current !== focusRequest && revealPhonePairing(pairingFlow.current)) revealed.current = focusRequest;
   }, [focusRequest, loaded]);
-  const managedPolicy = useStore().state.config?.managedPolicy;
-  const remoteBlocked = managedPolicy?.remoteAccess === false ? t("policy.remoteBlocked", { organization: managedPolicy.organizationName }) : null;
-  const managedBy = managedPolicy?.remoteAccess === false ? t("policy.managedBy", { organization: managedPolicy.organizationName }) : null;
 
   if (!companionBridge()) return null;
 
@@ -155,9 +110,7 @@ export function CompanionSection({ profileEmail = "", focusRequest = 0 }: { prof
   // while the computer's own link loads, the page is already the one it settles into: no row comes and goes above Advanced
   if (!state) return advancedPage ? null : <div className="flex flex-col gap-5"><PhonesList />{advancedRow}</div>;
 
-  const accountActionError = companionAccountActionError(c.account, c.accountError);
   const tailscaleStatus = deriveTailscalePairingStatus(state, c.tailscaleAvailable);
-  const hosted = state.endpoints?.find((endpoint) => endpoint.kind === "hosted");
   const localRoutes = [
     state.tailnetName ? { label: "Tailscale", value: `${state.tailnetName}:${state.port}` } : null,
     state.lan ? { label: t("remote.connection.wifi"), value: `${state.lan}:${state.port}` } : null,
@@ -171,13 +124,6 @@ export function CompanionSection({ profileEmail = "", focusRequest = 0 }: { prof
         value: `${address}:${state.port}`,
       })),
   ].filter((route): route is { label: string; value: string } => Boolean(route));
-  const accountStatus = c.account?.status === "ready"
-    ? c.account.email ?? t("remote.account.yourAccount")
-    : c.account?.status === "connecting"
-      ? t("remote.account.connecting")
-      : c.account?.status === "error"
-        ? c.account.message ?? t("remote.account.error")
-        : t("settings.w6.phone.signedOut");
   const problem = c.error ?? state.error;
 
   // the connection's own page: Pair over Tailscale or Wi-Fi draws the pairing flow here, above the rows, and goes to it
@@ -185,19 +131,16 @@ export function CompanionSection({ profileEmail = "", focusRequest = 0 }: { prof
     return (
       <div className="flex flex-col gap-5">
         {(c.localFallback || c.tailscaleFallback) && (
-          <>
-            <div ref={pairingFlow} tabIndex={-1} data-phone-pairing="computer" className="scroll-mt-4 rounded-[14px] focus:outline-none">
-              <SettingsRows><PhoneSetupFlowView controller={c} /></SettingsRows>
-            </div>
-            {remoteBlocked && <p role="status" className="-mt-3 pl-3 text-[11px] leading-4 text-ink-tertiary">{remoteBlocked}</p>}
-          </>
+          <div ref={pairingFlow} tabIndex={-1} data-phone-pairing="computer" className="scroll-mt-4 rounded-[14px] focus:outline-none">
+            <SettingsRows><PhoneSetupFlowView controller={c} /></SettingsRows>
+          </div>
         )}
         <SettingsRows>
           <SettingRow title={t("remote.title")}>
             <Switch
               checked={state.enabled}
               aria-label={t("remote.title")}
-              disabled={c.busy || (Boolean(remoteBlocked) && !state.enabled)}
+              disabled={c.busy}
               onClick={() => void c.act((companion) => (state.enabled ? companion.stop() : companion.start()))}
             />
           </SettingRow>
@@ -213,8 +156,7 @@ export function CompanionSection({ profileEmail = "", focusRequest = 0 }: { prof
             {tailscaleStatus.kind === "ready" ? (
               <button
                 type="button"
-                disabled={c.busy || c.accountBusy || Boolean(managedBy)}
-                title={managedBy ?? undefined}
+                disabled={c.busy}
                 onClick={() => {
                   c.useTailscale();
                   window.requestAnimationFrame(() => {
@@ -229,8 +171,7 @@ export function CompanionSection({ profileEmail = "", focusRequest = 0 }: { prof
             ) : (
               <button
                 type="button"
-                disabled={c.busy || c.accountBusy || (Boolean(managedBy) && !state.enabled)}
-                title={managedBy ?? undefined}
+                disabled={c.busy}
                 onClick={c.refreshTailscale}
                 className="ui-button"
               >
@@ -239,22 +180,8 @@ export function CompanionSection({ profileEmail = "", focusRequest = 0 }: { prof
             )}
           </SettingRow>
           <SettingRow title={t("settings.w6.phone.wifi")}>
-            <button type="button" disabled={c.busy || c.accountBusy} onClick={c.useLocal} className="ui-button">{t("settings.w6.phone.pair")}</button>
+            <button type="button" disabled={c.busy} onClick={c.useLocal} className="ui-button">{t("settings.w6.phone.pair")}</button>
           </SettingRow>
-          <SettingRow title={t("settings.w6.phone.account")} subtitle={accountStatus}>
-            {c.account?.status === "error" && (
-              <button type="button" disabled={c.accountBusy} onClick={c.retryAccount} className="ui-button">
-                {c.accountBusy ? t("remote.account.retrying") : t("remote.account.retry")}
-              </button>
-            )}
-            {(c.account?.status === "ready" || c.account?.status === "connecting" || c.account?.status === "error") && (
-              <button type="button" disabled={c.accountBusy} onClick={() => void c.accountAct((remote) => remote.signOut())} className="ui-button">
-                {t("remote.account.signOut")}
-              </button>
-            )}
-          </SettingRow>
-          {accountActionError && <NoteRow tone="danger">{accountActionError}</NoteRow>}
-          {hosted && <ConnectionDetail label={t("remote.connection.secureRoute")} value={endpointHost(hosted.url)} />}
           {localRoutes.map((route) => <ConnectionDetail key={`${route.label}:${route.value}`} {...route} />)}
           {problem && <NoteRow tone="danger">{problem}</NoteRow>}
         </SettingsRows>
@@ -269,7 +196,6 @@ export function CompanionSection({ profileEmail = "", focusRequest = 0 }: { prof
           <SettingsRows><PhoneSetupFlowView controller={c} /></SettingsRows>
         </div>
       )}
-      {remoteBlocked && <p role="status" className="-mt-3 pl-3 text-[11px] leading-4 text-ink-tertiary">{remoteBlocked}</p>}
 
       {state.devices.length > 0 && (
         <SettingsGroup label={t("remote.devices.title")} block="paired-devices">

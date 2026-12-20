@@ -4,9 +4,8 @@ The bot's own computer: a small dark Linux desktop in a hardened container, one 
 locally in Docker). Bots drive it through Cua Driver exactly as they drive the Cua XFCE image (screenshots, clicks,
 typing, AT-SPI, Chromium over CDP); people see it through noVNC when they take control.
 
-Image: `ghcr.io/duskbotai/dusk-desktop:v6` (`BOT_DESKTOP_IMAGE` in `shared/bot-desktop.ts`). linux/arm64 and
-linux/amd64, published from main by `.github/workflows/bot-desktop-image.yml` and pulled anonymously, so the package is
-public. Earlier builds were tagged `ghcr.io/sidddevz/omb-bot-desktop` (up to v5) and `ghcr.io/duskbotai/bot-desktop` (v5); desktops made from those keep running.
+Image: `ghcr.io/hoangvu12/dusk-desktop:v6` (`BOT_DESKTOP_IMAGE` in `shared/bot-desktop.ts`). linux/arm64 and
+linux/amd64, pushed with `deploy/bot-desktop/build.sh --push` and pulled anonymously, so the package is public. Earlier builds were tagged `ghcr.io/sidddevz/omb-bot-desktop` (up to v5) and `ghcr.io/duskbotai/bot-desktop` (v5); desktops made from those keep running.
 
 ## What is inside
 
@@ -82,7 +81,7 @@ makes `sudo` inert. Read-only root filesystem; same network rules plus the host'
 The placeholders below use `electron/legacy-names.mjs`: `<name>` uses `DOCKER_NAMES.vpsPrefix`,
 `<desktop-network>` is `DOCKER_NAMES.desktopNetwork`, and each `<...-label>` is `DOCKER_NAMES.label("...")`.
 
-1. `docker pull ghcr.io/duskbotai/dusk-desktop:v6` unless present. If the pull fails (not published, private
+1. `docker pull ghcr.io/hoangvu12/dusk-desktop:v6` unless present. If the pull fails (not published, private
    package, registry down) it builds the image on the docker host from this folder as shipped with the server
    (`deploy/bot-desktop/` beside `dist-server/`, or `DUSK_BOT_DESKTOP_KIT`), only when its Dockerfile's
    `ARG BOT_DESKTOP_VERSION` equals `BOT_DESKTOP_VERSION`; the turn's chat says the build is running. When neither
@@ -181,10 +180,9 @@ out in this order:
 
 1. Bump `BOT_DESKTOP_VERSION` and `BOT_DESKTOP_IMAGE` in `shared/bot-desktop.ts` and `ARG BOT_DESKTOP_VERSION` in the
    Dockerfile together; the server builds only a kit whose Dockerfile matches.
-2. Merge to main: the "Bot computer image" workflow builds amd64 and arm64 natively and pushes the tag, then checks it
-   can be pulled without signing in. A published tag is never rebuilt, so kit changes need a version bump.
-   `node scripts/check-bot-desktop-published.mjs` says whether it is; the release workflow refuses to ship a server that
-   points at an image nobody can pull.
+2. Push the tag with `deploy/bot-desktop/build.sh --push` and make the package public. A published tag is never rebuilt,
+   so kit changes need a version bump. `node scripts/check-bot-desktop-published.mjs` says whether it can be pulled
+   without signing in.
 3. Update each server to a release with the new version. New bot computers then pull or build the new image on first
    use. To prepare it ahead of time, run `IMAGE=<BOT_DESKTOP_IMAGE> sh deploy/bot-desktop/build.sh` from a checkout of
    that release.

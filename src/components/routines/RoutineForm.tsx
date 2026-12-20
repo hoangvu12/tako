@@ -15,7 +15,6 @@ import { buttonCls, fieldCls, Segmented } from "../bot-panel/rows";
 import { BackupPill, MainAiPill } from "../bot-panel/OwnModelPills";
 import { SelectPill } from "../ui/SelectPill";
 import { Toggle } from "../ui/Toggle";
-import { AlwaysOnNote } from "../CloudUpsell";
 import { friendlyError } from "@/lib/plain-error";
 import { deviceHourCycle } from "@/lib/format-time";
 
@@ -301,7 +300,6 @@ export function RoutineForm({ bot, routine, defaultRunOn, onDone, more, footerSt
           {watching && <p className="m-0 mt-1 text-[12px] leading-4 text-ink-secondary">{t("routines.probe.hint")}</p>}
         </div>
       )}
-      {!routine && <AlwaysOnNote />}
       {more}
       {error && <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{error}</p>}
       <div className="flex justify-end gap-1.5">

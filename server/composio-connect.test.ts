@@ -81,7 +81,7 @@ describe("the Composio Connect routes", () => {
     let signedIn = false;
     const handler = createComposioConnectRoutes({
       servers: () => ({ "composio-connect": server }), signedIn: () => signedIn,
-      withToken: async (_name, stored) => ({ ...stored, headers: { Authorization: "Bearer t" } }), refusal: (slug) => slug === "blocked" ? "Your organization turned this app off." : null, manage,
+      withToken: async (_name, stored) => ({ ...stored, headers: { Authorization: "Bearer t" } }), manage,
     });
     expect(await call(handler, "GET", "/api/connectors/composio-connect")).toEqual({ status: 200, body: { added: true, name: "composio-connect", signedIn: false, enabled: true } });
     expect(await call(handler, "POST", "/api/connectors/composio-connect/apps/notion")).toMatchObject({ status: 409, body: { code: "composio_connect_signed_out" } });
@@ -92,7 +92,6 @@ describe("the Composio Connect routes", () => {
     expect(manage, "a status check only reads").toHaveBeenLastCalledWith(expect.anything(), "notion", undefined, "list");
     manage.mockRejectedValueOnce(new McpHttpError("status", "HTTP 401", 401));
     expect(await call(handler, "GET", "/api/connectors/composio-connect/apps/notion")).toMatchObject({ status: 409, body: { code: "composio_connect_signed_out" } });
-    expect(await call(handler, "POST", "/api/connectors/composio-connect/apps/blocked")).toMatchObject({ status: 403 });
     expect(await call(handler, "GET", "/api/connectors/other")).toBe(PASS);
   });
 
@@ -100,7 +99,7 @@ describe("the Composio Connect routes", () => {
     const manage = vi.fn(async () => ({ status: "connected" as const }));
     const handler = createComposioConnectRoutes({
       servers: () => ({ "composio-connect": server }), signedIn: () => true,
-      withToken: async (_name, stored) => stored, refusal: () => null, manage,
+      withToken: async (_name, stored) => stored, manage,
     });
     expect(await call(handler, "POST", "/api/connectors/composio-connect/apps/_1password")).toEqual({ status: 200, body: { status: "connected" } });
     expect(manage).toHaveBeenCalledWith(expect.anything(), "_1password", undefined, "add");
@@ -112,7 +111,7 @@ describe("the Composio Connect routes", () => {
     const warm = vi.fn();
     let servers: Record<string, unknown> = {};
     let signedIn = false;
-    const handler = createComposioConnectRoutes({ servers: () => servers, signedIn: () => signedIn, withToken: async () => null, refusal: () => null, warm });
+    const handler = createComposioConnectRoutes({ servers: () => servers, signedIn: () => signedIn, withToken: async () => null, warm });
     await call(handler, "GET", "/api/connectors/composio-connect");
     expect(warm, "not added yet: its usual address").toHaveBeenLastCalledWith("https://connect.composio.dev/mcp");
     servers = { mine: server };

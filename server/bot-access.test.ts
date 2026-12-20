@@ -2,10 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { accessFromVisibility, atLeast, sharedLevel, visibilityFromAccess } from "../shared/bot-access.ts";
 import { accessOf, memberBot, memberLevel, parseBotAccess, VisibleSet } from "./bot-visibility.ts";
-import { levelNeeded, relayedSendRefusal, setupCardRefusal } from "./host/bot-access-gate.ts";
+import { levelNeeded } from "./host/bot-access-gate.ts";
 import { memberBotPatchViolation } from "./request-auth.ts";
-import { settledAccess } from "./routes/bot-access.ts";
-import type { BotRecord } from "./store.ts";
 import type { BotVisibility } from "../shared/wire.ts";
 
 const BOB = "bob@acme.test", CARA = "cara@acme.test", DAN = "dan@acme.test";
@@ -101,36 +99,9 @@ describe("what a request needs", () => {
       expect(memberBotPatchViolation({ [field]: null }, "edit"), field).toBe(field);
     }
   });
-
-  it("asks someone who can edit the bot to approve a change to it, and anyone who may answer for anything else", () => {
-    const bot = { id: "pay", name: "Payroll" };
-    const level = (who: string) => () => who as "view" | "chat" | "edit";
-    expect(setupCardRefusal({ profileRequest: {} }, bot, level("chat"))).toMatch(/edit Payroll/);
-    expect(setupCardRefusal({ modelRequest: {} }, bot, level("chat"))).toMatch(/edit/);
-    expect(setupCardRefusal({ profileRequest: {} }, bot, level("edit"))).toBeNull();
-    expect(setupCardRefusal({}, bot, level("chat"))).toBeNull();
-  });
-
-  it("relays another app's message only for someone who can chat with the bot", () => {
-    const bot = { name: "Payroll", visibility: { people: [BOB, CARA] }, access: { everyone: "none", people: { [BOB]: "view", [CARA]: "chat" } } };
-    expect(relayedSendRefusal(bot, BOB, false)).toMatch(/can't chat/);
-    expect(relayedSendRefusal(bot, undefined, false)).toMatch(/can't chat/);
-    expect(relayedSendRefusal(bot, CARA, false)).toBeNull();
-    expect(relayedSendRefusal(bot, "ada@acme.test", true)).toBeNull();
-    expect(relayedSendRefusal({ name: "Open", visibility: "everyone" }, undefined, false)).toBeNull();
-  });
 });
 
 describe("setting a bot's sharing", () => {
-  const bot = { id: "pay", name: "Payroll", reportsTo: DAN, access: { everyone: "none", people: { "@old.test": "chat" } } } as unknown as BotRecord;
-  const member = (email: string) => [BOB, CARA].includes(email);
-
-  it("adds only the team's people, keeps an entry the bot already had, and never lists the owner", () => {
-    expect(settledAccess(bot, { everyone: "view", people: { [BOB]: "edit", "@old.test": "view", [DAN]: "view" } }, member))
-      .toEqual({ ok: true, access: { everyone: "view", people: { [BOB]: "edit", "@old.test": "view" } } });
-    expect(settledAccess(bot, { everyone: "none", people: { "stranger@else.test": "chat" } }, member)).toMatchObject({ ok: false });
-  });
-
   it("takes only well-formed levels and addresses", () => {
     expect(parseBotAccess({ everyone: "chat", people: { " Bob@Acme.test ": "edit" } })).toEqual({ ok: true, access: { everyone: "chat", people: { [BOB]: "edit" } } });
     expect(parseBotAccess({ everyone: "admin", people: {} }).ok).toBe(false);

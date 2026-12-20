@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Hand, Loader2 } from "../../icons";
 
 import { resolveAddressBarInput } from "@/lib/browser-address";
@@ -420,8 +420,8 @@ export function LocalBrowserClosed({ bot, pill, onStart }: {
 type Override = { kind: "started"; from: MorphFrom | null; startPage: boolean } | { kind: "closed"; confirmed: boolean };
 
 
-export function LocalBrowserSection({ bot, after, onBrowserClosed, onlyWhileOpen = false }: {
-  bot: Bot; after?: ReactNode; onlyWhileOpen?: boolean;
+export function LocalBrowserSection({ bot, onBrowserClosed, onlyWhileOpen = false }: {
+  bot: Bot; onlyWhileOpen?: boolean;
   onBrowserClosed?: () => void;
 }) {
   const { state, dispatch } = useStore();
@@ -429,9 +429,6 @@ export function LocalBrowserSection({ bot, after, onBrowserClosed, onlyWhileOpen
   const [override, setOverride] = useState<Override | null>(null);
   const [signIn, setSignIn] = useState<{ url: string; site: string; nonce: number } | null>(null);
   const pill = useRef<HTMLButtonElement | null>(null);
-  const below = useRef<HTMLDivElement | null>(null);
-  const belowTop = useRef<number | null>(null);
-  // what comes after waits for the first answer, briefly, so it never shows alone and is then pushed down
   const [late, setLate] = useState(false);
   useEffect(() => {
     if (known) return;
@@ -466,32 +463,15 @@ export function LocalBrowserSection({ bot, after, onBrowserClosed, onlyWhileOpen
 
   const start = () => {
     const box = pill.current?.getBoundingClientRect();
-    belowTop.current = below.current?.getBoundingClientRect().top ?? null;
     setOverride({ kind: "started", from: box ? { top: box.top, left: box.left, width: box.width, height: box.height } : null, startPage: true });
   };
   const ended = (kind: "closed" | "ended") => () => {
-    belowTop.current = below.current?.getBoundingClientRect().top ?? null;
     setOverride({ kind: "closed", confirmed: kind === "ended" && !open });
     if (kind === "closed") onBrowserClosed?.();
   };
 
-  // what sits below moves with the browser opening or closing above it, instead of jumping
-  useLayoutEffect(() => {
-    const box = below.current, was = belowTop.current;
-    belowTop.current = null;
-    if (!box || was === null || reduced() || !canAnimate()) return;
-    const dy = was - box.getBoundingClientRect().top;
-    if (Math.abs(dy) > 1) box.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: MORPH_MS, easing: MORPH_EASE });
-  }, [live]);
-
   const from = override?.kind === "started" ? override.from : null;
-  const wide = usePanelWidth() > panelRest();
   if (onlyWhileOpen && !live) return null;
-  return (
-    <>
-      {live ? <LocalBrowserLive key={`${bot.id}\n${bot.threadId ?? ""}`} bot={bot} from={from} started={override?.kind === "started" && override.startPage} signIn={signIn} onClosed={ended("closed")} onEnded={ended("ended")} />
-        : known || late || override ? <LocalBrowserClosed bot={bot} pill={pill} onStart={start} /> : null}
-      <div ref={below} className="mt-3 empty:hidden">{(known || late) && !wide && after}</div>
-    </>
-  );
+  return live ? <LocalBrowserLive key={`${bot.id}\n${bot.threadId ?? ""}`} bot={bot} from={from} started={override?.kind === "started" && override.startPage} signIn={signIn} onClosed={ended("closed")} onEnded={ended("ended")} />
+    : known || late || override ? <LocalBrowserClosed bot={bot} pill={pill} onStart={start} /> : null;
 }

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
-const LABEL_FONT = fileURLToPath(new URL("../../apps/site/public/landing/fonts/geist-mono.woff2", import.meta.url));
+const LABEL_FONT = join(HERE, "geist-mono.woff2");
 const PAGE_FILES = ["compositor.html", "compositor.mjs", "gif.mjs", "layout.mjs"];
 
 const [workDir] = process.argv.slice(2);

@@ -77,7 +77,7 @@ start, never written in the command or the job list.
 
 A dusk cloud sleeps when idle. A job must run around the clock to be any use, so while a job should be running
 (including while it waits to restart) the home reports the busy code `job` (`server/cloud-power.ts`) and the Admin never
-sleeps it (an unknown or work code holds it awake, `apps/cloud-service/src/power/rails.ts`). The Admin counts that time
+sleeps it (an unknown or work code holds it awake). The Admin counts that time
 as explained awake time (`EXPLAINED_BUSY`), so its operator page shows `job` as the reason a home stays up and its
 daily usage and cost rows (`infra_usage_daily`) carry the cost. The person is not shown a cost. If the home is stopped
 anyway (the owner pauses it, the cost ceiling), its jobs start again when it wakes.

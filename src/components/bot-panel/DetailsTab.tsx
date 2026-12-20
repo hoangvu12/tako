@@ -4,7 +4,6 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { systemMenu } from "@/lib/system-menu";
 import { api, useStore, type Bot } from "@/state/store";
-import { PackageProvenance } from "../bot-settings/PackageProvenance";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { SelectPill } from "../ui/SelectPill";
 import type { SimplePageId } from "./page-registry";
@@ -168,7 +167,6 @@ export function DetailsTab({ bot }: {
       <TrackedTasksCard bot={bot} />
 
       <ModelCard bot={bot} />
-      <PackageProvenance bot={bot} />
     </PanelSections>
   );
 }

@@ -7,7 +7,6 @@ import { setLocale } from "@/lib/i18n";
 import { refreshPlaces } from "@/lib/places";
 
 const store = vi.hoisted(() => ({ state: {} as Record<string, unknown>, dispatch: (() => {}) as (action: unknown) => void }));
-vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),
   useStore: () => ({ state: store.state, dispatch: store.dispatch }),
@@ -33,7 +32,7 @@ const button = () => host.querySelector<HTMLButtonElement>("[data-sidebar-place]
 beforeEach(() => {
   setLocale("en");
   current = { local: true, name: "This computer" };
-  rail = { places: [], add: { cloud: false, link: false, address: false } };
+  rail = { places: [], add: { link: false, address: false } };
   store.state = { config: {}, hydrated: true, connected: true, bots: [], groups: [], selectedId: null };
   Object.assign(window, { duskDesktop: { workspaces } });
   vi.clearAllMocks();
@@ -148,21 +147,13 @@ it("the green dot goes once the list of places has been opened, and stays gone; 
   if (storage) expect(button()!.querySelector("[data-place-dot]")).toBeNull();
 });
 
-it("Show me how opens the app's own place menu: its rows carry the tip's source, and closing the menu ends the tip", async () => {
-  const dispatch = vi.fn();
-  store.dispatch = dispatch;
-  store.state = { ...store.state, cloudHowTo: true };
+it("opens the app's own place menu, never main's native one, when main serves its rows", async () => {
   const menuRows = vi.fn(async () => [{ id: "workspace-local", type: "radio" as const, label: "This computer", checked: true, kind: "computer" as const }]);
   Object.assign(window, { duskDesktop: { workspaces: { ...workspaces, menuRows, menuPick: vi.fn(async () => {}) } } });
   await mount();
-  expect(menuRows).toHaveBeenCalledWith({ from: "howto" });
-  expect(dispatch).not.toHaveBeenCalled();
+  expect(menuRows).toHaveBeenCalled();
   const trigger = host.querySelector<HTMLButtonElement>('[data-tour="server-switcher"]')!;
   await act(async () => { trigger.click(); });
   await act(async () => { await Promise.resolve(); });
   expect(workspaces.menu).not.toHaveBeenCalled();
-  await act(async () => { trigger.click(); });
-  await act(async () => { await Promise.resolve(); });
-  expect(dispatch).toHaveBeenCalledWith({ type: "cloudHowTo", open: false });
-  store.dispatch = () => {};
 });

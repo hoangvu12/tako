@@ -32,10 +32,6 @@ even when nothing happened. Two ways to run a routine only when something does:
   of the same `Idempotency-Key` handled once. On dusk cloud and a self-hosted server with a public address it works
   as is (a sleeping cloud wakes for it). On a desktop it is reachable from the internet while **Remote access** is on
   (its managed route passes `/hooks/` to the receiver); with it off, only apps on that computer reach it.
-- **Its bot's email address.** Ask the bot ("when a receipt arrives from shop.example, log it"): it gets an address of
-  its own, `<name>-<code>@in.dusk.bot`, and routes `<name>-<code>+receipts@in.dusk.bot` to the routine with the
-  senders allowed to use it (`trigger action=email`). Mail from anyone else, or that failed DMARC or SPF and DKIM, is
-  dropped without a reply. The routine's sheet lists its addresses. The mail edge is `apps/cloudflare/inbound-mail`.
 
 ## How much a routine uses
 

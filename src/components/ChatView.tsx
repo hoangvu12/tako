@@ -60,7 +60,7 @@ import { workingMood } from "@/lib/working-mood";
 import { WorkingMascot } from "./WorkingMascot";
 import { BrowserPartLine } from "./BrowserPartLine";
 import { browserPartFor } from "@/lib/browser-part";
-import { advancedFeature, artifactsEnabled, liveCallEnabled, voiceCallsEnabled, showToolCallsEnabled } from "@/lib/feature-flags";
+import { advancedFeature, liveCallEnabled, voiceCallsEnabled, showToolCallsEnabled } from "@/lib/feature-flags";
 import { normalizeState } from "@/lib/mascot";
 import { peerLine, peerRequest, type PeerLine } from "@/lib/peer-message";
 import { lineBackAfterReplyMs, replyHidesLine, sendNotYetDelivered, showWorkingDots } from "@/lib/turn-tail";
@@ -92,7 +92,7 @@ import { DeviceOfflineInstead, NewConversationInstead } from "./NewConversationI
 import { useColorUserBubbles } from "@/lib/user-bubble-preference";
 import { grokAccentText, userBubbleStyle } from "@/lib/user-bubble-tone";
 import { ToolActivity } from "./ToolActivity";
-import { DataResultChip } from "./DataResultChip"; import { PublishedPageCard } from "./PublishedPageCard"; import { DocumentCard } from "./documents/DocumentCard"; import { ArtifactCard } from "./artifacts/ArtifactCard"; import { ArtifactFailedRow, ArtifactLiveRow } from "./artifacts/ArtifactLiveRow"; import { artifactLive, isArtifactWriteFailure } from "./artifacts/artifact-live";
+import { DataResultChip } from "./DataResultChip"; import { DocumentCard } from "./documents/DocumentCard";
 import { withRefPeers } from "@/lib/mention-picks";
 import { ThreadRefText } from "./ThreadRefs";
 import { optionsCardRow, settledCardGoes } from "./OptionsCardRow";
@@ -188,13 +188,13 @@ interface ChatRows {
   shows: ChatShows;
 }
 
-type ChatShows = { trace: boolean; model: boolean; usage: boolean; timing: boolean; artifacts: boolean; modelLabel: (id: string) => string };
+type ChatShows = { trace: boolean; model: boolean; usage: boolean; timing: boolean; modelLabel: (id: string) => string };
 
 function useChatShows(config: ConfigStatus | null | undefined, instances: readonly InstanceInfo[]): ChatShows {
   const trace = advancedFeature(config, "advancedTrace");
-  const model = advancedFeature(config, "advancedModelName"), usage = advancedFeature(config, "advancedTurnUsage"), timing = advancedFeature(config, "advancedTurnTiming"), artifacts = artifactsEnabled(config);
-  return useMemo(() => ({ trace, model, usage, timing, artifacts, modelLabel: (id: string) => modelName(id, instances) }),
-    [trace, model, usage, timing, artifacts, instances]);
+  const model = advancedFeature(config, "advancedModelName"), usage = advancedFeature(config, "advancedTurnUsage"), timing = advancedFeature(config, "advancedTurnTiming");
+  return useMemo(() => ({ trace, model, usage, timing, modelLabel: (id: string) => modelName(id, instances) }),
+    [trace, model, usage, timing, instances]);
 }
 
 const ChatRowsContext = createContext<ChatRows | null>(null);
@@ -319,7 +319,6 @@ export function FailedTurnRow({ tool, engine, onRetry, botId, threadId }: {
   const signedOut = kind === "signed_out" ? signedOutEngine(tool, engine) : undefined;
   // the kinds a setting fixes: the button opens that setting
   const fix = kind === "key_rejected" ? { label: t("failedReply.updateKey"), onClick: () => dispatch({ type: "toggleAppSettings", open: true, section: "connections" }) }
-    : kind === "plan_limit" ? { label: t("failedReply.seePlan"), onClick: () => dispatch({ type: "toggleAppSettings", open: true, section: "cloudAccount" }) }
     : kind === "folder_gone" && botId ? { label: t("botPanel.page.folder"), onClick: () => openBotSettings(dispatch, "access", { botId, page: "folder" }) }
     : undefined;
   const limited = kind === "usage_limit";
@@ -790,7 +789,7 @@ function hiddenChatRow(message: Message, botId: string, showToolCalls: boolean):
     case "routine.run":
       return false;
     default:
-      if (message.publishedPage || message.document || message.artifact) return false;
+      if (message.document) return false;
       if (message.role === "user" && !peerLine(message) && !peerRequest(message, botId)) return routineStartName(message) !== null;
       return !message.attachments?.length && isPureLeakedBotText(message.text);
   }
@@ -929,7 +928,7 @@ const MessagesList = memo(function MessagesList({
               return m.call ? <CallRecordRow message={m} transcript={transcript} botName={botName} threadId={threadId} busy={busy} hasMore={hasMore} /> : null;
             case "activity": {
               if (m.dataResult) return <DataResultChip message={m} />;
-              if (isStatusActivity(m)) return <StatusActivityRow message={m} />; if (isArtifactWriteFailure(m) && shows.artifacts) return <ArtifactFailedRow message={m} transcript={transcript} running={busy} botId={botId} threadId={threadId} />;
+              if (isStatusActivity(m)) return <StatusActivityRow message={m} />;
               if (m.tool && failedTurnCause(m.tool.name) !== null) {
                 // a reply that never came is said once, in the card above the composer
                 return (
@@ -947,9 +946,7 @@ const MessagesList = memo(function MessagesList({
             case "screen":
               return <ScreenFrame threadId={threadId} message={m} />;
             default: {
-              if (m.publishedPage) return <PublishedPageCard message={m} />;
               if (m.document) return <DocumentCard message={m} threadId={threadId} />;
-              if (m.artifact && shows.artifacts) return <ArtifactCard message={m} threadId={threadId} botId={botId} />;
               return (
                 <Bubble
                   message={m}
@@ -1207,7 +1204,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
       approval: approval ? { id: approval.requestId, name: bot.name } : undefined,
     };
   }, [messages, bot.busy, bot.name]);
-  const writing = !stopCut && (streamingReply || live.status?.activity === "reply" || hold.typing), artifactDraft = useMemo(() => shows.artifacts && !stopCut ? artifactLive(live, messages, turnBusy) : null, [shows.artifacts, stopCut, live, messages, turnBusy]);
+  const writing = !stopCut && (streamingReply || live.status?.activity === "reply" || hold.typing);
   const turnLineSays = showToolCalls && turnBusy && stepsSinceAsk(messages);
   // the person's Stop, said once and quietly where the working line was, until the next turn
   const stoppedShown = (stopCut || personStoppedLastTurn(messages)) && !(turnBusy && !stopCut) && !presenceVisible;
@@ -1415,9 +1412,9 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
               onSubmitEdit={submitEdit}
               onRegenerate={regenerate}
               onReply={selectReply}
-              seamId={lastRowIsBubble && presenceShown && !artifactDraft ? lastShownRow?.id ?? null : null}
+              seamId={lastRowIsBubble && presenceShown ? lastShownRow?.id ?? null : null}
             />
-          </FoldedNoticesContext></ChatBusyContext></LiveToolsContext></ChatRowsContext.Provider>{artifactDraft && laterCount === 0 && <div className="contents" data-tuck={lastRowIsBubble ? "" : undefined}><ArtifactLiveRow draft={artifactDraft} /></div>}
+          </FoldedNoticesContext></ChatBusyContext></LiveToolsContext></ChatRowsContext.Provider>
           {laterCount > 0 && (
             // clear of the jump-to-latest button, which floats over the transcript's last 40px while this shows
             <div className="mb-10 flex justify-center">
@@ -1443,8 +1440,8 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
             </div>
           )}
           <TranscriptCardSlot key={transcriptKey}><FailedReplyCard rows={rescuing ? null : trailing} botId={bot.id} threadId={bot.threadId} onRetry={canRegenerate ? regenerate : undefined} routine={routineRetryKnown ?? undefined} /></TranscriptCardSlot>
-          <div className={statusSlot ? cn("turn-status-slot h-9 shrink-0", presenceUnderBubble && !artifactDraft && SIMPLE_STACKED) : "contents"}>
-          {(presenceVisible || presenceShown) && !turnLineSays && !artifactDraft && <TurnPresence
+          <div className={statusSlot ? cn("turn-status-slot h-9 shrink-0", presenceUnderBubble && SIMPLE_STACKED) : "contents"}>
+          {(presenceVisible || presenceShown) && !turnLineSays && <TurnPresence
             key={chatKey}
             avatar={(shown) => <WorkingMascot bot={bot} size={phoneApp() ? 24 : 26} mood={moodOfShownWords(shown)} />}
             wordsAtOnce

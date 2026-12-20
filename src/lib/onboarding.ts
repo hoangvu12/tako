@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { ONBOARDING_CLOUD_HINT, WELCOME_VERSION } from "../../electron/onboarding-record.mjs";
+import { WELCOME_VERSION } from "../../electron/onboarding-record.mjs";
 import { freeFallback, rankAis, type AiTestState, type RankableAi } from "../../shared/ai-ranking";
-import { CLOUD_FIRST_RUN_DONE, CLOUD_FROM_COMPUTER, CLOUD_WELCOME_DONE, COMPUTER_AI_HINT } from "../../shared/cloud-hints";
 
 export interface OnboardingStatus {
   completedAt: string;
@@ -11,7 +10,7 @@ export interface OnboardingStatus {
   firstTurnAt?: string;
 }
 
-export { ONBOARDING_CLOUD_HINT, WELCOME_VERSION };
+export { WELCOME_VERSION };
 
 export const EMPTY_ONBOARDING: OnboardingStatus = {
   completedAt: "",
@@ -22,7 +21,6 @@ export const EMPTY_ONBOARDING: OnboardingStatus = {
 
 export interface WelcomeViewer {
   canSave: boolean;
-  cloudHome?: boolean;
 }
 
 export const LOCAL_VIEWER: WelcomeViewer = { canSave: true };
@@ -32,39 +30,21 @@ export function spotlightsQuiet(viewer: WelcomeViewer | null): boolean {
 }
 
 export function welcomeViewer(session: unknown): WelcomeViewer {
-  const record = session && typeof session === "object" ? (session as { scopes?: unknown; cloudHome?: unknown }) : {};
-  return {
-    canSave: Array.isArray(record.scopes) ? record.scopes.includes("admin") : true,
-    ...(record.cloudHome === true ? { cloudHome: true } : {}),
-  };
+  const record = session && typeof session === "object" ? (session as { scopes?: unknown }) : {};
+  return { canSave: Array.isArray(record.scopes) ? record.scopes.includes("admin") : true };
 }
 
 export function welcomeDue(
   config: { onboarding?: OnboardingStatus } | null | undefined,
-  options: { remoteClient: boolean; legacyDone: boolean; canSave?: boolean; cloudHome?: boolean; fromApp?: boolean },
+  options: { remoteClient: boolean; legacyDone: boolean; canSave?: boolean },
 ): boolean {
   if (options.remoteClient) return false;
   if (options.canSave === false) return false;
   if (!config) return false;
-  if (options.cloudHome) return cloudFirstRunDue(config.onboarding, options.fromApp === true);
   const record = config.onboarding ?? EMPTY_ONBOARDING;
   if (record.completedAt && record.version >= WELCOME_VERSION) return false;
   if (!record.completedAt && options.legacyDone) return false;
   return true;
-}
-
-/** A cloud runs the first run only when the desktop app that set it up opened it (`fromApp`, before that app's record
- * arrives, or CLOUD_FROM_COMPUTER once it has), and only until it ends there. A cloud already in use, or one opened in a
- * browser, keeps its own welcome. */
-export function cloudFirstRunDue(record: OnboardingStatus | undefined, fromApp: boolean): boolean {
-  if (hintSeen(record, CLOUD_FIRST_RUN_DONE)) return false;
-  if (hintSeen(record, CLOUD_FROM_COMPUTER)) return true;
-  return fromApp && !hintSeen(record, CLOUD_WELCOME_DONE) && !hintSeen(record, "cloud-setup-hidden") && !record?.firstTurnAt;
-}
-
-/** The AIs signed in on the computer that set this cloud up, by instance id. */
-export function computerAiIds(record: OnboardingStatus | undefined): string[] {
-  return (record?.hintsSeen ?? []).filter((hint) => hint.startsWith(COMPUTER_AI_HINT)).map((hint) => hint.slice(COMPUTER_AI_HINT.length));
 }
 
 export function completionPatch(now: Date = new Date()): { onboarding: { completedAt: string; version: number } } {
@@ -79,11 +59,9 @@ export const MET_CHIEF_HINT = "met-chief-v1";
 export function firstRunPatch(
   record: OnboardingStatus | undefined,
   now: Date = new Date(),
-  { cloudHome = false }: { cloudHome?: boolean } = {},
 ): { onboarding: { completedAt: string; version: number; hintsSeen?: string[] } } {
   const have = record?.hintsSeen ?? [];
-  const add = [MET_CHIEF_HINT, ...(cloudHome ? [CLOUD_FIRST_RUN_DONE] : [])].filter((hint) => !have.includes(hint));
-  return { onboarding: { ...completionPatch(now).onboarding, ...(add.length ? { hintsSeen: [...have, ...add] } : {}) } };
+  return { onboarding: { ...completionPatch(now).onboarding, ...(have.includes(MET_CHIEF_HINT) ? {} : { hintsSeen: [...have, MET_CHIEF_HINT] }) } };
 }
 
 export function hintSeen(record: OnboardingStatus | undefined, id: string): boolean {
@@ -99,14 +77,11 @@ export function hintSeenPatch(
 }
 
 
-/** Every screen the first run can show, in the order it shows them; the chat comes after the last. On the desktop app it
- * is the hello and the AI choice; an account only where the install requires one, and dusk cloud's checkout and making
- * only for a run already on its way there. Everything else is raised in the chat when it is needed. */
-export const BEAT_ORDER = ["welcome", "account", "checkout", "ai", "bring", "making"] as const;
+export const BEAT_ORDER = ["welcome", "ai"] as const;
 export type BeatId = (typeof BEAT_ORDER)[number];
 
 /** Screens earlier first runs had, which a saved run may still be on: each comes after the hello, so it resumes on the AI. */
-const RETIRED_BEATS = ["place", "phone", "permissions"] as const;
+const RETIRED_BEATS = ["account", "checkout", "bring", "making", "place", "phone", "permissions"] as const;
 
 /** A saved screen as this first run knows it: a retired one becomes the AI choice; anything else is no screen. */
 export function knownBeat(saved: unknown): BeatId | undefined {
@@ -114,22 +89,15 @@ export function knownBeat(saved: unknown): BeatId | undefined {
   return RETIRED_BEATS.includes(saved as (typeof RETIRED_BEATS)[number]) ? "ai" : undefined;
 }
 
-/** Where a reloaded first run opens: the saved screen while it is offered; a screen past the hello this run no longer
- * shows (the bring step on this Mac) opens on the AI choice; else the first. */
 export function resumeBeat(beats: readonly BeatId[], saved: BeatId | undefined): BeatId {
   if (saved && beats.includes(saved)) return saved;
   if (saved && BEAT_ORDER.includes(saved) && saved !== "welcome" && beats.includes("ai")) return "ai";
   return beats[0] ?? "welcome";
 }
 
-export function onboardingCloudOffered(record: OnboardingStatus | undefined): boolean {
-  return hintSeen(record, ONBOARDING_CLOUD_HINT);
-}
-
 let welcomeShown = 0;
 const welcomeListeners = new Set<() => void>();
 const welcomeChanged = () => welcomeListeners.forEach((listener) => listener());
-/** The welcome flow is on screen (WelcomeFlow, until it closes): a Cloud sheet over it never switches the window away. */
 export function showWelcome(): () => void {
   welcomeShown++;
   welcomeChanged();
@@ -167,31 +135,17 @@ export function welcomeFinishedThisLaunch(): boolean {
   }
 }
 
-export const DEFAULT_ADMIN_ORIGIN = "https://dusk.bot";
-
-export function organisationSignIn<Bridge>(
-  duskDesktop: { organization?: Bridge; remoteClient?: { active?: boolean } } | undefined,
-): Bridge | undefined {
-  if (!duskDesktop || duskDesktop.remoteClient?.active === true) return undefined;
-  return duskDesktop.organization;
-}
-
-export function companyModelCount(state: { providers?: Array<{ configured: boolean; models: string[] }> } | null): number {
-  return (state?.providers ?? []).reduce((total, provider) => total + (provider.configured ? provider.models.length : 0), 0);
-}
-
 interface AiChoice {
   driverKind: string;
   access?: string;
-  readOnly?: boolean;
   snapshot?: { freeFallback?: boolean };
 }
 
 /** The one way the welcome recommends to connect an AI, in the new-bot default's own order (shared/ai-ranking.ts: a Claude
  * account first, then a ChatGPT plan), and every other way. */
 export function aiChoices<Instance extends AiChoice>(instances: readonly Instance[]): { recommended?: Instance; others: Instance[] } {
-  const plan = (instance: Instance) => !instance.readOnly && instance.access !== "api" && instance.access !== "custom";
-  const recommended = rankAis(instances.filter(plan))[0] ?? instances.find((instance) => !instance.readOnly);
+  const plan = (instance: Instance) => instance.access !== "api" && instance.access !== "custom";
+  const recommended = rankAis(instances.filter(plan))[0] ?? instances[0];
   return { recommended, others: instances.filter((instance) => instance !== recommended) };
 }
 
@@ -228,14 +182,6 @@ export function plainSignIn(instance: SignInStep): boolean {
   return instance.snapshot.state === "available" && instance.snapshot.authenticated === false
     ? Boolean(instance.authentication)
     : Boolean(instance.install?.server || instance.install?.managed);
-}
-
-export function cloudSignInDue<Instance>(
-  viewer: WelcomeViewer | null,
-  state: { connected: boolean; instances: readonly Instance[] },
-  ready: (instance: Instance) => boolean,
-): boolean {
-  return Boolean(viewer?.cloudHome && viewer.canSave) && state.connected && state.instances.length > 0 && !state.instances.some(ready);
 }
 
 

@@ -168,7 +168,7 @@ describe("preloadScreens", () => {
   it("a page on this machine fetches nothing ahead: each screen loads when it opens", () => {
     vi.useFakeTimers();
     const preloads = stubPreloads();
-    expect(preloads.length).toBe(12);
+    expect(preloads.length).toBe(11);
     for (const host of ["127.0.0.1", "localhost", "[::1]"]) preloadScreens(host);
     vi.runAllTimers();
     for (const preload of preloads) expect(preload).not.toHaveBeenCalled();
@@ -228,7 +228,7 @@ describe("preloadScreens", () => {
     preloadScreens("cloud.example");
     for (const preload of preloads) expect(preload).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(60_000);
-    const rarelyOpened = [screens.CloudAddDialog, screens.PhoneAppDialog, screens.TeamLibraryPanel, screens.VoiceSetupDialog, screens.TraceDialog, screens.PlaceSetupSheet];
+    const rarelyOpened = [screens.PhoneAppDialog, screens.TeamLibraryPanel, screens.VoiceSetupDialog, screens.TraceDialog, screens.PlaceSetupSheet];
     const stubbed = Object.values(screens).filter((value): value is ReturnType<typeof lazyScreen> => typeof value === "function" && "preload" in value);
     for (const screen of stubbed) expect(screen.preload).toHaveBeenCalledTimes(rarelyOpened.includes(screen as never) ? 0 : 1);
     expect(preloads.length).toBe(stubbed.length);
@@ -293,7 +293,7 @@ describe("launch bundle", () => {
     expect(reached.has("components/bot-panel/PanelHero.tsx")).toBe(true);
     expect(reached.has("components/bot-panel/pages.tsx"), "rare panel pages stay deferred").toBe(false);
     const deferred = [
-      "CloudAddDialog", "ComputerPanel", "KeyboardShortcutsModal",
+      "ComputerPanel", "KeyboardShortcutsModal",
       "NewBotDialog", "PhoneAppDialog", "PhoneSetupFlow", "RemoteAgentSettingsPanel", "RoutineCalendarPage",
       "RoutinesPage", "SettingsModal", "ShareTeamDialog", "TeamLibraryPanel", "TeamMapPage", "TriggersPage", "WebhookTrigger", "room-panel/RoomPanel",
     ].map((name) => `components/${name}.tsx`);
@@ -312,11 +312,9 @@ describe("launch bundle", () => {
     expect([...launchModules()].filter((file) => file.startsWith("locales/")).sort()).toEqual(["locales/en.json", "locales/index.ts"]);
   });
 
-  // the rail of places is gone (59d0ffb68); its page now only holds the accounts sheet over the window (d791a7fc9)
-  it("gives the window's accounts sheet a page of its own that leaves the app out", () => {
+  it("keeps the window's rail page apart from the app", () => {
     const rail = launchModules("rail.tsx");
     expect(rail.has("components/ChromeRail.tsx")).toBe(true);
-    expect(rail.has("components/AccountMenu.tsx")).toBe(true);
     expect(["App.tsx", "state/store.tsx", "components/Sidebar.tsx", "components/ChatView.tsx"].filter((file) => rail.has(file))).toEqual([]);
     expect([...rail].filter((file) => file.startsWith("locales/")).sort()).toEqual(["locales/en.json", "locales/index.ts"]);
   });

@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { BOT_MEDIA_PACKAGES } from "./bot-tools.ts";
 import { loadBundledSkills, selectBundledSkills } from "./skill-library.ts";
 
 describe("song-from-video skill", () => {
   const skills = loadBundledSkills(join(process.cwd(), "skills"));
   const ids = (text: string) => selectBundledSkills(text, [], skills).map((skill) => skill.manifest.id);
   const script = readFileSync(join(process.cwd(), "skills", "song-from-video", "find_song.py"), "utf8");
-  const dockerfile = readFileSync(join(process.cwd(), "deploy", "docker", "Dockerfile"), "utf8");
 
   it("mounts when someone asks for the song in a clip, and stays out of other music talk", () => {
     for (const text of [
@@ -25,10 +25,8 @@ describe("song-from-video skill", () => {
     }
   });
 
-  it("installs on demand exactly what the cloud image ships", () => {
-    const shipped = /ARG BOT_MEDIA_PACKAGES="([^"]+)"/.exec(dockerfile)?.[1].split(/\s+/) ?? [];
+  it("installs on demand exactly what a boxed server installs for its bots", () => {
     const onDemand = /^PACKAGES = \[(.+)\]$/m.exec(script)?.[1].split(",").map((item) => item.trim().replace(/^"|"$/g, "")) ?? [];
-    expect(shipped.length).toBeGreaterThan(0);
-    for (const pin of shipped) expect(onDemand).toContain(pin);
+    for (const pin of BOT_MEDIA_PACKAGES) expect(onDemand).toContain(pin);
   });
 });

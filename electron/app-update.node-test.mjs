@@ -8,7 +8,6 @@ import test from "node:test";
 import { blocksSources, createAppUpdater, DESKTOP_MANIFEST_URL, DOWNLOAD_PAGE, installerIn, installerUrl, justUpdated, LOOKUP_BACKOFF_MS, OFFLINE_CHECKS_BEFORE_FAILED, SLOW_UNPACKS_BEFORE_FAILED, quietNow, RELEASE_KEYS, SKEWED_IDLE_MS, setupIn, storedBucket, sumsUrl, updatePlace, verifiedRelease, zipIn, zipUrl } from "./app-update.mjs";
 import { blockMap } from "./app-update-blocks.mjs";
 import { failReason, resumableDownload, UpdateError } from "./app-update-download.mjs";
-import { updateFailStage } from "./experience-relay.mjs";
 
 const { privateKey } = generateKeyPairSync("ed25519");
 const keys = [{ kid: "test-desk", x: createPublicKey(privateKey).export({ format: "jwk" }).x }];
@@ -66,7 +65,7 @@ function world({ version = "1.1.0", current = "1.0.0", signed = true, zip = Buff
 const done = (w) => rmSync(w.dir, { recursive: true, force: true });
 
 test("pins the same release keys as the service", () => {
-  const pinned = readFileSync(new URL("../apps/cloud-service/src/release-signing.ts", import.meta.url), "utf8");
+  const pinned = readFileSync(new URL("../server/release-signing.ts", import.meta.url), "utf8");
   const service = [...pinned.matchAll(/\{ kid: "([^"]+)", x: "([^"]+)" \}/g)].map((m) => `${m[1]}:${m[2]}`);
   assert.deepEqual(RELEASE_KEYS.map((k) => `${k.kid}:${k.x}`), service);
 });
@@ -195,7 +194,6 @@ test("nothing newer, nothing done; an installer that fails falls back to the not
   assert.deepEqual(broken.updater.state(), { ...IDLE, available: "1.1.0", failed: true });
   assert.equal(broken.failures[0].stage, "install");
   assert.equal(broken.failures[0].reason, "install_could_not_get_code_signature_for");
-  assert.equal(updateFailStage(broken.failures[0].m), "install", broken.failures[0].m);
   done(broken);
   const unpublished = world({ drop: [zipUrl("1.1.0", "DuskBot-1.1.0-arm64.zip")] });
   assert.equal(await unpublished.updater.check(), null);
@@ -371,7 +369,6 @@ test("failure reasons are short words with no paths, urls or quoted text", () =>
   assert.equal(failReason(new Error("could not open /Users/sam/Library/Application Support/x and https://example.com/a?b=c 'sam@example.com'")), "could_not_open");
   assert.equal(failReason(new DOMException("The operation was aborted due to timeout", "TimeoutError")), "timeout");
   for (const reason of ["terminated_und_err_socket", "no_access", "cannot_update_while_running_on_a_read_on"]) assert.match(reason, /^[a-z][a-z0-9_]{0,39}$/);
-  assert.equal(updateFailStage("terminated"), "download", "a dropped download is a download failure, not other");
 });
 
 test("a translocated or disk-image copy is asked to move, an unwritable folder downloads by hand, and nothing is downloaded", async () => {

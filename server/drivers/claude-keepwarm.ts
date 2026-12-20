@@ -79,7 +79,7 @@ export function keepWarmSettings(settings: Record<string, unknown> | null, denyC
   };
 }
 
-export const KEEP_WARM_DENY_HOOK = `process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "dusk bot keep-warm ping: no tools" } }));\n`;
+export const KEEP_WARM_DENY_HOOK = `process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "Takodachi keep-warm ping: no tools" } }));\n`;
 
 const count = (value: unknown): number => typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
 
@@ -149,7 +149,7 @@ export function runForkedPrompt<T>(opts: {
   } catch (error) {
     return Promise.resolve(opts.failed(`the ${what} could not start: ${(error as Error).message}`));
   }
-  const questions = contract.mcpServers ? serveListOnly(questionsToken(contract.mcpServers), "dusk bot keep-warm ping: no tools") : null;
+  const questions = contract.mcpServers ? serveListOnly(questionsToken(contract.mcpServers), "Takodachi keep-warm ping: no tools") : null;
   const cleanup = () => { questions?.close(); try { rmSync(dir, { recursive: true, force: true }); } catch {} };
   let args: string[];
   const env: NodeJS.ProcessEnv = { ...contract.env };

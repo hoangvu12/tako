@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { AppState, Bot, InstanceInfo } from "@/state/store";
 import { setLocale, t } from "@/lib/i18n";
 
-const fixture = vi.hoisted(() => ({ advanced: true, browser: false, page: undefined as unknown }));
+const fixture = vi.hoisted(() => ({ advanced: true, browser: false }));
 
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
@@ -24,7 +24,7 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
 }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("./CloudScreenPreview", () => ({ CloudScreenPreview: () => null }));
-vi.mock("./BrowserPanel", () => ({ BrowserPanel: ({ page }: { page?: unknown }) => { fixture.page = page; return null; } }));
+vi.mock("./BrowserPanel", () => ({ BrowserPanel: () => null }));
 vi.mock("./bot-settings/RoutinesSection", () => ({ RoutinesSection: () => null }));
 vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),
@@ -36,7 +36,6 @@ vi.mock("@/state/store", async (importOriginal) => ({
 }));
 
 const { ComputerPanel } = await import("./ComputerPanel");
-const { requestPanelPage } = await import("@/lib/page-open");
 const { BotEditorStore, initialState } = await import("@/state/store");
 
 const engine = (instanceId: string) => ({
@@ -99,7 +98,6 @@ beforeEach(() => {
   });
   fixture.advanced = true;
   fixture.browser = false;
-  fixture.page = undefined;
 });
 afterEach(() => {
   root?.unmount();
@@ -130,21 +128,6 @@ describe("Computer panel tab", () => {
     expect(document.getElementById("computer-panel-tabs-panel-browser")).not.toBeNull();
 
     await open(makeBot({ threadId: "thread-2", tasks: [{ threadId: "thread-2", title: "Second", createdAt: 2, approvalMode: "ask" }] } as Partial<Bot>));
-    expect(selected()).toBe("Screen");
-  });
-
-  it("shows the Browser tab with a published page's Open, and hands the page to the browser to open", async () => {
-    fixture.browser = true;
-    await open(makeBot());
-    expect(selected()).toBe("Screen");
-    const PAGE = "https://abcdefghijklmnopqrstuvwxyz.page.dusk.bot/";
-    flushSync(() => requestPanelPage("scout", PAGE));
-    await settle();
-    expect(selected()).toBe("Browser");
-    expect(fixture.page).toMatchObject({ botId: "scout", url: PAGE });
-    flushSync(() => tab("Screen").click());
-    flushSync(() => requestPanelPage("another-bot", PAGE));
-    await settle();
     expect(selected()).toBe("Screen");
   });
 

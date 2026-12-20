@@ -1,6 +1,6 @@
-// A server of the person's own made their bots' home, end to end: this computer's server and two servers of the person's own
-// (scripts/testing/own-home-fixture.ts), one theirs alone and one with other people on it, with main's own wiring for the
-// move (electron/own-home-main.mjs). Disposable homes; no network.
+// A server of the person's own made their bots' home, end to end: this computer's server and a server of the person's own
+// (scripts/testing/own-home-fixture.ts), with main's own wiring for the move (electron/own-home-main.mjs). Disposable homes;
+// no network.
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -10,12 +10,11 @@ import { movedRefusal } from "./move-freeze.ts";
 import { webhookMovedLine } from "./cloud-send-arrived.ts";
 
 let fx: OwnHomeFixture;
-let garage: OwnServer, family: OwnServer;
+let garage: OwnServer;
 
 beforeAll(async () => {
   fx = await launchOwnHomeFixture();
   garage = await fx.addServer("Garage server");
-  family = await fx.addServer("Family server", { DUSK_SIGNIN_MEMBER_EMAILS: "friend@example.test" });
 }, hostTimeout(120_000));
 afterAll(async () => { await fx?.close(); });
 
@@ -35,22 +34,13 @@ async function turn(side: Side, bot: { id: string; threadId: string }, text: str
 }
 const routines = async (side: Side) => (await side("GET", "/api/routines")).body as { routines: Array<{ id: string; enabled: boolean }>; runs: Run[] };
 
-it("only a server that is the person's alone says it is theirs, takes a move and is offered as their bots' home", async () => {
+it("a server of the person's own says it is theirs, takes a move and is offered as their bots' home", async () => {
   expect((await garage.as("GET", "/api/auth/session")).body).toMatchObject({ kind: "session", own: true });
-  expect((await family.as("GET", "/api/auth/session")).body.own, "others sign in there").toBeUndefined();
   const described = async (server: OwnServer) => ((await (await fetch(`${server.base}/.well-known/duskbot/environment`)).json()) as { capabilities: { move?: number } }).capabilities;
   expect((await described(garage)).move).toBe(1);
-  expect((await described(family)).move).toBeUndefined();
 
   fx.main.refresh();
   await expect.poll(() => fx.main.offers(garage.place), { timeout: 10_000, interval: 100 }).toBe(true);
-  expect(fx.main.offers(family.place)).toBe(false);
-
-  // Asked anyway, the shared one keeps this computer's bots here, and its move routes refuse this sign-in.
-  await expect(fx.main.start(family.place.id)).rejects.toThrow("Family server has other people on it, so your bots stay here.");
-  expect(fx.main.chosen()).toBeNull();
-  expect((await family.as("POST", "/api/cloud-send/memory", { v: 1, about: "", teams: [] })).status).toBe(403);
-  expect((await family.as("POST", "/api/cloud-send/arrived", { v: 1, computer: "Work laptop", webhooks: [] })).status).toBe(404);
   // Garage server takes them from this sign-in: a body it can't read is answered as such, never refused.
   expect((await garage.as("POST", "/api/cloud-send/arrived", { v: 1 })).status).toBe(400);
 }, hostTimeout(60_000));

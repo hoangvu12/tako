@@ -15,7 +15,7 @@ export function needsCli(instance: InstanceInfo | undefined): boolean {
 }
 
 export function isApiKeyEngine(instance: InstanceInfo | undefined): boolean {
-  if (!instance || instance.access !== "api" || instance.managed) return false;
+  if (!instance || instance.access !== "api") return false;
   return instance.driverKind !== "claudeAgent" || Boolean(instance.snapshot.version);
 }
 

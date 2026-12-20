@@ -1,11 +1,8 @@
-import { LayoutGrid, MessageSquareText, Puzzle, Search, X } from "../icons";
-
-import { openFeedback } from "@/lib/feedback-sheet";
+import { LayoutGrid, Puzzle, Search, X } from "../icons";
 
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
 
-import { SidebarCloudCards } from "./CloudDiskCard";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 
 /** The phone's bottom bar: a round button for the tools that are rows in the desktop sidebar, and a search pill. */
@@ -19,12 +16,10 @@ export function SidebarPhoneBar({ query, onQuery }: { query: string; onQuery: (q
       active: state.pluginsOpen,
       onSelect: () => dispatch({ type: "togglePlugins", open: true }),
     },
-    { key: "feedback", label: t("giveFeedback.card"), icon: <MessageSquareText size={18} />, onSelect: openFeedback },
   ];
   return (
     <div data-sidebar-phone-bar className="px-3 pb-3 pt-1">
-      <SidebarCloudCards />
-      <div className="flex items-center gap-2 not-first:mt-2">
+      <div className="flex items-center gap-2">
         <SidebarPopoverMenu
           items={items}
           ariaLabel={t("sidebar.tools")}

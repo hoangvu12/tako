@@ -8,7 +8,7 @@ import type { RoutineProbe } from "../shared/routines.ts";
 import { createRoutineProbes } from "./routine-probe.ts";
 import type { ScriptResult } from "./routine-script.ts";
 import { RoutineManager, type Routine, type RoutineManagerOptions, type RoutineRun } from "./routines.ts";
-import { createUsageOutbox } from "./usage-signals.ts";
+import { runOutcome } from "../shared/usage-signals.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
@@ -43,12 +43,9 @@ function harness(extra: Partial<RoutineManagerOptions> = {}) {
   const manager = new RoutineManager(options);
   const event = (threadId: string, body: EventBody) =>
     manager.handleRuntimeEvent({ eventId: `event-${Math.random()}`, provider: "fake", threadId, createdAt: new Date(0).toISOString(), ...body } as RuntimeEvent);
-  // what the workspace reports for a finished run: the usage outbox's record of it
   const reported = (run: RoutineRun) => {
-    const outbox = createUsageOutbox({ now: () => now });
-    outbox.run(run);
-    const record = outbox.take()!.runs[0]!;
-    return { outcome: record.outcome, reason: record.reason };
+    const { outcome, reason } = runOutcome(run);
+    return { outcome, reason };
   };
   return {
     manager, started, failed, alerts, event, reported,

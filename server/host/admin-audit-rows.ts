@@ -1,7 +1,7 @@
 import type { IncomingMessage } from "node:http";
 
 import type { WebhookTrigger } from "../../shared/webhooks.ts";
-import { BOT_AUDIT_FIELDS, botAuditSnapshot, botChangeRows, TEAM_BOT_AUDIT_FIELDS, type AdminActionRow } from "../admin-activity.ts";
+import { botAuditSnapshot, botChangeRows, type AdminActionRow } from "../admin-activity.ts";
 import { requestedBotFields, type AuditPlan } from "../admin-audit-plan.ts";
 import { parsedBodyOf } from "../harness/http.ts";
 import type { PublicSession, SessionRegistry } from "../sessions.ts";
@@ -11,9 +11,8 @@ const WEBHOOK_AUDIT_FIELDS = ["name", "prompt", "botId", "runOn", "enabled", "ev
 const hookFields = (hook: WebhookTrigger, fields: readonly string[] = WEBHOOK_AUDIT_FIELDS) =>
   Object.fromEntries(fields.map((field) => [field, (hook as unknown as Record<string, unknown>)[field] ?? null]));
 
-export function createAdminAudit(deps: { store: Pick<Store, "bot" | "group">; sessions: Pick<SessionRegistry, "list" | "openPairings">; webhooks: () => WebhookTrigger[]; team: boolean }) {
-  const BOT_AUDITED = deps.team ? TEAM_BOT_AUDIT_FIELDS : BOT_AUDIT_FIELDS;
-  const auditBot = (id: string | undefined) => (id ? botAuditSnapshot(deps.store.bot(id) as unknown as Record<string, unknown> | null, BOT_AUDITED) : null);
+export function createAdminAudit(deps: { store: Pick<Store, "bot" | "group">; sessions: Pick<SessionRegistry, "list" | "openPairings">; webhooks: () => WebhookTrigger[] }) {
+  const auditBot = (id: string | undefined) => (id ? botAuditSnapshot(deps.store.bot(id) as unknown as Record<string, unknown> | null) : null);
   const auditHook = (id: string | undefined) => (id ? deps.webhooks().find((one) => one.id === id) : undefined);
 
   function auditRows(
@@ -27,7 +26,7 @@ export function createAdminAudit(deps: { store: Pick<Store, "bot" | "group">; se
     const reply = answered && typeof answered === "object" ? answered as Record<string, unknown> : {};
     const idOf = (value: unknown) => (value && typeof value === "object" && typeof (value as { id?: unknown }).id === "string" ? (value as { id: string }).id : undefined);
     if (plan.botId) {
-      rows.push(...botChangeRows({ id: plan.botId, name: deps.store.bot(plan.botId)?.name }, before.bot, auditBot(plan.botId), requestedBotFields(req, path), BOT_AUDITED));
+      rows.push(...botChangeRows({ id: plan.botId, name: deps.store.bot(plan.botId)?.name }, before.bot, auditBot(plan.botId), requestedBotFields(req, path)));
     }
     if (plan.createsBots) {
       const created = [idOf(reply.bot), ...(Array.isArray(reply.bots) ? reply.bots.map(idOf) : [])].filter((id): id is string => Boolean(id));

@@ -25,7 +25,7 @@ export const USAGE = `duskbot: your team of AI bots, ready in a few steps
   duskbot setup [--data-dir DIR]
   duskbot start [the same options as serve]
   duskbot serve [--port 8799] [--data-dir DIR] [--label NAME]
-                    [--public-url https://host] [--tailscale | --tunnel | --domain HOST] [--no-pair]
+                    [--public-url https://host] [--tailscale | --domain HOST] [--no-pair]
   duskbot pair  [--label NAME] [--client] [--phone ios|android]
                     [--public-url https://host]
   duskbot push [test]
@@ -35,10 +35,7 @@ export const USAGE = `duskbot: your team of AI bots, ready in a few steps
   duskbot version [--check] [--json]   (duskbot --version: the number only)
   duskbot vps status|doctor [--port N] [--data-dir DIR] [--json]
   duskbot vps logs [--service server|fence] [--lines 100] [--json]
-  duskbot login [--email you@example.com]
-  duskbot logout
-  duskbot access list | add EMAIL [--chat-only] | remove EMAIL
-  duskbot service install [--domain HOST | --tunnel | --tailscale] [--port N] [--data-dir DIR] | uninstall
+  duskbot service install [--domain HOST | --tailscale] [--port N] [--data-dir DIR] | uninstall
                     [--sentinel]   (the health scan below, every two minutes, instead of the server)
   duskbot sentinel [--data-dir DIR] [--out DIR] [--once] [--json]   (read-only health scan; see --help)
   duskbot browser install [--with-deps] | status | setup
@@ -53,7 +50,7 @@ start   same as duskbot: use your saved settings and open the workspace
 serve   starts the server without prompts and prints a pairing link + QR code
 pair    mints a pairing code against a running server (--client: chat only).
         Without --phone it signs in a web browser. --phone ios|android pairs
-        the dusk bot phone app instead, the only way a phone gets
+        the Takodachi phone app instead, the only way a phone gets
         notifications; it needs an HTTPS address the phone can reach (the
         server's own or --public-url https://host) and
         says so plainly when there is none. --public-url names that address
@@ -62,7 +59,7 @@ push    which paired phones can get notifications; "push test" sends each a
         test notification and says what the push service answered
 sessions lists paired devices; "sessions revoke ID" signs one out
 status  what the server says about itself
-update  whether a newer dusk bot is out, what changed for the server, and
+update  whether a newer Takodachi is out, what changed for the server, and
         the right way to update this install: an npm install downloads it,
         checks it against the signed release and installs it (asks first;
         --yes skips the question); Docker, the desktop app and a git
@@ -75,20 +72,13 @@ version the version and how this copy was installed (--check: as update --check)
 vps     read-only Linux VPS status, host resources, managed computers and
         bounded redacted logs, including when the server is stopped.
         Run on the VPS; no sudo, service changes or credential reads.
-login   signs this machine in to a dusk bot account (an emailed code)
-        and reserves its public address for --tunnel. dusk.bot does not run
-        that service today; link a server with the app's one line instead
-logout  releases that address and signs out
-access  who may sign in with an emailed code at /pair: an address or
-        @domain; --chat-only gives chat and approvals without settings.
-        Takes effect at once, no restart.
 service keep the server running across reboots: writes a systemd unit
         (Linux) or a launchd agent (macOS) for the same serve options and
         prints the commands that install it. Install the private
         package permanently first (see the end of this help).
 browser install: the bots' browser engine (agent-browser, pinned) into the
         data dir, and Chrome for Testing into the user's browser cache
-        (Linux ARM64: dusk bot's pinned download, into the data dir).
+        (Linux ARM64: Takodachi's pinned download, into the data dir).
         --with-deps also installs
         the Linux libraries Chrome needs (run as root once). Then run
         browser install as the user running serve, from that user's home.
@@ -101,11 +91,6 @@ free-backup install: OpenCode's own build (pinned), the free backup AI, into
 --tailscale  serve over your tailnet: Tailscale terminates HTTPS and the
              link uses this machine's MagicDNS name (needs Tailscale signed in
              and HTTPS certificates enabled for the tailnet)
---tunnel     serve at a public https://c-… address through a
-             Cloudflare tunnel: no domain, no proxy, no open port. Run
-             \`duskbot login\` once on this machine first. dusk.bot does not
-             run that service today; use --tailscale, --domain or the app's
-             one line instead.
 --domain     serve at https://HOST on your own domain: a pinned Caddy is
              downloaded once and run alongside the server, and gets the
              certificate itself. Point the domain's DNS at this machine and

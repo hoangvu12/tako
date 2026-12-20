@@ -57,7 +57,7 @@ export type NotificationsResult = { ok: true; text: string } | { ok: false; erro
 function refusal(host: NotificationsHost, botId: string): string | null {
   const bot = host.bot(botId);
   if (!holdsDuskTools(bot)) return "Only the person's helper reads notifications in chat.";
-  return bot.defaultBot?.person || host.team() ? "Where several people share this workspace, notifications are read in the app; I cannot go through them for you." : null;
+  return host.team() ? "Where several people share this workspace, notifications are read in the app; I cannot go through them for you." : null;
 }
 
 export function listUnread(host: NotificationsHost, botId: string): NotificationsResult {

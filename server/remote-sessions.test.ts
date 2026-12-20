@@ -191,7 +191,6 @@ describe("before pairing", () => {
       minMobile: MIN_MOBILE_APP_LEVEL,
       remoteSessions: true,
       selfUpdate: "operator",
-      emailSignIn: false,
       jobs: true,
       // A server nobody else signs in to can be its owner's bots' home: it takes their move once they pair.
       move: 1,

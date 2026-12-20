@@ -821,11 +821,11 @@ beforeAll(async () => {
       res.writeHead(201, { "content-type": "application/json" });
       return res.end(JSON.stringify({
         session_id: "trs_config_test",
-        mcp: { type: "http", url: "https://app.composio.dev/tool_router/v3/trs_config_test/mcp" },
+        mcp: { type: "http", url: `http://${req.headers.host}/tool_router/mcp` },
         config: { user_id: body.user_id },
       }));
     }
-    if (req.url?.startsWith("/broker/v1/mcp")) {
+    if (req.url?.startsWith("/tool_router/mcp")) {
       let raw = "";
       for await (const chunk of req) raw += chunk;
       const body = raw ? JSON.parse(raw) : null;
@@ -944,9 +944,6 @@ beforeAll(async () => {
       DUSK_VPS_DESKTOP: "cua",
       DUSK_COMPOSIO_API: `http://127.0.0.1:${integrationStubPort}/api/v3.1`,
       DUSK_COMPOSIO_TOOLKITS_API: `http://127.0.0.1:${integrationStubPort}/api/v3`,
-      // A managed connected-apps broker on the stub, so relayed MCP frames are observable without any network.
-      DUSK_COMPOSIO_BROKER_URL: `http://127.0.0.1:${integrationStubPort}/broker`,
-      DUSK_COMPOSIO_BROKER_TOKEN: "a".repeat(64),
       DUSK_STATIC_DIR: staticDir,
       // A stand-in binary the fake engines never run: the turn only has to mount it.
       DUSK_AGENT_BROWSER_PATH: join(home, "fake-agent-browser"),
@@ -1058,10 +1055,10 @@ describe("harness HTTP API", () => {
     expect(room.messages.find(
       (message: { id: string }) => message.id === "restarted-goal-card",
     )).toMatchObject({
-      text: "Goal failed: dusk bot restarted before this goal finished.",
+      text: "Goal failed: Takodachi restarted before this goal finished.",
       goalRun: {
         status: "failed",
-        detail: "dusk bot restarted before this goal finished.",
+        detail: "Takodachi restarted before this goal finished.",
         turnCount: 2,
         finishedAt: expect.any(Number),
       },
@@ -2779,7 +2776,7 @@ describe("harness HTTP API", () => {
       expect((await api("PATCH", `/api/bots/${room.memberIds[0]}`, { computer: "vm" })).status).toBe(200);
       expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "work in the virtual machine" })).status).toBe(202);
       await expect.poll(async () => JSON.stringify((await api("GET", `/api/threads/${room.threadId}/messages`)).body),
-        { timeout: 5_000 }).toMatch(/Private desktop isn't part of this version of dusk bot\. Set Works on to Auto, This computer or Cloud desktop\./);
+        { timeout: 5_000 }).toMatch(/Private desktop isn't part of this version of Takodachi\. Set Works on to Auto, This computer or Cloud desktop\./);
     } finally {
       if (roomId) await api("POST", `/api/groups/${roomId}/interrupt`, {}).catch(() => undefined);
       if (roomId) await api("DELETE", `/api/groups/${roomId}`).catch(() => undefined);
@@ -3038,7 +3035,7 @@ describe("harness HTTP API", () => {
       expect((await api("POST", `/api/bots/${botIds[0]}/interrupt`, {})).status).toBe(200);
       await idle(botIds[0]);
       const missingThread = JSON.stringify((await api("GET", "/api/bots?messages=30")).body.bots.find((bot: { id: string }) => bot.id === botIds[0]).messages);
-      expect(missingThread).not.toMatch(/No dusk bot container|docker|VPS/);
+      expect(missingThread).not.toMatch(/No Takodachi container|docker|VPS/);
       expect(claudePrompts()).toHaveLength(missingPromptBaseline + 1);
       expect(readFileSync(fakeDockerLog, "utf8").slice(missingOffset)).not.toMatch(/ (?:run|start|create|build|pull)(?: |$)/m);
     } finally {
@@ -4118,7 +4115,7 @@ describe("harness HTTP API", () => {
     expect(markdownExport.body.markdown).toContain("Give this file to your Chief of Staff");
     expect(markdownExport.body.markdown).not.toMatch(/Archived|autoApprove|alwaysAllow|modelSelection|threadId/);
     expect((await api("GET", "/api/bots")).body.groups).toHaveLength(roomsBefore);
-    expect((await api("POST", "/api/teams/export", {})).body.team.name).toBe("My dusk bot Team");
+    expect((await api("POST", "/api/teams/export", {})).body.team.name).toBe("My Takodachi Team");
     expect((await api("POST", "/api/teams/export", [])).status).toBe(400);
 
     const stream = await openSse(`${BASE}/api/events`);
@@ -6146,7 +6143,7 @@ describe("harness HTTP API", () => {
   it("saves config keys write-only and reports booleans", async () => {
     expect((await api("PUT", "/api/config", { composio: { apiKey: "" } })).status).toBe(200);
     const before = await api("GET", "/api/config");
-    expect(before.body.composio).toMatchObject({ configured: true, mode: "managed" });
+    expect(before.body.composio).toMatchObject({ configured: false, mode: "unavailable" });
     const put = await api("PUT", "/api/config", { composio: { apiKey: "ak_good" } });
     expect(put.status).toBe(200);
     expect(put.body.composio).toMatchObject({ configured: true, mode: "self-hosted" });
@@ -6766,7 +6763,7 @@ describe("harness HTTP API", () => {
 
       const page = await viaProxy("GET", callback.pathname + callback.search);
       expect(page.status).toBe(200);
-      expect(page.text).toBe("Signed in. You can close this tab and return to dusk bot.");
+      expect(page.text).toBe("Signed in. You can close this tab and return to Takodachi.");
       expect(page.headers).toMatchObject({ "cache-control": "no-store", "referrer-policy": "no-referrer", "content-type": "text/plain; charset=utf-8" });
       expect(page.text).not.toContain(callback.searchParams.get("code"));
       expect(JSON.parse((await viaProxy("GET", `${base}/${auth.flowId}`, signedIn)).text).auth.phase).toBe("succeeded");
@@ -7002,7 +6999,7 @@ describe("harness HTTP API", () => {
       const root = /<dusk-skill id="data-dashboards" version="[^"]+" root="([^"]+)">/.exec(system)?.[1];
       expect(root).toBeTruthy();
       expect(existsSync(join(root!, "dashboard.html"))).toBe(true);
-      expect(system).toContain("publish_page");
+      expect(system).toContain("show_html");
       expect(system).not.toContain('<dusk-skill id="create-verification-skill"');
     } finally {
       await api("POST", `/api/bots/${bot.id}/interrupt`);
@@ -7021,8 +7018,8 @@ describe("harness HTTP API", () => {
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "hello" })).status).toBe(202);
       const seen = await readJsonFileWhenReady<{ systemPrompt?: string }>(fakeClaudeDump, 15_000);
       const system: string = seen.systemPrompt ?? "";
-      expect(system.startsWith("You are Kestrel, a personal bot in dusk bot. Role: Tracker.")).toBe(true);
-      const persona = "You are Kestrel, a personal bot in dusk bot. Role: Tracker.";
+      expect(system.startsWith("You are Kestrel, a personal bot in Takodachi. Role: Tracker.")).toBe(true);
+      const persona = "You are Kestrel, a personal bot in Takodachi. Role: Tracker.";
       const afterPersona = system.slice(persona.length);
       expect(afterPersona.startsWith("\n\nYour standing instructions follow.")).toBe(true);
       expect(system).toContain("--- BEGIN STANDING INSTRUCTIONS (SOUL.md, 28 bytes) ---\nFile bugs. Never file noise.\n--- END STANDING INSTRUCTIONS ---");
@@ -7121,7 +7118,7 @@ describe("harness HTTP API", () => {
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "hello" })).status).toBe(202);
       let system = (await readJsonFileWhenReady<{ systemPrompt: string }>(fakeClaudeDump, 15_000)).systemPrompt;
-      expect(system.startsWith("You are Blank, a personal bot in dusk bot.")).toBe(true);
+      expect(system.startsWith("You are Blank, a personal bot in Takodachi.")).toBe(true);
       expect(system).not.toContain("at most four questions");
       expect(system).toContain("propose_profile");
 
@@ -7375,7 +7372,7 @@ describe("harness HTTP API", () => {
   });
 
   it("tells a /setup turn to connect an app itself when its connected-apps tools are mounted, and names the switch when they are off", async () => {
-    // This suite's server has the managed connected-apps service (the stub broker).
+    expect((await api("PUT", "/api/config", { composio: { apiKey: "ak_good" } })).status).toBe(200);
     type Dump = { systemPrompt: string; mcpConfig: { mcpServers: Record<string, unknown> } };
     const setupTurn = async (botId: string) => {
       rmSync(fakeClaudeDump, { force: true });
@@ -7489,7 +7486,7 @@ describe("harness HTTP API", () => {
   it("keeps skill authoring on by default and persists an explicit opt-out", async () => {
     const before = await api("GET", "/api/config");
     expect(before.status).toBe(200);
-    expect(before.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: true, skillReview: true, skillReviewSteps: 10, skillsLibrary: false, shareLearnedSkills: "off", showToolCalls: false, parallelRoomJobs: false, llmThreadTitles: true, quickUpdates: false, suggestions: true, artifacts: false, artifactsLink: "needed" });
+    expect(before.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: true, skillReview: true, skillReviewSteps: 10, skillsLibrary: false, shareLearnedSkills: "off", showToolCalls: false, parallelRoomJobs: false, llmThreadTitles: true, quickUpdates: false, suggestions: true });
     const untouched = JSON.parse(readFileSync(join(home, ".duskbot", "config.json"), "utf8"));
     expect(untouched.features?.skillAuthoring).toBeUndefined();
     expect(untouched.features?.skillReview).toBeUndefined();
@@ -7498,7 +7495,7 @@ describe("harness HTTP API", () => {
       features: { skillAuthoring: false },
     });
     expect(saved.status).toBe(200);
-    expect(saved.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: false, skillReview: true, skillReviewSteps: 10, skillsLibrary: false, shareLearnedSkills: "off", showToolCalls: false, parallelRoomJobs: false, llmThreadTitles: true, quickUpdates: false, suggestions: true, artifacts: false, artifactsLink: "needed" });
+    expect(saved.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: false, skillReview: true, skillReviewSteps: 10, skillsLibrary: false, shareLearnedSkills: "off", showToolCalls: false, parallelRoomJobs: false, llmThreadTitles: true, quickUpdates: false, suggestions: true });
 
     const disk = JSON.parse(readFileSync(join(home, ".duskbot", "config.json"), "utf8"));
     // Earlier browser coverage may have persisted its own toggle: opting out must preserve sibling settings.
@@ -7506,7 +7503,7 @@ describe("harness HTTP API", () => {
 
     const tools = await api("PATCH", "/api/config", { features: { showToolCalls: true } });
     expect(tools.status).toBe(200);
-    expect(tools.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: false, skillReview: true, skillReviewSteps: 10, skillsLibrary: false, shareLearnedSkills: "off", showToolCalls: false, parallelRoomJobs: false, llmThreadTitles: true, quickUpdates: false, suggestions: true, artifacts: false, artifactsLink: "needed" });
+    expect(tools.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: false, skillReview: true, skillReviewSteps: 10, skillsLibrary: false, shareLearnedSkills: "off", showToolCalls: false, parallelRoomJobs: false, llmThreadTitles: true, quickUpdates: false, suggestions: true });
 
     const bot = (await api("POST", "/api/bots", {})).body.bot;
     try {
@@ -8265,7 +8262,7 @@ describe("harness HTTP API", () => {
 
       const removed = await api("POST", `/api/bots/${bot.id}/local-computer/remove`, {});
       expect(removed.status).toBe(409);
-      expect(removed.body.error).toMatch(/not created by dusk bot.*remove it manually/i);
+      expect(removed.body.error).toMatch(/not created by Takodachi.*remove it manually/i);
       expect(readFileSync(fakeDockerLog, "utf8").split("\n")).not.toContain(
         `rm -f ${status.body.container_name}`,
       );
@@ -9664,7 +9661,7 @@ describe("harness HTTP API", () => {
 
   it("explains a missing Google permission instead of passing the bare 403 to the bot", async () => {
     // GMAIL_CREATE_FILTER needs gmail.settings.basic, which the default Composio Gmail connection never asks for.
-    expect((await api("PUT", "/api/config", { composio: { apiKey: "" } })).status).toBe(200);
+    expect((await api("PUT", "/api/config", { composio: { apiKey: "ak_good" } })).status).toBe(200);
     const bot = (await api("POST", "/api/bots")).body.bot;
     try {
       expect((await api("PATCH", `/api/bots/${bot.id}`, { composio: true })).status).toBe(200);
@@ -9689,8 +9686,7 @@ describe("harness HTTP API", () => {
   });
 
   it("enforces per-bot connector tool grants on relayed tool calls", async () => {
-    // Clear any project key an earlier test left, so the relay uses the stubbed managed broker.
-    expect((await api("PUT", "/api/config", { composio: { apiKey: "" } })).status).toBe(200);
+    expect((await api("PUT", "/api/config", { composio: { apiKey: "ak_good" } })).status).toBe(200);
     const bot = (await api("POST", "/api/bots")).body.bot;
     connectorRelayCalls.length = 0;
     const relayed = () => connectorRelayCalls.map((entry) => entry.body);
@@ -9803,7 +9799,7 @@ describe("harness HTTP API", () => {
   });
 
   it("holds a connector message on its review card: Send relays the edited call, Don't send tells the bot, a repeat is refused", async () => {
-    expect((await api("PUT", "/api/config", { composio: { apiKey: "" } })).status).toBe(200);
+    expect((await api("PUT", "/api/config", { composio: { apiKey: "ak_good" } })).status).toBe(200);
     const bot = (await api("POST", "/api/bots")).body.bot;
     connectorRelayCalls.length = 0;
     const relayed = () => connectorRelayCalls.map((entry) => entry.body).filter((body) => body?.method === "tools/call");
@@ -9863,7 +9859,7 @@ describe("harness HTTP API", () => {
   });
 
   it("refuses MULTI_EXECUTE shapes it cannot read and writes connector-scope denial rows", async () => {
-    expect((await api("PUT", "/api/config", { composio: { apiKey: "" } })).status).toBe(200);
+    expect((await api("PUT", "/api/config", { composio: { apiKey: "ak_good" } })).status).toBe(200);
     const bot = (await api("POST", "/api/bots")).body.bot;
     connectorRelayCalls.length = 0;
     try {
@@ -10006,8 +10002,7 @@ describe("harness HTTP API", () => {
   });
 
   it("serves the grant editor's tool inventory grouped by service", async () => {
-    // Broker mode: clear any project key an earlier test left behind.
-    expect((await api("PUT", "/api/config", { composio: { apiKey: "" } })).status).toBe(200);
+    expect((await api("PUT", "/api/config", { composio: { apiKey: "ak_good" } })).status).toBe(200);
     const response = await api("GET", "/api/connectors/tools");
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
@@ -11002,8 +10997,8 @@ describe("bot memory API", () => {
       expect(before.body.sections[0]).toEqual({
         id: "persona",
         label: "Identity",
-        text: "You are Kestrel, a personal bot in dusk bot. Role: Tracker. About: Files bugs.",
-        bytes: 78,
+        text: "You are Kestrel, a personal bot in Takodachi. Role: Tracker. About: Files bugs.",
+        bytes: 79,
       });
       expect(before.body.sections.map((s: { id: string }) => s.id)).not.toContain("soul");
       expect(before.body.sections.map((s: { id: string }) => s.id)).toContain("memory");

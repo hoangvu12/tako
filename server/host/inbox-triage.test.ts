@@ -9,8 +9,7 @@ import type { AppConfig } from "../config.ts";
 import type { ConnectedReads, EmailHeader } from "../connected-reads.ts";
 import type { Decider } from "../decider/index.ts";
 import { INBOX_TRIAGE_INSTRUCTIONS, INBOX_TRIAGE_OPTIONS } from "../decider/inbox-triage.ts";
-import { relayAccepts } from "../decider/relay.ts";
-import { INBOX_FIELDS, relayAcceptsExtract } from "../extractor/contract.ts";
+import { INBOX_FIELDS } from "../extractor/contract.ts";
 import type { Extractor } from "../extractor/index.ts";
 import { RECORDS_END } from "../records-block.ts";
 import type { Routine, RoutineRun } from "../routines.ts";
@@ -61,18 +60,15 @@ describe("inbox triage on the helper models", () => {
       { id: "b", why: "Asks you to confirm the PO number, due 2026-10-30.", needsReply: true },
       { id: "c", why: "", needsReply: false },
     ]);
-    // Every request is one the Cloud relay accepts: the fixed fields, the fixed question, cleaned data.
-    for (const [seam, fields, input] of extractor.calls.mock.calls) expect(relayAcceptsExtract(seam as never, fields as never, input as never)).toBe(true);
-    for (const [seam, state, question] of decider.calls.mock.calls) {
+    for (const [seam, , question] of decider.calls.mock.calls) {
       expect(seam).toBe("inboxTriage");
       expect(question).toEqual({ instructions: INBOX_TRIAGE_INSTRUCTIONS, options: INBOX_TRIAGE_OPTIONS });
-      expect(relayAccepts("inboxTriage", state, { answer: { type: "choice", ...(question as { instructions: string; options: Record<string, string> }) } })).toBe(true);
     }
     expect(decider.calls.mock.calls[1]![1]).toMatchObject({ details: { ask: "confirm the PO number", needs_reply: true }, dismissed_senders: ["news@shop.example"] });
     expect(extractor.calls.mock.calls[0]!.slice(0, 2)).toEqual(["inboxTriage", INBOX_FIELDS]);
   });
 
-  it("an email the relay says is too large (413) is skipped, not retried, and the rest are still sorted", async () => {
+  it("an email the model says is too large (413) is skipped, not retried, and the rest are still sorted", async () => {
     const decider = fakeDecider({ Dana: "reply" });
     const choose = decider.calls.getMockImplementation()!;
     decider.calls.mockImplementation((async (seam: string, state: unknown, question?: unknown) =>
@@ -134,7 +130,7 @@ describe("the brief on a non-Claude engine, sorted by the helper models", () => 
       }),
     };
     const brief = createBrief({
-      store, dataDir: dir, now: () => now, hosted: false, watching: () => true, mainThread: () => store.bot(chief.id)!.threadId, threadBusy: () => false,
+      store, dataDir: dir, now: () => now, watching: () => true, mainThread: () => store.bot(chief.id)!.threadId, threadBusy: () => false,
       notify: () => undefined, runs: () => runs, needsYou: () => [], engineName: () => "Codex", hostTimeZone: () => "UTC", language: () => undefined, session: () => null,
       address: () => "me@x.test", failRun: () => undefined, keep: () => undefined, items: () => null,
     });

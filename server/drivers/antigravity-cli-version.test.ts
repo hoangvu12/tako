@@ -15,7 +15,7 @@ const OLD_CLI_STDERR = 'Error: unexpected argument "acp".\nPrompts are read only
 // Antigravity CLI 1.4.12: `acp` exists, `--login` does not.
 const ACP_WITHOUT_LOGIN_STDERR = "Usage: antigravity acp [flags]\n\nError: flags provided but not defined: -login";
 
-const TOO_OLD = "The Antigravity app on this computer is too old for dusk bot. Try again to install Google's current one.";
+const TOO_OLD = "The Antigravity app on this computer is too old for Takodachi. Try again to install Google's current one.";
 
 const scratch: string[] = [];
 const platform = process.platform;
@@ -166,7 +166,7 @@ describe("a failed Antigravity sign-in", () => {
       await controller.cancelAndWait();
     }
     await expect(resolveAntigravityRuntime(executable, { PATH: process.env.PATH }, bin))
-      .rejects.toThrow("The custom Antigravity executable is too old for dusk bot. Clear the custom path or point it at Antigravity 1.5 or newer.");
+      .rejects.toThrow("The custom Antigravity executable is too old for Takodachi. Clear the custom path or point it at Antigravity 1.5 or newer.");
   }, 30_000);
 
   it("passes over a saved absolute agy path older than `agy acp` instead of signing in with it", async () => {
@@ -191,7 +191,7 @@ process.stdin.once("data", () => { process.stderr.write("oauth2: invalid_grant\\
     try {
       const flow = await controller.start(runtime, profile);
       await expect(controller.complete(flow.flowId!, "4/0AbCdEfGhIjKlMnOp"))
-        .rejects.toThrow("Google didn't accept that code. A code works once, and only from the Google page dusk bot opened last. Start sign-in again and copy the new code.");
+        .rejects.toThrow("Google didn't accept that code. A code works once, and only from the Google page Takodachi opened last. Start sign-in again and copy the new code.");
     } finally {
       await controller.cancelAndWait();
     }

@@ -130,7 +130,7 @@ function Lab() {
         ))}
         <div data-lab-still="updated">
           <div className="mb-1 text-[12px] text-ink-secondary">after the restart</div>
-          <Column><SpotView state={{ spot: { kind: "feedback" }, act: () => undefined, updated: VERSION, seen: () => undefined, bridge: undefined }} /></Column>
+          <Column><SpotView state={{ spot: { kind: "idle" }, act: () => undefined, updated: VERSION, seen: () => undefined, bridge: undefined }} /></Column>
         </div>
       </div>
     </div>

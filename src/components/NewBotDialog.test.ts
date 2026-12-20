@@ -3,11 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const fixture = vi.hoisted(() => ({ effects: [] as EffectCallback[], dispatch: vi.fn(), api: vi.fn(), create: vi.fn(), setDraft: vi.fn(), ready: false, hook: 0, admin: false,
-  profile: {} as Record<string, unknown>, track: vi.fn(), advanced: true, appSettingsOpen: false, openBot: vi.fn(), close: vi.fn() }));
+  profile: {} as Record<string, unknown>, advanced: true, appSettingsOpen: false, openBot: vi.fn(), close: vi.fn() }));
 vi.mock("@/state/thread-navigation", async importOriginal => ({
   ...await importOriginal<typeof import("@/state/thread-navigation")>(), openBot: fixture.openBot,
 }));
-vi.mock("@/lib/analytics", () => ({ track: fixture.track }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
 vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({ capabilities: {} }) }));
 vi.mock("react", async importOriginal => {
@@ -63,7 +62,6 @@ beforeEach(() => {
   fixture.advanced = true;
   fixture.effects = []; fixture.dispatch.mockReset(); fixture.api.mockReset();
   fixture.ready = false; fixture.admin = false; fixture.create.mockReset(); fixture.setDraft.mockReset(); fixture.profile = {};
-  fixture.track.mockReset();
   fixture.appSettingsOpen = false;
   fixture.openBot.mockReset();
   fixture.close.mockReset();
@@ -109,14 +107,13 @@ describe("new bot defaults dialog", () => {
     expect(fixture.api).not.toHaveBeenCalled();
   });
 
-  it("saves the defaults for new bots, makes no bot and reports nothing", async () => {
+  it("saves the defaults for new bots and makes no bot", async () => {
     fixture.ready = true;
     fixture.api.mockResolvedValue({});
     render().nodes.filter(node => node.type === "button").at(-1)!.props.onClick!();
     await vi.waitFor(() => expect(fixture.api).toHaveBeenCalledWith("/api/config", expect.objectContaining({ method: "PATCH" })));
     await vi.waitFor(() => expect(fixture.close).toHaveBeenCalledOnce());
     expect(fixture.create).not.toHaveBeenCalled();
-    expect(fixture.track).not.toHaveBeenCalled();
   });
 
   it("is the section editor for the defaults, never a way to create a bot", () => {

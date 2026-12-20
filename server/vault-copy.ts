@@ -86,7 +86,6 @@ export function createVaultCopyRoutes(deps: {
   botExists(id: string): boolean;
   /** The person's own place, answering the person: a Cloud home, or a server of one person's own from their session. */
   owners(auth: RequestAuth): boolean;
-  team?: boolean;
   now?(): number;
 }): RouteHandler {
   const now = deps.now ?? Date.now;
@@ -94,7 +93,6 @@ export function createVaultCopyRoutes(deps: {
   return async ({ req, res, path, method, auth, json, readBody }) => {
     if (path === "/api/saved-secrets" && method === "POST") {
       res.setHeader("cache-control", "no-store");
-      if (deps.team) { req.resume(); return json(res, 404, { error: "not found" }); }
       const ownApp = auth.kind === "loopback" && auth.scopes.includes("admin") && auth.trust !== "service";
       if (!ownApp && !deps.owners(auth)) { req.resume(); return json(res, 403, { error: "Only your own app can add to this place's Vault." }); }
       const raw = await readBody(req, 64 * 1024);
@@ -124,7 +122,6 @@ export function createVaultCopyRoutes(deps: {
     }
     if (path !== "/api/vault-copy/export") return PASS;
     res.setHeader("cache-control", "no-store");
-    if (deps.team) { req.resume(); return json(res, 404, { error: "not found" }); }
     if (method !== "POST") { req.resume(); return json(res, 405, { error: "method not allowed" }); }
     if (auth.kind !== "session" || auth.via !== "cookie" || !deps.owners(auth)) {
       req.resume();

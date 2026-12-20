@@ -17,6 +17,6 @@ describe("a bot's MCP server list", () => {
     const dusk = Array.from({ length: 20 }, (_, i) => `server-${i}`);
     const claudeCode = Array.from({ length: 30 }, (_, i) => `claude-code:tool-${i}`);
     expect(botMcpListError([...dusk, ...claudeCode])).toBeNull();
-    expect(botMcpListError([...dusk, "server-20"])).toBe("Select at most 20 MCP servers added in dusk bot.");
+    expect(botMcpListError([...dusk, "server-20"])).toBe("Select at most 20 MCP servers added in Takodachi.");
   });
 });

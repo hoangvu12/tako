@@ -37,7 +37,7 @@ export function validateBotCwd(input: unknown): CwdValidation {
   }
   if (!stat.isDirectory()) return { ok: false, error: `that path is not a folder: ${cwd}` };
   if (isSystemFolder(cwd)) return { ok: false, error: "Pick a project folder, not a whole disk or system folder: a bot working there could change files your computer needs." };
-  if (foreignDataDir(cwd, DATA_DIR)) return { ok: false, error: "that folder belongs to another dusk bot workspace" };
+  if (foreignDataDir(cwd, DATA_DIR)) return { ok: false, error: "that folder belongs to another Takodachi workspace" };
   return { ok: true, cwd };
 }
 

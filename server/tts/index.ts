@@ -1,5 +1,5 @@
 import type { AppConfig } from "../config.ts";
-import { voiceCredential } from "../included-services.ts";
+import { voiceCredential } from "../service-credentials.ts";
 import * as cartesia from "./cartesia.ts";
 import * as assemblyai from "./assemblyai.ts";
 import * as chatterbox from "./chatterbox.ts";
@@ -48,9 +48,6 @@ export class NoVoiceConfigured extends Error {
 
 const elevenLabs = (cfg: AppConfig) => voiceCredential(cfg.tts?.key);
 
-/** An explicit choice always wins. With none, an ElevenLabs credential already on file (own key, env or included) keeps
- * ElevenLabs; otherwise the OS voice, where this host has one. A host without it falls back to ElevenLabs, the only
- * engine that can be included with the plan. */
 export function voiceProvider(cfg: AppConfig, platform: string = process.platform): VoiceProvider {
   const provider = cfg.tts?.provider;
   if (provider === "elevenlabs") return provider;
@@ -110,7 +107,6 @@ export function voiceReady(cfg: AppConfig, voiceId?: string): boolean {
 /** Never includes the key. */
 export function describeVoice(cfg: AppConfig) {
   const provider = voiceProvider(cfg);
-  const included = provider === "elevenlabs" && elevenLabs(cfg)?.included === true;
   return {
     configured: providerConfigured(cfg),
     ready: voiceConfigured(cfg),
@@ -119,7 +115,6 @@ export function describeVoice(cfg: AppConfig) {
     baseUrl: provider === "chatterbox" ? (cfg.tts?.baseUrl ?? "") : "",
     model: provider === "gemini" ? (cfg.tts?.model || gemini.DEFAULT_GEMINI_MODEL) : provider === "chatterbox" ? (cfg.tts?.model ?? "") : "",
     ...(provider === "fish" ? { fishModel: cfg.tts?.fishModel ?? fish.DEFAULT_FISH_MODEL } : {}),
-    ...(included ? { included: true as const } : {}),
     ...(systemStandsIn(cfg) ? { standIn: "system" as const } : {}),
     listen: describeListen(cfg),
   };

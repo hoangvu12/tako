@@ -20,7 +20,6 @@ import { loadComposioSnapshot, mergeCatalog } from "@/components/connect-apps/co
 import { remoteConnection, sameEndpoint } from "@/components/connect-apps/use-remote-apps";
 import { connectAppsState, openConnectApps, subscribeConnectApps } from "@/components/connect-apps/open";
 import { preloadConnectApps } from "@/components/connect-apps/ConnectAppsHost";
-import { managedConnectorUnavailableReason } from "../../../shared/connector-availability";
 import type { DirectoryAnswer } from "../../../shared/connector-directory";
 import { Sheet } from "../Sheet";
 import { haptic } from "../haptics";
@@ -66,9 +65,8 @@ async function readApps(): Promise<AppsSnapshot> {
     { id: "custom-mcp", kind: "native", label: t("mobile.connectors.customName"), description: t("mobile.connectors.customDescription"), categories: ["code"], icon: { glyph: "plug" } },
     ...HOSTED_MCP_APPS.map((app): AppEntry => ({ id: app.id, kind: "hosted", label: app.label, description: t(app.id === "whop" ? "mobile.connectors.whopDescription" : "mobile.connectors.agentcardDescription"), categories: ["finance"], icon: "image" in app.icon ? { image: app.icon.image } : { glyph: "credit-card" } })),
   ];
-  const mode = catalog.status === "fulfilled" ? catalog.value.mode ?? "unavailable" : "unavailable";
   const listed = mergeCatalog(catalog.status === "fulfilled" ? catalog.value.cards ?? [] : null, catalog.status === "fulfilled" ? catalog.value.source : undefined, bundled.status === "fulfilled" ? bundled.value : null) ?? [];
-  const cards = listed.filter((card) => !managedConnectorUnavailableReason(mode, card.slug) || added.has(card.slug)).map((card): AppEntry => ({
+  const cards = listed.map((card): AppEntry => ({
     id: card.slug, kind: "composio", label: card.label, description: connectorDescription(card), categories: grokCategories(card.categories), website: card.domain ?? undefined,
     icon: logoIcon(card.slug, card.label, { logo: card.logo, padded: true }),
   }));

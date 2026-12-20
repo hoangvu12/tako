@@ -2,12 +2,10 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ExternalLink, Loader2, LockKeyhole, RefreshCw } from "../icons";
 
 import { CUSTOM_SECRET_TARGET, credentialConfigPatch, credentialResumeOutcome, desktopCredentialSlot, isConfigCredentialTarget, isCredentialTargetId } from "../../shared/credential-request";
-import { credentialProvider } from "@/lib/analytics-allowlist";
 import { cn } from "@/lib/cn";
 import { connectOnePassword } from "@/lib/logins";
 import { putConfig } from "@/lib/sealed-send";
 import { t } from "@/lib/i18n";
-import { keySaved, keySaveFailure, savedKeyResult } from "@/lib/product-events";
 import { api, ApiError, useStore, type Bot, type ConfigStatus, type Message } from "@/state/store";
 import { friendlyError, plainErrorLine } from "@/lib/plain-error";
 import { ASK_QUIET_BUTTON, AskCard, CARD_FIELD, CardSettledRow, cardPrimary, returnFocusToComposer } from "./AskCard";
@@ -184,8 +182,6 @@ export function SecretRequestCardBody({
     if (saving || (!value.trim() && !savedLocally)) return;
     setSaving(true);
     setLocalError(null);
-    const provider = credentialProvider(secret.target);
-    let saved = savedLocally;
     try {
       if (!savedLocally && secret.target !== CUSTOM_SECRET_TARGET) {
         const next = value.trim();
@@ -198,15 +194,12 @@ export function SecretRequestCardBody({
             : await putConfig(credentialConfigPatch(target, next) as Record<string, unknown>);
           dispatch({ type: "configStatus", config: status });
         } else await connectOnePassword(next);
-        saved = true;
-        keySaved(provider, "chat_request", savedKeyResult(provider));
         setValue("");
         setSavedLocally(true);
       }
       await notifyProvided();
       returnFocusToComposer();
     } catch (error) {
-      if (!saved) keySaved(provider, "chat_request", keySaveFailure(error));
       setLocalError(secretErrorLine(error));
     } finally {
       setSaving(false);

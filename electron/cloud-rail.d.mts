@@ -3,7 +3,7 @@
 export interface RailPlace {
   id: string;
   name: string;
-  color: import("./cloud-buy.mjs").CloudColor | null;
+  color: import("./place-look.mjs").PlaceColor | null;
   /** This computer, a Cloud of the person's own (My Cloud included), a team's Cloud, a server they connected by hand, or an
    * account signed in here with no place of its own to show. */
   kind: "computer" | "cloud" | "team" | "server" | "account";
@@ -46,38 +46,11 @@ export interface RailPlace {
   /** A server of the person's own, theirs alone by its own word, that this computer's bots may move to: its menu offers
    * Make … my home. */
   makeHome?: true;
-  /** A server of the person's own, set up with the install line: its menu offers moving it to dusk cloud. */
-  cloudMove?: true;
 }
-/** ＋'s choices here: buying a Cloud, pasting a server's pairing link, typing its address on this computer's Settings, and
- * a new organization on the Team plan this account pays for (absent from an older app's main). */
-/** `account`: Add another account (the rail's own page runs that sign-in). */
-export interface RailAddChoices { cloud: boolean; link: boolean; address: boolean; organization?: boolean; account?: boolean }
+/** ＋'s choices here: pasting a server's pairing link, typing its address on this computer's Settings; `account`: Add
+ * another account (the rail's own page runs that sign-in). */
+export interface RailAddChoices { link: boolean; address: boolean; account?: boolean }
 export interface RailState { places: RailPlace[]; add: RailAddChoices }
-/** Buying another Cloud as a page sees it: what the sheet says, never the account, an address or the checkout page. */
-export type AddCloudView =
-  | { signedIn: false }
-  | {
-    signedIn: true;
-    /** The person has a Cloud of their own already (else ＋ buys their first, in this computer's own sheet). */
-    hasCloud: boolean;
-    /** The Admin lists every Cloud of theirs (else it sells one Cloud per account). */
-    supported: boolean;
-    canAdd: boolean;
-    blocked?: import("./cloud-account.mjs").CloudAddBlock;
-    offer: import("./cloud-home.mjs").CloudOffer | null;
-    /** How many Clouds of their own they have: the next one is suggested as "Cloud {count + 1}". */
-    count: number;
-    /** For the account a Team plan with organizations is billed to: whether a new one may be added now (else why), how many
-     * it has of how many. */
-    organizations?: { canAdd: boolean; blocked?: import("./cloud-list.mjs").OrganizationBlock; count: number; max: number };
-    home?: { name: string; color: import("./cloud-buy.mjs").CloudColor | null };
-    adding?: {
-      name: string; color: import("./cloud-list.mjs").CloudSwatch | null; tier: string | null; startedAt: number;
-      status: "checkout" | "setting_up" | "ready" | "problem"; progress?: number; link?: true; done?: true;
-    };
-  };
 export declare const RAIL_MIN_PLACES: number;
 /** main's own circles: each as the page sees it, plus the Cloud main acts on for it (never sent to a page). */
 export declare function railPlaces(input: { saved: { environments: any[]; activeId: string }; home?: string | null; mine?: string | null; state?: unknown; offers?: (entry: any) => boolean }): Array<RailPlace & { cloudId?: string }>;
-export declare function addCloudView(state: unknown, offer: import("./cloud-home.mjs").CloudOffer | null): AddCloudView;

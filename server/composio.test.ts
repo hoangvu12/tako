@@ -4,14 +4,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { AppConfig } from "./config.ts";
 import {
   CURATED_SLUGS,
-  applyManagedBrokerMessage,
   authorizeService,
   connectedServiceSlugs,
   connectedServices,
   connectedServicesInventory,
   connectionMode,
   connectionStatus,
-  listConnectorTools,
   listToolkits,
   toolkitCategories,
   mcpIntegration,
@@ -20,16 +18,11 @@ import {
   removeAccount,
   removeService,
   relayMcp,
-  setManagedBrokerAccess,
   trustedSessionMcpUrl,
   validateConnectorGrants,
 } from "./composio.ts";
 import { forgetProjectAuthConfigs } from "./composio-project.ts";
-import {
-  CONNECTOR_ALLOWED_TOOLS_ENV,
-  CONNECTOR_SERVICE_SLUGS_ENV,
-  parseConnectorServiceSlugsEnv,
-} from "./connector-advertisement.ts";
+import { CONNECTOR_ALLOWED_TOOLS_ENV } from "./connector-advertisement.ts";
 import type { ConnectorToolGrant } from "../shared/wire.ts";
 import { CURATED_CONNECTOR_SLUGS } from "../shared/connector-curated.ts";
 
@@ -67,16 +60,6 @@ let malformedConnectedAccounts = false;
 let connectedAccountsUnavailable = false;
 let emptyConnectedAccounts = false;
 let connectedAccountsOverride: Array<{ id: string; alias?: string; status?: string; user_id?: string; owner?: string; toolkit: { slug: string } }> | null = null;
-// The grant editor's tools/list fixture: null keeps the legacy one-frame
-// {source:"broker"} answer the relayMcp tests assert on.
-let brokerMcpTools: Array<{ name: string; description?: string }> | null = null;
-let brokerToolsListFail = false;
-// What /broker/v1/connectors/connected serves; null falls back to github
-// only, the state the existing validation tests were written against.
-let brokerConnectedServicesBody: { services: Record<string, { connected: boolean; status: string }> } | null = null;
-let brokerConnectedServicesFail = false;
-// What /broker/v1/catalog serves; null falls back to github only.
-let brokerCatalogBody: { items: Array<{ slug: string; name: string }> } | null = null;
 // The project's own auth configs, and those the stub Session was created with: a Session knows only the configs named at creation.
 let customAuthConfigs: Array<Record<string, unknown>> = [];
 let sessionAuthConfigs: Record<string, string> = {};
@@ -95,73 +78,6 @@ beforeAll(async () => {
       apiKey: String(req.headers["x-api-key"] ?? ""),
       transportSessionId: String(req.headers["mcp-session-id"] ?? ""),
     });
-
-    if (url.pathname.startsWith("/broker/")) {
-      // c/d/e/f/8/9 back the cache-identity tests; b stays invalid so a token
-      // switch can be made to fail on purpose.
-      if (!/^[acdef89]{64}$/.test(String(req.headers.authorization ?? "").replace(/^Bearer /, ""))) {
-        res.writeHead(401, { "content-type": "application/json" });
-        return res.end(JSON.stringify({ error: "invalid broker token" }));
-      }
-      if (req.method === "GET" && url.pathname === "/broker/v1/connectors") {
-        const services = Object.fromEntries(
-          (url.searchParams.get("services") ?? "").split(",").filter(Boolean).map((slug) => [
-            slug,
-            { connected: slug === "github", status: slug === "github" ? "ACTIVE" : "not_connected" },
-          ]),
-        );
-        res.writeHead(200, { "content-type": "application/json" });
-        return res.end(JSON.stringify({ services }));
-      }
-      if (req.method === "GET" && url.pathname === "/broker/v1/connectors/connected") {
-        if (brokerConnectedServicesFail) {
-          res.writeHead(503, { "content-type": "application/json" });
-          return res.end(JSON.stringify({ error: "unavailable" }));
-        }
-        res.writeHead(200, { "content-type": "application/json" });
-        return res.end(JSON.stringify(
-          brokerConnectedServicesBody ?? { services: { github: { connected: true, status: "ACTIVE" } } },
-        ));
-      }
-      if (req.method === "POST" && url.pathname.endsWith("/authorize")) {
-        res.writeHead(200, { "content-type": "application/json" });
-        return res.end(JSON.stringify({ url: "https://connect.composio.dev/managed" }));
-      }
-      if (req.method === "DELETE" && url.pathname.startsWith("/broker/v1/connectors/")) {
-        res.writeHead(200, { "content-type": "application/json" });
-        return res.end(JSON.stringify({ removed: 1 }));
-      }
-      if (req.method === "GET" && url.pathname === "/broker/v1/catalog") {
-        res.writeHead(200, { "content-type": "application/json" });
-        return res.end(JSON.stringify(brokerCatalogBody ?? { items: [{ slug: "github", name: "GitHub" }] }));
-      }
-      if (req.method === "POST" && url.pathname === "/broker/v1/mcp") {
-        if (brokerMcpTools !== null && body?.method === "initialize") {
-          res.writeHead(200, { "content-type": "application/json", "mcp-session-id": "mcp_grants" });
-          return res.end(JSON.stringify({
-            jsonrpc: "2.0",
-            id: body.id,
-            result: {
-              protocolVersion: "2025-03-26",
-              capabilities: {},
-              serverInfo: { name: "composio-stub", version: "1" },
-            },
-          }));
-        }
-        if (brokerMcpTools !== null && body?.method === "tools/list") {
-          if (brokerToolsListFail) {
-            res.writeHead(500, { "content-type": "application/json" });
-            return res.end(JSON.stringify({ error: { message: "tools list unavailable" } }));
-          }
-          res.writeHead(200, { "content-type": "application/json" });
-          return res.end(JSON.stringify({ jsonrpc: "2.0", id: body.id, result: { tools: brokerMcpTools } }));
-        }
-        res.writeHead(200, { "content-type": "application/json", "mcp-session-id": "mcp_broker" });
-        return res.end(JSON.stringify({ source: "broker" }));
-      }
-      res.writeHead(404, { "content-type": "application/json" });
-      return res.end(JSON.stringify({ error: "unknown broker route" }));
-    }
 
     const apiKey = String(req.headers["x-api-key"] ?? "");
     if (!["ak_test", "fixture-project-token", "ak_catalog_a", "ak_catalog_b", "ak_catalog_pages", "ak_catalog_partial", "ak_catalog_stuck",
@@ -194,7 +110,6 @@ beforeAll(async () => {
       )
     ) {
       if (apiKey === "ak_catalog_stuck") {
-        // A broker deployed before cursor support ignores the cursor and replays page one.
         res.writeHead(200, { "content-type": "application/json" });
         return res.end(JSON.stringify({ items: [{ slug: "gmail", name: "Gmail" }], next_cursor: "catalog-page-2" }));
       }
@@ -411,7 +326,6 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  setManagedBrokerAccess(null);
   delete process.env.DUSK_COMPOSIO_API;
   delete process.env.DUSK_COMPOSIO_TOOLKITS_API;
   await new Promise<void>((resolve) => api.close(() => resolve()));
@@ -420,55 +334,6 @@ afterAll(async () => {
 describe("Composio Sessions", () => {
   // Fixtures change the project's auth configs from test to test; production reads them at most once a minute.
   beforeEach(() => forgetProjectAuthConfigs());
-
-  it("rejects broker URL components and invalid tokens from the environment", () => {
-    process.env.DUSK_COMPOSIO_BROKER_TOKEN = "a".repeat(64);
-    try {
-      for (const url of [
-        "https://user:secret@broker.example/root",
-        "https://broker.example/root?redirect=evil",
-        "https://broker.example/root#fragment",
-      ]) {
-        process.env.DUSK_COMPOSIO_BROKER_URL = url;
-        expect(() => connectionMode({})).toThrow(/must not include/);
-      }
-      process.env.DUSK_COMPOSIO_BROKER_URL = "http://[::1]:3210/root/";
-      expect(connectionMode({})).toBe("managed");
-      process.env.DUSK_COMPOSIO_BROKER_TOKEN = "short";
-      expect(() => connectionMode({})).toThrow(/token is invalid/);
-    } finally {
-      delete process.env.DUSK_COMPOSIO_BROKER_URL;
-      delete process.env.DUSK_COMPOSIO_BROKER_TOKEN;
-    }
-  });
-  it("accepts a private desktop credential update and rejects unsafe broker URLs", () => {
-    setManagedBrokerAccess({ url: "http://127.0.0.1:3210/", token: "a".repeat(64) });
-    expect(connectionMode({})).toBe("managed");
-    setManagedBrokerAccess({ url: "http://[::1]:3210/", token: "a".repeat(64) });
-    expect(connectionMode({})).toBe("managed");
-    expect(() =>
-      setManagedBrokerAccess({ url: "http://broker.example", token: "a".repeat(64) }),
-    ).toThrow(/HTTPS/);
-    for (const url of [
-      "https://user:secret@broker.example/root",
-      "https://broker.example/root?redirect=evil",
-      "https://broker.example/root#fragment",
-    ]) {
-      expect(() => setManagedBrokerAccess({ url, token: "a".repeat(64) })).toThrow(/must not include/);
-    }
-    expect(() => setManagedBrokerAccess({ url: "https://broker.example", token: "short" })).toThrow();
-    setManagedBrokerAccess(null);
-  });
-  it("ignores credential sync without access and clears only on explicit null", () => {
-    const messageType = "duskbot:managed-composio";
-    setManagedBrokerAccess({ url: "http://127.0.0.1:3210/", token: "a".repeat(64) });
-
-    expect(applyManagedBrokerMessage({ type: messageType })).toBe(false);
-    expect(connectionMode({})).toBe("managed");
-
-    expect(applyManagedBrokerMessage({ type: messageType, access: null })).toBe(true);
-    expect(connectionMode({})).toBe("unavailable");
-  });
 
   it("does not reuse a self-hosted catalog after the project key changes", async () => {
     const before = calls.length;
@@ -574,80 +439,10 @@ describe("Composio Sessions", () => {
     expect(calls.slice(before).filter((call) => call.path === "/api/v3/toolkits")).toHaveLength(2);
   });
 
-  it("drops a managed MCP session when routing switches to a user project", async () => {
-    setManagedBrokerAccess({ url: `${origin}/broker`, token: "a".repeat(64) });
-    const projectSessions: string[] = [];
-    const realFetch = globalThis.fetch;
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const url = typeof input === "string" || input instanceof URL ? String(input) : input.url;
-      if (url.startsWith("https://app.composio.dev/tool_router/")) {
-        projectSessions.push(new Headers(init?.headers).get("mcp-session-id") ?? "");
-        return new Response(JSON.stringify({ source: "project" }), {
-          status: 200,
-          headers: { "content-type": "application/json", "mcp-session-id": "mcp_project_after_managed" },
-        });
-      }
-      return realFetch(input, init);
-    });
-    try {
-      const managed = await relayMcp({}, { jsonrpc: "2.0", id: 101, method: "tools/list" });
-      expect(managed.transportSessionId).toBe("mcp_broker");
-      await relayMcp(
-        {},
-        { jsonrpc: "2.0", id: 105, method: "tools/list" },
-        managed.transportSessionId,
-      );
-      expect(calls.findLast((call) => call.path === "/broker/v1/mcp" && call.body?.id === 105)?.transportSessionId)
-        .toBe("mcp_broker");
-      const project = await relayMcp(
-        { composio: { apiKey: "ak_test", userId: "duskbot_existing", sessionId: "trs_test" } },
-        { jsonrpc: "2.0", id: 102, method: "tools/list" },
-        managed.transportSessionId,
-      );
-      expect(project.transportSessionId).toBe("mcp_project_after_managed");
-      expect(projectSessions).toEqual([""]);
-    } finally {
-      fetchSpy.mockRestore();
-      setManagedBrokerAccess(null);
-    }
-  });
-
-  it("drops a project MCP session when routing switches to the managed broker", async () => {
-    setManagedBrokerAccess({ url: `${origin}/broker`, token: "a".repeat(64) });
-    const realFetch = globalThis.fetch;
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const url = typeof input === "string" || input instanceof URL ? String(input) : input.url;
-      if (url.startsWith("https://app.composio.dev/tool_router/")) {
-        return new Response(JSON.stringify({ source: "project" }), {
-          status: 200,
-          headers: { "content-type": "application/json", "mcp-session-id": "mcp_project_before_managed" },
-        });
-      }
-      return realFetch(input, init);
-    });
-    try {
-      const project = await relayMcp(
-        { composio: { apiKey: "ak_test", userId: "duskbot_existing", sessionId: "trs_test" } },
-        { jsonrpc: "2.0", id: 103, method: "tools/list" },
-      );
-      expect(project.transportSessionId).toBe("mcp_project_before_managed");
-      await relayMcp(
-        {},
-        { jsonrpc: "2.0", id: 104, method: "tools/list" },
-        project.transportSessionId,
-      );
-      expect(calls.findLast((call) => call.path === "/broker/v1/mcp" && call.body?.id === 104)?.transportSessionId).toBe("");
-    } finally {
-      fetchSpy.mockRestore();
-      setManagedBrokerAccess(null);
-    }
-  });
-
-  it("uses a user-owned project for every connector operation even when the managed broker is available", async () => {
+  it("uses the user-owned project for every connector operation", async () => {
     const cfg: AppConfig = {
       composio: { apiKey: "ak_test", userId: "duskbot_existing", sessionId: "trs_test" },
     };
-    setManagedBrokerAccess({ url: `${origin}/broker`, token: "a".repeat(64) });
     const before = calls.length;
     const realFetch = globalThis.fetch;
     const mcpRequests: Array<{ url: string; apiKey: string | null }> = [];
@@ -675,7 +470,7 @@ describe("Composio Sessions", () => {
         url: "https://connect.composio.dev/link/slack",
       });
       const callback = `https://dusk.bot/connectors?connect=${"c".repeat(43)}`;
-      await expect(authorizeService(cfg, "slack", null, undefined, callback)).resolves.toEqual({ url: "https://connect.composio.dev/link/slack", returnsHere: true });
+      await expect(authorizeService(cfg, "slack", null, callback)).resolves.toEqual({ url: "https://connect.composio.dev/link/slack", returnsHere: true });
       expect(calls.slice(before).filter((call) => call.path.endsWith("/link")).at(-1)?.body).toMatchObject({ toolkit: "slack", callback_url: callback });
       await expect(removeAccount(cfg, "github", "ca_github_personal")).resolves.toEqual({ removed: 1 });
       await expect(removeService(cfg, "github")).resolves.toEqual({ removed: 1 });
@@ -689,10 +484,8 @@ describe("Composio Sessions", () => {
       }]);
       const since = calls.slice(before);
       expect(since.some((call) => call.path === "/api/v3.1/tool_router/session/trs_test")).toBe(true);
-      expect(since.some((call) => call.path.startsWith("/broker/"))).toBe(false);
     } finally {
       fetchSpy.mockRestore();
-      setManagedBrokerAccess(null);
     }
   });
 
@@ -701,7 +494,6 @@ describe("Composio Sessions", () => {
       composio: { apiKey: "ak_test", userId: "duskbot_existing", sessionId: "trs_test" },
     };
     sessionAuthConfigs = { twitter: "ac_twitter" };
-    setManagedBrokerAccess({ url: `${origin}/broker`, token: "a".repeat(64) });
     const before = calls.length;
     try {
       await expect(authorizeService(cfg, "x")).resolves.toEqual({
@@ -717,43 +509,9 @@ describe("Composio Sessions", () => {
         toolkit: "twitter",
       });
       expect(since.some((call) => call.query.includes("toolkits=twitter"))).toBe(true);
-      expect(since.some((call) => call.path.startsWith("/broker/"))).toBe(false);
     } finally {
       sessionAuthConfigs = {};
-      setManagedBrokerAccess(null);
     }
-  });
-
-  it("falls back to the managed broker immediately after the project key is cleared", async () => {
-    const cfg: AppConfig = { composio: { apiKey: "" } };
-    setManagedBrokerAccess({ url: `${origin}/broker`, token: "a".repeat(64) });
-    const before = calls.length;
-    try {
-      expect(connectionMode(cfg)).toBe("managed");
-      await expect(connectionStatus(cfg, ["github"])).resolves.toHaveProperty("github.connected", true);
-      await expect(authorizeService(cfg, "github")).resolves.toEqual({
-        url: "https://connect.composio.dev/managed",
-      });
-      await expect(listToolkits(cfg)).resolves.toMatchObject({ source: "api", cards: [{ slug: "github" }] });
-      const relayed = await relayMcp(cfg, { jsonrpc: "2.0", id: 2, method: "tools/list" });
-      expect(JSON.parse(new TextDecoder().decode(relayed.bytes))).toEqual({ source: "broker" });
-
-      const brokerCalls = calls.slice(before).filter((call) => call.path.startsWith("/broker/"));
-      expect(brokerCalls.map((call) => `${call.method} ${call.path}`)).toEqual([
-        "GET /broker/v1/connectors",
-        "POST /broker/v1/connectors/github/authorize",
-        "GET /broker/v1/catalog",
-        "POST /broker/v1/mcp",
-      ]);
-    } finally {
-      setManagedBrokerAccess(null);
-    }
-  });
-
-  it.each([" ", "two words", "line\nbreak", "bad\u0000key", "⚿"])("rejects malformed input before contacting Composio", async (value) => {
-    const prior = calls.length;
-    await expect(prepareProjectSession(value)).rejects.toThrow(/Composio project API key/);
-    expect(calls).toHaveLength(prior);
   });
 
   it("lets Composio verify the project key independently of its prefix", async () => {
@@ -914,19 +672,6 @@ describe("Composio Sessions", () => {
     });
   });
 
-  it("does not offer Twitter through the official managed broker without an owned OAuth app", async () => {
-    setManagedBrokerAccess({
-      url: "https://broker.duskbot.test",
-      token: "a".repeat(64),
-    });
-    try {
-      await expect(authorizeService({} as AppConfig, "twitter")).rejects.toThrow(/X Developer app/i);
-      await expect(authorizeService({} as AppConfig, "x")).rejects.toThrow(/self-hosted connected apps/i);
-    } finally {
-      setManagedBrokerAccess(null);
-    }
-  });
-
   it("validates account aliases before sending them upstream", () => {
     expect(normalizeAccountAlias("  personal gmail  ")).toBe("personal gmail");
     expect(() => normalizeAccountAlias("bad\nalias")).toThrow(/printable/i);
@@ -1004,52 +749,8 @@ describe("Composio Sessions", () => {
     }
   });
 
-  it("passes the connected-service slugs to the bridge alongside the allowlist", async () => {
-    setManagedBrokerAccess({ url: origin + "/broker", token: "f".repeat(64) });
-    brokerConnectedServicesBody = {
-      services: {
-        bland_ai: { connected: true, status: "ACTIVE" },
-        bland: { connected: true, status: "ACTIVE" },
-        github: { connected: true, status: "ACTIVE" },
-      },
-    };
-    try {
-      const integration = await mcpIntegration({}, {
-        harnessUrl: "http://127.0.0.1:8799",
-        commsToken: "secret",
-        botId: "bot-1",
-        threadId: "thread-1",
-        connectorTools: { bland: { tools: "*" } },
-      });
-      const slugs = parseConnectorServiceSlugsEnv(integration?.env[CONNECTOR_SERVICE_SLUGS_ENV]);
-      expect(slugs).toContain("bland_ai");
-      expect(slugs).toContain("bland");
-    } finally {
-      brokerConnectedServicesBody = null;
-      setManagedBrokerAccess(null);
-    }
-  });
-
   it("reads an unreachable connection inventory as no service slugs", async () => {
     await expect(connectedServiceSlugs({})).resolves.toEqual([]);
-  });
-
-  it("keeps the last service slugs when a later read fails, so the bridge's tools stay as they were", async () => {
-    const access = { url: origin + "/broker", token: "e".repeat(64) };
-    brokerConnectedServicesBody = { services: { bland_ai: { connected: true, status: "ACTIVE" } } };
-    const start = Date.now();
-    const now = vi.spyOn(Date, "now");
-    try {
-      await expect(connectedServiceSlugs({}, access)).resolves.toEqual(["bland_ai"]);
-      brokerConnectedServicesFail = true;
-      now.mockReturnValue(start + 61_000);
-      await expect(connectedServiceSlugs({}, access)).resolves.toEqual(["bland_ai"]);
-      await expect(connectedServiceSlugs({}, { ...access, token: "d".repeat(64) })).resolves.toEqual([]);
-    } finally {
-      now.mockRestore();
-      brokerConnectedServicesFail = false;
-      brokerConnectedServicesBody = null;
-    }
   });
 
   it("validates grant patches against connected services and the catalog", async () => {
@@ -1069,35 +770,6 @@ describe("Composio Sessions", () => {
   it("never blocks a grant patch when the connection inventory is unreachable, but still checks prefixes", async () => {
     await expect(validateConnectorGrants({}, { anything: { tools: ["ANYTHING_DO_IT"] } })).resolves.toBeNull();
     await expect(validateConnectorGrants({}, { gmail: { tools: ["SLACK_POST_MESSAGE"] } })).resolves.toMatch(/another service/);
-    setManagedBrokerAccess({ url: origin + "/broker", token: "a".repeat(64) });
-    try {
-      // The broker serves github as connected and its catalog lists github.
-      await expect(validateConnectorGrants({}, { github: { tools: ["GITHUB_CREATE_ISSUE"] } })).resolves.toBeNull();
-      await expect(validateConnectorGrants({}, { gmail: { tools: ["GMAIL_SEND_EMAIL"] } })).resolves.toMatch(/not connected: gmail/);
-    } finally {
-      setManagedBrokerAccess(null);
-    }
-  });
-
-  it("accepts an underscored service's own tool names in its grant", async () => {
-    setManagedBrokerAccess({ url: origin + "/broker", token: "f".repeat(64) });
-    brokerConnectedServicesBody = {
-      services: {
-        bland_ai: { connected: true, status: "ACTIVE" },
-        bland: { connected: true, status: "ACTIVE" },
-        github: { connected: true, status: "ACTIVE" },
-      },
-    };
-    brokerCatalogBody = { items: [{ slug: "github", name: "GitHub" }, { slug: "bland_ai", name: "Bland AI" }, { slug: "bland", name: "Bland" }] };
-    try {
-      await expect(validateConnectorGrants({}, { bland_ai: { tools: ["BLAND_AI_MAKE_CALL"] } })).resolves.toBeNull();
-      await expect(validateConnectorGrants({}, { bland: { tools: ["BLAND_AI_MAKE_CALL"] } }))
-        .resolves.toMatch(/another service: BLAND_AI_MAKE_CALL/);
-    } finally {
-      brokerConnectedServicesBody = null;
-      brokerCatalogBody = null;
-      setManagedBrokerAccess(null);
-    }
   });
 
   it("does not reject grants against a catalog walk that never finished", async () => {
@@ -1381,102 +1053,6 @@ describe("Composio Sessions", () => {
       expect(calls.slice(before).some((call) => call.method === "POST" && call.path.endsWith("/link"))).toBe(false);
     } finally {
       connectedAccountsOverride = null;
-    }
-  });
-});
-
-describe("a connector tools/list that fails", () => {
-  const list = async (id: number) => {
-    const relayed = await relayMcp({}, { jsonrpc: "2.0", id, method: "tools/list" });
-    return { status: relayed.status, body: JSON.parse(new TextDecoder().decode(relayed.bytes)) };
-  };
-
-  it("answers with the same backend's last good list", async () => {
-    setManagedBrokerAccess({ url: origin + "/broker", token: "9".repeat(64) });
-    brokerMcpTools = [{ name: "GMAIL_SEND_EMAIL" }, { name: "COMPOSIO_MANAGE_CONNECTIONS" }];
-    const realFetch = globalThis.fetch;
-    let offline = false;
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      if (offline) throw new TypeError("fetch failed");
-      return realFetch(input, init);
-    });
-    try {
-      expect((await list(1)).status).toBe(200);
-      brokerToolsListFail = true;
-      await expect(list(2)).resolves.toEqual({
-        status: 200,
-        body: { jsonrpc: "2.0", id: 2, result: { tools: [{ name: "GMAIL_SEND_EMAIL" }, { name: "COMPOSIO_MANAGE_CONNECTIONS" }] } },
-      });
-      offline = true;
-      expect((await list(3)).body.id).toBe(3);
-      offline = false;
-
-      setManagedBrokerAccess({ url: origin + "/broker", token: "8".repeat(64) });
-      expect((await list(4)).status).toBe(500);
-    } finally {
-      fetchSpy.mockRestore();
-      brokerToolsListFail = false;
-      brokerMcpTools = null;
-      setManagedBrokerAccess(null);
-    }
-  });
-});
-
-describe("connector tool inventory", () => {
-  const initializeCalls = () =>
-    calls.filter((call) => call.path.endsWith("/v1/mcp") && call.body?.method === "initialize");
-
-  it("groups an underscored service under its own slug using the connected services", async () => {
-    setManagedBrokerAccess({ url: origin + "/broker", token: "c".repeat(64) });
-    brokerConnectedServicesBody = {
-      services: { bland_ai: { connected: true, status: "ACTIVE" }, github: { connected: true, status: "ACTIVE" } },
-    };
-    brokerMcpTools = [
-      { name: "BLAND_AI_MAKE_CALL", description: "place a call" },
-      { name: "GITHUB_CREATE_ISSUE", description: "open an issue" },
-    ];
-    try {
-      await expect(listConnectorTools({})).resolves.toEqual({
-        bland_ai: [{ name: "BLAND_AI_MAKE_CALL", description: "place a call" }],
-        github: [{ name: "GITHUB_CREATE_ISSUE", description: "open an issue" }],
-      });
-    } finally {
-      brokerMcpTools = null;
-      brokerConnectedServicesBody = null;
-      setManagedBrokerAccess(null);
-    }
-  });
-
-  it("re-walks after a backend switch instead of serving the cached inventory", async () => {
-    setManagedBrokerAccess({ url: origin + "/broker", token: "d".repeat(64) });
-    brokerMcpTools = [{ name: "GITHUB_CREATE_ISSUE" }];
-    try {
-      await expect(listConnectorTools({})).resolves.toEqual({ github: [{ name: "GITHUB_CREATE_ISSUE" }] });
-
-      // A different broker token is a different backend: within the 60s
-      // cache window the switch must still serve the new backend's walk.
-      setManagedBrokerAccess({ url: origin + "/broker", token: "e".repeat(64) });
-      brokerMcpTools = [{ name: "SLACK_POST_MESSAGE" }];
-      const before = initializeCalls().length;
-      await expect(listConnectorTools({})).resolves.toEqual({ slack: [{ name: "SLACK_POST_MESSAGE" }] });
-      expect(initializeCalls().length).toBe(before + 1);
-    } finally {
-      brokerMcpTools = null;
-      setManagedBrokerAccess(null);
-    }
-  });
-
-  it("shares one in-flight walk between concurrent callers", async () => {
-    setManagedBrokerAccess({ url: origin + "/broker", token: "a".repeat(64) });
-    brokerMcpTools = [{ name: "GITHUB_CREATE_ISSUE" }, { name: "GITHUB_LIST_REPOS" }];
-    try {
-      const before = initializeCalls().length;
-      const [first, second] = await Promise.all([listConnectorTools({}), listConnectorTools({})]);
-      expect(second).toEqual(first);
-      expect(initializeCalls().length).toBe(before + 1);
-    } finally {
-      brokerMcpTools = null;
-      setManagedBrokerAccess(null);
     }
   });
 });

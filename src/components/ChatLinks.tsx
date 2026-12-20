@@ -3,12 +3,9 @@ import { LinkHoverCard } from "./LinkHoverCard";
 import { Icon } from "./Icon";
 import { appLogo } from "./connect-apps/logos";
 import { linkBrand, PLATED_LOGOS } from "@/lib/link-brand";
-import { usePageOpener, withPageOpen } from "@/lib/page-open";
 import { siteIconUrl } from "@/lib/site-icon";
 
 export { isUseMyComputerUrl } from "../../shared/use-my-computer";
-/** A published page's link in a message opens like its card's Open. */
-export { usePageOpener, withPageOpen } from "@/lib/page-open";
 
 export const GITHUB_REF_CLASS =
   "inline-flex items-baseline gap-1 whitespace-nowrap rounded-full bg-inset px-1.5 align-baseline font-mono text-[0.88em] text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus [unicode-bidi:isolate]";
@@ -51,11 +48,10 @@ export function LinkWithFavicon({ href, children }: { href: string; children?: R
 
 /** A web address in a person's own message: the site's mark before it and the hover card, its words as typed. */
 export function WebLink({ href, children }: { href: string; children?: ReactNode }) {
-  const openPage = usePageOpener();
   return (
     <LinkHoverCard href={href}>
       {(anchor) => (
-        <a {...withPageOpen(href, openPage, anchor)} href={href} target="_blank" rel="noreferrer" dir="ltr" className="link-pill">
+        <a {...anchor} href={href} target="_blank" rel="noreferrer" dir="ltr" className="link-pill">
           <LinkWithFavicon href={href}>{children}</LinkWithFavicon>
         </a>
       )}

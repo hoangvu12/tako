@@ -54,7 +54,7 @@ export function createUpdateCheckRoutes(deps: UpdateCheckRouteDeps): RouteHandle
   };
 }
 
-export function serverUpdatesFor(where: { desktopManaged: boolean; managed: boolean; dataDir: string }, owner: (auth: RequestAuth) => boolean,
+export function serverUpdatesFor(where: { desktopManaged: boolean; dataDir: string }, owner: (auth: RequestAuth) => boolean,
   eligible: () => boolean, busy: () => string[], maintenance: WorkspaceBackupMaintenance, restart: () => void) {
   const image = process.env.DUSK_COMPOSE_IMAGE;
   const install = installKind({ ...where, serverRoot: SERVER_ROOT });

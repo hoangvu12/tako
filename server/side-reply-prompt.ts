@@ -113,19 +113,19 @@ export function sideReplyText(raw: string): string | null {
 const alreadySaid = (reply: string) => `you already replied in the chat: ${JSON.stringify(reply)}. They have read it, so never acknowledge, repeat or answer it again`;
 
 export function steerNote(reply: string): string {
-  return `[dusk bot: the person sent this while you work, and ${alreadySaid(reply)}. If it changes or adds to the work, take it into your plan; if not, carry on. When you next write, say only what is new.]`;
+  return `[Takodachi: the person sent this while you work, and ${alreadySaid(reply)}. If it changes or adds to the work, take it into your plan; if not, carry on. When you next write, say only what is new.]`;
 }
 
 export function continuationNote(reply: string): string {
-  return `[dusk bot: the person sent this while your last turn was running, and ${alreadySaid(reply)}. If it changes or adds to the task, do that now: carry on with what is left of it, and if that part is already done, adjust the result to fit. If it needs nothing more, send nothing.]`;
+  return `[Takodachi: the person sent this while your last turn was running, and ${alreadySaid(reply)}. If it changes or adds to the task, do that now: carry on with what is left of it, and if that part is already done, adjust the result to fit. If it needs nothing more, send nothing.]`;
 }
 
 export function unsortedNote(): string {
-  return "[dusk bot: the person sent this while you work on their earlier ask, and it has had no reply yet. If it adds to or corrects that work, take it in; if it is a separate ask, do it as well and open each result with which ask it finishes. Keep the earlier task going unless they say to stop or drop it.]";
+  return "[Takodachi: the person sent this while you work on their earlier ask, and it has had no reply yet. If it adds to or corrects that work, take it in; if it is a separate ask, do it as well and open each result with which ask it finishes. Keep the earlier task going unless they say to stop or drop it.]";
 }
 
 /** The note with a message sent right after the one that started the turn, before the bot said anything. */
 export function burstNote(earlier: string): string {
   const before = earlier ? `their message before it, ${JSON.stringify(earlier.slice(0, 1_500))}` : "their message before it";
-  return `[dusk bot: the person sent this right after ${before}, before you replied. Read both as one message and answer them together, once.]`;
+  return `[Takodachi: the person sent this right after ${before}, before you replied. Read both as one message and answer them together, once.]`;
 }

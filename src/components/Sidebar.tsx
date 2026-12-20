@@ -1,4 +1,3 @@
-import { OrganizationIdentity } from "./OrganizationIdentity";
 import { StartFreshHost } from "./bot-panel/StartFresh";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from "react";
 import { motion, type MotionStyle, AnimatePresence } from "motion/react";
@@ -81,7 +80,7 @@ import { myDefaultBot, useViewerEmail, useWelcomingBot } from "@/lib/default-bot
 import { PinnedBotRoster, PinnedCircleThreadSection } from "./PinnedCircleThreads";
 import { archiveBotWithNotice, onArchiveNotice } from "./bot-archive";
 import { SidebarEmpty } from "./SidebarEmpty";
-import { ArchivedBotsPanel, botConfirmProps, type BotConfirmKind } from "./ArchivedBotsPanel"; import { MovedBotRows } from "./MoveToTeam";
+import { ArchivedBotsPanel, botConfirmProps, type BotConfirmKind } from "./ArchivedBotsPanel";
 import { NewRoomPanel } from "./SidebarNewRoomPanel";
 import { SectionPicker } from "./SidebarSectionPicker";
 import { RoomContextMenu } from "./SidebarRoomMenu";
@@ -529,10 +528,9 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   );
 });
 
-export function Sidebar({ open, onClose, collapseToIcons = false }: {
+export function Sidebar({ open, onClose }: {
   open: boolean;
   onClose: () => void;
-  collapseToIcons?: boolean;
 }) {
   const { state, dispatch } = useStore();
   const cloudOwner = useCloudOwner(state.config?.cloudHome === true);
@@ -592,8 +590,7 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
   } | null>(null);
   const [query, setQuery] = useState("");
   const [rowStop, setRowStop] = useState<string | null>(null);
-  const storedDensity = useSidebarDensity();
-  const density = collapseToIcons ? "icons" : storedDensity;
+  const density = useSidebarDensity();
   const simple = density !== "icons";
   const simpleDesk = simple && !phone;
   const rail = density === "icons";
@@ -613,11 +610,11 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
   const morph = useRailMorph(sidebarRef);
   const toggleCollapsed = () => morph(() => setSidebarDensity(density === "icons" ? "comfortable" : "icons"));
   useEffect(() => {
-    if (collapseToIcons || phone) return;
+    if (phone) return;
     const onKey = (event: KeyboardEvent) => { if (isSidebarToggle(event)) { event.preventDefault(); toggleCollapsed(); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [collapseToIcons, phone, density]);
+  }, [phone, density]);
 
   useEffect(() => {
     if (!open || confirm || deletingRoom) return;
@@ -928,7 +925,6 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
         </div>}
       </div>
 
-      <OrganizationIdentity compact={density === "icons"} />
       {!phone && simple && searchShown && <SidebarSearchPill query={query} onQuery={setQuery} onClose={closeSearch} />}
       {universalPins && pinnedBots.length > 0 && !simpleDesk && (
         <div
@@ -955,7 +951,7 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
       {simpleDesk && !tiles && <SidebarNoBots />}
       </GlassBar>
 
-      {!collapseToIcons && !phone && <SidebarResizeHandle sizing={sizing} sidebarRef={sidebarRef} avatars={density === "icons"} avatarsWidth={railWidth}
+      {!phone && <SidebarResizeHandle sizing={sizing} sidebarRef={sidebarRef} avatars={density === "icons"} avatarsWidth={railWidth}
         onAvatars={(avatars) => morph(() => setSidebarDensity(avatars ? "icons" : "comfortable"))} style={windowNoDragStyle} />}
 
       <GlassScroller className={cn("scroll-pt-6", rail ? "scroll-pb-6 [scrollbar-gutter:stable_both-edges]" : simpleDesk ? "scroll-pb-12 px-3" : "scroll-pb-6 px-2")}>
@@ -1074,7 +1070,7 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
           {needsYouAt === sectionIds.length && needsYouList}
           {nothingListed && <SidebarEmpty canAdd={teamSettingsAllowed !== false} />}
           {simpleDesk && !q && <SidebarArchivedSection bots={state.bots} />}
-          <MovedBotRows bots={state.bots} /><SearchResults query={query} onLanded={() => { setQuery(""); setSearchOpen(false); }} />
+          <SearchResults query={query} onLanded={() => { setQuery(""); setSearchOpen(false); }} />
           {showPinnedCircleThreads && (
             <PinnedCircleThreadSection
               bots={pinnedBots}

@@ -9,8 +9,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import packageJson from "../../package.json" with { type: "json" };
 import { BOT_HTML_CDNS } from "./csp.ts";
 import {
-  JSX_PAGE_IMPORTS, JSX_PAGE_LIBRARIES, JSX_PAGE_MODULES, JSX_PAGE_SUCRASE, JSX_PAGE_TAILWIND, JSX_RUNTIME_SOURCE, JSX_TRANSFORM_OPTIONS,
-  jsxPageHtml, jsxPublishedHtml, scriptSafe,
+  JSX_PAGE_IMPORTS, JSX_PAGE_LIBRARIES, JSX_PAGE_MODULES, JSX_PAGE_SUCRASE, JSX_PAGE_TAILWIND, JSX_RUNTIME_SOURCE,
+  jsxPageHtml,
 } from "./jsx-page.ts";
 
 type Problem = { kind: string; message: string; line: number | null; excerpt: string };
@@ -131,15 +131,6 @@ export default function Page() { const theme = useTheme(); return <div><p id="th
     expect(rendered.querySelector("[role=img]")?.getAttribute("aria-label")).toBe("Sales");
     expect(fakeEcharts.made[0]).toMatchObject({ theme: "dark", options: [{ backgroundColor: "transparent", series: [{ type: "bar", data: [1, 2] }] }] });
   });
-
-  it("runs a published page's transpiled code without loading the compiler", async () => {
-    const compiled = transform(PRICING, { ...JSX_TRANSFORM_OPTIONS, transforms: [...JSX_TRANSFORM_OPTIONS.transforms] }).code;
-    const page = new Function("require", "module", "exports", compiled);
-    const { problems, loads, rendered } = await start("", { page });
-    expect(problems).toEqual([]);
-    expect(loads).not.toContain("sucrase");
-    expect(rendered.querySelectorAll("section")).toHaveLength(2);
-  });
 });
 
 describe("the shell's HTML", () => {
@@ -167,14 +158,4 @@ describe("the shell's HTML", () => {
     expect(html.indexOf(JSX_PAGE_TAILWIND)).toBeLessThan(html.indexOf("type=\"module\""));
   });
 
-  it("publishes as static HTML: the transpiled code in a plain function, the theme colours, and no compiler", () => {
-    const compiled = "\"use strict\";exports.default = function () { return \"</script>\"; };";
-    const html = jsxPublishedHtml({ title: "Pricing", compiled });
-    expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
-    expect(html).toContain("window.__duskPage=function(require,module,exports){\"use strict\";exports.default = function () { return \"<\\/script>\"; };");
-    expect(html).toContain("--color-text-primary:light-dark(");
-    expect(html).not.toContain("source:");
-    expect(html.match(/<\/script>/g)).toHaveLength(4);
-    expect(scriptSafe("a<!--b</SCRIPT>")).toBe("a<\\!--b<\\/SCRIPT>");
-  });
 });

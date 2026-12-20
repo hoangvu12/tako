@@ -52,21 +52,20 @@ it("a browser keeps the code in the form for the person to confirm", () => {
 });
 
 it("My Cloud says where its connection starts, never 'the code shown on the server'", () => {
-  const cloud = pairIntro({ mode: "code", sent: false, email: "", cloudHome: true });
+  const cloud = pairIntro({ cloudHome: true });
   expect(cloud).toContain(`choose ${en["cloudHome.connect"]} in the Takodachi app`);
   expect(cloud).toContain(`Settings → ${en["settings.section.cloudAccount"]}`);
   expect(cloud).toContain("on your plan page");
   expect(cloud).not.toContain("shown on the server");
-  expect(pairIntro({ mode: "code", sent: false, email: "", cloudHome: false })).toContain("shown on the server");
-  expect(pairIntro({ mode: "email", sent: true, email: "a@b.test", cloudHome: false })).toContain("a@b.test");
+  expect(pairIntro({ cloudHome: false })).toContain("shown on the server");
 });
 
 it("a team's Cloud is called by the team's name, a person's own Cloud My Cloud", () => {
   const descriptor = (capabilities: Record<string, unknown>) => ({ environmentId: "e", label: "Acme Labs", platform: "linux", version: "1", capabilities: { remoteSessions: true as const, selfUpdate: "operator" as const, ...capabilities } });
-  expect(pairTitle(descriptor({ cloudHome: true, cloudTeam: true }), "code")).toBe("Acme Labs");
-  expect(pairTitle(descriptor({ cloudHome: true }), "code")).toBe("My cloud");
-  expect(pairTitle(descriptor({}), "email")).toBe("Sign in to Acme Labs");
-  expect(pairTitle(null, "code")).toBe("Connect to this Takodachi");
+  expect(pairTitle(descriptor({ cloudHome: true, cloudTeam: true }))).toBe("Acme Labs");
+  expect(pairTitle(descriptor({ cloudHome: true }))).toBe("My cloud");
+  expect(pairTitle(descriptor({}))).toBe("Connect to Acme Labs");
+  expect(pairTitle(null)).toBe("Connect to this Takodachi");
 });
 
 it("in an iPhone tab, says to add the page to the Home Screen before entering the code, since that copy keeps its own sign-in", () => {

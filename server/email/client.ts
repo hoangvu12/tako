@@ -5,7 +5,6 @@
 // a Cloud home only to public addresses, and to the address the check saw, the same rule as the box's way out.
 import { constants, mkdirSync, openSync, closeSync, writeSync } from "node:fs";
 import { basename, join } from "node:path";
-import { isIP } from "node:net";
 
 import type { EmailAccount, EmailServer } from "./store.ts";
 
@@ -274,9 +273,4 @@ export async function sendMessage(account: EmailAccount, guard: EmailGuard, inpu
     });
   } catch {}
   return { messageId: composed.messageId(), accepted: text(sent.accepted), rejected: text(sent.rejected), filed };
-}
-
-/** An address literal for the connection, keeping the name for the certificate. */
-export function pinned(host: string, address: string): { host: string; servername?: string } {
-  return isIP(host) ? { host } : { host: address, servername: host };
 }

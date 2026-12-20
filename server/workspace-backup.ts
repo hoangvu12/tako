@@ -626,7 +626,7 @@ export async function stageWorkspaceBackup(dataDir: string, archivePath: string,
     const versions = [manifest.summary.appVersion, options.currentAppVersion ?? ""].map((version) => /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(version)?.slice(1).map(Number));
     if (versions[0] && versions[1]) {
       for (let i = 0; i < 3; i++) {
-        if (versions[0][i] > versions[1][i]) throw new Error("This backup was made by a newer dusk bot version. Update the app before restoring it.");
+        if (versions[0][i] > versions[1][i]) throw new Error("This backup was made by a newer Takodachi version. Update the app before restoring it.");
         if (versions[0][i] < versions[1][i]) break;
       }
     }
@@ -805,10 +805,6 @@ function prepareRestore(dataDir: string, id: string, manifest: Manifest): string
       webhook.secretHash = kept ? previous.secretHash : randomBytes(32).toString("hex");
       if (kept && typeof previous.sealedSecret === "string" && previous.sealedSecret) webhook.sealedSecret = previous.sealedSecret;
     }
-  });
-  changeJson("app-triggers.json", (value) => {
-    if (!record(value)) throw new Error("Invalid app automations in workspace backup.");
-    if (Array.isArray(value.triggers)) for (const trigger of value.triggers) if (record(trigger)) trigger.enabled = false;
   });
   if (existsSync(join(prepared, "delegations.json"))) writeJson(join(prepared, "delegations.json"), {});
   if (existsSync(join(prepared, "browser-cleanups.json"))) writeJson(join(prepared, "browser-cleanups.json"), []);

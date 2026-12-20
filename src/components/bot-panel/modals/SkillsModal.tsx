@@ -4,7 +4,6 @@ import { AnimatePresence } from "motion/react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
-import { OrgSkillsCard } from "../../bot-settings/OrgSkillsCard";
 import { SkillReviewSheet } from "../../bot-settings/SkillsSection";
 import { Card, FormDialog, FormField, NavRow, NoteRow, rowCls, RowText, SheetPane, useSubPage } from "../../ListRows";
 import { buttonCls } from "../rows";
@@ -89,7 +88,6 @@ function SkillRows({ bot }: { bot: Bot }) {
                 ))}
           </Card>
           {!notLoaded && errorRow}
-          <OrgSkillsCard bot={bot} onAdded={() => void skills.refresh()} />
         </>
       ) : (
         <>

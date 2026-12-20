@@ -140,9 +140,7 @@ The log stays on this machine: workspace backups leave it out.
   the master switch is on until someone switches it off. A key saved here
   always wins; clearing it falls back to the included decisions. The relay
   speaks Jev's API only, so the included decisions are Jev's: with OpenRouter
-  selected nothing is included and you need an OpenRouter key. See
-  [cloud-pro.md](cloud-pro.md), "Included cloud desktops, voice and
-  decisions".
+  selected nothing is included and you need an OpenRouter key.
 
 The keys are write-only: `GET /api/config` reports only whether one is saved,
 the provider and model, and which switches are on. Engines never inherit

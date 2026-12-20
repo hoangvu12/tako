@@ -34,7 +34,6 @@ const BOT_HINTS: Partial<Record<BotSettingsRow, () => string>> = {
   folder: () => t("settings.bots.hint.folder"),
   where: () => t("settings.bots.hint.where"),
   identity: () => t("settings.bots.hint.identity"),
-  slack: () => t("settings.bots.hint.slack"),
 };
 
 const ROOM_HINTS: Record<RoomSettingsRow, () => string> = {

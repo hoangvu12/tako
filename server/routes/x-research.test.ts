@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createServer } from "node:http";
 import { X_MESSAGES, XResearchError, type XResearchClient } from "../x-research.ts";
 import type { ResearchClient } from "../research.ts";
-import type { ServiceCredential } from "../included-services.ts";
+import type { ServiceCredential } from "../service-credentials.ts";
 import { PASS } from "./table.ts";
 import { createXResearchInternalRoutes, type XInternalContext } from "./x-research.ts";
 
@@ -36,8 +36,8 @@ async function callInternal(
 }
 
 describe("X research internal routes", () => {
-  const included: ServiceCredential = { token: "dusk_xd_t", api: "https://cloud.example.test/api/cloud/services/x", included: true };
-  const enabled = (client = fakeClient(), credential: () => ServiceCredential | null = () => included) =>
+  const ownKey: ServiceCredential = { token: "treg_own", api: "https://treg.to" };
+  const enabled = (client = fakeClient(), credential: () => ServiceCredential | null = () => ownKey) =>
     ({ client, handler: createXResearchInternalRoutes({ credential, botEnabled: (id) => id === "bot-1", client: () => client }) });
 
   it("passes requests that are not its own", async () => {
@@ -61,14 +61,14 @@ describe("X research internal routes", () => {
     expect(other.search).not.toHaveBeenCalled();
   });
 
-  it("reads the credential on every call, so a plan that lapsed (the desktop cleared it) reaches X without it", async () => {
-    let credential: ServiceCredential | null = included;
+  it("reads the credential on every call, so a removed key reaches X without it", async () => {
+    let credential: ServiceCredential | null = ownKey;
     const clientFor = vi.fn((_credential: ServiceCredential | null) => fakeClient());
     const handler = createXResearchInternalRoutes({ credential: () => credential, botEnabled: () => true, client: clientFor });
     await callInternal(handler, { body: { query: "maus" } });
     credential = null;
     await callInternal(handler, { body: { query: "maus" } });
-    expect(clientFor.mock.calls.map((args) => args[0])).toEqual([included, null]);
+    expect(clientFor.mock.calls.map((args) => args[0])).toEqual([ownKey, null]);
   });
 
   it("validates input with a reason a retry can use", async () => {
@@ -109,31 +109,14 @@ describe("X research internal routes", () => {
     const gone = enabled(fakeClient({ post: vi.fn(async () => { throw new XResearchError("not_found", X_MESSAGES.postNotFound); }) }));
     expect(await callInternal(gone.handler, { path: "/api/internal/x/post", body: { post: "42" } }))
       .toMatchObject({ status: 404, body: { error: X_MESSAGES.postNotFound, code: "not_found" } });
-    const badToken = enabled(fakeClient({ search: vi.fn(async () => { throw new XResearchError("bad_key", X_MESSAGES.badKey); }) }));
+    const badToken = enabled(fakeClient({ search: vi.fn(async () => { throw new XResearchError("bad_key", X_MESSAGES.ownBadKey); }) }));
     expect(await callInternal(badToken.handler, { body: { query: "maus" } }))
-      .toMatchObject({ status: 502, body: { error: X_MESSAGES.badKey, code: "bad_key" } });
-  });
-
-  it("tells a Cloud home's bot the relay refused the Cloud's token, never to sign in again", async () => {
-    const client = fakeClient({ search: vi.fn(async () => { throw new XResearchError("bad_key", X_MESSAGES.badKey); }) });
-    const home = createXResearchInternalRoutes({ credential: () => included, botEnabled: () => true, client: () => client, cloudHome: true });
-    const answer = await callInternal(home, { body: { query: "maus" } });
-    expect(answer).toMatchObject({ status: 502, body: { error: X_MESSAGES.homeBadKey, code: "bad_key" } });
-    expect(answer.body.error).not.toMatch(/sign in again/i);
-    const other = createXResearchInternalRoutes({ credential: () => included, botEnabled: () => true, client: () => fakeClient({ search: vi.fn(async () => { throw new XResearchError("rate_limited", X_MESSAGES.rateLimited); }) }), cloudHome: true });
-    expect(await callInternal(other, { body: { query: "maus" } })).toMatchObject({ status: 502, body: { error: X_MESSAGES.rateLimited } });
-  });
-
-  it("keeps the Cloud home sentence for the plan's token only: a refused own treg key says to check the key", async () => {
-    const ownKey: ServiceCredential = { token: "treg_own", api: "https://treg.to", included: false };
-    const client = fakeClient({ search: vi.fn(async () => { throw new XResearchError("bad_key", X_MESSAGES.ownBadKey); }) });
-    const home = createXResearchInternalRoutes({ credential: () => ownKey, botEnabled: () => true, client: () => client, cloudHome: true });
-    expect(await callInternal(home, { body: { query: "maus" } })).toMatchObject({ status: 502, body: { error: X_MESSAGES.ownBadKey } });
+      .toMatchObject({ status: 502, body: { error: X_MESSAGES.ownBadKey, code: "bad_key" } });
   });
 });
 
 describe("research internal routes", () => {
-  const ownKey: ServiceCredential = { token: "treg_own", api: "https://treg.to", included: false };
+  const ownKey: ServiceCredential = { token: "treg_own", api: "https://treg.to" };
   const fakeResearch = (overrides: Partial<ResearchClient> = {}): ResearchClient => ({
     search: vi.fn(async () => ({ query: "q", results: [] })),
     endpoint: vi.fn(async () => ({ endpoint: { id: "apollo.people.search" } })),
@@ -175,7 +158,7 @@ describe("research internal routes", () => {
     expect(research.call).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])("sends concurrent batches to an isolated provider using the real research client (included: %s)", async (included) => {
+  it("sends concurrent batches to an isolated provider using the real research client", async () => {
     const pending: Array<() => void> = [];
     const requests: Array<{ body: any; headers: import("node:http").IncomingHttpHeaders }> = [];
     const provider = createServer(async (req, res) => {
@@ -185,14 +168,14 @@ describe("research internal routes", () => {
       for await (const chunk of req) chunks.push(chunk);
       const body = JSON.parse(Buffer.concat(chunks).toString());
       requests.push({ body, headers: req.headers });
-      pending.push(() => reply({ results: [{ title: "Found", url: "https://example.com/", snippet: (included ? body.params : body).query }] }));
+      pending.push(() => reply({ results: [{ title: "Found", url: "https://example.com/", snippet: body.query }] }));
       if (pending.length === 3) for (const send of pending) send();
     });
     await new Promise<void>((resolve) => provider.listen(0, "127.0.0.1", resolve));
     const address = provider.address();
     if (!address || typeof address === "string") throw new Error("fixture has no port");
     const handler = createXResearchInternalRoutes({
-      credential: () => ({ api: `http://127.0.0.1:${address.port}`, token: "fixture-secret", included }),
+      credential: () => ({ api: `http://127.0.0.1:${address.port}`, token: "fixture-secret" }),
       botEnabled: () => true,
     });
     try {
@@ -201,9 +184,9 @@ describe("research internal routes", () => {
       expect(result).toMatchObject({ status: 200, body: { results: queries.map((query) => ({ query, results: [{ title: "Found", url: "https://example.com/", snippet: query }] })) } });
       expect(requests).toHaveLength(3);
       for (const request of requests) {
-        expect(request.headers.authorization).toBe(included ? "Bearer fixture-secret" : undefined);
-        expect(request.headers["x-treg-token"]).toBe(included ? undefined : "fixture-secret");
-        expect(included ? request.body.params : request.body).toMatchObject({ search_type: "fast", max_results: 5 });
+        expect(request.headers.authorization).toBeUndefined();
+        expect(request.headers["x-treg-token"]).toBe("fixture-secret");
+        expect(request.body).toMatchObject({ search_type: "fast", max_results: 5 });
       }
       expect(new Set(requests.map((request) => request.headers["idempotency-key"])).size).toBe(3);
       expect(JSON.stringify(result)).not.toContain("fixture-secret");

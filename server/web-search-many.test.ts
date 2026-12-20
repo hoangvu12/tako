@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ResearchClient } from "./research.ts";
-import { XResearchError } from "./x-research.ts";
 import { WebSearchCache, webSearchMany, WEB_SEARCH_CACHE_MS, WEB_SEARCH_ENDPOINT, WEB_SEARCH_NOT_CONFIGURED } from "./web-search-many.ts";
 
 const row = { title: "Example", url: "https://example.com/", snippet: "A result." };
@@ -64,13 +63,6 @@ describe("web search batches", () => {
     expect(JSON.stringify(answer)).not.toContain("secret-provider-key");
   });
 
-  it("marks unavailable research so subsequent tool lists can hide it", async () => {
-    const off = vi.fn();
-    const call = vi.fn<ResearchClient["call"]>().mockRejectedValue(new XResearchError("off", "private relay details"));
-    expect(await webSearchMany({ queries: ["query"] }, clientWith(call), off)).toEqual({ message: WEB_SEARCH_NOT_CONFIGURED });
-    expect(off).toHaveBeenCalledOnce();
-  });
-
   it("pays once for a query asked twice in one batch, and charges only the first", async () => {
     const call = vi.fn(async () => ({ result: { results: [row] }, costUsd: 0.001 }));
     const answer = await webSearchMany({ queries: ["Notion pricing", "notion pricing"] }, clientWith(call));
@@ -86,15 +78,15 @@ describe("web search batches", () => {
       return { result: { results: [row] }, costUsd: 0.001 };
     });
     const client = clientWith(call as unknown as ResearchClient["call"]);
-    await webSearchMany({ queries: ["keyboards", "broken"] }, client, undefined, { store, credential: "a" });
+    await webSearchMany({ queries: ["keyboards", "broken"] }, client, { store, credential: "a" });
     expect(call).toHaveBeenCalledTimes(2);
-    const again = await webSearchMany({ queries: ["Keyboards ", "broken"] }, client, undefined, { store, credential: "a" });
+    const again = await webSearchMany({ queries: ["Keyboards ", "broken"] }, client, { store, credential: "a" });
     expect(again.results?.[0]).toEqual({ query: "Keyboards", results: [row], cached: true });
     expect(call).toHaveBeenCalledTimes(3);
-    await webSearchMany({ queries: ["keyboards"] }, client, undefined, { store, credential: "b" });
+    await webSearchMany({ queries: ["keyboards"] }, client, { store, credential: "b" });
     expect(call).toHaveBeenCalledTimes(4);
     now = WEB_SEARCH_CACHE_MS;
-    await webSearchMany({ queries: ["keyboards"] }, client, undefined, { store, credential: "a" });
+    await webSearchMany({ queries: ["keyboards"] }, client, { store, credential: "a" });
     expect(call).toHaveBeenCalledTimes(5);
   });
 
@@ -102,8 +94,8 @@ describe("web search batches", () => {
     const store = new WebSearchCache();
     let release!: () => void;
     const call = vi.fn(() => new Promise<{ result: unknown }>((resolve) => { release = () => resolve({ result: { results: [row] } }); }));
-    const first = webSearchMany({ queries: ["same"] }, clientWith(call), undefined, { store, credential: "a" });
-    const second = webSearchMany({ queries: ["same"] }, clientWith(call), undefined, { store, credential: "a" });
+    const first = webSearchMany({ queries: ["same"] }, clientWith(call), { store, credential: "a" });
+    const second = webSearchMany({ queries: ["same"] }, clientWith(call), { store, credential: "a" });
     await Promise.resolve();
     expect(call).toHaveBeenCalledTimes(1);
     release();

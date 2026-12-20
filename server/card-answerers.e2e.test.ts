@@ -1,5 +1,5 @@
-// The fake ACP CLI in "permission" mode (every turn asks to run `echo hi`), and an email sign-in list naming one admin and
-// two members whose sessions are issued before boot.
+// The fake ACP CLI in "permission" mode (every turn asks to run `echo hi`), and one admin and two chat-only sessions issued
+// before boot.
 import { spawn, type ChildProcess } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,16 +17,16 @@ const FAKE_CLI = join(SERVER_DIR, "testing", "fake-acp-cli.ts");
 const PORT = workerPort(28800, 10_000);
 const BASE = `http://127.0.0.1:${PORT}`;
 const posixOnly = describe.skipIf(process.platform === "win32");
-const BOSS = "boss@example.test";
-const ADA = "ada@example.test";
-const BOB = "bob@example.test";
+const BOSS = "boss";
+const ADA = "ada";
+const BOB = "bob";
 const CAPABILITY_KEY = "card-answerers-fixture-capability";
 
 let child: ChildProcess;
 let home: string;
 let log = "";
 const tokens: Record<string, string> = {};
-const sessionIds: Record<string, string> = {};
+const laptop = (name: string) => `${name}'s laptop`;
 
 const api = async (method: string, path: string, body?: unknown, as?: string): Promise<{ status: number; body: any }> => {
   const res = await fetch(`${BASE}${path}`, {
@@ -104,26 +104,18 @@ async function cardFrom(bot: { id: string }, threadId: string, sender?: string) 
   return card.card.requestId as string;
 }
 
-const refusal = /Only the person who started this conversation or sent this request, or a workspace admin/;
-
-posixOnly("who may answer a card on a shared workspace", () => {
+posixOnly("who may answer a card", () => {
   beforeAll(async () => {
     chmodSync(FAKE_CLI, 0o755);
     home = mkdtempSync(join(tmpdir(), "dusk-card-answerers-"));
     const data = join(home, ".duskbot");
     mkdirSync(data, { recursive: true });
     writeFileSync(join(data, "config.json"), JSON.stringify({
-      signIn: { admins: [BOSS], members: [ADA, BOB] },
       instances: { grok: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "permission" }, config: { cli: FAKE_CLI, fullAuto: false } } },
     }));
-    const role = (email: string) => (email === BOSS ? ["admin", "client"] as const : ["client"] as const);
-    const registry = new SessionRegistry({ file: join(data, "sessions.json"), emailScopes: (email) => [...role(email)] });
-    for (const email of [BOSS, ADA, BOB]) {
-      const issued = registry.issue({ label: `${email.split("@")[0]}'s laptop`, email, scopes: [...role(email)] });
-      tokens[email] = issued.token;
-      sessionIds[email] = issued.session.id;
-    }
-    registry.close(); // a clean close keeps account sessions across the server's boot
+    const registry = new SessionRegistry({ file: join(data, "sessions.json") });
+    for (const name of [BOSS, ADA, BOB]) tokens[name] = registry.issue({ label: laptop(name), scopes: name === BOSS ? ["admin", "client"] : ["client"] }).token;
+    registry.close();
     await start();
   }, 40_000);
 
@@ -131,29 +123,6 @@ posixOnly("who may answer a card on a shared workspace", () => {
     await waitForExit(child, { signal: "SIGTERM" });
     await removeTempDir(home);
   });
-
-  it("lets the member who sent the request answer it, and no other member", async () => {
-    const bot = await makeBot("Requested");
-    const requestId = await cardFrom(bot, bot.threadId, ADA);
-
-    for (const [path, body] of [
-      [`/api/threads/${bot.threadId}/respond`, { requestId, behavior: "allow" }],
-      [`/api/threads/${bot.threadId}/respond`, { requestId, behavior: "deny" }],
-      [`/api/bots/${bot.id}/respond`, { requestId, behavior: "allow", threadId: bot.threadId }],
-    ] as const) {
-      const refused = await api("POST", path, body, BOB);
-      expect(refused.status, path).toBe(403);
-      expect(refused.body.error).toMatch(refusal);
-    }
-    expect((await openCard(bot.threadId))?.card.requestId).toBe(requestId);
-
-    const answered = await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "allow" }, ADA);
-    expect(answered.status, JSON.stringify(answered.body)).toBe(200);
-    expect(answered.body.outcome).not.toBe("unavailable");
-    const row = await decision(requestId, "user-approved");
-    expect(row?.actor).toEqual({ kind: "session", sessionId: sessionIds[ADA], label: "ada's laptop", email: ADA });
-    expect((await settledCard(bot.threadId, requestId))?.card.answeredBy).toEqual({ kind: "session", name: ADA, person: expect.stringMatching(/^p_/u) });
-  }, 90_000);
 
   it("lets a member answer any card on a thread they started", async () => {
     const bot = await makeBot("Started");
@@ -170,108 +139,7 @@ posixOnly("who may answer a card on a shared workspace", () => {
     const requestId = await cardFrom(bot, threadId, ADA);
     const answered = await api("POST", `/api/bots/${bot.id}/respond`, { requestId, behavior: "deny", threadId }, BOB);
     expect(answered.status, JSON.stringify(answered.body)).toBe(200);
-    expect((await decision(requestId, "user-denied"))?.actor).toMatchObject({ kind: "session", email: BOB });
-  }, 90_000);
-
-  it("follows a thread a bot opened for a member back to that member", async () => {
-    const opener = await makeBot("Opener");
-    const helper = await makeBot("Helper");
-    const source = await cardFrom(opener, opener.threadId, ADA);
-    // The opener, mid-way through Ada's request, hands work to a teammate in
-    // a fresh thread (the threads route: coordinate_bots with thread "new",
-    // an assignment on the job runtime, opened for the same person).
-    const minted = await fetch(`${BASE}/api/testing/internal-capability`, {
-      method: "POST", headers: { "content-type": "application/json", "x-dusk-test-capability": CAPABILITY_KEY },
-      body: JSON.stringify({ botId: opener.id, threadId: opener.threadId }),
-    });
-    expect(minted.status).toBe(201);
-    const { token } = await minted.json() as { token: string };
-    const opened = await fetch(`${BASE}/api/internal/threads`, {
-      method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({ toBotId: helper.id, title: "Helper job", message: "run it" }),
-    });
-    const openedBody = await opened.json() as { receipts: Array<{ threadId: string; outcome: string }> };
-    expect(opened.status, JSON.stringify(openedBody)).toBe(200);
-    expect(openedBody.receipts[0]).toMatchObject({ outcome: "started", threadId: expect.any(String) });
-    const helperThreadId = openedBody.receipts[0]!.threadId;
-    expect((await api("POST", `/api/threads/${opener.threadId}/respond`, { requestId: source, behavior: "allow" }, ADA)).status).toBe(200);
-    const delegated = await openCard(helperThreadId);
-    expect(delegated, `the handoff never asked:\n${log.slice(-2_000)}`).not.toBeNull();
-    const requestId = delegated.card.requestId as string;
-    const refused = await api("POST", `/api/threads/${helperThreadId}/respond`, { requestId, behavior: "allow" }, BOB);
-    expect(refused.status).toBe(403);
-    expect(refused.body.error).toMatch(refusal);
-    expect((await api("POST", `/api/threads/${helperThreadId}/respond`, { requestId, behavior: "allow" }, ADA)).status).toBe(200);
-    expect((await decision(requestId, "user-approved"))?.actor).toMatchObject({ kind: "session", email: ADA });
-  }, 90_000);
-
-  it("lets only the member a hand-off acts for, or an admin, answer its card in the teammate's own chat", async () => {
-    const opener = await makeBot("Hander");
-    const helper = await makeBot("Own chat");
-    // each hand-off comes from a live turn of Ada's request to the opener, which holds on its own card
-    const handOff = async (title: string) => {
-      const source = await cardFrom(opener, opener.threadId, ADA);
-      const minted = await fetch(`${BASE}/api/testing/internal-capability`, {
-        method: "POST", headers: { "content-type": "application/json", "x-dusk-test-capability": CAPABILITY_KEY },
-        body: JSON.stringify({ botId: opener.id, threadId: opener.threadId }),
-      });
-      const { token } = await minted.json() as { token: string };
-      const sent = await fetch(`${BASE}/api/internal/threads`, {
-        method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({ toBotId: helper.id, title, message: `${title}: run it` }),
-      });
-      const body = await sent.json() as { receipts: Array<{ threadId: string }> };
-      expect(sent.status, JSON.stringify(body)).toBe(200);
-      expect(body.receipts[0]!.threadId, "the work lands in the teammate's own chat").toBe(helper.threadId);
-      expect((await api("POST", `/api/threads/${opener.threadId}/respond`, { requestId: source, behavior: "allow" }, ADA)).status).toBe(200);
-    };
-    const asked = async () => (await openCard(helper.threadId)).card.requestId as string;
-    const respond = (requestId: string, as: string) => api("POST", `/api/threads/${helper.threadId}/respond`, { requestId, behavior: "allow" }, as);
-
-    await handOff("First job");
-    const first = await asked();
-    const refused = await respond(first, BOB);
-    expect(refused.status).toBe(403);
-    expect(refused.body.error).toMatch(refusal);
-    expect((await respond(first, BOSS)).status).toBe(200);
-    expect((await decision(first, "user-approved"))?.actor).toMatchObject({ kind: "session", email: BOSS });
-
-    // an admin's answer in that chat does not open the next card to everyone
-    await handOff("Second job");
-    const second = await asked();
-    expect(second).not.toBe(first);
-    expect((await respond(second, BOB)).status).toBe(403);
-    expect((await respond(second, ADA)).status).toBe(200);
-    expect((await decision(second, "user-approved"))?.actor).toMatchObject({ kind: "session", email: ADA });
-  }, 120_000);
-
-  it("lets only who may answer in a member's chat answer the copy of a run's card there", async () => {
-    const bot = await makeBot("Reported");
-    const task = await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Bob's chat" }, BOB);
-    expect(task.status).toBe(201);
-    const threadId = task.body.task.threadId as string;
-    const routine = await api("POST", "/api/routines", {
-      name: "Inbox watch", prompt: "run it", botId: bot.id, enabled: false, resultsThreadId: threadId,
-      schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 3_600_000 },
-    }, BOSS);
-    expect(routine.status, JSON.stringify(routine.body)).toBe(201);
-    expect((await api("POST", `/api/routines/${routine.body.routine.id}/run`, undefined, BOSS)).status).toBe(201);
-    const copy = await openCard(threadId);
-    expect(copy, `the run's card was never copied into Bob's chat:\n${log.slice(-2_000)}`).toMatchObject({ automation: { name: "Inbox watch" } });
-    const requestId = copy.card.requestId as string;
-
-    for (const [path, body] of [
-      [`/api/threads/${threadId}/respond`, { requestId, behavior: "allow" }],
-      [`/api/bots/${bot.id}/respond`, { requestId, behavior: "allow", threadId }],
-    ] as const) {
-      const refused = await api("POST", path, body, ADA);
-      expect(refused.status, path).toBe(403);
-      expect(refused.body.error).toMatch(refusal);
-    }
-    const answered = await api("POST", `/api/threads/${threadId}/respond`, { requestId, behavior: "allow" }, BOB);
-    expect(answered.status, JSON.stringify(answered.body)).toBe(200);
-    expect((await decision(requestId, "user-approved"))?.actor).toMatchObject({ kind: "session", email: BOB });
-    expect((await settledCard(copy.automation.executionThreadId, requestId))?.card.answeredBy).toEqual({ kind: "session", name: BOB, person: expect.stringMatching(/^p_/u) });
+    expect((await decision(requestId, "user-denied"))?.actor).toMatchObject({ kind: "session", label: laptop(BOB) });
   }, 90_000);
 
   it("lets any member answer a card that names nobody, as before", async () => {
@@ -279,45 +147,20 @@ posixOnly("who may answer a card on a shared workspace", () => {
     const requestId = await cardFrom(bot, bot.threadId);
     const answered = await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "allow" }, BOB);
     expect(answered.status, JSON.stringify(answered.body)).toBe(200);
-    expect((await decision(requestId, "user-approved"))?.actor).toMatchObject({ kind: "session", email: BOB });
+    expect((await decision(requestId, "user-approved"))?.actor).toMatchObject({ kind: "session", label: laptop(BOB) });
   }, 90_000);
 
   it("lets an admin and the owner on this machine answer anyone's card", async () => {
     const bot = await makeBot("Anyone");
     const first = await cardFrom(bot, bot.threadId, ADA);
     expect((await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId: first, behavior: "allow" }, BOSS)).status).toBe(200);
-    expect((await decision(first, "user-approved"))?.actor).toMatchObject({ kind: "session", email: BOSS });
-    expect((await settledCard(bot.threadId, first))?.card.answeredBy).toEqual({ kind: "session", name: BOSS, person: expect.stringMatching(/^p_/u) });
+    expect((await decision(first, "user-approved"))?.actor).toMatchObject({ kind: "session", label: laptop(BOSS) });
+    expect((await settledCard(bot.threadId, first))?.card.answeredBy).toEqual({ kind: "session", name: laptop(BOSS), person: expect.stringMatching(/^p_/u) });
 
     const second = await cardFrom(bot, bot.threadId, BOB);
     expect((await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId: second, behavior: "deny" })).status).toBe(200);
     expect((await decision(second, "user-denied"))?.actor).toEqual({ kind: "loopback" });
     expect((await settledCard(bot.threadId, second))?.card.answeredBy).toEqual({ kind: "loopback" });
-  }, 90_000);
-
-  it("lets whoever may answer a card undo its receipt, and no other member", async () => {
-    const bot = await makeBot("Undone");
-    const task = await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Bob's thread" }, BOB);
-    expect(task.status).toBe(201);
-    const threadId = task.body.task.threadId as string;
-    const minted = await fetch(`${BASE}/api/testing/internal-capability`, {
-      method: "POST", headers: { "content-type": "application/json", "x-dusk-test-capability": CAPABILITY_KEY },
-      body: JSON.stringify({ botId: bot.id, threadId }),
-    });
-    const { token } = await minted.json() as { token: string };
-    const proposed = await fetch(`${BASE}/api/internal/profile-requests`, {
-      method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({ fromBotId: bot.id, fromThreadId: threadId, changes: { title: "Scout" }, reason: "asked" }),
-    });
-    const applied = await proposed.json() as { requestId: string; state: string };
-    expect(applied.state, JSON.stringify(applied)).toBe("applied");
-
-    const refused = await api("POST", `/api/threads/${threadId}/undo`, { requestId: applied.requestId }, ADA);
-    expect(refused.status).toBe(403);
-    expect(refused.body.error).toMatch(refusal);
-    const undone = await api("POST", `/api/threads/${threadId}/undo`, { requestId: applied.requestId }, BOB);
-    expect(undone, JSON.stringify(undone.body)).toMatchObject({ status: 200, body: { ok: true, undone: true } });
-    expect((await api("GET", "/api/bots?messages=0", undefined, BOSS)).body.bots.find((candidate: { id: string }) => candidate.id === bot.id).title).toBe("");
   }, 90_000);
 
   it("lets a session-less local service decline but never approve under service trust", async () => {

@@ -522,7 +522,6 @@ describe("the scheduler", () => {
     const jobs = createSideJobs({
       bot: (id) => (id === BOT.id ? { ...BOT, threadId: "main", modelSelection: { instanceId: "pi" } } : undefined),
       instance: (id) => engines[id] ?? null,
-      refusal: () => undefined,
       helper: () => helper,
       smallModels: { refused: () => new Set(), remember: () => {} },
       book: (row) => booked.push(row),

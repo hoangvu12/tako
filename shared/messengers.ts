@@ -1,9 +1,7 @@
-// A bot's own chat-app accounts (a Telegram bot, a Discord bot, an SMS number, a chat email address): people message it there and it answers as itself.
-
-export const MESSENGER_PLATFORMS = ["telegram", "discord", "sms", "email"] as const;
+export const MESSENGER_PLATFORMS = ["telegram", "discord", "sms"] as const;
 export type MessengerPlatform = (typeof MESSENGER_PLATFORMS)[number];
 
-export const MESSENGER_LABELS: Record<MessengerPlatform, string> = { telegram: "Telegram", discord: "Discord", sms: "SMS", email: "Email" };
+export const MESSENGER_LABELS: Record<MessengerPlatform, string> = { telegram: "Telegram", discord: "Discord", sms: "SMS" };
 
 export function isMessengerPlatform(value: unknown): value is MessengerPlatform {
   return typeof value === "string" && (MESSENGER_PLATFORMS as readonly string[]).includes(value);
@@ -28,14 +26,12 @@ export interface MessengerKnocked {
 export interface MessengerStatus {
   platform: MessengerPlatform;
   state: "not_connected" | "connecting" | "online" | "error";
-  /** The bot account's handle: @name on Telegram, name on Discord, the number on SMS, the chat address on Email. */
+  /** The bot account's handle: @name on Telegram, name on Discord, the number on SMS. */
   handle?: string;
-  /** Where to open a chat with it: t.me for Telegram, the add-to-server link for Discord, sms: or mailto:. */
+  /** Where to open a chat with it: t.me for Telegram, the add-to-server link for Discord, sms: for SMS. */
   openUrl?: string;
-  /** Email: the person's own connected mailbox that replies go out from. */
-  mailbox?: string;
-  /** Telegram: a one-tap link that makes whoever opens it first the owner. Discord, SMS and Email: send this code to the bot
-   * from the person's own account, number or address. */
+  /** Telegram: a one-tap link that makes whoever opens it first the owner. Discord and SMS: send this code to the bot
+   * from the person's own account or number. */
   pairUrl?: string;
   pairCode?: string;
   /** The person who claimed the bot with the pairing code: always let in. */

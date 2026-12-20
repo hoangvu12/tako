@@ -144,7 +144,6 @@ export function AppPage({ model }: { model: AppPageModel }) {
       case "connected": return accounts.length || connectors.viaApps[slug] ? null : { label: t("connectors.action.addAccount"), quiet: true, onClick: addAccount };
       case "included": return { label: t("connectors.action.included"), quiet: true, disabled: true };
       case "setup": return { ...connect, label: t("common.checkAgain") };
-      case "unavailable": return { ...connect, disabled: true };
       default: return connect;
     }
   })();
@@ -188,13 +187,10 @@ export function AppPage({ model }: { model: AppPageModel }) {
           {!model.remoteClient && <button type="button" className="ca-link" onClick={model.onOpenKeys}>{t("connectors.openSettings")}</button>}
         </p>
       )}
-      {phase?.kind === "unavailable" && <p className="ca-notice">{phase.reason}</p>}
       {phase?.kind === "setup" && (
         <p className="ca-notice" data-composio-setup="">
-          {/* the official broker's project cannot use the person's own auth config, their own key can */}
-          {t(connectors.mode === "managed" ? "connectApps.composioSetupKey" : "connectApps.composioSetup", { name: entry.label })}{" "}
+          {t("connectApps.composioSetup", { name: entry.label })}{" "}
           <a className="ca-link" href={COMPOSIO_AUTH_CONFIGS_URL} target="_blank" rel="noopener noreferrer">{t("connectApps.openComposio")}</a>
-          {connectors.mode === "managed" && !model.remoteClient && <>{" "}<button type="button" className="ca-link" onClick={() => connectors.askKey(slug)}>{t("connectApps.key.add")}</button></>}
         </p>
       )}
       {ownFirst && otherWays.length > 0 && <WayRows ways={otherWays} name={entry.label} />}

@@ -8,7 +8,6 @@ export const BOT_PANEL_OPEN_KEY = "duskbot.botPanelOpen.v1";
 export const BOT_SETTINGS_SECTION_IDS: readonly BotSettingsSection[] = [
   "overview",
   "identity",
-  "slack",
   "soul",
   "skills",
   "memory",

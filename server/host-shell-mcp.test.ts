@@ -7,7 +7,7 @@ import { modelPlace } from "./agents-bridge-switch.ts";
 import { planBox, visibleInBox } from "./bot-box/plan.ts";
 import { commandEnvironment, hostShellTools, shellInvocation, findFiles, hostShellLaunch, findInvocations, handleHostShellRpc, mountsHostShell, runCommand, runProcess, type Runner } from "./host-shell-mcp.ts";
 
-const desktopTurn = { engineHasShell: false, desktopApp: true, cloudHome: false, worksOn: undefined, remoteComputer: false, thisComputerRefused: false, guest: false, testRun: false,
+const desktopTurn = { engineHasShell: false, desktopApp: true, worksOn: undefined, remoteComputer: false, thisComputerRefused: false, guest: false, testRun: false,
   model: "hosted" as const, platform: "darwin" as const, watched: true };
 
 describe("mountsHostShell", () => {
@@ -45,14 +45,6 @@ describe("mountsHostShell", () => {
       expect(mountsHostShell({ ...local, ...change })).toBe(false);
     }
     expect(mountsHostShell({ ...local, guest: true })).toBe(false);
-  });
-  it("lends a dusk cloud home's own shell to a chat engine there, as Claude Code and Codex have theirs, but never to a guest, a test run or on Off", () => {
-    const cloud = { ...desktopTurn, desktopApp: false, cloudHome: true, platform: "linux" as const };
-    expect(mountsHostShell(cloud)).toBe(true);
-    expect(mountsHostShell({ ...cloud, watched: false })).toBe(true);
-    for (const change of [{ engineHasShell: true }, { guest: true }, { testRun: true }, { worksOn: "off" }, { remoteComputer: true }]) {
-      expect(mountsHostShell({ ...cloud, ...change })).toBe(false);
-    }
   });
   it("keeps a hosted engine's shell on Windows and on unattended turns", () => {
     expect(mountsHostShell({ ...desktopTurn, platform: "win32", watched: false })).toBe(true);

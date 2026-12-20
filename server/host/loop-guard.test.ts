@@ -32,7 +32,7 @@ const codex = (command: string, cwd = "/repo"): Start =>
   ({ title: command, summary: command, input: JSON.stringify({ command, cwd }, null, 2) });
 const times = (count: number, play: (index: number) => void) => { for (let i = 0; i < count; i++) play(i); };
 const note = (call: string, count: number) =>
-  `[dusk bot: this exact call has failed the same way ${count} times in a row: “${call}”. Change approach, or stop and report what is blocking.]`;
+  `[Takodachi: this exact call has failed the same way ${count} times in a row: “${call}”. Change approach, or stop and report what is blocking.]`;
 const stopped = (call: string, count: number) =>
   `the same call failed the same way ${count} times in a row: “${call}”, so the turn was stopped`;
 /** Every promise the guard is waiting on has settled. */
@@ -852,7 +852,7 @@ describe("same call, same answer", () => {
       r.play(search, empty);
       r.play(search, empty);
       await settled();
-      expect(r.steers.map((one) => one.note)).toEqual(["[dusk bot: web_search_many got the same answer to the same call 3 times. Calling it again will not change that: change the query, use another source, or answer with what you have.]"]);
+      expect(r.steers.map((one) => one.note)).toEqual(["[Takodachi: web_search_many got the same answer to the same call 3 times. Calling it again will not change that: change the query, use another source, or answer with what you have.]"]);
       expect(r.interrupts).toEqual([]);
     }
   });

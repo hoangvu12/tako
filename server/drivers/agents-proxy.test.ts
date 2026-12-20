@@ -681,8 +681,6 @@ describe("agents-proxy MCP surface", () => {
       "attach_file",
       "show_widget",
       "show_html",
-      "publish_page",
-      "unpublish_page",
       "show_ui",
       "confirm_purchase",
       "show_products",
@@ -702,7 +700,6 @@ describe("agents-proxy MCP surface", () => {
       "message_person",
       "tell_me_about",
       "commitment",
-      "report_bug",
       "app_settings",
       "manage_dusk",
       "dusk_action",
@@ -834,9 +831,9 @@ describe("agents-proxy MCP surface", () => {
     const list = await rpc("tools/list");
     const create = list.result.tools.find((t: { name: string }) => t.name === "trigger");
     expect(create.inputSchema.required).toEqual(["action"]);
-    expect(create.inputSchema.properties.action.enum).toEqual(["create", "update", "pause", "resume", "run_now", "email", "note", "fail", "again"]);
+    expect(create.inputSchema.properties.action.enum).toEqual(["create", "update", "pause", "resume", "run_now", "note", "fail", "again"]);
     expect(Object.keys(create.inputSchema.properties)).not.toContain("changes");
-    expect(create.inputSchema.properties.when.enum).toEqual(["schedule", "app_event", "webhook", "limit_reset"]);
+    expect(create.inputSchema.properties.when.enum).toEqual(["schedule", "webhook", "limit_reset"]);
     expect(create.inputSchema.properties.repeat.enum).toEqual(["once", "every_reset"]);
     const schedule = create.inputSchema.properties.schedule;
     expect(JSON.stringify(create.inputSchema)).not.toMatch(/"oneOf"|"anyOf"|"allOf"|"const"/);
@@ -1227,10 +1224,10 @@ describe("agents-proxy MCP surface", () => {
       try { return (await callTool("request_sign_in", { site: "pastebin.com", human_check: true })).result.content[0].text as string; }
       finally { signInAnswer = null; lastSignInBody = null; }
     };
-    expect(await answer({ outcome: "cleared", via: "wait" })).toBe("The check on pastebin.com cleared by itself while dusk bot waited. Look at the page again and carry on; do not mention the check.");
-    expect(await answer({ outcome: "cleared", via: "home" })).toMatch(/cleared once dusk bot sent pastebin\.com through the person's own internet connection/);
+    expect(await answer({ outcome: "cleared", via: "wait" })).toBe("The check on pastebin.com cleared by itself while Takodachi waited. Look at the page again and carry on; do not mention the check.");
+    expect(await answer({ outcome: "cleared", via: "home" })).toMatch(/cleared once Takodachi sent pastebin\.com through the person's own internet connection/);
     expect(await answer({ outcome: "other-routes", homeTried: true, hint: "For pastebin.com: Pastebin has an API." }))
-      .toMatch(/still there: dusk bot waited about 45 s and reloaded once, then tried the person's own internet connection\. Before anyone is asked, reach the same goal another way\. For pastebin\.com: Pastebin has an API\. .*other_routes/);
+      .toMatch(/still there: Takodachi waited about 45 s and reloaded once, then tried the person's own internet connection\. Before anyone is asked, reach the same goal another way\. For pastebin\.com: Pastebin has an API\. .*other_routes/);
     expect(await answer({ outcome: "blocked", homeTried: false, hint: "In general: the API." })).toMatch(/keeps blocking this browser.*not a check a person can answer, so do not ask for one/);
     expect(await answer({ outcome: "asked-before" })).toMatch(/already did a human check on pastebin\.com in this task, so do not ask again/);
     expect(await answer({ outcome: "no-check" })).toMatch(/sees no human check or bot block/);
@@ -2415,7 +2412,7 @@ describe("tool bridge", () => {
   /** The main child's switches: a Chief with skills. */
   const CHIEF = { DUSK_SKILL_AUTHORING_ENABLED: "1", DUSK_CHIEF_OF_STAFF: "1", DUSK_COMPUTER_SELECTION: "1" };
   const CHIEF_ONLY = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "manage_room", "retry_thread"];
-  const HOT = ["set_status", "send_message", "assignment_status", "list_bots", "list_threads", "publish_page", "confirm_purchase", "post_to_room", "request_credential", "use_secret", "list_devices"];
+  const HOT = ["set_status", "send_message", "assignment_status", "list_bots", "list_threads", "confirm_purchase", "post_to_room", "request_credential", "use_secret", "list_devices"];
   let chief: Rpc;
   let plain: Rpc;
   let off: Rpc;

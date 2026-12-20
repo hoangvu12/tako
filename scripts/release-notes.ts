@@ -1,11 +1,6 @@
-// a release's notes, from what changed since the last tag: the curated lines in docs/releases/unreleased.json first
-// (plain user words, one line each, with their area and issue or PR), then a draft line for every user-facing commit
-// nobody curated, the merged PRs and the issues closed in the window. Writes the GitHub release body (Markdown: what's
-// new by area, downloads, how to update each kind of install, every change folded away) and the changelog.json entry.
-//
 //   node scripts/release-notes.ts 0.2.32 [--since v0.2.31] [--to HEAD] [--date 2026-11-27] [--out release/notes] [--apply] [--offline]
 //
-// --apply puts the entry at the top of apps/site/public/landing/releases/changelog.json (replacing one for the same
+// --apply puts the entry at the top of docs/releases/changelog.json (replacing one for the same
 // version) and empties unreleased.json. --offline skips GitHub (no PR or issue lists). Read the draft lines before
 // applying: anything left in "Also in this release" stays out of changelog.json until someone writes it in user words.
 import { execFileSync } from "node:child_process";
@@ -16,7 +11,7 @@ import { parseArgs } from "node:util";
 import { releaseAssets, DOWNLOADS_REPO, SERVER_IMAGE, SOURCE_REPO } from "./release-assets.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-export const CHANGELOG = join(ROOT, "apps", "site", "public", "landing", "releases", "changelog.json");
+export const CHANGELOG = join(ROOT, "docs", "releases", "changelog.json");
 export const UNRELEASED = join(ROOT, "docs", "releases", "unreleased.json");
 
 export type Area = "desktop" | "phone" | "server" | "cli" | "all";
@@ -30,7 +25,7 @@ export const AREA_LABEL: Record<Area, string> = { all: "Everywhere", desktop: "D
 
 // commits that change how dusk bot is built or tested, not what a person sees
 const INTERNAL_SCOPE = /^(release|ci|ci scope|test|tests|e2e|user-sim|locale lines|locale(?:s)|lint|ratchet|agents catalog|wake hold test|brand screen studio|store launch|asc helper|docs|site|chore|build|deps|typecheck|bench|eval|stress)\b/i;
-const INTERNAL_PATH = /^(\.github\/|scripts\/|docs\/|apps\/site\/|tests?\/|e2e\/|benchmarks?\/)|\.test\.|\.node-test\.|\.e2e\./;
+const INTERNAL_PATH = /^(\.github\/|scripts\/|docs\/|tests?\/|e2e\/|benchmarks?\/)|\.test\.|\.node-test\.|\.e2e\./;
 
 /** the area a change is for, from the files it touched */
 export function areaOf(files: readonly string[]): Area | null {
@@ -41,7 +36,7 @@ export function areaOf(files: readonly string[]): Area | null {
     if (/^server\/cli[-.]|^server\/duskbot\.ts|^server\/headless\//.test(f)) hit.add("cli");
     else if (f.startsWith("apps/mobile/")) hit.add("phone");
     else if (/^(src|electron)\//.test(f)) hit.add("desktop");
-    else if (/^(server|shared|apps\/cloud-service|deploy|skills)\//.test(f)) hit.add("server");
+    else if (/^(server|shared|deploy|skills)\//.test(f)) hit.add("server");
   }
   if (!hit.size) return null;
   if (hit.size === 1) return [...hit][0]!;
@@ -112,11 +107,11 @@ function byArea(items: readonly Item[]): string[] {
 }
 
 /** the GitHub release body: T3 Code's short highlights and folded full list, Hermes' downloads table and per-install updating */
-export function releaseBody(o: { entry: Entry; drafts: readonly Item[]; g: Gathered; since: string; apk?: { version: string } | null }): string {
+export function releaseBody(o: { entry: Entry; drafts: readonly Item[]; g: Gathered; since: string }): string {
   const { entry, drafts, g, since } = o, v = entry.version;
   const dl = (name: string) => `https://github.com/${DOWNLOADS_REPO}/releases/download/v${v}/${name}`;
   const stable = releaseAssets(v).filter(a => a.stable);
-  const rows = stable.map(a => `| ${a.label}${a.kind === "android" && o.apk ? ` (${o.apk.version})` : ""} | [${a.name}](${dl(a.name)}) |`);
+  const rows = stable.map(a => `| ${a.label} | [${a.name}](${dl(a.name)}) |`);
   const stats = [`${g.commits.length} changes`, g.prs.length ? `${g.prs.length} pull requests` : "", g.issues.length ? `${g.issues.length} issues closed` : ""].filter(Boolean).join(" · ");
   return [
     `**dusk bot ${v}**${entry.title ? `: ${entry.title}` : ""} · ${stats}`,
@@ -217,9 +212,7 @@ async function main() {
   const curated = curatedFor(version, unreleased, log);
   const g = { commits, ...github };
   const { entry, drafts } = buildEntry(version, date, curated.items, g, values.title ?? curated.title);
-  let apk: { version: string } | null = null;
-  try { apk = (JSON.parse(readFileSync(join(ROOT, "apps", "site", "public", "landing", "releases", "latest.json"), "utf8")) as { android?: { version: string } }).android ?? null; } catch { /* none yet */ }
-  const body = releaseBody({ entry, drafts, g, since, apk });
+  const body = releaseBody({ entry, drafts, g, since });
   const out = values.out ?? join(ROOT, "release", "notes");
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, `${version}.md`), body);

@@ -17,7 +17,6 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   useDesktopCapabilities: () => ({ ready: true, capabilities: { dictation: { available: false }, host: { packaged: true, platform: "darwin" },
     localComputer: fixture.localMessage ? { available: false, message: fixture.localMessage } : { available: true } } }),
 }));
-vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 
 const { ScreenAccessNotice, noteScreenAccessAsked } = await import("./ScreenAccessNotice");
 const ask = async (threadId: string, at?: number) => { await act(async () => noteScreenAccessAsked(threadId, at)); };

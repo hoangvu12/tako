@@ -21,9 +21,8 @@ const EVERYDAY_PREFIXES: Record<string, readonly string[]> = {
     "computer.screen.", "vm.cloud.", "browser.",
   ],
   "dusk cloud: buying it, setting it up, moving to it and sharing with it": [
-    "cloudBuy.", "cloudIntro.", "cloudTrial.", "cloudSetup.", "cloudIntent.", "cloudNotice.", "cloudHowTo.",
-    "cloudPower.", "cloudSignIn.", "cloudAdd.", "cloudHome.", "cloudPhone.", "cloudAccount.", "pro.",
-    "files.", "usageMeter.", "roomCard.", "botLimit.",
+    "cloudBuy.", "cloudSetup.", "cloudPower.", "cloudSignIn.", "cloudAdd.", "cloudHome.", "cloudPhone.", "cloudAccount.",
+    "files.",
   ],
   "routines and automations": ["routines.", "automations."],
   "a bot's computer steps": ["mapComputer."],

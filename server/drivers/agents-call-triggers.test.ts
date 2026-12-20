@@ -15,52 +15,6 @@ function context(answers: { api?: unknown; response?: { ok: boolean; status: num
   return { calls, context: { botId: "scout", threadId: "thread-1", depth: 0, externalRuntime: false, client } as unknown as ToolCallContext };
 }
 
-describe("app events in the trigger tools", () => {
-  it("sends an app_event with its filter in stored words, and says it applied", async () => {
-    const { calls, context: ctx } = context();
-    const result = await callTool("create_trigger", {
-      when: "app_event", name: "Acme", instructions: "Draft.", app: "Gmail", event: "GMAIL_NEW_GMAIL_MESSAGE",
-      filter: { from: "acme.com", subject_contains: "order", label: "" }, event_config: { interval: 15 },
-    }, ctx);
-    expect(result.isError).toBeUndefined();
-    expect(result.text).toContain("Created the app-event trigger “Acme” (trigger id t-1). It applied at once");
-    expect(calls[0]).toEqual({ path: "/api/internal/trigger-requests", body: {
-      fromBotId: "scout", fromThreadId: "thread-1", action: "create", kind: "app",
-      trigger: { name: "Acme", instructions: "Draft.", app: "gmail", event: "GMAIL_NEW_GMAIL_MESSAGE", filter: { from: "acme.com", subject: "order" }, config: { interval: 15 } },
-    } });
-  });
-
-  it("refuses fields of the other kinds and a missing app or event, before anything is sent", async () => {
-    const { calls, context: ctx } = context();
-    expect((await callTool("create_trigger", { when: "app_event", name: "A", instructions: "B", app: "gmail", event: "X", schedule: { type: "daily", time: "09:00" } }, ctx)).text)
-      .toContain("takes no schedule");
-    expect((await callTool("create_trigger", { when: "app_event", name: "A", instructions: "B", app: "gmail" }, ctx)).text).toContain("Call trigger_info action=events first");
-    expect((await callTool("create_trigger", { when: "schedule", name: "A", instructions: "B", app: "gmail", schedule: { type: "daily", time: "09:00" } }, ctx)).text)
-      .toBe("app applies only to when=app_event.");
-    expect((await callTool("create_trigger", { when: "app_event", name: "A", instructions: "B", app: "gmail", event: "X", filter: { cc: "x" } }, ctx)).text)
-      .toContain("filter takes from, subject_contains, label and contains");
-    expect(calls).toEqual([]);
-  });
-
-  it("lists events and names apps to connect, or says why there are none", async () => {
-    const listed = await callTool("list_trigger_events", { app: "Gmail" }, context({ api: {
-      apps: [{ app: "gmail", name: "Gmail", accounts: [], events: [{ event: "GMAIL_NEW_GMAIL_MESSAGE", delivery: "poll" }] }],
-      notConnected: [{ app: "slack", name: "Slack" }],
-    } }).context);
-    expect(listed.text).toContain("GMAIL_NEW_GMAIL_MESSAGE");
-    expect(listed.text).toContain("Not connected yet: Slack.");
-    const none = context({ api: { apps: [], notConnected: [], unavailable: "App events need dusk bot's connected apps." } });
-    expect((await callTool("list_trigger_events", {}, none.context)).text).toBe("App events need dusk bot's connected apps.");
-    expect(none.calls[0]!.path).toBe("/api/internal/trigger-events?fromBotId=scout&fromThreadId=thread-1");
-  });
-
-  it("updates an app event's filter and settings through manage_trigger", async () => {
-    const { calls, context: ctx } = context();
-    await callTool("manage_trigger", { trigger_id: "t-1", action: "update", changes: { filter: { contains: "urgent" }, event_config: { channel_id: "C1" } } }, ctx);
-    expect(calls[0]!.body).toMatchObject({ action: "update", triggerId: "t-1", changes: { filter: { text: "urgent" }, config: { channel_id: "C1" } } });
-  });
-});
-
 describe("a schedule's confirmation, in the person's words", () => {
   // tomorrow at 9:00 in India, from today's date there
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(Date.now());
@@ -97,8 +51,8 @@ describe("a schedule's confirmation, in the person's words", () => {
 describe("the trigger tool's actions", () => {
   it("updates with the fields to change at the top level, and refuses what an action cannot take, before anything is sent", async () => {
     const { calls, context: ctx } = context();
-    await callTool("trigger", { action: "update", trigger_id: "t-1", name: "Inbox", run_on: null, filter: { contains: "urgent" } }, ctx);
-    expect(calls[0]!.body).toEqual({ fromBotId: "scout", fromThreadId: "thread-1", action: "update", triggerId: "t-1", changes: { name: "Inbox", filter: { text: "urgent" } } });
+    await callTool("trigger", { action: "update", trigger_id: "t-1", name: "Inbox", run_on: null }, ctx);
+    expect(calls[0]!.body).toEqual({ fromBotId: "scout", fromThreadId: "thread-1", action: "update", triggerId: "t-1", changes: { name: "Inbox" } });
     const refused = context();
     const text = async (args: Record<string, unknown>) => (await callTool("trigger", args, refused.context)).text;
     expect(await text({ action: "update", trigger_id: "t-1" })).toBe("The update action needs at least one supported field to change.");
@@ -111,17 +65,14 @@ describe("the trigger tool's actions", () => {
     const deletes = async (args: Record<string, unknown>) => (await callTool("delete_trigger", args, refused.context)).text;
     expect(await deletes({})).toBe("delete_trigger needs the trigger_id from trigger_info.");
     expect(await deletes({ trigger_id: "t-1", schedule: { type: "daily", time: "09:00" } })).toBe("delete_trigger takes only trigger_id and for_bot_id.");
-    expect((await callTool("trigger_info", { action: "delete" }, refused.context)).text).toBe("trigger_info action is list, events or usage.");
+    expect((await callTool("trigger_info", { action: "delete" }, refused.context)).text).toBe("trigger_info action is list or usage.");
     expect(refused.calls).toEqual([]);
   });
 
-  it("lists triggers or events by action", async () => {
+  it("lists triggers by action", async () => {
     const listed = context({ api: { now: "2026-10-29T09:00:00Z", timeZone: "UTC", triggers: [] } });
     expect((await callTool("trigger_info", { action: "list", for_bot_id: "helper" }, listed.context)).text).toContain("This bot has no triggers.");
     expect(listed.calls[0]!.path).toBe("/api/internal/triggers?fromBotId=scout&fromThreadId=thread-1&forBotId=helper");
-    const events = context({ api: { apps: [], notConnected: [] } });
-    await callTool("trigger_info", { action: "events", app: "Gmail" }, events.context);
-    expect(events.calls[0]!.path).toBe("/api/internal/trigger-events?fromBotId=scout&fromThreadId=thread-1&app=gmail");
   });
 });
 
@@ -200,24 +151,22 @@ describe("a test run", () => {
     expect((await callTool("trigger", { action: "pause", trigger_id: "r-1", test: true }, ctx)).text).toBe("test applies only to action=run_now.");
   });
 
-  it("sends a webhook's or app event's sample through its real steps, and passes on a refused dry run", async () => {
+  it("sends a webhook's sample through its real steps, and passes on a refused dry run", async () => {
     const lead = { email: "maya@loomware.co", name: "Maya" };
-    for (const triggerId of ["w-1", "a-1"]) {
-      const { calls, context: ctx } = context();
-      const sent = await callTool("trigger", { action: "run_now", trigger_id: triggerId, payload: lead }, ctx);
-      expect(calls[0]!.body).toEqual({ fromBotId: "scout", fromThreadId: "thread-1", action: "run_now", triggerId, payload: lead });
-      expect(sent.text).toContain(`Sent your sample to trigger ${triggerId}: it runs its real steps`);
-    }
+    const { calls, context: ctx } = context();
+    const sent = await callTool("trigger", { action: "run_now", trigger_id: "w-1", payload: lead }, ctx);
+    expect(calls[0]!.body).toEqual({ fromBotId: "scout", fromThreadId: "thread-1", action: "run_now", triggerId: "w-1", payload: lead });
+    expect(sent.text).toContain("Sent your sample to trigger w-1: it runs its real steps");
     const refusal = "Nothing ran: a webhook's run_now runs its real steps on a sample, never a dry run. Call trigger action=run_now again with this trigger_id and payload.";
     const { context: refused } = context({ response: { ok: false, status: 400, body: { error: refusal } } });
     const result = await callTool("trigger", { action: "run_now", trigger_id: "w-1", test: true }, refused);
     expect(result).toMatchObject({ isError: true, text: expect.stringContaining(refusal) });
     expect(result.text).not.toContain("Started a test run");
-    expect((await callTool("trigger", { action: "pause", trigger_id: "w-1", payload: lead }, refused)).text).toBe("payload applies only to action=run_now on a webhook or app event.");
+    expect((await callTool("trigger", { action: "pause", trigger_id: "w-1", payload: lead }, refused)).text).toBe("payload applies only to action=run_now on a webhook.");
   });
 });
 
-describe("mail routes and usage in the trigger tools", () => {
+describe("usage in the trigger tools", () => {
   const recorder = (body: Record<string, unknown>) => {
     const calls: Array<{ path: string; method?: string; body?: unknown }> = [];
     const client = {
@@ -229,18 +178,6 @@ describe("mail routes and usage in the trigger tools", () => {
     };
     return { calls, ctx: { botId: "scout", threadId: "thread-1", depth: 0, externalRuntime: false, client } as unknown as ToolCallContext };
   };
-
-  it("routes mail to an automation, shows the address without a trigger, and refuses senders without one", async () => {
-    const { calls, ctx } = recorder({ address: "scout-1@in.dusk.bot", routes: [{ alias: "receipts", targetId: "r1", from: ["@shop.example"] }], received: 0 });
-    const routed = await callTool("trigger", { action: "email", trigger_id: "r1", email_alias: "receipts", email_from: ["@shop.example"] }, ctx);
-    expect(routed.text).toContain("scout-1@in.dusk.bot");
-    expect(calls[0]).toEqual({ path: "/api/internal/bot-mail?fromBotId=scout&fromThreadId=thread-1", method: "POST", body: { triggerId: "r1", alias: "receipts", from: ["@shop.example"] } });
-    await callTool("trigger", { action: "email" }, ctx);
-    expect(calls[1]).toMatchObject({ method: "GET" });
-    expect((await callTool("trigger", { action: "email", email_from: ["a@b.c"] }, ctx)).isError).toBe(true);
-    expect((await callTool("trigger", { action: "email", trigger_id: "r1" }, ctx)).isError).toBe(true);
-    expect(calls).toHaveLength(2);
-  });
 
   it("reads what the automations used", async () => {
     const { calls, ctx } = recorder({ basis: "usd", automations: [{ name: "Poller", last7Days: { runs: 90, usd: 3 } }], note: "Most used first." });

@@ -1,4 +1,26 @@
-import { scrubText } from "./error-report.mjs";
+const MAX_MESSAGE = 200;
+const SCRUB = [
+  [/-----BEGIN [A-Z ]+-----[\s\S]*?(-----END [A-Z ]+-----|$)/g, "[key]"],
+  [/\b[Bb]earer\s+[^\s"',;]+/g, "Bearer [redacted]"],
+  [/\b(sk-ant-|sk-proj-|sk-|xox[abprs]-|xapp-|ghp_|github_pat_|re_|whsec_|AKIA)[A-Za-z0-9_-]{8,}/g, "[secret]"],
+  [/\b([A-Za-z0-9_-]*(token|secret|password|passwd|api[_-]?key|authorization|cookie|session)[A-Za-z0-9_-]*)(["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)/gi, "$1$3[redacted]"],
+  [/[a-z][a-z0-9+.-]*:\/\/[^\s"'<>)]+/gi, "[url]"],
+  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]"],
+  [/"[^"\n]{3,}"|'[^'\n]{3,}'|`[^`\n]{3,}`|“[^”\n]{3,}”/g, "[text]"],
+  [/(\/Users\/|\/home\/|[A-Za-z]:\\Users\\)[^/\\\s]+/g, "~"],
+  [/\b\d{1,3}(\.\d{1,3}){3}\b/g, "[ip]"],
+  [/\b[A-Za-z0-9_-]{24,}\b/g, "[id]"],
+  [/\b\d{6,}\b/g, "[n]"],
+];
+
+/** Security invariant: a stderr line leaves this computer (in an issue's body) without secrets, addresses, quoted text
+ * (where a person's words would be) or personal paths, and short. */
+function scrubText(value) {
+  let text = String(value ?? "");
+  for (const [pattern, replacement] of SCRUB) text = text.replace(pattern, replacement);
+  text = text.replace(/\s+/g, " ").trim();
+  return text.length > MAX_MESSAGE ? `${text.slice(0, MAX_MESSAGE - 1)}…` : text;
+}
 
 // NTSTATUS and C runtime codes a crashed Windows process exits with (winnt.h / ntstatus.h)
 const WINDOWS_CODES = new Map([
@@ -25,12 +47,6 @@ export function exitCodeText(code, platform = process.platform) {
 /** One of our own children that stopped: `what` names it and when, then its exit code and its last failing stderr line. */
 export function stoppedText(what, { code, problem } = {}, platform = process.platform) {
   return `${what} (exit ${exitCodeText(code, platform)})${problem ? `: ${problem}` : ""}`;
-}
-
-/** A process name as one analytics word: "Network Service" is network_service. */
-export function serviceWord(name) {
-  const slug = String(name ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
-  return slug || null;
 }
 
 const PROBLEM = /\b(error|fatal|abort(ed)?|panic|exception|assert(ion)?|segmentation|terminat(e|ing)|mutex|out of memory|oom)\b/i;

@@ -33,9 +33,9 @@ export function recoveryCapabilityError(from: Engine, to: Engine): string | unde
 /** A bot that chose no backup (`fallback` absent) is carried on by the other AIs the person already has working, best
  * first: the same kind of AI first, then the shared ranking, OpenCode's free backup last. A bot set to No backup
  * (`fallback: []`) or with its own list gets none of these. */
-export function automaticBackups(bot: { fallback?: unknown[] }, engines: readonly SelectableInstance[], from: Pick<ModelSelection, "instanceId">, context: DefaultSelectionContext = {}): Backup[] {
+export function automaticBackups(bot: { fallback?: unknown[] }, engines: readonly SelectableInstance[], from: Pick<ModelSelection, "instanceId">): Backup[] {
   if (bot.fallback !== undefined) return [];
-  const working = engines.filter((engine) => engine.instanceId !== from.instanceId && !engine.found && readyToRun(engine, context)
+  const working = engines.filter((engine) => engine.instanceId !== from.instanceId && !engine.found && readyToRun(engine)
     && engine.snapshot.authenticated !== false && engine.models.default.trim());
   return backupOrder(working, engines.find((engine) => engine.instanceId === from.instanceId)?.driverKind)
     .map((engine) => ({ instanceId: engine.instanceId, model: engine.models.default }));
@@ -48,12 +48,10 @@ type CarryOnOptions = {
 };
 
 function carriesOn(engines: readonly SelectableInstance[], from: Pick<ModelSelection, "instanceId">, options: CarryOnOptions) {
-  const context = options.context ?? {};
-  return (pick: Backup, chosen: boolean): boolean => {
+  return (pick: Backup): boolean => {
     const engine = engines.find((candidate) => candidate.instanceId === pick.instanceId);
     if (!engine || engine.instanceId === from.instanceId || engine.found || !pick.model.trim()) return false;
-    if (!chosen && context.company?.(engine.instanceId)) return false;
-    if (!readyToRun(engine, context) || engine.snapshot.authenticated === false || options.held?.(engine.instanceId)) return false;
+    if (!readyToRun(engine) || engine.snapshot.authenticated === false || options.held?.(engine.instanceId)) return false;
     if (engine.models.default !== pick.model && !engine.models.options.some((model) => model.id === pick.model)) return false;
     return !options.needsAsk?.(engine);
   };
@@ -65,21 +63,17 @@ export function otherAccountOf(engines: readonly SelectableInstance[], from: Pic
   const fits = carriesOn(engines, from, options);
   for (const engine of accountsLike(engines, from.instanceId)) {
     for (const model of [from.model, engine.models.default]) {
-      if (fits({ instanceId: engine.instanceId, model }, true)) return { instanceId: engine.instanceId, model };
+      if (fits({ instanceId: engine.instanceId, model })) return { instanceId: engine.instanceId, model };
     }
   }
   return null;
 }
 
-/** The AI a bot moves to when the one it was set to is gone from here (removed, renamed, its gateway gone): its startup
- * backups, else the AIs the person already has working, best first. Never one the person did not connect (found on this
- * computer, or a Company AI they did not choose), one a policy refuses, one signed out or held at a limit, or one whose
- * approval level would need the person first; with none of these the send is refused and the card says what to pick. */
 export function goneModelBackup(bot: { fallback?: Backup[] }, engines: readonly SelectableInstance[], from: Pick<ModelSelection, "instanceId">, options: CarryOnOptions & {
   recovery?: { enabled: boolean; backup?: Backup };
 } = {}): Backup | null {
   const fits = carriesOn(engines, from, options);
-  const pick = startupBackups(bot, options.recovery).find((candidate) => fits(candidate, true))
-    ?? automaticBackups(bot, engines, from, options.context ?? {}).find((candidate) => fits(candidate, false));
+  const pick = startupBackups(bot, options.recovery).find(fits)
+    ?? automaticBackups(bot, engines, from).find(fits);
   return pick ? { instanceId: pick.instanceId, model: pick.model } : null;
 }

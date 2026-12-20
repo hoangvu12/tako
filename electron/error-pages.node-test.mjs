@@ -34,7 +34,8 @@ test("only the page's own two addresses are actions", () => {
 
 test("the report opens a new issue with the reason, version and platform, and no paths", () => {
   const url = new URL(serverProblemReportUrl({ reason: "timeout", version: "0.2.18", platform: "darwin", arch: "arm64" }));
-  assert.equal(url.origin + url.pathname, "https://github.com/DuskBotAI/duskbot/issues/new");
+  assert.equal(url.origin + url.pathname, "https://github.com/hoangvu12/takodachi/issues/new");
+  assert.equal(url.searchParams.get("title"), "Takodachi couldn't start");
   const body = url.searchParams.get("body");
   assert.ok(body.includes(SERVER_FAILURES.timeout));
   assert.ok(body.includes("0.2.18") && body.includes("darwin arm64"));

@@ -2,24 +2,19 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { useSettledReveal } from "./settled-reveal";
 import { cn } from "@/lib/cn";
 import { AnimatePresence } from "motion/react";
-import { openSignIn } from "@/lib/sign-in-sheet";
 import { importFirst, previousOpenAt } from "@/lib/import-first";
 import { ChevronRight } from "../icons";
 import { useStore, type AppSettingsSection } from "@/state/store";
 import { ADVANCED_PAGES, type AdvancedPage } from "@/lib/open-settings";
 import { t, tPreferred, tOptional } from "@/lib/i18n";
-import { HELP_CENTER_URL, RELEASES_URL, appVersion, openExternalLink } from "@/lib/app-links";
+import { RELEASES_URL, appVersion, openExternalLink } from "@/lib/app-links";
 import { DESKTOP_AREAS, useReleases } from "@/lib/release-notes";
-import { openFeedback } from "@/lib/feedback-sheet";
-import { useFeedbackHistory } from "@/lib/feedback-history";
-import { FeedbackHistoryRows } from "./FeedbackHistory";
 import { builtInBrowserEnabled, skillsLibraryEnabled } from "@/lib/feature-flags";
 import { setColorUserBubbles, useColorUserBubbles } from "@/lib/user-bubble-preference";
 import { resolveSkin } from "@/lib/skins";
 import { setDressUp, useDressUp } from "@/lib/halloween-dress";
 import type { LocaleKey } from "@/locales";
 import { productName } from "../lib/brand";
-import { AccountsSheet, useAccounts } from "./AccountMenu";
 import { AboutDialog } from "./AboutDialog";
 import { AppVersionRow, showsOtherServer } from "./AppVersionRow";
 import { WhatsNewDialog } from "./WhatsNewDialog";
@@ -32,10 +27,6 @@ import { ArchivedBotsPanel } from "./ArchivedBotsPanel";
 import { AttachmentStorageSettings } from "./AttachmentStorageSettings";
 import { AccessOverview } from "./bot-access/AccessOverview";
 import { BuiltInBrowserRow, ServerSitesRow } from "./BrowserSettingsRows";
-import { CloudPlanRow, useCloudPlan } from "./ProIntroduction";
-import { buyOfferAllowed } from "@/lib/cloud-plan";
-import { CloudUsageDetails, CloudUsageSummaryView, useCloudUsageSettings } from "./CloudUsageMeter";
-import { CompanyBackupSettings } from "./CompanyBackupSettings";
 import { DiagnosticsRow } from "./DiagnosticsRow";
 import { UsageLogRow } from "./UsageLogRow";
 import { EnginesSettings, enginePageOf } from "./EnginesSettings";
@@ -55,8 +46,6 @@ import { McpServersPanel } from "./McpServersPanel";
 import { NotificationRows } from "./NotificationSettingsRows";
 import { OpenAtLoginRow } from "./OpenAtLoginRow";
 import { AppMenuEntryRow } from "./AppMenuEntryRow";
-import { OrganizationSettings } from "./OrganizationSettings";
-import { PeopleSection } from "./PeopleSection";
 import { PlanUsageSummary } from "./PlanUsage";
 import { BatteryCard } from "./usage/BatteryCard";
 import { ProviderSummary } from "./usage/ProviderSummary";
@@ -66,8 +55,6 @@ import { ProfileAvatar, ProfileFields } from "./ProfileSettings";
 import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { RoutineWakeRow } from "./routines/RoutineWakeRow";
 import { Card as RowsCard, FormDialog, ItemRow, NavRow, SwitchRow, useSubPage } from "./ListRows";
-import { DataSharingRows, SHARED_DATA_PAGE } from "./DataSharingRows";
-import { SharedDataPage } from "./SharedDataPage";
 import { SettingsSelect } from "./SettingsSelect";
 import { personFace, useServerUpdateItem } from "./SidebarProfileMenu";
 import { SkillsSection } from "./SkillsSection";
@@ -79,7 +66,7 @@ import { ModelDirectory } from "./models/ModelDirectory";
 import { AiCards } from "./onboarding/AiCards";
 import { reportsUsage, useEngineLimits } from "@/lib/limit-resets";
 import {
-  BotOrderRow, ExperimentalFeaturesRow, NeedsYouTopRow, FollowUpRow, LanguageRow, PeerRepliesRow, QuickUpdatesRow, SendKeyRow, SidebarFeedbackRow, SuggestionsRow, TalkingStyleRow,
+  BotOrderRow, ExperimentalFeaturesRow, NeedsYouTopRow, FollowUpRow, LanguageRow, PeerRepliesRow, QuickUpdatesRow, SendKeyRow, SuggestionsRow, TalkingStyleRow,
 } from "./AppSettingsRows";
 
 export type Has = (id: AppSettingsSection) => boolean;
@@ -96,10 +83,7 @@ export const SECTION_PAGES: Partial<Record<AppSettingsSection, { id: string; tit
   botAccess: { id: "botAccess", title: "settings.section.botAccess" },
   activity: { id: "activity", title: "settings.section.activity" },
   connections: { id: "keys", title: "settings.section.connections" },
-  cloudAccount: { id: "plan", title: "settings.section.cloudAccount" },
   skills: { id: "skills", title: "settings.section.skills" },
-  organization: { id: "organization", title: "settings.section.organization" },
-  people: { id: "people", title: "settings.section.people" },
   backups: { id: "backups", title: "settings.section.backups" },
 };
 
@@ -109,66 +93,30 @@ function PageRow({ page, title, value, hint, ...rest }: { page: string; title: s
   return <NavRow {...rest} data-panel-page={page} title={title} value={value} hint={hint} onClick={() => sub.open(page, title)} />;
 }
 
-/** Grok's account card: the person's initials or photo, their name and the account they are signed in with, then Add
- * account and Sign Out as pills (or Add, for a name, where nobody signs in); the name opens a small form. */
 export function AccountRows() {
   const { state } = useStore();
-  const accounts = useAccounts();
   const [editing, setEditing] = useState(false);
-  const [adding, setAdding] = useState(false);
   const profile = state.config?.profile;
-  const active = accounts.view?.active ?? null;
-  const name = profile?.name?.trim() || active?.email?.split("@")[0] || "";
-  const email = active?.email ?? profile?.email?.trim() ?? "";
-  // the account signed in here lends its photo (or the avatar picked on it), as the sidebar shows
-  const face = active ? personFace(profile, active) : null;
-  const who = (
-    <>
-      <ProfileAvatar small profile={{ ...profile, name, email }} face={face} />
-      <div className="min-w-0 flex-1 text-start">
-        <div data-row-title="" className="truncate text-[13px] leading-[18px] text-ink">{name || t("settings.simple.account.noName")}</div>
-        {email && <div data-row-hint="" className="truncate text-[12px] leading-4 text-ink-secondary">{email}</div>}
-      </div>
-    </>
-  );
+  const name = profile?.name?.trim() ?? "";
+  const email = profile?.email?.trim() ?? "";
+  const face = profile?.accountFace ? personFace(profile) : null;
   return (
     <>
-      {!active ? (
-        // nobody signs in here: the whole row opens the name form, as a panel row does
-        <button type="button" data-settings-account="" data-settings-open="profile" onClick={() => setEditing(true)}
-          className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg text-start outline-none hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
-          {who}
-          <span data-panel-value="" className="shrink-0 text-[13px] leading-[18px] text-ink-secondary">{t(name ? "settings.simple.account.edit" : "settings.simple.account.add")}</span>
-          <ChevronRight size={14} aria-hidden="true" className="-mr-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" />
-        </button>
-      ) : (
-        <div data-settings-account="" className="flex min-w-0 items-center gap-2.5">
-          <button type="button" data-settings-open="profile" aria-label={t("settings.w6.group.aboutYou")} onClick={() => setEditing(true)}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-            {who}
-          </button>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {window.duskDesktop?.accounts && <button type="button" data-settings-open="add-account" className="ui-button" onClick={() => setAdding(true)}>{t("settings.grok.account.add")}</button>}
-            {accounts.openSheet && <button type="button" data-settings-open="account" className="ui-button" onClick={() => accounts.openSheet?.()}>{t("settings.rows.account")}</button>}
-            <button type="button" data-settings-open="sign-out" className="ui-button" onClick={() => accounts.signOut(active.id)}>{t("settings.grok.account.signOut")}</button>
-          </div>
+      <button type="button" data-settings-account="" data-settings-open="profile" onClick={() => setEditing(true)}
+        className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg text-start outline-none hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
+        <ProfileAvatar small profile={{ ...profile, name, email }} face={face} />
+        <div className="min-w-0 flex-1 text-start">
+          <div data-row-title="" className="truncate text-[13px] leading-[18px] text-ink">{name || t("settings.simple.account.noName")}</div>
+          {email && <div data-row-hint="" className="truncate text-[12px] leading-4 text-ink-secondary">{email}</div>}
         </div>
-      )}
-      {/* signed out: sign in continues in the browser for its context (the account context redirect), never an in-app form */}
-      {!active && window.duskDesktop?.accounts && <NavRow data-settings-open="sign-in" title={t("accounts.signIn")} onClick={() => window.duskDesktop?.cloudAccount?.continueInBrowser ? openSignIn() : setAdding(true)} />}
+        <span data-panel-value="" className="shrink-0 text-[13px] leading-[18px] text-ink-secondary">{t(name ? "settings.simple.account.edit" : "settings.simple.account.add")}</span>
+        <ChevronRight size={14} aria-hidden="true" className="-mr-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" />
+      </button>
       <AnimatePresence>{editing && (
         <FormDialog key="profile" data-panel-modal="profile" title={t("settings.w6.group.aboutYou")} width={460} onClose={() => setEditing(false)}>
           <div data-settings-look="simple" className="-mx-2 flex flex-col"><ProfileFields face={face} /></div>
         </FormDialog>
       )}</AnimatePresence>
-      {(adding || accounts.sheet) && (
-        <AccountsSheet
-          adding={adding ? "" : accounts.sheet?.email ?? null}
-          note={adding ? null : accounts.sheet?.note ?? null}
-          onClose={() => { setAdding(false); accounts.closeSheet(); }}
-        />
-      )}
-      {accounts.signOutConfirm}
     </>
   );
 }
@@ -200,7 +148,6 @@ export function GeneralPane({ has, remoteActive }: { has: Has; remoteActive: boo
   const { at } = useSubPage();
   const { state } = useStore();
   if (at === "import") return <AdminOnly><ImportSettings /></AdminOnly>;
-  if (at === SHARED_DATA_PAGE) return <SharedDataPage />;
   const lead = importFirst({ completedAt: state.config?.onboarding?.completedAt, lastOpenAt: previousOpenAt(), bots: state.bots?.length ?? 0 });
   const bring = has("import") && (
     <SettingsGroup label={tPreferred("settings.docs.bring", "settings.section.import")} block="import">
@@ -245,15 +192,7 @@ export function GeneralPane({ has, remoteActive }: { has: Has; remoteActive: boo
       <SettingsGroup label={tPreferred("settings.docs.notifications", "notifications.title")} block="notifications">
         <SettingsRows><NotificationRows /><SuggestionsRow /></SettingsRows>
       </SettingsGroup>
-      {!remoteActive && (
-        <SettingsGroup label={t("settings.dataSharing.title")} block="data-sharing">
-          <SettingsRows><DataSharingRows /></SettingsRows>
-        </SettingsGroup>
-      )}
       {!lead && bring}
-      <SettingsGroup label={t("settings.rows.more")} block="more">
-        <SettingsRows><SidebarFeedbackRow /></SettingsRows>
-      </SettingsGroup>
     </>
   );
 }
@@ -385,7 +324,6 @@ function ServerUpdatesRow() {
   </>;
 }
 
-/** What's new: this version's notes (the newest there are, on a build without its own); with none, the changelog page on dusk.bot */
 export function WhatsNewRow() {
   const releases = useReleases(DESKTOP_AREAS);
   const [open, setOpen] = useState(false);
@@ -402,7 +340,6 @@ export function WhatsNewRow() {
 export function UpdatesPane() {
   const { at } = useSubPage();
   if (at === "diagnostics") return <SettingsRows><DiagnosticsRow simple /><UsageLogRow /></SettingsRows>;
-  if (at === "feedbackHistory") return <SentFeedbackPage />;
   return (
     <>
       <SettingsGroup label={t("settings.grok.group.version")} block="updates">
@@ -416,21 +353,13 @@ export function UpdatesPane() {
   );
 }
 
-function SentFeedbackPage() {
-  return <SettingsRows><FeedbackHistoryRows entries={useFeedbackHistory()} /></SettingsRows>;
-}
-
 function HelpGroup() {
-  const sentFeedback = useFeedbackHistory().length > 0;
   const [about, setAbout] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   return (
     <RowsCard label={t("settings.w6.group.help")} data-settings-block="about">
       <NavRow data-settings-open="about" title={t("settings.advanced.about.about")} onClick={() => setAbout(true)} />
       <NavRow data-settings-open="shortcuts" title={t("settings.advanced.about.shortcuts")} onClick={() => setShortcuts(true)} />
-      <NavRow data-settings-open="help" title={t("settings.advanced.about.help")} external onClick={() => void openExternalLink(HELP_CENTER_URL)} />
-      <NavRow data-settings-open="feedback" title={t("settings.advanced.about.feedback")} onClick={openFeedback} />
-      {sentFeedback && <PageRow data-settings-open="feedback-history" page="feedbackHistory" title={t("giveFeedback.history")} />}
       <PageRow data-settings-open="diagnostics" page="diagnostics" title={t("settings.diagnostics.title")} hint={t("settings.hint.diagnostics")} />
       <AboutDialog open={about} onClose={() => setAbout(false)} />
       <KeyboardShortcutsModal open={shortcuts} onClose={() => setShortcuts(false)} />
@@ -442,7 +371,6 @@ export { ADVANCED_PAGES, type AdvancedPage } from "@/lib/open-settings";
 
 const ADVANCED_TITLES: Record<AdvancedPage, LocaleKey> = {
   apps: "settings.w6.apps.title",
-  team: "settings.w6.team.title",
   data: "settings.w6.data.title",
 };
 
@@ -450,7 +378,6 @@ export const advancedTitle = (page: AdvancedPage) => t(ADVANCED_TITLES[page]);
 
 const ADVANCED_HINTS: Record<AdvancedPage, LocaleKey> = {
   apps: "settings.hint.appsPage",
-  team: "settings.hint.team",
   data: "settings.hint.data",
 };
 
@@ -496,25 +423,18 @@ function AppsPage({ has }: { has: Has }) {
   );
 }
 
-/** Grok's Usage & Billing pane: a card per engine limit, the Cloud's meters, then the breakdown and the plan as rows. */
-export function UsagePane({ has, cloudAccount }: { has: Has; cloudAccount: ReactNode }) {
+export function UsagePane({ has }: { has: Has }) {
   const { at } = useSubPage();
-  const { usage, upgrade, dialog } = useCloudUsageSettings();
-  const plan = useCloudPlan();
-  // while the plan row offers dusk cloud, a second dusk cloud row would only repeat it; a subscriber manages it there
-  const subscribed = plan !== null && plan.view.kind !== "signed-out" && plan.view.kind !== "removed" && !buyOfferAllowed(plan.view);
   const limits = useEngineLimits().filter(reportsUsage);
-  const showsFigures = limits.length > 0 || Boolean(usage);
+  const showsFigures = limits.length > 0;
   if (at === "breakdown") {
     return (
       <div className="flex flex-col gap-5">
-        {!usage && <AdminOnly note="settings.adminOnly.usage"><PlanUsageSummary /></AdminOnly>}
-        {usage && <CloudUsageDetails usage={usage} upgrade={upgrade} />}
+        <AdminOnly note="settings.adminOnly.usage"><PlanUsageSummary /></AdminOnly>
         {has("usage") && <AdminOnly note="settings.adminOnly.usage"><UsageSection /></AdminOnly>}
       </div>
     );
   }
-  if (at === "plan") return <div data-settings-block="cloudAccount" className="flex flex-col gap-5">{cloudAccount}</div>;
   return (
     <>
       <ProviderSummary limits={limits} />
@@ -522,37 +442,16 @@ export function UsagePane({ has, cloudAccount }: { has: Has; cloudAccount: React
       {/* no limits yet: one quiet line in the same card as the breakdown, never a greyed-out row */}
       <RowsCard label={t("settings.docs.usageMore")} data-settings-block={showsFigures ? undefined : "usage"}>
         {showsFigures ? <UsageDisplayRow /> : <ItemRow title={t("settings.usage.empty.title")} hint={t("settings.s2.usage.emptyHint")} />}
-        {(usage || has("usage")) && <PageRow page="breakdown" title={t("settings.usage.breakdown")} hint={t("settings.hint.breakdown")} />}
+        {has("usage") && <PageRow page="breakdown" title={t("settings.usage.breakdown")} hint={t("settings.hint.breakdown")} />}
       </RowsCard>
-      {usage && <div data-settings-block="cloudUsage" className="scroll-mt-4"><CloudUsageSummaryView usage={usage} upgrade={upgrade}>{dialog}</CloudUsageSummaryView></div>}
-      {has("cloudAccount") && (
-        <SettingsGroup label={t("settings.simple.billing.plan")} block="cloudAccount">
-          <SettingsRows>
-            <CloudPlanRow place="plan" usage={usage} upgrade={upgrade} />
-            {subscribed && cloudAccount && <PageRow page="plan" title={t("settings.section.cloudAccount")} />}
-          </SettingsRows>
-        </SettingsGroup>
-      )}
     </>
-  );
-}
-
-function TeamPage({ has }: { has: Has }) {
-  const { at } = useSubPage();
-  if (at === "organization") return <div data-settings-block="organization" className="contents"><OrganizationSettings /></div>;
-  if (at === "people") return <RowsCard data-settings-block="people"><PeopleSection /></RowsCard>;
-  return (
-    <RowsCard label={tPreferred("settings.docs.team", "settings.w6.team.title")} data-settings-block="team">
-      {has("organization") && <PageRow page="organization" title={t("settings.section.organization")} hint={t("settings.hint.organization")} />}
-      {has("people") && <PageRow page="people" title={t("settings.section.people")} hint={t("settings.hint.people")} />}
-    </RowsCard>
   );
 }
 
 function DataPage({ has }: { has: Has }) {
   const { at } = useSubPage();
   if (at === "attachments") return <SettingsRows><AttachmentStorageSettings /></SettingsRows>;
-  if (at === "backups") return <div data-settings-block="backups" className="flex flex-col gap-5"><AdminOnly><WorkspaceBackupSettings /><CompanyBackupSettings /></AdminOnly></div>;
+  if (at === "backups") return <div data-settings-block="backups" className="flex flex-col gap-5"><AdminOnly><WorkspaceBackupSettings /></AdminOnly></div>;
   return (
     <>
       <SettingsGroup label={tPreferred("settings.docs.yourData", "settings.w6.data.title")} block="data">
@@ -608,12 +507,9 @@ export function AdvancedPageView({ page, has }: {
   has: Has;
   /** kept for callers */
   remoteActive?: boolean;
-  /** kept for callers; People shows its list straight away now */
-  peopleOpen?: boolean;
 }) {
   switch (page) {
     case "apps": return <AppsPage has={has} />;
-    case "team": return <TeamPage has={has} />;
     case "data": return <DataPage has={has} />;
   }
 }

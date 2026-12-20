@@ -6,8 +6,6 @@ import { installsHere } from "@/state/engine-install";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { installFailedText, installReasonOf } from "@/lib/install-failure";
-import type { KeyResult, KeyVia } from "@/lib/analytics-allowlist";
-import { keyRemoved, keySaved, keySaveFailure, savedKeyResult } from "@/lib/product-events";
 import { InstanceProviderMark } from "../ProviderIcons";
 import { keyEntry, keyForInstance, looksLikeOtherKey, savedState, shownKeyEntry, type KeyEntry, type KeyId, type SavedState } from "./key-catalog";
 import { checkKey, cleanKey, looksLikeKey, saveKey } from "./key-save";
@@ -130,7 +128,6 @@ function errorText(cause: unknown): string {
 export function KeyRow({
   id,
   row: rowId,
-  via = "settings",
   onSaved,
   bare = false,
   quiet = false,
@@ -143,7 +140,6 @@ export function KeyRow({
 }: {
   id: KeyId;
   row?: KeyId;
-  via?: KeyVia;
   onSaved?: (configured: boolean) => void;
   bare?: boolean;
   quiet?: boolean;
@@ -161,7 +157,6 @@ export function KeyRow({
   const [draft, setDraft] = useState("");
   const [shown, setShown] = useState(false);
   const [replacing, setReplacing] = useState(false);
-  const [ownKey, setOwnKey] = useState(false);
   const [dialog, setDialog] = useState(false);
   const [busy, setBusy] = useState<"saving" | "checking" | "removing" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -209,7 +204,7 @@ export function KeyRow({
   const failure = problem ?? (rejected && !busy && !check ? t("keys.testRejected") : null);
   const checkedBad = check?.tone === "bad";
   const editing = !saved.configured || replacing;
-  const fieldShown = compact ? dialog : editing && (!saved.included || saved.configured || ownKey);
+  const fieldShown = compact ? dialog : editing;
   const other = fieldShown && draft ? looksLikeOtherKey(row, draft) : null;
 
   const status: KeyStatus = busy === "saving" ? { tone: "busy", text: t("keys.row.saving") }
@@ -217,8 +212,7 @@ export function KeyRow({
       : busy === "checking" ? { tone: "busy", text: t("common.checking") }
         : (failure || checkedBad) && (saved.configured || !fieldShown) ? { tone: "bad", text: t("keys.row.didntWork") }
           : saved.configured ? { tone: "ok", text: target.test || target.verifiedOnSave || works ? t("keys.connected") : t("common.saved") }
-            : saved.included ? { tone: "ok", text: t("keys.includedWithCloudPro") }
-              : null;
+            : null;
 
   const providerTest = target.test && target.test !== "treg" ? target.test : undefined;
   const showCheck = (answer: KeyCheckAnswer) => {
@@ -228,8 +222,8 @@ export function KeyRow({
     setProblem(null);
   };
 
-  const runCheck = async (): Promise<KeyResult> => {
-    if (!target.test) return "unverified";
+  const runCheck = async () => {
+    if (!target.test) return;
     const mine = ++generation.current;
     setBusy("checking");
     try {
@@ -242,10 +236,8 @@ export function KeyRow({
           setProblem(answer.ok ? null : answer.text);
         }
       }
-      return answer.result;
     } catch (cause) {
       if (mine === generation.current) setProblem(errorText(cause));
-      return "unverified";
     }
   };
 
@@ -266,18 +258,17 @@ export function KeyRow({
     setUnsure(null);
     const confirmed = anyway && check?.confirm ? checkAnswer : null;
     setCheck(confirmed);
-    let checked: { result: KeyResult; answer: KeyCheckAnswer } | null = null;
+    let checked: KeyCheckAnswer | null = null;
     try {
       if (providerTest && !confirmed) {
         setBusy("checking");
         const answer = await checkKey(providerTest, { key: value });
         if (mine !== generation.current) return;
-        checked = { result: answer.result, answer: answer.answer };
+        checked = answer.answer;
         const view = keyCheckView(answer.answer, checkName);
         if (view.blocks || view.confirm) {
           setCheck(answer.answer);
           if (view.confirm) setUnsure(value);
-          if (view.blocks) keySaved(target.analytics, via, answer.result);
           return;
         }
       }
@@ -288,17 +279,14 @@ export function KeyRow({
       setDraft("");
       setShown(false);
       setReplacing(false);
-      setOwnKey(false);
       if (compact && now.configured) setDialog(false);
       if (hadFocus) focusAfter.current = now.configured ? "replace" : "input";
       if (!now.configured) setProblem(t("keys.row.notKept"));
       onSaved?.(now.configured);
-      if (checked && now.configured) showCheck(checked.answer);
-      const result = checked ? checked.result : confirmed ? "unverified" : now.configured && target.test ? await runCheck() : savedKeyResult(target.analytics);
-      keySaved(target.analytics, via, result);
+      if (checked && now.configured) showCheck(checked);
+      else if (!checked && !confirmed && now.configured && target.test) await runCheck();
     } catch (cause) {
       setProblem(errorText(cause));
-      keySaved(target.analytics, via, keySaveFailure(cause));
     } finally {
       busyRef.current = false;
       setBusy(null);
@@ -352,7 +340,6 @@ export function KeyRow({
       setReplacing(false);
       setDraft("");
       onSaved?.(target.saved(status).configured);
-      keyRemoved(target.analytics, via);
     } catch (cause) {
       setProblem(errorText(cause));
     } finally {
@@ -511,15 +498,11 @@ export function KeyRow({
       )}
     </>
   );
-  const fieldOrSaved = fieldShown ? field : saved.configured ? masked : (
-    <div>
-      <button type="button" data-key-own className="ui-button" onClick={() => { setOwnKey(true); focusAfter.current = "input"; }}>{t("keys.row.useOwn")}</button>
-    </div>
-  );
+  const fieldOrSaved = fieldShown ? field : masked;
   const attributes = {
     "data-key-row": row.id,
     "data-api-key-row": pointer ? undefined : entry.id,
-    "data-key-state": saved.configured ? "saved" : saved.included ? "included" : "empty",
+    "data-key-state": saved.configured ? "saved" : "empty",
     "aria-labelledby": bare ? undefined : titleId,
     role: "group",
   } as const;
@@ -528,7 +511,6 @@ export function KeyRow({
     const openDialog = () => {
       setDialog(true);
       setReplacing(saved.configured);
-      setOwnKey(!saved.configured && saved.included === true);
       setDraft("");
       setNotice(null);
       setProblem(null);
@@ -540,7 +522,6 @@ export function KeyRow({
       if (busy === "saving") return;
       setDialog(false);
       setReplacing(false);
-      setOwnKey(false);
       setDraft("");
       setShown(false);
       setNotice(null);
@@ -556,8 +537,8 @@ export function KeyRow({
     const stateLine = busy && !dialog ? <span className="inline-flex items-center gap-1"><Loader2 size={11} aria-hidden="true" className="animate-spin" />{status?.text}</span>
       : bad ? <><span className="inline-flex items-center gap-1 align-[-2px] text-danger"><CircleAlert size={12} aria-hidden="true" />{t("keys.row.didntWork")}</span>{masked}</>
         : saved.configured ? <>{status?.text ?? t("keys.connected")}{masked}</>
-          : saved.included ? t("keys.includedWithCloudPro") : t("keys.row.notConnected");
-    const action = saved.configured ? t("keys.row.change") : saved.included ? t("keys.row.useOwn") : setUp ? t("keys.row.setUp") : t("keys.row.add");
+          : t("keys.row.notConnected");
+    const action = saved.configured ? t("keys.row.change") : setUp ? t("keys.row.setUp") : t("keys.row.add");
     const rowMessages = !dialog && (failure && saved.configured || verdict || (check && saved.configured) || (installCommand && missingEngine)) ? messages : null;
     return (
       <KeyPlainRow {...attributes} titleId={titleId} className={className} mark={<KeyMarkIcon entry={row} />} title={name}

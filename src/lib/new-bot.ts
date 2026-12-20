@@ -3,13 +3,10 @@ import { api, type Action, type Bot } from "@/state/store";
 import { teamChats } from "@/state/team-chats";
 import { currentTeamPeople, departmentOwner, type TeamPeople } from "@/state/team-people";
 import { openBot } from "@/state/thread-navigation";
-import type { BotSource } from "./analytics-allowlist";
 import { BotCreationDraft } from "./bot-creation-draft";
-import { isBotLimitRefusal } from "./bot-limit";
 import { createConfiguredBot } from "./create-configured-bot";
 import { t } from "./i18n";
 import { onDevice } from "./on-device";
-import { botCreated } from "./product-events";
 import { readBotDefaults, type BotDefaultsAnswer } from "./bot-defaults-prefetch";
 
 export type { BotDefaultsAnswer } from "./bot-defaults-prefetch";
@@ -47,9 +44,8 @@ export function greetNewBot(bot: Pick<Bot, "id">, request: typeof api = api, tem
 /** A bot just made joins the sidebar and, unless the caller keeps its own place, its chat opens (and the bot greets the
  * person there): on a team's Cloud the creator's own conversation, never the main chat every member reads. */
 export function announceNewBot(dispatch: (action: Action) => void, bot: Bot, warnings: readonly string[],
-  { preserveSelection = false, source, role, request = api }: { preserveSelection?: boolean; source: BotSource; role?: string; request?: typeof api }) {
-  if (!preserveSelection) greetNewBot(bot, request, source === "template" ? role : undefined);
-  botCreated(source, role);
+  { preserveSelection = false, template, request = api }: { preserveSelection?: boolean; template?: string; request?: typeof api }) {
+  if (!preserveSelection) greetNewBot(bot, request, template);
   dispatch({ type: "botAdded", bot, preserveSelection });
   if (!preserveSelection && teamChats()) openBot(dispatch, bot);
   if (warnings.length) dispatch({ type: "error", message: warnings.join("\n") });
@@ -89,13 +85,12 @@ export async function makeNewBot(action: Extract<Action, { type: "newBot" }>, bo
   try {
     made = await createNewBot(action.section, bots, currentTeamPeople(), request, action.choices);
   } catch (cause) {
-    if (isBotLimitRefusal(cause)) return;
     const message = t("newBot.failed", { error: cause instanceof Error ? cause.message : String(cause) });
     if (action.onError) action.onError(message);
     else dispatch({ type: "error", message });
     return;
   }
-  announceNewBot(dispatch, made.bot, made.warnings, { preserveSelection: action.preserveSelection, source: "blank", request });
+  announceNewBot(dispatch, made.bot, made.warnings, { preserveSelection: action.preserveSelection, request });
   if (made.startsOnAsk) dispatch({ type: "notice", notice: { kind: "note", botName: null, text: t("newBot.startsOnAsk", { name: made.bot.name }) } });
   action.onCreated?.(made.bot);
 }

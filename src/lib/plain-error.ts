@@ -89,6 +89,10 @@ const RAW_FOR_PEOPLE: RegExp[] = [
 const STACKED = /\n\s+at \S/;
 const IPC_PREFIX = /^Error invoking remote method '[^']*': (?:\w*Error: )?/;
 
+export function ipcErrorText(cause: unknown): string | null {
+  return cause instanceof Error && cause.message ? cause.message.replace(/^Error invoking remote method '[^']*':\s*(?:\w*Error:\s*)?/u, "") : null;
+}
+
 function rawTextOf(reason: unknown): string {
   if (typeof reason === "string") return reason;
   if (reason instanceof Error) return reason.message;

@@ -2,11 +2,9 @@
 // what the app shows of them, and a guard over where they connect. Shared by the Apps card, the card in a chat and a
 // move from the person's computer.
 import { EMAIL_SLUG, type EmailAccountView, type EmailConnectAnswer, type EmailConnectRequest, type EmailStatus } from "../../shared/email.ts";
-import { boxRefusal } from "../bot-box/egress-gate.ts";
-import { resolveTarget } from "../browser/egress/gate.ts";
 import { secretForms } from "../login-store.ts";
 import { HELD_SECRET_MASK } from "../redact.ts";
-import { EmailError, openGuard, pinned, testMailbox, testSending, type EmailGuard } from "./client.ts";
+import { EmailError, openGuard, testMailbox, testSending, type EmailGuard } from "./client.ts";
 import { discoverMailServers, liveDiscoverDeps, type DiscoverDeps, type MailCandidates } from "./discover.ts";
 import { EmailStore, MAX_EMAIL_ACCOUNTS, parseEmailAccount, type EmailAccount, type EmailServer } from "./store.ts";
 
@@ -17,24 +15,12 @@ const FIND_MS = 60_000;
 
 export interface EmailServiceDeps {
   dataDir: string;
-  /** A Cloud home: only public addresses, as a bot's own way out. */
-  publicOnly: boolean;
-  /** Why mailboxes can't be connected here; none where they can. */
-  refusal?: string | null;
   /** Test seams. */
   discover?: DiscoverDeps;
   guard?: EmailGuard;
   test?: { mailbox: typeof testMailbox; sending: typeof testSending };
   now?(): number;
 }
-
-/** The Cloud's rule for where mail goes: refused for anything but the public internet, and connected to the address checked. */
-const publicGuard: EmailGuard = async ({ host, port }) => {
-  const addresses = await resolveTarget(host);
-  if (!addresses.length) throw new EmailError("network", "The mail server's name could not be found.");
-  if (await boxRefusal({ host, port }, addresses)) throw new EmailError("refused", "My Cloud can only reach mail servers on the public internet.");
-  return pinned(host, addresses[0]!.address);
-};
 
 const view = (account: EmailAccount): EmailAccountView => ({
   address: account.address, imapHost: account.imap.host, ...(account.smtp ? { smtpHost: account.smtp.host } : {}),
@@ -56,19 +42,12 @@ export function createEmailService(deps: EmailServiceDeps) {
   const store = new EmailStore(deps.dataDir);
   /** Masks every saved password, in every form it might be written, in whatever a bot or a transcript can read. */
   const scrub = (text: string) => store.secretValues().flatMap(secretForms).reduce((safe, form) => (safe.includes(form) ? safe.split(form).join(HELD_SECRET_MASK) : safe), text);
-  const guard = deps.guard ?? (deps.publicOnly ? publicGuard : openGuard);
+  const guard = deps.guard ?? openGuard;
   const live = deps.test ?? { mailbox: testMailbox, sending: testSending };
-  const allowed = async (url: URL) => {
-    if (!deps.publicOnly) return true;
-    await publicGuard({ host: url.hostname, port: 443 });
-    return true;
-  };
-  const discover = deps.discover ?? liveDiscoverDeps(allowed);
+  const discover = deps.discover ?? liveDiscoverDeps;
   const now = deps.now ?? Date.now;
 
-  const status = (): EmailStatus => (deps.refusal
-    ? { state: "unavailable", accounts: [], reason: deps.refusal }
-    : { state: store.list().length ? "connected" : "signed-out", accounts: store.list().map(view) });
+  const status = (): EmailStatus => ({ state: store.list().length ? "connected" : "signed-out", accounts: store.list().map(view) });
 
   /** Tries each place in turn. A server that refuses the password ends it there: the password goes to no other host. */
   async function signIn(address: string, password: string, username: string | undefined, found: MailCandidates, deadline: number) {
@@ -96,12 +75,11 @@ export function createEmailService(deps: EmailServiceDeps) {
     guard,
     status,
     scrub,
-    mounted: () => !deps.refusal && store.list().length > 0,
+    mounted: () => store.list().length > 0,
     slug: EMAIL_SLUG,
 
     /** Connects a mailbox, or says why not. Nothing is saved until a real header has been read back. */
     async connect(request: EmailConnectRequest): Promise<EmailConnectAnswer> {
-      if (deps.refusal) return { ok: false, error: deps.refusal };
       const address = request.address.trim();
       const password = request.password;
       if (!ADDRESS.test(address)) return { ok: false, error: "Enter your whole email address, like you@example.com." };

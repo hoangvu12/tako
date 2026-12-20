@@ -6,14 +6,13 @@ const declinedCard = (key: string): SendRow => ({ role: "bot", kind: "options", 
 
 describe("declined sends", () => {
   it("keys the same send the same way whichever path names it", () => {
-    const args = { channel: "C1", text: "Rent will be 2 days late" };
-    const key = outboundSendKey("mcp__agents__slack_post", args);
+    const args = { to: "a@b.c", text: "Rent will be 2 days late" };
+    const key = outboundSendKey("mcp__email__EMAIL_SEND_MESSAGE", args);
     expect(key).toBeDefined();
-    expect(outboundSendKey("slack_post", { text: "rent  will be 2 days LATE ", channel: "C1" })).toBe(key);
-    expect(outboundSendKey("mcp__agents__use_tool", { name: "slack_post", arguments: args })).toBe(key);
+    expect(outboundSendKey("EMAIL_SEND_MESSAGE", { text: "rent  will be 2 days LATE ", to: "A@B.C" })).toBe(key);
+    expect(outboundSendKey("mcp__agents__use_tool", { name: "EMAIL_SEND_MESSAGE", arguments: args })).toBe(key);
     expect(outboundSendKey("mcp__email__EMAIL_SEND_MESSAGE", { to: "a@b.c", subject: "", text: "hi" })).toBe(outboundSendKey("EMAIL_SEND_MESSAGE", { to: "a@b.c", text: "hi" }));
     expect(outboundSendKey("message_person", { message: "the deck is ready" })).toBe(sendKey([{ slug: "message_person", arguments: { to: "", message: "the deck is ready" } }]));
-    expect(outboundSendKey("slack_read", { channel: "C1" })).toBeUndefined();
     expect(outboundSendKey("EMAIL_READ_MESSAGE", { uid: 3 })).toBeUndefined();
   });
 

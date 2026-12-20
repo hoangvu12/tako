@@ -19,19 +19,16 @@ import {
   openCodeFreeModelOrder,
   openCodeOwnedDirectories,
   OpenCodeDriver,
-  openCodeProviderKeysAllowed,
   duskOwnsWorkingFolder,
   parseOpenCodeModelsOutput,
   preferredOpenCodeModel,
   resetOpenCodeModelCache,
-  setOpenCodeProviderKeyPolicy,
   surveyOpenCodeEfforts,
 } from "./opencode-go.ts";
 import { ATTACHMENTS_DIR } from "../../attachments.ts";
 import { enginesBinDir, serverInstallFor } from "../../engine-install.ts";
 import { registerFallbackPathDir, registerPathDir, resetPathCacheForTests } from "../../env-path.ts";
 import { standaloneAssetFor, standaloneEngineDir } from "../../engine-standalone.ts";
-import { cloudHomeConfigured } from "../../cloud-home.ts";
 import { DATA_DIR, OPENCODE_PROVIDER_ENV } from "../../config.ts";
 import * as quietStatus from "./quiet-status.ts";
 import { resetFreeLadder } from "./free-ladder.ts";
@@ -360,16 +357,6 @@ describe("OpenCode catalog", () => {
     expect(describeOpenCodeAccountError("inactive_subscription", "opencode-go/minimax-m3")).toContain("OpenCode Go subscription");
   });
 
-  it("on a Cloud, sends another provider's refused key to Settings, not a terminal", () => {
-    for (const model of ["openrouter/openai/gpt-4o-mini", "venice/llama-3.3-70b", `${"very-long-provider-name".repeat(4)}/model`]) {
-      const cloud = describeOpenCodeAccountError("invalid_credentials", model, { cloudHome: true });
-      expect(cloud).not.toContain("opencode auth login");
-      expect(cloud).toContain("Save it under Keys for other OpenCode providers in Settings → Models → API keys.");
-      expect(cloud.length, model).toBeLessThanOrEqual(160);
-      expect(describeOpenCodeAccountError("invalid_credentials", model, { cloudHome: false })).toContain("opencode auth login");
-    }
-  });
-
   it("passes the person's provider keys through, as the CLI would see them", async () => {
     const scratch = mkdtempSync(join(tmpdir(), "dusk-opencode-go-"));
     try {
@@ -408,89 +395,6 @@ describe("OpenCode catalog", () => {
     }
   });
 
-  it("allows provider keys only where the server's environment is one person's own", () => {
-    const own = { cloudHome: false, organisationManaged: false, sharedSignIn: false };
-    expect(openCodeProviderKeysAllowed(own)).toBe(true);
-    for (const key of Object.keys(own) as Array<keyof typeof own>) {
-      expect(openCodeProviderKeysAllowed({ ...own, [key]: true }), key).toBe(false);
-    }
-  });
-
-  it("is wired in index.ts before the first catalog probe, with the sign-in list", () => {
-    const source = readFileSync(new URL("../../index.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-    const wired = source.indexOf("setOpenCodeProviderKeyPolicy(openCodeKeysAllowed);");
-    const firstLoad = source.indexOf("await registry.load(instanceConfigs(cfg));");
-    expect(wired).toBeGreaterThan(0);
-    expect(firstLoad).toBeGreaterThan(wired);
-    expect(source.match(/setOpenCodeProviderKeyPolicy\(/g)).toHaveLength(1);
-    const policy = source.slice(source.indexOf("const openCodeKeysAllowed = "), wired);
-    expect(policy).toContain("sharedSignIn: sharedSignIn(signInAllowList())");
-    expect(policy).toContain("cloudHome: Boolean(CLOUD_HOME)");
-    expect(policy).toContain("organisationManaged: openCodeOrganisationManaged()");
-    expect(source).toContain("openCodeOrganisationManaged = () => managedPolicy.current() !== null || managedDesktop.enrolled();");
-  });
-
-  it("keeps the server's own provider keys out on a Cloud home or a managed desktop", async () => {
-    const scratch = mkdtempSync(join(tmpdir(), "dusk-opencode-managed-"));
-    setOpenCodeProviderKeyPolicy(() => false);
-    for (const key of OPENCODE_PROVIDER_ENV) vi.stubEnv(key, `operator-${key}`);
-    try {
-      const dump = join(scratch, "env.json");
-      const driver = createOpenCodeDriver(async () => catalog("opencode-go/minimax-m3"));
-      const instance = await driver.create({
-        instanceId: "opencode-managed",
-        displayName: "OpenCode",
-        environment: { OPENCODE_API_KEY: "secret-value", FAKE_ACP_DUMP: dump },
-        enabled: true,
-        config: { cli: FAKE_CLI, fullAuto: false },
-      });
-      await instance.snapshot();
-      const child = JSON.parse(readFileSync(dump, "utf8")) as { env: Record<string, string> };
-      expect(child.env.OPENCODE_API_KEY).toBe("secret-value");
-      for (const key of OPENCODE_PROVIDER_ENV) expect(child.env[key], key).toBeUndefined();
-      await instance.dispose();
-    } finally {
-      vi.unstubAllEnvs();
-      setOpenCodeProviderKeyPolicy(() => !cloudHomeConfigured());
-      await removeTempDir(scratch);
-    }
-  });
-
-  it("lets the owner's saved provider keys through on a Cloud home, and only those", async () => {
-    const scratch = mkdtempSync(join(tmpdir(), "dusk-opencode-own-keys-"));
-    setOpenCodeProviderKeyPolicy(() => false);
-    for (const key of OPENCODE_PROVIDER_ENV) vi.stubEnv(key, `operator-${key}`);
-    try {
-      const dump = join(scratch, "env.json");
-      const driver = createOpenCodeDriver(async () => catalog("opencode-go/minimax-m3"));
-      const instance = await driver.create({
-        instanceId: "opencode-own-keys",
-        displayName: "OpenCode",
-        environment: {
-          ANTHROPIC_API_KEY: "owner-anthropic",
-          VENICE_API_KEY: "owner-venice",
-          // Saved with the very value the server also holds: still saved.
-          GEMINI_API_KEY: "operator-GEMINI_API_KEY",
-          FAKE_ACP_DUMP: dump,
-        },
-        enabled: true,
-        config: { cli: FAKE_CLI, fullAuto: false },
-      });
-      await instance.snapshot();
-      const child = JSON.parse(readFileSync(dump, "utf8")) as { env: Record<string, string> };
-      expect(child.env.ANTHROPIC_API_KEY).toBe("owner-anthropic");
-      expect(child.env.VENICE_API_KEY).toBe("owner-venice");
-      expect(child.env.GEMINI_API_KEY).toBe("operator-GEMINI_API_KEY");
-      for (const key of OPENCODE_PROVIDER_ENV.filter((name) => name !== "ANTHROPIC_API_KEY" && name !== "GEMINI_API_KEY")) {
-        expect(child.env[key], key).toBeUndefined();
-      }
-      await instance.dispose();
-    } finally {
-      vi.unstubAllEnvs();
-      setOpenCodeProviderKeyPolicy(() => !cloudHomeConfigured());
-      await removeTempDir(scratch);
-    }
-  });
 });
 
 describe("OpenCode catalog discovery from the ACP session", () => {

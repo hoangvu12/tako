@@ -91,7 +91,6 @@ async function setup(options: { team?: boolean; origins?: string[]; lifetimeMs?:
       return [name, { type: "http", url: server.url, headers: server.headers } as McpServerSpec];
     })),
     isOwnerLive, onSettled,
-    brokerUrl: () => null,
     composio: { configured: () => false } as never,
   });
   const cards = createMcpSignInCards({
@@ -168,7 +167,7 @@ describe("the Sign in card", () => {
     const f = await setup();
     const posted = await f.signIn();
     expect(posted.status).toBe(202);
-    expect(posted.body.text).toBe("A Sign in card for linear is now visible to the person. End this turn and wait; dusk bot resumes you when they finish.");
+    expect(posted.body.text).toBe("A Sign in card for linear is now visible to the person. End this turn and wait; Takodachi resumes you when they finish.");
     expect(posted.card).toMatchObject({
       role: "bot", kind: "connector",
       text: "Linear's MCP server needs a sign-in. Open this conversation in Takodachi to sign in.",

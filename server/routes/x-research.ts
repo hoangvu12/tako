@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import { z } from "zod";
 import type { json as sendJson } from "../harness/http.ts";
-import type { ServiceCredential } from "../included-services.ts";
+import type { ServiceCredential } from "../service-credentials.ts";
 import { costLine, createResearchClient, RESEARCH_ID, RESEARCH_SEARCH_MAX, type ResearchClient } from "../research.ts";
 import {
   DEFAULT_POSTS,
@@ -25,8 +25,6 @@ import { PASS } from "./table.ts";
 import { WebSearchCache, webSearchMany, WEB_SEARCH_NOT_CONFIGURED } from "../web-search-many.ts";
 
 export interface XResearchDeps {
-  /** The person's own treg key, else the plan's relay credential (researchCredential), read per request. X reads need
-   * none (they start with the free routes); the research tools do. */
   credential: () => ServiceCredential | null;
   /** The bot's research switch: on unless switched off. */
   botEnabled: (botId: string) => boolean;
@@ -35,10 +33,6 @@ export interface XResearchDeps {
   /** Tests pass fakes; the server reads X through the router. */
   client?: (credential: ServiceCredential | null, call: { botId: string; threadId?: string }) => XResearchClient;
   research?: (credential: ServiceCredential) => ResearchClient;
-  /** This server is a Cloud home: a refused relay token is the Admin's to replace, not a sign-in to redo. */
-  cloudHome?: boolean;
-  /** The plan's relay refused a research call because research is off for this account. */
-  researchOff?: () => void;
 }
 
 export interface XInternalContext {
@@ -145,14 +139,12 @@ export function createXResearchInternalRoutes(deps: XResearchDeps) {
     try {
       if (prefix === X_PREFIX) return void ctx.json(ctx.res, 200, await run(action, body, xClientFor(credential, { botId: ctx.botId, ...(ctx.threadId ? { threadId: ctx.threadId } : {}) })));
       if (!credential) return void ctx.json(ctx.res, 403, { error: X_MESSAGES.noKey });
-      if (action === "web-search-many") return void ctx.json(ctx.res, 200, await webSearchMany(body, researchClientFor(credential), deps.researchOff,
+      if (action === "web-search-many") return void ctx.json(ctx.res, 200, await webSearchMany(body, researchClientFor(credential),
         { store: searches, credential: createHash("sha256").update(JSON.stringify(credential)).digest("hex") }));
       ctx.json(ctx.res, 200, await research(action, body, researchClientFor(credential)));
     } catch (error) {
       if (!(error instanceof XResearchError)) throw error;
-      if (error.code === "off" && prefix === RESEARCH_PREFIX) deps.researchOff?.();
-      const message = error.code === "bad_key" && deps.cloudHome && credential?.included ? X_MESSAGES.homeBadKey : error.message;
-      ctx.json(ctx.res, statusFor(error.code), { error: message, code: error.code });
+      ctx.json(ctx.res, statusFor(error.code), { error: error.message, code: error.code });
     }
   };
 }

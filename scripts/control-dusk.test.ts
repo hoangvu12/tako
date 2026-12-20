@@ -85,27 +85,21 @@ describe("the fixture's Live call environment", () => {
   });
 });
 
-describe("the fixture's X research relay", () => {
-  it("passes a loopback relay stub and its token through, the token only with the stub", () => {
-    expect(childEnv({ DUSK_CLOUD_X_URL: " http://127.0.0.1:4200/api/cloud/services/x ", DUSK_CLOUD_X_TOKEN: "dusk_x_fixture" }))
-      .toMatchObject({ DUSK_CLOUD_X_URL: "http://127.0.0.1:4200/api/cloud/services/x", DUSK_CLOUD_X_TOKEN: "dusk_x_fixture" });
-    for (const url of ["https://dusk.bot/api/cloud/services/x", "http://localhost:4200/api/cloud/services/x", "http://192.0.2.1:4200", "http://127.0.0.1:4200/../x?y", ""]) {
-      const env = childEnv({ DUSK_CLOUD_X_URL: url, DUSK_CLOUD_X_TOKEN: "dusk_x_real" });
-      expect(env, url).not.toHaveProperty("DUSK_CLOUD_X_URL");
-      expect(env, url).not.toHaveProperty("DUSK_CLOUD_X_TOKEN");
+describe("the fixture's Composio stand-in", () => {
+  it("passes a loopback Composio with its project key, and never the key without it", () => {
+    expect(childEnv({ DUSK_COMPOSIO_API: " http://127.0.0.1:4400 ", COMPOSIO_API_KEY: "ak_fake" }))
+      .toMatchObject({ DUSK_COMPOSIO_API: "http://127.0.0.1:4400", COMPOSIO_API_KEY: "ak_fake" });
+    for (const url of ["https://backend.composio.dev/api/v3.1", "http://localhost:4400", "http://127.0.0.1:4400/api", ""]) {
+      const env = childEnv({ DUSK_COMPOSIO_API: url, COMPOSIO_API_KEY: "ak_real" });
+      expect(env, url).not.toHaveProperty("DUSK_COMPOSIO_API");
+      expect(env, url).not.toHaveProperty("COMPOSIO_API_KEY");
     }
-    expect(childEnv({ DUSK_TREG_URL: " http://127.0.0.1:4300 " })).toMatchObject({ DUSK_TREG_URL: "http://127.0.0.1:4300" });
-    for (const url of ["https://treg.to", "http://localhost:4300", "http://127.0.0.1:4300/x", ""]) expect(childEnv({ DUSK_TREG_URL: url }), url).not.toHaveProperty("DUSK_TREG_URL");
   });
 });
 
-describe("the fixture's @devs reports", () => {
-  it("go to a loopback fake endpoint, else to a closed port: never to the Dusk team", () => {
-    const closed = "http://127.0.0.1:9/api/bug-reports";
-    expect(childEnv({ DUSK_BUG_REPORT_URL: " http://127.0.0.1:4400/api/bug-reports " }).DUSK_BUG_REPORT_URL).toBe("http://127.0.0.1:4400/api/bug-reports");
-    for (const url of ["https://dusk.bot/api/bug-reports", "http://localhost:4400/api/bug-reports", "http://192.0.2.1:4400/x", "http://127.0.0.1:4400/../x?y", ""]) {
-      expect(childEnv({ DUSK_BUG_REPORT_URL: url }).DUSK_BUG_REPORT_URL, url).toBe(closed);
-    }
-    expect(childEnv({}).DUSK_BUG_REPORT_URL).toBe(closed);
+describe("the fixture's treg stand-in", () => {
+  it("passes only a loopback treg stub through", () => {
+    expect(childEnv({ DUSK_TREG_URL: " http://127.0.0.1:4300 " })).toMatchObject({ DUSK_TREG_URL: "http://127.0.0.1:4300" });
+    for (const url of ["https://treg.to", "http://localhost:4300", "http://127.0.0.1:4300/x", ""]) expect(childEnv({ DUSK_TREG_URL: url }), url).not.toHaveProperty("DUSK_TREG_URL");
   });
 });

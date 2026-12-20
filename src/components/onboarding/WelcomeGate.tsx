@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAmbientAway } from "@/ambient/away";
-import { emailGateDone } from "@/lib/analytics";
+import { emailGateDone } from "@/lib/email-gate";
 import { clearWelcomeDraft } from "@/lib/welcome-draft";
-import { openedFromTheApp } from "@/lib/cloud-welcome";
 import { LOCAL_VIEWER, useWelcomeOnScreen, welcomeDue, welcomeViewer, type WelcomeViewer } from "@/lib/onboarding";
 import { PHONE_LAYOUT } from "@/lib/use-media-query";
 import { api, useStore } from "@/state/store";
@@ -46,8 +45,6 @@ const welcomeDueFor = (config: Parameters<typeof welcomeDue>[0], viewer: Welcome
   remoteClient: window.duskDesktop?.remoteClient?.active === true,
   legacyDone: emailGateDone(),
   canSave: viewer?.canSave,
-  cloudHome: viewer?.cloudHome,
-  fromApp: openedFromTheApp(),
 });
 
 /** How long the window's loading cover may wait for a due welcome to arrive: a welcome that never loads uncovers the app. */
@@ -100,16 +97,13 @@ export function WelcomeGate({ viewer }: { viewer: WelcomeViewer | null }) {
   const due = Boolean(viewer) && !dismissed && welcomeDueFor(state.config, viewer);
   useAmbientAway("welcome", Boolean(viewer) && (state.welcomeOpen || due));
   if (!viewer) return null;
-  // Settings panes the welcome sends people to: API keys (Open API keys), workspaces, the organization sign-in
-  if (state.appSettingsOpen && (["desktopWorkspaces", "organization", "connections"].includes(state.appSettingsSection) ||
-    (state.appSettingsSection === "cloudAccount" && state.appSettingsCloudLink > 0))) return null;
+  if (state.appSettingsOpen && ["desktopWorkspaces", "connections"].includes(state.appSettingsSection)) return null;
   if (!state.welcomeOpen && !due) return null;
   const fallback = state.bots.find((b) => !b.hidden && b.chiefOfStaff) ?? state.bots.find((b) => !b.hidden) ?? null;
   const replay = state.welcomeOpen && !due;
   return (
     <WelcomeFlowScreen
       replay={replay}
-      cloudHome={viewer.cloudHome === true}
       onDone={(botId) => {
         setDismissed(true);
         dispatch({ type: "toggleWelcome", open: false });

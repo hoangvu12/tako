@@ -11,18 +11,18 @@ describe("deciding whether turns are boxed", () => {
     expect(boxWanted({ DUSK_BOT_BOX: "off" })).toBe("off");
     expect(boxWanted({ DUSK_BOT_BOX: "1" })).toBe("on");
     expect(boxWanted({ DUSK_BOT_BOX: "bwrap" })).toBe("on");
-    expect(cloudRole({ DUSK_CLOUD_ROLE: "home" })).toBe(true);
+    expect(cloudRole({ DUSK_CLOUD_ROLE: "home" })).toBe(false);
     expect(cloudRole({ DUSK_CLOUD_ROLE: "team" })).toBe(true);
     expect(cloudRole({})).toBe(false);
     const working = { platform: "linux" as const, probe: () => true, which: tools({ bwrap: "/usr/bin/bwrap", socat: "/usr/bin/socat" }) };
     expect(detectBox({ env: {}, ...working })).toEqual({ box: "off", reason: "not-cloud", tools: null });
-    expect(detectBox({ env: { DUSK_CLOUD_ROLE: "home" }, ...working })).toEqual({ box: "bwrap", reason: null, tools: { bwrap: "/usr/bin/bwrap", socat: "/usr/bin/socat" } });
-    expect(detectBox({ env: { DUSK_CLOUD_ROLE: "home", DUSK_BOT_BOX: "0" }, ...working })).toEqual({ box: "off", reason: "switched-off", tools: null });
+    expect(detectBox({ env: { DUSK_CLOUD_ROLE: "team" }, ...working })).toEqual({ box: "bwrap", reason: null, tools: { bwrap: "/usr/bin/bwrap", socat: "/usr/bin/socat" } });
+    expect(detectBox({ env: { DUSK_CLOUD_ROLE: "team", DUSK_BOT_BOX: "0" }, ...working })).toEqual({ box: "off", reason: "switched-off", tools: null });
     expect(detectBox({ env: { DUSK_BOT_BOX: "1" }, ...working }).box).toBe("bwrap");
   });
 
   it("never runs unboxed turns by surprise: no bwrap, a refusing kernel or another platform report off with the reason", () => {
-    const env = { DUSK_CLOUD_ROLE: "home" };
+    const env = { DUSK_CLOUD_ROLE: "team" };
     expect(detectBox({ env, platform: "darwin", probe: () => true, which: tools({ bwrap: "/x" }) })).toEqual({ box: "off", reason: "not-linux", tools: null });
     expect(detectBox({ env, platform: "linux", probe: () => true, which: tools({}) })).toEqual({ box: "off", reason: "no-bwrap", tools: null });
     expect(detectBox({ env, platform: "linux", probe: () => false, which: tools({ bwrap: "/usr/bin/bwrap" }) })).toEqual({ box: "off", reason: "userns-refused", tools: null });

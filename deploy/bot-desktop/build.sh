@@ -12,7 +12,7 @@ read_const() { sed -n "s/^export const $1 = \"\\(.*\\)\";.*/\\1/p" "$constants" 
 version="${BOT_DESKTOP_VERSION:-$(read_const BOT_DESKTOP_VERSION)}"
 version="${version:-6}"
 image="${IMAGE:-$(read_const BOT_DESKTOP_IMAGE)}"
-image="${image:-ghcr.io/duskbotai/dusk-desktop:v$version}"
+image="${image:-ghcr.io/hoangvu12/dusk-desktop:v$version}"
 resolution="${DUSK_RESOLUTION:-1280x800}"
 
 start="$(date +%s)"

@@ -34,12 +34,12 @@ describe("what a move asks of a server", () => {
     return answered!;
   };
   const stored = { id: "l1", site: "example.test", hosts: ["accounts.example.test"], exactHost: false, username: "alice", password: PASSWORD, updatedAt: 5 };
-  const withLogins = (cloudHome: boolean) => createCloudSendRoutes({
+  const withLogins = (ownHome: boolean) => createCloudSendRoutes({
     appVersion: "0.1.120",
     bots: () => [{ id: "bot-00000001", threadId: "thread-0001", name: "Yuki", soul: "Be brief." } as never, { id: "bot-00000002", threadId: "thread-0002", name: "Kit", soul: "Plan." } as never],
     messagesTail: () => ({ messages: [], hasMore: false }), skills: () => [],
     logins: { changes: () => [stored], get: (id) => (id === "l1" ? stored as never : null), onePasswordConnectedAt: () => null, onePasswordGrants: () => ({}), onePasswordToken: () => null },
-    config: () => ({}), cloudHome, connectionFingerprints: () => ({ "key:openrouter": "f".repeat(64) }),
+    config: () => ({}), ownHome: () => ownHome, connectionFingerprints: () => ({ "key:openrouter": "f".repeat(64) }),
   });
 
   it("one item's comparison, with its skills, to record it as soon as it went", async () => {
@@ -54,7 +54,7 @@ describe("what a move asks of a server", () => {
     const route = createCloudSendRoutes({ appVersion: "0.1.120", bots: () => [{ id: "bot-00000001", threadId: "thread-0001", name: "Yuki", soul: "Be brief.", pinned: true } as never],
       messagesTail: () => ({ messages: [], hasMore: false }), skills: () => [], logins: { changes: () => [], get: () => null, onePasswordConnectedAt: () => null, onePasswordGrants: () => ({}), onePasswordToken: () => null },
       config: () => ({}), move: { dataDir: "/data", profileScope: () => null, store: { bots: [], bot: () => undefined } as never, routines: () => ({ listRoutines: () => [routine], listRuns: () => [], adopt() {} }) as never,
-        webhooks: () => null, appEvents: () => null, claudeCodeSkills: () => [], instanceExists: () => true, owner: () => null,
+        webhooks: () => null, claudeCodeSkills: () => [], instanceExists: () => true, owner: () => null,
         aboutMe: () => "", saveAboutMe() {} } });
     const sent = (await ask(route, "/api/cloud-send")).body.items;
     expect(sent.map((item: { key: string }) => item.key)).not.toContain("routine:r1");
@@ -64,7 +64,7 @@ describe("what a move asks of a server", () => {
     expect(moved.find((item: { kind: string }) => item.kind === "bot").parts.pinned).toMatch(/^[a-f0-9]{24}$/u);
   });
 
-  it("fingerprints of the credentials, only on a Cloud home, under the asker's nonce, never a secret", async () => {
+  it("fingerprints of the credentials, only on a server of the person's own, under the asker's nonce, never a secret", async () => {
     const nonce = "n".repeat(43);
     expect((await ask(withLogins(false), "/api/cloud-send/verify-secrets", "POST", { nonce })).status, "this computer answers only over its private port").toBe(404);
     expect((await ask(withLogins(true), "/api/cloud-send/verify-secrets", "POST", { nonce: "short" })).status).toBe(400);

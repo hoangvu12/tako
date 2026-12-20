@@ -23,10 +23,10 @@ if (!enabled) console.log("skipping the surfaces gallery: set DUSK_UI_E2E=1 for 
 const SETTINGS: AppSettingsSection[] = [
   "general", "appearance", "looks", "bots", "engines", "connections", "apps", "computer", "logins", "usage", "people", "botAccess",
   "activity", "backups", "skills", "import", "updates", "texting", "permissions", "advanced", "data", "builder", "about", "transfer",
-  "experimental", "companion", "remote", "desktopWorkspaces", "organization", "cloudAccount",
+  "experimental", "companion", "remote", "desktopWorkspaces", "organization",
 ];
 const PANEL: BotSettingsSection[] = [
-  "overview", "identity", "slack", "soul", "skills", "memory", "library", "routines", "access", "model", "permissions", "voice",
+  "overview", "identity", "soul", "skills", "memory", "library", "routines", "access", "model", "permissions", "voice",
   "visibility", "history", "usage", "computer",
 ];
 /** Store actions that open a dialog or sheet of their own. */
@@ -35,8 +35,6 @@ const DIALOGS: Record<string, string> = {
   "connect-apps": `{ type: "togglePlugins", open: true, surface: "apps" }`,
   "mcp-servers": `{ type: "togglePlugins", open: true, surface: "mcp" }`,
   computer: `{ type: "toggleComputer", open: true }`,
-  "cloud-add": `{ type: "openCloudAdd", source: "app_menu" }`,
-  "cloud-how-to": `{ type: "cloudHowTo", open: true }`,
   "welcome-replay": `{ type: "toggleWelcome", open: true }`,
 };
 /** What a browser's first run shows (place, bring, phone and making need the desktop app's bridge). */
@@ -148,7 +146,6 @@ const SURFACES: Surface[] = [
   ...ONBOARDING.map((step) => ({ id: `onboarding:${step}`, open: null, onboarding: step, scope: "[data-welcome]" })),
   ...Object.entries(CHAT).map(([id, chat]) => ({ id: `chat:${id}`, open: chat.open, run: chat.run, scope: "#root" })),
   ...Object.entries(SMALL).map(([id, small]) => ({ id: `small:${id}`, open: small.open, run: small.run, ready: small.ready ?? small.hover, hover: small.hover, query: small.query, scope: small.scope ?? "#root" })),
-  { id: "card:cloud-ready", open: null, query: "card=cloud-ready", scope: "[data-cloud-setup-ready]" },
   ...["available", "downloading", "ready"].map((state) => ({ id: `card:app-update-${state}`, open: null, query: `card=app-update-${state}`, scope: "[data-sidebar-footer]" })),
   { id: "dialog:connect-ai-from-chat", open: `{ type: "select", id: window.__surfaceGallery.botId }`, query: "card=connect-ai", scope: "[data-connect-ai]" },
   // the model picker, opened from the bot panel's Model row
@@ -164,8 +161,6 @@ const SURFACES: Surface[] = [
   { id: "panel:local-browser-held", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-held", scope: "[data-local-browser]" },
   { id: "panel:local-browser-confirm", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-open", run: CLICK("[data-local-browser-action=close]"), scope: "[data-local-browser]" },
   { id: "panel:local-browser-closed", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-closed", scope: "[data-local-browser]" },
-  { id: "card:cloud-nudge", open: SELECT, query: "card=cloud-nudge", scope: "[data-spot-cta]" },
-  { id: "card:cloud-stale-checkout", open: `{ type: "openCloudAdd", source: "app_bot_panel" }`, query: "card=cloud-stale-checkout", scope: "[data-cloud-add-dialog] [data-plan-buy]" },
   { id: "panel:local-browser-offer", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-offer", scope: "[data-cloud-cta]" },
 ].filter((surface) => !ONLY || ONLY.includes(surface.id));
 

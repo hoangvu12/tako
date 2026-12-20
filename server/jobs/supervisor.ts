@@ -305,7 +305,7 @@ export class JobSupervisor {
   }
 
   private endRun(job: JobRecord, live: Live, why: string): void {
-    this.appendLog(job, `\n[dusk bot] stopped this run: ${why}. It starts again after a pause.\n`);
+    this.appendLog(job, `\n[Takodachi] stopped this run: ${why}. It starts again after a pause.\n`);
     job.lastExit = why.split(":")[0];
     if (live.process.pid) this.killGroup(live.process.pid, "SIGKILL");
   }
@@ -321,7 +321,7 @@ export class JobSupervisor {
       await this.launchNow(job);
     } catch (error) {
       // A start that failed (a secret gone from the Vault, a folder removed) is tried again like a crash.
-      this.appendLog(job, `\n[dusk bot] could not start: ${error instanceof Error ? error.message : String(error)}\n`);
+      this.appendLog(job, `\n[Takodachi] could not start: ${error instanceof Error ? error.message : String(error)}\n`);
       job.lastExit = "could not start";
       this.afterExit(job);
     }
@@ -358,7 +358,7 @@ export class JobSupervisor {
       if (child.pid) this.killGroup(child.pid, "SIGKILL");
       if (live.stopping || this.closed) return;
       const at = this.now();
-      if (error) this.appendLog(job, `\n[dusk bot] could not run: ${error.message}\n`);
+      if (error) this.appendLog(job, `\n[Takodachi] could not run: ${error.message}\n`);
       job.lastExitAt = at;
       if (!job.lastExit || !["memory", "cpu"].includes(job.lastExit)) job.lastExit = error ? "could not run" : signal ? `signal ${signal}` : `exit ${code}`;
       delete job.pid;
@@ -379,7 +379,7 @@ export class JobSupervisor {
   private afterExit(job: JobRecord): void {
     job.crashes += 1;
     const delay = restartDelay(job.crashes, this.limits.restartBaseMs);
-    this.appendLog(job, `\n[dusk bot] ${job.lastExit}; starting again in ${Math.max(1, Math.round(delay / 1000))} s\n`);
+    this.appendLog(job, `\n[Takodachi] ${job.lastExit}; starting again in ${Math.max(1, Math.round(delay / 1000))} s\n`);
     if (job.crashes >= CRASH_STREAK && !job.crashReported) {
       job.crashReported = true;
       try { this.options.crashing({ ...job }, this.logs(job.id, job.botId, 1_500) ?? ""); }

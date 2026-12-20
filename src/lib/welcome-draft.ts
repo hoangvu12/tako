@@ -3,8 +3,6 @@ import { knownBeat, WELCOME_VERSION, type BeatId } from "./onboarding";
 /** The first run in progress: the screen it is on, so a reload resumes there. */
 export interface WelcomeDraft {
   beat: BeatId;
-  /** dusk cloud was picked in this run: it resumes on the browser checkout, or the Cloud being made once paid */
-  cloud?: true;
 }
 
 /** Kept in this browser beside the email gate (analytics). */
@@ -18,7 +16,7 @@ export function readWelcomeDraft(): WelcomeDraft | null {
     if (!draft || typeof draft !== "object" || draft.version !== WELCOME_VERSION) return null;
     const beat = knownBeat(draft.beat);
     if (!beat) return null;
-    return { beat, ...(draft.cloud === true ? { cloud: true as const } : {}) };
+    return { beat };
   } catch {
     return null;
   }
@@ -26,7 +24,7 @@ export function readWelcomeDraft(): WelcomeDraft | null {
 
 export function saveWelcomeDraft(draft: WelcomeDraft): void {
   try {
-    localStorage.setItem(WELCOME_DRAFT_KEY, JSON.stringify({ version: WELCOME_VERSION, beat: draft.beat, ...(draft.cloud ? { cloud: true } : {}) }));
+    localStorage.setItem(WELCOME_DRAFT_KEY, JSON.stringify({ version: WELCOME_VERSION, beat: draft.beat }));
   } catch {
   }
 }

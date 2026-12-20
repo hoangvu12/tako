@@ -53,7 +53,7 @@ describe("call modes", () => {
     expect(one).toContain('aria-label="Call mode"');
     expect(one).toContain('aria-haspopup="menu"');
     const group = render(createElement(CallTargetButton, {
-      targetId: "room", targetName: "Room", voices: [undefined], requireExplicitVoices: true, onStart: vi.fn(),
+      targetId: "room", targetName: "Room", voices: [undefined], requireExplicitVoices: true,
     }));
     expect(group).not.toContain('aria-label="Call mode"');
   });
@@ -78,7 +78,7 @@ describe("call modes", () => {
       expect(other).toMatch(/<button[^>]*disabled=""[^>]*aria-label="On a live call"/);
     }
     const room = render(createElement(CallTargetButton, {
-      targetId: "room", targetName: "Room", voices: [undefined], requireExplicitVoices: true, onStart: vi.fn(),
+      targetId: "room", targetName: "Room", voices: [undefined], requireExplicitVoices: true,
     }));
     expect(room).toMatch(/<button[^>]*disabled=""[^>]*aria-label="On a live call"/);
   });

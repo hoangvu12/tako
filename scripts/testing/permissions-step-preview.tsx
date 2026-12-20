@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { DesktopCapabilitiesProvider } from "../../src/components/DesktopCapabilities";
 import { FunnelBar } from "../../src/components/onboarding/FunnelSteps";
 import { PermissionsStep } from "../../src/components/onboarding/PermissionsStep";
-import { setEmailGateDone } from "../../src/lib/analytics";
+import { setEmailGateDone } from "../../src/lib/email-gate";
 import { initialDesktopCapabilities } from "../../src/lib/desktop";
 import { setLocale } from "../../src/lib/i18n";
 import type { MacPermission, MacPermissionState, MacPermissionStatus, MacPermissionsBridge } from "../../src/lib/mac-permissions";

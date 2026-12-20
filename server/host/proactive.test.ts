@@ -17,7 +17,7 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function setup(options: { team?: boolean; driver?: string; configured?: () => boolean; cloud?: boolean; busy?: () => boolean; botState?: (botId: string) => "ready" | "busy" | "missing" } = {}) {
+function setup(options: { driver?: string; configured?: () => boolean; cloud?: boolean; busy?: () => boolean; botState?: (botId: string) => "ready" | "busy" | "missing" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "dusk-proactive-"));
   dirs.push(dir);
   const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }));
@@ -31,7 +31,7 @@ function setup(options: { team?: boolean; driver?: string; configured?: () => bo
   };
   let routines: RoutineManager | null = null;
   const make = () => createProactive({
-    store, cfg: {} as AppConfig, dataDir: dir, team: options.team ?? false, routines: () => routines,
+    store, cfg: {} as AppConfig, dataDir: dir, routines: () => routines,
     composio: { configured: options.configured ?? (() => true), connectedServices: async () => ({ gmail: { connected: true }, googlecalendar: { connected: true } }), relayMcp: relay },
     registry: { get: () => ({ driverKind: options.driver ?? "claudeAgent", adapter: {} as never }) },
     mainThread: (botId) => store.bot(botId)?.threadId, threadBusy: options.busy ?? (() => false), notify: () => {}, engineName: () => "Claude", needsYou: () => [],
@@ -138,12 +138,6 @@ describe("the Chief's watch, on by default", () => {
     expect(s.routines().listRoutines().map((routine) => routine.name)).toEqual([WATCH_NAME]);
   });
 
-  it("is never made on a hosted team workspace or a Team Cloud", () => {
-    const s = setup({ team: true });
-    expect(s.proactive.ensureWatch()).toBeNull();
-    expect(s.routines().listRoutines()).toEqual([]);
-  });
-
   it("is not made again when one arrived with the Chief, nor on an install that already made it", () => {
     const s = setup();
     s.routines().create({ name: "Moved watch", prompt: "Watch.", botId: s.chief.id, schedule: { type: "interval", everyMinutes: 15, anchorAt: Date.now() + 60_000 },
@@ -222,7 +216,7 @@ describe("the watch's checks", () => {
 });
 
 describe("the suggestion to add a helper-model key", () => {
-  const suggested = async (options: { cloud?: boolean; team?: boolean }) => {
+  const suggested = async (options: { cloud?: boolean }) => {
     const s = setup(options);
     s.proactive.ensureWatch();
     const watch = s.routines().listRoutines()[0] ?? { id: "none", botId: s.chief.id, deliver: "brief", checks: ["mail"] } as never;
@@ -234,9 +228,8 @@ describe("the suggestion to add a helper-model key", () => {
     expect(await suggested({ cloud: false })).toHaveLength(1);
   });
 
-  it("is never posted on Cloud, nor on a hosted team workspace or a Team Cloud", async () => {
+  it("is never posted on Cloud", async () => {
     expect(await suggested({ cloud: true })).toEqual([]);
-    expect(await suggested({ cloud: false, team: true })).toEqual([]);
     expect(await suggested({})).toEqual([]);
   });
 });

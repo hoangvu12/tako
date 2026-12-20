@@ -14,7 +14,6 @@ export interface CloudPowerGate {
   asleep(): boolean;
   /** The Admin's word may have changed: work waiting for My Cloud resumes when it is awake. */
   changed(): void;
-  awaiting(): boolean;
   signal(): AbortSignal;
   hold(): void;
   woke(): void;
@@ -22,7 +21,6 @@ export interface CloudPowerGate {
 }
 export declare function createCloudPowerGate(options?: {
   power?: () => CloudPower | null;
-  wanted?: () => boolean;
   now?: () => number;
   holdMs?: number;
   setTimer?: (work: () => void, ms: number) => unknown;

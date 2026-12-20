@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react";
 
 import { api } from "@/state/api";
-import { sellsDuskCloud } from "@/lib/cloud-sales";
 import { chiefScope, type OwnedBot } from "../../shared/bot-owner";
 import { defaultBotPerson, viewersDefaultBot, type DefaultBotFields } from "../../shared/default-bot";
 
@@ -81,14 +80,12 @@ export function createChiefPatch(maus: DefaultBotFields, chief: { id: string } |
   return { welcomed: true, ...(maus.sidebarHidden ? { sidebarHidden: false as const } : {}), ...(chief ? {} : { chiefOfStaff: true as const }) };
 }
 
-export type IntroChip = "ai" | "apps" | "import" | "phone" | "cloud";
+export type IntroChip = "ai" | "apps" | "import" | "phone";
 
 export interface IntroFacts {
   aiReady: boolean;
   ownBots: number;
-  onCloud: boolean;
   team: boolean;
-  remote: boolean;
   /** Known to have a connected app or a paired phone; unknown counts as not yet. */
   appsConnected?: boolean;
   phonePaired?: boolean;
@@ -111,7 +108,6 @@ export function introChips(input: IntroFacts): IntroChip[] {
     ...(fresh && !input.appsConnected ? ["apps" as const] : []),
     ...(fresh && input.importFound ? ["import" as const] : []),
     ...(fresh && input.phoneApp && !input.phonePaired ? ["phone" as const] : []),
-    ...(fresh && sellsDuskCloud() && !input.onCloud && !input.remote ? ["cloud" as const] : []),
   ];
 }
 

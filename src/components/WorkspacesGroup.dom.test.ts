@@ -12,8 +12,6 @@ vi.mock("@/lib/places", async (original) => ({ ...await original<typeof import("
 const shown = vi.hoisted(() => ({ current: null as null | { local: boolean; name: string; origin?: string } }));
 vi.mock("./DesktopWorkspaceSwitcher", () => ({ useWorkspacePlace: () => ({ current: shown.current, error: "" }),
   openServerMenu: (bridge: { menu: () => Promise<void> }) => bridge.menu() }));
-vi.mock("@/lib/vps-cloud-move", () => ({ useVpsCloudMove: () => ({ view: null }) }));
-vi.mock("./CloudMoveSettings", () => ({ CloudMoveRow: () => null }));
 import { WorkspacesGroup } from "./WorkspacesSettings";
 
 afterEach(() => { shown.current = null; vi.unstubAllGlobals(); delete (window as { duskDesktop?: unknown }).duskDesktop; document.body.replaceChildren(); });

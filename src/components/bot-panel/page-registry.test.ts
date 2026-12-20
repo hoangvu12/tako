@@ -26,7 +26,7 @@ describe("the bot panel's page registry", () => {
     ["soul", { tab: "details", page: "instructions" }],
     ["skills", { tab: "advanced", page: "skills" }], ["memory", { tab: "advanced", page: "memory" }], ["routines", { tab: "details", page: "routines" }],
     ["access", { tab: "computer", page: "where" }], ["model", { tab: "details", anchor: "model" }], ["permissions", { tab: "advanced", sheet: "permissions" }],
-    ["voice", { tab: "advanced", anchor: "call" }], ["visibility", { tab: "details" }], ["history", { tab: "details" }], ["usage", { tab: "details", anchor: "model" }], ["slack", { tab: "advanced", sheet: "slack" }],
+    ["voice", { tab: "advanced", anchor: "call" }], ["visibility", { tab: "details" }], ["history", { tab: "details" }], ["usage", { tab: "details", anchor: "model" }],
     ["library", { tab: "advanced", anchor: "library" }],
   ] as const)("sends a %s link to %o", (section, target) => {
     expect(sectionTarget(section)).toEqual(target);

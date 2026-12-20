@@ -186,7 +186,7 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
 
   const usable = (engines: TakeoverEngine[], current: TakeoverEngine, selection: ModelSelection, scope: TakeoverScope, approval?: ApprovalMode): boolean => {
     const engine = engines.find((candidate) => candidate.instanceId === selection.instanceId);
-    if (!engine || !readyToRun(engine, deps.context) || deps.blockedUntil(engine.instanceId) !== null || modelHeld(selection) !== null
+    if (!engine || !readyToRun(engine) || deps.blockedUntil(engine.instanceId) !== null || modelHeld(selection) !== null
       || providerHeldUntil(selection) !== null) return false;
     if (engine.instanceId !== current.instanceId) {
       if (signedOutHeld(engine.instanceId)) return false;

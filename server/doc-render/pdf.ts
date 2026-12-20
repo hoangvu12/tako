@@ -116,7 +116,7 @@ export function pdf(blocks: readonly Block[], title: string): Buffer {
   });
   objects[catalog - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
   objects[pagesId - 1] = `<< /Type /Pages /Kids [${kids.map((id) => `${id} 0 R`).join(" ")}] /Count ${kids.length} >>`;
-  const info = add(`<< /Title ${literal(title)} /Producer (dusk bot) >>`);
+  const info = add(`<< /Title ${literal(title)} /Producer (Takodachi) >>`);
 
   const parts: Buffer[] = [Buffer.from("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n", "latin1")];
   let offset = parts[0]!.length;

@@ -3,21 +3,15 @@ import {
   aiChoices,
   aiWorks,
   BEAT_ORDER,
-  cloudFirstRunDue,
-  cloudSignInDue,
-  companyModelCount,
-  computerAiIds,
   completionPatch,
   EMPTY_ONBOARDING,
   firstRunPatch,
   hintSeen,
   spotlightsQuiet,
   hintSeenPatch,
+  knownBeat,
   LOCAL_VIEWER,
   MET_CHIEF_HINT,
-  onboardingCloudOffered,
-  ONBOARDING_CLOUD_HINT,
-  organisationSignIn,
   resumeBeat,
   showWelcome,
   welcomeOnScreen,
@@ -83,91 +77,11 @@ describe("welcomeViewer", () => {
     expect(welcomeViewer({ kind: "loopback", scopes: ["client"], trust: "service" })).toEqual({ canSave: false });
     expect(welcomeViewer({})).toEqual(LOCAL_VIEWER);
     expect(welcomeViewer(null)).toEqual(LOCAL_VIEWER);
-    expect(welcomeViewer({ kind: "session", scopes: ["admin", "client"], cloudHome: true })).toEqual({ canSave: true, cloudHome: true });
-    expect(welcomeViewer({ kind: "session", scopes: ["admin", "client"], cloudHome: "yes" })).toEqual({ canSave: true });
-  });
-});
-
-describe("first run on a dusk bot Cloud home", () => {
-  const connected = welcomeViewer({ kind: "session", scopes: ["admin", "client"], via: "cookie", cloudHome: true });
-  const engine = (id: string, authenticated: boolean | undefined, state = "available") => ({ id, state, authenticated });
-  const ready = (instance: ReturnType<typeof engine>) => instance.state === "available" && instance.authenticated !== false;
-  const signedOut = [engine("claude", false), engine("codex", false), engine("opencodeGo", undefined, "unavailable")];
-
-  it("routes the connected app to the engine sign-in, not the welcome flow", () => {
-    expect(cloudSignInDue(connected, { connected: true, instances: signedOut }, ready)).toBe(true);
-    expect(welcomeDue({ onboarding: EMPTY_ONBOARDING }, { remoteClient: false, legacyDone: false, ...connected })).toBe(false);
-  });
-
-  it("hands over to the chat once any engine can run", () => {
-    for (const signedIn of [engine("claude", true), engine("codex", true), engine("anthropic-key", undefined)]) {
-      expect(cloudSignInDue(connected, { connected: true, instances: [...signedOut, signedIn] }, ready)).toBe(false);
-    }
-  });
-
-  it("waits for the server, and changes nothing anywhere else", () => {
-    expect(cloudSignInDue(connected, { connected: false, instances: signedOut }, ready)).toBe(false);
-    expect(cloudSignInDue(connected, { connected: true, instances: [] }, ready)).toBe(false);
-    expect(cloudSignInDue(null, { connected: true, instances: signedOut }, ready)).toBe(false);
-    expect(cloudSignInDue({ ...connected, canSave: false }, { connected: true, instances: signedOut }, ready)).toBe(false);
-    for (const viewer of [LOCAL_VIEWER, welcomeViewer({ kind: "session", scopes: ["admin", "client"] })]) {
-      expect(cloudSignInDue(viewer, { connected: true, instances: signedOut }, ready)).toBe(false);
-      expect(welcomeDue({ onboarding: EMPTY_ONBOARDING }, { remoteClient: false, legacyDone: false, ...viewer })).toBe(true);
-    }
-  });
-});
-
-describe("first run on a cloud the desktop app set up", () => {
-  const cloud = { remoteClient: false, legacyDone: false, canSave: true, cloudHome: true };
-  const record = (hintsSeen: string[], extra: Partial<typeof EMPTY_ONBOARDING> = {}) => ({ ...EMPTY_ONBOARDING, hintsSeen, ...extra });
-
-  it("runs once the app opened it, before and after that computer's record arrives, until it ends there", () => {
-    expect(welcomeDue({ onboarding: EMPTY_ONBOARDING }, { ...cloud, fromApp: true })).toBe(true);
-    expect(welcomeDue({}, { ...cloud, fromApp: true })).toBe(true);
-    expect(welcomeDue({ onboarding: record(["cloud-welcome-done", "cloud-from-computer"]) }, cloud)).toBe(true);
-    expect(welcomeDue({ onboarding: record(["cloud-from-computer", "cloud-first-run-done"]) }, { ...cloud, fromApp: true })).toBe(false);
-  });
-
-  it("leaves a cloud already in use, or opened in a browser, to its own welcome", () => {
-    expect(welcomeDue({ onboarding: EMPTY_ONBOARDING }, cloud)).toBe(false);
-    expect(welcomeDue({ onboarding: record(["cloud-welcome-done"], { completedAt: "2026-11-14T00:00:00.000Z", version: WELCOME_VERSION }) }, { ...cloud, fromApp: true })).toBe(false);
-    expect(cloudFirstRunDue(record(["cloud-setup-hidden"]), true)).toBe(false);
-    expect(cloudFirstRunDue(record([], { firstTurnAt: "2026-11-14T00:00:00.000Z" }), true)).toBe(false);
-    expect(welcomeDue({ onboarding: record(["cloud-from-computer"]) }, { ...cloud, canSave: false })).toBe(false);
-  });
-
-  it("ends with its own mark, and reads the AIs that computer uses", () => {
-    const now = new Date("2026-11-17T00:00:00.000Z");
-    expect(firstRunPatch(record(["cloud-from-computer"]), now, { cloudHome: true }).onboarding.hintsSeen).toEqual(["cloud-from-computer", MET_CHIEF_HINT, "cloud-first-run-done"]);
-    expect(computerAiIds(record(["cloud-from-computer", "computer-ai:claude", "computer-ai:codex"]))).toEqual(["claude", "codex"]);
-    expect(computerAiIds(undefined)).toEqual([]);
-  });
-});
-
-describe("organisation sign-in in the engines beat", () => {
-  const bridge = { begin: () => {} };
-
-  it("is offered only by the packaged local desktop", () => {
-    expect(organisationSignIn({ organization: bridge })).toBe(bridge);
-    expect(organisationSignIn(undefined)).toBeUndefined();
-    expect(organisationSignIn({})).toBeUndefined();
-    expect(organisationSignIn({ organization: bridge, remoteClient: { active: true } })).toBeUndefined();
-    expect(organisationSignIn({ organization: bridge, remoteClient: { active: false } })).toBe(bridge);
-  });
-
-  it("counts the models the organisation approved", () => {
-    expect(companyModelCount(null)).toBe(0);
-    expect(companyModelCount({})).toBe(0);
-    expect(companyModelCount({ providers: [
-      { configured: true, models: ["a", "b"] },
-      { configured: false, models: ["c"] },
-      { configured: true, models: ["d"] },
-    ] })).toBe(3);
   });
 });
 
 describe("connecting an AI in the welcome", () => {
-  type Row = { id: string; driverKind: string; access?: string; readOnly?: boolean };
+  type Row = { id: string; driverKind: string; access?: string };
   const row = (id: string, driverKind: string, extra: Partial<Row> = {}): Row => ({ id, driverKind, ...extra });
 
   it("recommends a Claude account first, then a ChatGPT plan, and folds every other way under it", () => {
@@ -178,7 +92,6 @@ describe("connecting an AI in the welcome", () => {
     expect(aiChoices([grok, codex, claudeKey, claude])).toEqual({ recommended: claude, others: [grok, codex, claudeKey] });
     expect(aiChoices([grok, claudeKey, codex]).recommended).toBe(codex);
     expect(aiChoices([grok, claudeKey]).recommended).toBe(grok);
-    expect(aiChoices([row("company", "claudeAgent", { readOnly: true }), grok]).recommended, "an organization's model is not a sign-in").toBe(grok);
     expect(aiChoices([])).toEqual({ recommended: undefined, others: [] });
   });
 
@@ -244,37 +157,27 @@ describe("persistence patches", () => {
   it("marks a first run as the one that met the Chief, keeping every hint already seen", () => {
     const now = new Date("2026-10-27T12:00:00.000Z");
     expect(firstRunPatch(undefined, now)).toEqual({ onboarding: { completedAt: now.toISOString(), version: WELCOME_VERSION, hintsSeen: [MET_CHIEF_HINT] } });
-    expect(firstRunPatch({ ...EMPTY_ONBOARDING, hintsSeen: [ONBOARDING_CLOUD_HINT] }, now).onboarding.hintsSeen).toEqual([ONBOARDING_CLOUD_HINT, MET_CHIEF_HINT]);
+    expect(firstRunPatch({ ...EMPTY_ONBOARDING, hintsSeen: ["tour-switcher"] }, now).onboarding.hintsSeen).toEqual(["tour-switcher", MET_CHIEF_HINT]);
     expect(firstRunPatch({ ...EMPTY_ONBOARDING, hintsSeen: [MET_CHIEF_HINT] }, now).onboarding, "already met").toEqual({ completedAt: now.toISOString(), version: WELCOME_VERSION });
     expect(completionPatch(now).onboarding, "a replay says nothing about a first chat").not.toHaveProperty("hintsSeen");
   });
 });
 
 describe("the first run's screens", () => {
-  it("is the hello, an account the install requires, dusk cloud's checkout, the AI, the cloud's bring and the cloud being made, in that order", () => {
-    expect(BEAT_ORDER).toEqual(["welcome", "account", "checkout", "ai", "bring", "making"]);
+  it("is the hello, then the AI", () => {
+    expect(BEAT_ORDER).toEqual(["welcome", "ai"]);
   });
 
-  it("resumes a screen this run no longer shows (this Mac's bring) on the AI choice, never back on the hello", () => {
-    expect(resumeBeat(["welcome", "ai"], "bring")).toBe("ai");
-    expect(resumeBeat(["welcome", "ai"], "account")).toBe("ai");
+  it("resumes a screen this run no longer shows on the AI choice, never back on the hello", () => {
+    for (const retired of ["account", "checkout", "bring", "making"]) expect(knownBeat(retired), retired).toBe("ai");
     expect(resumeBeat(["welcome", "ai"], "welcome")).toBe("welcome");
-    expect(resumeBeat(["welcome"], "bring"), "a cloud the desktop app set up asks for no AI").toBe("welcome");
+    expect(resumeBeat(["welcome"], "ai"), "an AI found already: only the hello").toBe("welcome");
   });
 
   it("resumes the saved screen while it is offered, else starts at the first", () => {
     expect(resumeBeat(BEAT_ORDER, "ai")).toBe("ai");
     expect(resumeBeat(BEAT_ORDER, undefined)).toBe("welcome");
     expect(resumeBeat(BEAT_ORDER, "chief" as never), "a step from an older welcome").toBe("welcome");
-  });
-});
-
-describe("the onboarding record's Cloud mark", () => {
-  it("still tells a later Cloud pitch that an earlier welcome offered the Cloud", () => {
-    expect(ONBOARDING_CLOUD_HINT).toBe("onboarding-cloud-v1");
-    expect(onboardingCloudOffered(undefined)).toBe(false);
-    expect(onboardingCloudOffered({ ...done, hintsSeen: ["tour-switcher"] })).toBe(false);
-    expect(onboardingCloudOffered({ ...done, hintsSeen: ["tour-switcher", ONBOARDING_CLOUD_HINT] })).toBe(true);
   });
 });
 

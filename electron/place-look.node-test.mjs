@@ -91,13 +91,12 @@ test("a page changes only its own place's colour: a Cloud's on the Admin first, 
 
 test("main's own wiring: This computer's page reads and changes its own colour, kept with this app's saved places, no Admin asked", async () => {
   const source = readFileSync(new URL("./main.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  const start = source.indexOf("installPlaceLook({ ipcMain, guard: workspaceOnly"), end = source.indexOf("const cloudSync = installCloudFiles({", start);
+  const start = source.indexOf("installPlaceLook({ ipcMain, guard: workspaceOnly"), end = source.indexOf("} });\n", start) + 4;
   assert.ok(start >= 0 && end > start, "main installs the colour's channels");
   const handlers = new Map(), persisted = [];
   const context = vm.createContext({ installPlaceLook, savedPlace: environments.savedPlace, withPlaceColor: environments.withPlaceColor,
     ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) }, workspaceOnly: handler => handler,
-    environmentsState: { environments: [typed], activeId: "local" }, desktopRemoteAccess: null, cloudAccount: null, myCloud: () => null,
-    ensureCloudAccount: () => { throw new Error("This computer's colour never asks the Admin"); },
+    environmentsState: { environments: [typed], activeId: "local" },
     persistEnvironments: next => { persisted.push(next); context.environmentsState = next; },
     chromeRail: { owns: () => false }, railList: () => [] });
   vm.runInContext(source.slice(start, end), context);

@@ -12,8 +12,6 @@ const REPORT_FRESH_MS = 5 * 60_000;
 
 export interface StorageHostDeps {
   plan: CleanPlan;
-  /** a dusk cloud: its system disk (the bot computers' images) is reported too */
-  cloudHome: boolean;
   /** empties the bot computers' scratch and package caches, for a clean the person asked for */
   cleanComputers: () => Promise<void>;
   /** the app's disk as the watch reads it; the real one by default */
@@ -45,7 +43,7 @@ export function createStorageHost(deps: StorageHostDeps) {
   /** Walking the disk is slow on a big one: a report is kept for a few minutes, and dropped after a clean. */
   const report = (): Promise<StorageReport> => {
     if (!cached || now() - cached.at > REPORT_FRESH_MS) {
-      const fresh = { at: now(), report: storageReport(deps.plan, { system: deps.cloudHome }) };
+      const fresh = { at: now(), report: storageReport(deps.plan) };
       fresh.report.catch(() => { if (cached === fresh) cached = null; });
       cached = fresh;
     }

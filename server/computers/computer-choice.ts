@@ -49,7 +49,7 @@ export function createComputerChoice(deps: { dataDir: string; computers(): WireC
       writeFileAtomicIfChanged(file, `${JSON.stringify({ ...load(), [key(ctx.botId, ctx.threadId)]: computer.id }, null, 2)}\n`);
       if (ctx.restartsOnOwnComputer()) {
         return void ctx.json(ctx.res, 200, { status: "pending", computer: computer.name,
-          message: `End this turn now without using the previous computer tools. dusk bot will continue the original request on ${computer.name} with a fresh tool connection.` });
+          message: `End this turn now without using the previous computer tools. Takodachi will continue the original request on ${computer.name} with a fresh tool connection.` });
       }
       return void ctx.json(ctx.res, 200, { status: "chosen", computer: computer.name, message: `${computer.name} is chosen for this conversation. Its next screen action uses it.` });
     },

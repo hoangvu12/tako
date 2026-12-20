@@ -96,7 +96,7 @@ const waitForIsolatedServer = async (
 
 const claudePrompts = (file: string): string[] =>
   existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : [];
-const COMPUTER_FREE_NOTE = "dusk bot computer update: the computer this conversation waited for is free again. Continue the task that parked waiting for it.";
+const COMPUTER_FREE_NOTE = "Takodachi computer update: the computer this conversation waited for is free again. Continue the task that parked waiting for it.";
 
 let vps: Awaited<ReturnType<typeof createTeamVpsFixture>>;
 beforeAll(async () => { vps = await createTeamVpsFixture(); });

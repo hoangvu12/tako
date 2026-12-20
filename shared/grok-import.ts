@@ -602,7 +602,7 @@ export function grokMovePlan(bot: GrokBot, options: { timeZone?: string; takenSe
       category: "Imported",
       author: { name: from.name },
       license: "See source",
-      outcomes: [clip(`${name} runs in dusk bot with your own engine and apps.`, 240)],
+      outcomes: [clip(`${name} runs in Takodachi with your own engine and apps.`, 240)],
       setupMinutes: 5,
       requirements: { apps: [], capabilities: [] },
       team: { name: clip(name, 60) },

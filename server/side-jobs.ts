@@ -36,13 +36,12 @@ export function helperSelection(cfg: HelperConfig, env: Record<string, string | 
 
 /** "representative": a person's assistant answering a teammate's question for them, which must never get tools. */
 /** "turn-beat": the short ack and progress lines sent while a turn works (turn-beats.ts), on the engine's quick model. */
-/** "frustration-summary": an abstract line about a chat that went badly, for usage-signals.ts; scrubbed before it leaves. */
 /** "side-reply": the quick reply to the person's message sent while a turn works (host/side-replies.ts), on the engine's
  * quick model; with neither an engine call nor a helper, OpenCode's free backup writes it. */
 /** "deliverable-check": one fresh look at a finished document, page or file against the person's ask (host/deliverable-check.ts). */
 /** "new-chat-greeting": the bot's first line in a chat the person opened (new-chat-greeting.ts), on the engine's quick model. */
 /** "thread-title": a conversation's title from its first message, on the engine's quick model. */
-export type SideJob = "compaction" | "memory" | "skill-review" | "setup-suggestions" | "representative" | "status-reply" | "turn-beat" | "frustration-summary" | "side-reply" | "suggestions" | "deliverable-check" | "new-chat-greeting" | "thread-title" | "import-schedule";
+export type SideJob = "compaction" | "memory" | "skill-review" | "setup-suggestions" | "representative" | "status-reply" | "turn-beat" | "side-reply" | "suggestions" | "deliverable-check" | "new-chat-greeting" | "thread-title" | "import-schedule";
 
 export type SideJobInstance = Pick<ProviderInstance, "instanceId" | "driverKind" | "enabled" | "generateText" | "generateMemoryText" | "models" | "quickModelsUsable"> & {
   adapter: { capabilities: Pick<ProviderAdapter["capabilities"], "agentsMcp" | "readsFilesInText"> };
@@ -66,7 +65,6 @@ export interface SideJobText {
 export interface SideJobsDeps {
   bot: (botId: string) => SideJobBot | null | undefined;
   instance: (instanceId: string) => SideJobInstance | null | undefined;
-  refusal: (instance: SideJobInstance) => string | undefined;
   helper: () => { instanceId: string; model?: string } | null;
   /** Small models each engine instance refused, kept across restarts. */
   smallModels: { refused(instanceId: string): ReadonlySet<string>; remember(instanceId: string, model: string): void };
@@ -87,7 +85,7 @@ type TextCall = (prompt: string, options?: TextGenerationOptions) => Promise<str
 
 /** Jobs someone is waiting on, and the representative, which must never get tools, run only on a one-off text call:
  * generateMemoryText starts a whole agent process. */
-const ONE_OFF_ONLY: ReadonlySet<SideJob> = new Set(["compaction", "setup-suggestions", "representative", "status-reply", "frustration-summary", "new-chat-greeting", "thread-title", "import-schedule"]);
+const ONE_OFF_ONLY: ReadonlySet<SideJob> = new Set(["compaction", "setup-suggestions", "representative", "status-reply", "new-chat-greeting", "thread-title", "import-schedule"]);
 
 function ownCall(job: SideJob, instance: SideJobInstance): TextCall | undefined {
   const call = ONE_OFF_ONLY.has(job) ? instance.generateText : instance.generateText ?? instance.generateMemoryText;
@@ -180,8 +178,6 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
     if (!instance) return unused(`the helper instance ${name} is not connected`);
     if (!instance.enabled) return unused(`the helper instance ${name} is switched off`);
     if (!instance.generateText) return unused(`the helper instance ${name} cannot make a one-off text call`);
-    const refusal = deps.refusal(instance);
-    if (refusal) return unused(`the helper instance ${name} is not used (${refusal})`);
     if (helper.model && deps.modelAllowed && !deps.modelAllowed({ instanceId: helper.instanceId, model: helper.model })) {
       return unused(`the helper model ${JSON.stringify(helper.model)} is not assigned to this workspace`);
     }
@@ -191,7 +187,7 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
 
   function freeBackupText(bot: SideJobBot): SideJobText | null {
     const free = deps.freeBackup?.();
-    const call = free && !deps.refusal(free) ? ownCall("side-reply", free) : undefined;
+    const call = free ? ownCall("side-reply", free) : undefined;
     if (!free || !call) return null;
     return { via: "helper", generateText: booked("side-reply", bot, free, call, { kind: "helper", botId: bot.id, job: "side-reply" }, () => ({})) };
   }
@@ -200,7 +196,7 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
     text(job, botId, at = {}) {
       const bot = deps.bot(botId);
       const own = at.instance ?? (bot ? deps.instance(bot.modelSelection.instanceId) : null);
-      if (!bot || !own || deps.refusal(own)) return null;
+      if (!bot || !own) return null;
       // The review's changes are written with the bot's own skill tools, whoever read the conversation.
       if (job === "skill-review" && own.adapter.capabilities.agentsMcp !== true) return null;
       const call = ownCall(job, own);
@@ -211,7 +207,7 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
           const same = model && (!deps.modelAllowed || deps.modelAllowed({ instanceId: own.instanceId, model })) ? { model } : {};
           return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({ fallback: ownFallback(bot, own), ...same })) };
         }
-        if (job === "setup-suggestions" || job === "turn-beat" || job === "frustration-summary" || job === "side-reply" || job === "new-chat-greeting" || job === "thread-title" || job === "import-schedule") {
+        if (job === "setup-suggestions" || job === "turn-beat" || job === "side-reply" || job === "new-chat-greeting" || job === "thread-title" || job === "import-schedule") {
           const quick = quickModel(bot, own);
           const write = booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({ fallback: ownFallback(bot, own), ...quick }));
           const readsFiles = job === "side-reply" && own.adapter.capabilities.readsFilesInText === true ? { readsFiles: true as const } : {};

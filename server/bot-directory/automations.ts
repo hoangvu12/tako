@@ -32,11 +32,10 @@ export interface AutomationsHere {
 type Parsed = Extract<ParsedTriggerRequest, { ok: true }>;
 export interface ChangeServices {
   store: Pick<Store, "workThread" | "createTask">;
-  kindOf(id: string): "schedule" | "app" | "webhook";
+  kindOf(id: string): "schedule" | "webhook";
   chainRefusal(bot: BotRecord, proposal: Extract<Parsed, { kind: "schedule" }>["proposal"]): string | null;
   schedule(input: { botId: string; threadId: string; proposal: Extract<Parsed, { kind: "schedule" }>["proposal"] }): Promise<Record<string, unknown>>;
   webhook(input: { botId: string; threadId: string; operation: Extract<Parsed, { kind: "webhook" }>["operation"]; payload?: JsonValue }): Record<string, unknown>;
-  app(input: { from: BotRecord; threadId: string; operation: Extract<Parsed, { kind: "app" }>["operation"]; payload?: JsonValue }): Promise<Result>;
 }
 
 export function changeHere(services: ChangeServices): AutomationsHere["change"] {
@@ -49,10 +48,6 @@ export function changeHere(services: ChangeServices): AutomationsHere["change"] 
     const where = { where: `in ${bot.name}'s chat "${title}"` };
     const payload = "payload" in parsed && parsed.payload !== undefined ? { payload: parsed.payload } : {};
     try {
-      if (parsed.kind === "app") {
-        const applied = await services.app({ from: bot, threadId, operation: parsed.operation, ...payload });
-        return { status: applied.status, body: { ...applied.body, ...where } };
-      }
       if (parsed.kind === "webhook") return { status: 201, body: { ...services.webhook({ botId: bot.id, threadId, operation: parsed.operation, ...payload }), ...where } };
       const refused = services.chainRefusal(bot, parsed.proposal);
       if (refused) return { status: 400, body: { error: refused } };

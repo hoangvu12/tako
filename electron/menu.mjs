@@ -13,7 +13,6 @@ const whereItLives = (environment) => (environment.kind === "local" ? environmen
  * @param {() => void} input.onConnect
  * @param {(id: string) => void} input.onForget
  * @param {() => void} input.onOpenSettings
- * @param {() => void} input.onOrganizationSignIn
  * @param {{ origin: string, onBack: () => void } | null} [input.home] My Cloud once the person's bots moved there: the
  *   menu lists only the other saved servers, with Back to My Cloud, and is absent without any.
  * @param {{ checked: boolean, onToggle: (on: boolean) => void } | null} [input.openAtLogin] Open at Login, in the app
@@ -29,11 +28,11 @@ export function aboutPanelOptions(version) {
     applicationVersion: version,
     credits: "Your own team of AI bots, in a chat app",
     copyright: `© ${new Date().getFullYear()} dusk bot`,
-    website: "https://dusk.bot",
+    website: "https://github.com/hoangvu12/takodachi",
   };
 }
 
-export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings, onOrganizationSignIn, onAddCloud, sublabels = {}, home = null, openAtLogin = null, onQuit = null, onStop = null, onExportUsageLog = null }) {
+export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings, sublabels = {}, home = null, openAtLogin = null, onQuit = null, onStop = null, onExportUsageLog = null }) {
   const isMac = process.platform === "darwin";
   const quit = onQuit
     ? { id: "quit", label: isMac ? `Quit ${app.name}` : process.platform === "win32" ? "Exit" : "Quit", ...(process.platform === "win32" ? {} : { accelerator: "CmdOrCtrl+Q" }), click: (_item, _window, event) => onQuit(event?.triggeredByAccelerator === true) }
@@ -67,9 +66,7 @@ export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFr
         checked: e.id === activeId,
         click: () => onSwitch(e.id),
       })),
-      ...(onAddCloud ? [{ id: "add-cloud", label: "Add a Cloud…", click: () => onAddCloud() }] : []),
       { type: "separator" },
-      { id: "organization-sign-in", label: "Sign in with your organization…", click: onOrganizationSignIn },
       { label: "Connect to a server…", click: onConnect },
       { label: "Add server from copied pairing link…", click: () => onAddFromClipboard() },
       {
@@ -95,11 +92,8 @@ export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFr
     ] },
     { role: "windowMenu" },
     { role: "help", submenu: [
-      { label: "Takodachi help", click: () => void shell.openExternal("https://dusk.bot/docs") },
-      { label: "What's new", click: () => void shell.openExternal("https://github.com/hoangvu12/dusk-nightly/releases") },
-      { type: "separator" },
-      { label: "Contact support", click: () => void shell.openExternal("mailto:hello@dusk.bot") },
-      ...(onExportUsageLog ? [{ label: "Export usage log…", click: () => onExportUsageLog() }] : []),
+      { label: "What's new", click: () => void shell.openExternal("https://github.com/hoangvu12/takodachi/releases") },
+      ...(onExportUsageLog ? [{ type: "separator" }, { label: "Export usage log…", click: () => onExportUsageLog() }] : []),
     ] },
   ];
   return Menu.buildFromTemplate(template);

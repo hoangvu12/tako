@@ -4,14 +4,8 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { resolveCompanionEntry } from "./companion-entry.mjs";
-import { companionExit } from "./companion-exit.mjs";
-import { createStderrTail } from "./process-exit.mjs";
+import { companionStartError } from "./companion-exit.mjs";
 import { UTILITY_NAMES } from "./utility-names.mjs";
-import {
-  cleanupCompanionOriginEndpoint,
-  companionOriginHealth,
-  createCompanionOriginEndpoint,
-} from "./companion-origin-gateway.mjs";
 import { companionFolder, companionLaunchPorts, companionPorts } from "./desktop-ports.mjs";
 
 let ports = companionPorts(8799);
@@ -20,8 +14,6 @@ let proc = null;
 // New for each sidecar launch and held only by main and the sidecar, so a page served from the control port cannot drive it.
 let controlToken = "";
 let lastError = null;
-let advertisedHostedUrl = null;
-let originTarget = null;
 let lifecycleListener = () => {};
 const expectedStops = new WeakSet();
 
@@ -97,17 +89,6 @@ export function companionRunning() {
   return proc !== null;
 }
 
-/** Public state only: the connector credential never enters this module. */
-export function companionAdvertisedHostedUrl() {
-  return proc ? advertisedHostedUrl : null;
-}
-
-/** Main-process only: must never cross IPC into the renderer. */
-export function companionOriginTarget() {
-  return proc && originTarget ? { ...originTarget } : null;
-}
-
-/** The listener runs synchronously on exit and invalidates the guardian before this module removes the socket path. */
 export function setCompanionLifecycleListener(listener = () => {}) {
   lifecycleListener = listener;
 }
@@ -134,7 +115,7 @@ export function stopCompanion() {
   return serialize(() => stop());
 }
 
-async function start({ resourcesPath, harnessPort, mutationToken, hostedUrl = null, secretPublicKey = null, log, report }) {
+async function start({ resourcesPath, harnessPort, mutationToken, secretPublicKey = null, log }) {
   if (proc) return companionState();
   lastError = null;
   const resolved = entryPoint(resourcesPath);
@@ -146,27 +127,11 @@ async function start({ resourcesPath, harnessPort, mutationToken, hostedUrl = nu
   }
   log?.(`companion fork ${resolved.entry}`);
 
-  let allocatedOrigin;
-  try {
-    allocatedOrigin = createCompanionOriginEndpoint();
-  } catch {
-    lastError = "The private companion origin could not be created";
-    return companionState();
-  }
-  let cleanedOrigin = false;
-  const cleanupOrigin = () => {
-    if (cleanedOrigin) return;
-    cleanedOrigin = true;
-    cleanupCompanionOriginEndpoint(allocatedOrigin);
-  };
-
-  // Never inherit an endpoint from the launch environment: main passes one only after verifying the connector.
+  // Security: the sidecar never takes a public address, a private origin or a key from the launch environment.
   const childEnvironment = { ...process.env };
   delete childEnvironment.DUSK_COMPANION_HOSTED_URL;
   delete childEnvironment.DUSK_COMPANION_INTERNAL_ORIGIN;
   delete childEnvironment.DUSK_PHONE_SECRET_PUBLIC_KEY;
-  if (hostedUrl) childEnvironment.DUSK_COMPANION_HOSTED_URL = hostedUrl;
-  childEnvironment.DUSK_COMPANION_INTERNAL_ORIGIN = allocatedOrigin.socketPath;
   childEnvironment.DUSK_COMPANION_DIR ||= companionFolder({ home: app.getPath("home"), harnessPort, packaged: app.isPackaged });
   if (/^[A-Za-z0-9_-]{87}$/.test(String(secretPublicKey ?? ""))) {
     childEnvironment.DUSK_PHONE_SECRET_PUBLIC_KEY = secretPublicKey;
@@ -188,7 +153,6 @@ async function start({ resourcesPath, harnessPort, mutationToken, hostedUrl = nu
       serviceName: UTILITY_NAMES.companion,
     });
   } catch {
-    cleanupOrigin();
     lastError = "The companion process could not be started";
     return companionState();
   }
@@ -202,8 +166,7 @@ async function start({ resourcesPath, harnessPort, mutationToken, hostedUrl = nu
     }
   });
   child.stdout?.on("data", (d) => log?.(`[companion] ${String(d).trimEnd()}`));
-  const stderrTail = createStderrTail();
-  child.stderr?.on("data", (d) => { stderrTail.push(d); log?.(`[companion err] ${String(d).trimEnd()}`); });
+  child.stderr?.on("data", (d) => log?.(`[companion err] ${String(d).trimEnd()}`));
 
   let exited = false, exitCode = null;
   child.once("exit", (code) => {
@@ -211,25 +174,19 @@ async function start({ resourcesPath, harnessPort, mutationToken, hostedUrl = nu
     exitCode = code;
     if (proc === child) {
       proc = null;
-      advertisedHostedUrl = null;
-      originTarget = null;
       lifecycleListener({
         type: "exit",
         expected: expectedStops.has(child),
         pid: child.pid,
         code,
-        problem: stderrTail.problem(),
       });
     }
-    cleanupOrigin();
     log?.(`companion exited code=${code}`);
   });
 
   for (let i = 0; i < 40; i++) {
     if (exited) {
-      const outcome = companionExit({ code: exitCode, expected: expectedStops.has(child), started: false, port: ports.companion, problem: stderrTail.problem() });
-      lastError = outcome.error ?? "The companion could not start: check the log";
-      if (outcome.crash) report?.(outcome.crash);
+      lastError = companionStartError({ code: exitCode, expected: expectedStops.has(child), port: ports.companion });
       return companionState();
     }
     try {
@@ -246,11 +203,7 @@ async function start({ resourcesPath, harnessPort, mutationToken, hostedUrl = nu
       if (!Number.isSafeInteger(child.pid) || child.pid <= 0) {
         throw new Error("child pid unavailable");
       }
-      const target = { pid: child.pid, socketPath: allocatedOrigin.socketPath };
-      if (!(await companionOriginHealth(target))) throw new Error("private origin not ready");
       proc = child;
-      advertisedHostedUrl = hostedUrl;
-      originTarget = Object.freeze(target);
       return companionState();
     } catch {
       await new Promise((r) => setTimeout(r, 150));
@@ -268,8 +221,6 @@ async function start({ resourcesPath, harnessPort, mutationToken, hostedUrl = nu
 async function stop() {
   const child = proc;
   proc = null;
-  advertisedHostedUrl = null;
-  originTarget = null;
   lastError = null;
   if (!child) return companionState();
   expectedStops.add(child);
@@ -289,16 +240,6 @@ async function stop() {
     setTimeout(finish, 5_000).unref?.();
   });
   return companionState();
-}
-
-/** Callers publish only after public health verification succeeds. */
-export function setCompanionHostedUrl(endpoint) {
-  return serialize(async () => {
-    if (!proc) return companionState();
-    const state = await control("PUT", "/hosted-endpoint", { url: endpoint || null });
-    advertisedHostedUrl = endpoint || null;
-    return state;
-  });
 }
 
 export async function companionState() {

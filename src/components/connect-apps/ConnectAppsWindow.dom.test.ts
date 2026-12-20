@@ -58,7 +58,7 @@ vi.mock("./connector-helpers", () => ({ botsUsingService: () => [], connectorSet
 import { ConnectAppsWindow } from "./ConnectAppsWindow";
 import { markConnectAppsReturn } from "../SidebarTemplates";
 import { ApiError } from "@/state/api";
-import { managedCustomAuthReason } from "../../../shared/connector-availability";
+import { customAuthReason } from "../../../shared/connector-availability";
 
 // server/composio-project.ts noAuthConfigReason, as an app with its own Composio key hears it
 const noAuthConfigReason = 'attio has no Composio-managed sign-in. In your Composio project, create an auth config for "attio" '
@@ -377,14 +377,14 @@ describe("the Connect Apps window", () => {
   describe("connect asks for a Composio key right here", () => {
     let keySaved = false;
     let connectedAfterKey: Record<string, unknown> = {};
-    const remount = async (page: Parameters<typeof ConnectAppsWindow>[0]["page"], mode: string) => {
+    const remount = async (page: Parameters<typeof ConnectAppsWindow>[0]["page"]) => {
       act(() => root.unmount());
       keySaved = false;
       fixture.api.mockImplementation(async (path: string, init?: RequestInit) => {
         if (path === "/api/connectors/catalog") {
           return keySaved
             ? { configured: true, mode: "self-hosted", setup: "ready", source: "api", cards: CARDS }
-            : { configured: mode === "managed", mode, setup: mode === "managed" ? "ready" : "needs-setup", source: "curated", cards: CARDS };
+            : { configured: false, mode: "unavailable", setup: "needs-setup", source: "curated", cards: CARDS };
         }
         if (path === "/api/config" && init?.method === "PUT") {
           const sent = JSON.parse(String(init.body)) as { composio?: { apiKey?: string } };
@@ -393,7 +393,7 @@ describe("the Connect Apps window", () => {
           return { composio: { mode: "self-hosted", configured: true } };
         }
         if (path === "/api/connectors/attio/authorize") {
-          if (!keySaved) throw new ApiError(managedCustomAuthReason("attio"), 409, { error: managedCustomAuthReason("attio") });
+          if (!keySaved) throw new ApiError(customAuthReason("attio"), 409, { error: customAuthReason("attio") });
           return { url: "https://connect.example/attio" };
         }
         return { services: {} };
@@ -421,7 +421,7 @@ describe("the Connect Apps window", () => {
     afterEach(() => { connectedAfterKey = {}; fixture.connected = { slack: { connected: true, accounts: [{ id: "ca_1", status: "ACTIVE" }] } }; });
 
     it("without a broker or a key: a row's Connect opens the key step, and the key verifies, saves and connects the app", async () => {
-      await remount({ kind: "home" }, "unavailable");
+      await remount({ kind: "home" });
       expect(dialog().querySelector('[data-app-row="attio"]')).not.toBeNull();
       await act(async () => { dialog().querySelector<HTMLButtonElement>('[data-app-row="attio"] .ca-pill')!.click(); });
       await flush();
@@ -478,7 +478,7 @@ describe("the Connect Apps window", () => {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       try {
         keep();
-        await remount({ kind: "detail", id: "attio" }, "unavailable");
+        await remount({ kind: "detail", id: "attio" });
         let connected = false;
         const state = { signedIn: false, enabled: false as boolean | undefined };
         viaApi(state, (method) => method === "POST" ? { status: "started", url: "https://connect.composio.dev/link/ln_attio" } : { status: connected ? "connected" : "waiting" });
@@ -517,7 +517,7 @@ describe("the Connect Apps window", () => {
 
     it("an app Composio Connect already has shows connected on opening, without starting a sign-in, and turns the server on for bots", async () => {
       const kept = keep();
-      await remount({ kind: "detail", id: "attio" }, "unavailable");
+      await remount({ kind: "detail", id: "attio" });
       // the live harness on 2026-11-07: signed in, the server left off
       viaApi({ signedIn: true, enabled: false }, () => ({ status: "connected" }));
       await remountAt(5);
@@ -529,7 +529,7 @@ describe("the Connect Apps window", () => {
     });
 
     it("Composio saved once: any Composio app is then a normal connect, with no key and no Composio step", async () => {
-      await remount({ kind: "home" }, "unavailable");
+      await remount({ kind: "home" });
       viaApi({ signedIn: true }, (method) => method === "POST" ? { status: "started", url: "https://connect.composio.dev/link/ln_asana" } : { status: "none" });
       await remountAt(7);
       for (const slug of ["attio"]) {
@@ -540,7 +540,7 @@ describe("the Connect Apps window", () => {
     });
 
     it("a row's Connect clicked before Composio Connect is read still opens the app's sign-in, never the app's page", async () => {
-      await remount({ kind: "home" }, "unavailable");
+      await remount({ kind: "home" });
       viaApi({ signedIn: true }, (method) => method === "POST" ? { status: "started", url: "https://connect.composio.dev/link/ln_attio" } : { status: "none" });
       // the window's own read of Composio Connect is still out when the row is clicked
       const answered = fixture.api.getMockImplementation()!;
@@ -564,7 +564,7 @@ describe("the Connect Apps window", () => {
       (window as unknown as { duskDesktop?: unknown }).duskDesktop = { openExternal: async (url: string) => { opened.push(url); } };
       try {
         keep();
-        await remount({ kind: "detail", id: "attio" }, "unavailable");
+        await remount({ kind: "detail", id: "attio" });
         const state = { signedIn: false, enabled: false as boolean | undefined };
         viaApi(state, (method) => method === "POST" ? { status: "started", url: "https://connect.composio.dev/link/ln_attio" } : { status: "waiting" });
         expect(dialog().querySelector("[data-composio-key]"), "the one-time step shows right here").not.toBeNull();
@@ -581,7 +581,7 @@ describe("the Connect Apps window", () => {
     describe("failures say what happened and how to go on", () => {
       const waitingThen = async (answer: () => unknown, advance: number) => {
         keep();
-        await remount({ kind: "detail", id: "attio" }, "unavailable");
+        await remount({ kind: "detail", id: "attio" });
         viaApi({ signedIn: true }, (method) => method === "POST" ? { status: "started", url: "https://connect.composio.dev/link/ln_attio" } : answer());
         await remountAt(6);
         await act(async () => { primary()!.click(); });
@@ -657,7 +657,7 @@ describe("the Connect Apps window", () => {
 
       it("Composio refuses: its own words, Retry", async () => {
         keep();
-        await remount({ kind: "detail", id: "attio" }, "unavailable");
+        await remount({ kind: "detail", id: "attio" });
         viaApi({ signedIn: true }, (method) => method === "POST" ? { status: "failed", message: "Toolkit attio is not enabled" } : { status: "none" });
         await remountAt(7);
         await act(async () => { primary()!.click(); });
@@ -667,7 +667,7 @@ describe("the Connect Apps window", () => {
       });
 
       it("authorizing does not finish: one line, Retry", async () => {
-        await remount({ kind: "detail", id: "attio" }, "unavailable");
+        await remount({ kind: "detail", id: "attio" });
         const base = fixture.api.getMockImplementation()!;
         fixture.api.mockImplementation(async (path: string, init?: RequestInit) => {
           if (path === "/api/connectors/composio-connect") return { added: false, name: null, signedIn: false, enabled: false };
@@ -683,7 +683,7 @@ describe("the Connect Apps window", () => {
 
       // regression: after a cancelled authorize, Retry posted the server again, got 409, and never opened the page
       it("Retry after an authorize that did not finish reuses the server it added, and opens the page", async () => {
-        await remount({ kind: "detail", id: "attio" }, "unavailable");
+        await remount({ kind: "detail", id: "attio" });
         const base = fixture.api.getMockImplementation()!;
         let added = false;
         let phase = "failed";
@@ -713,7 +713,7 @@ describe("the Connect Apps window", () => {
       it("a reload mid sign-in picks the wait up again", async () => {
         const kept = keep();
         kept.set("dusk.composioConnect.pending", JSON.stringify({ attio: { url: "https://connect.composio.dev/link/ln_attio", since: Date.now() - 60_000 } }));
-        await remount({ kind: "detail", id: "attio" }, "unavailable");
+        await remount({ kind: "detail", id: "attio" });
         viaApi({ signedIn: true }, () => ({ status: "waiting" }));
         await remountAt(8);
         expect(shownLabel()).toBe("Open page again");
@@ -726,7 +726,7 @@ describe("the Connect Apps window", () => {
           attio: { url: "https://connect.composio.dev/link/ln_attio", since: Date.now() - 60_000 },
           asana: { url: "https://connect.composio.dev/link/ln_asana", since: Date.now() - 11 * 60_000 },
         }));
-        await remount({ kind: "detail", id: "attio" }, "unavailable");
+        await remount({ kind: "detail", id: "attio" });
         viaApi({ signedIn: true }, () => ({ status: "none" }));
         await remountAt(9);
         await act(async () => { await vi.advanceTimersByTimeAsync(0); });
@@ -752,7 +752,7 @@ describe("the Connect Apps window", () => {
       });
 
       it("an authorize left unfinished: back here a while without it, it fails with Retry instead of spinning", async () => {
-        await remount({ kind: "detail", id: "attio" }, "unavailable");
+        await remount({ kind: "detail", id: "attio" });
         const base = fixture.api.getMockImplementation()!;
         fixture.api.mockImplementation(async (path: string, init?: RequestInit) => {
           if (path === "/api/connectors/composio-connect") return { added: false, name: null, signedIn: false, enabled: false };
@@ -776,7 +776,7 @@ describe("the Connect Apps window", () => {
     });
 
     it("a key Composio refuses says so in one line and connects nothing", async () => {
-      await remount({ kind: "detail", id: "attio" }, "unavailable");
+      await remount({ kind: "detail", id: "attio" });
       await paste("fixture-refused-key");
       expect(dialog().querySelector("[data-composio-key] [role=alert] > span")?.textContent).toBe("Composio didn't accept that key. Copy it again from API keys.");
       expect(fixture.api).not.toHaveBeenCalledWith("/api/connectors/attio/authorize", expect.anything());
@@ -786,19 +786,9 @@ describe("the Connect Apps window", () => {
       expect(dialog().querySelector("[data-composio-key] [role=alert] > span")?.textContent).toBe("That doesn't look like an API key: keys have no spaces. Copy the key again and paste it here.");
     });
 
-    it("with the managed broker, an app it cannot sign in to asks for the person's own key instead of a dead end", async () => {
-      await remount({ kind: "detail", id: "attio" }, "managed");
-      await act(async () => { dialog().querySelector<HTMLButtonElement>("[data-app-page] .ca-primary")!.click(); });
-      await flush();
-      expect(fixture.opened, "no Composio tab the broker could not use").toEqual([]);
-      expect(dialog().querySelector("[data-composio-key]")?.textContent).toContain("Attio connects through your own free Composio account.");
-      await paste("ak_good");
-      expect(fixture.opened).toEqual(["https://connect.example/attio"]);
-    });
-
     it("an app the key's project already has shows connected without signing in again", async () => {
       connectedAfterKey = { attio: { connected: true, accounts: [{ id: "ca_attio_dash", status: "ACTIVE" }] } };
-      await remount({ kind: "detail", id: "attio" }, "unavailable");
+      await remount({ kind: "detail", id: "attio" });
       await paste("ak_good");
       expect(fixture.api).not.toHaveBeenCalledWith("/api/connectors/attio/authorize", expect.anything());
       expect(fixture.opened).toEqual([]);

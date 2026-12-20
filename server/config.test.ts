@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ADVANCED_FEATURE_KEYS } from "../shared/advanced-features.ts";
-import { botThreadLimitText, defaultBotThreads, maxConcurrentBotThreads, maxConcurrentChildThreads } from "./bot-thread-limits.ts";
+import { botThreadLimitText, defaultBotThreads, maxConcurrentBotThreads } from "./bot-thread-limits.ts";
 import type { JsonValue } from "./schema.ts";
 
 import { cacheUntilConfigChanges,
@@ -131,20 +131,14 @@ describe("configuration boundaries", () => {
     expect(() => parseConfigPatch({ tts: { fishModel: "s1" } })).toThrow("fishModel");
   });
 
-  it("defaults to what each host holds, and a saved number wins except over a plan's limit", () => {
+  it("defaults to what each host holds, and a saved number wins", () => {
     const GB = 1024 ** 3;
-    const desktop = (gb: number) => ({ memoryGate: false, totalBytes: gb * GB, oneThreadPerBot: false });
+    const desktop = (gb: number) => ({ memoryGate: false, totalBytes: gb * GB });
     for (const [gb, threads] of [[2, 3], [4, 3], [8, 4], [16, 8], [26, 13], [32, 16], [128, 16]] as const) expect(maxConcurrentBotThreads({}, desktop(gb))).toBe(threads);
     expect(maxConcurrentBotThreads({}, desktop(15.8)), "a 16 GB machine reports a little less").toBe(8);
-    for (const gb of [2, 8]) expect(maxConcurrentBotThreads({}, { memoryGate: true, totalBytes: gb * GB, oneThreadPerBot: false }), "the memory gate decides").toBe(16);
+    for (const gb of [2, 8]) expect(maxConcurrentBotThreads({}, { memoryGate: true, totalBytes: gb * GB }), "the memory gate decides").toBe(16);
     expect(maxConcurrentBotThreads({ threads: { maxConcurrentPerBot: 2 } }, desktop(64))).toBe(2);
-    expect(maxConcurrentBotThreads({ threads: { maxConcurrentPerBot: 2 } }, { memoryGate: true, totalBytes: 8 * GB, oneThreadPerBot: false })).toBe(2);
-    const starter = { memoryGate: true, totalBytes: 2 * GB, oneThreadPerBot: true };
-    expect(maxConcurrentBotThreads({}, starter)).toBe(1);
-    expect(maxConcurrentBotThreads({ threads: { maxConcurrentPerBot: 8 } }, starter), "a plan's limit is not a preference").toBe(1);
-    expect(maxConcurrentChildThreads({}, starter), "a bot's own turn is never held behind itself").toBe(16);
-    expect(maxConcurrentChildThreads({ threads: { maxConcurrentPerBot: 2 } }, desktop(64)), "only a plan's limit lets children through").toBe(2);
-    expect(botThreadLimitText({}, starter)).toContain("Starter runs one thread at a time per bot");
+    expect(maxConcurrentBotThreads({ threads: { maxConcurrentPerBot: 2 } }, { memoryGate: true, totalBytes: 8 * GB })).toBe(2);
     expect(botThreadLimitText({ threads: { maxConcurrentPerBot: 5 } }, desktop(16))).toBe("this bot has reached its limit of 5 parallel threads: wait for one to finish");
     expect(parseStoredConfig({ threads: { maxConcurrentPerBot: 16 } })).toEqual({ threads: { maxConcurrentPerBot: 16 } });
     expect(maxConcurrentBotThreads(parseConfigPatch({ threads: { maxConcurrentPerBot: 1 } }))).toBe(1);
@@ -605,10 +599,7 @@ describe("configuration boundaries", () => {
     expect(parseConfigPatch({ features: { browser: false } })).toEqual({ features: { browser: false } });
     expect(builtInBrowserEnabled({ features: { browser: false } }, ownBrowser)).toBe(false);
     expect(builtInBrowserEnabled({ features: { browser: true } }, ownBrowser)).toBe(true);
-    const cloudHome = { DUSK_CLOUD_ROLE: "home", DUSK_CLOUD_MACHINE_ID: "3f9c2a4e-8b1d-4c6e-9a7f-2d5e8c1b0a93", ...ownBrowser };
     expect(builtInBrowserEnabled({}, { DUSK_PUBLIC_URL: "https://selfhosted.example.test", ...ownBrowser })).toBe(true);
-    expect(builtInBrowserEnabled({}, cloudHome)).toBe(true);
-    expect(builtInBrowserEnabled({ features: { browser: false } }, cloudHome)).toBe(false);
     expect(parseConfigPatch({ browserProfiles: [{ id: "work", name: " Work " }] })).toEqual({
       browserProfiles: [{ id: "work", name: "Work" }],
     });
@@ -1404,7 +1395,7 @@ describe("OpenCode Go configuration", () => {
     const stored = parseStoredConfig({
       profile: { name: "Ada" },
       opencodeGo: { providerKeys: {
-        VENICE_API_KEY: "venice-secret", venice_api_key: "lower", OPENCODE_API_KEY: "shadow", DUSK_CLOUD_VOICE_TOKEN: "relay",
+        VENICE_API_KEY: "venice-secret", venice_api_key: "lower", OPENCODE_API_KEY: "shadow", DUSK_TTS_KEY: "relay",
         BOX_TOKEN: "retired", NODE_OPTIONS: "--require x", GROQ_API_KEY: "has space",
         DEEPSEEK_API_KEY: 42, TOGETHER_API_KEY: null, FIREWORKS_API_KEY: { key: "nested" },
       } },
@@ -1453,7 +1444,7 @@ describe("saving OpenCode provider keys", () => {
     expect(refused("OPENCODE_API_KEY")).toContain("OpenCode API key box");
     for (const name of ["OPENCODE_SERVER_KEY", "DUSK_LICENSE_KEY", "BOX_TOKEN", "COMPOSIO_API_KEY",
       "OPENAI_COMPAT_API_KEY", "XAI_API_KEY", "MISTRAL_API_KEY", "CURSOR_API_KEY", "FACTORY_API_KEY"]) {
-      expect(refused(name)).toBe(`dusk bot keeps ${name} for itself, so OpenCode can't be given it here. Put this key in opencode.json instead.`);
+      expect(refused(name)).toBe(`Takodachi keeps ${name} for itself, so OpenCode can't be given it here. Put this key in opencode.json instead.`);
     }
   });
 
@@ -1699,39 +1690,6 @@ describe("credential env preference", () => {
     expect(loadConfig().tts?.voice).toBeUndefined();
     writeFileSync(join(DATA_DIR, "config.json"), JSON.stringify({ tts: { provider: "elevenlabs" } }));
     expect(loadConfig().tts?.voice).toBe("preset-voice");
-  });
-
-  it("never takes Cloud Pro's included tokens for the person's own keys, in config or an engine's environment", () => {
-    const included = {
-      DUSK_CLOUD_VOICE_URL: "https://cloud.example.test/api/cloud/services/voice/v1",
-      DUSK_CLOUD_VOICE_TOKEN: "dusk_voice_included-relay-token",
-      DUSK_CLOUD_DECIDER_URL: "https://cloud.example.test/api/cloud/services/decider",
-      DUSK_CLOUD_DECIDER_TOKEN: "dusk_decide_included-relay-token",
-    };
-    for (const [name, value] of Object.entries(included)) vi.stubEnv(name, value);
-    try {
-      const cfg = loadConfig();
-      expect(cfg).not.toHaveProperty("box");
-      expect(cfg.tts?.key).toBeUndefined();
-      expect(cfg.decider?.key).toBeUndefined();
-      for (const entry of Object.values(instanceConfigs(cfg))) {
-        for (const value of Object.values(entry.environment ?? {})) expect(Object.values(included)).not.toContain(value);
-      }
-      saveConfig({ tts: { voice: "chosen" }, decider: { enabled: true, jobs: { roomRouting: true } } });
-      const disk = readFileSync(join(DATA_DIR, "config.json"), "utf8");
-      const runtime = JSON.stringify([loadConfig(), instanceConfigs(loadConfig()), persistableInstanceConfigs(loadConfig())]);
-      for (const token of [included.DUSK_CLOUD_VOICE_TOKEN, included.DUSK_CLOUD_DECIDER_TOKEN]) {
-        expect(disk).not.toContain(token);
-        expect(runtime).not.toContain(token);
-      }
-      process.env.BOX_TOKEN = "box_own";
-      process.env.DUSK_TTS_KEY = "sk-own";
-      expect(loadConfig()).toMatchObject({ tts: { key: "sk-own" } });
-      expect(loadConfig()).not.toHaveProperty("box");
-      expect(JSON.stringify(instanceConfigs(loadConfig()))).not.toContain("box_own");
-    } finally {
-      vi.unstubAllEnvs();
-    }
   });
 
   it("saves and removes the verified domain without replacing existing settings", () => {
@@ -2097,9 +2055,6 @@ describe("workspace credential env strip", () => {
   it("covers in-process secrets and private app-state paths", () => {
     expect(WORKSPACE_CREDENTIAL_ENV).toContain("BOX_TOKEN");
     expect(WORKSPACE_CREDENTIAL_ENV).toContain("DUSK_TTS_KEY");
-    expect(WORKSPACE_CREDENTIAL_ENV).toContain("DUSK_CLOUD_VOICE_TOKEN");
-    expect(WORKSPACE_CREDENTIAL_ENV).toContain("DUSK_CLOUD_DECIDER_TOKEN");
-    expect(WORKSPACE_CREDENTIAL_ENV).toContain("DUSK_CLOUD_X_TOKEN");
     expect(WORKSPACE_CREDENTIAL_ENV).toContain("DUSK_FISH_AUDIO_API_KEY");
     expect(WORKSPACE_CREDENTIAL_ENV).toContain("DUSK_OPENAI_IMAGE_KEY");
     expect(WORKSPACE_CREDENTIAL_ENV).toContain("DUSK_BROWSER_CONNECTION");
@@ -2347,10 +2302,10 @@ describe("loadConfig with an unusable config.json", () => {
 
 describe("a value derived from config.json", () => {
   const path = join(DATA_DIR, "config.json");
-  const members = (config: AppConfig) => config.signIn?.members ?? [];
+  const computerName = (config: AppConfig) => config.computerName ?? "";
   /** Written a minute ago: a running server's file, not one mid-save. */
-  const writeSettled = (signIn: AppConfig["signIn"], minutesAgo = 1) => {
-    writeFileSync(path, JSON.stringify({ signIn }));
+  const writeSettled = (name: string, minutesAgo = 1) => {
+    writeFileSync(path, JSON.stringify({ computerName: name }));
     const when = new Date(Date.now() - minutesAgo * 60_000);
     utimesSync(path, when, when);
   };
@@ -2358,54 +2313,54 @@ describe("a value derived from config.json", () => {
   afterEach(() => { rmSync(path, { force: true }); rmSync(`${path}.last-good`, { force: true }); });
 
   it("reads config.json once while the file is unchanged", () => {
-    writeSettled({ members: ["one@example.test"] });
-    const derive = vi.fn(members);
+    writeSettled("one-mac");
+    const derive = vi.fn(computerName);
     const read = cacheUntilConfigChanges(derive);
-    for (let i = 0; i < 5; i++) expect(read()).toEqual(["one@example.test"]);
+    for (let i = 0; i < 5; i++) expect(read()).toEqual("one-mac");
     expect(derive).toHaveBeenCalledTimes(1);
   });
 
   it("sees an outside edit on the next call, in place or renamed over the file", () => {
-    writeSettled({ members: ["one@example.test", "two@example.test"] });
-    const read = cacheUntilConfigChanges(members);
-    expect(read()).toEqual(["one@example.test", "two@example.test"]);
+    writeSettled("one-mac two-mac");
+    const read = cacheUntilConfigChanges(computerName);
+    expect(read()).toEqual("one-mac two-mac");
     // In place, as a hand edit does: the size and the time change.
-    writeSettled({ members: ["one@example.test"] }, 2);
-    expect(read()).toEqual(["one@example.test"]);
+    writeSettled("one-mac", 2);
+    expect(read()).toEqual("one-mac");
     const before = statSync(path);
-    writeFileSync(`${path}.next`, JSON.stringify({ signIn: { members: ["two@example.test"] } }));
+    writeFileSync(`${path}.next`, JSON.stringify({ computerName: "two-mac" }));
     utimesSync(`${path}.next`, before.atime, before.mtime);
     renameSync(`${path}.next`, path);
     expect(statSync(path).size).toBe(before.size);
-    expect(read()).toEqual(["two@example.test"]);
+    expect(read()).toEqual("two-mac");
   });
 
   it("sees this process's own save at once", () => {
-    writeSettled({ members: ["one@example.test"] });
-    const read = cacheUntilConfigChanges(members);
-    expect(read()).toEqual(["one@example.test"]);
-    saveConfig({ signIn: { members: [] } });
-    expect(read()).toEqual([]);
+    writeSettled("one-mac");
+    const read = cacheUntilConfigChanges(computerName);
+    expect(read()).toEqual("one-mac");
+    saveConfig({ computerName: "two-mac" });
+    expect(read()).toEqual("two-mac");
   });
 
   it("reads a file saved in the last moments every time, so a second save in the same clock tick is not missed", () => {
     const tick = new Date();
-    writeFileSync(path, JSON.stringify({ signIn: { members: ["one@example.test"] } }));
+    writeFileSync(path, JSON.stringify({ computerName: "one-mac" }));
     utimesSync(path, tick, tick);
-    const read = cacheUntilConfigChanges(members);
-    expect(read()).toEqual(["one@example.test"]);
+    const read = cacheUntilConfigChanges(computerName);
+    expect(read()).toEqual("one-mac");
     // Same size, same file, same modification time: nothing in stat changed.
-    writeFileSync(path, JSON.stringify({ signIn: { members: ["two@example.test"] } }));
+    writeFileSync(path, JSON.stringify({ computerName: "two-mac" }));
     utimesSync(path, tick, tick);
-    expect(read()).toEqual(["two@example.test"]);
+    expect(read()).toEqual("two-mac");
   });
 
   it("never keeps the old value once the file is gone", () => {
-    writeSettled({ members: ["one@example.test"] });
-    const read = cacheUntilConfigChanges(members);
-    expect(read()).toEqual(["one@example.test"]);
+    writeSettled("one-mac");
+    const read = cacheUntilConfigChanges(computerName);
+    expect(read()).toEqual("one-mac");
     rmSync(path);
-    expect(read()).toEqual([]);
+    expect(read()).toEqual("");
   });
 
   it("reads a file loadConfig() could not use on every call, never keeping its defaults", () => {
@@ -2414,10 +2369,10 @@ describe("a value derived from config.json", () => {
       writeFileSync(path, "{ not json");
       const when = new Date(Date.now() - 60_000);
       utimesSync(path, when, when);
-      const derive = vi.fn(members);
+      const derive = vi.fn(computerName);
       const read = cacheUntilConfigChanges(derive);
-      expect(read()).toEqual([]);
-      expect(read()).toEqual([]);
+      expect(read()).toEqual("");
+      expect(read()).toEqual("");
       expect(derive).toHaveBeenCalledTimes(2);
     } finally {
       warn.mockRestore();
@@ -2425,8 +2380,8 @@ describe("a value derived from config.json", () => {
   });
 
   it.skipIf(process.platform === "win32")("sees a change of permissions or owner on the next call", () => {
-    writeSettled({ members: ["one@example.test"] });
-    const derive = vi.fn(members);
+    writeSettled("one-mac");
+    const derive = vi.fn(computerName);
     const read = cacheUntilConfigChanges(derive);
     read();
     // Linux stamps ctime from a clock that ticks every 1 to 10 ms, so a chmod in the write's own tick keeps its ctime.
@@ -2438,17 +2393,17 @@ describe("a value derived from config.json", () => {
   });
 
   it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
-    "uses the list again once a file the server could not read is readable",
+    "uses the value again once a file the server could not read is readable",
     () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       try {
-        writeSettled({ members: ["one@example.test"] });
+        writeSettled("one-mac");
         chmodSync(path, 0o000);
-        const read = cacheUntilConfigChanges(members);
-        expect(read()).toEqual([]);
-        expect(read()).toEqual([]);
+        const read = cacheUntilConfigChanges(computerName);
+        expect(read()).toEqual("");
+        expect(read()).toEqual("");
         chmodSync(path, 0o600);
-        expect(read()).toEqual(["one@example.test"]);
+        expect(read()).toEqual("one-mac");
       } finally {
         chmodSync(path, 0o600);
         warn.mockRestore();
@@ -2474,8 +2429,7 @@ describe("X research's included relay token", () => {
     }
   });
 
-  it("keeps the plan's research token and the person's own treg key as workspace credentials that never reach an engine", () => {
-    expect(WORKSPACE_CREDENTIAL_ENV).toContain("DUSK_CLOUD_X_TOKEN");
+  it("keeps the person's own treg key as a workspace credential that never reaches an engine", () => {
     expect(WORKSPACE_CREDENTIAL_ENV).toContain("DUSK_TREG_KEY");
   });
 });

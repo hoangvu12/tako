@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { RuntimeEvent } from "../../shared/runtime-events.ts";
 import { TOOL_NAMESPACE } from "../../shared/tool-surface.ts";
 import { failureOf, type UsageFailure } from "../../shared/usage-signals.ts";
-import { runnerActions, traceToolLook, type TraceParent, type TraceStatus, type TraceTokens, type TraceUsageStatus } from "../../shared/usage-trace.ts";
+import { type TraceParent, type TraceStatus, type TraceTokens, type TraceUsageStatus } from "../../shared/usage-trace.ts";
 import { onJsonBody, parsedBodyOf } from "../harness/http.ts";
 import { errorLine, pageTitle, toolDetail, toolErrorLine } from "./detail.ts";
 import { appendSpans, type SpanRecord, type StepSpan, type ToolSpan } from "./spans.ts";
@@ -73,8 +73,6 @@ interface Turn {
   byItem: Map<string, Tool>;
   openTools: Set<string>;
   receipts: Tool[];
-  /** the app actions each connected-apps runner call ran, by the call's item id */
-  actions: Map<string, string[]>;
   usage?: { cachedInput?: number };
   sawTokens: boolean;
   turnTotals?: TraceTokens;
@@ -133,8 +131,6 @@ function difference(now: TraceTokens, before: TraceTokens): TraceTokens | null {
 
 export type TraceRecorder = ReturnType<typeof createTraceRecorder>;
 
-const COMMAND_TITLE_ICONS = new Set(["tool", "plan", "files"]);
-
 export function createTraceRecorder(options: { dataDir: string; now?: () => number }) {
   const now = options.now ?? Date.now;
   const live = new Map<string, Turn>();
@@ -144,9 +140,6 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
   const nodeTurns = new Map<string, TraceParent>();
   const threadTotals = new Map<string, TraceTokens>();
   const finished = new Map<string, true>();
-  // calls an engine titled with the command itself (Codex, ACP engines) are booked as the shell, not an unknown tool
-  const shellCalls = new WeakSet<Tool>();
-  const usageName = (tool: Tool, name: string) => shellCalls.has(tool) && COMMAND_TITLE_ICONS.has(traceToolLook(name).icon) ? "shell" : name;
 
   const stepId = (turn: Turn) => `${turn.threadId}:${turn.turnId}:step-${turn.steps.length + 1}`;
   const openStep = (turn: Turn, startedAt: number): StepSpan => {
@@ -176,7 +169,7 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     const startedAt = at(event);
     const turn: Turn = {
       threadId: event.threadId, turnId, provider: event.provider, startedAt,
-      steps: [], openStep: null, stepByCall: new Map(), tools: new Map(), byItem: new Map(), openTools: new Set(), receipts: [], actions: new Map(),
+      steps: [], openStep: null, stepByCall: new Map(), tools: new Map(), byItem: new Map(), openTools: new Set(), receipts: [],
       sawTokens: false, flushed: false, lastEventAt: startedAt,
     };
     const replaced = live.get(event.threadId);
@@ -214,9 +207,6 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
       turn.tools.set(id, tool);
       turn.byItem.set(itemId, tool);
     }
-    if (event.summary) shellCalls.add(turn.byItem.get(itemId)!);
-    const actions = runnerActions(name, event.input);
-    if (actions.length) turn.actions.set(itemId, actions);
     turn.openTools.add(itemId);
   }
 
@@ -453,22 +443,6 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     receipt,
     timeServed,
     settle,
-    /** The names of the tools an ended, not yet settled turn called, for usage-signals.ts to fold into words; a
-     * connected-apps runner call by the app actions it ran. */
-    toolNames(threadId: string): string[] {
-      const turn = ended.get(threadId)?.turn;
-      return turn ? [...turn.tools.values()].flatMap((tool) => (tool.itemId && turn.actions.get(tool.itemId)) || [usageName(tool, tool.name)]) : [];
-    },
-    /** The tools that failed in an ended, not yet settled turn, each with its error line, and when its first model step
-     * ended. */
-    turnDetail(threadId: string): { failedNames: string[]; failedCalls: Array<{ name: string; error?: string }>; firstStepAt?: number } {
-      const turn = ended.get(threadId)?.turn;
-      if (!turn) return { failedNames: [], failedCalls: [] };
-      const first = turn.steps.find((step) => typeof step.endedAt === "number");
-      const failedCalls = [...turn.tools.values()].filter((tool) => tool.status === "error")
-        .flatMap((tool) => ((tool.itemId && turn.actions.get(tool.itemId)) || [usageName(tool, tool.name)]).map((name) => ({ name, ...(tool.error ? { error: tool.error } : {}) })));
-      return { failedNames: failedCalls.map((call) => call.name), failedCalls, ...(first?.endedAt ? { firstStepAt: first.endedAt } : {}) };
-    },
     liveTurns,
     /** The next turn to start on `threadId` belongs to coordinator node `node`, or to an explicit parent turn. */
     expect(threadId: string, expectation: Expectation): void {

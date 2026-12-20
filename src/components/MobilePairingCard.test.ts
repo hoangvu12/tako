@@ -3,22 +3,21 @@ import en from "../locales/en.json";
 import { describe, expect, it } from "vitest";
 
 import type { MobileDevice } from "../../shared/mobile-link";
-import { desktopAccountBridge, newDeviceSince, noRouteFix, platformLabelKey } from "./MobilePairingCard";
+import { newDeviceSince, noRouteFix, platformLabelKey } from "./MobilePairingCard";
 
 const device = (id: string, name = id): MobileDevice => ({
   id, name, platform: "ios", createdAt: 0, lastSeenAt: 0, expiresAt: 1, push: null,
 });
 
 describe("mobile workspace pairing", () => {
-  it("pairs a phone with a server of your own shown in the desktop window by that server's own code, never this computer's account", async () => {
-    const cloudPlan = { phoneSignIn: async () => null, signIn: async () => null, signedIn: async () => true };
+  it("sends a server of your own shown in the desktop window to its setup command, and this computer to Try again", () => {
     const page = globalThis as { window?: unknown };
     try {
-      page.window = { duskDesktop: { app: { ownPage: false }, cloudPlan } };
-      expect(desktopAccountBridge(false, false)).toBeNull();
+      page.window = { duskDesktop: { app: { ownPage: false } } };
       expect(noRouteFix(false)).toBe("server");
-      page.window = { duskDesktop: { app: { ownPage: true }, cloudPlan } };
-      expect(desktopAccountBridge(false, false)).not.toBeNull();
+      page.window = { duskDesktop: { app: { ownPage: true } } };
+      expect(noRouteFix(false)).toBe("computer");
+      expect(noRouteFix(true)).toBe("server");
     } finally { delete page.window; }
   });
 
@@ -73,7 +72,7 @@ describe("mobile workspace pairing", () => {
 
   it("hands the phone page's pieces to server pairing, with the active workspace flag", () => {
     const source = readFileSync(new URL("./SettingsModal.tsx", import.meta.url), "utf8");
-    expect(source).toMatch(/pairing: <PhoneLinking remote=\{remoteActive\} cloudHome=\{cloudHome\} email=\{state\.config\?\.profile\?\.email\}>\{\(phone\) => <ServerPairingCard phone=\{phone\}/);
+    expect(source).toMatch(/pairing: <PhoneLinking remote=\{remoteActive\} cloudHome=\{cloudHome\}>\{\(phone\) => <ServerPairingCard phone=\{phone\}/);
   });
 
   it("sends an iPhone to the App Store app, never to a Home Screen page the qr cannot open", () => {
@@ -89,10 +88,10 @@ describe("mobile workspace pairing", () => {
     expect(words["mobile.desktop.storesSoon"]).toBe("Google Play soon");
   });
 
-  it("never says the Android app is coming: its APK is on dusk.bot/download", () => {
+  it("never says the Android app is coming: its APK is on GitHub", () => {
     const words = en as Record<string, string>;
     const said = Object.entries(words).filter(([, text]) => /android/i.test(text) && /soon|coming/i.test(text));
     expect(said).toEqual([]);
-    expect(words["mobile.desktop.noStoreApp"]).toContain("On Android, download it from dusk.bot");
+    expect(words["mobile.desktop.noStoreApp"]).toContain("On Android, download it from GitHub");
   });
 });

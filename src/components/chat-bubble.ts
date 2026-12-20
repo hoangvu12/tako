@@ -2,7 +2,6 @@ import { cn } from "@/lib/cn";
 import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
 import { failedTurnCause } from "@/lib/failed-turn";
 import { isStatusActivity } from "@/lib/activity-runs";
-import { isArtifactWriteFailure } from "./artifacts/artifact-live";
 import { peerLine, peerRequest } from "@/lib/peer-message";
 import { localDay } from "@/lib/transcript-derivations";
 import type { TranscriptItem } from "@/lib/activity-runs";
@@ -69,7 +68,7 @@ export function joinedCorners(side: "start" | "end", join: BubbleJoin): string {
 
 /** Which bubble group a transcript row belongs to in Simple mode: this bot's words, the person's own words, or none. */
 export function bubbleGroup(message: Message, botId: string): "bot" | "user" | null {
-  if (message.kind !== "text" || message.publishedPage || message.document || message.artifact || message.automation || message.helperFollowup) return null;
+  if (message.kind !== "text" || message.document || message.automation || message.helperFollowup) return null;
   if (message.role === "user") return peerLine(message) ? null : "user";
   if (message.role !== "bot" || peerRequest(message, botId)) return null;
   return isPureLeakedSystemHarnessMessage(message.text) && !message.attachments?.length ? null : "bot";
@@ -87,7 +86,7 @@ export function quietRow(message: Message, showToolCalls: boolean): boolean {
   if (message.kind !== "activity") return false;
   // a reply that never came is said in the card above the composer, not in the chat
   if (message.tool && failedTurnCause(message.tool.name) !== null) return !message.tool.partial;
-  if (showToolCalls || isArtifactWriteFailure(message)) return false;
+  if (showToolCalls) return false;
   if (message.dataResult || message.comm || message.threadRef || message.relay || isStatusActivity(message)) return false;
   return true;
 }
@@ -154,7 +153,7 @@ export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showT
     if (item.kind !== "message") return { group: null, hidden: !showToolCalls, breakBefore: stamped || i === 0, breakAfter: false, stamped };
     const m = item.message;
     const group = isCancelledTranscriptRow(m) ? null : bubbleGroup(m, botId);
-    const hidden = !group && (quietRow(m, showToolCalls) || (m.role === "bot" && m.kind === "text" && !m.publishedPage && !peerRequest(m, botId) && isPureLeakedSystemHarnessMessage(m.text) && !m.attachments?.length));
+    const hidden = !group && (quietRow(m, showToolCalls) || (m.role === "bot" && m.kind === "text" && !peerRequest(m, botId) && isPureLeakedSystemHarnessMessage(m.text) && !m.attachments?.length));
     const sender = m.role === "bot" && !peerLine(m) && !peerRequest(m, botId) ? botId : null;
     return { group, hidden, breakBefore: stamped || i === 0 || Boolean(m.automation), breakAfter: Boolean(m.setupOffer), stamped, sender };
   });

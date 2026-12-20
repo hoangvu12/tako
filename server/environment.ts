@@ -44,8 +44,6 @@ export interface EnvironmentDescriptor {
     moveOut?: 1;
     /** Who can update the server: the desktop app that runs it, or the operator. */
     selfUpdate: "desktop-managed" | "operator";
-    /** Whether /pair offers "sign in with your email" (an allow-list is set). */
-    emailSignIn?: boolean;
     /** GET /api/threads/:id/job answers, long-polled (the headless CLI needs it). */
     jobs: true;
   };
@@ -135,10 +133,10 @@ export function serverVersion(root = SERVER_ROOT): string {
   return "unknown";
 }
 
-export function environmentDescriptor(input: { environmentId: string; desktopManaged: boolean; emailSignIn?: boolean; cloudHome?: boolean; cloudTeam?: boolean; ownHome?: boolean; label?: string }): EnvironmentDescriptor {
+export function environmentDescriptor(input: { environmentId: string; desktopManaged: boolean; ownHome?: boolean }): EnvironmentDescriptor {
   return {
     environmentId: input.environmentId,
-    label: input.label?.trim() || process.env.DUSK_ENVIRONMENT_LABEL?.trim() || hostname(),
+    label: process.env.DUSK_ENVIRONMENT_LABEL?.trim() || hostname(),
     platform: process.platform,
     version: serverVersion(),
     capabilities: {
@@ -146,11 +144,8 @@ export function environmentDescriptor(input: { environmentId: string; desktopMan
       minMobile: MIN_MOBILE_APP_LEVEL,
       remoteSessions: true,
       // Never advertise a protocol this server would refuse.
-      ...(input.cloudHome === true ? { cloudHome: true as const, move: 1 as const } : {}),
-      ...(input.ownHome === true && input.cloudHome !== true ? { move: 1 as const, moveOut: 1 as const } : {}),
-      ...(input.cloudHome === true && input.cloudTeam === true ? { cloudTeam: true as const } : {}),
+      ...(input.ownHome === true ? { move: 1 as const, moveOut: 1 as const } : {}),
       selfUpdate: input.desktopManaged ? "desktop-managed" : "operator",
-      emailSignIn: input.emailSignIn === true,
       jobs: true,
     },
   };

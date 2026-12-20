@@ -2,7 +2,6 @@ import { expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), api }));
-vi.mock("@/lib/product-events", () => ({ keyTestResult: () => "unverified" }));
 
 import { checkKey } from "./key-save";
 

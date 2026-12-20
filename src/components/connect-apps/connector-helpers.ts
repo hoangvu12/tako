@@ -4,7 +4,7 @@ import { connectorServiceAccess } from "@/lib/connector-grants";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 
-export type ConnectorSetup = "ready" | "needs-setup" | "service-unavailable";
+export type ConnectorSetup = "ready" | "needs-setup";
 
 export function connectorSetupNotice(state: {
   configured: boolean;

@@ -1,15 +1,8 @@
-// GET /api/cloud-send: Send to My Cloud's comparison of this server (server/cloud-send.ts), or of one item with `item`;
-// /api/cloud-send/chats/*: its chats, by row (server/cloud-send-chats.ts); GET /api/cloud-send/manifest: all a move
-// carries, to check it by (server/cloud-send-manifest.ts); on a Cloud home, POST /api/cloud-send/verify-secrets: the
-// credentials' fingerprints (server/cloud-send-verify.ts); a move's own kinds, memory and bot files
-// (server/cloud-send-kinds.ts, cloud-send-memory.ts, cloud-send-files.ts), and what My Cloud keeps once a move is done and
-// what this computer says once the bots came home (server/cloud-send-arrived.ts). Admin scope (request-auth's default):
-// the owner's app reads them on this computer and on their own Cloud.
 import { z } from "zod";
 
 import { botAvatarUrlSchema } from "../../shared/bot-avatar.ts";
 import { readAttachment } from "../attachments.ts";
-import { arrivedRoute, automationsOffRoute, homeRoute } from "../cloud-send-arrived.ts";
+import { arrivedRoute, homeRoute } from "../cloud-send-arrived.ts";
 import { moveFilesRoute } from "../cloud-send-files.ts";
 import { automatedBot, moveBotParts, moveItems, moveKindsRoute, type MoveKindsDeps } from "../cloud-send-kinds.ts";
 import { cloudSendManifest } from "../cloud-send-manifest.ts";
@@ -20,7 +13,6 @@ import { cloudSendChatsRoute, type CloudSendChatsDeps } from "../cloud-send-chat
 import { loginFingerprints, VERIFY_NONCE } from "../cloud-send-verify.ts";
 import type { AppConfig } from "../config.ts";
 import type { LoginStore } from "../login-store.ts";
-import type { MoveAutomations } from "../move-freeze.ts";
 import { threadHeads, threadsWithPersonMessage } from "../message-db.ts";
 import type { LineLanguage } from "../server-lines.ts";
 import type { RequestAuth } from "../request-auth.ts";
@@ -34,19 +26,12 @@ export interface CloudSendRouteDeps extends Pick<CloudSendSources, "appVersion" 
   config(): Pick<AppConfig, "profile" | "language">;
   lineLanguage?: LineLanguage;
   chats?: CloudSendChatsDeps;
-  /** This server is the person's own Cloud: it answers what a move asks of the Cloud it moves to. */
-  cloudHome?: boolean;
-  /** A server of one person's own: it answers that person's session (`ownHome(auth)`) as a Cloud home answers its owner. */
   ownHome?(auth: RequestAuth): boolean;
   /** This server's connections (cloud-connections.ts), by id. */
   connections?(): Promise<ReadonlyArray<{ id: string }>>;
   connectionFingerprints?(nonce: string): Record<string, string>;
-  /** The move ended: the person hears which connections stayed on the computer it came from. */
-  connectionsMoved?(language?: string): void;
   /** What only a move carries: automations, skill extras and bot fields, memory, and bot files. */
   move?: MoveKindsDeps & Omit<MoveMemoryDeps, "bot" | "owner">;
-  /** This server's automations, which a Cloud home stops for a computer whose bots go home to it. */
-  automations?: MoveAutomations;
   /** A team's server: nothing of one person's computer moves in, and every send or move route answers this but to a
    * sign-in that moves one bot in (`scope`). */
   refusal?: string;
@@ -82,7 +67,7 @@ export function createCloudSendRoutes(deps: CloudSendRouteDeps): RouteHandler {
   return async (ctx) => {
     const { req, res, path, method, url, json, readBody } = ctx;
     if (path !== "/api/cloud-send" && !path.startsWith("/api/cloud-send/")) return PASS;
-    const home = deps.cloudHome === true || deps.ownHome?.(ctx.auth) === true;
+    const home = deps.ownHome?.(ctx.auth) === true;
     const scoped = deps.scope?.(ctx.auth) ?? null;
     if (deps.refusal && !scoped) { req.resume(); return json(res, 403, { error: deps.refusal }); }
     // A move of one bot into a team reads that bot only, on both sides.
@@ -92,9 +77,8 @@ export function createCloudSendRoutes(deps: CloudSendRouteDeps): RouteHandler {
     if (move && await moveKindsRoute(move, ctx)) return;
     if (move && await moveMemoryRoute({ ...move, bot: (id) => move.store.bot(id) ?? undefined }, ctx)) return;
     if (move && await moveFilesRoute({ dataDir: move.dataDir, bots: () => (bot ? move.store.bots.filter((entry) => entry.id === bot) : move.store.bots), owner: move.owner }, ctx)) return;
-    if (move && home && await arrivedRoute({ dataDir: move.dataDir, store: move.store, webhooks: move.webhooks, owner: move.owner, lineLanguage: deps.lineLanguage ?? (() => deps.config().language), ...(deps.connectionsMoved ? { stayed: deps.connectionsMoved } : {}) }, ctx)) return;
-    if (move && deps.cloudHome && deps.automations && await automationsOffRoute({ automations: deps.automations, owner: move.owner }, ctx)) return;
-    if (move && !deps.cloudHome && await homeRoute({ dataDir: move.dataDir, store: move.store, webhooks: move.webhooks }, ctx)) return;
+    if (move && home && await arrivedRoute({ dataDir: move.dataDir, store: move.store, webhooks: move.webhooks, owner: move.owner, lineLanguage: deps.lineLanguage ?? (() => deps.config().language) }, ctx)) return;
+    if (move && await homeRoute({ dataDir: move.dataDir, store: move.store, webhooks: move.webhooks }, ctx)) return;
     if (path === "/api/cloud-send/manifest") {
       if (method !== "GET") return json(res, 405, { error: "method not allowed" });
       if (!deps.chats) return json(res, 404, { error: "not found" });

@@ -4,7 +4,6 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AppTrigger } from "@/lib/app-triggers";
 import type { Routine } from "@/lib/routines";
 import type { Bot } from "@/state/store";
 
@@ -25,7 +24,6 @@ vi.mock("@/lib/copy-text", async (importOriginal) => ({
 }));
 
 const { BotRoutines } = await import("./BotRoutines");
-const { applyAppTriggerSnapshot } = await import("@/lib/app-triggers");
 
 const now = Date.now();
 const scout = { id: "bot-a", name: "Scout", color: "green", threadId: "thread-a", hidden: false, messages: [], modelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, tasks: [{ threadId: "thread-r", title: "Inbox digests" }] } as unknown as Bot;
@@ -34,11 +32,6 @@ const routine: Routine = {
   schedule: { type: "daily", time: "09:00", weekdays: [0, 1, 2, 3, 4, 5, 6] }, durationMinutes: 30, nextRunAt: now + 3_600_000, createdAt: now, updatedAt: now,
 };
 const webhook = { id: "hook-1", endpointId: "wh_abc", name: "Sales form leads", prompt: "Draft a follow-up for the lead.", botId: "bot-a", runOn: "maus", enabled: true, createdAt: now, updatedAt: now, deliveryCount: 1 };
-const acme: AppTrigger = {
-  id: "acme", name: "Acme replies", prompt: "Draft a reply.", botId: "bot-a", runOn: "maus", enabled: true, app: "gmail", appName: "Gmail",
-  event: "GMAIL_NEW_GMAIL_MESSAGE", eventName: "New Gmail message", delivery: "poll", accountId: "ca_1", config: { query: "from:acme.com" },
-  filter: { from: "acme.com" }, remote: { triggerId: "ti_1", state: "active" }, received: 1, filtered: 0, createdAt: now, updatedAt: now,
-};
 
 let root: Root | null = null;
 let container: HTMLElement;
@@ -76,7 +69,6 @@ beforeEach(() => {
     if (next.type === "routinePatched" || next.type === "routineDeleted") render();
   });
   fixture.state = { hydrated: true, bots: [scout], groups: [], routines: [routine], webhooks: [], webhookAttempts: [], routineRuns: [], routinesLoadState: "ready", routinesFocus: { nonce: 0 }, config: {}, instances: [] };
-  applyAppTriggerSnapshot({ triggers: [], attempts: [], service: { available: true, plan: "desktop", eventsPerDay: 500, eventsToday: 0 } });
 });
 afterEach(() => { root?.unmount(); root = null; document.body.innerHTML = ""; copied.texts = []; });
 
@@ -283,18 +275,14 @@ describe("a bot's routines in its panel", () => {
     expect(row("routine-1").querySelector("[role=switch]")!.getAttribute("aria-checked")).toBe("false");
   });
 
-  it("lists the bot's other automations too: a webhook copies its address, an app event runs through its own routes", async () => {
+  it("lists the bot's webhooks too, and a webhook copies its address", async () => {
     fixture.state.webhooks = [webhook];
-    applyAppTriggerSnapshot({ triggers: [acme], attempts: [], service: { available: true, plan: "desktop", eventsPerDay: 500, eventsToday: 0 } });
     fixture.api.mockImplementation(async (path: unknown) => (String(path).endsWith("/address") ? { credential: { url: "https://hooks.example/wh_abc?key=s" } } : {}));
     mount();
     expect(row("hook-1").textContent).toContain("When another app sends something");
     open("hook-1");
     flushSync(() => [...sheet().querySelectorAll("button")].find((button) => button.textContent === "Copy address")!.click());
     await vi.waitFor(() => expect(copied.texts).toEqual(["https://hooks.example/wh_abc?key=s"]));
-    open("acme");
-    flushSync(() => action("acme", "run").click());
-    await vi.waitFor(() => expect(fixture.api).toHaveBeenCalledWith("/api/app-triggers/acme/test", expect.objectContaining({ method: "POST" })));
   });
 
   it("lists a webhook's recent deliveries, refused ones with why, and never a refused delivery's body", () => {
@@ -343,7 +331,6 @@ describe("a bot's routines in its panel", () => {
       const [path, init] = args as [string, { method?: string; body?: string } | undefined];
       if (path.endsWith("/forecast")) return { runsPerWeek: 672, perRunUsd: 0.02, weekUsd: 13.44, shareOfWeek: 0.4, warnings: ["frequent", "spike"], runCosts: {}, spentUsd: 2,
         usage: { week: { runs: 96, usd: 1.92, tokens: 1 }, month: { runs: 300, usd: 6, tokens: 1 } } };
-      if (path.startsWith("/api/webhooks/mail/")) return { mail: { address: "scout-1@in.dusk.bot", routes: [{ alias: "receipts", targetId: "routine-1", from: ["@shop.example"], address: "scout-1+receipts@in.dusk.bot" }] } };
       if (path === "/api/webhooks" && init?.method === "POST") return { webhook: { ...webhook, id: "hook-r", routineId: "routine-1" }, credential: { url: "https://home.example/hooks/wh_r/whsec_r", endpointUrl: "https://home.example/hooks/wh_r", secret: "whsec_r" } };
       if (path === "/api/routines/routine-1" && init?.method === "PATCH") return { routine: { ...poller, schedule: JSON.parse(init.body!).schedule } };
       return {};
@@ -352,7 +339,7 @@ describe("a bot's routines in its panel", () => {
     open("routine-1");
     await settle(); render(); await settle();
     const text = sheet().textContent!;
-    for (const part of ["Usage", "Last 7 days: 96 runs", "Last 30 days: 300 runs", "Used far more today than it usually does.", "scout-1+receipts@in.dusk.bot", "from @shop.example"]) expect(text).toContain(part);
+    for (const part of ["Usage", "Last 7 days: 96 runs", "Last 30 days: 300 runs", "Used far more today than it usually does."]) expect(text).toContain(part);
     flushSync(() => action("routine-1", "less-often").click());
     await settle();
     expect(writes()).toContainEqual(["/api/routines/routine-1", "PATCH", { schedule: { type: "interval", everyMinutes: 30, anchorAt: now } }]);

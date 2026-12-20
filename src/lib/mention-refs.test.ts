@@ -4,14 +4,13 @@ import { refPicksFor, refsForSend, restoreRefPicks, withRefPeers } from "./menti
 import type { Message } from "@/state/store";
 
 const doc = (id: string, title: string) => ({ document: { botId: "b1", id, title } } as unknown as Message);
-const artifact = (id: string, title: string) => ({ artifact: { id, title } } as unknown as Message);
 
 describe("@ rows for things", () => {
   it("lists what the chat made, newest first and once each", () => {
-    const made = madeInChat([doc("d_000000000001", "Q3 launch plan"), artifact("a1", "Pricing app"), doc("d_000000000001", "Q3 launch plan")]);
+    const made = madeInChat([doc("d_000000000001", "Q3 launch plan"), doc("d_000000000002", "Pricing app"), doc("d_000000000001", "Q3 launch plan")]);
     expect(made.map((choice) => choice.value)).toEqual([
       { kind: "document", id: "d_000000000001", botId: "b1", label: "Q3 launch plan" },
-      { kind: "artifact", id: "a1", label: "Pricing app" },
+      { kind: "document", id: "d_000000000002", botId: "b1", label: "Pricing app" },
     ]);
   });
 

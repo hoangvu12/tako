@@ -69,10 +69,8 @@ describe("with bot sharing off", () => {
     expect(host.querySelector('[data-settings-open="share-preset"]')).not.toBeNull();
   });
 
-  it("has no search command that shares a bot, while the team's people stay findable", () => {
-    const commands = settingsCommands();
-    expect(commands.filter((command) => /share|sharing/i.test(command.name))).toEqual([]);
-    expect(commands.some((command) => command.id === "setting-people")).toBe(true);
+  it("has no search command that shares a bot", () => {
+    expect(settingsCommands().filter((command) => /share|sharing/i.test(command.name))).toEqual([]);
   });
 });
 

@@ -5,7 +5,7 @@ import { DesktopCapabilitiesProvider } from "../../src/components/DesktopCapabil
 import { KeysPage } from "../../src/components/keys/KeysPage";
 import { openKeySettings } from "../../src/components/keys/key-focus";
 import { VoiceInputSettings } from "../../src/components/VoiceInputSettings";
-import { setEmailGateDone } from "../../src/lib/analytics";
+import { setEmailGateDone } from "../../src/lib/email-gate";
 import { initialDesktopCapabilities } from "../../src/lib/desktop";
 import { setLocale } from "../../src/lib/i18n";
 import { applySkin, SKINS } from "../../src/lib/skins";

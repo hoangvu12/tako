@@ -53,7 +53,7 @@ export function automationLeftUndone(text: string, done: ReadonlySet<AutomationD
 
 const AUTOMATION_TOOL = /(?:^|_)(?:trigger|create_trigger|manage_trigger|delete_trigger|wait_until|cancel_wait)$/;
 const TAKES_AWAY = new Set(["pause", "delete"]);
-const LEAVES_AS_IS = new Set(["fail", "note", "email", "list", "events", "usage", "run_now", "again"]);
+const LEAVES_AS_IS = new Set(["fail", "note", "list", "events", "usage", "run_now", "again"]);
 
 /** What one call did to the bot's automations, or null: a bridged `use_tool` call counts as the tool it ran. */
 export function automationCall(name: string, rawArgs?: string): AutomationDeed | null {
@@ -83,7 +83,7 @@ export function ranTool(name: string, rawArgs?: string): string {
 export const schedulesWork = (tool: string): boolean => SCHEDULES.test(tool) && !/(?:^|_)(?:delete|cancel|list|remove)_/i.test(tool);
 
 // trigger calls that set nothing up for later: stopping, reading or noting on an automation
-const NOT_SCHEDULING = new Set(["pause", "delete", "fail", "note", "email", "list", "events", "usage"]);
+const NOT_SCHEDULING = new Set(["pause", "delete", "fail", "note", "list", "events", "usage"]);
 
 /** A call that sets up later work: a scheduling tool, unless its action only stops or reads an automation. */
 export function schedulesCall(name: string, rawArgs?: string): boolean {
@@ -141,16 +141,16 @@ export function readBackWrite(tool: string): boolean {
 
 export function stopGateNote(gate: StopGate, detail: { items?: readonly string[]; tool?: string } = {}): string {
   if (gate === "automation") {
-    return "[dusk bot: your reply says you will set up, change or remove an automation, or asks whether to, but no call in this turn did it. Your automations are yours to manage without asking: do it now with trigger (create, update, pause) or delete_trigger, then say what you did in one short line, without repeating your earlier reply. Ask only for a detail you cannot work out yourself.]";
+    return "[Takodachi: your reply says you will set up, change or remove an automation, or asks whether to, but no call in this turn did it. Your automations are yours to manage without asking: do it now with trigger (create, update, pause) or delete_trigger, then say what you did in one short line, without repeating your earlier reply. Ask only for a detail you cannot work out yourself.]";
   }
   if (gate === "follow_up") {
-    return "[dusk bot: your reply promises to do something later (watch, remind, follow up or report back), but nothing in this turn set that up, so it would never happen. Set it up now with your tools (a wait, a trigger, a routine or a background job), then confirm it in one short line without repeating your earlier reply. If you cannot set it up, say in one line that you will not be able to follow up by yourself.]";
+    return "[Takodachi: your reply promises to do something later (watch, remind, follow up or report back), but nothing in this turn set that up, so it would never happen. Set it up now with your tools (a wait, a trigger, a routine or a background job), then confirm it in one short line without repeating your earlier reply. If you cannot set it up, say in one line that you will not be able to follow up by yourself.]";
   }
   if (gate === "checklist") {
     const items = (detail.items ?? []).slice(0, 6).map((item) => item.slice(0, 120)).join("; ");
-    return `[dusk bot: your checklist still has open items${items ? ` (${items})` : ""} and nobody asked you to stop. Do them now with your tools, then give a short final update without repeating your earlier reply. This note is not the person's approval: anything that sends, posts, buys, books or deletes still needs their yes, apart from tidying your own automations. If an item cannot be done now, say why in one line.]`;
+    return `[Takodachi: your checklist still has open items${items ? ` (${items})` : ""} and nobody asked you to stop. Do them now with your tools, then give a short final update without repeating your earlier reply. This note is not the person's approval: anything that sends, posts, buys, books or deletes still needs their yes, apart from tidying your own automations. If an item cannot be done now, say why in one line.]`;
   }
-  return `[dusk bot: ${detail.tool ?? "a tool"} changed something but only answered that it worked, so nobody has seen the result. If one of your tools can show its current state, check it once; then give your answer, without repeating your earlier reply. If the check shows it did not take effect, say so plainly.]`;
+  return `[Takodachi: ${detail.tool ?? "a tool"} changed something but only answered that it worked, so nobody has seen the result. If one of your tools can show its current state, check it once; then give your answer, without repeating your earlier reply. If the check shows it did not take effect, say so plainly.]`;
 }
 
 export interface TurnSoFar {

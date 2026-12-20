@@ -331,7 +331,7 @@ export function createTokenApps(deps: TokenAppsDeps) {
         "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff",
         "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
       });
-      res.end(`<!doctype html><meta charset="utf-8"><title>dusk bot</title><p id="m">Finishing sign-in…</p><script nonce="${nonce}">
+      res.end(`<!doctype html><meta charset="utf-8"><title>Takodachi</title><p id="m">Finishing sign-in…</p><script nonce="${nonce}">
 const token = new URLSearchParams(location.hash.slice(1)).get("token");
 history.replaceState(null, "", location.pathname + location.search);
 fetch(location.pathname + location.search, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token }) })

@@ -6,8 +6,6 @@ import type { RailPlace } from "../../electron/cloud-rail.mjs";
 import { WindowDragStrip } from "@/components/DesktopCapabilities";
 import { productName } from "@/lib/brand";
 import { cn } from "@/lib/cn";
-import { useCloudMoveOpen } from "@/lib/cloud-move";
-import { sellsDuskCloud } from "@/lib/cloud-sales";
 import { t } from "@/lib/i18n";
 import { usePlaces } from "@/lib/places";
 import { openPlaceSetup } from "@/lib/place-setup";
@@ -18,10 +16,8 @@ import {
 } from "@/lib/bots-elsewhere";
 import { useStore } from "@/state/store";
 import { useAmbientAway } from "@/ambient/away";
-import { useCloudRunOnScreen, useLateCloudOnScreen } from "./onboarding/late-cloud";
-import { ChevronRight, Cloud, Plus } from "../icons";
+import { ChevronRight, Plus } from "../icons";
 import { Icon } from "./Icon";
-import { CloudMoveRow } from "./CloudMoveSettings";
 import { NavRow } from "./ListRows";
 import { SIMPLE_CARD } from "./SettingsPrimitives";
 import { DOT, HEALTH_WORD, KIND_ICON, kindWord, placeHealth } from "./WorkspacesSettings";
@@ -51,7 +47,7 @@ function listed(rail: RailPlace[], here: ElsewherePlace[]): RailPlace[] {
 }
 
 export function BotsElsewhere() {
-  const { state, dispatch } = useStore();
+  const { state } = useStore();
   const bridge = typeof window === "undefined" ? undefined : window.duskDesktop?.elsewhere;
   const rail = usePlaces();
   const simulated = useSimulatedFreshInstall();
@@ -64,13 +60,10 @@ export function BotsElsewhere() {
   // the place that last failed to open: its row says so and stays clickable
   const [failed, setFailed] = useState<string | null>(null);
   // the add-a-place sheet opens over this screen rather than hiding it, so closing the sheet comes back here
-  const covered = elsewhereCovered({
-    settings: state.appSettingsOpen, cloudAdd: Boolean(state.cloudAdd), cloudMove: Boolean(useCloudMoveOpen()),
-  });
+  const covered = elsewhereCovered({ settings: state.appSettingsOpen });
   // picked here, this run: the page is this computer's from now on, whatever main's older answer said
   const [stayed, setStayed] = useState(false);
   const empty = state.hydrated === true && state.connected && emptyHere(state.bots);
-  const cloudRun = useCloudRunOnScreen(), lateCloud = useLateCloudOnScreen();
 
   const load = useCallback(() => {
     if (!bridge) return;
@@ -86,7 +79,7 @@ export function BotsElsewhere() {
 
   const screen = simulated
     ? elsewhereScreen({ view: SIMULATED_FRESH_INSTALL, empty: true, dismissed: [] })
-    : stayed ? null : elsewhereScreen({ view, empty, dismissed, counts: bridge?.counts ? counts : undefined, hold: cloudRun || lateCloud });
+    : stayed ? null : elsewhereScreen({ view, empty, dismissed, counts: bridge?.counts ? counts : undefined });
   const from = simulated ? null : macEmptyFrom({ view, empty, screen, counts });
   useEffect(() => { setMacEmpty(from); }, [from]);
   useEffect(() => () => setMacEmpty(null), []);
@@ -121,8 +114,6 @@ export function BotsElsewhere() {
   if (screen.kind === "set-up-on") return <SetUpOnCard screen={screen} simulated={simulated} opening={opening} onConnect={connect} onStay={stay} />;
 
   const places = listed(rail.places, [screen.place, ...screen.others]);
-  const hasCloud = places.some((place) => place.kind === "cloud" || place.kind === "team");
-  const canBuy = sellsDuskCloud() && Boolean(window.duskDesktop?.cloudAccount) && window.duskDesktop?.remoteClient?.active !== true;
   const ownHere = state.bots.filter((bot) => !bot.defaultBot && !bot.hidden).length;
   return (
     <PlacesHub
@@ -133,18 +124,14 @@ export function BotsElsewhere() {
       failed={failed}
       simulated={simulated}
       onOpen={(id) => (places.find((place) => place.id === id)?.active ? stay() : open(id))}
-      getCloud={!hasCloud && canBuy ? () => dispatch({ type: "openCloudAdd", source: "app_settings" }) : null}
       onAdd={() => openPlaceSetup()}
     />
   );
 }
 
-/** The bots-on screen: a short heading and every place as one selectable row, how many bots it has and whether it is up,
- * then getting dusk cloud (or moving to it) and adding a place. `lit`: the
- * place main says holds the bots, marked when no count says otherwise. */
-export function PlacesHub({ places, counts, lit, opening = null, failed = null, simulated = false, onOpen, getCloud, onAdd }: {
+export function PlacesHub({ places, counts, lit, opening = null, failed = null, simulated = false, onOpen, onAdd }: {
   places: RailPlace[]; counts: Record<string, number>; lit: string; opening?: string | null; failed?: string | null; simulated?: boolean;
-  onOpen: (id: string) => void; getCloud: (() => void) | null; onAdd: () => void;
+  onOpen: (id: string) => void; onAdd: () => void;
 }) {
   const busy = opening !== null;
   const counted = places.some((place) => !place.active && (counts[place.id] ?? 0) > 0);
@@ -169,9 +156,6 @@ export function PlacesHub({ places, counts, lit, opening = null, failed = null, 
                 )}
               </Fragment>
             ))}
-            <CloudMoveRow otherwise={getCloud
-              ? <NavRow data-settings-open="get-cloud" icon={Cloud} title={t("settings.docs.ws.getCloud")} hint={t("settings.docs.ws.getCloudHint")} onClick={getCloud} />
-              : null} />
             <NavRow data-settings-open="add-workspace" icon={Plus} title={t("settings.docs.ws.add")} hint={t("settings.docs.ws.addHint")} onClick={onAdd} />
           </div>
         </div>

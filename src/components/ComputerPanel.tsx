@@ -1,4 +1,3 @@
-import { useComputerAnalytics } from "@/lib/product-analytics-app";
 import { trailHeaders } from "@/lib/trail";
 import { computerCapableEngine, cloudEngineOf } from "@/lib/remote-desktop";
 import { canWorkOnCloud } from "../../shared/cloud-computer";
@@ -30,7 +29,6 @@ import { isRemoteScreenshotContention, isRemoteScreenshotUnconfigured } from "@/
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { BotRoutines } from "./routines/BotRoutines";
 import { BrowserPanel } from "./BrowserPanel";
-import { usePanelPage, type PanelPage } from "@/lib/page-open";
 import { browserAvailable, browserUnavailableReason, builtInBrowserEnabled } from "@/lib/feature-flags";
 import { parseComputerHelp, transitionComputerControlLease, type ComputerControlAction } from "@/lib/computer-control";
 import { useComputerTakeover } from "./computer-takeover";
@@ -151,7 +149,6 @@ export function ComputerPanel({
   /** Grok's full view of the screen over the whole window, opened from the bot panel; `wake` wakes a sleeping desktop. */
   fullscreen?: { wake: boolean; onExit: () => void };
 }) {
-  useComputerAnalytics(profileBot.id, visible);
   const { dragProps } = useCaptionChrome();
   const { panelWidth, separator } = useComputerPanelResize();
   const { state, dispatch, flushBotPatches } = useStore();
@@ -371,9 +368,6 @@ export function ComputerPanel({
 
   const requestedSignIn = state.signInFocus?.botId === bot.id ? state.signInFocus : undefined;
   const [signInRequest, setSignInRequest] = useState<{ url: string; site: string; nonce: number }>();
-  // A published page's Open (usePageOpener): this bot's browser shows, with the page in a new tab.
-  const [pageRequest, setPageRequest] = useState<PanelPage>();
-  usePanelPage(fullscreen ? "" : bot.id, (page) => { selectPanelView("browser"); setPageRequest(page); });
   useEffect(() => {
     if (!requestedSignIn || requestedSignIn.consumed || !panelTakesSignIn(requestedSignIn.place, { fullscreen: Boolean(fullscreen), inline })) return;
     const view = requestedSignIn.place === "browser" ? "browser" : "computer";
@@ -1395,7 +1389,7 @@ export function ComputerPanel({
         <div {...tabPanelProps("browser")} className={cn("flex min-h-0 flex-1 flex-col px-4 pb-4", TAB_PANEL_FOCUS)}>
           {browserSwitchRow}
           {signInHelp?.place === "browser" && <div className="-mt-1 mb-3">{signInBanner()}</div>}
-          <BrowserPanel bot={bot} signIn={signInRequest} page={pageRequest} />
+          <BrowserPanel bot={bot} signIn={signInRequest} />
           {errorText && (
             <div role="alert" className="mt-2 text-[12px] text-danger">
               {errorText}

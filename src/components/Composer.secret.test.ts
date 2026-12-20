@@ -35,7 +35,6 @@ vi.mock("@/state/api", async (importOriginal) => ({
     return { secret: {} };
   },
 }));
-vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => false }));
 vi.mock("./CallView", () => ({ CallButton: () => null }));
 

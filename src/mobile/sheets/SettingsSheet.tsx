@@ -1,31 +1,24 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
-import { Bell, CalendarClock, History, MessageSquareText, Check, FileText, Globe, KeyRound, LayoutDashboard, LifeBuoy, Lock, LogOut, Mail, Mic, MonitorX, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, ShieldCheck, Trash2, UserPlus, UserRound, Hand, Server, SlidersHorizontal, Sparkles, X, ZoomIn } from "../../icons";
-import { accountDashboardUrl } from "@/lib/account-dashboard";
+import { Bell, CalendarClock, Check, FileText, Globe, KeyRound, Lock, Mic, MonitorX, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, ShieldCheck, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, X, ZoomIn } from "../../icons";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "@/components/MenuMotion";
-import { photoSource } from "@/components/AvatarPicker";
 import { useGroupYou } from "@/components/GroupAvatar";
-import { UserAvatarArt, UserFace } from "@/components/UserAvatar";
-import { newAvatarSeed, parseAccountAvatarUrl, parseUserAvatarChoice, plainAvatarChoice, type SyncedAccountFace, type UserAvatarChoice } from "../../../shared/user-avatar";
-import { trackUpsell, watchUpsell } from "@/lib/cloud-upsell";
-import { sellsDuskCloud } from "@/lib/cloud-sales";
-import { activeLocale, t } from "@/lib/i18n";
+import { UserFace } from "@/components/UserAvatar";
+import { t } from "@/lib/i18n";
 import { effectiveLanguage, setLanguageChoice, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
 import { applySkinChoice, readSkinChoice, subscribeSkin, THEME_SKINS } from "@/lib/skins";
 import { systemDialogs } from "@/lib/system-dialog";
 import { systemMenu } from "@/lib/system-menu";
 import { localeChoices } from "@/locales";
-import { api, useStore, type ConfigStatus } from "@/state/store";
+import { useStore } from "@/state/store";
 import { useConnections } from "../connection/connections";
-import { placeActions, usePlaces, type Place, type PlacesState, type PlaceStatus } from "../connection/places";
+import { usePlaces, type Place, type PlacesState, type PlaceStatus } from "../connection/places";
 import { haptic, setHapticsEnabled, useHapticsEnabled } from "../haptics";
 import { readTextSize, setTextSize, subscribeTextSize, TEXT_SIZES } from "../text-scale";
 import { dur, ease, spring } from "../motion";
-import { useMobileAccount } from "../account/AccountGate";
-import { chooseAccountOrigin, environmentName, PREVIEW_ORIGIN, PRODUCTION_ORIGIN } from "../account/environment";
-import { LEGAL_LINKS, supportMail } from "../legal";
+import { LEGAL_LINKS } from "../legal";
 import { useAiConsent } from "../consent/AiConsent";
 import { WorkingDots } from "@/components/WorkingIndicator";
 import { SIMPLE_BUTTONS } from "@/components/SettingsPrimitives";
@@ -41,34 +34,25 @@ import { NotificationSettings } from "./NotificationSettings";
 import { RoutinesSheet } from "./RoutinesSheet";
 import { ConnectorsSheet } from "./ConnectorsSheet";
 import { VaultSheet } from "./VaultSheet";
-import { DeleteAccountPage } from "./DeleteAccountPage";
-import { FeedbackPage, feedbackPlatform } from "./FeedbackPage";
-import { SentFeedbackPage } from "./SentFeedbackPage";
-import { useFeedbackHistory } from "@/lib/feedback-history";
 import { ConfirmPage } from "./ConfirmPage";
 import { placeKind } from "../connection/connection-notice";
-import { removePlace } from "../account/sign-out";
-import { phoneIdentity, type PhoneIdentity } from "../account/identity";
+import { removePlace } from "../connection/remove-place";
 import { SettingsRow, SettingsSection, SettingsSwitch } from "./SettingsRow";
 import { UpdatesPage, WhatsNewPage } from "./UpdatesPage";
 import { AdvancedPage } from "./AdvancedPage";
-import { PixelArt } from "../Illustration";
 import type { SheetPageProps } from "./registry";
 import type { MobileConnectionRecord } from "../../../shared/mobile-link";
 
 const APPEARANCES = ["system", THEME_SKINS.light, THEME_SKINS.dark] as const;
 
-/** The account rows Settings shows. The account dashboard sells plans, so the store apps never link to it (App Store
- * guideline 3.1.1, Play payments policy); a phone on an account (its session, or a dusk cloud of it) signs out here, and
- * deletes the account with its session (App Store 5.1.1(v)). Log in leads only on a phone that links nothing; one with
- * only its own computers (they need no account) gets the dusk cloud sign-in lower down, apart from who it is. */
-export function accountRows(input: { native: boolean; identity: PhoneIdentity; offered?: boolean }): { dashboard: boolean; signOut: boolean; deleteAccount: boolean; signIn: boolean; cloudSignIn: boolean } {
-  const { identity } = input;
-  const onAccount = identity.kind === "account" || identity.kind === "cloud";
-  return {
-    dashboard: !input.native, signOut: onAccount, deleteAccount: identity.kind === "account" && identity.session,
-    signIn: Boolean(input.offered) && identity.kind === "none", cloudSignIn: Boolean(input.offered) && identity.kind === "computer",
-  };
+export type PhoneIdentity = { kind: "cloud"; name: string } | { kind: "computer"; name: string } | { kind: "none" };
+
+export function phoneIdentity(connections: readonly MobileConnectionRecord[], activeId: string | null): PhoneIdentity {
+  const shownFirst = [...connections].sort((a, b) => Number(b.id === activeId) - Number(a.id === activeId));
+  const cloud = shownFirst.find((place) => placeKind(place) === "cloud");
+  if (cloud) return { kind: "cloud", name: cloud.label };
+  if (shownFirst[0]) return { kind: "computer", name: shownFirst[0].label };
+  return { kind: "none" };
 }
 
 /** A label a person would recognise for where these bots live: never an address like 127.0.0.1:5331 or a URL. */
@@ -79,89 +63,41 @@ export function readableWorkspace(label: string | null | undefined): string | nu
   return value;
 }
 
-/** The header's two lines: the person's name, then the account's email, the dusk cloud, or the computer they're linked to. */
-export function settingsIdentity(input: { name?: string | null; accountName?: string | null; identity: PhoneIdentity }): { title: string; subtitle: string } {
+export function settingsIdentity(input: { name?: string | null; identity: PhoneIdentity }): { title: string; subtitle: string } {
   const { identity } = input;
-  const email = identity.kind === "account" ? identity.email.trim() : "";
-  const title = input.accountName?.trim() || input.name?.trim() || email.split("@")[0] || t("mobile.settings.you");
-  const subtitle = email
-    || (identity.kind === "cloud" ? readableWorkspace(identity.name) ?? t("mobile.settings.cloudLinked") : "")
+  const title = input.name?.trim() || t("mobile.settings.you");
+  const subtitle = (identity.kind === "cloud" ? readableWorkspace(identity.name) ?? t("mobile.settings.cloudLinked") : "")
     || (identity.kind === "computer" ? t("mobile.settings.connectedTo", { name: readableWorkspace(identity.name) ?? t("mobile.connection.yourComputer") }) : "")
     || t("mobile.settings.onComputer");
   return { title, subtitle };
 }
 
-/** dusk cloud, as its own quiet card under the settings, only where the dashboard may be linked and the phone is not
- * already talking to a cloud */
-function CloudCard({ onOpen }: { onOpen: () => void }) {
-  const shown = useRef(false);
-  useEffect(() => { if (!shown.current) { shown.current = true; trackUpsell("shown", "app_mobile"); } }, []);
-  useEffect(() => watchUpsell("app_mobile"), []);
-  return (
-    <button type="button" onClick={() => { trackUpsell("click", "app_mobile"); onOpen(); }} className="mobile-press mx-4 mt-9 flex w-[calc(100%-32px)] items-center gap-4 rounded-[16px] bg-menu px-4 py-4 text-left">
-      <PixelArt name="server" size={44} />
-      <span className="min-w-0 flex-1">
-        <span className="block text-balance text-[16px] font-semibold text-ink">{t("cloudUpsell.mobile")}</span>
-        <span className="mt-0.5 block text-[14px] font-medium leading-5 text-ink-secondary">{t("cloudUpsell.mobileDetail")}</span>
-      </span>
-    </button>
-  );
-}
-
-/** a failed charge, in one line: the cloud is stopped, and until when its data is kept. Update card only where the dashboard may be linked:
- * the store apps never link to where plans are paid (App Store 3.1.1, Play payments policy) */
-export function PaymentLine({ payment, onUpdate }: { payment: { name: string; fixBy: number; trial?: true }; onUpdate: (() => void) | null }) {
-  const date = new Intl.DateTimeFormat(activeLocale(), { dateStyle: "medium" }).format(new Date(payment.fixBy));
-  return (
-    <SettingsSection card>
-      <div data-payment-notice="" className="flex items-center gap-3 px-4 py-3.5">
-        <p role="status" className="min-w-0 flex-1 text-[15px] leading-5 text-ink">{t(payment.trial ? "cloudAccount.trialNotice" : "cloudAccount.paymentNotice", { name: payment.name, date })}</p>
-        {onUpdate && <button type="button" onClick={onUpdate} className="mobile-press shrink-0 rounded-full bg-ink px-3.5 py-1.5 text-[15px] font-semibold text-app">{t(payment.trial ? "cloudHome.upgrade" : "cloudAccount.updateCard")}</button>}
-      </div>
-    </SettingsSection>
-  );
-}
-
 type SettingsPage =
-  | "avatar" | "language" | "textSize" | "voice" | "notifications" | "routines" | "connectors" | "vault" | "delete" | "signOut" | "removeComputer" | "updates" | "whatsNew" | "feedback" | "feedbackHistory" | "advanced"
+  | "language" | "textSize" | "voice" | "notifications" | "routines" | "connectors" | "vault" | "removeComputer" | "updates" | "whatsNew" | "advanced"
   | { kind: "renamePlace"; place: Place }
   | { kind: "removePlace"; place: Place };
 
-export function removePlaceCopy(place: Pick<Place, "name" | "target" | "kind" | "synced" | "accountComputer">): { heading: string; body: string } {
+export function removePlaceCopy(place: Pick<Place, "name">): { heading: string; body: string } {
   const name = place.name.trim() || t("mobile.connection.yourComputer");
-  if (place.target.kind === "computer") {
-    return { heading: t("mobile.settings.removePlaceTitle", { name }), body: t("mobile.settings.removePlaceSyncedBody", { name }) };
-  }
-  if (place.accountComputer) {
-    return { heading: t("mobile.settings.removePlaceTitle", { name }), body: t("mobile.settings.removePlaceAccountBody", { name }) };
-  }
-  if (place.kind !== "computer" && place.synced) {
-    return { heading: t("mobile.settings.removeComputerTitle", { name }), body: t("mobile.settings.removeCloudBody", { name }) };
-  }
   return { heading: t("mobile.settings.removeComputerTitle", { name }), body: t("mobile.settings.removeComputerBody", { name }) };
 }
 
-/** the computer on screen when it was paired with its own QR or code, which the account's sign-out never removes */
 export function shownComputer(connections: readonly MobileConnectionRecord[], activeId: string | null): MobileConnectionRecord | null {
   const shown = connections.find((connection) => connection.id === activeId);
   return shown && placeKind(shown) === "computer" ? shown : null;
 }
-const SETTINGS_PAGES: readonly string[] = ["avatar", "language", "textSize", "voice", "notifications", "routines", "connectors", "vault", "updates", "whatsNew", "feedback", "feedbackHistory", "advanced"];
+const SETTINGS_PAGES: readonly string[] = ["language", "textSize", "voice", "notifications", "routines", "connectors", "vault", "updates", "whatsNew", "advanced"];
 
 /** Settings is a stack inside one sheet, as iOS Settings: the grouped list, and each page pushed over it with the
  * system's slide and edge swipe back. Notifications, routines, apps and the vault are the same pages the rest of the
  * app opens as sheets, drawn here as pages, so nothing in Settings leaves it. */
 export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet, open, onClose, onOpenSheet, onOpenChat }) => {
   const { state } = useStore();
-  const account = useMobileAccount();
   const platform = usePlatform();
   const { connections, activeId } = useConnections();
   const placesState = usePlaces(state.connected === true);
   const computer = shownComputer(connections, activeId);
   const computerName = readableWorkspace(computer?.label) ?? t("mobile.connection.yourComputer");
-  const keepsComputers = connections.some((connection) => placeKind(connection) === "computer");
-  const identity = phoneIdentity({ account: account?.account, connections, activeId });
-  const signsOut = identity.kind === "account" || identity.kind === "cloud";
   const [page, setPage] = useState<SettingsPage | null>(SETTINGS_PAGES.includes(sheet.page ?? "") ? sheet.page as SettingsPage : null);
   const wasOpen = useRef(open);
   useEffect(() => {
@@ -181,18 +117,12 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
   const pageProps = { open: true, onClose: pop, onOpenSheet, onOpenChat };
   const removeTarget = shownPage && typeof shownPage === "object" && shownPage.kind === "removePlace" ? shownPage.place : null;
   const removeCopy = removeTarget ? removePlaceCopy(removeTarget) : null;
-  const shown = shownPage === "avatar" && account?.account ? <AvatarPage account={account.account} onSave={account.setAvatar} onDone={pop} />
-    : shownPage === "notifications" ? <NotificationsSheet sheet={{ kind: "notifications" }} {...pageProps} />
+  const shown = shownPage === "notifications" ? <NotificationsSheet sheet={{ kind: "notifications" }} {...pageProps} />
     : shownPage === "routines" ? <RoutinesSheet sheet={{ kind: "routines" }} {...pageProps} />
     : shownPage === "connectors" ? <ConnectorsSheet sheet={{ kind: "connectors" }} {...pageProps} />
     : shownPage === "vault" ? <VaultSheet sheet={{ kind: "vault" }} {...pageProps} />
     : shownPage === "language" ? <LanguagePage />
     : shownPage === "textSize" ? <TextSizePage />
-    : shownPage === "delete" && account?.account ? <DeleteAccountPage email={account.account.email} onDelete={account.deleteAccount} onCancel={pop} onDone={() => window.location.reload()} />
-    : shownPage === "signOut" && account && signsOut ? <ConfirmPage title={t("accountGate.signOut")}
-      heading={account.accounts.length > 1 && account.account ? t("mobile.settings.signOutAccountTitle", { email: account.account.email }) : t("mobile.settings.signOutTitle")}
-      body={t(account.accounts.length > 1 ? "mobile.settings.signOutAccountBody" : keepsComputers ? "mobile.settings.signOutKeepsComputers" : "mobile.settings.signOutBody")}
-      action={t("accountGate.signOut")} onConfirm={account.signOutOfPhone} onCancel={pop} />
     : shownPage === "removeComputer" && computer ? <ConfirmPage title={t("mobile.settings.removeComputer")} heading={t("mobile.settings.removeComputerTitle", { name: computerName })}
       body={t("mobile.settings.removeComputerBody", { name: computerName })} action={t("mobile.settings.removeComputerAction")}
       onConfirm={async () => { await removePlace(platform, computer.id); window.location.reload(); }} onCancel={pop} />
@@ -210,8 +140,6 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
     : shownPage === "updates" ? <UpdatesPage onClose={pop} />
     : shownPage === "advanced" ? <AdvancedPage onClose={pop} />
     : shownPage === "whatsNew" ? <WhatsNewPage onClose={pop} />
-    : shownPage === "feedback" ? <FeedbackPage from={{ origin: account?.origin, email: account?.account?.email, platform: feedbackPlatform(platform.kind) }} onDone={pop} />
-    : shownPage === "feedbackHistory" ? <SentFeedbackPage onClose={pop} />
     : shownPage === "voice" ? <Sheet open onClose={pop} title={t("settings.voice.title")}><div data-settings-look="simple" className={`flex flex-col gap-6 px-4 pt-2 ${SIMPLE_BUTTONS}`}><VoiceInputSettings /></div></Sheet>
     : null;
   const pageKey = typeof page === "string" ? page : page ? `${page.kind}:${page.place.key}` : null;
@@ -241,17 +169,15 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
 
 function SettingsList({ onClose, push, placesState }: { onClose: () => void; push: (page: SettingsPage) => void; placesState: PlacesState }) {
   const { state } = useStore();
-  const { connections, activeId, switchTo } = useConnections();
+  const { connections, activeId } = useConnections();
   const you = useGroupYou();
   const platform = usePlatform();
-  const account = useMobileAccount();
   const hapticsEnabled = useHapticsEnabled();
-  const sentFeedback = useFeedbackHistory().length > 0;
   const textSize = useSyncExternalStore(subscribeTextSize, readTextSize, () => "system" as const);
   const skin = useSyncExternalStore(subscribeSkin, readSkinChoice, () => "system");
   const language = effectiveLanguage(useLanguageChoice(), state.config?.language);
   usePageLanguage(language);
-  const { places, expected, open: openPlace, payment } = placesState;
+  const { places, expected, open: openPlace } = placesState;
   const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const appearanceId = useId();
@@ -263,38 +189,10 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
     label: t("mobile.settings.appearance"),
   }, (index) => { if (typeof index === "number" && APPEARANCES[index]) { haptic("segment"); applySkinChoice(APPEARANCES[index]); } });
   const computer = shownComputer(connections, activeId);
-  const who = phoneIdentity({ account: account?.account, connections, activeId });
-  const email = who.kind === "account" ? who.email : undefined;
-  const face = account?.account ?? you?.face ?? null;
-  const identity = settingsIdentity({ name: state.config?.profile?.name, accountName: account?.account?.name, identity: who });
-  const rows = accountRows({ native: platform.native, identity: who, offered: account?.offered });
+  const face = you?.face ?? null;
+  const identity = settingsIdentity({ name: state.config?.profile?.name, identity: phoneIdentity(connections, activeId) });
   const consent = useAiConsent();
   const unread = state.notifications.filter((entry) => !entry.read).length;
-  const environment = account ? environmentName(account.origin) : null;
-  // seven taps on the version show the servers row, for testing a store build against the preview stack
-  const taps = useRef<number[]>([]);
-  const [serversShown, setServersShown] = useState(false);
-  const [switching, setSwitching] = useState(false);
-  const tapVersion = () => {
-    const now = Date.now();
-    taps.current = [...taps.current.filter((at) => now - at < 3_000), now];
-    if (taps.current.length >= 7) { setServersShown(true); haptic("pick"); }
-  };
-  const switchServers = () => {
-    if (!switching) { setSwitching(true); return; }
-    chooseAccountOrigin(account?.origin === PREVIEW_ORIGIN ? PRODUCTION_ORIGIN : PREVIEW_ORIGIN);
-    void (account?.signOutEverywhere() ?? Promise.resolve()).finally(() => window.location.reload());
-  };
-
-  const otherAccounts = account?.accounts.filter((one) => one.id !== account.account?.id) ?? [];
-  const useAccount = async (id: string) => {
-    haptic("pick");
-    if (!(await account?.switchAccount(id))) { haptic("error"); setError(t("mobile.settings.workspaceError")); return; }
-    const linked = [...connections].sort((a, b) => b.lastUsedAt - a.lastUsedAt).find((one) => one.account?.id === id);
-    if (linked) { await switchTo(linked.id); return; }
-    onClose();
-    window.dispatchEvent(new Event("dusk:sign-in"));
-  };
 
   const choosePlace = async (place: Place) => {
     if (opening || place.active) return;
@@ -302,9 +200,7 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
     setOpening(place.key);
     setError(null);
     try {
-      const outcome = await openPlace(place);
-      if (outcome === "paired") onClose();
-      else if (outcome !== "switched") { haptic("error"); setError(outcome === "asleep" || outcome === "unavailable" ? t("mobile.settings.placeAsleepError", { name: place.name }) : t("mobile.settings.workspaceError")); }
+      await openPlace(place);
     } catch {
       haptic("error");
       setError(t("mobile.settings.workspaceError"));
@@ -383,63 +279,21 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
     });
   };
 
-  const confirmSignOut = () => {
-    haptic("tap");
-    const dialogs = systemDialogs();
-    if (!dialogs || !account) { push("signOut"); return; }
-    const keepsComputers = connections.some((connection) => placeKind(connection) === "computer");
-    void dialogs.alert({
-      title: account.accounts.length > 1 && account.account ? t("mobile.settings.signOutAccountTitle", { email: account.account.email }) : t("mobile.settings.signOutTitle"),
-      message: t(account.accounts.length > 1 ? "mobile.settings.signOutAccountBody" : keepsComputers ? "mobile.settings.signOutKeepsComputers" : "mobile.settings.signOutBody"),
-      confirmLabel: t("accountGate.signOut"),
-      cancelLabel: t("mobile.settings.cancel"),
-      tone: "danger",
-    }).then(async (choice) => {
-      if (choice !== "confirm") return;
-      await account.signOutOfPhone();
-    });
-  };
-
   return (
     <div className="pb-6">
       <SettingsSection card>
         <div className="flex w-full items-center gap-4 px-4 py-3.5">
-          {account?.account ? (
-            <button
-              type="button"
-              data-settings-avatar=""
-              aria-label={t("accounts.avatar.change")}
-              onClick={() => { haptic("pick"); push("avatar"); }}
-              className="mobile-press relative flex size-14 shrink-0 items-center justify-center rounded-full bg-ink/[0.07] text-[20px] font-semibold text-ink"
-            >
-              <span className="flex size-full items-center justify-center overflow-hidden rounded-full">
-                {face ? <UserFace account={face} size={56} className="size-full" /> : you?.initials ?? <UserRound aria-hidden size={24} />}
-              </span>
-              <span aria-hidden className="absolute -bottom-0.5 -end-0.5 flex size-5 items-center justify-center rounded-full bg-menu text-ink-secondary shadow-sm ring-2 ring-card">
-                <Pencil size={11} />
-              </span>
-            </button>
-          ) : (
-            <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink/[0.07] text-[20px] font-semibold text-ink">
-              {face ? <UserFace account={face} size={56} className="size-full" /> : you?.initials ?? <UserRound aria-hidden size={24} />}
-            </span>
-          )}
+          <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink/[0.07] text-[20px] font-semibold text-ink">
+            {face ? <UserFace account={face} size={56} className="size-full" /> : you?.initials ?? <UserRound aria-hidden size={24} />}
+          </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[19px] font-semibold leading-6 tracking-[-0.01em] text-ink">{identity.title}</span>
             <span data-settings-identity className="block truncate text-[14px] text-ink-secondary">{identity.subtitle}</span>
           </span>
         </div>
-        {rows.dashboard && <SettingsRow icon={<LayoutDashboard />} label={t("mobile.settings.accountDashboard")} onClick={() => void accountDashboardUrl().then((url) => platform.openExternal(url))} />}
-        {rows.signIn && <SettingsRow icon={<UserRound />} label={t("mobile.entry.signIn")} detail={t("mobile.settings.signInDetail")} onClick={() => { onClose(); window.dispatchEvent(new Event("dusk:sign-in")); }} />}
-        {otherAccounts.map((other) => (
-          <SettingsRow key={other.id} icon={<UserFace account={other} size={24} className="size-6 rounded-full" />} label={other.name?.trim() || other.email} detail={other.name?.trim() ? other.email : t("mobile.settings.otherAccount")} onClick={() => void useAccount(other.id)} />
-        ))}
-        {account?.account && account.offered && <SettingsRow icon={<UserPlus />} label={t("mobile.settings.addAccount")} onClick={() => { haptic("pick"); onClose(); window.dispatchEvent(new Event("dusk:add-account")); }} />}
       </SettingsSection>
 
-      {payment && <PaymentLine payment={payment} onUpdate={rows.dashboard ? () => void accountDashboardUrl().then((url) => platform.openExternal(url)) : null} />}
-
-      <SettingsSection card title={t("mobile.settings.workspaces")} hint={error ? <span role="alert" className="text-danger">{error}</span> : email ? t("mobile.settings.workspacesHint") : undefined}>
+      <SettingsSection card title={t("mobile.settings.workspaces")} hint={error ? <span role="alert" className="text-danger">{error}</span> : undefined}>
         {(places === null || places.length > 0) && (
           <PlacesList
             places={places}
@@ -492,39 +346,17 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
       <SettingsSection card title={t("mobile.settings.about")}>
         <SettingsRow icon={<RefreshCw />} label={t("settings.updates.check")} onClick={() => push("updates")} />
         <SettingsRow icon={<Sparkles />} label={t("whatsNew.title")} onClick={() => push("whatsNew")} />
-        <SettingsRow icon={<LifeBuoy />} label={t("mobile.settings.help")} onClick={() => void platform.openExternal(LEGAL_LINKS.help)} />
-        <SettingsRow icon={<MessageSquareText />} label={t("giveFeedback.card")} onClick={() => push("feedback")} />
-        {sentFeedback && <SettingsRow icon={<History />} label={t("giveFeedback.history")} onClick={() => push("feedbackHistory")} />}
-        <SettingsRow icon={<Mail />} label={t("mobile.settings.contact")} onClick={() => void platform.openExternal(supportMail(t("mobile.settings.contactSubject")))} />
         <SettingsRow icon={<Lock />} label={t("mobile.settings.privacy")} onClick={() => void platform.openExternal(LEGAL_LINKS.privacy)} />
         <SettingsRow icon={<FileText />} label={t("mobile.settings.terms")} onClick={() => void platform.openExternal(LEGAL_LINKS.terms)} />
       </SettingsSection>
-      {(serversShown || environment) && platform.native && (
+      {computer && (
         <SettingsSection card>
-          <SettingsRow icon={<Server />} label={t("mobile.settings.servers")} detail={t(switching ? "mobile.settings.serversConfirm" : "mobile.settings.serversHint")}
-            value={environment ?? "dusk.bot"} onClick={switchServers} />
+          <SettingsRow icon={<MonitorX />} label={t("mobile.settings.removeComputer")} chevron={false} onClick={confirmRemoveComputer} />
         </SettingsSection>
       )}
-      {rows.cloudSignIn && (
-        <SettingsSection card>
-          <SettingsRow icon={<UserRound />} label={t("mobile.settings.cloudSignIn")} detail={t("mobile.settings.signInDetail")} onClick={() => { onClose(); window.dispatchEvent(new Event("dusk:sign-in")); }} />
-        </SettingsSection>
-      )}
-      {(rows.signOut || computer) && (
-        <SettingsSection card>
-          {computer && <SettingsRow icon={<MonitorX />} label={t("mobile.settings.removeComputer")} chevron={false} onClick={confirmRemoveComputer} />}
-          {rows.signOut && <SettingsRow icon={<LogOut />} label={t("accountGate.signOut")} chevron={false} onClick={confirmSignOut} />}
-        </SettingsSection>
-      )}
-      {rows.dashboard && sellsDuskCloud() && !state.config?.cloudHome && <CloudCard onOpen={() => void accountDashboardUrl().then((url) => platform.openExternal(url))} />}
-      {rows.deleteAccount && (
-        <button type="button" data-settings-delete-account onClick={() => { haptic("tap"); push("delete"); }} className="mx-auto mt-4 block min-h-11 px-4 text-center text-[13px] text-danger">
-          {t("mobile.settings.deleteAccount")}
-        </button>
-      )}
-      <button type="button" onClick={tapVersion} className="mx-auto mt-6 block min-h-11 px-4 text-center text-[13px] text-ink-tertiary">
-        {environment ? t("mobile.settings.versionOn", { version: platform.appVersion, environment }) : t("mobile.settings.version", { version: platform.appVersion })}
-      </button>
+      <p className="mx-auto mt-6 px-4 py-3 text-center text-[13px] text-ink-tertiary">
+        {t("mobile.settings.version", { version: platform.appVersion })}
+      </p>
     </div>
   );
 }
@@ -542,91 +374,6 @@ function TextSizePage() {
           </button>
         ))}
       </SettingsSection>
-    </Sheet>
-  );
-}
-
-const AVATAR_SUGGESTIONS = 5;
-
-function AvatarPage({ account, onSave, onDone }: {
-  account: { id: string; email: string; avatarUrl?: string; avatar?: string };
-  onSave: (choice: UserAvatarChoice | null) => Promise<"saved" | "signed-out" | "failed">;
-  onDone: () => void;
-}) {
-  const { state, dispatch } = useStore();
-  const saved = parseUserAvatarChoice(account.avatar);
-  const hasPhoto = Boolean(account.avatarUrl);
-  const start = plainAvatarChoice(saved, hasPhoto);
-  const [choice, setChoice] = useState<UserAvatarChoice | null>(start);
-  const [suggested] = useState(() => Array.from({ length: AVATAR_SUGGESTIONS }, () => newAvatarSeed()));
-  const [rolled, setRolled] = useState<string | null>(saved?.startsWith("g:") && !suggested.includes(saved.slice(2)) ? saved.slice(2) : null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(false);
-  const source = photoSource(account.avatarUrl);
-  const previewAccount = { id: account.id, ...(account.avatarUrl ? { avatarUrl: account.avatarUrl } : {}), ...(choice ? { avatar: choice } : {}) };
-  const swatches: { key: string; choice: UserAvatarChoice | null; seed: string; label: string }[] = [
-    { key: "default", choice: hasPhoto ? "drawn" : null, seed: account.id, label: t("accounts.avatar.default") },
-    ...(rolled ? [{ key: `g:${rolled}`, choice: `g:${rolled}` as const, seed: rolled, label: t("accounts.avatar.rolled") }] : []),
-    ...suggested.slice(0, rolled ? AVATAR_SUGGESTIONS - 1 : AVATAR_SUGGESTIONS).map((seed, index) => ({ key: `g:${seed}`, choice: `g:${seed}` as const, seed, label: t("accounts.avatar.suggestion", { n: index + 1 }) })),
-  ];
-  const pick = (next: UserAvatarChoice | null) => { haptic("pick"); setChoice(next); setError(false); };
-  const shuffle = () => { const seed = newAvatarSeed(); setRolled(seed); pick(`g:${seed}`); };
-  const save = async () => {
-    if (saving) return;
-    setSaving(true);
-    setError(false);
-    haptic("tap");
-    const outcome = await onSave(choice).catch(() => "failed" as const);
-    if (outcome !== "saved") { haptic("error"); setError(true); setSaving(false); return; }
-    if (!state.config?.team && state.config?.profile?.accountFace?.id === account.id) {
-      const avatarUrl = parseAccountAvatarUrl(account.avatarUrl);
-      const nextFace: SyncedAccountFace = { id: account.id, email: account.email, ...(avatarUrl ? { avatarUrl } : {}), ...(choice ? { avatar: choice } : {}) };
-      void api<ConfigStatus>("/api/config", { method: "PUT", body: JSON.stringify({ profile: { accountFace: nextFace } }) })
-        .then((config) => { if (config) dispatch({ type: "configStatus", config }); })
-        .catch(() => {});
-    }
-    haptic("success");
-    onDone();
-  };
-  return (
-    <Sheet open onClose={saving ? () => {} : onDone} title={t("accounts.avatar.title")}>
-      <div className="flex flex-col gap-5 px-4 pb-6 pt-3">
-        <div className="flex flex-col items-center gap-3 py-2">
-          <span className="flex size-24 items-center justify-center overflow-hidden rounded-full inset-ring inset-ring-ink/[0.08]">
-            <UserFace account={previewAccount} size={96} className="size-full" />
-          </span>
-          <button type="button" data-avatar-shuffle="" disabled={saving} onClick={shuffle} className="mobile-press flex min-h-10 items-center gap-1.5 rounded-full bg-ink/[0.07] px-4 text-[15px] font-medium text-ink disabled:opacity-40">
-            <RefreshCw size={15} aria-hidden />
-            {t("accounts.avatar.shuffle")}
-          </button>
-        </div>
-        <div role="group" aria-label={t("accounts.avatar.suggestions")} className="grid grid-cols-6 gap-2 rounded-[16px] bg-menu p-3">
-          {swatches.map((swatch) => {
-            const on = choice === swatch.choice;
-            return (
-              <button key={swatch.key} type="button" aria-label={swatch.label} aria-pressed={on} data-avatar-swatch={swatch.key} disabled={saving}
-                onClick={() => pick(swatch.choice)}
-                className={cn("mobile-press flex aspect-square items-center justify-center rounded-full disabled:opacity-40", on && "bg-ink/[0.08] inset-ring-2 inset-ring-ink/35")}>
-                <UserAvatarArt seed={swatch.seed} size={36} />
-              </button>
-            );
-          })}
-        </div>
-        {account.avatarUrl && (
-          <button type="button" data-avatar-photo="" aria-pressed={choice === null} disabled={saving}
-            onClick={() => pick(null)}
-            className={cn("mobile-row flex min-h-[52px] w-full items-center gap-3 rounded-[16px] bg-menu px-4 py-2 text-left text-[16px] font-medium text-ink disabled:opacity-40", choice === null && "inset-ring-2 inset-ring-ink/25")}>
-            <img src={account.avatarUrl} alt="" className="size-8 shrink-0 rounded-full object-cover" />
-            <span className="min-w-0 flex-1 truncate">{t(source === "google" ? "accounts.avatar.photoGoogle" : source === "x" ? "accounts.avatar.photoX" : "accounts.avatar.photo")}</span>
-            {choice === null && <Check aria-hidden size={20} />}
-          </button>
-        )}
-        {error && <p role="alert" data-avatar-error="" className="px-1 text-[14px] leading-5 text-danger">{t("accounts.avatar.failed")}</p>}
-        <button type="button" data-avatar-save="" disabled={saving || choice === start} onClick={() => void save()}
-          className="mobile-press flex h-[50px] w-full items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-app disabled:opacity-40">
-          {t(saving ? "accounts.avatar.saving" : "accounts.avatar.save")}
-        </button>
-      </div>
     </Sheet>
   );
 }
@@ -724,14 +471,11 @@ function RenamePlacePage({ place, onSave, onCancel }: { place: Place; onSave: (n
 
 const DOT: Record<PlaceStatus, string> = {
   online: "bg-[var(--m-status-online,#34c759)] ring-[3px] ring-[var(--m-status-online-ring,rgb(52_199_89/0.18))]",
-  asleep: "bg-ink/[0.28]",
   offline: "border-[1.5px] border-ink/[0.34] bg-transparent",
 };
 const ROW = "flex min-h-[52px] w-full items-center gap-3 px-4 py-2 text-left";
 const ROW_WITH_MENU = "flex min-h-[52px] min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-1 text-left";
 
-/** Every place on the account, each a status dot and its name. Until the list is in, skeleton rows of the same height
- * hold its place; the rows then fade in over them, so nothing below moves. */
 function PlacesList({ places, expected, opening, onChoose, onRename, onRemove }: {
   places: Place[] | null;
   expected: number;
@@ -770,7 +514,7 @@ function PlacesList({ places, expected, opening, onChoose, onRename, onRemove }:
   );
 }
 
-const STATUS_LABEL = { online: "mobile.settings.placeOnline", asleep: "mobile.settings.placeAsleep", offline: "mobile.settings.placeOffline" } as const;
+const STATUS_LABEL = { online: "mobile.settings.placeOnline", offline: "mobile.settings.placeOffline" } as const;
 const PLACE_MENU_W = 220;
 const PLACE_MENU_H = 108;
 const PLACE_MENU_MARGIN = 12;
@@ -916,8 +660,6 @@ function PlaceRow({ place, working, disabled, onChoose, onRename, onRemove }: {
   onRename: () => void;
   onRemove: () => void;
 }) {
-  const hasMenu = placeActions(place).length > 0;
-  const rowClass = hasMenu ? ROW_WITH_MENU : ROW;
   const content = <>
     <span aria-hidden className="flex size-5 shrink-0 items-center justify-center">
       <span data-place-status={place.status} className={`size-2 rounded-full transition-colors duration-200 ${DOT[place.status]}`} />
@@ -928,9 +670,9 @@ function PlaceRow({ place, working, disabled, onChoose, onRename, onRemove }: {
   return (
     <>
       {place.active
-        ? <div data-testid="mobile-place" aria-current="true" className={rowClass}>{content}</div>
-        : <button type="button" data-testid="mobile-place" disabled={disabled} aria-busy={working || undefined} onClick={onChoose} className={`mobile-row ${rowClass} disabled:opacity-100`}>{content}</button>}
-      {hasMenu && <PlaceMenuButton place={place} disabled={disabled} onRename={onRename} onRemove={onRemove} />}
+        ? <div data-testid="mobile-place" aria-current="true" className={ROW_WITH_MENU}>{content}</div>
+        : <button type="button" data-testid="mobile-place" disabled={disabled} aria-busy={working || undefined} onClick={onChoose} className={`mobile-row ${ROW_WITH_MENU} disabled:opacity-100`}>{content}</button>}
+      <PlaceMenuButton place={place} disabled={disabled} onRename={onRename} onRemove={onRemove} />
     </>
   );
 }

@@ -3,7 +3,6 @@ import { vpsLifecyclePolicy } from "./vps-config.ts";
 export { vpsLifecyclePolicy } from "./vps-config.ts";
 
 export interface VpsWorkspacePrivacy {
-  cloudTeam: boolean;
   sharedMembership: boolean;
 }
 
@@ -13,7 +12,7 @@ export function vpsIdleTimeoutMinutes(cfg: AppConfig): 0 | 5 | 10 | 30 {
 
 export function sharedVpsDefaults(cfg: AppConfig, privacy: VpsWorkspacePrivacy) {
   const mode = cfg.vps?.mode ?? "shared";
-  const sharingAllowed = !privacy.cloudTeam && !privacy.sharedMembership;
+  const sharingAllowed = !privacy.sharedMembership;
   return {
     mode,
     autoStart: cfg.vps?.autoStart ?? true,

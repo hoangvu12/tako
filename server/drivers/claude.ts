@@ -165,7 +165,7 @@ export function claudeInheritWarning(env: NodeJS.ProcessEnv): ProviderSnapshot["
   return {
     title: "Bots inherit this machine's Claude Code setup",
     message:
-      "DUSK_CLAUDE_INHERIT_USER_CONFIG=1 is set on the dusk bot process, so every Claude bot also loads this " +
+      "DUSK_CLAUDE_INHERIT_USER_CONFIG=1 is set on the Takodachi process, so every Claude bot also loads this " +
       "computer's own MCP servers, connectors, skills, hooks and personal CLAUDE.md on every turn: often thousands " +
       "of extra tokens per model call, and tools nobody gave the bot. Unless a bot genuinely needs a server from " +
       "your user-scope Claude config, remove the variable and restart; add the server under Settings → Advanced → Apps and tools → MCP servers " +
@@ -340,14 +340,14 @@ type AskBehavior = "allow" | "deny" | "answer";
 type AskResolutionSource = "user" | "timeout" | "system";
 
 const DENY_TIMEOUT_NOTE =
-  "dusk bot: nobody answered this permission request in time. Skip this action and finish what you can without it.";
-const DUPLICATE_ASK_ID_NOTE = "dusk bot: duplicate ask id, skipping this request.";
-const ASK_UNAVAILABLE_NOTE = "dusk bot: the app could not show this request, so it was denied. Ask again if it is still needed.";
+  "Takodachi: nobody answered this permission request in time. Skip this action and finish what you can without it.";
+const DUPLICATE_ASK_ID_NOTE = "Takodachi: duplicate ask id, skipping this request.";
+const ASK_UNAVAILABLE_NOTE = "Takodachi: the app could not show this request, so it was denied. Ask again if it is still needed.";
 
 function systemEndedReply(kind: Ask["kind"]): { behavior: AskBehavior; message: string } {
   return kind === "question"
-    ? { behavior: "answer", message: "dusk bot: the turn is ending, wrap up." }
-    : { behavior: "deny", message: "dusk bot: the turn ended" };
+    ? { behavior: "answer", message: "Takodachi: the turn is ending, wrap up." }
+    : { behavior: "deny", message: "Takodachi: the turn ended" };
 }
 
 function askQuestions(ask: Ask): AskQuestion[] | null {

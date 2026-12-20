@@ -5,7 +5,6 @@ import { usePlaceViews } from "../../PlaceChip";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
 import { Card, CheckRow, NavRow, SheetPane } from "../../ListRows";
 import type { PlaceActionId } from "../../../../shared/place-view";
-import { CloudDesktopListRow } from "../CloudDesktop";
 import { BotServerField } from "../../bot-settings/AccessSection";
 import { usePlacePicker, type PlaceChoice } from "../ComputerTab";
 
@@ -26,12 +25,12 @@ export function WhereModal({ bot, derived, onClose }: {
   onClose: () => void;
 }) {
   const { dispatch } = useStore();
-  const { options, current, usingNow, thisComputerGone, choosePlace, warning, cloudDesktop } = usePlacePicker(bot, derived);
+  const { options, current, usingNow, thisComputerGone, choosePlace, warning } = usePlacePicker(bot, derived);
   const cloud = usePlaceViews(bot).cloud;
   const title = t("botPanel.ui.computerSimpleWhereWorks", { name: bot.name });
   const editable = bot.yourAccess !== "view";
   const rows = current === "browser" ? options : options.filter((option) => option.value !== "browser");
-  const setup = cloud.policy && (!cloud.reachable || placeHasIssue(cloud.view)) && cloud.view.action && !ON_CHOOSE.has(cloud.view.action.id)
+  const setup = cloud.offered && (!cloud.reachable || placeHasIssue(cloud.view)) && cloud.view.action && !ON_CHOOSE.has(cloud.view.action.id)
     ? cloud.view.action : null;
 
   return (
@@ -64,7 +63,6 @@ export function WhereModal({ bot, derived, onClose }: {
           />
         )}
       </Card>
-      {cloudDesktop && <Card data-sheet-group="cloud-desktop"><CloudDesktopListRow cloudDesktop={cloudDesktop} /></Card>}
       <BotServerField bot={bot} />
       {warning}
     </SheetPane>

@@ -7,7 +7,6 @@ import { takeImportName } from "../../shared/import-name";
 import { MAUS_COLOR_LABEL, PICKER_COLORS, colorSwatch, type MausColor } from "@/lib/mascot";
 import { useStore } from "@/state/store";
 import { prefetchBotDefaults } from "@/lib/bot-defaults-prefetch";
-import { stoppedAtBotLimit } from "@/lib/bot-limit";
 import { CREATE_BOT_EVENT, openCreateBot, takeCreateBotSection } from "@/lib/create-bot-request";
 import { openNewGroup } from "@/lib/new-group-request";
 import { t } from "@/lib/i18n";
@@ -91,7 +90,6 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
 
   const create = () => {
     if (!canCreate) return;
-    if (stoppedAtBotLimit(state)) { onClose(); return; }
     started.current = false;
     setError(null);
     setCreating(true);

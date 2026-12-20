@@ -1,16 +1,8 @@
-// Sink addresses only (*@qa.dusk.test), Dodo TEST mode only, the smoke app only
-// through the never-visible shim, headless Chrome with a mock keychain. The owner's own app is checked untouched after.
-//
-//   node scripts/smoke/flows/walkthrough.mjs [--out DIR] [--only 1,2] [--parallel 3] [--report-only]
-//
-// ⚠ captions: what the recorder spots by itself (error words, off-brand names, sideways scrolling), every friction and
-// failed step of the flows, and the reviewed notes in walkthrough-notes.json (matched to a screen by its words, so a
-// note goes away once its screen changes).
+//   node scripts/smoke/flows/walkthrough.mjs [--out DIR] [--only 1,6] [--parallel 3] [--report-only]
 import { spawn, spawnSync } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { PREVIEW_ORIGIN, smokeAccount } from "../account.mjs";
 import { compare, snapshot } from "../owner-guard.mjs";
 import { launchBrowser } from "./browser.mjs";
 
@@ -22,36 +14,27 @@ const out = resolve(option("--out", join(root, ".dusk-scratch", "walkthrough")))
 const only = option("--only") ? new Set(option("--only").split(",").map((id) => id.trim())) : null;
 const parallel = Math.max(1, Number(option("--parallel", "3")) || 3);
 const reportOnly = args.includes("--report-only");
-const stamp = new Date().toISOString().replace(/[-:T.]/g, "").slice(4, 12);
 const log = (line) => console.log(`[walkthrough ${new Date().toISOString().slice(11, 19)}] ${line}`);
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
-/** the flows, in the order a person meets them; `account`: it makes a dusk bot account (deleted after) */
 const SECTIONS = [
-  { id: "1", slug: "first-run", title: "Fresh install, first launch", script: "onboarding.mjs", args: ["--path", "mac", "--tour"], account: false,
+  { id: "1", slug: "first-run", title: "Fresh install, first launch", script: "onboarding.mjs", args: ["--path", "mac", "--tour"],
     blurb: "A new person opens the app: where the bots live, this Mac's sheet, connecting an AI (the cards and the full list), bringing notes from another AI, then the first chat with dusk bot, its working row and first reply (with no AI connected, the Connect your AI card)." },
-  { id: "2", slug: "account", title: "Sign in and your account", script: "account-entry.mjs", args: [], account: true,
-    blurb: "The account menu signed out, sign-in continuing in the browser (the website's sign-up, the approve page, the app signing itself in), billing, the signed-in account card and menu, and signing in again from the menu." },
-  { id: "5", slug: "cloud-onboarding", title: "Getting dusk cloud from the first run", script: "onboarding.mjs", args: ["--path", "cloud", "--tour"], account: true,
-    blurb: "The welcome's dusk cloud: straight to the browser (sign-up, approve, plans, TEST-mode checkout), the app noticing the payment, connecting an AI while the cloud is made, the cloud's chat and a reply (with no AI connected, the Connect your AI card)." },
-  { id: "6", slug: "connect-later", title: "Connect apps and an AI later", script: "connect-later.mjs", args: [], account: false,
+  { id: "6", slug: "connect-later", title: "Connect apps and an AI later", script: "connect-later.mjs", args: [],
     blurb: "After the first run: the sidebar's connect apps sheet and Gmail on it (stopping before Google's own sign-in), then Settings > Models with one AI opened." },
 ];
 const sectionDir = (section) => join(out, "sections", `${section.id}-${section.slug}`);
 const readJson = (file) => { try { return JSON.parse(readFileSync(file, "utf8")); } catch { return null; } };
 const chosen = SECTIONS.filter((section) => !only || only.has(section.id));
 
-/** one flow, recorded: its own folder, log and sink address */
 function runSection(section) {
   const dir = sectionDir(section);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  const email = `wt${section.id}-${stamp}@qa.dusk.test`;
   const logFile = createWriteStream(join(dir, "run.log"));
   const started = Date.now();
-  log(`${section.id} ${section.title}: started (${email})`);
+  log(`${section.id} ${section.title}: started`);
   return new Promise((done) => {
-    const child = spawn(process.execPath, [join(here, section.script), ...section.args, "--out", join(dir, "flow"), "--email", email], {
+    const child = spawn(process.execPath, [join(here, section.script), ...section.args, "--out", join(dir, "flow")], {
       cwd: root, env: { ...process.env, DUSK_WALKTHROUGH_DIR: dir, DUSK_WALKTHROUGH_SECTION: section.id }, stdio: ["ignore", "pipe", "pipe"],
     });
     for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => {
@@ -63,14 +46,14 @@ function runSection(section) {
     child.once("exit", (code) => {
       clearTimeout(limit); logFile.end();
       log(`${section.id} ${section.title}: ${code === 0 ? "pass" : `exit ${code}`} in ${Math.round((Date.now() - started) / 60_000)} min`);
-      done({ section, code, email });
+      done({ section, code });
     });
   });
 }
 
 async function runAll() {
   // the long ones first, so the short ones fill in beside them
-  const order = ["4", "3", "5", "2", "1", "6"];
+  const order = ["3", "1", "6"];
   const queue = [...chosen].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   const results = [];
   await Promise.all(Array.from({ length: Math.min(parallel, queue.length) }, async () => {
@@ -79,52 +62,10 @@ async function runAll() {
   return results;
 }
 
-/** the test account deleted through the app's own account route (its billing cancelled and its clouds ended with it) */
-async function deleteTestAccount(email, dir) {
-  const profile = join(dir, "cleanup");
-  mkdirSync(profile, { recursive: true });
-  let signed = null, lastError = null;
-  // a session the flow kept (the cloud onboarding signs in to cancel the trial), else a fresh code from the sink
-  for (const given of [join(dir, "flow", "account"), profile]) {
-    if (!existsSync(join(given, "account-session.json")) && given !== profile) continue;
-    for (let tries = 0; tries < 3 && !signed; tries++) {
-      try { signed = { ...(await smokeAccount({ root, profile: given, email })), profile: given }; }
-      catch (error) { lastError = error; if (given !== profile) break; await sleep(65_000); }
-    }
-    if (signed) break;
-  }
-  if (!signed) return { outcome: `could not sign in to delete it: ${lastError?.message ?? "unknown"}`, clouds: [] };
-  const state = (await signed.client.refresh?.().catch(() => null)) ?? signed.client.state();
-  const clouds = (state?.clouds ?? []).map((cloud) => ({ id: cloud.id, name: cloud.name, status: cloud.status, origin: cloud.origin ?? null }));
-  const token = readJson(join(signed.profile, "account-session.json"))?.value?.token;
-  if (!token) return { outcome: "no session token to delete with", clouds };
-  const remove = () => fetch(`${PREVIEW_ORIGIN}/v1/app/delete-account`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ email }) });
-  let answer = await remove();
-  if (answer.status === 409) { await signed.client.cancelPlan(null).catch(() => {}); await sleep(3000); answer = await remove(); }
-  const text = answer.ok ? "" : (await answer.text()).slice(0, 160);
-  return { outcome: answer.ok ? "deleted" : `delete answered ${answer.status} ${text}`, clouds };
-}
-
 async function cleanup(sections) {
   const items = [];
   for (const section of sections) {
     const dir = sectionDir(section);
-    const manifest = readJson(join(dir, "manifest.json"));
-    if (!section.account || !manifest?.email) continue;
-    log(`cleanup: ${manifest.email}`);
-    const result = await deleteTestAccount(manifest.email, dir).catch((error) => ({ outcome: `failed: ${error.message}`, clouds: [] }));
-    items.push({ kind: "test account", id: manifest.email, section: section.id, outcome: result.outcome });
-    for (const cloud of result.clouds) items.push({ kind: "dusk cloud (preview, test mode)", id: `${cloud.name ?? "cloud"} ${cloud.id}`, section: section.id, origin: cloud.origin, outcome: result.outcome === "deleted" ? `ended with the account (was ${cloud.status})` : `still there (${cloud.status})` });
-  }
-  // the clouds stop answering once the account's deletion ended them (checked for a few minutes)
-  for (const item of items.filter((entry) => entry.origin)) {
-    let gone = false;
-    for (let tries = 0; tries < 12 && !gone; tries++) {
-      const status = await fetch(item.origin, { redirect: "manual", signal: AbortSignal.timeout(10_000) }).then((r) => r.status, () => 0);
-      gone = status === 0 || status === 404 || status === 410 || status >= 500;
-      if (!gone) await sleep(15_000);
-    }
-    item.outcome += gone ? "; no longer answers" : "; still answers after 3 minutes (ended, its machine is removed by the cloud service)";
   }
   // the flows' own app profiles
   const kept = profilesNow().filter((name) => !profilesBefore.has(name));
@@ -201,7 +142,7 @@ function buildPage(cleanupItems, ownerProblems) {
     const counts = report?.counts ?? {};
     return `<section id="s${section.id}"><h2>${section.id}. ${esc(section.title)}</h2>
       <p class="blurb">${esc(section.blurb)}</p>
-      <p class="meta">${captures.length} screens in ${secs((manifest.seconds ?? 0) * 1000)} · steps: ${counts.pass ?? 0} ok, ${counts.fail ?? 0} failed, ${counts.skip ?? 0} skipped · account ${esc(manifest.email ?? "none")}</p>
+      <p class="meta">${captures.length} screens in ${secs((manifest.seconds ?? 0) * 1000)} · steps: ${counts.pass ?? 0} ok, ${counts.fail ?? 0} failed, ${counts.skip ?? 0} skipped</p>
       <div class="videos">${videos || "<p class=\"dim\">no video</p>"}</div>${steps}</section>`;
   }).join("\n");
 
@@ -227,7 +168,7 @@ table { border-collapse: collapse; background: #fff; } td, th { text-align: left
 @media print { body { background: #fff; } main { max-width: none; padding: 0; } .video video { display: none; } .print-only { display: inline; font-size: 11px; } .shot { box-shadow: none; border: 1px solid var(--line); padding: 6px; margin-bottom: 10px; } .shot img { width: auto; max-width: 100%; max-height: 4.3in; margin: 0 auto; } h2 { break-before: page; } }
 </style></head><body><main>
 <h1>dusk bot, every flow as a new person sees it</h1>
-<p class="dim">Generated ${esc(new Date().toISOString().replace("T", " ").slice(0, 16))} UTC from <code>${esc(commit)}</code> by <code>node scripts/smoke/flows/walkthrough.mjs</code>. App window at its normal size (1040x760, light), browser pages at 1280x860. Accounts are *@qa.dusk.test sink addresses on preview; payments are Dodo TEST mode with the test card.</p>
+<p class="dim">Generated ${esc(new Date().toISOString().replace("T", " ").slice(0, 16))} UTC from <code>${esc(commit)}</code> by <code>node scripts/smoke/flows/walkthrough.mjs</code>. App window at its normal size (1040x760, light), browser pages at 1280x860.</p>
 <nav class="toc"><ol>${SECTIONS.map((section) => { const entry = sections.find((item) => item.section === section); return `<li><a href="#s${section.id}">${esc(section.title)}</a> <span class="dim">${entry.missing ? "not recorded" : `${entry.captures.length} screens`}</span></li>`; }).join("")}</ol></nav>
 <h2 id="issues">⚠ What looks broken, confusing or off-brand (${issues.length})</h2>
 <div class="issues"><ul>${issues.map(issueLine).join("") || "<li>none</li>"}</ul></div>
@@ -262,12 +203,12 @@ let cleanupItems = readJson(join(out, "cleanup.json")) ?? [], ownerProblems = nu
 if (!reportOnly) {
   const before = snapshot();
   log(`out: ${out}; sections ${chosen.map((section) => section.id).join(", ")}; ${parallel} at a time`);
-  const results = await runAll();
-  log("cleanup: test accounts, clouds, servers");
+  await runAll();
+  log("cleanup: servers");
   const fresh = await cleanup(chosen);
   cleanupItems = [...cleanupItems.filter((item) => !chosen.some((section) => section.id === item.section) && item.kind !== "check"), ...fresh];
   writeFileSync(join(out, "cleanup.json"), `${JSON.stringify(cleanupItems, null, 2)}\n`);
-  ownerProblems = compare(before, [...results.map((result) => result.email), "dusk-smoke-srv", "dusk-smoke-s2c"]);
+  ownerProblems = compare(before, ["dusk-smoke-srv", "dusk-smoke-s2c"]);
 }
 const { issues } = buildPage(cleanupItems, ownerProblems);
 log(`page: ${join(out, "index.html")} (${issues.length} ⚠)`);

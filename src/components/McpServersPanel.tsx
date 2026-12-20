@@ -117,8 +117,6 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
 } = {}) {
   const { state: store, dispatch } = useStore();
   const botName = (id: string) => store.bots?.find((bot) => bot.id === id)?.name ?? id;
-  const policy = store.config?.managedPolicy;
-  const restricted = Boolean(policy && !policy.mcp.allowCustom);
   const [servers, setServers] = useState<McpServerListing[] | null>(null);
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -534,14 +532,13 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
     const failed = error || (cardFailure?.id === app.id ? cardFailure.message : null) || (result && !result.ok ? result.error : null);
     const pending = busy !== null || signingIn !== null;
     const mine = busy === `hosted:${app.id}` || (server !== undefined && (signingIn === server.name || busy === `signout:${server.name}`));
-    const disabled = pending || (servers !== null && !connected && (Boolean(server?.managedBy) || (restricted && !policy?.mcp.allowlist.length)));
     return <KitBody data-app-tile={app.id}>
       <KitText>{t(app.notice)}</KitText>
       {connected && <KitStatus tone="ok">{t("apps.connected")}</KitStatus>}
       <KitActions>
         {server && signingIn === server.name
           ? <KitButton variant="secondary" onClick={() => signInAbort.current?.abort()}>{t("mcp.auth.cancel")}</KitButton>
-          : <KitButton variant={connected ? "secondary" : "primary"} tone={connected ? "danger" : undefined} disabled={disabled}
+          : <KitButton variant={connected ? "secondary" : "primary"} tone={connected ? "danger" : undefined} disabled={pending}
             aria-label={t(connected ? "hostedMcp.disconnect" : "hostedMcp.connect", { service: app.label })}
             onClick={() => void (servers === null ? load() : connected && server ? signOut(server, app) : connectHosted(app))}>
             {pending && (mine || busy === "load") ? t("connectApps.connecting") : servers === null ? t("connectors.action.retry") : t(connected ? "connectors.disconnect" : "connectors.action.connect")}
@@ -571,15 +568,13 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
     const iconCls = "flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-secondary hover:bg-ink/[0.035] hover:text-ink outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:opacity-45";
     return (
       <section data-mcp-servers aria-labelledby="mcp-servers-title" className="flex flex-col gap-5">
-        <RowsCard label={<span id="mcp-servers-title">{t("mcp.title")}</span>}
-          footnote={restricted && policy ? <span role="status">{t("policy.mcpRestricted", { organization: policy.organizationName })}</span> : undefined}>
+        <RowsCard label={<span id="mcp-servers-title">{t("mcp.title")}</span>}>
           <ItemRow title={t("settings.hint.mcp")} hint={servers === null ? t("mcp.loading") : visibleServers?.length === 0 ? t("mcp.empty.title") : undefined}>
             <button type="button" onClick={() => void load()} disabled={busy !== null} className={iconCls} aria-label={t("mcp.refreshAria")} title={t("mcp.refreshAria")}>
               <RefreshCw size={13} aria-hidden="true" />
             </button>
             <button type="button" className="ui-button"
-              disabled={busy !== null || (restricted && !policy?.mcp.allowlist.length)}
-              title={restricted && policy ? t("policy.managedBy", { organization: policy.organizationName }) : undefined}
+              disabled={busy !== null}
               onClick={() => openEditor("new")}>
               {t("apps.mcp.add")}
             </button>
@@ -591,7 +586,6 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
             const canSignIn = isRemoteMcpListing(server) && !server.runsOn
               && (auth === "needs-sign-in" || result?.auth === "required" || ((Boolean(hosted) || Boolean(server.oauth)) && auth !== "signed-in"));
             const where = server.runsOn ? t("mcp.runsOn", { computer: server.runsOn.label })
-              : server.managedBy ? t("policy.mcpBlocked", { organization: server.managedBy })
                 : isRemoteMcpListing(server) ? server.url : [server.command, ...server.args].join(" ");
             const underTest = testing.has(server.name);
             const locked = busy !== null || signingIn !== null || underTest;
@@ -603,7 +597,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
                   {signingIn === server.name ? (
                     <button type="button" onClick={() => signInAbort.current?.abort()} className="ui-button">{t("mcp.auth.cancel")}</button>
                   ) : canSignIn ? (
-                    <button type="button" disabled={locked || Boolean(server.managedBy)} onClick={() => void signIn(server)} className="ui-button">
+                    <button type="button" disabled={locked} onClick={() => void signIn(server)} className="ui-button">
                       {hosted ? t("hostedMcp.connect", { service: hosted.label }) : t("mcp.auth.signIn")}
                     </button>
                   ) : auth === "signed-in" ? (
@@ -685,8 +679,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
             </button>
             <button
               type="button"
-              disabled={busy !== null || (restricted && !policy?.mcp.allowlist.length)}
-              title={restricted && policy ? t("policy.managedBy", { organization: policy.organizationName }) : undefined}
+              disabled={busy !== null}
               onClick={() => openEditor("new")}
               className="flex items-center gap-1.5 rounded-lg bg-ink px-3 py-2 text-[13px] font-medium text-app disabled:opacity-40 in-data-[connect-apps]:h-8 in-data-[connect-apps]:gap-1 in-data-[connect-apps]:rounded-full in-data-[connect-apps]:bg-ink in-data-[connect-apps]:py-0 in-data-[connect-apps]:text-[14px] in-data-[connect-apps]:font-normal in-data-[connect-apps]:text-app in-data-[connect-apps]:enabled:hover:bg-ink/[0.885]"
             >
@@ -695,7 +688,6 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
           </div>
         </div>
 
-        {restricted && policy && <p role="status" className="mt-3 text-[13px] leading-relaxed text-ink-secondary">{t("policy.mcpRestricted", { organization: policy.organizationName })}</p>}
         {(editing === "new" || editingServer) && (
           <McpServerEditor key={`${editing}${fixingKeys ? ":keys" : ""}`} server={editingServer} fixKeys={fixingKeys} taken={(servers ?? []).map((server) => server.name)} team={Boolean(store.config?.team)} botChoices={(store.bots ?? []).filter((bot) => !bot.hidden)}
             busy={busy !== null} onCancel={closeEditor} onSubmit={(items) => void (editing === "new" ? addServers(items) : saveEdit(items))} />
@@ -740,9 +732,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
                         <span className="min-w-0 truncate text-[14px] font-medium text-ink">{hosted ? hosted.label : server.name}</span>
                         <span className={cn("rounded-full px-2 py-0.5 text-[11px]", server.enabled ? "bg-success/10 text-success" : "bg-raised text-ink-secondary")}>{t(server.enabled ? "mcp.badge.on" : "mcp.badge.off")}</span>
                         {auth && <span className={cn("rounded-full px-2 py-0.5 text-[11px]", auth === "signed-in" ? "bg-success/10 text-success" : "bg-warning/10 text-warning")}>{t(auth === "signed-in" ? "mcp.auth.signedIn" : "mcp.auth.needsSignIn")}</span>}
-                        {server.managedBy && <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] text-ink-secondary">{t("policy.managedBy", { organization: server.managedBy })}</span>}
                       </div>
-                      {server.managedBy && <div className="mt-1 text-[12px] text-ink-secondary">{t("policy.mcpBlocked", { organization: server.managedBy })}</div>}
                       {server.runsOn && <div data-mcp-runs-on className="mt-1 text-[12px] text-ink-secondary">{t("mcp.runsOn", { computer: server.runsOn.label })}</div>}
                       {server.bot && <div data-mcp-own-bot className="mt-1 text-[12px] text-ink-secondary">{t("mcp.onlyFor", { bot: botName(server.bot) })}</div>}
                       {server.offFor?.length ? <div data-mcp-off-for className="mt-1 text-[12px] text-ink-secondary">{t("mcp.offFor", { bots: server.offFor.map(botName).join(", ") })}</div> : null}
@@ -758,7 +748,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
                           <Loader2 size={14} className="animate-spin" /> {t("mcp.auth.cancel")}
                         </button>
                       ) : canSignIn ? (
-                        <button type="button" disabled={locked || Boolean(server.managedBy)} onClick={() => void signIn(server)} className="flex items-center gap-1.5 rounded-lg bg-ink px-2.5 py-2 text-[12px] font-medium text-app hover:bg-ink/85 disabled:opacity-40">
+                        <button type="button" disabled={locked} onClick={() => void signIn(server)} className="flex items-center gap-1.5 rounded-lg bg-ink px-2.5 py-2 text-[12px] font-medium text-app hover:bg-ink/85 disabled:opacity-40">
                           <LogIn size={14} /> {hosted ? t("hostedMcp.connect", { service: hosted.label }) : t("mcp.auth.signIn")}
                         </button>
                       ) : auth === "signed-in" ? (

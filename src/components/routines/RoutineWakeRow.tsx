@@ -3,7 +3,7 @@ import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { useRoutineWake } from "@/lib/routine-sleep";
 import { Card, SwitchRow } from "../ListRows";
-import { sleepDeviceWord } from "../LateRoutineCard";
+import { sleepDeviceWord } from "../RoutineSleepCard";
 
 /** While a Mac sleeps no schedule runs: the shell can hold it awake the hour before one is due, or whenever a routine
  * is on, plugged in only. */

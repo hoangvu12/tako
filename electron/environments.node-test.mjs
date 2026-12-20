@@ -146,44 +146,11 @@ test("native workspace choices use saved IDs and connect opens settings without 
   assert.equal(state.activeId, "cloud");
 });
 
-test("Add a Cloud… sits just under the saved servers only where main offers it, and My Cloud's line can say Always on", () => {
-  const state = { environments: [{ id: "cloud", name: "My Cloud", origin: "https://dusk-u-1.fly.dev" }, { id: "office", name: "Office", origin: "https://office.example" }], activeId: "local" };
-  const calls = [];
-  const base = { onSwitch: (id) => calls.push(["switch", id]), onConnect: () => calls.push(["settings"]), onForget: () => {} };
-  const plain = env.workspaceMenuTemplate(state, base);
-  assert.equal(plain.some(item => item.id === "workspace-add-cloud"), false);
-  assert.deepEqual(plain.filter(item => item.sublabel).map(item => item.sublabel), ["Your server · dusk-u-1.fly.dev", "Your server · office.example"]);
-  const items = env.workspaceMenuTemplate(state, { ...base, onAddCloud: () => calls.push(["add-cloud"]), sublabels: { cloud: "Free trial until 15 Oct" } });
-  assert.deepEqual(items.map(item => item.id ?? item.type), ["workspace-local", "workspace-cloud", "workspace-office", "workspace-add-cloud", "separator", "workspace-connect"]);
-  const add = items.find(item => item.id === "workspace-add-cloud");
-  assert.deepEqual([add.label, add.sublabel, add.type], ["Add dusk cloud…", "Keeps your bots running 24/7", undefined]);
-  add.click();
-  assert.deepEqual(items.find(item => item.id === "workspace-cloud").sublabel, "Free trial until 15 Oct");
-  assert.deepEqual(items.find(item => item.id === "workspace-office").sublabel, "Your server · office.example");
-  assert.deepEqual(calls, [["add-cloud"]]);
-});
-
-test("the server on screen, the person's own, offers its move to dusk cloud in the menu (no rail to ask)", () => {
-  const state = { environments: [{ id: "vps", name: "Office", origin: "https://office.example" }], activeId: "vps" };
-  const calls = [];
-  const base = { onSwitch() {}, onConnect() {}, onForget() {}, onAddCloud: () => calls.push(["add"]) };
-  assert.equal(env.workspaceMenuTemplate(state, base).some(item => item.id === "workspace-cloud-move"), false);
-  const items = env.workspaceMenuTemplate(state, { ...base, onCloudMove: (id) => calls.push(["move", id]) });
-  const move = items.find(item => item.id === "workspace-cloud-move");
-  assert.equal(move.label, "Move “Office” to dusk cloud…");
-  assert.equal(items.some(item => item.id === "workspace-add-cloud"), false);
-  move.click();
-  const home = env.workspaceMenuTemplate(state, { ...base, onCloudMove: (id) => calls.push(["move", id]), homeOrigin: "https://dusk-u-1.fly.dev" });
-  home.find(item => item.id === "workspace-cloud-move").click();
-  assert.deepEqual(calls, [["move", "vps"], ["move", "vps"]]);
-});
-
 test("Windows and Linux menus clip a sublabel, so the popup there has none: status joins the name", () => {
   const state = { environments: [{ id: "cloud", name: "My Cloud", origin: "https://dusk-u-1.fly.dev" }, { id: "office", name: "Office", origin: "https://office.example" }], activeId: "local" };
-  const items = env.workspaceMenuTemplate(state, { onSwitch() {}, onConnect() {}, onForget() {}, onAddCloud() {}, foldSublabels: true, sublabels: { cloud: "Free trial until 15 Oct" } });
+  const items = env.workspaceMenuTemplate(state, { onSwitch() {}, onConnect() {}, onForget() {}, foldSublabels: true, sublabels: { cloud: "Free trial until 15 Oct" } });
   assert.deepEqual(items.filter(item => "sublabel" in item).map(item => item.id), []);
   assert.equal(items.find(item => item.id === "workspace-cloud").label, "My Cloud · Free trial until 15 Oct");
-  assert.equal(items.find(item => item.id === "workspace-add-cloud").label, "Add dusk cloud…");
 });
 
 test("with My Cloud, the switcher says first which side has which bots, and under My Cloud what is not on it yet, with Send", async () => {
@@ -428,7 +395,7 @@ test("once My Cloud is home the switcher lists whole places only: My Cloud first
   const state = { environments: [{ id: "o", kind: "remote", name: "Office", origin: "https://office.example.test" }, { id: "c", kind: "remote", name: "My Cloud", origin: home },
     { id: "l", kind: "local", name: "Lab", dataDir: "/lab" }], activeId: "c" };
   const switched = [], forgot = [];
-  const items = env.workspaceMenuTemplate(state, { onSwitch: (id) => switched.push(id), onConnect() {}, onForget: (id) => forgot.push(id), onAddCloud() {}, places: "x", copyToCloud: { label: "Send" }, homeOrigin: home });
+  const items = env.workspaceMenuTemplate(state, { onSwitch: (id) => switched.push(id), onConnect() {}, onForget: (id) => forgot.push(id), places: "x", copyToCloud: { label: "Send" }, homeOrigin: home });
   assert.deepEqual(items.map((item) => [item.label, item.checked]), [["dusk cloud", true], ["Office", false]]);
   items[1].click();
   assert.deepEqual(switched, ["o"]);
@@ -539,10 +506,4 @@ test("a pasted link to this app's own server is told apart from an SSH tunnel to
   assert.equal(env.isThisAppsServer("http://localhost:8799", 8799), true);
   assert.equal(env.isThisAppsServer("http://127.0.0.1:8790", 8799), false);
   assert.equal(env.isThisAppsServer("https://bots.company.com:8799", 8799), false);
-});
-
-test("a person who already has dusk cloud is never offered Add dusk cloud…", () => {
-  const state = { environments: [{ id: "cloud", name: "My Cloud", origin: "https://dusk-u-1.fly.dev" }], activeId: "local" };
-  const items = env.workspaceMenuTemplate(state, { onSwitch() {}, onConnect() {}, onForget() {}, onAddCloud() {}, myCloudId: "cloud" });
-  assert.equal(items.some(item => item.id === "workspace-add-cloud"), false);
 });

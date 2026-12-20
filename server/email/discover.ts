@@ -71,10 +71,10 @@ export function parseAutoconfig(xml: string, domain: string): MailCandidates {
   return out;
 }
 
-export const liveDiscoverDeps = (allowed: (url: URL) => Promise<boolean>): DiscoverDeps => ({
+export const liveDiscoverDeps: DiscoverDeps = {
   async fetchText(address) {
     const url = new URL(address);
-    if (url.protocol !== "https:" || !await allowed(url).catch(() => false)) return null;
+    if (url.protocol !== "https:") return null;
     try {
       const answer = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(FETCH_MS), headers: { accept: "text/xml,application/xml" } });
       if (!answer.ok) return null;
@@ -84,7 +84,7 @@ export const liveDiscoverDeps = (allowed: (url: URL) => Promise<boolean>): Disco
   },
   mx: async (domain) => (await resolveMx(domain).catch(() => [])).sort((a, b) => a.priority - b.priority).map((record) => record.exchange.toLowerCase()),
   srv: async (name) => (await resolveSrv(name).catch(() => [])).sort((a, b) => a.priority - b.priority).map((record) => ({ name: record.name.toLowerCase(), port: record.port })),
-});
+};
 
 /** Every place to try for this address, likeliest first, each once. */
 export async function discoverMailServers(address: string, deps: DiscoverDeps): Promise<MailCandidates> {

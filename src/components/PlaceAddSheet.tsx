@@ -23,7 +23,7 @@ const FOCUSABLE = "button:not([disabled]):not([tabindex='-1']), input:not([disab
 
 /** The sheet over the app, like the buying sheet's: Escape and Close close it, Tab stays in it, focus goes back after. */
 /** `above`: over the full-screen places picker (z-[60]), which stays up behind it so closing returns there */
-export function RailSheet({ wide = false, above = false, focusKey, onClose, children }: { wide?: boolean; above?: boolean; focusKey: string; onClose: () => void; children: ReactNode }) {
+export function RailSheet({ above = false, focusKey, onClose, children }: { above?: boolean; focusKey: string; onClose: () => void; children: ReactNode }) {
   const sheet = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
@@ -46,7 +46,7 @@ export function RailSheet({ wide = false, above = false, focusKey, onClose, chil
   return <div className="settings-scrim" style={{ zIndex: above ? 61 : 60 }} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
     <div aria-hidden="true" className="settings-backdrop pointer-events-none" />
     <div ref={sheet} role="dialog" aria-modal="true" aria-labelledby="cloud-add-title" data-place-add-sheet tabIndex={-1}
-      className="settings-dialog" style={{ width: `min(${wide ? 900 : 560}px, 100vw - 32px)`, overflowY: "auto", overscrollBehavior: "contain" }}>
+      className="settings-dialog" style={{ width: "min(560px, 100vw - 32px)", overflowY: "auto", overscrollBehavior: "contain" }}>
       <button type="button" onClick={onClose} aria-label={t("cloudAdd.close")} className="settings-close"><Icon name="close" size={14} /></button>
       {children}
     </div>

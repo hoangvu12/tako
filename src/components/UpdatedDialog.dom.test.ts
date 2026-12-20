@@ -12,7 +12,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
   }),
 }));
 
-import { CLOUD_NOTICE, WHATS_NEW_NOTICE, launchNotice, markLaunchNotice } from "@/lib/notices";
+import { ROUTINE_SLEEP_NOTICE, WHATS_NEW_NOTICE, launchNotice, markLaunchNotice } from "@/lib/notices";
 import { resetLaunchesForTests, resetReleasesForTests } from "@/lib/release-notes";
 import { UpdatedDialog, resetUpdatedDialogForTests } from "./UpdatedDialog";
 import { WhatsNewRow } from "./SettingsPanes";
@@ -140,7 +140,7 @@ describe("What's new after an update", () => {
   it("waits for the next launch when another popup took this one", async () => {
     await firstRun();
     launch("0.2.35");
-    markLaunchNotice(CLOUD_NOTICE);
+    markLaunchNotice(ROUTINE_SLEEP_NOTICE);
     await mount("0.2.35");
     expect(dialog()).toBeNull();
 

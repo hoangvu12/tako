@@ -22,9 +22,9 @@ const BASELINE = join(import.meta.dirname, "visual-baseline");
 export const KEY_SURFACES = [
   "settings:general", "settings:appearance", "settings:engines", "settings:import", "settings:apps", "settings:usage",
   "panel:overview", "panel:routines", "panel:voice", "panel:model", "picker:model",
-  "dialog:connect-apps", "dialog:cloud-add", "dialog:shortcuts", "dialog:connect-ai-from-chat",
+  "dialog:connect-apps", "dialog:shortcuts", "dialog:connect-ai-from-chat",
   "onboarding:welcome", "onboarding:account", "onboarding:ai",
-  "chat:empty", "chat:typing", "chat:error", "chat:notice", "card:cloud-ready",
+  "chat:empty", "chat:typing", "chat:error", "chat:notice",
 ];
 /** the small surfaces a person meets daily: menus, pickers, inline states, a tooltip and toasts (not yet the avatar
  * editor, whose open card the overlap check still counts as its header's own paint) */
@@ -54,8 +54,6 @@ function capture() {
   const env = { ...process.env, DUSK_UI_E2E: "1", DUSK_GALLERY_DIR: dir, DUSK_GALLERY_STEADY: "1" };
   const runs = [
     { test: "scripts/testing/surface-gallery.e2e.test.ts", env: { DUSK_SURFACES_ONLY: [...KEY_SURFACES, ...KEY_SMALL].join(","), DUSK_SURFACES_SKINS: SKINS, DUSK_SURFACES_VIEWPORTS: VIEWPORTS } },
-    // the move done sheet is left out until its preview gets past "Connecting to your bots"
-    { test: "scripts/testing/cloud-sheets.e2e.test.ts", env: { DUSK_SURFACES_SKINS: SKINS, DUSK_CLOUD_SKIP: "move=done" } },
     { test: "scripts/testing/chat-gallery.e2e.test.ts", env: { DUSK_GALLERY_ONLY: KEY_CHATS.join(","), DUSK_GALLERY_SKINS: SKINS, DUSK_GALLERY_VIEWPORTS: VIEWPORTS, DUSK_GALLERY_MODES: "still" } },
     { test: "scripts/testing/chat-gallery.e2e.test.ts", env: { DUSK_GALLERY_ONLY: UI_CARD_CHATS.join(","), DUSK_GALLERY_SKINS: SKINS, DUSK_GALLERY_VIEWPORTS: `${VIEWPORTS},phone`, DUSK_GALLERY_MODES: "still" } },
   ];

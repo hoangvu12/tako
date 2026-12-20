@@ -8,7 +8,7 @@ const NUDGE = "Your last reply came back empty. Answer the person's last message
 const NUDGE_NO_TOOLS = "No tools are available in this turn. Answer the person's last message now, in plain words, without calling a tool.";
 
 /** Sent back after a reply the provider cut off at its output limit, so the rest arrives instead of an error. */
-export const CUT_OFF_NOTE = "[dusk bot: your last reply was cut off at the output limit before it finished. Continue exactly where it stopped, without repeating anything already sent; if it stopped inside a table or list, start again from the cut row or item. Keep the rest short enough to finish this time.]";
+export const CUT_OFF_NOTE = "[Takodachi: your last reply was cut off at the output limit before it finished. Continue exactly where it stopped, without repeating anything already sent; if it stopped inside a table or list, start again from the cut row or item. Keep the rest short enough to finish this time.]";
 export const MAX_CUT_CONTINUES = 2;
 
 /** A reply with words in it that the provider stopped at its output limit, and that may still be carried on. */
@@ -66,7 +66,7 @@ export function inPlainWords(error: unknown): unknown {
 }
 
 /** Sent once a turn has spent its steps, so it ends on an answer the person can read instead of an error. */
-export const STEP_LIMIT_NOTE = "[dusk bot: this reply has used all of its steps, so no more tools can run in it. Do not call a tool. Write your final answer to the person now: what you did and found, anything that failed, and what is still left, so they can ask you to carry on.]";
+export const STEP_LIMIT_NOTE = "[Takodachi: this reply has used all of its steps, so no more tools can run in it. Do not call a tool. Write your final answer to the person now: what you did and found, anything that failed, and what is still left, so they can ask you to carry on.]";
 
 /** The answer at the step limit when the model wrote none: the steps that ran, in plain words. */
 export function stepLimitSummary(steps: readonly { title: string; ok: boolean }[]): string {

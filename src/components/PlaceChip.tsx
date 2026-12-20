@@ -16,11 +16,10 @@ import type { SidebarMenuItem } from "./SidebarPopoverMenu";
 
 export type PlaceAvailability = Record<Place, boolean>;
 
-export function usePlaceViews(bot: Bot): Record<Place, { view: PlaceView; reachable: boolean; policy: boolean }> {
+export function usePlaceViews(bot: Bot): Record<Place, { view: PlaceView; reachable: boolean; offered: boolean }> {
   const { state } = useStore();
   const { capabilities } = useDesktopCapabilities();
   const seat = usePlaceSeat(state.config, capabilities.host.platform);
-  const allowed = state.config?.managedPolicy?.computers ?? { thisComputer: true, localVm: true, box: true, vps: true };
   const providerSupportsLocal = instanceSupportsLocalComputer(state.instances, bot);
   const local = {
     ready: localComputerSelectable({ capabilities, providerSupportsLocal }),
@@ -28,9 +27,8 @@ export function usePlaceViews(bot: Bot): Record<Place, { view: PlaceView; reacha
   };
   const entry = (place: Place) => {
     const view = placeViewFor(placeFacts({ bot, place, seat, config: state.config, instances: state.instances, local }));
-    const policy = (place === "cloud" ? allowed.vps : place === "vm" ? allowed.localVm : place === "local" ? allowed.thisComputer : true)
-      && placeOffered(place, state.config);
-    return { view, policy, reachable: policy && !placeBlocked(view) };
+    const offered = placeOffered(place, state.config);
+    return { view, offered, reachable: offered && !placeBlocked(view) };
   };
   return { cloud: entry("cloud"), vm: entry("vm"), local: entry("local"), browser: entry("browser") };
 }
@@ -75,11 +73,11 @@ export function usePlaceMenuItem({ bot, task, disabled = false, onPin }: {
         onSelect: () => choose(null),
       },
       ...PLACES.filter((place) => placeOffered(place, state.config)).map((place): SidebarMenuItem => {
-        const { view, reachable, policy } = places[place];
+        const { view, reachable, offered } = places[place];
         return {
           key: `place:${place}`,
           label: t(placeLabelKey(place)),
-          note: !policy ? t("place.unavailable") : placeHasIssue(view) ? view.short : t(DESCRIPTION[place]),
+          note: !offered ? t("place.unavailable") : placeHasIssue(view) ? view.short : t(DESCRIPTION[place]),
           icon: <PlaceIcon place={place} size={16} aria-hidden="true" />,
           active: pin === place,
           trailing: pin === place ? check : undefined,
@@ -170,8 +168,8 @@ export function PlaceChip({ bot, task, live, disabled = false, onPin }: {
             </button>
             {PLACES.filter((place) => placeOffered(place, state.config)).map((place) => {
               const selected = pin === place;
-              const { view, reachable, policy } = places[place];
-              const detail = !policy ? t("place.unavailable") : placeHasIssue(view) ? view.short : t(DESCRIPTION[place]);
+              const { view, reachable, offered } = places[place];
+              const detail = !offered ? t("place.unavailable") : placeHasIssue(view) ? view.short : t(DESCRIPTION[place]);
               return (
                 <button
                   key={place}
@@ -179,7 +177,7 @@ export function PlaceChip({ bot, task, live, disabled = false, onPin }: {
                   role="menuitemradio"
                   aria-checked={selected}
                   disabled={!reachable}
-                  title={!policy ? t("place.unavailable") : placeHasIssue(view) ? view.line : undefined}
+                  title={!offered ? t("place.unavailable") : placeHasIssue(view) ? view.line : undefined}
                   onClick={() => choose(place)}
                   className={cn("flex items-start gap-2 rounded-md px-2 py-1.5 text-left", selected ? "bg-menu-active" : reachable ? "hover:bg-menu-hover" : "cursor-not-allowed opacity-45")}
                 >

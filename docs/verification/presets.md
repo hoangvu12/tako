@@ -36,21 +36,9 @@ the standing instructions, then checks:
 - an organization preset (written into `org-library/presets.json` as the
   organization library stores one) is listed first under its publisher and
   its skill is added switched on under the organization's own source;
-  writing `org-library/state.json` under the running app does not change
-  what New bot offers (the organization library's own state decides; the
-  second test withdraws a release through the library);
 - an unknown or malformed preset, and a file with skills but no presets, are
   refused without creating anything; an imported preset can be removed, an
   organization's cannot (`409`).
-
-A second test in the same file goes through the organization library itself
-(`DUSK_TEST_ORG_LIBRARY_KEY` and `POST /api/testing/org-library`, as in
-[org-library.md](org-library.md)): the library fixture relayed in a catalog
-and added from the shelf answers with its preset, `state.json` records it
-under the install's `presets` with its release hash, New bot offers it under
-Acme Partners with skills on, adding the package again is a no-op, and once
-the catalog lists the release as withdrawn the preset is neither offered
-nor usable while the bot made from it stays, with its skill switched off.
 
 The printed JSON line names the fixture's data directory and server log.
 
@@ -107,10 +95,8 @@ headless-renderer run with `DUSK_UI_E2E=1`),
 `server/team-package-skills.e2e.test.ts`, `server/bot-package.test.ts`,
 `server/index.test.ts`, `server/request-auth.test.ts`,
 `server/new-bot-defaults.test.ts`, `server/new-bot-defaults.e2e.test.ts`,
-`server/bot-setup.e2e.test.ts`, `src/state/bot-creation.test.ts`,
-`server/org-library.test.ts`, `server/org-library.e2e.test.ts`,
-`src/lib/org-library.test.ts` and the Share team, organization library and
-New bot headless-renderer recipes passed; the presets
+`server/bot-setup.e2e.test.ts`, `src/state/bot-creation.test.ts` and the
+Share team and New bot headless-renderer recipes passed; the presets
 headless recipe passed six runs in a row after its sidebar clicks learned to
 wait for a closing panel.
 Each of these was mutation-checked (broken, the named test seen failing,
@@ -127,66 +113,3 @@ taking an approval level from a preset; the Share team box ticked by
 default; the New bot picker forgetting the chosen preset; an organization
 library add skipping its presets; `state.json` leaving an install's
 `presets` empty.
-
-## 2026-09-24: review fixes (PR #1773)
-
-`server/org-library.test.ts` now wires the preset store into both the
-importer and the organization library, as `server/index.ts` does, so its
-existing re-add and lost-`state.json` tests run with presets. Added: a
-removed team is added again although a bot was made from its preset (one
-preset row, same id); a presets package whose `state.json` became
-unreadable is adopted from its preset rows (Add stays a no-op, its skills
-stay offered), and its withdrawal hides the preset and switches off the
-skill on the bot made from it but not a same-named skill of the person's
-own; an adopted team gets its `presets` back. `server/presets.test.ts`
-covers an organization install's rows refreshed in place across releases.
-Mutation-checked (each broken, the named test seen failing, restored): a
-preset-made bot blocking re-add; preset rows blocking re-add (the old
-check); no in-place refresh; no preset indexing in the rebuild; withdrawal
-skipping preset-made bots (unit and HTTP); withdrawal matching skills by
-name instead of source.
-
-Not production qualification: no real organization, Admin upload or
-organization library was involved. Organization presets were written into
-`org-library/presets.json` the way the organization library stores them,
-and withdrawal was simulated by writing `org-library/state.json`.
-
-## 2026-09-24: organization library seams (follow-up to PR #1773)
-
-Two seams an integration check against the contract found. New bot's
-install statuses now come from `OrgLibrary.installStatuses()` (the library's
-state in memory) instead of a separate read of `org-library/state.json`, and
-an organization preset's skills get the skill-state stamp (§3.2) marked
-`via: "preset"`, which the library never counts toward the install.
-
-Added or changed: `server/org-library.test.ts` drives `GET /api/bot-presets`
-through the route module wired to `installStatuses()` while the file on disk
-disagrees both ways (a rebuild not yet written says "removed", an Add not yet
-written says "installed", the file deleted, then signed out); the preset-made
-bot's stamp is checked against the release's `SKILL.md` and the written one,
-and the team is still marked removed and added again (`201`) around it; a
-presets package whose index is lost while the catalog moved on to a newer
-release comes back at the release that was added, not from the preset-made
-bot's stamped skill; the withdrawal test now reads the library's statuses. `server/presets.test.ts`
-checks the stamp against the skill stored in `presets.json`, and that a file
-preset's skill has none. `server/presets.e2e.test.ts` writes a withdrawn
-`state.json` under the running app and sees New bot unchanged.
-
-Run on macOS (arm64) against disposable fixtures only: `pnpm typecheck`,
-`pnpm lint`, `pnpm i18n:check`, `server/presets.test.ts`,
-`server/org-library.test.ts`, `server/org-library.e2e.test.ts`,
-`server/routes/bot-presets.test.ts`, `server/package-import.test.ts`,
-`server/package-export.test.ts`, `server/presets.e2e.test.ts`,
-`scripts/testing/verification-docs.test.ts`
-and the presets headless-renderer recipe (`DUSK_UI_E2E=1`).
-Mutation-checked (each broken, the named test seen failing, restored):
-`installStatuses()` reading the file instead of memory; no stamp, a wrong
-`w` hash, and no `via` marker; preset-made bots' stamps counted toward the
-install (a presets package whose index was lost comes back at the catalog's
-newer release instead of the one added); withdrawal reaching preset skills by neither stamp nor
-source (either one alone still switches them off, by design); `server/index.ts`
-wired to an empty status map (the HTTP withdrawal test fails) or back to the
-file (the HTTP file-write check fails).
-
-Not production qualification: no real organization, Admin upload or
-organization library was involved.

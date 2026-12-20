@@ -19,7 +19,7 @@ export interface ModelFile {
 const KOKORO = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231";
 const MOONSHINE = "https://huggingface.co/onnx-community/moonshine-base-ONNX/resolve/b1e9b6aae3c3c7298f10c3798393fdf38e8fbbad";
 const MISAKI = "https://raw.githubusercontent.com/hexgrad/misaki/fba1236595f2d2bf21d414ba6e57d25256afada3/misaki/data";
-const PARAKEET = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce";
+const PARAKEET = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/96a516af41686ac16739edcdf3f3292d8cab5789";
 const KITTEN = "https://huggingface.co/KittenML/kitten-tts-2-mini/resolve/8e89ae2a718ee4bb893c67d67657e520e6112faf";
 
 const voice = (id: string, sha256: string): ModelFile => ({ path: `kokoro/voices/${id}.bin`, url: `${KOKORO}/voices/${id}.bin`, bytes: 522240, sha256 });
@@ -71,20 +71,6 @@ export function groupOf(file: ModelFile): ModelGroup {
   return file.path.startsWith("moonshine/") || file.path.startsWith("parakeet/") ? "hear" : "speak";
 }
 
-/** dusk.bot's copy, one folder per hash (scripts/mirror-voice-models.sh); the pinned upstream is the fallback. */
-export const DEFAULT_MIRROR = "https://dusk.bot/voice";
-
-export function mirrorFromEnv(env: NodeJS.ProcessEnv = process.env): string | null {
-  const value = env.DUSK_VOICE_MIRROR_URL?.trim();
-  if (value === "off") return null;
-  return (value || DEFAULT_MIRROR).replace(/\/+$/, "");
-}
-
-/** Where a file may come from, in the order tried; every copy is checked against the same hash. */
-export function sourcesFor(file: ModelFile, mirror: string | null): string[] {
-  return mirror ? [`${mirror}/${file.sha256}/${path.basename(file.path)}`, file.url] : [file.url];
-}
-
 /** Shared by every workspace on the computer, outside any data directory a backup copies. */
 export function defaultModelDir(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string {
   if (env.DUSK_VOICE_MODELS_DIR) return env.DUSK_VOICE_MODELS_DIR;
@@ -130,13 +116,11 @@ export class ModelStore {
   private backgroundStop: AbortController | null = null;
   private readonly fetchImpl: Fetch;
   private readonly files: readonly ModelFile[];
-  private readonly mirror: string | null;
 
-  constructor({ dir = defaultModelDir(), fetchImpl = fetch, files = MODEL_FILES, mirror = mirrorFromEnv() }: { dir?: string; fetchImpl?: Fetch; files?: readonly ModelFile[]; mirror?: string | null } = {}) {
+  constructor({ dir = defaultModelDir(), fetchImpl = fetch, files = MODEL_FILES }: { dir?: string; fetchImpl?: Fetch; files?: readonly ModelFile[] } = {}) {
     this.dir = dir;
     this.fetchImpl = fetchImpl;
     this.files = files;
-    this.mirror = mirror;
     this.state = this.rest();
   }
 
@@ -217,7 +201,6 @@ export class ModelStore {
     if (this.present(file)) return;
     mkdirSync(path.dirname(target), { recursive: true });
     const part = `${target}.part`;
-    const sources = sourcesFor(file, this.mirror);
     // A background download that was asked to stop, unless a call has since taken it over.
     const stopped = () => Boolean(signal?.aborted) && this.backgroundStop?.signal === signal;
     for (let attempt = 0; ; attempt += 1) {
@@ -229,7 +212,7 @@ export class ModelStore {
           have = 0;
         }
         if (have < file.bytes) {
-          const res = await this.fetchImpl(sources[attempt % sources.length]!, { headers: have ? { range: `bytes=${have}-` } : {}, redirect: "follow", ...(signal ? { signal } : {}) });
+          const res = await this.fetchImpl(file.url, { headers: have ? { range: `bytes=${have}-` } : {}, redirect: "follow", ...(signal ? { signal } : {}) });
           if (!res.ok || !res.body) throw new Error(`downloading ${path.basename(file.path)} failed (${res.status})`);
           // A server that ignores Range answers 200 with the whole file.
           const append = have > 0 && res.status === 206;

@@ -1,7 +1,5 @@
-import { observePairing } from "@/lib/product-analytics";
-import { appLinkFromUniversal, parseSignInLink, MOBILE_LINK_VERSION, mobileLinkVersionOf, parseMobilePairingLink, type MobileRedeemRequest, type MobileRedeemResponse, type MobileCapabilities, type MobileConnectionRecord, type MobilePairingPayload, type MobileTransport, type SignInService } from "../../../shared/mobile-link";
+import { appLinkFromUniversal, MOBILE_LINK_VERSION, mobileLinkVersionOf, parseMobilePairingLink, type MobileRedeemRequest, type MobileRedeemResponse, type MobileCapabilities, type MobileConnectionRecord, type MobilePairingPayload, type MobileTransport } from "../../../shared/mobile-link";
 import { randomUuid } from "@/lib/random-uuid";
-import { cleanPhoneSignInCode } from "../../../shared/account-api";
 import type { MobilePlatform } from "../platform";
 import { raceRoutes, routeHeadStart, routeOrder, type RouteOutcome } from "./route-order";
 
@@ -53,15 +51,9 @@ export function isStoreLink(input: string): boolean {
   return /^https:\/\/(apps\.apple\.com|play\.google\.com)\//i.test(input.trim()) || /^https:\/\/dusk\.bot\/download\/?$/i.test(input.trim());
 }
 
-export type Scanned = { kind: "store" } | { kind: "signin"; email: string; code?: string; service?: SignInService; cloud?: string } | { kind: "pair"; payload: TypedPairing }
-  /** a desktop's dusk cloud code (8 letters): it logs the phone in to the account */
-  | { kind: "account"; code: string };
+export type Scanned = { kind: "store" } | { kind: "pair"; payload: TypedPairing };
 export function readScanned(input: string): Scanned | null {
   if (isStoreLink(input)) return { kind: "store" };
-  const signIn = parseSignInLink(input);
-  if (signIn) return { kind: "signin", ...signIn };
-  const account = cleanPhoneSignInCode(input);
-  if (account) return { kind: "account", code: account };
   const parsed = parseTypedPairing(input);
   return parsed ? { kind: "pair", payload: parsed } : null;
 }
@@ -278,4 +270,4 @@ async function redeemPairingResult(payload: MobilePairingPayload, platform: Mobi
 }
 
 export const redeemPairing = (payload: MobilePairingPayload, platform: MobilePlatform, signal?: AbortSignal) =>
-  observePairing(() => linkDeadline(redeemPairingResult(payload, platform, signal), LINK_DEADLINE_MS, signal));
+  linkDeadline(redeemPairingResult(payload, platform, signal), LINK_DEADLINE_MS, signal);

@@ -44,7 +44,7 @@ describe("the welcome draft", () => {
       expect(readWelcomeDraft(), beat).toEqual({ beat: "ai" });
     }
     local.values.set(WELCOME_DRAFT_KEY, JSON.stringify({ version: WELCOME_VERSION, beat: "making", cloud: true }));
-    expect(readWelcomeDraft()).toEqual({ beat: "making", cloud: true });
+    expect(readWelcomeDraft()).toEqual({ beat: "ai" });
   });
 
   it("ignores anything it did not write, such as a step from the longer welcome with a typed name", () => {

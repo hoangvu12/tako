@@ -40,7 +40,7 @@ describe("workspace backups on Windows, where a folder just written cannot be re
     const exported = await createWorkspaceBackup(source, { password: PASSWORD, appVersion: "2.0.0" });
     const target = directory();
     held.match = insideBackups;
-    await expect(stageWorkspaceBackup(target, exported.path, { password: PASSWORD, currentAppVersion: "1.0.0" })).rejects.toThrow(/newer dusk bot version/);
+    await expect(stageWorkspaceBackup(target, exported.path, { password: PASSWORD, currentAppVersion: "1.0.0" })).rejects.toThrow(/newer Takodachi version/);
     held.match = null;
     const staged = await stageWorkspaceBackup(target, exported.path, { password: PASSWORD, currentAppVersion: "2.0.0" });
     expect(staged.summary.appVersion).toBe("2.0.0");
