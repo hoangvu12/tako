@@ -258,6 +258,7 @@ describe("what the quick reply knows", () => {
     const { rows, prompts, send } = setup();
     rows.push({ id: "a1", role: "bot", kind: "activity", tool: { name: "Read", itemId: "t1", ok: true, input: "{}", output: "7".repeat(400_000) } });
     await send("how's it going?");
+    expect(prompts).toHaveLength(1);
     expect(prompts[0]!.length).toBeLessThanOrEqual(300_000);
     expect(prompts[0]).toContain("<<<\nhow's it going?\n>>>");
   });

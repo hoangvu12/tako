@@ -8,8 +8,7 @@
 //     auth-recovery | auth-recovery-once | mcp-401 | legacy-error | key-401 | recovered-403 | recovered-401 | recovering-403 | usage-limit
 //     | compacted (a contextCompaction item mid-turn, then the turn finishes) | compacted-overflow (the same, then contextWindowExceeded)
 //     | async-question (an agentMessage with delivery async and questions, as codex 0.160 sends request_user_input_async)
-//     | side-fork (the turn stays open; a thread/fork answers one turn, then asks the client to run a tool, and the
-//       client's reply to that ends the parent turn)
+//     | side-fork
 //   FAKE_CODEX_MISSING_BEARER  the first N launches fail their turn as codex-cli 0.160.1 holding no login does (count in FAKE_CODEX_STATE)
 //   FAKE_CODEX_LAUNCH_CRASHES  the first N launches die pre-ack at turn/start, transient stderr, exit 1 (count in FAKE_CODEX_STATE)
 //   FAKE_CODEX_LAUNCH_KILLS  the same by SIGKILL (POSIX-shaped; win32 reports exit 1, signal null)

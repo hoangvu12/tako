@@ -73,9 +73,8 @@ export interface SideJobsDeps {
 }
 
 export interface SideJobs {
-  /** Null when nobody can write it and the job keeps its fallback. `at.instance`: the conversation's engine, for the summary.
-   * `at.model`: the model the conversation runs on, which a side reply uses too. */
-  text(job: SideJob, botId: string, at?: { instance?: SideJobInstance; model?: string }): SideJobText | null;
+  /** Null when nobody can write it and the job keeps its fallback. `at.instance`: the conversation's engine, for the summary. */
+  text(job: SideJob, botId: string, at?: { instance?: SideJobInstance; conversationModel?: string }): SideJobText | null;
 }
 
 type TextCall = (prompt: string, options?: TextGenerationOptions) => Promise<string>;
@@ -191,7 +190,7 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
       if (job === "skill-review" && own.adapter.capabilities.agentsMcp !== true) return null;
       const call = ownCall(job, own);
       if (job === "side-reply") {
-        const model = at.model || (bot.modelSelection.instanceId === own.instanceId ? bot.modelSelection.model : undefined) || own.models.default;
+        const model = at.conversationModel || (bot.modelSelection.instanceId === own.instanceId ? bot.modelSelection.model : undefined) || own.models.default;
         if (!call || (model && deps.modelAllowed && !deps.modelAllowed({ instanceId: own.instanceId, model }))) return null;
         const readsFiles = own.adapter.capabilities.readsFilesInText === true ? { readsFiles: true as const } : {};
         return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => (model ? { model } : {})), ...readsFiles };

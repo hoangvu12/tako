@@ -7248,7 +7248,7 @@ const sideReplies = createSideReplies<SideSend>({
   writer: (botId, threadId) => {
     const selection = botForThread(botId, threadId)?.modelSelection, id = runningTurnEngines.get(threadId)?.instanceId ?? selection?.instanceId; const instance = id ? registry.get(id) : undefined;
     const model = selection?.instanceId === id ? selection?.model : undefined;
-    const text = instance ? sideJobs.text("side-reply", botId, { instance, ...(model ? { model } : {}) }) : null, folder = text?.readsFiles ? store.taskByThread(botId, threadId)?.cwd : undefined;
+    const text = instance ? sideJobs.text("side-reply", botId, { instance, ...(model ? { conversationModel: model } : {}) }) : null, folder = text?.readsFiles ? store.taskByThread(botId, threadId)?.cwd : undefined;
     return text ? { write: text.generateText, ...(folder && existsSync(folder) ? { folder } : {}) } : null;
   },
   bot: (botId) => store.bot(botId),

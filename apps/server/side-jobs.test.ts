@@ -623,7 +623,7 @@ describe("the quick reply while a bot works", () => {
 
   it("runs on the model the conversation runs on when it has one of its own", async () => {
     const { jobs, fast } = quickSetup();
-    await jobs.text("side-reply", "api", { model: "big-model-mini" })!.generateText("hi");
+    await jobs.text("side-reply", "api", { conversationModel: "big-model-mini" })!.generateText("hi");
     expect(fast.calls[0]?.options?.model).toBe("big-model-mini");
   });
 
