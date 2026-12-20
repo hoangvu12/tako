@@ -74,7 +74,7 @@ export function markState(value: string | null | undefined): MarkState {
 
 export const markMoves = (state: MarkState): boolean => state !== "idle" && state !== "sleeping";
 
-export const busyState = (state: MarkState): boolean => RULES[state] === BUSY || state === "streaming" || state === "waking";
+export const busyState = (state: MarkState): boolean => RULES[state] === BUSY || state === "streaming";
 
 export function settledFace(state: MarkState, hovered = false): FaceName {
   return RULES[state].face ?? (hovered ? "surprised" : entryFace(RULES[state].clips[0]!));
