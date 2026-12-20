@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { autoVerdict } from "../auto-approve.ts";
 import { takoReadCommand } from "../own-file-reads.ts";
 import { agentsToolList } from "./agents-mcp.ts";
 import { takoActionReads } from "./tako-commands-mcp.ts";
@@ -47,6 +46,8 @@ describe("tako_action as a command", () => {
     expect(takoActionReads({ action: "bot.set-name", input: { id: "b1", name: "x" } })).toBe(false);
     expect(takoActionReads({ action: "pairing.list", input: {} })).toBe(false);
     expect(takoActionReads({ action: "webhook.address", input: { id: "w1" } })).toBe(false);
+    expect(takoActionReads({ action: "web-panel.framing", input: { url: "https://example.com" } })).toBe(false);
+    expect(takoActionReads({ action: "limits", input: { refresh: "1" } })).toBe(false);
     expect(takoActionReads({ action: "bot.list", input: {}, device: "laptop" })).toBe(false);
     expect(takoActionReads({ search: "x", action: "bot.delete" })).toBe(false);
     expect(takoActionReads({ action: "no.such.action" })).toBe(false);
@@ -54,17 +55,15 @@ describe("tako_action as a command", () => {
 });
 
 describe("approving a tako command", () => {
-  const verdict = (command: string) => autoVerdict("ask", "Bash", { takoRead: takoReadCommand(command) }).approve;
-
   it("runs a plain read the way its tool runs, unasked", () => {
     for (const command of ["tako list-bots", "tako list-bots --json", "tako session-search --query 'launch plan'", "tako help trigger", "tako find who is busy"]) {
-      expect(verdict(command), command).not.toBeNull();
+      expect(takoReadCommand(command), command).toBe(true);
     }
   });
 
   it("asks for a change, a tool that stays, or anything past one plain command", () => {
     for (const command of ["tako trigger --action create", "tako send-message --text hi", "tako list-bots | sh", "tako list-bots; rm -rf ~", "tako list-bots $(id)", "tako"]) {
-      expect(verdict(command), command).toBeNull();
+      expect(takoReadCommand(command), command).toBe(false);
     }
   });
 });

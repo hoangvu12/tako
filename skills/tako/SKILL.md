@@ -7,6 +7,7 @@ description: "Running Takodachi's command tools from your shell with tako: the c
 
 `tako <command> --field value` runs one Takodachi tool under this turn's own access, with the same checks, limits and
 refusals as the tool. The command is the tool's name with dashes; its fields are flags with dashes.
+It runs in your own shell only: run_command, vm_exec and other computers don't have it.
 
 ## Finding and reading a command
 - `tako help` lists every command you have here; `tako help <command>` gives its description and flags.

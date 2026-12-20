@@ -11,13 +11,13 @@ import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts";
 import { sendToolReceipt } from "./agents-timing.ts";
 import { commandName, TAKO_ACTION_TOOL, TAKO_CLI_ENV, TAKO_COMMANDS, TAKO_REFUSED_CODE } from "./tako-commands.ts";
 
-const READS_THAT_LEND_ACCESS: ReadonlySet<string> = new Set(["pairing.list", "mcp.sign-in-status", "setup-import.notes"]);
+const READS_THAT_REACH_OUT: ReadonlySet<string> = new Set(["pairing.list", "mcp.sign-in-status", "setup-import.notes", "web-panel.framing", "limits"]);
 
 export function takoActionReads(args: Json): boolean {
   if (typeof args.search === "string") return Object.keys(args).length === 1;
   if (typeof args.action !== "string" || args.device !== undefined) return false;
   const action = findAction(args.action);
-  return action !== undefined && action.method === "GET" && action.risk === "everyday" && action.personOnly === null && !READS_THAT_LEND_ACCESS.has(action.id);
+  return action !== undefined && action.method === "GET" && action.risk === "everyday" && action.personOnly === null && !READS_THAT_REACH_OUT.has(action.id);
 }
 
 export interface TakoTurn {
