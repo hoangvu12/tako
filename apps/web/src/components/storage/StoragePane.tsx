@@ -178,7 +178,7 @@ function BotFilesPage() {
     }
   };
 
-  const status = <p role="status" className="sr-only">{freed}</p>;
+  const status = <p role="status" data-storage-status="" className="sr-only">{freed}</p>;
   if (!report) {
     return (
       <RowsCard label={t("storage.total.title")} data-settings-block="storage">
