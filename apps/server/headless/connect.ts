@@ -53,7 +53,7 @@ export async function connectVerb(ctx: VerbContext): Promise<VerbOutcome> {
   let described = await describe("/.well-known/duskbot/environment");
   if (described.status === 404) described = await describe(toLegacyPath("/.well-known/duskbot/environment"));
   if (described.status !== 200 || typeof described.body.environmentId !== "string") throw unreachable();
-  const label = flag(ctx.flags, "label")?.trim() || "duskbot CLI";
+  const label = flag(ctx.flags, "label")?.trim() || "tako CLI";
   if (!code) {
     const minted = await call(origin, "/api/auth/pairing", { method: "POST", body: JSON.stringify({ label, ...(ctx.flags.client ? { scopes: ["client"] } : {}) }) });
     if (minted.status !== 200 || typeof minted.body.code !== "string") {

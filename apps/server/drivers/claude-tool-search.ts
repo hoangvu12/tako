@@ -89,7 +89,7 @@ function checkoutRoot(folder: string): string | null {
 
 /** Where Claude Code keeps .claude/settings.local.json: the repository's root, or the folder itself
  * outside a repository, on Windows, or when the root is the home folder. */
-function localSettingsFolder(cwd: string, home: string): string {
+export function localSettingsFolder(cwd: string, home: string): string {
   if (process.platform === "win32") return cwd;
   for (let folder = cwd; ; folder = dirname(folder)) {
     const root = checkoutRoot(folder);
