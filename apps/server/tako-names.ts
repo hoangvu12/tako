@@ -20,9 +20,9 @@ export const TAKO_NAMES_MARKER = "tako-names.json";
 export const TAKO_NAMES_BACKUP_DIR = "tako-names-backup";
 
 const CLI_VERBS = [...HEADLESS_VERBS, "setup", "start", "serve", "pair", "push", "sessions", "status", "service", "browser", "help", "vps", "update", "version", "sentinel", "free-backup"];
-const OLD_TOOL = /(?:(?<![\w/\\])|(?<=__))(?:dusk_action|manage_dusk)(?!\w|\.\w)/g;
+const OLD_TOOL = /(?:(?<![\w/\\])|(?<=__))(?:dusk_action|manage_dusk)(?![\w/\\]|\.\w)/g;
 const NEW_TOOL: Record<string, string> = { dusk_action: "tako_action", manage_dusk: "manage_tako" };
-const OLD_CLI = new RegExp(`(?<![\\w./\\\\@-])duskbot(?= (?:${CLI_VERBS.join("|")})(?![\\w-]|\\.\\w))`, "g");
+const OLD_CLI = new RegExp(`(?<![\\w./\\\\@-])duskbot(?= (?:${CLI_VERBS.join("|")})(?![\\w/\\\\-]|\\.\\w))`, "g");
 
 export function withTakoNames(text: string): string {
   return text.replace(OLD_TOOL, (name) => NEW_TOOL[name]!).replace(OLD_CLI, "tako");
@@ -168,19 +168,30 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
 
     const skillState = join(deps.dataDir, "skill-state", bot.id);
     const pending = listStagedSkillWrites(bot.id);
+    const stageRecord = (skill: string) => join("skills", bot.id, skill, "stage.json");
+    const stagedByUs = (skill: string, write: StagedSkillWrite) => (existsSync(backups) ? readdirSync(backups) : []).some((run) => {
+      try {
+        const record = JSON.parse(readFileSync(join(backups, run, stageRecord(skill)), "utf8")) as { stageId?: unknown; files?: unknown };
+        return record.stageId === write.id && JSON.stringify(record.files) === JSON.stringify(write.files);
+      } catch {
+        return false;
+      }
+    });
     for (const skill of listSkills(bot.id)) {
       const text = readSkillFile(bot.id, skill.name);
       const references = readSkillReferences(bot.id, skill.name) ?? [];
       const changedReferences = references.filter((file) => renamed(file.content));
-      if (!renamed(text) && !changedReferences.length) continue;
+      const waiting = pending.find((write) => write.name === skill.name);
+      if (!renamed(text) && !changedReferences.length) {
+        if (waiting?.files.some((file) => renamed(file.content))) report.left.push(`${bot.name}: skill ${skill.name} (an update waiting for approval still has old names)`);
+        continue;
+      }
       if (!skill.editable) {
         report.left.push(`${bot.name}: skill ${skill.name} (imported)`);
         continue;
       }
       const skillMd = withTakoNames(text!);
-      const waiting = pending.find((write) => write.name === skill.name);
-      const ours = (write: StagedSkillWrite) => write.files.find((file) => file.path === "SKILL.md")?.content === skillMd;
-      if (waiting && !ours(waiting)) {
+      if (waiting && !stagedByUs(skill.name, waiting)) {
         report.left.push(`${bot.name}: skill ${skill.name} (an update is waiting for approval)`);
         continue;
       }
@@ -192,6 +203,7 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
           files: [{ path: "SKILL.md", content: skillMd }, ...changedReferences.map((file) => ({ path: file.path, content: withTakoNames(file.content) }))],
         });
         if ("error" in staged) throw new Error(staged.error);
+        if (!waiting) keepText(stageRecord(skill.name), `${JSON.stringify({ stageId: staged.id, files: staged.files }, null, 2)}\n`);
         const applied = applyStagedSkillWrite(bot.id, staged.id, { expectedSha256: staged.sha256 });
         if ("error" in applied) {
           rejectStagedSkillWrite(bot.id, staged.id);
