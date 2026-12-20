@@ -265,8 +265,8 @@ export function ciOutputs({ checks }, oses) {
 }
 
 /** The outputs for a static job that does the Linux work itself (`DUSK_CI_LINUX_IN_STATIC`): the Linux
- * vitest entries, behavior evals and the Linux packaged server smoke become `linux_lanes`
- * (scripts/ci-linux-lanes.mjs), and the jobs left with nothing to run drop out of the selection. */
+ * vitest entries, behavior evals and the Linux packaged server smoke become `linux_lanes`, and the
+ * jobs left with nothing to run drop out of the selection. */
 export function moveLinuxIntoStatic(outputs) {
   const vitest = outputs.jobs.includes("vitest") ? outputs.vitest_matrix.include : [];
   const others = vitest.filter((entry) => entry.os !== "ubuntu-latest");
