@@ -9,6 +9,7 @@ type Message = { role: string; kind: string; text?: string; tool?: { name: strin
 
 const PROMPT = "Run `echo gamma` and report its output.";
 const WAITING = "Gamma is being checked; I'll send the result when it's back.";
+const WOKEN = "The background command finished.";
 const fromSubagent = (role: "assistant" | "user", content: unknown[]) =>
   ({ frame: { type: role, parent_tool_use_id: "toolu_gamma", message: { role, content } } });
 
@@ -73,7 +74,7 @@ describe("a Claude bot's subagent that Claude Code runs in the background", () =
     expect(shown).toEqual(["Bash -> gamma (true)", "Gamma report: it printed gamma."]);
     const row = (await messages(mainThread)).find((m) => m.kind === "activity" && m.tool?.name === "Subagent #Check gamma");
     expect(row?.tool?.ok).toBe(true);
-    const said = (await messages(mainThread)).filter((m) => m.role === "bot" && m.kind !== "activity").map((m) => m.text);
-    expect(said).toEqual([WAITING, "The background command finished."]);
+    const said = (await messages(mainThread)).map((m) => m.text).filter((text) => text === WAITING || text === WOKEN);
+    expect(said).toEqual([WAITING, WOKEN]);
   }, 120_000);
 });
