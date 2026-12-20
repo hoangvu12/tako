@@ -85,7 +85,7 @@ export function PanelHero({ bot, activeState, patch, editorOpen, onToggleEditor 
       >
         {/* grok darkens the mascot itself to 30% on hover, its eyes stay open holes, a 14px pencil sits on top */}
         <span className="flex transition-[filter] duration-[140ms] ease-[ease] group-hover:brightness-[0.3] group-focus-visible:brightness-[0.3] group-aria-expanded:brightness-[0.3] motion-reduce:transition-none">
-          <BotAvatar bot={bot} size={64} state={activeState} gaze={hovered ? HOVER_GAZE : undefined} />
+          <BotAvatar bot={bot} size={64} state={activeState} gaze={hovered ? HOVER_GAZE : undefined} apartFromBot />
         </span>
         <span
           aria-hidden="true"
