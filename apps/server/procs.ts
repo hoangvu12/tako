@@ -19,6 +19,7 @@ import { engineHomes } from "./engine-homes/engine-homes.ts";
 import type { HomedSpawn } from "./engine-homes/layout.ts";
 import { resolveCliSpawn, type ResolvedSpawn } from "./env-path.ts";
 import { spawnBotWork } from "./oom-score.ts";
+import { scratchEnv, turnScratchFolder } from "./scratch-folders.ts";
 
 export function resolveCli(cli: string, args: string[] = [], env?: NodeJS.ProcessEnv): ResolvedSpawn {
   return resolveCliSpawn(cli, args, env);
@@ -196,8 +197,9 @@ export function spawnCli(
 ): ChildProcessByStdio<Writable, Readable, Readable> {
   const resolved = resolveCli(cli, args);
   assertSafeCliArgv(resolved);
-  const homed = owner === "bot" || opts.engineHome ? engineHomes.forSpawn(opts.env ?? process.env) : null;
-  const options: CliSpawnOptions = homed ? { ...opts, env: homed.env } : opts;
+  const scratched: CliSpawnOptions = owner === "bot" && turnScratchFolder() ? { ...opts, env: scratchEnv(opts.env ?? process.env) } : opts;
+  const homed = owner === "bot" || opts.engineHome ? engineHomes.forSpawn(scratched.env ?? process.env) : null;
+  const options: CliSpawnOptions = homed ? { ...scratched, env: homed.env } : scratched;
   const boxed = boxedSpawn(resolved, options, owner, homed);
   const { box: _box, engineHome: _engineHome, botWork, ...spawnOpts } = options;
   // The box's extra descriptors (its seccomp filter) follow stdio; only a plain three-entry stdio can take them.

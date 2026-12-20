@@ -11,6 +11,7 @@ import { rm as removeDirectory } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { agentToolsDir, deleteThreadToolOutputs, expireDeletedChatMarkers, readToolOutput, resumeChatDeletions, savedOutputText, saveToolOutput } from "./tool-output.ts";
 import { FILE_MAX_BYTES } from "./tool-output-file.ts";
+import { touchScratchFolder, sweepScratchFolders } from "./scratch-folders.ts";
 import { basename, join } from "node:path";
 import { aboutYouPrompt } from "./about-you.ts";
 import { authorizeExternalRuntime, externalRuntimeIsActive, type ExternalRuntimeGrant } from "./external-runtime.ts";
@@ -8661,7 +8662,7 @@ async function beginTurn(
         }) },
         aboutYou({ ...(liveBot ?? bot), ...(carried?.name ? { name: carried.name } : {}) }, { computer: computerPromptKind, browser: Boolean(integrations.browser), routines: Boolean(integrations.agents), apps: Boolean(integrations.composio || hasComposioConnectMounted(integrations.custom, cfg.mcpServers)), managedWrites: Boolean(integrations.agents) }),
         { id: "user-profile", label: "About the user", text: heldTurnMemory.about }, { id: "people", label: "People", text: teamMessages.inboxPrompt(threadId, Boolean(integrations.agents)) },
-        { id: "files", label: "File locations", text: worksInWorkspace ? workspaceLocationsPrompt(bot.id, cwd, liveBot?.cwd ?? bot.cwd, { attachFile: Boolean(integrations.agents), lostFolder: settledFolder?.lost }) : "" },
+        { id: "files", label: "File locations", text: worksInWorkspace ? workspaceLocationsPrompt(bot.id, cwd, liveBot?.cwd ?? bot.cwd, { attachFile: Boolean(integrations.agents), lostFolder: settledFolder?.lost, scratchFolder: touchScratchFolder(bot.id, threadId) }) : "" },
         { id: "shell", label: "Long-running commands", text: worksInWorkspace ? longCommandsPrompt(computerPromptKind) + (instance.driverKind === "codex" && liveApprovalMode(bot, threadId, commsDepth > 0) !== "full" ? SANDBOX_ESCALATION_PROMPT : "") : integrations.shell ? HOST_SHELL_PROMPT : "" },
         { id: "computer", label: "Computer", text: computerPrompt(computerPromptKind) + (computerPromptKind === "vps" && !integrations.browser && Boolean(integrations.agents) ? vaultSays.logins : "") },
         { id: "team-computer", label: "Team computer", text: teamComputerPrompt(teamComputer) },
@@ -10410,7 +10411,7 @@ async function runClaimedGroupMemberTurn(
   const roomSystem = buildSystemPrompt(system, store.bot(bot.id)?.soul ?? bot.soul ?? "", [
     aboutYou(readyBot, { computer: roomComputerPromptKind, browser: Boolean(integrations.browser), routines: false, apps: Boolean(integrations.composio || hasComposioConnectMounted(integrations.custom, cfg.mcpServers)), managedWrites: Boolean(integrations.agents) }),
     { id: "user-profile", label: "About the user", text: walled ? "" : heldRoomMemory.about }, { id: "people", label: "People", text: teamMessages.inboxPrompt(threadId, Boolean(integrations.agents)) },
-    { id: "files", label: "File locations", text: workspace ? workspaceLocationsPrompt(bot.id, cwd, readyBot.cwd, { attachFile: Boolean(integrations.agents), lostFolder: lostRoomFolder }) : "" },
+    { id: "files", label: "File locations", text: workspace ? workspaceLocationsPrompt(bot.id, cwd, readyBot.cwd, { attachFile: Boolean(integrations.agents), lostFolder: lostRoomFolder, scratchFolder: touchScratchFolder(bot.id, threadId) }) : "" },
     { id: "shell", label: "Long-running commands", text: workspace ? longCommandsPrompt(roomComputerPromptKind) : "" },
     { id: "mcp", label: "MCP servers", text: mcpPrompt(bot, integrations.custom ?? {}) + teamConnections.prompt(threadId, internalGeneration, integrations) },
     { id: "credential", label: "Credentials", text: integrations.agents ? vaultSays.secrets : "" },
@@ -15396,6 +15397,8 @@ const firstSnapshot = whenFirstSnapshotServed(server); server.listen(PORT, "127.
   }
   // Only once every registry is initialized and the endpoint listens: earlier dispatch can hit uninitialized bindings.
   limitClock.start(); limitHold.start();
+  const sweepScratch = () => sweepScratchFolders({ conversationExists: (botId, threadId) => Boolean(store.taskByThread(botId, threadId) ?? (store.bot(botId) && store.groupByThread(threadId))) });
+  sweepScratch(); setInterval(sweepScratch, 24 * 60 * 60_000).unref();
   try {
     const migrated = migrateMemory(DATA_DIR, { botIds: store.bots.map((bot) => bot.id), aboutMe: cfg.profile?.aboutMe ?? "" });
     if (migrated) console.log(`memory: fact store built from ${migrated.lines} lines in ${migrated.files} files (${migrated.facts} facts); the files as they were are kept in ${migrated.backup}`);

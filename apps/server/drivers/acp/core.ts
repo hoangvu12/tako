@@ -70,7 +70,7 @@ import { engineFailureKind, engineFailureMessage, stopCause } from "../engine-er
 import { cliExitCode, failureCode, rpcFailureCode } from "../../../../packages/shared/usage-signals.ts";
 import { narrowsNativeTools, parseToolScope } from "../../../../packages/shared/tool-scope.ts";
 import { acpDirectoryPermission, acpMcpMountKey, acpMcpServers, directoryMcpServers, type AcpMcpServer } from "../turn-mcp.ts"; import { mountChanged, recordMount } from "./session-mounts.ts"; import { acpToolOutput, acpToolProgress } from "../tool-progress.ts";
-import { learnedMcpToolBudget, retryUnderToolLimit } from "../../tool-count-limit.ts"; import { instanceEnvNames } from "../../bot-box/env.ts"; import { botBox } from "../../bot-box/box.ts";
+import { learnedMcpToolBudget, retryUnderToolLimit } from "../../tool-count-limit.ts"; import { instanceEnvNames } from "../../bot-box/env.ts"; import { botBox } from "../../bot-box/box.ts"; import { outsideScratch, turnScratchFolder } from "../../scratch-folders.ts";
 
 /** Per-CLI specifics plugged into the shared ACP runtime; `askTool` is the native tool `questionRequests` come from. */
 export interface AcpSupport {
@@ -625,7 +625,9 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         hostKey: string | null): AcpHost => {
         const running = sharedHost(hostKey);
         if (running) { stopIdleClose(hostIdleKey(running), null); return running; }
-        const child = spawnCli(launch.command, argv, { cwd, env, stdio: ["pipe", "pipe", "pipe"], box: { allowEnv: [...instanceEnvNames(input.environment, env), ...(support.boxAllowEnv ?? [])] } }, "bot");
+        const spawn = () => spawnCli(launch.command, argv, { cwd, env, stdio: ["pipe", "pipe", "pipe"], box: { allowEnv: [...instanceEnvNames(input.environment, env), ...(support.boxAllowEnv ?? [])] } }, "bot");
+        const sharedAcrossConversations = hostKey !== null && !botBox.enabled();
+        const child = sharedAcrossConversations ? outsideScratch(spawn) : spawn();
         const host = new AcpHost(child, hostKey, { source: SOURCE, logMessage: nativeLogMessage, unrouted: refuse });
         const dropHost = () => { hosts.delete(host); stopIdleClose(hostIdleKey(host), host.recycle); host.recycle = null; };
         hosts.add(host);
@@ -1117,8 +1119,9 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         // The folder and the tool selection ride session/new, so threads differing only there can share a process; never two audiences of a Team Cloud, whose engine homes differ.
         // A bot box mounts only the folder its process started in, so a boxed process is never shared with another folder:
         // another bot's session there finds no folder at all (OpenCode: "Invalid path …/task-workspaces/<bot>/<thread>").
+        const boxMounts = botBox.enabled() ? [cwd, turnScratchFolder() ?? null] : null;
         const hostKey = support.shareProcess && inheritedScopeFingerprint === null
-          ? JSON.stringify([...processContract, launchModel ?? null, engineHomes.scope(), botBox.enabled() ? cwd : null]) : null;
+          ? JSON.stringify([...processContract, launchModel ?? null, engineHomes.scope(), boxMounts]) : null;
         const launchSession = () => {
           const opened = openSession(threadId, launch, [...(launch.args ?? []), ...spawnArgs], launchEnv, cwd, contractKey, hostKey);
           opened.launchModel = launchModel;
