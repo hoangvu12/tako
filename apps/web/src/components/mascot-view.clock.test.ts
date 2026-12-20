@@ -97,9 +97,9 @@ describe("marks on the shared loop", () => {
     expect(framesOver(2000)).toBe(0);
   });
 
-  it("lets an idle mascot with no life of its own settle to no frames, and wakes it for a blink", () => {
+  it("lets an idle mascot settle to no frames, and wakes it for a blink", () => {
     const ref = createRef<MausAvatarHandle>();
-    render([{ state: "idle", size: 24, ref, personality: false }]);
+    render([{ state: "idle", size: 24, ref }]);
     run(1000);
     expect(framesOver(2000)).toBe(0);
     act(() => ref.current!.blink());
@@ -108,9 +108,9 @@ describe("marks on the shared loop", () => {
   });
 
   it("settles soon after a turn ends, then sleeps", () => {
-    render([{ state: "working", size: 28, personality: false }]);
+    render([{ state: "working", size: 28 }]);
     run(1000);
-    render([{ state: "idle", size: 28, personality: false }]);
+    render([{ state: "idle", size: 28 }]);
     run(2000);
     expect(framesOver(3000)).toBe(0);
   });

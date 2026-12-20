@@ -7,7 +7,6 @@ export type TakoPose = Pick<TakoFrame, "degrees" | "move" | "squash" | "squashFr
 export const RESTING: Omit<TakoPose, keyof FaceLook> = { degrees: [0, 0, 0], move: [0, 0], squash: [1, 1], squashFrom: "centre", zoom: REST_ZOOM };
 
 export const TAKO_VIEWBOX = "-42 -82 84 84";
-const CENTRE_Y = -40;
 const FLOOR_TO_HEM = -4;
 
 export const TAKO_LINE = "#2a1116";
