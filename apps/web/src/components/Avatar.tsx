@@ -52,14 +52,7 @@ export type MausAvatarProps = {
   label?: string;
   motion?: MausMotion;
   motionKey?: number;
-  turn?: number;
   gaze?: { x?: number; y?: number };
-  spring?: number;
-  eyeScale?: number;
-  showMouth?: boolean;
-  mouthStroke?: number;
-  forward?: boolean;
-  lookAround?: number;
   trackPointer?: boolean;
   animated?: boolean;
   look?: string | null;

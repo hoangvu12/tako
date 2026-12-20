@@ -33,7 +33,7 @@ export function BotFaces({ members, size, max = 3, working, rest = "idle", overl
   const disc = (index: number) => ({ ...(ground ? { backgroundColor: ground } : {}), ...(index > 0 ? { marginInlineStart: -overlap } : {}) });
   const face = (member: Bot) => {
     const state = busy(member) ? (stateOf?.(member) ?? "working") : rest;
-    const avatar = <BotAvatar bot={member} size={size} state={state} animated={busy(member)} trackPointer={false} forward={false} />;
+    const avatar = <BotAvatar bot={member} size={size} state={state} animated={busy(member)} trackPointer={false} />;
     // a status line's face that cannot morph (reduced motion) crossfades between its states
     return moving ? <MarkCrossfade swap={state}>{avatar}</MarkCrossfade> : avatar;
   };
