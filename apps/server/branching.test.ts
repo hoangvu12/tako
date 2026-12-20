@@ -81,6 +81,7 @@ posixOnly("conversation branching e2e (fake ACP fleet)", () => {
     );
 
     const env: NodeJS.ProcessEnv = {
+      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
       HOME: home,
       USERPROFILE: home,
       DUSK_PORT: String(PORT),

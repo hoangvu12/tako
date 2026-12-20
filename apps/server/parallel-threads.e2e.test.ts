@@ -93,7 +93,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-ac
     const prelude = `data:text/javascript,${encodeURIComponent('const real = globalThis.fetch; globalThis.fetch = async (url, init) => String(url).startsWith("http://127.0.0.1:") ? real(url, init) : new Response("offline fixture", { status: 503 });')}`;
     this.child = spawn(process.execPath, ["--import", prelude, join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, "..", ".."),
-      env: { PATH: process.env.PATH, HOME: this.home, USERPROFILE: this.home, DUSK_DATA_DIR: this.dataDir, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), ...this.extraEnv },
+      env: { DUSK_DISABLE_MODEL_CATALOG_FETCH: "1", PATH: process.env.PATH, HOME: this.home, USERPROFILE: this.home, DUSK_DATA_DIR: this.dataDir, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), ...this.extraEnv },
       stdio: ["ignore", "pipe", "pipe"],
     });
     this.child.stdout?.on("data", (chunk) => { this.log += chunk; });

@@ -84,7 +84,7 @@ posixOnly("work digest e2e (every fake engine)", () => {
     // agreed correction and start a carry-on turn; casual has no such line
     writeFileSync(join(home, ".duskbot", "config.json"), JSON.stringify({ instances, talkingStyle: "casual" }));
 
-    const env: NodeJS.ProcessEnv = { HOME: home, USERPROFILE: home, DUSK_PORT: String(PORT) };
+    const env: NodeJS.ProcessEnv = { DUSK_DISABLE_MODEL_CATALOG_FETCH: "1", HOME: home, USERPROFILE: home, DUSK_PORT: String(PORT) };
     if (process.env.PATH) env.PATH = process.env.PATH;
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, "..", ".."),

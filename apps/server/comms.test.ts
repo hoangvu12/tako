@@ -342,6 +342,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
     );
 
     const env: NodeJS.ProcessEnv = {
+      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
       HOME: home,
       USERPROFILE: home,
       DUSK_PORT: String(PORT),

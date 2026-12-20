@@ -64,6 +64,7 @@ async function startServer(launchedByApp?: { grant: object }): Promise<TestServe
   const child: ChildProcess = spawn(process.execPath, [...(launchedByApp ? ["--import", DESKTOP_PARENT] : []), join(SERVER_DIR, "index.ts")], {
     cwd: ROOT,
     env: {
+      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
       PATH: dirname(process.execPath),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,

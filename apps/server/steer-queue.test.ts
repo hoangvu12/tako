@@ -886,6 +886,7 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
     const port = await freePortBlock([0, 1]);
     base = `http://127.0.0.1:${port}`;
     const env: NodeJS.ProcessEnv = {
+      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
       HOME: home,
       USERPROFILE: home,
       DUSK_PORT: String(port),

@@ -121,6 +121,7 @@ posixOnly("Live call e2e", () => {
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, "..", ".."),
       env: {
+        DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
         HOME: home,
         USERPROFILE: home,
@@ -639,6 +640,7 @@ posixOnly("Live calls for everyone, with the person's own OpenAI key", () => {
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, "..", ".."),
       env: {
+        DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
         HOME: home, USERPROFILE: home, DUSK_DATA_DIR: dataDir,
         DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1),

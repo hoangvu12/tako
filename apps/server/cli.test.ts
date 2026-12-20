@@ -137,7 +137,7 @@ describe("duskbot command line", () => {
     const port = workerPort(21000, 9000);
     const child = spawn(process.execPath, ["--experimental-strip-types", join(SERVER_DIR, "duskbot.ts"), "serve", "--port", String(port), "--data-dir", join(home, "data"), "--label", "cli test", "--public-url", "https://mini.example"], {
       cwd: join(SERVER_DIR, "..", ".."),
-      env: { PATH: dirname(process.execPath), DUSK_TEST_SEALED_PATH: "1", HOME: home, USERPROFILE: home, DUSK_WEBHOOK_PORT: String(port + 1), DUSK_BROWSER_CONNECTION: join(home, "browser-connection.json") },
+      env: { DUSK_DISABLE_MODEL_CATALOG_FETCH: "1", PATH: dirname(process.execPath), DUSK_TEST_SEALED_PATH: "1", HOME: home, USERPROFILE: home, DUSK_WEBHOOK_PORT: String(port + 1), DUSK_BROWSER_CONNECTION: join(home, "browser-connection.json") },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";

@@ -92,6 +92,7 @@ beforeAll(async () => {
   child = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/group-local-vm-hooks.mjs")).href,
     "--import", pathToFileURL(join(ROOT, "apps/server/testing/desktop-parent.mjs")).href, join(ROOT, "apps/server/index.ts")], {
     cwd: ROOT, env: {
+      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
       PATH: engineFreePath(fixtureHome), DUSK_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: fixtureHome, USERPROFILE: fixtureHome, DUSK_DATA_DIR: data,
       APPDATA: join(fixtureHome, "appdata"), LOCALAPPDATA: join(fixtureHome, "localappdata"),

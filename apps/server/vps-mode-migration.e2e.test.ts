@@ -14,7 +14,7 @@ const homes: string[] = [];
 
 async function boot(home: string): Promise<ChildProcess> {
   let stderr = "";
-  const env: NodeJS.ProcessEnv = { HOME: home, USERPROFILE: home, DUSK_PORT: String(PORT), DUSK_VPS_DOCKER: "ssh" };
+  const env: NodeJS.ProcessEnv = { DUSK_DISABLE_MODEL_CATALOG_FETCH: "1", HOME: home, USERPROFILE: home, DUSK_PORT: String(PORT), DUSK_VPS_DOCKER: "ssh" };
   if (process.env.PATH) env.PATH = process.env.PATH;
   if (process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
   const child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], { cwd: join(SERVER_DIR, "..", ".."), env, stdio: ["ignore", "ignore", "pipe"] });

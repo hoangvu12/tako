@@ -127,6 +127,7 @@ describe("harness HTTP API", () => {
       const serverChild = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
         cwd: ROOT,
         env: {
+          DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
           ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
           ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
           ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
@@ -318,6 +319,7 @@ describe("harness HTTP API", () => {
     const isolatedChild = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: ROOT,
       env: {
+        DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
         ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         HOME: isolatedHome,
@@ -531,6 +533,7 @@ describe("harness HTTP API", () => {
     const isolatedChild = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: ROOT,
       env: {
+        DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
         ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
         ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
@@ -737,6 +740,7 @@ describe("harness HTTP API", () => {
       {
         cwd: ROOT,
         env: {
+          DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
           ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
           ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
           HOME: isolatedHome,
@@ -1017,6 +1021,7 @@ describe("harness HTTP API", () => {
       {
         cwd: ROOT,
         env: {
+          DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
           ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
           ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
           HOME: isolatedHome,

@@ -126,6 +126,7 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${port}`;
   child = spawn(process.execPath, [join(ROOT, "apps/server/index.ts")], {
     cwd: ROOT, env: {
+      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
       PATH: engineFreePath(fixtureHome, process.env.PATH), DUSK_TEST_SEALED_PATH: "1", HOME: fixtureHome, USERPROFILE: fixtureHome, DUSK_DATA_DIR: data,
       APPDATA: join(fixtureHome, "appdata"), LOCALAPPDATA: join(fixtureHome, "localappdata"),
       TEMP: fixtureHome, TMP: fixtureHome, TMPDIR: fixtureHome,
