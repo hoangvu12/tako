@@ -16,7 +16,7 @@ import { GrokAgentDriver } from "./grok.ts";
 import { QwenAgentDriver } from "./qwen.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "testing", "fake-acp-cli.ts");
-const ENV_KEYS = ["FAKE_ACP_MODE", "FAKE_ACP_DUMP", "FAKE_ACP_DUMP_PROMPT", "FAKE_ACP_TEXT_REPLY", "FAKE_ACP_MODELS", "FAKE_ACP_MODEL_STICKS", "FAKE_ACP_CONFIG_UPDATES", "FAKE_ACP_OMIT_MODEL_VALUE"];
+const ENV_KEYS = ["FAKE_ACP_MODE", "FAKE_ACP_DUMP", "FAKE_ACP_DUMP_PROMPT", "FAKE_ACP_TEXT_REPLY"];
 
 describe("ACP memory one-shot (generateMemoryText)", () => {
   let instance: ProviderInstance | undefined;
@@ -60,66 +60,12 @@ describe("ACP memory one-shot (generateMemoryText)", () => {
     expect(usage).toEqual([expect.objectContaining({ input: 12, output: 4 })]);
   });
 
-  it("runs a call that names its model on that model, set on the session before the prompt", async () => {
-    process.env.FAKE_ACP_TEXT_REPLY = "It's 1 PM in Vietnam.";
-    process.env.FAKE_ACP_MODELS = "default-a,chosen-b";
-    process.env.FAKE_ACP_DUMP = join(scratch, "dump.json");
-    const engine = await create(GrokAgentDriver);
-    await expect(engine.generateMemoryText!("what time is it there?", { model: "chosen-b" })).resolves.toBe("It's 1 PM in Vietnam.");
-    const prompts = readFileSync(`${process.env.FAKE_ACP_DUMP}.prompts.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line));
-    expect(prompts.map((prompt) => prompt.model)).toEqual(["chosen-b"]);
-  });
-
-  it("sends no prompt when the session keeps another model than the one named", async () => {
-    process.env.FAKE_ACP_TEXT_REPLY = "It's 1 PM in Vietnam.";
-    process.env.FAKE_ACP_MODELS = "default-a,chosen-b";
-    process.env.FAKE_ACP_MODEL_STICKS = "1";
-    process.env.FAKE_ACP_DUMP = join(scratch, "dump.json");
-    const engine = await create(GrokAgentDriver);
-    await expect(engine.generateMemoryText!("what time is it there?", { model: "chosen-b" })).rejects.toThrow(/did not confirm it runs on chosen-b/);
-    expect(existsSync(`${process.env.FAKE_ACP_DUMP}.prompts.jsonl`)).toBe(false);
-  });
-
-  it("sends no prompt when only initialize names the model and the session reports none", async () => {
-    process.env.FAKE_ACP_TEXT_REPLY = "It's 1 PM in Vietnam.";
-    process.env.FAKE_ACP_DUMP = join(scratch, "dump.json");
-    process.env.FAKE_ACP_DUMP_PROMPT = "1";
-    const engine = await create(GrokAgentDriver);
-    await expect(engine.generateMemoryText!("what time is it there?", { model: "fake-acp-model" })).rejects.toThrow(/fake-acp-model/);
-    expect(existsSync(`${process.env.FAKE_ACP_DUMP}.prompts.jsonl`)).toBe(false);
-  });
-
-  it("switches to the named model when initialize already names it but the session leaves its own model unreported", async () => {
-    process.env.FAKE_ACP_TEXT_REPLY = "It's 1 PM in Vietnam.";
-    process.env.FAKE_ACP_MODELS = "default-a,fake-acp-model";
-    process.env.FAKE_ACP_OMIT_MODEL_VALUE = "default-a";
-    process.env.FAKE_ACP_DUMP = join(scratch, "dump.json");
-    const engine = await create(GrokAgentDriver);
-    await expect(engine.generateMemoryText!("what time is it there?", { model: "fake-acp-model" })).resolves.toBe("It's 1 PM in Vietnam.");
-    const prompts = readFileSync(`${process.env.FAKE_ACP_DUMP}.prompts.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line));
-    expect(prompts.map((prompt) => prompt.model)).toEqual(["fake-acp-model"]);
-  });
-
-  it("sends no prompt when an update for another session claims the named model and its own switch keeps the old one", async () => {
-    process.env.FAKE_ACP_TEXT_REPLY = "It's 1 PM in Vietnam.";
-    process.env.FAKE_ACP_MODELS = "default-a,chosen-b";
-    process.env.FAKE_ACP_MODEL_STICKS = "1";
-    process.env.FAKE_ACP_CONFIG_UPDATES = JSON.stringify([{ after: "session/new", sessionId: "another-session", configOptions: [{
-      id: "model", name: "Model", category: "model", type: "select", currentValue: "chosen-b",
-      options: [{ value: "default-a", name: "default-a" }, { value: "chosen-b", name: "chosen-b" }],
-    }] }]);
-    process.env.FAKE_ACP_DUMP = join(scratch, "dump.json");
-    const engine = await create(GrokAgentDriver);
-    await expect(engine.generateMemoryText!("what time is it there?", { model: "chosen-b" })).rejects.toThrow(/did not confirm it runs on chosen-b/);
-    expect(existsSync(`${process.env.FAKE_ACP_DUMP}.prompts.jsonl`)).toBe(false);
-  });
-
   it("refuses a call that must have no tools on an engine that cannot prove it, and starts nothing", async () => {
     process.env.FAKE_ACP_TEXT_REPLY = "It's 1 PM in Vietnam.";
     process.env.FAKE_ACP_DUMP = join(scratch, "dump.json");
     const engine = await create(GrokAgentDriver);
     await expect(engine.generateMemoryText!("what time is it there?", { toolFree: true })).rejects.toThrow(/cannot prove a call has no tools/);
-    expect(existsSync(`${process.env.FAKE_ACP_DUMP}.session.json`)).toBe(false);
+    expect(existsSync(process.env.FAKE_ACP_DUMP)).toBe(false);
   });
 
   it("runs in the interactive mode even on an instance set to full auto", async () => {

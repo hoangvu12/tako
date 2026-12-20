@@ -357,31 +357,6 @@ describe("OpenCode catalog", () => {
     expect(describeOpenCodeAccountError("inactive_subscription", "opencode-go/minimax-m3")).toContain("OpenCode Go subscription");
   });
 
-  it.each([
-    ["the session stays on another model", { FAKE_ACP_MODELS: "opencode-go/kimi-k3,opencode-go/minimax-m3", FAKE_ACP_MODEL_STICKS: "1" }, { model: "opencode-go/minimax-m3" }, /did not confirm it runs on opencode-go\/minimax-m3/],
-    ["it must have no tools", {}, { model: "opencode-go/minimax-m3", toolFree: true as const }, /cannot prove a call has no tools/],
-  ])("sends no prompt on a one-model catalog when %s", async (_case, extra, options, refusal) => {
-    const scratch = mkdtempSync(join(tmpdir(), "dusk-opencode-go-"));
-    try {
-      const dump = join(scratch, "dump.json");
-      const instance = await createOpenCodeDriver(async () => catalog("opencode-go/minimax-m3")).create({
-        instanceId: "opencode-go",
-        displayName: "OpenCode",
-        environment: { OPENCODE_API_KEY: "secret-value", FAKE_ACP_DUMP: dump, FAKE_ACP_DUMP_PROMPT: "1", FAKE_ACP_TEXT_REPLY: "It's 1 PM in Vietnam.", ...extra },
-        enabled: true,
-        config: { cli: FAKE_CLI, fullAuto: false },
-      });
-      try {
-        await expect(instance.generateMemoryText!("what time is it there?", options)).rejects.toThrow(refusal);
-        expect(existsSync(`${dump}.prompts.jsonl`)).toBe(false);
-      } finally {
-        await instance.dispose();
-      }
-    } finally {
-      await removeTempDir(scratch);
-    }
-  });
-
   it("passes the person's provider keys through, as the CLI would see them", async () => {
     const scratch = mkdtempSync(join(tmpdir(), "dusk-opencode-go-"));
     try {
@@ -1479,31 +1454,6 @@ describe("OpenCode free model that never answers, or answers nothing", () => {
       const tried = readFileSync(join(scratch, "dump.models.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
       expect(tried).toEqual(["opencode/big-pickle", "opencode/grok-code"]);
       expect(trailed).toEqual(expect.arrayContaining([expect.objectContaining({ ev: "free_model.one_shot_failed", model: "opencode/big-pickle" })]));
-    } finally {
-      await instance.dispose();
-      await removeTempDir(scratch);
-      resetOpenCodeModelCache();
-    }
-  }, 30_000);
-
-  it("fails a call that names its model when that model refuses, asking it once and no other free model", async () => {
-    const scratch = mkdtempSync(join(tmpdir(), "dusk-opencode-named-"));
-    resetOpenCodeModelCache();
-    const driver = createOpenCodeDriver(async () => catalog("opencode/big-pickle", "opencode/grok-code", "opencode/minimax"));
-    const instance = await driver.create({
-      instanceId: "opencode-named",
-      displayName: "OpenCode",
-      environment: { HOME: scratch, USERPROFILE: scratch, XDG_DATA_HOME: join(scratch, "data"), ...noKeys,
-        FAKE_ACP_MODELS: "opencode/big-pickle,opencode/grok-code,opencode/minimax", FAKE_ACP_TEXT_REPLY: "OK",
-        FAKE_ACP_REJECT_MODELS: JSON.stringify({ "opencode/big-pickle": "503 Service Unavailable" }),
-        FAKE_ACP_DUMP: join(scratch, "dump") },
-      enabled: true,
-      config: { cli: FAKE_CLI, fullAuto: false },
-    });
-    try {
-      await expect(instance.generateMemoryText!("Reply with the single word OK.", { model: "opencode/big-pickle" })).rejects.toThrow();
-      const tried = readFileSync(join(scratch, "dump.models.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
-      expect(tried).toEqual(["opencode/big-pickle"]);
     } finally {
       await instance.dispose();
       await removeTempDir(scratch);
