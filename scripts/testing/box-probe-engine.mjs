@@ -79,9 +79,7 @@ function report(prompt) {
 
 // One-shot modes (titles, digests): answer at once.
 if (["text", "json"].includes(argAfter("--output-format") ?? "") && !argv.includes("--input-format")) {
-  let input = "";
-  process.stdin.setEncoding("utf8");
-  process.stdin.on("data", (chunk) => { input += chunk; });
+  process.stdin.resume();
   process.stdin.on("end", () => {
     if (argAfter("--output-format") === "json") out({ type: "result", is_error: false, result: "ok", session_id: sessionId, usage, total_cost_usd: 0 });
     else process.stdout.write("ok\n");

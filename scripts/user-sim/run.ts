@@ -228,7 +228,6 @@ async function runScenario(s: Scenario, run: number): Promise<Record<string, unk
       while (Date.now() < deadline && await busy()) await sleep(4_000);
     };
 
-    let chatIndex = 0;
     let advancedFrom: number | null = null;
     for (const step of s.steps as Step[]) {
       const label = "chat" in step ? step.chat.label : step.label;
@@ -275,7 +274,6 @@ async function runScenario(s: Scenario, run: number): Promise<Record<string, unk
       if ("settle" in step) { await settle(step.settle.seconds ?? 60); continue; }
 
       const c = step.chat;
-      chatIndex += 1;
       const botName = c.bot ?? world.botName;
       const bot = bots.get(botName)!;
       const key = c.thread ?? "new";
