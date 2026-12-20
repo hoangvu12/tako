@@ -14,7 +14,7 @@ import { BotAvatar } from "./Avatar";
 import { hoverGaze } from "./mascot-engine";
 import { usePhoneDrawer } from "./SidebarDrawer";
 import { botTooltip } from "./BotModelBadge"; import { SidebarBotRole } from "./BotRole";
-import { useBeatPlaying, useBotMarkState } from "./mascot-presence";
+import { useBotMarkState } from "./mascot-presence";
 import { cn } from "@/lib/cn";
 import { useHeldMenuMotion, useMenuMotion } from "./MenuMotion";
 import { lastNonReceipt } from "@/lib/receipts";
@@ -268,8 +268,7 @@ function RowGazeAvatar({ glanceAtRowPointer, ...props }: Omit<React.ComponentPro
       frame = requestAnimationFrame(() => {
         const box = anchor.current?.getBoundingClientRect();
         if (!box) return;
-        const look = hoverGaze(box, event.clientX, event.clientY);
-        const next = { x: Math.abs(look.x) > 0.25 ? Math.sign(look.x) : 0, y: Math.abs(look.y) > 0.35 ? Math.sign(look.y) : 0 };
+        const next = hoverGaze(box, event.clientX, event.clientY);
         setGaze((current) => (current && current.x === next.x && current.y === next.y ? current : next));
       });
     };
@@ -280,7 +279,7 @@ function RowGazeAvatar({ glanceAtRowPointer, ...props }: Omit<React.ComponentPro
   }, [glanceAtRowPointer]);
   return (
     <span ref={anchor} className="flex">
-      <BotAvatar {...props} gaze={gaze ?? undefined} trackPointer={!glanceAtRowPointer} animated={props.animated || gaze !== null} />
+      <BotAvatar {...props} gaze={gaze ?? undefined} hovered={gaze !== null} trackPointer={!glanceAtRowPointer} animated={props.animated || gaze !== null} />
     </span>
   );
 }
@@ -332,14 +331,12 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   // grok names a row with what it is doing: "Manager, Main Bot, Needs attention", "Koder, Working", "Content, Unread activity"
   const grokName = [bot.name, bot.teamBot ? t("sidebar.bot.team") : "", main ? t("sidebar.grok.mainBot") : "", waiting ? t("sidebar.grok.needsAttention") : working ? t("sidebar.grok.working") : unread ? t("sidebar.grok.unreadActivity") : ""].filter(Boolean).join(", ");
   const onLiveCall = liveBadgeFor(bot.id, liveMedia, liveCall);
-  const beatPlaying = useBeatPlaying(mascotMotion?.nonce);
-  const avatarAnimated = working || waiting || markState !== "idle" || beatPlaying;
+  const avatarAnimated = working || waiting || markState !== "idle";
   const body = (
     <>
       <span data-morph={`bot:${bot.id}`} className="relative flex shrink-0">
         <RowGazeAvatar
           glanceAtRowPointer={simpleRow}
-          handOverKey={`sidebar:${bot.id}`}
           bot={bot}
           state={markState}
           size={avatarSize}

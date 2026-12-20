@@ -1,5 +1,5 @@
 import type { MarkState } from "../components/mascot-engine.ts";
-import type { Animator } from "./animator.ts";
+import { entryFace, type Animator } from "./animator.ts";
 import type { ClipName, FaceName } from "./clips.ts";
 
 interface StateRule {
@@ -67,6 +67,14 @@ const RULES: Record<MarkState, StateRule> = {
   showcase: { clips: ["show1", "show2", "show3", "show4"] },
   turntable: { clips: ["turn2"] },
 };
+
+export function markState(value: string | null | undefined): MarkState {
+  return value && Object.hasOwn(RULES, value) ? (value as MarkState) : "idle";
+}
+
+export function settledFace(state: MarkState): FaceName {
+  return RULES[state].face ?? entryFace(RULES[state].clips[0]!);
+}
 
 export function seedOf(text: string): number {
   let hash = 2166136261;

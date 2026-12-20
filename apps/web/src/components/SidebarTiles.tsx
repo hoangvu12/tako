@@ -4,7 +4,6 @@ import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent, type Mouse
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useLiveMedia } from "@/lib/live-call-media";
-import { stateForBot } from "@/lib/mascot";
 import { api, openBotRow, useStore, type Bot } from "@/state/store";
 import { useChiefStepOpen } from "@/lib/default-bot";
 
@@ -12,9 +11,9 @@ import { BotAvatar } from "./Avatar";
 import { botTooltip } from "./BotModelBadge";
 import { liveBadgeFor } from "./LiveCallPill";
 import { pinnedCircleDragClass, pinnedCircleDragHandlers, usePinnedCircleDrag, type PinnedCircleDragProps } from "./PinnedCircleThreads";
-import { useBeatPlaying } from "./mascot-presence";
+import { useBotMarkState } from "./mascot-presence";
 import { RenameTitle } from "./RenameTitle";
-import { openBotContextMenu, useVisibleMessages, type BotRowProps } from "./Sidebar";
+import { openBotContextMenu, type BotRowProps } from "./Sidebar";
 import { sidebarBotStatus } from "./SidebarBotActivity";
 import { SIMPLE_ROW_FOCUS } from "./SidebarSimpleTop";
 import { useBotUnread } from "./unread-notice";
@@ -29,10 +28,9 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
   const liveMedia = useLiveMedia();
   const remoteClient = typeof window !== "undefined" && window.duskDesktop?.remoteClient?.active === true;
   const [renaming, setRenaming] = useState(false);
-  const visible = useVisibleMessages(bot);
   const { waiting, working, teammateWait, teammateWaitLabel, queued } = sidebarBotStatus(bot, pendingQueued);
   const { unread, noticing } = useBotUnread(bot);
-  const beatPlaying = useBeatPlaying(mascotMotion?.nonce);
+  const markState = useBotMarkState(bot);
   const onLiveCall = liveBadgeFor(bot.id, liveMedia, liveCall);
   const tooltip = botTooltip(bot, instances);
   const status = waiting ? t("sidebar.preview.waiting") : working ? t("chat.activity.working") : teammateWait ? teammateWaitLabel : queued ? t("task.queued") : "";
@@ -83,13 +81,12 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
     >
       <span data-morph={`bot:${bot.id}`} className="relative flex">
         <BotAvatar
-          handOverKey={`sidebar:${bot.id}`}
           bot={bot}
-          state={stateForBot({ ...bot, messages: visible })}
+          state={markState}
           size={62}
           motion={mascotMotion?.kind ?? "none"}
           motionKey={mascotMotion?.nonce ?? 0}
-          animated={working || noticing || beatPlaying}
+          animated={working || noticing || markState !== "idle"}
         />
         {primary && bot.chiefOfStaff && (
           <span data-testid="chief-badge" className={cn("absolute -bottom-px -right-px flex size-4 items-center justify-center rounded-full bg-[#E8993A] text-white", RING)}>

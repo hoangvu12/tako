@@ -1,8 +1,9 @@
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
-import { SMALL_SLOT_PX, TAKO_LINE, TAKO_VIEWBOX, surfaceInk } from "@/tako/draw";
-import { createTako, stillTakoMarkup, takoReaction, type TakoBot } from "@/tako/engine";
-import { stillSnapshot, takoMotion, type TakoSnapshot } from "@/tako/poses";
+import type { Poke } from "@/tako/animator";
+import { markState } from "@/tako/director";
+import { SMALL_SLOT_PX, TAKO_LINE, TAKO_VIEWBOX, smallSlotGrowth, surfaceInk } from "@/tako/draw";
+import { holdTako, stillTakoMarkup, takoSourceId, type TakoHold } from "@/tako/engine";
 import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks";
 import { EXPRESSION_STATES, type MarkGaze, type MarkPoke, type MarkReaction } from "./mascot-engine";
 import { usePrefersReducedMotion } from "./mascot-clock";
@@ -12,19 +13,10 @@ const useClientLayoutEffect = typeof document === "undefined" ? useEffect : useL
 
 const WATCH_MS = 1400;
 const COMPOSER_GAZE = { x: 0.15, y: 0.75 };
-const HAND_OVER_MS = 250;
-const handedOver = new Map<string, { snapshot: TakoSnapshot; at: number }>();
-
-function handOver(key: string | undefined, snapshot: TakoSnapshot | undefined) {
-  if (key && snapshot) handedOver.set(key, { snapshot, at: performance.now() });
-}
-
-function handedOverTo(key: string | undefined): TakoSnapshot | undefined {
-  const left = key ? handedOver.get(key) : undefined;
-  return left && performance.now() - left.at < HAND_OVER_MS ? left.snapshot : undefined;
-}
-
-const POKE_REACTION: Record<MarkPoke, MarkReaction> = { spin: "spin", bounce: "hop", nod: "nod" };
+const POKES: Poke[] = ["spin", "bounce", "nod"];
+const POKE_OF: Record<Exclude<MarkReaction, "tap">, Poke> = {
+  hop: "bounce", greet: "nod", startle: "bounce", cheer: "spin", nod: "nod", spin: "spin", wiggle: "nod", lookAround: "nod", open: "bounce",
+};
 
 export interface DuskMarkProps {
   look?: string | null;
@@ -39,18 +31,17 @@ export interface DuskMarkProps {
   /** Index into the older expression list, held until it changes. */
   expression?: number;
   label?: string | null;
-  life?: boolean;
-  thinkingDots?: boolean;
-  /** The bot whose app moments (a message typed, a chat opened) this mark answers. */
+  /** The pointer is on the mark or its row. */
+  emphasized?: boolean;
+  /** The bot this mark shows. Every mark of one bot moves as one, and answers its app moments (a message typed). */
   cueKey?: string;
-  handOverKey?: string;
   className?: string;
   style?: CSSProperties;
 }
 
 export interface DuskMarkHandle {
   blink: () => void;
-  spin: (durationMs?: number) => void;
+  spin: () => void;
   setExpression: (index: number) => void;
   /** No kind plays a random tap reaction. */
   poke: (kind?: MarkPoke) => void;
@@ -60,68 +51,73 @@ export interface DuskMarkHandle {
 const expressionState = (index: number) => EXPRESSION_STATES[((index % EXPRESSION_STATES.length) + EXPRESSION_STATES.length) % EXPRESSION_STATES.length]!;
 
 export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskMark(
-  { look, body, colour, eyes, state = "idle", size = 44, animated = true, gaze = null, expression, label, life = true, thinkingDots = true, cueKey, handOverKey, className, style },
+  { look, body, colour, eyes, state = "idle", size = 44, animated = true, gaze = null, expression, label, emphasized = false, cueKey, className, style },
   ref,
 ) {
   const lookId = takoLookId(look), bodyId = takoBodyId(body);
-  const svg = useRef<SVGSVGElement>(null);
-  const bot = useRef<TakoBot | null>(null);
+  const hold = useRef<TakoHold | null>(null);
   const [held, setHeld] = useState<string | null>(null);
-  const shown = held ?? (expression !== undefined ? expressionState(expression) : state);
+  const shown = markState(held ?? (expression !== undefined ? expressionState(expression) : state));
   const reducedMotion = usePrefersReducedMotion();
   const awake = animated && !reducedMotion;
-  const [woken, setWoken] = useState(() => awake || handedOverTo(handOverKey)?.moving === true);
+  const [woken, setWoken] = useState(awake);
   if (awake && !woken) setWoken(true);
   const live = woken && !reducedMotion;
-  const paint = { ink: surfaceInk(colour), face: eyes || undefined, look: lookId, body: bodyId, smallSlot: size <= SMALL_SLOT_PX };
-  const [firstFrame] = useState(() => ({ __html: stillTakoMarkup(shown, paint, gaze) }));
+  const paint = { ink: surfaceInk(colour), face: eyes || undefined, look: lookId, body: bodyId };
+  const own = useId();
+  const key = `${cueKey ? `bot:${cueKey}` : `own:${own}`}|${paint.ink}|${paint.face ?? ""}|${lookId}|${bodyId}`;
+  const moving = awake ? shown : "idle";
   const watching = useRef(false);
-  const latest = useRef({ shown, paint, life, gaze, size, awake });
-  latest.current = { shown, paint, life, gaze, size, awake };
-  const stillOnScreen = useRef<TakoSnapshot | undefined>(undefined);
-  const applyLook = () => bot.current?.look(watching.current ? COMPOSER_GAZE : latest.current.gaze);
+  const latest = useRef({ moving, paint, gaze, emphasized });
+  latest.current = { moving, paint, gaze, emphasized };
+  const applyGaze = () => {
+    const to = watching.current ? COMPOSER_GAZE : latest.current.gaze;
+    hold.current?.setGaze(to ? [to.x, -to.y] : null);
+  };
 
   useClientLayoutEffect(() => {
-    if (!live || !svg.current) return () => handOver(handOverKey, stillOnScreen.current);
+    if (!live) return;
     const p = latest.current;
-    const made = createTako(svg.current, { state: p.shown, size: p.size, paint: p.paint, life: p.life, thinkingDots, resting: !p.awake, loopStartSeed: cueKey, carryOnFrom: handedOverTo(handOverKey) ?? stillOnScreen.current });
-    bot.current = made;
-    applyLook();
-    return () => { handOver(handOverKey, made.snapshot()); made.destroy(); bot.current = null; };
-  }, [live, thinkingDots]);
+    const made = holdTako(key, { state: p.moving, paint: p.paint, small: cueKey !== undefined || size < SMALL_SLOT_PX });
+    hold.current = made;
+    made.setEmphasis(p.emphasized);
+    applyGaze();
+    return () => {
+      if (latest.current.emphasized) made.setEmphasis(false);
+      if (latest.current.gaze) made.setGaze(null);
+      made.release();
+      hold.current = null;
+    };
+  }, [live, key]);
 
-  useEffect(() => { if (!live) stillOnScreen.current = stillSnapshot(takoMotion(shown, false), gaze); });
-  useEffect(() => { bot.current?.setState(shown); }, [shown]);
-  useEffect(() => { bot.current?.setPaint(latest.current.paint); }, [colour, eyes, lookId, bodyId, size <= SMALL_SLOT_PX]);
-  useEffect(() => { bot.current?.setLife(life); }, [life]);
-  useEffect(() => { bot.current?.setSize(size); }, [size]);
-  useEffect(() => { bot.current?.setResting(!awake); }, [awake]);
-  useEffect(() => { applyLook(); }, [gaze?.x, gaze?.y, gaze === null]);
+  useEffect(() => { hold.current?.setState(moving); }, [moving]);
+  useEffect(() => { hold.current?.setEmphasis(emphasized); }, [emphasized]);
+  useEffect(() => { applyGaze(); }, [gaze?.x, gaze?.y, gaze === null]);
 
   useEffect(() => {
     if (!cueKey) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const off = onMascotCue(cueKey, (cue) => {
-      if (cue !== "watch") {
-        const kind = takoReaction(cue);
-        if (kind) bot.current?.react(kind);
-        return;
-      }
+      if (cue !== "watch") return;
       clearTimeout(timer);
       watching.current = true;
-      applyLook();
-      timer = setTimeout(() => { watching.current = false; applyLook(); }, WATCH_MS);
+      applyGaze();
+      timer = setTimeout(() => { watching.current = false; applyGaze(); }, WATCH_MS);
     });
     return () => { off(); clearTimeout(timer); watching.current = false; };
   }, [cueKey]);
 
+  const poke = (kind?: MarkPoke) => hold.current?.poke(kind ?? POKES[Math.floor(Math.random() * POKES.length)]!);
   useImperativeHandle(ref, () => ({
-    blink: () => bot.current?.blink(),
-    spin: () => bot.current?.react("spin"),
+    blink: () => hold.current?.blink(),
+    spin: () => hold.current?.poke("spin"),
     setExpression: (index: number) => setHeld(expressionState(index)),
-    poke: (kind?: MarkPoke) => (kind ? bot.current?.react(POKE_REACTION[kind]) : bot.current?.poke()),
-    react: (kind: MarkReaction) => bot.current?.react(kind),
+    poke,
+    react: (kind: MarkReaction) => poke(kind === "tap" ? undefined : POKE_OF[kind]),
   }), []);
+
+  const grown = size <= SMALL_SLOT_PX ? smallSlotGrowth(bodyId) : 1;
+  const picture = live ? `<use href="#${takoSourceId(key)}"/>` : stillTakoMarkup(shown, paint);
 
   return (
     <span
@@ -129,7 +125,6 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
       data-look={lookId}
       data-body={bodyId}
       data-state={state}
-      data-motion={takoMotion(shown, false)}
       data-colour={colour}
       data-eyes={eyes || TAKO_LINE}
       role={label ? "img" : undefined}
@@ -137,18 +132,16 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
       aria-hidden={label ? undefined : true}
       className={className}
       style={{ display: "inline-block", position: "relative", width: size, height: size, flexShrink: 0, ...style }}
-      onDoubleClick={awake ? () => bot.current?.poke() : undefined}
+      onDoubleClick={awake ? () => poke() : undefined}
     >
       <svg
-        key={live ? "live" : "still"}
-        ref={svg}
         aria-hidden="true"
         width={size}
         height={size}
         viewBox={TAKO_VIEWBOX}
         overflow="visible"
         style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
-        dangerouslySetInnerHTML={live ? firstFrame : { __html: stillTakoMarkup(shown, paint, gaze) }}
+        dangerouslySetInnerHTML={{ __html: grown === 1 ? picture : `<g transform="scale(${grown})">${picture}</g>` }}
       />
     </span>
   );

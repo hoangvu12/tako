@@ -1,209 +1,167 @@
-import { ATTENTION, attentionGaze, watchPointer, type Point } from "../components/mascot-attention.ts";
-import type { MarkGaze, MarkReaction } from "../components/mascot-engine.ts";
-import { takoMarkup, type TakoPaint } from "./draw.ts";
-import { DOTS_MIN_PX, TakoPlayer, stillPose, takoMotion, type TakoMotionName, type TakoSnapshot } from "./poses.ts";
+import type { MarkState } from "../components/mascot-engine.ts";
+import { createAnimator, type Animator, type Pair, type Poke } from "./animator.ts";
+import { createDirector, markState, seedOf, settledFace, type Director } from "./director.ts";
+import { RESTING, takoMarkup, type TakoPaint } from "./draw.ts";
+import { faceLook } from "./faces.ts";
 
-const FRAME_SECONDS = 1 / 30;
-const TICK_JITTER_SECONDS = 0.002;
-const PET_AFTER_SECONDS = 0.45;
-const CHILL_AFTER_SECONDS = 90;
-const CHILL_SETTLE_SECONDS = 4.6;
-const REST_AFTER_SECONDS = 1.4;
-const BLINK_SECONDS = 0.16;
-const STILL_GAZE = { x: 6, y: 4 };
+const FRAME_MS = 1000 / 60;
+const LONGEST_STEP_SECONDS = 0.1;
+const IDLE_SETTLE_SECONDS = 1.4;
+const KEPT_AFTER_LAST_HOLD_MS = 250;
+const SVG = "http://www.w3.org/2000/svg";
 
-const REACTION_OF: Record<string, MarkReaction> = {
-  hop: "hop", greet: "greet", startle: "startle", cheer: "cheer", nod: "nod", spin: "spin", wiggle: "wiggle", lookAround: "lookAround",
-  open: "open", tap: "tap", surprise: "startle", celebrate: "cheer", twirl: "spin", peek: "lookAround", bounce: "hop", perk: "cheer",
-  shake: "wiggle", squish: "startle", dizzy: "spin", nudge: "nod", huff: "wiggle", sigh: "nod", laugh: "cheer", stretch: "hop",
-  swell: "hop", dip: "nod", heart: "greet", love: "greet", boing: "cheer", wobble: "wiggle",
-};
-const POKES: MarkReaction[] = ["tap", "spin", "hop", "wiggle"];
-
-export function takoReaction(kind: string): MarkReaction | null {
-  return Object.hasOwn(REACTION_OF, kind) ? REACTION_OF[kind]! : null;
+export function stillTakoMarkup(state: string, paint: TakoPaint): string {
+  const shown = markState(state);
+  const look = faceLook(shown, { face: settledFace(shown), faceFrom: null, faceChange: 1, lids: 0, degrees: RESTING.degrees });
+  return takoMarkup({ ...RESTING, ...look }, paint);
 }
 
-export function stillTakoMarkup(state: string, paint: TakoPaint, gaze: MarkGaze | null = null): string {
-  const pose = stillPose(takoMotion(state, false));
-  return takoMarkup(gaze ? { ...pose, lookX: gaze.x * STILL_GAZE.x, lookY: gaze.y * STILL_GAZE.y } : pose, paint);
-}
+export const takoSourceId = (key: string) => `tako-${seedOf(key).toString(36)}`;
 
-export interface TakoOptions {
-  state: string;
-  size: number;
-  paint: TakoPaint;
-  life: boolean;
-  thinkingDots: boolean;
-  resting: boolean;
-  loopStartSeed?: string;
-  carryOnFrom?: TakoSnapshot;
-}
-
-export interface TakoBot {
-  setState(state: string): void;
-  react(kind: MarkReaction): void;
-  poke(): void;
+export interface TakoHold {
+  setState(state: MarkState): void;
+  poke(kind: Poke, turns?: number): void;
   blink(): void;
-  look(gaze: MarkGaze | null): void;
-  setPaint(paint: TakoPaint): void;
-  setLife(life: boolean): void;
-  setSize(size: number): void;
-  setResting(resting: boolean): void;
-  snapshot(): TakoSnapshot;
-  destroy(): void;
+  /** Where to look, -1..1 with y up; null lets go. */
+  setGaze(gaze: Pair | null): void;
+  setEmphasis(emphasized: boolean): void;
+  release(): void;
 }
 
-interface Live { visible: boolean; active: boolean; draw(now: number): boolean }
+interface Live {
+  node: SVGGElement;
+  animator: Animator;
+  director: Director;
+  paint: TakoPaint;
+  states: Map<object, MarkState>;
+  resting: boolean;
+  idleFor: number;
+  asleep: boolean;
+  drawn: string;
+  leaving?: ReturnType<typeof setTimeout>;
+}
 
-const live = new Set<Live>();
+const lives = new Map<string, Live>();
+let stage: SVGDefsElement | null = null;
 let raf = 0;
-let seen: IntersectionObserver | null = null;
-const observed = new Map<Element, Live>();
+let lastTick: number | null = null;
 
-const seconds = () => performance.now() / 1000;
+function stageNode(): SVGDefsElement {
+  if (stage?.isConnected) return stage;
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("data-tako-stage", "");
+  svg.setAttribute("width", "0");
+  svg.setAttribute("height", "0");
+  svg.style.cssText = "position:fixed;left:0;top:0;pointer-events:none";
+  stage = svg.appendChild(document.createElementNS(SVG, "defs"));
+  document.body.appendChild(svg);
+  return stage;
+}
 
-function loop(ms: number) {
+const stateOf = (live: Live): MarkState => {
+  for (const state of live.states.values()) if (state !== "idle") return state;
+  return "idle";
+};
+
+function draw(live: Live) {
+  const frame = live.animator.frame();
+  const markup = takoMarkup({ ...frame, ...faceLook(live.director.state, frame) }, live.paint);
+  if (markup !== live.drawn) live.node.innerHTML = live.drawn = markup;
+}
+
+function tick(now: number) {
   raf = 0;
-  let moving = false;
-  for (const one of live) {
-    if (!one.visible || !one.active) continue;
-    one.active = one.draw(ms / 1000);
-    if (one.active) moving = true;
+  if (lastTick !== null && now - lastTick < FRAME_MS - 1) {
+    raf = requestAnimationFrame(tick);
+    return;
   }
-  if (moving) raf = requestAnimationFrame(loop);
-}
-
-function wake() {
-  if (live.size) raf ||= requestAnimationFrame(loop);
-}
-
-function observe(el: Element, one: Live) {
-  if (typeof IntersectionObserver !== "function") return;
-  seen ??= new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      const owner = observed.get(entry.target);
-      if (owner) owner.visible = entry.isIntersecting;
-      if (entry.isIntersecting) wake();
+  const seconds = lastTick === null || document.hidden ? 0 : Math.min((now - lastTick) / 1000, LONGEST_STEP_SECONDS);
+  lastTick = now;
+  let moving = false;
+  for (const live of lives.values()) {
+    if (live.asleep) continue;
+    if (!live.resting && stateOf(live) === "idle" && (live.idleFor += seconds) >= IDLE_SETTLE_SECONDS) {
+      live.resting = true;
+      live.director.setResting(true);
     }
-  }, { rootMargin: "120px" });
-  observed.set(el, one);
-  seen.observe(el);
+    if (!live.resting) live.director.advance(seconds);
+    live.animator.advance(seconds);
+    draw(live);
+    live.asleep = live.animator.status().settled;
+    if (!live.asleep) moving = true;
+  }
+  if (moving) raf = requestAnimationFrame(tick);
+  else lastTick = null;
 }
 
-const loopFraction = (seed: string) =>
-  ([...seed].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261) % 1000) / 1000;
+function stir(live: Live) {
+  live.asleep = false;
+  raf ||= requestAnimationFrame(tick);
+}
 
-export function createTako(svg: SVGSVGElement, options: TakoOptions): TakoBot {
-  let { state, paint, life, size } = options;
-  const { thinkingDots, loopStartSeed, carryOnFrom } = options;
-  const dotsShown = () => thinkingDots && size >= DOTS_MIN_PX;
-  const player = carryOnFrom
-    ? TakoPlayer.carryingOn(carryOnFrom, seconds())
-    : new TakoPlayer(takoMotion(state, dotsShown()), seconds(), loopStartSeed ? loopFraction(loopStartSeed) : 0);
-  let drawnAt = -Infinity, idleSince = seconds(), insideSince: number | null = null, blinkAt = -Infinity;
-  let asleepSince: number | null = options.resting ? -Infinity : null;
-  let asked: MarkGaze | null = null, noticed: MarkGaze | null = null;
-  let lookingAway: ReturnType<typeof setTimeout> | undefined;
-  let rect: DOMRect | null = null, rectAt = -Infinity;
+function follow(live: Live) {
+  const state = stateOf(live);
+  live.director.setState(state);
+  if (state !== "idle") {
+    live.idleFor = 0;
+    if (live.resting) {
+      live.resting = false;
+      live.director.setResting(false);
+    }
+  }
+  stir(live);
+}
 
-  const motionNow = (now: number): TakoMotionName => {
-    if (insideSince !== null && now - insideSince >= PET_AFTER_SECONDS) return "petted";
-    const named = takoMotion(state, dotsShown());
-    if (named !== "idle") return named;
-    if (!life) return "logo";
-    const idleFor = now - idleSince - CHILL_AFTER_SECONDS;
-    if (idleFor < 0) return "idle";
-    return idleFor < CHILL_SETTLE_SECONDS ? "chilling" : "chilled";
-  };
+function born(key: string, state: MarkState, paint: TakoPaint, small: boolean): Live {
+  const node = document.createElementNS(SVG, "g");
+  node.id = takoSourceId(key);
+  stageNode().appendChild(node);
+  const animator = createAnimator(), resting = state === "idle";
+  const live: Live = { node, animator, director: createDirector(animator, state, { seed: seedOf(key), small, resting }), paint, states: new Map(), resting, idleFor: 0, asleep: false, drawn: "" };
+  lives.set(key, live);
+  draw(live);
+  return live;
+}
 
-  const one: Live = {
-    visible: true,
-    active: true,
-    draw(now) {
-      if (now - drawnAt < FRAME_SECONDS - TICK_JITTER_SECONDS) return true;
-      drawnAt = now;
-      const settling = asleepSince !== null && now - asleepSince < REST_AFTER_SECONDS;
-      if (asleepSince !== null && !settling) player.rest(takoMotion(state, false), now);
-      else player.play(motionNow(now), now);
-      const pose = player.frame(now, asked ?? noticed);
-      const sinceBlink = (now - blinkAt) / BLINK_SECONDS;
-      if (sinceBlink < 1) pose.open = Math.min(pose.open, Math.abs(2 * sinceBlink - 1));
-      svg.innerHTML = takoMarkup(pose, paint);
-      return settling || player.moving || sinceBlink < 1 || insideSince !== null;
-    },
-  };
-  const stir = () => { one.active = true; wake(); };
-
-  const boxNow = (now: number) => {
-    if (!rect || now - rectAt > ATTENTION.rectMs / 1000) { rect = svg.getBoundingClientRect(); rectAt = now; }
-    return rect;
-  };
-  const notice = (gaze: MarkGaze | null) => {
-    noticed = gaze;
-    clearTimeout(lookingAway);
-    if (gaze) lookingAway = setTimeout(() => { noticed = null; stir(); }, ATTENTION.holdMs);
-  };
-  const onPointer = (point: Point | null) => {
-    if (asleepSince !== null) return;
-    const now = seconds();
-    stir();
-    if (!point) { insideSince = null; notice(null); return; }
-    const box = boxNow(now);
-    const inside = point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom;
-    insideSince = inside ? insideSince ?? now : null;
-    if (size < ATTENTION.minPx) return;
-    const gaze = attentionGaze(box, point);
-    if (gaze) idleSince = now;
-    notice(gaze);
-  };
-  const unwatch = watchPointer(onPointer);
-
-  const react = (kind: MarkReaction) => {
-    if (asleepSince !== null) return;
-    player.react(kind, seconds());
-    idleSince = seconds();
-    stir();
-  };
-
-  live.add(one);
-  observe(svg, one);
-  one.draw(seconds());
-  wake();
-
+/** One surface's share of a tako. Every hold on the same key mirrors one engine, which lives until the last lets go. */
+export function holdTako(key: string, options: { state: MarkState; paint: TakoPaint; small: boolean }): TakoHold {
+  const live = lives.get(key) ?? born(key, options.state, options.paint, options.small);
+  clearTimeout(live.leaving);
+  const mine = {};
+  live.states.set(mine, options.state);
+  follow(live);
   return {
-    setState(next) {
-      if (next === state) return;
-      state = next;
-      idleSince = seconds();
-      stir();
+    setState(state) {
+      live.states.set(mine, state);
+      follow(live);
     },
-    react,
-    poke() { react(POKES[Math.floor(Math.random() * POKES.length)]!); },
+    poke(kind, turns) {
+      live.animator.poke(kind, turns);
+      stir(live);
+    },
     blink() {
-      if (asleepSince !== null) return;
-      blinkAt = seconds();
-      stir();
+      live.animator.blink();
+      stir(live);
     },
-    look(gaze) { asked = gaze; stir(); },
-    setPaint(next) { paint = next; drawnAt = -Infinity; stir(); },
-    setLife(next) { life = next; stir(); },
-    setSize(next) { size = next; rect = null; stir(); },
-    setResting(resting) {
-      if (resting === (asleepSince !== null)) return;
-      const now = seconds();
-      asleepSince = resting ? now : null;
-      if (resting) { insideSince = null; notice(null); }
-      else idleSince = now;
-      stir();
+    setGaze(gaze) {
+      live.animator.setGaze(gaze);
+      stir(live);
     },
-    snapshot: () => player.snapshot(),
-    destroy() {
-      unwatch();
-      clearTimeout(lookingAway);
-      live.delete(one);
-      seen?.unobserve(svg);
-      observed.delete(svg);
+    setEmphasis(emphasized) {
+      live.director.setEmphasis(emphasized);
+      stir(live);
+    },
+    release() {
+      live.states.delete(mine);
+      if (live.states.size > 0) {
+        follow(live);
+        return;
+      }
+      live.leaving = setTimeout(() => {
+        live.node.remove();
+        lives.delete(key);
+      }, KEPT_AFTER_LAST_HOLD_MS);
     },
   };
 }

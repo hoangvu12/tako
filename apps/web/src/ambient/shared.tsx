@@ -229,7 +229,6 @@ export function BotMark({ bot, size, state, animated, awake = false, shown, inde
         state={state ?? markState(bot.status, bot.step)}
         animated={animated}
         trackPointer={animated && awake}
-        personality={animated && awake}
         cueKey={bot.id}
       />
     );

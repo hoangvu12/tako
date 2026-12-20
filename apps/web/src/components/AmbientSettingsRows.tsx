@@ -85,7 +85,7 @@ function IslandPreviews({ size }: { size: Size }) {
   const tile = Math.round(s.tile * k * 1.15);
   const notch = { width: Math.round((SAMPLE_NOTCH.width + 2 * s.side) * k), height: Math.round(SAMPLE_NOTCH.height * k) };
   const pill = { width: Math.round(s.pill * k), height: Math.round(s.pillHeight * k) };
-  const mark = bot ? <BotAvatar bot={bot} size={tile} animated={false} trackPointer={false} personality={false} /> : <span style={{ width: tile }} />;
+  const mark = bot ? <BotAvatar bot={bot} size={tile} animated={false} trackPointer={false} /> : <span style={{ width: tile }} />;
   const face = <span aria-hidden className="leading-none" style={{ fontSize: Math.round(tile * 0.9) }}>{emoji}</span>;
   const frame = "relative h-[84px] overflow-hidden rounded-[10px] border-[0.5px] border-transparent bg-inset";
   return (
