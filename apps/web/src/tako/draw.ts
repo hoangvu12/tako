@@ -27,7 +27,7 @@ interface Body { w: number; h: number; ball?: true; faceScale?: number; smallSlo
 const BODIES: Record<TakoBodyId, Body> = {
   regular: { w: 30, h: 56 },
   tall: { w: 26, h: 78, rollScale: 0.6 },
-  squat: { w: 36, h: 40 },
+  squat: { w: 36, h: 40, rollScale: 0.6 },
   ball: { w: 31, h: 58, ball: true },
   tiny: { w: 20, h: 36, faceScale: 0.88, smallSlotScale: 1.25, mouthDrop: 2.6 },
   big: { w: 36, h: 68, rollScale: 0.65 },
