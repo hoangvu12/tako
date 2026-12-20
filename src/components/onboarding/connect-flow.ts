@@ -2,7 +2,7 @@
 // then the provider's official helper downloaded when it is missing), opening its sign-in, waiting for the person, and
 // confirming. A stage that runs past its deadline ends in a plain message with Try again, never a spinner left alone.
 // Kept free of React so a remount (StrictMode, a closed dialog) can't strand it and each transition is testable.
-import type { InstallFailReason } from "../../../shared/product-signals";
+import type { InstallFailReason } from "../../../shared/install-fail-reasons";
 import { installReasonOf } from "@/lib/install-failure";
 import { deviceSignInLink, isDeviceSignInCode, type DeviceSignInProvider } from "../../../shared/device-sign-in";
 import { friendlyError } from "@/lib/plain-error";
@@ -281,7 +281,7 @@ export class ConnectFlow {
     if (this.state.stage === "waiting" && (this.state.kind === "paste" || this.state.kind === "redirect") && code.trim()) this.pasteDone?.(code.trim());
   }
 
-  private cancelOnServer(instanceId: string, body: { flowId: string; why?: "lost" | "timeout" | "retry"; pending?: true }): Promise<unknown> {
+  private cancelOnServer(instanceId: string, body: { flowId: string; pending?: true }): Promise<unknown> {
     return this.deps.api(`/api/instances/${encodeURIComponent(instanceId)}/auth/cancel`, { method: "POST", body: JSON.stringify(body) }).catch(() => {});
   }
 
@@ -501,7 +501,7 @@ export class ConnectFlow {
     }
     const loopback = answer.auth.loopback;
     if (!loopback || answer.auth.phase !== "waiting" || answer.sameMachine || await this.openRelay(loopback)) return answer;
-    if (answer.auth.flowId) await this.cancelOnServer(candidate.instanceId, { flowId: answer.auth.flowId, why: "retry" });
+    if (answer.auth.flowId) await this.cancelOnServer(candidate.instanceId, { flowId: answer.auth.flowId });
     this.deps.trail("connect.fallback", { tile: this.target?.tile, from: candidate.instanceId, to: "device" });
     return startOnce(candidate, false);
   }
@@ -539,8 +539,7 @@ export class ConnectFlow {
   private cancelServerFlow(): void {
     const state = this.state;
     if (state.stage !== "failed" || state.at !== "waiting" || !this.instanceId || !this.flowId) return;
-    const why = state.reason === "lost" ? "lost" : state.reason === "timeout" ? "timeout" : undefined;
-    void this.cancelOnServer(this.instanceId, { flowId: this.flowId, ...(why ? { why } : {}) });
+    void this.cancelOnServer(this.instanceId, { flowId: this.flowId });
   }
 
   /** Until the sign-in finishes: polling the server's flow, or the AI's status for a callback, or the pasted code. */

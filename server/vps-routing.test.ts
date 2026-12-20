@@ -995,7 +995,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       expect(sent.status, JSON.stringify(queued)).toBe(200);
       const workThread = queued.receipts?.[0]?.threadId ?? "";
       const refused = JSON.stringify(await callTurnComputer(teammate.id));
-      expect(refused).toContain("The dusk bot VPS container is stopped");
+      expect(refused).toContain("The Takodachi VPS container is stopped");
       expect(refused).toContain("Wake it from this bot's Computer tab");
       expect(refused).not.toMatch(/start VPS automatically/i);
       writeFileSync(gateFile, "open");

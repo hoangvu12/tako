@@ -50,7 +50,7 @@ describe.skipIf(process.platform === "win32")("background jobs host", () => {
     expect(await fixture.call({ action: "start", label: "x", command: "true" }, { ...PERSON_TURN, outsideDriven: true })).toEqual({ status: 403, body: { error: JOB_MESSAGES.notPerson } });
     expect((await fixture.call({ action: "start", label: "x", command: "true", secrets: { T: "Missing" } })).body.error).toContain("not in the person's Vault");
     expect((await fixture.call({ action: "start", label: "x", command: "true", cwd: "/etc" })).body.error).toContain("cwd must be inside");
-    expect((await fixture.call({ action: "start", label: "x", command: "true", env: { DUSK_JOB_TOKEN: "x" } })).body.error).toContain("set by dusk bot");
+    expect((await fixture.call({ action: "start", label: "x", command: "true", env: { DUSK_JOB_TOKEN: "x" } })).body.error).toContain("set by Takodachi");
     expect((await fixture.call({ action: "start", label: "x", template: "telegram_watch" })).body.error).toContain("needs secret");
     expect((await fixture.call({ action: "list" }, { ...PERSON_TURN, outsideDriven: true })).status).toBe(200);
     expect(jobTurnRefusal({ ...PERSON_TURN, personStarted: false, routineRun: true }, "stop")).toBeNull();
@@ -58,7 +58,7 @@ describe.skipIf(process.platform === "win32")("background jobs host", () => {
     expect(jobTurnRefusal({ ...PERSON_TURN, room: true }, "start")).toBe(JOB_MESSAGES.room);
     expect(await fixture.call({ action: "logs", id: "any" }, { ...PERSON_TURN, guest: true })).toEqual({ status: 403, body: { error: JOB_MESSAGES.guest } });
     expect((await fixture.call({ action: "list" }, { ...PERSON_TURN, room: true })).status).toBe(403);
-    expect(envNameRefusal("PATH")).toContain("set by dusk bot");
+    expect(envNameRefusal("PATH")).toContain("set by Takodachi");
     expect(envNameRefusal("TELEGRAM_BOT_TOKEN")).toBeNull();
   });
 

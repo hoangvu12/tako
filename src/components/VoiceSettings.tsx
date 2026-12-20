@@ -124,7 +124,6 @@ export function VoiceSettings({
         ? t("voice.hostLabel", { provider: t("voice.chatterboxLabel") })
         : provider === "xai" ? t("voice.grok.host") : t("voice.host");
   const hostConfigured = Boolean(tts?.configured);
-  const included = Boolean(tts?.included);
   const configured = usesLocalSystem || hostConfigured;
 
   useEffect(() => {
@@ -336,27 +335,25 @@ export function VoiceSettings({
               <SettingRow
                 title={t("voice.providerKey", { provider: cloudProvider.name })}
                 subtitle={configured
-                  ? (included ? t("keys.includedWithCloudPro") : t("voice.connected"))
+                  ? t("voice.connected")
                   : (
                     <a href={cloudProvider.keyUrl} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
                       {t("voice.getKey", { provider: cloudProvider.name })}
                     </a>
                   )}
               >
-                {!included && (
-                  <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void saveKey(); }}>
-                    <input
-                      type="password"
-                      value={key}
-                      onChange={(e) => setKeyDraft({ provider: cloudProvider.id, value: e.target.value })}
-                      placeholder={configured && !included ? "••••••••  (paste to replace)" : cloudProvider.placeholder}
-                      aria-label={`${cloudProvider.name} key`}
-                      autoComplete="off"
-                      className={FIELD}
-                    />
-                    <button type="submit" className="ui-button" disabled={saving || !key.trim()}>{saveLabel(saving)}</button>
-                  </form>
-                )}
+                <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void saveKey(); }}>
+                  <input
+                    type="password"
+                    value={key}
+                    onChange={(e) => setKeyDraft({ provider: cloudProvider.id, value: e.target.value })}
+                    placeholder={configured ? "••••••••  (paste to replace)" : cloudProvider.placeholder}
+                    aria-label={`${cloudProvider.name} key`}
+                    autoComplete="off"
+                    className={FIELD}
+                  />
+                  <button type="submit" className="ui-button" disabled={saving || !key.trim()}>{saveLabel(saving)}</button>
+                </form>
               </SettingRow>
           )}
 

@@ -6,10 +6,6 @@ export function formatCode(input: string): string {
   return clean(input).slice(0, CODE_LENGTH).replace(/(.{4})(?=.)/g, "$1-");
 }
 
-export function typedCodeComplete(value: string): boolean {
-  return /^[A-Z]{8}$/.test(clean(value));
-}
-
 /** the place in `value` just after its `count`th letter or digit */
 function caretAfter(value: string, count: number): number {
   let at = 0;

@@ -3,7 +3,6 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { installAiConsentGate } from "@/lib/ai-consent-gate";
 import { useStore } from "@/state/store";
-import { useMobileAccount } from "../account/AccountGate";
 import { ActiveConnection } from "../connection/active";
 import { useConnections } from "../connection/connections";
 import { haptic } from "../haptics";
@@ -28,11 +27,9 @@ export function AiConsentSheet() {
  * guideline 5.1.2(i)). Without a yes the app still opens every chat and setting; sending asks again. */
 export function AiConsentProvider({ children }: { children: ReactNode }) {
   const platform = usePlatform();
-  const account = useMobileAccount();
   const connection = useContext(ActiveConnection) ?? "none";
   const { state } = useStore();
-  const accountId = account?.account?.id ?? null;
-  const store = useMemo(() => createConsentStore(platform.prefs, consentKey(accountId, connection)), [platform, accountId, connection]);
+  const store = useMemo(() => createConsentStore(platform.prefs, consentKey(connection)), [platform, connection]);
   const consent = useSyncExternalStore(store.subscribe, store.get, store.get);
   const loaded = useSyncExternalStore(store.subscribe, store.loaded, store.loaded);
   const providers = useMemo(() => aiProviders(state.bots, state.instances), [state.bots, state.instances]);

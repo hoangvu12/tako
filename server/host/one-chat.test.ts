@@ -3,13 +3,13 @@ import { mainThread } from "../main-thread.ts";
 import { Store } from "../store.ts";
 import { createOneChat, storageOrder } from "./one-chat.ts";
 
-function setup(options: { team?: boolean; confined?: boolean } = {}) {
+function setup(options: { confined?: boolean } = {}) {
   const store = new Store(() => ({ instanceId: "codex", model: "gpt-5.5" }));
   const asker = store.createBot({ name: "content" });
   const helper = store.createBot({ name: "dusk bot" });
   const main = store.bot(helper.id)!.threadId;
   const oneChat = createOneChat({
-    store, team: options.team ?? false, confined: () => options.confined ?? false,
+    store, confined: () => options.confined ?? false,
     mainThread: (botId, apart) => mainThread((store.bot(botId)?.tasks ?? []).filter((task) => !apart.has(task.threadId)), store.bot(botId)?.threadId),
   });
   return { store, asker, helper, main, oneChat };
@@ -31,11 +31,9 @@ describe("one chat per bot", () => {
     expect(oneChat.home(helper.id, from, "some-other-thread", new Set())).toBeUndefined();
   });
 
-  it("keeps the old thread where work from outside or a team's Cloud would reach the bot's own chat", () => {
+  it("keeps the old thread where work from outside would reach the bot's own chat", () => {
     const outside = setup({ confined: true });
     expect(outside.oneChat.home(outside.helper.id, "from", "standing", new Set())).toBeUndefined();
-    const team = setup({ team: true });
-    expect(team.oneChat.home(team.helper.id, "from", "standing", new Set())).toBeUndefined();
   });
 
   it("folds an old work thread into the bot's chat by time, moves the asker's link and removes the thread", () => {

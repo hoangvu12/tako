@@ -7,12 +7,7 @@ export interface CatalogProfile {
   voiceNotes: boolean;
   /** This bot's research switch is on: x_search is mounted (its free routes need no key). Absent means off. */
   xResearch?: boolean;
-  /** As xResearch, and research works for a held credential (the person's treg key, or a plan whose relay has research
-   * on): research_search, research_endpoint and research_call are mounted too. Absent means off. */
   research?: boolean;
-  /** This bot holds its own Slack app with a bot token: the slack_* tools are mounted. Absent means off. */
-  slack?: boolean;
-  cloudHome: boolean;
   memoryEnabled?: boolean;
   /** This bot may read other bots' chats: session_search takes bot. Absent means off; the server sets it unless the
    * person turned it off. */
@@ -21,8 +16,6 @@ export interface CatalogProfile {
   chief: boolean;
   /** Only for Watcher's own tool. Never written into a schema: a list that names its bot can't share a prompt cache with other bots. */
   botId: string;
-  /** A Team Cloud: message_person is mounted. */
-  team?: boolean;
   /** The person's Dusk with a Chief's powers: its notification tools are mounted. */
   dusk?: boolean;
   /** A direct chat whose bot may pick where it works (Works on is not Off and no team computer is its own): select_computer
@@ -38,9 +31,6 @@ export interface CatalogProfile {
   nativeWeb?: boolean;
   /** The engine has no fetch of its own: read_pages is mounted. Absent means off. */
   pageReader?: boolean;
-  /** Artifacts are on for this server (DUSK_ARTIFACTS): create_artifact, update_artifact, list_artifacts and share_artifact are mounted.
-   * Absent means off. */
-  artifacts?: boolean;
   /** This server knows other devices of the owner's: start_thread and coordinate_bots take a device. Absent means off. */
   devices?: boolean;
   builtInBrowser?: boolean;
@@ -54,20 +44,16 @@ export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
     voiceNotes: env.DUSK_VOICE_NOTES === "1",
     xResearch: env.DUSK_X_RESEARCH === "1",
     research: env.DUSK_RESEARCH === "1",
-    slack: env.DUSK_SLACK === "1",
-    cloudHome: env.DUSK_CLOUD_HOME === "1",
     memoryEnabled: env.DUSK_MEMORY_ENABLED !== "0",
     readsOtherChats: env.DUSK_READS_OTHER_CHATS === "1",
     chief: env.DUSK_CHIEF_OF_STAFF === "1",
     botId: env.DUSK_BOT_ID ?? "",
-    team: env.DUSK_TEAM_PEOPLE === "1",
     dusk: env.DUSK_DEFAULT_BOT === "1",
     computerSelection: env.DUSK_COMPUTER_SELECTION === "1",
     screenAccess: env.DUSK_SCREEN_ACCESS === "1",
     room: env.DUSK_ROOM === "1",
     nativeWeb: env.DUSK_NATIVE_WEB === "1",
     pageReader: env.DUSK_PAGE_READER === "1",
-    artifacts: env.DUSK_ARTIFACTS === "1",
     ...(env.DUSK_DEVICES === "1" ? { devices: true } : {}), ...(env.DUSK_BUILT_IN_BROWSER === "1" ? { builtInBrowser: true } : {}), ...(env.DUSK_OPENED_THREAD === "1" ? { workerThread: true } : {}),
   };
 }

@@ -4,7 +4,6 @@
 // letter key always picks a job the person could read. Without anything to go on the fixed answers (initial-greeting.ts)
 // show; when no one can write them, the card keeps what it shows.
 import { redactSecretsInText } from "../shared/redact.ts";
-import { appLabel } from "./app-event-catalog.ts";
 import type { AppConfig } from "./config.ts";
 import type { ProviderAdapter } from "./contracts.ts";
 import { hasSetupChoices, setupChoices } from "./initial-greeting.ts";
@@ -70,7 +69,7 @@ export function setupSuggestionPrompt(facts: SuggestionFacts): string {
     `Write every option in ${language}, even if the facts below are in another language. Keep app names as they are.`,
   ];
   return [
-    "You write the answer options for the first message of a new bot in dusk bot, an app where people get everyday help from AI helpers called bots.",
+    "You write the answer options for the first message of a new bot in Takodachi, an app where people get everyday help from AI helpers called bots.",
     "",
     'The person has just made the bot described below. Its first message asks "What should I help you with first?" and lists your 5 options. Tapping one makes the bot set itself up for that job straight away, so each option is a job the person hands to the bot, in their own words.',
     "",
@@ -96,6 +95,9 @@ export function setupSuggestionPrompt(facts: SuggestionFacts): string {
     `Reply with only a JSON array of 5 short strings (3 to 5 words each) written in ${language}, on one line. Do not wrap it in \`\`\` marks: start with [ and end with ].`,
   ].join("\n") + "\n";
 }
+
+const appLabel = (slug: string) => ({ googlecalendar: "Google Calendar", googlesheets: "Google Sheets", github: "GitHub", hubspot: "HubSpot" } as Record<string, string>)[slug]
+  ?? slug.split(/[-_]+/).map((part) => part ? part[0]!.toUpperCase() + part.slice(1) : part).join(" ");
 
 const COUNT = 5;
 const MIN_COUNT = 3;

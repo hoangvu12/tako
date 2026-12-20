@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { cloudSetupOf, myCloudOrigin, readyCloudOrigin, rememberedCloudHome } from "./cloud-home.mjs";
+import { cloudSetupOf, readyCloudOrigin } from "./cloud-home.mjs";
 import { CONNECT_GRACE_MS, createHomeWindow, createReadyClock, FRESH_MS, HOME_SCREEN_PATH, NAME_RETRY_MS, NAME_WAIT_MS, nameNotFound, RETRY_MS } from "./home-window.mjs";
 
 const CLOUD = "https://dusk-u-new1.fly.dev";
@@ -110,14 +110,6 @@ test("the Admin's word decides what counts as My Cloud's address: only a ready m
   assert.deepEqual(cloudSetupOf({ status: "connected", account: ACCOUNT, purchase: { state: "confirming" } }), {}, "paid, and the session hasn't caught up with a machine yet");
   for (const state of [ready(), { status: "connected", account: ACCOUNT }, { status: "connected", account: ACCOUNT, purchase: { state: "held" } }, { status: "signed-out" }, null])
     assert.equal(cloudSetupOf(state), null, JSON.stringify(state));
-  // Files, lending and the one-time move ask myCloudOrigin(): it never names a Cloud being set up, remembered or not.
-  const remembered = rememberedCloudHome(null, settingUp());
-  assert.equal(remembered, null);
-  const account = (state) => ({ homeTarget: () => (readyCloudOrigin(state) ? { origin: readyCloudOrigin(state) } : null), state: () => state });
-  assert.equal(myCloudOrigin({ account: account(settingUp()), remembered, remoteAccess: null }), null);
-  const known = rememberedCloudHome(null, ready());
-  assert.equal(rememberedCloudHome(known, settingUp()), null, "the same address being set up again is not looked up either");
-  assert.equal(myCloudOrigin({ account: account(ready()), remembered: known, remoteAccess: null }), CLOUD);
 });
 
 test("asked for while the Admin sets it up: the setup screen with its step, nothing looks up My Cloud's address, and it opens by itself once ready", async () => {

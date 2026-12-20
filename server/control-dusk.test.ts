@@ -132,7 +132,7 @@ describe("control-dusk command mapping", () => {
       callTool: vi.fn() as any,
       env: {},
     })).rejects.toMatchObject({
-      message: "mutating commands require an explicit dusk bot instance",
+      message: "mutating commands require an explicit Takodachi instance",
     });
   });
 
@@ -184,7 +184,7 @@ describe("control-dusk command mapping", () => {
       callTool: vi.fn() as any,
       env: {},
     })).rejects.toMatchObject({
-      message: "mutating commands require an explicit dusk bot instance",
+      message: "mutating commands require an explicit Takodachi instance",
     });
   });
 
@@ -230,7 +230,7 @@ describe("control-dusk command mapping", () => {
     });
     await expect(runControlDusk(["set-model", "--bot", "bot-1", "--instance", "claude", "--model", "model-b"], {
       callTool: callTool as any, env: {},
-    })).rejects.toThrow("explicit dusk bot instance");
+    })).rejects.toThrow("explicit Takodachi instance");
   });
 });
 

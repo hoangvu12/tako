@@ -3,17 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ROUTINE_AROUND_MS } from "../shared/routines.ts";
 import { CHECK_BOOT_HOLD_MS } from "./routine-check-pacing.ts";
-import { flexOf } from "./routine-quiet.ts";
 import { shapeNewRoutine } from "./routine-shape.ts";
-import { RoutineManager, type Routine, type RoutineCheckResult, type RoutineChecks, type RoutineInput } from "./routines.ts";
+import { RoutineManager, type RoutineCheckResult, type RoutineChecks, type RoutineInput } from "./routines.ts";
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
-function harness(options: { earlyMs?: (routine: Routine) => number; start?: Date } = {}) {
+function harness(options: { start?: Date } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "dusk-quiet-"));
   dirs.push(dir);
   let now = (options.start ?? new Date(2026, 9, 22, 9, 0, 0)).getTime();
@@ -29,7 +27,7 @@ function harness(options: { earlyMs?: (routine: Routine) => number; start?: Date
     file: join(dir, "routines.json"), now: () => now, botState: () => "ready",
     createTask: () => ({ threadId: `thread-${++thread}` }),
     startTurn: async (_botId, threadId) => { started.push(threadId); },
-    checks, ...(options.earlyMs ? { earlyMs: options.earlyMs } : {}),
+    checks,
   });
   const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
   return {
@@ -73,8 +71,6 @@ describe("waking hours", () => {
     const routine = h.manager.create({ ...input, probe: { kind: "page", url: "https://example.com/" } });
     // 22:30 is the last check of the evening
     for (let minutes = 0; minutes < 75; minutes += 15) { h.advance(15 * MINUTE); await h.tick(); }
-    // a Cloud home sees the night's quiet gap: nothing due before the morning check
-    expect(h.manager.upcoming()[0]?.at).toBe(new Date(2026, 9, 23, 6, 30).getTime());
     for (let minutes = 75; minutes < 9 * 60; minutes += 15) { h.advance(15 * MINUTE); await h.tick(); }
     const hours = h.checked.map((at) => new Date(at).getHours() + new Date(at).getMinutes() / 60);
     expect(hours.filter((hour) => hour >= 23 || hour < 6.5)).toEqual([]);
@@ -95,20 +91,6 @@ describe("around this time", () => {
     await h.tick();
     expect(h.started).toEqual([]);
     h.advance(20 * MINUTE);
-    await h.tick();
-    expect(h.started).toHaveLength(1);
-  });
-
-  it("lets a Cloud home run it within its window, and reports the window", async () => {
-    const h = harness({ earlyMs: flexOf });
-    daily(h);
-    expect(h.manager.upcoming()[0]).toEqual({ at: new Date(2026, 9, 22, 10, 0).getTime(), flexMs: ROUTINE_AROUND_MS });
-    // an old Admin that reads only nextDueAt still wakes it before the window ends
-    expect(h.manager.nextDueAt()).toBe(new Date(2026, 9, 22, 10, 0).getTime() + ROUTINE_AROUND_MS);
-    h.advance(35 * MINUTE);
-    await h.tick();
-    expect(h.started).toHaveLength(1);
-    h.advance(HOUR);
     await h.tick();
     expect(h.started).toHaveLength(1);
   });

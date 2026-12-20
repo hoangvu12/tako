@@ -39,8 +39,6 @@ export const BRIDGE_HOT_TOOL_NAMES: ReadonlySet<string> = new Set([...EVERY_TURN
  * enum, limit and required field kept; find_tool gives the whole of it. */
 export const BRIDGE_COMPACT_OVER_CHARS = 2_000;
 const LEAD_CHARS = 400;
-/** Listed in short whatever their size: their full guide matters only on the turn that uses them. */
-const BRIDGE_ALWAYS_SHORT: ReadonlySet<string> = new Set(["create_artifact"]);
 const FIELD_LEAD_CHARS = 100;
 
 function lead(text: string, max: number): string {
@@ -62,7 +60,7 @@ function compactSchema(schema: unknown, depth = 0): unknown {
 
 /** The short listing of a big tool; the same name, call shape and checks as the whole one. */
 export function compactBridgeTool(tool: BridgeTool): BridgeTool {
-  if (JSON.stringify(tool).length <= BRIDGE_COMPACT_OVER_CHARS && !BRIDGE_ALWAYS_SHORT.has(tool.name)) return tool;
+  if (JSON.stringify(tool).length <= BRIDGE_COMPACT_OVER_CHARS) return tool;
   return { ...tool, description: `${lead(tool.description, LEAD_CHARS)} Before your first call in a chat, read its full guide with ${FIND_TOOL}("${tool.name}").`, inputSchema: compactSchema(tool.inputSchema) as Json };
 }
 
@@ -170,7 +168,7 @@ export function createToolBridge(tools: readonly BridgeTool[]): ToolBridge {
     ...hot.map(compactBridgeTool),
     {
       name: FIND_TOOL,
-      description: `Find a dusk bot tool not in your tool list: say in a few words what you want to do, or give its name. Each match comes back with its description and input schema; run one with ${USE_TOOL}. Tools reached this way: ${namesList(hidden.map((tool) => tool.name), BRIDGE_NAMES_MAX_CHARS)}`,
+      description: `Find a Takodachi tool not in your tool list: say in a few words what you want to do, or give its name. Each match comes back with its description and input schema; run one with ${USE_TOOL}. Tools reached this way: ${namesList(hidden.map((tool) => tool.name), BRIDGE_NAMES_MAX_CHARS)}`,
       inputSchema: {
         type: "object",
         additionalProperties: false,
@@ -183,7 +181,7 @@ export function createToolBridge(tools: readonly BridgeTool[]): ToolBridge {
     },
     {
       name: USE_TOOL,
-      description: `Run one dusk bot tool that ${FIND_TOOL} gave you, by its exact name, with its input as arguments. It runs exactly as if you had called it directly: the same permissions, limits and refusals apply, and its result comes back unchanged. Read the tool's description and input schema from ${FIND_TOOL} before the first call. write_to_file saves the result to a file and gives you only its path: read it with read_file, or pass it whole to another tool as an argument "$file:<path>".`,
+      description: `Run one Takodachi tool that ${FIND_TOOL} gave you, by its exact name, with its input as arguments. It runs exactly as if you had called it directly: the same permissions, limits and refusals apply, and its result comes back unchanged. Read the tool's description and input schema from ${FIND_TOOL} before the first call. write_to_file saves the result to a file and gives you only its path: read it with read_file, or pass it whole to another tool as an argument "$file:<path>".`,
       inputSchema: {
         type: "object",
         additionalProperties: false,

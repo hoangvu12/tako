@@ -23,7 +23,7 @@ export function signedOutEngine(tool: ActivityTool, engine: InstanceInfo | undef
 }
 
 export function claudeUpdateTarget(engine: InstanceInfo | undefined): InstanceInfo | undefined {
-  return engine?.driverKind === "claudeAgent" && !engine.readOnly ? engine : undefined;
+  return engine?.driverKind === "claudeAgent" ? engine : undefined;
 }
 
 type Backup = { instanceId: string; model: string };

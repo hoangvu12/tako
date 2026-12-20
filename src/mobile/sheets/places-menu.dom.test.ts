@@ -9,28 +9,11 @@ import { PlatformContext, webPlatform, type MobilePlatform } from "../platform";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const accountState = vi.hoisted(() => ({
-  current: null as null | {
-    account: { id: string; email: string };
-    accounts: { id: string; email: string }[];
-    origin: string;
-    offered: boolean;
-    signIns: number;
-    places: ReturnType<typeof vi.fn>;
-    renameComputer: ReturnType<typeof vi.fn>;
-    removeComputer: ReturnType<typeof vi.fn>;
-  },
-}));
-
 vi.mock("@/state/store", () => ({
   useStore: () => ({
     state: { connected: true, notifications: [], bots: [], config: { profile: { name: "Karol" } } },
     dispatch: vi.fn(),
   }),
-}));
-
-vi.mock("../account/AccountGate", () => ({
-  useMobileAccount: () => accountState.current,
 }));
 
 vi.mock("../consent/AiConsent", () => ({
@@ -102,7 +85,6 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  accountState.current = null;
   installSystemMenu(null);
   installSystemDialogs(null);
   fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
@@ -117,25 +99,9 @@ afterEach(() => {
 });
 
 describe("Settings Computers row 3-dots menu", () => {
-  it("opens the popover menu, renames a linked + account-synced computer, and syncs both locally and to the account", async () => {
+  it("opens the popover menu and renames a linked computer on the phone", async () => {
     const mac = record("mac", "MacBook-Pro-Karol-3.local");
     makePlatform([mac], "mac");
-    const renameComputer = vi.fn(async () => ({ outcome: "ok" as const }));
-    const removeComputer = vi.fn(async () => ({ outcome: "ok" as const }));
-    accountState.current = {
-      account: { id: "acct-rename", email: "karol@example.test" },
-      accounts: [{ id: "acct-rename", email: "karol@example.test" }],
-      origin: "https://dusk.bot",
-      offered: true,
-      signIns: 1,
-      places: vi.fn(async () => ({
-        clouds: [],
-        teams: [],
-        computers: [{ id: "ws_mac", name: "MacBook-Pro-Karol-3.local", kind: "mac", presence: "online", environmentId: "env-mac" }],
-      })),
-      renameComputer,
-      removeComputer,
-    };
 
     await mountSettings();
     expect(host.querySelector("[data-testid='mobile-place']")?.textContent).toContain("MacBook-Pro-Karol-3.local");
@@ -166,7 +132,6 @@ describe("Settings Computers row 3-dots menu", () => {
     await act(async () => { save.click(); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 
-    expect(renameComputer).toHaveBeenCalledWith({ id: "ws_mac" }, "Karol's MacBook", undefined);
     const saved = JSON.parse(prefs.get("dusk.mobile.connections.v1")!) as MobileConnectionRecord[];
     expect(saved[0]!.label).toBe("Karol's MacBook");
     expect(host.querySelector("[data-testid='mobile-place']")?.textContent).toContain("Karol's MacBook");
@@ -195,36 +160,20 @@ describe("Settings Computers row 3-dots menu", () => {
     expect([...host.querySelectorAll("[data-testid='mobile-place']")].map((el) => el.textContent)).toEqual(["Studio MacOnline"]);
   });
 
-  it("clears the name input, disables Save when blank, and surfaces rename/remove errors on account-only computers", async () => {
+  it("closes the menu on Escape, and the rename page clears the name and disables Save when blank", async () => {
     const mac = record("mac", "Studio Mac");
     makePlatform([mac], "mac");
-    accountState.current = {
-      account: { id: "acct-err", email: "karol@example.test" },
-      accounts: [{ id: "acct-err", email: "karol@example.test" }],
-      origin: "https://dusk.bot",
-      offered: true,
-      signIns: 1,
-      places: vi.fn(async () => ({
-        clouds: [],
-        teams: [],
-        computers: [{ id: "ws_srv", name: "Office Server", kind: "vps", presence: "offline", environmentId: "env-srv" }],
-      })),
-      renameComputer: vi.fn(async () => ({ outcome: "failed" as const })),
-      removeComputer: vi.fn(async () => ({ outcome: "failed" as const })),
-    };
 
     await mountSettings();
-    const buttons = [...host.querySelectorAll<HTMLButtonElement>("[data-place-menu]")];
-    await act(async () => { buttons[1]!.click(); });
-    expect(buttons[1]!.getAttribute("aria-expanded")).toBe("true");
-    // Escape closes the fallback popover menu
+    const button = host.querySelector<HTMLButtonElement>("[data-place-menu]")!;
+    await act(async () => { button.click(); });
+    expect(button.getAttribute("aria-expanded")).toBe("true");
     await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-    expect(buttons[1]!.getAttribute("aria-expanded")).toBe("false");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)); });
     expect(document.querySelector("[data-place-menu-popover]")).toBeNull();
 
-    // Open Rename, clear input, verify Save disabled, type new name, submit and see error
-    await act(async () => { buttons[1]!.click(); });
+    await act(async () => { button.click(); });
     await act(async () => { document.querySelector<HTMLButtonElement>("[data-place-menu-item='rename']")!.click(); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 
@@ -233,55 +182,20 @@ describe("Settings Computers row 3-dots menu", () => {
     const save = host.querySelector<HTMLButtonElement>("[data-rename-place-save]")!;
     expect(input.value).toBe("");
     expect(save.disabled).toBe(true);
-
-    await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-      setter.call(input, "Backup Server");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await act(async () => { save.click(); });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
-    expect(host.querySelector("[role=alert]")?.textContent).toContain("Couldn't rename Office Server");
-    expect(save.disabled).toBe(false);
-
-    // Go back and verify Remove error shows inline
-    await act(async () => { host.querySelector<HTMLButtonElement>("button[aria-label='Back']")!.click(); });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 350)); });
-    await act(async () => { [...host.querySelectorAll<HTMLButtonElement>("[data-place-menu]")][1]!.click(); });
-    await act(async () => { document.querySelector<HTMLButtonElement>("[data-place-menu-item='remove']")!.click(); });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
-    await act(async () => { host.querySelector<HTMLButtonElement>("[data-confirm-action]")!.click(); });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
-    expect(host.querySelector("[role=alert]")?.textContent).toContain("Couldn't remove Office Server");
   });
 
-  it("uses the native systemMenu when installed on iOS and removes an account-only computer", async () => {
+  it("uses the native systemMenu when installed on iOS and removes a linked computer", async () => {
     const mac = record("mac", "Studio Mac");
-    makePlatform([mac], "mac");
-    const removeComputer = vi.fn(async () => ({ outcome: "ok" as const }));
-    accountState.current = {
-      account: { id: "acct-native", email: "karol@example.test" },
-      accounts: [{ id: "acct-native", email: "karol@example.test" }],
-      origin: "https://dusk.bot",
-      offered: true,
-      signIns: 1,
-      places: vi.fn(async () => ({
-        clouds: [{ id: "c1", name: "My Cloud", status: "ready", origin: "https://c1.dusk.bot", primary: true, asleep: false }],
-        teams: [],
-        computers: [{ id: "ws_old", name: "Old Server", kind: "vps", presence: "offline", environmentId: "env-old" }],
-      })),
-      renameComputer: vi.fn(async () => ({ outcome: "ok" as const })),
-      removeComputer,
-    };
+    const oldBox = record("old", "Old Box");
+    makePlatform([mac, oldBox], "mac");
     const presenter = vi.fn(async () => "remove");
     installSystemMenu(presenter);
 
     await mountSettings();
-    // Unlinked cloud gets no 3-dots menu; linked Mac and unlinked Old Server each get one
     const buttons = [...host.querySelectorAll<HTMLButtonElement>("[data-place-menu]")];
     expect(buttons.map((el) => el.getAttribute("aria-label"))).toEqual([
       "More options for Studio Mac",
-      "More options for Old Server",
+      "More options for Old Box",
     ]);
 
     await act(async () => { buttons[1]!.click(); });
@@ -291,13 +205,13 @@ describe("Settings Computers row 3-dots menu", () => {
     ]);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 
-    expect(host.textContent).toContain("Remove Old Server?");
+    expect(host.textContent).toContain("Remove Old Box from this phone?");
     const confirm = host.querySelector<HTMLButtonElement>("[data-confirm-action]")!;
     await act(async () => { confirm.click(); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 
-    expect(removeComputer).toHaveBeenCalledWith(expect.objectContaining({ id: "ws_old" }), undefined);
-    expect([...host.querySelectorAll("[data-testid='mobile-place']")].map((el) => el.textContent)).not.toContain("Old ServerNot connected");
+    const saved = JSON.parse(prefs.get("dusk.mobile.connections.v1")!) as MobileConnectionRecord[];
+    expect(saved.map((one) => one.id)).toEqual(["mac"]);
   });
 
   it("uses native SwiftUI form and UIAlertController for rename and remove when systemDialogs is installed", async () => {

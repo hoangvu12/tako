@@ -182,10 +182,10 @@ interface ChainStore {
 
 /** Where handed reports land. Off a Cloud another bot gets one in its main chat; on a Cloud, like every outside event, in
  * a chat of its own, so no person's chat gets words they did not choose. */
-export function routineChainHost(deps: { store: ChainStore; mainThread(botId: string): string | undefined; cloudHome: boolean }) {
+export function routineChainHost(deps: { store: ChainStore; mainThread(botId: string): string | undefined }) {
   return {
     botName: (botId: string) => deps.store.bot(botId)?.name,
-    handThread: (botId: string) => (deps.cloudHome ? undefined : deps.mainThread(botId)),
+    handThread: (botId: string) => deps.mainThread(botId),
     postToRoom(groupId: string, botId: string, text: string): void {
       const room = deps.store.group(groupId), bot = deps.store.bot(botId);
       if (!room || room.dm || !bot || !room.memberIds.includes(botId)) throw new Error("its bot is no longer in that room");

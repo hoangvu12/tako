@@ -15,7 +15,6 @@ export type DeciderFailure =
   | "disabled"
   | "no_key"
   | "job_off"
-  /** A base URL neither https nor loopback http, a question beyond the backend's limits, or a request the relay does not take. */
   | "misconfigured"
   | "timeout"
   | "cancelled"
@@ -26,7 +25,6 @@ export type DeciderFailure =
   | "rate_limited"
   /** 529 or 503 */
   | "overloaded"
-  /** 413: the request is over what the relay or the model takes. Never retried: it would be refused again. */
   | "too_large"
   | "http_error"
   | "malformed";
@@ -107,8 +105,6 @@ export interface BackendRequest {
   /** Workers AI only: the Cloudflare account the token belongs to. */
   accountId?: string;
   careful?: boolean;
-  /** Set only for the included relay, which is told the seam in a header. */
-  relaySeam?: DeciderSeam;
   state: unknown;
   questions: Record<string, DeciderQuestion>;
   signal: AbortSignal;

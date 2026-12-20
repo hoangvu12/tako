@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const opened = vi.hoisted(() => ({ props: null as null | { open: boolean; onCancel: () => void; onConfirm: () => void }, dispatch: vi.fn(), state: { config: null, bots: [] } as { config: { botLimit?: number } | null; bots: object[] } }));
+const opened = vi.hoisted(() => ({ props: null as null | { open: boolean; onCancel: () => void; onConfirm: () => void }, dispatch: vi.fn(), state: { config: null, bots: [] } as { config: object | null; bots: object[] } }));
 vi.mock("./LocalComputerAutoWarning", () => ({
   LocalComputerAutoWarning: (props: NonNullable<typeof opened.props>) => { opened.props = props.open ? props : null; return null; },
 }));
@@ -112,16 +112,5 @@ describe("ready-made bots gallery", () => {
     expect(opened.props).toBeNull();
     expect(made.create).not.toHaveBeenCalled();
     expect(onAdded).not.toHaveBeenCalled();
-  });
-
-  it("at Starter's limit opens the upgrade popup instead of a form to fill in", async () => {
-    const { botLimitShown, closeBotLimit } = await import("@/lib/bot-limit");
-    opened.state = { config: { botLimit: 5 }, bots: Array.from({ length: 5 }, () => ({})) };
-    render();
-    flushSync(() => button("Add Penny, Bookkeeper").click());
-    expect(opened.props).toBeNull();
-    expect(made.create).not.toHaveBeenCalled();
-    expect(botLimitShown()).toBe(true);
-    closeBotLimit();
   });
 });

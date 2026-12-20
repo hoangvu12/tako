@@ -54,7 +54,7 @@ export function forgetClaudeUserSkillsDir(dataDir: string): void {
 }
 
 /** The fields of an engine turn that come from Settings. */
-export function settingsTurnFields(cfg: AppConfig, shared: AppSettings, dataDir: string, restrictsMcp: boolean, botMcpServers: readonly string[] | undefined, home = homedir()): {
+export function settingsTurnFields(cfg: AppConfig, shared: AppSettings, dataDir: string, botMcpServers: readonly string[] | undefined, home = homedir()): {
   claudeCodeMcp?: Record<string, Record<string, unknown>>;
   userSkillsDir?: string;
   claudeUserSetupDir?: string;
@@ -64,7 +64,7 @@ export function settingsTurnFields(cfg: AppConfig, shared: AppSettings, dataDir:
   const userSkillsDir = shared.claudeUserSkills ? claudeUserSkillsDir(dataDir, home) : null;
   if (!shared.claudeUserSkills) forgetClaudeUserSkillsDir(dataDir);
   const rounds = correctiveRounds(cfg);
-  const claudeCodeMcp = shared.claudeUserMcp && !restrictsMcp ? claudeCodeMcpFor(botMcpServers, home) : {};
+  const claudeCodeMcp = shared.claudeUserMcp ? claudeCodeMcpFor(botMcpServers, home) : {};
   return {
     ...(Object.keys(claudeCodeMcp).length ? { claudeCodeMcp } : {}),
     ...(userSkillsDir ? { userSkillsDir } : {}),

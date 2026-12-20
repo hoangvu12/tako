@@ -1,12 +1,4 @@
-// The real-setup smoke: this checkout's desktop app, isolated and invisible (scripts/smoke/app.mjs), against the real
-// backends the owner uses: the preview account service, the owner's own server (paired as its own device over an ssh
-// tunnel, read-mostly) and its bots, Composio's real connect flow. Every step passes or fails with a screenshot; the
-// run writes report.md and report.json.
-//
-//   node scripts/smoke/real-setup.mjs [--root DIR] [--out DIR] [--profile DIR] [--fresh-sign-in] [--only a,b]
-//
-// Writes to the owner's server: one paired session labelled "dusk smoke" (first run only), one short message to the
-// smoke bot (DUSK_SMOKE_BOT, a test bot) per run, and take control / hand back on that bot's screen. Nothing is deleted.
+//   node scripts/smoke/real-setup.mjs [--root DIR] [--out DIR] [--profile DIR] [--only a,b]
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
@@ -14,16 +6,14 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchSmokeApp, OWNER_PORTS, until } from "./app.mjs";
-import { envValue, smokeAccount } from "./account.mjs";
+import { envValue } from "./flows/lib.mjs";
 import { compare as compareOwner, snapshot as snapshotOwner } from "./owner-guard.mjs";
 
 const args = process.argv.slice(2);
 const option = (name, fallback = null) => { const at = args.indexOf(name); return at === -1 ? fallback : args[at + 1] ?? fallback; };
-const flag = (name) => args.includes(name);
 const root = resolve(option("--root", join(dirname(fileURLToPath(import.meta.url)), "..", "..")));
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 const out = resolve(option("--out", join(root, ".dusk-scratch", "smoke", stamp)));
-// kept between runs (the paired server session, today's account session): outside any checkout
 const profile = resolve(option("--profile", process.env.DUSK_SMOKE_PROFILE || join(homedir(), ".cache", "dusk-smoke", "profile")));
 const only = option("--only")?.split(",") ?? null;
 const SSH_HOST = process.env.DUSK_SMOKE_SSH_HOST || "oracle";
@@ -31,7 +21,6 @@ const SERVER_USER = process.env.DUSK_SMOKE_SERVER_USER || "maus";
 const SERVER_PORT = Number(process.env.DUSK_SMOKE_SERVER_PORT || 8799);
 const TUNNEL_PORT = Number(process.env.DUSK_SMOKE_TUNNEL_PORT || 7462);
 const BOT = process.env.DUSK_SMOKE_BOT || "Nova";
-const EMAIL = process.env.DUSK_SMOKE_EMAIL || "qa-smoke@qa.dusk.test";
 const SERVER_ORIGIN = `http://127.0.0.1:${TUNNEL_PORT}`;
 const PROVIDER_HOSTS = ["connect.composio.dev", "backend.composio.dev", "accounts.google.com", "app.composio.dev"];
 const RAW_ERROR = /\bundefined\b|\bNaN\b|\[object Object\]|TypeError|ReferenceError|SyntaxError|Unexpected token|Something went wrong|Cannot read prop|is not a function|ECONNREFUSED|Internal Server Error/;
@@ -43,7 +32,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const t0 = Date.now();
 const results = [];
 const facts = {};
-let app = null, tunnel = null, shotCount = 0, accountState = null, accountClient = null;
+let app = null, tunnel = null, shotCount = 0;
 const log = (line) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padStart(4)}s] ${line}`);
 
 async function shot(name) {
@@ -202,38 +191,6 @@ async function main() {
     await noRawErrors();
     return first === "welcome" ? "first run: walked the welcome" : "returning profile";
   }, { critical: true });
-
-  await step("sign-in", "signs in to the preview account service", async () => {
-    const { client, state, how } = await smokeAccount({ root, profile, email: EMAIL, force: flag("--fresh-sign-in"), appVersion: facts.appVersion });
-    accountClient = client;
-    facts.account = { email: EMAIL, status: state.status, clouds: state.clouds?.length ?? 0 };
-    accountState = state;
-    return `${how} (the dev app shows no account sign-in; the packaged app's client signed in)`;
-  });
-
-  await step("my-cloud", "the account's My Cloud answers (read-only)", async () => {
-    const state = accountState;
-    if (!state) throw skip("not signed in");
-    if (!state.clouds?.length) throw skip(`${EMAIL} has no cloud on preview`);
-    const cloud = state.clouds[0];
-    const origin = cloud.origin ?? cloud.machine?.origin;
-    if (!origin) throw new Error(`the cloud is listed without an address (${cloud.status ?? "no status"})`);
-    // a read never wakes a home: one asleep (x-dusk-cloud-power: asleep) is woken the way the app does on a click, through
-    // the account service, then read until it answers; a wake under way is waited out. Up to 3 minutes either way.
-    const started = Date.now();
-    let health, waited = false, woke = null;
-    for (;;) {
-      health = await fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(30_000) });
-      const power = health.status === 503 ? health.headers.get("x-dusk-cloud-power") : null;
-      if (!power || Date.now() - started > 180_000) break;
-      if (power === "asleep" && woke === null) woke = await accountClient?.wakeHome("click").catch(() => null) ?? "no client";
-      waited = true;
-      await sleep(3_000);
-    }
-    facts.myCloud = { origin, health: health.status, wake: woke, wokeInSeconds: waited ? Math.round((Date.now() - started) / 1000) : 0 };
-    if (!health.ok) throw new Error(`${origin} answered ${health.status}${waited ? ` after ${facts.myCloud.wokeInSeconds} s (wake asked: ${woke ?? "no"})` : ""}`);
-    return `${origin} healthy${waited ? ` (woke in ${facts.myCloud.wokeInSeconds} s)` : ""}`;
-  });
 
   await step("settings", "every settings page opens without raw errors or overlaps", async (entry) => {
     await viewport(1280, 820);

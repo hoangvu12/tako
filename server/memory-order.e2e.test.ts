@@ -1,4 +1,3 @@
-// A 2 GB Starter-sized machine that fits one turn at a time, on the fake engine: whose turn goes next, and what a stop does.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -55,12 +54,9 @@ it("starts the person's own line ahead of a hand-off that was already waiting fo
   expect(f.ended().indexOf(person.id)).toBeLessThan(f.ended().indexOf(second.id));
 }), 120_000);
 
-it("on Starter with 13 bots, a hand-off to a busy bot waits in its one chat while one to a free bot runs, and both finish", () => fixture(async (f) => {
-  // A team made before it moved to Starter: the plan limits the bots it makes, never those it has.
+it("with 13 bots, a hand-off to a busy bot waits in its one chat while one to a free bot runs, and both finish", () => fixture(async (f) => {
   const bots: any[] = [];
   for (let at = 0; at < 13; at += 1) bots.push(await f.bot(`Teammate ${at}`));
-  writeFileSync(join(f.dataDir, "test-starter"), "");
-  expect((await f.api("/api/config", undefined, "GET")).cloudStarter).toBe(true);
   const [chief, target, other] = bots;
   await f.api(`/api/bots/${chief.id}`, { chiefOfStaff: true }, "PATCH");
   const gate = join(f.dataDir, "target-may-finish");

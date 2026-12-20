@@ -14,7 +14,7 @@ import { createXPageProvider, embeddedAnswers } from "./xpage.ts";
 const fixture = (name: string) => readFileSync(join(import.meta.dirname, "fixtures", name), "utf8");
 const POST_ID = "2123899406550528422";
 const call: XCall = { botId: "bot-1", credential: null };
-const credential = { token: "t", api: "https://treg.example.test", included: false };
+const credential = { token: "t", api: "https://treg.example.test" };
 
 /** Answers by URL prefix; anything else is a 404. */
 function fakeFetch(routes: Array<[string, number, string]>) {
@@ -159,22 +159,6 @@ describe("web search fallback", () => {
     expect(list.posts.every((post) => post.author === "@OpenAI")).toBe(true);
     const walled = createWebSearchProvider({ fetcher: fakeFetch([["https://search.brave.com", 200, "<html>Please solve this CAPTCHA</html>"]]) });
     await expect(walled.search!({ query: "x", sort: "top", limit: 5 }, call)).rejects.toMatchObject({ code: "rate_limited" });
-  });
-
-  it("uses dusk's keyless index for a signed-in account with no key of its own, before Brave", async () => {
-    const fetcher = fakeFetch([["https://account.test/api/cloud/x-index", 200, JSON.stringify({ results: [{ url: "https://x.com/OpenAI/status/2123899406550528422" }] })], ["https://cdn.syndication.twimg.com", 200, synd]]);
-    const provider = createWebSearchProvider({ fetcher, index: () => ({ kind: "desktop", url: "https://account.test/api/cloud/x-index", token: `dusk_xi_${"a".repeat(43)}` }) });
-    const list = await provider.search!({ query: "openai", sort: "latest", limit: 5 }, call);
-    expect(list).toMatchObject({ freshness: "days", posts: [{ id: POST_ID }] });
-    expect(fetcher.mock.calls.map(([url]) => String(url)).some((url) => url.includes("brave"))).toBe(false);
-    const [, init] = fetcher.mock.calls[0]! as [string, RequestInit];
-    expect(init.headers).toMatchObject({ authorization: `Bearer dusk_xi_${"a".repeat(43)}` });
-  });
-
-  it("falls to Brave when the index's day is used up", async () => {
-    const fetcher = fakeFetch([["https://account.test/api/cloud/x-index", 429, "{}"], ["https://search.brave.com", 200, fixture("brave-from-openai.html")], ["https://cdn.syndication.twimg.com", 200, synd]]);
-    const provider = createWebSearchProvider({ fetcher, index: () => ({ kind: "desktop", url: "https://account.test/api/cloud/x-index", token: `dusk_xi_${"a".repeat(43)}` }) });
-    expect((await provider.search!({ query: "openai", sort: "latest", limit: 5 }, call)).posts.length).toBeGreaterThan(0);
   });
 
   it("is never used for a watch", async () => {

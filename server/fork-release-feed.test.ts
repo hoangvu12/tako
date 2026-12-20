@@ -10,7 +10,7 @@ import { releaseManifest } from "../scripts/release-manifest.ts";
 import { RELEASE_FEED, runUpdate, type UpdateProbes } from "./cli-update.ts";
 import { createUpdateChecker, DESKTOP_MANIFEST_URL, resetDesktopUpdateCacheForTests } from "./update-check.ts";
 
-const FORK = "https://github.com/hoangvu12/dusk-nightly/releases";
+const FORK = "https://github.com/hoangvu12/takodachi/releases";
 const RUNNING = "0.2.47-nightly.202612150300";
 const NEXT = "0.2.47-nightly.202612160300";
 
@@ -114,7 +114,7 @@ describe("updates come from the fork's own releases", () => {
       };
       expect(await runUpdate({ command: "update", check: false, yes: true, json: false, verbose: true }, probes)).toBe(0);
       expect(err).toEqual([]);
-      expect(out).toContain(`Installed dusk bot ${NEXT}.`);
+      expect(out).toContain(`Installed Takodachi ${NEXT}.`);
       expect(installed).toEqual([expect.stringMatching(new RegExp(`duskbot-${NEXT.replace(/\./g, "\\.")}\\.tgz$`))]);
       expect(new Set(feed.asked.filter((path) => !path.startsWith("/objects")))).toEqual(new Set([
         "/download/feed/latest.json", "/download/feed/changelog.json", `/download/v${NEXT}/SHA256SUMS`, `/download/v${NEXT}/duskbot-${NEXT}.tgz`,

@@ -72,7 +72,7 @@ it("opens Android's link page with the APK download beside the same qr", async (
   expect(steps.querySelectorAll(":scope > li")).toHaveLength(2);
   expect(steps.textContent).toContain("Get the dusk bot app");
   const apk = steps.querySelector("[data-phone-apk]")!;
-  expect(apk.getAttribute("href")).toBe("https://github.com/hoangvu12/dusk-nightly/releases");
+  expect(apk.getAttribute("href")).toBe("https://github.com/hoangvu12/takodachi/releases");
   expect(apk.textContent).toBe("Download");
   expect(apk.getAttribute("aria-label")).toBe("Download dusk bot for Android");
   expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
@@ -151,28 +151,11 @@ it("says when the phone links, then folds into the linked phones with a way to l
   expect(host.querySelector("[data-phone-flow]"), "back again returns to the linked phones").toBeNull();
 });
 
-it("on a dusk cloud shows one qr that opens the app's log in with the account's email, never a pairing code the cloud refuses", async () => {
-  let sessions: { id: string; label: string; scopes: string[] }[] = [{ id: "me", label: "This window", scopes: ["admin"] }];
-  const base = api.getMockImplementation()!;
-  api.mockImplementation(async (path: string, init?: unknown) => path === "/api/auth/sessions" ? { sessions, current: "me" } : base(path, init));
-  await mount({ remote: false, cloudHome: true, email: "owner@example.test" }, false);
-  expect(host.querySelector("[data-phone-flow=platform]"), "this window's own sign-in is not a phone").not.toBeNull();
-  await click("[data-phone-platform=ios]");
-  expect(host.querySelector("[data-phone-cloud]")).not.toBeNull();
-  expect(host.textContent).toContain("Log in on your iPhone");
-  expect(host.querySelector("[data-phone-steps=ios]")?.textContent).toContain("Open it, tap log in to dusk cloud and use the same email");
-  expect(host.querySelector("[data-phone-camera-hint]")?.textContent).toBe("Or scan this with your iPhone's camera app");
-  expect(host.querySelector("[data-phone-cloud-sign-in]")?.textContent).toContain("Log in with");
-  expect(host.querySelector("[data-phone-cloud-sign-in]")?.textContent).toContain("owner@example.test");
-  expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("https://dusk.bot/m/signin#email=owner%40example.test");
-  expect(host.querySelector("[data-phone-code]")).toBeNull();
+it("on a dusk cloud draws no phone link and never makes the pairing code the cloud refuses", async () => {
+  await mount({ remote: false, cloudHome: true }, false);
+  expect(host.querySelector("[data-phone-flow]")).toBeNull();
+  expect(qrs()).toBe(0);
   expect(minted).toBe(0);
-  expect(qrs()).toBe(1);
-  sessions = [...sessions, { id: "phone", label: "iPhone", scopes: ["admin", "client"] }];
-  await act(async () => { await vi.advanceTimersByTimeAsync(3_100); });
-  expect(host.querySelector("[data-phone-linked]")?.textContent).toContain("Your phone is in");
-  await click("[data-phone-linked] [data-primary]");
-  expect(host.textContent).toContain("Logs in with owner@example.test");
 });
 
 it("swaps the code for a new one a minute before it ends, so the screen never shows a dead code", async () => {
@@ -239,130 +222,6 @@ it("a cloud's phone page has no browser code to type into the app, and Connect y
   expect(host.querySelector<HTMLElement>("#server-pairing-code")?.hidden).toBe(true);
 });
 
-describe("a dusk cloud in the desktop app", () => {
-  type Answer = Awaited<ReturnType<NonNullable<NonNullable<NonNullable<Window["duskDesktop"]>["cloudPlan"]>["phoneSignIn"]>>>;
-  let signIns: Array<boolean | undefined>, answer: () => Answer, sessions: { id: string; label: string; scopes: string[] }[];
-  beforeEach(() => {
-    signIns = []; let n = 0;
-    answer = () => ({ outcome: "code", code: `ABCD-EFG${"HJK"[n++ % 3]}`, expiresAt: Date.now() + 10 * 60_000, email: "owner@example.test" });
-    vi.stubGlobal("duskDesktop", { cloudPlan: { phoneSignIn: async (renew?: boolean) => { signIns.push(renew); return answer(); } } });
-    sessions = [{ id: "me", label: "This window", scopes: ["admin"] }];
-    const base = api.getMockImplementation()!;
-    api.mockImplementation(async (path: string, init?: unknown) => path === "/api/auth/sessions" ? { sessions, current: "me" } : base(path, init));
-  });
-
-  it("shows one qr and a letters-only code that log the phone in, with the account it logs into, and sees the phone arrive", async () => {
-    await mount({ remote: false, cloudHome: true });
-    await flush();
-    expect(host.querySelector("[data-phone-cloud-code]")).not.toBeNull();
-    expect(host.textContent).toContain("Log in on your iPhone");
-    expect(signIns, "made once, as a fresh code").toEqual([false]);
-    expect(minted, "never a workspace pairing code").toBe(0);
-    expect(qrs()).toBe(1);
-    expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("https://dusk.bot/m/signin#c=ABCDEFGH&email=owner%40example.test");
-    expect(host.querySelector("[data-phone-code]")?.textContent).toBe("ABCD EFGH");
-    expect(host.querySelector("[data-phone-steps=ios]")?.textContent).toContain("Open it and scan the QR code");
-    expect(host.querySelector("[data-phone-cloud-as]")?.textContent).toBe("Logs in as owner@example.test");
-    expect(host.textContent).toContain("Waiting for your phone to log in");
-    expect(host.textContent).toContain("A new code appears in 9 min");
-    sessions = [...sessions, { id: "phone", label: "iPhone", scopes: ["admin", "client"] }];
-    await act(async () => { await vi.advanceTimersByTimeAsync(3_100); });
-    expect(host.querySelector("[data-phone-linked]")?.textContent).toContain("Your phone is in");
-    await click("[data-phone-linked] [data-primary]");
-    expect(host.textContent, "the account's email even though the workspace profile has none").toContain("Logs in with owner@example.test");
-  });
-
-  it("renews silently before the code ends, and New code asks for a fresh one", async () => {
-    await mount({ remote: false, cloudHome: true });
-    await flush();
-    await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000 - RENEW_BEFORE_MS + 1_000); });
-    expect(signIns).toEqual([false, true]);
-    expect(host.querySelector("[data-phone-code]")?.textContent).toBe("ABCD EFGJ");
-    await click("[data-phone-new-code]");
-    await flush();
-    expect(signIns).toEqual([false, true, false]);
-  });
-
-  it("a cancelled presence check shows nothing and says nothing; a signed-out desktop says how to fix it", async () => {
-    answer = () => ({ outcome: "canceled" });
-    await mount({ remote: false, cloudHome: true });
-    await flush();
-    expect(host.querySelector("[data-phone-code]")).toBeNull();
-    expect(host.querySelector("[role=alert]")).toBeNull();
-    answer = () => ({ outcome: "signed-out" });
-    await act(async () => root.unmount());
-    await mount({ remote: false, cloudHome: true });
-    await flush();
-    expect(host.querySelector("[data-pairing-failed] [role=alert]")?.textContent).toBe("Sign in to dusk cloud on this computer first, then try again.");
-  });
-
-  it("asks again by itself while the account service does not answer, and shows the code once it does", async () => {
-    const real = answer;
-    let fails = 1;
-    answer = () => (fails-- > 0 ? { outcome: "failed" } : real());
-    await mount({ remote: false, cloudHome: true });
-    await flush();
-    expect(host.querySelector("[data-pairing-failed]")).toBeNull();
-    await retries();
-    expect(signIns, "the retry renews the checked code, so the person is not asked twice").toEqual([false, true]);
-    expect(host.querySelector("[data-phone-code]")?.textContent).toBe("ABCD EFGH");
-  });
-
-  it("when no account code can be made, the qr opens the app's email log in instead of an error", async () => {
-    answer = () => ({ outcome: "failed" });
-    await mount({ remote: false, cloudHome: true, email: "owner@example.test" });
-    await flush();
-    await retries();
-    expect(signIns).toEqual([false, true, true]);
-    expect(host.querySelector("[data-pairing-failed]")).toBeNull();
-    expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("https://dusk.bot/m/signin#email=owner%40example.test");
-    expect(host.querySelector("[data-phone-cloud-sign-in]")?.textContent).toContain("owner@example.test");
-  });
-
-  it("a phone list the cloud could not give never stops its log in code: the cloud's phones are its sign-ins", async () => {
-    const base = api.getMockImplementation()!;
-    api.mockImplementation(async (path: string, init?: unknown) => {
-      if (path === "/api/mobile/devices") throw new Error("upstream answered 502");
-      return base(path, init);
-    });
-    await mount({ remote: false, cloudHome: true });
-    await flush();
-    expect(host.querySelector("[data-pairing-failed]")).toBeNull();
-    expect(host.textContent).not.toContain("Could not complete the request");
-    expect(host.querySelector("[data-phone-code]")?.textContent).toBe("ABCD EFGH");
-  });
-
-  it("an account service without phone codes goes straight to the email log in, without retrying", async () => {
-    answer = () => ({ outcome: "unsupported" });
-    await mount({ remote: false, cloudHome: true, email: "owner@example.test" });
-    await flush();
-    expect(signIns).toEqual([false]);
-    expect(host.querySelector("[data-pairing-failed]")).toBeNull();
-    expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("https://dusk.bot/m/signin#email=owner%40example.test");
-  });
-
-  it("a signed-out desktop offers Sign in, not Try again", async () => {
-    const signIn = vi.fn(async () => {});
-    vi.stubGlobal("duskDesktop", { cloudPlan: { phoneSignIn: async () => ({ outcome: "signed-out" }), signIn } });
-    await mount({ remote: false, cloudHome: true });
-    await flush();
-    expect(host.querySelector("[data-pairing-failed] [role=alert]")?.textContent).toBe("Sign in to dusk cloud on this computer first, then try again.");
-    expect(host.querySelector("[data-pairing-failed] [data-phone-new-code]")?.textContent).toBe("Sign in");
-    await click("[data-pairing-failed] [data-phone-new-code]");
-    await flush();
-    expect(signIn).toHaveBeenCalledOnce();
-    expect(host.querySelector("[data-pairing-failed] [data-phone-new-code]")?.textContent).toBe("Try again");
-  });
-
-  it("the local computer's pairing never asks the account for a phone code", async () => {
-    await mount({ remote: false });
-    await flush();
-    expect(signIns).toEqual([]);
-    expect(minted).toBe(1);
-    expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
-  });
-});
-
 describe("no way for a phone to reach this workspace", () => {
   const refuseUnreachable = async () => {
     const { ApiError } = await import("@/state/store");
@@ -413,101 +272,17 @@ describe("the presence check before a plain QR", () => {
   });
 });
 
-describe("the Mac app's own account", () => {
-  const desktop = (signedIn: boolean, outcome: Record<string, unknown> = { outcome: "code", code: "WXYZ-QRST", expiresAt: Date.now() + 5 * 60_000, email: "owner@example.test", service: "https://preview.dusk.bot" }) => {
-    const bridge = { signedIn: vi.fn(async () => signedIn), signIn: vi.fn(async () => {}), phoneSignIn: vi.fn(async (_renew?: boolean) => outcome) };
-    vi.stubGlobal("duskDesktop", undefined);
-    (window as unknown as { duskDesktop: unknown }).duskDesktop = { cloudPlan: bridge };
-    return bridge;
-  };
-  afterEach(() => { delete (window as unknown as { duskDesktop?: unknown }).duskDesktop; });
-
-  it("signed out: the iPhone card opens the app's log in instead of going in, then goes on to its QR once signed in", async () => {
-    const bridge = desktop(false);
-    let release: () => void = () => {};
-    bridge.signIn.mockImplementation(() => new Promise<void>((resolve) => { release = resolve; }));
-    await mount({ remote: false });
-    expect(bridge.signIn).toHaveBeenCalledOnce();
-    expect(host.querySelector("[data-phone-log-in-first]")?.textContent).toBe("To connect your phone, log in to dusk bot");
-    expect(host.querySelector("[data-phone-flow=platform]")).not.toBeNull();
-    expect(host.querySelector("[data-phone-qr]")).toBeNull();
-    expect(minted).toBe(0);
-    bridge.signedIn.mockResolvedValue(true);
-    await act(async () => { release(); });
-    await flush(); await flush();
-    expect(host.querySelector("[data-phone-flow=platform]")).toBeNull();
-    expect(bridge.phoneSignIn).toHaveBeenCalledOnce();
-    expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toContain("&a=WXYZQRST");
-  });
-
-  it("a log in left unfinished stays on the phone picker, never a pairing screen", async () => {
-    const bridge = desktop(false);
-    await mount({ remote: false });
-    await flush();
-    expect(bridge.signIn).toHaveBeenCalledOnce();
-    expect(host.querySelector("[data-phone-flow=platform]")).not.toBeNull();
-    expect(minted).toBe(0);
-  });
-
-  it("Touch ID is asked once a panel open: a cancel never brings it back by itself, and offers the plain QR or another try", async () => {
-    const bridge = desktop(true, { outcome: "canceled" });
-    await mount({ remote: false });
-    expect(bridge.phoneSignIn).toHaveBeenCalledOnce();
-    expect(host.querySelector("[data-phone-sign-in-declined]")).not.toBeNull();
-    // polls, refocus and time passing never ask again
-    window.dispatchEvent(new Event("focus"));
-    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
-    expect(bridge.phoneSignIn).toHaveBeenCalledOnce();
-    expect(minted).toBe(0);
-    await click("[data-phone-plain-qr]");
-    await flush();
-    expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
-    expect(bridge.phoneSignIn).toHaveBeenCalledOnce();
-    bridge.phoneSignIn.mockResolvedValue({ outcome: "code", code: "WXYZ-QRST", expiresAt: Date.now() + 5 * 60_000, email: "owner@example.test" });
-    await click("[data-phone-include-sign-in]");
-    await flush();
-    expect(bridge.phoneSignIn).toHaveBeenCalledTimes(2);
-    expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toContain("&a=WXYZQRST");
-  });
-
-  it("a renewal reuses the panel's approval: it never asks again", async () => {
-    const bridge = desktop(true);
-    await mount({ remote: false });
-    await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); });
-    expect(minted).toBeGreaterThan(1);
-    expect(bridge.phoneSignIn.mock.calls.slice(1).every(([renew]) => renew === true)).toBe(true);
-  });
-
-  it("signed in: the QR pairs and carries the account's sign-in for the phone, with the account named", async () => {
-    const bridge = desktop(true);
-    await mount({ remote: false });
-    expect(bridge.phoneSignIn).toHaveBeenCalledOnce();
-    expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1&a=WXYZQRST&ae=owner%40example.test&as=preview");
-    expect(host.querySelector("[data-phone-account-as]")?.textContent).toBe("Logs in as owner@example.test");
-  });
-
-  it("an account service that makes no phone codes yet still shows a QR that pairs", async () => {
-    desktop(true, { outcome: "unsupported" });
-    await mount({ remote: false });
-    expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
-  });
-
-  it("the Connect your phone dialog: one QR at once that also logs the phone in, for either phone, one Touch ID, Done closes it", async () => {
-    const bridge = desktop(true);
+describe("the Connect your phone dialog", () => {
+  it("one QR at once, for either phone, and Done closes it", async () => {
     const onDone = vi.fn();
     await mount({ remote: false, direct: { onDone } }, false);
     await flush();
     expect(host.querySelector("[data-phone-flow]"), "no picker and no linked phones list").toBeNull();
-    expect(bridge.phoneSignIn).toHaveBeenCalledOnce();
     expect(minted).toBe(1);
-    expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toContain("&a=WXYZQRST");
-    expect(host.querySelector("[data-phone-account-as]")?.textContent).toBe("Your phone logs in as owner@example.test and gets every place on your account.");
+    expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
     const steps = host.querySelector("[data-phone-steps=any]")!;
     expect(steps.querySelector("[data-phone-app-store]")).not.toBeNull();
     expect(steps.querySelector("[data-phone-apk]")?.textContent).toBe("Android");
-    window.dispatchEvent(new Event("focus"));
-    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
-    expect(bridge.phoneSignIn, "polls and refocus never ask again").toHaveBeenCalledOnce();
     api.mockImplementation(async (path: string) => path === "/api/mobile/devices"
       ? { devices: [{ id: "p1", name: "Sam's iPhone", platform: "ios", createdAt: 1, lastSeenAt: 1 }], current: null } : { sessions: [], current: null });
     await act(async () => { await vi.advanceTimersByTimeAsync(2_500); });

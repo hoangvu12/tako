@@ -9,7 +9,7 @@ type Backup = NonNullable<Bot["fallback"]>[number];
  * has working that keep the bot's files, never another sign-in to the same plan. */
 export function automaticBackupList(bot: Pick<Bot, "modelSelection">, instances: readonly InstanceInfo[], max: number): Backup[] {
   const own = instances.find((instance) => instance.instanceId === bot.modelSelection.instanceId);
-  const working = instances.filter((instance) => instance.instanceId !== bot.modelSelection.instanceId && !instance.found && !instance.policy
+  const working = instances.filter((instance) => instance.instanceId !== bot.modelSelection.instanceId && !instance.found
     && engineReady(instance) && instance.models.default.trim()
     && !(own && supportsWorkspaceFiles(own.driverKind) && !supportsWorkspaceFiles(instance.driverKind))
     && !(own && instance.driverKind === own.driverKind && SUBSCRIPTION_DRIVERS.has(own.driverKind) && instance.access !== "api"));

@@ -9,7 +9,7 @@ const english = en as Record<string, string>;
 /** the cards in the chat window and the computer view they open; every word they show starts with a capital */
 const CHAT_CARDS = [
   "SignInRequestCard", "SignInScreen", "AskCard", "ApprovalCard", "PendingApproval", "QuestionCard", "OptionCard",
-  "OptionsCardRow", "ConnectorCard", "SecretRequestCard", "SetupOffer", "HelperKeySuggestion", "PublishedPageCard",
+  "OptionsCardRow", "ConnectorCard", "SecretRequestCard", "SetupOffer", "HelperKeySuggestion",
   "FailedReplyCard", "ComputerFullscreen", "LiveDesktop", "RichTable", "AttachmentPreview",
   "widget/WidgetMessage", "widget/WidgetBody", "widget/WidgetContent", "widget/WidgetControls", "widget/WidgetChart",
   "widget/WidgetDayPicker", "widget/WidgetTimePicker", "widget/WidgetTable", "widget/WidgetChoices",

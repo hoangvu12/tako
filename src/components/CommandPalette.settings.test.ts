@@ -49,8 +49,6 @@ describe("Command palette and Settings", () => {
     ["language", "Language"],
     ["vault", "Settings: Vault"],
     ["voice", "Settings: Voice"],
-    ["invite", "People"],
-    ["people", "People"],
     ["backup", "Backups"],
     ["skills", "Skills"],
     ["archive", "Archived bots"],
@@ -60,13 +58,12 @@ describe("Command palette and Settings", () => {
     expect(search(query).some((row) => row.startsWith(name))).toBe(true);
   });
 
-  it("names every pane as the Settings rail does, with no Texting, and no Artifacts while they are off", () => {
+  it("names every pane as the Settings rail does, with no Texting", () => {
     const rows = search("settings");
-    for (const pane of SETTINGS_PANES.filter((entry) => entry.rail !== false && entry.id !== "artifacts")) {
+    for (const pane of SETTINGS_PANES.filter((entry) => entry.rail !== false)) {
       expect(rows.some((row) => row.startsWith(`Settings: ${en[pane.labelKey]}`)), pane.id).toBe(true);
     }
     expect(rows.some((row) => row.includes("Texting"))).toBe(false);
-    expect(rows.some((row) => row.startsWith(`Settings: ${en["settings.pane.artifacts"]}`))).toBe(false);
   });
 
   it("opens the setting it finds", () => {
@@ -77,12 +74,7 @@ describe("Command palette and Settings", () => {
   });
 
   it("gives every pane and setting synonyms in English", () => {
-    for (const command of settingsCommands({ artifacts: true })) expect(command.also, command.id).toBeTruthy();
-  });
-
-  it("lists Settings' Artifacts only while Artifacts are on", () => {
-    expect(settingsCommands().map((command) => command.id)).not.toContain("settings-artifacts");
-    expect(settingsCommands({ artifacts: true }).map((command) => command.id)).toContain("settings-artifacts");
+    for (const command of settingsCommands()) expect(command.also, command.id).toBeTruthy();
   });
 
   it("speaks the active language, placeholder included", async () => {

@@ -8,15 +8,13 @@ import { ConnectAiDialog } from "../../src/components/onboarding/ConnectAi";
 import { Toast } from "../../src/components/ui/Toast";
 import { createRoot } from "react-dom/client";
 import App from "../../src/App";
-import { setEmailGateDone } from "../../src/lib/analytics";
+import { setEmailGateDone } from "../../src/lib/email-gate";
 import { GROK_MOVE_NOTICE } from "../../src/lib/notices";
 import { applySkin, SKINS } from "../../src/lib/skins";
 import { saveWelcomeDraft } from "../../src/lib/welcome-draft";
 import { BEAT_ORDER, type BeatId } from "../../src/lib/onboarding";
 import { useStore } from "../../src/state/store";
-import { CloudReady } from "../../src/components/CloudSetup";
-import { SidebarSpot, SpotCloudCard } from "../../src/components/SidebarSpot";
-import type { CloudOffer } from "../../electron/cloud-home.mjs";
+import { SidebarSpot } from "../../src/components/SidebarSpot";
 import { useSidebarFooterSlot } from "../../src/lib/sidebar-footer-slot";
 import { auditLayout } from "./chat-gallery/layout-audit";
 import { setLocalBrowserFixture } from "../../src/lib/local-browser";
@@ -39,7 +37,6 @@ function Probe() {
   return null;
 }
 
-// ?card=cloud-ready: the cloud-ready card in the sidebar footer, as a new dusk cloud shows it.
 // ?card=connect-ai: Connect an AI opened from inside the chat's composer dock, where the no-AI card opens it, so the
 // gallery's cover check sees whether its scrim escapes the dock's stacking context and covers the whole window
 const heldUpdate = (state: { ready: string | null; available: string; progress: number | null }) =>
@@ -49,41 +46,6 @@ const APP_UPDATE: Record<string, ReturnType<typeof heldUpdate>> = {
   "app-update-downloading": heldUpdate({ ready: null, available: "0.2.7", progress: 0.4 }),
   "app-update-ready": heldUpdate({ ready: "0.2.7", available: "0.2.7", progress: null }),
 };
-
-// the plans as the Admin sells them now: Plus sleeps when idle, Pro has priority wake and a work license, Team two seats
-const machine = (cpus: number, memoryGb: number, diskGb: number) => ({ cpus, memoryMb: memoryGb * 1024, diskGb, maxDiskGb: diskGb, computers: 1, computerHours: 0, voiceCharacters: 0, snapshotDays: 7 });
-const GALLERY_OFFER: CloudOffer = { recommended: "pro", refundDays: 14, plans: [
-  { tier: "starter", label: "Plus", amount: 2000, allowances: { ...machine(2, 4, 20), sleeps: true } },
-  { tier: "pro", label: "Pro", amount: 5000, allowances: machine(4, 8, 60) },
-  { tier: "team", label: "Team", amount: 11900, allowances: { ...machine(4, 8, 60), seats: 2 } },
-] };
-// ?card=cloud-stale-checkout: a free account whose Pro checkout was left open hours ago (main found it after a restart),
-// then Get dusk cloud: the plans show, with Finish your Pro checkout, never the payment screen
-if (params.get("card") === "cloud-stale-checkout") {
-  const account = { status: "connected", entitlement: { plan: "free" }, account: { email: "sam@example.test" }, checkout: { plan: "pro", startedAt: Date.now() - 5 * 3600_000, found: true } };
-  const offer = { ...GALLERY_OFFER, checkout: { plan: "pro", openUntil: Date.now() + 20 * 60_000 } };
-  Object.assign(window, { duskDesktop: { ...(window as { duskDesktop?: object }).duskDesktop, cloudAccount: {
-    state: async () => account, onState: () => () => undefined, offer: async () => offer, sheet: async () => undefined,
-  } } });
-}
-
-// ?card=cloud-mac: this Mac's desktop app with a ready dusk cloud on the account, the bots kept here, and Screen Recording and
-// Accessibility not allowed yet; Allow turns each on, as macOS would
-if (params.get("card") === "cloud-mac") {
-  const account = { status: "connected", entitlement: { plan: "pro" }, account: { email: "sam@example.test" },
-    clouds: [{ id: "c1", name: "My Cloud", primary: true, role: "owner", teamId: null, managed: true, provider: "managed", status: "ready" }] };
-  const grants = { screen: "missing", accessibility: "missing" } as Record<"screen" | "accessibility", string>;
-  const capabilities = { host: { platform: "darwin", label: "This Mac", session: "unknown", packaged: true }, windowChrome: "native",
-    screenPreview: { available: false, interaction: "none" }, dictation: { available: false, engine: "none", onDevice: false },
-    localComputer: { available: false, support: "supported", enabled: true, status: "unavailable", reasonCode: "permission-denied" } };
-  Object.assign(window, { duskDesktop: { ...(window as { duskDesktop?: object }).duskDesktop, platform: "darwin",
-    getCapabilities: async () => capabilities,
-    cloudAccount: { state: async () => account, onState: () => () => undefined, offer: async () => GALLERY_OFFER, sheet: async () => undefined,
-      connectHome: async () => undefined, openDashboard: async () => undefined },
-    cloudSendPage: { keepHere: async () => ({ shown: false, moved: false }), setKeepHere: async () => ({ shown: false, moved: false }), notice: async () => null, onNotice: () => () => undefined },
-    macPermissions: { status: async () => ({ supported: true, ...grants }), request: async (kind: "screen" | "accessibility") => { grants[kind] = "granted"; return { supported: true, ...grants }; } },
-  } });
-}
 
 function Cards() {
   const slot = useSidebarFooterSlot();
@@ -96,9 +58,6 @@ function Cards() {
   // ?card=app-update-available / -downloading / -ready: the sidebar's update pill, where it sits above the account row
   const update = APP_UPDATE[params.get("card") ?? ""];
   if (update && slot) return createPortal(<SidebarSpot bridge={update} />, slot);
-  if (params.get("card") === "cloud-ready") return <CloudReady slot={slot} onDone={() => undefined} />;
-  // ?card=cloud-nudge: the dusk cloud offer as a scheduled showing puts it in the spot above the account row
-  if (params.get("card") === "cloud-nudge" && slot) return createPortal(<SpotCloudCard cta={{ id: "cloud", title: "Keep your bots working", art: "clock", closeLabel: "Hide", onStart: () => undefined, onClose: () => undefined }} card={{ body: "dusk cloud keeps your bots working, even when your Mac is off.", action: "Keep them working", invested: false }} />, slot);
   // ?card=toast-done / toast-error: a passing toast, held on screen
   if (params.get("card") === "toast-done") return <Toast text="Pepper is ready to use" action={{ label: "Undo", onClick: () => undefined }} timeoutMs={600_000} onDone={() => undefined} />;
   if (params.get("card") === "toast-error") return <Toast tone="error" text="Couldn't save Pepper's name. Try again." timeoutMs={600_000} onDone={() => undefined} />;

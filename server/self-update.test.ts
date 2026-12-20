@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { signRelease } from "../apps/cloud-service/src/release-signing.ts";
+import { signRelease } from "./release-signing.ts";
 import { installedVersion, type UpdateProbes } from "./cli-update.ts";
 import { readSelfUpdate, updateSelfUpdate } from "./self-update-state.ts";
 import { createSelfUpdater, IDLE_RETRY_MS, LOOK_EVERY_MS, rollBackUnsettled, selfUpdateBlocked, type SelfUpdaterDeps } from "./self-update.ts";

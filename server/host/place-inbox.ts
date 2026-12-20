@@ -1,7 +1,3 @@
-// The inbox of a place that is no team's: this computer, or a Cloud of one person. There is one person here, so nothing is
-// copied and nothing routed. An ask is the open card itself, read where it was asked, so one tap answers the one card
-// however many surfaces show it, and whatever was waiting before this inbox existed is listed. What a bot sent the person
-// is a line of its conversation, and a reply there is an ordinary line of theirs.
 // Security: a guest's conversation stays out of the owner's lines, and the owner's stays out of a guest's. An ask is listed
 // only for someone who may answer it, so a guest's questions reach the owner labelled with who asked, never as their own.
 import { readFileSync } from "node:fs";
@@ -50,8 +46,7 @@ export type InboxViewer = { kind: "owner" } | { kind: "guest"; key: string } | {
 
 /** Who is asking on this server. Security: on someone's Cloud loopback is a bot's shell, never its owner, and a session that
  * isn't the owner's is a guest; a local service is nobody's either. */
-export function placeInboxViewer(auth: RequestAuth, cloud: { personal: boolean; owner(auth: RequestAuth): boolean; personOf(session: Extract<RequestAuth, { kind: "session" }>["session"]): string }): InboxViewer {
-  if (cloud.personal && !cloud.owner(auth)) return auth.kind === "session" ? { kind: "guest", key: cloud.personOf(auth.session) } : { kind: "nobody" };
+export function placeInboxViewer(auth: RequestAuth): InboxViewer {
   return auth.kind === "loopback" && auth.trust === "service" ? { kind: "nobody" } : { kind: "owner" };
 }
 

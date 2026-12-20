@@ -156,7 +156,6 @@ function symbolFor(label: string): string | undefined {
     [t("chat.pinMessage")]: "pin",
     [t("chat.unpinMessage")]: "pin.slash",
     [t("chat.editMessage")]: "pencil",
-    [t("chat.reportReply")]: "exclamationmark.bubble",
     [t("mobile.select.title")]: "selection.pin.in.out",
     [t("mobile.message.share")]: "square.and.arrow.up",
     [t("mobile.link.open")]: "safari",

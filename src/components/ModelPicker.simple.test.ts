@@ -818,20 +818,6 @@ describe("the model picker in Simple mode", () => {
     }));
   });
 
-  it("says who manages a provider its organisation blocks, with nothing to pick or set up", () => {
-    const blocked: InstanceInfo = { ...openaiKey, policy: { organizationName: "Acme", reason: "Acme allows only company models." } };
-    fixture.instances = [claude(), blocked];
-    const opened = open(bot());
-    expect(group(opened, "openai")!.body).toEqual({ kind: "policy", organization: "Acme" });
-    const html = region(menu(opened.html), 'data-simple-provider="openai"', "data-simple-effort-band");
-    expect(html).toContain("Managed by Acme");
-    expect(html).toContain("Bots cannot use this model provider while this computer is connected to Acme.");
-    expect(html).not.toContain("data-simple-set-up");
-    expect(html).not.toContain("GPT-5.6");
-    pane(opened)!.props.onPick(blocked, "gpt-5.6");
-    expect(fixture.dispatch).not.toHaveBeenCalled();
-  });
-
   it("tells same-named models apart by their route", () => {
     fixture.instances = [engine("pi", "piAgent", "pi", "custom", [
       { id: "anthropic/claude-sonnet-4-5", label: "Claude Sonnet 4.5", custom: true, provider: "anthropic" },
@@ -1006,10 +992,9 @@ describe("every capability of the picker stays reachable", () => {
   const withLocal = claude(true, [...claudeModels, { id: "ollama::qwen3", label: "qwen3 (Ollama)", custom: true }]);
   const updated: InstanceInfo = { ...withLocal, snapshot: { ...withLocal.snapshot, update: { title: "update Claude", message: "A newer CLI is out.", command: "claude update" } } };
   const missing: InstanceInfo = { ...cursor, snapshot: { state: "unavailable", reason: "`cursor-agent` isn't installed" } };
-  const managed: InstanceInfo = { ...openaiKey, policy: { organizationName: "Acme", reason: "Company models only." } };
   const signedOutWork: InstanceInfo = { ...claude(false), instanceId: "claude-work", displayName: "Work" };
   const plan: InstanceInfo = { ...engine("chatgpt", "codex", "ChatGPT plan", "subscription", []), snapshot: { state: "available", version: "1.0.0", authenticated: true, chatgptPlan: true } };
-  const rich = () => [updated, signedOutWork, missing, managed, plan, local];
+  const rich = () => [updated, signedOutWork, missing, plan, local];
   function followed(): Bot {
     const profile: Bot = { ...bot("high"), tasks: [{ threadId: "thread-scout", title: "this one", createdAt: 1,
       modelSelection: { instanceId: "claude", model: "claude-sonnet-5-5" }, followsBotModel: false }] };
@@ -1037,7 +1022,6 @@ describe("every capability of the picker stays reachable", () => {
       "local models beside a provider's own": html.includes(">Local models</div>") && labels(opened, "claude").includes("qwen3 (Ollama)"),
       "show every model of a provider": html.includes("data-simple-show-all"),
       "a signed-out account connects from its row": simple.connect.some((entry) => entry.instance.instanceId === "claude-work") && html.includes('data-picker-connect="claude-work"'),
-      "a managed provider says who manages it": body("openai") === "policy" && html.includes("Managed by Acme"),
       "a provider with nothing listed checks again": body("chatgpt") === "empty" && html.includes("data-simple-refresh"),
       "thinking levels in the provider's own names, and back to Default": html.includes("data-effort-trigger") && simple.current !== undefined,
       "this bot or every bot": html.includes(">This bot</button>") && html.includes(">All bots</button>"),

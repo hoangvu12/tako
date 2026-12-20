@@ -1,4 +1,3 @@
-import { xResearchAction } from "@/lib/cloud-plan";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { claudeCodeFor, mcpServerLabel, mcpServersForBot, mcpServersOfBot, useMcpServers } from "@/lib/mcp-servers";
@@ -10,7 +9,6 @@ import { useBotApps } from "../../bot-settings/useBotApps";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
 import { openKeySettings } from "../../keys/key-focus";
 import { Card, NavRow, NoteRow, pillCls, rowCls, SelectRow, SwitchRow, useSubPage } from "../../ListRows";
-import { useCloudPlan } from "../../ProIntroduction";
 import { RowIconButton } from "../../ui/GrokDialog";
 import { FieldCard, sheetAreaCls } from "./sheet-kit";
 
@@ -287,20 +285,17 @@ function ServersPage({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
 
 function ResearchRow({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
   const { state, dispatch } = useStore();
-  const connecting = xResearchAction(useCloudPlan()?.view ?? null) === "connecting" && state.config?.xResearch?.unavailable !== true;
-  const available = state.config?.treg?.configured === true || state.config?.xResearch?.included === true;
+  const available = state.config?.treg?.configured === true;
   const on = bot.xResearch !== false;
-  if (!available && !connecting) {
+  if (!available) {
     return <NavRow data-sheet-row="research" title={t("botPanel.sheet.researchRow")} value={t("botPanel.sheet.researchKey")} onClick={() => dispatch(openKeySettings("treg"))} />;
   }
   return (
     <SwitchRow
       data-sheet-row="research"
       title={t("botPanel.sheet.researchRow")}
-      hint={available ? undefined : t("botPanel.sheet.researchSetup")}
       label={t("botPanel.ui.researchSwitch")}
-      checked={available && on}
-      disabled={!available}
+      checked={on}
       onChange={() => patch({ xResearch: !on })}
     />
   );

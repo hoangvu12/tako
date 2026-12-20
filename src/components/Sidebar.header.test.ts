@@ -141,7 +141,6 @@ describe("sidebar top row", () => {
       return index;
     };
     expect(html).not.toContain("data-sidebar-edge-toggle");
-    expect(foot).not.toContain('data-sidebar-spot="feedback"');
     const positions = [
       at('aria-label="New or share"'),
       at('data-sidebar-nav="apps"'),

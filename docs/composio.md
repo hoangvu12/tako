@@ -1,7 +1,7 @@
 # Connect apps
 
 dusk bot pays nothing per tool call. Every app connects with the person's own account, key or token, and dusk bot's
-own Composio service (`apps/cloudflare/composio-broker`, `composio.dusk.bot`) is closed to new installations and is no
+own Composio service (`composio.dusk.bot`) is closed to new installations and is no
 build's default. The Connect apps window groups apps by how they connect, free first:
 
 - **Connect in one click.** The vendor's own hosted MCP server, signed in with the person's own account through dynamic
@@ -58,8 +58,9 @@ rate limiting.
 
 `server/connectors/remote-mcp.ts` lists vendors' own MCP servers. They sign in with dynamic client registration, or,
 where a vendor registers nobody but supports OAuth client ID metadata documents (Railway, MongoDB Atlas, and Vercel,
-which admits only reviewed clients otherwise), with `https://dusk.bot/v1/oauth/mcp-client.json`: the account service
-serves it (`shared/mcp-client-metadata.ts`) and its only redirect is `http://127.0.0.1:47615/mcp-oauth/callback`. Run
+which admits only reviewed clients otherwise), with `https://hoangvu12.github.io/takodachi/oauth/mcp-client.json`: the
+fork's GitHub Pages serves it (`MCP_CLIENT_METADATA` in `shared/mcp-client-metadata.ts`) and its only redirect is
+`http://127.0.0.1:47615/mcp-oauth/callback`. Run
 `node --experimental-strip-types scripts/probe-remote-mcp.ts` to check every row live with no account.
 
 ## Your own Composio

@@ -33,7 +33,7 @@ if (!enabled) console.log("skipping the hidden desktop run: set DUSK_ELECTRON_E2
         DUSK_PORT: String(port), DUSK_DEV_OWN_SERVER: "1", DUSK_DEV_SERVER_WATCH: "0", DUSK_NO_TEST_BOTS: "1", DUSK_DATA_DIR: join(dir, "data"),
         ELECTRON_START_URL: `file://${join(dir, "blank.html")}`,
         NODE_OPTIONS: `--require ${join(REPO_ROOT, "scripts", "testing", "electron-hidden.cjs")}`,
-        DUSK_ERROR_REPORTS: "0", DUSK_ANALYTICS: "0", DUSK_LOG_DIR: join(dir, "logs"),
+        DUSK_LOG_DIR: join(dir, "logs"),
       },
       stdio: ["ignore", "pipe", "pipe"],
     });

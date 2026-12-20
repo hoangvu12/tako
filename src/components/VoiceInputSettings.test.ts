@@ -43,7 +43,6 @@ describe("Settings > Voice", () => {
       { ...base, instanceId: "ok" },
       { ...base, instanceId: "down", snapshot: { state: "unavailable" } },
       { ...base, instanceId: "mute", capabilities: { backgroundText: false } },
-      { ...base, instanceId: "blocked", policy: { organizationName: "Org", reason: "no" } },
     ] as InstanceInfo[];
     expect(cleanupConnections(instances).map((instance) => instance.instanceId)).toEqual(["ok"]);
   });

@@ -1,7 +1,4 @@
 // @vitest-environment happy-dom
-// Start fresh in a real DOM: the button shows only where main says it may, nothing runs until the confirm words are typed,
-// a step that failed is listed with a retry while the dialog can't just be closed, and it only ever resets this computer:
-// the account, its plan and its clouds stay, and deleting the account is a separate link to the account page.
 import { createElement } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -11,12 +8,11 @@ import type { StartFreshView } from "../../../electron/start-fresh.mjs";
 const { StartFreshHost, StartFreshDialog, openStartFresh, startFreshTyped } = await import("./StartFresh");
 
 const pending: StartFreshView = { phase: "idle", steps: [
-  { id: "signout", kind: "signout", label: "tester@qa.dusk.test", status: "pending" },
   { id: "ai", kind: "ai", label: "", status: "pending" },
   { id: "local", kind: "local", label: "", status: "pending" },
 ] };
-const partial: StartFreshView = { phase: "partial", steps: pending.steps.map((step) => step.id === "signout"
-  ? { ...step, status: "failed", error: "The account service answered 502." }
+const partial: StartFreshView = { phase: "partial", steps: pending.steps.map((step) => step.id === "ai"
+  ? { ...step, status: "failed", error: "The keychain answered locked." }
   : { ...step, status: "done" }) };
 const done: StartFreshView = { phase: "done", steps: pending.steps.map((step) => ({ ...step, status: "done" })) };
 
@@ -99,18 +95,6 @@ describe("Start fresh", () => {
     expect(bridge.run).toHaveBeenCalledWith("Start fresh");
   });
 
-  it("says the account, plan and dusk cloud stay, and sends account deletion to the account page instead", async () => {
-    const openPage = vi.fn(async () => ({ outcome: "opened" }));
-    (window as { duskDesktop?: unknown }).duskDesktop = { cloudAccount: { openPage } };
-    act(() => root.render(createElement(StartFreshDialog, { bridge: fakeBridge() as never, onClose: vi.fn() })));
-    await settle();
-    const text = $("[role=alertdialog]")!.textContent!;
-    expect(text).toContain("Your dusk bot account, your plan or trial, your dusk cloud and your servers stay as they are");
-    expect(text).not.toMatch(/cancel(s|led)? (your|the|its) plan|destroy/i);
-    act(() => $<HTMLButtonElement>("[data-start-fresh-delete-account]")!.click());
-    expect(openPage).toHaveBeenCalledWith("account");
-  });
-
   it("lists what failed with a retry, and can't be closed halfway", async () => {
     const bridge = fakeBridge();
     const onClose = vi.fn();
@@ -120,10 +104,10 @@ describe("Start fresh", () => {
     await act(async () => { $<HTMLButtonElement>("[data-start-fresh-confirm]")!.click(); });
     await settle();
     expect($("[data-start-fresh-dialog]")?.getAttribute("data-start-fresh-dialog")).toBe("partial");
-    const failed = $("[data-start-fresh-step=signout]")!;
+    const failed = $("[data-start-fresh-step=ai]")!;
     expect(failed.dataset.status).toBe("failed");
-    expect(failed.textContent).toContain("The account service answered 502.");
-    expect($("[data-start-fresh-step=ai]")?.dataset.status).toBe("done");
+    expect(failed.textContent).toContain("The keychain answered locked.");
+    expect($("[data-start-fresh-step=local]")?.dataset.status).toBe("done");
     // no close button, Escape and the scrim do nothing
     expect($("[aria-label=Close]")).toBeNull();
     act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
@@ -144,8 +128,8 @@ describe("Start fresh", () => {
     await settle();
     act(() => bridge.emit({ phase: "running", steps: pending.steps.map((step, index) => ({ ...step, status: index === 0 ? "done" : index === 1 ? "running" : "pending" })) }));
     expect($("[data-start-fresh-dialog]")?.getAttribute("data-start-fresh-dialog")).toBe("running");
-    expect($("[data-start-fresh-step=ai]")?.dataset.status).toBe("running");
-    expect($("[data-start-fresh-step=signout]")?.textContent).toContain("Sign out of tester@qa.dusk.test");
+    expect($("[data-start-fresh-step=ai]")?.dataset.status).toBe("done");
+    expect($("[data-start-fresh-step=local]")?.dataset.status).toBe("running");
   });
 
   it("closes from Cancel before anything is deleted", async () => {

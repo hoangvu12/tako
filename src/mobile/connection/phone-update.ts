@@ -12,7 +12,7 @@ export const ANDROID_APP_URL = RELEASES_PAGE;
 export function storeUrl(kind: MobilePlatform["kind"], iosId: string | null = IOS_APP_STORE_ID): string {
   if (kind === "android") return ANDROID_APP_URL;
   if (kind === "ios" && iosId) return `https://apps.apple.com/app/id${iosId}`;
-  return "https://dusk.bot/download";
+  return RELEASES_PAGE;
 }
 
 const pageFetch: typeof fetch = (...args) => fetch(...args);

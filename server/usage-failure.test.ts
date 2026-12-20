@@ -1,7 +1,7 @@
 // real-shaped failures per engine, as each driver emits them in runtime.error, read into a usage reason and a detail
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { FAILURE_DETAIL, cleanUsageTurn, cliExitCode, failureOf, modelFamily, opencodeProvider, rpcCode, rpcFailureCode, thrownCode } from "../shared/usage-signals.ts";
+import { FAILURE_DETAIL, cliExitCode, failureOf, rpcCode, rpcFailureCode, thrownCode } from "../shared/usage-signals.ts";
 import { codexErrorCode } from "./drivers/codex-errors.ts";
 import { engineFailureMessage } from "./drivers/engine-errors.ts";
 import { completionError } from "./drivers/openai-chat-refusals.ts";
@@ -9,10 +9,7 @@ import { failureCodeOf, unfinishedReply } from "./drivers/openai-chat-final.ts";
 import { exitDetail } from "./drivers/acp/exit-report.ts";
 import { describeSpawnFailure } from "./procs.ts";
 import { serverLine } from "./server-lines.ts";
-import { turnRecord } from "./usage-signals.ts";
-import { runnerActions } from "../shared/usage-trace.ts";
 
-const NOW = Date.UTC(2026, 10, 17, 12);
 const SECRET = "Email jane.doe@acme.com the Q3 numbers from /Users/jane/Secret Plan.xlsx at https://acme.com/x sk-live-abcdefghijklmnop";
 
 describe("the api engine (openai-chat: \"<label> HTTP <status>: <provider message> (<code>)\")", () => {
@@ -77,20 +74,6 @@ describe("opencode (ACP)", () => {
     expect(failureOf(`OpenCode exited 127 before the prompt result${exitDetail(127, null, "")}`)).toEqual({ reason: "cli_missing", detail: "exit_127" });
   });
 
-  it("records the provider an OpenCode model goes through instead of other", () => {
-    expect(opencodeProvider("anthropic/claude-sonnet-9")).toBe("opencode/anthropic");
-    expect(opencodeProvider("opencode/big-pickle")).toBe("opencode/zen");
-    expect(opencodeProvider("my-company-gateway/secret-model")).toBeNull();
-    expect(modelFamily("opencode/zen")).toBe("opencode/zen");
-    expect(modelFamily("opencode/my-company")).toBe("other");
-    expect(modelFamily("gemini-4-hydrogen")).toBe("gemini-4-hydrogen");
-    expect(modelFamily("gemini-4-neon-high")).toBe("gemini-4-neon");
-    const turn = (model: string) => turnRecord({ driverKind: "opencodeGo", status: "error", reason: "x", model, toolNames: [], trigger: { kind: "owner" }, room: false, startedAt: NOW - 10, endedAt: NOW }, "desktop", NOW)!;
-    expect(turn("opencode/big-pickle").model).toBe("opencode/zen");
-    expect(turn("openrouter/acme/unlisted-model").model).toBe("opencode/openrouter");
-    expect(turn("anthropic/claude-sonnet-4-5").model).toBe("claude-sonnet-4-5");
-    expect(turn("my-company-gateway/secret-model").model).toBe("other");
-  });
 });
 
 describe("codex", () => {
@@ -132,21 +115,6 @@ describe("copilot (ACP)", () => {
     expect(failureOf("", { stopReason: "exit_before_result" })).toEqual({ reason: "cli_exit_early" });
     expect(failureOf("something odd", { stopReason: "weird_stop" })).toEqual({ reason: "unknown", detail: "stop_weird_stop" });
     expect(failureOf("something odd", { stopReason: "Some long sentence the engine said" })).toEqual({ reason: "unknown" });
-  });
-});
-
-describe("a connected-apps runner call", () => {
-  it("reads the actions it ran from whole or cut-short arguments, and nothing from other tools", () => {
-    expect(runnerActions("COMPOSIO_MULTI_EXECUTE_TOOL", { tools: [{ tool_slug: "GMAIL_FETCH_EMAILS" }] })).toEqual(["GMAIL_FETCH_EMAILS"]);
-    expect(runnerActions("mcp__composio__COMPOSIO_MULTI_EXECUTE_TOOL", '{"tools":[{"tool_slug":"NOTION_CREATE_PAGE","arguments":{"title":"cut sh')).toEqual(["NOTION_CREATE_PAGE"]);
-    expect(runnerActions("COMPOSIO_SEARCH_TOOLS", { tool_slug: "GMAIL_FETCH_EMAILS" })).toEqual([]);
-    expect(runnerActions("COMPOSIO_MULTI_EXECUTE_TOOL", { tools: [{ tool_slug: "COMPOSIO_SEARCH_TOOLS" }, { tool_slug: "lower_case" }] })).toEqual([]);
-  });
-
-  it("makes a failed runner call count against its app and action in the usage record", () => {
-    const record = turnRecord({ driverKind: "claudeAgent", status: "ok", startedAt: NOW - 1_000, endedAt: NOW, trigger: { kind: "owner" }, room: false,
-      toolNames: ["GMAIL_SEND_EMAIL", "mcp__composio__COMPOSIO_SEARCH_TOOLS"], failedNames: ["GMAIL_SEND_EMAIL"] }, "desktop", NOW);
-    expect(record).toMatchObject({ apps: ["gmail", "other_app"], failedApps: ["gmail"], actions: ["gmail_send_email"], category: "email" });
   });
 });
 
@@ -222,28 +190,14 @@ describe("the api engine's own stops", () => {
 });
 
 describe("the detail never carries text", () => {
-  it("keeps only codes from any message, and drops bad hints and bad details", () => {
+  it("keeps only codes from any message", () => {
     for (const text of [SECRET, `upstream HTTP 400: ${SECRET}`, `GitHub Copilot exited 1 before the prompt result: ${SECRET}`, `upstream HTTP 400: ${SECRET} (jane doe)`]) {
       const { detail } = failureOf(text, { code: "jane.doe@acme.com" });
       if (detail) expect(detail).toMatch(FAILURE_DETAIL);
       expect(detail ?? "").not.toMatch(/jane|acme|secret|users|sk-live/i);
     }
-    const base = { id: "abcdefgh12", at: NOW, engine: "api", outcome: "failed", reason: "bad_request", ms: 10, tools: [], apps: [], category: "chat", from: "app", place: "desktop", room: false };
-    expect(cleanUsageTurn({ ...base, detail: "http_429:insufficient_quota" }, NOW)?.detail).toBe("http_429:insufficient_quota");
-    expect(cleanUsageTurn({ ...base, detail: "jane doe" }, NOW)).not.toHaveProperty("detail");
-    expect(cleanUsageTurn({ ...base, detail: "/Users/jane" }, NOW)).not.toHaveProperty("detail");
-    expect(cleanUsageTurn({ ...base, outcome: "ok", detail: "http_429" }, NOW)).not.toHaveProperty("detail");
-    expect(cleanUsageTurn({ ...base, reason: "cli_exit_early" }, NOW)?.reason).toBe("cli_exit_early");
   });
 
-  it("a turn record carries the recorder's failure, and reads an older row's line itself", () => {
-    const facts = { driverKind: "copilotAgent", status: "error" as const, toolNames: [], trigger: { kind: "owner" }, room: false, startedAt: NOW - 300, endedAt: NOW };
-    expect(turnRecord({ ...facts, reason: "GitHub Copilot exited 1 before the prompt result", failure: { reason: "cli_exit_early", detail: "exit_1" } }, "desktop", NOW))
-      .toMatchObject({ engine: "copilot", reason: "cli_exit_early", detail: "exit_1" });
-    expect(turnRecord({ ...facts, reason: "GitHub Copilot exited 1 before the prompt result" }, "desktop", NOW))
-      .toMatchObject({ reason: "cli_exit_early", detail: "exit_1" });
-    expect(turnRecord({ ...facts, status: "interrupted", reason: "GitHub Copilot exited 1" }, "desktop", NOW)).not.toHaveProperty("detail");
-  });
 });
 
 describe("a cli that quit before its result, for every cli engine", () => {

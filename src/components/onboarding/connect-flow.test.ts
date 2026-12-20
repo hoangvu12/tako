@@ -369,18 +369,18 @@ describe("what the server is told when a sign-in ends early", () => {
     expect(cancels(sent)).toEqual([{ flowId: "", pending: true }]);
   });
 
-  it("a sign-in the app lost track of is told as lost, one that ran out as timed out, a person's cancel plainly", async () => {
+  it("a sign-in the app lost track of, one that ran out and a person's cancel each end the flow on the server", async () => {
     const lost = recording({ "POST /api/instances/codex/auth/start": () => device, "GET /api/instances/codex/auth/status": () => Promise.reject(new TypeError("unreachable")), "POST /api/instances/codex/auth/cancel": () => ({ ok: true }) });
     const one = harness([[codex({ state: "available", authenticated: false })]], lost.routes);
     one.flow.start({ tile: "chatgpt", candidates: ["codex"] });
     await vi.advanceTimersByTimeAsync(POLL_MS * LOST_AFTER + 10);
-    expect(cancels(lost.sent)).toEqual([{ flowId: "f1", why: "lost" }]);
+    expect(cancels(lost.sent)).toEqual([{ flowId: "f1" }]);
 
     const slow = recording({ "POST /api/instances/codex/auth/start": () => device, "GET /api/instances/codex/auth/status": () => ({ auth: { phase: "waiting" } }), "POST /api/instances/codex/auth/cancel": () => ({ ok: true }) });
     const two = harness([[codex({ state: "available", authenticated: false })]], slow.routes);
     two.flow.start({ tile: "chatgpt", candidates: ["codex"] });
     await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUTS.waiting + POLL_MS);
-    expect(cancels(slow.sent)).toEqual([{ flowId: "f1", why: "timeout" }]);
+    expect(cancels(slow.sent)).toEqual([{ flowId: "f1" }]);
 
     const person = recording({ "POST /api/instances/codex/auth/start": () => device, "GET /api/instances/codex/auth/status": () => ({ auth: { phase: "waiting" } }), "POST /api/instances/codex/auth/cancel": () => ({ ok: true }) });
     const three = harness([[codex({ state: "available", authenticated: false })]], person.routes);
@@ -402,7 +402,7 @@ describe("what the server is told when a sign-in ends early", () => {
     flow.start({ tile: "chatgpt", candidates: ["codex"] });
     await vi.advanceTimersByTimeAsync(0);
     expect(flow.state).toMatchObject({ stage: "waiting", kind: "device" });
-    expect(cancels(sent)).toEqual([{ flowId: "b1", why: "retry" }]);
+    expect(cancels(sent)).toEqual([{ flowId: "b1" }]);
   });
 });
 

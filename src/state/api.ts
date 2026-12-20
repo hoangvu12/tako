@@ -2,9 +2,7 @@
 // (src/lib/cloud-power.ts), and a page out of sight sends none at all.
 import { asleepAnswer, BACKGROUND_HEADERS, cloudAsleep, goneAnswer, markCloudAsleep, markCloudAwake, markCloudGone, pageHidden, pageShown, providerPausedAnswer, wakingAnswer } from "../lib/cloud-power";
 import { lacksAdminScope } from "../lib/admin-scope";
-import { isBotLimitRefusal, showBotLimit } from "../lib/bot-limit";
 import { noteRefusedRequest } from "../lib/session-ended";
-import { feature, requestRefused, settingsChange } from "../lib/product-analytics";
 import { plainErrorLine } from "../lib/plain-error";
 import { t } from "../lib/i18n";
 import { TRAIL_HEADER, newTrailId, trailApiCall, trailAvailable } from "../lib/trail";
@@ -71,10 +69,7 @@ export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
     throw error;
   });
   trailApiCall(path, method, res.status, startedAt, rest.body, sent.get(TRAIL_HEADER));
-  const answer = await answerOf<T>(res);
-  if (path === "/api/config" && ["PUT", "PATCH"].includes((init?.method ?? "GET").toUpperCase())) feature("settings_changed");
-  if (method !== "GET" && method !== "HEAD") settingsChange();
-  return answer;
+  return answerOf<T>(res);
 }
 
 /** What `api` makes of a response, for one whose request started elsewhere (src/state/boot-reads.ts). */
@@ -88,9 +83,7 @@ export async function answerOf<T = any>(res: Response): Promise<T> {
     const raw = typeof error === "string" ? error : typeof error?.message === "string" ? error.message : `${res.status} ${res.statusText}`;
     const { message, detail } = plainOrRaw(raw);
     const refused = new ApiError(message, res.status, body, detail);
-    requestRefused(res.status, body, res.url);
     if (res.status === 401 || (res.status === 403 && !lacksAdminScope(refused))) noteRefusedRequest();
-    if (res.status === 409 && isBotLimitRefusal(refused)) showBotLimit();
     throw refused;
   }
   return body;

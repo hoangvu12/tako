@@ -68,7 +68,7 @@ export function engineNote(engine: ResolvedEngine, prefs: Pick<VoicePrefs, "engi
 
 /** The AI connections that can write a one-off line: available, able to write in the background, not blocked by policy. */
 export function cleanupConnections(instances: readonly InstanceInfo[]): InstanceInfo[] {
-  return instances.filter((instance) => instance.snapshot.state === "available" && instance.capabilities?.backgroundText !== false && !instance.policy);
+  return instances.filter((instance) => instance.snapshot.state === "available" && instance.capabilities?.backgroundText !== false);
 }
 
 /** "default": the platform has no permission to read (Windows), and dictation listens on the default microphone. */

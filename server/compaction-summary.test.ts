@@ -96,7 +96,6 @@ function helperWriter(write: NonNullable<SideJobInstance["generateText"]>, helpe
   const jobs = createSideJobs({
     bot: () => ({ id: "b1", name: "Scout", threadId: "main", modelSelection: { instanceId: "codex" } }),
     instance: (id) => engines[id] ?? null,
-    refusal: () => undefined,
     helper: () => helper,
     smallModels: { refused: () => new Set(), remember: () => {} },
     book: (row) => booked.push(row),

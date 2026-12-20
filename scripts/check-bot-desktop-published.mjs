@@ -37,7 +37,7 @@ export async function publishedPlatforms(image, fetchImpl = fetch) {
       accept: "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json",
     },
   });
-  if (manifest.status === 404) return { error: `${image} is not published: run the "Bot computer image" workflow` };
+  if (manifest.status === 404) return { error: `${image} is not published: push it with deploy/bot-desktop/build.sh --push` };
   if (!manifest.ok) return { error: `${image} can't be pulled without signing in (HTTP ${manifest.status}): make the package public` };
   const body = await manifest.json();
   const platforms = (body.manifests ?? [])

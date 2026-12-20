@@ -46,7 +46,7 @@ export function noteConnectedAis(instances: readonly InstanceInfo[]): void {
 
 /** An AI seen connected here that isn't now: signed out, or its app stopped answering. */
 export function disconnectedAi(instance: InstanceInfo, before: ReadonlySet<string>): boolean {
-  return before.has(instance.instanceId) && !engineReady(instance) && !instance.policy && !instance.unknownDriver;
+  return before.has(instance.instanceId) && !engineReady(instance) && !instance.unknownDriver;
 }
 
 export function useConnectedBefore(): ReadonlySet<string> {

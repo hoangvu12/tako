@@ -3,7 +3,6 @@ import { MAUS_COLORS, type MausColor } from "./mascot";
 import type { BotAvatarProps } from "@/components/Avatar";
 import { isMentionBoundary, isMentionNameContinuation } from "../../shared/mention-boundary";
 import { personTagAt, personTagNames } from "../../shared/person-mention";
-import { devsTagAt } from "../../shared/devs-mention";
 
 /** A name the @ list offers: a bot's, or (`person`) a teammate's on a Team Cloud. */
 export type MentionPeer = { name: string; hidden?: boolean; color?: MausColor; person?: true }
@@ -75,7 +74,7 @@ export function mentionRanges(text: string, peers: readonly MentionPeer[], every
       at += you;
       continue;
     }
-    const length = all ? 8 : peer?.name.length ?? devsTagAt(rest, botNames);
+    const length = all ? 8 : peer?.name.length;
     if (length === undefined) continue;
     // Only palette names reach the data-bot-color attribute.
     const bot = !all && peer && !peer.person && isMentionBot(peer) ? peer : undefined;

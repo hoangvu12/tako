@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as store from "@/state/store";
 import { BuiltInReplyWait, modelIds, OtherOpenAiCompatServers, LmStudioServer, lmStudioBaseUrl } from "./OpenAiCompatServers";
 
-const fixture = vi.hoisted(() => ({ counting: false, values: [] as unknown[], index: 0, api: vi.fn(), track: vi.fn() }));
+const fixture = vi.hoisted(() => ({ counting: false, values: [] as unknown[], index: 0, api: vi.fn() }));
 vi.mock("react", async (original) => {
   const react = await original<typeof import("react")>();
   return {
@@ -18,7 +18,6 @@ vi.mock("react", async (original) => {
   };
 });
 vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), api: fixture.api }));
-vi.mock("@/lib/analytics", () => ({ track: fixture.track }));
 // sealing has its own tests (src/lib/sealed-send.test.ts)
 vi.mock("@/lib/sealed-send", () => ({ sendSealed: (_purpose: unknown, _target: unknown, _values: unknown, send: (sealed: null) => unknown) => send(null) }));
 
@@ -98,26 +97,21 @@ describe("adding another OpenAI-compatible server", () => {
   it.each([
     ["ok", () => fixture.api.mockResolvedValueOnce(works).mockResolvedValueOnce({ instances: [] })],
     ["error", () => fixture.api.mockResolvedValueOnce(works).mockRejectedValueOnce(new store.ApiError(`unreachable https://ada.example.com/v1 ${KEY}`, 502, {}))],
-  ])("tests the key first, then reports one custom endpoint key save (%s), with no name, address or key", async (result, answer) => {
+  ])("tests the key first, then adds the endpoint (%s)", async (_case, answer) => {
     fixture.values = [];
-    fixture.track.mockReset();
     fixture.api.mockReset();
     answer();
     await add();
     expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/keys/test", "/api/instances/openai-compat"]);
     expect(JSON.parse(fixture.api.mock.calls[0][1].body)).toEqual({ provider: "openaiCompat", url: "https://ada.example.com/v1" });
-    expect(fixture.track.mock.calls).toEqual([["api_key_saved", { provider: "custom_endpoint", via: "settings", result }]]);
-    expect(JSON.stringify(fixture.track.mock.calls)).not.toMatch(/ada|example|ZZtest|SECRET/);
   });
 
   it("adds nothing when the server refuses the key", async () => {
     fixture.values = [];
-    fixture.track.mockReset();
     fixture.api.mockReset();
     fixture.api.mockResolvedValueOnce({ ok: false, reason: "rejected", status: 401, result: "wrong_key" });
     await add();
     expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/keys/test"]);
-    expect(fixture.track.mock.calls).toEqual([["api_key_saved", { provider: "custom_endpoint", via: "settings", result: "rejected" }]]);
   });
 
   it("fills in Google Gemini, so only the AI Studio key is left to paste", async () => {
@@ -243,7 +237,6 @@ describe("LM Studio and Bionic setup", () => {
   it("adds LM Studio with the placeholder key when the token is empty", async () => {
     fixture.values = [];
     fixture.api.mockReset();
-    fixture.track.mockReset();
     fixture.api.mockResolvedValueOnce({ instances: [] });
     vi.stubGlobal("window", {});
     vi.spyOn(store, "useStore").mockReturnValue({
@@ -264,7 +257,6 @@ describe("LM Studio and Bionic setup", () => {
       method: "POST",
       body: JSON.stringify({ displayName: "LM Studio", url: "http://127.0.0.1:1234/v1", key: "lm-studio", catalog: "lmstudio" }),
     });
-    expect(JSON.stringify(fixture.track.mock.calls)).not.toContain("lm-studio");
   });
 
   it("sends a token the person typed", async () => {

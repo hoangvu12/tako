@@ -9,17 +9,15 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import { REDUCED, SHEET_EXIT, sheetLeave, WIPE } from "@/lib/motion-presets";
 import { MotionDiv, useMotionReduced } from "./ui/SheetMotion";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
-import { currentPhonePairingTarget, phonePairingSettingsAction } from "@/lib/phone-pairing";
-import { artifactsEnabled, phoneAppEnabled } from "@/lib/feature-flags";
+import { currentPhonePairingTarget } from "@/lib/phone-pairing";
+import { phoneAppEnabled } from "@/lib/feature-flags";
 import { AdminOnly } from "./AdminOnly";
-import { SlackWorkspaceCard } from "./slack/SlackWorkspaceCard";
 import { KeysPage } from "./keys/KeysPage";
 import { useKeyFocus } from "./keys/key-focus";
 import { CompanionSection } from "./CompanionSection";
 import { ServerPairingCard } from "./ServerPairingCard";
 import { MobilePairingCard, type PhoneParts } from "./MobilePairingCard";
 import { RemoteComputerSection } from "./RemoteComputerSection";
-import { CloudAccountSettings } from "./CloudAccountSettings";
 import { Icon } from "./Icon";
 import { SIMPLE_BUTTONS } from "./SettingsPrimitives";
 import { PaneHeader, PanelSections, SubPageContext, WipeStack, type SubPage } from "./ListRows";
@@ -31,8 +29,6 @@ import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, settingsLocation, use
 import type { LocaleKey } from "@/locales";
 import { VaultNewItem } from "./LoginsSettings";
 import { VoiceInputSettings } from "./VoiceInputSettings";
-import { ArtifactsPane } from "./artifacts/ArtifactsPane";
-import { phoneApp } from "@/lib/store-app";
 import { BotsPane, chooseBotsScope, scopeOf, targetPage } from "./SettingsBots";
 import { BOT_SHARING_ENABLED } from "../../shared/bot-sharing";
 import { hasSharedPeople } from "./bot-access/access";
@@ -46,7 +42,7 @@ export { openBotSettings, openSettings, settingsLocation, SETTINGS_PANES, type S
 const REMOTE_SECTIONS: readonly AppSettingsSection[] = ["appearance", "companion", "desktopWorkspaces", "looks", "voice", "updates", "about"];
 
 const RAIL_GROUPS: ReadonlyArray<{ id: string; labelKey: LocaleKey; panes: readonly SettingsPane[] }> = [
-  { id: "you", labelKey: "settings.rail.you", panes: ["general", "voice", "artifacts"] },
+  { id: "you", labelKey: "settings.rail.you", panes: ["general", "voice"] },
   { id: "bots", labelKey: "settings.rail.yourBots", panes: ["computer", "texting", "permissions", "vault", "models", "bots"] },
   { id: "app", labelKey: "settings.rail.thisApp", panes: ["usage", "updates", "advanced"] },
 ];
@@ -118,11 +114,7 @@ export function SettingsModal() {
     general: true, appearance: true, texting: true, companion: true, remote: true, computer: true, logins: true, updates: true,
     advanced: true, apps: true, looks: true, bots: true, data: true, builder: true, about: true, engines: true, connections: true,
     skills: true, usage: true, backups: true, import: true, experimental: true, voice: true,
-    artifacts: artifactsEnabled(state.config) && (Boolean(window.duskDesktop) || phoneApp()),
     desktopWorkspaces: Boolean(window.duskDesktop?.environments),
-    organization: Boolean(window.duskDesktop?.organization),
-    cloudAccount: Boolean(window.duskDesktop?.cloudAccount || (window.duskDesktop?.cloudPlan && cloudHome)),
-    people: !window.duskDesktop && !cloudHome,
     activity: !window.duskDesktop && ownerOrAdmin === true,
     botAccess: Boolean(state.config?.team) && ownerOrAdmin === true && (BOT_SHARING_ENABLED || hasSharedPeople(state.bots)),
     permissions: false,
@@ -256,32 +248,26 @@ export function SettingsModal() {
   const remoteAccess: RemoteAccessCards = {
     client: <RemoteComputerSection hideWhenUnavailable />,
     // Security: the server decides who may pair (an owner or admin session), not this gate.
-    pairing: <PhoneLinking remote={remoteActive} cloudHome={cloudHome} email={state.config?.profile?.email}>{(phone) => <ServerPairingCard phone={phone} cloudHome={cloudHome} focusRequest={computerPairs ? 0 : phoneFocus} team={state.config?.team?.name} teamPhoneBlocked={state.config?.managedPolicy?.remoteAccess === false ? t("policy.teamRemoteBlocked", { organization: state.config.managedPolicy.organizationName }) : null} simple />}</PhoneLinking>,
+    pairing: <PhoneLinking remote={remoteActive} cloudHome={cloudHome}>{(phone) => <ServerPairingCard phone={phone} cloudHome={cloudHome} focusRequest={computerPairs ? 0 : phoneFocus} simple />}</PhoneLinking>,
     desktopPairing: phoneAppEnabled() || state.config?.team ? null : <ServerPairingCard phone={null} cloudHome={cloudHome} simple />,
     elsewhere: <ServerPairingCard phone={null} cloudHome={cloudHome} elsewhere={{ connect: <RemoteComputerSection hideWhenUnavailable simple /> }} />,
-    companion: remoteActive ? null : <CompanionSection profileEmail={state.config?.profile?.email} focusRequest={computerPairs ? phoneFocus : 0} />,
+    companion: remoteActive ? null : <CompanionSection focusRequest={computerPairs ? phoneFocus : 0} />,
   };
-  const cloudAccount = has("cloudAccount") && !remoteActive
-    ? <CloudAccountSettings linkRequest={state.appSettingsCloudLink} cloudHome={cloudHome} teamHome={state.config?.team}
-      onConnectPhone={phoneAppEnabled() ? () => dispatch(phonePairingSettingsAction()) : undefined}
-      onSignIn={() => dispatch({ type: "openCloudAdd", source: "app_settings", signIn: true })} />
-    : null;
 
   const renderBody = (at: AdvancedPage | undefined) => {
     switch (pane) {
       case "general": return <GeneralPane has={has} remoteActive={remoteActive} />;
       case "voice": return <VoiceInputSettings />;
-      case "artifacts": return <ArtifactsPane />;
       case "texting": return <TextingPane has={has} remoteAccess={remoteAccess} />;
       case "computer": return <ComputerPane has={has} remoteAccess={remoteAccess} />;
       case "permissions": return <PermissionsPane has={has} />;
       case "vault": return <VaultPane />;
-      case "models": return <ModelsPane has={has} disclose={disclose} connections={<AdminOnly><KeysPage /><SlackWorkspaceCard /></AdminOnly>} />;
+      case "models": return <ModelsPane has={has} disclose={disclose} connections={<AdminOnly><KeysPage /></AdminOnly>} />;
       case "bots": return <BotsPane />;
-      case "usage": return <UsagePane has={has} cloudAccount={cloudAccount} />;
+      case "usage": return <UsagePane has={has} />;
       case "updates": return <UpdatesPane />;
       case "advanced": return at
-        ? <AdvancedPageView page={at} has={has} remoteActive={remoteActive} peopleOpen={requested === "people"} />
+        ? <AdvancedPageView page={at} has={has} remoteActive={remoteActive} />
         : <AdvancedIndex pages={advancedPages} remoteActive={remoteActive} onOpen={(next) => go(ADVANCED_PAGES.find((entry) => entry.id === next)!.sections.find(has)!)} />;
     }
   };
@@ -428,8 +414,8 @@ export function SettingsModal() {
 }
 
 /** Linking a phone; the caller lays out the pieces. */
-function PhoneLinking({ remote, cloudHome, email, children }: { remote: boolean; cloudHome: boolean; email?: string; children: (phone: PhoneParts | null) => ReactNode }) {
-  return <MobilePairingCard remote={remote} cloudHome={cloudHome} email={email}>{children}</MobilePairingCard>;
+function PhoneLinking({ remote, cloudHome, children }: { remote: boolean; cloudHome: boolean; children: (phone: PhoneParts | null) => ReactNode }) {
+  return <MobilePairingCard remote={remote} cloudHome={cloudHome}>{children}</MobilePairingCard>;
 }
 
 const PHONE_SETTINGS = "(max-width: 639.98px)";

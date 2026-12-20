@@ -219,7 +219,7 @@ describe("surfacePrompt", () => {
     expect(beside).toContain("This computer is the person's own: their screen, their apps and the browsers they are signed in to.");
     expect(beside).toContain("use, in this order: a connected app that does it, your built-in browser, a cloud computer if select_computer offers one.");
     expect(beside).toContain("Use their own browser or screen only when the task needs their own signed-in session and nothing else works.");
-    expect(beside).toContain("dusk bot asks them once whether you may, at every approval level except Full access");
+    expect(beside).toContain("Takodachi asks them once whether you may, at every approval level except Full access");
     expect(beside).toContain("never mention DevTools, CDP, debugging ports, profiles, grants, binding, attaching, endpoints or drivers");
     const alone = surfacePrompt({ computer: "local", browser: false });
     expect(alone).not.toMatch(/web pages included/);
@@ -262,7 +262,7 @@ describe("surfacePrompt", () => {
     expect(text).toContain("verify its result before claiming success");
     expect(text).toContain("Announcing an action is not performing it");
     expect(text).toContain("never act on a different computer or describe a host window as a VM");
-    expect(text).toContain("use dusk bot's mounted browser/computer tools first");
+    expect(text).toContain("use Takodachi's mounted browser/computer tools first");
     expect(text).toContain("Do not substitute the provider's own desktop");
   });
 
@@ -296,39 +296,6 @@ describe("surfacePrompt", () => {
     expect(surfacePrompt({ computer: "vm", browser: false }, { botOpened: true, canSelect: true }))
       .toBe(surfacePrompt({ computer: "vm", browser: false }, { canSelect: true }));
   });
-
-  const mounts: Array<{ computer: "cloud" | null; browser: boolean }> = [
-    { computer: "cloud", browser: false }, { computer: null, browser: true }, { computer: "cloud", browser: true }, { computer: null, browser: false },
-  ];
-  const shapes = mounts.flatMap((mounted) => ([{}, { canSelect: true }, { canSelect: true, pinned: "cloud" }] as Array<{ canSelect?: boolean; pinned?: "cloud" }>)
-    .map((opts) => ({ mounted, opts })));
-
-  it("tells a Cloud home's bots only about the places it has", () => {
-    for (const { mounted, opts } of shapes) {
-      const text = surfacePrompt(mounted, { ...opts, cloudHome: true });
-      expect(text, JSON.stringify({ mounted, opts })).not.toMatch(/Local VM|\bVM\b|host desktop|user's host|host window/);
-      if (mounted.computer || mounted.browser) {
-        expect(text).toContain("the cloud computer is remote, the built-in browser is a separate browser, and the user's own computer cannot be reached from here");
-        expect(text).toContain("never act on a different computer.");
-      }
-    }
-  });
-
-  it("says the person's own computer can't be reached from a Cloud home", () => {
-    for (const { mounted, opts } of shapes.filter(({ mounted }) => mounted.computer || mounted.browser)) {
-      const text = surfacePrompt(mounted, { ...opts, cloudHome: true });
-      expect(text).toContain("the user's own computer cannot be reached from here");
-      expect(text).not.toContain("shared_computer");
-    }
-  });
-
-  it("leaves every other server's paragraph exactly as it was", () => {
-    for (const { mounted, opts } of shapes) {
-      expect(surfacePrompt(mounted, { ...opts, cloudHome: false })).toBe(surfacePrompt(mounted, opts));
-    }
-    expect(surfacePrompt({ computer: "cloud", browser: true }, { canSelect: true }))
-      .toContain("this computer is the user's host, Local VM is an isolated desktop, the cloud computer is remote");
-  });
 });
 
 describe("surface parsing", () => {
@@ -353,12 +320,10 @@ it("says the browser is in the Computer tab only where that tab shows it, and ne
   const desktop = surfacePrompt({ computer: null, browser: true }, { browserInComputerTab: true });
   expect(desktop).toContain("the Computer tab of your panel");
   expect(desktop).toContain("The iPhone app has no view of your browser");
-  for (const opts of [{ browserInComputerTab: false }, { cloudHome: true }] as const) {
-    const text = surfacePrompt({ computer: null, browser: true }, opts);
-    expect(text).not.toContain("Computer tab");
-    expect(text).toContain("cannot watch this browser live");
-    expect(text).toContain("call request_sign_in");
-  }
+  const elsewhere = surfacePrompt({ computer: null, browser: true }, { browserInComputerTab: false });
+  expect(elsewhere).not.toContain("Computer tab");
+  expect(elsewhere).toContain("cannot watch this browser live");
+  expect(elsewhere).toContain("call request_sign_in");
   expect(surfacePrompt({ computer: "cloud", browser: false }, { browserInComputerTab: true })).not.toContain("Computer tab");
 });
 

@@ -57,22 +57,8 @@ const VIEWS: Array<{ name: string; query: string; ready: string; width?: number;
   { name: "frame-off-windows", query: "chrome=1&frame=off&platform=win32", ready: SIDEBAR_READY },
   // a narrow window with the frame off: the bot list's button and the chat's header clear the traffic lights
   { name: "frame-off-narrow", query: "frame=off&place=computer", ready: "document.querySelector('main')", width: 700 },
-  // a toast after Give feedback in a window narrow enough that the sidebar and the chat share it: over the chat only
-  { name: "frame-off-feedback-toast", query: "frame=off&place=computer", ready: "document.querySelector('[data-sidebar-bot-row], [data-sidebar-hero]')", width: 900, act: sendFeedback },
   { name: "frame-off-narrow-simple", query: "frame=off&place=computer&mode=simple", ready: "document.querySelector('main')", width: 700 },
 ];
-
-/** Opens Give feedback, writes a line and sends it, then waits for the toast that answers. */
-async function sendFeedback(page: HeadlessPage) {
-  await page.evaluate(`[...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Give feedback")?.click()`);
-  await page.until("document.querySelector('textarea[data-autofocus]')");
-  await page.evaluate("document.querySelector('textarea[data-autofocus]').focus()");
-  await page.send("Input.insertText", { text: "The window frame looks good." });
-  await page.evaluate("document.querySelector('[data-feedback-send]').click()");
-  await page.until("document.querySelector('.ui-toast')");
-  await delay(400);
-  await delay(300);
-}
 
 /** Where an element of the window's rail page is, in the window. */
 const railRect = (page: HeadlessPage, selector: string) =>

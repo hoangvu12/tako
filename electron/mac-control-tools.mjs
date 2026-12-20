@@ -115,11 +115,6 @@ export function jobSummary(job) {
     case "mac_save_from_cloud": return `${clip(a.source)} -> ${clip(a.to ?? "~/Downloads")}`;
     case "mac_screenshot": return "screen";
     case "mac_download": return `${clip(a.url)} -> ${clip(a.to ?? "~/Downloads/")}`;
-    case "mac_screen": {
-      const on = a.arguments ?? {};
-      const where = [on.pid !== undefined && `pid ${clip(on.pid)}`, on.window_id !== undefined && `window ${clip(on.window_id)}`, on.app && clip(on.app)].filter(Boolean).join(" ");
-      return `${clip(a.name)}${where ? ` on ${where}` : ""}`;
-    }
     default: return clip(a.path ?? "~");
   }
 }
@@ -127,8 +122,7 @@ export function jobSummary(job) {
 /**
  * @param {{ home?: string, shell?: string, log?(line: string): void, now?(): Date, spawnImpl?: typeof spawn,
  *   screenshot?(): Promise<{ data: string, mimeType: string }>, opener?(args: string[]): Promise<unknown>,
- *   fetch?: typeof fetch, source?: string, defaultCwd?(): string }} [options] `source` starts each log line ("cloud");
- *   `defaultCwd` is where mac_exec runs without a cwd (the home folder otherwise).
+ *   fetch?: typeof fetch }} [options]
  */
 export function createMacExecutor(options = {}) {
   const home = options.home ?? homedir();
@@ -136,9 +130,8 @@ export function createMacExecutor(options = {}) {
   const at = (value) => resolveMacPath(value, home);
   let logReady = null;
   async function record(job, outcome) {
-    const from = options.source ? `${options.source} ` : "";
     const approved = job.approved === true ? " (allowed in chat)" : "";
-    const line = `${(options.now?.() ?? new Date()).toISOString()} ${from}${folderName(job.bot?.name)} ${job.tool} ${jobSummary(job)}${approved} -> ${outcome.ok ? "ok" : `failed: ${String(outcome.error).slice(0, 300)}`}\n`;
+    const line = `${(options.now?.() ?? new Date()).toISOString()} ${folderName(job.bot?.name)} ${job.tool} ${jobSummary(job)}${approved} -> ${outcome.ok ? "ok" : `failed: ${String(outcome.error).slice(0, 300)}`}\n`;
     try {
       logReady ??= fsp.mkdir(path.dirname(logFile), { recursive: true, mode: 0o700 });
       await logReady;
@@ -148,8 +141,7 @@ export function createMacExecutor(options = {}) {
 
   const tools = {
     async mac_exec(a, { signal } = {}) {
-      const cwd = a.cwd ? at(a.cwd) : options.defaultCwd ? at(options.defaultCwd()) : home;
-      if (!a.cwd && options.defaultCwd) await fsp.mkdir(cwd, { recursive: true });
+      const cwd = a.cwd ? at(a.cwd) : home;
       if (!(await exists(cwd))?.isDirectory()) throw new Error(`${cwd} is not a folder`);
       const seconds = Number.isInteger(a.timeoutSeconds) ? a.timeoutSeconds : 120;
       const result = await runShell(String(a.command), { cwd, timeoutMs: seconds * 1000, shell: options.shell, spawnImpl: options.spawnImpl, signal });

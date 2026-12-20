@@ -26,7 +26,6 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: fixture.platform }, localComputer: { available: false, reasonCode: fixture.localReasonCode, message: fixture.localMessage } }, ready: true }),
 }));
-vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 // The trigger still renders, so the markup assertions in this file see the same header.
 vi.mock("./SidebarPopoverMenu", async (importOriginal) => ({
   ...await importOriginal<typeof import("./SidebarPopoverMenu")>(),
@@ -351,13 +350,11 @@ describe("thread control placement", () => {
     expect(markup).not.toContain("Please run /login");
     expect(markup).not.toContain(">Retry<");
     const update = { name: "error: Claude Code 2.1.268 does not support this model", ok: false, setup: true, claudeUpdate: true };
-    for (const engine of [claude, { ...claude, readOnly: true }]) {
-      const row = renderToStaticMarkup(createElement(FailedTurnRow, { tool: update, engine }));
-      expect(row).toContain(`>${activityPreview(update, engine).replaceAll("'", "&#x27;")}</span>`);
-      expect(row).not.toContain("2.1.268");
-      expect(row).not.toContain("isn&#x27;t signed in");
-      expect(activityPreview(update, engine), "a list says the card's plain line").toBe("This model needs a newer Claude Code. I can update Claude for you.");
-    }
+    const row = renderToStaticMarkup(createElement(FailedTurnRow, { tool: update, engine: claude }));
+    expect(row).toContain(`>${activityPreview(update, claude).replaceAll("'", "&#x27;")}</span>`);
+    expect(row).not.toContain("2.1.268");
+    expect(row).not.toContain("isn&#x27;t signed in");
+    expect(activityPreview(update, claude), "a list says the card's plain line").toBe("This model needs a newer Claude Code. I can update Claude for you.");
   });
   it("opens a failed turn with a technical cause on one plain line, the engine's words only in the logs", () => {
     const raw = 'API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}';
@@ -387,7 +384,6 @@ describe("thread control placement", () => {
   it("updates only a local Claude Code engine from chat", () => {
     const claude = { instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude" } as InstanceInfo;
     expect(claudeUpdateTarget(claude)).toBe(claude);
-    expect(claudeUpdateTarget({ ...claude, readOnly: true })).toBeUndefined();
     expect(claudeUpdateTarget({ ...claude, driverKind: "codex" })).toBeUndefined();
     expect(claudeUpdateTarget(undefined)).toBeUndefined();
   });

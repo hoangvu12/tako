@@ -5,12 +5,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { setLocale } from "@/lib/i18n";
 import { sessionCheck, sessionEnded } from "@/lib/session-ended";
 import { api } from "@/state/api";
-import { MOBILE_LINK_VERSION, mobileLinkUrl, pairingQrLink, type MobileConnectionRecord, type MobileLinkPayload } from "../../../shared/mobile-link";
-import { holdSignInForService } from "../account/environment";
+import type { MobileConnectionRecord } from "../../../shared/mobile-link";
 import { PlatformContext, SecretsLocked, webPlatform, type MobilePlatform } from "../platform";
 import { ConnectionGate, pairedButUnreachable } from "./ConnectionGate";
 import { PairError } from "./pair";
-import { AccountGate } from "../account/AccountGate";
 
 vi.mock("@/components/Avatar", () => ({ MausAvatar: () => createElement("span") }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -224,57 +222,6 @@ it("a dusk cloud asleep at launch opens on its chats and is woken, never the can
   expect(posts.map(([input]) => String(input instanceof Request ? input.url : input))).toContain("https://mac.example.test/api/cloud/wake");
 });
 
-describe("two accounts, each with its own dusk cloud", () => {
-  const cloudOrigin = "https://d2222222222222222222b.dusk.bot";
-  const tokenOf = (who: string) => `omc_${who[0]!.repeat(43)}`;
-  const kept = (id: string) => ({ origin: "https://dusk.bot", token: tokenOf(id), expiresAt: Date.now() + 86_400_000, deviceId: "phone", account: { id, email: `${id}@example.com` } });
-  const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
-  let secrets: Map<string, string>;
-  const asked = (path: string) => fetcher.mock.calls.filter(([input]) => String(input).endsWith(path));
-  const authOf = (call: Parameters<typeof fetch>) => (call[1]?.headers as Record<string, string> | undefined)?.authorization;
-  const bobCloud = (tagged: boolean): MobileConnectionRecord => ({ ...record("bob-cloud", "Bob cloud"), origin: cloudOrigin, ...(tagged ? { account: { id: "bob", email: "bob@example.com" } } : {}) });
-  const start = async (cloud: MobileConnectionRecord) => {
-    vi.stubEnv("VITE_DUSK_ALLOW_SIGNED_OUT", ""); vi.stubEnv("VITE_DUSK_ACCOUNT_ORIGIN", "");
-    secrets = new Map([["token.bob-cloud", "cloud-token"], ["dusk.account", JSON.stringify(kept("alice"))], ["dusk.account.others", JSON.stringify([kept("bob")])]]);
-    prefs = new Map([["dusk.mobile.connections.v1", JSON.stringify([cloud])], ["dusk.mobile.active.v1", "bob-cloud"], ["dusk.mobile.installed", "1"]]);
-    platform = { ...platform, native: true, kind: "android",
-      prefs: { get: async (key) => prefs.get(key) ?? null, set: async (key, value) => { prefs.set(key, value); }, remove: async (key) => { prefs.delete(key); } },
-      secrets: { get: async (key) => secrets.get(key) ?? null, set: async (key, value) => { secrets.set(key, value); }, remove: async (key) => { secrets.delete(key); } },
-      onAppUrl: () => () => {}, onResume: () => () => {} };
-    fetcher.mockImplementation(async (input, init) => {
-      const url = String(input);
-      if (url.startsWith(cloudOrigin)) return json({});
-      if (url.endsWith("/api/cloud/desktop/session")) {
-        const bob = authOf([input, init]) ===`Bearer ${tokenOf("bob")}`;
-        return json({ clouds: bob ? [{ id: "cb", role: "owner", teamId: null, status: "ready", origin: cloudOrigin, name: "Bob cloud" }] : [], teams: [] });
-      }
-      return json({ error: "not_found" }, 404);
-    });
-    await act(async () => {
-      root = createRoot(host);
-      root.render(createElement(PlatformContext, { value: platform }, createElement(AccountGate, null, createElement(ConnectionGate, null, createElement("p", null, "home")))));
-    });
-    for (let i = 0; i < 30 && JSON.parse(secrets.get("dusk.account")!).account.id !== "bob"; i++) await settle();
-    await settle();
-  };
-  afterEach(() => { vi.unstubAllEnvs(); });
-
-  it("opening the other account's cloud puts that account in use and keeps the first one signed in", async () => {
-    await start(bobCloud(true));
-    expect(host.textContent).toBe("home");
-    expect(JSON.parse(secrets.get("dusk.account")!).account.id).toBe("bob");
-    expect(JSON.parse(secrets.get("dusk.account.others")!).map((one: { account: { id: string } }) => one.account.id)).toEqual(["alice"]);
-    expect(asked("/v1/app/enroll-grant").map(authOf).filter((auth) => auth === `Bearer ${tokenOf("alice")}`), "never enrolled into the other account").toEqual([]);
-  });
-
-  it("a cloud linked before the phone knew whose it was is tagged with the account that lists it, which takes over", async () => {
-    await start(bobCloud(false));
-    expect(JSON.parse(secrets.get("dusk.account")!).account.id).toBe("bob");
-    expect(JSON.parse(prefs.get("dusk.mobile.connections.v1")!)[0].account).toEqual({ id: "bob", email: "bob@example.com" });
-    expect(asked("/v1/app/enroll-grant").map(authOf).filter((auth) => auth === `Bearer ${tokenOf("alice")}`)).toEqual([]);
-  });
-});
-
 it("keeps a pairing the computer accepted when the first connect fails, and drops only a refused one", () => {
   expect(pairedButUnreachable(new PairError("unreachable"))).toBe(true);
   expect(pairedButUnreachable(new TypeError("Load failed"))).toBe(true);
@@ -325,56 +272,4 @@ it("switching or opening another place works while a retry is still in flight", 
   expect(aborted).toBe(true);
   expect(prefs.get("dusk.mobile.active.v1")).toBe("vps");
   expect(host.textContent).toBe("home");
-});
-
-it("when signed in, opening another place from the unreachable screen shows the account's places", async () => {
-  vi.stubEnv("VITE_DUSK_ALLOW_SIGNED_OUT", ""); vi.stubEnv("VITE_DUSK_ACCOUNT_ORIGIN", "");
-  const kept = { origin: "https://dusk.bot", token: `omc_${"a".repeat(43)}`, expiresAt: Date.now() + 86_400_000, deviceId: "phone", account: { id: "alice", email: "alice@example.com" } };
-  const secrets = new Map([["token.mac", "mac-token"], ["dusk.account", JSON.stringify(kept)]]);
-  prefs = new Map([["dusk.mobile.connections.v1", JSON.stringify([record("mac", "Studio Mac")])], ["dusk.mobile.active.v1", "mac"], ["dusk.mobile.installed", "1"]]);
-  platform = { ...platform, native: true, kind: "android",
-    prefs: { get: async (key) => prefs.get(key) ?? null, set: async (key, value) => { prefs.set(key, value); }, remove: async (key) => { prefs.delete(key); } },
-    secrets: { get: async (key) => secrets.get(key) ?? null, set: async (key, value) => { secrets.set(key, value); }, remove: async (key) => { secrets.delete(key); } },
-    onAppUrl: () => () => {}, onResume: () => () => {} };
-  fetcher.mockImplementation(async (input) => {
-    const url = String(input);
-    if (url.startsWith("https://mac.example.test")) throw new TypeError("offline");
-    if (url.endsWith("/api/cloud/desktop/session")) {
-      return new Response(JSON.stringify({ clouds: [{ id: "c1", role: "owner", teamId: null, status: "ready", asleep: false, origin: "https://c1.dusk.bot", name: "Alice Cloud" }], teams: [], computers: [] }));
-    }
-    if (url.endsWith("/v1/app/session")) return new Response(JSON.stringify({ account: kept.account }));
-    return new Response("{}", { status: 404 });
-  });
-  await act(async () => {
-    root = createRoot(host);
-    root.render(createElement(PlatformContext, { value: platform }, createElement(AccountGate, null, createElement(ConnectionGate, null, createElement("p", null, "home")))));
-  });
-  await settle(); await settle();
-  expect(host.querySelector("h1")?.textContent).toBe("Can't reach Studio Mac");
-  await act(async () => { host.querySelector<HTMLButtonElement>("[data-testid=mobile-unreachable-add]")!.click(); });
-  await settle(); await settle();
-  expect(host.querySelector("[data-testid=mobile-cloud-picker]")).not.toBeNull();
-  expect(host.textContent).toContain("Alice Cloud");
-  vi.unstubAllEnvs();
-});
-
-it("restores a held universal pairing QR after a service-switch reload", async () => {
-  const saved = new Map<string, string>();
-  vi.stubGlobal("localStorage", {
-    getItem: (key: string) => saved.get(key) ?? null,
-    setItem: (key: string, value: string) => { saved.set(key, value); },
-    removeItem: (key: string) => { saved.delete(key); },
-  });
-  const linkPayload: MobileLinkPayload = {
-    v: MOBILE_LINK_VERSION,
-    workspace: { name: "Emil PC", environmentId: "env-pc", kind: "mac" },
-    grant: { id: "g-pc", secret: "s3cret", expiresAt: Date.now() + 600_000 },
-    via: [{ kind: "https", url: "https://pc.example.test" }],
-  };
-  const qr = pairingQrLink(mobileLinkUrl(linkPayload), { code: "WXYZQRST", email: "owner@example.test", serviceOrigin: "https://dusk.bot" });
-  holdSignInForService("https://dusk.bot", qr);
-  prefs = new Map();
-  platform = { ...platform, native: true, onAppUrl: () => () => {} };
-  await mount(); await settle();
-  expect(host.querySelector("h1")?.textContent).toBe("Link this phone to Emil PC?");
 });

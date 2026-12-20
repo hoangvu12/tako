@@ -49,7 +49,6 @@ function link(extra: Partial<Parameters<typeof createMobileLink>[0]> = {}) {
     dataDir: dir, sessions,
     workspace: () => ({ name: "Test box", environmentId: "env-1", kind: "server" }),
     publicOrigin: () => "https://box.example.com",
-    refusal: () => null,
     push: { configured: ["apns"], send: async (target, message) => { sent.push({ target, message }); return "sent"; } },
     log: () => {},
     ...extra,
@@ -119,17 +118,13 @@ describe("mobile link", () => {
     const client = sessions.issue({ label: "c", scopes: ["client"] });
     const auth: RequestAuth = { kind: "session", session: sessions.authenticate(client.token)!, via: "bearer", scopes: ["client"] };
     expect((await call(mobile, auth, "POST", "/api/mobile/pairing")).status).toBe(403);
-    expect((await call(link({ refusal: () => "no" }), owner, "POST", "/api/mobile/pairing")).status).toBe(403);
   });
 
-  it("tells a phone a used or expired grant expired, and a cloud's phone to sign in, so the app never says refused", async () => {
+  it("tells a phone a used or expired grant expired, so the app never says refused", async () => {
     const mobile = link();
     const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing")).body as MobilePairingResponse;
     const wrong = await redeem(mobile, { secret: `${answer.payload.grant.secret.slice(0, -1)}x`, attemptId: "attempt-0101", device: { name: "p", platform: "ios" } });
     expect(wrong).toMatchObject({ status: 410, body: { code: "expired" } });
-    const cloud = link({ refusal: () => "Phones sign in to this workspace through its own sign-in." });
-    expect(await call(cloud, owner, "POST", "/api/mobile/pairing")).toMatchObject({ status: 403, body: { code: "sign_in_instead" } });
-    expect(await redeem(cloud, { secret: answer.payload.grant.secret, attemptId: "attempt-0102", device: { name: "p", platform: "ios" } })).toMatchObject({ status: 403, body: { code: "sign_in_instead" } });
   });
 
   it("refuses a grant nothing could reach", async () => {

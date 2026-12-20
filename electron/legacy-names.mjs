@@ -28,9 +28,6 @@ export const LEGACY = Object.freeze({
   linkConfigDir: `${OLD}-link`,
   vpsUnits: { server: `${OLD}.service`, link: `${OLD}-link.service` },
   serveLabel: `com.${OLD}.serve`,
-  controlPlaneService: `${OLD}-control-plane`,
-  // the hosted control plane issues managed companion addresses under these until it is moved to cloud.dusk.bot
-  companionHostSuffixes: [`${OLD}.com`, "mausbot.si"],
   sentinelUnit: `${OLD}-sentinel`,
 });
 

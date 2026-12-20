@@ -46,5 +46,5 @@ export function botMcpListError(names: readonly unknown[]): string | null {
     return "mcpServers must be a list of server names, or null";
   }
   const own = names.filter((name) => !isClaudeCodeKey(name as string)).length;
-  return own > MAX_MCP_SERVERS || names.length > MAX_LISTED ? `Select at most ${MAX_MCP_SERVERS} MCP servers added in dusk bot.` : null;
+  return own > MAX_MCP_SERVERS || names.length > MAX_LISTED ? `Select at most ${MAX_MCP_SERVERS} MCP servers added in Takodachi.` : null;
 }

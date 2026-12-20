@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlDusk } from "../scripts/control-dusk.ts";
-import { signedInArtifactsAccess } from "./testing/fake-artifacts.ts";
 
 const SNAPSHOT = join(import.meta.dirname, "prompt-surface", "personal-chat.txt");
 const BUDGET_CHARS = 28_000;
@@ -21,10 +20,9 @@ function normalise(system: string, dataDir: string, scratch: string): string {
     .replace(/\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?/g, "<date>");
 }
 
-async function renderPrompt(artifacts: "0" | "1"): Promise<string> {
+async function renderPrompt(): Promise<string> {
   const scratch = mkdtempSync(join(tmpdir(), "dusk-prompt-surface-"));
-  const signedIn = artifacts === "1" ? { DUSK_TEST_DESKTOP_ARTIFACTS_ACCESS: signedInArtifactsAccess() } : {};
-  const fixture = await launchVerificationServer({ ...process.env, TZ: "Asia/Kolkata", DUSK_ARTIFACTS: artifacts, ...signedIn }, undefined, undefined, undefined, { scripted: true });
+  const fixture = await launchVerificationServer({ ...process.env, TZ: "Asia/Kolkata" }, undefined, undefined, undefined, { scripted: true });
   const planPath = join(fixture.info.dataDir, "room-plan.json");
   const evidence = () => existsSync(`${planPath}.evidence.jsonl`)
     ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line))
@@ -43,16 +41,9 @@ async function renderPrompt(artifacts: "0" | "1"): Promise<string> {
 }
 
 it("keeps the one-on-one system prompt as approved and under its cap", async () => {
-  // a release's prompt: Artifacts off whatever the shell says
-  const rendered = await renderPrompt("0");
+  const rendered = await renderPrompt();
   if (process.env.UPDATE_PROMPT_SURFACE === "1") writeFileSync(SNAPSHOT, rendered);
   expect(rendered.length, "the prompt grew past its cap: cut something before adding").toBeLessThanOrEqual(BUDGET_CHARS);
   expect(rendered.length, `the prompt is ${rendered.length} characters: lower BUDGET_CHARS to keep the saving`).toBeGreaterThan(BUDGET_CHARS - RATCHET_SLACK);
   expect(rendered, "the prompt changed: review the diff and rerun with UPDATE_PROMPT_SURFACE=1").toBe(readFileSync(SNAPSHOT, "utf8"));
-}, 120_000);
-
-it("keeps the prompt under its cap with Artifacts on too", async () => {
-  const rendered = await renderPrompt("1");
-  expect(rendered).toContain("goes in an artifact (create_artifact) unasked");
-  expect(rendered.length, "the prompt with Artifacts on grew past its cap: cut something before adding").toBeLessThanOrEqual(BUDGET_CHARS);
 }, 120_000);

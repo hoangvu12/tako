@@ -12,13 +12,6 @@ export interface DesktopNoticesBridge {
   state(): Promise<DesktopNoticesState>;
   seen(id: string): Promise<void>;
 }
-/** The desktop's own switch, the same on every port its page is served from. */
-export interface DesktopAnalyticsBridge {
-  /** null until a choice is saved; a server's page is told only false, when this desktop turned analytics off. */
-  enabled(): boolean | null;
-  /** This computer's page only. */
-  set?(enabled: boolean): Promise<void>;
-}
 /** The app's language on this computer, one pick for every page its window shows. */
 export interface DesktopLanguageBridge {
   /** A locale code, "" to follow the system, or null until one is picked on this computer. */
@@ -30,13 +23,9 @@ export interface DesktopLanguageBridge {
 export interface DesktopPrefs {
   seen(): string[];
   markSeen(id: string): void;
-  analytics(): boolean | null;
-  setAnalytics(enabled: boolean): void;
   language(): string | null;
   /** False for anything that is not a locale code or "". */
   setLanguage(language: unknown): boolean;
-  /** Follows analytics: true unless analytics is switched off. */
-  errorReports(): boolean;
   talkShortcut(): boolean;
   setTalkShortcut(enabled: boolean): void;
   talkKey(): import("./talk-shortcut.mjs").TalkKeyId;

@@ -1,12 +1,9 @@
-// A server of one person's own (`duskbot serve` on their VPS or Mac mini) can be their home, as My Cloud is: its owner
-// moves a computer's bots into it, and that computer then works for it. Security: only where nobody else signs in, so no
-// one else's bots or turns ever reach a computer lent this way, and never a Cloud, a team's Cloud or a hosted workspace.
+// Security: a server is a home only where nobody else signs in, so no one else's bots or turns ever reach a computer lent
+// this way.
 import { movedFrom } from "./cloud-send-arrived.ts";
 import type { RequestAuth } from "./request-auth.ts";
 
 export interface OwnServerFacts {
-  /** A Cloud home, a team's Cloud or a hosted workspace: Dusk or an organization runs it, never one person. */
-  managed: boolean;
   /** Others sign in here: a team, an organization's members, or members on the sign-in list. */
   shared: boolean;
   /** The sign-in list's admins: addresses, or "@domain" for everyone there. */
@@ -15,7 +12,7 @@ export interface OwnServerFacts {
 
 /** Nobody but one person signs in here: no members, and at most one admin, named by address. */
 export function oneOwner(facts: OwnServerFacts): boolean {
-  if (facts.managed || facts.shared) return false;
+  if (facts.shared) return false;
   return facts.admins.length === 0 || (facts.admins.length === 1 && !facts.admins[0]!.startsWith("@"));
 }
 

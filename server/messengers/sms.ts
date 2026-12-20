@@ -21,7 +21,7 @@ export const TWILIO_AUTH_TOKEN = /^[0-9a-fA-F]{32}$/;
 export const E164_PHONE = /^\+[1-9]\d{6,14}$/;
 /** About five GSM-7 or ten UCS-2 segments. */
 export const SMS_REPLY_MAX = 640;
-const CUT_NOTE = " (Full reply in dusk bot.)";
+const CUT_NOTE = " (Full reply in Takodachi.)";
 export const SMS_SENDS_PER_HOUR = 30;
 const HOOK_BODY_MAX = 64 * 1024;
 
@@ -165,16 +165,16 @@ export function createSmsTransport(
       if (!one) throw new SmsError(401, "No Twilio credentials.");
       const body = smsBody(text);
       if (!body) return;
-      if (!spend(botId)) { options.log?.(`SMS: ${SMS_SENDS_PER_HOUR} texts in the last hour; this reply stays in dusk bot.`); return; }
+      if (!spend(botId)) { options.log?.(`SMS: ${SMS_SENDS_PER_HOUR} texts in the last hour; this reply stays in Takodachi.`); return; }
       await api.sendSms(one.accountSid, one.authToken, one.phoneNumber, chatId, body);
     },
     async sendChoices(botId, chatId, text) {
-      await this.sendText(botId, chatId, `${text.trim()}\nAnswer it in dusk bot.`);
+      await this.sendText(botId, chatId, `${text.trim()}\nAnswer it in Takodachi.`);
       return null;
     },
     async settleChoices() {},
     async sendFile(botId, chatId, file) {
-      await this.sendText(botId, chatId, `File: ${file.name} (${file.mime}). Open dusk bot to see it.`);
+      await this.sendText(botId, chatId, `File: ${file.name} (${file.mime}). Open Takodachi to see it.`);
     },
     async typing() {},
   };
@@ -201,7 +201,7 @@ export function readSmsWebhook(
   const body = (params.Body ?? "").replace(/\r\n/g, "\n").trim();
   const media = Number(params.NumMedia ?? "0");
   if (!body && !(media > 0)) return null;
-  const text = body || `(Sent ${media === 1 ? "a picture or file" : `${media} pictures or files`} by MMS, which dusk bot can't open yet.)`;
+  const text = body || `(Sent ${media === 1 ? "a picture or file" : `${media} pictures or files`} by MMS, which Takodachi can't open yet.)`;
   return {
     platform: "sms",
     botId: context.botId,

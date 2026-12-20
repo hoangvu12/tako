@@ -58,9 +58,6 @@ it("gives a routine an address that runs it with the posted data, refuses a wron
   const run = (await call("/api/routines")).body.runs.find((one: any) => one.id === runId);
   expect(run).toMatchObject({ triggerSource: "webhook", webhookId: created.body.webhook.id, routineName: "Price watch" });
 
-  const mailDoor = await fetch(`${url.split("/hooks/")[0]}/hooks/mail/mb_unknownmailbox`, { method: "POST", headers: { authorization: "Bearer x" }, body: "{}" });
-  expect(mailDoor.status).toBe(401);
-
   expect((await call(`/api/routines/${routine.id}`, { method: "DELETE" })).status).toBeLessThan(300);
   await expect.poll(async () => (await call("/api/webhooks")).body.webhooks.length, { timeout: 5_000 }).toBe(0);
 }, 60_000);

@@ -5,15 +5,14 @@ import type { LocaleKey } from "@/locales";
 import type { Action, AppSettingsSection } from "@/state/store";
 import type { IconName } from "@/components/Icon";
 
-export type AdvancedPage = "apps" | "team" | "data";
+export type AdvancedPage = "apps" | "data";
 
 export const ADVANCED_PAGES: ReadonlyArray<{ id: AdvancedPage; icon: IconName; sections: AppSettingsSection[] }> = [
   { id: "apps", icon: "plug", sections: ["apps", "skills", "builder", "experimental"] },
-  { id: "team", icon: "building", sections: ["organization", "people"] },
   { id: "data", icon: "database", sections: ["data", "backups"] },
 ];
 
-export type SettingsPane = "general" | "voice" | "artifacts" | "texting" | "computer" | "permissions" | "vault" | "models" | "bots" | "usage" | "updates" | "advanced";
+export type SettingsPane = "general" | "voice" | "texting" | "computer" | "permissions" | "vault" | "models" | "bots" | "usage" | "updates" | "advanced";
 
 /** Grok's panes, with Phone, Models and Advanced features for what Grok has no pane for. Bots is not on the rail: a bot
  * is set up in its own panel, and Bots only hosts the page one of the panel's rows opens. */
@@ -22,14 +21,13 @@ export const SETTINGS_PANES: ReadonlyArray<{ id: SettingsPane; labelKey: LocaleK
   // voice input runs on this device, so it shows here even while this app shows another computer
   { id: "voice", labelKey: "settings.voice.title", icon: "mic", sections: ["voice"] },
   // what the person's bots made them and what others shared, on this computer's dusk sign-in; the desktop and phone apps only
-  { id: "artifacts", labelKey: "settings.pane.artifacts", icon: "browser", sections: ["artifacts"] },
   { id: "texting", labelKey: "settings.grok.group.phone", icon: "chat-bubbles", sections: ["texting", "companion"] },
   { id: "computer", labelKey: "settings.simple.page.computer", icon: "display", sections: ["computer", "desktopWorkspaces", "remote"] },
   { id: "permissions", labelKey: "settings.pane.permissions", icon: "shield", sections: ["permissions", "botAccess", "activity"] },
   { id: "vault", labelKey: "settings.w6.pane.vault", icon: "vault", sections: ["logins"] },
   { id: "models", labelKey: "settings.pane.models", icon: "sparkle", sections: ["engines", "connections"] },
   { id: "bots", labelKey: "settings.pane.bots", icon: "robot", sections: ["bots"], rail: false },
-  { id: "usage", labelKey: "settings.pane.usage", icon: "chart-bars", sections: ["usage", "cloudAccount"] },
+  { id: "usage", labelKey: "settings.pane.usage", icon: "chart-bars", sections: ["usage"] },
   { id: "updates", labelKey: "settings.simple.page.updates", icon: "cloud-download", sections: ["updates", "about"] },
   { id: "advanced", labelKey: "settings.pane.advanced", icon: "sliders", sections: ["advanced", ...ADVANCED_PAGES.flatMap((page) => page.sections)] },
 ];
@@ -56,7 +54,7 @@ export function openSettings(target: SettingsPane | AdvancedPage | keyof typeof 
 }
 
 /** A row of a bot's settings on the Bots pane, each opening its page there; or a group chat's. */
-export type BotSettingsRow = "instructions" | "memory" | "skills" | "identity" | "tools" | "permissions" | "folder" | "where" | "backups" | "slack";
+export type BotSettingsRow = "instructions" | "memory" | "skills" | "identity" | "tools" | "permissions" | "folder" | "where" | "backups";
 export type RoomSettingsRow = "instructions" | "folder" | "about";
 
 export type SettingsBotTarget =

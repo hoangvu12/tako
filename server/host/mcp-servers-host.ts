@@ -26,8 +26,6 @@ export interface McpServersHostDeps {
   cfg(): AppConfig;
   persist(next: Record<string, unknown>): void;
   bots(): readonly Bot[];
-  /** The organisation's MCP policy over a bot's servers. */
-  policy<T extends object>(servers: Record<string, T>): Record<string, T>;
   /** One plain line for the person about `bot`. */
   tell(text: string, bot: { id: string; name: string }): void;
   /** Whether this bot's AI starts config.json servers at all. */
@@ -95,7 +93,7 @@ export async function urlServerAnswers(server: RemoteMcpSpec, timeoutMs: number 
   const client = new RemoteMcpClient(server, { maxBytes: MAX_REMOTE_MCP_BYTES });
   const deadline = AbortSignal.timeout(timeoutMs);
   try {
-    await client.initialize("dusk bot", deadline);
+    await client.initialize("Takodachi", deadline);
     return { ok: true };
   } catch (error) {
     if (error instanceof McpRpcError) return { ok: true };
@@ -112,7 +110,7 @@ export async function urlServerAnswers(server: RemoteMcpSpec, timeoutMs: number 
 
 export function createMcpServersHost(deps: McpServersHostDeps) {
   const configured = (bot: Bot): Record<string, McpServerSpec> => {
-    const base = withChosenAppAccounts(deps.policy(customMcpServers(deps.cfg(), bot.mcpServers, bot.id)), bot.id, readAccountChoices(deps.dataDir));
+    const base = withChosenAppAccounts(customMcpServers(deps.cfg(), bot.mcpServers, bot.id), bot.id, readAccountChoices(deps.dataDir));
     return bot.composio === false ? withoutComposioConnect(base) : base;
   };
   /** None on an AI that starts no servers, and only those its tool selection reaches. */

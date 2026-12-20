@@ -5,7 +5,6 @@ import { cloudAsleep, cloudWaking } from "@/lib/cloud-power";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { installFailedText } from "@/lib/install-failure";
-import { engineSignedIn, tileSignInEngine } from "@/lib/product-events";
 import { trail } from "@/lib/trail";
 import { api, useStore, type InstanceInfo } from "@/state/store";
 import { StageSwap } from "./ConnectMotion";
@@ -49,7 +48,6 @@ export function useConnectFlow() {
   useEffect(() => flow.subscribe((next) => {
     setState(next);
     if (next.stage === "connected" && !next.reused) {
-      engineSignedIn(tileSignInEngine(flow.target?.tile), "browser");
       void models.current(flow.instance).catch(() => {});
     }
   }), [flow]);

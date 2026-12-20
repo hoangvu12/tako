@@ -12,7 +12,7 @@ export interface ThreadModelContext extends DefaultSelectionContext {
 }
 
 function canRunOn(engine: ThreadEngine | undefined, selection: ModelSelection, context: ThreadModelContext): engine is ThreadEngine {
-  return Boolean(engine?.enabled) && engine!.snapshot.state === "available" && context.refusal?.(engine!) === undefined &&
+  return Boolean(engine?.enabled) && engine!.snapshot.state === "available" &&
     context.allows?.(selection) !== false;
 }
 
@@ -28,5 +28,5 @@ export function threadModelFallback(
   if (!signedOut(mine)) return null;
   // On the same engine the bot's model is signed out too, so it never stands in.
   const theirs = engine(botModel.instanceId);
-  return canRunOn(theirs, botModel, context) && readyToRun(theirs, context) ? "signed-out" : null;
+  return canRunOn(theirs, botModel, context) && readyToRun(theirs) ? "signed-out" : null;
 }

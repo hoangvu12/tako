@@ -12,7 +12,6 @@ import { revealPhonePairing } from "../lib/phone-pairing";
 import { Card } from "./SettingsPrimitives";
 import { SettingsSelect } from "./SettingsSelect";
 import { Card as RowsCard, ItemRow, NoteRow } from "./ListRows";
-import { TeamPhoneCard } from "./TeamPhoneCard";
 import { ComputerNameRow } from "./ComputerNameRow";
 import { PairingTile, type PhoneParts } from "./MobilePairingCard";
 import { friendlyError } from "@/lib/plain-error";
@@ -53,7 +52,7 @@ export function shownDevices(devices: PairedDevice[], cloudHome: boolean): Paire
 const button = "ui-button ui-button-primary";
 const quiet = "ui-button";
 
-export function ServerPairingCard({ initialSession = null, cloudHome = false, focusRequest = 0, team, teamPhoneBlocked = null, simple = false, phone, elsewhere }: { initialSession?: SessionState | null; cloudHome?: boolean; focusRequest?: number; team?: string; teamPhoneBlocked?: string | null; simple?: boolean; /** the phone page's pieces, laid out around this code; null when phones may not link here */ phone?: PhoneParts | null;
+export function ServerPairingCard({ initialSession = null, cloudHome = false, focusRequest = 0, simple = false, phone, elsewhere }: { initialSession?: SessionState | null; cloudHome?: boolean; focusRequest?: number; simple?: boolean; phone?: PhoneParts | null;
   /** Settings > Computer > Connect from elsewhere: this computer's code, the row that connects to another computer, and
    * who a code lets in */
   elsewhere?: { connect: ReactNode } }) {
@@ -134,14 +133,6 @@ export function ServerPairingCard({ initialSession = null, cloudHome = false, fo
       <div data-settings-elsewhere="" className="flex flex-col gap-5">
         <p className="m-0 px-2.5 text-[13px] leading-[18px] text-ink-secondary">{t("settings.elsewhere.intro")}</p>
         {elsewhere.connect}
-      </div>
-    );
-  }
-  if (team && session?.kind === "session" && session.team) {
-    if (phone !== undefined) return phonePage(null, <TeamPhoneCard team={team} blocked={teamPhoneBlocked} />);
-    return (
-      <div ref={root} tabIndex={-1} data-phone-pairing="server" className="scroll-mt-4 rounded-xl focus:outline-none">
-        <TeamPhoneCard team={team} blocked={teamPhoneBlocked} />
       </div>
     );
   }

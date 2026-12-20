@@ -334,10 +334,6 @@ const ALLOWED: ReadonlyArray<{ file: string; snippet: string; why: string }> = [
 /** Lines written before this guard, by area: a file and the line's words (" … " where a value goes). Only shrinks. */
 const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, snippet: string]>>> = {
   "runs and routines": [
-    ["server/app-trigger-requests.ts", "When an email arrives in Gmail …"],
-    ["server/app-trigger-requests.ts", "When “ … ” happens in  …  …"],
-    ["server/app-trigger-requests.ts", "(it checks every 15 minutes)"],
-    ["server/app-trigger-requests.ts", "reviews the event"],
     ["server/routine-requests.ts", "Each time  … 's usage limit resets"],
     ["server/routine-requests.ts", "When  … 's usage limit resets"],
     ["server/routine-requests.ts", "Every  …  minutes, cadence starting at confirmation; first run is the"],
@@ -373,7 +369,7 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["server/routine-requests.ts", "Queue one scheduled run; skip further occurrences until it starts"],
     ["server/routine-requests.ts", "Skip overlapping scheduled occurrences"],
     ["server/routine-requests.ts", "On startup:  …"],
-    ["server/routine-requests.ts", "Also runs once each time dusk bot starts"],
+    ["server/routine-requests.ts", "Also runs once each time Takodachi starts"],
     ["server/routine-requests.ts", "Runs only on its schedule"],
     ["server/webhook-requests.ts", "When another app sends something … ,  …   …"],
     ["server/webhook-requests.ts", "does what it is asked"],
@@ -407,7 +403,6 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["server/drivers/acp/cursor.ts", "the default model"],
     ["server/drivers/codex-unsupported-calls.ts", "Couldn't use  …  with this model. Pick another model for this bot to u"],
     ["server/index.ts", "notice: This thread's model ( … ) isn't available, so it now uses  … '"],
-    ["server/index.ts", "Company connection changed: choose whether to reconnect or use a pers"],
     ["server/quota-switch.ts", "while  …  is signed out"],
     ["server/quota-switch.ts", "because  …  did not answer"],
     ["server/quota-switch.ts", "switched to  … . Your request waits on a card above and continues on"],
@@ -460,7 +455,7 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["server/auto-approve.ts", "the saved tool permission"],
     ["server/auto-approve.ts", "Full access"],
     ["server/auto-approve.ts", "The provider rejected this action despite  … ."],
-    ["server/default-bot.ts", "Hey! I'm  … . I'm new here."],
+    ["server/default-bot.ts", "Ask me how to do anything here. I can set up bots, apps and routines with you, and keep an eye on your day."],
     ["server/default-bot.ts", "Hi! I'm  … , your helper for everything here."],
     ["server/host/ask-cards.ts", "Waiting on your  …  in @ …"],
     ["server/host/ask-cards.ts", "Your bot has a question"],

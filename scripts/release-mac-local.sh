@@ -448,13 +448,6 @@ for a in "${ARCHES[@]}"; do
 done
 [ "$GATE_FAIL" = 0 ] || die "$GATE_FAIL Gatekeeper check(s) failed"
 
-if [ "$MODE" = release ]; then
-  node -e '
-    const fs = require("fs"), p = "apps/site/releases.json";
-    const j = JSON.parse(fs.readFileSync(p, "utf8"));
-    if (j.macNotarized !== true) { j.macNotarized = true; fs.writeFileSync(p, JSON.stringify(j, null, 2) + "\n"); console.log("  set macNotarized: true in " + p + " (commit it with the release)"); }'
-fi
-
 case "$MODE" in dry) d="dry run, ad-hoc signed, not notarized" ;; signed) d="Developer ID signed, not notarized" ;; *) d="signed, notarized and stapled" ;; esac
 say "done ($d)"
 (cd release && shasum -a 256 DuskBot*.dmg DuskBot-*.zip | tee SHA256SUMS-mac | sed 's/^/  /')

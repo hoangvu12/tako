@@ -281,14 +281,6 @@ function usedContent(row: StoredPreset, content: InstallContent | undefined): In
   };
 }
 
-export type OrgInstallStatus = "installed" | "withdrawn" | "removed";
-
-export function presetOffered(row: StoredPreset, statuses: ReadonlyMap<string, OrgInstallStatus>): boolean {
-  if (row.source !== "org") return true;
-  const status = statuses.get(row.installId);
-  return status !== "withdrawn" && status !== "removed";
-}
-
 export interface WireBotPreset {
   id: string;
   source: PresetSource;
@@ -305,10 +297,9 @@ export interface WireBotPreset {
   notes: string[];
 }
 
-export function listBotPresets(store: Pick<PresetStore, "list" | "resolve">, statuses: ReadonlyMap<string, OrgInstallStatus>): WireBotPreset[] {
+export function listBotPresets(store: Pick<PresetStore, "list" | "resolve">): WireBotPreset[] {
   const wire: Array<WireBotPreset & { addedAt: number }> = [];
   for (const row of store.list()) {
-    if (!presetOffered(row, statuses)) continue;
     const resolved = store.resolve(row.id);
     if (!resolved) continue;
     const { preset } = resolved;

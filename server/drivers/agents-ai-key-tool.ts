@@ -25,7 +25,7 @@ export const AI_KEY_TOOL_DEFINITIONS = [
   {
     name: "connect_ai_key",
     description:
-      "An AI provider key (MiniMax, OpenAI...) the person pasted here: connect it. dusk bot reads it from their message; never copy it, ask again or send them to Settings or the Vault.",
+      "An AI provider key (MiniMax, OpenAI...) the person pasted here: connect it. Takodachi reads it from their message; never copy it, ask again or send them to Settings or the Vault.",
     inputSchema: {
       type: "object",
       additionalProperties: false,

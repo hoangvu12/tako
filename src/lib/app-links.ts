@@ -1,13 +1,5 @@
-export const SITE_URL = "https://dusk.bot";
-export const DOCS_URL = `${SITE_URL}/docs`;
-export const HELP_CENTER_URL = DOCS_URL;
-export const APPROVAL_LEVELS_URL = `${DOCS_URL}/computer#asking-first`;
-export const PASSKEY_HELP_URL = "https://dusk.bot/docs/troubleshooting";
-export const FEEDBACK_URL = "https://discord.gg/9Wb8MEpXRs";
-export const RELEASES_URL = "https://github.com/hoangvu12/dusk-nightly/releases";
-export const CLOUD_PLAN_URL = "https://dusk.bot/dashboard/cloud";
-export const LICENSE_URL = `${SITE_URL}/license`;
-export const PRIVACY_SUMMARY_URL = `${SITE_URL}/privacy#what-we-collect-in-short`;
+export const RELEASES_URL = "https://github.com/hoangvu12/takodachi/releases";
+export const LICENSE_URL = "https://github.com/hoangvu12/takodachi/blob/main/LICENSE";
 export const THIRD_PARTY_NOTICES_URL = "/third-party-notices.txt";
 
 export function appVersion(): string {

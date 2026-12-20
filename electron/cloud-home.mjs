@@ -26,7 +26,6 @@ export function homeOrigin(value) {
 
 export const CLOUD_SETUP_STEPS = Object.freeze(["reserving", "storage", "starting", "checking"]);
 export const CLOUD_UNREACHABLE_CAUSES = Object.freeze(["host", "no_answer"]);
-const GB = 1024 ** 3;
 const record = value => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const moment = value => Number.isSafeInteger(value) && value > 0;
 const POWER_STATES = Object.freeze(["awake", "asleep", "waking"]);
@@ -199,14 +198,6 @@ export function withoutTrial(offer) {
   return { ...rest, plans: offer.plans.map(({ trialDays: _days, ...plan }) => plan) };
 }
 
-const LARGEST_TIER = "max";
-export function cloudPlanDisk(state) {
-  if (state?.status !== "connected" || state.entitlement?.plan !== "pro") return null;
-  const disk = state.machine?.disk;
-  if (!disk) return null;
-  return { volumeBytes: disk.gb * GB, maxBytes: disk.maxGb * GB, ...(state.entitlement.tier === LARGEST_TIER ? { largest: true } : {}) };
-}
-
 /** My Cloud's address once the Admin says it is ready, and never before: a name looked up while it is set up does not
  * exist yet, and resolvers keep that "no such name" for minutes (RFC 2308 negative caching). */
 export function readyCloudOrigin(state) {
@@ -225,48 +216,6 @@ export function cloudSetupOf(state) {
   if (state?.status !== "connected") return null;
   if (state.machine) return machineSetup(state.machine);
   return state.purchase?.state === "confirming" ? {} : null;
-}
-
-export function rememberedCloudHome(previous, state) {
-  const accountId = state?.account?.id ?? null;
-  if (!accountId) return null;
-  if (state.status === "connected" && (!state.machine || state.machine.status === "provisioning")) return null;
-  const origin = state.status === "connected" ? state.machine.origin ?? null : null;
-  if (origin) return { accountId, origin };
-  return previous?.accountId === accountId ? previous : null;
-}
-
-/** Signs this app back in to the person's own Cloud when its session there has ended (unused for a month, or signed out
- * there), so lending resumes by itself: a fresh one-time code from the Admin for the Cloud it verified, redeemed into the
- * window's own cookie, as opening My Cloud does. Never for any other origin. */
-export async function signInCloudSession({ origin, mine, pair, fetch: fetchImpl }) {
-  if (!origin || origin !== mine) return false;
-  try {
-    const grant = await pair();
-    if (grant?.origin !== origin || typeof grant.code !== "string") return false;
-    const response = await fetchImpl(`${origin}/api/auth/pair`, {
-      method: "POST", credentials: "include", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15_000),
-      headers: { "content-type": "application/json", origin }, body: JSON.stringify({ code: grant.code, cookie: true, label: "dusk bot app (lending)" }),
-    });
-    return response.ok;
-  } catch { return false; }
-}
-
-/** The one rule for "this page is my Cloud".
- *
- * @param {{ account: { homeTarget(): { origin: string } | null, state(): { account?: { id: string } } } | null,
- *   remembered: { accountId: string, origin: string } | null, remoteAccess: unknown }} known
- * @returns {string | null} */
-export function myCloudOrigin({ account, remembered, remoteAccess }) {
-  if (remoteAccess || !account) return null;
-  const verified = account.homeTarget()?.origin;
-  if (verified) return verified;
-  const accountId = account.state()?.account?.id;
-  return accountId && remembered?.accountId === accountId ? remembered.origin : null;
-}
-
-export function isCloudHomeEntry(entry, { homeOrigin = null, remembered = null } = {}) {
-  return Boolean(entry?.origin) && (entry.origin === homeOrigin || entry.origin === remembered?.origin);
 }
 
 /** A hint, never a verified Cloud: the entry this app listed for it (`home`), or one still under the default name. */

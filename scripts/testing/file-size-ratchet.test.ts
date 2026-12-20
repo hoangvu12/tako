@@ -45,7 +45,6 @@ const LINES: Record<string, number> = {
   "electron/vps-link-protocol.mjs": 1360,
   "electron/vps-link.mjs": 1356,
   "server/container-computer.ts": 1234,
-  "electron/cloud-account.mjs": 1289,
   "server/composio.ts": 1107,
   "server/browser-runtime.ts": 1132,
   "shared/wire.ts": 1067,

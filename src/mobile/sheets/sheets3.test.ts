@@ -59,11 +59,8 @@ describe("settings header", () => {
     expect(readableWorkspace("Studio Mac")).toBe("Studio Mac");
   });
 
-  it("prefers the account email, then the dusk cloud, then the computer it is connected to, then a plain phrase", () => {
-    expect(settingsIdentity({ name: "Sam", identity: { kind: "account", email: "sam@example.com", session: false } })).toEqual({ title: "Sam", subtitle: "sam@example.com" });
-    expect(settingsIdentity({ name: "Local Mac", accountName: "Sam Account", identity: { kind: "account", email: "sam@example.com", session: true } })).toEqual({ title: "Sam Account", subtitle: "sam@example.com" });
-    expect(settingsIdentity({ identity: { kind: "account", email: "sam@example.com", session: true } }).title).toBe("sam");
-    expect(settingsIdentity({ identity: { kind: "cloud", name: "my cloud" } }).subtitle).toBe("my cloud");
+  it("says the person's name, then the dusk cloud, the computer it is connected to, or a plain phrase", () => {
+    expect(settingsIdentity({ name: "Sam", identity: { kind: "cloud", name: "my cloud" } })).toEqual({ title: "Sam", subtitle: "my cloud" });
     expect(settingsIdentity({ identity: { kind: "computer", name: "Studio Mac" } }).subtitle).toBe("Connected to Studio Mac");
     const plain = settingsIdentity({ identity: { kind: "computer", name: "127.0.0.1:5331" } });
     expect(plain.subtitle).not.toMatch(/\d+\.\d+|:\d+/);

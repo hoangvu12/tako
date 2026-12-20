@@ -25,15 +25,13 @@ export const ATTACHMENTS_DIR = join(DATA_DIR, "attachments");
 export const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 
 export const DEFAULT_ATTACHMENTS_MAX_BYTES = 512 * 1024 * 1024;
-/** A person's own Cloud is the only home of everything their computers held, on a volume a move grows to fit. */
-export const CLOUD_HOME_ATTACHMENTS_MAX_BYTES = 8 * 1024 * 1024 * 1024;
+export const TEAM_ATTACHMENTS_MAX_BYTES = 8 * 1024 * 1024 * 1024;
 
-/** A team server can raise the ceiling with DUSK_ATTACHMENTS_MAX_BYTES; a missing or invalid value keeps 512 MB, or 8 GB on a Cloud home. */
 export function attachmentsMaxBytes(env: NodeJS.ProcessEnv = process.env): number {
   const raw = env.DUSK_ATTACHMENTS_MAX_BYTES?.trim();
   const parsed = raw ? Number(raw) : NaN;
   if (Number.isSafeInteger(parsed) && parsed > 0) return parsed;
-  return env.DUSK_CLOUD_ROLE === "home" || env.DUSK_CLOUD_ROLE === "team" ? CLOUD_HOME_ATTACHMENTS_MAX_BYTES : DEFAULT_ATTACHMENTS_MAX_BYTES;
+  return env.DUSK_CLOUD_ROLE === "team" ? TEAM_ATTACHMENTS_MAX_BYTES : DEFAULT_ATTACHMENTS_MAX_BYTES;
 }
 
 /** Never evict: prompts refer to attachment paths, so at this ceiling a new upload gets an explicit 507. */
@@ -267,12 +265,6 @@ export function keptAttachmentNames(urls: ReadonlyArray<string | null | undefine
   return kept;
 }
 
-let clearOffered = true;
-/** A Team Cloud has no Settings clear, so its full-store error must not point there. */
-export function offerAttachmentClear(offered: boolean): void {
-  clearOffered = offered;
-}
-
 /** A file this new may still be on its way into a message or a turn, so a clear leaves it. */
 export const ATTACHMENT_CLEAR_MIN_AGE_MS = 10 * 60 * 1000;
 
@@ -346,7 +338,7 @@ class AttachmentReservation {
     if (available < required) {
       throw statusError(
         507,
-        `attachments storage is full (${formatStoreLimit(ATTACHMENTS_MAX_BYTES)} limit)${clearOffered ? ". Clear old attachments in Settings → General." : ""}`,
+        `attachments storage is full (${formatStoreLimit(ATTACHMENTS_MAX_BYTES)} limit). Clear old attachments in Settings → General.`,
       );
     }
     const granted = Math.min(preferred, available);

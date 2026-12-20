@@ -2,7 +2,6 @@ import { useMemo, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { usePageOpener } from "@/lib/page-open";
 import { TOUCH_ONLY, useMediaQuery, usePhoneLayout } from "@/lib/use-media-query";
 import { useStore, visibleMessages, type Bot, type Message } from "@/state/store";
 import { useLocalFileSave } from "../AttachmentPreview";
@@ -15,23 +14,14 @@ import type { SimplePageId } from "./page-registry";
 import { Card, LabelAction, PanelEmpty } from "./rows";
 
 export interface LibraryItems {
-  pages: Array<{ messageId: string; title: string; url: string }>;
   apps: Array<{ messageId: string; title: string }>;
   shared: Array<NonNullable<ReturnType<ReturnType<typeof sharedFileReferences>["get"]>>>;
   unshared: string[];
 }
 
-/** What the bot made in the open conversation, newest first: its live published pages, its apps, and its files. */
 export function libraryItems(bot: Bot, messages: readonly Message[] = visibleMessages(bot)): LibraryItems {
-  const pages: LibraryItems["pages"] = [];
   const apps: LibraryItems["apps"] = [];
-  const seenPages = new Set<string>();
   for (const message of [...messages].reverse()) {
-    const page = message.publishedPage;
-    if (page?.state === "live" && page.url && !seenPages.has(page.url)) {
-      seenPages.add(page.url);
-      pages.push({ messageId: message.id, title: page.title || page.url, url: page.url });
-    }
     if (message.kind === "app" && message.app?.doc) apps.push({ messageId: message.id, title: message.app.title });
   }
   const references = sharedFileReferences(bot);
@@ -43,7 +33,7 @@ export function libraryItems(bot: Bot, messages: readonly Message[] = visibleMes
     shared.push(reference);
   }
   const unshared = recentChangedFiles(bot).filter((path) => !references.has(path));
-  return { pages, apps, shared, unshared };
+  return { apps, shared, unshared };
 }
 
 export function libraryEmptyLine(bot: Bot, keyboard: boolean): string {
@@ -181,7 +171,6 @@ function Group({ group, entries, now }: { group: GroupKey; entries: Entry[]; now
 /** Everything the bot made in this conversation as Library rows, newest first, with when each was made. */
 function useLibraryEntries(bot: Bot): Entry[] {
   const { dispatch } = useStore();
-  const openPage = usePageOpener();
   const phone = usePhoneLayout();
   const items = useMemo(() => libraryItems(bot), [bot]);
   const showInChat = (messageId: string) => {
@@ -198,11 +187,6 @@ function useLibraryEntries(bot: Bot): Entry[] {
   }
 
   return [
-    ...items.pages.map((page): Entry => ({
-      key: `page:${page.url}`,
-      at: atOf(page.messageId),
-      render: (age) => <ActionRow data-panel-row="page" name={page.title} lead={<Icon name="globe" size={16} />} age={age} onClick={() => openPage(page.url)} />,
-    })),
     ...items.apps.map((app): Entry => ({
       key: `app:${app.messageId}`,
       at: atOf(app.messageId),

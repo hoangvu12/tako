@@ -250,9 +250,9 @@ function createRefusal(error: unknown): string {
   if (keyRefused(error)) return KEY_REFUSED;
   const detail = apiMessage(error);
   if (error instanceof E2bApiError && (error.status === 402 || error.status === 403 || /credit|billing|quota|limit/i.test(detail))) {
-    return `E2B refused to create a sandbox (${detail}). The E2B account may be out of credit or at its sandbox limit; add credit or free a sandbox in the E2B dashboard. dusk bot will not try again for 15 minutes.`;
+    return `E2B refused to create a sandbox (${detail}). The E2B account may be out of credit or at its sandbox limit; add credit or free a sandbox in the E2B dashboard. Takodachi will not try again for 15 minutes.`;
   }
-  return `E2B could not create a sandbox (${detail}). dusk bot will not try again for 15 minutes.`;
+  return `E2B could not create a sandbox (${detail}). Takodachi will not try again for 15 minutes.`;
 }
 
 const execFileAsync = promisify(execFile);

@@ -48,7 +48,7 @@ const POST_TITLE = serverLine(undefined, "server.messageReview.postTitle");
 const MESSAGE_OPTIONS = ["Send", "Don't send"];
 const POST_OPTIONS = ["Post", "Don't send"];
 const SEND_TITLE = "Send on your behalf?";
-export const APP_PURCHASE_REFUSAL = "dusk bot did not do this: it buys, books, subscribes or pays, which needs the person's confirmation first. Call confirm_purchase with the order summary (items and quantities, total with shipping, masked payment method, delivery address, expected delivery; a total of Free when nothing is paid). It shows the person a card and waits for their tap; once they confirm, make this call again, once. If they cancel, do not buy.";
+export const APP_PURCHASE_REFUSAL = "Takodachi did not do this: it buys, books, subscribes or pays, which needs the person's confirmation first. Call confirm_purchase with the order summary (items and quantities, total with shipping, masked payment method, delivery address, expected delivery; a total of Free when nothing is paid). It shows the person a card and waits for their tap; once they confirm, make this call again, once. If they cancel, do not buy.";
 
 /** What the card asks: a purchase to confirm, an email or a message to review, or any other send. */
 type CardAsk = { kind: "purchase" } | { kind: "email"; email: EmailReview } | { kind: "draft"; draftId: string } | { kind: "message"; message: MessageReview } | { kind: "send" };
@@ -160,10 +160,10 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
     return {
       ok: false,
       text: answer === "replied"
-        ? `dusk bot did not ${what}: the person wrote in the chat instead of answering the card. Read their message and do what it says; if they clearly said to go ahead, ask again on a new card.`
+        ? `Takodachi did not ${what}: the person wrote in the chat instead of answering the card. Read their message and do what it says; if they clearly said to go ahead, ask again on a new card.`
         : answer === "timeout"
-        ? `dusk bot did not ${what}: nobody answered the approval in time. Ask the user before trying again.`
-        : `dusk bot did not ${what}: the user declined. Do not retry it; ask the user what they would like instead.`,
+        ? `Takodachi did not ${what}: nobody answered the approval in time. Ask the user before trying again.`
+        : `Takodachi did not ${what}: the user declined. Do not retry it; ask the user what they would like instead.`,
     };
   }
 
@@ -197,11 +197,11 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
       const allowance = outboundDailyCap(currentSender.outbound, fullAccess, opaque, ask);
       const { app, calls, summary } = outboundCard(outboundCalls);
       const capNote = (count: number, full: boolean) =>
-        `dusk bot did not send this. ${currentSender.name} has reached its daily limit of ${count} outbound action${count === 1 ? "" : "s"}${full ? " at Full access" : ""}. Tell the user it was not sent, and ask them to ${full ? "set a sending rule" : "raise the limit"} under the bot's Permissions before trying again.`;
+        `Takodachi did not send this. ${currentSender.name} has reached its daily limit of ${count} outbound action${count === 1 ? "" : "s"}${full ? " at Full access" : ""}. Tell the user it was not sent, and ask them to ${full ? "set a sending rule" : "raise the limit"} under the bot's Permissions before trying again.`;
       if (allowance) {
         let today: number;
         try { today = outboundCounts.today(currentSender.id); }
-        catch { return refuseOutbound("dusk bot did not send this: the daily allowance could not be read. Nothing was sent."); }
+        catch { return refuseOutbound("Takodachi did not send this: the daily allowance could not be read. Nothing was sent."); }
         if (today + outboundCalls.length > allowance.cap) {
           appendDecision(DATA_DIR, {
             threadId, botId: currentSender.id, botName: currentSender.name,
@@ -222,8 +222,8 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         : { title: SEND_TITLE, subtitle: summary, options: ["Allow", "Deny"], outboundRequest };
       const asked = await askOnCard(currentSender, threadId, outboundTool, summary, active, { ...card, send: { key: sent } });
       if (!asked.ok) return refuseOutbound(asked.text);
-      if (ask.kind === "draft" && asked.edits) return refuseOutbound("dusk bot did not send this: a saved draft goes out as saved, and the person changed it on the card. Update the draft with their changes first, then send it again.");
-      if (ask.kind === "message" && asked.edits && ask.message.fixed) return refuseOutbound("dusk bot did not send this: its text is formatted for the app, and the person changed it on the card. Write it again with their changes, then send it.");
+      if (ask.kind === "draft" && asked.edits) return refuseOutbound("Takodachi did not send this: a saved draft goes out as saved, and the person changed it on the card. Update the draft with their changes first, then send it again.");
+      if (ask.kind === "message" && asked.edits && ask.message.fixed) return refuseOutbound("Takodachi did not send this: its text is formatted for the app, and the person changed it on the card. Write it again with their changes, then send it.");
       if (reviewed && asked.edits) {
         const shown = editedEmailReview(reviewed, asked.edits as EmailEdits);
         applyEdits(threadId, asked.messageId, outboundCalls[0]!, editedEmailArguments(outboundCalls[0]!, asked.edits as EmailEdits), { email: shown, subtitle: emailText(shown) });

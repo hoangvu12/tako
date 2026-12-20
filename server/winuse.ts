@@ -11,11 +11,11 @@ export function winuseExe(env: NodeJS.ProcessEnv = process.env): string | null {
   return folders.filter(Boolean).map((folder) => join(folder, "winuse.exe")).find((exe) => existsSync(exe)) ?? null;
 }
 
-export function winuseRunsThisComputer(input: { cloudHome: boolean; driverGranted: boolean }): boolean {
-  return process.platform === "win32" && !input.cloudHome && !input.driverGranted;
+export function winuseRunsThisComputer(input: { driverGranted: boolean }): boolean {
+  return process.platform === "win32" && !input.driverGranted;
 }
 
-export function winuseHere(input: { computer: ComputerWant; ownCloud: boolean; engineShell: boolean; cloudHome: boolean; driverGranted: boolean }): boolean {
+export function winuseHere(input: { computer: ComputerWant; ownCloud: boolean; engineShell: boolean; driverGranted: boolean }): boolean {
   const auto = input.computer === undefined;
   return winuseRunsThisComputer(input) && input.engineShell && (input.computer === "local" || (auto && !input.ownCloud));
 }

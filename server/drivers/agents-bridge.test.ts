@@ -27,13 +27,12 @@ import {
 } from "./agents-bridge.ts";
 
 const flag = (on: boolean) => (on ? "1" : "0");
-const profile = (options: { chief?: boolean; skills?: boolean; voice?: boolean; cloudHome?: boolean; memory?: boolean; screenAccess?: boolean; pageReader?: boolean; botId?: string } = {}): CatalogProfile =>
+const profile = (options: { chief?: boolean; skills?: boolean; voice?: boolean; memory?: boolean; screenAccess?: boolean; pageReader?: boolean; botId?: string } = {}): CatalogProfile =>
   catalogProfileFromEnv({
     DUSK_BOT_ID: options.botId ?? "bot-bridge",
     DUSK_CHIEF_OF_STAFF: flag(options.chief ?? false),
     DUSK_SKILL_AUTHORING_ENABLED: flag(options.skills ?? false),
     DUSK_VOICE_NOTES: flag(options.voice ?? false),
-    DUSK_CLOUD_HOME: flag(options.cloudHome ?? false),
     DUSK_MEMORY_ENABLED: flag(options.memory ?? true),
     DUSK_SCREEN_ACCESS: flag(options.screenAccess ?? false),
     DUSK_PAGE_READER: flag(options.pageReader ?? false),
@@ -45,8 +44,8 @@ const profile = (options: { chief?: boolean; skills?: boolean; voice?: boolean; 
  * matrix does, plus the three the matrix leaves out: memory off, Watcher and a bot asking for screen control. */
 function everyProfile(): Array<{ name: string; profile: CatalogProfile }> {
   const all: Array<{ name: string; profile: CatalogProfile }> = [];
-  for (const chief of [true, false]) for (const skills of [false, true]) for (const voice of [false, true]) for (const cloudHome of [false, true]) {
-    all.push({ name: JSON.stringify({ chief, skills, voice, cloudHome }), profile: profile({ chief, skills, voice, cloudHome }) });
+  for (const chief of [true, false]) for (const skills of [false, true]) for (const voice of [false, true]) {
+    all.push({ name: JSON.stringify({ chief, skills, voice }), profile: profile({ chief, skills, voice }) });
   }
   all.push({ name: "memory off", profile: profile({ memory: false }) });
   all.push({ name: "watcher", profile: profile({ botId: WATCHER_OPTIONS_CARD_BOT_ID }) });
@@ -79,7 +78,6 @@ describe("what a bridged turn is listed", () => {
       "assignment_status",
       "list_bots",
       "list_threads",
-      "publish_page",
       "confirm_purchase",
       "post_to_room",
       "request_credential",
@@ -89,7 +87,7 @@ describe("what a bridged turn is listed", () => {
       USE_TOOL,
     ];
     expect(names(bridgeFor().listed)).toEqual(smallest);
-    expect(names(bridgeFor({ ...FULL_CHIEF, botId: WATCHER_OPTIONS_CARD_BOT_ID }).listed)).toEqual([...smallest.slice(0, 10), "send_voice_note", ...smallest.slice(10)]);
+    expect(names(bridgeFor({ ...FULL_CHIEF, botId: WATCHER_OPTIONS_CARD_BOT_ID }).listed)).toEqual([...smallest.slice(0, 9), "send_voice_note", ...smallest.slice(9)]);
   });
 
   it("names every hot tool the catalog really has, so a renamed tool cannot fall out of the list unnoticed", () => {
@@ -108,7 +106,7 @@ describe("what a bridged turn is listed", () => {
     expect(names(bridgeFor({ voice: true }).listed)).toContain("send_voice_note");
     expect(names(bridgeFor().listed)).not.toContain("send_voice_note");
     // A role and the other features change only what sits behind use_tool.
-    for (const options of [{ chief: true }, { skills: true }, { cloudHome: true }, { memory: false }, { screenAccess: true }, { botId: WATCHER_OPTIONS_CARD_BOT_ID }]) {
+    for (const options of [{ chief: true }, { skills: true }, { memory: false }, { screenAccess: true }, { botId: WATCHER_OPTIONS_CARD_BOT_ID }]) {
       expect(names(bridgeFor(options).listed), JSON.stringify(options)).toEqual(names(bridgeFor().listed));
     }
   });
@@ -129,12 +127,8 @@ describe("what a bridged turn is listed", () => {
     }
   });
 
-  it("leaves documents and artifacts to find_tool, with artifacts on or off", () => {
-    const listed = (artifacts: boolean) => names(createToolBridge(availableTools(catalogProfileFromEnv({ DUSK_ARTIFACTS: artifacts ? "1" : "0" })) as BridgeTool[]).listed);
-    for (const artifacts of [false, true]) {
-      expect(listed(artifacts)).not.toContain("create_document");
-      expect(listed(artifacts)).not.toContain("create_artifact");
-    }
+  it("leaves documents to find_tool", () => {
+    expect(names(createToolBridge(availableTools(catalogProfileFromEnv({})) as BridgeTool[]).listed)).not.toContain("create_document");
   });
 
   it("never hides a tool the host counts as an outward action by its name", () => {
@@ -150,8 +144,7 @@ describe("what a bridged turn is listed", () => {
         for (const spelling of reportedAs(hidden.name)) expect(isOutboundTool(spelling), `${name}: ${spelling}`).toBe(false);
       }
     }
-    // today that is publish_page and confirm_purchase, listed for it alone, and the three the hot list names anyway
-    expect(names(availableTools(profile({ ...FULL_CHIEF }))).filter((tool) => reportedAs(tool).some(isOutboundTool))).toEqual(["send_message", "publish_page", "confirm_purchase", "post_to_room", "send_voice_note"]);
+    expect(names(availableTools(profile({ ...FULL_CHIEF }))).filter((tool) => reportedAs(tool).some(isOutboundTool))).toEqual(["send_message", "confirm_purchase", "post_to_room", "send_voice_note"]);
     // and the bridge's own two names are not outward either
     for (const spelling of [...reportedAs(USE_TOOL), ...reportedAs(FIND_TOOL)]) expect(isOutboundTool(spelling), spelling).toBe(false);
     // derived, not listed by hand: a future tool named like a send is kept,
@@ -314,8 +307,6 @@ describe("find_tool", () => {
       const matches = answer.isError ? [] : (JSON.parse(answer.text) as FindPayload).matches;
       for (const match of matches) expect(allowed.has(match.name), `${query} → ${match.name}`).toBe(true);
     }
-    // and a Cloud home, which has no Local VM, cannot find its shell
-    expect(names((await found(bridgeFor({ cloudHome: true }), "run a shell command in the VM")).matches)).not.toContain("vm_exec");
     expect(names((await found(bridgeFor(), "run a shell command in the VM")).matches)).toContain("vm_exec");
   });
 

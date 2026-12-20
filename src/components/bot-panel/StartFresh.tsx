@@ -3,8 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import type { StartFreshStep, StartFreshView } from "../../../electron/start-fresh.mjs";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { openExternalLink } from "@/lib/app-links";
-import { DEFAULT_ADMIN_ORIGIN } from "@/lib/onboarding";
 import { friendlyError } from "@/lib/plain-error";
 import { Icon } from "../Icon";
 import { Loader2 } from "../../icons";
@@ -40,7 +38,6 @@ export function StartFreshHost() {
 }
 
 function stepTitle(step: StartFreshStep) {
-  if (step.kind === "signout") return t("startFresh.step.signOut", { email: step.label });
   if (step.kind === "ai") return t("startFresh.step.ai");
   return t("startFresh.step.local");
 }
@@ -49,13 +46,6 @@ function stepHint(step: StartFreshStep) {
   if (step.status === "failed") return step.error ?? t("startFresh.status.failed");
   if (step.kind === "local") return t("startFresh.step.localHint");
   return null;
-}
-
-/** Deleting the account is its own action on the website's account page, which says it cancels the plan first. */
-export function openAccountDeletion(): void {
-  const account = typeof window === "undefined" ? undefined : window.duskDesktop?.cloudAccount;
-  if (account?.openPage) { void account.openPage("account").catch(() => {}); return; }
-  void openExternalLink(`${DEFAULT_ADMIN_ORIGIN}/account`).catch(() => {});
 }
 
 function StepMark({ status }: { status: StartFreshStep["status"] }) {
@@ -147,15 +137,9 @@ export function StartFreshDialog({ bridge, onClose }: { bridge: Bridge; onClose:
                         <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px] leading-[18px] tracking-[0.015em] text-ink marker:text-ink/40">
                           <li>{t("startFresh.list.bots")}</li>
                           <li>{t("startFresh.list.local")}</li>
-                          <li>{t("startFresh.list.signOut")}</li>
                         </ul>
                       </div>
                     </div>
-                    <p data-start-fresh-keeps="" className={HINT}>
-                      {t("startFresh.keeps")}{" "}{t("startFresh.deleteAccountLead")}{" "}
-                      <button type="button" data-start-fresh-delete-account="" onClick={openAccountDeletion}
-                        className="cursor-pointer rounded-[4px] text-ink underline underline-offset-2 hover:text-ink/80 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">{t("startFresh.deleteAccount")}</button>
-                    </p>
                     <label className="flex flex-col gap-1.5">
                       <span className="px-3 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">{t("startFresh.typeLabel", { phrase: START_FRESH_PHRASE })}</span>
                       <span className={SIMPLE_CARD}>

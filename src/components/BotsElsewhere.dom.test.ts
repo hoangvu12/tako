@@ -29,7 +29,7 @@ const primary = () => host.querySelector<HTMLButtonElement>("button[data-place-r
 const memoryStorage = () => { const kept = new Map<string, string>(); return { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => { kept.set(key, String(value)); }, removeItem: (key: string) => { kept.delete(key); }, clear: () => kept.clear() }; };
 beforeEach(() => {
   vi.stubGlobal("localStorage", memoryStorage());
-  fixture.state = { hydrated: true, connected: true, bots: [], appSettingsOpen: false, cloudAdd: null };
+  fixture.state = { hydrated: true, connected: true, bots: [], appSettingsOpen: false };
   (window as unknown as { duskDesktop: unknown }).duskDesktop = { elsewhere: bridge };
   host = document.createElement("div");
   document.body.append(host);

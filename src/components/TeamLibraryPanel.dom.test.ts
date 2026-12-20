@@ -6,10 +6,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const opened = vi.hoisted(() => ({ connectApps: 0 }));
 vi.mock("@/state/store", async (original) => {
   const store = await original<typeof import("@/state/store")>();
-  return { ...store, api: async () => ({ organization: null, packages: [] }), useStore: () => ({ state: store.initialState, dispatch: vi.fn() }) };
+  return { ...store, api: async () => ({}), useStore: () => ({ state: store.initialState, dispatch: vi.fn() }) };
 });
 vi.mock("./ReadyBotGallery", () => ({ ReadyBotGallery: () => null }));
-vi.mock("./TeamLibraryPanelOrg", () => ({ OrgLibraryTab: () => null }));
 vi.mock("./connect-apps/open", () => ({ openConnectApps: () => { opened.connectApps += 1; } }));
 
 import { TeamLibraryPanel } from "./TeamLibraryPanel";

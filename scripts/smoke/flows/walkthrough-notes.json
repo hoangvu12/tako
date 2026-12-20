@@ -1,17 +1,5 @@
 [
   {
-    "section": "5",
-    "surface": "browser",
-    "match": "Order Summary[\\s\\S]*GST",
-    "note": "owner: the checkout's merchant name reads \"Dusk Bot\" (off-brand capitals) and the phone field defaults to +91; both are Dodo dashboard settings (tax is now said before checkout)"
-  },
-  {
-    "section": "5",
-    "surface": "app",
-    "match": "free backup is busy",
-    "note": "broken: the first reply on the new cloud is \"The free backup is busy right now. Connect your AI\"; a brand-new person never gets an answer from the free model"
-  },
-  {
     "section": "1",
     "surface": "app",
     "match": "Waiting for ChatGPT",

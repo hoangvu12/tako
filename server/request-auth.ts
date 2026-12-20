@@ -66,8 +66,6 @@ export function ownerOrAdmin(auth: RequestAuth): boolean {
 export function resolveLoopbackTrust(input: {
   env?: NodeJS.ProcessEnv;
   desktopManaged: boolean;
-  /** A Cloud home's network traffic arrives through its edge proxy, so bare loopback is a bot's shell: always `service`. */
-  cloudHome?: boolean;
   /** This server runs from TypeScript source rather than a build. */
   fromSource?: boolean;
 }): { trust: LoopbackTrust; reason: string; warning?: string; localBrowsers: boolean } {
@@ -80,9 +78,6 @@ export function resolveLoopbackTrust(input: {
 function loopbackTrust(input: Parameters<typeof resolveLoopbackTrust>[0]): { trust: LoopbackTrust; reason: string; warning?: string } {
   const raw = (input.env ?? process.env).DUSK_LOOPBACK_TRUST;
   const requested = raw?.trim().toLowerCase();
-  if (input.cloudHome) {
-    return { trust: "service", reason: "dusk cloud home", ...(raw !== undefined && requested !== "service" ? { warning: "DUSK_LOOPBACK_TRUST is ignored on a dusk cloud home: a local request is always a service" } : {}) };
-  }
   if (input.desktopManaged) {
     return { trust: "owner", reason: "desktop app", ...(raw !== undefined ? { warning: "DUSK_LOOPBACK_TRUST is ignored in the desktop app" } : {}) };
   }
@@ -201,8 +196,6 @@ export function requestOrigin(req: IncomingMessage): string | null {
   if (!host) return null;
   const forwarded = headerValue(req.headers["x-forwarded-proto"])?.split(",")[0]?.trim().toLowerCase();
   const proto = forwarded === "https" || forwarded === "http" ? forwarded : "http";
-  // Host wins whenever it names a real address: dusk cloud's edge sets Host to the public name while the provider's port
-  // proxy leaves its own name in X-Forwarded-Host (apps/cloud-service/deploy/Caddyfile).
   if (isLoopbackHost(host) && isProxied(req) && localPeer(req)) {
     const forwardedHost = headerValue(req.headers["x-forwarded-host"])?.split(",")[0]?.trim().toLowerCase();
     if (forwardedHost) {
@@ -438,8 +431,6 @@ export const CLIENT_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Reg
   { methods: ["POST"], path: /^\/api\/routine-runs\/seen-all$/ },
   // webhook list is secret-free; creating or rotating one is not
   { methods: ["GET"], path: /^\/api\/webhooks$/ },
-  // app-event automations: the list carries no credential; creating or changing one is the owner's
-  { methods: ["GET"], path: /^\/api\/app-triggers$/ },
   // counts and lines from the threads this viewer can see; engine and app fixes only for an admin
   { methods: ["GET"], path: /^\/api\/today$/ },
   // configured-or-not booleans; the handler strips the few identifying fields for clients
@@ -450,9 +441,9 @@ export const CLIENT_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Reg
   { methods: ["POST"], path: /^\/api\/team-move-in$/ },
   // a Team Cloud member's own connections: only the session's own person, never a value back
   { methods: ["GET"], path: /^\/api\/team\/my-connections$/ },
-  { methods: ["POST"], path: /^\/api\/team\/my-connections\/(?:apps\/[\w-]{1,64}\/connect|mcp\/[a-z][a-z0-9_-]{0,31}\/sign-in)$/ },
+  { methods: ["POST"], path: /^\/api\/team\/my-connections\/mcp\/[a-z][a-z0-9_-]{0,31}\/sign-in$/ },
   { methods: ["PUT"], path: /^\/api\/team\/my-connections\/mcp\/[a-z][a-z0-9_-]{0,31}\/key$/ },
-  { methods: ["DELETE"], path: /^\/api\/team\/my-connections\/(?:apps\/[\w-]{1,64}|mcp\/[a-z][a-z0-9_-]{0,31})$/ },
+  { methods: ["DELETE"], path: /^\/api\/team\/my-connections\/mcp\/[a-z][a-z0-9_-]{0,31}$/ },
   // the person opened the app: their own brief on a Team Cloud, nothing recorded for anyone else
   { methods: ["POST"], path: /^\/api\/presence\/active$/ },
   // what a bot asks of this person: their own questions and approvals only
@@ -474,8 +465,6 @@ export const CLIENT_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Reg
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/bot-api\/new-key$/ },
   // asking to chat with a team bot one can view: the handler puts a card in the inbox of whoever can let them in
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/access-request$/ },
-  // Give feedback: anyone signed in here may write to the dusk bot team; the handler sends only their own address
-  { methods: ["POST"], path: /^\/api\/feedback$/ },
 ];
 
 export function requiredScope(method: string, path: string): Scope {

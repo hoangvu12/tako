@@ -286,7 +286,7 @@ export async function resolveAntigravityRuntime(
       if (!legacyCli) {
         if (refusedAcp.has(found.executablePath)) {
           throw new AntigravitySetupError(
-            "The custom Antigravity executable is too old for dusk bot. Clear the custom path or point it at Antigravity 1.5 or newer.",
+            "The custom Antigravity executable is too old for Takodachi. Clear the custom path or point it at Antigravity 1.5 or newer.",
           );
         }
         return found;

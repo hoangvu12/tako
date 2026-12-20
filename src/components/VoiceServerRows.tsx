@@ -21,7 +21,7 @@ const VOICE_KEYS: Partial<Record<NonNullable<VoiceStatus["provider"]>, KeyId>> =
 
 /** True when the bots' server cannot speak at all: no key for its voice service, and no computer voice standing in. */
 export function botsHaveNoVoice(tts: ConfigStatus["tts"]): tts is VoiceStatus {
-  return Boolean(tts && !tts.configured && !tts.included && !tts.standIn);
+  return Boolean(tts && !tts.configured && !tts.standIn);
 }
 
 /** The key that gives the bots a voice: the one their service needs, else ElevenLabs, which the server then switches to. */

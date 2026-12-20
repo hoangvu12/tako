@@ -34,12 +34,9 @@ import { callChecklistTool, CHECKLIST_TOOL } from "./agents-checklist-tool.ts";
 import { callReactTool, REACT_TOOL } from "./agents-react-tool.ts";
 import { callPurchaseTool, PURCHASE_TOOL_NAMES } from "./agents-purchase-tools.ts";
 import { callDocumentTool, DOCUMENT_TOOL_NAMES } from "./agents-document-tools.ts";
-import { ARTIFACT_TOOL_NAMES, callArtifactTool } from "./agents-artifact-tools.ts";
 import { callWaitTool, WAIT_TOOL_NAMES } from "./agents-wait-tools.ts";
 import { callJobTool, JOB_TOOL } from "./agents-job-tools.ts";
 import { callDuskTool, DUSK_TOOL_NAMES } from "./agents-dusk-tools.ts";
-import { callPageTool, PAGE_TOOL_NAMES } from "./agents-pages-tools.ts";
-import { callSlackTool, SLACK_TOOL_NAMES } from "./agents-slack-tools.ts";
 import { callPersonTool, PERSON_TOOL_NAMES } from "./agents-person-tools.ts";
 import { callProactiveTool, PROACTIVE_TOOL_NAMES } from "./agents-proactive-tools.ts";
 import { APP_SETTINGS_TOOL_NAMES, callAppSettingsTool } from "./agents-app-settings-tool.ts";
@@ -47,7 +44,6 @@ import { BOT_SETUP_TOOL_NAMES, callBotSetupTool } from "./agents-skill-tools.ts"
 import { AI_KEY_TOOL_NAMES, callAiKeyTool } from "./agents-ai-key-tool.ts";
 import { MANAGE_TOOL_NAMES, callManageTool } from "./agents-manage-tool.ts"; import { BOT_TOOL_NAMES, callBotTool } from "./agents-bot-tools.ts";
 import { callMessengerTool, MESSENGER_TOOL } from "./agents-messenger-tool.ts";
-import { callDevsTool, DEVS_TOOL_NAMES } from "./agents-devs-tools.ts";
 import { STATUS_TOOL } from "../../shared/turn-progress.ts";
 import { callStatusTool } from "./agents-status-tool.ts";
 import { callSendMessageTool, SEND_MESSAGE_TOOL } from "./agents-send-message-tool.ts";
@@ -284,11 +280,8 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (name === ASSIGNMENT_CONTROL_TOOL) return callAssignmentControl(args, context);
   if (DEVICE_TOOL_NAMES.has(name)) return callDeviceTool(name, args, context);
   if (DUSK_TOOL_NAMES.has(name)) return callDuskTool(name, args, context);
-  if (PAGE_TOOL_NAMES.has(name)) return callPageTool(name, args, context);
-  if (SLACK_TOOL_NAMES.has(name)) return callSlackTool(name, args, context);
   if (PERSON_TOOL_NAMES.has(name)) return callPersonTool(name, args, context);
   if (PROACTIVE_TOOL_NAMES.has(name)) return callProactiveTool(name, args, context);
-  if (DEVS_TOOL_NAMES.has(name)) return callDevsTool(name, args, context);
   if (APP_SETTINGS_TOOL_NAMES.has(name)) return callAppSettingsTool(name, args, context);
   if (BOT_SETUP_TOOL_NAMES.has(name)) return callBotSetupTool(name, args, context);
   if (AI_KEY_TOOL_NAMES.has(name)) return callAiKeyTool(name, args, context);
@@ -302,7 +295,6 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (name === REACT_TOOL) return callReactTool(args, context);
   if (PURCHASE_TOOL_NAMES.has(name)) return callPurchaseTool(name, args, context);
   if (DOCUMENT_TOOL_NAMES.has(name)) return callDocumentTool(name, args, context);
-  if (ARTIFACT_TOOL_NAMES.has(name)) return callArtifactTool(name, args, context);
   if (name === STATUS_TOOL) return callStatusTool();
   if (name === SEND_MESSAGE_TOOL) return callSendMessageTool(args, context.client);
   if (name === MESSAGE_THREAD_TOOL) return callMessageThread(args, context);
@@ -667,10 +659,10 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
       return { text: `${r.label ?? CREDENTIAL_TARGETS[credentialId].label} is already configured. Continue the task.` };
     }
     if (credentialId === "onePasswordToken") {
-      return { text: `A secure ${r.label ?? CREDENTIAL_TARGETS[credentialId].label} request is ready: the person pastes it into its card in dusk bot, on their computer or in My Cloud, and dusk bot checks it with 1Password before keeping it. End this turn; dusk bot will resume the task after they save or decline. Never ask them to paste the token into chat, and never pass it to a command line.` };
+      return { text: `A secure ${r.label ?? CREDENTIAL_TARGETS[credentialId].label} request is ready: the person pastes it into its card in Takodachi, on their computer or in My Cloud, and Takodachi checks it with 1Password before keeping it. End this turn; Takodachi will resume the task after they save or decline. Never ask them to paste the token into chat, and never pass it to a command line.` };
     }
     return {
-      text: `A secure ${r.label ?? CREDENTIAL_TARGETS[credentialId].label} request is now in this conversation, and the person was notified. The desktop app and a freshly QR-paired mobile app show its secure entry card; older mobile pairings explain how to pair again or finish on the computer. End this turn; dusk bot will resume the task after the user saves or declines. Never ask them to paste the key into chat.`,
+      text: `A secure ${r.label ?? CREDENTIAL_TARGETS[credentialId].label} request is now in this conversation, and the person was notified. The desktop app and a freshly QR-paired mobile app show its secure entry card; older mobile pairings explain how to pair again or finish on the computer. End this turn; Takodachi will resume the task after the user saves or declines. Never ask them to paste the key into chat.`,
     };
   }
   if (name === "use_secret") return useSecret(args, context);
@@ -690,15 +682,15 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const before = signInBefore(r, host);
     if (before) return { text: before };
     return {
-      text: `The person was asked to sign in to ${host} on ${where}. Your turn ends now. The card already says what to do, so do not repeat it: write nothing more, or at most one short line, then stop. dusk bot resumes you when they finish or decline. Never ask for the password or a code in chat.`,
+      text: `The person was asked to sign in to ${host} on ${where}. Your turn ends now. The card already says what to do, so do not repeat it: write nothing more, or at most one short line, then stop. Takodachi resumes you when they finish or decline. Never ask for the password or a code in chat.`,
     };
   }
   if (name === "request_screen_access") {
     const reason = typeof args.reason === "string" ? args.reason.trim().slice(0, 200) : "";
     if (!reason) return { text: "request_screen_access needs reason: one short line on what you need the screen for.", isError: true };
     const r = await api("/api/internal/request-screen-access", { method: "POST", body: JSON.stringify({ fromBotId: BOT_ID, fromThreadId: THREAD_ID, reason }) });
-    if (r.shown !== true) return { text: "dusk bot can already control this Mac's screen, or this conversation does not work on it: carry on with the tools you have." };
-    return { text: "The person now sees a notice to let dusk bot control this Mac. Do not explain permissions or settings. Carry on with what you can do without it, such as your built-in browser, or say in one short line that you will go on once it is allowed, then stop." };
+    if (r.shown !== true) return { text: "Takodachi can already control this Mac's screen, or this conversation does not work on it: carry on with the tools you have." };
+    return { text: "The person now sees a notice to let Takodachi control this Mac. Do not explain permissions or settings. Carry on with what you can do without it, such as your built-in browser, or say in one short line that you will go on once it is allowed, then stop." };
   }
   if (name === "fill_login") {
     const username = typeof args.username === "string" ? args.username.trim().slice(0, 512) : "";

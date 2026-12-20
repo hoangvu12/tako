@@ -71,7 +71,6 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
   let clock: number;
   let timers: Array<{ at: number; run: () => void; cancelled: boolean }>;
   let data: string;
-  let company: (instanceId: string) => boolean;
   let tested: ReturnType<typeof createTestedAi>;
 
   const engineFor = (instanceId: string): CheckableEngine => {
@@ -85,13 +84,13 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
   const sent = (instanceId: string) => vi.mocked(engines.get(instanceId)?.generateText)?.mock.calls.length ?? 0;
   // What server/index.ts does on every read of the engines: choose, then let the tests settle the choice.
   const refresh = (read = tested.read()) => {
-    pick = tested.settle(selectDefaultModelSelection(instances, saved, { answered: tested.answered, company }), instances, read);
+    pick = tested.settle(selectDefaultModelSelection(instances, saved, { answered: tested.answered }), instances, read);
     return pick;
   };
   const make = (extra: Partial<TestedAiDeps> = {}) => createTestedAi({
     engine: (instanceId) => engineFor(instanceId),
     saved: () => [saved, profile],
-    context: { company: (instanceId) => company(instanceId) },
+    context: {},
     store: () => store as unknown as ReturnType<TestedAiDeps["store"]>,
     threadBusy: (botId, threadId) => busy.has(`${botId}/${threadId}`),
     forBot: (selection) => ({ ...selection, effort: "high" }),
@@ -134,7 +133,6 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     busy = new Set();
     clock = 1_000_000;
     timers = [];
-    company = () => false;
     data = mkdtempSync(join(tmpdir(), "dusk-tested-ai-"));
     store = new FakeStore(() => pick);
     tested = make();
@@ -493,19 +491,6 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     await wait(10 * MINUTE);
     expect(engines.size).toBe(0);
     expect(leavesFreeBackup(instances, { modelSelection: on("opencodeGo") }, { answered: tested.answered })).toBe(true);
-  });
-
-  it("tests the person's own AIs in the order the default picks them, and never an organization's", async () => {
-    company = (instanceId) => instanceId === "company.claude";
-    instances = [ready("company.claude", "claudeAgent"), ready("grok", "grokAgent")];
-    await boot();
-    expect(sent("grok")).toBe(1);
-    expect(sent("company.claude")).toBe(0);
-    instances = [ready("company.claude", "claudeAgent")];
-    clock += 6 * MINUTE;
-    refresh();
-    await settled();
-    expect(sent("company.claude")).toBe(0);
   });
 
   it("lets only the latest read of the engines settle anything", async () => {

@@ -308,11 +308,10 @@ first member's two turns in one thread, and one resume of the Lead.
 A room's members can come from any sidebar section, the Chief included: they list each other with `list_room_targets` and hand each
 other work with `coordinate_bots` like any room. A bot's own peers list still
 narrows what it can address, and a revoked peer is refused before queued work
-starts. On a Team Cloud, nothing from a member's private chat is handed into a
-room or posted in one.
+starts.
 
 ```sh
-pnpm exec vitest run server/peer-roster.test.ts server/post-to-room.test.ts server/room-coordination.e2e.test.ts server/direct-coordination.e2e.test.ts server/direct-coordination-follow-up.e2e.test.ts server/runtime-coordinator.test.ts server/peer-allowlist.e2e.test.ts server/cloud-team-open-reach.e2e.test.ts
+pnpm exec vitest run server/peer-roster.test.ts server/post-to-room.test.ts server/room-coordination.e2e.test.ts server/direct-coordination.e2e.test.ts server/direct-coordination-follow-up.e2e.test.ts server/runtime-coordinator.test.ts server/peer-allowlist.e2e.test.ts
 ```
 
 The coordination suites use `launchVerificationServer`, `control-dusk`, and the

@@ -14,6 +14,6 @@ export declare function runShell(command: string, options: { cwd: string; timeou
 export declare function createMacExecutor(options?: {
   home?: string; shell?: string; log?(line: string): void; now?(): Date; spawnImpl?: typeof spawn;
   screenshot?(): Promise<{ data: string; mimeType: string }>; opener?(args: string[]): Promise<unknown>;
-  fetch?: typeof fetch; source?: string; defaultCwd?(): string;
+  fetch?: typeof fetch;
 }): (job: MacJob, io?: { download?(path: string): Promise<Response>; signal?: AbortSignal }) => Promise<MacJobOutcome>;
 export declare function servesMacJobs(platform?: string): boolean;

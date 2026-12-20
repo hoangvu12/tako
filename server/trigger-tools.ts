@@ -1,9 +1,5 @@
-// The harness side of the bot trigger tools (trigger_info, trigger): what a bot is shown about
-// its schedules, webhooks and app events, and how a trigger request is read before it reaches its service.
 import { z } from "zod";
 
-import type { AppTrigger } from "../shared/app-triggers.ts";
-import { appWhenText } from "./app-trigger-requests.ts";
 import { canManage, peerAllowed, resolveTeammate, type RosterMember } from "./peer-roster.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { similarJob } from "./routine-bot-guard.ts";
@@ -102,33 +98,6 @@ export function agentWebhook(webhook: WebhookTrigger, latestRun?: RoutineRun) {
   };
 }
 
-export function agentAppTrigger(trigger: AppTrigger, latestRun?: RoutineRun) {
-  const problem = trigger.problem?.kind === "reconnect"
-    ? `${trigger.appName} needs to be reconnected; ask the person to reconnect it in Connected apps.`
-    : trigger.problem?.text;
-  const skipped = trigger.skipped ? trigger.skipped.dailyLimit + trigger.skipped.queueFull + trigger.skipped.expired + trigger.skipped.tooMany : 0;
-  return {
-    id: trigger.id,
-    kind: "app_event" as const,
-    name: redactSecretsInText(trigger.name),
-    ...instructionsOf(trigger.prompt),
-    when: appWhenText(trigger),
-    app: trigger.app,
-    event: trigger.event,
-    account: trigger.accountLabel ?? trigger.accountId,
-    filter: trigger.filter ?? {},
-    event_config: trigger.config,
-    enabled: trigger.enabled,
-    runOn: trigger.runOn,
-    eventsReceived: trigger.received,
-    lastEventAt: timestamp(trigger.lastEventAt),
-    ...(trigger.lastEventAt ? {} : { waiting: trigger.delivery === "poll" ? "Waiting for the first event; it checks every 15 minutes." : "Waiting for the first event." }),
-    ...(skipped ? { skippedToday: skipped } : {}),
-    ...(problem ? { problem } : {}),
-    latestRun: latestRun ? agentRun(latestRun) : null,
-  };
-}
-
 /** Runs failed in a row after which a routine needs fixing or removing. */
 export const FAILING_STREAK = 3;
 const UNDER_WAY: ReadonlySet<string> = new Set(["queued", "running", "waiting"]);
@@ -149,11 +118,12 @@ export function tidyReason(routine: Routine, latestRun: RoutineRun | undefined, 
   return twin ? `looks like the same job as "${redactSecretsInText(twin.name)}" (trigger_id ${twin.id}): if so, keep one, fold any difference into it with update and delete the other` : null;
 }
 
+
 function withAddress<T extends ReturnType<typeof agentRoutine>>(shown: T, linked: ReadonlyMap<string, string>, routineId: string): T {
   return [...linked.values()].includes(routineId) ? { ...shown, hasAddress: true } : shown;
 }
 
-type AgentTrigger = ReturnType<typeof agentRoutine> | ReturnType<typeof agentWebhook> | ReturnType<typeof agentAppTrigger>;
+type AgentTrigger = ReturnType<typeof agentRoutine> | ReturnType<typeof agentWebhook>;
 export interface TriggerListing {
   now: string;
   timeZone: string;
@@ -168,7 +138,6 @@ export function listTriggers(input: {
   triggerId?: string;
   routines: readonly Routine[];
   webhooks: readonly WebhookTrigger[];
-  appTriggers?: readonly AppTrigger[];
   runs: readonly RoutineRun[];
   timeZone: string;
   now: number;
@@ -182,15 +151,13 @@ export function listTriggers(input: {
     if (run.botId === input.botId && !latest.has(ownerOf(run))) latest.set(ownerOf(run), run);
   }
   const webhooks = input.webhooks.filter((webhook) => webhook.botId === input.botId && !linked.has(webhook.id));
-  const apps = (input.appTriggers ?? []).filter((trigger) => trigger.botId === input.botId);
   const header = { now: new Date(input.now).toISOString(), timeZone: input.timeZone };
   if (input.triggerId) {
     const routine = routines.find((candidate) => candidate.id === input.triggerId);
     const webhook = webhooks.find((candidate) => candidate.id === input.triggerId);
-    const app = apps.find((candidate) => candidate.id === input.triggerId);
-    if (!routine && !webhook && !app) return { ...header, error: "No trigger with that id belongs to this bot. Call trigger_info without trigger_id to see its ids." };
+    if (!routine && !webhook) return { ...header, error: "No trigger with that id belongs to this bot. Call trigger_info without trigger_id to see its ids." };
     const fires = input.runs.filter((run) => ownerOf(run) === input.triggerId).slice(0, FIRES_SHOWN).map(agentRun);
-    const shown = routine ? withAddress(agentRoutine(routine, latest.get(routine.id), tidyReason(routine, latest.get(routine.id), routines)), linked, routine.id) : webhook ? agentWebhook(webhook, latest.get(webhook.id)) : agentAppTrigger(app!, latest.get(app!.id));
+    const shown = routine ? withAddress(agentRoutine(routine, latest.get(routine.id), tidyReason(routine, latest.get(routine.id), routines)), linked, routine.id) : agentWebhook(webhook!, latest.get(webhook!.id));
     return { ...header, trigger: { ...shown, recentFires: fires } };
   }
   return {
@@ -198,7 +165,6 @@ export function listTriggers(input: {
     triggers: [
       ...routines.map((routine) => withAddress(agentRoutine(routine, latest.get(routine.id), tidyReason(routine, latest.get(routine.id), routines)), linked, routine.id)),
       ...webhooks.map((webhook) => agentWebhook(webhook, latest.get(webhook.id))),
-      ...apps.map((trigger) => agentAppTrigger(trigger, latest.get(trigger.id))),
     ].slice(0, 100),
   };
 }
@@ -207,28 +173,20 @@ const source = { fromBotId: z.string().min(1).max(128), fromThreadId: z.string()
 const triggerRequestSchema = z.union([
   z.object({ ...source, action: z.literal("create"), kind: z.literal("schedule"), routine: z.unknown() }).strict(),
   z.object({ ...source, action: z.literal("create"), kind: z.literal("webhook"), webhook: z.unknown() }).strict(),
-  z.object({ ...source, action: z.literal("create"), kind: z.literal("app"), trigger: z.unknown() }).strict(),
   z.object({ ...source, action: z.literal("update"), triggerId: z.string().min(1).max(200), changes: z.record(z.string(), z.unknown()) }).strict(),
   z.object({ ...source, action: z.enum(["pause", "resume", "delete"]), triggerId: z.string().min(1).max(200) }).strict(),
   z.object({ ...source, action: z.literal("run_now"), triggerId: z.string().min(1).max(200), test: z.literal(true).optional(), payload: z.unknown().optional() }).strict(),
 ]);
-/** A sample body a bot tests its webhook or app event with, as the sending app would post it. */
 const TEST_PAYLOAD_MAX = 32 * 1024;
-const SAMPLE_NEEDED = {
-  webhook: "Nothing ran: a webhook's run_now runs its real steps on a sample, never a dry run. Call trigger action=run_now again with this trigger_id and payload, a realistic sample shaped as that app posts it (its usual field names), with the person's own name and email, and no test, so the row lands and the email reaches them.",
-  app: "Nothing ran: an app event's run_now runs its real steps on a sample, never a dry run. Call trigger action=run_now again with this trigger_id and payload, a realistic sample of that event as the app sends it (its usual field names), with the person's own name and email, and no test.",
-} as const;
+const SAMPLE_NEEDED = "Nothing ran: a webhook's run_now runs its real steps on a sample, never a dry run. Call trigger action=run_now again with this trigger_id and payload, a realistic sample shaped as that app posts it (its usual field names), with the person's own name and email, and no test, so the row lands and the email reaches them.";
 
 const WEBHOOK_FIELDS = new Set(["name", "instructions", "runOn", "eventTypes"]);
-const APP_FIELDS = new Set(["name", "instructions", "runOn", "filter", "config"]);
 
 export type ParsedTriggerRequest =
   | { ok: false; error: string }
   | { ok: true; kind: "schedule"; forBotId: unknown; proposal: { action: string; routine?: unknown; routineId?: string; changes?: unknown; test?: boolean } }
-  | { ok: true; kind: "webhook"; forBotId: unknown; operation: { action: string; webhook?: unknown; webhookId?: string; changes?: unknown }; payload?: JsonValue }
-  | { ok: true; kind: "app"; forBotId: unknown; operation: { action: string; trigger?: unknown; triggerId?: string; changes?: unknown }; payload?: JsonValue };
+  | { ok: true; kind: "webhook"; forBotId: unknown; operation: { action: string; webhook?: unknown; webhookId?: string; changes?: unknown }; payload?: JsonValue };
 
-/** A create names its kind; a change finds it from the trigger id (routine, webhook and app-event ids never collide). */
 const WEEKDAY = "monday|tuesday|wednesday|thursday|friday|saturday|sunday";
 // a day said relative to when the automation was made: true that day, wrong every day after
 const RELATIVE_DAY = new RegExp(`\\s*[,(-]?\\s*\\b(?:(?:due|on|for|by|until)\\s+)?(?:today|tonight|tomorrow(?:\\s+(?:morning|afternoon|evening|night))?|yesterday|this\\s+(?:morning|afternoon|evening|week|weekend|month)|next\\s+(?:week|month|weekend|${WEEKDAY})|in\\s+\\d+\\s+(?:days?|weeks?))\\b\\s*\\)?`, "gi");
@@ -246,14 +204,13 @@ function withTimelessName<T>(value: T): T {
   return typeof record.name === "string" ? { ...record, name: timelessName(record.name) } as T : value;
 }
 
-export function parseTriggerRequest(body: unknown, kindOf: (id: string) => "schedule" | "app" | "webhook"): ParsedTriggerRequest {
+export function parseTriggerRequest(body: unknown, kindOf: (id: string) => "schedule" | "webhook"): ParsedTriggerRequest {
   const parsed = triggerRequestSchema.safeParse(body);
   if (!parsed.success) return { ok: false, error: "invalid trigger request" };
   const request = parsed.data;
-  if (request.action === "create") Object.assign(request, request.kind === "schedule" ? { routine: withTimelessName(request.routine) } : request.kind === "app" ? { trigger: withTimelessName(request.trigger) } : { webhook: withTimelessName(request.webhook) });
+  if (request.action === "create") Object.assign(request, request.kind === "schedule" ? { routine: withTimelessName(request.routine) } : { webhook: withTimelessName(request.webhook) });
   if (request.action === "update") request.changes = withTimelessName(request.changes);
   if (request.action === "create") {
-    if (request.kind === "app") return { ok: true, kind: "app", forBotId: request.forBotId, operation: { action: "create", trigger: request.trigger } };
     return request.kind === "schedule"
       ? { ok: true, kind: "schedule", forBotId: request.forBotId, proposal: { action: "create", routine: request.routine } }
       : { ok: true, kind: "webhook", forBotId: request.forBotId, operation: { action: "create", webhook: request.webhook } };
@@ -261,21 +218,14 @@ export function parseTriggerRequest(body: unknown, kindOf: (id: string) => "sche
   const changes = request.action === "update" ? request.changes : undefined;
   const kind = kindOf(request.triggerId);
   const payload = request.action === "run_now" ? request.payload : undefined;
-  if (payload !== undefined && kind === "schedule") return { ok: false, error: "payload is for run_now on a webhook or app event: a sample of what the sending app posts. A schedule runs without one." };
-  // a webhook or app event never dry-runs: its test is a realistic sample run through its real steps
-  if (request.action === "run_now" && kind !== "schedule" && (payload === undefined || request.test)) return { ok: false, error: SAMPLE_NEEDED[kind] };
+  if (payload !== undefined && kind === "schedule") return { ok: false, error: "payload is for run_now on a webhook: a sample of what the sending app posts. A schedule runs without one." };
+  if (request.action === "run_now" && kind !== "schedule" && (payload === undefined || request.test)) return { ok: false, error: SAMPLE_NEEDED };
   if (payload !== undefined) {
     if (payload === null || typeof payload !== "object" || Array.isArray(payload)) return { ok: false, error: "payload must be a JSON object: the body the sending app posts." };
     if (JSON.stringify(payload).length > TEST_PAYLOAD_MAX) return { ok: false, error: "payload is too long: send a sample of at most 32 KB." };
   }
-  if (kind === "app") {
-    const misplaced = changes && Object.keys(changes).find((key) => !APP_FIELDS.has(key));
-    if (misplaced) return { ok: false, error: `An app-event trigger has no ${misplaced} to change. Change name, instructions, run_on, filter or event_config; to watch another app, event or account, delete it and create a new one.` };
-    return { ok: true, kind: "app", forBotId: request.forBotId, operation: { action: request.action, triggerId: request.triggerId, ...(changes ? { changes } : {}) }, ...(payload !== undefined ? { payload: payload as JsonValue } : {}) };
-  }
   if (kind === "schedule") {
     if (changes && "eventTypes" in changes) return { ok: false, error: "webhook_event_types applies only to webhook triggers" };
-    if (changes && ("filter" in changes || "config" in changes)) return { ok: false, error: "filter and event_config apply only to app-event triggers" };
     const test = request.action === "run_now" && request.test ? { test: true } : {};
     return { ok: true, kind: "schedule", forBotId: request.forBotId, proposal: { action: request.action, routineId: request.triggerId, ...(changes ? { changes } : {}), ...test } };
   }

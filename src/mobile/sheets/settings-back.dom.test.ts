@@ -15,10 +15,6 @@ vi.mock("@/state/store", () => ({
   }),
 }));
 
-vi.mock("../account/AccountGate", () => ({
-  useMobileAccount: () => null,
-}));
-
 vi.mock("../consent/AiConsent", () => ({
   useAiConsent: () => null,
 }));

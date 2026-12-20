@@ -32,7 +32,7 @@ export function probeCliVersion(cli: string, env: NodeJS.ProcessEnv, timeout: nu
       if (err) {
         const failure = err as NodeJS.ErrnoException & { killed?: boolean };
         resolve({ reason: failure.code === "ENOENT"
-          ? `\`${cli}\` isn't installed, or isn't on this app's PATH. Install it for the user running dusk bot or use Set CLI, then check again.`
+          ? `\`${cli}\` isn't installed, or isn't on this app's PATH. Install it for the user running Takodachi or use Set CLI, then check again.`
           : failure.code === "EACCES" || failure.code === "EPERM"
             ? `\`${cli}\` isn't executable. Check its file permissions, then check again.`
             : failure.killed && failure.code == null

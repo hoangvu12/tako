@@ -95,7 +95,7 @@ export const FAILURE_PLANS: Readonly<Record<ErrorKind, FailurePlan>> = {
   no_ai: { heal: [], action: "connect_ai", after: "retry", line: "The free backup is busy. Connect an AI you already use to keep chatting." },
   computer: { heal: [], action: "place", instead: "retry", line: "Your bot couldn't use its computer. Try again in a minute." },
   repeating: { heal: [], action: "take_over", line: "Your bot stopped so it doesn't keep repeating the same step." },
-  interrupted: { heal: [], action: "retry", line: "dusk bot restarted while this was running. Some steps may already be done." },
+  interrupted: { heal: [], action: "retry", line: "Takodachi restarted while this was running. Some steps may already be done." },
   refused: { heal: [], action: "switch_ai", line: "Your AI's provider refused this request under its usage policies. Ask in another way, or switch this bot to another AI." },
   other: { heal: [], action: "retry", instead: "switch_ai", line: "Your bot couldn't finish this reply. Try again." },
 };
@@ -105,7 +105,7 @@ export function failurePlan(kind: FailureKind | undefined): FailurePlan {
 }
 
 // the runtime's own words for a turn a restart cut (server/runtime/tree.ts CUT_TWICE, INTERRUPTED_OUTWARD)
-const RESTART_CUT = /^(?:turn )?Interrupted by (?:another |an? )?dusk bot restart\b|^turn interrupted: dusk bot restarted\b/i;
+const RESTART_CUT = /^(?:turn )?Interrupted by (?:another |an? )?(?:Takodachi|dusk bot) restart\b|^turn interrupted: (?:Takodachi|dusk bot) restarted\b/i;
 const SIGNED_OUT_WORDS = /not logged in|logged out|\/login|not signed in|sign in again|authentication required|unauthori[sz]ed|invalid api key|\b401\b/i;
 const USAGE_WORDS = /usage limit|limit reached|hit your [\w' -]{0,30}limit/i;
 const SESSION_LOST_WORDS = /\bNo conversation found with session ID\b/i;

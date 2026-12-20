@@ -1,22 +1,13 @@
-import { useState } from "react";
 import { t } from "@/lib/i18n";
-import { buyOfferAllowed, usd } from "@/lib/cloud-plan";
-import { sellsDuskCloud } from "@/lib/cloud-sales";
-import { usePlaces } from "@/lib/places";
-import { useCloudOffer } from "@/lib/use-cloud-offer";
 import { useStore } from "@/state/store";
 import { NavRow, useSubPage } from "./ListRows";
 import { OwnServerSetup } from "./PlaceSetup";
-import { useCloudPlan } from "./ProIntroduction";
 import { SettingsRows } from "./SettingsPrimitives";
 import { ADD_PLACE_PAGE, PLACE_SERVER_PAGE } from "./settings-page-ids";
-import { Tag } from "./cloud-buy/parts";
-import { Cloud, Server } from "../icons";
+import { Server } from "../icons";
 
 export const isAddPlacePage = (at: string | undefined) => at === ADD_PLACE_PAGE || at === PLACE_SERVER_PAGE;
 
-/** Settings → Computer → add a place: dusk cloud up front, a server of one's own below it, and that server's whole guided
- * setup on the pages after it. */
 export function AddPlacePage() {
   const sub = useSubPage();
   const { dispatch } = useStore();
@@ -24,53 +15,10 @@ export function AddPlacePage() {
   if (sub.at === PLACE_SERVER_PAGE) return <div data-settings-block="add-place-server" className="contents"><OwnServerSetup inline onClose={close} /></div>;
   return (
     <div data-settings-block="add-place" className="flex flex-col gap-5">
-      <CloudWay />
       <SettingsRows>
         <NavRow data-settings-open="add-own-server" icon={Server} title={t("placeSetup.server")} hint={t("placeSetup.serverSub")}
           onClick={() => sub.open(PLACE_SERVER_PAGE, t("placeSetup.server"))} />
       </SettingsRows>
     </div>
-  );
-}
-
-/** dusk cloud: what it gives, what it costs from, and the buying sheet; or the person's own cloud, one click away. */
-function CloudWay() {
-  const { dispatch } = useStore();
-  const rail = usePlaces();
-  const plan = useCloudPlan();
-  const offer = useCloudOffer(plan !== null && buyOfferAllowed(plan.view), plan?.account?.offer);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const remote = window.duskDesktop?.remoteClient?.active === true;
-  const mine = rail.places.find((place) => place.kind === "cloud");
-  const canBuy = sellsDuskCloud() && Boolean(window.duskDesktop?.cloudAccount) && !remote;
-  if (!mine && !canBuy) return null;
-  const cheapest = offer?.plans.length ? Math.min(...offer.plans.map((entry) => entry.amount)) : null;
-  const open = () => {
-    const bridge = window.duskDesktop?.workspaces;
-    if (!mine || !bridge?.open || busy) return;
-    setBusy(true); setError("");
-    void bridge.open(mine.id).catch(() => setError(t("connectedWorkspaces.switchError"))).finally(() => setBusy(false));
-  };
-  return (
-    <section data-add-place="cloud" aria-labelledby="add-place-cloud" className="flex items-start gap-4 rounded-2xl bg-ink/[0.035] p-5">
-      <Cloud size={24} className="mt-0.5 shrink-0 text-ink-secondary" />
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-        <span className="flex items-center gap-2">
-          <h3 id="add-place-cloud" className="text-[15px] font-semibold leading-5 text-ink">{t("pro.name")}</h3>
-          {!mine && <Tag>{t("rail.recommended")}</Tag>}
-        </span>
-        <p className="text-[13px] leading-[18px] text-ink-secondary">{t("placeSetup.cloudSub")}</p>
-        {!mine && cheapest !== null && <p data-add-place-price="" className="text-[12px] leading-4 text-ink-secondary">{t("placeSetup.cloudFrom", { price: usd(cheapest / 100) })}</p>}
-        <div className="mt-2.5">
-          {mine
-            ? mine.active
-              ? <span className="text-[13px] leading-[18px] text-ink-secondary">{t("connectedWorkspaces.current")}</span>
-              : <button type="button" data-settings-open="open-cloud" className="ui-button ui-button-primary" disabled={busy || !mine.opens} onClick={open}>{t("cloudMoveOffer.open")}</button>
-            : <button type="button" data-settings-open="get-cloud" className="ui-button ui-button-primary" onClick={() => dispatch({ type: "openCloudAdd", source: "app_settings" })}>{t("rail.buy")}</button>}
-        </div>
-        {error && <p role="alert" className="text-[13px] leading-[18px] text-danger">{error}</p>}
-      </div>
-    </section>
   );
 }

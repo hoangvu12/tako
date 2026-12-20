@@ -24,13 +24,13 @@ const selection = () => ({ instanceId: "claude", model: "claude-sonnet-5" });
 const ada: EmailHeader = { id: "m1", threadId: "t1", at: 0, from: "Ada <ada@x.test>", subject: "Q3 numbers", preview: "Can you send them?" };
 const OWNER = { person: "p_owner0000000000000000", name: "Amit" };
 
-function start(options: { team?: boolean; frozen?: boolean } = {}) {
+function start(options: { frozen?: boolean } = {}) {
   const store = new Store(selection);
   const notified: Notification[] = [];
   const reads: string[] = [];
   let routines: RoutineManager | null = null;
   const proactive = createProactive({
-    store, cfg: {} as AppConfig, dataDir: DATA_DIR, team: options.team ?? false, frozen: () => options.frozen ?? false, routines: () => routines, cloud: false,
+    store, cfg: {} as AppConfig, dataDir: DATA_DIR, frozen: () => options.frozen ?? false, routines: () => routines, cloud: false,
     composio: {
       configured: () => true,
       connectedServices: async () => ({ gmail: { connected: true }, googlecalendar: { connected: true } }),
@@ -252,29 +252,6 @@ describe("Dusk keeps an eye on the day", () => {
     expect(place.notified.filter((one) => one.kind === "brief")).toHaveLength(quiet ? 0 : 1);
   });
 
-  it("on a Team Cloud: no watch, nothing handed over, and a member's Dusk never reads the shared inbox", async () => {
-    const first = start({ team: true });
-    first.store.seedIfEmpty({ defaultBot: false });
-    const chief = first.store.bots.find((bot) => bot.chiefOfStaff)!;
-    const member = ensureDefaultBot(first.store, { dataDir: DATA_DIR, person: "ada@example.test", team: "Acme" })!;
-    expect(proactiveOwner(first.store)?.id).toBe(chief.id);
-    expect(first.proactive.ensureWatch()).toBeNull();
-    expect(first.briefing()).toEqual([]);
-    const restored = first.routines.create({ name: WATCH_NAME, prompt: "Watch.", botId: chief.id, enabled: true, checks: ["mail"], deliver: "brief",
-      schedule: { type: "interval", everyMinutes: 15, anchorAt: Date.now() + 60_000 } });
-    const own = first.routines.create({ name: "Ada's watch", prompt: "Watch.", botId: member.id, enabled: true, checks: ["mail", "calendar"], deliver: "brief",
-      schedule: { type: "interval", everyMinutes: 15, anchorAt: Date.now() + 60_000 } });
-    expect(first.proactive.ensureWatch()).toBeNull();
-    expect(first.routines.listRoutines().find((routine) => routine.id === restored.id)?.botId).toBe(chief.id);
-    expect(await first.proactive.checks.check(own, { manual: true })).toEqual({});
-    expect(await first.proactive.checks.check(restored, { manual: true })).toEqual({});
-    // Off a team too, a member's Dusk is never the proactive bot.
-    const untagged = start();
-    expect(proactiveOwner(untagged.store)?.id).toBe(chief.id);
-    expect(await untagged.proactive.checks.check(own, { manual: true })).toEqual({});
-    expect([...first.reads, ...untagged.reads]).toEqual([]);
-  });
-
   it("moves to My Cloud with Dusk, untouched as it looks, once the person changed the watch, and is the only watch on there", async () => {
     // This computer: the watch was handed to a Dusk nobody has opened yet.
     const { first, clive, watch } = existingInstall();
@@ -282,7 +259,7 @@ describe("Dusk keeps an eye on the day", () => {
     const here = start();
     here.proactive.ensureWatch();
     const deps = (place: ReturnType<typeof start>): MoveKindsDeps => ({ dataDir: DATA_DIR, store: place.store, routines: () => place.routines, calls: () => null, webhooks: () => null,
-      appEvents: () => null, claudeCodeSkills: () => [], instanceExists: () => true, owner: () => OWNER, ownRoutine: () => {} } as unknown as MoveKindsDeps);
+      claudeCodeSkills: () => [], instanceExists: () => true, owner: () => OWNER, ownRoutine: () => {} } as unknown as MoveKindsDeps);
     const sources = (withRoutines: boolean): CloudSendSources => ({
       appVersion: "0.0.0", bots: () => here.store.bots, skills: () => [], picture: () => null, logins: () => [], onePassword: () => null, settings: () => ({}),
       greetingOnly: (threadId, name) => {

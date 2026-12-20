@@ -2,7 +2,7 @@
 // ?mode=simple|advanced and ?skin= pick the mode and the skin.
 import { createRoot } from "react-dom/client";
 import App from "../../src/App";
-import { setEmailGateDone } from "../../src/lib/analytics";
+import { setEmailGateDone } from "../../src/lib/email-gate";
 import { GROK_MOVE_NOTICE } from "../../src/lib/notices";
 import { applySkinChoice, SKIN_IDS, type SkinId } from "../../src/lib/skins";
 import "../../src/styles.css";

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "../icons";
-import { stoppedAtBotLimit } from "@/lib/bot-limit";
 import { BotCreationDraft } from "@/lib/bot-creation-draft";
 import { createConfiguredBot } from "@/lib/create-configured-bot";
 import { announceNewBot, reportsToFor, startingTemplate } from "@/lib/new-bot";
@@ -36,7 +35,7 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
   // one click makes the bot, as Grok's create does; it is tuned afterwards in its settings
   const add = async (id: string, allowLocalAuto = false) => {
     const ready = readyBot(id);
-    if (!ready || making || state.botCreationPending || stoppedAtBotLimit(state)) return;
+    if (!ready || making || state.botCreationPending) return;
     // a paired device may not read the host's New bot defaults the bot is filled from
     if (window.duskDesktop?.remoteClient?.active) { dispatch({ type: "newBot", onCreated: onAdded }); return; }
     setMaking(id);
@@ -53,7 +52,7 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
       }
       const { bot, warnings } = await createConfiguredBot(draft, undefined, undefined, undefined, undefined,
         team ? reportsToFor(null, draft.bot.section, state.bots, team) ?? undefined : undefined);
-      announceNewBot(dispatch, bot, warnings, { source: "template", role: ready.id });
+      announceNewBot(dispatch, bot, warnings, { template: ready.id });
       onAdded(bot);
     } catch (cause) {
       dispatch({ type: "error", message: friendlyError(cause) });

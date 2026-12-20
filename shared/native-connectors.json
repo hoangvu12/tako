@@ -169,7 +169,7 @@
       "scopeSeparator": ",",
       "authorizeParams": {
         "expiration": "never",
-        "name": "dusk bot"
+        "name": "Takodachi"
       },
       "check": {
         "url": "https://api.trello.com/1/members/me",

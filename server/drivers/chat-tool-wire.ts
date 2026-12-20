@@ -224,7 +224,7 @@ export function adaptToolWire(error: unknown, wire: ToolWire, messages: readonly
   return `refused tool ${error.tool}'s schema; leaving that tool out`;
 }
 
-const NO_TOOLS_NOTE = "[dusk bot: this model can't use tools, so nothing can be run, opened, fetched or checked in this reply. Answer from what you know and from the conversation, and say plainly when the request needs a step you can't take here. Never say or imply you ran a tool or looked something up.]";
+const NO_TOOLS_NOTE = "[Takodachi: this model can't use tools, so nothing can be run, opened, fetched or checked in this reply. Answer from what you know and from the conversation, and say plainly when the request needs a step you can't take here. Never say or imply you ran a tool or looked something up.]";
 
 /** The conversation as one request carries it: a Gemini call's `extra_content` only to Google's endpoints, and a model
  * sent no tools told it has none, so it never answers as if it had looked. */

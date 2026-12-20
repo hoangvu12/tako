@@ -1,10 +1,8 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AppEntry } from "@/components/connect-apps/catalog";
 import { appIsAdded } from "./ConnectorsSheet";
 import { botOpensTo } from "@/state/thread-navigation";
-import { accountRows, shownComputer } from "./SettingsSheet";
-import { LEGAL_LINKS, SUPPORT_EMAIL, supportMail } from "../legal";
+import { phoneIdentity, shownComputer } from "./SettingsSheet";
 import { swipeOffset, swipeRestingPosition } from "./SwipeRow";
 
 describe("swipe row release", () => {
@@ -51,54 +49,19 @@ describe("routine results navigation", () => {
   });
 });
 
-const session = { kind: "account", email: "sam@example.com", session: true } as const;
-const fromCloud = { kind: "account", email: "sam@example.com", session: false } as const;
-const cloudOnly = { kind: "cloud", name: "my cloud" } as const;
-const computerOnly = { kind: "computer", name: "Studio Mac" } as const;
-const nothing = { kind: "none" } as const;
+const place = (id: string, origin: string) => ({ id, origin, environmentId: id, label: id, transport: "https" as const, sessionRef: `token.${id}`, capabilities: {} as never, addedAt: 1, lastUsedAt: 1 });
+const records = [place("cloud", "https://d0123456789abcdef0123.dusk.bot"), place("box", "https://box.example.org")];
 
-describe("settings account rows", () => {
-  it("the store apps never link to the dashboard that sells plans", () => {
-    expect(accountRows({ native: true, identity: session }).dashboard).toBe(false);
-    expect(accountRows({ native: true, identity: nothing }).dashboard).toBe(false);
-    expect(accountRows({ native: false, identity: nothing }).dashboard).toBe(true);
-  });
-
-  it("lists no plan or billing page: cancelling and the card are on the account website, reached from Account dashboard", () => {
-    const source = readFileSync(new URL("./SettingsSheet.tsx", import.meta.url), "utf8");
-    for (const gone of ["settings.planBilling", "account#billing", "cloudCancel"]) expect(source, gone).not.toContain(gone);
-  });
-
-  it("a signed-in phone can sign out and delete the account", () => {
-    expect(accountRows({ native: true, identity: session, offered: true })).toEqual({ dashboard: false, signOut: true, deleteAccount: true, signIn: false, cloudSignIn: false });
-    expect(accountRows({ native: true, identity: nothing }).signOut).toBe(false);
-  });
-
-  it("a phone on a dusk cloud is on its account even without the session: Sign out, never Log in", () => {
-    expect(accountRows({ native: true, identity: fromCloud, offered: true })).toEqual({ dashboard: false, signOut: true, deleteAccount: false, signIn: false, cloudSignIn: false });
-    expect(accountRows({ native: true, identity: cloudOnly, offered: true })).toEqual({ dashboard: false, signOut: true, deleteAccount: false, signIn: false, cloudSignIn: false });
-  });
-
-  it("a phone with only its own computers gets the dusk cloud sign-in lower down, not Log in", () => {
-    expect(accountRows({ native: true, identity: computerOnly, offered: true })).toMatchObject({ signIn: false, cloudSignIn: true, signOut: false });
-  });
-
+describe("settings places", () => {
   it("offers Remove this computer only for a computer on screen, never for a dusk cloud", () => {
-    const place = (id: string, origin: string) => ({ id, origin, environmentId: id, label: id, transport: "https" as const, sessionRef: `token.${id}`, capabilities: {} as never, addedAt: 1, lastUsedAt: 1 });
-    const records = [place("cloud", "https://d0123456789abcdef0123.dusk.bot"), place("box", "https://box.example.org")];
     expect(shownComputer(records, "box")?.id).toBe("box");
     expect(shownComputer(records, "cloud")).toBeNull();
     expect(shownComputer(records, null)).toBeNull();
   });
 
-  it("a phone with no account is offered the sign-in, never the sign-out row", () => {
-    expect(accountRows({ native: true, identity: nothing, offered: true })).toMatchObject({ signIn: true, signOut: false });
-    expect(accountRows({ native: true, identity: session, offered: true }).signIn).toBe(false);
-    expect(accountRows({ native: true, identity: nothing, offered: false }).signIn).toBe(false);
-    expect(LEGAL_LINKS.privacy).toBe("https://dusk.bot/privacy");
-  });
-
-  it("a report or a question opens a mail to a person, spaces kept as spaces", () => {
-    expect(supportMail("report a bot reply", "it said x")).toBe(`mailto:${SUPPORT_EMAIL}?subject=report%20a%20bot%20reply&body=it%20said%20x`);
+  it("names a linked dusk cloud first, else the place on screen, else nothing", () => {
+    expect(phoneIdentity(records, "box")).toEqual({ kind: "cloud", name: "cloud" });
+    expect(phoneIdentity([records[1]!], "box")).toEqual({ kind: "computer", name: "box" });
+    expect(phoneIdentity([], null)).toEqual({ kind: "none" });
   });
 });

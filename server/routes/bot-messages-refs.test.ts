@@ -50,7 +50,7 @@ async function fixture() {
   writeFileSync(outside, "outside");
   store.appendMessage(other.threadId, { role: "user", kind: "text", text: "Okafor ships in 5 weeks" });
   const references = createReferences({
-    store, documentsDir, messageFileRoots: () => [root], attachmentsDir: join(base, "attachments"), guestChat: () => false,
+    store, documentsDir, messageFileRoots: () => [root], attachmentsDir: join(base, "attachments"),
     readsThread: () => true, filesAllowed: (auth) => auth === AUTH.owner,
   });
   const accepted: AcceptInput[] = [];
@@ -59,7 +59,6 @@ async function fixture() {
     store,
     routines: () => null,
     desktopManaged: true,
-    cloudHome: false,
     DirectSendRefused: class extends Error { status = 409; body = {}; },
     acceptDirectSend: async (input: AcceptInput) => {
       accepted.push(input);
@@ -73,14 +72,11 @@ async function fixture() {
     directSendRefusal: () => null,
     usageTriggerFor: () => ({ kind: "user" }),
     messageSender: () => undefined,
-    cloudGuestSendRefusal: () => null,
-    cloudThreadRefusal: () => null,
     resolveReplyTarget: (thread: string, value: unknown) => replyTargetIn(store.messagesFor(thread), value),
     requestedTaskBot: (botId: string) => store.bot(botId)!,
     threadBusy: () => false,
     turnSelection: () => sonnet,
     registry: { get: () => ({ instanceId: "claude", driverKind: "claude" }) },
-    policyModelRefusal: () => undefined,
     phoneSecretSubmissions: { hasThread: () => false },
     fromPhone: () => false,
     notePhoneSend: () => {},

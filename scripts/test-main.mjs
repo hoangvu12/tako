@@ -13,23 +13,15 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const LOGS = join(ROOT, ".dusk-scratch", "test-main");
 const workers = process.env.DUSK_VITEST_WORKERS || String(Math.max(1, Math.min(6, Math.floor(availableParallelism() / 2))));
-// the dashboard's node --test files, which its vitest run leaves out (ci.yml, static job)
-const DASHBOARD_NODE = ["connector-rows", "live", "place", "plan-total", "usage-math"].map((name) => `apps/dashboard/src/data/${name}.test.ts`);
 
 const STEPS = [
   { name: "i18n", cmd: "pnpm", args: ["i18n:check"] },
   { name: "lint", cmd: "pnpm", args: ["lint"] },
   { name: "typecheck", cmd: "pnpm", args: ["typecheck"] },
   { name: "check-electron", cmd: "pnpm", args: ["check:electron"] },
-  { name: "typecheck-dashboard", cmd: "pnpm", args: ["typecheck:dashboard"] },
   { name: "typecheck-mobile", cmd: "pnpm", args: ["--filter", "@duskbot/mobile", "typecheck"] },
-  { name: "vitest-dashboard", cmd: "pnpm", args: ["exec", "vitest", "run", "--config", "apps/dashboard/vite.config.ts", "--root", ".", "--exclude", "apps/dashboard/src/data/{connector-rows,live,place,plan-total,usage-math}.test.ts", "apps/dashboard/src"] },
-  { name: "node-test-dashboard", cmd: "node", args: ["--test", ...DASHBOARD_NODE] },
   { name: "vitest", cmd: "pnpm", args: ["exec", "vitest", "run"], env: { DUSK_VITEST_WORKERS: workers } },
-  { name: "vitest-broker", cmd: "pnpm", args: ["broker:test"] },
   { name: "node-test-electron", cmd: "pnpm", args: ["test:electron"] },
-  // the deploy scripts' own node tests (backup, uptime and host report), which no CI job runs
-  { name: "node-test-deploy", cmd: "node", args: ["--test", "deploy/account/*.node-test.mjs", "deploy/monitor/*.node-test.mjs"] },
 ];
 
 const flag = (name) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.split("=")[1].split(",").filter(Boolean);

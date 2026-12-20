@@ -20,7 +20,6 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "other" }, localComputer: { available: false, reasonCode: "x", message: "" } }, ready: true }),
 }));
-vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("@/lib/cloud-guest", () => ({ useCanWriteIn: () => null, useReactor: () => "user" }));
 vi.mock("./ModelPicker", () => ({ ModelPicker: (_props: ComponentProps<typeof ModelPicker>) => createElement("span") }));
 vi.mock("./ApprovalModeSelector", () => ({ ApprovalModeSelector: (_props: ComponentProps<typeof ApprovalModeSelector>) => createElement("span") }));
@@ -33,11 +32,9 @@ vi.mock("@/components/onboarding/view-transition", () => ({ withViewTransition: 
 
 const { Composer } = await import("./Composer");
 const { ChatView } = await import("./ChatView");
-const { CloudIntent } = await import("./CloudIntent");
 const { setSendKey } = await import("@/lib/send-key");
 const { FOLLOW_UP_KEY, setFollowUpDefault } = await import("@/lib/follow-up");
 const { HOLD_ALTERNATE_MS } = await import("./ComposerSendButton");
-const { setPendingIntent } = await import("@/lib/cloud-intent");
 const { api } = await import("@/state/store");
 
 const bot: Bot = {
@@ -143,17 +140,6 @@ describe.each(SEND_KEYS)("in %s mode", (mode) => {
     expectSendKey(mode, editor, () => sends().length);
     expect(sends()).toEqual([expect.objectContaining({ type: "editMessage", messageId: "ask", text: "Try the new model" })]);
   });
-
-  it("the Cloud's first job starts on the same key", () => {
-    setPendingIntent("Watch my inbox");
-    render(createElement(CloudIntent));
-    const job = () => textarea('textarea[aria-label="What should the cloud do while you\'re away?"]');
-    expect(job().value).toBe("Watch my inbox");
-    const given = () => vi.mocked(api).mock.calls.filter(([, init]) => String(init?.body).includes("cloud-intent-given")).length;
-    expectSendKey(mode, job, given);
-    expect(given()).toBe(1);
-    setPendingIntent(null);
-  });
 });
 
 describe("an input method in the composer's menus", () => {
@@ -200,12 +186,6 @@ describe("the send key in hints", () => {
     expect(host.querySelector('button[aria-label="Send message"]')?.getAttribute("title")).toBe("Send (Shift+Enter)");
     flushSync(() => setSendKey("mod-enter"));
     expect(host.querySelector('button[aria-label="Send message"]')?.getAttribute("title")).toBe("Send (Ctrl+Enter)");
-  });
-
-  it("names the key on the Cloud's first-job button", () => {
-    setSendKey("mod-enter");
-    render(createElement(CloudIntent));
-    expect(host.querySelector('button[aria-label="Start setting it up"]')?.getAttribute("title")).toBe("Start setting it up (Ctrl+Enter)");
   });
 });
 

@@ -11,7 +11,6 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { waitForExit } from "../testing/cleanup.ts";
-import { ARTIFACT_POINTERS } from "./agents-artifact-tools.ts";
 import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -45,12 +44,7 @@ function profiles(): Record<string, Profile> {
       }
     }
   }
-  for (const name of ["skills+voice", "skills+voice+non-chief"]) {
-    all[`${name}+cloud-home`] = { env: { ...all[name]!.env, DUSK_CLOUD_HOME: "1" } };
-  }
-  // Research is on only with a treg key or a Cloud plan and the bot's switch, Artifacts only with DUSK_ARTIFACTS=1; the
-  // fullest profile carries both, and every other profile is a release's, with Artifacts off.
-  all["skills+voice+x"] = { env: { ...all["skills+voice"]!.env, DUSK_X_RESEARCH: "1", DUSK_RESEARCH: "1", DUSK_ARTIFACTS: "1" } };
+  all["skills+voice+x"] = { env: { ...all["skills+voice"]!.env, DUSK_X_RESEARCH: "1", DUSK_RESEARCH: "1" } };
   all["skills+voice+x+team"] = { env: { ...all["skills+voice+x"]!.env, DUSK_TEAM_PEOPLE: "1" } };
   all["default+legacy-switches"] = {
     env: { ...all.default!.env, DUSK_ROOM_TURN: "1", DUSK_OWN_THREAD_CREATION: "1", DUSK_EXTERNAL_RUNTIME: "1", DUSK_ACTIVE_WAITS: "0" },
@@ -72,7 +66,6 @@ const TEAMWORK_TOOLS = ["list_room_targets", "coordinate_bots", "assignment_stat
 const DUSK_TOOLS = ["list_unread_notifications", "mark_notifications_read"];
 /** Dusk's tools may make its list at most this much longer than the same Chief's without them. */
 const DUSK_ADDS = 0.02;
-const ARTIFACT_TOOLS = ["create_artifact", "update_artifact", "list_artifacts", "share_artifact"];
 const TRACKED_TASK_TOOLS = ["create_tracked_tasks", "list_tracked_tasks", "update_tracked_tasks"];
 const RESEARCH_TOOLS = ["web_search_many", "x_search", "research_search", "research_endpoint", "research_call"];
 /** The fullest profile, checked in whole; every other one is pinned by tool names, bytes and sha256. */
@@ -80,25 +73,23 @@ const FULL = "skills+voice+x+team";
 
 /** Bytes when the budget was last set; a profile may move at most 2% either way (lower it to lock in a win). */
 const BUDGET_BASELINE: Record<string, number> = {
-  "default": 94404,
-  "voice": 95200,
-  "skills": 97371,
-  "skills+voice": 98167,
-  "non-chief": 86922,
-  "voice+non-chief": 87718,
-  "skills+non-chief": 89889,
-  "skills+voice+non-chief": 90685,
-  "skills+voice+cloud-home": 95137,
-  "skills+voice+non-chief+cloud-home": 89462,
-  "skills+voice+x": 105165,
-  "skills+voice+x+team": 105165,
-  "default+legacy-switches": 94404,
-  "default+dusk": 95055,
-  "skills+voice+dusk": 98818,
-  "default+no-computer-pick": 92784,
-  "default+room": 66127,
-  "non-chief+room": 58645,
-  "default+opened": 71348,
+  "default": 90763,
+  "voice": 91559,
+  "skills": 93730,
+  "skills+voice": 94526,
+  "non-chief": 83281,
+  "voice+non-chief": 84077,
+  "skills+non-chief": 86248,
+  "skills+voice+non-chief": 87044,
+  "skills+voice+x": 99968,
+  "skills+voice+x+team": 99968,
+  "default+legacy-switches": 90763,
+  "default+dusk": 91414,
+  "skills+voice+dusk": 95177,
+  "default+no-computer-pick": 89141,
+  "default+room": 62478,
+  "non-chief+room": 54996,
+  "default+opened": 68940,
 };
 
 const RPC_PREFIX = '{"jsonrpc":"2.0","id":1,"result":';
@@ -200,13 +191,9 @@ describe("agents proxy tools/list golden", () => {
     const full = new Map([...toolsOf(wires["default+room"]!), ...toolsOf(wires[FULL]!)].map((tool) => [tool.name, JSON.stringify(tool)]));
     for (const [name, profile] of Object.entries(PROFILES)) {
       for (const tool of toolsOf(wires[name]!)) {
-        if (profile.env.DUSK_CLOUD_HOME === "1" && tool.name === "select_computer") continue;
         if (profile.env.DUSK_CHIEF_OF_STAFF === "0" && CHIEF_TARGET_TOOLS.includes(tool.name)) continue;
         if (profile.env.DUSK_DEFAULT_BOT === "1" && DUSK_TOOLS.includes(tool.name)) continue;
-        // the full golden has Artifacts on: without them a pointed tool is the same, less its pointer
-        const pointer = profile.env.DUSK_ARTIFACTS !== "1" ? ARTIFACT_POINTERS[tool.name] : undefined;
-        const expected = pointer ? full.get(tool.name)!.replace(JSON.stringify(pointer).slice(1, -1), "") : full.get(tool.name);
-        expect(JSON.stringify(tool), `${name}: ${tool.name}`).toBe(expected);
+        expect(JSON.stringify(tool), `${name}: ${tool.name}`).toBe(full.get(tool.name));
       }
     }
   });
@@ -238,16 +225,6 @@ describe("agents proxy tools/list golden", () => {
     }
   });
 
-  it("lists the artifact tools only where DUSK_ARTIFACTS is 1, after the document tools", () => {
-    for (const [name, profile] of Object.entries(PROFILES)) {
-      const names = toolsOf(wires[name]!).map((tool) => tool.name);
-      const on = profile.env.DUSK_ARTIFACTS === "1";
-      expect(names.filter((tool) => ARTIFACT_TOOLS.includes(tool)), name).toEqual(on ? ARTIFACT_TOOLS : []);
-      if (on) expect(names.indexOf("create_artifact"), name).toBeGreaterThan(names.indexOf("create_document"));
-    }
-    expect(Object.values(PROFILES).filter((profile) => profile.env.DUSK_ARTIFACTS !== "1").length).toBeGreaterThan(0);
-  });
-
   it("mounts message_person everywhere: every plan's bots can reach the person's Inbox", () => {
     const names = (wire: string) => toolsOf(wire).map((tool) => tool.name);
     for (const name of Object.keys(PROFILES)) expect(names(wires[name]!), name).toContain("message_person");
@@ -263,28 +240,10 @@ describe("agents proxy tools/list golden", () => {
     expect(profile).not.toHaveProperty("ownThreadCreation");
   });
 
-  it("shows no bot a Local VM, and a Cloud home's bots no this computer either", () => {
-    type SelectTool = Tool & { inputSchema: { properties: { surface: { enum: string[]; description: string } } } };
-    const select = (wire: string) => toolsOf(wire).find((tool) => tool.name === "select_computer") as SelectTool;
-    const cloudHome = Object.keys(PROFILES).filter((name) => name.endsWith("+cloud-home"));
-    expect(cloudHome).toHaveLength(2);
-    for (const name of cloudHome) {
-      const desktop = wires[name.slice(0, -"+cloud-home".length)]!;
-      const names = toolsOf(wires[name]!).map((tool) => tool.name);
-      expect(names).toEqual(toolsOf(desktop).map((tool) => tool.name).filter((tool) => tool !== "vm_exec"));
-      expect(select(desktop).inputSchema.properties.surface.enum).toEqual(["auto", "cloud", "local"]);
-      expect(select(desktop).inputSchema.properties.surface.description).not.toMatch(/\bvm =/);
-      expect(toolsOf(desktop).map((tool) => tool.name)).toContain("vm_exec");
-      const surface = select(wires[name]!).inputSchema.properties.surface;
-      expect(surface.enum).toEqual(["auto", "cloud"]);
-      expect(surface.description).not.toMatch(/\b(?:vm|local) =/);
-    }
-  });
-
   it("shows only a Chief of Staff the Chief-only tools, and for_bot_id on another bot's profile or model", () => {
     type SchemaTool = Tool & { description: string; inputSchema: { properties: Record<string, unknown> } };
     const nonChief = Object.keys(PROFILES).filter((name) => PROFILES[name]!.env.DUSK_CHIEF_OF_STAFF === "0");
-    expect(nonChief).toHaveLength(6);
+    expect(nonChief).toHaveLength(5);
     for (const name of nonChief) {
       const chiefTools = toolsOf(wires[name.startsWith("non-chief") ? name.replace("non-chief", "default") : name.replace("+non-chief", "")]!) as SchemaTool[];
       const tools = new Map((toolsOf(wires[name]!) as SchemaTool[]).map((tool) => [tool.name, tool]));
@@ -334,8 +293,7 @@ describe("agents proxy tools/list golden", () => {
     expect(switchedOn).toHaveLength(1);
     for (const name of switchedOn) {
       const without = toolsOf(wires[name.slice(0, -"+x".length)]!).map((tool) => tool.name);
-      // the fullest profiles also turn Artifacts on, which the test above covers
-      expect(toolsOf(wires[name]!).map((tool) => tool.name).filter((tool) => !RESEARCH_TOOLS.includes(tool) && !ARTIFACT_TOOLS.includes(tool))).toEqual(without);
+      expect(toolsOf(wires[name]!).map((tool) => tool.name).filter((tool) => !RESEARCH_TOOLS.includes(tool))).toEqual(without);
       // A plan's relay can have X without research: x_search alone, and nothing else changes.
       const xOnly = availableTools(catalogProfileFromEnv({ DUSK_BOT_ID: "bot-golden", ...PROFILES[name]!.env, DUSK_RESEARCH: "0" })).map((tool) => tool.name);
       expect(xOnly).toEqual(toolsOf(wires[name]!).map((tool) => tool.name).filter((tool) => tool === "x_search" || !RESEARCH_TOOLS.includes(tool)));
@@ -352,7 +310,7 @@ describe("agents proxy tools/list golden", () => {
   it("writes the trigger fields out once, for every action of the trigger tool", () => {
     type TriggerTool = Tool & { inputSchema: { properties: Record<string, unknown> } };
     const trigger = toolsOf(wires[FULL]!).find((tool) => tool.name === "trigger") as TriggerTool;
-    expect(Object.keys(trigger.inputSchema.properties)).toEqual(expect.arrayContaining(["action", "trigger_id", "when", "name", "instructions", "schedule", "filter", "event_config", "run_on", "timeout_minutes", "clear_timeout", "continuity", "overlap", "run_on_startup", "for_bot_id"]));
+    expect(Object.keys(trigger.inputSchema.properties)).toEqual(expect.arrayContaining(["action", "trigger_id", "when", "name", "instructions", "schedule", "run_on", "timeout_minutes", "clear_timeout", "continuity", "overlap", "run_on_startup", "for_bot_id"]));
     expect(trigger.inputSchema.properties).not.toHaveProperty("changes");
     for (const wire of Object.values(withTriggers())) expect(wire.match(/"every_minutes":/g)).toHaveLength(1);
   });

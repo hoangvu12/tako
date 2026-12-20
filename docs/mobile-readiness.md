@@ -166,7 +166,7 @@ Two runs drive real clients:
 | Builds | **fixed** | bug 1. `xcodebuild -sdk iphonesimulator -configuration Debug` succeeds |
 | Crashes | **unverified** | nothing was launched on iOS |
 | Placeholder art and text | **fixed** | bug 6 |
-| Links work | **needs owner** | https://dusk.bot/privacy, /terms and /docs must be live and final (the legal pages are marked "Draft for legal review" in docs/LAUNCH.md) |
+| Links work | **needs owner** | https://dusk.bot/privacy, /terms and /docs must be live and final |
 | Reviewer can use it without a Mac | **needs owner** | the built-in demo workspace was removed. App Review needs a live review workspace (a long-lived typed code in the notes) or a review account with a dusk cloud. Steps are in docs/store/ios-listing.md |
 | Demo account | **needs owner** | give a review account and a way to get its code, or a review workspace kept running for the whole review |
 
@@ -319,7 +319,7 @@ Grok's, and the Grok Bot logo in the import dialog. The skin ids are visible in 
 | iOS app compiles for the simulator | `xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build` | BUILD SUCCEEDED |
 | Release build stops at the gate | same with `-configuration Release` | BUILD FAILED at "Release gate", 53 findings (intended) |
 | Typecheck | `pnpm typecheck`, `pnpm --filter @duskbot/mobile typecheck` | pass |
-| Lint | `pnpm lint` | 0 warnings in files this branch touched; the command still exits 1 on 6 warnings that are on `main` in files this branch did not touch (`src/components/chat-bubble.ts`, `server/first-message-job.ts`, `apps/dashboard/server/pages/*`, `apps/cloud-service/scripts/lifecycle-sim.ts`) |
+| Lint | `pnpm lint` | 0 warnings in files this branch touched; the command still exits 1 on 6 warnings that are on `main` in files this branch did not touch (`src/components/chat-bubble.ts`, `server/first-message-job.ts`) |
 | Tests for everything this branch changed | `pnpm exec vitest run src/mobile shared/mobile-link.test.ts src/lib/chat-in-front.test.ts src/lib/random-uuid.test.ts scripts/testing/mobile-release-gate.test.ts scripts/ci-workflow.test.ts src/components/account-gate` | 22 files, 295 tests, all pass |
 | Renderer, shared, Electron, companion and link service tests | `pnpm exec vitest run src shared electron apps/companion apps/link-service` | 937 of 952 files pass (9676 tests pass, 24 fail). The same 24 tests in the same 15 files fail on the base commit `b40320d40` (run there from an export of it), so none is new; the `random-uuid` guard that was red on the base is green here |
 | Electron node tests | `pnpm test:electron`, `pnpm check:electron` | 1662 tests, 0 fail; 396 modules syntax-checked |

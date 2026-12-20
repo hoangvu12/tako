@@ -3,9 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { arrivedRoute, automationsOffRoute, homeRoute, movedFrom, webhookHomeLine, webhookMovedLine } from "./cloud-send-arrived.ts";
+import { arrivedRoute, homeRoute, movedFrom, webhookHomeLine, webhookMovedLine } from "./cloud-send-arrived.ts";
 import "./server-line-packs.ts";
-import type { MoveAutomations } from "./move-freeze.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
@@ -26,18 +25,10 @@ function cloud(owner = true, language?: string) {
       json: (_res: unknown, status: number, value: unknown) => { answered = { status, body: value }; }, readBody: async () => body } as never);
     return answered!;
   };
-  return { dataDir, lines, ask, deps };
+  return { dataDir, lines, ask };
 }
 
 describe("POST /api/cloud-send/arrived", () => {
-  it("has the person told what stayed behind, in their language, once the move is recorded", async () => {
-    const { dataDir, ask, deps } = cloud(true, "de");
-    const told: Array<string | undefined> = [];
-    (deps as { stayed?: (language?: string) => void }).stayed = (language) => { told.push(language); expect(movedFrom(dataDir)?.computer).toBe("MacBook Air"); };
-    expect((await ask({ v: 1, computer: "MacBook Air", webhooks: [] })).status).toBe(200);
-    expect(told).toEqual(["de"]);
-  });
-
   it("keeps the computer the bots came from, and each webhook's bot says its new address is on its card, once", async () => {
     const { dataDir, lines, ask } = cloud();
     expect(await ask({ v: 1, computer: "MacBook Air", webhooks: ["w1", "w2", "w9"] })).toEqual({ status: 200, body: { v: 1, told: 1 } });
@@ -100,45 +91,5 @@ describe("POST /api/cloud-send/home", () => {
       json: (_res: unknown, status: number, value: unknown) => { answered = { status, body: value }; }, readBody: async () => ({ v: 1, webhooks: ["w7"] }) } as never);
     expect(answered).toEqual({ status: 200, body: { v: 1, told: 0 } });
     expect(lines, "another computer's webhook stays on My Cloud: its bot says nothing here").toEqual([]);
-  });
-});
-
-describe("POST /api/cloud-send/automations-off", () => {
-  /** My Cloud's automations, all on: two computers' and one made there. */
-  function automations() {
-    const on = new Map([["routine:a1", true], ["routine:b1", true], ["webhook:a3", true], ["app-event:a4", true], ["routine:c1", true], ["routine:a5", false]]);
-    const id = (key: string) => key.slice(key.indexOf(":") + 1);
-    const of = (kind: string) => [...on].filter(([key]) => key.startsWith(`${kind}:`)).map(([key, value]) => ({ id: id(key), value }));
-    const turnOff = (kind: string) => async (target: string) => { on.set(`${kind}:${target}`, false); return null; };
-    const deps = {
-      routines: () => ({ listRoutines: () => of("routine").map(({ id: routine, value }) => ({ id: routine, enabled: value })), update: turnOff("routine") }),
-      webhooks: () => ({ list: () => of("webhook").map(({ id: hook, value }) => ({ id: hook, enabled: value })), update: turnOff("webhook") }),
-      appEvents: () => ({ list: () => of("app-event").map(({ id: trigger, value }) => ({ id: trigger, enabled: value })), update: turnOff("app-event") }),
-      waits: () => null,
-    } as unknown as MoveAutomations;
-    return { on, deps };
-  }
-  const ask = async (deps: MoveAutomations, body: unknown, { owner = true, method = "POST" } = {}) => {
-    let answered: { status: number; body: any } | undefined;
-    const handled = await automationsOffRoute({ automations: deps, owner: () => (owner ? { person: "p_owner", name: "Owner" } : null) }, { path: "/api/cloud-send/automations-off", method,
-      req: { resume() {} } as never, res: {} as never, auth: {} as never, url: new URL("http://x/"),
-      json: (_res: unknown, status: number, value: unknown) => { answered = { status, body: value }; }, readBody: async () => body } as never);
-    return { handled, ...answered! };
-  };
-
-  it("stops exactly the automations a computer brought, of every kind, and says which were on; the rest of My Cloud goes on", async () => {
-    const { on, deps } = automations();
-    expect(await ask(deps, { v: 1, keys: ["routine:a1", "webhook:a3", "app-event:a4", "routine:a5", "routine:gone"] }))
-      .toEqual({ handled: true, status: 200, body: { v: 1, off: ["routine:a1", "webhook:a3", "app-event:a4"] } });
-    expect(Object.fromEntries(on)).toEqual({ "routine:a1": false, "routine:b1": true, "webhook:a3": false, "app-event:a4": false, "routine:c1": true, "routine:a5": false });
-    expect((await ask(deps, { v: 1, keys: ["routine:a1"] })).body, "asked again after a crash: nothing else changes").toEqual({ v: 1, off: [] });
-  });
-
-  it("only from My Cloud's owner, only by key, only POST", async () => {
-    const { on, deps } = automations();
-    expect((await ask(deps, { v: 1, keys: ["routine:b1"] }, { owner: false })).status).toBe(403);
-    expect((await ask(deps, { v: 1, keys: ["bot:b1"] })).status).toBe(400);
-    expect((await ask(deps, { v: 1, keys: ["routine:b1"] }, { method: "GET" })).status).toBe(405);
-    expect([...on.values()].filter(Boolean)).toHaveLength(5);
   });
 });

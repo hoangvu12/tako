@@ -56,7 +56,7 @@ export const SYNCED_SECRETS = [
 ] as const;
 /** What stays on one computer, for the inventory and Settings' "This computer only". */
 export const MACHINE_SETTINGS = [
-  "customDomain", "signIn", "cliStartup", "vps", "localVm", "browserEngine", "browserProfiles", "instances", "computerName", "helper",
+  "customDomain", "cliStartup", "vps", "localVm", "browserEngine", "browserProfiles", "instances", "computerName", "helper",
   "tts.baseUrl", "threads", "decisions",
   "onboarding.completedAt", "onboarding.version", "onboarding.firstTurnAt", "mcpServers", "composio",
 ] as const;
@@ -87,9 +87,6 @@ export interface SettingsSyncDeps {
   config(): AppConfig;
   /** Saves a settings patch as Settings would, with every check and effect a save has. */
   saveConfig(patch: Record<string, unknown>): Promise<Applied>;
-  /** "Help improve dusk bot". `account`: this place takes it from the account service, which every linked place tells
-   * their own changes; a value from another place would arrive here as a stale echo, so it is only offered from here. */
-  usageSignals?: { get(): boolean; set(enabled: boolean): void; account?(): boolean };
   /** Which account each app uses by default, when it has more than one. */
   appAccounts?: { defaults(): Record<string, string>; set(slug: string, accountId: string | null): void };
   place: { id: string; label: string };
@@ -122,7 +119,6 @@ export function createSettingsSync(deps: SettingsSyncDeps) {
     for (const key of [...WHOLE, ...FIELDS, ...SYNCED_SECRETS]) out.set(key, at(cfg, key));
     for (const key of ENDPOINTS) if (!local(at(cfg, key))) out.set(key, at(cfg, key));
     for (const name of ownPrefs()) out.set(`ui.${name}`, state.ui[name]);
-    if (deps.usageSignals) out.set("usageSignals.enabled", deps.usageSignals.get());
     if (deps.appAccounts) {
       const defaults = deps.appAccounts.defaults();
       const slugs = new Set([...Object.keys(defaults), ...Object.keys(state.seen).filter((key) => key.startsWith("app.")).map((key) => key.slice(4, -8))]);
@@ -201,10 +197,6 @@ export function createSettingsSync(deps: SettingsSyncDeps) {
       if (!(ownPrefs() as readonly string[]).includes(name)) return refuse(400, "not a setting that follows the person");
       if (value !== null && value !== undefined && typeof value !== "string") return refuse(400, "a preference is text");
       if (typeof value === "string") state.ui[name] = value; else delete state.ui[name];
-    } else if (key === "usageSignals.enabled") {
-      if (!deps.usageSignals || typeof value !== "boolean") return refuse(400, "send true or false");
-      if (deps.usageSignals.account?.()) return { ok: true };
-      deps.usageSignals.set(value);
     } else if (/^app\.[a-z0-9_-]{1,80}\.account$/u.test(key)) {
       if (!deps.appAccounts || (value !== null && value !== undefined && typeof value !== "string")) return refuse(400, "send an account id");
       try { deps.appAccounts.set(key.slice(4, -8), typeof value === "string" ? value : null); } catch (error) { return refuse(400, (error as Error).message); }
@@ -302,8 +294,6 @@ export function createSettingsSyncRoutes(deps: {
   sync: SettingsSync;
   /** The person's own place, answering the person: a Cloud home, or a server of one person's own from their session. */
   owners(auth: RequestAuth): boolean;
-  /** A Team Cloud keeps no person's settings. */
-  team?: boolean;
   /** The page's preferences changed: tell its other windows. */
   uiChanged?(): void;
   /** The page's preferences Home keeps, read and changed there. */
@@ -313,7 +303,6 @@ export function createSettingsSyncRoutes(deps: {
     if (path !== "/api/settings-sync" && !path.startsWith("/api/settings-sync/")) return PASS;
     res.setHeader("cache-control", "no-store");
     const loopback = auth.kind === "loopback" && auth.scopes.includes("admin");
-    if (deps.team) { req.resume(); return json(res, 404, { error: "not found" }); }
     if (!loopback && !deps.owners(auth)) { req.resume(); return json(res, 403, { error: "Only your own app can read your settings here." }); }
     const body = async () => {
       if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) return undefined;

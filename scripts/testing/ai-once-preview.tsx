@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import { WelcomeFlow } from "../../src/components/onboarding/WelcomeFlow";
 import { SimpleHelperIntro } from "../../src/components/SimpleHelperIntro";
 import { DesktopCapabilitiesProvider } from "../../src/components/DesktopCapabilities";
-import { setEmailGateDone } from "../../src/lib/analytics";
+import { setEmailGateDone } from "../../src/lib/email-gate";
 import { initialDesktopCapabilities } from "../../src/lib/desktop";
 import { setLocale } from "../../src/lib/i18n";
 import { applySkinChoice } from "../../src/lib/skins";

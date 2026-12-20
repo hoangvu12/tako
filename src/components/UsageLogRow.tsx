@@ -6,7 +6,6 @@ import { friendlyError } from "@/lib/plain-error";
 import { exportUsageLog, trailAvailable } from "@/lib/trail";
 import { SettingRow } from "./SettingsPrimitives";
 
-/** Settings > advanced: the scrubbed usage log (electron/trail-main.mjs), saved where the person picks, then offered to support */
 export function UsageLogRow() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ kind: "success" | "error"; message: string } | null>(null);
@@ -17,7 +16,7 @@ export function UsageLogRow() {
     setResult(null);
     try {
       const done = await exportUsageLog("settings");
-      if (done?.saved) setResult({ kind: "success", message: t(done.sent ? "settings.usageLog.sent" : "settings.usageLog.saved") });
+      if (done?.saved) setResult({ kind: "success", message: t("settings.usageLog.saved") });
     } catch (error) {
       setResult({ kind: "error", message: friendlyError(error) });
     } finally {

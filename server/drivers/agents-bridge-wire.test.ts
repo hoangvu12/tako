@@ -54,10 +54,7 @@ function profiles(): Record<string, Record<string, string>> {
       }
     }
   }
-  for (const name of ["skills+voice", "skills+voice+non-chief"]) {
-    all[`${name}+cloud-home`] = { ...all[name]!, DUSK_CLOUD_HOME: "1" };
-  }
-  all["skills+voice+x"] = { ...all["skills+voice"]!, DUSK_X_RESEARCH: "1", DUSK_RESEARCH: "1", DUSK_ARTIFACTS: "1" };
+  all["skills+voice+x"] = { ...all["skills+voice"]!, DUSK_X_RESEARCH: "1", DUSK_RESEARCH: "1" };
   all["skills+voice+x+team"] = { ...all["skills+voice+x"]!, DUSK_TEAM_PEOPLE: "1" };
   all["default+legacy-switches"] = { ...all.default!, DUSK_ROOM_TURN: "1", DUSK_OWN_THREAD_CREATION: "1", DUSK_EXTERNAL_RUNTIME: "1", DUSK_ACTIVE_WAITS: "0" };
   for (const name of ["default", "skills+voice"]) all[`${name}+dusk`] = { ...all[name]!, DUSK_DEFAULT_BOT: "1" };
@@ -78,25 +75,23 @@ const FULL = "skills+voice+x+team";
  * either: lock a saving in by lowering the number. A Chief's list is longer
  * than another bot's only by the Chief-only names in find_tool's description. */
 const BUDGET_BASELINE: Record<string, number> = {
-  "default": 11932,
-  "voice": 12728,
-  "skills": 11959,
-  "skills+voice": 12755,
-  "non-chief": 11846,
-  "voice+non-chief": 12642,
-  "skills+non-chief": 11873,
-  "skills+voice+non-chief": 12669,
-  "skills+voice+cloud-home": 12746,
-  "skills+voice+non-chief+cloud-home": 12660,
-  "skills+voice+x": 13388,
-  "skills+voice+x+team": 13388,
-  "default+legacy-switches": 11932,
-  "default+dusk": 11984,
-  "skills+voice+dusk": 12807,
-  "default+no-computer-pick": 11915,
-  "default+room": 9159,
-  "non-chief+room": 9073,
-  "default+opened": 11777,
+  "default": 11097,
+  "voice": 11893,
+  "skills": 11124,
+  "skills+voice": 11920,
+  "non-chief": 11011,
+  "voice+non-chief": 11807,
+  "skills+non-chief": 11038,
+  "skills+voice+non-chief": 11834,
+  "skills+voice+x": 11998,
+  "skills+voice+x+team": 11998,
+  "default+legacy-switches": 11097,
+  "default+dusk": 11149,
+  "skills+voice+dusk": 11972,
+  "default+no-computer-pick": 11080,
+  "default+room": 8322,
+  "non-chief+room": 8236,
+  "default+opened": 10942,
 };
 
 type RpcAnswer = { id: number; result?: { tools?: unknown[]; content?: Array<{ text: string }>; isError?: boolean }; error?: { code: number; message: string } };
@@ -254,7 +249,7 @@ describe("agents proxy tools/list golden with the tool bridge on", () => {
     }
     // So a bot that is not a Chief is not told the Chief-only tools exist.
     const nonChief = Object.keys(PROFILES).filter((name) => PROFILES[name]!.DUSK_CHIEF_OF_STAFF === "0");
-    expect(nonChief).toHaveLength(6);
+    expect(nonChief).toHaveLength(5);
     for (const name of nonChief) {
       for (const tool of CHIEF_ONLY_TOOLS) expect(wires[name], `${name}: ${tool}`).not.toContain(tool);
       const chiefTwin = name.startsWith("non-chief") ? name.replace("non-chief", "default") : name.replace("+non-chief", "");
@@ -264,12 +259,10 @@ describe("agents proxy tools/list golden with the tool bridge on", () => {
 
   it("keeps the same hot tools whatever the role and features, plus voice notes for a bot with a voice", () => {
     const hotOf = (name: string) => toolsOf(wires[name]!).slice(0, -2).map((tool) => tool.name);
-    const hot = (voice: boolean) => ["set_status", "send_message", "assignment_status", "list_bots", "list_threads", "publish_page", "confirm_purchase", "post_to_room", "request_credential", "use_secret", ...(voice ? ["send_voice_note"] : []), "list_devices"];
+    const hot = (voice: boolean) => ["set_status", "send_message", "assignment_status", "list_bots", "list_threads", "confirm_purchase", "post_to_room", "request_credential", "use_secret", ...(voice ? ["send_voice_note"] : []), "list_devices"];
     for (const name of Object.keys(PROFILES)) {
-      // share_artifact changes who can open an artifact: the host counts it as outbound, so it is always listed
-      expect(hotOf(name).includes("share_artifact"), name).toBe(PROFILES[name]!.DUSK_ARTIFACTS === "1");
       const walled = PROFILES[name]!.DUSK_ROOM === "1" ? ["request_credential", "use_secret"] : [];
-      expect(hotOf(name).filter((tool) => tool !== "share_artifact"), name).toEqual(hot(PROFILES[name]!.DUSK_VOICE_NOTES === "1").filter((tool) => !walled.includes(tool)));
+      expect(hotOf(name), name).toEqual(hot(PROFILES[name]!.DUSK_VOICE_NOTES === "1").filter((tool) => !walled.includes(tool)));
     }
   });
 

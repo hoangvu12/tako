@@ -214,11 +214,11 @@ describe("scopes", () => {
 
   it("lets a Team Cloud member reach only their own connections; who connects what stays an admin's", () => {
     for (const [method, path] of [
-      ["GET", "/api/team/my-connections"], ["POST", "/api/team/my-connections/apps/gmail/connect"], ["DELETE", "/api/team/my-connections/apps/gmail"],
+      ["GET", "/api/team/my-connections"],
       ["POST", "/api/team/my-connections/mcp/mail/sign-in"], ["PUT", "/api/team/my-connections/mcp/mail/key"], ["DELETE", "/api/team/my-connections/mcp/mail"],
     ] as const) expect(requiredScope(method, path), `${method} ${path}`).toBe("client");
     for (const [method, path] of [
-      ["PUT", "/api/team/connection-scopes"], ["GET", "/api/team/my-connections/mcp/mail/key"], ["POST", "/api/team/my-connections/apps/gmail"],
+      ["PUT", "/api/team/connection-scopes"], ["GET", "/api/team/my-connections/mcp/mail/key"], ["POST", "/api/team/my-connections/apps/gmail/connect"],
       ["POST", "/api/connectors/gmail/authorize"], ["POST", "/api/mcp/servers/mail/sign-in"],
     ] as const) expect(requiredScope(method, path), `${method} ${path}`).toBe("admin");
   });
@@ -719,14 +719,6 @@ describe("loopback trust: owner on one person's machine, service on a shared wor
     expect(desktop.warning).toMatch(/ignored in the desktop app/);
   });
 
-  it("is always service on a dusk bot Cloud home, where a local request is only ever a process on the machine", () => {
-    const pick = (env: NodeJS.ProcessEnv) => resolveLoopbackTrust({ env, desktopManaged: false, cloudHome: true });
-    expect(pick({})).toEqual({ trust: "service", reason: "dusk cloud home", localBrowsers: false });
-    expect(pick({ DUSK_LOOPBACK_TRUST: "service" })).toEqual({ trust: "service", reason: "dusk cloud home", localBrowsers: false });
-    const forced = pick({ DUSK_LOOPBACK_TRUST: "owner" });
-    expect(forced.trust).toBe("service");
-    expect(forced.warning).toMatch(/ignored on a dusk cloud home/);
-  });
 
   it("lets only the CLI that started the server, holding its secret, mint a pairing code under service trust", () => {
     const secret = "c".repeat(43);
@@ -884,6 +876,5 @@ describe("a browser on this machine is not the owner", () => {
     expect(pick(dev, { fromSource: true, desktopManaged: true })).toMatchObject({ localBrowsers: false, warning: expect.stringMatching(/ignored/) });
     expect(pick({ ...dev, DUSK_LOOPBACK_TRUST: "service" }, { fromSource: true }).localBrowsers).toBe(false);
     expect(pick({ DUSK_DEV_TRUST_LOCAL_BROWSER: "true" }, { fromSource: true })).toEqual({ trust: "owner", reason: "self-hosted default", localBrowsers: false });
-    expect(resolveLoopbackTrust({ env: dev, desktopManaged: false, cloudHome: true, fromSource: true }).localBrowsers).toBe(false);
   });
 });

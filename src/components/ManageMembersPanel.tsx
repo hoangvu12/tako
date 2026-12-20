@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState, type RefObject } from "react";
-import { track } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { Card } from "./ListRows";
@@ -46,11 +45,6 @@ function useManageMembers(group: Group, onClose: () => void) {
     }
     if (changed) {
       dispatch({ type: "patchGroup", groupId: group.id, patch: { memberIds } });
-      track("room_members_changed", {
-        members: memberIds.length,
-        added: memberIds.filter((id) => !group.memberIds.includes(id)).length,
-        removed: group.memberIds.filter((id) => !memberIds.includes(id)).length,
-      });
     }
     onClose();
   };

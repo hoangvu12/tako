@@ -24,5 +24,5 @@ export function cardChoices(card: OptionCardData | undefined): CardChoice[] | nu
 }
 
 export function cardText(card: OptionCardData): string {
-  return [card.title, card.subtitle].map((part) => part?.trim()).filter(Boolean).join("\n\n") || "dusk bot is waiting for your answer.";
+  return [card.title, card.subtitle].map((part) => part?.trim()).filter(Boolean).join("\n\n") || "Takodachi is waiting for your answer.";
 }

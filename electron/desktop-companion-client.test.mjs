@@ -1,4 +1,3 @@
-import { LEGACY } from "./legacy-names.mjs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import http, { createServer } from "node:http";
@@ -10,7 +9,6 @@ import {
   desktopCompanionAccess,
   desktopCompanionRendererArguments,
   desktopCompanionProxyTarget,
-  normalizeTailscaleCompanionEndpoint,
   normalizeDesktopCompanionEndpoint,
   pairDesktopCompanion,
   proxyDesktopCompanionApi,
@@ -21,8 +19,6 @@ import {
 } from "./desktop-companion-client.mjs";
 
 const token = `dusk_${"a".repeat(43)}`;
-// The one opaque label the control plane puts in front of a managed domain.
-const LABEL = "c-0123456789abcdef0123456789abcdef";
 const deviceId = "123e4567-e89b-12d3-a456-426614174000";
 const access = {
   endpoint: "http://host.example-tailnet.ts.net:8810",
@@ -52,72 +48,32 @@ describe("desktop companion endpoint", () => {
     ]);
   });
 
-  it("accepts managed HTTPS and cleartext only for Tailscale MagicDNS", () => {
-    expect(normalizeTailscaleCompanionEndpoint("host.example-tailnet.ts.net")).toBe(
+  it("accepts only a Tailscale MagicDNS name, over the tailnet's HTTP", () => {
+    expect(normalizeDesktopCompanionEndpoint("host.example-tailnet.ts.net")).toBe(
       "http://host.example-tailnet.ts.net:8810",
     );
-    expect(normalizeTailscaleCompanionEndpoint("http://HOST.example-tailnet.ts.net:9910/")).toBe(
+    expect(normalizeDesktopCompanionEndpoint("http://HOST.example-tailnet.ts.net:9910/")).toBe(
       "http://host.example-tailnet.ts.net:9910",
     );
-    expect(normalizeDesktopCompanionEndpoint(`https://${LABEL}.cloud.dusk.bot`)).toBe(
-      `https://${LABEL}.cloud.dusk.bot`,
-    );
-    expect(normalizeDesktopCompanionEndpoint(`${LABEL}.cloud.dusk.bot`)).toBe(
-      `https://${LABEL}.cloud.dusk.bot`,
-    );
-    expect(normalizeDesktopCompanionEndpoint(` ${LABEL.toUpperCase()}.Cloud.DUSK.Bot/ `)).toBe(
-      `https://${LABEL}.cloud.dusk.bot`,
-    );
-    // the hosted control plane still gives addresses under its names from before the rename
-    for (const host of LEGACY.companionHostSuffixes) {
-      expect(normalizeDesktopCompanionEndpoint(`https://${LABEL}.${host}`)).toBe(`https://${LABEL}.${host}`);
-    }
     for (const endpoint of [
       "https://unrelated.example.com",
-      `http://${LABEL}.cloud.dusk.bot`,
+      "https://host.example-tailnet.ts.net",
       "http://10.0.0.4:8810",
       "http://host.local:8810",
       "https://10.0.0.4",
       "http://host.example-tailnet.ts.net/path",
-      `https://${LABEL}.cloud.dusk.bot/path`,
       "http://user@host.example-tailnet.ts.net",
       "http://host.example-tailnet.ts.net.evil.test",
-      `https://${LABEL}.cloud.dusk.bot.evil.test`,
-      `http://${LABEL}.cloud.dusk.bot`,
-      `https://${LABEL}.cloud.dusk.bot/path`,
-      `https://${LABEL}.cloud.dusk.bot.evil.test`,
-      "https://cloud.dusk.bot",
-      "cloud.dusk.bot",
-      "https://evilcloud.dusk.bot",
-      `https://${LABEL}.evilcloud.dusk.bot`,
-      "https://dusk.bot",
-      "https://app.cloud.dusk.bot",
-      "https://dusk.bot",
-      "https://c-opaque.cloud.dusk.bot",
-      "https://c-opaque.cloud.dusk.bot",
-      `https://${LABEL.slice(0, -1)}.cloud.dusk.bot`,
-      `https://${LABEL}0.cloud.dusk.bot`,
-      `https://${LABEL.replace("c-", "d-")}.cloud.dusk.bot`,
-      `https://${LABEL}.extra.cloud.dusk.bot`,
-      `https://www.${LABEL}.cloud.dusk.bot`,
+      "https://c-0123456789abcdef0123456789abcdef.cloud.dusk.bot",
     ]) {
       expect(normalizeDesktopCompanionEndpoint(endpoint), endpoint).toBe("");
     }
   });
 
   it("validates, adds, and removes the encrypted credential document field", () => {
-    const hostedAccess = { ...access, endpoint: `https://${LABEL}.cloud.dusk.bot` };
-    expect(desktopCompanionAccess({ [DESKTOP_COMPANION_FIELD]: hostedAccess })).toEqual(
-      hostedAccess,
-    );
-    const secondDomain = { ...access, endpoint: `https://${LABEL}.cloud.dusk.bot` };
-    expect(desktopCompanionAccess({ [DESKTOP_COMPANION_FIELD]: secondDomain })).toEqual(
-      secondDomain,
-    );
     expect(
-      desktopCompanionAccess({ [DESKTOP_COMPANION_FIELD]: { ...access, endpoint: "https://app.cloud.dusk.bot" } }),
+      desktopCompanionAccess({ [DESKTOP_COMPANION_FIELD]: { ...access, endpoint: "https://c-0123456789abcdef0123456789abcdef.cloud.dusk.bot" } }),
     ).toBeNull();
-
     expect(desktopCompanionAccess({ [DESKTOP_COMPANION_FIELD]: access })).toEqual(access);
     expect(desktopCompanionAccess({ [DESKTOP_COMPANION_FIELD]: { ...access, token: "bad" } })).toBeNull();
     expect(withDesktopCompanionAccess({ existing: true }, access)).toEqual({
@@ -158,49 +114,12 @@ describe("desktop companion pairing", () => {
     });
   });
 
-  it("pairs through a managed HTTPS companion address", async () => {
-    const fetchImpl = vi.fn(async () =>
-      new Response(JSON.stringify({ token, device: { id: deviceId }, serverName: "Office computer" }), {
-        status: 201,
-        headers: { "content-type": "application/json" },
-      }),
-    );
-    const paired = await pairDesktopCompanion({
-      endpoint: `https://${LABEL}.cloud.dusk.bot`,
-      code: "654321",
-      deviceName: "Desktop client",
-      requestId: "request-https-01",
-      fetchImpl,
-    });
-    expect(paired).toEqual({ ...access, endpoint: `https://${LABEL}.cloud.dusk.bot` });
-    expect(fetchImpl).toHaveBeenCalledWith(
-      `https://${LABEL}.cloud.dusk.bot/api/pair`,
-      expect.objectContaining({ method: "POST" }),
-    );
-
-    const secondDomain = await pairDesktopCompanion({
-      endpoint: `${LABEL}.cloud.dusk.bot`,
-      code: "654321",
-      deviceName: "Desktop client",
-      requestId: "request-https-02",
-      fetchImpl,
-    });
-    expect(secondDomain).toEqual({ ...access, endpoint: `https://${LABEL}.cloud.dusk.bot` });
-    expect(fetchImpl).toHaveBeenLastCalledWith(
-      `https://${LABEL}.cloud.dusk.bot/api/pair`,
-      expect.objectContaining({ method: "POST" }),
-    );
-
+  it("refuses an address that is not on the tailnet before sending anything", async () => {
+    const fetchImpl = vi.fn();
     await expect(
-      pairDesktopCompanion({
-        endpoint: "https://app.cloud.dusk.bot",
-        code: "654321",
-        deviceName: "Desktop client",
-        requestId: "request-https-03",
-        fetchImpl,
-      }),
-    ).rejects.toThrow("Takodachi HTTPS companion address");
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+      pairDesktopCompanion({ endpoint: "https://app.example.com", code: "654321", deviceName: "Desktop client", fetchImpl }),
+    ).rejects.toThrow(".ts.net");
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it("rejects bad codes and surfaces a sidecar error without returning secrets", async () => {

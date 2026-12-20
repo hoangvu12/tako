@@ -12,10 +12,6 @@ ipcRenderer.on("package:install", (_event, url) => {
   for (const listener of packageInstallListeners) listener(url);
 });
 
-// ipcRenderer warns past ten listeners on one channel, and more than ten screens follow the account at once
-const cloudStateListeners = new Set();
-ipcRenderer.on("cloud-account:state-changed", (_event, state) => { for (const listener of cloudStateListeners) listener(state); });
-
 let pendingChatLink = null;
 const chatLinkListeners = new Set();
 ipcRenderer.on("chat:open", (_event, link) => {
@@ -25,17 +21,6 @@ ipcRenderer.on("chat:open", (_event, link) => {
     return;
   }
   for (const listener of chatLinkListeners) listener(link);
-});
-
-let pendingSlackOAuth = null;
-const slackOAuthListeners = new Set();
-ipcRenderer.on("slack:oauth", (_event, link) => {
-  if (typeof link !== "string") return;
-  if (!slackOAuthListeners.size) {
-    pendingSlackOAuth = link;
-    return;
-  }
-  for (const listener of slackOAuthListeners) listener(link);
 });
 
 let pendingNotificationOpen = null;
@@ -48,16 +33,9 @@ ipcRenderer.on("desktop-notifications:open", (_event, target) => {
   for (const listener of notificationOpenListeners) listener(target);
 });
 
-// Only fixed actions are retained, never a destination supplied by a renderer.
-const FIXED_SETTINGS_ACTIONS = new Set(["organization", "cloud", "cloud-settings", "cloud-add", "cloud-add-howto"]);
-let pendingSettingsAction = null;
 const appSettingsListeners = new Set();
-ipcRenderer.on("app:open-settings", (_event, section) => {
-  const fixedSection = FIXED_SETTINGS_ACTIONS.has(section) ? section : undefined;
-  if (fixedSection && !appSettingsListeners.size) pendingSettingsAction = fixedSection;
-  if (!appSettingsListeners.size) return;
-  pendingSettingsAction = null;
-  for (const listener of appSettingsListeners) listener(fixedSection);
+ipcRenderer.on("app:open-settings", () => {
+  for (const listener of appSettingsListeners) listener();
 });
 
 // The full bridge goes only to the local server's UI; a remote page gets the safe subset, and main enforces the same rule.
@@ -80,9 +58,9 @@ function railKeepsItsSize() {
 if (typeof window !== "undefined") {
   for (const type of ["resize", "DOMContentLoaded"]) window.addEventListener(type, railKeepsItsSize);
 }
-const REMOTE_SAFE = new Set(["platform", "cloudMac", "app", "getCapabilities", "onCapabilitiesChanged", "applySkin", "setUnreadCount", "permStatus", "workspaces", "rail", "cloudAdd", "cloudPlan", "cloudSendPage", "accountSheet", "desktopNotices", "desktopNotifications", "desktopAnalytics", "desktopLanguage", "windowControls", "onOpenAppSettings", "windowFrame", "onSlackOAuth", "ambient", "desktopBots", "requireUserPresence", "vpsCloudMove", "trail"]);
+const REMOTE_SAFE = new Set(["platform", "app", "getCapabilities", "onCapabilitiesChanged", "applySkin", "setUnreadCount", "permStatus", "workspaces", "rail", "cloudSendPage", "desktopNotices", "desktopNotifications", "desktopLanguage", "windowControls", "onOpenAppSettings", "windowFrame", "ambient", "desktopBots", "requireUserPresence", "trail"]);
 /** My Cloud's own page once it is the person's home (main checks the sender again): it is this app's page then. */
-const HOME_PAGE = ["home", "appUpdate", "onChatLink", "onPackageInstall", "exportDiagnostics", "openLogsFolder", "openAtLogin", "productEvents"];
+const HOME_PAGE = ["home", "appUpdate", "onChatLink", "onPackageInstall", "exportDiagnostics", "openLogsFolder", "openAtLogin"];
 /** Any place the person chose, open as this window's server (home too): its calls listen through this computer's speech
  * and speech services, its Settings shows this app's own update beside the server's, and its Vault copies items to the
  * person's other places. */
@@ -96,10 +74,6 @@ function placePage() {
 function reloadedForUpdate() {
   try { return ipcRenderer.sendSync("home:updating") === true; } catch { return false; }
 }
-function savedAnalyticsChoice() {
-  try { const saved = ipcRenderer.sendSync("desktop-analytics:read"); return typeof saved === "boolean" ? saved : null; } catch { return null; }
-}
-let analyticsChoice;
 function savedLanguageChoice() {
   try { const saved = ipcRenderer.sendSync("desktop-language:read"); return typeof saved === "string" ? saved : null; } catch { return null; }
 }
@@ -114,32 +88,6 @@ const onHomePage = !isLocalPage && homePage();
 const onPlacePage = !isLocalPage && (onHomePage || placePage());
 const remoteKeys = isLocalPage ? REMOTE_SAFE : new Set([...REMOTE_SAFE, ...(onHomePage ? HOME_PAGE : []), ...(onPlacePage ? PLACE_PAGE : [])]);
 
-// Keep in parity with shared/workspace-backup-client.ts (a sandboxed preload cannot import it).
-const COMPANY_BACKUP_CLIENT_KEYS = [
-  "dusk-drafts", "dusk-draft-attachments", "dusk-draft-send-ids", "dusk-draft-channel-modes",
-  "dusk-skin", "dusk-show-threads", "dusk-show-run-card", "dusk-show-peer-replies", "dusk-send-key", "dusk-color-user-bubbles", "dusk-chat-width", "duskbot.sidebarDensity",
-  "duskbot.sidebarToolsLayout",
-  "duskbot.sidebarCollapsedSections.v1", "duskbot.sidebarSectionOrder.v1",
-  "dusk-analytics-opt-out", "duskbot.remote-voice.v1",
-];
-if (isLocalPage && !desktopRemoteClient && process.argv.includes("--dusk-company-desktop=1")) {
-  ipcRenderer.on("company-backups:collect-client-state", (_event, request) => {
-    if (!request || typeof request.requestId !== "string" || !/^[a-f0-9-]{36}$/.test(request.requestId)) return;
-    try {
-      // Check the origin again; a later navigation must not export remote data.
-      if (!localOrigin || location.origin !== localOrigin) throw new Error("Not the local workspace");
-      const clientState = {};
-      for (const key of COMPANY_BACKUP_CLIENT_KEYS) {
-        const value = localStorage.getItem(key);
-        if (value !== null) clientState[key] = value;
-      }
-      if (new TextEncoder().encode(JSON.stringify(clientState)).byteLength > 2 * 1024 ** 2) throw new Error("Browser state too large");
-      ipcRenderer.send("company-backups:client-state", { requestId: request.requestId, clientState });
-    } catch {
-      ipcRenderer.send("company-backups:client-state", { requestId: request.requestId, unavailable: true });
-    }
-  });
-}
 
 // main passes app.getVersion(): a server's page carries that server's version, so About asks this for the app's own.
 const appVersion = (process.argv.find((arg) => arg.startsWith("--dusk-app-version="))?.slice("--dusk-app-version=".length) ?? "").slice(0, 64);
@@ -161,10 +109,10 @@ const bridge = {
   // page and a hosted Cloud's, never addresses), and only from their click; no saved-list reads, host files or secrets.
   workspaces: {
     state: () => ipcRenderer.invoke("workspaces:state"),
-    menu: (options) => ipcRenderer.invoke("workspaces:menu", ...(options?.from === "howto" ? ["howto"] : [])),
+    menu: () => ipcRenderer.invoke("workspaces:menu"),
     // this app's own page draws the same list as its own menu: the rows' words and kinds, and a pick by row id
     ...(isLocalPage ? {
-      menuRows: (options) => ipcRenderer.invoke("workspaces:menu-rows", ...(options?.from === "howto" ? ["howto"] : [])),
+      menuRows: () => ipcRenderer.invoke("workspaces:menu-rows"),
       menuPick: (id) => ipcRenderer.invoke("workspaces:menu-pick", String(id)),
     } : {}),
     line: () => ipcRenderer.invoke("workspaces:line"),
@@ -187,8 +135,6 @@ const bridge = {
     makeHome: (id) => isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("workspaces:make-home", String(id)) : Promise.reject(new Error("Choose Make my home.")),
     // Open a server of the person's own with its move to dusk cloud sheet, from a click on the rail's own page.
-    cloudMove: (id) => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("workspaces:cloud-move", String(id)) : Promise.reject(new Error("Choose Move to dusk cloud.")),
     onChanged: (cb) => {
       const handler = () => cb();
       ipcRenderer.on("workspaces:changed", handler);
@@ -276,26 +222,6 @@ const bridge = {
     set: (on) => isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("window-frame:set", on === true) : Promise.reject(new Error("Choose to turn the window frame on or off.")),
   },
-  // Buying another Cloud from the rail's ＋, on this app's page or a hosted Cloud's: plain words in, what the sheet says
-  // out; the account, the token and the checkout page stay in main. Only from the person's click where it opens anything.
-  cloudAdd: {
-    state: () => ipcRenderer.invoke("cloud-add:state"),
-    start: (tier, name, color, source) => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-add:start", String(tier), String(name), color === null ? null : String(color), ...(source == null ? [] : [String(source)]))
-      : Promise.reject(new Error("Choose Continue to checkout.")),
-    reopen: () => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-add:reopen") : Promise.reject(new Error("Choose Reopen checkout.")),
-    copyLink: () => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-add:copy-link") : Promise.reject(new Error("Choose Copy link.")),
-    open: () => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-add:open") : Promise.reject(new Error("Choose Open to open it.")),
-    interest: () => ipcRenderer.invoke("cloud-add:interest"),
-    sheet: (open) => ipcRenderer.invoke("cloud-add:sheet", open === true),
-    organization: (name, color) => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-add:organization", String(name), color === null ? null : String(color)) : Promise.reject(new Error("Choose Create organization.")),
-  },
-  /** Links the person's own servers to this app's dusk account for artifacts now; only the count comes back. */
-  artifactsLink: { now: () => ipcRenderer.invoke("artifacts-server-link:now") },
   getCapabilities: () => ipcRenderer.invoke("desktop:capabilities"),
   onCapabilitiesChanged: (cb) => {
     const handler = (_event, capabilities) => cb(capabilities);
@@ -326,14 +252,6 @@ const bridge = {
     keepAwakePluggedIn: (enabled) => ipcRenderer.invoke("routines:keep-awake", { pluggedIn: Boolean(enabled) }),
   },
   /** Secrets stay in the main process; the renderer sees only status and narrow actions. */
-  companionAccount: {
-    state: () => ipcRenderer.invoke("companion-account:state"),
-    requestCode: (email) => ipcRenderer.invoke("companion-account:request-code", email),
-    verifyCode: (email, code) => ipcRenderer.invoke("companion-account:verify-code", email, code),
-    retry: () => ipcRenderer.invoke("companion-account:retry"),
-    prepare: () => ipcRenderer.invoke("companion-account:prepare"),
-    signOut: () => ipcRenderer.invoke("companion-account:sign-out"),
-  },
   /** Full/Custom never go through the loopback API, only the embedded server's private utilityProcess port. */
   approvals: {
     setMode: (botId, mode, options) => ipcRenderer.invoke("approvals:set-trusted-mode", botId, mode, options),
@@ -428,12 +346,6 @@ const bridge = {
   callActive: (active) => ipcRenderer.invoke("call:active", active === true).then(() => undefined),
   onOpenAppSettings: (cb) => {
     appSettingsListeners.add(cb);
-    queueMicrotask(() => {
-      const section = pendingSettingsAction;
-      if (!section || !appSettingsListeners.size) return;
-      pendingSettingsAction = null;
-      for (const listener of appSettingsListeners) listener(section);
-    });
     return () => appSettingsListeners.delete(cb);
   },
   /** Electron 32 removed File.path, and only the preload can ask. */
@@ -498,15 +410,6 @@ const bridge = {
     }
     return () => chatLinkListeners.delete(cb);
   },
-  onSlackOAuth: (cb) => {
-    slackOAuthListeners.add(cb);
-    if (pendingSlackOAuth) {
-      const link = pendingSlackOAuth;
-      pendingSlackOAuth = null;
-      cb(link);
-    }
-    return () => slackOAuthListeners.delete(cb);
-  },
   setUnreadCount: (count) => ipcRenderer.send("desktop:unread-count", count),
   desktopViewer: {
     open: (url, title, contextId) => ipcRenderer.invoke("desktop-viewer:open", url, title, contextId),
@@ -531,8 +434,6 @@ const bridge = {
   },
   pickFolder: (current) => ipcRenderer.invoke("desktop:pick-folder", current),
   exportDiagnostics: () => ipcRenderer.invoke("desktop:export-diagnostics"),
-  // the debug trail (electron/trail.mjs): events go to main's trail file, which redacts them again; the export saves a
-  // scrubbed copy where the person picks and answers only whether it was saved or sent
   trail: {
     write: (events) => { if (Array.isArray(events) && events.length) ipcRenderer.send("trail:write", events.slice(0, 200)); },
     exportUsageLog: () => ipcRenderer.invoke("trail:export"),
@@ -573,80 +474,6 @@ const bridge = {
       return () => ipcRenderer.removeListener("workspaces:open-settings", handler);
     },
   },
-  accountGate: process.argv.includes("--dusk-account-gate=1") ? {
-    state: () => ipcRenderer.invoke("account-gate:state"),
-    signInStart: (email, options) => ipcRenderer.invoke("account-gate:signInStart", String(email), { recover: options?.recover === true }),
-    options: () => ipcRenderer.invoke("account-gate:options"),
-    reopen: () => ipcRenderer.invoke("account-gate:reopen"),
-    signInVerify: code => ipcRenderer.invoke("account-gate:signInVerify", String(code)),
-    signInCancel: () => ipcRenderer.invoke("account-gate:signInCancel"),
-    browser: provider => ipcRenderer.invoke("account-gate:browser", String(provider)),
-    magicLink: email => ipcRenderer.invoke("account-gate:magicLink", String(email)),
-    cancel: () => ipcRenderer.invoke("account-gate:cancel"),
-    onChange: cb => {
-      const handler = (_event, state) => cb(state);
-      ipcRenderer.on("account-gate:changed", handler);
-      return () => ipcRenderer.removeListener("account-gate:changed", handler);
-    },
-  } : undefined,
-  cloudAccount: process.argv.includes("--dusk-company-desktop=1") ? {
-    state: () => ipcRenderer.invoke("cloud-account:state"),
-    begin: () => ipcRenderer.invoke("cloud-account:begin"),
-    signInAgain: () => ipcRenderer.invoke("cloud-account:signInAgain"),
-    reopen: () => ipcRenderer.invoke("cloud-account:reopen"),
-    cancel: () => ipcRenderer.invoke("cloud-account:cancel"),
-    refresh: () => ipcRenderer.invoke("cloud-account:refresh"),
-    signOut: () => ipcRenderer.invoke("cloud-account:signOut"),
-    openDashboard: () => ipcRenderer.invoke("cloud-account:openDashboard"),
-    openPage: (page, workspaceId) => ipcRenderer.invoke("cloud-account:openPage", String(page), workspaceId === undefined ? undefined : String(workspaceId)),
-    // an artifact docked beside the chat: which one, at which version, and the room the page leaves for it
-    artifactsPanel: { open: (id, version, theme, force) => ipcRenderer.invoke("artifacts-panel:open", String(id), Number(version) || 0, theme === "dark" ? "dark" : "light", force === true),
-      place: rect => ipcRenderer.invoke("artifacts-panel:place", rect && typeof rect === "object" ? { x: Number(rect.x) || 0, y: Number(rect.y) || 0, width: Number(rect.width) || 0, height: Number(rect.height) || 0 } : null),
-      hide: () => ipcRenderer.invoke("artifacts-panel:hide"), focus: () => ipcRenderer.invoke("artifacts-panel:focus"),
-      onEvent: callback => { const listener = (_event, value) => callback(value && typeof value === "object" ? value : {}); ipcRenderer.on("artifacts-panel:event", listener); return () => ipcRenderer.removeListener("artifacts-panel:event", listener); } },
-    offer: () => ipcRenderer.invoke("cloud-account:offer"),
-    // an account step in the browser: { kind: "signin" | "upgrade" | "billing", plan?, source?, move? } (shared/account-api.ts)
-    continueInBrowser: intent => ipcRenderer.invoke("cloud-account:continueInBrowser", intent && typeof intent === "object"
-      ? { kind: String(intent.kind), ...(intent.plan ? { plan: String(intent.plan) } : {}), ...(intent.source ? { source: String(intent.source) } : {}), ...(intent.move ? { move: String(intent.move) } : {}) } : null),
-    checkout: (plan, source) => ipcRenderer.invoke("cloud-account:checkout", String(plan), String(source)),
-    // The buying sheet: plain text in, outcomes out; the attempt, the token and the checkout page stay in main.
-    signInStart: email => ipcRenderer.invoke("cloud-account:signInStart", String(email)),
-    signInVerify: code => ipcRenderer.invoke("cloud-account:signInVerify", String(code)),
-    signInCancel: () => ipcRenderer.invoke("cloud-account:signInCancel"),
-    reopenCheckout: (plan, source) => ipcRenderer.invoke("cloud-account:reopenCheckout", String(plan), String(source)),
-    copyCheckoutLink: () => ipcRenderer.invoke("cloud-account:copyCheckoutLink"),
-    interest: () => ipcRenderer.invoke("cloud-account:interest"),
-    look: () => ipcRenderer.invoke("cloud-account:look"),
-    setLook: (name, color) => ipcRenderer.invoke("cloud-account:setLook", String(name), String(color)),
-    sheet: open => ipcRenderer.invoke("cloud-account:sheet", open === true),
-    readySeen: () => ipcRenderer.invoke("cloud-account:readySeen"),
-    connectHome: () => ipcRenderer.invoke("cloud-account:connectHome"),
-    connectHomeForPhone: () => ipcRenderer.invoke("cloud-account:connectHomeForPhone"),
-    openTeam: teamId => ipcRenderer.invoke("cloud-account:openTeam", String(teamId)),
-    holdSignIns: () => ipcRenderer.invoke("cloud-account:holdSignIns"),
-    carriedAis: () => ipcRenderer.invoke("cloud-account:carriedAis"),
-    onState: cb => {
-      cloudStateListeners.add(cb);
-      return () => cloudStateListeners.delete(cb);
-    },
-    files: {
-      state: () => ipcRenderer.invoke("files:state"),
-      pickFolder: () => ipcRenderer.invoke("files:pick"),
-      checkFolders: paths => ipcRenderer.invoke("files:check", paths),
-      share: token => ipcRenderer.invoke("files:share", token),
-      stopSharing: folderId => ipcRenderer.invoke("files:stop", folderId),
-      answerDeletes: (folderId, remove) => ipcRenderer.invoke("files:deletes", folderId, remove),
-      locate: folderId => ipcRenderer.invoke("files:locate", folderId),
-      setOutputs: enabled => ipcRenderer.invoke("files:outputs", enabled),
-      open: target => ipcRenderer.invoke("files:open", target),
-      moreSpace: () => ipcRenderer.invoke("files:more-space"),
-      onState: cb => {
-        const handler = (_event, state) => cb(state);
-        ipcRenderer.on("files:state-changed", handler);
-        return () => ipcRenderer.removeListener("files:state-changed", handler);
-      },
-    },
-  } : undefined,
   // Either page: the one-time move's line.
   cloudSendPage: process.argv.includes("--dusk-company-desktop=1") ? {
     notice: () => ipcRenderer.invoke("cloud-send:notice"),
@@ -683,32 +510,6 @@ const bridge = {
     },
   } : undefined,
   // A VPS's own page: its bots straight to My Cloud. Main moves only the server whose page asks; this computer's page reads.
-  vpsCloudMove: {
-    view: () => ipcRenderer.invoke("vps-cloud-move:view"),
-    start: () => navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("vps-cloud-move:start") : Promise.reject(new Error("Choose Move to move your bots.")),
-    buy: plan => navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("vps-cloud-move:buy", plan === "pro" ? "pro" : "plus") : Promise.reject(new Error("Choose Get dusk cloud to continue.")),
-    offer: () => ipcRenderer.invoke("vps-cloud-move:offer"),
-    retry: () => navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("vps-cloud-move:retry") : Promise.reject(new Error("Choose Try again to move.")),
-    cancel: () => ipcRenderer.invoke("vps-cloud-move:cancel"),
-    // the sign-in a purchase waits on, opened again: main opens it over this page and goes on to checkout after it
-    signIn: () => navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("vps-cloud-move:sign-in") : Promise.reject(new Error("Choose Sign in to continue.")),
-    // whether the person asked for this server's move sheet (its menu on the rail, or the dashboard): true once, then false
-    asked: () => ipcRenderer.invoke("vps-cloud-move:asked"),
-    onShow: cb => {
-      const handler = () => cb();
-      ipcRenderer.on("vps-cloud-move:show", handler);
-      return () => ipcRenderer.removeListener("vps-cloud-move:show", handler);
-    },
-    onChange: cb => {
-      const handler = (_event, view) => cb(view);
-      ipcRenderer.on("vps-cloud-move:changed", handler);
-      return () => ipcRenderer.removeListener("vps-cloud-move:changed", handler);
-    },
-  },
   // Settings > Vault: this computer's page and a place's own page copy chosen items to another of the person's own places.
   // Values stay in main; main answers only those pages.
   vaultCopy: {
@@ -755,105 +556,8 @@ const bridge = {
       return () => ipcRenderer.removeListener("start-fresh:changed", handler);
     },
   },
-  cloudMac: process.platform !== "darwin" ? undefined : {
-    state: () => ipcRenderer.invoke("cloud-mac:state"),
-    setEnabled: on => ipcRenderer.invoke("cloud-mac:setEnabled", on === true),
-    setMode: mode => ipcRenderer.invoke("cloud-mac:setMode", String(mode)),
-    setLimitFolders: on => ipcRenderer.invoke("cloud-mac:setLimitFolders", on === true),
-    addFolder: () => ipcRenderer.invoke("cloud-mac:addFolder"),
-    removeFolder: folder => ipcRenderer.invoke("cloud-mac:removeFolder", String(folder)),
-    openLog: () => ipcRenderer.invoke("cloud-mac:openLog"),
-    setScreen: on => ipcRenderer.invoke("cloud-mac:setScreen", on === true),
-    stopScreen: () => ipcRenderer.invoke("cloud-mac:stopScreen"),
-    onChange: listener => {
-      const handler = (_event, view) => listener(view);
-      ipcRenderer.on("cloud-mac:changed", handler);
-      return () => ipcRenderer.removeListener("cloud-mac:changed", handler);
     },
   },
-  // Who is signed in on this device: this app's own pages only (main checks the sender). No token ever comes through here.
-  accounts: process.argv.includes("--dusk-company-desktop=1") ? {
-    list: () => ipcRenderer.invoke("accounts:list"),
-    signOut: id => ipcRenderer.invoke("accounts:sign-out", String(id)),
-    setAvatar: choice => ipcRenderer.invoke("accounts:set-avatar", choice === null ? null : String(choice)),
-    addStart: email => ipcRenderer.invoke("accounts:add-start", String(email)),
-    addVerify: code => ipcRenderer.invoke("accounts:add-verify", String(code)),
-    addBrowser: () => ipcRenderer.invoke("accounts:add-browser"),
-    addReopen: () => ipcRenderer.invoke("accounts:add-reopen"),
-    addResult: () => ipcRenderer.invoke("accounts:add-result"),
-    addCancel: () => ipcRenderer.invoke("accounts:add-cancel"),
-    sheetPending: () => ipcRenderer.invoke("accounts:sheet-pending"),
-    sheetClosed: () => ipcRenderer.invoke("accounts:sheet-closed"),
-    onChanged: cb => {
-      const handler = () => cb();
-      ipcRenderer.on("accounts:changed", handler);
-      return () => ipcRenderer.removeListener("accounts:changed", handler);
-    },
-    onOpenSheet: cb => {
-      const handler = () => cb();
-      ipcRenderer.on("accounts:open-sheet", handler);
-      return () => ipcRenderer.removeListener("accounts:open-sheet", handler);
-    },
-  } : undefined,
-  // Any place's page: opens the accounts sheet on the rail's page, from the person's click. The page learns nothing of them.
-  accountSheet: process.argv.includes("--dusk-company-desktop=1") ? {
-    offered: () => ipcRenderer.invoke("accounts:offered"),
-    face: () => ipcRenderer.invoke("accounts:face"),
-    open: () => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("accounts:open") : Promise.reject(new Error("Choose your account to open it.")),
-  } : undefined,
-  cloudPlan: process.argv.includes("--dusk-company-desktop=1") ? {
-    state: () => ipcRenderer.invoke("cloud-plan:state"),
-    manage: () => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-plan:manage") : Promise.reject(new Error("Choose Manage to open your Plan page.")),
-    signIn: () => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("home:sign-in") : Promise.reject(new Error("Choose Sign in to sign in again.")),
-    noticeSeen: () => ipcRenderer.invoke("cloud-plan:notice-seen"),
-    // a code that logs a phone in to the account; main checks the person is here first (renew: a silent swap of the code on screen)
-    phoneSignIn: renew => ipcRenderer.invoke("cloud-plan:phone-sign-in", renew === true),
-    signedIn: () => ipcRenderer.invoke("cloud-plan:signed-in"),
-    openPage: (page, workspaceId) => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-plan:open-page", String(page), workspaceId === undefined ? undefined : String(workspaceId)) : Promise.reject(new Error("Choose the account dashboard to open it.")),
-    // The usage meter's Upgrade: both only from the person's click (Upgrade, then the confirm's Upgrade), never by themselves.
-    upgradePreview: (plan, source) => navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-plan:upgrade-preview", String(plan), String(source)) : Promise.reject(new Error("Choose Upgrade to see the price.")),
-    upgrade: (plan, source) => navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-plan:upgrade", String(plan), String(source)) : Promise.reject(new Error("Choose Upgrade to change your plan.")),
-    // The room card's Not now, and Restart now after its upgrade: only from the person's click.
-    roomNotNow: id => navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-plan:room-not-now", String(id)) : Promise.reject(new Error("Choose Not now.")),
-    restartNow: () => navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-plan:restart-now") : Promise.reject(new Error("Choose Restart now to restart the Cloud.")),
-  } : undefined,
-  organization: process.argv.includes("--dusk-company-desktop=1") ? {
-    settingsOpened: () => ipcRenderer.invoke("organization:settings-opened"),
-    state: () => ipcRenderer.invoke("organization:state"),
-    begin: input => ipcRenderer.invoke("organization:begin", input),
-    reopen: () => ipcRenderer.invoke("organization:reopen"),
-    cancelEnrollment: () => ipcRenderer.invoke("organization:cancel"),
-    refresh: () => ipcRenderer.invoke("organization:refresh"),
-    disconnect: () => ipcRenderer.invoke("organization:disconnect"),
-    onState: cb => {
-      const handler = (_event, state) => cb(state);
-      ipcRenderer.on("organization:state-changed", handler);
-      return () => ipcRenderer.removeListener("organization:state-changed", handler);
-    },
-  } : undefined,
-  companyBackups: process.argv.includes("--dusk-company-desktop=1") ? {
-    state: () => ipcRenderer.invoke("company-backups:state"),
-    list: () => ipcRenderer.invoke("company-backups:list"),
-    create: input => ipcRenderer.invoke("company-backups:create", input),
-    configureSchedule: input => ipcRenderer.invoke("company-backups:configure-schedule", input),
-    prepareRestore: input => ipcRenderer.invoke("company-backups:preview", input),
-    restore: input => ipcRenderer.invoke("company-backups:restore", input),
-    delete: input => ipcRenderer.invoke("company-backups:delete", input),
-    cancel: () => ipcRenderer.invoke("company-backups:cancel"),
-    onState: cb => {
-      const handler = (_event, state) => cb(state);
-      ipcRenderer.on("company-backups:state-changed", handler);
-      return () => ipcRenderer.removeListener("company-backups:state-changed", handler);
-    },
-  } : undefined,
   // lending this computer to a server is gone: a stub until pages of the last two releases stop calling it (bridge-contract.json).
   computerSharing: Object.fromEntries(["state", "chooseFolder", "save", "revoke", "activity"].map(name => [name, () => Promise.reject(new Error("Lending this computer is no longer available."))])),
   confirm: message => ipcRenderer.invoke("dialog:confirm", message),
@@ -877,8 +581,7 @@ const bridge = {
       ? ipcRenderer.invoke("home:sign-in") : Promise.reject(new Error("Choose Sign in to sign in again.")),
     repair: () => ipcRenderer.invoke("home:repair"),
     wake: (intent, send) => ipcRenderer.invoke("home:wake", String(intent), send ?? null),
-    lastSeen: () => ipcRenderer.invoke("home:last-seen"),
-    ...(onHomePage ? { saveLastSeen: snapshot => ipcRenderer.invoke("home:last-seen-save", snapshot), takeHeld: () => ipcRenderer.invoke("home:held") } : {}),
+    ...(onHomePage ? { takeHeld: () => ipcRenderer.invoke("home:held") } : {}),
     updating: onHomePage && reloadedForUpdate(),
   },
   /** This computer's page while the chosen server isn't answering (main refuses any other sender). */
@@ -922,23 +625,6 @@ const bridge = {
       }
       return () => notificationOpenListeners.delete(cb);
     },
-  },
-  // Usage counts only: main drops any event or prop outside its allowlist, adds the account token and posts.
-  productEvents: {
-    send: batch => ipcRenderer.invoke("product-events:send", batch),
-    clear: () => ipcRenderer.invoke("product-events:clear"),
-    last: batch => ipcRenderer.invoke("product-events:last", batch),
-  },
-  // An error's type, message, stack and page path only; main sends it while error reports are on.
-  errorReports: {
-    send: report => ipcRenderer.invoke("error-reports:send", report),
-  },
-  desktopAnalytics: {
-    enabled: () => {
-      if (analyticsChoice === undefined) analyticsChoice = savedAnalyticsChoice();
-      return analyticsChoice;
-    },
-    ...(isLocalPage ? { set: enabled => { analyticsChoice = enabled === true; return ipcRenderer.invoke("desktop-analytics:set", analyticsChoice); } } : {}),
   },
   desktopLanguage: {
     choice: () => {

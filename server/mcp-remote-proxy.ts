@@ -54,7 +54,7 @@ function fail(message: string): never {
 }
 
 const CREDENTIALS_REFUSED = "This MCP server refused its credentials (HTTP 401). If it uses a sign-in, send the message again: "
-  + "dusk bot refreshes sign-ins when a message starts. If it still fails, open Plugins → MCP servers and sign in to it again, "
+  + "Takodachi refreshes sign-ins when a message starts. If it still fails, open Plugins → MCP servers and sign in to it again, "
   + "or check its header values.";
 
 /** A refusal of our own: its words carry nothing remote, so they are relayed. */
@@ -178,7 +178,7 @@ const client = new RemoteMcpClient(spec, {
 });
 const metadata = new RemoteMcpMetadataCache({
   directory: remoteMcpCacheDirectory(settings[REMOTE_MCP_CACHE_ENV], homedir()), identity: settings[REMOTE_MCP_CACHE_ID_ENV], spec, handshake: HANDSHAKE, closed: closed.signal,
-  initialize: (signal) => client.initialize("dusk bot tool proxy", signal, HANDSHAKE),
+  initialize: (signal) => client.initialize("Takodachi tool proxy", signal, HANDSHAKE),
   request: (method, params, signal) => client.request(method, params, signal),
   changed: () => { generation += 1; catalog = undefined; loading = undefined; },
 });
@@ -311,7 +311,7 @@ async function directed(message: Json, signal: AbortSignal): Promise<unknown> {
 const CALL_MS = Number(process.env[REMOTE_MCP_CALL_MS_ENV]) > 0 ? Number(process.env[REMOTE_MCP_CALL_MS_ENV]) : 120_000;
 function callTimeoutText(ms: number): string {
   const wait = ms >= 60_000 ? `${Math.round(ms / 60_000)} minute${ms >= 90_000 ? "s" : ""}` : `${Math.round(ms / 1000)} seconds`;
-  return `This tool did not answer within ${wait}, so dusk bot stopped waiting for it. The service may still be working on it: `
+  return `This tool did not answer within ${wait}, so Takodachi stopped waiting for it. The service may still be working on it: `
     + "check for its result another way, or try a smaller step, before running it again.";
 }
 

@@ -6,8 +6,8 @@
 import { createFlow, flowArgs, runFlow, sleep } from "./lib.mjs";
 import { walkthrough } from "./recorder.mjs";
 
-const { root, out, profile, email } = flowArgs("conn");
-const flow = createFlow({ name: "connect-later", title: "connect apps and an AI later", root, out, profile, email });
+const { root, out, profile } = flowArgs("conn");
+const flow = createFlow({ name: "connect-later", title: "connect apps and an AI later", root, out, profile });
 const shownButtons = (scope = "body") => flow.evaluate(`[...(document.querySelector(${JSON.stringify(scope)}) ?? document).querySelectorAll("button,a,[role=button]")].filter((e) => e.getClientRects().length).map((e) => (e.getAttribute("aria-label") || e.innerText || "").trim().replace(/\\s+/g, " ")).filter(Boolean)`);
 
 await runFlow(flow, async () => {

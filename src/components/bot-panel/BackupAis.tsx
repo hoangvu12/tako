@@ -181,7 +181,6 @@ export function BackupChooser({ bot, current, exclude, onPick, label, title, but
               idPrefix={menuId}
               onQuery={setQuery}
               onPick={(instance, model) => {
-                if (instance.policy) return;
                 onPick({ instanceId: instance.instanceId, model });
                 close(false);
               }}
@@ -245,7 +244,6 @@ export function BackupChooser({ bot, current, exclude, onPick, label, title, but
             idPrefix={menuId}
             onQuery={setQuery}
             onPick={(instance, model) => {
-              if (instance.policy) return;
               onPick({ instanceId: instance.instanceId, model });
               close(true);
             }}

@@ -74,24 +74,6 @@ test("the delays grow and stay within a minute", () => {
   assert.throws(() => COMPANION_AUTOSTART_RETRY_DELAYS_MS.push(1));
 });
 
-test("the launch start waits for the organisation policy before the first start", async () => {
-  const order = [];
-  let restore;
-  const restored = new Promise((resolve) => { restore = resolve; });
-  const done = autoStartCompanion({
-    restored,
-    start: async () => { order.push("start"); return up; },
-    wanted: () => true,
-    sleep: async () => {},
-  });
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.deepEqual(order, []);
-  order.push("restored");
-  restore();
-  assert.deepEqual(await done, up);
-  assert.deepEqual(order, ["restored", "start"]);
-});
-
 test("the launch start retries a failed start, as startCompanionWithRetries does", async () => {
   const states = [timedOut, up];
   const lines = [];
@@ -105,16 +87,11 @@ test("the launch start retries a failed start, as startCompanionWithRetries does
   assert.deepEqual(lines, ["companion start failed: the companion did not come up in time; trying again in 5s (1 of 3)"]);
 });
 
-test("a refusal or a policy that could not be restored is logged as a skipped auto-start and never rejects", async () => {
-  for (const [restored, start] of [
-    [undefined, async () => { throw new Error("remote access is turned off by your organisation"); }],
-    [Promise.reject(new Error("policy unreadable")), async () => up],
-  ]) {
-    const lines = [];
-    let starts = 0;
-    const state = await autoStartCompanion({ restored, start: async () => { starts++; return start(); }, wanted: () => true, log: (line) => lines.push(line) });
-    assert.equal(state, null);
-    assert.match(lines.at(-1), /^companion auto-start skipped: (remote access is turned off by your organisation|policy unreadable)$/);
-    assert.equal(starts, restored ? 0 : 1);
-  }
+test("a thrown start is logged as a skipped auto-start and never rejects", async () => {
+  const lines = [];
+  let starts = 0;
+  const state = await autoStartCompanion({ start: async () => { starts++; throw new Error("companion binary missing"); }, wanted: () => true, log: (line) => lines.push(line) });
+  assert.equal(state, null);
+  assert.deepEqual(lines, ["companion auto-start skipped: companion binary missing"]);
+  assert.equal(starts, 1);
 });

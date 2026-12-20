@@ -100,7 +100,7 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); delete document.documentElement.dataset.mobileApp; vi.useRealTimers(); });
 
 const q = <T extends HTMLElement = HTMLElement>(selector: string) => host.querySelector<T>(selector);
-const render = (props: Record<string, unknown> = {}, options: { onlyWhileOpen?: boolean } = {}) => act(async () => { root.render(createElement(LocalBrowserSection, { ...options, bot: { ...(BOT as object), ...props } as never, after: createElement("p", { "data-cta": "" }, "Keep Nova working") })); });
+const render = (props: Record<string, unknown> = {}, options: { onlyWhileOpen?: boolean } = {}) => act(async () => { root.render(createElement(LocalBrowserSection, { ...options, bot: { ...(BOT as object), ...props } as never })); });
 const message = (value: Record<string, unknown>) => act(async () => { f.surface!.onMessage(value); });
 const click = (selector: string) => act(async () => { q(selector)!.click(); });
 
@@ -174,16 +174,6 @@ describe("the compact browser in the Computer tab", () => {
     expect(f.sent.filter((input) => (input as { type: string }).type === "navigate")).toEqual([]);
   });
 
-  it("shows the dusk cloud card only at the panel's own width, never under the expanded browser", async () => {
-    await render();
-    await message({ type: "tabs", tabs: TABS });
-    expect(q("[data-cta]")).not.toBeNull();
-    await click("[data-local-browser-action=expand]");
-    expect(q("[data-cta]")).toBeNull();
-    await click("[data-local-browser-action=expand]");
-    expect(q("[data-cta]")).not.toBeNull();
-  });
-
   it("leaves a browser that already has pages where it is", async () => {
     await render();
     await message({ type: "tabs", tabs: TABS });
@@ -251,17 +241,15 @@ describe("the compact browser in the Computer tab", () => {
     expect(q("[data-local-browser=live]")).toBeNull();
     expect(q("[data-local-browser-action=start]")!.textContent).toBe("Start browser");
     expect(q("[data-local-browser-tab]"), "no tabs once it is closed").toBeNull();
-    expect(q("[data-cta]")).not.toBeNull();
   });
 
-  it("shows only the pill and the offer while closed, never the tabs it closed with, however recent", async () => {
+  it("shows only the pill while closed, never the tabs it closed with, however recent", async () => {
     f.open = false;
     f.closed = { at: Date.now() - 60_000, tabs: [{ title: "Lisbon to Sintra", url: "https://www.cp.pt/en/tickets", image: "/screen.jpg" }] };
     await render();
     expect(q("[data-local-browser=closed]")!.textContent).toBe("Start browser");
     for (const gone of ["[data-local-browser-closed-tab]", "[data-local-browser-recent]", "[data-local-browser-tab]", "[data-local-browser=last-screen]"]) expect(q(gone), gone).toBeNull();
     expect(host.textContent).not.toContain("Lisbon to Sintra");
-    expect(q("[data-cta]")).not.toBeNull();
   });
 
   it("starts the browser from the pill", async () => {

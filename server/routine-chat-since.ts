@@ -125,22 +125,15 @@ export function chatSinceBlock(routine: Pick<Routine, "id">, lines: readonly Cha
 }
 
 export interface RoutineChatGate {
-  /** A Team Cloud: a run never reads its teammates' chats into an automation's prompt. */
-  team?: boolean;
-  /** Off a Cloud: nobody but the owner uses this workspace. */
   onePerson?(): boolean;
-  /** Only on a Cloud home. */
-  cloud: { owner: string; opener(routineId: string): string; ownersChat(threadId: string): boolean } | null;
   /** The bot's own one-on-one chat, open or archived. */
   botChat(botId: string, threadId: string): boolean;
 }
 
-/** Security invariant: only the words of the person who owns the routine reach its runs, as the same chat would give them
- * if the run joined it (automation-destinations.ts runChat): never on a Team Cloud or a shared workspace, on a Cloud only
- * for a routine the owner wrote and a chat no guest wrote in, never a room. */
+/** Security invariant: only the words of the person who owns the routine reach its runs: never on a shared
+ * workspace, never a room. */
 export function readableRoutineChat(gate: RoutineChatGate, routine: Pick<Routine, "id" | "botId">, threadId: string): boolean {
-  if (gate.team || !gate.botChat(routine.botId, threadId)) return false;
-  if (gate.cloud) return gate.cloud.opener(routine.id) === gate.cloud.owner && gate.cloud.ownersChat(threadId);
+  if (!gate.botChat(routine.botId, threadId)) return false;
   return gate.onePerson?.() ?? false;
 }
 
@@ -181,7 +174,7 @@ export function routineChatNote(threadId: string, botId: string, mainChat: strin
     readable(routine, threadId)).slice(0, NOTE_ROUTINES);
   if (!tied.length) return "";
   const named = tied.map((routine) => `“${oneLine(routine.name, 80)}” (trigger_id ${routine.id}${routine.failureStreak ? `, its last ${routine.failureStreak} run${routine.failureStreak > 1 ? "s" : ""} did not finish` : ""})`).join(" and ");
-  return `[dusk bot: automation ${named} works in this chat, but each run starts from its saved instructions, not from what is said here. ` +
+  return `[Takodachi: automation ${named} works in this chat, but each run starts from its saved instructions, not from what is said here. ` +
     "If this message corrects how it should do its job (a link or key-bearing URL to use, a method, a source, a step), save that into its " +
     `instructions now with trigger action=update (the whole new instructions, a link exactly as given). ${SECRET_RULE} ` +
     "Then say in one line that its next run will use it.]\n";

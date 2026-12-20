@@ -182,6 +182,6 @@ Code), 18.0 s (Codex) and 22.9 s (openai-compat), each after 4 model calls.
 - **Acks on the openai-compat path:** posting a work ask's ready ack at `ACK_IDLE_MS` (4 s) without the thinking
   signal would bring its first message from 7.0 s to about 4 s, near Grok's 3 s.
 - **Cloud and phone:** not run here (no cloud test account in this session). A suspended dusk cloud resumes in about
-  2.4 s plus the home's own answer (`apps/cloud-service/src/instabox.ts`), and the app's focus ping never wakes it, so the first send after a sleep waits for that;
+  2.4 s plus the home's own answer, and the app's focus ping never wakes it, so the first send after a sleep waits for that;
   a warm request to the relay from this Mac is 0.22-0.26 s (TLS connect 0.4-0.6 s), so the phone adds about 0.5 s
   (the send up, the first frame down) to the numbers above.

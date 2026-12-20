@@ -69,8 +69,6 @@ dusk cloud provides a hosted, always-on computer per customer on InstaBox infras
 
 Cloud desktop backups are encrypted with a key held by the account service. After your plan ends, the desktop is kept for 30 days and then deleted; we email you 7 days before. If you ask to delete it yourself, it is deleted 7 days after you confirm. While the desktop exists we keep its newest three verified backups and one at least a week older. When it is deleted after those 30 days, its encrypted backups are kept 30 more days as a safety copy and then deleted; when you ask for the deletion yourself, the backups are deleted with it.
 
-If you enable Wake for Slack, the account service holds your bot's Slack app-level token while the desktop sleeps. The token is sealed at rest. It also holds Slack events addressed to your bot, sealed to the desktop's key, for at most 24 hours. It never reads or logs event text. You choose whether to enable this feature.
-
 ## Connected apps
 
 You can optionally connect third-party apps such as Gmail, Slack and GitHub through Composio. Tool traffic passes through a dusk bot broker on Cloudflare Workers to Composio. Composio holds the OAuth connections. The broker stores a hash of each installation's token, its Composio connection identifiers, and incoming app events (such as a new-email notice) until your workspace collects them, for at most 7 days.
@@ -117,7 +115,7 @@ Email privacy@dusk.bot for correction or other requests. Include enough informat
 
 ## Security measures
 
-We use encryption in transit, hashed session tokens and encrypted cloud backups. Wake for Slack tokens are sealed at rest, and queued events are sealed to the desktop's key. These measures protect different parts of the service. No system can guarantee complete security. Keep your own devices, provider accounts and keys secure. Report vulnerabilities to security@dusk.bot.
+We use encryption in transit, hashed session tokens and encrypted cloud backups. These measures protect different parts of the service. No system can guarantee complete security. Keep your own devices, provider accounts and keys secure. Report vulnerabilities to security@dusk.bot.
 
 ## Cookies and local storage
 

@@ -9,8 +9,8 @@ import { writeFileAtomic } from "../atomic.ts";
 import { ledgerCost } from "../model-prices.ts";
 import { createRoutineProbes, withProbes } from "../routine-probe.ts";
 import { saveScriptOutput } from "../routine-save.ts";
-import { runCheckScript, scriptRunOptions, type ScriptBox } from "../routine-script.ts";
-import { flexOf, useFreeReruns } from "../routine-quiet.ts";
+import { runCheckScript, scriptRunOptions } from "../routine-script.ts";
+import { useFreeReruns } from "../routine-quiet.ts";
 import { nextOccurrence } from "../routine-schedules.ts";
 import { createRoutineSelfCap } from "../routine-self-cap.ts";
 import { shapeNewRoutine, useWakingWindow } from "../routine-shape.ts";
@@ -36,7 +36,6 @@ function saveIds(file: string, runs: string[]): void {
 
 export interface RoutineHostDeps {
   dataDir: string;
-  cloudHome: boolean;
   spend: Spend;
   routines(): RoutineManager | null;
   botName(id: string): string | undefined;
@@ -46,8 +45,6 @@ export interface RoutineHostDeps {
   language(threadId: string | undefined): string | undefined;
   /** The bot's own folder (workspaces/<bot>). */
   workspace(botId: string): string;
-  /** The bot box on a Cloud home, where script checks run. */
-  box?: ScriptBox;
   /** Only a verification fixture sets this (control-dusk): one loopback origin its probes may read. */
   probeLoopbackOrigin?: string;
 }
@@ -89,12 +86,8 @@ export function createRoutineHost(deps: RoutineHostDeps) {
   const probes = createRoutineProbes({
     dataDir: deps.dataDir,
     fetch: (url) => fetchPublicPage(url, loopback && url.startsWith(`${loopback}/`) ? { allow: () => true } : {}),
-    // Security: on a Cloud home a script check runs only in its bot's box, as background jobs do there, never fenced by
-    // the server's own user alone; its routines can be written by people who do not own the machine.
     script: async (routine: Routine, command: string, dryRun: boolean) => {
-      const result = await runCheckScript(command, deps.cloudHome
-        ? { box: { wrap: deps.box ?? (() => null), botId: routine.botId, home: join(deps.workspace(routine.botId), ".jobs", "home") }, timeoutMs: scriptRunOptions(routine, true).timeoutMs }
-        : scriptRunOptions(routine, dryRun));
+      const result = await runCheckScript(command, scriptRunOptions(routine, dryRun));
       if (result.ok && !dryRun && routine.probe?.saveTo) {
         const saved = saveScriptOutput(deps.workspace(routine.botId), routine.probe.saveTo, result.output, routine.probe.saveMode);
         if (saved) console.warn(`routines: ${routine.id} could not save its script's output: ${saved}`);
@@ -131,8 +124,6 @@ export function createRoutineHost(deps: RoutineHostDeps) {
     selfCap,
     wakingHours,
     checks: (inner: RoutineChecks | undefined): RoutineChecks => withProbes(inner, probes),
-    /** Only a Cloud home runs an "around this time" routine early: it may fold it into a wake it has anyway. */
-    earlyMs: deps.cloudHome ? (routine: Routine) => flexOf(routine) : undefined,
     shape: <T>(input: T): T => shapeNewRoutine(input as never) as T,
     /** The person's quiet hours, which the waking hours new routines are shaped to leave out. */
     useQuietHours(read: () => QuietHours | null): void { quietHours = read; },

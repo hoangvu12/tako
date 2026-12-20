@@ -13,7 +13,6 @@ describe("botsHaveNoVoice", () => {
   it("stays quiet when the server can speak somehow", () => {
     expect(botsHaveNoVoice(undefined)).toBe(false);
     expect(botsHaveNoVoice(tts({ provider: "elevenlabs", configured: true }))).toBe(false);
-    expect(botsHaveNoVoice(tts({ provider: "elevenlabs", included: true }))).toBe(false);
     expect(botsHaveNoVoice(tts({ provider: "fish", standIn: "system" }))).toBe(false);
   });
 });

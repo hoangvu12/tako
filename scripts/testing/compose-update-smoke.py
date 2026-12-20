@@ -56,7 +56,7 @@ const release = JSON.parse(readFileSync("/app/dist-server/package.json")).versio
 const interval = globalThis.setInterval;
 globalThis.setInterval = (fn, ms, ...args) => interval(fn, ms === 300_000 ? 2_000 : ms, ...args);
 const original = globalThis.fetch;
-globalThis.fetch = (url, ...args) => String(url) === "https://api.github.com/repos/DuskBotAI/duskbot/releases/latest"
+globalThis.fetch = (url, ...args) => String(url) === "https://api.github.com/repos/hoangvu12/takodachi/releases/latest"
   ? Promise.resolve(Response.json({tag_name:"v"+release,draft:false,prerelease:false})) : original(url, ...args);
 """)
         Path("Dockerfile").write_text(f"""FROM {base}

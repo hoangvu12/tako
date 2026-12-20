@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { ChatNotice } from "../../src/components/ChatErrorBanner";
 import { DetailsTab } from "../../src/components/bot-panel/DetailsTab";
 import { DesktopCapabilitiesProvider } from "../../src/components/DesktopCapabilities";
-import { setEmailGateDone } from "../../src/lib/analytics";
+import { setEmailGateDone } from "../../src/lib/email-gate";
 import { applySkin, type SkinId } from "../../src/lib/skins";
 import { StoreProvider, useStore } from "../../src/state/store";
 import "../../src/styles.css";

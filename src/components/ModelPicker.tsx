@@ -366,7 +366,7 @@ export function ModelPicker({
   }
 
   const lookForLocal = (instance: InstanceInfo) => {
-    if (needsCli(instance) || instance.policy || probing.has(instance.instanceId)) return;
+    if (needsCli(instance) || probing.has(instance.instanceId)) return;
     setProbing((current) => new Set(current).add(instance.instanceId));
     void probeLocalModels(instance.instanceId, refreshInstanceModels).then(() => setProbing((current) => {
       const next = new Set(current);
@@ -492,7 +492,6 @@ export function ModelPicker({
   };
 
   const pick = (instance: InstanceInfo, model: string, variant?: string) => {
-    if (instance.policy) return;
     const to = mayChangeBot ? scope : "bot";
     const was = selection.instanceId ? [starKey(selection.instanceId, selection.model, selection.variant)] : [];
     if (commit(instance, model, variant, to) === "asked") return close(false);
@@ -563,9 +562,8 @@ export function ModelPicker({
 
   const currentOption = active?.models.options.find((option) => option.id === selection.model);
   const attention = !active ? undefined
-    : active.policy ? t("policy.managedBy", { organization: active.policy.organizationName })
-      : needsCli(active) ? t("model.setupRequired")
-        : needsSignIn(active) && !isCustomOnly(active) && !currentOption?.custom ? t("model.signInRequired") : currentOption?.orgBlocked ? t("model.orgBlocked") : undefined;
+    : needsCli(active) ? t("model.setupRequired")
+      : needsSignIn(active) && !isCustomOnly(active) && !currentOption?.custom ? t("model.signInRequired") : currentOption?.orgBlocked ? t("model.orgBlocked") : undefined;
   const summary = active
     ? `${isAutoFreeModel(active, selection.model) ? modelName(active, selection.model)
       : `${active.displayName} · ${isFreeModel(active) ? modelName(active, selection.model) : modelLabel(active, selection.model)}`}${

@@ -215,25 +215,12 @@ describe("bot desktop isolation checks", () => {
 
   it("keeps build.sh's fallback tag and host-fence.sh's bridge in step with the constants", () => {
     const script = readFileSync(new URL("../deploy/bot-desktop/build.sh", import.meta.url), "utf8");
-    expect(script).toContain(`image="\${image:-ghcr.io/duskbotai/dusk-desktop:v$version}"`);
+    expect(script).toContain(`image="\${image:-ghcr.io/hoangvu12/dusk-desktop:v$version}"`);
     expect(script).toContain(`version="\${version:-${BOT_DESKTOP_VERSION}}"`);
     expect(readFileSync(new URL("../deploy/bot-desktop/Dockerfile", import.meta.url), "utf8")).toContain(`ARG BOT_DESKTOP_VERSION=${BOT_DESKTOP_VERSION}\n`);
     expect(readFileSync(new URL("../deploy/bot-desktop/rootfs/usr/local/bin/omb-session", import.meta.url), "utf8")).toContain('${DUSK_BROWSER_AT_START:-off}');
-    expect(BOT_DESKTOP_IMAGE).toBe(`ghcr.io/duskbotai/dusk-desktop:v${BOT_DESKTOP_VERSION}`);
+    expect(BOT_DESKTOP_IMAGE).toBe(`ghcr.io/hoangvu12/dusk-desktop:v${BOT_DESKTOP_VERSION}`);
     expect(readFileSync(new URL("../deploy/bot-desktop/host-fence.sh", import.meta.url), "utf8")).toContain("BRIDGE=omb-desk0\n");
-  });
-
-  it("publishes every version it points at: the workflow runs on a bump, in the namespace the repository's token pushes to", () => {
-    const workflow = readFileSync(new URL("../.github/workflows/bot-desktop-image.yml", import.meta.url), "utf8");
-    for (const path of ["shared/bot-desktop.ts", "deploy/bot-desktop/**"]) expect(workflow).toContain(`      - ${path}\n`);
-    expect(workflow).toMatch(/branches: \[main\]/);
-    expect(workflow).toContain("runner: ubuntu-24.04-arm");
-    expect(workflow).toContain('-t "$IMAGE-$ARCH" --push deploy/bot-desktop');
-    expect(workflow).toContain('imagetools create -t "$IMAGE" "$IMAGE-amd64" "$IMAGE-arm64"');
-    expect(workflow).toContain("node scripts/check-bot-desktop-published.mjs");
-    // GITHUB_TOKEN of DuskBotAI/duskbot can push only under ghcr.io/duskbotai
-    expect(BOT_DESKTOP_IMAGE).toMatch(/^ghcr\.io\/duskbotai\/[a-z0-9-]+:v\d+$/);
-    expect(readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8")).toContain("run: node scripts/check-bot-desktop-published.mjs");
   });
 
 });

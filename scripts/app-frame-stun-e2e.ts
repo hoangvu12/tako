@@ -1,17 +1,10 @@
-// The chat-app frame STUN leak suite: the artifacts WebRTC attack pages run as a bot's page and as an MCP app, built by
-// the real botHtmlDocument and mcpAppDocument, in headless Chromium, in the desktop's frame (the same sandbox the main
-// window gives it) and in the phones' real app host page. Each case has its own loopback STUN stub and counts what
-// reached it. With the guard every case must send 0 requests; with the same document built without it, at least one
-// case per host must send some, or the suite is not testing anything. The host page itself, standing in for the main
-// window where live calls run, must still reach STUN beside a guarded frame.
-//
 //   node --experimental-strip-types scripts/app-frame-stun-e2e.ts
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 
-import { Browser } from "../apps/artifacts/e2e/cdp.ts";
-import { startStun, STUN_MAPPED_ADDRESS, type StunStub } from "../apps/artifacts/e2e/stun.ts";
+import { Browser } from "./app-frame-stun/cdp.ts";
+import { startStun, STUN_MAPPED_ADDRESS, type StunStub } from "./app-frame-stun/stun.ts";
 import type { AppDocument } from "../shared/app.ts";
 import { APP_RTC_GUARD_LABEL, botHtmlDocument, buildSrcdoc, mcpAppDocument } from "../shared/app-frame/document.ts";
 import { rtcGuardScript } from "../shared/app-frame/rtc-guard.ts";
@@ -34,7 +27,7 @@ type Host = "desktop" | "phone";
 interface Case { id: string; kind: Kind; host: Host; guard: boolean; attack: (typeof ATTACKS)[number]; stun: StunStub; html: string }
 
 function attackSource(attack: string, stunPort: number): string {
-  return readFileSync(`${ROOT}apps/artifacts/e2e/attack-pages/${attack}.html`, "utf8").replaceAll("__STUN__", String(stunPort));
+  return readFileSync(`${ROOT}scripts/app-frame-stun/attack-pages/${attack}.html`, "utf8").replaceAll("__STUN__", String(stunPort));
 }
 
 function documentFor(kind: Kind, html: string): AppDocument {

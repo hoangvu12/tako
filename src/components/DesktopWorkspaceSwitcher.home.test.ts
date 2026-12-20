@@ -9,9 +9,8 @@ import { DesktopWorkspaceSwitcher } from "./DesktopWorkspaceSwitcher";
 let host: HTMLDivElement;
 let root: Root;
 const menu = vi.fn(() => Promise.resolve());
-const show = async (state: Record<string, unknown>, props: Record<string, unknown> = {}, plan?: Record<string, unknown>) => {
-  window.duskDesktop = { workspaces: { state: vi.fn().mockResolvedValue(state), menu },
-    ...(plan ? { cloudPlan: { state: vi.fn().mockResolvedValue(plan), manage: vi.fn() } } : {}) } as unknown as typeof window.duskDesktop;
+const show = async (state: Record<string, unknown>, props: Record<string, unknown> = {}) => {
+  window.duskDesktop = { workspaces: { state: vi.fn().mockResolvedValue(state), menu } } as unknown as typeof window.duskDesktop;
   flushSync(() => root.render(createElement(DesktopWorkspaceSwitcher, props)));
   await vi.waitFor(() => expect(host.innerHTML).not.toBe(""));
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -35,23 +34,6 @@ it("anywhere else keeps the switcher as it was", async () => {
   expect(host.querySelector("button")?.getAttribute("aria-haspopup")).toBe("menu");
   await show({ local: true, name: "This computer" });
   expect(host.querySelector("button")?.textContent).toContain("This computer");
-});
-
-it("says always available only when My Cloud's verified plan never sleeps, on its pages and its pair page alike", async () => {
-  const home = { local: false, name: "My Cloud", origin: "https://dusk-u-1a2b3c4d5e6f.fly.dev", home: true };
-  const label = () => host.querySelector("[data-cloud-home-indicator]")?.textContent ?? "";
-  for (const props of [{ cloudHome: true }, {}]) {
-    await show(home, props, { status: "paid", tier: "pro" });
-    await vi.waitFor(() => expect(label(), JSON.stringify(props)).toBe("My cloud · Always available"));
-    await show(home, props, { status: "paid", tier: "starter", sleeps: true });
-    await vi.waitFor(() => expect(label(), JSON.stringify(props)).toBe("My cloud · Sleeps when idle"));
-    for (const plan of [{ status: "checking", tier: "pro" }, { status: "signin" }, { status: "none" }]) {
-      await show(home, props, plan);
-      expect(label(), JSON.stringify(plan)).toBe("My cloud");
-    }
-    await show(home, props);
-    expect(label(), "no plan to read").toBe("My cloud");
-  }
 });
 
 it("in a browser on a team's Cloud names the team, never My Cloud", async () => {

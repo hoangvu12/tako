@@ -141,11 +141,6 @@ describe("disconnecting a provider", () => {
     await settle();
     expect(fixture.calls).toEqual([{ path: "/api/instances/grok", body: { hidden: true } }]);
   });
-
-  it("is not offered for a provider the organization runs", () => {
-    flushSync(() => root.render(createElement(DisconnectProvider, { instance: instance({ readOnly: true }) })));
-    expect(host.querySelector("[data-disconnect-engine]")).toBeNull();
-  });
 });
 
 describe("a provider's own page in Settings", () => {

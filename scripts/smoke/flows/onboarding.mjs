@@ -1,28 +1,18 @@
-// Onboarding as a brand-new person: a fresh profile, signed out (or at the sign-in an install can require, --gate), then
-// the first run end to end: the hello, signing in (gone for someone already signed in; signed out, this run goes on
-// without an account), then connect your AI (what this computer is signed in to connects by itself); Dusk then speaks first
-// in its chat with "What should we start with?" and the setup chips.
-//   mac:    the hello, the sign-in, connect your AI (Continue; gone when an AI of their own is signed in here), Dusk's first message and card, then the first bot's first reply
-//   cloud:  the same run, then the chat's Try cloud chip and the sheet it opens (buying is buy-cloud.mjs)
-// Every screen is shot at the app's normal window (1040x760) and its minimum (768x520) into <out>/steps/.
 // With --root pointing at an older checkout the same script shoots that checkout's run ("before" shots); a screen the
 // older run doesn't have stops with a note.
 //
 // --tour (the walkthrough) also opens an AI's card and the full list of AIs, as a curious person would.
 //
-//   node scripts/smoke/flows/onboarding.mjs [--path mac|cloud|server] [--out DIR] [--profile DIR] [--email ADDRESS] [--gate] [--tour]
+//   node scripts/smoke/flows/onboarding.mjs [--path mac|server] [--out DIR] [--profile DIR] [--tour]
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { createFlow, flowArgs, runFlow, sleep } from "./lib.mjs";
 import { walkthrough } from "./recorder.mjs";
 
-const { option, flag, root, out, profile, email } = flowArgs("onb");
+const { option, flag, root, out, profile } = flowArgs("onb");
 const path = option("--path", "mac");
-if (!["mac", "cloud", "server"].includes(path)) throw new Error("--path is mac, cloud or server");
-// signed out, as the installed app starts now; --gate starts at the sign-in an install can still require (DUSK_REQUIRE_ACCOUNT)
-const gate = flag("--gate");
-const flow = createFlow({ name: `onboarding-${path}`, title: `onboarding (${path === "mac" ? "this Mac" : path === "cloud" ? "dusk cloud" : "own server"}, ${gate ? "signed in at the gate" : "signed out"})`,
-  root, out, profile, email, env: gate ? { DUSK_REQUIRE_ACCOUNT: "1" } : {} });
+if (!["mac", "server"].includes(path)) throw new Error("--path is mac or server");
+const flow = createFlow({ name: `onboarding-${path}`, title: `onboarding (${path === "mac" ? "this Mac" : "own server"})`, root, out, profile });
 
 /** the app's main window sizes (electron/window-state.cjs): the default and the smallest it can be */
 const SIZES = walkthrough.enabled ? [["normal", 1040, 760]] : [["normal", 1040, 760], ["min", 768, 520]];
@@ -80,22 +70,10 @@ async function firstReply(where) {
 await runFlow(flow, async () => {
   const funnelStarted = { at: 0 };
   const screens = [];
-  await flow.step("launch", gate ? "a fresh app starts at the account gate" : "a fresh app starts on the hello, with no account", async () => {
+  await flow.step("launch", "a fresh app starts on the hello", async () => {
     await flow.launch();
     await flow.viewport(SIZES[0][1], SIZES[0][2]);
-    if (!gate) {
-      await flow.waitText(/meet dusk bot|sign in to dusk bot/i, "the first screen", { timeout: 120_000 });
-      if (/sign in to dusk bot/i.test(await flow.text())) throw new Error("the app asked for an account before anything else");
-      return `account: ${(await flow.accountState().catch(() => null))?.status ?? "none"}`;
-    }
-    await flow.waitText(/sign in to dusk bot/i, "the account gate", { timeout: 120_000 });
-    await shots("account-gate");
-    const providers = await flow.evaluate(`[...document.querySelectorAll("button")].map((b) => b.innerText.trim()).filter((t) => /^continue with/i.test(t))`);
-    flow.facts.gateProviders = providers;
-    return providers.join(", ");
   }, { critical: true });
-
-  if (gate) await flow.step("sign-in", "signs in with an emailed code (sink address)", () => flow.signInAtGate(), { critical: true });
 
   await flow.step("hello", "the hello, with Get started", async () => {
     await flow.waitText(/meet dusk bot/i, "the hello", { timeout: 60_000 });
@@ -104,21 +82,6 @@ await runFlow(flow, async () => {
     await shots("welcome");
     await flow.click("get started");
     return await funnelText();
-  }, { critical: true });
-
-  await flow.step("sign-in", gate ? "already signed in: no second sign-in" : "signing in comes next, with the terms line and a quiet way on without an account", async () => {
-    await flow.waitFor(`["account", "ai"].includes(document.querySelector("[data-welcome]")?.dataset.welcome)`, "the step after the hello", 30_000);
-    const step = await at();
-    if (gate) {
-      if (step === "account") throw new Error("a signed-in person was asked to sign in again");
-      return "straight to the AI choice";
-    }
-    if (step !== "account") throw new Error(`the hello went on to ${step}, not the sign-in`);
-    screens.push(step);
-    await shots("sign-in");
-    if (!(await flow.evaluate(`Boolean(document.querySelector("[data-sign-in-legal]"))`))) throw new Error("the sign-in has no terms line");
-    await flow.clickSelector("[data-funnel-account-skip]");
-    return `${await funnelText()} | went on without an account`;
   }, { critical: true });
 
   let aiSkipped = false;
@@ -188,26 +151,5 @@ await runFlow(flow, async () => {
     return;
   }
 
-  if (path === "cloud") {
-    await flow.step("try-cloud", "the chat's Try cloud chip opens dusk cloud", async () => {
-      await flow.clickSelector("[data-helper-step=cloud]");
-      await sleep(2500);
-      await shots("try-cloud");
-      const opened = await flow.evaluate(`[...document.querySelectorAll("[role=dialog] h2, [data-add-cloud-flow]")].filter((e) => e.getClientRects().length).map((e) => e.getAttribute("data-add-cloud-flow") ?? e.innerText.trim()).join(" / ")`);
-      if (!opened) throw new Error("Try cloud opened nothing");
-      flow.facts.cloudOpened = opened;
-      return `${opened} (buying it is buy-cloud.mjs)`;
-    });
-    return;
-  }
-
   await flow.step("first-reply", "the first bot answers on this Mac", () => firstReply("this Mac"));
-
-  await flow.step("account-menu", gate ? "the account menu knows who is signed in" : "going on without an account left this Mac signed out", async () => {
-    const state = await flow.accountState();
-    flow.facts.account = { status: state?.status, email: state?.account?.email, plan: state?.entitlement?.plan };
-    if (gate && state?.status !== "connected") throw new Error(`the app's account is ${state?.status}`);
-    if (!gate && state?.status === "connected") throw new Error("the app signed in although the person went on without an account");
-    return gate ? `${state.account.email}, ${state.entitlement?.plan ?? "no"} plan` : `account: ${state?.status ?? "none"}; the bots worked without one`;
-  });
 });

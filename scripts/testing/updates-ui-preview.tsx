@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import { DesktopCapabilitiesProvider } from "../../src/components/DesktopCapabilities";
 import { SettingsModal } from "../../src/components/SettingsModal";
 import { SidebarSpot } from "../../src/components/SidebarSpot";
-import { setEmailGateDone } from "../../src/lib/analytics";
+import { setEmailGateDone } from "../../src/lib/email-gate";
 import { initialDesktopCapabilities } from "../../src/lib/desktop";
 import { setLocale } from "../../src/lib/i18n";
 import { openSettings } from "../../src/lib/open-settings";

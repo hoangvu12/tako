@@ -4,7 +4,7 @@ import type { ConnectorCardData } from "../../shared/connector-card.ts";
 import type { RoutineRun } from "../routines.ts";
 import { RECONNECT_KEY } from "./routine-guard.ts";
 
-const SIGNED_OUT_NOTE = /dusk bot note: ([\w ,.-]{1,200}?) is signed out \(its sign-in expired or was revoked\)/;
+const SIGNED_OUT_NOTE = /Takodachi note: ([\w ,.-]{1,200}?) is signed out \(its sign-in expired or was revoked\)/;
 
 export interface RunMessage {
   at: number;

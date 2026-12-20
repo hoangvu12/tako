@@ -7,12 +7,8 @@ import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 
-import { parseAllowList } from "./account-signin.ts";
-import { appendAdminAction, flushAdminActivity, sharedSignIn } from "./admin-activity.ts";
-import { bindDecisionRetention, decisionRetentionDays } from "./decision-log.ts";
 import { resolveLoopbackTrust } from "./request-auth.ts";
 import { RESTART_EXIT_CODE, restartPolicy } from "./restart.ts"; import { SERVE_PARENT_ENV } from "./self-update-state.ts"; import { rollBackForServe } from "./self-update.ts";
-import { writeFileAtomic } from "./atomic.ts";
 import { ensureCaddy, normalizeDomainOption, startCaddy, type RunningCaddy } from "./caddy.ts";
 import { runServiceCommand } from "./service-cli.ts";
 import { runSentinelCli } from "./sentinel/cli.ts";
@@ -22,28 +18,11 @@ import { commandHelp, HEADLESS_VERB_NAMES, USAGE } from "./cli-usage.ts";
 import { normalizePhoneOrigin, runPhoneSetup } from "./cli-phone-setup.ts";
 import { browserSignInLines, pairingBlock, phonePairing, pushReadiness } from "./cli-pairing.ts";
 import type { AppConfig } from "./config.ts"; import { SELF_HOSTED_ENV } from "./host-shell-mcp.ts";
-import {
-  cleanupTunnelOrigin,
-  createTunnelAccount,
-  createTunnelOrigin,
-  describeTunnelAccount,
-  describeTunnelState,
-  ensureCloudflared,
-  guardianEntry,
-  loginRefusal,
-  startTunnel,
-  tunnelAccess,
-  type CompanionOriginEndpoint,
-  type ManagedTunnelAccess,
-  type RunningTunnel,
-  type TunnelAccount,
-  type TunnelRecovery,
-} from "./tunnel.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 export interface CliOptions {
-  command: "setup" | "start" | "serve" | "pair" | "push" | "sessions" | "status" | "login" | "logout" | "access" | "service" | "browser" | "help";
+  command: "setup" | "start" | "serve" | "pair" | "push" | "sessions" | "status" | "service" | "browser" | "help";
   port: number;
   dataDir: string;
   label?: string;
@@ -51,17 +30,12 @@ export interface CliOptions {
   /** `serve --domain host`: HTTPS on your own domain through a managed Caddy. */
   domain?: string;
   tailscale: boolean;
-  tunnel: boolean;
   client: boolean;
   pair: boolean;
   revoke?: string;
-  /** `access list|add|remove` */
-  accessAction?: "list" | "add" | "remove";
-  chatOnly?: boolean;
   /** `service install|uninstall` */
   serviceAction?: "install" | "uninstall";
   sentinel?: boolean;
-  email?: string;
   /** `browser install [--with-deps]`, `browser status`, `browser setup` (root: libraries and the sandbox's AppArmor profile) */
   browserAction?: "install" | "status" | "setup";
   withDeps?: boolean;
@@ -75,7 +49,7 @@ export interface CliOptions {
   pushAction?: "status" | "test";
 }
 
-const COMMANDS = ["setup", "start", "serve", "pair", "push", "sessions", "status", "login", "logout", "access", "service", "browser", "help", "--help", "-h"];
+const COMMANDS = ["setup", "start", "serve", "pair", "push", "sessions", "status", "service", "browser", "help", "--help", "-h"];
 
 export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env): CliOptions | { error: string } {
   const implicitStart = !argv.length || (argv[0]!.startsWith("--") && argv[0] !== "--help");
@@ -88,12 +62,10 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env):
     port: Number(env.DUSK_PORT || 8799),
     dataDir: dataDirFor(env.DUSK_DATA_DIR, homedir()),
     tailscale: false,
-    tunnel: false,
     client: false,
     pair: true,
     withDeps: false,
     json: false,
-    chatOnly: false,
   };
   for (let i = 0; i < rest.length; i += 1) {
     const arg = rest[i];
@@ -114,7 +86,6 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env):
         if (typeof domain !== "string") return domain;
         options.domain = domain;
       }
-      else if (arg === "--tunnel") options.tunnel = true;
       else if (arg === "--client") options.client = true;
       // Which phone will scan, for runs nobody types into; only Android needs a different QR.
       else if (arg === "--phone") {
@@ -126,13 +97,8 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env):
       else if (arg === "--no-open") options.open = false;
       else if (arg === "--local") options.local = true;
       else if (arg === "--json") options.json = true;
-      else if (arg === "--email") options.email = value();
       else if (options.command === "sessions" && arg === "revoke") options.revoke = value();
       else if (options.command === "push" && !options.pushAction && (arg === "test" || arg === "status")) options.pushAction = arg;
-      else if (options.command === "access" && !options.accessAction && (arg === "list" || arg === "add" || arg === "remove")) {
-        options.accessAction = arg;
-        if (arg !== "list") options.email = value();
-      } else if (options.command === "access" && arg === "--chat-only") options.chatOnly = true;
       else if (options.command === "service" && !options.serviceAction && (arg === "install" || arg === "uninstall")) options.serviceAction = arg;
       else if (options.command === "service" && arg === "--sentinel") options.sentinel = true;
       else if (options.command === "browser" && (arg === "install" || arg === "status" || arg === "setup")) options.browserAction = arg;
@@ -144,11 +110,9 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env):
   }
   if (!Number.isInteger(options.port) || options.port < 1 || options.port > 65_535) return { error: "--port must be 1-65535" };
   if (options.publicUrl && !/^https?:\/\//.test(options.publicUrl)) return { error: "--public-url must start with http:// or https://" };
-  if (options.tailscale && options.tunnel) return { error: "choose one of --tailscale (your tailnet) and --tunnel (a public address)" };
-  if (options.command === "access" && !options.accessAction) return { error: "access needs one of: list, add EMAIL [--chat-only], remove EMAIL" };
   if (options.command === "service" && !options.serviceAction) return { error: "service needs one of: install [the same options as serve], uninstall" };
-  if (options.domain && (options.tailscale || options.tunnel || options.publicUrl)) return { error: "--domain already gives the server its address; drop --tailscale, --tunnel and --public-url" };
-  if (options.local && (options.tailscale || options.tunnel || options.publicUrl)) return { error: "--local cannot be combined with a remote-access option" };
+  if (options.domain && (options.tailscale || options.publicUrl)) return { error: "--domain already gives the server its address; drop --tailscale and --public-url" };
+  if (options.local && (options.tailscale || options.publicUrl)) return { error: "--local cannot be combined with a remote-access option" };
   if (options.command === "browser" && !options.browserAction) return { error: "browser needs an action: install, status or setup" };
   return options;
 }
@@ -197,7 +161,7 @@ async function api(port: number, path: string, init: { method?: string; body?: s
   return { status: res.status, body };
 }
 
-export const SERVICE_TRUST_HELP = "This server does not treat commands on this computer as its owner (DUSK_LOOPBACK_TRUST=service), so it will not pair devices or list sessions for them. Sign in as an admin and use Settings → Phone, let people sign in with their email (duskbot access add you@example.com), or restart the server with DUSK_LOOPBACK_TRUST=owner.";
+export const SERVICE_TRUST_HELP = "This server does not treat commands on this computer as its owner (DUSK_LOOPBACK_TRUST=service), so it will not pair devices or list sessions for them. Sign in as an admin and use Settings → Phone, or restart the server with DUSK_LOOPBACK_TRUST=owner.";
 
 function refusedAsService(status: number, body: any): boolean {
   return status === 403 && typeof body?.error === "string" && /shared server/.test(body.error);
@@ -238,21 +202,21 @@ export async function openDashboard(port: number, env = process.env): Promise<bo
 }
 
 export function applyStartupPreferences(options: CliOptions, saved: AppConfig["cliStartup"]): CliOptions {
-  if (options.local) return { ...options, tunnel: false, tailscale: false, publicUrl: undefined, phone: undefined };
-  if (!saved || options.tunnel || options.tailscale || options.publicUrl) return options;
+  if (options.local) return { ...options, tailscale: false, publicUrl: undefined, phone: undefined };
+  if (!saved || options.tailscale || options.publicUrl) return options;
   if (saved.access === "public-url" && (!saved.publicUrl || !normalizePhoneOrigin(saved.publicUrl))) {
     throw new Error("The saved phone address is not a valid HTTPS origin. Run duskbot setup to correct it, or duskbot --local to start only on this computer.");
   }
   return {
     ...options,
-    tunnel: saved.access === "tunnel", tailscale: saved.access === "tailscale",
+    tailscale: saved.access === "tailscale",
     publicUrl: saved.access === "public-url" ? saved.publicUrl : undefined,
     phone: saved.access === "local" ? undefined : saved.phone,
   };
 }
 
 function startupPreferences(options: CliOptions): NonNullable<AppConfig["cliStartup"]> {
-  const access = options.local ? "local" : options.tunnel ? "tunnel" : options.tailscale ? "tailscale" : options.publicUrl ? "public-url" : "local";
+  const access = options.local ? "local" : options.tailscale ? "tailscale" : options.publicUrl ? "public-url" : "local";
   const publicUrl = access === "public-url" ? normalizePhoneOrigin(options.publicUrl!) : null;
   if (access === "public-url" && !publicUrl) throw new Error("Use an HTTPS origin without a password, path or query for saved phone access. The address was not saved.");
   return {
@@ -273,7 +237,7 @@ async function showPhonePairing(options: CliOptions, origin: string | undefined,
   });
   if (!result.ok) {
     log(result.message);
-    log("No phone pairing code was created. dusk bot still works on this computer.");
+    log("No phone pairing code was created. Takodachi still works on this computer.");
     return false;
   }
   log(result.block);
@@ -299,7 +263,7 @@ async function mintPairing(port: number, options: { label?: string; client?: boo
 
 export async function runPair(options: CliOptions): Promise<number> {
   if (!(await serverUp(options.port))) {
-    console.error(`no dusk bot server on http://127.0.0.1:${options.port}; start one with \`duskbot serve\` or set DUSK_PORT`);
+    console.error(`no Takodachi server on http://127.0.0.1:${options.port}; start one with \`duskbot serve\` or set DUSK_PORT`);
     return 1;
   }
   // `--phone`: the phone app, as a paired phone that gets notifications, or a plain no
@@ -312,7 +276,6 @@ export async function runPair(options: CliOptions): Promise<number> {
       const { readCliStartup } = await import("./cli-setup.ts");
       launch = applyStartupPreferences(options, readCliStartup(options.dataDir));
       origin = launch.publicUrl;
-      if (launch.tunnel) origin = describeTunnelAccount(createTunnelAccount({ dataDir: options.dataDir, version: serverVersion() }).credentials.read()).address ?? undefined;
       if (launch.tailscale) {
         const status = await tailscaleStatus();
         if (!("failure" in status) && status.status.dnsName) origin = `https://${status.status.dnsName}`;
@@ -338,7 +301,7 @@ export async function runPair(options: CliOptions): Promise<number> {
 
 export async function runSessions(options: CliOptions): Promise<number> {
   if (!(await serverUp(options.port))) {
-    console.error(`no dusk bot server on http://127.0.0.1:${options.port}`);
+    console.error(`no Takodachi server on http://127.0.0.1:${options.port}`);
     return 1;
   }
   if (options.revoke) {
@@ -393,143 +356,12 @@ export async function runStatus(options: CliOptions, io: CliIo = defaultIo()): P
   try {
     const res = await fetch(`http://127.0.0.1:${options.port}/.well-known/duskbot/environment`);
     const body: any = await res.json();
-    io.log(options.json ? JSON.stringify(body, null, 2) : `${body.label} · dusk bot ${body.version} on ${body.platform} · id ${body.environmentId}`);
+    io.log(options.json ? JSON.stringify(body, null, 2) : `${body.label} · Takodachi ${body.version} on ${body.platform} · id ${body.environmentId}`);
   } catch {
-    io.error(`no dusk bot server on http://127.0.0.1:${options.port}`);
+    io.error(`no Takodachi server on http://127.0.0.1:${options.port}`);
     code = 1;
   }
-  if (!options.json) {
-    const account = describeTunnelAccount(createTunnelAccount({ dataDir: options.dataDir, version: serverVersion() }).credentials.read());
-    if (account.address) io.log(`public address: ${account.address} (signed in as ${account.email ?? "?"}; serve it with --tunnel)`);
-  }
   return code;
-}
-
-/** Edits the sign-in allow-list in config.json, server live or stopped (read per request); DUSK_SIGNIN_EMAILS wins when set. */
-export async function runAccess(options: CliOptions, io: CliIo = defaultIo()): Promise<number> {
-  const file = join(options.dataDir, "config.json");
-  let raw: Record<string, unknown> = {};
-  if (existsSync(file)) {
-    try {
-      const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
-      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("not an object");
-      raw = Object.fromEntries(Object.entries(parsed));
-    } catch (error) {
-      io.error(`${file} could not be read (${message(error)}); fix it before changing who can sign in`);
-      return 1;
-    }
-  }
-  const current = typeof raw.signIn === "object" && raw.signIn !== null ? Object(raw.signIn) : {};
-  const list = (value: unknown) => parseAllowList(Array.isArray(value) ? value.map(String).join(",") : "");
-  const admins = list(Reflect.get(current, "admins"));
-  const members = list(Reflect.get(current, "members"));
-  const overridden = process.env.DUSK_SIGNIN_EMAILS !== undefined || process.env.DUSK_SIGNIN_MEMBER_EMAILS !== undefined;
-  const write = async (next: { admins: string[]; members: string[] }) => {
-    mkdirSync(options.dataDir, { recursive: true, mode: 0o700 });
-    writeFileAtomic(file, `${JSON.stringify({ ...raw, signIn: next }, null, 2)}\n`, { mode: 0o600 });
-    if (!sharedSignIn({ admins, members }) && !sharedSignIn(next)) return;
-    const decisions = raw.decisions && typeof raw.decisions === "object" ? (raw.decisions as { retentionDays?: unknown }).retentionDays : undefined;
-    bindDecisionRetention(() => decisionRetentionDays(typeof decisions === "number" ? decisions : undefined));
-    const changed = (["admins", "members"] as const).filter((key) => next[key].join(",") !== (key === "admins" ? admins : members).join(","));
-    appendAdminAction(options.dataDir, {
-      category: "people", action: "people.update", target: { kind: "settings" }, actor: { kind: "cli" },
-      changed: changed.map((key) => `signIn.${key}`),
-      before: Object.fromEntries(changed.map((key) => [`signIn.${key}`, key === "admins" ? admins : members])),
-      after: Object.fromEntries(changed.map((key) => [`signIn.${key}`, next[key]])),
-    });
-    await flushAdminActivity(options.dataDir);
-  };
-  if (options.accessAction === "list") {
-    if (!admins.length && !members.length) {
-      io.log("nobody can sign in with an email yet; pairing codes only. Add someone with: duskbot access add you@example.com");
-      return 0;
-    }
-    for (const entry of admins) io.log(`${entry.padEnd(40)} full access`);
-    for (const entry of members) io.log(`${entry.padEnd(40)} chat and approvals`);
-    if (overridden) io.log("(DUSK_SIGNIN_EMAILS / DUSK_SIGNIN_MEMBER_EMAILS are set in the environment and win over this list while the server runs)");
-    return 0;
-  }
-  const entry = (options.email ?? "").trim().toLowerCase();
-  if (!entry || (!entry.startsWith("@") && !entry.includes("@")) || /\s/.test(entry)) {
-    io.error("give an email address, or @domain for everyone at that domain");
-    return 2;
-  }
-  const without = (items: string[]) => items.filter((item) => item !== entry);
-  if (options.accessAction === "remove") {
-    if (!admins.includes(entry) && !members.includes(entry)) {
-      io.error(`${entry} is not on the list`);
-      return 1;
-    }
-    await write({ admins: without(admins), members: without(members) });
-    io.log(`${entry} can no longer sign in (existing sessions stay until they expire or are revoked with \`duskbot sessions revoke\`)`);
-    return 0;
-  }
-  await write(options.chatOnly ? { admins: without(admins), members: [...without(members), entry] } : { admins: [...without(admins), entry], members: without(members) });
-  io.log(`${entry} can sign in at /pair with an emailed code (${options.chatOnly ? "chat and approvals" : "full access"})`);
-  if (overridden) io.log("note: DUSK_SIGNIN_EMAILS / DUSK_SIGNIN_MEMBER_EMAILS are set in the environment and win over this list while the server runs");
-  return 0;
-}
-
-export async function runLogin(options: CliOptions, io: CliIo = defaultIo()): Promise<number> {
-  const account = createTunnelAccount({ dataDir: options.dataDir, version: serverVersion() });
-  const refusal = await loginRefusal(account);
-  if (refusal) {
-    io.error(refusal);
-    return 1;
-  }
-  const existing = describeTunnelAccount(account.credentials.read());
-  if (existing.address) io.log(`already signed in as ${existing.email ?? "?"} (${existing.address}); signing in again refreshes it`);
-  const email = (options.email ?? (await io.ask("Email for your dusk bot account: "))).trim();
-  if (!email) {
-    io.error("an email address is needed: duskbot login --email you@example.com");
-    return 1;
-  }
-  try {
-    await account.service.requestCode(email);
-  } catch (error) {
-    io.error(`could not send a sign-in code: ${message(error)}`);
-    return 1;
-  }
-  const code = (await io.ask(`Enter the 8-digit code we emailed to ${email}: `)).trim();
-  let state;
-  try {
-    state = await account.service.verifyCode(email, code);
-  } catch (error) {
-    io.error(`sign-in failed: ${message(error)}`);
-    return 1;
-  }
-  const signedIn = describeTunnelAccount(account.credentials.read());
-  if (!signedIn.address) {
-    io.error(`signed in, but no public address was issued${state.message ? `: ${state.message}` : ""}`);
-    return 1;
-  }
-  io.log(`Signed in as ${signedIn.email ?? email}.`);
-  io.log(`This machine's public address: ${signedIn.address}`);
-  io.log("Serve there with:  duskbot serve --tunnel");
-  return 0;
-}
-
-export async function runLogout(options: CliOptions, io: CliIo = defaultIo()): Promise<number> {
-  const account = createTunnelAccount({ dataDir: options.dataDir, version: serverVersion() });
-  const before = describeTunnelAccount(account.credentials.read());
-  if (!before.email) {
-    io.log("this machine is not signed in");
-    return 0;
-  }
-  let state;
-  try {
-    state = await account.service.signOut();
-  } catch (error) {
-    io.error(`sign-out failed: ${message(error)}`);
-    return 1;
-  }
-  const after = describeTunnelAccount(account.credentials.read());
-  if (after.email) {
-    io.error(`still signed in${state.message ? `: ${state.message}` : ""}`);
-    return 1;
-  }
-  io.log(`Signed out ${before.email}${before.address ? `; ${before.address} is released` : ""}.`);
-  return 0;
 }
 
 export async function runBrowser(options: CliOptions, io: CliIo = defaultIo()): Promise<number> {
@@ -601,48 +433,6 @@ export function serverEntry(here = HERE): { command: string; args: string[]; sta
   return { command: process.execPath, args: ["--experimental-strip-types", source], staticDir, skillsDir: existsSync(join(root, "skills")) ? join(root, "skills") : null };
 }
 
-interface TunnelPlan {
-  access: ManagedTunnelAccess;
-  binary: string;
-  guardian: string;
-  origin: CompanionOriginEndpoint;
-  account: TunnelAccount | null;
-}
-
-/** Fails closed: never a silent fallback to a local-only server. */
-async function planTunnel(options: CliOptions, log: (line: string) => void, recovery: TunnelRecovery): Promise<TunnelPlan | { error: string }> {
-  let access: ManagedTunnelAccess | null = null;
-  let account: TunnelAccount | null = null;
-  const fail = (error: string) => {
-    account?.service.dispose();
-    return { error };
-  };
-  account = createTunnelAccount({ dataDir: options.dataDir, version: serverVersion(), recovery, log: (line) => log(`tunnel: ${line}`) });
-  if (account.credentials.status === "unavailable") return fail(`${account.credentials.file} exists but could not be read; fix or remove it`);
-  if (!describeTunnelAccount(account.credentials.read()).email) {
-    return fail((await loginRefusal(account)) ?? "no account on this machine yet: run `duskbot login` first, then `duskbot serve --tunnel`");
-  }
-  try {
-    const state = await account.service.retry();
-    const saved = tunnelAccess(account.credentials.read()) !== null;
-    if (state.status === "signed-out") log(`tunnel: the sign-in on this machine expired; run \`duskbot login\` to renew it${saved ? " (serving the saved address until then)" : ""}`);
-    else if (state.message) log(`tunnel: ${state.message}${saved ? " Serving the saved address for now." : ""}`);
-  } catch (error) {
-    log(`tunnel: control plane not reachable right now (${message(error)}); using the saved address`);
-  }
-  access = tunnelAccess(account.credentials.read());
-  if (!access) return fail("this machine has no public address; run `duskbot login` again");
-  let binary: string;
-  try {
-    binary = await ensureCloudflared({ dataDir: options.dataDir, log });
-  } catch (error) {
-    return fail(`--tunnel: ${message(error)}`);
-  }
-  const guardian = guardianEntry();
-  if (!guardian) return fail("--tunnel: the connector guardian is missing from this install");
-  return { access, binary, guardian, origin: createTunnelOrigin(), account };
-}
-
 export async function runServe(options: CliOptions, log: (line: string) => void = console.log): Promise<number> {
   const { browserEngineStatus, describeBrowserEngine } = await import("./browser-engine.ts");
   if (await serverUp(options.port)) {
@@ -658,18 +448,6 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
       return 1;
     }
     tailscale = probe.status;
-  }
-  let plan: TunnelPlan | null = null;
-  const serving: { tunnel: RunningTunnel | null } = { tunnel: null };
-  if (options.tunnel) {
-    const planned = await planTunnel(options, log, { running: () => serving.tunnel });
-    if ("error" in planned) {
-      console.error(planned.error);
-      return 1;
-    }
-    plan = planned;
-    if (publicUrl && publicUrl !== plan.access.endpoint) log(`note: --public-url is ignored with --tunnel; the address is ${plan.access.endpoint}`);
-    publicUrl = plan.access.endpoint;
   }
   let caddyBinary: string | null = null;
   if (options.domain) {
@@ -698,7 +476,6 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
   if (entry.staticDir) env.DUSK_STATIC_DIR = entry.staticDir;
   if (entry.skillsDir && !process.env.DUSK_SKILLS_DIR) env.DUSK_SKILLS_DIR = entry.skillsDir;
   if (options.label && !process.env.DUSK_ENVIRONMENT_LABEL) env.DUSK_ENVIRONMENT_LABEL = options.label;
-  if (plan) env.DUSK_TUNNEL_SOCKET = plan.origin.socketPath;
   let logPath: string | undefined;
   let logFd: number | undefined;
   let tailscaleServing = false;
@@ -735,8 +512,6 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
     }
   } catch (error) {
     if ((tailscaleServing || (startupCancelled && tailscaleAttempted)) && tailscale) await tailscaleServeOff(tailscale).catch(() => undefined);
-    plan?.account?.service.dispose();
-    if (plan) cleanupTunnelOrigin(plan.origin);
     if (error instanceof SetupCancelled) {
       log("Startup cancelled. No server was started; your saved work is unchanged.");
       return 130;
@@ -752,15 +527,10 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
     child.once("error", () => { exited = 1; done(1); });
     child.once("exit", (code, signal) => { exited = code ?? (signal === "SIGTERM" || signal === "SIGINT" ? 0 : 1); done(exited); });
   });
-  let tunnel: RunningTunnel | null = null;
   let caddy: RunningCaddy | null = null;
   let stopping: Promise<void> | null = null;
   const stop = () => {
     stopping ??= (async () => {
-      serving.tunnel = null;
-      plan?.account?.service.dispose();
-      // The gateway and the edge stop accepting before the server they forward to goes away.
-      if (tunnel) await tunnel.stop().catch(() => undefined);
       if (caddy) await caddy.stop().catch(() => undefined);
       if (tailscaleServing && tailscale) await tailscaleServeOff(tailscale).catch(() => undefined);
       if (exited === null) {
@@ -770,7 +540,6 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
         await childExit;
         clearTimeout(timer);
       }
-      if (plan) cleanupTunnelOrigin(plan.origin);
     })();
     return stopping;
   };
@@ -785,12 +554,12 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
       await new Promise((r) => setTimeout(r, 250));
     }
     if (exited !== null) {
-      if (exited !== 0) log(`dusk bot could not start.${logPath ? ` Details: ${logPath}` : " See the output above."}`);
+      if (exited !== 0) log(`Takodachi could not start.${logPath ? ` Details: ${logPath}` : " See the output above."}`);
       return exited;
     }
     if (stopping) return await childExit;
     if (!(await serverUp(options.port, child.pid))) {
-      console.error(`dusk bot did not become ready within a minute.${logPath ? ` Details: ${logPath}` : " See its output above."}`);
+      console.error(`Takodachi did not become ready within a minute.${logPath ? ` Details: ${logPath}` : " See its output above."}`);
       await stop();
       return 1;
     }
@@ -808,21 +577,8 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
         return 1;
       }
     }
-    if (plan && child.pid) {
-      tunnel = startTunnel({
-        dataDir: options.dataDir,
-        access: plan.access,
-        originTarget: { pid: child.pid, socketPath: plan.origin.socketPath },
-        binaryPath: plan.binary,
-        guardian: plan.guardian,
-        onState: (state) => log(describeTunnelState(state, plan.access.endpoint)),
-      });
-      tunnel.started.catch((error: unknown) => log(`tunnel: ${message(error)}`));
-      serving.tunnel = tunnel;
-      void plan.account?.service.restore().catch(() => undefined);
-    }
     log("");
-    log(`dusk bot is running on http://127.0.0.1:${options.port}${publicUrl ? `, reachable at ${publicUrl}` : ""}`);
+    log(`Takodachi is running on http://127.0.0.1:${options.port}${publicUrl ? `, reachable at ${publicUrl}` : ""}`);
     if (options.guided) {
       log("Your bots and conversations are saved automatically.");
       log(`Details if you need help: ${logPath}`);
@@ -833,14 +589,6 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
     }
     if (options.pair && options.phone) {
       log("");
-      if (tunnel) {
-        // No pairing secret is created or sent to the public address until its identity is verified.
-        log("Preparing the phone connection…");
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        await Promise.race([tunnel.started.catch(() => undefined), childExit,
-          new Promise((done) => { timer = setTimeout(done, 15_000); })]);
-        if (timer) clearTimeout(timer);
-      }
       if (!stopping && exited === null) await showPhonePairing(options, publicUrl, log).catch((error: unknown) => log(`no pairing code: ${message(error)}`));
     } else if (options.pair) {
       log("");
@@ -870,7 +618,7 @@ export async function serveUntilStopped(options: CliOptions, run: (options: CliO
     const code = await run(launch);
     if (code !== 0 && code !== RESTART_EXIT_CODE && await rollBack(options.dataDir)) continue;
     if (!policy.again(code)) return code;
-    console.log("\ndusk bot is starting again…");
+    console.log("\nTakodachi is starting again…");
   }
 }
 
@@ -888,7 +636,7 @@ export async function runOnboardingCommand(
   }
   process.env.DUSK_DATA_DIR = options.dataDir;
   if (options.command !== "setup" && await (flow.running ?? isWorkspaceRunning)(options)) {
-    if (options.local || options.tunnel || options.tailscale || options.publicUrl) {
+    if (options.local || options.tailscale || options.publicUrl) {
       io.error("This workspace is already running. Stop it before changing local or remote access; the current connection was not changed.");
       return 1;
     }
@@ -915,14 +663,7 @@ export async function runOnboardingCommand(
     let launch = options.command === "setup" ? options : applyStartupPreferences(options, saved);
     if (interactive && options.pair && !options.local && (options.command === "setup" || !saved)) {
       io.log("\nOne optional step: connect your phone. You can skip this and start chatting here.");
-      const result = await (flow.phoneSetup ?? runPhoneSetup)(launch, prompts, {
-        accountReady: (value) => !!describeTunnelAccount(createTunnelAccount({ dataDir: value.dataDir, version: serverVersion() }).credentials.read()).email,
-        managedAvailable: async (value) => (await loginRefusal(createTunnelAccount({ dataDir: value.dataDir, version: serverVersion() }))) === null,
-        login: (value, ui) => runLogin(value, {
-          log: ui.log, error: ui.log,
-          ask: (question) => /code/i.test(question) ? ui.secret(question) : ui.ask(question),
-        }),
-      });
+      const result = await (flow.phoneSetup ?? runPhoneSetup)(launch, prompts);
       launch = { ...result.options, phone: result.phone };
       saveCliStartup(options.dataDir, startupPreferences(launch));
     }
@@ -974,17 +715,11 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       return runSessions(options);
     case "status":
       return runStatus(options);
-    case "login":
-      return runLogin(options);
-    case "access":
-      return runAccess(options);
     case "service":
       return runServiceCommand({
-        action: options.serviceAction ?? "install", dataDir: options.dataDir, port: options.port, domain: options.domain, tunnel: options.tunnel,
+        action: options.serviceAction ?? "install", dataDir: options.dataDir, port: options.port, domain: options.domain,
         tailscale: options.tailscale, label: options.label, sentinel: options.sentinel, script: process.argv[1] ?? "", node: process.execPath,
       }, { log: (line) => console.log(line), error: (line) => console.error(line) });
-    case "logout":
-      return runLogout(options);
     case "browser":
       return runBrowser(options);
     default:

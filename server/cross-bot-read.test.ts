@@ -4,7 +4,7 @@ import { CROSS_READ_REFUSALS, crossReadRefusal, crossReadTarget, crossReadThread
 
 const own: CrossReadTurn = { owned: true, room: false, guest: false, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true };
 const ask = (over: Partial<Parameters<typeof crossReadRefusal>[0]> = {}, turn: Partial<CrossReadTurn> = {}) =>
-  crossReadRefusal({ enabled: true, team: false, self: false, ...over, turn: { ...own, ...turn } });
+  crossReadRefusal({ enabled: true, self: false, ...over, turn: { ...own, ...turn } });
 
 describe("crossReadRefusal", () => {
   it("lets a bot with the setting on read on the person's own message in their chat", () => {
@@ -13,10 +13,6 @@ describe("crossReadRefusal", () => {
 
   it("is on unless the person turned it off", () => {
     expect(ask({ enabled: false })).toBe(CROSS_READ_REFUSALS.off);
-  });
-
-  it("never reads on a Team Cloud", () => {
-    expect(ask({ team: true })).toBe(CROSS_READ_REFUSALS.cloud);
   });
 
   it("refuses every turn the person did not start in their own chat", () => {
@@ -47,7 +43,7 @@ describe("crossReadTarget", () => {
   const scout: Bot = { id: "b-scout", name: "Scout" };
   const hidden: Bot = { id: "b-hid", name: "Hidden", hidden: true };
   const bots: Bot[] = [planner, scout, hidden];
-  const deps = { bots, bot: (id: string) => bots.find((bot) => bot.id === id), team: false, turn: own,
+  const deps = { bots, bot: (id: string) => bots.find((bot) => bot.id === id), turn: own,
     threads: () => ({ ownThreads: ["th_main", "th_room", "th_hidden_room"], roomByThread: new Map([["th_room", { memberIds: ["b-scout", "b-plan"] }], ["th_hidden_room", { memberIds: ["b-scout", "b-hid"] }]]) }) };
 
   it("finds a teammate by name and keeps its own chats and the rooms whose every member the reader can reach", () => {

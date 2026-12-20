@@ -16,7 +16,6 @@ function clockTimers() {
 test("without the Admin's cloud.power nothing is ever asleep, and nothing waits", async () => {
   const gate = createCloudPowerGate();
   assert.equal(gate.asleep(), false);
-  assert.equal(gate.awaiting(), false);
   assert.equal(gate.signal().aborted, false);
   await gate.wait();
   gate.changed();
@@ -26,16 +25,12 @@ test("without the Admin's cloud.power nothing is ever asleep, and nothing waits"
 
 test("asleep while the Admin says so; work held open is cut and waiting work resumes once it is awake or waking", async () => {
   let power = { state: "awake", since: AT, sleeps: true };
-  let wanted = true;
-  const gate = createCloudPowerGate({ power: () => power, wanted: () => wanted });
+  const gate = createCloudPowerGate({ power: () => power });
   assert.equal(gate.asleep(), false);
   const held = gate.signal();
   power = { state: "asleep", since: AT + 1, sleeps: true };
   gate.changed();
   assert.equal(gate.asleep(), true);
-  assert.equal(gate.awaiting(), true);
-  wanted = false;
-  assert.equal(gate.awaiting(), false, "the session is read faster only while Files or lending waits");
   assert.ok(held.aborted);
   assert.ok(held.reason instanceof CloudAsleepError);
   let resumed = false;

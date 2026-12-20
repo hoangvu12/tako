@@ -70,7 +70,7 @@ const carriesAttachments = (text: string): boolean => {
 };
 
 /** What the engine reads after a line typed in the chat while its question waited, which may be about something else. */
-export const TYPED_WHILE_ASKED_NOTE = "[dusk bot: the person typed this in the chat while your question waited, so it may not answer it. If it does not, take it as a new message, and ask your question again if you still need to know.]";
+export const TYPED_WHILE_ASKED_NOTE = "[Takodachi: the person typed this in the chat while your question waited, so it may not answer it. If it does not, take it as a new message, and ask your question again if you still need to know.]";
 
 const typedAnswer = (card: OptionCardData, text: string): string => {
   const questions = card.questionRequest?.questions;

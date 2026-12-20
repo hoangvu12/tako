@@ -18,7 +18,7 @@ const HEADERS = { "user-agent": "Mozilla/5.0", accept: "application/json" };
 const MESSAGES: Record<GrokMarketplaceErrorCode, string> = {
   bad_link: "That Grok Bot link is not a marketplace page or a grokbot:// share link.",
   not_listed: "No public marketplace recipe found. This bot needs a Grok account.",
-  changed: "The Grok Bot marketplace sent something dusk bot can't read. It may have changed.",
+  changed: "The Grok Bot marketplace sent something Takodachi can't read. It may have changed.",
   too_large: "This Grok Bot recipe is too large to import.",
   unavailable: "The Grok Bot marketplace could not be reached. Try again in a moment.",
 };

@@ -100,7 +100,7 @@ const STEP_LIMIT_ANSWER_MS = 90_000;
 
 const sendEndsTurn = (call: ChatToolCall) => { const send = sendCall(call.function.name, call.function.arguments); return send.kind === "send" && send.endTurn; };
 
-const UNREADABLE_CALL = "[dusk bot: your last tool call could not be read, so nothing ran. Call the tool again using only the tools you were given, with valid JSON arguments.]";
+const UNREADABLE_CALL = "[Takodachi: your last tool call could not be read, so nothing ran. Call the tool again using only the tools you were given, with valid JSON arguments.]";
 
 export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>): ProviderInstance {
   const { input } = options;

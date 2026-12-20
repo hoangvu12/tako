@@ -113,7 +113,7 @@ function unavailableJournalError(error: Error): Error & { status: number } {
 export function requireBrowserCleanupAcknowledged(ok: boolean, target: string): void {
   if (ok) return;
   const error = Object.assign(new Error(
-    `${target} was removed, but dusk bot could not confirm its local browser data was erased. `
+    `${target} was removed, but Takodachi could not confirm its local browser data was erased. `
     + "Restart the desktop app before reusing it; cleanup will retry automatically.",
   ), { status: 503 });
   throw error;
@@ -378,10 +378,9 @@ export class BrowserCleanupCoordinator {
 
 /** Defaults for config.json's browserEngine.idleTimeoutMinutes (1-60); agent-browser's own backstop closes an idle daemon after an hour. */
 export const DEFAULT_BROWSER_IDLE_MINUTES = 40;
-export const CLOUD_HOME_BROWSER_IDLE_MINUTES = 3;
 
-export function browserIdleMs(cfg: { browserEngine?: { idleTimeoutMinutes?: number } }, { cloudHome = false }: { cloudHome?: boolean } = {}): number {
-  return (cfg.browserEngine?.idleTimeoutMinutes ?? (cloudHome ? CLOUD_HOME_BROWSER_IDLE_MINUTES : DEFAULT_BROWSER_IDLE_MINUTES)) * 60_000;
+export function browserIdleMs(cfg: { browserEngine?: { idleTimeoutMinutes?: number } }): number {
+  return (cfg.browserEngine?.idleTimeoutMinutes ?? DEFAULT_BROWSER_IDLE_MINUTES) * 60_000;
 }
 
 /** agent-browser writes one `<session>.pid` per daemon, so with none there is nothing to ask about. */

@@ -1,9 +1,8 @@
-// What's new: changelog.json read for this page, and the one quiet line after an update. The desktop page asks its server
-// (a page can't read dusk.bot itself); the phone app reads dusk.bot natively and falls back to its server. Missing = empty.
 import { useEffect, useState } from "react";
 
 import { api } from "@/state/store";
-import { CHANGELOG_URL, LATEST_URL, RELEASE_KINDS, compareRelease, parseChangelog, parseLatestFeed, releasesBetween, releasesFor, type LatestFeed, type Release, type ReleaseArea, type ReleaseItem, type ReleaseKind } from "../../shared/release-notes";
+import { compareVersions } from "../../shared/update-guard";
+import { GITHUB_RELEASES_URL, LATEST_URL, RELEASE_KINDS, parseChangelog, parseGitHubReleases, parseLatestFeed, releasesBetween, releasesFor, type LatestFeed, type Release, type ReleaseArea, type ReleaseItem, type ReleaseKind } from "../../shared/release-notes";
 
 export type { LatestFeed, Release, ReleaseArea, ReleaseIcon, ReleaseItem, ReleaseKind } from "../../shared/release-notes";
 
@@ -24,7 +23,7 @@ let releasesRead: Promise<Release[]> | null = null;
 export function loadReleases(options: { native?: boolean; fetch?: typeof fetch } = {}): Promise<Release[]> {
   const fetchImpl = options.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
   const viaServer = () => api<{ releases?: unknown }>("/api/updates/changelog", { background: true, timeoutMs: 15_000 }).then(parseChangelog);
-  const direct = () => readDirect(fetchImpl, CHANGELOG_URL).then(parseChangelog);
+  const direct = () => readDirect(fetchImpl, GITHUB_RELEASES_URL).then(parseGitHubReleases);
   releasesRead ??= (options.native ? direct().catch(viaServer) : viaServer())
     .catch(() => [] as Release[])
     .then((list) => { if (!list.length) releasesRead = null; return list; });
@@ -72,7 +71,7 @@ export function updatedFrom(surface: string, current: string, store: Storage | n
   try { before = store.getItem(seenKey(surface)); } catch { return null; }
   if (before === current) return null;
   try { store.setItem(seenKey(surface), current); } catch { /* says it again next launch */ }
-  return before && compareRelease(current, before) > 0 ? before : null;
+  return before && compareVersions(current, before) > 0 ? before : null;
 }
 
 const launches = new Map<string, string | null>();
@@ -112,7 +111,7 @@ export const WHATS_NEW_EVERY = 5;
 export function crossesMilestone(from: string, to: string): boolean {
   const [fromMajor, fromMinor, fromPatch] = from.split(".").map(Number) as [number, number, number];
   const [toMajor, toMinor, toPatch] = to.split(".").map(Number) as [number, number, number];
-  if (compareRelease(to, from) <= 0) return false;
+  if (compareVersions(to, from) <= 0) return false;
   if (fromMajor !== toMajor || fromMinor !== toMinor) return true;
   return Math.floor(toPatch / WHATS_NEW_EVERY) > Math.floor(fromPatch / WHATS_NEW_EVERY);
 }

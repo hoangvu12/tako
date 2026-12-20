@@ -2,14 +2,12 @@ import { useState } from "react";
 import { Loader2, Plus, RotateCw, Trash2 } from "../icons";
 import { api, useStore, type InstanceInfo } from "@/state/store";
 import { t } from "@/lib/i18n";
-import { keySaved } from "@/lib/product-events";
 import { addedServers } from "@/lib/openai-compat-endpoints";
 import { cn } from "@/lib/cn";
 import { KEY_FIELD } from "./keys/KeyRow";
 import { KeyCheckNote } from "./keys/KeyCheckNote";
 import { keyCheckView, type KeyCheckView } from "./keys/key-check-view";
 import { checkKey } from "./keys/key-save";
-import type { KeyResult } from "@/lib/analytics-allowlist";
 import { Select } from "./Select";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -106,12 +104,12 @@ function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: strin
   };
 
   /** One provider call with the key and first model as typed; an address it may not send a key to is left as before. */
-  const verify = async (): Promise<{ view: KeyCheckView; result: KeyResult } | null> => {
+  const verify = async (): Promise<KeyCheckView | null> => {
     setBusy("add");
     setError(null);
     try {
       const answer = await checkKey("openaiCompat", { key: key.trim(), url: url.trim(), ...(modelIds(models)[0] ? { model: modelIds(models)[0] } : {}) });
-      return { view: keyCheckView(answer.answer, name.trim() || url.trim()), result: answer.result };
+      return keyCheckView(answer.answer, name.trim() || url.trim());
     } catch (cause) {
       setError(friendlyError(cause, t("apiInstances.failed")));
       return null;
@@ -122,14 +120,11 @@ function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: strin
 
   const add = async (anyway = false) => {
     if (!ready || busy) return;
-    let result: KeyResult = "unverified";
     if (!(anyway && check?.confirm)) {
       const checked = await verify();
       if (!checked) return;
-      result = checked.result;
-      if (!checked.view.address && (checked.view.blocks || checked.view.confirm)) {
-        setCheck(checked.view);
-        if (checked.view.blocks) keySaved("custom_endpoint", "settings", result);
+      if (!checked.address && (checked.blocks || checked.confirm)) {
+        setCheck(checked);
         return;
       }
     }
@@ -139,10 +134,7 @@ function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: strin
       () => api("/api/instances/openai-compat", {
         method: "POST",
         body: JSON.stringify({ displayName: name.trim(), url: url.trim(), key: key.trim(), ...(modelIds(models).length ? { models: modelIds(models) } : {}) }),
-      }).then(
-        (added) => { keySaved("custom_endpoint", "settings", result); return added; },
-        (cause: unknown) => { keySaved("custom_endpoint", "settings", "error"); throw cause; },
-      ),
+      }),
       () => { setName(""); setUrl(""); setKey(""); setModels(""); },
     );
   };
@@ -257,13 +249,11 @@ export function LmStudioServer({ heading = true }: { heading?: boolean } = {}) {
       }),
     }).then(
       async (created) => {
-        keySaved("custom_endpoint", "settings", "unverified");
         if (Array.isArray(created.instances)) dispatch({ type: "instances", instances: created.instances as InstanceInfo[] });
         else await refreshInstances({ reportErrors: true });
         setToken("");
       },
       (cause: unknown) => {
-        keySaved("custom_endpoint", "settings", "error");
         setError(friendlyError(cause, t("apiInstances.failed")));
       },
     ).finally(() => setBusy(false));

@@ -15,7 +15,7 @@ type Decision = "card-shown" | "user-approved" | "user-denied";
 
 const MCP_CARD_PROPOSED = "A card is now visible to the person. End this turn and wait for the decision.";
 export const MCP_KEY_EXPIRED = "The key expired. Ask for it again with request_credential.";
-const RESTARTED = "dusk bot restarted, so this request expired. Ask again if you still need it.";
+const RESTARTED = "Takodachi restarted, so this request expired. Ask again if you still need it.";
 
 /** The negative option is "Cancel": phones send deny only for Deny, Cancel, Dismiss or Skip. */
 const CARDS: Record<McpCardAction, { title: ServerLineKey; option: string; denied: (name: string) => string }> = {
@@ -33,7 +33,7 @@ const FRAMED: Record<McpChangeResult["state"], (text: string) => string> = {
 
 export function mcpDecisionText(request: McpChangeRequest): string {
   const result = request.result;
-  return `dusk bot MCP server decision ${request.requestId}: ${result ? FRAMED[result.state](result.text) : "not answered yet."}`;
+  return `Takodachi MCP server decision ${request.requestId}: ${result ? FRAMED[result.state](result.text) : "not answered yet."}`;
 }
 
 type CardLine = { id: string; card?: OptionCardData };
@@ -44,8 +44,6 @@ export interface McpRequestOptions {
     appendMessage(threadId: string, message: { role: "bot"; kind: "options"; card: OptionCardData; from?: RequestFrom }): { id: string };
     patchMessage(threadId: string, messageId: string, patch: { card: OptionCardData }): unknown;
   };
-  /** Allow on a Team Cloud also needs a workspace admin. */
-  teamCloud: boolean;
   apply(request: McpChangeRequest, fields?: McpUpdateFields): Promise<McpApplied>;
   /** Hands the decision to the turn parked on this card; false when none took it. */
   answer(threadId: string, messageId: string, text: string): boolean;
@@ -93,8 +91,7 @@ export class McpRequestService {
     if (request.botId !== args.botId || request.threadId !== args.threadId) return { status: 403, body: { error: "This card belongs to another conversation." } };
     if (args.behavior !== "allow" && args.behavior !== "deny") return { status: 400, body: { error: `Answer with ${card.options.join(" or ")}.` } };
     if (args.behavior === "allow" && !ownerReview) {
-      return { status: 403, body: { error: this.options.teamCloud ? "Ask a workspace admin to approve this."
-        : "Approve MCP server changes from the desktop app or a paired Full-access device. In a local browser, wait until every bot is idle." } };
+      return { status: 403, body: { error: "Approve MCP server changes from the desktop app or a paired Full-access device. In a local browser, wait until every bot is idle." } };
     }
     const duplicate = Boolean(card.answered || card.dismissed || card.expired);
     let settled = request;

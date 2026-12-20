@@ -276,7 +276,7 @@ export function createModelProviderRoutes(deps: ModelProviderRouteDeps): ModelPr
       if (!def) return json(res, 404, { error: "Unknown provider." });
       const baseUrl = providerBaseUrl(def, body.fields);
       if (!baseUrl) return json(res, 400, { error: "Fill in the provider's details first." });
-      const problem = addressProblem(baseUrl, deps.place);
+      const problem = addressProblem(baseUrl);
       if (problem) return json(res, 400, { error: problem });
       const key = body.key?.trim() || undefined;
       const checkedKey = key ? await checkKey(def, body.fields, key, body.fields?.model) : null;

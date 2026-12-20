@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
-import { createStderrTail, exitCodeText, serviceWord, stoppedText } from "./process-exit.mjs";
+import { createStderrTail, exitCodeText, stoppedText } from "./process-exit.mjs";
 
 test("exit codes read the way Windows names them", () => {
   assert.equal(exitCodeText(-36861, "win32"), "0xFFFF7003 native crash, no crash handler");
@@ -11,13 +11,6 @@ test("exit codes read the way Windows names them", () => {
   assert.equal(exitCodeText(1, "win32"), "1");
   assert.equal(exitCodeText(-36861, "linux"), "-36861");
   assert.equal(exitCodeText(undefined, "win32"), "none");
-});
-
-test("a process name becomes one analytics word", () => {
-  assert.equal(serviceWord("Network Service"), "network_service");
-  assert.equal(serviceWord("dusk bot server"), "dusk_bot_server");
-  assert.equal(serviceWord(""), null);
-  assert.equal(serviceWord(undefined), null);
 });
 
 test("the stderr tail keeps the latest failure line, scrubbed", () => {

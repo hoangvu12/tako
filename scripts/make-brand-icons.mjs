@@ -81,7 +81,6 @@ for (const [name, fill] of [["white", "#fff"], ["black", "#000"]]) {
 }
 
 write("public/app-icon.svg", `${FAVICON}\n`);
-write("apps/dashboard/favicon.svg", `${FAVICON}\n`);
 write("public/app-icon-192.png", png(FULL, 192));
 write("public/app-icon-512.png", png(FULL, 512));
 write("public/apple-touch-icon.png", png(FULL, 180));

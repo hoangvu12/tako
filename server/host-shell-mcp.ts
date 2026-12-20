@@ -48,7 +48,7 @@ export function hostShellTools(platform: NodeJS.Platform = process.platform) {
     {
       name: "run_command",
       description:
-        `Run a shell command on the person's own computer, the one dusk bot runs on, and get its exit code and output back as text. It starts in your working folder, so files you make there can be attached to the chat. Use it for all command-line work: listing or reading files, moving or renaming them, converting a file, running a script with python3 or node, git, curl. ${shell.how} Don't cut the output short just for size: a long one is saved whole to a file whose path comes back, and read_file reads any lines of it. For a long job raise timeout_seconds (default 60, at most 300), or start it in the background with its output in a file and read that file later.`,
+        `Run a shell command on the person's own computer, the one Takodachi runs on, and get its exit code and output back as text. It starts in your working folder, so files you make there can be attached to the chat. Use it for all command-line work: listing or reading files, moving or renaming them, converting a file, running a script with python3 or node, git, curl. ${shell.how} Don't cut the output short just for size: a long one is saved whole to a file whose path comes back, and read_file reads any lines of it. For a long job raise timeout_seconds (default 60, at most 300), or start it in the background with its output in a file and read that file later.`,
       inputSchema: {
         type: "object",
         additionalProperties: false,
@@ -274,8 +274,7 @@ export async function findFiles(
  * that has none, in a turn that works on this computer: never Off, a VPS or team computer, a policy that bars this
  * computer, a guest's or a confined turn, or an automation's test run. */
 export function mountsHostShell(input: {
-  engineHasShell: boolean; desktopApp: boolean; cloudHome: boolean; worksOn: "off" | string | undefined;
-  /** Started by `duskbot serve` on the person's own server: not the desktop app, a cloud home or a copy run from source. */
+  engineHasShell: boolean; desktopApp: boolean; worksOn: "off" | string | undefined;
   selfHosted?: boolean;
   /** The line was not typed by a member, a chat-only device or another app relaying for someone. */
   ownerOrAdminRequest?: boolean;
@@ -290,7 +289,7 @@ export function mountsHostShell(input: {
 }): boolean {
   // security: a self-hosted server's shell is unsandboxed and runs as the server's user, so only its owner's and admins' own turns get it
   const selfHosted = input.selfHosted === true && input.watched && (input.shared !== true || input.ownerOrAdminRequest === true);
-  const lent = !input.engineHasShell && (input.desktopApp || input.cloudHome || selfHosted) && input.worksOn !== "off"
+  const lent = !input.engineHasShell && (input.desktopApp || selfHosted) && input.worksOn !== "off"
     && !input.remoteComputer && !input.thisComputerRefused && !input.guest && !input.testRun;
   if (input.model === "hosted") return lent;
   // a local model gets it only from this machine, off Windows (the safety floor is inert there) and with a person behind the turn

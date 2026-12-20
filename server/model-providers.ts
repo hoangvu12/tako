@@ -13,7 +13,7 @@ import { addressHere } from "./cloud-connections.ts";
 import type { InstanceConfig } from "./contracts.ts";
 import type { ModelCatalog } from "./model-catalog/catalog.ts";
 import type { CatalogModel } from "./model-catalog/trim.ts";
-import { ADDED_ENDPOINT_PREFIX, CLOUD_CANT_REACH } from "./openai-compat-endpoints.ts";
+import { ADDED_ENDPOINT_PREFIX } from "./openai-compat-endpoints.ts";
 
 export const CATALOG_PROVIDER_PREFIX = "catalog:";
 export const ANTHROPIC_CONNECTION_PREFIX = "claude-api-";
@@ -132,8 +132,8 @@ export async function listProviderModels(input: ListInput): Promise<ListResult> 
 }
 
 /** Why an address can't be used where the bots run, or null. https anywhere; http only on this machine or its network;
- * never a link-local address (cloud metadata services live there), and on dusk cloud nothing on its own network. */
-export function addressProblem(raw: string, place: Place): string | null {
+ * never a link-local address (cloud metadata services live there). */
+export function addressProblem(raw: string): string | null {
   let url: URL;
   try { url = new URL(raw); } catch { return "Enter a full address that starts with https:// or http://."; }
   if (url.protocol !== "https:" && url.protocol !== "http:") return "Enter a full address that starts with https:// or http://.";
@@ -141,7 +141,6 @@ export function addressProblem(raw: string, place: Place): string | null {
   const host = url.hostname.replace(/^\[|\]$/gu, "").toLowerCase();
   if (host.startsWith("169.254.") || /^fe[89ab][0-9a-f]:/u.test(host) || host === "metadata.google.internal") return "That address can't be used.";
   const here = addressHere(url.href);
-  if (place === "cloud" && here) return CLOUD_CANT_REACH;
   if (url.protocol === "http:" && !here) return "Use https:// for an address on the internet.";
   return null;
 }
@@ -186,7 +185,7 @@ export function buildConnection(def: ModelProviderDef, input: ConnectInput, plac
   if (missing) return { error: `Enter the ${missing.label.charAt(0).toLowerCase()}${missing.label.slice(1)}.` };
   const baseUrl = providerBaseUrl(def, input.fields);
   if (!baseUrl) return { error: "Check the details: they can hold only letters, digits, dots and dashes." };
-  const problem = addressProblem(baseUrl, place);
+  const problem = addressProblem(baseUrl);
   if (problem) return { error: problem };
   if (def.local && place === "cloud") return { error: `${def.label} runs on your own computer, which dusk cloud can't reach.` };
   const key = input.key?.trim() ?? "";

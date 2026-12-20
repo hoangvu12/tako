@@ -155,7 +155,6 @@ function ProfilePhoto({ face }: { face?: PersonFace | null }) {
   );
 }
 
-/** `face` is the signed-in account's (its photo or chosen avatar), shown while this place has no photo of its own. */
 export function ProfileFields({ face }: { face?: PersonFace | null }) {
   const { state, dispatch } = useStore();
   const [name, setName] = useState(state.config?.profile?.name ?? "");
@@ -227,7 +226,6 @@ export function ProfileFields({ face }: { face?: PersonFace | null }) {
 
 export function ProfileAvatar({ profile, small = false, face }: { profile?: { name?: string; email?: string; avatarUrl?: string }; small?: boolean; face?: PersonFace | null }) {
   const [failed, setFailed] = useState<string | null>(null);
-  // a signed-in account lends its photo or chosen avatar, as the sidebar shows it
   if (face) return <UserFace account={face} size={small ? 28 : 44} className="shrink-0" />;
   const initials = profileInitials(profile);
   const photo = profile?.avatarUrl && failed !== profile.avatarUrl ? profile.avatarUrl : null;

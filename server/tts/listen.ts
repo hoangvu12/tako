@@ -1,6 +1,5 @@
 import { transcribeClip } from "../../electron/voice-providers.mjs";
 import type { AppConfig } from "../config.ts";
-import { voiceCredential } from "../included-services.ts";
 import * as cartesia from "./cartesia.ts";
 import * as fish from "./fish.ts";
 
@@ -16,12 +15,10 @@ const text = (value: string | undefined) => value?.trim() || "";
 
 /** The first connected key that can hear, fastest dedicated speech services first; AssemblyAI polls, so it comes last. */
 export function listener(cfg: AppConfig): Listener | null {
-  const eleven = voiceCredential(cfg.tts?.key);
   const candidates: Array<[ListenProvider, string]> = [
     ["fish", text(cfg.tts?.fishKey)],
     ["deepgram", text(cfg.tts?.deepgramKey)],
-    // the included Cloud Pro voice goes only to its relay, which does not transcribe
-    ["elevenlabs", eleven && !eleven.included ? eleven.token : ""],
+    ["elevenlabs", text(cfg.tts?.key)],
     ["openai", text(cfg.openai?.key)],
     ["groq", text(cfg.groq?.key)],
     ["cartesia", text(cfg.tts?.cartesiaKey)],

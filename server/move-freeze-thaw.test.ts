@@ -30,13 +30,12 @@ function frozenCopy({ exportOnly = false } = {}) {
   const morning = routines.create({ name: "Morning", prompt: "Report.", botId: "b1", schedule: { type: "interval", everyMinutes: 1_440, anchorAt: clock + 30 * 60_000 } });
   const paused = routines.create({ name: "Paused", prompt: "Wait.", botId: "b1", enabled: false, schedule: { type: "daily", time: "10:00", weekdays: [1] } });
   const webhook = webhooks.create({ name: "Orders", prompt: "File it.", botId: "b1" }).webhook;
-  const appEvents = { switched: [] as Array<[string, unknown]>, list: () => [{ id: "e1", enabled: true }], update: async (id: string, patch: unknown) => { appEvents.switched.push([id, patch]); return null; } };
   const freeze = createMoveFreeze({ dataDir: dir, exportOnly });
   freeze.freeze("https://dusk-t-1.fly.dev");
   freeze.hold(() => routines.start(), () => routines.stop());
   // Frozen past its time: the morning routine is due the moment the scheduler starts.
   clock += 75 * 60_000;
-  const automations = { routines: () => routines, webhooks: () => webhooks, appEvents: () => appEvents, waits: () => null } as unknown as MoveAutomations;
+  const automations = { routines: () => routines, webhooks: () => webhooks, waits: () => null } as unknown as MoveAutomations;
   const route = createMoveFreezeRoutes({ freeze, busy: () => null, restart() {}, automationsOff: () => switchAutomationsOff(automations) });
   const lift = async (body: unknown) => {
     let answered: { status: number; body: any } | undefined;
@@ -47,7 +46,7 @@ function frozenCopy({ exportOnly = false } = {}) {
   /** Whatever the schedulers would start now has started. */
   const settle = async () => { for (let pass = 0; pass < 3; pass++) { await routines.tick(); await new Promise((resolve) => setTimeout(resolve, 20)); } };
   const close = () => { routines.close(); };
-  return { freeze, routines, webhooks, appEvents, turns, lift, settle, close, ids: { startup: startup.id, morning: morning.id, paused: paused.id, webhook: webhook.id } };
+  return { freeze, routines, webhooks, turns, lift, settle, close, ids: { startup: startup.id, morning: morning.id, paused: paused.id, webhook: webhook.id } };
 }
 
 it("lifted while another computer is home now, every automation is switched off first, so none of them runs; lifted as it was, what is due runs at once", async () => {
@@ -56,7 +55,6 @@ it("lifted while another computer is home now, every automation is switched off 
     expect(await asItWas.lift({})).toEqual({ status: 200, body: { frozen: false } });
     await asItWas.settle();
     expect(asItWas.turns.map((prompt) => prompt.split("\n").at(-1)).sort(), "the scheduler spies see the runs a thaw starts").toEqual(["Report.", "Say hello."]);
-    expect(asItWas.appEvents.switched).toEqual([]);
   } finally { asItWas.close(); }
   const copy = frozenCopy();
   try {
@@ -67,7 +65,6 @@ it("lifted while another computer is home now, every automation is switched off 
     expect(copy.routines.listRoutines().map((routine) => [routine.name, routine.enabled]).sort()).toEqual([["At every start", false], ["Morning", false], ["Paused", false]]);
     expect(copy.routines.listRuns()).toEqual([]);
     expect(copy.webhooks.list().map((webhook) => webhook.enabled)).toEqual([false]);
-    expect(copy.appEvents.switched).toEqual([["e1", { enabled: false }]]);
     // Each stays where the person can switch it on by hand.
     expect(copy.routines.update(copy.ids.morning, { enabled: true })?.enabled).toBe(true);
   } finally { copy.close(); }
@@ -79,7 +76,6 @@ it("an ended Cloud open for its owner's export is never lifted, and switches not
     expect(await copy.lift({ automations: "off" })).toEqual({ status: 409, body: { error: ENDED_REFUSAL } });
     expect(copy.freeze.frozen()).toBe(true);
     expect(copy.routines.listRoutines().filter((routine) => routine.enabled).map((routine) => routine.name).sort()).toEqual(["At every start", "Morning"]);
-    expect(copy.appEvents.switched).toEqual([]);
     expect(await copy.lift({ automations: "on" }), "only off is understood").toMatchObject({ status: 400 });
   } finally { copy.close(); }
 });

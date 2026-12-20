@@ -38,8 +38,8 @@ async function fixture() {
   };
   const fetched: string[] = [];
   const fetchImpl = async (url: string) => { fetched.push(url); return new Response(weights, { status: 200 }); };
-  const models = new ModelStore({ dir, files: [], fetchImpl, mirror: null });
-  const parakeet = new ModelStore({ dir, files: [fakeFile("encoder.onnx"), fakeFile("vocab.txt")], fetchImpl, mirror: null });
+  const models = new ModelStore({ dir, files: [], fetchImpl });
+  const parakeet = new ModelStore({ dir, files: [fakeFile("encoder.onnx"), fakeFile("vocab.txt")], fetchImpl });
   const routes = [localVoiceRoutes({ busy: () => false, prefetch: false, models, parakeet, engine, installed: true })];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");

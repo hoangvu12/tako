@@ -1,8 +1,3 @@
-// What only the one-time move to the person's own Cloud carries, each under its own id: automations (routines with
-// their finished runs, webhooks, app events), imported and library skills, and the bot fields My Cloud
-// sets over this route. GET /api/cloud-send/kind?key= answers one item's record from this computer; PUT has My Cloud take
-// it under the same id, switched off, as its owner's, with this computer's folder named as its own; DELETE lets this
-// computer go of an app event My Cloud now collects. Admin scope; My Cloud takes an item only over its owner's session.
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -10,12 +5,10 @@ import { z } from "zod";
 
 import { EMPTY, MOVE_BOT_PARTS, itemKey } from "../electron/cloud-send-parts.mjs";
 import type { MoveKind } from "../electron/cloud-send-parts.mjs";
-import type { AppTrigger } from "../shared/app-triggers.ts";
 import { canonicalJson } from "../shared/package-format.ts";
 import { isSkillName } from "../shared/skill-md.ts";
 import type { InstalledPlaybook, InstalledPackageMetadata } from "../shared/wire.ts";
 import type { WebhookTrigger } from "../shared/webhooks.ts";
-import type { AppTriggerManager } from "./app-triggers.ts";
 import type { CloudOwner } from "./cloud-owner-lines.ts";
 import type { CloudSendItem } from "./cloud-send.ts";
 import { retireUnusedStarter, takeArrivingDefaultBot } from "./default-bot.ts";
@@ -38,7 +31,6 @@ const KIND_BODY_MAX = 8 * 1024 * 1024;
 const ROUTINE_FIELDS = ["name", "prompt", "target", "botId", "groupId", "runOn", "schedule", "durationMinutes", "timeoutMinutes", "catchUpMinutes", "attachments", "continuity",
   "overlap", "runOnStartup", "sourceThreadId", "resultsThreadId", "createdAt", "checks", "access", "deliver", "probe", "timing", "chain"] as const;
 const WEBHOOK_FIELDS = ["name", "prompt", "botId", "runOn", "delivery", "groupId", "eventTypes", "maxPendingRuns", "resultsThreadId", "createdAt"] as const;
-const APP_EVENT_FIELDS = ["name", "prompt", "botId", "runOn", "app", "event", "accountId", "config", "filter", "sourceThreadId"] as const;
 /** Prose that may name this computer's data folder. */
 const TEXTS = ["prompt", "description", "output", "error"] as const;
 export const MOVE_BOT_FIELDS: readonly string[] = Object.values(MOVE_BOT_PARTS).flat();
@@ -48,7 +40,6 @@ export interface MoveKindsDeps {
   store: Pick<Store, "bots" | "bot" | "group" | "patchBot" | "setChiefOfStaff" | "appendMessage" | "messagesFor">;
   routines(): Pick<RoutineManager, "listRoutines" | "listRuns" | "adopt"> | null;
   webhooks(): Pick<WebhookManager, "list" | "adopt"> | null;
-  appEvents(): Pick<AppTriggerManager, "list" | "adopt" | "remove" | "service"> | null;
   /** The person's Claude Code skills while this server uses them where they are; a move keeps them as imported skills. */
   claudeCodeSkills(): ImportedSkillInput[];
   instanceExists(id: string): boolean;
@@ -139,10 +130,6 @@ export function moveBotParts(bot: BotRecord, hash: (value: unknown) => string): 
     hash(names.length === 1 ? fields[names[0]!] : Object.fromEntries(names.map((name) => [name, fields[name]])))]));
 }
 
-/** This server's automations and skill extras, as a move compares them: automations only of the bots it carries, and a
- * definition apart from its switch, its address and its counts. `only`: a move of that one bot into a team carries its
- * own routines and the library skills it uses; its webhooks and app events, and the person's imported skills,
- * stay. */
 export function moveItems(deps: MoveKindsDeps, bots: ReadonlySet<string>, only?: Pick<BotRecord, "id" | "assignedSkills">): CloudSendItem[] {
   const items: CloudSendItem[] = [];
   const add = (kind: MoveKind, id: string, label: string, parts: Record<string, string>, bot?: string) =>
@@ -165,9 +152,6 @@ export function moveItems(deps: MoveKindsDeps, bots: ReadonlySet<string>, only?:
   for (const webhook of deps.webhooks()?.list() ?? []) {
     if (bots.has(webhook.botId)) add("webhook", webhook.id, webhook.name, { def: definitionHash(webhook, WEBHOOK_FIELDS, deps.dataDir) }, webhook.botId);
   }
-  for (const trigger of deps.appEvents()?.list() ?? []) {
-    if (bots.has(trigger.botId)) add("app-event", trigger.id, trigger.name, { def: definitionHash(trigger, APP_EVENT_FIELDS, deps.dataDir) }, trigger.botId);
-  }
   for (const skill of importedSkills(deps)) add("imported-skill", skill.name, skill.name, { files: importedSkillHash(skill) });
   for (const { entry } of librarySkills()) add("library-skill", entry.name, entry.name, { text: entry.sha256.slice(0, 24) || EMPTY, state: entry.reviewState });
   return items;
@@ -185,7 +169,6 @@ export function automationSwitches(deps: MoveKindsDeps, bot?: string): Array<{ k
   return [
     ...(deps.routines()?.listRoutines() ?? []).map((routine) => ({ key: itemKey.moved("routine", routine.id), on: routine.enabled })),
     ...(deps.webhooks()?.list() ?? []).map((webhook) => ({ key: itemKey.moved("webhook", webhook.id), on: webhook.enabled })),
-    ...(deps.appEvents()?.list() ?? []).map((trigger) => ({ key: itemKey.moved("app-event", trigger.id), on: trigger.enabled })),
   ];
 }
 
@@ -199,7 +182,7 @@ export function routineRunIds(deps: MoveKindsDeps, bot?: string): Array<{ id: st
 
 type Kind = MoveKind | "bot";
 function parseKey(key: string | null): { kind: Kind; id: string } | null {
-  const match = /^(bot|routine|call|webhook|app-event|imported-skill|library-skill|tracked-tasks):([\w-]{1,128})$/u.exec(key ?? "");
+  const match = /^(bot|routine|call|webhook|imported-skill|library-skill|tracked-tasks):([\w-]{1,128})$/u.exec(key ?? "");
   if (!match) return null;
   const kind = match[1] as Kind;
   return (kind === "imported-skill" || kind === "library-skill") && !isSkillName(match[2]!) ? null : { kind, id: match[2]! };
@@ -218,7 +201,6 @@ export function kindRecord(deps: MoveKindsDeps, kind: Kind, id: string): { recor
   // scheduled calls were removed; the kind stays readable for computers that still send it
   if (kind === "call") return null;
   if (kind === "webhook") { const webhook = deps.webhooks()?.list().find((candidate) => candidate.id === id); return webhook ? { record: webhook } : null; }
-  if (kind === "app-event") { const trigger = deps.appEvents()?.list().find((candidate) => candidate.id === id); return trigger ? { record: trigger } : null; }
   if (kind === "tracked-tasks") { const ledger = exportBotLedger(id); return ledger ? { record: ledger } : null; }
   if (kind === "imported-skill") { const skill = importedSkills(deps).find((candidate) => candidate.name === id); return skill ? { record: skill } : null; }
   const skill = librarySkills().find((candidate) => candidate.entry.name === id);
@@ -345,15 +327,6 @@ async function adopt(deps: MoveKindsDeps, kind: Kind, id: string, raw: unknown, 
     webhooks.adopt({ ...rebased(raw as unknown as WebhookTrigger, from, deps.dataDir), id });
     return;
   }
-  if (kind === "app-event") {
-    const triggers = deps.appEvents() ?? refuse(503, "My Cloud's app events are not ready yet.");
-    const service = triggers.service();
-    if (!service.available) refuse(409, service.reason === "self-hosted"
-      ? "This app automation stays on the computer it came from: My Cloud uses its own Composio key, so it cannot watch apps. Use a schedule or a webhook here instead."
-      : "This app automation stays on the computer it came from: connected apps are not set up on My Cloud. Set them up here, then make it again.", true);
-    await triggers.adopt({ ...rebased(raw as unknown as AppTrigger, from, deps.dataDir), id });
-    return;
-  }
   if (kind === "imported-skill") {
     const parsed = importedSkillSchema.safeParse(raw);
     if (!parsed.success || parsed.data.name !== id) refuse(400, "send the skill's files as this computer holds them");
@@ -400,12 +373,6 @@ export async function moveKindsRoute(deps: MoveKindsDeps, { req, res, path, meth
       if (!body.success || !key) { json(res, 400, { error: "send { v: 1, key, dataDir, record }" }); return true; }
       await adopt(deps, key.kind, key.id, body.data.record, body.data.runs, body.data.dataDir, owner);
       json(res, 200, { v: 1, ok: true });
-      return true;
-    }
-    if (method === "DELETE") {
-      const key = parseKey(url.searchParams.get("key"));
-      if (key?.kind !== "app-event") { json(res, 400, { error: "only an app event My Cloud now collects is let go of here" }); return true; }
-      json(res, 200, { v: 1, removed: await (deps.appEvents()?.remove(key.id) ?? false) });
       return true;
     }
     json(res, 405, { error: "method not allowed" });

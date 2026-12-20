@@ -16,7 +16,6 @@ function routes(instances: VoiceCleanInstance[], deps: Partial<VoiceRouteDeps> =
     instance: (id) => byId.get(id),
     helper: () => null,
     fallbacks: () => instances.map((instance) => instance.instanceId),
-    refusal: () => undefined,
     ...deps,
   });
 }
@@ -62,11 +61,10 @@ describe("voice clean-up route", () => {
   it("answers 409 when no connection can write", async () => {
     const off = engine("off", undefined, { enabled: false });
     const silent = { ...engine("silent"), generateText: undefined } as VoiceCleanInstance;
-    const blocked = engine("blocked");
-    const handler = routes([off, silent, blocked], { refusal: (instance) => (instance.instanceId === "blocked" ? "not allowed" : undefined) });
-    const { answers } = await call(handler, { text: "hello there everyone", instanceId: "blocked" });
+    const handler = routes([off, silent]);
+    const { answers } = await call(handler, { text: "hello there everyone", instanceId: "off" });
     expect(answers[0]![0]).toBe(409);
-    expect(blocked.generateText).not.toHaveBeenCalled();
+    expect(off.generateText).not.toHaveBeenCalled();
   });
 
   it("uses the chosen connection and model, else the helper, else the first that can write", async () => {

@@ -19,8 +19,6 @@ export interface VoiceRouteDeps {
   helper(): { instanceId: string; model?: string } | null;
   /** Every other connection in the order the server would pick one: its bots' engines, then the rest. */
   fallbacks(): readonly string[];
-  /** A managed policy's refusal of this engine; such an engine never writes. */
-  refusal(instance: VoiceCleanInstance): string | undefined;
   /** Small models each engine refused before. */
   refusedSmall?(instanceId: string): ReadonlySet<string>;
   /** Hosted workspaces only. */
@@ -54,7 +52,7 @@ type CleanupEngine = { instance: VoiceCleanInstance; model?: string };
 export function pickCleanupEngine(deps: VoiceRouteDeps, asked: { instanceId?: string; model?: string }): CleanupEngine | null {
   const usable = (id: string | undefined) => {
     const instance = id ? deps.instance(id) : null;
-    return instance && instance.enabled && typeof instance.generateText === "function" && !deps.refusal(instance) ? instance : null;
+    return instance && instance.enabled && typeof instance.generateText === "function" ? instance : null;
   };
   const allowed = (instance: VoiceCleanInstance, model: string | undefined) =>
     model && MODEL_ID.test(model) && (!deps.modelAllowed || deps.modelAllowed({ instanceId: instance.instanceId, model })) ? model : undefined;

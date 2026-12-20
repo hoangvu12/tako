@@ -3,7 +3,6 @@
 // first run's one prompt for AIs online, and what comes in when its answer is pasted or dropped here.
 import { useEffect, useMemo, useState } from "react";
 
-import { track } from "@/lib/analytics";
 import { myDefaultBot, useViewerEmail } from "@/lib/default-bot";
 import { bringChosen, forgetBringRun, localFinds, useBringRun, type LocalFind } from "@/lib/first-run-import";
 import { t } from "@/lib/i18n";
@@ -38,7 +37,6 @@ export function ImportSettings({ client = setupImportApi }: { client?: SetupImpo
   const choice = useBringChoice(finds);
 
   const bring = (chosen: readonly LocalFind[]) => {
-    track("settings_bring", { apps: chosen.length });
     void bringChosen(chosen, { client, dispatch, firstBotId: first?.id ?? null, aboutMe: state.config?.profile?.aboutMe ?? "", team: Boolean(state.config?.team) });
   };
 

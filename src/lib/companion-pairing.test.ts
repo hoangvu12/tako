@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { phonePairingLink } from "../../shared/pairing-link";
 import {
-  companionPairingAddressText,
   companionPairingRoute,
   companionPairingRoutePin,
   companionPairingRoutePinAvailable,
@@ -17,121 +16,21 @@ describe("companionPairingRoute", () => {
     return JSON.parse(Buffer.from(padded, "base64").toString("utf8"));
   };
 
-  it("makes the automatic QR hosted-only even when Tailscale and LAN are advertised", () => {
-    const endpoints = [
-      { url: "https://dusk.bot", kind: "hosted" as const, priority: 0 },
-      { url: "http://mac.tail1234.ts.net:8810", kind: "tailnet" as const, priority: 100 },
-      { url: "http://192.168.1.42:8810", kind: "lan" as const, priority: 200 },
-    ];
-    const route = companionPairingRoute({
+  it("pins the Tailscale transport instead of downgrading the live QR to LAN", () => {
+    const opened = {
       port: 8810,
       tailnetName: "mac.tail1234.ts.net",
       lan: "192.168.1.42",
-      hosts: ["mac.tail1234.ts.net", "192.168.1.42"],
-      endpoints,
-    }, "automatic");
-
-    expect(route).toEqual({
-      address: "dusk.bot",
-      port: 443,
-      hosts: ["dusk.bot"],
-      endpoints: [endpoints[0]],
-    });
-    const link = phonePairingLink({ ...route!, code: "004209", token });
-    const url = new URL(link!);
-    expect(url.searchParams.get("address")).toBe("dusk.bot:443");
-    expect(url.searchParams.get("hosts")).toBe("dusk.bot");
-    expect(url.searchParams.get("hosts")).not.toContain("192.168.1.42");
-    expect(url.searchParams.get("hosts")).not.toContain("tail1234.ts.net");
-    expect(decodedEndpoints(link!)).toEqual([endpoints[0]]);
-    expect(companionPairingRoutePin({
-      port: 8810,
-      tailnetName: "mac.tail1234.ts.net",
-      lan: "192.168.1.42",
-      hosts: ["mac.tail1234.ts.net", "192.168.1.42"],
-      endpoints,
-    }, "automatic")?.protectedEndpoint?.kind).toBe("hosted");
-  });
-
-  it("refuses automatic pairing when hosted HTTPS is not ready", () => {
-    const source = {
-      port: 8810,
-      tailnetName: "mac.tail1234.ts.net",
-      lan: "192.168.1.42",
-      hosts: ["mac.tail1234.ts.net", "192.168.1.42", "duskbot-aa.local"],
       endpoints: [
         { url: "http://mac.tail1234.ts.net:8810", kind: "tailnet" as const, priority: 0 },
         { url: "http://192.168.1.42:8810", kind: "lan" as const, priority: 100 },
       ],
     };
+    const pin = companionPairingRoutePin(opened, "tailscale");
+    expect(pin?.protectedEndpoint).toEqual({ url: "http://mac.tail1234.ts.net:8810", kind: "tailnet", priority: 0 });
 
-    expect(companionPairingRoute(source, "automatic")).toBeNull();
-    expect(companionPairingRoutePin(source, "automatic")).toBeNull();
-  });
-
-  it("pins the protected automatic transport instead of downgrading the live QR to LAN", () => {
-    const opened = {
-      port: 8810,
-      lan: "192.168.1.42",
-      hosts: ["192.168.1.42"],
-      endpoints: [
-        { url: "https://dusk.bot", kind: "hosted" as const, priority: 0 },
-        { url: "http://192.168.1.42:8810", kind: "lan" as const, priority: 200 },
-      ],
-    };
-    const pin = companionPairingRoutePin(opened, "automatic");
-    expect(pin?.protectedEndpoint).toEqual({
-      url: "https://dusk.bot",
-      kind: "hosted",
-      priority: 0,
-    });
-    expect(pin?.route).toMatchObject({
-      address: "dusk.bot",
-      port: 443,
-      hosts: ["dusk.bot"],
-    });
-
-    const withdrawn = {
-      ...opened,
-      endpoints: [{ url: "http://192.168.1.42:8810", kind: "lan" as const, priority: 200 }],
-    };
-    expect(companionPairingRoute(withdrawn, "automatic")).toBeNull();
-    expect(companionPairingRoutePinAvailable(withdrawn, pin!)).toBe(false);
-    expect(pin?.route.endpoints?.map((endpoint) => endpoint.kind)).toEqual(["hosted"]);
-  });
-
-  it("does not substitute a different protected transport for the pinned one", () => {
-    const opened = {
-      port: 8810,
-      tailnetName: "mac.tail1234.ts.net",
-      endpoints: [
-        { url: "https://dusk.bot", kind: "hosted" as const, priority: 0 },
-        { url: "http://mac.tail1234.ts.net:8810", kind: "tailnet" as const, priority: 100 },
-      ],
-    };
-    const pin = companionPairingRoutePin(opened, "automatic");
-    expect(pin?.protectedEndpoint?.kind).toBe("hosted");
-    expect(companionPairingRoutePinAvailable({
-      endpoints: [opened.endpoints[1]],
-    }, pin!)).toBe(false);
-  });
-
-  it("selects hosted HTTPS regardless of an unprotected endpoint's priority", () => {
-    expect(companionPairingRoutePin({
-      port: 8810,
-      lan: "192.168.1.42",
-      endpoints: [
-        { url: "http://192.168.1.42:8810", kind: "lan", priority: 0 },
-        { url: "https://dusk.bot", kind: "hosted", priority: 100 },
-      ],
-    }, "automatic")?.route).toEqual({
-      address: "dusk.bot",
-      port: 443,
-      hosts: ["dusk.bot"],
-      endpoints: [
-        { url: "https://dusk.bot", kind: "hosted", priority: 100 },
-      ],
-    });
+    expect(companionPairingRoutePinAvailable({ endpoints: [opened.endpoints[1]] }, pin!)).toBe(false);
+    expect(companionPairingRoutePinAvailable(opened, pin!)).toBe(true);
   });
 
   it("makes the explicitly selected LAN route first without losing protected upgrades", () => {
@@ -238,33 +137,5 @@ describe("companionPairingRoute", () => {
         { url: "http://duskbot-aa.local:8810", kind: "bonjour", priority: 300 },
       ],
     }, "local")).toBeNull();
-  });
-});
-
-describe("companionPairingAddressText", () => {
-  it("writes a hosted route with its scheme, so a phone does not send the code as HTTP to port 443", () => {
-    const hosted = { url: "https://dusk.bot", kind: "hosted" as const, priority: 0 };
-    const route = companionPairingRoute({ port: 8810, endpoints: [hosted] }, "automatic");
-
-    expect(companionPairingAddressText(route!)).toBe("https://dusk.bot");
-  });
-
-  it("keeps a hosted route's non-default port", () => {
-    expect(companionPairingAddressText({
-      address: "box.example.com",
-      port: 8443,
-      endpoints: [{ url: "https://box.example.com:8443", kind: "hosted", priority: 0 }],
-    })).toBe("https://box.example.com:8443");
-  });
-
-  it("leaves direct routes as host:port", () => {
-    const route = companionPairingRoute({
-      port: 8810,
-      tailnetName: "mac.tail1234.ts.net",
-      endpoints: [{ url: "http://mac.tail1234.ts.net:8810", kind: "tailnet", priority: 100 }],
-    }, "tailscale");
-
-    expect(companionPairingAddressText(route!)).toBe("mac.tail1234.ts.net:8810");
-    expect(companionPairingAddressText({ address: "192.168.1.42", port: 8810 })).toBe("192.168.1.42:8810");
   });
 });

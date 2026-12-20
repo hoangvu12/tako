@@ -16,11 +16,7 @@ describe("an app's logo in a list", () => {
 });
 
 describe("a link's site icon", () => {
-  it("is our own mark on dusk bot's hosts, never a fetch that 404s", () => {
-    expect(siteIconUrl("artifacts.dusk.bot")).toBe("/app-icon.svg");
-    expect(siteIconUrl("artifacts-preview.dusk.bot")).toBe("/app-icon.svg");
-    expect(siteIconUrl("dusk.bot")).toBe("/app-icon.svg");
-    expect(siteIconUrl("notdusk.bot")).toBe("/api/site-icon?domain=notdusk.bot");
+  it("asks the app for a public site's icon", () => {
     expect(siteIconUrl("example.com")).toBe("/api/site-icon?domain=example.com");
   });
 });

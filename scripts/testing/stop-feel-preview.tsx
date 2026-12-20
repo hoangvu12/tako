@@ -8,7 +8,7 @@ import { DesktopCapabilitiesProvider } from "../../src/components/DesktopCapabil
 import { initialDesktopCapabilities } from "../../src/lib/desktop";
 import { setLocale } from "../../src/lib/i18n";
 import { applySkin, SKINS } from "../../src/lib/skins";
-import { setEmailGateDone } from "../../src/lib/analytics";
+import { setEmailGateDone } from "../../src/lib/email-gate";
 import { StoreProvider, useStore } from "../../src/state/store";
 import "../../src/styles.css";
 import "../../src/styles/overlays.css";

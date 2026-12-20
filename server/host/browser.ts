@@ -66,7 +66,6 @@ export interface BrowserHostDeps {
     depth: number; skillAuthoring: boolean; createdBots: number; openedThreads: number;
   }): string;
   DESKTOP_MANAGED: boolean;
-  CLOUD_HOME: unknown;
   /** A shared company workspace: the server's network is the operator's, so the stored local-sites switch and allow-list are ignored. */
   PORT: number;
   /** The engine memory guard, told which browsers each thread's turn starts or holds. */
@@ -85,7 +84,6 @@ export interface BrowserHostDeps {
 }
 
 type Spec = { command: string; args?: readonly string[]; env: Record<string, string> };
-const BOT_SESSION = /^bot-[A-Za-z0-9_.-]+$/;
 
 /** agent-browser 0.37 pictures only its active tab, so each tab is brought to the front in turn; the browser is closing. */
 async function agentBrowserTabs(session: string, spec: { command: string; env: Record<string, string | undefined> }): Promise<ClosingTab[]> {
@@ -118,7 +116,7 @@ async function agentBrowserTabs(session: string, spec: { command: string; env: R
 }
 
 export function createBrowserHost(deps: BrowserHostDeps) {
-  const { cfg, turnResources, activeInternalGenerationByThread, mintInternalCapability, DESKTOP_MANAGED, CLOUD_HOME, PORT } = deps;
+  const { cfg, turnResources, activeInternalGenerationByThread, mintInternalCapability, DESKTOP_MANAGED, PORT } = deps;
   const store: Pick<Store, "bots" | "bot" | "botByThread"> = { get bots() { return deps.store().bots; }, bot: (id: string) => deps.store().bot(id),
     botByThread: (threadId: string) => deps.store().botByThread(threadId) };
 
@@ -147,8 +145,8 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   const agentBrowserLive = new BrowserLive({ runtime: agentBrowserRuntime, devTools: {
     url: (port) => relay(port, { action: "cdp_url" }, { timeoutMs: 5_000, maxBytes: 65_536 }).then((answer) => answer.data?.cdpUrl),
   } });
-  const host: HostKind = DESKTOP_MANAGED ? "desktop" : CLOUD_HOME || existsSync("/.dockerenv") ? "container" : "server";
-  const idleMs = () => browserIdleMs(cfg, { cloudHome: Boolean(CLOUD_HOME) });
+  const host: HostKind = DESKTOP_MANAGED ? "desktop" : existsSync("/.dockerenv") ? "container" : "server";
+  const idleMs = () => browserIdleMs(cfg);
   const scratchRoots = [join(DATA_DIR, "browser", "screenshots")];
   const scratch = new ScratchLedger(scratchRoots);
   let scratchFullLogged = false;
@@ -176,24 +174,22 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   // person's own, outside the egress gate too.
   const browserRuntime = new RuntimeRouter(agentBrowserRuntime, chromeEngine, {
     refusal: (_session, spec, params) => (attachesToChrome(spec.env) ? null : browserEgress.callRefusal(params)),
-    annotate: passkeyAnnotation(CLOUD_HOME ? "cloud" : DESKTOP_MANAGED ? "desktop" : "server"),
+    annotate: passkeyAnnotation(DESKTOP_MANAGED ? "desktop" : "server"),
   });
   const browserLive = new LiveRouter(agentBrowserLive, chromeEngine);
   const usedBrowserSessions = new Map<string, Spec>();
   const audiences = new AudienceBrowsers(join(DATA_DIR, "browser", "audiences.json"));
   const browserAudience = (threadId: string | undefined): Audience => (threadId && deps.audienceOf ? deps.audienceOf(threadId) : "team");
-  const egressHost = DESKTOP_MANAGED ? "desktop" : CLOUD_HOME ? "cloud" : "server";
+  const egressHost = DESKTOP_MANAGED ? "desktop" : "server";
   const sitesSwitch = egressHost === "server";
   browserEgress.configure({ host: egressHost, config: () => cfg.browserEngine?.egress });
   /** A live bot's, profile's or temporary browser of this data dir, for any audience. */
   const belongs = (session: string) => isTemporaryBrowserSession(session) || audiences.variants().some((suffix) =>
     store.bots.some((bot) => browserSessionId(bot.id + suffix, "") === session)
     || (cfg.browserProfiles ?? []).some((profile) => !usesMyChrome(profile.id) && browserSessionId("", browserProfilePartitionId(profile) + suffix) === session));
-  // The agent-browser daemon outlives its MCP transport and this server; My Chrome is the person's own. A Cloud home's
-  // HOME is this server's alone, so a deleted bot's browser there is closed too.
   const agentBrowserSweep = new BrowserSweep({
     engine: () => { const engine = browserEngineStatus(); return engine.kind === "ready" ? engine.binaryPath : null; },
-    owns: (session) => belongs(session) || (Boolean(CLOUD_HOME) && BOT_SESSION.test(session)),
+    owns: belongs,
     live: (session) => usedBrowserSessions.has(session) && belongs(session),
     held: (session) => !turnResources.free(`browser:${session}`),
     closeIdle: (session) => browserRuntime.closeIfIdle(session, idleMs(), usedBrowserSessions.get(session)),
@@ -486,9 +482,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
    */
   function cleanupEngine(): { binaryPath: string } | null {
     const managed = browserEngineStatus({ managedOnly: true });
-    if (managed.kind === "ready") return managed;
-    const used = browserEngineStatus();
-    return CLOUD_HOME && used.kind === "ready" ? used : null;
+    return managed.kind === "ready" ? managed : null;
   }
   /** A deleted bot's or profile's browser on both engines, for every audience: stopped and its saved sign-ins erased;
    * true once that is done. */
@@ -509,7 +503,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
         return true;
       }
       const ok = await clearBrowserSessionState(engine.binaryPath, name, { encryptionKey: browserEngineEncryptionKey() });
-      if (!ok) console.warn(`browser cleanup: could not clear saved state for session ${name}; restart dusk bot to retry this profile's cleanup. Do not use state clear --all: it erases other profiles too.`);
+      if (!ok) console.warn(`browser cleanup: could not clear saved state for session ${name}; restart Takodachi to retry this profile's cleanup. Do not use state clear --all: it erases other profiles too.`);
       return ok;
     };
     const results = await Promise.all([eraseChromeBrowser(request), ...session ? [erased(session)] : []]);

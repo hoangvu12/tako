@@ -18,7 +18,6 @@ import { placeOffered } from "@/lib/place";
 import { VpsComputersCard } from "./VpsComputersCard";
 import { RouteTrafficRow } from "./RouteTrafficRow";
 import { MacControlRow } from "./MacControlRow";
-import { CloudMacCard } from "./CloudMacCard";
 import { friendlyError } from "@/lib/plain-error";
 import { ArtState } from "./ui/Art";
 
@@ -455,7 +454,6 @@ export function LocalVmIdleTimeoutSetting({
 
 export function LocalComputerSection() {
   const { config } = useStore().state;
-  const cloudHome = config?.cloudHome === true;
   const privateDesktop = placeOffered("vm", config);
   const [status, setStatus] = useState<Status | null>(null);
   const [loading, setLoading] = useState(true);
@@ -889,52 +887,44 @@ export function LocalComputerSection() {
         />
       </RowsCard>
 
-      {cloudHome && (
-        <RowsCard label={t("settings.grok.group.yourComputer")} data-settings-block="cloud-home-connection">
-          <CloudMacCard />
-          <RouteTrafficRow blockedOnly />
-        </RowsCard>
-      )}
-      {!cloudHome && (
-        <RowsCard label={t("settings.grok.group.yourComputer")} data-settings-block="private-desktop">
-          <RouteTrafficRow />
-          <MacControlRow />
-          {privateDesktop && <>
-          <ItemRow
-            title={t("settings.w6a.private.title")}
-            hint={<span aria-live="polite">{loading
-              ? t("common.checking")
-              : unavailable
-                ? t("vm.main.statusUnavailable")
-                : perBot && headerReady
-                  ? t("vm.main.readyPerBot")
-                  : perBotRuntimeUnsupported
-                    ? t("vm.main.perBotUnsupported")
-                    : ready
-                      ? t("vm.main.ready")
-                      : (status?.problem ?? t("vm.main.notReady"))}</span>}
+      <RowsCard label={t("settings.grok.group.yourComputer")} data-settings-block="private-desktop">
+        <RouteTrafficRow />
+        <MacControlRow />
+        {privateDesktop && <>
+        <ItemRow
+          title={t("settings.w6a.private.title")}
+          hint={<span aria-live="polite">{loading
+            ? t("common.checking")
+            : unavailable
+              ? t("vm.main.statusUnavailable")
+              : perBot && headerReady
+                ? t("vm.main.readyPerBot")
+                : perBotRuntimeUnsupported
+                  ? t("vm.main.perBotUnsupported")
+                  : ready
+                    ? t("vm.main.ready")
+                    : (status?.problem ?? t("vm.main.notReady"))}</span>}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              setRefreshKey((key) => key + 1);
+              setInventoryRefreshKey((key) => key + 1);
+            }}
+            disabled={loading || pending !== null}
+            className="ui-button"
           >
-            <button
-              type="button"
-              onClick={() => {
-                setLoading(true);
-                setRefreshKey((key) => key + 1);
-                setInventoryRefreshKey((key) => key + 1);
-              }}
-              disabled={loading || pending !== null}
-              className="ui-button"
-            >
-              {t("vm.main.recheck")}
-            </button>
-            {ready && !perBot && (
-              <a href={status?.viewer_url ?? c?.view} target="_blank" rel="noreferrer" className="ui-button">{t("vm.main.watch")}</a>
-            )}
-          </ItemRow>
-          {error && <NoteRow tone="danger">{error}</NoteRow>}
-          <NavRow data-panel-page={PRIVATE_SETUP_PAGE} title={t("settings.w6a.private.more")} onClick={() => sub.open(PRIVATE_SETUP_PAGE, t("settings.w6a.private.more"))} />
-          </>}
-        </RowsCard>
-      )}
+            {t("vm.main.recheck")}
+          </button>
+          {ready && !perBot && (
+            <a href={status?.viewer_url ?? c?.view} target="_blank" rel="noreferrer" className="ui-button">{t("vm.main.watch")}</a>
+          )}
+        </ItemRow>
+        {error && <NoteRow tone="danger">{error}</NoteRow>}
+        <NavRow data-panel-page={PRIVATE_SETUP_PAGE} title={t("settings.w6a.private.more")} onClick={() => sub.open(PRIVATE_SETUP_PAGE, t("settings.w6a.private.more"))} />
+        </>}
+      </RowsCard>
       <MacLocalControl />
     </>
   );

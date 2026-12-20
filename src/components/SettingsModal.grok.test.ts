@@ -23,7 +23,6 @@ vi.mock("@/state/store", async (importOriginal) => ({
   api: vi.fn(async () => ({})),
   useStore: () => ({ state: { appSettingsSection: fixture.section, instances: [], bots: fixture.bots, config: fixture.config }, dispatch: fixture.dispatch }),
 }));
-vi.mock("@/lib/analytics", () => ({ analyticsEnabled: () => false, setAnalyticsEnabled: vi.fn() }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.ownerOrAdmin }));
 vi.mock("@/lib/notification-preferences", () => ({
   useNotificationSounds: () => fixture.sounds,
@@ -40,9 +39,6 @@ vi.mock("./CompanionSection", () => ({ CompanionSection: marker("companion") }))
 vi.mock("./ServerPairingCard", () => ({ ServerPairingCard: marker("pairing") }));
 vi.mock("./ConnectedWorkspacesSettings", () => ({ ConnectedWorkspacesSettings: marker("desktopWorkspaces") }));
 vi.mock("./LocalComputerSection", () => ({ LocalComputerSection: marker("computer") }));
-vi.mock("./CloudAccountSettings", () => ({ CloudAccountSettings: marker("cloudAccount") }));
-vi.mock("./OrganizationSettings", () => ({ OrganizationSettings: marker("organization") }));
-vi.mock("./PeopleSection", () => ({ PeopleSection: marker("people") }));
 vi.mock("./ActivitySection", () => ({ ActivitySection: marker("activity") }));
 vi.mock("./UsageSection", () => ({ UsageSection: marker("usage") }));
 vi.mock("./McpServersPanel", () => ({ McpServersPanel: marker("mcp") }));
@@ -52,7 +48,6 @@ const sharing = vi.hoisted(() => ({ on: false }));
 vi.mock("../../shared/bot-sharing", async (importOriginal) => ({ ...await importOriginal<typeof import("../../shared/bot-sharing")>(), get BOT_SHARING_ENABLED() { return sharing.on; } }));
 vi.mock("./bot-access/AccessOverview", () => ({ AccessOverview: marker("botAccess") }));
 vi.mock("./WorkspaceBackupSettings", () => ({ WorkspaceBackupSettings: marker("backups") }));
-vi.mock("./CompanyBackupSettings", () => ({ CompanyBackupSettings: () => null }));
 vi.mock("./ImportSettings", () => ({ ImportSettings: marker("import") }));
 vi.mock("./RoomTurnTimeoutSettings", () => ({ RoomTurnTimeoutSettings: () => null }));
 
@@ -67,7 +62,7 @@ beforeEach(() => {
   fixture.advancedMode = false;
   // these drawings are of the phone app offered; one test hides it
   vi.stubEnv("VITE_DUSK_PHONE_APP", "1");
-  vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { environments: {}, organization: {}, cloudAccount: {} } });
+  vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { environments: {} } });
   vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn(), documentElement: { dataset: {} } });
   setLocale("en");
 });
@@ -92,16 +87,9 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(title(html)).toBe("General");
   });
 
-  it("rails Artifacts under You only while the server has Artifacts on, and a link to it otherwise lands on General", () => {
-    expect(current(open("artifacts"))).toBe("general");
-    fixture.config = { ...fixture.config, features: { browser: false, artifacts: true } };
-    expect(panes(open("general"))).toEqual(["general", "voice", "artifacts", "computer", "texting", "vault", "models", "usage", "updates", "advanced"]);
-    expect(current(open("artifacts"))).toBe("artifacts");
-  });
-
-  it("opens General with bring your stuff first for someone new, then you, how it looks, typing and sending, notifications, privacy and more", () => {
+  it("opens General with bring your stuff first for someone new, then you, how it looks, typing and sending, and notifications", () => {
     const html = open("general");
-    expect(groups(html)).toEqual(["Bring your stuff", "You", "How it looks", "Typing and sending", "Notifications", "Privacy", "More"]);
+    expect(groups(html)).toEqual(["Bring your stuff", "You", "How it looks", "Typing and sending", "Notifications"]);
     expect(html).not.toContain("data-settings-fold");
     expect(html).toContain("Bring in from other apps");
     // the import row names the apps it brings bots from; the Grok move itself lives on the import page
@@ -132,7 +120,7 @@ describe("Settings, drawn as Grok Bot's", () => {
       "advancedModelName:false", "advancedTurnUsage:false", "advancedStopStep:false", "advancedStopInComposer:false", "advancedTrace:false", "advancedTurnTiming:false", "acpPlanLines:false"]);
     expect([...html.matchAll(/data-settings-open="([^"]+)"/g)].map((match) => match[1])).toEqual([]);
     expect([...html.matchAll(/data-settings-advanced="([^"]+)"/g)].map((match) => match[1]))
-      .toEqual(["apps", "team", "data"]);
+      .toEqual(["apps", "data"]);
     expect(markers(html)).toEqual([]);
     expect(html).not.toContain("data-settings-back");
   });
@@ -156,13 +144,12 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(markers(open("connections"))).toEqual(["apiKeys"]);
   });
 
-  it("opens Usage & Billing as Grok's pane: the limits, an empty state when none report, then the plan", () => {
+  it("opens Usage as Grok's pane: the limits, an empty state when none report, then the breakdown", () => {
     const html = open("usage");
     expect(current(html)).toBe("usage");
-    expect(title(html)).toBe("Usage &amp; billing");
+    expect(title(html)).toBe("Usage");
     expect(html).toContain("No usage limits to show");
     expect(html).toContain("Usage breakdown");
-    expect(markers(open("cloudAccount"))).toContain("cloudAccount");
   });
 
   it("homes the features Grok has no place for inside Advanced, and help under Updates", () => {
@@ -243,7 +230,7 @@ describe("Settings, drawn as Grok Bot's", () => {
   it("shows a paired remote client General, Computer and Updates (Texting while the phone app is offered), with its look in General", () => {
     vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { remoteClient: { active: true }, environments: {} } });
     expect(panes(open("general"))).toEqual(["general", "voice", "computer", "texting", "updates"]);
-    expect(groups(open("general"))).toEqual(["How it looks", "Notifications", "More"]);
+    expect(groups(open("general"))).toEqual(["How it looks", "Notifications"]);
     expect(current(open("looks"))).toBe("general");
     expect(current(open("engines"))).toBe("general");
   });
@@ -253,8 +240,8 @@ describe("Settings, drawn as Grok Bot's", () => {
 
 describe("where every section lives now", () => {
   const every: AppSettingsSection[] = [
-    "general", "desktopWorkspaces", "organization", "cloudAccount", "appearance", "experimental", "connections", "engines",
-    "companion", "remote", "computer", "logins", "usage", "people", "botAccess", "activity", "backups", "skills", "import", "updates",
+    "general", "desktopWorkspaces", "appearance", "experimental", "connections", "engines",
+    "companion", "remote", "computer", "logins", "usage", "botAccess", "activity", "backups", "skills", "import", "updates",
     "texting", "permissions", "advanced", "apps", "looks", "bots", "data", "builder", "about", "voice",
   ];
 

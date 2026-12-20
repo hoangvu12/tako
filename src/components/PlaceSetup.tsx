@@ -1,80 +1,42 @@
 import { useState, type FormEvent } from "react";
-import { Building2, Loader2, UserRound } from "../icons";
+import { Loader2 } from "../icons";
 import type { RailAddChoices } from "../../electron/cloud-rail.mjs";
-import { track } from "@/lib/analytics";
-import { sellsDuskCloud } from "@/lib/cloud-sales";
 import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { pairingLink, serverInstallCommand } from "@/lib/place-setup";
-import { usePlaces } from "@/lib/places";
-import { AddCloudFlow } from "./cloud-buy/AddCloudFlow";
-import { NewOrganization } from "./cloud-buy/NewOrganization";
 import { BackLink, Heading } from "./cloud-buy/parts";
 import { Choice, RailSheet } from "./PlaceAddSheet";
 import { message } from "./vps-link/parts";
 import { Icon } from "./Icon";
 import "../styles/place-setup.css";
 
-export type PlaceSetupView = "choose" | "server" | "cloud" | "organization";
+export type PlaceSetupView = "choose" | "server";
 type View = PlaceSetupView;
 
-const QUIET = "-ms-1 inline-flex min-h-8 items-center gap-1.5 self-start rounded-full px-1 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
 const BODY = "flex flex-col gap-5 px-[30px] pb-[26px] pt-7";
 const INLINE = "flex flex-col gap-5";
 const depth = (view: View) => (view === "choose" ? 0 : 1);
 
-/** The one sheet for adding a place, from the rail's ＋, the places hub, the switcher and Settings (it never reads the
- * app's store, so the window's own rail can draw it too). `choices`: main's offer for the rail (a new organization,
- * another account); `onBuy`: buying a first dusk cloud; `onServer`: the rail hands a server of one's own to the app
- * window's sheet, which has the setup's whole flow; `connect`: a server of theirs signed in to their account but not
- * connected to this app yet; `start`: the screen it opens on. */
-export function PlaceSetup({ onClose, start, choices, onAccount, onBuy, onServer, connect }: {
-  onClose: () => void; start?: PlaceSetupView; choices?: RailAddChoices; onAccount?: () => void; onBuy?: () => void; onServer?: () => void; connect?: string;
+export function PlaceSetup({ onClose, start, choices, onServer, connect }: {
+  onClose: () => void; start?: PlaceSetupView; choices?: RailAddChoices; onServer?: () => void; connect?: string;
 }) {
-  const rail = usePlaces();
-  const canBuy = sellsDuskCloud() && (choices ? choices.cloud : Boolean(window.duskDesktop?.cloudAccount)) && window.duskDesktop?.remoteClient?.active !== true;
-  const organization = choices?.organization === true;
-  const account = choices?.account === true && Boolean(onAccount);
   const server = choices ? choices.link || choices.address === true : true;
-  const first = canBuy || organization || account || !server;
-  // a new organization as the only thing to add opens at once
-  const only = organization && !canBuy && !account && !server;
-  const [view, setViewNow] = useState<View>(start ?? (connect ? "server" : only ? "organization" : first ? "choose" : "server"));
-  const [wide, setWide] = useState(false);
+  const first = !server;
+  const [view, setViewNow] = useState<View>(start ?? (connect ? "server" : first ? "choose" : "server"));
   // which side the step came from, so it slides in from there
   const [from, setFrom] = useState<"next" | "back">("next");
   const setView = (next: View) => { setFrom(depth(next) < depth(view) ? "back" : "next"); setViewNow(next); };
-  const step = (kind: string) => { if (choices) track("rail_add", { step: kind }); };
-  const cloud = () => {
-    step("cloud");
-    // someone with a cloud already buys another one here; a first one is bought on this computer's own sheet
-    if (rail.places.some((place) => place.kind === "cloud")) { setView("cloud"); return; }
-    onClose();
-    onBuy?.();
-  };
-  const firstCloud = () => { onClose(); void window.duskDesktop?.workspaces?.add?.("cloud").catch(() => {}); };
   const back = (to: View) => () => setView(to);
-  return <RailSheet above wide={view === "cloud" && wide} focusKey={view} onClose={onClose}>
+  return <RailSheet above focusKey={view} onClose={onClose}>
     <div key={view} data-place-setup={view} data-from={from} className="place-step">
       {view === "choose" && <div className={BODY}>
         <Heading title={t("placeSetup.title")} />
         <div className="flex flex-col gap-3 sm:flex-row">
-          {canBuy && <Choice kind="cloud" art icon={<Icon name="cloud" size={24} className="text-ink-secondary" />} title={t("rail.buy")} sub={t("placeSetup.cloudSub")} tag={t("rail.recommended")} onClick={cloud} />}
-          {server && <Choice kind="server" art icon={<Icon name="server" size={24} className="text-ink-secondary" />} title={t("placeSetup.server")} sub={t("placeSetup.serverSub")} onClick={() => { step("server"); if (onServer) { onClose(); onServer(); } else setView("server"); }} />}
+          {server && <Choice kind="server" art icon={<Icon name="server" size={24} className="text-ink-secondary" />} title={t("placeSetup.server")} sub={t("placeSetup.serverSub")} onClick={() => { if (onServer) { onClose(); onServer(); } else setView("server"); }} />}
         </div>
-        {(organization || account) && <div className="-mt-1 flex flex-wrap gap-x-4">
-          {organization && <button type="button" data-place-add-choice="organization" className={QUIET} onClick={() => setView("organization")}>
-            <Building2 size={15} strokeWidth={1.5} aria-hidden="true" />{t("rail.org")}
-          </button>}
-          {account && <button type="button" data-place-add-choice="account" className={QUIET} onClick={() => onAccount!()}>
-            <UserRound size={15} strokeWidth={1.5} aria-hidden="true" />{t("accounts.add")}
-          </button>}
-        </div>}
       </div>}
       {view === "server" && <OwnServerSetup title={connect ? t("rail.connectTitle", { name: connect }) : undefined} onBack={first && !connect ? back("choose") : undefined} onClose={onClose} />}
-      {view === "cloud" && <AddCloudFlow onClose={onClose} onFirstCloud={firstCloud} onWide={setWide} onBack={back("choose")} />}
-      {view === "organization" && <NewOrganization onClose={onClose} onBack={only ? null : back("choose")} />}
     </div>
   </RailSheet>;
 }

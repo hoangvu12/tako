@@ -9,11 +9,10 @@ import { connectorStatusMemory, preloadConnectedApps, rememberConnectorStatus } 
 import { opensPagesExternally, reserveConnectionPage, reusableConnectionUrl, type PendingAuthorization } from "@/lib/connector-oauth";
 import { mcpSignInLink, runMcpSignIn } from "@/lib/mcp-sign-in";
 import { pollConnector } from "@/lib/connector-poll";
-import { connectorConnect } from "@/lib/product-events";
 import { lacksAdminScope } from "@/lib/admin-scope";
 import { accountAliasTaken, accountToReconnect, hasActiveConnection, requiresAccountAlias, type ConnectorAccount, type ConnectorInventoryPhase, type ConnectorStatus } from "@/lib/connector-status";
 import { mergeCompleteConnectorStatus, mergeCurrentConnectorStatus, onlyLatestConnectorResponses } from "@/lib/connector-status-merge";
-import { COMPOSIO_AUTH_CONFIGS_URL, managedConnectorUnavailableReason, needsComposioAuthConfig } from "../../../shared/connector-availability";
+import { COMPOSIO_AUTH_CONFIGS_URL, needsComposioAuthConfig } from "../../../shared/connector-availability";
 import type { ToolkitCard } from "../ServiceIcon";
 import { cachedComposioSnapshot, loadComposioSnapshot, mergeCatalog } from "./composio-snapshot";
 import { plainConnectError } from "./connector-helpers";
@@ -34,7 +33,6 @@ function keepViaApps(apps: Record<string, true>): Record<string, true> {
   return apps;
 }
 export type ConnectionPage = ReturnType<typeof reserveConnectionPage>;
-export type ConnectorMode = "managed" | "self-hosted" | "unavailable";
 
 /** What a Composio app's row and page show. */
 export type ConnectorPhase =
@@ -48,8 +46,7 @@ export type ConnectorPhase =
   /** Its sign-in is set up on Composio first; Connect opened that page, and connecting again picks it up. */
   | { kind: "setup" }
   /** Its Composio Connect sign-in failed: why, so the page can say it and offer Retry or Authorize again. */
-  | { kind: "failed"; why: ViaFailure; message?: string }
-  | { kind: "unavailable"; reason: string };
+  | { kind: "failed"; why: ViaFailure; message?: string };
 
 export interface Connectors {
   cards: ToolkitCard[] | null;
@@ -57,8 +54,7 @@ export interface Connectors {
    * window draws its rows from here on and later answers only update them in place. */
   ready: boolean;
   configured: boolean;
-  mode: ConnectorMode;
-  setup: "ready" | "needs-setup" | "service-unavailable" | undefined;
+  setup: "ready" | "needs-setup" | undefined;
   stale: boolean;
   phase: ConnectorInventoryPhase;
   status: Record<string, ConnectorStatus>;
@@ -87,7 +83,7 @@ export interface Connectors {
   setError: (error: ConnectorError) => void;
   askAlias: (slug: string | null) => void;
   askKey: (slug: string | null) => void;
-  phaseOf: (card: ToolkitCard, policyBlocked: string | null) => ConnectorPhase;
+  phaseOf: (card: ToolkitCard) => ConnectorPhase;
   isConnected: (slug: string) => boolean;
   connect: (slug: string, alias?: string, replacing?: ConnectorAccount) => Promise<void>;
   /** A Connect clicked before Composio Connect was read: reads it on the click and, when signed in, goes straight on to the
@@ -104,7 +100,7 @@ export interface Connectors {
   reload: () => void;
 }
 
-interface CatalogAnswer { cards?: ToolkitCard[]; configured?: boolean; mode?: ConnectorMode; setup?: Connectors["setup"]; source?: "api" | "curated" }
+interface CatalogAnswer { cards?: ToolkitCard[]; configured?: boolean; setup?: Connectors["setup"]; source?: "api" | "curated" }
 let catalogAnswer: CatalogAnswer | null = null;
 let catalogRequest: Promise<CatalogAnswer> | null = null;
 
@@ -133,14 +129,11 @@ export function useConnectors(): Connectors {
   const [bundledSettled, setBundledSettled] = useState(() => cachedComposioSnapshot() !== null);
   const [liveSettled, setLiveSettled] = useState(() => catalogAnswer !== null);
   const [configured, setConfigured] = useState(() => Boolean(catalogAnswer?.configured));
-  const [mode, setMode] = useState<ConnectorMode>(() => catalogAnswer?.mode ?? "unavailable");
   const [setup, setSetup] = useState<Connectors["setup"]>(() => catalogAnswer?.setup);
   const [status, setStatus] = useState<Record<string, ConnectorStatus>>(() => connectorStatusMemory()?.services ?? readCachedInventory()?.services ?? {});
   const [stale, setStale] = useState(connectorStatusMemory()?.authoritative === false);
   const [phase, setPhase] = useState<ConnectorInventoryPhase>(connectorStatusMemory() === null ? "loading" : "ready");
   const [pendingUrls, setPendingUrls] = useState<Record<string, PendingAuthorization>>({});
-  // a sign-in through a key or the broker that ended unfinished (its link ran out, or it was cancelled on the app's
-  // page): said, with Retry, until the next try
   const [endedLinks, setEndedLinks] = useState<Record<string, "timeout" | "cancelled">>({});
   // per app: one app's slow connect never holds another's
   const [busy, setBusy] = useState<Record<string, true>>({});
@@ -153,8 +146,6 @@ export function useConnectors(): Connectors {
   const viaPolls = useRef(new Map<string, () => void>());
   const viaNow = useRef<ComposioConnect | null>(null);
   viaNow.current = via;
-  // apps the broker's project cannot sign in to: Composio Connect connects them once signed in
-  const unmanaged = useRef(new Set<string>());
   const [error, setError] = useState<ConnectorError>(null);
   const [reloads, setReloads] = useState(0);
 
@@ -165,8 +156,6 @@ export function useConnectors(): Connectors {
   const requests = useRef(new Map<string, AbortController>());
   const authorizing = useRef<{ slug: string; cancel: () => void } | null>(null);
   const mounted = useRef(true);
-  const modeNow = useRef(mode);
-  modeNow.current = mode;
 
   const forgetSettled = (services: Record<string, ConnectorStatus>, requested: ReadonlyMap<string, number>) => {
     const settled = Object.entries(services).filter(([slug, state]) => (generations.current.get(slug) ?? 0) === (requested.get(slug) ?? 0)
@@ -221,7 +210,6 @@ export function useConnectors(): Connectors {
         setLive(response.cards ?? []);
         setSource(response.source);
         setConfigured(Boolean(response.configured));
-        setMode(response.mode ?? "unavailable");
         setSetup(response.setup);
         setLiveSettled(true);
       })
@@ -287,17 +275,14 @@ export function useConnectors(): Connectors {
     const stop = pollConnector(before, () => refreshStatus([slug]).then((services) => services[slug]), (result) => {
       if (polls.current.get(slug) === stop) polls.current.delete(slug);
       if (result !== "connected") setEndedLinks((current) => ({ ...current, [slug]: result === "failed" ? "cancelled" : "timeout" }));
-      connectorConnect(slug, result);
     });
     polls.current.set(slug, stop);
   };
 
-  // no broker and no key, or an app the broker cannot sign in to: through Composio Connect, when signed in to it
-  const throughConnect = (slug: string) => viaNow.current?.signedIn === true && (!configured || unmanaged.current.has(slug));
 
   const connect = async (slug: string, alias?: string, replacing?: ConnectorAccount) => {
     if (busy[slug] || opening.current.has(slug)) return;
-    if (throughConnect(slug) && !replacing) { await connectVia(slug, reserveConnectionPage()); return; }
+    if (viaNow.current?.signedIn === true && !configured && !replacing) { await connectVia(slug, reserveConnectionPage()); return; }
     await run(slug, reserveConnectionPage(), alias, replacing);
   };
 
@@ -328,7 +313,6 @@ export function useConnectors(): Connectors {
     keepPendingVia(slug, null);
     markVia(slug, true);
     flowOf(slug, { step: "done" });
-    connectorConnect(slug, "connected");
     const now = viaNow.current;
     if (now?.added && !now.enabled) {
       try {
@@ -346,7 +330,6 @@ export function useConnectors(): Connectors {
     stopVia(slug);
     keepPendingVia(slug, null);
     flowOf(slug, { step: "failed", why, ...(message ? { message } : {}) });
-    connectorConnect(slug, "failed");
     if (why === "signedOut" && viaNow.current) {
       const next = { ...viaNow.current, signedIn: false };
       viaNow.current = next;
@@ -582,13 +565,6 @@ export function useConnectors(): Connectors {
   };
 
   const run = async (slug: string, launch: ConnectionPage, alias?: string, replacing?: ConnectorAccount) => {
-    let viaNext = false;
-    await runOnce(slug, launch, alias, replacing, () => { viaNext = true; });
-    if (viaNext) await connectVia(slug, reserveConnectionPage());
-  };
-
-  const runOnce = async (slug: string, launch: ConnectionPage, alias: string | undefined, replacing: ConnectorAccount | undefined, goVia: () => void) => {
-    let viaNext = false;
     begin(slug, launch);
     generations.current.set(slug, (generations.current.get(slug) ?? 0) + 1);
     setError(null);
@@ -613,11 +589,7 @@ export function useConnectors(): Connectors {
       if (opening.current.get(slug) !== launch) return;
       // raw words to tell the failures apart; plainConnectError gives the line a person reads
       const message = cause instanceof Error ? cause.message : String(cause);
-      if (needsComposioAuthConfig(message) && modeNow.current === "managed") {
-        // the broker's project cannot sign in to it; Composio Connect, or the person's own key, can
-        unmanaged.current.add(slug);
-        if (viaNow.current?.signedIn) viaNext = true; else setKeyFor(slug);
-      } else if (needsComposioAuthConfig(message)) {
+      if (needsComposioAuthConfig(message)) {
         // no dead end: the tab reserved on the click opens where the person sets it up, and the page says so
         setSetupFor(slug);
         await launch.open(COMPOSIO_AUTH_CONFIGS_URL);
@@ -631,7 +603,6 @@ export function useConnectors(): Connectors {
     } finally {
       launch.cancel();
       end(slug, launch);
-      if (viaNext) goVia();
     }
   };
 
@@ -662,8 +633,6 @@ export function useConnectors(): Connectors {
       setLive(answer.cards ?? []);
       setSource(answer.source);
       setConfigured(Boolean(answer.configured));
-      setMode(answer.mode ?? "unavailable");
-      modeNow.current = answer.mode ?? "unavailable";
       setSetup(answer.setup);
       setStale(!inventory.authoritative);
       setStatus((current) => ({ ...current, ...inventory.services }));
@@ -707,15 +676,13 @@ export function useConnectors(): Connectors {
     setPendingUrls((current) => current[slug] ? Object.fromEntries(Object.entries(current).filter(([key]) => key !== slug)) : current);
   };
 
-  const phaseOf = (card: ToolkitCard, policyBlocked: string | null): ConnectorPhase => {
+  const phaseOf = (card: ToolkitCard): ConnectorPhase => {
     const state = status[card.slug];
     const failed = Boolean(state?.status && /^(expired|failed)$/i.test(state.status));
     const pending = Boolean(state?.pending && !failed);
     // an unfinished account is a sign-in in progress only while this window started it and its link still works: one left
     // from an abandoned try (before a restart, another device) is Connect again, not Connecting… forever
     const live = reusableConnectionUrl(pendingUrls[card.slug]);
-    const unavailable = policyBlocked ?? (managedConnectorUnavailableReason(mode, card.slug) ? t("connectors.selfHostOnlyReason") : null);
-    if (unavailable) return { kind: "unavailable", reason: unavailable };
     if (card.noAuth === true || (state?.connected === true && !state.accounts?.length && !pending && !failed)) return { kind: "included" };
     if (busy[card.slug]) return { kind: "connecting" };
     const flow = viaFlow[card.slug];
@@ -736,8 +703,8 @@ export function useConnectors(): Connectors {
   const ready = bundledSettled && liveSettled && cards !== null && (phase !== "loading" || Object.keys(status).length > 0);
 
   return {
-    cards, ready, configured, mode, setup, stale, phase, status, error, aliasFor, setupFor, keyFor, via, viaApps, viaFlow,
-    viaRoute: (slug) => !configured || unmanaged.current.has(slug) || keyFor === slug, authorizeComposio, reopenVia, checkVia,
+    cards, ready, configured, setup, stale, phase, status, error, aliasFor, setupFor, keyFor, via, viaApps, viaFlow,
+    viaRoute: (slug) => !configured || keyFor === slug, authorizeComposio, reopenVia, checkVia,
     setError, askAlias: setAliasFor, askKey: setKeyFor, phaseOf,
     isConnected: (slug) => hasActiveConnection(status[slug]) || viaApps[slug] === true,
     connect, connectIfSignedIn, cancel, continueAfterKey, resume, disconnect,

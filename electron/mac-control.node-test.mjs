@@ -125,27 +125,6 @@ test("a server that refuses this session is asked again only much later, and the
   assert.deepEqual(lines, ["mac control: https://vps.example.com does not take this Mac's work (403: Only the owner's own dusk bot app on their Mac can serve this server's bots.); asking again every 10 min"]);
 });
 
-test("a poll refused for having no session signs in once and asks again at once", async () => {
-  const waits = [];
-  let asked = 0, signedIn = 0;
-  const host = createMacControlHost({
-    fetch: async (url, init) => {
-      asked += 1;
-      if (asked === 1) return Response.json({ error: "forbidden: this request came through a proxy (pair this device to use the server remotely)" }, { status: 403 });
-      return new Promise((resolve, reject) => init.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true }));
-    },
-    name: () => "Mac", execute: async () => ({ ok: true, result: { text: "" } }), log: () => {},
-    reauth: async () => { signedIn += 1; return true; },
-    wait: async (ms, signal) => { waits.push(ms); await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true })); },
-  });
-  host.follow("https://cloud.example.test");
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  host.close();
-  assert.equal(signedIn, 1);
-  assert.equal(asked, 2);
-  assert.ok(!waits.includes(600_000), "no ten minute wait after the sign-in");
-});
-
 test("a screenshot comes back as an image", async (t) => {
   const execute = createMacExecutor({ home: scratchHome(t), screenshot: async () => ({ data: "AAAA", mimeType: "image/jpeg" }) });
   assert.deepEqual(await execute(job("mac_screenshot")), { ok: true, result: { text: "screenshot of the main screen", image: { data: "AAAA", mimeType: "image/jpeg" } } });
