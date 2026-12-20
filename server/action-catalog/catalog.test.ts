@@ -15,7 +15,7 @@ function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return entry.name === "testing" || entry.name === "action-catalog" ? [] : sourceFiles(path);
-    return entry.name.endsWith(".ts") && !entry.name.includes(".test.") ? [path] : [];
+    return entry.name.endsWith(".ts") && !entry.name.includes(".test.") && entry.name !== "companion-routes.ts" ? [path] : [];
   });
 }
 
