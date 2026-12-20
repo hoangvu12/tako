@@ -22,14 +22,14 @@ const SIDE_LOOKS: ReadonlySet<TakoLookId> = new Set(["headphones", "wings"]);
 
 export const SMALL_SLOT_PX = 48;
 
-interface Body { w: number; h: number; ball?: true; faceScale?: number; smallSlotScale?: number; rollScale?: number }
+interface Body { w: number; h: number; ball?: true; faceScale?: number; smallSlotScale?: number; rollScale?: number; mouthDrop?: number }
 
 const BODIES: Record<TakoBodyId, Body> = {
   regular: { w: 30, h: 56 },
   tall: { w: 26, h: 78, rollScale: 0.6 },
   squat: { w: 36, h: 40 },
   ball: { w: 31, h: 58, ball: true },
-  tiny: { w: 20, h: 36, faceScale: 0.88, smallSlotScale: 1.25 },
+  tiny: { w: 20, h: 36, faceScale: 0.88, smallSlotScale: 1.25, mouthDrop: 2.6 },
   big: { w: 36, h: 68, rollScale: 0.65 },
 };
 
@@ -137,12 +137,13 @@ function face(body: Body, p: TakoPose, turn: Turn, look: TakoLookId, line: strin
       return `<rect x="${f(cx - (o.w / 2) * k)}" y="${f(cy - (o.h / 2) * k)}" width="${f(o.w * k)}" height="${f(o.h * k)}" rx="${f(o.r * k)}" style="fill:${line}"${o.turn ? ` transform="rotate(${side * o.turn} ${f(cx)} ${f(cy)})"` : ""}/>`;
     };
     const bridge = `<rect x="${f(-x + 6 * k)}" y="${f(y - 4.5 * k)}" width="${f(2 * x - 12 * k)}" height="${f(3.4 * k)}" style="fill:${line}"/>`;
-    drawn = blink(lensY, each(lens)) + bridge + `<g transform="translate(0 ${f(8.7 * k)})">${cat}</g>` + cheeks;
+    drawn = tear + blink(lensY, each(lens)) + bridge + `<g transform="translate(0 ${f(8.7 * k)})">${mouth[kind]}</g>` + cheeks;
   } else if (look === "moustache") {
     const whiskers = each((side) => `<path d="M 0 ${f(y + 2 * k)} C ${f(side * 4 * k)} ${f(y - 2 * k)} ${f(side * 11 * k)} ${f(y + 0.5 * k)} ${f(side * 13.5 * k)} ${f(y - 2.5 * k)} C ${f(side * 14 * k)} ${f(y + 5 * k)} ${f(side * 6 * k)} ${f(y + 9.5 * k)} 0 ${f(y + 5.5 * k)} Z" style="fill:${line};stroke:${line}" stroke-width="${f(1.6 * k)}" stroke-linejoin="round"/>`);
-    drawn = `<g transform="translate(0 ${f(-5.5 * k)})">${blink(y, each(eye[kind]))}</g>` + whiskers + cheeks + tear;
+    drawn = `<g transform="translate(0 ${f(-7 * k)})">${blink(y, each(eye[kind]))}</g><g transform="translate(0 ${f(3 * k)})">${whiskers}</g>` + cheeks + tear;
   } else {
-    drawn = blink(y, each(eye[kind])) + mouth[kind] + cheeks + tear;
+    const lowered = body.mouthDrop ? `<g transform="translate(0 ${f(body.mouthDrop * k)})">${mouth[kind]}</g>` : mouth[kind];
+    drawn = blink(y, each(eye[kind])) + lowered + cheeks + tear;
   }
   const centre = -h / 2, deep = FACE_DEPTH * Math.min(w, h / 2);
   const slide = `matrix(${fine(Math.cos(turn.yaw))} ${fine(-Math.sin(turn.yaw) * Math.sin(turn.pitch))} 0 ${fine(Math.cos(turn.pitch))} ${f(FACE_DEPTH * w * Math.sin(turn.yaw))} ${f(deep * Math.cos(turn.yaw) * Math.sin(turn.pitch))})`;
