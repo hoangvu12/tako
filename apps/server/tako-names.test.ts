@@ -1,0 +1,89 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, it } from "vite-plus/test";
+
+import { CommandAllowlistStore } from "./command-allowlist.ts";
+import { DATA_DIR, loadConfig, saveConfig } from "./config.ts";
+import { botScope, factsIn, insertFact } from "./memory-library.ts";
+import { RoutineManager } from "./routines.ts";
+import { installLibrarySkill, readLibrarySkillFile } from "./skill-library.ts";
+import { applyStagedSkillWrite, readSkillFile, stageSkillWrite } from "./skills.ts";
+import { Store } from "./store.ts";
+import { migrateTakoNames, TAKO_NAMES_BACKUP_DIR, withTakoNames } from "./tako-names.ts";
+import { WebhookManager } from "./webhooks.ts";
+import { readMemoryFile, readMemoryTopic, workspaceDir, writeMemoryFile, writeMemoryTopic } from "./workspace.ts";
+
+const skillMd = (name: string, body: string) => `---\nname: ${name}\ndescription: Change the app.\n---\n\n${body}\n`;
+
+it("renames whole tool names and duskbot commands, and leaves paths, packages and other words alone", () => {
+  expect(withTakoNames("Call dusk_action, then manage_dusk; allow mcp__agents__dusk_action and mcp:agents:manage_dusk."))
+    .toBe("Call tako_action, then manage_tako; allow mcp__agents__tako_action and mcp:agents:manage_tako.");
+  expect(withTakoNames("Run `duskbot doctor`, Bash(duskbot run:*) and duskbot team apply x.yaml"))
+    .toBe("Run `tako doctor`, Bash(tako run:*) and tako team apply x.yaml");
+  const kept = "~/.duskbot/config.json, ./duskbot-private.tgz, duskbot is our name, duskbot runner, my_dusk_action, dusk_actions, systemctl restart duskbot";
+  expect(withTakoNames(kept)).toBe(kept);
+});
+
+it("rewrites the old names in every place the owner's data keeps them, once, with the originals backed up", () => {
+  const store = new Store(() => ({ instanceId: "claude", model: "default-model" }));
+  const soul = "Change the app with dusk_action. Your notes live in ~/.duskbot.";
+  const bot = store.createBot({ name: "Scout", soul, toolScope: { allow: ["mcp:agents:dusk_action", "mcp:agents:manage_dusk", "mcp:agents:list_bots"] } }, { seedMessages: false });
+  saveConfig({ profile: { aboutMe: "I check my server with duskbot status." } });
+
+  const allowlist = new CommandAllowlistStore(join(DATA_DIR, "command-allowlist.json"));
+  allowlist.add(bot.id, { command: "duskbot doctor --json", cwd: DATA_DIR, providerInstanceId: "claude" });
+  const settings = join(bot.cwd ?? workspaceDir(bot.id), ".claude", "settings.local.json");
+  mkdirSync(join(settings, ".."), { recursive: true });
+  writeFileSync(settings, JSON.stringify({ permissions: { allow: ["mcp__agents__manage_dusk", "Bash(duskbot run:*)"] } }));
+
+  writeMemoryFile(bot.id, "# Memory\n\n- 2026-11-01 · Rename bots with dusk_action\n");
+  writeMemoryTopic(bot.id, "app.md", "- 2026-11-02 · manage_dusk shows the settings\n");
+  insertFact(botScope(bot.id), { type: "behavior", meta: {}, text: "Ask manage_dusk before changing models", writer: null });
+
+  const staged = stageSkillWrite(bot.id, { action: "create", files: [{ path: "SKILL.md", content: skillMd("app-settings", "Call dusk_action, then `duskbot doctor`.") }] });
+  if ("error" in staged) throw new Error(staged.error);
+  expect(applyStagedSkillWrite(bot.id, staged.id, { expectedSha256: staged.sha256 })).not.toHaveProperty("error");
+  expect(installLibrarySkill({ name: "team-settings", instructions: skillMd("team-settings", "Use manage_dusk."), source: "test" })).not.toHaveProperty("error");
+
+  const routines = new RoutineManager({ file: join(DATA_DIR, "routines.json"), botState: () => "ready", goalState: () => "missing", createTask: () => null, startTurn: async () => {} });
+  const routine = routines.create({ name: "Morning", prompt: "Run duskbot doctor and fix it with dusk_action.", botId: bot.id, schedule: { type: "daily", time: "09:00", weekdays: [1] } });
+  const webhooks = new WebhookManager({ file: join(DATA_DIR, "webhooks.json"), botState: () => "ready", enqueue: () => ({ runId: "x" }) } as never);
+  const webhook = webhooks.create({ name: "Orders", prompt: "Note it with manage_dusk.", botId: bot.id }).webhook;
+
+  const deps = { dataDir: DATA_DIR, store, routines, webhooks, commandAllowlist: allowlist, reloadConfig: () => {}, now: new Date(Date.UTC(2026, 11, 20)) };
+  const report = migrateTakoNames(deps);
+  expect(report?.failed).toEqual([]);
+
+  expect(store.bot(bot.id)?.soul).toBe("Change the app with tako_action. Your notes live in ~/.duskbot.");
+  expect(store.bot(bot.id)?.toolScope?.allow).toEqual(["mcp:agents:tako_action", "mcp:agents:manage_tako", "mcp:agents:list_bots"]);
+  expect(loadConfig().profile?.aboutMe).toBe("I check my server with tako status.");
+  expect(allowlist.list(bot.id).map((rule) => rule.command)).toEqual(["tako doctor --json"]);
+  expect(JSON.parse(readFileSync(settings, "utf8")).permissions.allow).toEqual(["mcp__agents__manage_tako", "Bash(tako run:*)"]);
+  expect(readMemoryFile(bot.id).text).toContain("Rename bots with tako_action");
+  expect(readMemoryTopic(bot.id, "app.md")).toContain("manage_tako shows the settings");
+  expect(factsIn([botScope(bot.id)]).map((fact) => fact.text)).toEqual(["Ask manage_tako before changing models"]);
+  expect(readSkillFile(bot.id, "app-settings")).toBe(skillMd("app-settings", "Call tako_action, then `tako doctor`."));
+  expect(readLibrarySkillFile("team-settings")).toBe(skillMd("team-settings", "Use manage_tako."));
+  expect(routines.listRoutines().find((one) => one.id === routine.id)?.prompt).toBe("Run tako doctor and fix it with tako_action.");
+  expect(webhooks.list().find((one) => one.id === webhook.id)?.prompt).toBe("Note it with manage_tako.");
+
+  const backup = join(DATA_DIR, TAKO_NAMES_BACKUP_DIR, "2026-12-20T00-00-00-000Z");
+  const backedUp = (...parts: string[]) => existsSync(join(backup, ...parts)) ? readFileSync(join(backup, ...parts), "utf8") : null;
+  expect(readdirSync(join(DATA_DIR, TAKO_NAMES_BACKUP_DIR))).toEqual(["2026-12-20T00-00-00-000Z"]);
+  expect(backedUp("bots.json")).toEqual(expect.stringContaining("Change the app with dusk_action."));
+  expect(backedUp("config.json")).toEqual(expect.stringContaining("duskbot status"));
+  expect(backedUp("command-allowlist.json")).toEqual(expect.stringContaining("duskbot doctor --json"));
+  expect(backedUp("routines.json")).toEqual(expect.stringContaining("Run duskbot doctor"));
+  expect(backedUp("webhooks.json")).toEqual(expect.stringContaining("Note it with manage_dusk."));
+  expect(backedUp("workspaces", bot.id, "MEMORY.md")).toEqual(expect.stringContaining("Rename bots with dusk_action"));
+  expect(backedUp("workspaces", bot.id, "memory", "app.md")).toEqual(expect.stringContaining("manage_dusk shows"));
+  expect(backedUp("workspaces", bot.id, ".claude", "settings.local.json")).toEqual(expect.stringContaining("mcp__agents__manage_dusk"));
+  expect(backedUp("skills", bot.id, "app-settings", "SKILL.md")).toEqual(expect.stringContaining("Call dusk_action"));
+  expect(backedUp("skills-library", "skills", "team-settings", "SKILL.md")).toEqual(expect.stringContaining("Use manage_dusk."));
+  expect(JSON.parse(backedUp("memory-notes.json") ?? "[]").map((fact: { text: string }) => fact.text)).toEqual(["Ask manage_dusk before changing models"]);
+
+  store.setSoul(bot.id, soul);
+  expect(migrateTakoNames({ ...deps, now: new Date(Date.UTC(2026, 11, 21)) })).toBeNull();
+  expect(store.bot(bot.id)?.soul).toBe(soul);
+  expect(existsSync(join(DATA_DIR, TAKO_NAMES_BACKUP_DIR, "2026-12-21T00-00-00-000Z"))).toBe(false);
+});

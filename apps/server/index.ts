@@ -129,6 +129,7 @@ import { chiefOfStaffSystemPrompt } from "./chief-of-staff.ts"; import { chiefLe
 import { recallRooms, recallThreadIds } from "./recall.ts";
 import { aboutOwner } from "./memory-facts.ts";
 import { migrateMemory, repairBotWrittenLines } from "./memory-migrate.ts";
+import { migrateTakoNames } from "./tako-names.ts";
 import { keepLegacyWaitingImports } from "./import-distill.ts";
 import { ownersOwnAsk, personsOwnWords, readOutsideContent, saidByPerson, type WriteTrust } from "./memory-trust.ts"; import { skillAppliesNow, skillTrustWarnings } from "./skill-write-trust.ts";
 import { computerFailuresToResolve, RESOLVE_SCAN } from "./computer-failure-resolution.ts";
@@ -15419,6 +15420,13 @@ const firstSnapshot = whenFirstSnapshotServed(server); server.listen(PORT, "127.
     for (const failed of imported.failed) console.warn(`memory: left on the old format for now: ${failed}`);
   } catch (error) {
     console.warn(`memory: could not move memory into the library now: ${(error as Error).message}`);
+  }
+  try {
+    const renamed = migrateTakoNames({ dataDir: DATA_DIR, store, routines: routines!, webhooks, commandAllowlist, reloadConfig: () => Object.assign(cfg, loadConfig()) });
+    if (renamed) console.log(`tako names: renamed old tool and command names in ${renamed.changed.length} place(s); the originals are kept in ${renamed.backup}`);
+    for (const failed of renamed?.failed ?? []) console.warn(`tako names: left unchanged: ${failed}`);
+  } catch (error) {
+    console.warn(`tako names: could not rename the old tool and command names: ${(error as Error).message}`);
   }
   void afterFirstPaint([
     () => startUpkeep({ bots: () => store.bots, retentionDays: () => threadEventLogRetentionDays(cfg), busy: threadBusy, openDirectHandoff: (threadId) => coordinator.activeDirect(threadId) }),
