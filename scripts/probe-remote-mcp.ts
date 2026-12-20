@@ -1,4 +1,4 @@
-// Live check of every vendor MCP row in server/connectors/remote-mcp.ts, with no account: sign-in starts for real
+// Live check of every vendor MCP row in apps/server/connectors/remote-mcp.ts, with no account: sign-in starts for real
 // (discovery, dynamic registration or our metadata document, an authorization address), the vendor's authorize page
 // accepts it, and the open servers list tools. What a made-up token gets is shown, not judged: Intercom checks only at
 // tool calls (the sign-in check tool covers that) and PayPal answers it 404.
@@ -7,8 +7,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { REMOTE_MCP_APPS } from "../server/connectors/remote-mcp.ts";
-import { McpOAuthManager } from "../server/mcp-oauth.ts";
+import { REMOTE_MCP_APPS } from "../apps/server/connectors/remote-mcp.ts";
+import { McpOAuthManager } from "../apps/server/mcp-oauth.ts";
 
 const only = process.argv.slice(2);
 const apps = REMOTE_MCP_APPS.filter((app) => !only.length || only.includes(app.id));

@@ -1,4 +1,4 @@
-/** The app's own preferences that follow the person to every place of theirs (server/settings-sync.ts), by the name the
+/** The app's own preferences that follow the person to every place of theirs (apps/server/settings-sync.ts), by the name the
  * page keeps each under. Window sizes, drafts, pins of one place's bots and hints already seen stay with the page. */
 export const SYNCED_UI_PREFS = [
   "dusk-skin", "dusk-font", "dusk-chat-width", "dusk-send-key", "dusk-follow-up-v2", "dusk-show-run-card", "dusk-show-peer-replies", "dusk-color-user-bubbles",

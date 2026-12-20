@@ -4,13 +4,13 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const STARTED_FROM_A_WINDOWLESS_PROCESS = [
-  "server/mcp-bridge.ts",
-  "server/container-computer.ts",
-  "server/local-vm-profiles.ts",
+  "apps/server/mcp-bridge.ts",
+  "apps/server/container-computer.ts",
+  "apps/server/local-vm-profiles.ts",
   "electron/cua.mjs",
-  "server/device-link/network-addresses.ts",
-  "server/vps-computer-relay.ts",
-  "server/drivers/pi-mcp-extension.ts",
+  "apps/server/device-link/network-addresses.ts",
+  "apps/server/vps-computer-relay.ts",
+  "apps/server/drivers/pi-mcp-extension.ts",
 ];
 const STARTS_A_CHILD = /(?<![.\w])(?:spawn|spawnSync|execFile|execFileSync|execFileAsync|run)\(/gu;
 const POSIX_ONLY_BINARY = /^\w+\(\s*"\/(?:usr|bin)\//u;

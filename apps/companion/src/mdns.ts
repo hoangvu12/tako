@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { createSocket } from "node:dgram";
 import { hostname } from "node:os";
 
-import { interfaceTable, lanAddresses } from "../../../server/device-link/network-addresses.ts";
+import { interfaceTable, lanAddresses } from "../../server/device-link/network-addresses.ts";
 
 const MDNS_ADDRESS = "224.0.0.251";
 const MDNS_PORT = 5353;

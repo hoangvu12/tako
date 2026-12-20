@@ -1,12 +1,12 @@
 // "Bring your bots" on an isolated fake-engine server whose home holds OpenClaw (2026.3), Hermes Agent, Claude Code's
-// and Gemini CLI's agents and commands, and a left-behind ~/.openmausbot, planted from server/testing/agent-app-fixtures.ts.
+// and Gemini CLI's agents and commands, and a left-behind ~/.openmausbot, planted from apps/server/testing/agent-app-fixtures.ts.
 // The server runs as the desktop app's own (owner token), so the bots look answers; the preview's bridge marks the window
 // as that computer's.
 // Run: node --experimental-strip-types scripts/verify-bot-move.ts
 import { randomBytes } from "node:crypto";
 import { launchVerificationServer, verificationHome } from "./control-dusk.ts";
 import { mountPreview, parkUntilSignal, type MountedPreview } from "./testing/preview-fixture.ts";
-import { plantAgentTools, plantHermes, plantOpenClawList, plantOpenMausBot, plantRealShape } from "../server/testing/agent-app-fixtures.ts";
+import { plantAgentTools, plantHermes, plantOpenClawList, plantOpenMausBot, plantRealShape } from "../apps/server/testing/agent-app-fixtures.ts";
 
 const owner = randomBytes(32).toString("base64url");
 const env = { ...process.env, DUSK_TEST_DESKTOP_OWNER_TOKEN: owner };

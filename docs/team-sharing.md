@@ -155,7 +155,7 @@ A `cursor-session.json` left in the data folder by an older version is deleted a
 start.
 
 The mapping lives in `packages/shared/grok-import.ts`, the local look in
-`server/grok-local.ts`, the move in `src/lib/grok-move.ts` and `src/lib/bot-move.ts`, the
+`apps/server/grok-local.ts`, the move in `src/lib/grok-move.ts` and `src/lib/bot-move.ts`, the
 row in `src/components/ImportSettings.tsx`.
 
 ## The file format

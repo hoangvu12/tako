@@ -11,9 +11,9 @@ const root = mkdtempSync(join(tmpdir(), "dusk-native-mcp-startup-"));
 process.env.DUSK_DATA_DIR = join(root, "dusk");
 mkdirSync(join(root, "dusk", "native"), { recursive: true });
 console.log(`Evidence: ${root}`);
-const { CodexDriver } = await import("../server/drivers/codex.ts");
-const { recordEvents } = await import("../server/testing/events.ts");
-const { flushNativeLogs } = await import("../server/drivers/native.ts");
+const { CodexDriver } = await import("../apps/server/drivers/codex.ts");
+const { recordEvents } = await import("../apps/server/testing/events.ts");
+const { flushNativeLogs } = await import("../apps/server/drivers/native.ts");
 
 const slowServer = join(root, "slow-mcp.mjs");
 writeFileSync(slowServer, `import { createInterface } from "node:readline";

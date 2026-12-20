@@ -20,7 +20,7 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
 const { FailedReplyCard } = await import("./FailedReplyCard");
 const { trailingRows } = await import("@/lib/failed-reply");
 const { failedTurnTool } = await import("../../packages/shared/failed-turn");
-const { failedReplyReason } = await import("../../server/failed-reply-reason");
+const { failedReplyReason } = await import("../../apps/server/failed-reply-reason");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

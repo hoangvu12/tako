@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { parseReleaseKeys, PINNED_RELEASE_KEYS, signRelease, verifyRelease, type ReleaseKind } from "../server/release-signing.ts";
+import { parseReleaseKeys, PINNED_RELEASE_KEYS, signRelease, verifyRelease, type ReleaseKind } from "../apps/server/release-signing.ts";
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { kind: { type: "string" }, name: { type: "string" }, version: { type: "string" }, sha256: { type: "string" } } });
 const key = process.env.DUSK_RELEASE_SIGNING_KEY;

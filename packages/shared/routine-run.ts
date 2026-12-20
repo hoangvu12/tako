@@ -32,7 +32,7 @@ export interface AutomationLine {
   runId: string;
   name: string;
   /** What started the run; "app" is a connected-app event, "wait" a wait's follow-up, "routine" another bot's routine
-   * handing on its report. A line from a thread the bot works in apart (server/background-threads.ts) names what opened
+   * handing on its report. A line from a thread the bot works in apart (apps/server/background-threads.ts) names what opened
    * it instead: "teammate" another bot's work, "api" a Bot API caller, "post" a webhook's post, "thread" a job the bot
    * opened from a room; `routineId` is then that thread's id and `runId` the line it reports. */
   trigger: RoutineRunTrigger | "app" | "wait" | "job" | "routine" | "teammate" | "post" | "thread";
@@ -56,7 +56,7 @@ export interface RoutineStartLine { name: string; routineId?: string }
 
 const ROUTINE_PROMPT_HEAD = /^\[(?:Scheduled routine|Routine) ("(?:[^"\\]|\\.)*"), do this now:\]/u;
 
-/** The routine's name from a run's prompt (server/routine-execution.ts writes the header), else null. Older lines carry no
+/** The routine's name from a run's prompt (apps/server/routine-execution.ts writes the header), else null. Older lines carry no
  * `routineStart` mark, so the header is how they are known. */
 export function routinePromptName(text: string | undefined): string | null {
   const head = text ? ROUTINE_PROMPT_HEAD.exec(text) : null;

@@ -42,7 +42,7 @@ COPY scripts/install-git-hooks.mjs ./scripts/install-git-hooks.mjs
 RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm build:server && pnpm exec vite build && chmod -R go-w dist dist-server skills
-# The Data engine's native modules (server/data/engine.ts), staged like the
+# The Data engine's native modules (apps/server/data/engine.ts), staged like the
 # desktop app's extraResources for the image's CPU (amd64 -> x64, arm64), into
 # one tree the runtime stages copy. pnpm installed both CPUs' packages
 # (pnpm-workspace.yaml supportedArchitectures).
@@ -68,7 +68,7 @@ RUN apt-get update \
   && useradd --create-home --home-dir /data --shell /bin/bash maus
 # The bots' browser: the pinned agent-browser
 # and a Chrome for Testing with its libraries, so a server bot can browse.
-# Pin here and in server/browser-engine-release.ts together.
+# Pin here and in apps/server/browser-engine-release.ts together.
 ARG AGENT_BROWSER_VERSION=0.37.0
 # `agent-browser install` fetches Chrome for Testing's last-known-good Stable;
 # the publish job passes that version so a Chrome release rebuilds this layer.
@@ -130,6 +130,6 @@ USER maus
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD curl -sf http://127.0.0.1:8799/api/health | grep -q duskbot || exit 1
 # The launcher runs dist-server/index.js and starts it again when it asks to
-# (a copied workspace committing, server/restart.ts), so the container, and a
+# (a copied workspace committing, apps/server/restart.ts), so the container, and a
 # Caddy sharing its network, stays up through that restart.
 CMD ["node", "dist-server/server-launcher.js"]

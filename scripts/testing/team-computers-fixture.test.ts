@@ -5,8 +5,8 @@ import { expect, it } from "vitest";
 import { launchVerificationServer, type VerificationServer } from "../control-dusk.ts";
 import { fixtureApi } from "./preview-fixture.ts";
 import { createTeamVpsFixture } from "./team-vps-fixture.ts";
-import { teamComputerOwner } from "../../server/team-computers.ts";
-import { vpsContainerName } from "../../server/vps-computer.ts";
+import { teamComputerOwner } from "../../apps/server/team-computers.ts";
+import { vpsContainerName } from "../../apps/server/vps-computer.ts";
 
 it("launches the isolated fake engine without a remote computer account", async () => {
   const fixture = await launchVerificationServer({});

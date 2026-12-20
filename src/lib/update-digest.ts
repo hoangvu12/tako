@@ -1,4 +1,4 @@
-// The one quiet line a server install shows after it updated itself or rolled an update back (server/update-state.ts):
+// The one quiet line a server install shows after it updated itself or rolled an update back (apps/server/update-state.ts):
 // only "Update rolled back, nothing lost" is shown; a plain update is marked seen quietly. Asked once per page, in the background.
 import { useEffect, useState } from "react";
 import { api } from "@/state/store";

@@ -41,8 +41,8 @@ vi.mock("node:os", async (original) => ({
 
 import { createControlServer, type companionState } from "../src/control.ts";
 import { DeviceRegistry } from "../src/devices.ts";
-import { refreshTailnetName, tailnetName } from "../../../server/device-link/network-addresses.ts";
-import { tailscaleServe, tailscaleServeOff, tailscaleStatus } from "../../../server/tailscale.ts";
+import { refreshTailnetName, tailnetName } from "../../server/device-link/network-addresses.ts";
+import { tailscaleServe, tailscaleServeOff, tailscaleStatus } from "../../server/tailscale.ts";
 
 let control: Server | undefined;
 

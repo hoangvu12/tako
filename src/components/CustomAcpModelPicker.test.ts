@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { AppState, Bot, InstanceInfo } from "@/state/store";
 import { Select } from "./Select";
-import { resolveCustomAcpModels } from "../../server/drivers/acp/custom-model-catalog";
+import { resolveCustomAcpModels } from "../../apps/server/drivers/acp/custom-model-catalog";
 
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
@@ -39,7 +39,7 @@ let nativeDirectory: string;
 let discovered: InstanceInfo["models"];
 beforeAll(async () => {
   nativeDirectory = await mkdtemp(join(tmpdir(), "dusk-custom-picker-ui-"));
-  const fakeCli = fileURLToPath(new URL("../../server/testing/fake-custom-acp-models.ts", import.meta.url));
+  const fakeCli = fileURLToPath(new URL("../../apps/server/testing/fake-custom-acp-models.ts", import.meta.url));
   discovered = await resolveCustomAcpModels({ HOME: nativeDirectory, USERPROFILE: nativeDirectory,
     PATH: dirname(process.execPath), FAKE_CUSTOM_ACP_DIRECTORY: nativeDirectory },
   { cli: `${JSON.stringify(process.execPath)} --experimental-strip-types ${JSON.stringify(fakeCli)}` });

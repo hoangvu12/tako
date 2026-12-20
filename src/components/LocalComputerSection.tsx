@@ -368,7 +368,7 @@ function ActionButton({
   );
 }
 
-// Mirrors localVm.idleTimeoutMinutes in server/config.ts; the server is the authority.
+// Mirrors localVm.idleTimeoutMinutes in apps/server/config.ts; the server is the authority.
 const MIN_LOCAL_VM_IDLE_TIMEOUT_MINUTES = 5;
 const MAX_LOCAL_VM_IDLE_TIMEOUT_MINUTES = 1_440;
 const DEFAULT_LOCAL_VM_IDLE_TIMEOUT_MINUTES = 480;

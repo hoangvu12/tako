@@ -41,7 +41,7 @@ Keep its JSON output and the reported persistent log/evidence paths. The
 permanent version is:
 
 ```sh
-pnpm exec vitest run server/workspace-backup-workflow.test.ts --silent=false
+pnpm exec vitest run apps/server/workspace-backup-workflow.test.ts --silent=false
 ```
 
 ## Additional checks
@@ -50,11 +50,11 @@ Export worker behavior and repeatable latency measurements are documented in
 [Backup responsiveness](backup-responsiveness.md).
 
 ```sh
-pnpm exec vitest run server/workspace-backup.test.ts \
-  server/workspace-backup-policy.test.ts \
-  server/workspace-backup-http.test.ts \
-  server/workspace-backup-maintenance.test.ts \
-  server/webhook-ingress.test.ts server/request-auth.test.ts
+pnpm exec vitest run apps/server/workspace-backup.test.ts \
+  apps/server/workspace-backup-policy.test.ts \
+  apps/server/workspace-backup-http.test.ts \
+  apps/server/workspace-backup-maintenance.test.ts \
+  apps/server/webhook-ingress.test.ts apps/server/request-auth.test.ts
 DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/workspace-backup-ui.e2e.test.ts
 ```
 

@@ -27,8 +27,8 @@ import { gzipSync } from "node:zlib";
 import { runControlDusk, verificationServerArgs, verificationServerEnvironment } from "./control-dusk.ts";
 import { installedChrome } from "./testing/control-dusk-ui.ts";
 import { FRAMES_START, FRAMES_STOP, launchChrome, switchExpression, TRANSCRIPT_BOX, type Chrome, type Page } from "./testing/bench-desktop-page.ts";
-import { removeTempDir, waitForExit } from "../server/testing/cleanup.ts";
-import { freePortBlock } from "../server/testing/ports.ts";
+import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
+import { freePortBlock } from "../apps/server/testing/ports.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PHASES = ["bundle", "server", "start", "screens", "idle", "stream", "big", "routines"] as const;
@@ -94,7 +94,7 @@ function newDataDir(): string {
   writeFileSync(join(dir, "config.json"), JSON.stringify({
     features: { smartSetupChoices: false },
     language: "en",
-    instances: { claude: { driver: "claudeAgent", displayName: "Bench fixture", config: { cli: join(ROOT, "server", "testing", "fake-claude-cli.ts") } } },
+    instances: { claude: { driver: "claudeAgent", displayName: "Bench fixture", config: { cli: join(ROOT, "apps", "server", "testing", "fake-claude-cli.ts") } } },
   }, null, 2));
   return dir;
 }
@@ -321,7 +321,7 @@ async function bundleServer(): Promise<string> {
   const { serverLocalePlugin } = await import("./server-locale-plugin.mjs");
   const outdir = join(work, "dist-server");
   await build({
-    entryPoints: [join(ROOT, "server", "index.ts")], bundle: true, platform: "node", target: "node20", format: "esm", outdir, logLevel: "warning", minifyWhitespace: true, minifySyntax: true, lineLimit: 500,
+    entryPoints: [join(ROOT, "apps", "server", "index.ts")], bundle: true, platform: "node", target: "node20", format: "esm", outdir, logLevel: "warning", minifyWhitespace: true, minifySyntax: true, lineLimit: 500,
     plugins: [{ name: "yaml-esm", setup(builder) { builder.onResolve({ filter: /^yaml$/ }, () => ({ path: join(ROOT, "node_modules", "yaml", "browser", "index.js") })); } }, serverLocalePlugin],
     banner: { js: 'import { createRequire as __duskCreateRequire } from "node:module";\nconst require = __duskCreateRequire(import.meta.url);' },
   });

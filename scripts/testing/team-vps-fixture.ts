@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BASE_IMAGE_DIGEST, CUA_DRIVER_VERSION, IMAGE, IMAGE_LAYER_VERSION } from "../../server/container-computer.ts";
+import { BASE_IMAGE_DIGEST, CUA_DRIVER_VERSION, IMAGE, IMAGE_LAYER_VERSION } from "../../apps/server/container-computer.ts";
 import { fakeDesktopFrame } from "./fake-desktop-frame.ts";
 import { fakeVnc } from "./fake-vnc.ts";
 import { FAKE_SSH_RUNS_DOCKER_ON_BOX } from "./fake-ssh-box.ts";

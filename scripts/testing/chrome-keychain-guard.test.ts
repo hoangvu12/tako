@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { credentialStoreFlags, gateChromeFlags } from "../../server/browser/egress/gate.ts";
+import { credentialStoreFlags, gateChromeFlags } from "../../apps/server/browser/egress/gate.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const FLAGS = ["--use-mock-keychain", "--password-store=basic"];
@@ -20,14 +20,14 @@ const EXEMPT: Record<string, string> = {
   "scripts/defender-check-win.mjs": "windows only, where neither switch exists",
   "scripts/testing/firefox-sandbox.py": "firefox, which has no keychain switch",
   "scripts/verify-podman-firefox.ts": "firefox in a linux container",
-  "server/bot-box/box.test.ts": "asserts how a command is wrapped, starts nothing",
-  "server/bot-box/bridge.test.ts": "asserts how a command is wrapped, starts nothing",
-  "server/browser-processes.ts": "matches running processes by their switches",
-  "server/browser-tool-shape.test.ts": "a switch inside sample text",
-  "server/browser/cdp/transport.ts": "names the pipe protocol, starts nothing",
-  "server/browser/chrome/launcher.test.ts": "asserts the launch settings with a fake agent-browser, starts nothing",
-  "server/browser/chrome/processes.test.ts": "matches running processes by their switches",
-  "server/vps-browser-close.ts": "matches running processes on the vps",
+  "apps/server/bot-box/box.test.ts": "asserts how a command is wrapped, starts nothing",
+  "apps/server/bot-box/bridge.test.ts": "asserts how a command is wrapped, starts nothing",
+  "apps/server/browser-processes.ts": "matches running processes by their switches",
+  "apps/server/browser-tool-shape.test.ts": "a switch inside sample text",
+  "apps/server/browser/cdp/transport.ts": "names the pipe protocol, starts nothing",
+  "apps/server/browser/chrome/launcher.test.ts": "asserts the launch settings with a fake agent-browser, starts nothing",
+  "apps/server/browser/chrome/processes.test.ts": "matches running processes by their switches",
+  "apps/server/vps-browser-close.ts": "matches running processes on the vps",
 };
 
 function trackedSources(): string[] {

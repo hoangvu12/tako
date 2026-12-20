@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/state/store";
 import type { ConnectorAccount, ConnectorStatus } from "@/lib/connector-status";
 
-/** Which account each app uses: a default per app, and a bot's own pick over it (server/connector-account-choice.ts). */
+/** Which account each app uses: a default per app, and a bot's own pick over it (apps/server/connector-account-choice.ts). */
 export interface AccountChoices { defaults: Record<string, string>; bots: Record<string, Record<string, string>> }
 
 const EMPTY: AccountChoices = { defaults: {}, bots: {} };

@@ -164,7 +164,7 @@ API. Everything before the model is small: the server answers the send in under 
 Work asks ("Look up today's weather in Tokyo and Paris...", `--set work --mode warm`, 5 runs, the same build): the
 first message is the engine's own opening line on Claude Code (4.4 s) and Codex (3.0 s); on the openai-compat path it
 is the harness's ack, written by 2.7 s but held to 7.0 s, because that path never reports reasoning and the ack waits
-for a tool to start or for the engine to show it is thinking (`server/turn-beats.ts`). Results land at 21.3 s (Claude
+for a tool to start or for the engine to show it is thinking (`apps/server/turn-beats.ts`). Results land at 21.3 s (Claude
 Code), 18.0 s (Codex) and 22.9 s (openai-compat), each after 4 model calls.
 
 ### Where the rest goes

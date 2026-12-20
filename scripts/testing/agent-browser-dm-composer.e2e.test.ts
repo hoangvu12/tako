@@ -11,14 +11,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { agentBrowserIntegration, closeBrowserSession, prepareBrowserSessionState, resolveAgentBrowserBinary } from "../../server/browser-engine.ts";
-import { relay, RelayPorts, relayTarget } from "../../server/browser-relay.ts";
-import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../../server/browser-runtime.ts";
-import { stepContext } from "../../server/browser-steps.ts";
-import { openGate, type EgressGate } from "../../server/browser/egress/gate.ts";
-import { refusalFor } from "../../server/browser/egress/policy.ts";
-import { threadPage } from "../../server/browser/testing/dm-composer.ts";
-import { removeTempDir } from "../../server/testing/cleanup.ts";
+import { agentBrowserIntegration, closeBrowserSession, prepareBrowserSessionState, resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
+import { relay, RelayPorts, relayTarget } from "../../apps/server/browser-relay.ts";
+import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../../apps/server/browser-runtime.ts";
+import { stepContext } from "../../apps/server/browser-steps.ts";
+import { openGate, type EgressGate } from "../../apps/server/browser/egress/gate.ts";
+import { refusalFor } from "../../apps/server/browser/egress/policy.ts";
+import { threadPage } from "../../apps/server/browser/testing/dm-composer.ts";
+import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
 import { ensureUiBrowser, UI_TOOLS_DIR } from "./control-dusk-ui.ts";
 
 const forced = process.env.DUSK_UI_E2E === "1";

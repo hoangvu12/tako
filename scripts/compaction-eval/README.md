@@ -1,7 +1,7 @@
 # Compaction eval
 
-Does a long chat keep its thread once dusk bot folds it? `run.ts` imports `server/compaction-summary.ts` and
-`server/context-rebuild.ts` from `--repo` and folds a synthetic 42-turn chat (`conversation.ts`) twice, as
+Does a long chat keep its thread once dusk bot folds it? `run.ts` imports `apps/server/compaction-summary.ts` and
+`apps/server/context-rebuild.ts` from `--repo` and folds a synthetic 42-turn chat (`conversation.ts`) twice, as
 an overflow checkpoint does:
 
 - the first fold comes before turn 27;

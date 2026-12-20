@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { serverLocalePlugin } from "./server-locale-plugin.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const server = join(root, "server");
+const server = join(root, "apps", "server");
 
 // yaml's Node export is CommonJS with dynamic requires that cannot run once
 // inlined into ESM; its browser export is the same parser without them.
@@ -59,11 +59,11 @@ const ENTRY_POINTS = [
   "drivers/phone-proxy.ts",
   // the built-in voice's ONNX Runtime, apart from the harness
   "local-voice/voice-worker.ts",
-  // the bot box (server/bot-box): the in-box bridge, the probe the self-check runs inside a box, and the check by hand
+  // the bot box (apps/server/bot-box): the in-box bridge, the probe the self-check runs inside a box, and the check by hand
   "bot-box/box-bridge.ts",
   "bot-box/box-probe.ts",
   "bot-box/box-check.ts",
-  // background jobs (server/jobs): the notify helper and the Telegram watcher run as programs of their own
+  // background jobs (apps/server/jobs): the notify helper and the Telegram watcher run as programs of their own
   "jobs/dusk-notify.ts",
   "jobs/telegram-watch.ts",
 ];
@@ -116,11 +116,11 @@ await build({
 // Copied, not bundled: esbuild would inline index.js into it.
 copyFileSync(join(root, "scripts", "desktop-server-entry.mjs"), join(root, "dist-server", "desktop-entry.mjs"));
 
-// The talking-style guides (server/talking-style.ts) are read from prompts/talking-style beside the bundle.
+// The talking-style guides (apps/server/talking-style.ts) are read from prompts/talking-style beside the bundle.
 mkdirSync(join(root, "dist-server", "prompts", "talking-style"), { recursive: true });
 for (const style of ["casual", "warm", "native"]) copyFileSync(join(server, "prompts", "talking-style", `${style}.md`), join(root, "dist-server", "prompts", "talking-style", `${style}.md`));
 
-// The model catalog snapshot (server/model-catalog/catalog.ts) is read from
+// The model catalog snapshot (apps/server/model-catalog/catalog.ts) is read from
 // disk, not inlined: 1.5 MB of JSON has no place in index.js. The bundle looks
 // for it under model-catalog/ beside itself. Its MIT notice is inside the file.
 const catalogSnapshot = join(root, "dist-server", "model-catalog", "models-dev.snapshot.json");
@@ -143,6 +143,6 @@ await build({ entryPoints: [piMcpExtSrc], outfile: piMcpExtDest, bundle: true,
 // Desktop resources live outside app.asar, so its package.json cannot mark
 // these .js bundles as ESM. Do not inherit a user's CommonJS package scope.
 // The version rides along: an image ships dist-server without the root
-// package.json, and the server reports this one (server/environment.ts).
+// package.json, and the server reports this one (apps/server/environment.ts).
 const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 writeFileSync(join(root, "dist-server", "package.json"), `${JSON.stringify({ type: "module", version })}\n`);

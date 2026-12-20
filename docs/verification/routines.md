@@ -21,7 +21,7 @@ This guard only applies to agent creation proposals; intentional duplicates
 in the manual editor remain possible. Existing routines are never removed.
 
 ```sh
-pnpm exec vitest run packages/shared/routine-schedule.test.ts server/routine-cron.e2e.test.ts server/routine-requests.test.ts server/routines.test.ts server/routines-startup.test.ts src/lib/routine-calendar.test.ts src/lib/routine-when.test.ts src/lib/schedule-label.test.ts src/components/routines/BotRoutines.test.ts server/bot-package.test.ts server/package-export.test.ts
+pnpm exec vitest run packages/shared/routine-schedule.test.ts apps/server/routine-cron.e2e.test.ts apps/server/routine-requests.test.ts apps/server/routines.test.ts apps/server/routines-startup.test.ts src/lib/routine-calendar.test.ts src/lib/routine-when.test.ts src/lib/schedule-label.test.ts src/components/routines/BotRoutines.test.ts apps/server/bot-package.test.ts apps/server/package-export.test.ts
 ```
 
 ## Launch the isolated renderer
@@ -142,7 +142,7 @@ A repeating routine's **Advanced** section offers **Also run when dusk bot
 starts**. In the isolated renderer, create a daily routine with it ticked, then
 reopen the editor: the box stays ticked. A one-time routine does not offer it.
 Startup needs a restart on the same data, which this launcher does not do;
-`server/routines-startup.test.ts` restarts a real fixture server on its own
+`apps/server/routines-startup.test.ts` restarts a real fixture server on its own
 store and requires exactly one completed **On startup** run.
 
 The desktop gives every server child of one launch the same
@@ -152,7 +152,7 @@ that launch queues none; the next launch does. A server without the variable,
 such as a standalone one, counts every process start.
 
 ```sh
-pnpm exec vitest run server/routines.test.ts server/routines-startup.test.ts server/routine-requests.test.ts server/drivers/agents-proxy.test.ts packages/shared/package-format.test.ts server/package-export.test.ts server/package-import.test.ts
+pnpm exec vitest run apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/server/routine-requests.test.ts apps/server/drivers/agents-proxy.test.ts packages/shared/package-format.test.ts apps/server/package-export.test.ts apps/server/package-import.test.ts
 node --test electron/server-child-launch.node-test.mjs
 ```
 
@@ -205,17 +205,17 @@ the agent without a paid desktop account. These are
 deterministic routing checks, not a live model-choice or real VPS acceptance test.
 
 ```sh
-pnpm exec vitest run server/vps-routing.test.ts server/routine-cron.e2e.test.ts
+pnpm exec vitest run apps/server/vps-routing.test.ts apps/server/routine-cron.e2e.test.ts
 ```
 
 ```sh
-pnpm exec vitest run server/routines.test.ts server/routines-startup.test.ts server/routine-results.e2e.test.ts server/routine-delegation.e2e.test.ts server/drivers/agents-proxy.test.ts
-pnpm exec vitest run server/routine-concurrency.test.ts server/routine-parallel-approvals.e2e.test.ts
+pnpm exec vitest run apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/server/routine-results.e2e.test.ts apps/server/routine-delegation.e2e.test.ts apps/server/drivers/agents-proxy.test.ts
+pnpm exec vitest run apps/server/routine-concurrency.test.ts apps/server/routine-parallel-approvals.e2e.test.ts
 pnpm exec vitest run src/components/RoutineRunCard.test.ts src/lib/folder-read.test.ts src/lib/computer-panel-view.test.ts src/state/store.test.ts
 ```
 
-The hand-off integration tests (`server/routine-delegation.e2e.test.ts`,
-`server/runtime-paths.e2e.test.ts`) launch their own shared-control fixtures.
+The hand-off integration tests (`apps/server/routine-delegation.e2e.test.ts`,
+`apps/server/runtime-paths.e2e.test.ts`) launch their own shared-control fixtures.
 A routine turn hands work on with `coordinate_bots`; the run's root on the
 job runtime names the run as its
 requester with routine lineage (docs/runtime-contract.md §9). They verify a
@@ -223,7 +223,7 @@ busy peer delaying completion until its result resumes the same run as a
 routine turn, a denied hand-off refused with that outcome and no assignment
 written, a run that stays waiting through a restart while its cut teammate
 turn runs again once (§5), and the one-time import of a pre-runtime
-`delegations.json` at boot (`server/routines-startup.test.ts`). They print
+`delegations.json` at boot (`apps/server/routines-startup.test.ts`). They print
 retained server-log and JSON evidence paths. These complement the scheduler,
 proposal and renderer tests; they do not prove real-provider tool selection,
 actual desktop work, or packaged Electron behavior.
@@ -243,7 +243,7 @@ unfinished work remains deduplicated beyond that window. A full retry ledger
 rejects new work rather than discarding identities that senders may still retry.
 
 ```sh
-pnpm exec vitest run server/webhook-idempotency.test.ts server/webhook-restart.e2e.test.ts
+pnpm exec vitest run apps/server/webhook-idempotency.test.ts apps/server/webhook-restart.e2e.test.ts
 ```
 
 The restart test launches a disposable fake-engine server, creates a webhook,
@@ -276,7 +276,7 @@ that daily number; 0 switches it off. A test run, a paused routine, a room goal
 and a turn outside a routine run are refused.
 
 ```sh
-pnpm exec vitest run server/routine-again.test.ts server/routines.test.ts -t "again"
+pnpm exec vitest run apps/server/routine-again.test.ts apps/server/routines.test.ts -t "again"
 ```
 
 ## Webhook signatures
@@ -296,5 +296,5 @@ replays. A refused delivery answers 401 with one plain reason and is listed amon
 the webhook's attempts; it starts nothing.
 
 ```sh
-pnpm exec vitest run server/webhook-signing.test.ts server/webhook-ingress.test.ts
+pnpm exec vitest run apps/server/webhook-signing.test.ts apps/server/webhook-ingress.test.ts
 ```

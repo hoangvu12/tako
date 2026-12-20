@@ -10,9 +10,9 @@ const dataDir = process.env.DUSK_DATA_DIR;
 if (!dataDir || !dataDir.includes("duskbot-bench-")) throw new Error("bench-switching-seed runs only on a bench fixture folder");
 const [messages = 80] = process.argv.slice(2).map(Number);
 
-const { Store } = await import("../../server/store.ts");
-const { ATTACHMENTS_DIR } = await import("../../server/attachments.ts");
-type Message = import("../../server/store.ts").Message;
+const { Store } = await import("../../apps/server/store.ts");
+const { ATTACHMENTS_DIR } = await import("../../apps/server/attachments.ts");
+type Message = import("../../apps/server/store.ts").Message;
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   let c = n;

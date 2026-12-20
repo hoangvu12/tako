@@ -1,6 +1,6 @@
 // Send to My Cloud: this computer's bots, their skills, logins, 1Password, settings and chats go to the person's own
 // Cloud. One direction; added and updated, never deleted; one action for every entry point. Chats go by row
-// (server/cloud-send-chats.ts): each conversation's rows after the last one My Cloud took, so its history goes once. A
+// (apps/server/cloud-send-chats.ts): each conversation's rows after the last one My Cloud took, so its history goes once. A
 // Cloud too old for that gets Bring newer chats' copy, only from a send the person asked for.
 //
 // The move ("move") is the same send run to carry everything this computer has: its apps and keys first
@@ -13,7 +13,7 @@
 // cloud-send-parts.mjs) and recorded item by item, so a send cut short goes on from the item it reached. Every write is
 // one of My Cloud's own routes, over one owner session per send: the Admin's one-time code for the Cloud it verified,
 // redeemed at that Cloud alone, signed out after, as Copy does. A secret reaches main only over the server's private
-// port (server/login-handoff.ts) and goes only to that session.
+// port (apps/server/login-handoff.ts) and goes only to that session.
 import { createHash } from "node:crypto";
 import { AUTOMATION_KINDS, BOT_PARTS, EMPTY, MOVE_BOT_PARTS, MOVE_KINDS, PICTURE_PART, differenceSignature, failedSummary, itemKey, parseSendSummary, pendingRows, planSend, resultKey } from "./cloud-send-parts.mjs";
 import { collectConnections, releaseConnections, sendConnections } from "./cloud-connections.mjs";
@@ -42,7 +42,7 @@ const OUTDATED_FOR_MOVE = "My Cloud is updating. Your bots move there by themsel
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const sentence = (value) => (typeof value === "string" && value.trim() ? value.trim().replace(/\s+/g, " ").slice(0, 300) : null);
 
-/** A Vault secret's and a card file's check key, as server/vault-move.ts names them. */
+/** A Vault secret's and a card file's check key, as apps/server/vault-move.ts names them. */
 export const vaultSecretKey = (label) => `vault-secret:${createHash("sha256").update(label.trim().toLowerCase()).digest("hex").slice(0, 32)}`;
 export const cardFileKey = (file) => `card-secret:${file.bot}:${file.thread}:${file.card}`;
 /** What a check leaves out: what was removed on My Cloud or refused for good, and the card files of a bot left out so. */

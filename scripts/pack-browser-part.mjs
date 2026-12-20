@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { browserBundleSpec } from "../server/browser-bundle-release.ts";
+import { browserBundleSpec } from "../apps/server/browser-bundle-release.ts";
 import { verifyBrowserBundle } from "./prepare-browser.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));

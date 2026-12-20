@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 
 import type { MobilePairingResponse, MobileRedeemResponse } from "../packages/shared/mobile-link.ts";
 import { NOTIFY_GRACE_MS, type NotifyLiveFrame } from "../packages/shared/notification.ts";
-import { startFakeFcm } from "../server/testing/fake-fcm.ts";
+import { startFakeFcm } from "../apps/server/testing/fake-fcm.ts";
 
 async function main(): Promise<boolean> {
   let ok = true;

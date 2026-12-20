@@ -10,7 +10,7 @@ import { createInterface } from "node:readline";
 
 const root = mkdtempSync(join(tmpdir(), "dusk-chatgpt-plan-"));
 process.env.DUSK_DATA_DIR = join(root, "dusk");
-const { chatgptPlanCodexArgs } = await import("../server/drivers/codex.ts");
+const { chatgptPlanCodexArgs } = await import("../apps/server/drivers/codex.ts");
 const home = join(root, "home");
 const cwd = join(root, "workspace");
 mkdirSync(home); mkdirSync(cwd);

@@ -143,21 +143,21 @@ edge of the panel at 1280 CSS pixels wide; Maximize shows it at the window's own
 from the menu (new engine) still shows bands on purpose.
 
 `scripts/testing/browser-fill.e2e.test.ts` runs the agent-browser side against the pinned engine and
-`server/browser/viewers/viewers.e2e.test.ts` the new engine's (`DUSK_CDP_CHROME`).
+`apps/server/browser/viewers/viewers.e2e.test.ts` the new engine's (`DUSK_CDP_CHROME`).
 
 Focused automated coverage:
 
 ```sh
-pnpm exec vitest run server/browser-engine.test.ts server/browser-runtime.test.ts server/browser-page-size.test.ts \
-  server/harness-mcp-proxy.test.ts server/browser-live.test.ts server/browser-dialogs.test.ts \
-  server/browser-live-routes.test.ts server/browser-codex-path.integration.test.ts \
+pnpm exec vitest run apps/server/browser-engine.test.ts apps/server/browser-runtime.test.ts apps/server/browser-page-size.test.ts \
+  apps/server/harness-mcp-proxy.test.ts apps/server/browser-live.test.ts apps/server/browser-dialogs.test.ts \
+  apps/server/browser-live-routes.test.ts apps/server/browser-codex-path.integration.test.ts \
   src/lib/browser-stream-v1.test.ts src/lib/browser-stream-client.test.ts src/lib/browser-control.test.ts \
   src/lib/browser-profiles.test.ts src/components/BrowserProfilesManager.test.ts \
-  src/components/browser/StreamSurface.test.ts server/routes/browser-viewers.test.ts \
+  src/components/browser/StreamSurface.test.ts apps/server/routes/browser-viewers.test.ts \
   src/components/BrowserPanel.test.ts src/components/SignInRequestCard.test.ts \
-  server/sign-in-request.e2e.test.ts server/login-fill.test.ts server/login-store.test.ts \
-  server/totp.test.ts server/routes/logins.test.ts src/components/LoginsSettings.test.ts \
-  server/saved-login.e2e.test.ts server/onepassword.test.ts scripts/prepare-duckdb.test.mjs
+  apps/server/sign-in-request.e2e.test.ts apps/server/login-fill.test.ts apps/server/login-store.test.ts \
+  apps/server/totp.test.ts apps/server/routes/logins.test.ts src/components/LoginsSettings.test.ts \
+  apps/server/saved-login.e2e.test.ts apps/server/onepassword.test.ts scripts/prepare-duckdb.test.mjs
 ```
 
 Those tests cover native transport lifecycle, owner/session scoping, gate races,
@@ -244,6 +244,6 @@ composer and panel must keep the real destination highlighted during sends.
 
 Ctrl-C closes the exact fixture and removes the copied sign-in and browser
 data. VM/cloud transport and turn-bound switching are separately covered by
-`server/group-local-vm.e2e.test.ts`, `server/vps-routing.test.ts` and
-`server/index.test.ts` with
+`apps/server/group-local-vm.e2e.test.ts`, `apps/server/vps-routing.test.ts` and
+`apps/server/index.test.ts` with
 isolated providers. These are not evidence of real cloud provisioning.

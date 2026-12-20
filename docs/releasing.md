@@ -125,7 +125,7 @@ The Mac installers leave out the bots' browser (agent-browser and Chromium's hea
 runtime), zips it as `DuskBot-<version>-browser-darwin-<arch>.zip` in `release/`, and writes the `parts.json` the app
 ships, pinning the zip's size and SHA-256 and the signing team. Both release paths notarize the zip and upload it with
 the installers; `publish-downloads.sh` copies it to the public downloads release, where the app fetches it on its first
-open (`server/app-parts.ts`) and uses it only after the size, SHA-256 and every Mach-O's signature check out. A release
+open (`apps/server/app-parts.ts`) and uses it only after the size, SHA-256 and every Mach-O's signature check out. A release
 without these zips leaves new Mac installs without a browser. Windows and Linux still bundle the browser (Linux's
 AppArmor profile is bound to its install path).
 
@@ -251,7 +251,7 @@ source_env APPLE_API_ISSUER | gh secret set APPLE_API_ISSUER_ID -R DuskBotAI/dus
 ### 3. `DUSK_RELEASE_SIGNING_KEY`
 
 The Ed25519 release key (`kid:<pkcs8 base64url>`) whose public half is pinned in
-`server/release-signing.ts` and `server/update-check.ts` (a test keeps them equal). The assemble job
+`apps/server/release-signing.ts` and `apps/server/update-check.ts` (a test keeps them equal). The assemble job
 signs `latest.json` with it; without it the release still builds but apps never hear about it. A new key:
 `node scripts/release-keygen.mjs rel-2027-01 ~/.config/duskbot/keys`, pin the printed public key in both
 files, ship an app with it, and only then switch the secret.

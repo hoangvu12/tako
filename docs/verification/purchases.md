@@ -13,7 +13,7 @@ chat; a photo the shop will not serve falls back to the shop mark.
 ## Run
 
 ```sh
-DUSK_VITEST_WORKERS=2 pnpm exec vitest run packages/shared/purchase.test.ts server/purchase-gate.test.ts server/computer-purchase.test.ts server/gmail-draft-read.test.ts server/routes/purchases.test.ts server/outbound-hold.test.ts server/email/host.test.ts src/components/ReviewCards.dom.test.ts
+DUSK_VITEST_WORKERS=2 pnpm exec vitest run packages/shared/purchase.test.ts apps/server/purchase-gate.test.ts apps/server/computer-purchase.test.ts apps/server/gmail-draft-read.test.ts apps/server/routes/purchases.test.ts apps/server/outbound-hold.test.ts apps/server/email/host.test.ts src/components/ReviewCards.dom.test.ts
 ```
 
 ## What it checks
@@ -25,16 +25,16 @@ DUSK_VITEST_WORKERS=2 pnpm exec vitest run packages/shared/purchase.test.ts serv
   Proceed to checkout, Purchase history, Subscribe outside a checkout); the
   summary masks a full card number; the email review reads Gmail and Outlook
   sends and writes the person's edits where each app reads them.
-- `server/purchase-gate.test.ts`: the bots' browser refuses Place order, Buy
+- `apps/server/purchase-gate.test.ts`: the bots' browser refuses Place order, Buy
   now, Pay and the like (by ref, agent-browser `@ref`, selector or text; Enter
   or a submitting fill on a checkout page; a batch step) until a confirmation,
   which lets exactly one through, is given back when that click fails, lasts ten
   minutes and stays with its own browser session.
-- `server/routes/purchases.test.ts`: `confirm_purchase` grants the browser its
+- `apps/server/routes/purchases.test.ts`: `confirm_purchase` grants the browser its
   one step only after the person's tap; Cancel leaves the browser refusing;
   "buy without asking" stands only on a quote of the person's own latest
   message, and still posts the card as a record.
-- `server/outbound-hold.test.ts`: an app tool that buys is refused, with no card,
+- `apps/server/outbound-hold.test.ts`: an app tool that buys is refused, with no card,
   until the person confirmed an order summary in that conversation, at Full
   access and under a daily allowance; one confirmation (or a recorded "without
   asking" one) lets exactly one such call through within ten minutes, a
@@ -48,24 +48,24 @@ DUSK_VITEST_WORKERS=2 pnpm exec vitest run packages/shared/purchase.test.ts serv
   chat): the whole order with Cancel and Confirm purchase and no Always allow;
   the email with Edit and Send email carrying the edits; the record once
   answered; product cards whose photos load only when asked.
-- `server/computer-purchase.test.ts`: on a computer (This Mac, a Local VM, a
+- `apps/server/computer-purchase.test.ts`: on a computer (This Mac, a Local VM, a
   cloud computer) each driver bridge reads its screen from the driver's own
   answers (page addresses, window titles, element labels by index) and marks a
   click on Place order or Buy now, a click by point or on an unseen element on a
   checkout or payment screen, and Enter or a typed line break there; the harness
   refuses a marked call until the conversation's purchase is confirmed, for ten
   minutes.
-- `server/email/host.test.ts`: a send from a mailbox connected by address and
+- `apps/server/email/host.test.ts`: a send from a mailbox connected by address and
   password reaches the mail server only after the review answers, with the
   person's edits; a declined one never does.
-- `server/gmail-draft-read.test.ts`: a Gmail draft sent by id is read first, so
+- `apps/server/gmail-draft-read.test.ts`: a Gmail draft sent by id is read first, so
   its card shows the recipients, subject and text that go out.
 - A purchase card is reviewed on screen: a spoken yes on a voice call and a 👍
   reaction never confirm one (`packages/shared/purchase.test.ts`).
 
 ## In the real renderer
 
-Start `server/testing/fake-connected-apps.ts` from a small script (set
+Start `apps/server/testing/fake-connected-apps.ts` from a small script (set
 `connected.shopify = true`), then launch with `DUSK_COMPOSIO_BROKER_URL`,
 `DUSK_COMPOSIO_BROKER_TOKEN` and `FAKE_CLAUDE_MCP_TOOLS_FILE` pointing at a JSON
 list the fake engine calls each turn (`node --experimental-strip-types

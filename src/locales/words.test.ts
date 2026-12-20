@@ -16,7 +16,7 @@ const HARDCODED = [
   "electron/environments.cjs", "electron/main.mjs",
   "src/components/DesktopWorkspaceSwitcher.tsx", "src/components/ConnectedWorkspacesSettings.tsx",
   "src/components/VoiceSettings.tsx", "src/components/bot-settings/AccessSection.tsx",
-  "src/components/BrowserPanel.tsx", "src/lib/call-capability.ts", "server/container-computer.ts",
+  "src/components/BrowserPanel.tsx", "src/lib/call-capability.ts", "apps/server/container-computer.ts",
 ];
 const RETIRED = [
   "hosted workspace", "Switch workspace", "Could not open workspaces", "Your workspaces", "Workspace address", "Connect workspace",

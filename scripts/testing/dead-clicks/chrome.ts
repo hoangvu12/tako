@@ -2,7 +2,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { waitForExit } from "../../../server/testing/cleanup.ts";
+import { waitForExit } from "../../../apps/server/testing/cleanup.ts";
 
 export interface ChromeTab {
   evaluate<T = unknown>(expression: string): Promise<T>;

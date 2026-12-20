@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { parseReleaseKeys, PINNED_RELEASE_KEYS, signRelease, verifyRelease } from "../server/release-signing.ts";
+import { parseReleaseKeys, PINNED_RELEASE_KEYS, signRelease, verifyRelease } from "../apps/server/release-signing.ts";
 import { RELEASE_VERSION } from "../packages/shared/update-guard.ts";
 
 /** the versioned files the apps update from and their block maps, and the stable names the download page links to (the same bytes) */

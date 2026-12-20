@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:https";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { credentialStoreFlags } from "../server/browser/egress/gate.ts";
+import { credentialStoreFlags } from "../apps/server/browser/egress/gate.ts";
 import { launchVerificationServer, runControlDusk } from "./control-dusk.ts";
 import { agentBrowser, ensureUiBrowser, sessionEnv } from "./testing/control-dusk-ui.ts";
 import { mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";

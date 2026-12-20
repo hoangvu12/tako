@@ -9,10 +9,10 @@ import { fileURLToPath } from "node:url";
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "./control-dusk.ts";
 import { agentBrowser, ensureUiBrowser, sessionEnv } from "./testing/control-dusk-ui.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";
-import { connectCdp } from "../server/browser-sites.ts";
+import { connectCdp } from "../apps/server/browser-sites.ts";
 import { fakeVnc } from "./testing/fake-vnc.ts";
 import { FAKE_SSH_RUNS_DOCKER_ON_BOX } from "./testing/fake-ssh-box.ts";
-import { BASE_IMAGE_DIGEST, CUA_DRIVER_VERSION, IMAGE, IMAGE_LAYER_VERSION } from "../server/container-computer.ts";
+import { BASE_IMAGE_DIGEST, CUA_DRIVER_VERSION, IMAGE, IMAGE_LAYER_VERSION } from "../apps/server/container-computer.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const scratch = mkdtempSync(join(process.platform === "win32" ? tmpdir() : "/tmp", "dusk-viewer-fixture-"));

@@ -119,7 +119,7 @@ describe("CI path scope", () => {
   });
 
   it.each([
-    ["server/index.ts"], ["packages/shared/types.ts"], ["apps/companion/src/index.ts"], ["evals/runners/run-evals.ts"],
+    ["apps/server/index.ts"], ["packages/shared/types.ts"], ["apps/companion/src/index.ts"], ["evals/runners/run-evals.ts"],
     ["skills/pdf/SKILL.md"], ["deploy/docker/Dockerfile"], ["deploy/docker-compose.yml"],
     ...SRC_OUTSIDE_RENDERER.map((file) => [file]),
   ])("runs every check that runs the server for %j", (file) => {
@@ -173,7 +173,7 @@ describe("CI outputs", () => {
   });
 
   it("runs a server change's tests on Linux and Windows, and its other checks", () => {
-    expect(ciOutputs(selectCiScope(["server/index.ts"]), PR)).toEqual({ build: true, jobs: SERVER_JOBS, vitest_os: PR, packaged_server_os: PR, vitest_matrix: vitestMatrix(PR) });
+    expect(ciOutputs(selectCiScope(["apps/server/index.ts"]), PR)).toEqual({ build: true, jobs: SERVER_JOBS, vitest_os: PR, packaged_server_os: PR, vitest_matrix: vitestMatrix(PR) });
   });
 
   it("runs the locale tests in their own shards, with the Electron node tests, when no full Linux run covers them", () => {
@@ -249,7 +249,7 @@ describe("the Linux work in the static job, on a self-hosted VM", () => {
   const linuxShards = vitestMatrix(LINUX).include;
 
   it("runs a server change's Linux shards, behavior evals and packaged server there, and no Linux job", () => {
-    const out = moveLinuxIntoStatic(ciOutputs(selectCiScope(["server/index.ts"]), LINUX));
+    const out = moveLinuxIntoStatic(ciOutputs(selectCiScope(["apps/server/index.ts"]), LINUX));
     expect(out.jobs).toEqual(SERVER_JOBS.filter((job) => !["vitest", "behavior-evals", "packaged-server"].includes(job)));
     expect(out.linux_lanes).toEqual({ vitest: linuxShards, evals: true, packaged_server: true });
     expect(out.vitest_matrix).toEqual(vitestMatrix(LINUX));
@@ -305,23 +305,23 @@ describe("Windows on a pull request", () => {
   it("runs for the windows label whatever changed", () => {
     expect(WINDOWS_LABEL).toBe("windows");
     expect(reason(["docs/guide.md"], [], ["bug", "windows"])).toBe('the "windows" label');
-    expect(reason(["server/index.ts"], [], ["Windows-ish"])).toBeNull();
+    expect(reason(["apps/server/index.ts"], [], ["Windows-ish"])).toBeNull();
   });
 
   it.each([
     "electron/main.mjs", "build/installer.nsh", "build/electron-builder.yml", "scripts/build-cua-win.mjs",
-    "scripts/smoke-cua-win-embedded.mjs", "server/win32-paths.ts", "server/shell/windows.ts", "server/foo.win32.test.ts",
+    "scripts/smoke-cua-win-embedded.mjs", "apps/server/win32-paths.ts", "apps/server/shell/windows.ts", "apps/server/foo.win32.test.ts",
     ".github/workflows/package-win.yml", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".gitattributes", "vite.config.ts",
     "third_party/browser/agent-browser-windows-stdio.patch", ".github/workflows/ci.yml", "scripts/ci-scope.mjs",
-    "scripts/testing/host-e2e.ts", "scripts/testing/vitest-shard-weights.json", "server/testing/host-timeout.ts",
+    "scripts/testing/host-e2e.ts", "scripts/testing/vitest-shard-weights.json", "apps/server/testing/host-timeout.ts",
     "scripts/prepare-cloudflared.mjs", "scripts/after-pack.mjs", ...Object.keys(HOST_E2E),
   ])("runs for %s", (file) => {
     expect(reason(["src/App.tsx", file])).toBe(file);
   });
 
   it.each([
-    "server/index.ts", "src/components/WindowFrame.tsx", "server/darwin.ts", "server/twin.ts", "scripts/verify-sidebar.ts",
-    "scripts/testing/rail-preview.tsx", "scripts/control-dusk.ts", ".github/workflows/self-hosted.yml", "tsconfig.json", "server/delta-context.e2e.test.ts",
+    "apps/server/index.ts", "src/components/WindowFrame.tsx", "apps/server/darwin.ts", "apps/server/twin.ts", "scripts/verify-sidebar.ts",
+    "scripts/testing/rail-preview.tsx", "scripts/control-dusk.ts", ".github/workflows/self-hosted.yml", "tsconfig.json", "apps/server/delta-context.e2e.test.ts",
   ])("waits for main for %s alone", (file) => {
     expect(reason([file])).toBeNull();
   });
@@ -330,11 +330,11 @@ describe("Windows on a pull request", () => {
     ['+  if (process.platform === "win32") return;'], ["-  // Windows keeps a running process's folder"], ["+  const shell = \"powershell.exe\";"],
     ["+  join(env.USERPROFILE, x)"], ["+  spawn(cmd, args, { windowsHide: true })"], ["+  path.win32.join(a, b)"], ["+    runs-on: windows-latest"],
   ])("runs for a changed line %j", (line) => {
-    expect(reason(["server/index.ts"], ["diff --git a/server/index.ts b/server/index.ts", line])).toBe(`the changed line ${JSON.stringify(line)}`);
+    expect(reason(["apps/server/index.ts"], ["diff --git a/server/index.ts b/server/index.ts", line])).toBe(`the changed line ${JSON.stringify(line)}`);
   });
 
   it("reads only added and removed lines, not file headers or a window", () => {
-    expect(reason(["server/index.ts"], [
+    expect(reason(["apps/server/index.ts"], [
       "--- a/server/Windows.ts", "+++ b/server/Windows.ts", "@@ -1 +1 @@ Windows", " Windows context", "+const frame = window.open(url);",
       "-  new BrowserWindow()", "+// two windows side by side",
     ])).toBeNull();
@@ -343,7 +343,7 @@ describe("Windows on a pull request", () => {
   it("reads the lines only when no label or path decided, and runs Windows when they cannot be read", () => {
     const unread = () => { throw new Error("diff too large"); };
     expect(windowsReason({ files: ["electron/main.mjs"], lines: unread })).toBe("electron/main.mjs");
-    expect(windowsReason({ files: ["server/index.ts"], lines: unread })).toBe("a change whose lines could not be read (diff too large)");
+    expect(windowsReason({ files: ["apps/server/index.ts"], lines: unread })).toBe("a change whose lines could not be read (diff too large)");
   });
 });
 
@@ -398,7 +398,7 @@ describe("the repository's import graph", () => {
     const frameSmoke = readFileSync(join(ROOT, "scripts/smoke-app-frames.mjs"), "utf8");
     expect(frameSmoke).toContain('resolveDir: join(ROOT, "src/components/app")');
     expect(frameSmoke).toContain("from \\\"./app-frame-host.ts\\\"");
-    const runtime = ["server", "packages/shared", "electron", "apps/companion", "evals"]
+    const runtime = ["apps/server", "packages/shared", "electron", "apps/companion", "evals"]
       .flatMap((directory) => codeFiles(join(ROOT, directory)))
       .filter((file) => !TEST_FILE.test(relative(ROOT, file).split("\\").join("/")));
     expect(runtime.length).toBeGreaterThan(500);
@@ -409,7 +409,7 @@ describe("the repository's import graph", () => {
   });
 
   it("runs every test outside the renderer that reads a translation other than English with the locale tests", () => {
-    const files = ["server", "packages/shared", "electron", "apps/companion", "evals", "scripts"]
+    const files = ["apps/server", "packages/shared", "electron", "apps/companion", "evals", "scripts"]
       .flatMap((directory) => codeFiles(join(ROOT, directory)))
       // The selection names the catalogs without reading them.
       .filter((file) => !/[/\\]ci-scope\.(?:mjs|test\.ts)$/.test(file));
@@ -430,7 +430,7 @@ describe("the repository's import graph", () => {
   it("runs every test that reads the docs with the docs tests or in static", () => {
     // A docs path a test reads from the repository root: join(ROOT, "docs", ...), new URL("docs/...", ROOT) or read("docs/...").
     const DOCS_READ = /(?:(?:join|resolve)\(\s*ROOT\s*,\s*|new URL\(\s*|\bread\w*\(\s*)["'`]((?:apps\/docs|docs)\b[^"'`]*|[A-Z][A-Z_]+\.md)["'`]/g;
-    const readers = ["server", "packages/shared", "electron", "apps/companion", "evals", "scripts", "src"]
+    const readers = ["apps/server", "packages/shared", "electron", "apps/companion", "evals", "scripts", "src"]
       .flatMap((directory) => codeFiles(join(ROOT, directory)))
       .filter((file) => /\.(?:test|node-test)\.[cm]?[jt]sx?$/.test(file) && !file.endsWith("ci-scope.test.ts"))
       .filter((file) => [...readFileSync(file, "utf8").replace(/(["'`])\s*,\s*(["'`])/g, "/").matchAll(DOCS_READ)]
@@ -441,7 +441,7 @@ describe("the repository's import graph", () => {
   });
 
   it("never loads a test file from other code, so a test under scripts/ affects only the jobs that run it", () => {
-    const code = ["server", "packages/shared", "electron", "apps/companion", "evals", "scripts", "src"]
+    const code = ["apps/server", "packages/shared", "electron", "apps/companion", "evals", "scripts", "src"]
       .flatMap((directory) => codeFiles(join(ROOT, directory)));
     const loaders = code.filter((file) => imports(file).some((target) => /\.test\.[cm]?[jt]sx?$/.test(target)));
     expect(loaders.map((file) => relative(ROOT, file))).toEqual([]);
@@ -462,8 +462,8 @@ describe("CI scope CLI", () => {
   });
 
   it("ignores base-only server changes after the pull request diverges", () => {
-    const { directory, git, base: common } = fixture("server/original.ts");
-    writeFileSync(join(directory, "server/original.ts"), "base-only change\n");
+    const { directory, git, base: common } = fixture("apps/server/original.ts");
+    writeFileSync(join(directory, "apps/server/original.ts"), "base-only change\n");
     git("commit", "--quiet", "-am", "base change");
     const base = git("rev-parse", "HEAD");
     git("checkout", "--quiet", "--detach", common);
@@ -479,7 +479,7 @@ describe("CI scope CLI", () => {
   });
 
   it.each(["delete", "rename"])("retains the original source path on %s", (change) => {
-    const source = "server/original.ts";
+    const source = "apps/server/original.ts";
     const { directory, git, base } = fixture(source);
     if (change === "delete") git("rm", "--", source);
     else git("mv", "--", source, "docs/renamed.md");
@@ -569,14 +569,14 @@ describe("version-only package.json", () => {
     expect(selectPushScope(["docs/ci.md", "README.md"], show)).toEqual({ runtime: false });
     expect(selectPushScope(["package.json", "pnpm-lock.yaml"], show)).toEqual({ runtime: true });
     expect(selectPushScope(["package.json", "docs/ci.md"], show)).toEqual({ runtime: true });
-    expect(selectPushScope(["server/index.ts"], show)).toEqual({ runtime: true });
+    expect(selectPushScope(["apps/server/index.ts"], show)).toEqual({ runtime: true });
     expect(selectPushScope(["package.json"], () => pkg("0.1.100"))).toEqual({ runtime: true });
     expect(selectPushScope(["package.json"], () => { throw new Error("missing"); })).toEqual({ runtime: true });
   });
 
   it("never narrows a push the way it narrows a pull request", () => {
     const show = () => pkg("0.1.100");
-    for (const file of ["apps/docs/content/index.mdx", "src/locales/de.json", "src/App.tsx", "cloudflare/control-plane/src/index.ts", "server/index.ts"]) {
+    for (const file of ["apps/docs/content/index.mdx", "src/locales/de.json", "src/App.tsx", "cloudflare/control-plane/src/index.ts", "apps/server/index.ts"]) {
       expect(selectPushScope([file], show), file).toEqual({ runtime: true });
     }
     expect(selectPushScope([], show)).toEqual({ runtime: true });
@@ -617,7 +617,7 @@ async function runPush(directory: string, payload: unknown, env: Record<string, 
 
 describe("CI scope CLI on a push to main", () => {
   function pushFixture(change: (directory: string) => void) {
-    const { directory, git } = fixture("server/index.ts");
+    const { directory, git } = fixture("apps/server/index.ts");
     writeFileSync(join(directory, "package.json"), pkg("0.1.100"));
     git("add", "--", "package.json");
     git("commit", "--quiet", "-m", "package");
@@ -629,7 +629,7 @@ describe("CI scope CLI on a push to main", () => {
   }
   const bump = (directory: string) => writeFileSync(join(directory, "package.json"), pkg("0.1.101"));
   const docs = (directory: string) => writeFileSync(join(directory, "docs/guide.md"), "guide\n");
-  const code = (directory: string) => writeFileSync(join(directory, "server/index.ts"), "changed\n");
+  const code = (directory: string) => writeFileSync(join(directory, "apps/server/index.ts"), "changed\n");
   const green = [{ event: "push", status: "completed", conclusion: "success" }];
   const runsOf = (sha: string) => `GET /repos/o/r/actions/workflows/ci.yml/runs?head_sha=${sha}&per_page=100 Bearer t`;
   const github = (api: { url: string }) => ({ GITHUB_API_URL: api.url, GH_TOKEN: "t", GITHUB_REPOSITORY: "o/r" });
@@ -732,7 +732,7 @@ describe("CI scope CLI on a push to main", () => {
 });
 
 describe("CI scope CLI on a pull request's Windows jobs", () => {
-  function serverChange(content: string, file = "server/paths.ts") {
+  function serverChange(content: string, file = "apps/server/paths.ts") {
     const { directory, git, base } = fixture(file);
     writeFileSync(join(directory, file), content);
     git("commit", "--quiet", "-am", "change");

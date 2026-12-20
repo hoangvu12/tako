@@ -1,7 +1,7 @@
 // What only the one-time move carries, as main sends it over the move's owner session (cloud-send.mjs): automations,
-// imported and library skills and the bot fields My Cloud sets by its own move route (server/cloud-send-kinds.ts), the
-// bots' memory and the person's learned facts and teams (server/cloud-send-memory.ts), each conversation's own settings,
-// and the bots' files (server/cloud-send-files.ts) once My Cloud has room for them.
+// imported and library skills and the bot fields My Cloud sets by its own move route (apps/server/cloud-send-kinds.ts), the
+// bots' memory and the person's learned facts and teams (apps/server/cloud-send-memory.ts), each conversation's own settings,
+// and the bots' files (apps/server/cloud-send-files.ts) once My Cloud has room for them.
 import { AUTOMATION_KINDS, MOVE_BOT_PARTS } from "./cloud-send-parts.mjs";
 import { moveFit, growToFit } from "./cloud-space.mjs";
 
@@ -10,7 +10,7 @@ const list = (value) => (Array.isArray(value) ? value : []);
 const sentence = (value) => (typeof value === "string" && value.trim() ? value.trim().replace(/\s+/g, " ").slice(0, 300) : null);
 const SHA = /^[a-f0-9]{64}$/u;
 const FILE_PATH = /^(?:workspaces\/[\w-]{1,128}|task-workspaces\/[\w-]{1,128}\/[\w-]{1,200})\/[^\0]{1,3800}$/u;
-/** A part of a file, as My Cloud takes one (server/cloud-send-files.ts). */
+/** A part of a file, as My Cloud takes one (apps/server/cloud-send-files.ts). */
 const FILE_PART_BYTES = 8 * 1024 * 1024;
 const SETTINGS_BATCH = 500;
 const AUTOMATIONS = new Set(AUTOMATION_KINDS);

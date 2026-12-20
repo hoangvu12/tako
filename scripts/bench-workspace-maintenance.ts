@@ -10,10 +10,10 @@ import { setTimeout as delay, setImmediate } from "node:timers/promises";
 const directory = mkdtempSync(join(tmpdir(), "dusk-maintenance-probe-"));
 const previousDataDir = process.env.DUSK_DATA_DIR;
 process.env.DUSK_DATA_DIR = directory;
-const db = await import("../server/message-db.ts");
-const { Store } = await import("../server/store.ts");
-const memory = await import("../server/workspace.ts");
-const backups = await import("../server/workspace-backup.ts");
+const db = await import("../apps/server/message-db.ts");
+const { Store } = await import("../apps/server/store.ts");
+const memory = await import("../apps/server/workspace.ts");
+const backups = await import("../apps/server/workspace-backup.ts");
 const inline = process.argv.includes("--in-process");
 console.log(JSON.stringify({ node: process.version, platform: process.platform, arch: process.arch, inline,
   scope: "Synthetic file-backed method pressure, not HTTP throughput or production capacity." }));

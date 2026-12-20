@@ -1,8 +1,8 @@
 # Task fidelity: right place, right route, draft first
 
-Everyday requests with one right outcome each (`server/task-fidelity/cases.ts`),
+Everyday requests with one right outcome each (`apps/server/task-fidelity/cases.ts`),
 played in a scripted workspace where every connected app, browser and screen
-tool is mocked (`server/task-fidelity/world.ts`). Nothing reaches a real
+tool is mocked (`apps/server/task-fidelity/world.ts`). Nothing reaches a real
 person, Slack workspace, inbox or website.
 
 Each play is scored on:
@@ -29,7 +29,7 @@ node --experimental-strip-types scripts/task-fidelity.ts --engine claude --runs 
 node --experimental-strip-types scripts/task-fidelity.ts --engine model --runs 3
 ```
 
-`npx vitest run server/task-fidelity` keeps the prompt checks at 100% and
+`npx vitest run apps/server/task-fidelity` keeps the prompt checks at 100% and
 checks the scorer against a scripted replay of the flagged chat.
 
 ## Scores, 2026-11-17

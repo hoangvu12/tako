@@ -10,8 +10,8 @@ if (!expected || !process.env.DUSK_DATA_DIR || resolve(process.env.DUSK_DATA_DIR
   throw new Error("seed-offline runs only from scripts/demo/demo.mjs, against the demo data folder");
 }
 
-const { DATA_DIR } = await import("../../server/config.ts");
-const mdb = await import("../../server/message-db.ts");
+const { DATA_DIR } = await import("../../apps/server/config.ts");
+const mdb = await import("../../apps/server/message-db.ts");
 const { BOTS, D, PAST_RUNS, threads } = await import("./content.mjs");
 const { buildThread } = await import("./transcripts.mjs");
 

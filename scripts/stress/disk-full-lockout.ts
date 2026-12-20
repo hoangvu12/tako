@@ -5,7 +5,7 @@
 //   DISK_VOLUME=/Volumes/DuskFull DUSK_DISK_RESERVE_MB=4 node --experimental-strip-types scripts/stress/disk-full-lockout.ts
 import { closeSync, existsSync, mkdirSync, openSync, rmSync, statfsSync, utimesSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { launchRestartableServer } from "../../server/testing/restartable-server.ts";
+import { launchRestartableServer } from "../../apps/server/testing/restartable-server.ts";
 
 process.env.FAKE_CLAUDE_TOOL_CALLS = "[]";
 const volume = process.env.DISK_VOLUME;

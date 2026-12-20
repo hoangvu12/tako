@@ -15,7 +15,7 @@ const imageId = (await run("docker", ["image", "inspect", image, "--format", "{{
 assert.match(imageId, /^sha256:[a-f0-9]{64}$/);
 const evidence = await mkdtemp(join(process.platform === "win32" ? tmpdir() : "/tmp", "dusk-primary-"));
 process.env.DUSK_DATA_DIR = join(evidence, "server-data");
-const { boxChromeExecArgs, boxChromeRelay } = await import("../server/vps-local.ts");
+const { boxChromeExecArgs, boxChromeRelay } = await import("../apps/server/vps-local.ts");
 const suffix = `${process.pid}-${Date.now()}`;
 const volume = `dusk-primary-home-${suffix}`;
 const names = new Set();

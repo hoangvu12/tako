@@ -1,4 +1,4 @@
-// Turns content.mjs's conversation scripts into stored messages (the shape server/message-db.ts keeps) and into the
+// Turns content.mjs's conversation scripts into stored messages (the shape apps/server/message-db.ts keeps) and into the
 // text-only projection a dusk.backup carries. Both are built from the same `now`, so their timestamps agree.
 import { join } from "node:path";
 

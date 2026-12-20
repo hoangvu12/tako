@@ -8,12 +8,12 @@ import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { resolveAgentBrowserBinary } from "../../server/browser-engine.ts";
-import { connectCdp } from "../../server/browser-sites.ts";
-import { ChromeLauncher } from "../../server/browser/chrome/launcher.ts";
-import { chromeHost, installedGoogleChrome, isHeadlessShell } from "../../server/browser/chrome/resolve.ts";
-import { IdentitySidecars, startIdentitySidecar } from "../../server/browser/chrome/sidecar.ts";
-import { removeTempDir } from "../../server/testing/cleanup.ts";
+import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
+import { connectCdp } from "../../apps/server/browser-sites.ts";
+import { ChromeLauncher } from "../../apps/server/browser/chrome/launcher.ts";
+import { chromeHost, installedGoogleChrome, isHeadlessShell } from "../../apps/server/browser/chrome/resolve.ts";
+import { IdentitySidecars, startIdentitySidecar } from "../../apps/server/browser/chrome/sidecar.ts";
+import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
 import { verifyBrowserIdentity } from "../verify-browser-identity.ts";
 import { expectedUserAgent } from "./browser-identity-probe.ts";
 import { ensureUiBrowser, UI_TOOLS_DIR } from "./control-dusk-ui.ts";

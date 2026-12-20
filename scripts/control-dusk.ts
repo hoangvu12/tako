@@ -8,20 +8,20 @@ import { delimiter, dirname, isAbsolute, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
 
-import { EXIT, HeadlessError } from "../server/headless/args.ts";
-import { runHeadlessCommand } from "../server/headless/main.ts";
+import { EXIT, HeadlessError } from "../apps/server/headless/args.ts";
+import { runHeadlessCommand } from "../apps/server/headless/main.ts";
 import type { handleToolCall, request } from "./mcp-server.ts";
 import { launchUi, runControlDuskUi } from "./testing/control-dusk-ui.ts";
-import { removeTempDir, waitForExit } from "../server/testing/cleanup.ts";
-import { nodeOnlyFolder } from "../server/testing/engine-free-path.ts";
-import { hostTimeout } from "../server/testing/host-timeout.ts";
-import { freePortBlock } from "../server/testing/ports.ts";
+import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
+import { nodeOnlyFolder } from "../apps/server/testing/engine-free-path.ts";
+import { hostTimeout } from "../apps/server/testing/host-timeout.ts";
+import { freePortBlock } from "../apps/server/testing/ports.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** Outside the bot name pool, so no suite can plan a bot that collides with the
  * starter. */
 export const FIXTURE_STARTER_BOT_NAME = "Fixture Starter";
-const FAKE_CLI = join(ROOT, "server", "testing", "fake-claude-cli.ts");
+const FAKE_CLI = join(ROOT, "apps", "server", "testing", "fake-claude-cli.ts");
 
 export class ControlDuskError extends HeadlessError {
   constructor(message: string, hint?: string) {
@@ -191,7 +191,7 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
     childEnv.DUSK_OPENAI_LIVE_URL = liveUrl;
     if (parentEnv.DUSK_OPENAI_LIVE_KEY) childEnv.DUSK_OPENAI_LIVE_KEY = parentEnv.DUSK_OPENAI_LIVE_KEY;
   }
-  // Loopback chat-app fakes only (server/testing/fake-telegram.ts, fake-discord.ts, fake-twilio.ts): a test token never reaches the real ones.
+  // Loopback chat-app fakes only (apps/server/testing/fake-telegram.ts, fake-discord.ts, fake-twilio.ts): a test token never reaches the real ones.
   for (const key of ["DUSK_TELEGRAM_API_URL", "DUSK_DISCORD_API_URL", "DUSK_TWILIO_API_URL", "DUSK_E2B_API_URL"]) if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(parentEnv[key]?.trim() ?? "")) childEnv[key] = parentEnv[key]!.trim();
   // A public hook origin on the reserved .invalid domain only (RFC 6761): it can never resolve, so nothing leaves the machine.
   if (/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.invalid$/.test(parentEnv.DUSK_WEBHOOK_PUBLIC_URL?.trim() ?? "")) childEnv.DUSK_WEBHOOK_PUBLIC_URL = parentEnv.DUSK_WEBHOOK_PUBLIC_URL!.trim();
@@ -208,7 +208,7 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   // A Vault key file a test made outside the fixture's data folder (the default sits inside it there, so none is used).
   const keyFile = parentEnv.DUSK_SAVED_SECRETS_KEY_FILE?.trim() ?? "";
   if (isAbsolute(keyFile) && relative(dataDir, keyFile).startsWith("..")) childEnv.DUSK_SAVED_SECRETS_KEY_FILE = keyFile;
-  // Routine probe checks may read this one loopback page server (server/host/routine-quiet-host.ts), and nothing else local.
+  // Routine probe checks may read this one loopback page server (apps/server/host/routine-quiet-host.ts), and nothing else local.
   const probeOrigin = parentEnv.DUSK_PROBE_LOOPBACK_ORIGIN?.trim() ?? "";
   if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(probeOrigin)) childEnv.DUSK_PROBE_LOOPBACK_ORIGIN = probeOrigin;
   const fcmHost = parentEnv.DUSK_FCM_HOST?.trim() ?? "";
@@ -263,7 +263,7 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
 
 /** The fixture hooks its environment asks for, then the server. */
 export function verificationServerArgs(childEnv: NodeJS.ProcessEnv): string[] {
-  const hook = (file: string) => ["--import", pathToFileURL(join(ROOT, "server", "testing", file)).href];
+  const hook = (file: string) => ["--import", pathToFileURL(join(ROOT, "apps", "server", "testing", file)).href];
   return [
     "--experimental-strip-types",
     ...(childEnv.DUSK_TEST_FAIL_AUDIO_APPEND_ONCE === "1" ? hook("fail-audio-append-once.mjs") : []),
@@ -276,7 +276,7 @@ export function verificationServerArgs(childEnv: NodeJS.ProcessEnv): string[] {
     ...(childEnv.DUSK_TEST_LOCAL_BROWSER_GUARD === "1" ? hook("local-browser-guard.mjs") : []),
     ...(childEnv.DUSK_E2B_API_URL ? hook("e2b-endpoint-hooks.mjs") : []),
     ...(childEnv.DUSK_SERVER_COMPILE_CACHE ? ["--import", new URL("./desktop-server-entry.mjs?preload", import.meta.url).href] : []),
-    join(ROOT, "server", "index.ts"),
+    join(ROOT, "apps", "server", "index.ts"),
   ];
 }
 
@@ -328,39 +328,39 @@ export async function launchVerificationServer(
       // the engines every server lists by default, off unless a fixture stands in below: never the real CLIs on PATH
       ...Object.fromEntries(["codex", "cursor", "githubCopilot", "qwen", "hermes", "pi"].map((id) => [id, { driver: "not-a-real-driver" }])),
       ...(extraProviders.includes("codex") ? { codex: {
-        driver: "codex", displayName: "Verification Codex", config: { cli: fileURLToPath(new URL("../server/testing/fake-codex-app-server.ts", import.meta.url)) },
+        driver: "codex", displayName: "Verification Codex", config: { cli: fileURLToPath(new URL("../apps/server/testing/fake-codex-app-server.ts", import.meta.url)) },
         // a model new upstream: write ids into this file and Codex's model/list offers them
         environment: { FAKE_CODEX_MODELS_FILE: join(dataDir, "codex-upstream-models.txt") },
       } } : {}),
       ...(extraProviders.includes("cline") ? { cline: {
         driver: "clineAgent", displayName: "Verification Cline",
-        config: { cli: fileURLToPath(new URL("../server/testing/fake-acp-cli.ts", import.meta.url)) },
+        config: { cli: fileURLToPath(new URL("../apps/server/testing/fake-acp-cli.ts", import.meta.url)) },
         environment: { CLINE_PROVIDER: "openai-compatible", CLINE_MODEL: "fixture-model", CLINE_API_KEY: "fixture-only",
           FAKE_ACP_DUMP: join(dataDir, "cline-launch.json") },
       } } : {}),
       ...(extraProviders.includes("copilot") ? { githubCopilot: {
         driver: "copilotAgent", displayName: "Verification Copilot",
-        config: { cli: fileURLToPath(new URL("../server/testing/fake-acp-cli.ts", import.meta.url)) },
+        config: { cli: fileURLToPath(new URL("../apps/server/testing/fake-acp-cli.ts", import.meta.url)) },
         environment: { FAKE_ACP_MODELS: "auto,claude-haiku-4.5,gpt-5.6-luna", FAKE_ACP_REJECT_STDIO_MCP: "1",
           FAKE_ACP_DUMP: join(dataDir, "copilot-launch.json") },
       } } : {}),
-      // Cursor signed out, whose own sign-in prints its link and then never finishes (server/testing/fake-login-cli.ts).
+      // Cursor signed out, whose own sign-in prints its link and then never finishes (apps/server/testing/fake-login-cli.ts).
       ...(extraProviders.includes("cursorLogin") ? { cursor: {
         driver: "cursorAgent", displayName: "Cursor",
-        config: { cli: fileURLToPath(new URL("../server/testing/fake-login-cli.ts", import.meta.url)) },
+        config: { cli: fileURLToPath(new URL("../apps/server/testing/fake-login-cli.ts", import.meta.url)) },
         environment: { FAKE_LOGIN_PROVIDER: "cursor", FAKE_LOGIN_OUTCOME: "never" },
       } } : {}),
-      // Hermes' session/new, session/load and set_model model handling (server/testing/fake-hermes-acp.ts); the fixture
+      // Hermes' session/new, session/load and set_model model handling (apps/server/testing/fake-hermes-acp.ts); the fixture
       // edits hermes-fixture/config.yaml and hermes-servable.txt to switch or retire models.
       ...(extraProviders.includes("hermes") ? { hermes: {
         driver: "hermesAgent", displayName: "Verification Hermes",
-        config: { cli: fileURLToPath(new URL("../server/testing/fake-hermes-acp.ts", import.meta.url)) },
+        config: { cli: fileURLToPath(new URL("../apps/server/testing/fake-hermes-acp.ts", import.meta.url)) },
         environment: { HERMES_HOME: join(dataDir, "hermes-fixture"), FAKE_HERMES_SERVABLE_FILE: join(dataDir, "hermes-servable.txt"),
           FAKE_HERMES_LOG: join(dataDir, "hermes-rpc.jsonl") },
       } } : {}),
       ...(extraProviders.includes("customAcp") ? { myAgent: {
         driver: "customAcp", displayName: "Verification custom ACP",
-        config: { cli: fileURLToPath(new URL("../server/testing/fake-acp-cli.ts", import.meta.url)) },
+        config: { cli: fileURLToPath(new URL("../apps/server/testing/fake-acp-cli.ts", import.meta.url)) },
         environment: { FAKE_ACP_MODELS: "fixture-fast,fixture-deep", FAKE_ACP_DUMP: join(dataDir, "custom-acp-launch.json") },
       } } : {}),
       claude: {

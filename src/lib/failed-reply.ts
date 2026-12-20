@@ -61,7 +61,7 @@ export function trailingRows(messages: readonly Message[], scan = 200, now = Dat
   return { failures: failures.reverse(), notices: notices.reverse() };
 }
 
-// the runtime's own words for a turn a restart cut, whose steps it lists (server/runtime/tree.ts INTERRUPTED_OUTWARD)
+// the runtime's own words for a turn a restart cut, whose steps it lists (apps/server/runtime/tree.ts INTERRUPTED_OUTWARD)
 const RESTART_DID = /\bafter it already (.+?); not resumed\b/;
 
 const FORMER_APP_NAMES = /\b(?:OpenMausBot|OpenMaus|Open Maus Bot|MausBot|Maus Bot)\b/g;

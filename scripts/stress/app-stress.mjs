@@ -14,7 +14,7 @@ const only = (process.argv[process.argv.indexOf("--only") + 1] ?? "a,b,c,d").spl
 const dataDir = join(profile, "home", ".duskbot");
 mkdirSync(dataDir, { recursive: true });
 if (!existsSync(join(dataDir, "config.json"))) writeFileSync(join(dataDir, "config.json"), JSON.stringify({ features: { smartSetupChoices: false },
-  instances: { claude: { driver: "claudeAgent", displayName: "Fake", config: { cli: join(root, "server/testing/fake-claude-cli.ts") } } } }));
+  instances: { claude: { driver: "claudeAgent", displayName: "Fake", config: { cli: join(root, "apps/server/testing/fake-claude-cli.ts") } } } }));
 const replyFile = join(profile, "reply.txt");
 const RUN = Date.now().toString(36);
 const setReply = (tag, words = 150) => writeFileSync(replyFile, `BEGIN-${tag}${RUN} ${"lorem ".repeat(words)}FINISHED-${tag}${RUN}`);
@@ -58,7 +58,7 @@ const settled = async (ctx, timeout = 120_000) => {
   return { state: last.state, activity: last.conversation?.activity, ms: Date.now() - t0 };
 };
 const count = (texts, needle) => texts.filter((text) => text.includes(needle)).length;
-const engines = () => { try { return execFileSync("pgrep", ["-f", `${root}/server/testing/fake-claude-cli.ts`], { encoding: "utf8" }).trim().split("\n").filter(Boolean).length; } catch { return 0; } };
+const engines = () => { try { return execFileSync("pgrep", ["-f", `${root}/apps/server/testing/fake-claude-cli.ts`], { encoding: "utf8" }).trim().split("\n").filter(Boolean).length; } catch { return 0; } };
 const harnessPid = async (ctx) => (await (await fetch(`${ctx.base}/api/health`)).json()).pid;
 const ppid = (pid) => Number(execFileSync("ps", ["-o", "ppid=", "-p", String(pid)], { encoding: "utf8" }).trim());
 const domText = (ctx) => ctx.app.evaluate("document.body.innerText");

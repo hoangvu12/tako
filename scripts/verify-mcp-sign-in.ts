@@ -8,8 +8,8 @@ import { promisify } from "node:util";
 import { launchVerificationServer, runControlDusk } from "./control-dusk.ts";
 import { ensureUiBrowser } from "./testing/control-dusk-ui.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";
-import { startFakeOAuth } from "../server/testing/fake-oauth-server.ts";
-import { startFakeHttpMcp } from "../server/testing/fake-http-mcp-server.ts";
+import { startFakeOAuth } from "../apps/server/testing/fake-oauth-server.ts";
+import { startFakeHttpMcp } from "../apps/server/testing/fake-http-mcp-server.ts";
 
 const fixture = await launchVerificationServer();
 let oauth: Awaited<ReturnType<typeof startFakeOAuth>> | undefined;

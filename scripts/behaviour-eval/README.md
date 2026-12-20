@@ -1,7 +1,7 @@
 # Behaviour eval
 
 Does a bot do the work instead of narrating a plan, stop when told, and never claim a change it did not make? Black-box,
-like the memory eval: `run.ts` starts `server/index.ts` of `--repo` in a throwaway sandbox (`../memory-eval/sandbox.ts`)
+like the memory eval: `run.ts` starts `apps/server/index.ts` of `--repo` in a throwaway sandbox (`../memory-eval/sandbox.ts`)
 whose one engine is OpenAI-compatible and points at the recording proxy (`../memory-eval/proxy.ts`), which forwards to the
 gateway. Each case runs in a workspace of its own (a new sandbox) with one new bot and no seeded test bots.
 

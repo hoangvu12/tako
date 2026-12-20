@@ -399,7 +399,7 @@ launch. Dictation runs through the phone's own speech recognizer (offline first,
 language pack), and only the words land in the composer. In a voice call the audio streams live either to the computer
 running the bot, whose own recognizer hears it in memory, or (a Live call) over WebRTC straight to the voice provider
 connected there (OpenAI or Azure OpenAI), with the server only setting the session up and dropping the audio events it
-mirrors. Checked in code 2026-11-25: `server/local-voice`, `server/live-call*.ts` and `/api/tts/transcribe` keep audio in
+mirrors. Checked in code 2026-11-25: `apps/server/local-voice`, `apps/server/live-call*.ts` and `/api/tts/transcribe` keep audio in
 memory only and write none to disk or the database; what was said is saved as chat text. It reaches our servers only
 when that computer is a dusk cloud one, hence the Audio row, which can be marked **processed ephemerally**. The voice
 provider's own retention (for example OpenAI's API abuse-monitoring logs) is its policy, not ours. A voice service the

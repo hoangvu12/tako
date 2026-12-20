@@ -26,7 +26,7 @@ environment into that child, so a recipe can script the fake engine's mode,
 replies and tool calls without writing a wrapper CLI. Live calls add one
 exception: `DUSK_OPENAI_LIVE_URL` crosses when it is a loopback
 `http://127.0.0.1:PORT` (the fake GPT-Live that
-`node --experimental-strip-types server/testing/fake-openai-live.ts` prints),
+`node --experimental-strip-types apps/server/testing/fake-openai-live.ts` prints),
 and `DUSK_OPENAI_LIVE_KEY` crosses only with it, so that key can only ever
 reach the fake. The chat-app fakes' `DUSK_TELEGRAM_API_URL`, `DUSK_DISCORD_API_URL` and
 `DUSK_TWILIO_API_URL` cross the same way, loopback only, and

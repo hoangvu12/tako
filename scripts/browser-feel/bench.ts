@@ -15,10 +15,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { FixtureServer } from "../../server/browser/cdp/testing/fixtures.ts";
-import { startService } from "../../server/browser/testing/real-service.ts";
-import type { BrowserTarget } from "../../server/browser/service.ts";
-import { StreamV2 } from "../../server/browser/viewers/stream-v2.ts";
+import { FixtureServer } from "../../apps/server/browser/cdp/testing/fixtures.ts";
+import { startService } from "../../apps/server/browser/testing/real-service.ts";
+import type { BrowserTarget } from "../../apps/server/browser/service.ts";
+import { StreamV2 } from "../../apps/server/browser/viewers/stream-v2.ts";
 
 const { values } = parseArgs({
   options: {

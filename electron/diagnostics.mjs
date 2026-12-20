@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-// Mirrors WORKSPACE_CREDENTIAL_ENV in server/credential-env.ts; a test asserts the two lists never drift apart.
+// Mirrors WORKSPACE_CREDENTIAL_ENV in apps/server/credential-env.ts; a test asserts the two lists never drift apart.
 export const CREDENTIAL_ENV_NAMES = [
   "XAI_API_KEY",
   "MISTRAL_API_KEY",
@@ -41,7 +41,7 @@ export const CREDENTIAL_ENV_NAMES = [
   "DUSK_USER_DATA",
 ];
 
-// Kept in parity with server/redact.ts: unmistakable token formats are masked wherever they appear, keyed or not.
+// Kept in parity with apps/server/redact.ts: unmistakable token formats are masked wherever they appear, keyed or not.
 const CREDENTIAL_TOKEN_FORMATS = [
   /\bsk-[A-Za-z0-9_-]{16,}/g,
   /\bxai-[A-Za-z0-9]{16,}/g,

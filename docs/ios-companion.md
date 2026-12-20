@@ -134,7 +134,7 @@ prints its pairing page link with that token.
 SQLite does not move onto the phone. It is an implementation detail behind the
 harness API:
 
-- `server/message-db.ts` and `server/store.ts` persist and page transcripts.
+- `apps/server/message-db.ts` and `apps/server/store.ts` persist and page transcripts.
 - The phone asks for `GET /api/bots?messages=50` and
   `GET /api/threads/:threadId/messages?before=…&limit=50`.
 - SQLite ordering and cursors are therefore tested at the server boundary,
@@ -310,7 +310,7 @@ phone. Development servers deliberately have no recipient key and fail closed
 instead of advertising an unusable secure-entry route.
 
 The device-facing socket rejects browser `Origin` headers before reading a
-token. Its route policy in `server/device-link/companion-routes.ts` is default-deny: a new
+token. Its route policy in `apps/server/device-link/companion-routes.ts` is default-deny: a new
 harness route remains unreachable until it is deliberately added.
 
 Allowed in the first release:
@@ -402,7 +402,7 @@ skip the remaining gap.
 
 The phone registers the apps it allows with `PUT /api/phones/self`. Behind the sidecar it is identified by the companion header; on a Cloud home it uses its own session. It long-polls `GET /api/phones/self/jobs` (20 s), leases a job with `POST /api/phones/self/jobs/:id/lease`, and answers with `POST /api/phones/self/jobs/:id/result`, sending `{ ok: true, result }` or `{ ok: false, error, code }`. Results over 256 KB are refused as `too_large`. The SSE frame `{ kind: "device.job", phone, id }` tells an open app to poll now.
 
-Bots see these apps as `PHONE_*` tools through the `device` MCP kind. Reads run silently and writes show up as activity rows. A send opens a sheet on the phone and goes only when the person taps Send there; dusk bot adds no card of its own. A turn that came from the phone does phone things on the phone; a turn at the computer works the usual way and changes the phone only when the person names it. Only the owner's phone is reachable, so team Clouds never expose it. The contract fixture `server/testing/fixtures/phone-jobs.json` is what the phone apps copy into their own test fixtures.
+Bots see these apps as `PHONE_*` tools through the `device` MCP kind. Reads run silently and writes show up as activity rows. A send opens a sheet on the phone and goes only when the person taps Send there; dusk bot adds no card of its own. A turn that came from the phone does phone things on the phone; a turn at the computer works the usual way and changes the phone only when the person names it. Only the owner's phone is reachable, so team Clouds never expose it. The contract fixture `apps/server/testing/fixtures/phone-jobs.json` is what the phone apps copy into their own test fixtures.
 
 ## A bot's MCP servers
 

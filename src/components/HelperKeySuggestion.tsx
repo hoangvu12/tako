@@ -1,4 +1,4 @@
-// The proactive bot's one suggestion to add a helper-model key (server/host/helper-suggestion.ts), in the person's own
+// The proactive bot's one suggestion to add a helper-model key (apps/server/host/helper-suggestion.ts), in the person's own
 // language. A suggestion, not an approval: Add key opens Settings on this device, Not now is kept and ends it.
 import { useState } from "react";
 import { Loader2 } from "../icons";

@@ -6,7 +6,7 @@ import { applySkinChoice, readSkinChoice } from "@/lib/skins";
 import { SYNCED_UI_PREFS } from "../../packages/shared/synced-prefs";
 
 // The app's own preferences follow the person: this page keeps them in its storage, its place's server keeps them too
-// (server/settings-sync.ts), and the desktop app carries them to the person's other places. A change here goes to the
+// (apps/server/settings-sync.ts), and the desktop app carries them to the person's other places. A change here goes to the
 // server within seconds; a newer one from the server is worn here at once.
 const ROUTE = "/api/settings-sync/ui";
 /** What this page and its server last agreed on, per preference: its value and when it changed. */

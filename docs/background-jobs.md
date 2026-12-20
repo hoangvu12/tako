@@ -2,11 +2,11 @@
 
 A bot can run a program of its own that keeps going after its turn ends: a Telegram long-poller, a feed or page
 watcher, anything that should watch something and speak up when it matters. The program wakes the bot with
-`dusk-notify "<text>"`, and the bot decides what to tell the person. Code: `server/jobs/`.
+`dusk-notify "<text>"`, and the bot decides what to tell the person. Code: `apps/server/jobs/`.
 
 ## What the bot does
 
-One tool, `background_job` (`server/drivers/agents-job-tools.ts`):
+One tool, `background_job` (`apps/server/drivers/agents-job-tools.ts`):
 
 | Action | What it does |
 |---|---|
@@ -20,7 +20,7 @@ routine run or an outside event cannot (`jobTurnRefusal`), and none of them may 
 approval level but Ask for approval the job starts at once; at Ask the start shows one card, "Keep running <label> in the background" (Allow, Deny): Allow
 starts it and the chat says so; the bot is told to end its turn and not ask again. The card's request lives in memory,
 so one a restart left open closes at start. A routine run may stop a job. The prompt line is
-`backgroundJobsPrompt()` in `server/jobs/prompt.ts`.
+`backgroundJobsPrompt()` in `apps/server/jobs/prompt.ts`.
 
 Inside a job:
 
@@ -38,7 +38,7 @@ At most 60 notifications an hour and 4,000 characters each.
 
 ## telegram_watch
 
-`server/jobs/telegram-watch.ts`, Node's standard library only: `getMe`, then `getUpdates` long polls (50 s), the offset
+`apps/server/jobs/telegram-watch.ts`, Node's standard library only: `getMe`, then `getUpdates` long polls (50 s), the offset
 kept in `DUSK_JOB_DIR`, each batch of new messages (groups, channels, captions; filtered by chat title or id and by
 keyword when given) handed over in one notify. It tells the person, once, with `--tell`:
 
@@ -52,7 +52,7 @@ start, never written in the command or the job list.
 
 ## Supervision
 
-`JobSupervisor` (`server/jobs/supervisor.ts`) keeps the list in `<data>/jobs.json` and each job's output in
+`JobSupervisor` (`apps/server/jobs/supervisor.ts`) keeps the list in `<data>/jobs.json` and each job's output in
 `<data>/job-logs/`.
 
 - **Restarts.** An exit with an error starts the job again after 1 s, doubling to 5 minutes; a run of a minute resets
@@ -97,7 +97,7 @@ anyway (the owner pauses it, the cost ceiling), its jobs start again when it wak
 ## Checking a change
 
 ```sh
-pnpm vitest run server/jobs/ server/jobs.e2e.test.ts
+pnpm vitest run apps/server/jobs/ apps/server/jobs.e2e.test.ts
 ```
 
-`server/jobs/jobs.linux.test.ts` runs only where an unprivileged bubblewrap works (Linux): run it there.
+`apps/server/jobs/jobs.linux.test.ts` runs only where an unprivileged bubblewrap works (Linux): run it there.

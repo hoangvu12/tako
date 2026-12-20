@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createBrowserHost } from "../../server/host/browser.ts";
-import { listsComputerTool } from "../../server/computer-tool-list.ts";
-import { TurnResources } from "../../server/turn-resources.ts";
+import { createBrowserHost } from "../../apps/server/host/browser.ts";
+import { listsComputerTool } from "../../apps/server/computer-tool-list.ts";
+import { TurnResources } from "../../apps/server/turn-resources.ts";
 
 const [endpoint, evidence, driverToolsJson, flowJson] = process.argv.slice(2);
 const flow = JSON.parse(flowJson || "{}");

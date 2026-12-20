@@ -14,7 +14,7 @@ export const PATTERNS = {
   fake: {
     name: "fake of React or of our own module",
     find: /vi\.(?:do)?[mM]ock\(\s*["'](?:react(?:-dom)?(?:\/[^"']*)?|\.{1,2}\/[^"']*|@\/[^"']*)["']/g,
-    fix: "render the real component with real React and fake only the edge it talks across: vi.stubGlobal(\"fetch\", …) for /api, a fake CLI or server from server/testing/, vi.useFakeTimers() for time",
+    fix: "render the real component with real React and fake only the edge it talks across: vi.stubGlobal(\"fetch\", …) for /api, a fake CLI or server from apps/server/testing/, vi.useFakeTimers() for time",
   },
   spy: {
     name: "spy on our own code",

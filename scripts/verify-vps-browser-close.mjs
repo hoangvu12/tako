@@ -4,8 +4,8 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { closeVpsBrowser } from "../server/vps-browser-close.ts";
-import { boxChromeExecArgs, boxChromeRelay } from "../server/vps-local.ts";
+import { closeVpsBrowser } from "../apps/server/vps-browser-close.ts";
+import { boxChromeExecArgs, boxChromeRelay } from "../apps/server/vps-local.ts";
 
 const run = promisify(execFile);
 const image = process.env.DUSK_VERIFY_DESKTOP_IMAGE;

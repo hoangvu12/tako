@@ -4,7 +4,7 @@
 import { closeSync, openSync, rmSync, statfsSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { launchRestartableServer } from "../../server/testing/restartable-server.ts";
+import { launchRestartableServer } from "../../apps/server/testing/restartable-server.ts";
 
 process.env.FAKE_CLAUDE_TOOL_CALLS = "[]";
 const volume = tmpdir();

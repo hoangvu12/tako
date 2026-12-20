@@ -12,7 +12,7 @@ const FILE_TYPES = Object.freeze(["Script", "Stylesheet", "Image", "Font", "Othe
 /** Where this app's sounds and videos live: the bundle's /assets, and in development Vite's source and dependency paths.
  * Media elsewhere (a bot's files under /api) never pauses. */
 const MEDIA_PATHS = Object.freeze(["/assets/*", "/src/*", "/@fs/*", "/node_modules/*"]);
-/** Pages with an entry of their own, as server/static-files.ts serves them. */
+/** Pages with an entry of their own, as apps/server/static-files.ts serves them. */
 const PAGES = Object.freeze({ "/": "/index.html", "/rail": "/rail.html" });
 
 const MIME = Object.freeze({
@@ -21,7 +21,7 @@ const MIME = Object.freeze({
   ".ico": "image/x-icon", ".json": "application/json", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2", ".woff": "font/woff",
   ".ttf": "font/ttf", ".wasm": "application/wasm", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".mp4": "video/mp4", ".webm": "video/webm",
 });
-/** Never framed and no Referer, as the server's own pages (server/static-files.ts PAGE_HEADERS). */
+/** Never framed and no Referer, as the server's own pages (apps/server/static-files.ts PAGE_HEADERS). */
 /** What CDP says of a paused request that no longer exists. */
 const GONE = /invalid interceptionid/i;
 const PAGE_HEADERS = Object.freeze({ "content-security-policy": "frame-ancestors 'none'", "x-frame-options": "DENY", "referrer-policy": "no-referrer" });

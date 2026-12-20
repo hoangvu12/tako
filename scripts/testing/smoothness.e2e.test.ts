@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { launchVerificationServer, type VerificationServer } from "../control-dusk.ts";
-import { waitForExit } from "../../server/testing/cleanup.ts";
+import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { ensureUiBrowser } from "./control-dusk-ui.ts";
 import { fixtureApi, mountPreview, REPO_ROOT, type MountedPreview } from "./preview-fixture.ts";
 import { connect } from "./chat-gallery/cdp.ts";

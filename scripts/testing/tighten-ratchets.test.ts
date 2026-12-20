@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { tightenRoutes, tightenSizes } from "../tighten-ratchets.mjs";
 
 const SIZES = `const LINES: Record<string, number> = {
-  "server/index.ts": 16200,
+  "apps/server/index.ts": 16200,
   "src/a.tsx": 1300,
   "src/b.ts": 1100,
   "src/gone.ts": 1200,
@@ -12,14 +12,14 @@ const SIZES = `const LINES: Record<string, number> = {
 
 describe("tighten-ratchets", () => {
   it("lowers a shrunk file's number, keeps a grown one, and drops files gone or under 1,000 lines", () => {
-    const counts: Record<string, number | null> = { "server/index.ts": 16150, "src/a.tsx": 1310, "src/b.ts": 900, "src/gone.ts": null };
+    const counts: Record<string, number | null> = { "apps/server/index.ts": 16150, "src/a.tsx": 1310, "src/b.ts": 900, "src/gone.ts": null };
     const { text, changes } = tightenSizes(SIZES, (file: string) => counts[file] ?? null);
     expect(text).toBe(`const LINES: Record<string, number> = {
-  "server/index.ts": 16150,
+  "apps/server/index.ts": 16150,
   "src/a.tsx": 1300,
 };
 `);
-    expect(changes).toEqual(["server/index.ts: 16200 → 16150", "src/b.ts: removed (900 lines)", "src/gone.ts: removed (gone)"]);
+    expect(changes).toEqual(["apps/server/index.ts: 16200 → 16150", "src/b.ts: removed (900 lines)", "src/gone.ts: removed (gone)"]);
   });
 
   it("lowers a route needle's number, whichever quotes it is written in, and never raises one", () => {

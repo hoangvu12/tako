@@ -7,7 +7,7 @@ export const VOICE_PROVIDERS = ["local", "elevenlabs", "openai", "groq", "deepgr
 export const VOICE_PROVIDER_INFO = {
   local: {
     name: "On this computer",
-    // ids of the hearing models in server/local-voice/models.ts; each downloads only once picked
+    // ids of the hearing models in apps/server/local-voice/models.ts; each downloads only once picked
     models: ["parakeet-v3", "moonshine-base"],
     realtime: false,
     key: "none",

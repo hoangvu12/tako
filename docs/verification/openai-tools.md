@@ -8,10 +8,10 @@ It needs no provider account, API key, browser, or desktop access.
 Run the permanent acceptance test:
 
 ```sh
-pnpm exec vitest run server/openai-tools.e2e.test.ts
+pnpm exec vitest run apps/server/openai-tools.e2e.test.ts
 ```
 
-`server/openai-tools.e2e.test.ts` launches its own server with
+`apps/server/openai-tools.e2e.test.ts` launches its own server with
 `launchVerificationServer`, then uses `runControlDusk` with the launcher's exact
 URL for `new-bot`, `set-model`, `send`, `wait`, `messages`, and `interrupt`.
 Configuration and approval go through the fixture's existing HTTP routes;
@@ -51,7 +51,7 @@ Driver contract tests cover the three shared adapters, protocol errors,
 non-streaming responses, tool errors, and lifecycle edge cases:
 
 ```sh
-pnpm exec vitest run server/drivers/openai-chat-tools.test.ts server/workspace.test.ts
+pnpm exec vitest run apps/server/drivers/openai-chat-tools.test.ts apps/server/workspace.test.ts
 ```
 
 OpenAI-compatible and Cerebras turns recover explicit unfinished action
@@ -79,7 +79,7 @@ last budget is read at `GET /api/bots/ID/tool-budget`. The driver tests
 cover it with real stdio servers:
 
 ```sh
-pnpm exec vitest run server/drivers/chat-mcp-tools.test.ts server/drivers/openai-chat-tools.test.ts
+pnpm exec vitest run apps/server/drivers/chat-mcp-tools.test.ts apps/server/drivers/openai-chat-tools.test.ts
 ```
 
 In a provider's tool-call batch, up to eight adjacent explicitly read-only MCP
@@ -91,7 +91,7 @@ the tool it runs is read-only. Writes, questions, unannotated tools and the
 built-in browser and computer remain ordered barriers. Calls that still need an
 approval card also stay serial. Read-only annotations affect scheduling only;
 schema, tool selection, approval and safety-floor checks still run for every
-call. The agents server marks its reviewed reads (`server/agent-tool-policy.ts`),
+call. The agents server marks its reviewed reads (`apps/server/agent-tool-policy.ts`),
 including the open-world ones such as `x_search` and `research_search`.
 
 The gated driver fixtures hold eight reads open at once, release them out of
@@ -156,8 +156,8 @@ inference, and do not establish vision/tool support for every provider model.
 Run the scoped bridge, model tool transport and VPS routing checks:
 
 ```sh
-pnpm exec vitest run server/vps-container-mcp.test.ts server/vps-routing.test.ts server/drivers/chat-mcp-tools.test.ts server/drivers/openai-chat-tools.test.ts
-pnpm exec vitest run server/computer-selection.test.ts server/room-turn-end.test.ts src/components/ComputerPanel.lazy.test.ts
+pnpm exec vitest run apps/server/vps-container-mcp.test.ts apps/server/vps-routing.test.ts apps/server/drivers/chat-mcp-tools.test.ts apps/server/drivers/openai-chat-tools.test.ts
+pnpm exec vitest run apps/server/computer-selection.test.ts apps/server/room-turn-end.test.ts src/components/ComputerPanel.lazy.test.ts
 ```
 
 The real-server VPS fixture uses fake Docker/SSH and fake engines. It proves
@@ -220,7 +220,7 @@ including an inherited team computer where eligible. They do not require a
 paid desktop account. Readiness and setup remain owned by the turn generation;
 failed or cancelled shared preparation releases its claim.
 
-Run `pnpm exec vitest run server/routine-requests.test.ts server/vps-routing.test.ts`
+Run `pnpm exec vitest run apps/server/routine-requests.test.ts apps/server/vps-routing.test.ts`
 for target selection, an explicitly cloud-targeted routine on the VPS, shared
 setup cancellation and direct-turn mounting. The selected-image and browser
 checks are fixture evidence; real provider authentication and production VPS
@@ -229,18 +229,18 @@ reachability are outside these tests.
 ## Turn size and cache-friendly prefix
 
 An API engine resends the whole turn on every step. Within a turn, tool
-results are kept small (`server/drivers/chat-turn-budget.ts`): once the results
+results are kept small (`apps/server/drivers/chat-turn-budget.ts`): once the results
 the model already followed pass 48KB, the oldest are cut to their first 3KB
 plus a note, down to half the budget; the newest step's results stay whole.
 Across turns the whole conversation after the latest checkpoint is replayed
 (`selectReplay`); only a real context overflow writes a checkpoint.
 
 ```sh
-pnpm exec vitest run server/api-turn-budget.e2e.test.ts
-pnpm exec vitest run server/drivers/chat-turn-budget.test.ts server/context-rebuild.test.ts server/turn-stop-gates.test.ts
+pnpm exec vitest run apps/server/api-turn-budget.e2e.test.ts
+pnpm exec vitest run apps/server/drivers/chat-turn-budget.test.ts apps/server/context-rebuild.test.ts apps/server/turn-stop-gates.test.ts
 ```
 
-`server/api-turn-budget.e2e.test.ts` replays a 40-turn chat on a fake
+`apps/server/api-turn-budget.e2e.test.ts` replays a 40-turn chat on a fake
 OpenAI-compatible provider, each turn reading four 37KB tool results, then
 asks a status question, pausing between turns so idle summaries run (at 1/100
 of their real delay). It asserts every request stays under 160KB, every turn

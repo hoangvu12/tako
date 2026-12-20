@@ -1,7 +1,7 @@
 // The private ask for one login's secrets, or one connection's (cloud-connections.mjs), which the one-time move
 // (cloud-send.mjs) carries to the person's own Cloud.
 //
-// The secret leaves this computer's server only over Electron's private utility-process port (server/login-handoff.ts)
+// The secret leaves this computer's server only over Electron's private utility-process port (apps/server/login-handoff.ts)
 // and is answered only to the process it was asked of; nothing here keeps or logs it.
 import { randomUUID } from "node:crypto";
 

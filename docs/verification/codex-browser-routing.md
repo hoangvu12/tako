@@ -5,8 +5,8 @@ Codex bot processes use dusk bot's selected browser/desktop bridge. Process-loca
 ## Regression checks
 
 ```sh
-pnpm exec vitest run server/browser-runtime.test.ts server/harness-mcp-proxy.test.ts server/surface.test.ts server/drivers/codex.test.ts scripts/testing/native-search-evidence.test.ts
-pnpm exec tsc --noEmit -p server/tsconfig.json
+pnpm exec vitest run apps/server/browser-runtime.test.ts apps/server/harness-mcp-proxy.test.ts apps/server/surface.test.ts apps/server/drivers/codex.test.ts scripts/testing/native-search-evidence.test.ts
+pnpm exec tsc --noEmit -p apps/server/tsconfig.json
 ```
 
 Check navigation errors stay errors, failed navigation is not replayed, and successful navigation returns a compact snapshot from the same authorized session. A snapshot failure must be reported as such, without claiming navigation failed. Human takeover and scope checks still apply.

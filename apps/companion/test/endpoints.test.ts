@@ -6,7 +6,7 @@ import {
   hostedCompanionUrl,
   MAX_COMPANION_ENDPOINTS,
 } from "../src/endpoints.ts";
-import { lanAddresses } from "../../../server/device-link/network-addresses.ts";
+import { lanAddresses } from "../../server/device-link/network-addresses.ts";
 
 describe("hostedCompanionUrl", () => {
   it("normalizes one explicit HTTPS origin", () => {

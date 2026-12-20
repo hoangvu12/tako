@@ -3,7 +3,7 @@
 The `ui` group of `control-dusk` drives the real React renderer — the same
 `<App/>` the desktop shell loads, mounted by `scripts/testing/threads-preview.tsx`
 — in a headless Chrome through the agent-browser binary the harness pins
-(`server/browser-engine-release.ts`, implementation in
+(`apps/server/browser-engine-release.ts`, implementation in
 `scripts/testing/control-dusk-ui.ts`). Everything it touches is disposable: the
 fake-engine fixture from `launch`, a Vite preview of the app, and one browser
 session whose `HOME` is the fixture's data directory. The user's app on port
@@ -37,7 +37,7 @@ session named `dusk-ui-<port>`, and prints a handle:
 
 `--tool-calls`, `--script` and `--mode` script the fake engine
 (`FAKE_CLAUDE_TOOL_CALLS`, `FAKE_CLAUDE_SCRIPT` and `FAKE_CLAUDE_MODE` in
-`server/testing/fake-claude-cli.ts`). `--script` plays one whole turn in order:
+`apps/server/testing/fake-claude-cli.ts`). `--script` plays one whole turn in order:
 `{"text": "..."}` is a bot message of its own, `{"ifSteered": "..."}` one said
 only once a message was steered in, `{"tool": {"name", "input"}}` a
 call answered "ok" (or its `output`), `{"waitMs": n}` a pause, so a turn can
@@ -118,7 +118,7 @@ step with the verified ones tagged `(verified)`. A run with no verified step
 asks in plain words instead — `Save the steps below as a reusable skill for my
 review.`, then `Goal: <request>`, then "Keep the exact commands and note the
 failed ones as gotchas. Do not re-run anything.", then the step lines; the
-server (`server/skill-learn.ts`) expands a turn that opens with that sentence
+server (`apps/server/skill-learn.ts`) expands a turn that opens with that sentence
 into the same skill-authoring turn as `/learn`, so nobody sees or types a slash
 command. In both shapes the caret is in the composer and no new user message
 was sent — the transcript still holds exactly one `StaticText "hello"`. The person adds any notes and
@@ -262,10 +262,10 @@ The before-and-after screenshots were removed because they showed real example
 data; run the `scripts/control-dusk.ts ui launch` command above to see the
 working line and the Now card.
 
-The checks are `server/step-summary.test.ts` (the words and their redaction),
-`server/harness/live-steps.test.ts` and `server/harness/bus.test.ts` (one path
+The checks are `apps/server/step-summary.test.ts` (the words and their redaction),
+`apps/server/harness/live-steps.test.ts` and `apps/server/harness/bus.test.ts` (one path
 for every engine, the sign of life, the output's last lines),
-`server/bot-visibility.test.ts` (a step reaches only someone who may see the
+`apps/server/bot-visibility.test.ts` (a step reaches only someone who may see the
 chat), `src/components/TurnPresence.test.ts`,
 `src/components/ChatView.live-status.test.ts` (the line and the card) and
 `src/components/Sidebar.simple-mode.test.ts` (the sidebar row).
@@ -281,7 +281,7 @@ per-bot MCP switches and saved opt-outs, and modal Tab/Escape containment.
 The MCP command is an inert fixture command; no real accounts are connected.
 The advisory renderer job runs both recipes. Runtime mounting, direct/channel
 turns, busy-state rejection and revoked-session imports are separately exercised
-by `server/mcp-selection.e2e.test.ts` against disposable fake-engine servers.
+by `apps/server/mcp-selection.e2e.test.ts` against disposable fake-engine servers.
 
 ## Cleanup
 

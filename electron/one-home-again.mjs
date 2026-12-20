@@ -1,5 +1,5 @@
 // Coming home when My Cloud ends. While the Admin still holds it, the Admin starts it for its owner's export only (it
-// boots frozen: server/move-freeze.ts); this computer takes My Cloud's own backup, and restores it with its own upload
+// boots frozen: apps/server/move-freeze.ts); this computer takes My Cloud's own backup, and restores it with its own upload
 // and restore, which keep this computer's credentials and make a safety copy first. A restore leaves automations off, so
 // what was on at My Cloud is read first, for one-home.mjs to switch on here after. The same, from a My Cloud that goes on
 // (`exportGrant` then gives an owner's code for it), brings this computer's bots home when the person keeps them here.

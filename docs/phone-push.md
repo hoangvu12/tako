@@ -55,8 +55,8 @@ conversation as their tag, so a conversation still shows as one notification the
 The desktop app posts its own system banners from the main process (`electron/desktop-notifications.mjs`), except while
 its window has focus; the dock, island and unread dots carry the rest.
 
-The code is in `server/mobile/presence.ts` (where each phone is), `server/mobile/link.ts` (the grace and wiring) and
-`server/mobile/push.ts` (sending).
+The code is in `apps/server/mobile/presence.ts` (where each phone is), `apps/server/mobile/link.ts` (the grace and wiring) and
+`apps/server/mobile/push.ts` (sending).
 
 ## Checking it end to end
 

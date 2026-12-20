@@ -6,11 +6,11 @@ import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { resolveAgentBrowserBinary } from "../../server/browser-engine.ts";
-import { FixtureServer } from "../../server/browser/cdp/testing/fixtures.ts";
-import { ChromeLauncher } from "../../server/browser/chrome/launcher.ts";
-import { chromeHost, installedGoogleChrome, isHeadlessShell } from "../../server/browser/chrome/resolve.ts";
-import { removeTempDir } from "../../server/testing/cleanup.ts";
+import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
+import { FixtureServer } from "../../apps/server/browser/cdp/testing/fixtures.ts";
+import { ChromeLauncher } from "../../apps/server/browser/chrome/launcher.ts";
+import { chromeHost, installedGoogleChrome, isHeadlessShell } from "../../apps/server/browser/chrome/resolve.ts";
+import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
 import { openOwnPageAsBot, withBotBrowser, type BotCall } from "../verify-browser-identity.ts";
 import { ensureUiBrowser, UI_TOOLS_DIR } from "./control-dusk-ui.ts";
 

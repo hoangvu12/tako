@@ -1,6 +1,6 @@
 // Settings follow the person: every place of their own (this computer, My Cloud, servers of their own) has the same
 // settings, the app's own preferences and the person's keys among them. Each pass reads every place's settings
-// (server/settings-sync.ts, digests and times only) and brings them level, setting by setting:
+// (apps/server/settings-sync.ts, digests and times only) and brings them level, setting by setting:
 //
 //   the last change wins, wherever it was made; the place that has it hands its value to every place that differs
 //   a setting nobody has changed since its place first saw it: a place where it is set beats one where it is not,

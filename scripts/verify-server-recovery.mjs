@@ -92,7 +92,7 @@ if (process.versions.electron && process.argv.includes(flag)) {
     const dataDir = join(home, "data");
     mkdirSync(dataDir, { recursive: true });
     writeFileSync(join(dataDir, "config.json"), JSON.stringify({ instances: {
-      claude: { driver: "claudeAgent", displayName: "Isolated fake", config: { cli: join(root, "server/testing/fake-claude-cli.ts") } },
+      claude: { driver: "claudeAgent", displayName: "Isolated fake", config: { cli: join(root, "apps/server/testing/fake-claude-cli.ts") } },
     } }));
     const port = await freePort();
     let webhookPort;

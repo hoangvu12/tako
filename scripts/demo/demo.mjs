@@ -27,7 +27,7 @@ const MODEL = process.env.DUSK_DEMO_MODEL || "claude/claude-sonnet-5";
 const URL_UI = `http://127.0.0.1:${UI_PORT}`;
 const API = `http://127.0.0.1:${PORT}`;
 const OWNER_MARK = join(RUN, "owner.json");
-const MARKERS = { harness: "server/dev-server.ts", vite: "scripts/demo/vite-demo.mjs" };
+const MARKERS = { harness: "apps/server/dev-server.ts", vite: "scripts/demo/vite-demo.mjs" };
 
 function refuseUnsafeConfig() {
   const problems = [];
@@ -163,7 +163,7 @@ async function seed() {
     defaultModelSelection: { instanceId, model },
   });
   console.log(`Seeding the demo in ${DEMO_DIR} (model ${MODEL})`);
-  const harness = startProcess("harness", ["--experimental-strip-types", "server/dev-server.ts"], harnessEnv(), false);
+  const harness = startProcess("harness", ["--experimental-strip-types", "apps/server/dev-server.ts"], harnessEnv(), false);
   try {
     await waitFor(`${API}/api/health`, "the demo harness", 120_000, harness);
     const now = Date.now();
@@ -218,7 +218,7 @@ async function start({ reset, open }) {
   }
   prepareFolder();
   if (!existsSync(join(RUN, "seeded.json"))) await seed();
-  const harness = startProcess("harness", ["--experimental-strip-types", "server/dev-server.ts"], harnessEnv(), true);
+  const harness = startProcess("harness", ["--experimental-strip-types", "apps/server/dev-server.ts"], harnessEnv(), true);
   const vite = startProcess("vite", ["scripts/demo/vite-demo.mjs"], childEnv({ DUSK_PORT: String(PORT), DUSK_UI_PORT: String(UI_PORT) }), true);
   writeJson(join(RUN, "run.json"), { harnessPid: harness.pid, vitePid: vite.pid, port: PORT, uiPort: UI_PORT, startedAt: new Date().toISOString() });
   try {

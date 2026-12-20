@@ -65,7 +65,7 @@ function onPlaceBack(run: () => void): () => void {
 
 /** Each send attempt gets `ms` to be answered before the same sendId goes again on a new request; a live stream that
  * opens again cuts it short too. The server answers every request for one sendId with the one receipt
- * (server/send-idempotency.ts), so asking again never sends twice. Off by default: the phone installs it. */
+ * (apps/server/send-idempotency.ts), so asking again never sends twice. Off by default: the phone installs it. */
 export function limitSendAttempts(ms: number): () => void {
   attemptLimitMs = ms;
   return () => { if (attemptLimitMs === ms) attemptLimitMs = null; };

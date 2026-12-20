@@ -121,10 +121,10 @@ mac:
     - from: dist-native/cloudflared/darwin-${arch}/cloudflared
       to: cloudflared/cloudflared
     # The bots' browser is not in the Mac installer: scripts/pack-browser-part.mjs signs and zips it for the release
-    # and pins its size and SHA-256 here; the app downloads and checks it on its first open (server/app-parts.ts).
+    # and pins its size and SHA-256 here; the app downloads and checks it on its first open (apps/server/app-parts.ts).
     - from: dist-native/parts/darwin-${arch}/parts.json
       to: parts.json
-    # The Data engine's native modules (DuckDB, resvg; server/data/engine.ts)
+    # The Data engine's native modules (DuckDB, resvg; apps/server/data/engine.ts)
     # as a node_modules tree the server requires at runtime; prepare-duckdb
     # stages this arch's slice. The copy names the node_modules directory
     # itself: electron-builder's resource filter drops a root-level

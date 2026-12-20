@@ -2,7 +2,7 @@ import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
 import { useBotEditor } from "./BotEditorContext";
 
-/** The Chief of Staff oversees every bot, as server/peer-roster.ts grants it for proposals. */
+/** The Chief of Staff oversees every bot, as apps/server/peer-roster.ts grants it for proposals. */
 function chiefCovers(bot: Bot, bots: ReadonlyArray<Bot>): boolean {
   return bots.some((candidate) => candidate.id !== bot.id && Boolean(candidate.chiefOfStaff));
 }

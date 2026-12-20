@@ -18,7 +18,7 @@ third_party/browser/** text eol=lf
 # The bundled model catalog is compared byte for byte with what
 # scripts/build-model-catalog.mjs writes (LF), and its licence text with the
 # LICENSE files, in scripts/build-model-catalog.test.mjs and by --check.
-server/model-catalog/models-dev.snapshot.json text eol=lf
+apps/server/model-catalog/models-dev.snapshot.json text eol=lf
 third_party/models-dev/LICENSE text eol=lf
 third_party/opencode/LICENSE text eol=lf
 # scripts/docker-image.test.ts and server/cloud-home.test.ts read the
@@ -35,7 +35,7 @@ packages/shared/app-frame/app-host.html text eol=lf
 
 # Imported by a vitest test: a CRLF checkout of its first lines broke the import on Windows.
 scripts/tighten-ratchets.mjs text eol=lf
-server/testing/fixtures/*.pdf binary
+apps/server/testing/fixtures/*.pdf binary
 deploy/bot-desktop/Dockerfile text eol=lf
 deploy/bot-desktop/*.sh text eol=lf
 deploy/bot-desktop/rootfs/usr/local/bin/dusk-* text eol=lf

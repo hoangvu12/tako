@@ -73,7 +73,7 @@ async function stop(child: ChildProcess): Promise<void> {
   await new Promise((r) => { child.once("exit", r); setTimeout(r, 8_000); });
 }
 
-/** `repo` is the checkout whose server/index.ts runs: the eval compares two checkouts with the same script. */
+/** `repo` is the checkout whose apps/server/index.ts runs: the eval compares two checkouts with the same script. */
 export async function launchSandbox(repo: string, gateway: Gateway, options: SandboxOptions = {}): Promise<Sandbox> {
   const port = await freePair();
   const root = mkdtempSync(join(process.env.DUSK_EVAL_TMP ?? tmpdir(), "dusk-memory-eval-"));
@@ -105,7 +105,7 @@ export async function launchSandbox(repo: string, gateway: Gateway, options: San
   const url = `http://127.0.0.1:${port}`;
   const start = async (): Promise<ChildProcess> => {
     const log = openSync(logPath, "a", 0o600);
-    const child = spawn(process.execPath, ["--experimental-strip-types", ...(options.nodeArgs ?? []), join(repo, "server", "index.ts")], { cwd: repo, env, stdio: ["ignore", log, log] });
+    const child = spawn(process.execPath, ["--experimental-strip-types", ...(options.nodeArgs ?? []), join(repo, "apps", "server", "index.ts")], { cwd: repo, env, stdio: ["ignore", log, log] });
     closeSync(log);
     const deadline = Date.now() + 90_000;
     for (;;) {

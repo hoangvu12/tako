@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "./preview-fixture.ts";
 
-const DIRS = ["scripts", "src", "server", "apps", "electron", "evals"];
+const DIRS = ["scripts", "src", "apps/server", "apps", "electron", "evals"];
 const SKIP = /(^|\/)(node_modules|dist[\w-]*|\.dusk-scratch)(\/|$)/;
 const files = DIRS.flatMap((dir) => {
   try { return readdirSync(join(REPO_ROOT, dir), { recursive: true, encoding: "utf8" }).map((name) => join(dir, name)); } catch { return []; }

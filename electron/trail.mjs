@@ -150,7 +150,7 @@ const IPV6_LIKE = /(?<![\w:.])[0-9a-f:]{3,39}(?![\w:])/gi;
 const ipv6 = (found) => /[0-9a-f]/i.test(found) && (found.includes("::") || found.split(":").length > 4) ? "«ip»" : found;
 const HOME_PATH = /(?:\/Users\/|\/home\/|[A-Za-z]:\\Users\\)[^/\\\s"']+/g;
 const NAME_KEY = /^(?:name|botname|botnames|username|displayname|fullname|label|owner|person|account|email|emails|hostname|computername|device|devicename)$/i;
-const HOST_KEY = /^(?:host|hostname|origin|server|domain|address|node|url|target)$/i;
+const HOST_KEY = /^(?:host|hostname|origin|apps\/server|domain|address|node|url|target)$/i;
 const ROUTE_WORDS = new Set(["direct", "relay", "cf", "cloudflare", "cloudflare-turn", "our-relay", "ssh", "wss", "rtc", "cloud", "tailscale", "local", "lan", "turn", "webrtc"]);
 
 /** a short, stable stand-in for something that names the person's own machine */

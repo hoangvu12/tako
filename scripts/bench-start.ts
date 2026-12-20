@@ -24,8 +24,8 @@ import { gzipSync } from "node:zlib";
 import { verificationServerArgs, verificationServerEnvironment } from "./control-dusk.ts";
 import { installedChrome } from "./testing/control-dusk-ui.ts";
 import { launchChrome, type Chrome, type Page } from "./testing/bench-desktop-page.ts";
-import { removeTempDir, waitForExit } from "../server/testing/cleanup.ts";
-import { freePortBlock } from "../server/testing/ports.ts";
+import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
+import { freePortBlock } from "../apps/server/testing/ports.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const { values: opts } = parseArgs({
@@ -84,7 +84,7 @@ function newDataDir(): string {
   writeFileSync(join(dir, "config.json"), JSON.stringify({
     features: { smartSetupChoices: false },
     language: "en",
-    instances: { claude: { driver: "claudeAgent", displayName: "Bench fixture", config: { cli: join(ROOT, "server", "testing", "fake-claude-cli.ts") } } },
+    instances: { claude: { driver: "claudeAgent", displayName: "Bench fixture", config: { cli: join(ROOT, "apps", "server", "testing", "fake-claude-cli.ts") } } },
   }, null, 2));
   return dir;
 }

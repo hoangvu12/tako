@@ -104,13 +104,13 @@ export function failurePlan(kind: FailureKind | undefined): FailurePlan {
   return FAILURE_PLANS[errorKind(kind)];
 }
 
-// the runtime's own words for a turn a restart cut (server/runtime/tree.ts CUT_TWICE, INTERRUPTED_OUTWARD)
+// the runtime's own words for a turn a restart cut (apps/server/runtime/tree.ts CUT_TWICE, INTERRUPTED_OUTWARD)
 const RESTART_CUT = /^(?:turn )?Interrupted by (?:another |an? )?(?:Takodachi|dusk bot) restart\b|^turn interrupted: (?:Takodachi|dusk bot) restarted\b/i;
 const SIGNED_OUT_WORDS = /not logged in|logged out|\/login|not signed in|sign in again|authentication required|unauthori[sz]ed|invalid api key|\b401\b/i;
 const USAGE_WORDS = /usage limit|limit reached|hit your [\w' -]{0,30}limit/i;
 const SESSION_LOST_WORDS = /\bNo conversation found with session ID\b/i;
 const CREDIT_WORDS = /out of credits?|payment required|insufficient (?:funds|balance|credits?)/i;
-// a provider that serves no requests from where the AI runs (server/drivers/retry.ts REGION_BLOCKED)
+// a provider that serves no requests from where the AI runs (apps/server/drivers/retry.ts REGION_BLOCKED)
 const REGION_WORDS = /\bHTTP 451\b|\blocation_blocked\b|\bunsupported_country(?:_region_territory)?\b|\b(?:not|isn['’]t) (?:available|supported) in your (?:location|region|country)\b/i;
 const RATE_WORDS = /\b429\b|rate.?limit|too many requests/i;
 const BUSY_WORDS = /overloaded|\b529\b|\b503\b|capacity|service unavailable/i;
@@ -121,7 +121,7 @@ const KEY_WORDS = /\brejected this key\b|\binvalid_api_key\b|\b(?:invalid|incorr
 const LOGIN_WORDS = /\/login\b|sign in again|not logged in/i;
 const PLAN_WORDS = /\bplan includes \d+\b|\bhas no room for another\b|\bWeekly limit reached\b/i;
 const FOLDER_WORDS = /\b(?:bot|room)'s folder .+ was moved or deleted\b|working folder no longer exists\b/i;
-// the last two are the Codex driver's words for a model the ChatGPT account refuses (server/drivers/codex-errors.ts)
+// the last two are the Codex driver's words for a model the ChatGPT account refuses (apps/server/drivers/codex-errors.ts)
 const MODEL_GONE_WORDS = /'s model is unavailable\b|\bis unavailable: pick another model\b|\ballows only company models\b|\bdoes not allow the .+ engine\b|\bChatGPT account can't use this model\b|\bisn't available on your ChatGPT plan\b/i;
 const NO_AI_WORDS = /\bConnect an AI first\b|\bno AI is connected yet\b|\bneeds to connect an AI\b/i;
 

@@ -13,7 +13,7 @@ import { createRequire } from "node:module";
 import { expect, it } from "vitest";
 import { createServer, type ViteDevServer } from "vite";
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "../control-dusk.ts";
-import { waitForExit } from "../../server/testing/cleanup.ts";
+import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { REPO_ROOT } from "./preview-fixture.ts";
 import { auditLayout, type LayoutIssue } from "./chat-gallery/layout-audit.ts";
 import { WIDGET_SAMPLES } from "../../packages/shared/widget-samples.ts";

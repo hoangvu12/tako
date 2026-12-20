@@ -3,7 +3,7 @@
 // good and switch on there what was on here, so no routine ever runs in two places. Every pass goes over this window's own
 // sign-in at that server, as the person's: never a sign-in of its own, and never signed out here.
 //
-// Security: only a server that says this sign-in is its one owner's (server/own-home.ts) is ever chosen or written to, and
+// Security: only a server that says this sign-in is its one owner's (apps/server/own-home.ts) is ever chosen or written to, and
 // the choice is bound to that server's identity, so another server behind the same address takes nothing of this
 // computer's and is never lent it.
 import { createCloudSend } from "./cloud-send.mjs";

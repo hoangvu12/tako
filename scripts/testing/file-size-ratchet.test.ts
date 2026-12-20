@@ -3,7 +3,7 @@
 // file over 1,000 lines, fails here. A PR that shrinks a file leaves its number
 // alone: scripts/tighten-ratchets.mjs lowers the numbers (and drops files under
 // 1,000 lines) at each release, so two such PRs never conflict here. The split program
-// (server/host/README.md) moves server/index.ts into modules of under 1,500
+// (apps/server/host/README.md) moves apps/server/index.ts into modules of under 1,500
 // lines; nothing new may exceed HARD_CAP, and the files listed above the cap
 // are the ones that program takes apart. Tests, fixtures, goldens and
 // vendored code are not counted.
@@ -16,12 +16,12 @@ const HARD_CAP = 2000;
 const LISTED_FROM = 1000;
 
 const LINES: Record<string, number> = {
-  "server/drivers/claude.ts": 2101,
-  "server/routines.ts": 1565,
-  "server/config.ts": 1272,
-  "server/routine-requests.ts": 1469,
+  "apps/server/drivers/claude.ts": 2101,
+  "apps/server/routines.ts": 1565,
+  "apps/server/config.ts": 1272,
+  "apps/server/routine-requests.ts": 1469,
   "src/components/GroupView.tsx": 1182,
-  "server/skills.ts": 1385,
+  "apps/server/skills.ts": 1385,
   "src/components/PhoneSetupFlow.tsx": 1091,
   "src/components/AttachmentPreview.tsx": 1073,
   // DELIBERATE EXCEPTION (2026-11-14): these files were over their limit while several agents were editing them at
@@ -29,41 +29,41 @@ const LINES: Record<string, number> = {
   // margin to get CI green; they still may not grow past these numbers, and tighten-ratchets.mjs lowers them at the
   // next release as usual. docs/todo-file-splits.md has the extraction plan for each one. Remove this note once the
   // splits land. Raised again on 2026-11-14 (afternoon), same reason: electron/cloud-account.mjs (account intents),
-  // electron/vps-link.mjs (own-server first run) and server/drivers/acp/core.ts (free model fallback) grew under
+  // electron/vps-link.mjs (own-server first run) and apps/server/drivers/acp/core.ts (free model fallback) grew under
   // active work; acp/core.ts joined the block then. By evening those three had grown again, src/components/Composer.tsx
-  // (voice input, import notes, stop button) passed its number and server/memory-upkeep.ts (general memory, a7eb42f23)
+  // (voice input, import notes, stop button) passed its number and apps/server/memory-upkeep.ts (general memory, a7eb42f23)
   // arrived at 1,107 lines, all under edits made within the hour: raised once more, see docs/todo-file-splits.md.
   // Raised again on 2026-11-16 to get the main gate green for release 0.2.13 while agents are still editing these
   // files: the numbers in this block are the sizes then plus a small margin, and the four files below joined the list
   // (browser-live, the viewers core, message-db and setup-import arrived over 1,000 lines). Same rules: never grow.
-  "server/index.ts": 16977,
+  "apps/server/index.ts": 16977,
   "electron/main.mjs": 3817,
   "src/state/store.tsx": 3450,
-  "server/drivers/codex.ts": 1839,
-  "server/vps-computer.ts": 1499,
+  "apps/server/drivers/codex.ts": 1839,
+  "apps/server/vps-computer.ts": 1499,
   "scripts/mcp-server.ts": 1427,
   "electron/vps-link-protocol.mjs": 1360,
   "electron/vps-link.mjs": 1356,
-  "server/container-computer.ts": 1234,
-  "server/composio.ts": 1107,
-  "server/browser-runtime.ts": 1132,
+  "apps/server/container-computer.ts": 1234,
+  "apps/server/composio.ts": 1107,
+  "apps/server/browser-runtime.ts": 1132,
   "packages/shared/wire.ts": 1067,
-  "server/drivers/acp/core.ts": 1920,
+  "apps/server/drivers/acp/core.ts": 1920,
   "src/components/Composer.tsx": 1229,
-  "server/memory-upkeep.ts": 1400,
-  "server/browser-live.ts": 1100,
-  "server/browser/viewers/core.ts": 1030,
-  "server/setup-import.ts": 1207,
+  "apps/server/memory-upkeep.ts": 1400,
+  "apps/server/browser-live.ts": 1100,
+  "apps/server/browser/viewers/core.ts": 1030,
+  "apps/server/setup-import.ts": 1207,
   "electron/preload.cjs": 1005,
-  "server/drivers/agents-catalog.ts": 1005,
-  "server/store.ts": 2363,
+  "apps/server/drivers/agents-catalog.ts": 1005,
+  "apps/server/store.ts": 2363,
   "src/components/Sidebar.tsx": 1447,
   "src/components/ComputerPanel.tsx": 1695,
   "src/components/ChatView.tsx": 1523,
 };
 
 function sourceFiles(): string[] {
-  const out = execFileSync("git", ["ls-files", "server", "packages/shared", "src", "scripts", "evals", "electron", "apps/companion"], { cwd: ROOT, encoding: "utf8" });
+  const out = execFileSync("git", ["ls-files", "apps/server", "packages/shared", "src", "scripts", "evals", "electron", "apps/companion"], { cwd: ROOT, encoding: "utf8" });
   return out.split("\n").filter((file) => /\.(ts|tsx|mjs|cjs)$/.test(file))
     .filter((file) => !file.includes(".test.") && !file.includes(".node-test.") && !file.includes("/testing/") && !file.includes("goldens") && !file.startsWith("electron/vendor/"))
     // git still lists a file deleted in the working tree until the deletion is committed
@@ -88,6 +88,6 @@ describe("source files stay a readable size", () => {
           : `${file} is ${lines} lines: a new file over ${LISTED_FROM} lines needs a line here and a reason in the PR`);
       }
     }
-    expect(problems, "See server/host/README.md").toEqual([]);
+    expect(problems, "See apps/server/host/README.md").toEqual([]);
   });
 });

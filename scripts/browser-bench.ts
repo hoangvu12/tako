@@ -1,4 +1,4 @@
-// The browser benchmark: 25 local pages that reproduce hard real-world UI (server/browser-bench/tasks*.ts), each with
+// The browser benchmark: 25 local pages that reproduce hard real-world UI (apps/server/browser-bench/tasks*.ts), each with
 // a check of what the page saw. A real Claude Code CLI plays each task through dusk bot's browser tools on the real
 // BrowserService and a headless Chrome; nothing leaves this computer.
 //   --engine claude    the real Claude Code CLI, built-in tools off, the browser tools as its one MCP server
@@ -10,11 +10,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { CHROME_BROWSER_SYSTEM_PROMPT } from "../server/browser/prompt.ts";
-import { scorePlay, scorecard, type LoggedCall, type Play } from "../server/browser-bench/score.ts";
-import { BenchSite } from "../server/browser-bench/site.ts";
-import type { BenchTask, TaskContext } from "../server/browser-bench/task.ts";
-import { TASKS } from "../server/browser-bench/tasks.ts";
+import { CHROME_BROWSER_SYSTEM_PROMPT } from "../apps/server/browser/prompt.ts";
+import { scorePlay, scorecard, type LoggedCall, type Play } from "../apps/server/browser-bench/score.ts";
+import { BenchSite } from "../apps/server/browser-bench/site.ts";
+import type { BenchTask, TaskContext } from "../apps/server/browser-bench/task.ts";
+import { TASKS } from "../apps/server/browser-bench/tasks.ts";
 
 const args = process.argv.slice(2);
 const opt = (name: string, fallback: string) => { const at = args.indexOf(`--${name}`); return at >= 0 ? args[at + 1]! : fallback; };
@@ -27,7 +27,7 @@ const parallel = Number(opt("parallel", "4"));
 const model = opt("model", process.env.BENCH_CLAUDE_MODEL ?? "sonnet");
 const tasks = TASKS.filter((task) => !only.length || only.includes(task.id));
 const PLAY_MS = 6 * 60_000;
-const MCP_SERVER = fileURLToPath(new URL("../server/browser-bench/mcp-browser.ts", import.meta.url));
+const MCP_SERVER = fileURLToPath(new URL("../apps/server/browser-bench/mcp-browser.ts", import.meta.url));
 
 process.env.DUSK_CDP_E2E ??= "1";
 const site = await BenchSite.start(TASKS);
@@ -87,7 +87,7 @@ async function playClaude(task: BenchTask): Promise<Play> {
 }
 
 async function playScripted(task: BenchTask): Promise<Play> {
-  const { startService } = await import("../server/browser/testing/real-service.ts");
+  const { startService } = await import("../apps/server/browser/testing/real-service.ts");
   const real = await startService();
   const { context, run, dir } = prepare(task);
   const calls: LoggedCall[] = [];

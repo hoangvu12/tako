@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
-import { resolveAgentBrowserBinary } from "../../server/browser-engine.ts";
-import { openSse, type SseRecorder } from "../../server/testing/sse.ts";
+import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
+import { openSse, type SseRecorder } from "../../apps/server/testing/sse.ts";
 import { launchVerificationServer } from "../control-dusk.ts";
 import { ensureUiBrowser, UI_TOOLS_DIR } from "./control-dusk-ui.ts";
 

@@ -2,8 +2,8 @@
 // once, in phases, and keeps where it is in one journal (userData/one-home.json), so each launch goes on from there:
 //
 //   copy    everything goes while this computer stays home and fully usable
-//   wait    until a quiet moment: no work under way here (server/move-waits.ts), and nobody typing for 30 s
-//   freeze  this computer's server stops (server/move-freeze.ts): no turns, schedules, webhooks or app events
+//   wait    until a quiet moment: no work under way here (apps/server/move-waits.ts), and nobody typing for 30 s
+//   freeze  this computer's server stops (apps/server/move-freeze.ts): no turns, schedules, webhooks or app events
 //   final   the same pass again, for what changed since, with the sign-ins that refresh themselves
 //   check   what arrived, against what is here; anything missing goes again, three passes at most
 //   switch  My Cloud switches on what was on here, and keeps which computer its bots came from
@@ -324,7 +324,7 @@ export function createOneHome(deps) {
     catch (error) { return failed(journal, error, true); }
     if (record(answer) && typeof answer.busy === "string") {
       // The server names what holds the move, and lets go of anything that is not a turn answering now within half an
-      // hour (server/move-waits.ts), so this poll ends by itself.
+      // hour (apps/server/move-waits.ts), so this poll ends by itself.
       waitingFor = answer.busy;
       waitingWhat = typeof answer.what === "string" ? answer.what : null;
       write({ ...journal, phase: "wait" });

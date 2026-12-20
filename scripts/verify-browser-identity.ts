@@ -9,14 +9,14 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 
-import { agentBrowserIntegration, closeBrowserSession, prepareBrowserSessionState, resolveAgentBrowserBinary, setBrowserViewport } from "../server/browser-engine.ts";
-import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../server/browser-runtime.ts";
-import { ChromeLauncher } from "../server/browser/chrome/launcher.ts";
-import type { IdentitySidecars } from "../server/browser/chrome/sidecar.ts";
-import { openGate } from "../server/browser/egress/gate.ts";
-import { refusalFor } from "../server/browser/egress/policy.ts";
-import { DATA_DIR } from "../server/config.ts";
-import { removeTempDir } from "../server/testing/cleanup.ts";
+import { agentBrowserIntegration, closeBrowserSession, prepareBrowserSessionState, resolveAgentBrowserBinary, setBrowserViewport } from "../apps/server/browser-engine.ts";
+import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../apps/server/browser-runtime.ts";
+import { ChromeLauncher } from "../apps/server/browser/chrome/launcher.ts";
+import type { IdentitySidecars } from "../apps/server/browser/chrome/sidecar.ts";
+import { openGate } from "../apps/server/browser/egress/gate.ts";
+import { refusalFor } from "../apps/server/browser/egress/policy.ts";
+import { DATA_DIR } from "../apps/server/config.ts";
+import { removeTempDir } from "../apps/server/testing/cleanup.ts";
 import { expectedUserAgent, startIdentityProbe, type ProbeReports, type ReportedIdentity } from "./testing/browser-identity-probe.ts";
 
 export const PUBLIC_PAGES = [

@@ -127,7 +127,7 @@ licensed and is the same one OpenCode uses.
   so an unchanged catalog costs almost nothing. The copy is kept in
   `<data dir>/providers/model-providers/models-dev.json`. Setting
   `DUSK_DISABLE_MODEL_CATALOG_FETCH=1` turns the download off.
-- **A snapshot ships with the app** (`server/model-catalog/models-dev.snapshot.json`,
+- **A snapshot ships with the app** (`apps/server/model-catalog/models-dev.snapshot.json`,
   231 providers and 7,054 models as of 2026-11-14), so search works offline
   and on first start. The newest of the cache, OpenCode's own models.dev cache
   and the snapshot is used. To refresh the snapshot, run
@@ -341,9 +341,9 @@ OK") is preferred over one that did not answer or was not tested.
   URL, extra fields, sign-in engines, local port, and the place rules
   (`providerOffer`, `placeFromEnv`).
 - Search and badges: `packages/shared/model-search.ts`.
-- Server: `server/model-providers.ts` (catalog groups, live model listing,
+- Server: `apps/server/model-providers.ts` (catalog groups, live model listing,
   local probes, address rules, connection building) and
-  `server/routes/model-providers.ts`, which serves:
+  `apps/server/routes/model-providers.ts`, which serves:
   - `GET /api/model-providers`: providers, where the bots run, what is connected
   - `GET /api/model-providers/search?q=`: grouped search over connected models
     and the catalog
@@ -358,7 +358,7 @@ OK") is preferred over one that did not answer or was not tested.
   an AI dialog on that provider (`ConnectAiDialog` with `start`), and links to
   the directory for the rest.
 - Tests: `packages/shared/model-providers.test.ts`, `packages/shared/model-search.test.ts`,
-  `server/model-providers.test.ts`, `server/routes/model-providers.test.ts`,
+  `apps/server/model-providers.test.ts`, `apps/server/routes/model-providers.test.ts`,
   and `src/components/models/ModelDirectory.dom.test.ts`. The live check against a real
   gateway, which sends one short message, is
-  `DUSK_LIVE_GATEWAY_URL=http://127.0.0.1:8317/v1 DUSK_LIVE_GATEWAY_KEY=… pnpm exec vitest run server/model-providers.live.test.ts`.
+  `DUSK_LIVE_GATEWAY_URL=http://127.0.0.1:8317/v1 DUSK_LIVE_GATEWAY_KEY=… pnpm exec vitest run apps/server/model-providers.live.test.ts`.

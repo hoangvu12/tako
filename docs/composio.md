@@ -5,9 +5,9 @@ own Composio service (`composio.dusk.bot`) is closed to new installations and is
 build's default. The Connect apps window groups apps by how they connect, free first:
 
 - **Connect in one click.** The vendor's own hosted MCP server, signed in with the person's own account through dynamic
-  client registration (`server/connectors/remote-mcp.ts`), and sign-in to dusk bot's own OAuth apps.
+  client registration (`apps/server/connectors/remote-mcp.ts`), and sign-in to dusk bot's own OAuth apps.
 - **Paste a token.** GitHub, Notion, Linear, Airtable, Todoist, Trello, ClickUp, HubSpot, Jira, Shopify, Stripe and
-  Cloudflare (`server/app-tokens`), plus Gmail with an app password on the built-in email connector. Each shows a
+  Cloudflare (`apps/server/app-tokens`), plus Gmail with an app password on the built-in email connector. Each shows a
   numbered guide: open the app's token page, make a token, paste it; dusk bot checks it live before saving it.
 - **More apps with your Composio.** The person's own Composio account (Sign in with Composio, or their project API key),
   free for 10,000 actions a month on Composio's own plan.
@@ -26,7 +26,7 @@ Native sign-ins are rows in `packages/shared/native-connectors.json`: a device-c
 vendor's page), a code flow with PKCE, or Trello's token page (the token comes back in the address's fragment, which a
 small same-origin page posts to the server). Every code and token page sign-in comes back straight to the server's own
 callback, `http://127.0.0.1:<port>/api/app-tokens/callback` (`APP_TOKENS_CALLBACK_PATH` in
-`server/app-tokens/service.ts`), matched to its sign-in by a random 32-hex state, once. An OAuth app's registered
+`apps/server/app-tokens/service.ts`), matched to its sign-in by a random 32-hex state, once. An OAuth app's registered
 redirect must be that address for the port the server runs on. Each row names the env vars that hold the client id and secret, scopes, endpoints, how the client authenticates at the token endpoint (`tokenAuth`: form or HTTP Basic; `tokenBody`: form
 or JSON), a check URL (GET or POST) and how bots use the token. `scripts/bundle-server.mjs` bakes exactly the env
 names the rows list. Today:
@@ -56,7 +56,7 @@ rate limiting.
 
 ## Vendor MCP servers and the client metadata document
 
-`server/connectors/remote-mcp.ts` lists vendors' own MCP servers. They sign in with dynamic client registration, or,
+`apps/server/connectors/remote-mcp.ts` lists vendors' own MCP servers. They sign in with dynamic client registration, or,
 where a vendor registers nobody but supports OAuth client ID metadata documents (Railway, MongoDB Atlas, and Vercel,
 which admits only reviewed clients otherwise), with `https://hoangvu12.github.io/takodachi/oauth/mcp-client.json`: the
 fork's GitHub Pages serves it (`MCP_CLIENT_METADATA` in `packages/shared/mcp-client-metadata.ts`) and its only redirect is

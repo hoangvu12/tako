@@ -31,7 +31,7 @@ desktop bridge and staged AI list.
 The current offline checks are:
 
 ```sh
-pnpm exec vitest run src/components/onboarding/WelcomeFlow.test.ts src/components/onboarding/WelcomeGate.test.ts src/components/onboarding/ConnectAi.test.ts src/components/onboarding/funnel.test.ts src/components/HelperIntro.test.ts src/lib/default-bot.test.ts server/routes/helper-followup.test.ts electron/system-name.test.mjs src/components/CardHint.test.ts
+pnpm exec vitest run src/components/onboarding/WelcomeFlow.test.ts src/components/onboarding/WelcomeGate.test.ts src/components/onboarding/ConnectAi.test.ts src/components/onboarding/funnel.test.ts src/components/HelperIntro.test.ts src/lib/default-bot.test.ts apps/server/routes/helper-followup.test.ts electron/system-name.test.mjs src/components/CardHint.test.ts
 ```
 
 They cover navigation, AI readiness and sign-in errors, talking-style saves,
@@ -67,7 +67,7 @@ only; the fixture has no OpenCode free model. Stop the fixture launcher with Ctr
 ## Providers connected after first launch
 
 ```sh
-pnpm exec vitest run server/onboarding-model-default.e2e.test.ts server/default-model-selection.test.ts src/components/NewBotDialog.test.ts
+pnpm exec vitest run apps/server/onboarding-model-default.e2e.test.ts apps/server/default-model-selection.test.ts src/components/NewBotDialog.test.ts
 ```
 
 The server tests launch only disposable homes and repository-owned fake engines.
@@ -114,7 +114,7 @@ some within two seconds.
 Desktop app only.
 
 ```sh
-pnpm exec vitest run server/setup-import.test.ts server/imported-skills.test.ts server/toml-lite.test.ts server/routes/setup-import.test.ts server/setup-import.e2e.test.ts src/components/ImportSettings.test.ts src/components/HelperIntro.test.ts src/lib/setup-import.test.ts
+pnpm exec vitest run apps/server/setup-import.test.ts apps/server/imported-skills.test.ts apps/server/toml-lite.test.ts apps/server/routes/setup-import.test.ts apps/server/setup-import.e2e.test.ts src/components/ImportSettings.test.ts src/components/HelperIntro.test.ts src/lib/setup-import.test.ts
 ```
 
 Every test builds its own temporary home; none reads the real `~/.claude`,
@@ -182,10 +182,10 @@ section named after it. Logins, keys, sessions, transcripts and chat history (`.
 nothing in the app's folder is written, and a file that can't be read is skipped and counted.
 
 ```sh
-pnpm exec vitest run server/bot-move-local.test.ts server/bot-move.test.ts server/routes/setup-import.test.ts src/lib/bot-move.test.ts src/lib/grok-move.test.ts packages/shared/grok-import.test.ts src/components/onboarding/WelcomeFlow.test.ts
+pnpm exec vitest run apps/server/bot-move-local.test.ts apps/server/bot-move.test.ts apps/server/routes/setup-import.test.ts src/lib/bot-move.test.ts src/lib/grok-move.test.ts packages/shared/grok-import.test.ts src/components/onboarding/WelcomeFlow.test.ts
 ```
 
-The fixtures (`server/testing/agent-app-fixtures.ts`) lay out each app's folder as it does on disk, with a sentinel in
+The fixtures (`apps/server/testing/agent-app-fixtures.ts`) lay out each app's folder as it does on disk, with a sentinel in
 every login, key, session and history file; the tests record every path opened and listed. For a look in the real app:
 
 ```sh

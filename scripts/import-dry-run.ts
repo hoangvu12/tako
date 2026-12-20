@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 process.env.DUSK_DATA_DIR = mkdtempSync(join(tmpdir(), "dusk-dry-run-"));
-const { lookForBots } = await import("../server/bot-move-local.ts");
-const { detectSetup, thisMachine } = await import("../server/setup-import.ts");
+const { lookForBots } = await import("../apps/server/bot-move-local.ts");
+const { detectSetup, thisMachine } = await import("../apps/server/setup-import.ts");
 const { grokMovePlan } = await import("../packages/shared/grok-import.ts");
 const { moveFrom } = await import("../packages/shared/bot-move.ts");
 

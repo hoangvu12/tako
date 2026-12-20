@@ -12,9 +12,9 @@ import { mcpAppFallbackText } from "../packages/shared/app.ts";
 import { mcpAppNetwork } from "../packages/shared/app-frame/csp.ts";
 import { APP_HELPER_SOURCE } from "../packages/shared/app-frame/helper.ts";
 import { APP_SAMPLES, MCP_APP_SAMPLES } from "../packages/shared/app-samples.ts";
-import { AppDocs } from "../server/app-docs.ts";
-import { appDocument, createAppCard, setAppContext } from "../server/chat-apps.ts";
-import type { Message } from "../server/store.ts";
+import { AppDocs } from "../apps/server/app-docs.ts";
+import { appDocument, createAppCard, setAppContext } from "../apps/server/chat-apps.ts";
+import type { Message } from "../apps/server/store.ts";
 import { APP_HOST_HTML, appHostHashOf } from "./build-app-host.ts";
 
 export interface AppFixtures {

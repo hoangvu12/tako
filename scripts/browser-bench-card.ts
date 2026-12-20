@@ -5,8 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { GROUPS } from "../server/browser-bench/task.ts";
-import type { Line, Play, Scorecard } from "../server/browser-bench/score.ts";
+import { GROUPS } from "../apps/server/browser-bench/task.ts";
+import type { Line, Play, Scorecard } from "../apps/server/browser-bench/score.ts";
 
 const args = process.argv.slice(2);
 const opt = (name: string) => { const at = args.indexOf(`--${name}`); if (at < 0) throw new Error(`--${name} is required`); return args[at + 1]!; };

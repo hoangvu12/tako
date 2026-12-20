@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { removeTempDir } from "../server/testing/cleanup.ts";
+import { removeTempDir } from "../apps/server/testing/cleanup.ts";
 import { checksFor, pushedCommits } from "./pre-push-check.mjs";
 
 const names = (files: string[]) => checksFor(files).map((check: { name: string }) => check.name);
@@ -13,8 +13,8 @@ const guards = (files: string[]) => checksFor(files).find((check: { name: string
 
 describe("what a push's changed files call for", () => {
   it("lints only the changed code", () => {
-    const [lint] = checksFor(["server/a.ts", "docs/a.md", "src/b.tsx", "electron/c.mjs"]);
-    expect(lint.args).toEqual(["--deny-warnings", "server/a.ts", "src/b.tsx", "electron/c.mjs"]);
+    const [lint] = checksFor(["apps/server/a.ts", "docs/a.md", "src/b.tsx", "electron/c.mjs"]);
+    expect(lint.args).toEqual(["--deny-warnings", "apps/server/a.ts", "src/b.tsx", "electron/c.mjs"]);
   });
 
   it("checks nothing for docs alone", () => {
@@ -23,14 +23,14 @@ describe("what a push's changed files call for", () => {
 
   it("checks the catalogs only when one changed", () => {
     expect(names(["src/locales/de.json"])).toContain("locale catalogs");
-    expect(names(["server/a.ts"])).not.toContain("locale catalogs");
+    expect(names(["apps/server/a.ts"])).not.toContain("locale catalogs");
   });
 
   it("runs a guard only when a source it reads changed", () => {
-    expect(guards(["server/index.ts"])).toEqual(["scripts/testing/file-size-ratchet.test.ts", "src/locales/vocabulary.test.ts"]);
+    expect(guards(["apps/server/index.ts"])).toEqual(["scripts/testing/file-size-ratchet.test.ts", "src/locales/vocabulary.test.ts"]);
     expect(guards(["scripts/release-ci.mjs"])).toEqual(["scripts/testing/file-size-ratchet.test.ts"]);
     expect(guards(["src/locales/en.json"])).toEqual(["src/locales/vocabulary.test.ts"]);
-    expect(guards(["server/a.test.ts", "server/testing/fake.ts"])).toEqual([]);
+    expect(guards(["apps/server/a.test.ts", "apps/server/testing/fake.ts"])).toEqual([]);
   });
 
   it("reads the pushed commits, and a deleted branch sends none", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { NOISY_MEMORIES } from "../../server/testing/agent-app-fixtures.ts";
+import { NOISY_MEMORIES } from "../../apps/server/testing/agent-app-fixtures.ts";
 import { DISTILL_CHUNK_CHARS, DISTILL_MAX_CHARS, distillChunks, distillLines, NOTE_MAX_CHARS, nearDuplicate, noiseReason } from "./memory-distill.ts";
 import { redactSecretsInText } from "./redact.ts";
 

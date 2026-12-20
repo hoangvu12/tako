@@ -30,7 +30,7 @@ under its usual `mcp__agents__` name. Other engines get the list unmarked. Every
 servers, data, phone, computer and the rest) loads on demand: each turn's
 private `--settings` file sets `ENABLE_TOOL_SEARCH=true`, unless the person set
 an opt-out such as `false` or `auto:100` in the bot project's or their own
-Claude settings or the environment (`server/drivers/claude-tool-search.ts`).
+Claude settings or the environment (`apps/server/drivers/claude-tool-search.ts`).
 This prevents the deferred-lookup dependency; it does not magically reconnect a
 crashed server or override a user's denied tool policy.
 
@@ -43,12 +43,12 @@ Sources:
 Regression checks:
 
 ```sh
-pnpm exec vitest run server/drivers/claude.test.ts server/drivers/claude-tool-search.test.ts server/drivers/agents-proxy.test.ts server/harness-mcp-proxy.test.ts
+pnpm exec vitest run apps/server/drivers/claude.test.ts apps/server/drivers/claude-tool-search.test.ts apps/server/drivers/agents-proxy.test.ts apps/server/harness-mcp-proxy.test.ts
 ```
 
 The turn boundary itself — a capability whose owning turn has been replaced
 is refused with 401 even when its request body arrives late — is covered by
-`server/index.test.ts` ("binds profile proposals to the capability's bot and
+`apps/server/index.test.ts` ("binds profile proposals to the capability's bot and
 thread and rechecks late bodies"); every internal capability, the browser's
 included, passes through that same gate.
 
@@ -66,7 +66,7 @@ turn that made it) are counted by the harness for each turn, not by the
 proxy, which a warm engine keeps across turns.
 
 ```sh
-pnpm exec vitest run server/session-credentials.e2e.test.ts server/post-to-room.test.ts server/vps-routing.test.ts
+pnpm exec vitest run apps/server/session-credentials.e2e.test.ts apps/server/post-to-room.test.ts apps/server/vps-routing.test.ts
 ```
 
 A message steered into a running Claude turn is folded in only before a
@@ -95,9 +95,9 @@ consultation on the job runtime, answered in a work thread of its own.) The CLI'
 figure; per-turn token usage adds up.
 
 ```sh
-pnpm exec vitest run server/drivers/claude.test.ts -t "could not fold"
-pnpm exec vitest run server/drivers/claude.test.ts -t "queued_turn_count|tool result did not take in|echoed as taken in|does not echo|held window|stays silent|steered continuation|whole grace"
-pnpm exec vitest run server/steer-e2e.test.ts -t "internal tool pass"
+pnpm exec vitest run apps/server/drivers/claude.test.ts -t "could not fold"
+pnpm exec vitest run apps/server/drivers/claude.test.ts -t "queued_turn_count|tool result did not take in|echoed as taken in|does not echo|held window|stays silent|steered continuation|whole grace"
+pnpm exec vitest run apps/server/steer-e2e.test.ts -t "internal tool pass"
 ```
 
 For end-to-end verification, launch the isolated fixture described in
@@ -115,8 +115,8 @@ resuming the current session. A transient retry after a reset resumes the
 replacement session, not the abandoned one.
 
 ```sh
-pnpm exec vitest run server/drivers/claude.test.ts server/turn-context.test.ts server/resume-recovery.test.ts
-pnpm exec vitest run server/delta-context.e2e.test.ts -t "resets Claude's native context"
+pnpm exec vitest run apps/server/drivers/claude.test.ts apps/server/turn-context.test.ts apps/server/resume-recovery.test.ts
+pnpm exec vitest run apps/server/delta-context.e2e.test.ts -t "resets Claude's native context"
 ```
 
 The second command launches a disposable server and fake CLI through the

@@ -257,7 +257,7 @@ pnpm install
 
 # choose where data lives and start the server
 DUSK_DATA_DIR="$HOME/.duskbot" DUSK_PORT=8799 \
-  node --experimental-strip-types server/index.ts
+  node --experimental-strip-types apps/server/index.ts
 ```
 
 For something durable, let the CLI write the service for you:
@@ -1058,7 +1058,7 @@ bot, thread and token (replace the port with your server's actual address):
 ```sh
 DUSK_HARNESS_URL=http://127.0.0.1:8799 DUSK_BOT_ID=$BOT_ID DUSK_THREAD_ID=$THREAD_ID \
   DUSK_COMMS_TOKEN=$TOKEN DUSK_EXTERNAL_RUNTIME=1 \
-  node --experimental-strip-types server/drivers/agents-proxy.ts
+  node --experimental-strip-types apps/server/drivers/agents-proxy.ts
 ```
 
 Scope is deliberately narrow: the token is an *agents* capability for that

@@ -11,18 +11,18 @@ changes the network route.
 ## The ladder
 
 One detector reads every wall by its markers, words and HTTP status (`classifyChallenge` in
-`server/browser/cdp/settle.ts`, `wallState` in `server/host/site-block-ladder.ts`). The states are: `checking` (an
+`apps/server/browser/cdp/settle.ts`, `wallState` in `apps/server/host/site-block-ladder.ts`). The states are: `checking` (an
 interstitial still working by itself), `check` (a person must answer it), `blocked` (refused outright), and `clear`.
 
 1. **First pass in the browser tool.** Opening a page waits up to 15 s for a self-clearing interstitial before the
    snapshot comes back (`settlePage`), so most "Verifying..." pages never reach the bot.
 2. **The bot calls `request_sign_in` with `human_check: true` at once.** It does not wait, reload or say anything
-   itself. The server takes over (`requestCheck` in `server/host/sign-in-requests.ts`):
+   itself. The server takes over (`requestCheck` in `apps/server/host/sign-in-requests.ts`):
    - **Wait it out.** An interstitial is polled for up to 45 s, with one reload at 20 s. A hard block gets one reload
      and a short look (8 s). If it clears, the bot hears "carry on" and nothing reaches the person.
    - **The person's own connection.** On a cloud computer of a linked VPS, the blocked site (only that site and its
      subdomains) is sent out through the person's own computer while it is online and the setting is on
-     (`routeSite` in `server/computer-egress.ts`). It stays on that route for the session (12 h), then reloads.
+     (`routeSite` in `apps/server/computer-egress.ts`). It stays on that route for the session (12 h), then reloads.
    - **Another route.** If the wall is still there, the bot gets other ways to the same goal: the site's API, a
      connected app (a GitHub gist for a paste), another site, or the same request from the person's Mac with `mac_exec`
      (`otherRoutesHint`, with a short hint list of common sites). No card yet.
@@ -54,7 +54,7 @@ A blocked site's connections go out through the person's own computer, carried b
 
 ## One ask on screen
 
-The card is the only ask, enforced on the server (`server/host/check-ask-filter.ts`): while a check card waits in the
+The card is the only ask, enforced on the server (`apps/server/host/check-ask-filter.ts`): while a check card waits in the
 current task, reply lines that only restate it are dropped, keeping anything new. A line the bot wrote earlier in the
 turn that only asked is turned into the card itself (the store has no delete), and a mixed line loses only its ask.
 

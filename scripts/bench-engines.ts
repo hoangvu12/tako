@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { gatewayFromEnv } from "./memory-eval/sandbox.ts";
-import { freePortBlock } from "../server/testing/ports.ts";
+import { freePortBlock } from "../apps/server/testing/ports.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const { values: opts } = parseArgs({
@@ -249,7 +249,7 @@ async function startFixture(specs: EngineSpec[], proxyUrl: string): Promise<Fixt
   const logPath = join(root, "server.log");
   const log = openSync(logPath, "a", 0o600);
   // built: the packaged server entry with its compile cache, as the desktop app runs it (pnpm build:server first)
-  const entry = opts.server === "ts" ? ["--experimental-strip-types", join(ROOT, "server", "index.ts")] : [join(ROOT, "dist-server", "desktop-entry.mjs")];
+  const entry = opts.server === "ts" ? ["--experimental-strip-types", join(ROOT, "apps", "server", "index.ts")] : [join(ROOT, "dist-server", "desktop-entry.mjs")];
   if (opts.server !== "ts") env.DUSK_SERVER_COMPILE_CACHE = join(tmpdir(), "duskbot-bench-compile-cache");
   const child = spawn(process.execPath, entry, { cwd: ROOT, env, stdio: ["ignore", log, log] });
   closeSync(log);

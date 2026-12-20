@@ -16,7 +16,7 @@ const imageId = (await run("docker", ["image", "inspect", image, "--format", "{{
 assert.match(imageId, /^sha256:[a-f0-9]{64}$/);
 const evidence = await mkdtemp("/tmp/dusk-browser-policy-");
 process.env.DUSK_DATA_DIR = join(evidence, "server-data");
-const { boxChromeRelay } = await import("../server/vps-local.ts");
+const { boxChromeRelay } = await import("../apps/server/vps-local.ts");
 const policies = { HighEfficiencyModeEnabled: true, MemorySaverModeSavings: 1, NetworkPredictionOptions: 2 };
 const sentinel = "owned-mv3-persistence-fixture";
 const files = {

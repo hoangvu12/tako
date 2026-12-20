@@ -17,7 +17,7 @@ const THREAD = /^[\w-]{1,200}$/u;
 const JOURNAL_ROWS = 500;
 
 /** The rooms of `here` that a move carries: those with a bot that goes (`bots`). My Cloud makes a room only once one of
- * its bots is there (server/cloud-chat-merge.ts), so one whose bots were all deleted here, or removed on My Cloud, stays. */
+ * its bots is there (apps/server/cloud-chat-merge.ts), so one whose bots were all deleted here, or removed on My Cloud, stays. */
 export function roomsThatGo(here, bots) {
   return new Set(list(here?.rooms).filter((room) => record(room) && list(room.members).some((id) => bots.has(id))).map((room) => room.id));
 }
