@@ -252,27 +252,30 @@ it("renames the program in a saved command or permission rule, and never an argu
   const program = commandAllowlist.add(bot.id, { command: "GH_TOKEN=x dusk-secret gh api user", cwd: DATA_DIR, providerInstanceId: "claude" });
   const argument = commandAllowlist.add(bot.id, { command: "git branch -d dusk-secret", cwd: DATA_DIR, providerInstanceId: "claude" });
   const quoted = commandAllowlist.add(bot.id, { command: 'A="hello dusk-secret world" echo ok', cwd: DATA_DIR, providerInstanceId: "claude" });
+  const chained = commandAllowlist.add(bot.id, { command: "A=x;echo dusk-secret", cwd: DATA_DIR, providerInstanceId: "claude" });
   const settings = join(bot.cwd ?? workspaceDir(bot.id), ".claude", "settings.local.json");
   writeJson(settings, { permissions: {
     allow: ["Bash(git branch -d dusk-secret)", "Bash(dusk-secret.cmd:*)", "Bash(A=1 duskbot doctor)", "manage_dusk", "mcp__agents__dusk_action"],
-    deny: ["Bash(echo dusk_action)", "Bash(A='x duskbot' duskbot doctor)"],
+    deny: ["Bash(echo dusk_action)", "Bash(A='x duskbot' duskbot doctor)", "Bash(A=x;echo duskbot doctor)"],
   } });
 
   const report = migrateTakoNames(deps);
   expect(report?.failed).toEqual([]);
   expect(commandAllowlist.list(bot.id).map((rule) => [rule.id, rule.command])).toEqual([
-    [program.id, "GH_TOKEN=x tako-secret gh api user"], [argument.id, "git branch -d dusk-secret"], [quoted.id, 'A="hello dusk-secret world" echo ok'],
+    [program.id, "GH_TOKEN=x tako-secret gh api user"], [argument.id, "git branch -d dusk-secret"], [quoted.id, 'A="hello dusk-secret world" echo ok'], [chained.id, "A=x;echo dusk-secret"],
   ]);
   expect(readJson(settings)).toEqual({ permissions: {
     allow: ["Bash(git branch -d dusk-secret)", "Bash(tako-secret.cmd:*)", "Bash(A=1 tako doctor)", "manage_tako", "mcp__agents__tako_action"],
-    deny: ["Bash(echo dusk_action)", "Bash(A='x duskbot' duskbot doctor)"],
+    deny: ["Bash(echo dusk_action)", "Bash(A='x duskbot' duskbot doctor)", "Bash(A=x;echo duskbot doctor)"],
   } });
   expect(report?.left).toEqual([
     `Scout: allowed command ${argument.id} still has an old name`,
     `Scout: allowed command ${quoted.id} still has an old name`,
+    `Scout: allowed command ${chained.id} still has an old name`,
     `Scout: engine settings: ${settings}: permissions.allow[0] still has an old name`,
     `Scout: engine settings: ${settings}: permissions.deny[0] still has an old name`,
     `Scout: engine settings: ${settings}: permissions.deny[1] still has an old name`,
+    `Scout: engine settings: ${settings}: permissions.deny[2] still has an old name`,
   ]);
 });
 
@@ -292,7 +295,7 @@ it("renames a bare program rule in a settings file that has nothing else of the 
   expect(report?.left).toEqual([`Scout: engine settings: ${local}: permissions.allow[2] still has an old name`]);
 });
 
-it("skips a symlinked memory topic and never opens a memory log that is not a file", () => {
+it("skips a symlinked memory topic and never opens a memory topic or log that is not a file", () => {
   const { store, deps } = installation();
   const bot = store.createBot({ name: "Scout" }, { seedMessages: false });
   const elsewhere = join(DATA_DIR, "elsewhere.md");
@@ -300,11 +303,13 @@ it("skips a symlinked memory topic and never opens a memory log that is not a fi
   mkdirSync(join(workspaceDir(bot.id), "memory", MEMORY_LOG_DIR), { recursive: true });
   const topic = join(workspaceDir(bot.id), "memory", "app.md");
   symlinkSync(elsewhere, topic);
+  symlinkSync(join(DATA_DIR, "gone.md"), join(workspaceDir(bot.id), "memory", "gone.md"));
+  execFileSync("mkfifo", [join(workspaceDir(bot.id), "memory", "notes.md")]);
   execFileSync("mkfifo", [join(workspaceDir(bot.id), "memory", MEMORY_LOG_DIR, "2026-11-03.md")]);
 
   const report = migrateTakoNames(deps);
-  expect(report?.left).toContain("Scout: memory/app.md is a symlink");
-  expect(report?.failed).toEqual(["Scout: memory log 2026-11-03.md: it is not a file"]);
+  expect(report?.left).toEqual(expect.arrayContaining(["Scout: memory/app.md is a symlink", "Scout: memory/gone.md is a symlink"]));
+  expect(report?.failed).toEqual(["Scout: memory/notes.md: it is not a file", "Scout: memory log 2026-11-03.md: it is not a file"]);
   expect(lstatSync(topic).isSymbolicLink()).toBe(true);
   expect(readFileSync(elsewhere, "utf8")).toBe("- manage_dusk shows the settings\n");
 });
@@ -348,4 +353,16 @@ it("goes on past a file it cannot read, and finishes it on a later start", () =>
   expect(migrateTakoNames({ ...deps, now: new Date(Date.UTC(2026, 11, 21)) })?.failed).toEqual([]);
   expect(readFileSync(memory, "utf8")).toContain("Rename bots with tako_action");
   expect(existsSync(join(DATA_DIR, TAKO_NAMES_MARKER))).toBe(true);
+});
+
+it("records a library index it cannot read as failed and writes no marker", () => {
+  const { store, deps } = installation();
+  store.createBot({ name: "Scout" }, { seedMessages: false });
+  expect(installLibrarySkill({ name: "team-settings", instructions: skillMd("team-settings", "Use manage_dusk."), source: "test" })).not.toHaveProperty("error");
+  const index = join(DATA_DIR, "skills-library", "index.json");
+  rmSync(index);
+  mkdirSync(index);
+
+  expect(migrateTakoNames(deps)?.failed).toEqual(["library index: it is not a file"]);
+  expect(existsSync(join(DATA_DIR, TAKO_NAMES_MARKER))).toBe(false);
 });
