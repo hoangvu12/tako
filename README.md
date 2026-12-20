@@ -21,7 +21,7 @@ Takodachi is a desktop app where your AI helpers live as contacts. Make a bot, g
 
 Bots, chats and files stay on your machine, or on a server you choose. There is no account to make.
 
-![A bot gets a question about mug prices, searches and reads real shop pages on its own computer, then saves a CSV and answers](docs/readme/shots/work.gif)
+![A bot answers a question about mug prices: its steps (a web search, a page and a command), a price table and the CSV it saved](docs/readme/shots/work.webp)
 
 ## What bots can do
 
