@@ -31,7 +31,7 @@ const STEPS: Array<{ at: number; phase: string; phrases: string[] }> = [
 const REPLY_AT = 14_500;
 const CYCLE_MS = 19_500;
 const REPLY = "It moved to 9:40, gate B12. Your seat stayed the same, and the hotel shuttle still lines up with the new time.";
-const BOT = { id: "lab", color: "green" as const };
+const BOT = { color: "green" as const };
 
 function useCycle(): { start: number; elapsed: number } {
   const [start] = useState(() => Date.now());
