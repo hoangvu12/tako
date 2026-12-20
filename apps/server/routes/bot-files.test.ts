@@ -50,11 +50,13 @@ function workspace() {
   file(join(outside, "keep.txt"), 4 * KB);
 
   const working = new Set<string>();
+  const storedRoomFolders: Array<string | null | undefined> = [undefined, null, join(own, "pepper"), join(home, "picked")];
   const titles: Record<string, string> = { "pepper/big": "Port the billing service", "pepper/small": "Weekly digest", "basil/only": "Compare libraries" };
   const route = createBotFilesRoutes({
     dataDir,
     scratchRoot: scratch,
     bots: () => [{ id: "pepper", name: "Pepper" }, { id: "basil", name: "Basil" }, { id: "idle", name: "Idle" }],
+    storedRoomFolders: () => storedRoomFolders,
     chatOwning: (botId, chatId) => {
       const title = titles[`${botId}/${chatId}`];
       return title ? { title, lastUsedAt: LAST_USED, folderInUse: working.has(`${botId}/${chatId}`) } : null;
@@ -71,7 +73,7 @@ function workspace() {
   const list = async () => (await call("GET", "/api/storage/bot-files") as Answer).body as BotFilesReport;
   const clean = (bot: string, chat: string, auth?: RequestAuth) => call("DELETE", `/api/storage/bot-files/${bot}/${chat}`, auth) as Promise<Answer>;
   const everyPath = () => (readdirSync(home, { recursive: true }) as string[]).sort();
-  return { home, dataDir, chats, own, outside, working, call, list, clean, everyPath };
+  return { home, dataDir, chats, own, outside, working, storedRoomFolders, call, list, clean, everyPath };
 }
 
 describe("the bots' files listing", () => {
@@ -199,6 +201,20 @@ describe("cleaning up a chat's work folder", () => {
     expect(w.everyPath()).toEqual(before);
   });
 
+  it("lists a folder a room works in without offering it, and refuses to delete it", async () => {
+    const w = workspace();
+    w.storedRoomFolders.push(join(w.chats, "pepper", "big"), join("/another/computer/.duskbot", "task-workspaces", "removed", "old", "site"), join(w.chats, "pepper", "small-archive"));
+    const before = w.everyPath();
+
+    const chats = (await w.list()).bots.flatMap((bot) => bot.chats.map((chat) => [`${bot.botId}/${chat.chatId}`, chat.room]));
+    expect(chats).toEqual([["pepper/big", true], ["pepper/gone", undefined], ["pepper/small", undefined], ["basil/only", undefined], ["removed/old", true]]);
+
+    expect(await w.clean("pepper", "big")).toMatchObject({ status: 409, body: { code: "room" } });
+    expect(await w.clean("removed", "old")).toMatchObject({ status: 409, body: { code: "room" } });
+    expect(w.everyPath()).toEqual(before);
+    expect(await w.clean("pepper", "small")).toMatchObject({ status: 200 });
+  });
+
   it("refuses when the chats' folder itself is a link", async () => {
     const w = workspace();
     const elsewhere = join(w.home, "elsewhere");
@@ -206,7 +222,7 @@ describe("cleaning up a chat's work folder", () => {
     const dataDir = join(w.home, "second");
     mkdirSync(dataDir);
     symlinkSync(elsewhere, join(dataDir, "task-workspaces"), "junction");
-    const route = createBotFilesRoutes({ dataDir, scratchRoot: join(w.home, "scratch"), bots: () => [], chatOwning: () => null });
+    const route = createBotFilesRoutes({ dataDir, scratchRoot: join(w.home, "scratch"), bots: () => [], storedRoomFolders: () => [], chatOwning: () => null });
     let answer: Answer | null = null;
 
     await route({

@@ -1,8 +1,9 @@
 import { lstat, opendir, realpath, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 
 import type { BotFiles, BotFilesChat, BotFilesContents, BotFilesItem, BotFilesRefusal, BotFilesReport } from "../../packages/shared/storage-api.ts";
 import { measure } from "./disk-clean.ts";
+import { rebaseOwnFolder } from "./own-folders.ts";
 
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 const TOP_ITEMS = 3;
@@ -14,6 +15,7 @@ export interface BotFilesDeps {
   scratchRoot: string;
   bots(): ReadonlyArray<{ id: string; name: string }>;
   chatOwning(botId: string, chatId: string): { title: string; lastUsedAt: number; folderInUse: boolean } | null;
+  storedRoomFolders(): ReadonlyArray<string | null | undefined>;
   listingWaitMs?: number;
   now?: () => number;
 }
@@ -83,6 +85,14 @@ export function createBotFiles(deps: BotFilesDeps) {
   const ownRoot = join(deps.dataDir, "workspaces");
   const knownBytes = (bot: BotFiles) => total(bot.chats.map((chat) => ({ bytes: chat.contents?.bytes ?? 0 }))) + (bot.ownFolder?.bytes ?? 0);
 
+  function roomWorksIn(path: string): boolean {
+    return deps.storedRoomFolders().some((stored) => {
+      if (!stored) return false;
+      const from = relative(path, rebaseOwnFolder(stored, deps.dataDir, () => true) ?? stored);
+      return !from.startsWith("..") && !isAbsolute(from);
+    });
+  }
+
   async function report(): Promise<BotFilesReport> {
     const names = new Map(deps.bots().map((bot) => [bot.id, bot.name]));
     const botIds = [...new Set([...names.keys(), ...await idFolders(chatsRoot)])].filter((id) => ID.test(id));
@@ -100,7 +110,7 @@ export function createBotFiles(deps: BotFilesDeps) {
         const path = join(chatsRoot, bot.botId, chatId);
         const chat = deps.chatOwning(bot.botId, chatId);
         const lastUsedAt = chat?.lastUsedAt ?? (await lstat(path).catch(() => null))?.mtimeMs ?? 0;
-        return { chatId, ...(chat ? { title: chat.title } : {}), lastUsedAt, contents: sizes.contents(path) };
+        return { chatId, ...(chat ? { title: chat.title } : {}), lastUsedAt, contents: sizes.contents(path), ...(roomWorksIn(path) ? { room: true as const } : {}) };
       }));
       chats.sort((a, b) => (b.contents?.bytes ?? -1) - (a.contents?.bytes ?? -1));
       return { botId: bot.botId, name: names.get(bot.botId), ownFolder: bot.own ? { path: bot.own, bytes: sizes.contents(bot.own)?.bytes } : null, chats };
@@ -119,6 +129,7 @@ export function createBotFiles(deps: BotFilesDeps) {
     const real = await Promise.all([realpath(path), realpath(chatsRoot)]).catch(() => null);
     if (!real) return { refusal: "missing" };
     if (real[0] !== join(real[1], botId, chatId)) return { refusal: "linked" };
+    if (roomWorksIn(path)) return { refusal: "room" };
     if (deps.chatOwning(botId, chatId)?.folderInUse) return { refusal: "working" };
     return { path };
   }

@@ -6791,6 +6791,7 @@
   "storage.chat.deleted": "A deleted chat's files",
   "storage.chat.lastUsed": "Last used {when}",
   "storage.chat.lastChanged": "Last changed {when}",
+  "storage.chat.room": "A room works in this folder",
   "storage.chats.more": "Show {count} smaller chats",
   "storage.own.title": "{bot}'s own folder",
   "storage.own.titleRemoved": "The bot's own folder",

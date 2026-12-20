@@ -39,6 +39,7 @@ function refusalLine(error: unknown, botName: string | undefined): string {
   const code = error instanceof ApiError ? (error.body?.code as BotFilesRefusal | undefined) : undefined;
   if (code === "working") return botName ? t("storage.clean.working", { bot: botName }) : t("storage.clean.workingNoBot");
   if (code === "linked") return t("storage.clean.linked");
+  if (code === "room") return t("storage.chat.room");
   if (code === "failed") return t("storage.clean.failed");
   return friendlyError(error);
 }
@@ -100,12 +101,12 @@ function ChatRow({ chat, cleaning, error, onClean }: { chat: BotFilesChat; clean
   return (
     <li data-storage-chat={chat.chatId}>
       <div className={nestedRowCls}>
-        <RowText title={title} hint={chat.title ? t("storage.chat.lastUsed", { when }) : t("storage.chat.lastChanged", { when })} />
+        <RowText title={title} hint={chat.room ? t("storage.chat.room") : chat.title ? t("storage.chat.lastUsed", { when }) : t("storage.chat.lastChanged", { when })} />
         <span className={trailingCls}>
           <Size bytes={chat.contents?.bytes} />
           <span className={actionSlotCls}>
             {cleaning ? <span className="text-[13px] leading-[18px] text-ink-secondary">{t("storage.clean.running")}</span>
-              : chat.contents && (
+              : chat.contents && !chat.room && (
                 <button type="button" className="ui-button" onClick={onClean} aria-label={t("storage.clean.label", { chat: title })}>{t("storage.clean")}</button>
               )}
           </span>
