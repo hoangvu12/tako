@@ -104,7 +104,7 @@ function ChatRow({ chat, cleaning, error, onClean }: { chat: BotFilesChat; clean
         <span className={trailingCls}>
           <Size bytes={chat.contents?.bytes} />
           <span className={actionSlotCls}>
-  <span className="text-[13px] leading-[18px] text-ink-secondary">{t("storage.clean.running")}</span>
+            {cleaning ? <span className="text-[13px] leading-[18px] text-ink-secondary">{t("storage.clean.running")}</span>
               : chat.contents && (
                 <button type="button" className="ui-button" onClick={onClean} aria-label={t("storage.clean.label", { chat: title })}>{t("storage.clean")}</button>
               )}
