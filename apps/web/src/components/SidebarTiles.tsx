@@ -57,6 +57,7 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
       reorder.onKeyDown?.(event);
     }
   };
+  const [pointerOn, setPointerOn] = useState(false);
   const dot = (testId: string, tone: string) => <span data-testid={testId} aria-hidden="true" className={cn("absolute -right-0.5 -top-0.5 size-3 rounded-full", tone, RING)} />;
   return (
     <div
@@ -73,6 +74,8 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
       {...reorder}
       onClick={(event: MouseEvent) => { if (!renaming && !(event.target instanceof HTMLInputElement)) open(); }}
       onKeyDown={onKeyDown}
+      onPointerEnter={() => setPointerOn(true)}
+      onPointerLeave={() => setPointerOn(false)}
       onContextMenu={(event) => openBotContextMenu(onMenu, bot.id, event)}
       className={cn(
         "flex h-[100px] w-[80px] shrink-0 cursor-default flex-col items-center rounded-[10px] bg-[var(--tile)] px-1 pt-2 transition-colors duration-150", SIMPLE_ROW_FOCUS,
@@ -88,6 +91,7 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
           motion={mascotMotion?.kind ?? "none"}
           motionKey={mascotMotion?.nonce ?? 0}
           animated={working || noticing || markMoves(markState)}
+          hovered={pointerOn}
         />
         {primary && bot.chiefOfStaff && (
           <span data-testid="chief-badge" className={cn("absolute -bottom-px -right-px flex size-4 items-center justify-center rounded-full bg-[#E8993A] text-white", RING)}>

@@ -120,7 +120,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   }), []);
 
   const grown = size <= SMALL_SLOT_PX ? smallSlotGrowth(bodyId) : 1;
-  const picture = live ? `<use href="#${source}"/>` : stillTakoMarkup(shown, paint, `tako-still-${own.replace(/[^\w-]/g, "")}`);
+  const picture = live ? `<use href="#${source}"/>` : stillTakoMarkup(shown, paint, `tako-still-${own.replace(/[^\w-]/g, "")}`, hovered);
 
   return (
     <span
