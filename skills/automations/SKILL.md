@@ -1,6 +1,6 @@
 ---
 name: automations
-description: "Shapes for automations made with trigger: a series of runs toward one goal, a reminder that nags, a watch for something that may or may not happen, and calendar rules, plus how to write a run's instructions and keep automations tidy. Use before creating or reshaping one of these."
+description: "Shapes for automations made with trigger: a series of runs toward one goal, a reminder that nags, a watch for something that may or may not happen, and calendar rules, plus how to write a run's instructions and keep automations tidy. Read before creating or changing any automation."
 ---
 
 # Automations: the harder shapes
@@ -43,7 +43,14 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
   five fields, where a day-of-month and a weekday together match either one: the first Monday there is `15 2 1-7 * *`
   plus a weekday test in the command.
 
+## Creating one
+- Set it up in this turn for recurring, later or event-based work ("remind me tomorrow at 9"), without asking first,
+  even before its app is connected.
+- A schedule watching for something new gets a check, so no AI runs until something changed.
+
 ## A run's instructions
+- Write the steps in the person's plain words ("draft a reply"), never "event data", "payload", "webhook" or
+  "trigger". Put judgement there, e.g. "if it is not about an order, stop".
 - A run reads incoming fields by meaning, under any label, and never drops an item because an id is missing; it
   dedupes people by email, not by submission id.
 - An alert on Telegram or Discord goes out with `chat_app_bots` action `send`.

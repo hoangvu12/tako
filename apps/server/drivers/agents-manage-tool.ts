@@ -20,7 +20,7 @@ export const MANAGE_TOOL_DEFINITIONS = [
   {
     name: "tako_action",
     description:
-      "Do anything the person can do in the dusk app, as them: search for the Action in a few words, then call it by id with its input. Everyday Actions apply at once; risky ones show the person a card and wait for their answer. Answering cards, typing secrets, purchases and live screens stay theirs. A bot or thread on another device is reached by its id; device sends any other Action to that device.",
+      "Do anything the person can do in the Takodachi app, as them: search for the Action in a few words, then call it by id with its input. Everyday Actions apply at once; risky ones show the person a card and wait for their answer. Answering cards, typing secrets, purchases and live screens stay theirs. A bot or thread on another device is reached by its id; device sends any other Action to that device.",
     inputSchema: {
       type: "object",
       additionalProperties: false,

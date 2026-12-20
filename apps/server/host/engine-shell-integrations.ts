@@ -5,7 +5,7 @@ import { takoBotCliOn } from "../drivers/tako-commands.ts";
 import type { TakoTurn } from "../drivers/tako-commands-mcp.ts";
 import { registerPathDir } from "../env-path.ts";
 import { SPAWNED_PROXIES } from "../proxy-paths.ts";
-import { installSecretRunCommand, installShellCommand, secretRunTokenFile, TAKO_COMMAND, takoTokenFile, writeSecretRunToken } from "../secret-run-command.ts";
+import { installShellCommand, SECRET_RUN_COMMAND, secretRunTokenFile, TAKO_COMMAND, takoTokenFile, writeSecretRunToken } from "../secret-run-command.ts";
 
 export type ShellCapabilityKind = "hooks" | "secrets";
 
@@ -17,7 +17,7 @@ export function createEngineShellIntegrations(deps: {
 }) {
   const url = `http://127.0.0.1:${deps.port}`;
   const commandDir = join(deps.dataDir, "secret-run-bin");
-  installSecretRunCommand(commandDir);
+  installShellCommand(commandDir, SECRET_RUN_COMMAND, SPAWNED_PROXIES.secretRun);
   if (takoBotCliOn()) installShellCommand(commandDir, TAKO_COMMAND, SPAWNED_PROXIES.takoCli);
   else for (const name of [TAKO_COMMAND, `${TAKO_COMMAND}.cmd`]) rmSync(join(commandDir, name), { force: true });
   registerPathDir(commandDir);

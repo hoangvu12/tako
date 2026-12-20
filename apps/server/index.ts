@@ -1310,7 +1310,8 @@ function mintInternalCapability(capability: Omit<InternalCapability, "orphanExpi
 
 function dropInternalCapability(token: string, capability: InternalCapability): void {
   internalCapabilities.delete(token);
-  if (capability.kind === "cli") rmSync(takoTokenFile(DATA_DIR, capability.botId, capability.threadId), { force: true });
+  if (capability.kind !== "cli") return;
+  try { rmSync(takoTokenFile(DATA_DIR, capability.botId, capability.threadId), { force: true }); } catch (error) { console.warn(`[tako] could not remove an ended turn's token file: ${(error as Error).message}`); }
 }
 
 function revokeInternalCapabilityGeneration(threadId: string, generation: string): void {
@@ -15407,7 +15408,7 @@ const firstSnapshot = whenFirstSnapshotServed(server); server.listen(PORT, "127.
   if (roomChanges.pending()) roomChanges.drainSoon();
   void wslPortShareWarning(PORT).then((warning) => { if (warning) console.warn(warning); }, () => {});
   startFreeBackupPreinstall(process.env, () => freeBackupInstalled(), {}, () => broadcast({ kind: "config", ...configStatus() }));
-  personWaits.boot(); browserSweep.start(); if (!sealedFixture()) browserPart.start(); autoInstallBrowserEngine();  void afterFirstEngineRead().then(() => { if (builtInBrowserEnabled(cfg)) chromeLauncher.start(); }); void Promise.resolve(updateState?.boot()).then((result) => { if (updateState) serverUpdates.settle(result ? result.ok : updateState.report().selfTest !== "failed"); }, (error) => console.warn("[update] self-test failed to run:", error)); if (updateState) routineHost.rerunFree(updateState.takeFreeReruns());
+  personWaits.boot(); browserSweep.start(); if (!sealedFixture()) browserPart.start(); autoInstallBrowserEngine();  void afterFirstEngineRead().then(() => { if (builtInBrowserEnabled(cfg)) chromeLauncher.start(); }); const updateSettled = Promise.resolve(updateState?.boot()).then((result) => { if (updateState) serverUpdates.settle(result ? result.ok : updateState.report().selfTest !== "failed"); }, (error) => console.warn("[update] self-test failed to run:", error)); if (updateState) routineHost.rerunFree(updateState.takeFreeReruns());
   followupsReady = true;
   drainQueuedSends();
   drainQueuedChannelSends();
@@ -15437,14 +15438,17 @@ const firstSnapshot = whenFirstSnapshotServed(server); server.listen(PORT, "127.
   } catch (error) {
     console.warn(`memory: could not move memory into the library now: ${(error as Error).message}`);
   }
-  try {
-    const renamed = migrateTakoNames({ dataDir: DATA_DIR, store, routines: routines!, webhooks, commandAllowlist, reloadConfig: () => Object.assign(cfg, loadConfig()) });
-    if (renamed?.changed.length) console.log(`tako names: renamed old tool and command names in ${renamed.changed.length} place(s); the originals are kept in ${renamed.backup}`);
-    for (const left of renamed?.left ?? []) console.log(`tako names: kept as it is: ${left}`);
-    for (const failed of renamed?.failed ?? []) console.warn(`tako names: not done, the next start tries again: ${failed}`);
-  } catch (error) {
-    console.warn(`tako names: could not rename the old tool and command names: ${(error as Error).message}`);
-  }
+  void updateSettled.then(() => {
+    if (companyShutdown) return;
+    try {
+      const renamed = migrateTakoNames({ dataDir: DATA_DIR, version: serverVersion(), store, routines: routines!, webhooks, commandAllowlist, reloadConfig: () => Object.assign(cfg, loadConfig()) });
+      if (renamed?.changed.length) console.log(`tako names: renamed old tool and command names in ${renamed.changed.length} place(s); the originals are kept in ${renamed.backup}`);
+      for (const left of renamed?.left ?? []) console.log(`tako names: kept as it is: ${left}`);
+      for (const failed of renamed?.failed ?? []) console.warn(`tako names: not done, the next start tries again: ${failed}`);
+    } catch (error) {
+      console.warn(`tako names: could not rename the old tool and command names: ${(error as Error).message}`);
+    }
+  });
   void afterFirstPaint([
     () => startUpkeep({ bots: () => store.bots, retentionDays: () => threadEventLogRetentionDays(cfg), busy: threadBusy, openDirectHandoff: (threadId) => coordinator.activeDirect(threadId) }),
     () => moveFreeze.hold(() => { routines!.start(); botWaits.start(); proactive.start(); offers.start(); }, () => { routines!.stop(); botWaits.stop(); proactive.stop(); offers.stop(); }),

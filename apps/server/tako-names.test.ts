@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, expect, it } from "vite-plus/test";
 
@@ -7,6 +7,7 @@ import { DATA_DIR, loadConfig, saveConfig } from "./config.ts";
 import { botScope, factsIn, insertFact, libraryFactRows } from "./memory-library.ts";
 import { closeMessageDb } from "./message-db.ts";
 import { RoutineManager } from "./routines.ts";
+import { updateSelfUpdate } from "./self-update-state.ts";
 import { installLibrarySkill, readLibrarySkillFile } from "./skill-library.ts";
 import { applyStagedSkillWrite, listStagedSkillWrites, readSkillFile, readSkillReferences, stageSkillWrite } from "./skills.ts";
 import { Store } from "./store.ts";
@@ -26,7 +27,7 @@ function installation() {
   const commandAllowlist = new CommandAllowlistStore(join(DATA_DIR, "command-allowlist.json"));
   const routines = new RoutineManager({ file: join(DATA_DIR, "routines.json"), botState: () => "ready", goalState: () => "missing", createTask: () => null, startTurn: async () => {} });
   const webhooks = new WebhookManager({ file: join(DATA_DIR, "webhooks.json"), botState: () => "ready", enqueue: () => ({ runId: "x" }) } as never);
-  const deps = { dataDir: DATA_DIR, store, routines, webhooks, commandAllowlist, reloadConfig: () => {}, home: DATA_DIR };
+  const deps = { dataDir: DATA_DIR, version: "2.0.0", store, routines, webhooks, commandAllowlist, reloadConfig: () => {}, home: DATA_DIR };
   return { store, commandAllowlist, routines, webhooks, deps };
 }
 
@@ -50,11 +51,11 @@ it("rewrites the old names in every place the owner's data keeps them, once, wit
   const { store, commandAllowlist, routines, webhooks, deps } = installation();
   const soul = "Change the app with dusk_action. Your notes live in ~/.duskbot/dusk_action.md.";
   const bot = store.createBot({ name: "Scout", soul, toolScope: { allow: ["mcp:agents:dusk_action", "mcp:agents:manage_dusk", "mcp:agents:list_bots"] } }, { seedMessages: false });
-  saveConfig({ profile: { aboutMe: "I check my server with duskbot status." } });
+  saveConfig({ profile: { aboutMe: "I check my server with duskbot status.", name: "manage_dusk" } });
 
   commandAllowlist.add(bot.id, { command: "duskbot doctor --json", cwd: DATA_DIR, providerInstanceId: "claude" });
   const settings = join(bot.cwd ?? workspaceDir(bot.id), ".claude", "settings.local.json");
-  writeJson(settings, { permissions: { allow: ["mcp__agents__manage_dusk", "Bash(duskbot run:*)"] }, env: { dusk_action: "dusk_action" } });
+  writeJson(settings, { permissions: { allow: ["mcp__agents__manage_dusk", "Bash(duskbot run:*)"] }, env: { dusk_action: "dusk_action", CHECK: "systemctl show duskbot service" } });
   const conversationSettings = join(ensureTaskWorkspace(bot.id, "t-launch"), ".claude", "settings.local.json");
   writeJson(conversationSettings, { permissions: { allow: ["mcp__agents__dusk_action"] } });
 
@@ -104,8 +105,9 @@ it("rewrites the old names in every place the owner's data keeps them, once, wit
   expect(store.bot(bot.id)?.soul).toBe("Change the app with tako_action. Your notes live in ~/.duskbot/dusk_action.md.");
   expect(store.bot(bot.id)?.toolScope?.allow).toEqual(["mcp:agents:tako_action", "mcp:agents:manage_tako", "mcp:agents:list_bots"]);
   expect(loadConfig().profile?.aboutMe).toBe("I check my server with tako status.");
+  expect(loadConfig().profile?.name).toBe("manage_dusk");
   expect(commandAllowlist.list(bot.id).map((rule) => rule.command)).toEqual(["tako doctor --json"]);
-  expect(readJson(settings)).toEqual({ permissions: { allow: ["mcp__agents__manage_tako", "Bash(tako run:*)"] }, env: { dusk_action: "tako_action" } });
+  expect(readJson(settings)).toEqual({ permissions: { allow: ["mcp__agents__manage_tako", "Bash(tako run:*)"] }, env: { dusk_action: "dusk_action", CHECK: "systemctl show duskbot service" } });
   expect(readJson(conversationSettings)).toEqual({ permissions: { allow: ["mcp__agents__tako_action"] } });
   expect(readMemoryFile(bot.id).text).toContain("Rename bots with tako_action");
   expect(readMemoryTopic(bot.id, "app.md")).toContain("manage_tako shows the settings");
@@ -195,4 +197,45 @@ it("finishes the skill rewrites an interrupted start left half done", () => {
   expect(listStagedSkillWrites(bot.id).map((write) => write.id)).toEqual([editedSince.id]);
   expect(report?.left).toEqual(["Scout: skill app-notes (an update is waiting for approval)"]);
   expect(readLibrarySkillFile("team-settings")).toBe(skillMd("team-settings", "Use manage_tako."));
+});
+
+it("waits while an update has not settled, and never renames on a version the update refused", () => {
+  const { store, deps } = installation();
+  const bot = store.createBot({ name: "Scout", soul: "Use dusk_action." }, { seedMessages: false });
+  updateSelfUpdate(DATA_DIR, (state) => { state.pending = { from: "1.0.0", to: "2.0.0", at: 1 }; });
+  expect(migrateTakoNames(deps)).toBeNull();
+  updateSelfUpdate(DATA_DIR, (state) => { state.pending = null; state.refused.push("2.0.0"); });
+  expect(migrateTakoNames(deps)).toBeNull();
+  expect(store.bot(bot.id)?.soul).toBe("Use dusk_action.");
+  expect(existsSync(join(DATA_DIR, TAKO_NAMES_MARKER))).toBe(false);
+
+  updateSelfUpdate(DATA_DIR, (state) => { state.refused = ["1.9.0"]; });
+  expect(migrateTakoNames(deps)?.failed).toEqual([]);
+  expect(store.bot(bot.id)?.soul).toBe("Use tako_action.");
+});
+
+it("renames a saved command on a bot that has the most commands it may keep", () => {
+  const { store, commandAllowlist, deps } = installation();
+  const bot = store.createBot({ name: "Scout" }, { seedMessages: false });
+  for (let index = 0; index < 199; index++) commandAllowlist.add(bot.id, { command: `echo ${index}`, cwd: DATA_DIR, providerInstanceId: "claude" });
+  commandAllowlist.add(bot.id, { command: "duskbot doctor", cwd: DATA_DIR, providerInstanceId: "claude" });
+
+  expect(migrateTakoNames(deps)?.failed).toEqual([]);
+  const commands = commandAllowlist.list(bot.id).map((rule) => rule.command);
+  expect(commands).toHaveLength(200);
+  expect(commands).toContain("tako doctor");
+  expect(commands).not.toContain("duskbot doctor");
+});
+
+it("leaves a MEMORY.md that is a symlink as it is and says so", () => {
+  const { store, deps } = installation();
+  const bot = store.createBot({ name: "Scout" }, { seedMessages: false });
+  const elsewhere = join(DATA_DIR, "elsewhere.md");
+  writeFileSync(elsewhere, "- Rename bots with dusk_action\n");
+  mkdirSync(workspaceDir(bot.id), { recursive: true });
+  rmSync(join(workspaceDir(bot.id), "MEMORY.md"), { force: true });
+  symlinkSync(elsewhere, join(workspaceDir(bot.id), "MEMORY.md"));
+
+  expect(migrateTakoNames(deps)?.left).toContain("Scout: MEMORY.md is a symlink");
+  expect(readFileSync(elsewhere, "utf8")).toBe("- Rename bots with dusk_action\n");
 });

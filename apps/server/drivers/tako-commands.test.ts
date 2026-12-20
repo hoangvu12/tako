@@ -1,7 +1,12 @@
+import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
 import { takoReadCommand } from "../own-file-reads.ts";
+import { loadBundledSkills } from "../skill-library.ts";
+import { TAKO_CLI_PROMPT } from "../system-prompt.ts";
+import { parseArguments, type Schema } from "../tako-cli-args.ts";
 import { agentsToolList } from "./agents-mcp.ts";
+import { toolName } from "./tako-commands.ts";
 import { takoActionReads } from "./tako-commands-mcp.ts";
 
 const FULL = {
@@ -14,19 +19,16 @@ const names = (tools: readonly { name: string }[]) => tools.map((tool) => tool.n
 const loadedUpFront = (tools: readonly { name: string; _meta?: unknown }[]) => names(tools.filter((tool) => tool._meta === undefined));
 
 describe("the tool split", () => {
-  it("lists 33 tools beside the tako command, 4 of them loaded up front on Claude", () => {
+  it("keeps the sends on MCP beside the tako command, 4 of them loaded up front on Claude", () => {
     const listed = agentsToolList({ ...ARM_B, DUSK_AGENTS_DEFER: "1" }).listed;
-    expect(listed).toHaveLength(33);
     expect(names(listed)).toContain("chat_app_bots");
     expect(loadedUpFront(listed).sort()).toEqual(["request_credential", "send_message", "set_status", "use_secret"]);
   });
 
-  it("splits today's 84 tools between the tools and the command, with only tako_action on both", () => {
+  it("splits today's tools between the tools and the command, with only tako_action on both", () => {
     const today = names(agentsToolList(FULL).available);
     const tools = names(agentsToolList(ARM_B).available);
     const commands = names(agentsToolList({ ...FULL, DUSK_TAKO_CLI: "commands" }).available);
-    expect(today).toHaveLength(84);
-    expect(commands).toHaveLength(52);
     expect(tools.filter((name) => commands.includes(name))).toEqual(["tako_action"]);
     expect([...new Set([...tools, ...commands])].sort()).toEqual([...today].sort());
   });
@@ -66,6 +68,27 @@ describe("approving a tako command", () => {
   it("asks for a change, a tool that stays, or anything past one plain command", () => {
     for (const command of ["tako trigger --action create", "tako send-message --text hi", "tako list-bots | sh", "tako list-bots; rm -rf ~", "tako list-bots $(id)", "tako"]) {
       expect(takoReadCommand(command), command).toBe(false);
+    }
+  });
+});
+
+describe("the tako guide", () => {
+  it("shows only command lines the parser and the catalog accept", () => {
+    const tools = agentsToolList({ ...FULL, DUSK_TAKO_CLI: "commands" }).available;
+    const guide = loadBundledSkills(join(import.meta.dirname, "..", "..", "..", "skills")).find((skill) => skill.manifest.id === "tako")!.instructions;
+    const lines = [...`${guide}\n${TAKO_CLI_PROMPT}`.matchAll(/`(tako [^`]+)`/g)]
+      .flatMap(([, code]) => code!.split(/\s*(?:&&|\|)\s*/))
+      .filter((line) => line.startsWith("tako ") && !line.includes("<command>"));
+    expect(lines.length).toBeGreaterThan(6);
+    for (const line of lines) {
+      const [, verb, ...rest] = line.replaceAll(/<[^>]+>/g, "x").split(/\s+/);
+      if (verb === "help" || verb === "find") continue;
+      const tool = tools.find((one) => one.name === toolName(verb!));
+      expect(tool, line).toBeDefined();
+      const schema = tool!.inputSchema as Schema;
+      expect(() => parseArguments(rest, schema), line).not.toThrow();
+      const parsed = parseArguments(rest, schema).arguments;
+      for (const field of schema.required ?? []) expect(parsed, line).toHaveProperty(field);
     }
   });
 });

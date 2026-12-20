@@ -3,24 +3,19 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { writeFileAtomicIfChanged } from "./atomic.ts";
-import { SPAWNED_PROXIES } from "./proxy-paths.ts";
 
 export const SECRET_RUN_COMMAND = "dusk-secret";
 export const TAKO_COMMAND = "tako";
 
-export function installShellCommand(dir: string, name: string, script: string, platform: NodeJS.Platform = process.platform): void {
+export function installShellCommand(dir: string, name: string, script: string): void {
   mkdirSync(dir, { recursive: true, mode: 0o755 });
   const asNode = process.versions.electron ? "ELECTRON_RUN_AS_NODE=1 " : "";
-  if (platform === "win32") {
+  if (process.platform === "win32") {
     writeFileSync(join(dir, `${name}.cmd`), `@echo off\r\nsetlocal\r\n${asNode ? "set ELECTRON_RUN_AS_NODE=1\r\n" : ""}"${process.execPath}" "${script}" %*\r\n`);
     return;
   }
   const quoted = (path: string) => `'${path.replace(/'/g, "'\\''")}'`;
   writeFileSync(join(dir, name), `#!/bin/sh\n${asNode}exec ${quoted(process.execPath)} ${quoted(script)} "$@"\n`, { mode: 0o755 });
-}
-
-export function installSecretRunCommand(dir: string, platform: NodeJS.Platform = process.platform): void {
-  installShellCommand(dir, SECRET_RUN_COMMAND, SPAWNED_PROXIES.secretRun, platform);
 }
 
 export function secretRunTokenFile(dataDir: string, botId: string, threadId: string): string {
