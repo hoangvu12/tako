@@ -12,19 +12,22 @@ export function takoStillSvg({ ink, size }) {
 }
 
 export function paintTako(g, body, ink, line, pose) {
-  const shapes = () => {
-    const all = new Path2D(body);
-    for (const side of [-1, 1]) { all.moveTo(side * 21.5 + 8.6, -56); all.arc(side * 21.5, -56, 8.6, 0, Math.PI * 2); }
-    return all;
+  const shapes = (paint) => {
+    paint(new Path2D(body));
+    for (const side of [-1, 1]) {
+      g.beginPath();
+      g.arc(side * 21.5, -56, 8.6, 0, Math.PI * 2);
+      paint();
+    }
   };
   if (pose) {
     g.lineJoin = "round";
     g.lineWidth = 6.4;
     g.strokeStyle = "#2a1116";
-    g.stroke(shapes());
+    shapes((path) => (path ? g.stroke(path) : g.stroke()));
   }
   g.fillStyle = ink;
-  g.fill(shapes());
+  shapes((path) => (path ? g.fill(path) : g.fill()));
   if (!pose) return;
   g.fillStyle = "#f6a9bd";
   for (const x of [-24.5, -19, 19, 24.5]) {

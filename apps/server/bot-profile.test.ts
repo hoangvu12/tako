@@ -139,7 +139,7 @@ describe("look", () => {
   it("refuses a look this version does not know, naming the ones it does", () => {
     const refused = parseBotProfilePatch({ look: "monocle" } as never, true);
     expect(refused.ok).toBe(false);
-    expect(!refused.ok && refused.error).toMatch(/^look must be plain, halo, top-hat, .*, or shades$/);
+    expect(!refused.ok && refused.error).toMatch(/^look must be plain, halo, top-hat, .*, or moustache$/);
   });
 });
 

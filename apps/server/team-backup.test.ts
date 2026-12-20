@@ -91,7 +91,7 @@ describe("additive portable team backups", () => {
   it("restores a bot saved before tako bodies with its colour and look and no body, and a tall bot as tall", () => {
     const { store, routines } = fixture();
     const older = store.createBot({ name: "Pebble", color: "plum", look: "crown" }, { seedMessages: false });
-    const tall = store.createBot({ name: "Reed", color: "teal", look: "beret", takoBody: "tall" }, { seedMessages: false });
+    store.createBot({ name: "Reed", color: "teal", look: "beret", takoBody: "tall" }, { seedMessages: false });
     const backup = JSON.parse(JSON.stringify(createTeamBackup(store, routines.listRoutines(), "Bodies")));
     expect(backup.bots.find((bot: { key: string }) => bot.key === older.id)).not.toHaveProperty("takoBody");
     const restored = importTeamBackup(store, routines, backup, selection());

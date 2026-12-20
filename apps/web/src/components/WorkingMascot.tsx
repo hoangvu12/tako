@@ -4,7 +4,7 @@ import { mascotFaceInk, type MascotFaceColor } from "../../../../packages/shared
 import type { MarkState } from "./mascot-engine";
 import { DuskMark } from "./mascot-view";
 
-type WorkingBot = { id?: string; color: MausColor; look?: string | null; mascotFaceColor?: MascotFaceColor | null };
+type WorkingBot = { id?: string; color: MausColor; look?: string | null; takoBody?: string | null; mascotFaceColor?: MascotFaceColor | null };
 
 export const MOOD_STATE: Record<WorkingMood, MarkState> = {
   thinking: "thinking",
