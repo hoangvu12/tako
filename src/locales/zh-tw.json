@@ -4893,7 +4893,7 @@
   "settings.phone.iphone": "iPhone",
   "settings.phone.iphoneSub": "從 App Store 取得 dusk bot。",
   "settings.phone.android": "Android",
-  "settings.phone.androidSub": "從 dusk.bot 下載 dusk bot。",
+  "settings.phone.androidSub": "從 GitHub 下載 dusk bot。",
   "settings.phone.haveApp": "我已經有這個應用程式",
   "settings.phone.installed": "我已安裝應用程式",
   "settings.phone.openStore": "開啟 App Store",

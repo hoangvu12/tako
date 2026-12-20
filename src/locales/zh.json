@@ -6207,7 +6207,7 @@
   "settings.phone.iphone": "iPhone",
   "settings.phone.iphoneSub": "从 App Store 获取 dusk bot。",
   "settings.phone.android": "Android",
-  "settings.phone.androidSub": "从 dusk.bot 下载 dusk bot。",
+  "settings.phone.androidSub": "从 GitHub 下载 dusk bot。",
   "settings.phone.haveApp": "我已经有这个应用",
   "settings.phone.installed": "我已安装应用",
   "settings.phone.openStore": "打开 App Store",
