@@ -18,7 +18,6 @@ export const IDLE_RETRY_MS = 60_000;
 
 export interface SelfUpdaterDeps {
   install: InstallKind;
-  linked: boolean;
   current: string;
   serverRoot: string;
   dataDir: string;
@@ -36,9 +35,8 @@ export interface SelfUpdaterDeps {
 }
 
 /** why this install does not update itself, or null when it does */
-export function selfUpdateBlocked(deps: Pick<SelfUpdaterDeps, "install" | "linked" | "serverRoot" | "dataDir" | "env">, probes: Pick<UpdateProbes, "platform" | "writable">): string | null {
+export function selfUpdateBlocked(deps: Pick<SelfUpdaterDeps, "install" | "serverRoot" | "dataDir" | "env">, probes: Pick<UpdateProbes, "platform" | "writable">): string | null {
   if (deps.install !== "npm") return `this install (${deps.install}) is updated another way`;
-  if (deps.linked) return "the linked server's own updater installs new versions";
   const off = automaticOff(deps.env, deps.dataDir);
   if (off) return off === "env" ? "DUSK_AUTO_UPDATE turns automatic updates off" : "automatic updates are off (duskbot update --auto turns them on)";
   const where = npmInstallOf(deps.serverRoot, probes.platform);

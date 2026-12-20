@@ -125,9 +125,9 @@ duskbot --no-pair      # suppress phone prompts and invitations
 duskbot pair           # another phone while the HTTPS server is running
 duskbot sessions       # list devices; sessions revoke ID signs one out
 duskbot serve          # no onboarding prompts; explicit remote flags for services
-duskbot vps status     # Linux service, link, computers and host resources
+duskbot vps status     # Linux service, computers and host resources
 duskbot vps doctor    # status with suggested next steps
-duskbot vps logs --service link --lines 100
+duskbot vps logs --service server --lines 100
 \`\`\`
 
 Stop an existing server before reconfiguring or changing access mode.

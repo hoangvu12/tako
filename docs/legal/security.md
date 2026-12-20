@@ -6,7 +6,7 @@ If you find a security issue in dusk bot, email security@dusk.bot. This policy i
 
 ## Scope
 
-You may report vulnerabilities affecting dusk.bot (including /dashboard, /admin and the API), link.dusk.bot, the dusk bot desktop and phone apps, and the VPS installer.
+You may report vulnerabilities affecting dusk.bot (including /dashboard, /admin and the API) and the dusk bot desktop and phone apps.
 
 Denial of service, social engineering and third-party providers are out of scope. Report issues in an AI provider, payment service or other third-party system through that provider's own process. This policy does not authorise testing their systems.
 
@@ -14,7 +14,7 @@ Denial of service, social engineering and third-party providers are out of scope
 
 Give your report a clear subject and include:
 
-- The affected app, domain or installer, including version and platform where relevant.
+- The affected app or domain, including version and platform where relevant.
 - A short description of the issue and the impact you believe it has.
 - Steps to reproduce it using your own account or an isolated test environment.
 - A minimal proof of concept, with secrets and personal data removed.

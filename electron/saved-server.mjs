@@ -4,15 +4,7 @@ import { asleepAnswer, goneAnswer } from "./cloud-power.mjs";
 
 /** How long a server has to answer before it counts as not answering. */
 export const SERVER_LOOK_MS = 3_000;
-/** A linked vps answers through this app's own tunnel proxy, which opens a moment after launch: it is looked at quietly
- * this long before anyone is asked. */
-export const TUNNEL_GRACE_MS = 15_000;
 const LOOK_AGAIN_MS = 1_000;
-
-/** The local address of a vps linked through the tunnel (vps-link.mjs): http://vps-<id>.localhost:<port>. */
-export function tunnelOrigin(origin) {
-  try { return /^vps-[^.]+\.localhost$/iu.test(new URL(origin).hostname); } catch { return false; }
-}
 
 /** "yes" when anything answers at `origin` (any HTTP status but a 5xx from a proxy in front of a stopped app), "gone" for a
  * dusk cloud that was deleted, else "no". */
@@ -49,16 +41,12 @@ export async function serverAnswersWithin(origin, fetchImpl, { withinMs, timeout
 /**
  * True when the window may go to `entry` now. A server that doesn't answer asks the person, in one dialog: Try again
  * (looks once more), Remove from list (`forget(entry.id)`, then false), or Cancel (false: the window stays where it is).
- * A vps reached through the tunnel is first given TUNNEL_GRACE_MS, since right after launch its proxy may not be open yet.
  * @param {{ id: string, name: string, origin: string }} entry
- * @param {{ fetch: typeof fetch, dialog: { showMessageBox(options: object): Promise<{ response: number }> }, forget: (id: string) => unknown, timeoutMs?: number, graceMs?: number, now?: () => number, sleep?: (ms: number) => Promise<void> }} deps
+ * @param {{ fetch: typeof fetch, dialog: { showMessageBox(options: object): Promise<{ response: number }> }, forget: (id: string) => unknown, timeoutMs?: number }} deps
  */
-export async function serverOpens(entry, { fetch: fetchImpl, dialog, forget, timeoutMs = SERVER_LOOK_MS, graceMs = TUNNEL_GRACE_MS, now, sleep }) {
-  let first = tunnelOrigin(entry.origin);
+export async function serverOpens(entry, { fetch: fetchImpl, dialog, forget, timeoutMs = SERVER_LOOK_MS }) {
   for (;;) {
-    const answers = first ? await serverAnswersWithin(entry.origin, fetchImpl, { withinMs: graceMs, timeoutMs, now, sleep }) : await serverAnswers(entry.origin, fetchImpl, timeoutMs);
-    first = false;
-    if (answers) return true;
+    if (await serverAnswers(entry.origin, fetchImpl, timeoutMs)) return true;
     const { response } = await dialog.showMessageBox({
       type: "warning", buttons: ["Try again", "Remove from list", "Cancel"], defaultId: 0, cancelId: 2,
       message: `${entry.name} isn't answering`,

@@ -1,7 +1,3 @@
-// The update digest the app shows once (`GET /api/updates/digest`, then `POST /api/updates/digest/seen`), and a managed
-// home's update report for the Admin (`GET /api/cloud/update`, signed with the bootstrap secret like the power read), and
-// what would hold a VPS install's update back (`GET /api/updates/busy`, owner-trust loopback only: root's updater,
-// apps/link-service/install.sh --update-server, asks it before it replaces the server).
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createCloudRequestVerifier } from "../cloud-home.ts";
 import { json } from "../harness/http.ts";

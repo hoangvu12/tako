@@ -84,7 +84,6 @@ const include = [
   "apps/cloud-service/**/*.test.ts",
   "server/**/*.test.ts",
   "electron/**/*.test.mjs",
-  "apps/link-service/**/*.test.mjs",
   "src/**/*.test.ts",
   "shared/**/*.test.ts",
   "apps/companion/**/*.test.ts",

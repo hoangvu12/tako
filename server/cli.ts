@@ -331,11 +331,6 @@ export async function runPair(options: CliOptions): Promise<number> {
       return 130;
     }
   }
-  // a server with the link service: the phone app's pairing over its relay, which a browser can also type the code of
-  if (!options.client && !options.publicUrl) {
-    const relayed = await phonePairing((path, init) => api(options.port, path, init), { label: options.label });
-    if (relayed.ok && relayed.via.some((route) => route.startsWith("relay "))) { console.log(relayed.block); return 0; }
-  }
   console.log(await mintPairing(options.port, { label: options.label, client: options.client, publicUrl: options.publicUrl }));
   if (options.client) console.log("(client scope: chat and approvals only; cannot change settings or pair others)");
   return 0;

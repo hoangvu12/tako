@@ -95,7 +95,6 @@ describe("a release run", () => {
       if (url.endsWith("/v1/updates/policy")) return policyDoc ? new Response(policyDoc) : new Response("{}", { status: 404 });
       if (url.includes("/v1/ops/fleet")) return new Response(JSON.stringify(o.fleet()));
       if (url.endsWith("/releases/latest.json")) return new Response(JSON.stringify({ version: "0.2.26" }));
-      if (url.endsWith("/v1/release")) return new Response(JSON.stringify({ v: 1, agent: { version: "9.9.9" } }));
       return new Response("no", { status: 404 });
     }) as unknown as typeof fetch;
     const sh = (cmd: string, args: string[], input?: string) => {
@@ -144,8 +143,7 @@ describe("a release run", () => {
       expect(w.policy().rollout).toBeUndefined();
       const releaseFile = w.placed.find(p => p.to.endsWith("home/release.json"))!;
       expect(JSON.parse(releaseFile.text)).toMatchObject({ version: "0.2.26", clouds: ["c1"], file: "/var/lib/dusk-account-prod/home/omb-home-0.2.26.tgz" });
-      expect(w.placed.filter(p => p.to.endsWith("update-policy.json")).map(p => p.to)).toEqual(expect.arrayContaining(["/var/lib/dusk-account-prod/home/update-policy.json", "/root/omb-link-data/packages/update-policy.json"]));
-      expect(w.ran.some(line => line.includes("build-vps-package"))).toBe(false);
+      expect(new Set(w.placed.filter(p => p.to.endsWith("update-policy.json")).map(p => p.to))).toEqual(new Set(["/var/lib/dusk-account-prod/home/update-policy.json"]));
       const state = JSON.parse(readFileSync(w.r.stateFile("0.2.26"), "utf8"));
       expect(state.halted).toMatch(/rolled 0.2.26 back/);
       expect(await release(w.r, options)).toBe("halted");
@@ -161,7 +159,7 @@ describe("a release run", () => {
     const made = !existsSync(join(pkgDir, "omb-home.tgz"));
     if (made) { mkdirSync(pkgDir, { recursive: true }); writeFileSync(join(pkgDir, "omb-home.tgz"), "home package"); }
     try {
-      await expect(release(w.r, options)).rejects.toThrow(/manifest\.json|ENOENT|not signed/);
+      expect(await release(w.r, options)).toBe("done");
       const releases = w.placed.filter(p => p.to.endsWith("home/release.json")).map(p => JSON.parse(p.text));
       expect(releases.at(-1)).not.toHaveProperty("clouds");
       expect(w.policy().rollout).toBeUndefined();
@@ -169,7 +167,7 @@ describe("a release run", () => {
       const state = JSON.parse(readFileSync(w.r.stateFile("0.2.26"), "utf8"));
       expect(Object.keys(state.done)).toEqual(["preflight", "github-files", "mac-signature", "desktop-rollout", "desktop", "cloud-package", "canary", "cloud-widen", "desktop-100"]);
       const before = w.ran.length;
-      await expect(release(w.r, options)).rejects.toThrow();
+      expect(await release(w.r, options)).toBe("done");
       expect(w.ran.slice(before).some(line => line.includes("build-home-package"))).toBe(false);
     } finally {
       if (made) rmSync(join(pkgDir, "omb-home.tgz"));

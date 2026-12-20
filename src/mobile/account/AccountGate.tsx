@@ -8,7 +8,6 @@ import type { OAuthProvider } from "../../../shared/account-api";
 import type { UserAvatarChoice } from "../../../shared/user-avatar";
 import { SecretsLocked, usePlatform, waitForFront, type MobilePlatform } from "../platform";
 import { createMobileAccount, isAccountAuthUrl, type AppleProblem, type AccountPlaces, type AuthResult, type CloudPairResult, type ComputerActionResult, type ComputerPairResult, type MobileAccount, type MobileComputer, type MobileCloud, type MobileTeamCloud, type PhoneCodeResult } from "./account-client";
-import { setTurnSource } from "../transport/direct-rtc";
 import { chooseAccountOrigin, chosenAccountOrigin, PREVIEW_ORIGIN, PRODUCTION_ORIGIN } from "./environment";
 import { claimFreshInstall } from "./install";
 import { signOutPhone } from "./sign-out";
@@ -109,8 +108,6 @@ export function AccountGate({ children }: { children: ReactNode }) {
   const client = useMemo(() => createMobileAccount({ platform, origin }), [platform, origin]);
   const [account, setAccount] = useState<MobileAccount | null>(null);
   const [signIns, setSignIns] = useState(0);
-  // the phone's direct link to its server asks this account for TURN; signed out it uses STUN only
-  useEffect(() => { setTurnSource(() => client.screenIce()); return () => setTurnSource(null); }, [client]);
   const [restoring, setRestoring] = useState(wanted);
   const [problem, setProblem] = useState<string>();
   const pendingAuth = useRef<Promise<AuthResult> | null>(null);

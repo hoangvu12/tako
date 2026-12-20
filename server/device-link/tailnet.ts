@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { isAbsolute } from "node:path";
 
-import { tailscaleCandidates, tailscaleEnvironment } from "../../apps/companion/src/listener.ts";
+import { tailscaleCandidates, tailscaleEnvironment } from "./network-addresses.ts";
 import { throwawayWorkspace } from "../env-path.ts";
 
 export interface TailnetNode {

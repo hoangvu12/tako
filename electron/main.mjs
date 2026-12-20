@@ -36,7 +36,7 @@ import { createServerSupervisor } from "./server-supervisor.mjs";
 import { createDesktopCommands } from "./desktop-commands.mjs"; import { addFirewallCommands } from "./windows-firewall.mjs";
 import { createBrowsersFlush, installSessionEndFlush } from "./browser-flush.mjs";
 import { serverChildLaunch } from "./server-child-launch.mjs"; import { answerHarnessProxy } from "./harness-proxy.mjs";
-import { savedVpsStartupTarget, startPackagedAlongsideVps, waitForLocalStartup } from "./saved-vps-startup.mjs";
+import { waitForLocalStartup } from "./local-startup.mjs";
 import { packageUrlFromCommandLine, packageUrlFromDeepLink } from "./package-link.mjs";
 import { chatLinkFrom, chatLinkFromCommandLine } from "./chat-link.mjs"; import { createSlackOAuthLinks } from "./slack-link.mjs"; import { installDesktopNotifications } from "./desktop-notifications.mjs";
 import { createOrganizationEntry, isOrganizationDeepLink, takeOrganizationDeepLink, organizationRestartIntent, withOrganizationRestartIntent, withoutOrganizationRestartIntent } from "./organization-entry.mjs";
@@ -108,7 +108,7 @@ import { createAccountErrors } from "./account-errors.mjs";
 import { CHECKOUT_SOURCES, cloudMenuSublabel, cloudTarget, createCloudAccountClient, createCloudAccountStore } from "./cloud-account.mjs"; import { isAppLink } from "./cloud-signin.mjs"; import { openSignInLoopback } from "./cloud-signin-loopback.mjs";
 import { ACCOUNT_PAGES, installCloudPlanIpc } from "./cloud-plan-ipc.mjs";
 import { cloudLinkOpensSheet, colorDotIcons, createCloudLook, placeKindIcons, createCloudReadyNotice, installCloudBuy, lookFile } from "./cloud-buy.mjs";
-import { chromiumFirstFetch } from "./account-fetch.mjs"; import { createAccountEnroll } from "./account-enroll.mjs"; import { cloudMoveLinkWorkspace, createServerEnroll } from "./server-enroll.mjs"; import { accountGateRequired, installAccountGate } from "./account-gate.mjs"; import { carryWelcomeToCloud } from "./cloud-welcome-carry.mjs"; import { carriedEngines, localAiSignIns } from "./ai-signins-carry.mjs"; import { holdUntilPainted, PAINTED_SCRIPT } from "./paint-hold.mjs";
+import { chromiumFirstFetch } from "./account-fetch.mjs"; import { createAccountEnroll } from "./account-enroll.mjs"; import { cloudMoveLinkWorkspace } from "./server-enroll.mjs"; import { accountGateRequired, installAccountGate } from "./account-gate.mjs"; import { carryWelcomeToCloud } from "./cloud-welcome-carry.mjs"; import { carriedEngines, localAiSignIns } from "./ai-signins-carry.mjs"; import { holdUntilPainted, PAINTED_SCRIPT } from "./paint-hold.mjs";
 import { createTrialNotices } from "./cloud-trial-notice.mjs";
 import { createDesktopPrefs, DESKTOP_PORTS, jsonFile, registerDesktopPrefs } from "./desktop-prefs.mjs";
 import { installMacPermissions } from "./mac-permissions.mjs";
@@ -119,7 +119,7 @@ import { cloudPageSenderAllowed, cloudPlanDisk, createCloudPowerGate, isCloudHom
 import { installCloudFiles } from "./cloud-sync-main.mjs";
 import { createCloudEntry } from "./cloud-entry.mjs";
 import { createOpenAtLogin, installOpenAtLogin } from "./open-at-login.mjs";
-import { createCleanWorkspace } from "./clean-workspace.mjs"; import { installOneHome } from "./one-home-main.mjs"; import { handSaved, installOwnHome } from "./own-home-main.mjs"; import { installVpsCloudMoveMain } from "./vps-cloud-move-main.mjs"; import { oneHomeCloud } from "./one-home-main.mjs"; import { newServerReach, serverOpens } from "./saved-server.mjs"; import { installTwoPlacesMain } from "./two-places-main.mjs"; import { installConnectorSyncMain, ownRemotePlaces } from "./connector-sync-main.mjs"; import { createArtifactsServerLink } from "./artifacts-server-link.mjs"; import { installSettingsSyncMain } from "./settings-sync-main.mjs"; import { installVaultCopyMain } from "./vault-copy-main.mjs"; import { installVpsLink, unlimitTunnelConnections } from "./vps-link-main.mjs"; import { installSealTrust } from "./seal-trust.mjs";
+import { createCleanWorkspace } from "./clean-workspace.mjs"; import { installOneHome } from "./one-home-main.mjs"; import { handSaved, installOwnHome } from "./own-home-main.mjs"; import { installVpsCloudMoveMain } from "./vps-cloud-move-main.mjs"; import { oneHomeCloud } from "./one-home-main.mjs"; import { newServerReach, serverOpens } from "./saved-server.mjs"; import { installTwoPlacesMain } from "./two-places-main.mjs"; import { installConnectorSyncMain, ownRemotePlaces } from "./connector-sync-main.mjs"; import { createArtifactsServerLink } from "./artifacts-server-link.mjs"; import { installSettingsSyncMain } from "./settings-sync-main.mjs"; import { installVaultCopyMain } from "./vault-copy-main.mjs";
 import { askForMicrophone, openPrivacySettings } from "./privacy-settings.mjs"; import { installUserPresence } from "./user-presence.mjs";
 import { createHomeWindow, HOME_SCREEN_PATH, installHomeWindowIpc, WELCOMED_ROUTE } from "./home-window.mjs";
 import { localPageStep, settledActive } from "./workspace-choice.mjs"; import { createWorkspaceReconnect, installWorkspaceReconnectIpc, proxyAnswersForDownServer, RECONNECT_PATH } from "./workspace-reconnect.mjs";
@@ -225,7 +225,7 @@ if (process.platform === "linux") {
 // a dev run keeps its electron folder (and so its single-instance lock) apart from the installed app's, unless it names one
 if (!app.isPackaged && !app.commandLine.hasSwitch("user-data-dir")) app.setPath("userData", devUserDataDir(app.getPath("userData")));
 
-unlimitTunnelConnections(app); installGpuCrashFallback({ app, file: path.join(app.getPath("userData"), "gpu-crashes.json"), ending: () => appEnding(), log: line => slog(line) });
+installGpuCrashFallback({ app, file: path.join(app.getPath("userData"), "gpu-crashes.json"), ending: () => appEnding(), log: line => slog(line) });
 
 // macOS dev app: its own keychain key. electron names the key "<app.name> Safe Storage" once this file has run
 // (electron_browser_main_parts.cc PostCreateMainMessageLoop), and the packaged app is "duskbot" too, so a key the dev
@@ -397,7 +397,6 @@ let serverProc = null;
 let serverEnroll = null;
 let serverReady = !app.isPackaged;
 let localRuntimeStarting = null;
-let earlyVpsOpened = null;
 let secureCredentials = {};
 let secureCredentialState = null;
 let desktopDataDirLease = null;
@@ -466,7 +465,6 @@ const serverSupervisor = createServerSupervisor({
   },
   onExhausted() {
     slog("server recovery paused after repeated failures; quit and reopen to retry");
-    if (earlyVpsOpened && activeRemote(environmentsState)?.id === earlyVpsOpened && mainWindow && !mainWindow.isDestroyed()) return;
     serverFailure = "crashed";
     if (app.isPackaged && !desktopRemoteAccess && showsLocalPage(mainWindow)) return void serverFailurePage(mainWindow);
     void offerRestart({ dialog, app });
@@ -963,8 +961,6 @@ const accountStates = heldUntilReleased(function applyAccountState(state) {
   if (state?.account && state.status === "connected") desktopPrefs?.markSignedIn(); cloudSync.accountChanged(state.account?.id ?? null); rememberCloudHome(state);
   rememberedHome = rememberedCloudHome(rememberedHome, state);
   cloudPower.changed(); try { void oneHome.kick(); void homeWindow.changed(); announceAddedCloud(state); railChanged(); accountEnroll.onState(state); accountGate.changed(state); void botsElsewhere.remember(); void vpsCloudMove?.kick(); void vpsCloudMove?.signedInNow?.(); serverEnroll?.onState(state); } catch {}
-  // a server's install line that waited on the account: made at once now (vpsLink may not exist yet at launch)
-  try { if (state?.account && state.status === "connected") void vpsLink?.accountReady?.(); } catch {}
   void includedX.onState(state); void includedPages.onState(state); void includedXIndex.onState(state); void includedArtifacts.onState(state); artifactsServerLink?.accountChanged(state?.status === "connected" ? state?.account?.id ?? null : null); void artifactsPanel.accountChanged(state?.account?.id ?? null).then(changed => { if (changed) openArtifact.closeWindows(); }); accounts.tell();
   refreshCloudMenus();
   announceCloudReady(state);
@@ -3046,12 +3042,9 @@ const usageNotes = createUsageNotes({ fetch: accountFetch, origin: cloudTarget(p
 const enrollMemory = jsonFile(path.join(app.getPath("userData"), "account-enroll.json")); const accountEnroll = createAccountEnroll({ client: ensureCloudAccount, localRequest: localServerRequest, readMemory: () => { try { return enrollMemory.read(); } catch { return null; } }, writeMemory: enrollMemory.write, log: slog }); const accountGate = installAccountGate({ ipcMain, guard: localWorkspaceOnly, client: ensureCloudAccount, required: accountGateNeeded, window: () => mainWindow, plainStorage: plainSignInStorage, restored: cloudAccountRestored });
 let settingsSyncMain = null;
 const oneHome = installOneHome({ ipcMain, settingsHome: (call) => settingsSyncMain?.bringHome(call), clean: cleanWorkspace, cloudPage: cloudPageAsking, pageOrigin: activePageOrigin, confirmMove: confirmTeamMove, server: () => serverProc, cookieFetch: cloudFetch, home: () => (myCloud() && cloudAccount ? { origin: myCloud(), grant: () => cloudAccount.pairHome() } : null), power: cloudPower, file: () => path.join(app.getPath("userData"), "cloud-send.json"), localRequest: localServerRequest, space: { disk: () => cloudPlanDisk(ensureCloudAccount().state()), grow: sizeGb => ensureCloudAccount().growDisk(sizeGb) }, reconnect: origin => signInCloudSession({ origin, mine: myCloud(), pair: () => ensureCloudAccount().pairHome(), fetch: cloudFetch }), window: () => (desktopRemoteAccess ? null : mainWindow), localOrigin: rendererOrigin, account: () => cloudAccount, journalFile: () => path.join(app.getPath("userData"), "one-home.json"), tempRoot: () => path.join(app.getPath("temp"), "dusk-one-home"), phone: { paired: () => companionEnabledAtRest(), stop: () => stopDesktopCompanion({ remember: false }).then(() => {}), start: () => startDesktopCompanion({ waitForHosted: false, remember: false }).then(() => {}) }, openHome: () => void showHome({ place: "cloud" }), openTeam: team => void showHome({ place: { team: team.id, name: team.name } }), openLocal: () => void showHome(), restart: () => relaunchAfterDesktopRemoteChange(), version: app.getVersion(), log: slog, other: () => ownHome, accountsHere: () => accountRing()?.count() ?? 1, offer: { store: jsonFile(path.join(app.getPath("userData"), "cloud-move-offer.json")), track: (name, props) => productEvents.action(name, props) } }); ownHome = installOwnHome({ localRequest: localServerRequest, clean: cleanWorkspace, fetch: cloudFetch, environments: () => environmentsState.environments, handoff: what => oneHome.handoff(what), cloudJournal: () => oneHome.journal(), journal: jsonFile(path.join(app.getPath("userData"), "own-home.json")), choice: jsonFile(path.join(app.getPath("userData"), "own-home-choice.json")), sendState: jsonFile(path.join(app.getPath("userData"), "own-home-send.json")), phone: { paired: () => companionEnabledAtRest(), stop: () => stopDesktopCompanion({ remember: false }).then(() => {}), start: () => startDesktopCompanion({ waitForHosted: false, remember: false }).then(() => {}) }, openHome: place => void workspaceMenuAction(() => switchEnvironment(place.id)), lastInput: oneHome.lastInput, version: app.getVersion(), log: slog, onChange: () => { oneHome.publish(); railChanged(); ownMoveSettled(); } }); twoPlaces = installTwoPlacesMain({ ipcMain, guard: localWorkspaceOnly, localRequest: localServerRequest, fetch: cloudFetch, environments: () => environmentsState.environments, cloud: () => ({ origin: myCloud(), asleep: cloudPower.asleep() }), oneHome, ownHome, dismissed: jsonFile(path.join(app.getPath("userData"), "two-places.json")), account: () => cloudAccount, teamsRemembered: jsonFile(path.join(app.getPath("userData"), "team-places.json")), log: slog, tell: () => { if (mainWindow && !mainWindow.isDestroyed() && senderIsLocal({ sender: mainWindow.webContents })) mainWindow.webContents.send("two-places:changed"); } }); installConnectorSyncMain({ localRequest: localServerRequest, handoff: what => oneHome.handoff(what), fetch: cloudFetch, environments: () => cloudGone.keep(environmentsState.environments), cloud: () => ({ origin: desktopRemoteAccess ? null : cloudGone.live(myCloud()), asleep: cloudPower.asleep(), sleeps: cloudAccount?.power()?.sleeps === true }), ownHome, log: slog }); artifactsServerLink = createArtifactsServerLink({ places: () => ownRemotePlaces({ fetch: cloudFetch, environments: () => cloudGone.keep(environmentsState.environments), cloud: () => ({ origin: null, asleep: true }), ownHome }), account: () => cloudAccount, log: slog }); settingsSyncMain = installSettingsSyncMain({ localRequest: localServerRequest, handoff: what => oneHome.handoff(what), fetch: cloudFetch, environments: () => cloudGone.keep(environmentsState.environments), cloud: () => ({ origin: desktopRemoteAccess ? null : cloudGone.live(myCloud()), asleep: cloudPower.asleep(), sleeps: cloudAccount?.power()?.sleeps === true }), ownHome, saveSecret: saveSyncedSecret, log: slog });
-if (!desktopRemoteAccess) installVaultCopyMain({ ipcMain, isLocal: event => senderIsLocal(event), pageOrigin: activePageOrigin, localRequest: localServerRequest, handoff: what => oneHome.handoff(what), fetch: cloudFetch, environments: () => cloudGone.keep(environmentsState.environments), cloud: () => ({ origin: cloudGone.live(myCloud()), asleep: cloudPower.asleep(), sleeps: cloudAccount?.power()?.sleeps === true }), ownHome, log: slog }); const vpsLink = installVpsLink({ ipcMain, clean: cleanWorkspace, powerMonitor, powerSaveBlocker, appVersion: app.getVersion(), myCloud: () => (desktopRemoteAccess ? null : cloudGone.live(myCloud())), cloudAwake: () => !cloudPower.asleep(), linkGrant: async () => { try { return await ensureCloudAccount().linkGrant(); } catch { return null; } }, ...(accountApp() ? { signIn: () => ensureCloudAccount().continueInBrowser({ kind: "signin", source: "server_link" }) } : {}), screenIce: async () => { try { return await ensureCloudAccount().screenIce(); } catch { return null; } }, pageOrigin: activePageOrigin, whenReady: () => app.whenReady(), guard: localWorkspaceOnly, userData: app.getPath("userData"), session, shell, encryption: cloudEncryption, jsonFile, environments: () => environmentsState, persist: persistEnvironments, withEnvironment, makeId: randomUUID, forgetEnvironment: (id, how) => forgetEnvironment(id, false, true, { ...(how?.replaced ? { unlink: false } : {}), ...(how?.quiet ? { quiet: true } : {}) }), ownHome, localRequest: localServerRequest, switchTo: id => workspaceMenuAction(() => switchEnvironment(id)), relaunch: () => relaunchAfterDesktopRemoteChange(), dataDir: () => runningDataDir, label: () => os.hostname().replace(/\.local$/, "").slice(0, 60) || "my computer", log: slog, tell: view => { if (mainWindow && !mainWindow.isDestroyed() && senderIsLocal({ sender: mainWindow.webContents })) mainWindow.webContents.send("vps-link:changed", view); void serverEnroll?.kick(); } }); void import("./phone-relay.mjs").then(({ installPhoneRelay }) => installPhoneRelay({ ipcMain, powerMonitor, session, fetch: cloudFetch, guard: localWorkspaceOnly, jsonFile, userData: app.getPath("userData"), dataDir: () => runningDataDir, encryption: cloudEncryption, wanted: () => !desktopRemoteAccess && serverReady && companionEnabledAtRest() && !oneHome.away() && !ownHome?.away(), signedIn: () => cloudAccount?.state().status === "connected", linkGrant: async () => { try { return await ensureCloudAccount().linkGrant(); } catch { return null; } }, label: () => `${os.hostname().replace(/\.local$/, "").slice(0, 50) || "computer"} phones`, port: () => SERVER_PORT, ownerToken: () => desktopMutationToken, log: slog })).catch(error => slog(`phone relay did not start: ${error?.message ?? error}`));
-if (!desktopRemoteAccess) serverEnroll = createServerEnroll({ client: ensureCloudAccount, servers: () => vpsLink.servers().filter(server => environmentsState.environments.some(entry => entry.id === server.id)),
-  call: (id, method, route, body) => vpsLink.ownerCall(id, method, route, body), store: jsonFile(path.join(app.getPath("userData"), "server-enroll.json")), log: slog });
+if (!desktopRemoteAccess) installVaultCopyMain({ ipcMain, isLocal: event => senderIsLocal(event), pageOrigin: activePageOrigin, localRequest: localServerRequest, handoff: what => oneHome.handoff(what), fetch: cloudFetch, environments: () => cloudGone.keep(environmentsState.environments), cloud: () => ({ origin: cloudGone.live(myCloud()), asleep: cloudPower.asleep(), sleeps: cloudAccount?.power()?.sleeps === true }), ownHome, log: slog });
 // A VPS's bots straight to My Cloud (vps-cloud-move-main.mjs); via this computer when the VPS can't do it itself.
 const viaMacStore = jsonFile(path.join(app.getPath("userData"), "vps-cloud-via-mac.json")); const viaMacFile = { read: () => { try { return viaMacStore.read(); } catch { return null; } }, write: value => viaMacStore.write(value) };
-const viaMacView = () => { const kept = viaMacFile.read(); if (!kept) return null; const seen = oneHome.view(); return seen ?? (oneHome.away() ? { phase: "done" } : { phase: kept.step ?? "back" }); };
 /** After the way back through this computer relaunched the app: this computer's own move to My Cloud starts, as the person already said yes. */
 async function viaMacFollow() {
   const kept = viaMacFile.read();
@@ -3064,14 +3057,10 @@ async function viaMacFollow() {
 const cloudMac = !desktopRemoteAccess && servesMacJobs() ? installCloudMac({ ipcMain, dialog, shell, allowed: event => cloudPageAsking(event) !== null, window: () => mainWindow, fetch: cloudFetch, label: () => os.hostname().replace(/\.local$/, "").slice(0, 60) || "my computer", userData: app.getPath("userData"), jsonFile, myCloud, cloudAwake: () => !cloudPower.asleep(), linkKey: async () => (await ensureCloudAccount().pairHome())?.linkKey ?? null, reauth: origin => signInCloudSession({ origin, mine: myCloud(), pair: () => ensureCloudAccount().pairHome(), fetch: cloudFetch }), log: slog, driver: cuaConnection, computerUse: requestComputerUse, Tray, Menu, nativeImage, resourcesDir: path.join(__dirname, "resources") }) : null; if (cloudMac) desktopCommands.add("cloud-mac", change => cloudMac.set(change)); const vpsCloudMove = desktopRemoteAccess ? null : installVpsCloudMoveMain({ ipcMain, pageOrigin: activePageOrigin, localPage: event => senderIsLocal(event), environments: () => environmentsState.environments, fetch: cloudFetch, cloud: () => oneHomeCloud(cloudAccount?.state()), home: () => (myCloud() && cloudAccount ? { origin: myCloud(), grant: () => cloudAccount.pairHome() } : null),
   cloudRead: async route => { const origin = myCloud(); if (!origin) throw new Error("This app has no My Cloud yet."); const ask = () => cloudFetch(`${origin}${route}`, { credentials: "include", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000), headers: { accept: "application/json", origin } }); const response = await ask(); if (response.status !== 401 || !(await signInCloudSession({ origin, mine: myCloud(), pair: () => ensureCloudAccount().pairHome(), fetch: cloudFetch }))) return response; return ask(); },
   file: name => jsonFile(path.join(app.getPath("userData"), name)), account: () => { try { return accountApp() ? ensureCloudAccount() : cloudAccount; } catch { return cloudAccount; } },
-  viaMac: { available: place => { const where = vpsLink.where(); return where.place === "vps" && where.server?.origin === place.origin; }, start: async () => { viaMacFile.write({ v: 1, at: Date.now(), step: "back" }); await vpsLink.moveBack(); }, view: viaMacView },
   openHome: () => void showHome({ place: "cloud" }), lastInput: oneHome.lastInput, track: (name, props) => productEvents.action(name, props), version: app.getVersion(), log: slog,
   tell: view => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("vps-cloud-move:changed", view); railChanged(); } });
-// Every page may ask, and main answers for the server of the page that asks: a linked VPS is checked against its pinned identity.
-installSealTrust({ ipcMain, isLocal: event => senderIsLocal(event), pageOrigin: activePageOrigin, links: () => vpsLink });
 trailMain = installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, BrowserWindow, logDir: LOG_DIR, writer: trailWriter,
-  accept: event => senderIsLocal(event) || Boolean(homeWindow.homePage(event)) || Boolean(activePageOrigin(event)),
-  linkPath: event => { const origin = activePageOrigin(event); return origin ? vpsLink.pathAt(origin) : null; } });
+  accept: event => senderIsLocal(event) || Boolean(homeWindow.homePage(event)) || Boolean(activePageOrigin(event)) });
 // Teams from the verified session as places this window shows (home-places.mjs): the one to open next time, and its lines.
 const homePlaces = createHomePlaces({ store: jsonFile(path.join(app.getPath("userData"), "home-place.json")), environments: () => environmentsState, persist: persistEnvironments, makeId: randomUUID, homeOrigin: myCloud, log: slog });
 const homeWindow = createHomeWindow({ cloudRoute: WELCOMED_ROUTE, beforeOpen: welcomeBeforeOpen, holdPaint: holdMainWindowPaint, clean: cleanWorkspace, journal: () => oneHome.journal() ?? vpsCloudMove?.homeJournal() ?? null, frozen: oneHome.marker, account: () => (accountApp() ? cloudAccount : null), restored: cloudAccountRestored,
@@ -3105,9 +3094,7 @@ function showHome(options) {
   return options?.place ? workspaceSwitch.around(shown) : shown();
 }
 const openOwnCloud = id => showHome({ place: { cloud: id, name: environmentsState.environments.find(entry => entry.cloud?.id === id)?.name } });
-/** A server of the person's own this app linked, which can move to dusk cloud from here now. */
-const serverCanMove = id => Boolean(cloudOffersAllowed() && !desktopRemoteAccess && vpsCloudMove && !vpsCloudMove.away() && vpsLink.servers().some(server => server.id === id));
-const railList = () => { ownHome?.refresh(); return railPlaces({ saved: environmentsState, home: homeWindow.cloudOrigin() ?? ownHome?.origin() ?? null, mine: myCloud(), state: desktopRemoteAccess ? null : cloudAccount?.state(), offers: entry => !desktopRemoteAccess && ownHome?.offers(entry) === true, cloudMoves: entry => serverCanMove(entry.id), accounts: accountRing.waiting() }); };
+const railList = () => { ownHome?.refresh(); return railPlaces({ saved: environmentsState, home: homeWindow.cloudOrigin() ?? ownHome?.origin() ?? null, mine: myCloud(), state: desktopRemoteAccess ? null : cloudAccount?.state(), offers: entry => !desktopRemoteAccess && ownHome?.offers(entry) === true, accounts: accountRing.waiting() }); };
 // The accounts sheet's page over the window, and the frame's traffic lights (chrome-rail.mjs).
 const chromeRail = createChromeRail({ createView: options => new WebContentsView(options), preload: path.join(__dirname, "preload.cjs"), log: slog, prefs: () => desktopPrefs,
   args: () => [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess), "--dusk-current-local-origin=1", ...(accountApp() ? ["--dusk-company-desktop=1"] : []), ...(accountApp() || accountGateNeeded() ? ["--dusk-account-gate=1"] : []), `--dusk-app-version=${app.getVersion()}`],
@@ -3230,7 +3217,6 @@ function openThisComputer() { return workspaceMenuAction(() => (oneHome.offer()?
 async function workspaceMenuRows(from, kindIcon) { // the native menu's rows; this app's own page draws the same ones
   await cloudOffersReady(); return workspaceMenuTemplate(environmentsState, {
     onSwitch: (id) => void workspaceMenuAction(() => switchEnvironment(id)), onConnect: () => void workspaceMenuAction(openWorkspaceSettings), onForget: (id) => void workspaceMenuAction(() => forgetEnvironment(id)),
-    ...(serverCanMove(environmentsState.activeId) ? { onCloudMove: (id) => void askServerCloudMove(id).catch(error => slog(`cloud move menu: ${error?.message ?? error}`)) } : {}),
     ...cloudMenuOptions(from === "howto" ? "app_howto" : "app_menu"), kindIcon, onLocal: () => void openThisComputer(), localShown: localShown(),
     ...(await placesMenuOptions({ homeOrigin: homeWindow.cloudOrigin(), cloud: cloudHomeEntry(), home: oneHome.away() || ownHome?.away() === true, platform: process.platform, port: SERVER_PORT })),
   });
@@ -3558,18 +3544,7 @@ app.whenReady().then(async () => {
       return;
     }
   } else if (app.isPackaged) {
-    const target = () => {
-      const marker = cleanWorkspace.marker();
-      return savedVpsStartupTarget({
-        packaged: app.isPackaged, hidden: hiddenStart, remoteAccess: desktopRemoteAccess,
-        active: activeRemote(environmentsState), link: vpsLink.view(),
-        priority: desktopShutdownStarted || pendingOrganizationEntry || cloudEntry.pending() || pendingPackageInstallUrl || pendingChatLink ||
-          organizationRestartIntent(secureCredentialState?.read() ?? secureCredentials) || ownHome?.underWay(),
-        cloudHome: oneHome.away() || (marker.frozen && !marker.place), rememberedPlace: homePlaces.remembered(),
-      });
-    };
-    const startup = startPackagedAlongsideVps({
-      startLocal: async () => {
+    const startLocal = async () => {
         const booted = await startServerPackaged();
         if (!booted && !desktopShutdownStarted && bootDataDir !== desktopDataDir()) {
           slog(`boot environment ${bootDataDir} did not start; falling back to the default data dir`);
@@ -3607,23 +3582,11 @@ app.whenReady().then(async () => {
             app.quit();
           }
         }
-      },
-      target,
-      ready: id => vpsLink.readyServer(id),
-      open: async ({ id, origin }) => {
-        if (!mainWindow || mainWindow.isDestroyed()) createWindow({ deferNavigation: true });
-        const loaded = await navigateMainWindow(origin);
-        if (loaded) earlyVpsOpened = id;
-        return loaded;
-      },
-      failed: error => slog(`saved VPS startup: ${error?.message ?? error}`),
-    });
-    localRuntimeStarting = startup.local;
-    try { await startup.local; }
-    catch (error) {
-      if (!(await startup.remote) || activeRemote(environmentsState)?.id !== earlyVpsOpened) { skipCua(); throw error; }
-      slog(`local background server did not start: ${error?.message ?? error}`);
-    } finally { localRuntimeStarting = null; }
+    };
+    localRuntimeStarting = startLocal();
+    try { await localRuntimeStarting; }
+    catch (error) { skipCua(); throw error; }
+    finally { localRuntimeStarting = null; }
   }
   startupTrace.mark(serverReady ? "server" : "server-failed"); if (!serverReady) skipCua();
   if (desktopShutdownStarted) return; accountStates.release();
@@ -3706,8 +3669,7 @@ function startDemoUpdates() {
   appUpdater = createDemoUpdater({ flag, relaunch: relaunchAfterDesktopRemoteChange, onState: tellAppUpdate }); appUpdateMode = "self";
   appUpdater.start();
 }
-/* the notice reads the same policy and bucket as the updater, so a release the updater holds back is not told either */ function noticePolicy() { return createPolicyGuard({ bucket: () => storedBucket(path.join(app.getPath("userData"), "update-bucket.json")), serverRuns: linkedServerVersion }); }
-function linkedServerVersion() { try { return vpsLink.view().compat?.server ?? null; } catch { return null; } }
+function noticePolicy() { return createPolicyGuard({ bucket: () => storedBucket(path.join(app.getPath("userData"), "update-bucket.json")) }); }
 function startAppUpdates(notice) {
   const updateDir = path.join(app.getPath("userData"), "app-update");
   const installedHere = () => (process.env.APPIMAGE ? swappedVersion(updateDir) === app.getVersion() : releaseFileNames(process.platform === "win32" ? `${app.getVersion()}-setup.exe` : `${app.getVersion()}-${process.arch}.zip`).some((name) => fs.existsSync(path.join(updateDir, name))));
@@ -3722,7 +3684,7 @@ function startAppUpdates(notice) {
   const own = windowsInstaller ? { platform: "win32", signed: async () => true, blocked: async () => windowsPlace(app.getPath("exe")), asset: setupIn, sources: setupSources, keep: [TRIED], installer: windowsInstaller } : process.platform === "linux" && process.env.APPIMAGE ? appImageUpdates({ app, dir: updateDir, log: slog }) : null;
   if (own) {
     appUpdateMode = "self";
-    appUpdater = createAppUpdater({ current: app.getVersion(), arch: process.arch, dir: updateDir, ...own, quiet: (o) => quietNow(signals, undefined, o), fallback: notice, log: slog, onState: tellAppUpdate, onFailed, serverRuns: linkedServerVersion });
+    appUpdater = createAppUpdater({ current: app.getVersion(), arch: process.arch, dir: updateDir, ...own, quiet: (o) => quietNow(signals, undefined, o), fallback: notice, log: slog, onState: tellAppUpdate, onFailed });
     appUpdater.start();
     powerMonitor.on("resume", () => appUpdater?.soon?.());
     return;
@@ -3736,7 +3698,7 @@ function startAppUpdates(notice) {
   const bundle = path.resolve(path.dirname(app.getPath("exe")), "..", ".."), bundleId = macBundleId(bundle);
   appUpdateMode = "self";
   appUpdater = createAppUpdater({ current: app.getVersion(), arch: process.arch, dir: updateDir, signed: () => developerIdSigned(bundle), blocked: async () => updatePlace(bundle),
-    installer: squirrelInstaller({ autoUpdater, unpacked: since => squirrelBytes(os.tmpdir(), bundleId, since) }), awake: () => { const id = powerSaveBlocker.start("prevent-app-suspension"); return () => { if (powerSaveBlocker.isStarted(id)) powerSaveBlocker.stop(id); }; }, quiet: (o) => quietNow(signals, undefined, o), fallback: notice, log: slog, onState: tellAppUpdate, onFailed, serverRuns: linkedServerVersion });
+    installer: squirrelInstaller({ autoUpdater, unpacked: since => squirrelBytes(os.tmpdir(), bundleId, since) }), awake: () => { const id = powerSaveBlocker.start("prevent-app-suspension"); return () => { if (powerSaveBlocker.isStarted(id)) powerSaveBlocker.stop(id); }; }, quiet: (o) => quietNow(signals, undefined, o), fallback: notice, log: slog, onState: tellAppUpdate, onFailed });
   appUpdater.start();
   powerMonitor.on("resume", () => appUpdater?.soon?.());
 }
@@ -3781,8 +3743,6 @@ app.on("before-quit", (e) => {
     Promise.all([
       stopCua().catch(() => {}),
       stopDesktopCompanion({ remember: false }).catch(() => {}),
-      // webrtc peers must be closed before node tears down, or its finalizer hangs the exit
-      vpsLink.close().catch(() => {}),
     ]),
     new Promise((resolve) => setTimeout(resolve, CUA_STOP_TIMEOUT_MS).unref()),
   ]);

@@ -1,8 +1,7 @@
 import { createDecipheriv, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, type KeyObject } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { activityMessage, pushCategory as relayCategory } from "../../apps/link-service/src/push-relay.mjs";
-import { pushCategory, TURN_LINE_SEAL } from "../../shared/phone-activity.ts";
+import { TURN_LINE_SEAL } from "../../shared/phone-activity.ts";
 import type { ActivityPush } from "./push.ts";
 import { createTurnActivities, sealTurnLine, STEP_PUSH_GAP_MS, turnActivityAttributes, type ActivityTarget } from "./turn-activity.ts";
 
@@ -64,7 +63,6 @@ describe("turn activities", () => {
     expect(end).toMatchObject({ event: "end", priority: 10, dismissAt: Math.floor(clock / 1000) + 20, state: { phase: "done" } });
     expect(JSON.stringify(end)).not.toContain("Booked");
     expect(openLine(phone.privateKey, end.state.sealed!)).toBe("Booked the 9:40 train");
-    expect(activityMessage(end)?.state.sealed).toBe(end.state.sealed);
     expect(activities.state("t1")).toEqual([]);
   });
 
@@ -83,7 +81,6 @@ describe("turn activities", () => {
     activities.event("t1", { type: "ask", kind: "answer", requestId: "r1" }, { attributes });
     expect(sent).toHaveLength(1);
     expect(sent[0]!.push).toMatchObject({ event: "start", priority: 10, attributes, state: { phase: "needs-you", ask: { kind: "answer", requestId: "r1" } } });
-    expect(activityMessage(sent[0]!.push)).not.toBeNull();
   });
 
   it("forgets a phone's activities with the phone, and replaces its own on a new registration", () => {
@@ -142,11 +139,5 @@ describe("turn activities", () => {
     const sealed = sealTurnLine(phone.publicKey.export({ format: "jwk" }).x!, "hello");
     expect(openLine(phone.privateKey, sealed)).toBe("hello");
     expect(() => openLine(generateKeyPairSync("x25519").privateKey, sealed)).toThrow();
-  });
-
-  it("gives the relay the same buttons as the bot host", () => {
-    for (const kind of ["approval", "question", "done", "mention", "brief", "wait", "delegation-settled", "spend", "incident"]) {
-      for (const extra of [{}, { requestId: "r" }, { groupId: "g" }]) expect(relayCategory({ kind, ...extra })).toBe(pushCategory({ kind, ...extra }));
-    }
   });
 });

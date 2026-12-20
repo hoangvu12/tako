@@ -25,7 +25,6 @@ import { vpsAliasesInPlay } from "./vps-hosts.ts";
 
 interface MobileState {
   devices: Array<{ id: string; sessionId: string; name: string; platform: string; createdAt: number }>;
-  agent: { base: string; origin: string | null; seenAt: number } | null;
 }
 
 export interface DashboardCollectorDeps {
@@ -68,14 +67,9 @@ const noStats: DockerStats = { memoryBytes: null, memoryLimitBytes: null, cpuPer
 const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 function linkState(deps: DashboardCollectorDeps) {
-  const agent = deps.mobile().agent, direct = deps.publicUrl();
-  if (!agent && !direct) return null;
-  const live = agent !== null && Date.now() - agent.seenAt < 40_000;
-  return {
-    mode: live ? "relay" as const : direct ? "direct" as const : "off" as const,
-    connected: live || Boolean(direct), url: live ? agent.origin ?? agent.base : direct,
-    since: null, detail: live ? "Link agent connected" : direct ? "Public server address configured" : "Link agent offline",
-  };
+  const direct = deps.publicUrl();
+  if (!direct) return null;
+  return { mode: "direct" as const, connected: true, url: direct, since: null, detail: "Public server address configured" };
 }
 
 export function createDashboardCollector(deps: DashboardCollectorDeps) {

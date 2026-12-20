@@ -12,7 +12,7 @@ written to be done in order. **Done** means committed and checked; **Owner** mea
 | Observability | Scrubbing error reporter in the account service, its page, desktop, server and phone app (all off without a DSN) | Pick and create the error tracker, set the DSN, desktop Settings toggle |
 | Legal and trust | Terms, privacy, cookies, refunds, acceptable use, subprocessors, license and security policies (Markdown in `docs/legal`, live on dusk.bot), security.txt, account export | Processor DPAs, privacy@ and security@ mailboxes |
 | Product polish | No-AI screen copy, dashboard offline and error states, landing site, installer docs | The items under "Polish not done" |
-| Security | Rate-limit bypass, workspace claim takeover, installer https pinning, link service bind, dependency advisories, history secret scan | Redeploy the link service, the CI reds listed below |
+| Security | Rate-limit bypass, workspace claim takeover, dependency advisories, history secret scan | The CI reds listed below |
 
 ## 1. Release pipeline
 
@@ -131,8 +131,6 @@ and redirect (app to `/dashboard`, dev home, www to the apex); old `/app/...` an
     `DUSK_DASHBOARD_PUBLIC_URL=https://dev.dusk.bot`, `DUSK_DASHBOARD_DATA=/var/lib/dusk-account-dev`,
     `DUSK_ENVIRONMENT=staging`, `DUSK_DODO_MODE=test` with test keys, `DUSK_AUTH_SIGNUP_OPEN=0` and your own account,
     its own Resend sender and no `DUSK_MANAGED`. The desktop app's staging Cloud already points at dev.dusk.bot.
-12. **Link service**: redeploy `link.dusk.bot` from this branch so it serves the https-pinned installer and listens on
-    127.0.0.1 (`HOST` env to override). The live link service still serves the older installer at `/i/<code>`.
 
 ## 3. Observability
 
@@ -155,8 +153,8 @@ What sends an email, to `DUSK_ALERT_EMAILS` (empty: `DUSK_ADMIN_EMAILS`), all lo
 
 | Trigger | Where it comes from |
 | --- | --- |
-| a site, dashboard, API, waitlist-count, installer or link check fails twice in a row, from outside | `deploy/monitor/uptime-check.mjs` on the Oracle box, every minute |
-| a TLS certificate of dusk.bot, preview.dusk.bot or link.dusk.bot has under 14 days left | same, checked hourly |
+| a site, dashboard, API or waitlist-count check fails twice in a row, from outside | `deploy/monitor/uptime-check.mjs` on the Oracle box, every minute |
+| a TLS certificate of dusk.bot or preview.dusk.bot has under 14 days left | same, checked hourly |
 | any 5xx answer (thrown errors with their stack, and the billing routes' own 500s, webhooks included) | `apps/dashboard/server/app.ts` |
 | the site behind dusk.bot stops answering the proxy (502) | same, as `SiteUpstreamDown` |
 | an uncaught exception or unhandled rejection that kills the service | spooled to `<data>/incident-spool`, mailed by the next start |
@@ -265,8 +263,7 @@ Silence or test:
 - Account dashboard: only a 401 signs the page out (offline no longer drops you to sign-in); failed account,
   workspace, cloud, billing and usage loads show a message with Retry instead of endless skeletons; plain fallback
   error text.
-- dusk.bot: home, download, docs (getting started, VPS install with `curl -fsSL https://dusk.bot/install.sh | sh -s <code>`
-  and a read-first variant with `install.sh.sha256`), pricing (no invented prices; links to the account's Plans
+- dusk.bot: home, download, docs (getting started, VPS install), pricing (no invented prices; links to the account's Plans
   page), footer with legal links; strict CSP and HSTS.
 
 ### Polish not done (owner or a follow-up)
@@ -289,12 +286,6 @@ Silence or test:
   proxy's own last entry (`apps/dashboard/server/client-ip.ts`), with a regression test.
 - **Workspace claim takeover**: an unsigned `/v1/enroll` could rotate the claim link of any workspace whose public key
   the caller knew. Workspaces now sign every enroll; unsigned enrolls can only create a new workspace.
-- **Installer transport**: a non-https `LINK_BASE` now stops the installer before it sends the server token or fetches
-  root-run code; every request to the link service pins `--proto =https --proto-redir =https`. Packages and kits were
-  already sha256-verified; the script is functions-only with `main "$@"` last, so a partial download runs nothing.
-  dusk.bot serves `install.sh.sha256` beside it.
-- **Link service** listened on 0.0.0.0; it now binds 127.0.0.1 by default (it is only reached through nginx, which
-  sets `X-Real-IP` itself).
 - **Dependencies**: `pnpm audit --prod` had 9 findings (4 high: undici TLS validation bypass and DoS, the Electron
   intermediate certificate fix); now 1 low (katex, needs a 0.16 to 0.18 upgrade). Dev-only findings remain in
   electron-builder's dependencies (xmldom, brace-expansion, js-yaml, minimatch) and wrangler (sharp); they do not ship.
@@ -304,14 +295,12 @@ Silence or test:
 
 Session cookies, CSRF, CORS on app routes, OAuth state and PKCE, email code limits, the Dodo webhook signature
 (raw body, 5-minute window, constant-time compare, replay ids kept 30 days), the ops token, workspace report
-signatures, static file serving, cloud-service claims and release signatures, link token hashing, the Slack callback.
+signatures, static file serving, cloud-service claims and release signatures.
 History secret scan over every commit on every ref: no live keys (all matches were redaction code, PEM format checks
 and identifiers); `.env*`, `.dev.vars.*` are ignored.
 
 ### Owner or follow-up
 
-- Sign the link agent and docker gate (`agent.mjs.sig` is already served at `/v1/release`) and have the installer
-  verify them with the pinned release key; today they rely on TLS to link.dusk.bot.
 - App sessions renew for 90 days on each use with no absolute cap; consider a one-year cap.
 - Account deletion needs a session, CSRF and the typed email, not a fresh sign-in (cloud data deletion does).
 - katex 0.18 upgrade (low).

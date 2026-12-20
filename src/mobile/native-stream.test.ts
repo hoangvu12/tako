@@ -71,34 +71,6 @@ describe("createNativeStreamFetch", () => {
     expect(fake.close).not.toHaveBeenCalled();
   });
 
-  it("detects relay NDJSON stream=1 requests as streaming and preserves x-link-beat", async () => {
-    const fake = fakeStreamPlugin();
-    fake.open.mockResolvedValue({
-      status: 200,
-      headers: { "content-type": "application/x-ndjson; charset=utf-8", "x-link-beat": "10" },
-    });
-    const nativeFetch = createNativeStreamFetch(fake.plugin);
-
-    const response = await nativeFetch("https://link.dusk.bot/v1/channels/abcdefghij/to-app?wait=25&stream=1", {
-      headers: { Authorization: "Bearer relay-token" },
-      redirect: "error",
-    });
-
-    expect(fake.open).toHaveBeenCalledWith(expect.objectContaining({
-      id: "s1",
-      stream: true,
-      followRedirects: false,
-    }));
-    expect(response.headers.get("x-link-beat")).toBe("10");
-
-    const reading = readAll(response.body);
-    fake.emitChunk("s1", "{\"frames\":[]}\n");
-    fake.emitChunk("s1", "{\"frames\":[\"abc\"]}\n");
-    fake.emitEnd("s1");
-
-    expect(await reading).toEqual(["{\"frames\":[]}\n", "{\"frames\":[\"abc\"]}\n"]);
-  });
-
   it("passes same-origin, CapacitorHttp interceptor, and non-http URLs through to webFetch", async () => {
     vi.stubGlobal("window", { location: { origin: "https://localhost" } });
     const fake = fakeStreamPlugin();

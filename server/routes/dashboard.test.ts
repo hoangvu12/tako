@@ -37,7 +37,7 @@ function dependencies(): DashboardCollectorDeps {
     lastUsedAt: () => 42, busy: () => true, engine: () => ({ displayName: "My engine", driverKind: "fixture" }),
     routines: () => [{ id: "routine", botId: "nova", name: "Morning brief", schedule: { type: "cron", expression: "0 9 * * *", timeZone: "UTC" }, enabled: false, nextRunAt: 99, lastRunAt: 88 }],
     phones: () => [{ key: "registry-key", registration: { installId: "abcdefgh", name: "Sid's iPhone", platform: "ios", appVersion: "1", timeZone: "UTC", capabilities: {} }, registeredAt: 1, seen: 2, lastUsedAt: null, online: true, busy: false }],
-    sessions: () => [session], mobile: () => ({ devices: [{ id: "device", sessionId: "s1", name: "Phone", platform: "ios", createdAt: 3 }], agent: null }), publicUrl: () => null, deviceLabel: () => "Fixture",
+    sessions: () => [session], mobile: () => ({ devices: [{ id: "device", sessionId: "s1", name: "Phone", platform: "ios", createdAt: 3 }] }), publicUrl: () => null, deviceLabel: () => "Fixture",
     checkUpdate: async () => ({ current: "1", available: false, install: "unknown" }), prices: () => null,
     planUsage: vi.fn(async () => ({ fetchedAt: "now", providers: [{ id: "engine", name: "Engine", driver: "fixture", plan: "Pro", ok: true, error: null,
       fiveHour: { available: true, remainingPercent: 75, usedPercent: 25, resetsAt: "2026-11-08T12:00:00Z" }, weekly: { available: false, remainingPercent: null, usedPercent: null, resetsAt: null }, extra: [], models: [] }] })),
@@ -53,7 +53,7 @@ async function listen(server: Server) {
 async function routes(overrides: Partial<DashboardRouteDeps> = {}, auth = ADMIN) {
   const reporter = { status: vi.fn(() => ({ connected: false, url: null, workspaceId: null, lastReportAt: null, lastError: null, watching: false })),
     link: vi.fn(async (url: string) => ({ v: 1 as const, workspaceId: "workspace", claimUrl: `${url}/claim`, dashboardUrl: url, claimExpiresAt: 0 })), forget: vi.fn(async () => {}), start() {}, stop() {} };
-  const deps = { reporter, linkAgentBase: () => "https://link.test", env: {}, ...overrides };
+  const deps = { reporter, env: {}, ...overrides };
   const handlers = [createDashboardRoutes(deps)];
   const base = await listen(createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -114,19 +114,15 @@ describe("dashboard link routes", () => {
     for (const method of ["POST", "DELETE"]) expect((await call(method, undefined, "text/plain")).status).toBe(415);
     expect(await (await call("DELETE")).json()).toEqual({ ok: true }); expect(reporter.forget).toHaveBeenCalledOnce();
   });
-  it("validates URLs and resolves body, environment, discovery, default in order", async () => {
+  it("validates URLs and resolves body, environment, default in order", async () => {
     for (const url of ["http://remote.test", "ftp://test", "https://u:p@host", "https://host?secret=x"]) expect(dashboardUrl(url)).toBeNull();
     expect(dashboardUrl("https://host/dashboard/")).toBe("https://host/dashboard");
     expect(dashboardUrl("http://localhost:1234")).toBe("http://localhost:1234"); expect(dashboardUrl("http://127.0.0.1:1234")).toBe("http://127.0.0.1:1234");
-    const discovery = vi.fn<typeof fetch>(async () => Response.json({ v: 1, url: "https://discovered.test" }));
-    const explicit = await routes({ env: { DUSK_DASHBOARD_URL: "https://env.test" }, fetch: discovery });
+    const explicit = await routes({ env: { DUSK_DASHBOARD_URL: "https://env.test" } });
     expect(await (await explicit.call("POST", { url: "https://body.test" })).json()).toMatchObject({ claimed: true, dashboardUrl: "https://body.test" });
-    await explicit.call("POST", {}); expect(explicit.reporter.link).toHaveBeenLastCalledWith("https://env.test"); expect(discovery).not.toHaveBeenCalled();
+    await explicit.call("POST", {}); expect(explicit.reporter.link).toHaveBeenLastCalledWith("https://env.test");
     expect((await explicit.call("POST", { url: "http://bad.test" })).status).toBe(400);
-    const discovered = await routes({ fetch: discovery }); await discovered.call("POST", {}); expect(discovered.reporter.link).toHaveBeenCalledWith("https://discovered.test");
-    expect(discovery).toHaveBeenCalledWith("https://link.test/.well-known/duskbot/dashboard", expect.objectContaining({ signal: expect.any(AbortSignal) }));
-    const fallback = await routes({ fetch: async () => { throw new Error("offline"); } }); await fallback.call("POST", {}); expect(fallback.reporter.link).toHaveBeenCalledWith(DEFAULT_DASHBOARD_URL);
-    const invalid = await routes({ fetch: async () => Response.json({ v: 1, url: "http://bad.test" }) }); await invalid.call("POST", {}); expect(invalid.reporter.link).toHaveBeenCalledWith(DEFAULT_DASHBOARD_URL);
+    const fallback = await routes(); await fallback.call("POST", {}); expect(fallback.reporter.link).toHaveBeenCalledWith(DEFAULT_DASHBOARD_URL);
   });
 });
 

@@ -121,7 +121,7 @@ bot, `get_desktop_state` screenshots, the SSH `-L 127.0.0.1:<port>:<box ip>:6901
 `<name>-home` (saved files, browser profile, history) outlives the container; delete it with
 `docker volume rm <name>-home` when the bot's files should go too.
 
-## Host setup the box expects (for the installer)
+## Host setup the box expects
 
 Ubuntu 24.04 (arm64 or amd64), Docker Engine, as root. Order matters: gVisor or remapping, then the fence.
 
@@ -157,7 +157,7 @@ systemctl daemon-reload && systemctl enable --now omb-box-fence.service
 /usr/local/sbin/omb-host-fence --check && echo fenced
 ```
 
-It adds chains `OMB-BOX-IN` (from `INPUT -i omb-desk0`: only replies to connections the host opened, and TCP to the link agent's egress proxy port 3129) and `OMB-BOX-FWD`
+It adds chains `OMB-BOX-IN` (from `INPUT -i omb-desk0`: only replies to connections the host opened, and TCP to the host's egress proxy port, `DUSK_EGRESS_PORT`, 3129 by default) and `OMB-BOX-FWD`
 (from `DOCKER-USER -i omb-desk0`: drop box-to-box and every private, loopback, CGNAT, link-local and reserved range,
 then the internet), and drops all IPv6 from `omb-desk0`. It uses the host's `iptables` (nft on Ubuntu 24.04).
 `--remove` takes it away. The fence never comes down on its own.
@@ -176,21 +176,19 @@ harness then finds the image by its tag and skips the pull.
 
 ## Rolling out a new version
 
-A desktop whose version label differs from `BOT_DESKTOP_VERSION` updates itself on its home volume (see step 5), so roll
+A desktop whose version label differs from `BOT_DESKTOP_VERSION` updates itself on its home volume (see step 4), so roll
 out in this order:
 
 1. Bump `BOT_DESKTOP_VERSION` and `BOT_DESKTOP_IMAGE` in `shared/bot-desktop.ts` and `ARG BOT_DESKTOP_VERSION` in the
    Dockerfile together; the server builds only a kit whose Dockerfile matches.
 2. Merge to main: the "Bot computer image" workflow builds amd64 and arm64 natively and pushes the tag, then checks it
    can be pulled without signing in. A published tag is never rebuilt, so kit changes need a version bump.
-   `node scripts/check-bot-desktop-published.mjs` says whether it is; `scripts/build-vps-package.mjs` and the release
-   workflow refuse to ship a server that points at an image nobody can pull.
-3. Publish the VPS package to the link service (`apps/link-service/README.md`, "The server build"). It carries this folder
-   twice: as the installer's kit and inside the server package.
-4. Update the server on each linked VPS to that package. New bot computers then pull or build the new image on first
-   use. To prepare it ahead of time, run `IMAGE=<BOT_DESKTOP_IMAGE> sh deploy/bot-desktop/build.sh` from the
-   installed package folder.
-5. Existing desktops of the old version update themselves, and never stop working for it. The server's background pass
+   `node scripts/check-bot-desktop-published.mjs` says whether it is; the release workflow refuses to ship a server that
+   points at an image nobody can pull.
+3. Update each server to a release with the new version. New bot computers then pull or build the new image on first
+   use. To prepare it ahead of time, run `IMAGE=<BOT_DESKTOP_IMAGE> sh deploy/bot-desktop/build.sh` from a checkout of
+   that release.
+4. Existing desktops of the old version update themselves, and never stop working for it. The server's background pass
    (a minute after it starts, then every 15 minutes) first gets the new image onto the host (pull, else build) without
    holding anything, then replaces each desktop nothing is using: the old container is stopped and set aside as
    `<name>-previous`, the new one is created on the same home volume, and the old one is removed once the new one is

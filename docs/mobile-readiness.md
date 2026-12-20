@@ -21,11 +21,10 @@ is built into the app; the app never loads its interface from a server.
    ConnectionGate ..... picks the saved workspace, installs its transport, or shows pairing / unreachable
    MobileApp .......... the shared store (same reducer as the desktop) under the phone's own screens
         |
-        |  one of four transports, all behind the page's own fetch and EventSource
+        |  one of these transports, all behind the page's own fetch and EventSource
         v
    https .............. the workspace's public address (your server, a hosted address, a dusk cloud computer)
    companion .......... the Mac's sidecar on the same Wi-Fi or tailnet (http, port 8810, allowlisted routes)
-   relay .............. link.dusk.bot, frames sealed on the phone (AES-GCM, key from X25519) and opened on your server
 ```
 
 ### What each side keeps
@@ -33,9 +32,8 @@ is built into the app; the app never loads its interface from a server.
 | Where | What | Notes |
 |---|---|---|
 | Phone, preferences | Saved workspaces (label, routes, device id), which one is active, the outbox per workspace, the push registration it last sent, haptics, intro seen | Not secret |
-| Phone, Keychain | The session token per workspace, the relay key pair per workspace, the account grant | `@aparajita/capacitor-secure-storage` |
-| Workspace (your computer or server) | Bots, chats, files, routines, approvals; the list of paired phones with each one's session, relay channel and push token; who is away | The only copy of the content |
-| Link relay | Channel ids and verifiers, queued sealed frames | Cannot read frames; keeps nothing after delivery |
+| Phone, Keychain | The session token per workspace, the account grant | `@aparajita/capacitor-secure-storage` |
+| Workspace (your computer or server) | Bots, chats, files, routines, approvals; the list of paired phones with each one's session and push token; who is away | The only copy of the content |
 | Account service | The account, its sessions (one per signed-in phone), enrolled workspaces | Deployed by the owner; not live today |
 
 ### How the three stay in step
@@ -47,7 +45,7 @@ is built into the app; the app never loads its interface from a server.
   keeps what has not been answered and sends it again with the same id.
 - **Read state lives on the workspace.** A client marks a chat read when the chat is in front of the person
   (`src/lib/chat-in-front.ts`).
-- **Removal lives on the workspace.** Removing a phone revokes its session and deletes its relay channel.
+- **Removal lives on the workspace.** Removing a phone revokes its session.
 - **Push is decided by the workspace** from the phone's presence beats (docs/phone-push.md).
 - **The account** is checked at launch and each time the app returns to the front.
 
@@ -178,7 +176,7 @@ Two runs drive real clients:
 |---|---|---|
 | Not a web page in a wrapper | pass | the interface is bundled; navigation is a native-feeling stack with interactive swipe back, bottom sheets, long-press menus |
 | Works offline | pass | the outbox; the unreachable screen |
-| Push | **needs owner** | the entitlement is in; APNs keys go on the link service (docs/phone-push.md) |
+| Push | **needs owner** | the entitlement is in; APNs keys go on the workspace (docs/phone-push.md) |
 | Haptics, share sheet | pass | `@capacitor/haptics`, `@capacitor/share` ("Open on desktop" in a row's menu) |
 | Camera QR pairing | **fixed**, **unverified** on device | bug 5 |
 | Needs another product to be useful | note | it is a companion to the desktop app; say so in the description (done in the draft) and give reviewers a live review workspace |
@@ -365,7 +363,7 @@ Taps cannot be sent with `simctl`; walk the flows by deep link and by building w
 3. **Nothing ran on iOS.** Install a simulator runtime and do the pass above, then a real iPhone pass: camera scan, the
    local network prompt, the keyboard in chat, Larger Text, haptics, a push opening its chat, a universal link.
 4. **Apple developer setup** (owner only): the app id `bot.dusk.mobile` with Push Notifications and Associated Domains,
-   an APNs key on the link service, the App Store Connect record, signing.
+   an APNs key for the workspace, the App Store Connect record, signing.
 5. **Legal pages final**: the privacy policy and terms are drafts with placeholders.
 6. **The delete-account page** should not show plan links (dashboard branch), and Sign in with Apple must be configured
    before Google or X are switched on.

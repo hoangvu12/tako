@@ -1,11 +1,9 @@
-import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
-import { BOT_DESKTOP_BRIDGE, BOT_DESKTOP_LABEL } from "../shared/bot-desktop.ts";
+import { BOT_DESKTOP_LABEL } from "../shared/bot-desktop.ts";
 import { VPS_MANAGED_LABEL } from "./vps-managed-names.ts";
-import { EGRESS_PORTS as MAC_PORTS } from "../electron/vps-link-egress.mjs";
 import { egressRouteState } from "../shared/computer-egress.ts";
-import { DIRECT_ASSET_SITES, EGRESS_POLICY_PATH, EGRESS_PORTS, FAST_DIAL_MS, HOME_ONLY_SITES, SLOW_DIAL_MS, createComputerEgress, egressPac, egressPolicy, parseEgressReport, type EgressAgentReport } from "./computer-egress.ts";
+import { DIRECT_ASSET_SITES, EGRESS_POLICY_PATH, FAST_DIAL_MS, HOME_ONLY_SITES, SLOW_DIAL_MS, createComputerEgress, egressPac, egressPolicy, parseEgressReport, type EgressAgentReport } from "./computer-egress.ts";
 import { createComputerEgressRoutes } from "./routes/computer-egress.ts";
 import { PASS, type RouteContext } from "./routes/table.ts";
 
@@ -380,13 +378,4 @@ describe("a site that blocks a bot computer", () => {
     expect(await all.routeSite("pastebin.com")).toBe(false);
     for (const name of ["localhost", "10.0.0.1", "printer.local", "intranet", ""]) expect(await offline.routeSite(name)).toBe(false);
   });
-});
-
-it("keeps the agent, the host fence, the app and the server in step", () => {
-  const agent = readFileSync(new URL("../apps/link-service/agent.mjs", import.meta.url), "utf8");
-  expect(agent).toContain(`export const EGRESS_BRIDGE = "${BOT_DESKTOP_BRIDGE}";`);
-  const port = /export const EGRESS_PORT = Number\(process\.env\.LINK_EGRESS_PORT\) \|\| (\d+);/.exec(agent)?.[1];
-  expect(port).toBe("3129");
-  expect(readFileSync(new URL("../deploy/bot-desktop/host-fence.sh", import.meta.url), "utf8")).toContain(`EGRESS_PORT="\${DUSK_EGRESS_PORT:-${port}}"`);
-  expect([...MAC_PORTS]).toEqual([...EGRESS_PORTS]);
 });

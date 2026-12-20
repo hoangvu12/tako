@@ -376,7 +376,7 @@ Two facts decide the production steps:
 - deployd asks Let's Encrypt for a certificate only when the host resolves to the VPS's own IP. A proxied host resolves
   to Cloudflare, so the first deploy has to happen while the record is DNS only. Renewals work through the proxy: they
   use HTTP-01 on port 80, and the zone does not force HTTPS (the Worker answers plain http), which is how
-  `preview.dusk.bot` and `link.dusk.bot` already renew.
+  `preview.dusk.bot` already renews.
 
 The order for each host (usercontent first):
 

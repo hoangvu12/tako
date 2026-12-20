@@ -207,7 +207,7 @@ describe("the person at the computer confirms it is them first", () => {
 });
 
 describe("pairing when the hosted secure service is not there", () => {
-  it("opens the Wi-Fi code at once when this build has no relay", async () => {
+  it("opens the Wi-Fi code at once", async () => {
     const fake = desktop();
     fake.noHostedService();
     await startPairing(fake);
@@ -216,35 +216,5 @@ describe("pairing when the hosted secure service is not there", () => {
     expect(fake.bridge.companion.pairing).toHaveBeenCalledWith(true);
     expect(text()).not.toMatch(/Secure access|isn’t offered|Tailscale/);
     expect(host.querySelector('[role="alert"]')).toBeNull();
-  });
-
-  it("asks for a sign-in to pair from anywhere in one line, with Wi-Fi beside it", async () => {
-    const fake = desktop();
-    fake.noHostedService();
-    const relay = { state: vi.fn(async () => ({ status: "signed-out" as const })), ready: vi.fn(async () => ({ status: "signed-out" as const })) };
-    await startPairing({ ...fake, bridge: { ...fake.bridge, phoneRelay: relay } as typeof fake.bridge });
-
-    await vi.waitFor(() => expect(text()).toContain("Pair from anywhere"));
-    expect(text()).toContain("Sign in to your dusk bot account to pair from anywhere");
-    expect(button("Sign in")).not.toBeNull();
-    expect(button("Use Wi-Fi")).not.toBeNull();
-    expect(text()).not.toMatch(/Secure access|isn’t offered|Tailscale/);
-    expect(host.querySelectorAll('[role="alert"]')).toHaveLength(0);
-    expect(fake.bridge.companion.pairing).not.toHaveBeenCalled();
-  });
-
-  it("tries the relay again when it could not start", async () => {
-    const fake = desktop();
-    fake.noHostedService();
-    const relay = {
-      state: vi.fn(async () => ({ status: "error" as const, code: "unreachable", message: "dusk bot could not reach its relay." })),
-      ready: vi.fn(async () => ({ status: "error" as const, code: "unreachable", message: "dusk bot could not reach its relay." })),
-    };
-    await startPairing({ ...fake, bridge: { ...fake.bridge, phoneRelay: relay } as typeof fake.bridge });
-
-    await vi.waitFor(() => expect(text()).toContain("Pairing from anywhere could not start"));
-    flushSync(() => button("Try again")!.click());
-    await vi.waitFor(() => expect(relay.ready).toHaveBeenCalledOnce());
-    expect(button("Use Wi-Fi")).not.toBeNull();
   });
 });

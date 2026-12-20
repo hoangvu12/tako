@@ -1,8 +1,3 @@
-// How long a phone app takes from launch to its chat list, and whether a bot's reply reaches it live, on an isolated
-// fixture: iPhone 1.2's own connection code (scripts/testing/shipped-phone.ts) and this tree's, against a computer whose
-// saved routes put ones that never answer (a secure access address, a tailnet name) ahead of its Wi-Fi address, and a
-// relay whose computer is not reading it. The live stream is asked the way the iPhone's web view asks it (a preflight,
-// then a read with Origin capacitor://localhost) of this tree's companion and of desktop 0.2.20's.
 //   node --experimental-strip-types scripts/phone-cold-start.ts
 // Everything listens on 127.0.0.1 and lives in temp folders; the person's app and data are never touched.
 import { execFileSync } from "node:child_process";
@@ -42,7 +37,7 @@ async function loadThisTree(scratch: string): Promise<ShippedPhone> {
   mkdirSync(at, { recursive: true });
   const entry = join(at, "entry.ts");
   writeFileSync(entry, [
-    `export { readScanned, redeemPairing, resolveTypedCode, PairError } from ${JSON.stringify(join(ROOT, "src/mobile/connection/pair"))};`,
+    `export { readScanned, redeemPairing, PairError } from ${JSON.stringify(join(ROOT, "src/mobile/connection/pair"))};`,
     `export { connectToWorkspace, createConnectionStore } from ${JSON.stringify(join(ROOT, "src/mobile/connection/connections"))};`,
   ].join("\n"));
   const out = join(at, "phone.mjs");
@@ -86,7 +81,6 @@ async function coldStart(phone: ShippedPhone, record: PhoneRecord, token: string
   const started = performance.now();
   try {
     const transport = await phone.connectToWorkspace(record, token, platform, AbortSignal.timeout(90_000));
-    if (transport.kind !== "bearer") return { ms: performance.now() - started, route: transport.kind };
     const list = await fetch(`${transport.origin}/api/bots?messages=0`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) });
     const body = await list.json().catch(() => null) as { bots?: unknown[] } | null;
     return { ms: performance.now() - started, route: transport.origin, bots: list.status === 200 ? body?.bots?.length ?? 0 : -list.status };
@@ -166,11 +160,10 @@ async function main() {
     const secureAccess = await silentRoute(), tailnet = await silentRoute();
     cleanups.push(() => secureAccess.close(), () => tailnet.close());
 
-    // paired on Wi-Fi alone, the way a released desktop pairs a phone that has no relay
     const offer = await owner(desk, "POST", "/api/mobile/pairing", { companion: [{ url: companion, kind: "lan", priority: 200 }] });
     const body = offer.body as MobilePairingResponse;
     const shipped = phones["iPhone 1.2"];
-    const payload = shipped.readScanned(pairingQrLink(body.link, body.code))?.payload;
+    const payload = shipped.readScanned(pairingQrLink(body.link))?.payload;
     const paired = await shipped.redeemPairing(payload, fakePlatform("ios", "pairing"));
     report(`iPhone 1.2 pairs over Wi-Fi with the fixture`, paired.record.transport === "companion");
     const lan = { kind: "companion", url: companion, net: "lan", priority: 200 };

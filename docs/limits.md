@@ -12,7 +12,7 @@ Short version:
 - **The money levers are dusk cloud machines (InstaBox) and email (Brevo).** A machine's compute is held under its plan
   by the cost ceiling, its upload is slowed and then paused by the egress steps, and sign-in mail is capped per address,
   per ip, per hour and per day.
-- **The uptime levers are the Contabo box** (account service, relay, Mongo all share it) **and its 800 Mbit/s port.**
+- **The uptime levers are the Contabo box** (account service and Mongo share it) **and its 800 Mbit/s port.**
 
 ## 1. Sign-in and accounts (account service, `apps/dashboard/server`)
 
@@ -47,7 +47,7 @@ a day against 100 million codes.
 | Signed request clock skew | 60 s | 401 | `app.ts` |
 
 Every computer also holds one 25 s long poll open to the account service, so 1000 computers are about 1000 open
-connections through Cloudflare and nginx (see section 9).
+connections through Cloudflare and nginx (see section 8).
 
 ## 3. Website and analytics
 
@@ -117,40 +117,7 @@ contacts, not sends.
   its cloud. Streamed to disk, sealed, hashed and checked a piece at a time (a few MiB of memory whatever the size);
   upkeep looks after 4 machines at once.
 
-## 6. Relay (link service, `apps/link-service`, link.dusk.bot)
-
-Changeable live from the admin relay page (`relay-limits.json`).
-
-| What | Limit |
-|---|---|
-| Speed per tunnel | 3 MiB/s, bursts to 24 MiB |
-| Per tunnel per day | 25 GiB |
-| Tunnels per account | 20 |
-| Whole relay (Contabo) | 10 MiB/s (about 88 Mbit/s on the wire) |
-| Busy tunnels (a screen or download, 1 MiB or more in 2 min) | 150 new ones a node lets on (`maxTunnels`); ones already in use go on |
-| Tunnels in use (an open desktop says hello every 15 s) | 1000 (`maxConnected`); past it a new one hears "relay busy" and moves |
-| Servers reading from a node | 1500 (`maxServers`), placement only: from 90% new servers go elsewhere |
-| Contabo month | 32 TB allowance (Contabo slows the port to 100 Mbit/s past a 10 day average above it) |
-| New pairing sessions | 120 an hour per ip; queued bytes 16 MiB per direction, frames dropped after 60 s, 1 GiB queued in all |
-| Per ip | 512 connections, 200 requests a second |
-| Phone channels | 50 posts a second, 256 MiB a minute, 600 reads a minute |
-| Who can make a tunnel | only a signed-in dusk bot account (anonymous sessions get 401) |
-| nginx in front (Contabo only) | 512 connections and 200 requests a second per ip, 10 new sessions a minute; Oracle's Caddy has none |
-
-Load test (2026-11-13): 100 tunnels with 3 clients each and a full reconnect storm ran clean on both nodes. On Contabo
-the 150-tunnel cap is reached while the process is near one full core; on Oracle (2 cores) the box itself is near 100%
-cpu at 140 to 150 tunnels, so Oracle's real ceiling is about 100 to 120.
-
-Alerts (every minute): a node down 2 min, bandwidth past 60% of the ceiling for 10 min, the month on course past 70% of
-the allowance, cpu or memory past 80% for 10 min, busy tunnels, tunnels in use or servers past 70% of their cap for 5 min.
-
-What one node carries and when to add one: `docs/capacity.md` (measured 2026-11-14).
-
-The Cloudflare relay (`apps/cloudflare/link-relay`, Durable Objects) has its own fair use: 25 Mbit/s per tunnel, an
-account at full speed for 50 GB a month then halved every 50 GB down to 2 Mbit/s, 10 tunnels per account, 8 sessions per
-tunnel. Its overall ceiling and per-tunnel daily cap are off by default.
-
-## 7. Apps (Composio)
+## 6. Apps (Composio)
 
 - People connect apps with their own accounts, tokens, or their own Composio key (Composio's own free plan: 10,000
   actions a month). We pay nothing per call.
@@ -158,7 +125,7 @@ tunnel. Its overall ceiling and per-tunnel daily cap are off by default.
   500 tool calls a day across everyone (`GLOBAL_DAILY_TOOL_CALLS`), 10,000 per install, 60 new installs a day per ip.
   Lower the per-install cap below the global one first, or one install can use up everyone's day.
 
-## 8. Email (Brevo)
+## 7. Email (Brevo)
 
 | Sender | Volume | Cap |
 |---|---|---|
@@ -170,22 +137,22 @@ tunnel. Its overall ceiling and per-tunnel daily cap are off by default.
 
 Alert when Brevo's day passes 80% of `DUSK_BREVO_DAILY_LIMIT` (300 unless set).
 
-## 9. Boxes, database, storage
+## 8. Boxes, database, storage
 
 | What | Value | Alert |
 |---|---|---|
-| Contabo (account service, preview, relay, Mongo, others) | 12 vCPU, 48 GB, 800 Mbit/s port, "unlimited" traffic under fair use | memory > 90% for 10 min, disk > 85%, upload > 70% of 120 Mbit/s for 15 min, month on course past 32 TB (cpu shows on the health page, no email) |
+| Contabo (account service, preview, Mongo, others) | 12 vCPU, 48 GB, 800 Mbit/s port, "unlimited" traffic under fair use | memory > 90% for 10 min, disk > 85%, upload > 70% of 120 Mbit/s for 15 min, month on course past 32 TB (cpu shows on the health page, no email) |
 | nginx on Contabo | 12 workers x 8192 connections, 65535 open files each (every proxied request uses two) | none |
 | Oracle (backups copy, uptime checks) | 2 OCPU, 12 GB, 200 GB (free tier) | disk > 85%, no report in 30 min |
 | MongoDB (`mongod-dusk`, one-node replica set on Contabo) | about 2 MB today | over 5 GB, unreachable or not primary for 4 min |
 | Mongo backups | daily dump kept 7 days on Contabo; encrypted copy to Oracle and R2 (7 daily, 4 weekly) | backup older than 26 h |
 | R2 | backups only | over 8 GB (free tier is 10 GB) |
-| Cloudflare Workers (edge, relay, broker) | Workers Paid assumed: 10 M requests, 30 M cpu-ms a month | projected past either |
+| Cloudflare Workers (edge, broker) | Workers Paid assumed: 10 M requests, 30 M cpu-ms a month | projected past either |
 
 Kept forever and growing slowly: `analytics_daily`, `admin_audit`, `managed_audit`, `infra_usage_daily`, billing
 records, `workspaces`. At today's sizes this is years away from mattering; the 5 GB alert catches it.
 
-## 10. What is not limited (on purpose or not yet)
+## 9. What is not limited (on purpose or not yet)
 
 - **Waitlist volume** (section 3): capped per network only, no cap across everyone.
 - **Rate limit counters live in memory** and reset when the account service restarts (sign-in codes in flight are

@@ -2,19 +2,18 @@
 
 From a blank Linux server to dusk bot running on it around the clock, reachable from your laptop, the desktop app and your phone, with your bots working while every laptop is closed. It assumes nothing beyond being able to open a terminal and paste commands. About twenty minutes, most of it waiting.
 
-Three ways to make the server reachable are covered. Pick one; the rest of the guide is the same.
+Two ways to make the server reachable are covered. Pick one; the rest of the guide is the same.
 
 | | You need | Who can reach it | Best for |
 |---|---|---|---|
-| **A. The app's one-line installer** (no domain) | the dusk bot app | your app and the devices you pair, through the dusk bot relay or a Cloudflare tunnel | the fastest path; a phone on cellular |
+| **A. Your Tailscale network** (the release package, `--tailscale`) | Tailscale on the server and your devices | only your tailnet | the most private; nothing public at all |
 | **B. Your own domain** (Docker + Caddy) | a domain name, ports 80/443 | anyone with a pairing code, over HTTPS | a permanent address you own |
-| **C. Your Tailscale network** (`serve --tailscale`) | Tailscale on the server and your devices | only your tailnet | the most private; nothing public at all |
 
 Whichever you pick, the login is the same: you **pair** each device once with a short code and it stays signed in. A session lasts 30 days; using it with half that or less left renews it to a full 30, up to 180 days from pairing (`DUSK_SESSION_TTL_DAYS` and `DUSK_SESSION_MAX_DAYS` change both numbers). There is no password.
 
 ## Hetzner launch check (2026-09-07)
 
-The `serve --tunnel` path (unavailable today, see path A) was exercised on a blank Hetzner CX43 (x86-64, Ubuntu 24.04), using
+The `serve --tunnel` path (unavailable today) was exercised on a blank Hetzner CX43 (x86-64, Ubuntu 24.04), using
 Node 24.20.0 and Codex 0.153.4. The published 0.1.60 baseline was followed by
 local candidate fixes from this change; these results do not certify the
 unmodified published 0.1.60 package.
@@ -39,7 +38,7 @@ Needs the desktop app instead: dictation and controlling the server's own deskto
 ## Before you start
 
 1. **A server.** Any Linux VPS: Ubuntu 22.04 or 24.04, 2 CPUs and 4 GB of RAM is plenty. You need `sudo` or root. Hetzner, DigitalOcean, Lightsail, a Mac mini in a cupboard: all fine.
-2. **Node 24 or newer** for path C (`node --version`). On Ubuntu:
+2. **Node 24 or newer** for path A (`node --version`). On Ubuntu:
 
    ```sh
    curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash - && sudo apt-get install -y nodejs
@@ -54,7 +53,7 @@ Connect to the server for everything below:
 ssh root@YOUR_SERVER_IP
 ```
 
-For path C, use the same unprivileged Linux account for setup and the
+For path A, use the same unprivileged Linux account for setup and the
 running service. The examples below use `maus` with home `/home/maus`. From an
 administrator shell, create it if it does not already exist, then switch to it:
 
@@ -64,31 +63,31 @@ sudo -iu maus
 ```
 
 The login shell also changes into `/home/maus`; run setup there, not from `/root`.
-Run the `npx` commands and engine sign-ins below in this account. Keep a separate
+Run the `duskbot` commands and engine sign-ins below in this account. Keep a separate
 administrator shell for system packages and systemd. If you already signed in as
 root, sign in again as `maus`; those accounts have different homes and credentials.
 
-## Path A: the app's one-line installer
+## Path A: your Tailscale network
 
-No domain, no proxy, no open port, nothing to install first. Ubuntu 20.04+ or Debian 11+.
-
-1. In the dusk bot app, open the menu at the top of the sidebar, choose **Add a cloud or your own server**, then your own server.
-2. The app shows one line. Paste it on the server as root or a user with `sudo`:
+1. From the administrator shell, install Tailscale on the server and sign in
+   (`curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up`). Enable HTTPS certificates for your
+   tailnet once in the admin console (DNS → HTTPS Certificates).
+2. From the `maus` shell, install the server package from a release on
+   https://github.com/hoangvu12/takodachi/releases, replacing `X.Y.Z` with its version:
 
    ```sh
-   curl -fsSL https://dusk.bot/s/<code>/cloudflare | sh   # a Cloudflare tunnel (recommended)
-   curl -fsSL https://dusk.bot/s/<code> | sh              # the dusk bot relay
-   curl -fsSL https://dusk.bot/s/<code>/tailscale | sh    # your tailnet
-   curl -fsSL https://dusk.bot/s/<code>/ssh | sh          # over your SSH port
+   npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/takodachi/releases/download/vX.Y.Z/duskbot-X.Y.Z.tgz
+   export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
    ```
 
-3. Sign in to your AI from the app, not on the server, and let the app move your bots over.
+3. Keep it running (below), or try it first in the foreground with `duskbot serve --tailscale`, which prints a
+   pairing link and QR code when it starts.
+4. Make a pairing link with `duskbot pair --label desktop`, and in the app choose **Add your own server** and paste
+   what it printed.
 
-The installer sets dusk bot up as `duskbot.service`, runs the link agent beside it and links the server to your app. The link is sealed with a key only your app and your server hold, so the relay passes blobs it can't read. The line works once and expires after 30 minutes; paste the same line again if it stopped half way. To link another computer, run `duskbot pair --label desktop` on the server and paste what it prints in that computer's app under **Already running dusk bot?**. More in [your own server](https://dusk.bot/docs/your-own-server).
+Tailscale terminates HTTPS with its own certificate and the pairing link uses the server's MagicDNS name (`https://maus.tail1234.ts.net`). Only devices on your tailnet can reach it, which is a very good property for a server that can run tools.
 
-The installer covers the service and the link, and AI sign-in happens in the app, so the rest of this guide is for paths B and C.
-
-Older guides used `duskbot login` and `duskbot serve --tunnel` here. Those sign in to a secure access service that dusk.bot does not run today, so they fail; use the installer above, or path B or C for a server you run by hand.
+Older guides used `duskbot login` and `duskbot serve --tunnel`. Those sign in to a secure access service that dusk.bot does not run today, so they fail; use path A or B.
 
 ## Path B: your own domain, with Docker
 
@@ -127,20 +126,10 @@ In this path, every `duskbot …` command below is run inside the container inst
 docker compose exec dusk node dist-server/duskbot.js pair --label "My MacBook"
 ```
 
-## Path C: only your Tailscale network
-
-From the administrator shell, install Tailscale on the server and sign in (`curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up`). Enable HTTPS certificates for your tailnet once in the admin console (DNS → HTTPS Certificates), then run this from the `maus` shell:
-
-```sh
-duskbot serve --tailscale
-```
-
-Tailscale terminates HTTPS with its own certificate and the pairing link uses the server's MagicDNS name (`https://maus.tail1234.ts.net`). Only devices on your tailnet can reach it, which is a very good property for a server that can run tools.
-
 ## Give the bots a browser (optional)
 
 Bots can browse on a server. Docker (path B) ships the engine and Chrome in
-the image. For path C, install Linux system libraries once from the
+the image. For path A, install Linux system libraries once from the
 administrator shell:
 
 ```sh
@@ -172,7 +161,7 @@ gets its own isolated session whose logins persist across restarts.
 
 ## Install and sign the engines in
 
-The npm dusk bot package does not install model engine CLIs. For path C,
+The npm dusk bot package does not install model engine CLIs. For path A,
 install the engine you use in the service account, then sign it in. For example,
 from the `maus` shell, for Claude:
 
@@ -189,11 +178,11 @@ example `docker compose exec dusk claude`.
 
 Engine logins belong to the service user's home (for example `~/.codex` and
 `~/.claude`), separately from dusk bot's `~/.duskbot`. Keep that home when
-restarting or upgrading. The systemd example below includes `~/.local/bin` in PATH.
+restarting or upgrading. The server adds `~/.local/bin` to the PATH it gives engines.
 
 ## Pair your first device
 
-`serve` already printed a pairing link and QR code when it started. For another device later:
+`duskbot serve` prints a pairing link and QR code when it starts in the foreground. For the service, or another device later:
 
 ```sh
 duskbot pair --label "Kitchen iPad"
@@ -202,11 +191,11 @@ duskbot pair --label "Kitchen iPad"
 ```
 pairing code:  RR8Y-BLR6-H939
 expires:       10:59:45 AM (single use)
-open or scan:  https://c-7f3a9c.cloud.dusk.bot/pair#code=RR8Y-BLR6-H939
+open or scan:  https://maus.tail1234.ts.net/pair#code=RR8Y-BLR6-H939
 ```
 
 - **A browser:** open the link. The code is filled in; press **Connect**. That browser is paired for 30 days, renewed on use as above.
-- **The desktop app:** copy the link, then in the app's **Server** menu choose **Add Server from Copied Pairing Link…**. The menu switches between your own machine and every server you added.
+- **The desktop app:** choose **Add your own server** and paste the whole output.
 - **The phone:** scan the QR code from the iOS app's pairing screen, or paste the whole link into its address field. The phone can chat, approve, and read; creating bots, changing models, and connecting apps stay with you in the server's UI.
 
 Worth knowing: a code works **once** and expires after **five minutes**; the link only works on that address (typing the code by hand: open `…/pair` and enter it); ten wrong codes in a minute from one address pause pairing for that address for a minute; `--client` mints a code for a device that may chat and approve but not change settings or pair others.
@@ -223,53 +212,34 @@ duskbot status                # what the server says about itself
 
 ## Keep it running
 
-`duskbot serve` is a plain foreground process. For systemd (path C),
-install a chosen release first, from the `maus` shell. Replace `X.Y.Z` with the
-published version you want to run:
+`duskbot serve` is a plain foreground process. For path A, stop it with Ctrl-C, then from the `maus` shell write a
+systemd unit for the same options:
 
 ```sh
-npm install --global --prefix "$HOME/.local" https://github.com/DuskBotAI/duskbot-releases/releases/download/vX.Y.Z/duskbot-X.Y.Z.tgz
+duskbot service install --tailscale
 ```
 
-Stop the foreground server with Ctrl-C before enabling the service. From the
-administrator shell, save this as `/etc/systemd/system/duskbot.service`:
-
-```ini
-# /etc/systemd/system/duskbot.service
-[Unit]
-Description=dusk bot server
-After=network-online.target
-
-[Service]
-User=maus
-WorkingDirectory=/home/maus
-Environment=HOME=/home/maus
-Environment=PATH=/home/maus/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/home/maus/.local/bin/duskbot serve --tailscale --no-pair
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-```
+It writes `~/.duskbot/duskbot.service` (running `duskbot serve --tailscale --no-pair` as `maus`) and prints the three
+commands that install and start it; run them from the administrator shell:
 
 ```sh
-sudo systemctl daemon-reload && sudo systemctl enable --now duskbot
+sudo install -m 644 /home/maus/.duskbot/duskbot.service /etc/systemd/system/duskbot.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now duskbot
 journalctl -u duskbot -f            # the server's log
 ```
 
-Behind your own HTTPS reverse proxy, use `--public-url https://your.host` instead of `--tailscale`. `--no-pair` skips printing a code at every restart; mint one with `duskbot pair` when you need it. Docker (path B) restarts on its own (`restart: unless-stopped`).
-
-Adjust the account, home, and PATH if yours differ; Node 24 must be available on
-that PATH. The service runs the installed CLI directly, so a restart uses the
-same release without an npm install prompt or an implicit upgrade.
+Behind your own HTTPS domain, use `--domain your.host` instead of `--tailscale`. Run `duskbot service install` again with
+other options to change them, then `sudo systemctl daemon-reload && sudo systemctl restart duskbot`. `--no-pair` skips
+printing a code at every restart; mint one with `duskbot pair` when you need it. Docker (path B) restarts on its own
+(`restart: unless-stopped`).
 
 ### Time zone
 
 A server clock is usually UTC. A `daily` routine at 18:00, or a bot's "current
 time", then follows UTC and not your day. Pick one:
 
-- Add `Environment=DUSK_ADOPT_TIME_ZONE=1` under `[Service]`. The server then
+- Add `Environment=DUSK_ADOPT_TIME_ZONE=1` under `[Service]` in `/etc/systemd/system/duskbot.service`. The server then
   tells time in the zone your app reports, and follows you when you travel.
 - Or add `Environment=TZ=Area/City` (for example `TZ=Asia/Kolkata`) to fix one
   zone.
@@ -278,21 +248,11 @@ If both are set, `TZ` wins and the app's zone is ignored.
 
 ## Update
 
-- **Path C with the service above:** choose the new published version,
-  then run these commands from the administrator shell, replacing `X.Y.Z`:
-
-  ```sh
-  sudo systemctl stop duskbot
-  sudo -iu maus npm install --global --prefix /home/maus/.local https://github.com/DuskBotAI/duskbot-releases/releases/download/vX.Y.Z/duskbot-X.Y.Z.tgz
-  sudo systemctl start duskbot
-  ```
-
-  Check that installation succeeded before starting. A service restart by itself
-  does not update the installed package. From a release with automatic updates on,
-  this server installs new releases itself while no bot is working
+- **Path A:** nothing to do. A server run by `duskbot serve` (the service above runs it) installs new releases itself
+  while no bot is working
   ([self-hosting](self-hosting.md#a-server-installed-from-the-release-package-updates-itself));
-  `duskbot update --check` says whether a newer release is out and what changed, and
-  `duskbot update` installs it now (verified against the signed release).
+  `duskbot update --check` says whether a newer release is out and what changed, and `duskbot update` installs it now
+  (verified against the signed release; then `sudo systemctl restart duskbot`).
 - **Path B:** `cd duskbot/deploy && docker compose pull dusk && docker compose up -d`.
 
 Routines and queued work survive a restart. A teammate turn running at that moment runs again once at the next start, told to check what it already did, and the bot that asked for it is told. A person's own turn and a running routine are not run again: the conversation says it was interrupted. Update between runs where you can.
@@ -304,7 +264,7 @@ process, or `sudo systemctl stop duskbot` from the administrator shell for
 the service above. Stop any engine processes and managed desktops still writing
 files you intend to back up.
 
-For path C, this backs up application state (bots, chats, routines, tunnel
+For path A, this backs up application state (bots, chats, routines, tunnel
 credentials, and paired sessions). Run it from the service account's shell:
 
 ```sh
@@ -347,7 +307,7 @@ Read this before putting anything else in front of the server.
 
 ## Troubleshooting
 
-**`duskbot login` or `serve --tunnel` fails with "Secure access is not available" or "the service behind `duskbot login`".** dusk.bot does not run that service today. Link the server with the app's installer (path A), or serve it with `--tailscale` (path C) or your own domain (path B).
+**`duskbot login` or `serve --tunnel` fails with "Secure access is not available" or "the service behind `duskbot login`".** dusk.bot does not run that service today. Serve it with `--tailscale` (path A) or your own domain (path B).
 
 **Path B: the page never loads or shows a certificate error.** Caddy could not get a certificate. Check that the name resolves to the server and that ports 80 and 443 are open; `docker compose logs caddy` shows the reason.
 
@@ -368,7 +328,7 @@ shows an AppArmor `DENIED` for `userns`, the browser download is installed but
 Ubuntu is blocking its sandbox. [Chromium documents this restriction](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md).
 Do not add `--no-sandbox` or disable `kernel.apparmor_restrict_unprivileged_userns` globally.
 
-For path C, an administrator can allow only a trusted, root-owned Chrome
+For path A, an administrator can allow only a trusted, root-owned Chrome
 copy. Find the service user's downloaded executable:
 
 ```sh
@@ -428,8 +388,7 @@ root-owned copy is not updated by the browser installer. Keep
 
 On Ubuntu 24.04, read-only script checks fail with "bubblewrap is installed but
 this computer will not let it make the namespaces a script check runs in" until
-AppArmor lets `bwrap` make user namespaces. `install.sh` writes this profile for
-you. On a manual install, save it as the root-owned
+AppArmor lets `bwrap` make user namespaces. Save this profile as the root-owned
 `/etc/apparmor.d/duskbot-bwrap`. Checks with `access: "full"` run outside the
 sandbox and do not need it.
 

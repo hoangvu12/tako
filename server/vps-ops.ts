@@ -8,7 +8,6 @@ import { redactSecretsInText } from "../shared/redact.ts";
 
 const SERVICES = {
   server: "duskbot.service",
-  link: "duskbot-link.service",
   fence: "omb-box-fence.service",
 } as const;
 
@@ -24,7 +23,7 @@ export interface VpsOpsOptions {
 }
 
 export const VPS_OPS_USAGE = `duskbot vps status|doctor [--port N] [--data-dir DIR] [--json]
-duskbot vps logs [--service server|link|fence] [--lines 100] [--json]
+duskbot vps logs [--service server|fence] [--lines 100] [--json]
 
 Read-only operations on this Linux VPS, including when the server is stopped.
 status  check local HTTP health, systemd services, managed computers and host resources
@@ -62,7 +61,7 @@ export function parseVpsOpsArgs(
       } else if (arg === "--data-dir") options.dataDir = value();
       else if (arg === "--service") {
         const service = value();
-        if (!Object.hasOwn(SERVICES, service)) throw new Error("--service must be server, link or fence");
+        if (!Object.hasOwn(SERVICES, service)) throw new Error("--service must be server or fence");
         options.service = service as ServiceName;
       } else if (arg === "--lines") {
         const lines = value();
@@ -207,20 +206,19 @@ async function httpHealth(port: number, request: typeof fetch): Promise<VpsOpsRe
 
 export async function collectVpsOpsStatus(options: VpsOpsOptions, dependencies: VpsOpsDependencies = {}): Promise<VpsOpsReport> {
   const command = dependencies.command ?? runOpsCommand;
-  const [http, server, link, fence, computers, host] = await Promise.all([
+  const [http, server, fence, computers, host] = await Promise.all([
     httpHealth(options.port, dependencies.fetch ?? fetch),
-    serviceStatus("server", command), serviceStatus("link", command), serviceStatus("fence", command),
+    serviceStatus("server", command), serviceStatus("fence", command),
     computerSummary(command), (dependencies.host ?? hostResources)(options.dataDir),
   ]);
-  const healthy = http.ready && server.state === "active" && computers.available && ["active", "not-installed"].includes(link.state) && ["active", "not-installed"].includes(fence.state);
+  const healthy = http.ready && server.state === "active" && computers.available && ["active", "not-installed"].includes(fence.state);
   const hints: string[] = [];
   if (!http.ready) hints.push("The local server is not answering. Inspect: duskbot vps logs --service server");
   if (server.state !== "active") hints.push("The server service is not active or cannot be inspected. Check your installed service and this account's permissions.");
-  if (!["active", "not-installed"].includes(link.state)) hints.push("The outbound link is not active or cannot be inspected. Inspect: duskbot vps logs --service link");
   if (!["active", "not-installed"].includes(fence.state)) hints.push("The computer network fence is not active or cannot be inspected. Inspect: duskbot vps logs --service fence");
   if (!computers.available) hints.push("Local Docker could not be inspected. Check that Docker is installed and this account may reach its socket (on a VPS install, the duskbot docker gate).");
   if (host.diskBytes && host.diskBytes.free < 1024 ** 3) hints.push("Less than 1 GiB is available on the data filesystem.");
-  return { healthy, http, services: { server, link, fence }, computers, host, hints };
+  return { healthy, http, services: { server, fence }, computers, host, hints };
 }
 
 export function redactOpsLogs(text: string, lines: number): string {

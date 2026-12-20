@@ -1,17 +1,13 @@
-/** a computer's code: 12 letters and digits, shown XXXX-XXXX-XXXX */
-export const CODE_LENGTH = 12;
+export const CODE_LENGTH = 8;
 
 const clean = (input: string) => input.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-/** XXXX-XXXX-XXXX: letters and digits only, uppercase, a dash between groups. */
 export function formatCode(input: string): string {
   return clean(input).slice(0, CODE_LENGTH).replace(/(.{4})(?=.)/g, "$1-");
 }
 
-/** a computer's 12-character code, or a dusk cloud's 8 letters */
 export function typedCodeComplete(value: string): boolean {
-  const raw = clean(value);
-  return raw.length === CODE_LENGTH || (raw.length === 8 && /^[A-Z]+$/.test(raw));
+  return /^[A-Z]{8}$/.test(clean(value));
 }
 
 /** the place in `value` just after its `count`th letter or digit */
@@ -36,10 +32,4 @@ export function editCode(before: string, typed: string, caret = typed.length): {
   raw = raw.slice(0, CODE_LENGTH);
   const value = formatCode(raw);
   return { value, caret: kept === raw.length ? value.length : caretAfter(value, kept) };
-}
-
-/** the code once all of it is in, else null */
-export function fullCode(value: string): string | null {
-  const raw = clean(value);
-  return raw.length === CODE_LENGTH ? raw : null;
 }

@@ -107,27 +107,14 @@ owned Docker/SSH executables and a loopback RFB server. The preview helper uses
 that same fixture through the launcher's existing loopback machine contract.
 Neither helper can invoke the host Docker daemon or contact a real VPS.
 
-## Opening a saved VPS while the local server starts
+## Local startup and the private desktop bridge
 
 ```sh
-node --test electron/saved-vps-startup.node-test.mjs
-node scripts/verify-saved-vps-startup.mjs
+node --test electron/local-startup.node-test.mjs
 ```
 
-The native fixture uses hidden disposable Electron windows and loopback pages.
-It holds local startup while the saved VPS opens, occupies the original local
-port, then confirms a different port and navigates the same window to it.
-The occupied port has no private desktop bridge before or after confirmation;
-the confirmed local page can use its private IPC. A local boot failure leaves
-the opened VPS usable. The Node cases cover competing launch intents, target
-changes, tunnel failure and local startup finishing before a delayed tunnel.
-
-Only a verified saved hand-linked VPS is eligible for early navigation. Local
-startup and pending organization, cloud, package or chat-link actions retain
-their existing precedence. Permission handlers are installed before navigation,
-and local utility requests wait on the shared bounded startup promise. This
-proves the removed dependency and bridge boundary, not a production cold-start
-time or the health of a real server.
+Local IPC waits on the same pending boot and times out without cancelling it; a page
+at a guessed local port gets no private desktop bridge until the server confirms it.
 
 ## Sleeping and waking an idle VPS computer
 

@@ -1,4 +1,4 @@
-import { lanAddresses, tailnetName, tailscaleAddress } from "./listener.ts";
+import { lanAddresses, tailnetName, tailscaleAddress } from "../../../server/device-link/network-addresses.ts";
 import { defaultHostName } from "./mdns.ts";
 
 export const COMPANION_ENDPOINT_KINDS = ["hosted", "tailnet", "lan", "bonjour"] as const;

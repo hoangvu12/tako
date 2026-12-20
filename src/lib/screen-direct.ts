@@ -2,7 +2,7 @@
 // over the signed-in link, handed to noVNC in place of the relay's WebSocket. Any failure returns a reason instead of
 // throwing, and the caller opens the relay as before; nothing is shown to the person.
 import {
-  SCREEN_CHANNEL, SCREEN_DIRECT_CONNECT_MS, SCREEN_DIRECT_GATHER_MS, SCREEN_DIRECT_ICE_SERVERS, SCREEN_DIRECT_RETRY_MS, SCREEN_ICE_PATH,
+  SCREEN_CHANNEL, SCREEN_DIRECT_CONNECT_MS, SCREEN_DIRECT_GATHER_MS, SCREEN_DIRECT_ICE_SERVERS, SCREEN_DIRECT_RETRY_MS,
   type ScreenFallbackReason, type ScreenPath,
 } from "../../shared/screen-direct";
 
@@ -13,29 +13,6 @@ let blocked: { until: number } | null = null;
 
 /** Forgets an earlier failure (tests, and a changed network). */
 export function resetDirectScreen(): void { blocked = null; }
-
-/** TURN servers from the app's own link proxy (only a linked server's page is served there). */
-let linkState: { at: number; answer: Promise<{ iceServers: RTCIceServer[]; direct: boolean }> } | null = null;
-/** TURN servers and whether the whole link already goes direct, from the app's own link proxy; asked at most once a second */
-export function linkProxyState(fetcher: typeof fetch = fetch, now = Date.now()): Promise<{ iceServers: RTCIceServer[]; direct: boolean }> {
-  if (linkState && now - linkState.at < 1_000) return linkState.answer;
-  const answer = (async () => {
-    const response = await fetcher(SCREEN_ICE_PATH, { cache: "no-store", credentials: "same-origin" });
-    const body = await response.json() as { iceServers?: unknown; link?: unknown };
-    const iceServers = Array.isArray(body.iceServers) ? body.iceServers.filter((one): one is RTCIceServer => Boolean(one) && typeof one === "object" && "urls" in one).slice(0, 4) : [];
-    return { iceServers, direct: body.link === "direct" };
-  })().catch(() => ({ iceServers: [], direct: false }));
-  linkState = { at: now, answer };
-  return answer;
-}
-
-/** TURN servers from the app's own link proxy (only a linked server's page is served there). */
-export async function linkProxyTurn(fetcher: typeof fetch = fetch): Promise<RTCIceServer[]> {
-  return (await linkProxyState(fetcher)).iceServers;
-}
-
-/** The page is a linked server's, served through the app's link proxy (`vps-<id>.localhost`). */
-export const onLinkProxy = (hostname: string) => /^vps-[\w-]+\.localhost$/.test(hostname);
 
 /** A screen for a server on another machine: the app's own server never needs a direct path. */
 export function directScreenWanted(hostname: string): boolean {
@@ -54,23 +31,17 @@ export async function openDirectScreen(url: string, options: {
   connectMs?: number;
   /** STUN for both sides (tests pass none). */
   iceServers?: readonly string[];
-  /** TURN servers from the signed-in account, when the app has them; a slow or failed answer just means none. */
-  turn?: () => Promise<RTCIceServer[]>;
   /** the data channel's label: the desktop's "screen", or "socket" for a WebSocket carried on the peer */
   label?: string;
-  /** true when the app's whole link to the server already goes direct: no second peer is made */
-  linkDirect?: () => Promise<boolean>;
 }): Promise<DirectScreen> {
   const now = options.now ?? Date.now;
   const Peer = options.RTCPeerConnection ?? (typeof RTCPeerConnection === "function" ? RTCPeerConnection : undefined);
   if (!Peer) return { fallback: "unsupported" };
-  if (options.linkDirect && await options.linkDirect().catch(() => false)) return { fallback: "link-direct" };
   if (blocked && now() < blocked.until) return { fallback: "recent-failure" };
   let pc: RTCPeerConnection;
   const stun = options.iceServers ?? SCREEN_DIRECT_ICE_SERVERS;
-  const turn = options.turn ? await Promise.race([options.turn().catch(() => []), new Promise<RTCIceServer[]>((resolve) => setTimeout(() => resolve([]), 1_500))]) : [];
   options.signal.throwIfAborted();
-  try { pc = new Peer({ iceServers: [...(stun.length ? [{ urls: [...stun] }] : []), ...turn] }); }
+  try { pc = new Peer({ iceServers: stun.length ? [{ urls: [...stun] }] : [] }); }
   catch { return { fallback: "unsupported" }; }
   const remember = (fallback: ScreenFallbackReason): DirectScreen => {
     pc.close();

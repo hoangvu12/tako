@@ -12,7 +12,7 @@ const record = (id: string, extra: Partial<MobileConnectionRecord> = {}): Mobile
   capabilities: {} as MobileConnectionRecord["capabilities"], addedAt: 1, lastUsedAt: 1, ...extra,
 });
 const cloud = record("cloud", { origin: CLOUD_ORIGIN, lastUsedAt: 30 });
-const mac = record("mac", { transport: "relay", relay: { base: "wss://relay.example.test", channel: "mac-channel" }, lastUsedAt: 20 });
+const mac = record("mac", { lastUsedAt: 20 });
 const box = record("box", { origin: "https://box.example.org", lastUsedAt: 10 });
 
 let prefs: Map<string, string>, secrets: Map<string, string>, platform: MobilePlatform, fetcher: ReturnType<typeof vi.fn<typeof fetch>>;
@@ -22,14 +22,13 @@ const save = (records: MobileConnectionRecord[], active: string) => {
   prefs.set(ACTIVE, active);
   for (const one of records) {
     secrets.set(one.sessionRef, `session-${one.id}`);
-    secrets.set(`relay.${one.id}`, "{}");
     prefs.set(`dusk.mobile.push.${one.id}`, "{}");
     prefs.set(`dusk.mobile.outbox.${one.id}`, "[]");
     prefs.set(`dusk.account.enrolled.${one.id}`, "person");
   }
 };
 const saved = () => (JSON.parse(prefs.get(CONNECTIONS) ?? "[]") as MobileConnectionRecord[]).map((one) => one.id);
-const leftFor = (id: string) => [secrets.has(`token.${id}`), secrets.has(`relay.${id}`), prefs.has(`dusk.mobile.push.${id}`), prefs.has(`dusk.mobile.outbox.${id}`), prefs.has(`dusk.account.enrolled.${id}`)];
+const leftFor = (id: string) => [secrets.has(`token.${id}`), prefs.has(`dusk.mobile.push.${id}`), prefs.has(`dusk.mobile.outbox.${id}`), prefs.has(`dusk.account.enrolled.${id}`)];
 
 beforeEach(() => {
   prefs = new Map(); secrets = new Map(); ended = [];
@@ -53,7 +52,7 @@ describe("signing out on the phone", () => {
     expect(await signOutPhone({ platform, signOutAccount, fetch: fetcher })).toBe("first-screen");
     expect(saved()).toEqual([]);
     expect(prefs.has(ACTIVE)).toBe(false);
-    expect(leftFor("cloud")).toEqual([false, false, false, false, false]);
+    expect(leftFor("cloud")).toEqual([false, false, false, false]);
     expect(signOutAccount).toHaveBeenCalledOnce();
     expect(ended).toEqual(["turn-1"]);
     expect(fetcher).toHaveBeenCalledWith(`${CLOUD_ORIGIN}/api/mobile/devices/device-cloud`, expect.objectContaining({
@@ -66,7 +65,7 @@ describe("signing out on the phone", () => {
     expect(await signOutPhone({ platform, signOutAccount: async () => {}, fetch: fetcher })).toBe("workspace");
     expect(saved()).toEqual(["mac", "box"]);
     expect(prefs.get(ACTIVE)).toBe("mac");
-    expect(leftFor("mac")).toEqual([true, true, true, true, true]);
+    expect(leftFor("mac")).toEqual([true, true, true, true]);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
@@ -105,8 +104,8 @@ describe("two accounts, each with its own dusk cloud", () => {
     expect(await signOutPhone({ platform, signOutAccount: async () => {}, signedOut: { account: "alice", othersStay: true }, fetch: fetcher })).toBe("workspace");
     expect(saved()).toEqual(["bob-cloud"]);
     expect(prefs.get(ACTIVE)).toBe("bob-cloud");
-    expect(leftFor("bob-cloud")).toEqual([true, true, true, true, true]);
-    expect(leftFor("alice-cloud")).toEqual([false, false, false, false, false]);
+    expect(leftFor("bob-cloud")).toEqual([true, true, true, true]);
+    expect(leftFor("alice-cloud")).toEqual([false, false, false, false]);
   });
 
   it("a cloud the phone linked before it knew whose it was leaves with the account that lists it, and no other", async () => {
@@ -132,13 +131,13 @@ describe("removing this computer", () => {
     expect(fetcher).toHaveBeenCalledWith("https://box.example.org/api/mobile/devices/device-box", expect.objectContaining({ method: "DELETE" }));
     expect(saved()).toEqual(["mac"]);
     expect(prefs.get(ACTIVE)).toBe("mac");
-    expect(leftFor("box")).toEqual([false, false, false, false, false]);
+    expect(leftFor("box")).toEqual([false, false, false, false]);
   });
 
   it("the last one leaves the phone on its first screen", async () => {
     save([mac], "mac");
     expect(await removePlace(platform, "mac", fetcher)).toBe("first-screen");
-    expect(fetcher, "a relay-only computer has no address to ask").not.toHaveBeenCalled();
+    expect(fetcher, "a computer with no saved address has none to ask").not.toHaveBeenCalled();
     expect(saved()).toEqual([]);
   });
 });

@@ -9,9 +9,6 @@ import { AUTH_LIMITS, HANDOFF_OUTSTANDING, HANDOFF_TTL_MS, REVIEW_LIMITS, review
 import { MailDeliveryError, memoryMailer } from "./mail.ts";
 import { createCloudAccountClient } from "../../../../electron/cloud-account.mjs";
 import { DESKTOP_HOP_PATH as APP_HOP_PATH, openSignInLoopback } from "../../../../electron/cloud-signin-loopback.mjs";
-import { verifyLinkGrant } from "../../../link-service/src/grant.mjs";
-import { entitlementPublicKey } from "../../../../shared/entitlement.ts";
-import { LINK_GRANT_TTL_MS, linkAccountRef, linkGrantSignerFromEnv } from "../link-grant.ts";
 import { CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE, DESKTOP_HOP_PATH, type AccountAnswer, type AppGrant, type DeviceHopAnswer, type EmailStartAnswer, type EnrollGrantAnswer, type HandoffAnswer, type WebHandoffAnswer, type WebSignInAnswer } from "../../../../shared/account-api.ts";
 import { SIGNATURE_HEADERS, SIGNATURE_SKEW_MS, signedPayload, type EnrollAnswer, type WorkspaceDetail } from "../../../../shared/dashboard-protocol.ts";
 
@@ -531,23 +528,6 @@ describe("local account service", () => {
     expect(await body(call("/v1/app/workspace-unlink", { workspaceId: enrolled.workspaceId }, bearer(owner)))).toEqual({ ok: true, removed: true });
     expect(await body(call("/v1/workspaces", undefined, browserHeaders(web)))).toEqual({ workspaces: [] });
     expect(await body(call("/v1/app/workspace-unlink", { workspaceId: enrolled.workspaceId }, bearer(owner)))).toEqual({ ok: true, removed: false });
-  });
-
-  it("signs a link grant only for a signed-in app, behind the json and origin checks, that the link service accepts", async () => {
-    expect((await call("/v1/app/link-grant", {})).status).toBe(401);
-    const grant = await appLogin();
-    expect((await call("/v1/app/link-grant", {}, { ...bearer(grant), origin: "https://evil.example" })).status).toBe(403);
-    expect((await fetch(url + "/v1/app/link-grant", { method: "POST", headers: { ...bearer(grant), "content-type": "text/plain" }, body: "{}" })).status).toBe(403);
-    expect((await fetch(url + "/v1/app/link-grant", { method: "OPTIONS", headers: { origin: "https://evil.example", "access-control-request-method": "POST" } })).headers.get("access-control-allow-origin")).toBeNull();
-    const answer = await body<{ v: 1; grant: string; expiresAt: number }>(call("/v1/app/link-grant", {}, bearer(grant)));
-    expect(answer).toEqual({ v: 1, grant: expect.stringMatching(/^l1\.[a-z0-9-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/), expiresAt: time + LINK_GRANT_TTL_MS });
-    const keys = [entitlementPublicKey(linkGrantSignerFromEnv(process.env, { dataDir, loopback: true })!)];
-    const other = await body<{ grant: string }>(call("/v1/app/link-grant", {}, bearer(await appLogin("other@example.test"))));
-    const mine = verifyLinkGrant(answer.grant, { keys, now: time }), theirs = verifyLinkGrant(other.grant, { keys, now: time });
-    expect(mine).toEqual({ ok: true, acct: linkAccountRef(grant.account.id) });
-    expect(theirs.ok && mine.ok && theirs.acct !== mine.acct).toBe(true);
-    expect(answer.grant).not.toContain(grant.account.id);
-    expect(verifyLinkGrant(answer.grant, { keys, now: time + LINK_GRANT_TTL_MS + 3 * 60_000 })).toEqual({ ok: false, error: "expired" });
   });
 
   it("mints screen TURN credentials only for a signed-in app, and says when TURN is off", async () => {

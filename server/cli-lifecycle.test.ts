@@ -271,9 +271,9 @@ describe("CLI startup lifecycle", () => {
       if (address === `http://127.0.0.1:${options.port}/api/mobile/pairing`) {
         expect(init?.method).toBe("POST");
         expect(JSON.parse(String(init?.body))).toEqual({ label: "Android", scopes: ["client"], origin });
-        return Response.json({ link: "duskbot://link?v=2&p=fixture", code: null, expiresAt, payload: { via: [{ kind: "https", url: origin }] } });
+        return Response.json({ link: "duskbot://link?v=2&p=fixture", expiresAt, payload: { via: [{ kind: "https", url: origin }] } });
       }
-      if (address === `http://127.0.0.1:${options.port}/api/mobile/push`) return Response.json({ own: [], relay: "https://link.dusk.bot", relayServices: ["apns", "fcm"] });
+      if (address === `http://127.0.0.1:${options.port}/api/mobile/push`) return Response.json({ own: ["fcm"] });
       throw new Error(`unexpected ${address}`);
     });
     vi.stubGlobal("fetch", fetcher);
@@ -285,7 +285,7 @@ describe("CLI startup lifecycle", () => {
     expect(output).toContain(`expires:       ${new Date(expiresAt).toLocaleTimeString()} (single use)`);
     expect(output).toMatch(/[▀▄█]/);
     expect(output).toContain("Scan this in the dusk bot app");
-    expect(output).toContain("notifications:  Android (FCM) through https://link.dusk.bot");
+    expect(output).toContain("notifications:  Android (FCM) through this server's own keys");
     expect(output).toContain("This phone gets chat and approvals, not settings or pairing.");
     expect(output).toContain("open this link on the phone:  duskbot://pair?v=2&p=fixture\n");
     expect(output).not.toMatch(/pairing complete|phone (?:is |successfully )?connected|paired successfully/i);

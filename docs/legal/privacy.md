@@ -2,7 +2,7 @@
 
 Effective date: 12 November 2026. Last updated: 25 November 2026.
 
-dusk bot, the operator of the services (“dusk bot”, “we” or “us”), is the controller for personal data processed through the dusk bot services described here. You can contact privacy@dusk.bot about your information or this policy. Our website is dusk.bot. Our optional account dashboard is dusk.bot/dashboard. Our link service is link.dusk.bot.
+dusk bot, the operator of the services (“dusk bot”, “we” or “us”), is the controller for personal data processed through the dusk bot services described here. You can contact privacy@dusk.bot about your information or this policy. Our website is dusk.bot. Our optional account dashboard is dusk.bot/dashboard.
 
 Your computer, VPS, our account services and a dusk cloud desktop have different roles. Choosing a hosted desktop stores your bot content on that machine. That content is not part of account dashboard workspace reports.
 
@@ -16,15 +16,13 @@ Your computer, VPS, our account services and a dusk cloud desktop have different
 
 ## Desktop app and AI providers
 
-dusk bot is local-first. On macOS, Windows and Linux, your bots, chats, files, memory and settings live on your computer or your own server. Nothing is sent from the app before you sign in. Once you have signed in, the app sends anonymous usage info to our account service, described under Product analytics. It is on by default outside the EU, the EEA, the UK and Switzerland, and you can switch it off under Settings, Privacy, "help improve dusk bot". Short notes your own AI writes on your device about how a session went are sent only if you said yes to session summaries. Our account and link services do not receive your message content, prompts, files or AI keys as workspace reporting data.
+dusk bot is local-first. On macOS, Windows and Linux, your bots, chats, files, memory and settings live on your computer or your own server. Nothing is sent from the app before you sign in. Once you have signed in, the app sends anonymous usage info to our account service, described under Product analytics. It is on by default outside the EU, the EEA, the UK and Switzerland, and you can switch it off under Settings, Privacy, "help improve dusk bot". Short notes your own AI writes on your device about how a session went are sent only if you said yes to session summaries. Our account service does not receive your message content, prompts, files or AI keys as workspace reporting data.
 
 You sign in to AI engines yourself or add your own API keys. Examples include Anthropic Claude, OpenAI Codex/ChatGPT, Google Gemini and xAI Grok. Prompts and replies go directly from the machine running your bots to the provider under your account. dusk bot does not receive them through the account service. The provider's own terms and privacy policy apply. Read those policies before you send personal or confidential information.
 
 ## Phone app and push notifications
 
 The phone app lets you use dusk bot with the machine running your bots. Local-first content stays on your own computer or VPS, or on your dusk cloud desktop if you choose one. Phone and device names can appear in the periodic workspace reports described below.
-
-The phone push relay sees your device push token, the bot's name and identifiers. It never sees message text and keeps nothing. It uses Apple Push Notification service and Firebase Cloud Messaging from Google to deliver notifications. Those providers receive the necessary push delivery data.
 
 ## Crash and error reports
 
@@ -69,15 +67,9 @@ We use Brevo for transactional email, including sign-in codes and account and bi
 
 dusk cloud provides a hosted, always-on computer per customer on InstaBox infrastructure, which runs on Amazon Web Services. InstaBox is a sub-processor. Your bots, chats and files live on that machine. This is the exception to the statement that your message content is not stored on our services. The cloud desktop connects directly to the AI providers you sign in to, using your accounts with them.
 
-Cloud desktop backups are encrypted with a key held by the account service. That key arrangement is different from the link relay, where only your app and your VPS hold the keys. After your plan ends, the desktop is kept for 30 days and then deleted; we email you 7 days before. If you ask to delete it yourself, it is deleted 7 days after you confirm. While the desktop exists we keep its newest three verified backups and one at least a week older. When it is deleted after those 30 days, its encrypted backups are kept 30 more days as a safety copy and then deleted; when you ask for the deletion yourself, the backups are deleted with it.
+Cloud desktop backups are encrypted with a key held by the account service. After your plan ends, the desktop is kept for 30 days and then deleted; we email you 7 days before. If you ask to delete it yourself, it is deleted 7 days after you confirm. While the desktop exists we keep its newest three verified backups and one at least a week older. When it is deleted after those 30 days, its encrypted backups are kept 30 more days as a safety copy and then deleted; when you ask for the deletion yourself, the backups are deleted with it.
 
 If you enable Wake for Slack, the account service holds your bot's Slack app-level token while the desktop sleeps. The token is sealed at rest. It also holds Slack events addressed to your bot, sealed to the desktop's key, for at most 24 hours. It never reads or logs event text. You choose whether to enable this feature.
-
-## Link service
-
-The service at link.dusk.bot pairs your own VPS with your app. Traffic is relayed as AES-256-GCM frames sealed with keys held only by the app and VPS. The link service cannot read that traffic.
-
-The service stores install session records and hashes of link tokens. These support installation and pairing without storing the original link tokens in those records. An install session ends within two hours and its record is deleted about 15 minutes after it ends. Token hashes for a paired VPS are kept while that pairing exists and are removed with it. Push delivery through this service follows the phone relay description above.
 
 ## Connected apps
 
@@ -87,7 +79,7 @@ Tool traffic can include information needed to carry out your requested action i
 
 ## Website, hosting and logs
 
-The website, account service, link service and our database run on a server rented from Contabo GmbH in the European Union. Cloudflare sits in front of dusk.bot as a proxy and content delivery network, runs the connected-apps broker and the cloud desktops' public edge, provides DNS and forwards mail sent to our dusk.bot addresses. Spaceship is the domain registrar. Let's Encrypt provides TLS certificates.
+The website, account service and our database run on a server rented from Contabo GmbH in the European Union. Cloudflare sits in front of dusk.bot as a proxy and content delivery network, runs the connected-apps broker and the cloud desktops' public edge, provides DNS and forwards mail sent to our dusk.bot addresses. Spaceship is the domain registrar. Let's Encrypt provides TLS certificates.
 
 Server access logs include IP addresses. We keep them for 14 days for security and abuse prevention, then they are deleted. Encrypted backups of account service data are made daily and deleted within 30 days: daily copies after 7 days, one weekly copy after 4 weeks. They are encrypted on our server before they leave it, with a key kept off that server, and stored with Oracle Cloud and Cloudflare R2, which cannot read them. We do not use advertising or third-party analytics. Visiting the website does not give us access to content held on your computer or VPS.
 
@@ -97,7 +89,7 @@ Where GDPR applies, we rely on the following legal bases. Contract covers proces
 
 Legitimate interests cover keeping services secure, preventing abuse and diagnosing errors. We consider your rights when relying on these interests. You can object to processing based on legitimate interests. Product analytics rely on legitimate interests in understanding and improving dusk bot, and you can switch them off at any time as described under Product analytics. Session summaries rely on your consent when you said yes when asked, and otherwise on the same legitimate interests; you can switch them off at any time. Consent applies to the waitlist and to optional sign-in with Google or Apple. You withdraw it by unsubscribing from the waitlist or unlinking the sign-in method on your Account page. Withdrawing consent does not affect earlier lawful processing.
 
-Legal obligations apply to payment records: Dodo Payments keeps invoices and transaction records as merchant of record, and we keep our billing records (plans, amounts and payment identifiers) for as long as tax and accounting law requires. We do not use your data for ads, and our product analytics stay first-party, as described below. We do not collect your message content on our account or link services. Your own dusk cloud desktop and the optional tool traffic described above have separate processing roles.
+Legal obligations apply to payment records: Dodo Payments keeps invoices and transaction records as merchant of record, and we keep our billing records (plans, amounts and payment identifiers) for as long as tax and accounting law requires. We do not use your data for ads, and our product analytics stay first-party, as described below. We do not collect your message content on our account service. Your own dusk cloud desktop and the optional tool traffic described above have separate processing roles.
 
 ## Sub-processors and service providers
 
@@ -125,7 +117,7 @@ Email privacy@dusk.bot for correction or other requests. Include enough informat
 
 ## Security measures
 
-We use encryption in transit, sealed relay frames, hashed session and link tokens, and encrypted cloud backups. Wake for Slack tokens are sealed at rest, and queued events are sealed to the desktop's key. These measures protect different parts of the service. No system can guarantee complete security. Keep your own devices, provider accounts and keys secure. Report vulnerabilities to security@dusk.bot.
+We use encryption in transit, hashed session tokens and encrypted cloud backups. Wake for Slack tokens are sealed at rest, and queued events are sealed to the desktop's key. These measures protect different parts of the service. No system can guarantee complete security. Keep your own devices, provider accounts and keys secure. Report vulnerabilities to security@dusk.bot.
 
 ## Cookies and local storage
 

@@ -4,7 +4,6 @@
 // in its chat with "What should we start with?" and the setup chips.
 //   mac:    the hello, the sign-in, connect your AI (Continue; gone when an AI of their own is signed in here), Dusk's first message and card, then the first bot's first reply
 //   cloud:  the same run, then the chat's Try cloud chip and the sheet it opens (buying is buy-cloud.mjs)
-//   server: your own server is no longer part of the first run (add-server.mjs covers it)
 // Every screen is shot at the app's normal window (1040x760) and its minimum (768x520) into <out>/steps/.
 // With --root pointing at an older checkout the same script shoots that checkout's run ("before" shots); a screen the
 // older run doesn't have stops with a note.
@@ -185,7 +184,7 @@ await runFlow(flow, async () => {
   });
 
   if (path === "server") {
-    await flow.step("server", "your own server", async () => { throw flow.skip("your own server is no longer in the first run; add-server.mjs covers it"); });
+    await flow.step("server", "your own server", async () => { throw flow.skip("your own server is not part of the first run"); });
     return;
   }
 

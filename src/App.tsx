@@ -62,7 +62,6 @@ import { NoEngines } from "@/components/NoEngines";
 import { CloudEngineSignIn } from "@/components/CloudEngineSignIn";
 import { CloudIntent } from "@/components/CloudIntent";
 import { cloudIntentDue, cloudIntentShown, useCloudIntent } from "@/lib/cloud-intent";
-import { AddVpsHost } from "@/components/vps-link/AddVpsHost";
 import { CloudMoveHost } from "@/components/bot-panel/CloudMoveHost";
 import { ComputerLingerHost } from "@/components/bot-panel/computer-linger";
 import { WelcomeKeeper } from "@/components/cloud-welcome/WelcomeKeeper";
@@ -412,7 +411,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       <CloudSetup viewer={viewer} welcomeShown={welcomeOnScreen} />
       <WelcomeKeeper viewer={viewer} />
       <ConnectAppsHost />
-      <AddVpsHost />
       <PlaceSetupHost />
       <SignInSheetHost />
       <FeedbackHost />

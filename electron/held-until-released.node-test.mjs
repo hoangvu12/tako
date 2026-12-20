@@ -22,7 +22,7 @@ test("a launch restores the Cloud account while the local server starts, and app
   const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
   const launch = main.indexOf("app.whenReady().then");
   const restore = main.indexOf("cloudAccountStarted = ensureCloudAccount().start()", launch);
-  const serverWait = main.indexOf("const startup = startPackagedAlongsideVps", launch);
+  const serverWait = main.indexOf("localRuntimeStarting = startLocal()", launch);
   const serverMark = main.indexOf('startupTrace.mark(serverReady ? "server" : "server-failed")', launch);
   const release = main.indexOf("accountStates.release()", launch);
   assert.ok(launch > 0 && restore > launch && serverWait > restore, "the restore starts before the server is awaited");

@@ -16,7 +16,6 @@ import { useStore } from "@/state/store";
 import { openPlaceSetup } from "@/lib/place-setup";
 import { placeOffered } from "@/lib/place";
 import { VpsComputersCard } from "./VpsComputersCard";
-import { DirectLinkRow } from "./DirectLinkRow";
 import { RouteTrafficRow } from "./RouteTrafficRow";
 import { MacControlRow } from "./MacControlRow";
 import { CloudMacCard } from "./CloudMacCard";
@@ -898,7 +897,6 @@ export function LocalComputerSection() {
       )}
       {!cloudHome && (
         <RowsCard label={t("settings.grok.group.yourComputer")} data-settings-block="private-desktop">
-          <DirectLinkRow />
           <RouteTrafficRow />
           <MacControlRow />
           {privateDesktop && <>
