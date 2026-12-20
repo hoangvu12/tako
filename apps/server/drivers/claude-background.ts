@@ -25,17 +25,21 @@ export function backgroundCallArgs(input: {
   /** False while DUSK_CLAUDE_INHERIT_USER_CONFIG asks for the person's own setup. */
   isolated: boolean;
   readFiles?: { rounds: number };
+  toolFree?: true;
 }): string[] | null {
   const args = ["-p", "--model", input.model, "--output-format", input.outputFormat, "--settings", backgroundSettings(input.model)];
   if (input.readFiles) {
     if (!input.isolated || !input.supports("--restricted") || !input.supports("--tools") || !input.supports("--strict-mcp-config")) return null;
     const tools = READ_ONLY_TOOLS.join(",");
     args.push("--restricted", "--strict-mcp-config", "--tools", tools, "--allowedTools", tools, "--max-turns", String(input.readFiles.rounds + 1));
+  } else if (input.toolFree) {
+    if (!input.supports("--tools") || !input.supports("--strict-mcp-config")) return null;
+    args.push("--tools", "", "--strict-mcp-config");
   } else if (input.supports("--tools")) args.push("--tools", "");
   if (input.supports("--no-session-persistence")) args.push("--no-session-persistence");
   if (input.supports("--disable-slash-commands")) args.push("--disable-slash-commands");
   if (input.isolated) {
-    if (!input.readFiles && input.supports("--strict-mcp-config")) args.push("--strict-mcp-config");
+    if (!input.readFiles && !input.toolFree && input.supports("--strict-mcp-config")) args.push("--strict-mcp-config");
     if (input.supports("--setting-sources")) args.push("--setting-sources", "project");
   }
   return args;

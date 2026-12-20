@@ -3,7 +3,7 @@ import type { Checklist } from "../batch-checklist.ts";
 import { derivedLabel } from "../harness/derived-status.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { burstNote, continuationNote, engineFraming, SIDE_PROMPT_MAX_CHARS, sideReplyPrompt, sideReplyText, steerNote, unsortedNote, type SideRunning } from "../side-reply-prompt.ts";
-import { sideTranscript, type TranscriptRow } from "./side-transcript.ts";
+import { sideTranscript, sinceCompaction, type SavedResults, type TranscriptRow } from "./side-transcript.ts";
 
 export const SIDE_REPLY_TIMEOUT_MS = 45_000;
 export const ENGINE_QUESTION_MS = 20_000;
@@ -17,7 +17,7 @@ const STEP_CHARS = 90;
 const KEPT_STEPS = 12;
 const KEPT_SAID = 4;
 
-export type SideWriter = (prompt: string, options: { signal: AbortSignal; timeoutMs: number; readFiles?: { folder: string; rounds: number } }) => Promise<string>;
+export type SideWriter = (prompt: string, options: { signal: AbortSignal; timeoutMs: number; readFiles?: { folder: string; rounds: number }; toolFree?: true }) => Promise<string>;
 
 export interface SideAuthor {
   write: SideWriter;
@@ -68,7 +68,7 @@ export interface SideRepliesDeps<R extends SideRequest> {
   writer(botId: string, threadId: string): SideAuthor | null;
   bot(botId: string): { name: string; soul?: string } | null | undefined;
   transcript(threadId: string): readonly TranscriptRow[];
-  redactedToolResult(botId: string, threadId: string, file: string): string | null;
+  savedResults(botId: string, threadId: string): SavedResults;
   runningTurnQuestion(threadId: string): RunningTurnQuestion | null;
   checklist(botId: string, threadId: string): Checklist | null;
   threads(botId: string, threadId: string): readonly SideRunning[];
@@ -106,7 +106,8 @@ interface Progress {
 const textOf = (row: TranscriptRow) => (row.kind === "text" && typeof row.text === "string" ? row.text.trim() : "");
 
 /** The request the running turn works on: the person's last message that started a turn of its own. */
-export function runningAsk(rows: readonly TranscriptRow[], newMessageId: string): string {
+export function runningAsk(all: readonly TranscriptRow[], newMessageId: string): string {
+  const { rows } = sinceCompaction(all);
   return textOf(rows.findLast((row) => row.id !== newMessageId && row.role === "user" && !row.steered && textOf(row)) ?? { id: "", role: "", kind: "" });
 }
 
@@ -218,7 +219,7 @@ export function createSideReplies<R extends SideRequest>(deps: SideRepliesDeps<R
     };
     const room = SIDE_PROMPT_MAX_CHARS - sideReplyPrompt({ ...input, readsFolder: true }).length - "(nothing yet)".length;
     if (room <= 0) return null;
-    const conversation = sideTranscript(rows, bot.name, (file) => deps.redactedToolResult(request.botId, request.threadId, file), room);
+    const conversation = sideTranscript(rows, bot.name, deps.savedResults(request.botId, request.threadId), room);
     const prompt = (readsFolder: boolean) => {
       const text = sideReplyPrompt({ ...input, conversation, readsFolder });
       if (text.length > SIDE_PROMPT_MAX_CHARS) throw new Error("the side prompt is over its size");
@@ -232,7 +233,7 @@ export function createSideReplies<R extends SideRequest>(deps: SideRepliesDeps<R
       if (reply || live?.cancel.signal.aborted) return reply;
     }
     const timeoutMs = left();
-    return run(request, "the conversation", startedAt, (signal) => author.write(prompt(false), { signal, timeoutMs }), timeoutMs);
+    return run(request, "the conversation", startedAt, (signal) => author.write(prompt(false), { signal, timeoutMs, toolFree: true }), timeoutMs);
   };
 
   const passOn = async (request: R, reply: string): Promise<SideOutcome> => {

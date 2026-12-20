@@ -33,7 +33,8 @@ export interface SidePromptInput {
 }
 
 const CHARS_PER_TOKEN_AT_MOST = 3;
-export const SIDE_PROMPT_MAX_CHARS = 100_000 * CHARS_PER_TOKEN_AT_MOST;
+const SIDE_PROMPT_MAX_TOKENS = 100_000;
+export const SIDE_PROMPT_MAX_CHARS = SIDE_PROMPT_MAX_TOKENS * CHARS_PER_TOKEN_AT_MOST;
 const SOUL_CHARS = 800;
 const ASK_CHARS = 4_000;
 const MESSAGE_CHARS = 1_500;
@@ -42,7 +43,7 @@ const REPLY_CHARS = 900;
 const SILENT_MS = 3 * 60_000;
 
 const clip = (text: string, max: number) => {
-  const flat = text.replace(/\s+/g, " ").trim();
+  const flat = redactSecretsInText(text).replace(/\s+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 };
 

@@ -35,7 +35,12 @@ const oneLine = (text: string, max: number) => {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 };
 
-interface Entry { head: string; result?: () => string }
+export interface SavedResults {
+  bytes(file: string): number | null;
+  redactedText(file: string): string | null;
+}
+
+interface Entry { head: string; result?: { size: number; text: () => string } }
 
 export function sinceCompaction(rows: readonly TranscriptRow[]): { summary?: string; rows: readonly TranscriptRow[] } {
   const record = latestCompaction(rows);
@@ -45,7 +50,7 @@ export function sinceCompaction(rows: readonly TranscriptRow[]): { summary?: str
   return { ...(summary ? { summary } : {}), rows: rows.slice(cut) };
 }
 
-function entries(rows: readonly TranscriptRow[], name: string, redactedToolResult: (file: string) => string | null): Entry[] {
+function entries(rows: readonly TranscriptRow[], name: string, saved: SavedResults): Entry[] {
   const replayed = sinceCompaction(rows);
   const liveFrom = replayed.rows.findLastIndex((row) => row.role === "user" && row.kind === "text" && !row.steered);
   const list = replayed.rows.flatMap((row, index): Entry[] => {
@@ -56,14 +61,13 @@ function entries(rows: readonly TranscriptRow[], name: string, redactedToolResul
     if (!tool) return [];
     if (!tool.itemId) return [{ head: `(${oneLine(redactSecretsInText(tool.name), NOTE_CHARS)})` }];
     const input = tool.input ? ` ${oneLine(redactSecretsInText(tool.input), INPUT_CHARS)}` : "";
-    const head = `[step: ${tool.name}]${input}`;
-    if (tool.output === undefined && !tool.savedOutput) return [{ head: `${head}\n${tool.ok === undefined ? (index > liveFrom ? RUNNING : "→ (no result)") : tool.ok ? "→ (done)" : "→ (failed)"}` }];
-    const saved = tool.savedOutput;
-    const result = () => {
-      const output = (saved ? redactedToolResult(saved.file) : null) ?? tool.output ?? "";
-      return `→ ${tool.ok === false ? "failed: " : ""}${redactSecretsInText(output.trim())}`;
-    };
-    return [{ head, result }];
+    const head = `[step: ${redactSecretsInText(tool.name)}]${input}`;
+    const file = tool.savedOutput?.file;
+    const savedBytes = file ? saved.bytes(file) : null;
+    if (tool.output === undefined && savedBytes === null) return [{ head: `${head}\n${tool.ok === undefined ? (index > liveFrom ? RUNNING : "→ (no result)") : tool.ok ? "→ (done)" : "→ (failed)"}` }];
+    const prefix = `→ ${tool.ok === false ? "failed: " : ""}`;
+    const text = () => `${prefix}${redactSecretsInText(((file && savedBytes !== null ? saved.redactedText(file) : null) ?? tool.output ?? "").trim())}`;
+    return [{ head, result: { size: prefix.length + (savedBytes ?? tool.output?.length ?? 0), text } }];
   });
   return replayed.summary ? [{ head: replayed.summary }, ...list] : list;
 }
@@ -79,27 +83,26 @@ function fairShareCap(lengths: readonly number[], room: number): number {
   return Infinity;
 }
 
-export function sideTranscript(rows: readonly TranscriptRow[], name: string, redactedToolResult: (file: string) => string | null, budget: number): string {
-  const list = entries(rows, name, redactedToolResult);
-  const results = list.flatMap((entry, index) => (entry.result ? [index] : []));
-  const stubbable = Math.max(0, results.length - KEPT_RESULTS);
-  const withStubs = list.reduce((sum, entry) => sum + entry.head.length + 1 + (entry.result ? STUB.length + 1 : 0), 0);
-  const shown = new Map<number, string>();
-  let used = withStubs;
-  let stubbed = 0;
-  for (let k = results.length - 1; k >= 0; k -= 1) {
-    if (k < stubbable && used >= budget) { stubbed = k + 1; break; }
-    const text = list[results[k]!]!.result!();
-    if (k < stubbable && used + text.length - STUB.length > budget) { stubbed = k + 1; break; }
-    shown.set(k, text);
-    used += text.length - STUB.length;
+function stubbedCount(sizes: readonly number[], fixed: number, budget: number): number {
+  const stubbable = Math.max(0, sizes.length - KEPT_RESULTS);
+  let used = fixed;
+  for (let k = sizes.length - 1; k >= 0; k -= 1) {
+    used += sizes[k]! - STUB.length;
+    if (k < stubbable && used > budget) return Math.min(stubbable, Math.ceil((k + 1) / STUB_BLOCK) * STUB_BLOCK);
   }
-  stubbed = Math.min(stubbable, Math.ceil(stubbed / STUB_BLOCK) * STUB_BLOCK);
-  const kept = [...shown].filter(([k]) => k >= stubbed);
+  return 0;
+}
+
+export function sideTranscript(rows: readonly TranscriptRow[], name: string, saved: SavedResults, budget: number): string {
+  const list = entries(rows, name, saved);
+  const results = list.flatMap((entry, index) => (entry.result ? [index] : []));
+  const withStubs = list.reduce((sum, entry) => sum + entry.head.length + 1 + (entry.result ? STUB.length + 1 : 0), 0);
+  const stubbed = stubbedCount(results.map((index) => list[index]!.result!.size), withStubs, budget);
+  const kept = results.slice(stubbed).map((index) => [index, list[index]!.result!.text()] as const);
   const room = budget - (withStubs - kept.length * STUB.length);
   const total = kept.reduce((sum, [, text]) => sum + text.length, 0);
   const cap = total > room ? Math.max(0, fairShareCap(kept.map(([, text]) => text.length), room) - CUT_MARK.length) : Infinity;
-  const resultText = new Map(kept.map(([k, text]) => [results[k]!, text.length > cap ? `${text.slice(0, cap)}${CUT_MARK}` : text]));
+  const resultText = new Map(kept.map(([index, text]) => [index, text.length > cap ? `${text.slice(0, cap)}${CUT_MARK}` : text]));
   const text = list.map((entry, index) => (entry.result ? `${entry.head}\n${resultText.get(index) ?? STUB}` : entry.head)).join("\n");
   return text.length > budget ? `${LEFT_OUT}${text.slice(text.length - Math.max(0, budget - LEFT_OUT.length))}` : text;
 }

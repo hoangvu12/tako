@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import type { RuntimeEvent, SideExchange, SteerOutcome } from "../contracts.ts";
 import type { Checklist } from "../batch-checklist.ts";
 import { toolStep } from "../step-summary.ts";
+import { addHeldSecretScrubber, HELD_SECRET_MASK } from "../../../packages/shared/redact.ts";
 import { sideReplyText } from "../side-reply-prompt.ts";
 import type { SideRunning } from "../side-reply-prompt.ts";
 import { createSideReplies, repliesWhileWorking, runningAsk, type SideRequest, type SideSendFacts, type SideWriter } from "./side-replies.ts";
@@ -38,7 +39,7 @@ function setup(options: { reply?: string | ((options: Parameters<SideWriter>[1])
     writer: () => (options.writer === false ? null : { write: writer, ...(options.folder ? { folder: options.folder } : {}) }),
     bot: () => ({ name: "Pepper", soul: "A travel helper." }),
     transcript: () => rows,
-    redactedToolResult: (_botId, _threadId, file) => options.saved?.[file] ?? null,
+    savedResults: () => ({ bytes: (file) => options.saved?.[file]?.length ?? null, redactedText: (file) => options.saved?.[file] ?? null }),
     runningTurnQuestion: () => (options.engine ? (question, history) => options.engine!(question, history) : null),
     checklist: () => options.checklist ?? null,
     threads: () => options.threads ?? [],
@@ -245,6 +246,44 @@ describe("what the quick reply knows", () => {
     await send("did sk-ant-api03-zyxwvutsrqponmlkjihgfedcba9876543210ABCDEFGH work?");
     expect(prompts[0]).not.toContain("abcdefghijklmnopqrstuvwxyz0123456789");
     expect(prompts[0]).not.toContain("zyxwvutsrqponmlkjihgfedcba9876543210");
+  });
+
+  it("never brings back what was said before a /clear as the task, in a quick reply or a burst", async () => {
+    const cleared = (rows: TranscriptRow[]) => rows.push(
+      { id: "c", role: "bot", kind: "compaction", compaction: { summary: "", firstKeptId: "", foldedThroughId: "m2", tokensBefore: 0, by: "person", cleared: true } },
+      { id: "a1", role: "bot", kind: "activity", tool: { name: "Read", itemId: "t1", ok: true, input: "{}", output: "notes" } },
+    );
+    const aside = setup();
+    cleared(aside.rows);
+    await aside.send("how's it going?");
+    expect(aside.prompts[0]).toContain("[step: Read]");
+    expect(aside.prompts[0]).not.toContain("three cheapest flights");
+
+    const burst = setup({ fresh: true });
+    cleared(burst.rows);
+    burst.replies.onEvent(event({ type: "turn.started" }));
+    await burst.send("and hotels");
+    expect(burst.turn.steered[0]).toContain("Person: and hotels");
+    expect(burst.turn.steered[0]).not.toContain("three cheapest flights");
+  });
+
+  it("hides a held secret that a clipped field would cut, and one spaced the way the store keeps it", async () => {
+    const remove = addHeldSecretScrubber((text) => text.replaceAll("HELDCANARY-7731-XYZ", HELD_SECRET_MASK).replaceAll("fake  held  pw", HELD_SECRET_MASK));
+    try {
+      const { rows, prompts, send } = setup();
+      rows[0] = { ...rows[0]!, text: "log in with fake  held  pw please" };
+      await send(`${"x".repeat(1_490)} HELDCANARY-7731-XYZ`);
+      expect(prompts[0]).not.toContain("HELDCANA");
+      expect(prompts[0]).not.toContain("fake held pw");
+    } finally {
+      remove();
+    }
+  });
+
+  it("writes the reply without the folder only on a call that has no tools", async () => {
+    const { send, writer } = setup();
+    await send("how's it going?");
+    expect(vi.mocked(writer).mock.calls[0]![1]).toMatchObject({ toolFree: true });
   });
 
   it("logs why an engine failed without the secrets its error quoted", async () => {

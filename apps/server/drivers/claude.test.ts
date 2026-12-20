@@ -3926,6 +3926,24 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(existsSync(dump)).toBe(false);
   });
 
+  it("runs a call that must have no tools with no tools and only its own MCP config, even under the person's own settings", async () => {
+    await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.296", DUSK_CLAUDE_INHERIT_USER_CONFIG: "1" });
+    const dump = join(scratch, "tool-free-inherited.json");
+    process.env.FAKE_CLAUDE_DUMP = dump;
+    await expect(instance.generateText!("how's it going?", { toolFree: true })).resolves.toBe("fake generated text");
+    const { argv } = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[] };
+    expect(argv[argv.indexOf("--tools") + 1]).toBe("");
+    expect(argv).toContain("--strict-mcp-config");
+  });
+
+  it("refuses a call that must have no tools on a Claude Code that cannot prove it", async () => {
+    await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.250" });
+    const dump = join(scratch, "tool-free-old.json");
+    process.env.FAKE_CLAUDE_DUMP = dump;
+    await expect(instance.generateText!("how's it going?", { toolFree: true })).rejects.toThrow("cannot prove the call has no tools");
+    expect(existsSync(dump)).toBe(false);
+  });
+
   it("refuses a call that reads a folder while the person's own Claude settings apply", async () => {
     await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.296", DUSK_CLAUDE_INHERIT_USER_CONFIG: "1" });
     const dump = join(scratch, "reads-folder-inherited.json");

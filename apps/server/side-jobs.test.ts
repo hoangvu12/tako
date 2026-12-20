@@ -643,6 +643,15 @@ describe("the quick reply while a bot works", () => {
     expect(helper.calls).toHaveLength(0);
   });
 
+  it("has no writer when neither the bot nor its engine names a model", () => {
+    const bare = backgroundEngine("bare", "grokAgent");
+    const jobs = createSideJobs({
+      bot: () => bot("bare", "bare"), instance: () => bare.instance,
+      helper: () => null, smallModels: { refused: () => new Set(), remember: () => {} }, book: () => {},
+    });
+    expect(jobs.text("side-reply", "bare")).toBeNull();
+  });
+
   it("reads the working folder only on the bot's own engine whose one-off call can have read-only file tools", async () => {
     const { jobs, helper } = quickSetup({ helper: { instanceId: "claude" } });
     helper.instance.adapter = { capabilities: { agentsMcp: true, readsFilesInText: true } };

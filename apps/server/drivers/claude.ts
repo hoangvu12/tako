@@ -1880,7 +1880,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       return { state: "available", version, ...auth, ...claudeBilling(env, auth.account), ...(update ? { update } : {}), ...(warning ? { warning } : {}) };
     };
 
-    const generateReview = async (prompt: string, signal?: AbortSignal, onUsage?: TextGenerationOptions["onUsage"], timeoutMs?: number, named?: string, readFiles?: TextGenerationOptions["readFiles"]): Promise<string> => {
+    const generateReview = async (prompt: string, signal?: AbortSignal, onUsage?: TextGenerationOptions["onUsage"], timeoutMs?: number, named?: string, readFiles?: TextGenerationOptions["readFiles"], toolFree?: true): Promise<string> => {
       await ensureCliVersion(environment());
       const renewal = await enterClaudeRenewal(environment(named ?? config.managedModels?.[0] ?? "claude-haiku-5-5"));
       return new Promise((resolve, reject) => {
@@ -1891,10 +1891,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         }
         const model = named ?? config.managedModels?.[0] ?? "claude-haiku-5-5";
         const env = environment(model);
-        const args = backgroundCallArgs({ model, outputFormat: onUsage ? "json" : "text", supports: (flag) => cliVersion !== null && claudeCliSupports(cliVersion, flag), isolated: !inheritsUserConfig(env), ...(readFiles ? { readFiles } : {}) });
+        const args = backgroundCallArgs({ model, outputFormat: onUsage ? "json" : "text", supports: (flag) => cliVersion !== null && claudeCliSupports(cliVersion, flag), isolated: !inheritsUserConfig(env), ...(readFiles ? { readFiles } : {}), ...(toolFree ? { toolFree } : {}) });
         if (!args) {
           renewal.release();
-          reject(new Error("This Claude Code cannot keep file reads inside one folder."));
+          reject(new Error(readFiles ? "This Claude Code cannot keep file reads inside one folder." : "This Claude Code cannot prove the call has no tools."));
           return;
         }
         let spawned: ReturnType<typeof spawnBackgroundCall>;
@@ -2045,7 +2045,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           return () => listeners.delete(listener);
         },
       },
-      generateText: (prompt, options) => generateReview(prompt, options?.signal, options?.onUsage, options?.timeoutMs, options?.model, options?.readFiles),
+      generateText: (prompt, options) => generateReview(prompt, options?.signal, options?.onUsage, options?.timeoutMs, options?.model, options?.readFiles, options?.toolFree),
       reviewPermission: generateReview,
       dispose: async () => {
         try {
