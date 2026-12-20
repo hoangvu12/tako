@@ -77,7 +77,7 @@ export function GroupAvatar({ members, size, you, className }: {
             style={{ left: round(cell.x), top: round(cell.y), width: px, height: px, ...(mask ? { maskImage: mask, WebkitMaskImage: mask, maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat", maskSize: "100% 100%", WebkitMaskSize: "100% 100%" } : {}) }}
           >
             {face.kind === "bot" ? (
-              <BotAvatar bot={face.bot} size={px} state="idle" animated={false} trackPointer={false} forward={false} />
+              <BotAvatar bot={face.bot} size={px} state="idle" animated={false} trackPointer={false} />
             ) : face.you.face ? (
               <UserFace account={face.you.face} size={px} className="block size-full" />
             ) : face.you.avatarUrl ? (
