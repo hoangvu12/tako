@@ -38,6 +38,7 @@ import type {
   RuntimeEvent,
   RuntimeEventListener,
   SendTurnInput,
+  SideExchange,
   StdioMcpSpec,
   SteerOutcome,
   TextGenerationOptions,
@@ -46,6 +47,7 @@ import { newEventId, newId } from "../contracts.ts";
 import { codexProviderArgs, codexUsableModel, decodeCodexSelection, OFFICIAL_CODEX_PROVIDER, readCodexModelCatalog, STATIC_CODEX_MODELS } from "./codex-catalog.ts";
 import { codexLocalProviderArgs } from "./local-inject.ts";
 import { codexBackgroundRoute, runCodexBackgroundRoute, runCodexOneShot } from "./codex-background-text.ts";
+import { codexSideForks } from "./codex-side-fork.ts";
 import { augmentedPath } from "../env-path.ts";
 import { turnScratchFolder } from "../scratch-folders.ts";
 import { classifyError, computeBackoff, interruptibleDelay, RETRY_MAX_ATTEMPTS } from "./retry.ts";
@@ -436,6 +438,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
     interface Turn {
       stop: () => Promise<boolean>;
       steer?: (text: string) => Promise<SteerOutcome>;
+      sideQuestion?: (question: string, history: readonly SideExchange[], signal: AbortSignal) => Promise<string>;
       turnId: string;
       asks: Map<string, CodexAsk>;
       pid?: number;
@@ -740,7 +743,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
                 if (typeof returnedId === "string" && returnedId) codexThreadId = returnedId;
                 else if (typeof requestedId === "string" && requestedId) codexThreadId = requestedId;
               }
-              if (method === "turn/start") {
+              if (method === "turn/start" && (params as { threadId?: unknown }).threadId === codexThreadId) {
                 if (typeof v?.turn?.id !== "string" || !v.turn.id) {
                   reject(new Error("Codex did not return a native turn id"));
                   return;
@@ -762,6 +765,13 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           });
           send({ jsonrpc: "2.0", id, method, params });
         });
+
+      const sideForks = codexSideForks(request);
+      let mcpCatalog: Record<string, unknown> = {};
+      const askSideFork = (question: string, history: readonly SideExchange[], signal: AbortSignal): Promise<string> => {
+        if (state.settled || abandoned || stopRequested || !codexThreadId || !codexTurnId) return Promise.reject(new Error("no running turn"));
+        return sideForks.ask({ threadId: codexThreadId, mcpServers: mcpCatalog, question, history, signal });
+      };
 
       let stopping: Promise<boolean> | undefined;
       const terminate = () => stopping ??= killCliTree(child).then((stopped) => {
@@ -878,6 +888,10 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
 
       const controlsHost = turn.integrations?.localComputer?.scope === "local-computer";
       const handleServerRequest = (msg: any) => {
+        if (sideForks.serverRequest(msg)) {
+          send({ jsonrpc: "2.0", id: msg.id, error: { code: -32000, message: "declined" } });
+          return;
+        }
         const method = msg.method as string;
         const params = msg.params ?? {};
         const legacy = method === "execCommandApproval" || method === "applyPatchApproval";
@@ -1129,6 +1143,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         } else if (CODEX_TOOL_ITEMS.has(item.type)) toolCompleted(item, subagentId);
       };
       const handleNotification = (msg: any) => {
+        if (sideForks.notification(msg)) return;
         const p = msg.params ?? {};
         // MCP servers start with the thread, before it has an id; this process serves this turn alone.
         if (msg.method === "mcpServer/startupStatus/updated") {
@@ -1392,7 +1407,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       server.attach(sink);
       if (!server.alive()) processExit.emit("exit");
 
-      active.set(threadId, { stop, turnId, asks, steer: steerActiveTurn, pid: child.pid });
+      active.set(threadId, { stop, turnId, asks, steer: steerActiveTurn, sideQuestion: askSideFork, pid: child.pid });
       if (attempt === 0 && !announced) {
         announced = true;
         emit({ ...base(threadId, turnId), type: "turn.started" });
@@ -1413,6 +1428,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             includeLayers: false,
           });
           effectiveConfig = configured?.config;
+          const servers = (effectiveConfig as { mcp_servers?: unknown } | null)?.mcp_servers;
+          mcpCatalog = servers && typeof servers === "object" && !Array.isArray(servers) ? servers as Record<string, unknown> : {};
         } catch (error) {
           // Never expose a possibly secret-bearing config error; codex's "invalid configuration" carries none.
           const invalid = error instanceof CodexRpcError && /^invalid configuration\b/i.test(error.message);
@@ -1800,6 +1817,11 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       steer: async (threadId, text) => {
         const turn = active.get(threadId);
         return turn?.steer ? await turn.steer(text) : "refused";
+      },
+      sideQuestion: async (threadId, question, history, signal) => {
+        const turn = active.get(threadId);
+        if (!turn?.sideQuestion) throw new Error("no running turn");
+        return turn.sideQuestion(question, history, signal);
       },
       respondToRequest: async (threadId, requestId, decision) => {
         const turn = active.get(threadId);

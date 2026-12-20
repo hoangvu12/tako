@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import type { RuntimeEvent, SteerOutcome } from "../contracts.ts";
+import type { RuntimeEvent, SideExchange, SteerOutcome } from "../contracts.ts";
 import type { Checklist } from "../batch-checklist.ts";
 import { toolStep } from "../step-summary.ts";
 import { sideReplyText } from "../side-reply-prompt.ts";
 import type { SideRunning } from "../side-reply-prompt.ts";
-import { createSideReplies, recentLines, repliesWhileWorking, runningAsk, type SideRequest, type SideRow, type SideSendFacts, type SideWriter } from "./side-replies.ts";
+import { createSideReplies, repliesWhileWorking, runningAsk, type SideRequest, type SideSendFacts, type SideWriter } from "./side-replies.ts";
+import type { TranscriptRow } from "./side-transcript.ts";
 
 const THREAD = "th1";
 const TURN = "turn-1";
@@ -19,11 +20,11 @@ const toolStart = (title: string, input: unknown, id = title) =>
 
 const said = (text: string) => event({ type: "item.completed", itemType: "assistant_text", itemId: `t${Math.random()}`, text });
 
-function setup(options: { reply?: string | ((options: Parameters<SideWriter>[1]) => Promise<string>); steers?: boolean; steerOutcome?: SteerOutcome; writer?: boolean; checklist?: Checklist | null; threads?: SideRunning[]; timeoutMs?: number; pauses?: boolean; fresh?: boolean; now?: () => number; folder?: string; fileLookMs?: number } = {}) {
+function setup(options: { reply?: string | ((options: Parameters<SideWriter>[1]) => Promise<string>); steers?: boolean; steerOutcome?: SteerOutcome; writer?: boolean; checklist?: Checklist | null; threads?: SideRunning[]; timeoutMs?: number; pauses?: boolean; fresh?: boolean; now?: () => number; folder?: string; fileLookMs?: number; engine?: (question: string, history: readonly SideExchange[]) => Promise<string>; engineMs?: number; saved?: Record<string, string> } = {}) {
   const turn = { running: true, steered: [] as string[], queued: [] as string[], paused: [] as string[] };
   const posts: string[] = [];
   const prompts: string[] = [];
-  const rows: SideRow[] = [
+  const rows: TranscriptRow[] = [
     { id: "m1", role: "user", kind: "text", text: "find me the three cheapest flights to Goa next week" },
     { id: "m2", role: "bot", kind: "text", text: "On it, comparing fares now." },
   ];
@@ -36,6 +37,8 @@ function setup(options: { reply?: string | ((options: Parameters<SideWriter>[1])
     writer: () => (options.writer === false ? null : { write: writer, ...(options.folder ? { folder: options.folder } : {}) }),
     bot: () => ({ name: "Pepper", soul: "A travel helper." }),
     transcript: () => rows,
+    savedResult: (_botId, _threadId, file) => options.saved?.[file] ?? null,
+    engineQuestion: () => (options.engine ? (question, history) => options.engine!(question, history) : null),
     checklist: () => options.checklist ?? null,
     threads: () => options.threads ?? [],
     busy: () => turn.running,
@@ -49,6 +52,7 @@ function setup(options: { reply?: string | ((options: Parameters<SideWriter>[1])
     post: (_threadId, text) => { posts.push(text); },
     ...(options.pauses ? { pause: async (_request: SideRequest, prompt: string) => { turn.paused.push(prompt); turn.running = false; } } : {}),
     timeoutMs: options.timeoutMs,
+    engineMs: options.engineMs,
     fileLookMs: options.fileLookMs,
     ...(options.now ? { now: options.now } : {}),
   });
@@ -83,11 +87,10 @@ describe("the side responder's prompt and reply", () => {
     const prompt = prompts[0]!;
     expect(prompt).toContain("find me the three cheapest flights to Goa next week");
     expect(prompt).toContain("- Doing now: Comparing Goa fares");
-    expect(prompt).toMatch(/Done so far[^\n]*\n- [^\n]*Goa flights/);
     expect(prompt).toContain('Checklist "Fares": 1 of 3 done, next: Air India.');
     expect(prompt).toContain("Pepper: On it, comparing fares now.");
     expect(prompt).toContain("<<<\nare you doing this yourself?\n>>>");
-    expect(prompt).toContain("their new message reaches it at its next step");
+    expect(prompt).toContain("the person's message reaches it at its next step");
     expect(prompt).not.toContain("Person: are you doing this yourself?");
   });
 
@@ -138,19 +141,85 @@ describe("the side responder's prompt and reply", () => {
   it("tells the responder the message waits for the task to end when the engine cannot take it now", async () => {
     const { prompts, send } = setup({ steers: false });
     await send("only direct flights");
-    expect(prompts[0]).toContain("their new message reaches it once the task in progress is done");
+    expect(prompts[0]).toContain("the person's message reaches it once the task in progress is done");
     expect(prompts[0]).not.toContain("at its next step");
   });
 
-  it("reads the running ask and the recent lines around the new message", () => {
-    const rows: SideRow[] = [
+  it("reads the running ask: the person's last message that started a turn", () => {
+    const rows: TranscriptRow[] = [
       { id: "a", role: "user", kind: "text", text: "first ask" },
       { id: "b", role: "bot", kind: "activity" },
       { id: "c", role: "user", kind: "text", text: "earlier aside", steered: true },
       { id: "d", role: "user", kind: "text", text: "new", steered: true },
     ];
     expect(runningAsk(rows, "d")).toBe("first ask");
-    expect(recentLines(rows, "d")).toEqual([{ who: "person", text: "first ask" }, { who: "person", text: "earlier aside" }]);
+  });
+});
+
+describe("what the quick reply knows", () => {
+  it("gives the helper the whole conversation with every step's result, the saved whole result over its preview", async () => {
+    const { rows, prompts, send } = setup({ saved: { "out-1.txt": "Linh: the call is at 8:00 AM Paris time on Friday, and the whole thread goes on" } });
+    rows.push(
+      { id: "a1", role: "bot", kind: "activity", tool: { name: "whatsapp.read", itemId: "t1", ok: true, input: '{"chat":"Linh"}', output: "Linh: the call is at 8:00 AM", savedOutput: { file: "out-1.txt" } } },
+      { id: "a2", role: "bot", kind: "activity", tool: { name: "WebSearch", itemId: "t2", ok: false, input: '{"query":"Goa fares"}', output: "rate limited" } },
+    );
+    await send("what is 8am there in Vietnam time?");
+    expect(prompts[0]).toContain('[step: whatsapp.read] {"chat":"Linh"}\n→ Linh: the call is at 8:00 AM Paris time on Friday, and the whole thread goes on');
+    expect(prompts[0]).toContain("[step: WebSearch]");
+    expect(prompts[0]).toContain("→ failed: rate limited");
+    expect(prompts[0]).toContain("Person: find me the three cheapest flights to Goa next week");
+    expect(prompts[0]!.indexOf("[step: whatsapp.read]")).toBeLessThan(prompts[0]!.indexOf("<<<\nwhat is 8am there in Vietnam time?\n>>>"));
+  });
+
+  it("asks the working engine first: its answer is the reply, the helper is never called, and the next question carries the earlier exchange", async () => {
+    const asked: Array<{ question: string; history: readonly SideExchange[] }> = [];
+    const { turn, posts, send, writer } = setup({ engine: async (question, history) => { asked.push({ question, history }); return asked.length === 1 ? "8 AM in Paris is 1 PM in Vietnam." : "Yes, Friday."; } });
+    expect(await send("what is 8am there in Vietnam time?")).toBe("steered");
+    expect(await send("and that's Friday?")).toBe("steered");
+    expect(posts).toEqual(["8 AM in Paris is 1 PM in Vietnam.", "Yes, Friday."]);
+    expect(writer).not.toHaveBeenCalled();
+    expect(asked[0]!.question).toMatch(/what is 8am there in Vietnam time\?$/);
+    expect(asked[0]!.history).toEqual([]);
+    expect(asked[1]!.history).toEqual([{ question: "what is 8am there in Vietnam time?", response: "8 AM in Paris is 1 PM in Vietnam." }]);
+    expect(turn.steered[0]).toContain('you already replied in the chat: "8 AM in Paris is 1 PM in Vietnam."');
+  });
+
+  it("tells the helper its earlier asides of this turn, and leaves the quick-reply rows out of the conversation", async () => {
+    const { rows, prompts, send } = setup({ reply: "Still comparing fares." });
+    await send("how's it going?");
+    rows.push({ id: "q1", role: "bot", kind: "text", text: "Still comparing fares.", sideReply: true });
+    await send("any cheap ones yet?");
+    expect(prompts[1]).toContain("- They asked: how's it going?\n  You replied: Still comparing fares.");
+    expect(prompts[1]).not.toContain("Pepper: Still comparing fares.");
+  });
+
+  it("joins a second request for the same message to the one in flight", async () => {
+    const { replies, posts, writer } = setup({ reply: async () => { await new Promise((resolve) => setTimeout(resolve, 20)); return "Sure."; } });
+    const request = { botId: BOT, threadId: THREAD, messageId: "same", text: "and hotels?", prompt: "Person: and hotels?" };
+    const [first, second] = await Promise.all([replies.handle(request), replies.handle(request)]);
+    expect([first, second]).toEqual(["steered", "steered"]);
+    expect(posts).toEqual(["Sure."]);
+    expect(writer).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels an open aside when the turn ends, posts nothing and leaves the message for the next turn", async () => {
+    const { replies, turn, posts, send, writer } = setup({ reply: () => new Promise(() => {}) });
+    const sent = send("only direct flights");
+    await vi.waitFor(() => expect(writer).toHaveBeenCalled());
+    turn.running = false;
+    replies.onEvent(event({ type: "turn.completed", ok: true }));
+    expect(await sent).toBe("fallback");
+    expect(posts).toEqual([]);
+    expect(turn.queued).toEqual(["Person: only direct flights"]);
+  });
+
+  it("writes the reply from the conversation when the engine refuses, runs over its time or answers nothing usable", async () => {
+    for (const engine of [() => Promise.reject(new Error("Side questions are not supported in this context")), () => new Promise<string>(() => {}), async () => "   "]) {
+      const { posts, send, writer } = setup({ engine, engineMs: 20, reply: "It's 1 PM in Vietnam." });
+      expect(await send("what is 8am there in Vietnam time?")).toBe("steered");
+      expect(writer).toHaveBeenCalledTimes(1);
+      expect(posts).toEqual(["It's 1 PM in Vietnam."]);
+    }
   });
 });
 
@@ -288,7 +357,7 @@ describe("side reply routing", () => {
     expect(await reads.send("does this change the nav?")).toBe("steered");
     expect(reads.writer).toHaveBeenCalledTimes(1);
     expect(reads.writer).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ readFiles: { folder: "/work/site", rounds: 3 } }));
-    expect(reads.prompts[0]).toContain("you may read and search the working folder");
+    expect(reads.prompts[0]).toContain("You may read and search files in the working folder");
     expect(reads.posts).toEqual(["No, the nav stays the same."]);
 
     const cannot = setup({ reply: async (writing) => (writing.readFiles ? "No, the nav stays the same." : "I'll check.") });

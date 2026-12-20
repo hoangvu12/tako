@@ -335,6 +335,10 @@ export interface ProviderAdapter {
    * - "indeterminate": maybe delivered; the caller must NOT re-queue, or it could run twice.
    * A driver that cannot read an attached image refuses the whole steer. */
   steer?(threadId: ThreadId, text: string, images?: readonly TurnImageInput[]): Promise<SteerOutcome>;
+  /** Ask the running turn's own model a question beside the turn, answered from everything the turn has read, while the
+   * turn carries on. `history` is this turn's earlier side questions. Rejects when no turn runs, the engine refuses or
+   * `signal` aborts. */
+  sideQuestion?(threadId: ThreadId, question: string, history: readonly SideExchange[], signal: AbortSignal): Promise<string>;
   hasSession(threadId: ThreadId): boolean;
   /** The local process running this thread's engine, while there is one: a long tool call's own processes are under it. */
   enginePid?(threadId: ThreadId): number | undefined;
@@ -358,6 +362,11 @@ export type CacheWarmPingResult =
   | { ok: false; reason: string; busy?: boolean; limit?: boolean };
 
 export type SteerOutcome = "steered" | "refused" | "indeterminate";
+
+export interface SideExchange {
+  question: string;
+  response: string;
+}
 
 export interface ProviderSnapshot {
   /** Separate, explicitly authorized ChatGPT-plan billing (not Codex login). */

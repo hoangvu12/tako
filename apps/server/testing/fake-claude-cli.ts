@@ -21,6 +21,8 @@
 //   FAKE_CLAUDE_ELICIT  JSON request body: a "hang" turn (or a failing FAKE_CLAUDE_TRANSIENTS launch) first asks it
 //     as control_request "elicit-1"
 //   FAKE_CLAUDE_CONTROL_LOG  JSON-lines file every control_response and control_request the host writes is appended to
+//   FAKE_CLAUDE_SIDE_QUESTION  answer | refuse | hang: how a side_question control_request (2.1.353's /btw) is met; an answer
+//     quotes the last tool result the session sent. Unset: a bare success with no answer, as a CLI without side questions
 //   FAKE_CLAUDE_EXIT_AFTER_TURN  1: exit once the turn is answered, so later turns relaunch with --resume
 //   FAKE_CLAUDE_AUTH_AFTER_TURN  1: from the second turn, answer as not-logged-in; FAKE_CLAUDE_AUTH_AFTER_WORK  1: not-logged-in
 //     calls a tool first
@@ -343,7 +345,11 @@ const spokenBySend = (obj: any) => {
   return { ...obj, message: { ...obj.message, content: content.map((block: any) => block?.type === "text" && typeof block.text === "string" &&
     block.text.trim() && block.text !== process.env.FAKE_CLAUDE_PLAIN_TEXT ? { type: "tool_use", id: `send-${process.pid}-${++sendCount}`, name: "mcp__agents__send_message", input: { text: block.text, end_turn: false } } : block) } };
 };
+const toolResultsSent: string[] = [];
 const out = (obj: any) => {
+  for (const block of obj?.type === "user" && Array.isArray(obj.message?.content) ? obj.message.content : []) {
+    if (block?.type === "tool_result") toolResultsSent.push(typeof block.content === "string" ? block.content : JSON.stringify(block.content));
+  }
   const said = spokenBySend(obj);
   process.stdout.write(JSON.stringify(answerModel && said.type === "assistant" && !said.message?.model ? { ...said, message: { ...said.message, model: answerModel } } : said) + "\n");
 };
@@ -1510,6 +1516,16 @@ const playTurn = (prompt: JsonValue, late = false) => {
   }
 };
 
+const answerSideQuestion = (requestId: unknown) => {
+  const mode = process.env.FAKE_CLAUDE_SIDE_QUESTION;
+  out({ type: "system", subtype: "control_request_progress", request_id: requestId });
+  if (mode === "hang") return;
+  const response = mode === "refuse"
+    ? { subtype: "error", request_id: requestId, error: "Side questions are not supported in this context" }
+    : { subtype: "success", request_id: requestId, response: { response: `Going by what I read: ${toolResultsSent.at(-1) ?? "nothing yet"}`, synthetic: false } };
+  setTimeout(() => out({ type: "control_response", response }), 50);
+};
+
 let buf = "";
 process.stdin.on("data", (c) => {
   buf += c;
@@ -1528,6 +1544,7 @@ process.stdin.on("data", (c) => {
       const request = prompt as { request_id?: unknown; request?: { subtype?: unknown; tool_use_id?: unknown } };
       if (process.env.FAKE_CLAUDE_CONTROL_LOG) appendFileSync(process.env.FAKE_CLAUDE_CONTROL_LOG, `${line}\n`);
       if (request.request?.subtype === "background_tasks") answerBackgroundTasks(request);
+      else if (request.request?.subtype === "side_question" && process.env.FAKE_CLAUDE_SIDE_QUESTION) answerSideQuestion(request.request_id);
       else out({ type: "control_response", response: { subtype: "success", request_id: request.request_id } });
       continue;
     }

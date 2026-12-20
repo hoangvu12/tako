@@ -7258,6 +7258,8 @@ const sideReplies = createSideReplies<SideSend>({
   },
   bot: (botId) => store.bot(botId),
   transcript: (threadId) => store.activePath(threadId),
+  savedResult: (botId, threadId, file) => { const saved = savedOutputText({ botId, threadId }, file); return saved.isError ? null : saved.text; },
+  engineQuestion: (threadId) => { const engine = loopingEngine(threadId); return engine?.sideQuestion ? (question, history, signal) => engine.sideQuestion!(threadId, question, history, signal) : null; },
   checklist: (botId, threadId) => { const dir = checklistDir(TASK_WORKSPACES_DIR, botId, threadId); return dir ? readChecklist(dir) : null; },
   threads: (_botId, threadId) => turnWorkers.threads(threadId).flatMap((worker) => { const task = store.taskByThread(worker.botId, worker.threadId); return task && threadBusy(worker.botId, worker.threadId) ? [{ label: task.title, ms: Date.now() - task.createdAt }] : []; }),
   busy: (botId, threadId) => threadBusy(botId, threadId),

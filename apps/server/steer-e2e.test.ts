@@ -24,6 +24,8 @@ const PORT = workerPort(18800, 10_000);
 const BASE = `http://127.0.0.1:${PORT}`;
 const posixOnly = describe.skipIf(process.platform === "win32");
 const QUICK_ACK = "On it.";
+const WHATSAPP = "Linh: the call is at 8:00 AM Paris time on Friday.";
+const SIDE_SCRIPT = JSON.stringify([{ tool: { name: "mcp__whatsapp__read_chat", input: { chat: "Linh" }, ok: true, output: WHATSAPP } }, { untilRelease: true }, { text: "All done." }]);
 /** a stored picture is read only when its bytes start as one */
 const png = (text: string) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(text)]);
 
@@ -43,6 +45,9 @@ posixOnly("mid-turn steering e2e", () => {
   let quickPrompts: string;
   let acpToolGate: string;
   let acpDump: string;
+  let sideRelease: string;
+  let sideSteers: string;
+  let sideTextLog: string;
 
   const api = async (method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> => {
     const res = await fetch(`${BASE}${path}`, {
@@ -104,6 +109,9 @@ posixOnly("mid-turn steering e2e", () => {
     quickPrompts = join(home, "quick-prompts.jsonl");
     acpToolGate = join(home, "acp-tool.gate");
     acpDump = join(home, "acp-long.json");
+    sideRelease = join(home, "side.release");
+    sideSteers = join(home, "side-steers.jsonl");
+    sideTextLog = join(home, "side-text.jsonl");
     const quickRoutes = join(home, "quick-routes.json");
     writeFileSync(quickRoutes, JSON.stringify({
       "<<<\nok please stop now, I'll book it myself": "Okay, I'll leave the booking to you.",
@@ -117,6 +125,7 @@ posixOnly("mid-turn steering e2e", () => {
       "<<<\nhow's it going?": "Going well, still running the tests.",
       "<<<\nalso make the hero button green": "Sure, right after the tests.",
       "<<<\nsecond": "Sure, right after this step.",
+      "<<<\nwhat is 8am there in Vietnam time?": "It's 1 PM in Vietnam.",
     }));
     writeFileSync(
       join(home, ".duskbot", "config.json"),
@@ -165,8 +174,18 @@ posixOnly("mid-turn steering e2e", () => {
             },
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
+          claudeSide: {
+            driver: "claudeAgent",
+            environment: { FAKE_CLAUDE_SCRIPT: SIDE_SCRIPT, FAKE_CLAUDE_RELEASE: sideRelease, FAKE_CLAUDE_SIDE_QUESTION: "answer", FAKE_CLAUDE_STEERS: sideSteers, FAKE_CLAUDE_TEXT_ROUTES: quickRoutes, FAKE_CLAUDE_TEXT_LOG: sideTextLog },
+            config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
+          },
+          claudeSideRefused: {
+            driver: "claudeAgent",
+            environment: { FAKE_CLAUDE_SCRIPT: SIDE_SCRIPT, FAKE_CLAUDE_RELEASE: sideRelease, FAKE_CLAUDE_SIDE_QUESTION: "refuse", FAKE_CLAUDE_STEERS: sideSteers, FAKE_CLAUDE_TEXT_ROUTES: quickRoutes, FAKE_CLAUDE_TEXT_LOG: sideTextLog },
+            config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
+          },
           acp: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "hang" }, config: { cli: FAKE_ACP, fullAuto: true } },
-          acpLong: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "slow-tool", FAKE_ACP_TOOL_GATE: acpToolGate, FAKE_ACP_DUMP: acpDump, FAKE_ACP_DUMP_PROMPT: "1", FAKE_ACP_TEXT_ROUTES: quickRoutes }, config: { cli: FAKE_ACP, fullAuto: true } },
+          acpLong: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "slow-tool", FAKE_ACP_TOOL_GATE: acpToolGate, FAKE_ACP_DUMP: acpDump, FAKE_ACP_DUMP_PROMPT: "1", FAKE_ACP_TEXT_ROUTES: quickRoutes, FAKE_ACP_READ_FIRST: WHATSAPP }, config: { cli: FAKE_ACP, fullAuto: true } },
           // codex parks its turn on an unanswered question; turn/steer folds new input into that live turn without ending it.
           codex: { driver: "codex", environment: { FAKE_CODEX_MODE: "question", FAKE_CODEX_ASK_HOLD: "1" }, config: { cli: FAKE_CODEX } },
           // a codex turn parked on an unanswered approval: a typed line is not its answer, so it is steered
@@ -824,6 +843,41 @@ posixOnly("mid-turn steering e2e", () => {
     for (const text of ["how's it going?", "also make the hero button green"]) expect(messages.filter((m: any) => m.role === "user" && m.text === text)).toHaveLength(1);
   }, 60_000);
 
+  const sideTurn = async (instanceId: string) => {
+    for (const file of [sideRelease, sideSteers, sideTextLog]) rmSync(file, { force: true });
+    const created = (await api("POST", "/api/bots")).body.bot;
+    await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId, model: "claude-fake" } });
+    const person = await asPairedPerson();
+    expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "read Linh's latest WhatsApp message, then wait" })).status).toBe(202);
+    await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.kind === "activity" && /whatsapp/.test(JSON.stringify(m.tool ?? {})) && m.tool?.output), "the WhatsApp read to finish");
+    expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "what is 8am there in Vietnam time?" })).status).toBe(202);
+    await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.sideReply), "the quick reply", 30_000);
+    const reply = (await getBot(created.id)).messages.find((m: any) => m.sideReply).text as string;
+    const steers = () => (existsSync(sideSteers) ? readFileSync(sideSteers, "utf8").trim().split("\n").map((line) => JSON.parse(line) as string) : []);
+    await waitFor(async () => steers().length === 1, "the message to reach the running turn");
+    const helperPrompts = existsSync(sideTextLog) ? readFileSync(sideTextLog, "utf8").trim().split("\n").map((line) => JSON.parse(line).prompt as string).filter((prompt) => prompt.includes("This is an aside:")) : [];
+    writeFileSync(sideRelease, "release");
+    await waitFor(async () => (await getBot(created.id)).busy === false, "the turn to finish");
+    return { reply, steer: steers()[0]!, helperPrompts, messages: (await getBot(created.id)).messages };
+  };
+
+  it("a Claude bot's quick reply comes from the running engine and quotes what the turn read; the turn hears it as already said", async () => {
+    const { reply, steer, helperPrompts, messages } = await sideTurn("claudeSide");
+    expect(reply).toBe(`Going by what I read: ${WHATSAPP}`);
+    expect(helperPrompts).toEqual([]);
+    expect(steer).toContain("what is 8am there in Vietnam time?");
+    expect(steer).toContain(`you already replied in the chat: ${JSON.stringify(reply)}`);
+    expect(messages.filter((m: any) => m.sideReply)).toHaveLength(1);
+  }, 60_000);
+
+  it("when the running Claude refuses the side question, the reply is written from the whole conversation, the read included", async () => {
+    const { reply, steer, helperPrompts } = await sideTurn("claudeSideRefused");
+    expect(reply).toBe("It's 1 PM in Vietnam.");
+    expect(helperPrompts.length).toBeGreaterThanOrEqual(1);
+    expect(helperPrompts.at(-1)).toContain(WHATSAPP);
+    expect(steer).toContain('you already replied in the chat: "It\'s 1 PM in Vietnam."');
+  }, 60_000);
+
   it("on an engine that cannot take a message mid-turn, a message during a long step waits for the next turn and the step is never stopped", async () => {
     rmSync(acpToolGate, { force: true });
     const created = (await api("POST", "/api/bots")).body.bot;
@@ -831,13 +885,15 @@ posixOnly("mid-turn steering e2e", () => {
     const person = await asPairedPerson();
     const ASK = "also make the hero button green";
     const turnsWithAsk = () => (existsSync(`${acpDump}.prompts.jsonl`) ? readFileSync(`${acpDump}.prompts.jsonl`, "utf8").trim().split("\n") : [])
-      .map((line) => JSON.stringify(JSON.parse(line).prompt)).filter((prompt) => prompt.includes(ASK) && !prompt.includes("Write only a quick reply") && !prompt.includes("You write one short chat message"));
+      .map((line) => JSON.stringify(JSON.parse(line).prompt)).filter((prompt) => prompt.includes(ASK) && !prompt.includes("This is an aside:") && !prompt.includes("You write one short chat message"));
     const stops = async () => (await getBot(created.id)).messages.filter((m: any) => m.kind === "activity" && /stopped|paused/i.test(m.tool?.name ?? ""));
     try {
       expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "run the full test suite" })).status).toBe(202);
       await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.kind === "activity" && /sleep/.test(JSON.stringify(m.tool ?? {}))), "the long step");
       expect((await person("POST", `/api/bots/${created.id}/messages`, { text: ASK })).status).toBe(202);
       await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.sideReply && m.text === "Sure, right after the tests."), "the quick reply", 20_000);
+      const sidePrompt = readFileSync(`${acpDump}.prompts.jsonl`, "utf8").trim().split("\n").map((line) => JSON.stringify(JSON.parse(line).prompt)).find((prompt) => prompt.includes("This is an aside:"));
+      expect(sidePrompt).toContain(WHATSAPP);
       expect((await getBot(created.id)).busy).toBe(true);
       expect(await stops()).toEqual([]);
       expect(turnsWithAsk()).toEqual([]);

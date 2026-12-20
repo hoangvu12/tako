@@ -21,7 +21,8 @@
 //     | echo-gated (echo the whole prompt; hold until FAKE_ACP_GATE_FILE exists; FAKE_ACP_ECHO_QUOTED=1 quotes each echoed
 //       line with "> ", so the host reads the echoed instructions as a quote, not as the bot saying it did them) | safe-agent-reads
 //     | stall-after-text | stall-after-tool (then silent forever) | slow-tool (silent for FAKE_ACP_TOOL_MS, or until
-//       FAKE_ACP_TOOL_GATE exists when set; FAKE_ACP_TOOL_OUTPUT is the text its running call shows meanwhile)
+//       FAKE_ACP_TOOL_GATE exists when set; FAKE_ACP_TOOL_OUTPUT is the text its running call shows meanwhile;
+//       FAKE_ACP_READ_FIRST: a finished read of notes.txt returning this text comes first)
 //     | quiet-then-answer (silent for FAKE_ACP_QUIET_MS; with QWEN_HOME, append FAKE_ACP_QWEN_LOG lines to
 //       Qwen's debug log every FAKE_ACP_LOG_EVERY_MS; with XDG_DATA_HOME, append FAKE_ACP_OPENCODE_LOG lines once to
 //       OpenCode's shared log, {session} replaced by the session id) | mcp-tools (list each mcpServers entry's tools with
@@ -1240,6 +1241,11 @@ function handle(msg: any) {
       if (mode === "slow-tool" || mode === "stall-after-tool") {
         const tool = (update: Record<string, unknown>) =>
           out({ jsonrpc: "2.0", method: "session/update", params: { update: { toolCallId: "tc-slow", ...update } } });
+        const read = process.env.FAKE_ACP_READ_FIRST;
+        if (read) {
+          out({ jsonrpc: "2.0", method: "session/update", params: { update: { toolCallId: "tc-read", sessionUpdate: "tool_call", title: "Read notes.txt", kind: "read", rawInput: { path: "notes.txt" } } } });
+          out({ jsonrpc: "2.0", method: "session/update", params: { update: { toolCallId: "tc-read", sessionUpdate: "tool_call_update", status: "completed", rawOutput: { output: read } } } });
+        }
         // ACP's default status is pending: this tool_call carries none.
         tool({ sessionUpdate: "tool_call", title: "sleep", kind: "execute", rawInput: { command: "sleep 45 && echo done" } });
         const printed = process.env.FAKE_ACP_TOOL_OUTPUT;

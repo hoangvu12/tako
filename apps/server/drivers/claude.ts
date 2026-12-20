@@ -22,6 +22,7 @@ import { claudeModelExtras } from "./claude-model-extras.ts";
 import { claudeToolSearchSetting } from "./claude-tool-search.ts"; import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts"; import { unusableBuiltIns } from "./claude-unusable-tools.ts"; import { EMAIL_READ_TOOL_NAMES } from "../../../packages/shared/email.ts";
 import { cliExitCode } from "../../../packages/shared/usage-signals.ts";
 import { claudeElicitations } from "./claude-elicitation.ts";
+import { claudeSideQuestions } from "./claude-side-questions.ts";
 import { canUseToolResponse, sessionQuestionsMcp, type PersonAnswer, type PersonAsk } from "./claude-asks.ts";
 import { ownMcpOverHttp } from "./turn-mcp.ts";
 import { serveSessionMcp } from "../session-mcp.ts";
@@ -41,6 +42,7 @@ import type {
   RuntimeEvent,
   RuntimeEventListener,
   SendTurnInput,
+  SideExchange,
   SteerOutcome,
   TextGenerationOptions,
 } from "../contracts.ts";
@@ -665,6 +667,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       child: ReturnType<typeof spawnCli>;
       broker?: ReturnType<typeof createAskBroker>;
       elicit: ReturnType<typeof claudeElicitations>;
+      side: ReturnType<typeof claudeSideQuestions>;
       mcpConfigPath: string | null;
       systemPromptPath: string | null;
       argsKey: string;
@@ -738,6 +741,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       s.broker = undefined;
       broker?.close();
       s.elicit.close();
+      s.side.close();
       appendNative(threadId, { dir: "out", source: "claude.session", msg: { close: why } });
       // stdin EOF is the CLI's exit signal; give it a moment, then insist
       try {
@@ -1220,6 +1224,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         child,
         broker,
         elicit: claudeElicitations((frame) => writeControl(frame), (event) => emit({ ...base(threadId, session.turn?.turnId ?? turnId), ...event })),
+        side: claudeSideQuestions((frame) => {
+          appendNative(threadId, { dir: "out", source: "claude.session", msg: frame });
+          return writeControl(frame);
+        }),
         mcpConfigPath,
         systemPromptPath,
         argsKey,
@@ -1321,7 +1329,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         authRecovery.frame(threadId, o, session.costTotal);
         // A replayed stdin message carries its images again: keep their bytes out of the log.
         appendNative(threadId, { dir: "in", source: "claude.sdk.message", msg: o?.type === "user" && o.isReplay === true && o.message ? diagnosticClaudeUserMessage(o) : o });
-        if (session.elicit.frame(o)) return;
+        if (session.elicit.frame(o) || session.side.frame(o)) return;
         if (o.type === "control_request" && o.request?.subtype === "can_use_tool" && typeof o.request_id === "string") {
           const id: string = o.request_id;
           const ask = session.broker?.ask ?? (async () => systemEndedReply("permission"));
@@ -1848,6 +1856,12 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       return "steered";
     };
 
+    const sideQuestion = async (threadId: string, question: string, history: readonly SideExchange[], signal: AbortSignal): Promise<string> => {
+      const s = sessions.get(threadId);
+      if (!s?.turn || s.turn.settled || s.closing || s.child.exitCode !== null) throw new Error("no running turn");
+      return s.side.ask(question, history, signal);
+    };
+
     const login = new ClaudeLoginController({ cli: config.cli, environment, onAuthenticated: async () => { await refreshModels(); } });
     let lastAuth: Omit<ClaudeAuthStatus, "renewalDue"> = {};
 
@@ -2006,6 +2020,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         },
         sendTurn: (turn) => authRecovery.send(turn, sendTurn),
         steer,
+        sideQuestion,
         interruptTurn: async (threadId) => active.get(threadId)?.stop(),
         backgroundRunning: (threadId) => { const session = sessions.get(threadId); return session !== undefined && sessionBackgroundRunning(session); },
         respondToRequest: async (threadId, requestId, decision) => {
