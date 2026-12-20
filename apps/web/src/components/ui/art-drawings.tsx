@@ -82,7 +82,7 @@ export const SCENES = {
     ),
   },
   key: {
-    box: [2, 38, 176, 91],
+    box: [2, 38, 176.5, 91],
     drawing: (
       <>
         <g transform="translate(32 68) scale(1.18)">
@@ -100,7 +100,7 @@ export const SCENES = {
     ),
   },
   cap: {
-    box: [29, 24, 149, 98],
+    box: [29, 24, 149.25, 98],
     drawing: (
       <>
         <Tako x={86} y={78} scale={1.42} fill={LAVENDER} />
@@ -119,7 +119,7 @@ export const SCENES = {
     ),
   },
   mailbox: {
-    box: [2, 50, 196, 74],
+    box: [2.25, 50.25, 196, 73.75],
     drawing: (
       <>
         <svg width="200" height="112">
@@ -133,7 +133,7 @@ export const SCENES = {
     ),
   },
   plug: {
-    box: [2, 36, 196, 72],
+    box: [2, 36.25, 196, 71.75],
     drawing: (
       <>
         <Tako x={42} y={74} scale={0.96} fill={LAVENDER} />
@@ -154,7 +154,7 @@ export const SCENES = {
     ),
   },
   binoculars: {
-    box: [43, 26, 114, 98],
+    box: [43, 26, 114, 97.75],
     drawing: (
       <>
         <Tako x={100} y={80} scale={1.42} fill={LAVENDER} />
@@ -171,7 +171,7 @@ export const SCENES = {
     ),
   },
   coins: {
-    box: [25, 38, 159, 84],
+    box: [25.25, 37.75, 158.75, 84],
     drawing: (
       <>
         <Tako x={74} y={84} scale={1.2} fill={LAVENDER} eyes="happy" />
@@ -180,7 +180,7 @@ export const SCENES = {
     ),
   },
   receipt: {
-    box: [19, 19, 154, 108],
+    box: [19.25, 18.75, 154, 108.75],
     drawing: (
       <>
         <Tako x={68} y={86} scale={1.2} fill={PLUM} />
@@ -196,7 +196,7 @@ export const SCENES = {
     ),
   },
   mug: {
-    box: [48, 12, 133, 124],
+    box: [48, 12, 132.5, 124],
     drawing: (
       <>
         <path d="M 142 78 h 14 a 16 16 0 0 1 0 32 h -14" fill="none" stroke={DARK} strokeWidth="9" />
@@ -219,7 +219,7 @@ export const SCENES = {
     ),
   },
   server: {
-    box: [38, 8, 124, 126],
+    box: [38, 7.5, 124, 126.5],
     drawing: (
       <>
         <Tako x={100} y={44} scale={0.92} fill={LAVENDER} />
@@ -233,7 +233,7 @@ export const SCENES = {
     ),
   },
   clock: {
-    box: [16, 30, 168, 96],
+    box: [15.5, 30, 168.5, 96],
     drawing: (
       <>
         <Tako x={60} y={90} scale={1.08} fill={LAVENDER} />
@@ -244,7 +244,7 @@ export const SCENES = {
     ),
   },
   button: {
-    box: [42, 10, 116, 126],
+    box: [42, 10.25, 116, 125.75],
     drawing: (
       <>
         <Tako x={100} y={46} scale={0.9} fill={LAVENDER} />
@@ -255,7 +255,7 @@ export const SCENES = {
     ),
   },
   signpost: {
-    box: [22, 16, 154, 124],
+    box: [21.5, 16, 154.75, 124],
     drawing: (
       <>
         <rect x="94" y="20" width="12" height="116" rx="6" fill={DARK} />
@@ -267,7 +267,7 @@ export const SCENES = {
     ),
   },
   map: {
-    box: [22, 22, 156, 120],
+    box: [22.5, 22.5, 155, 107],
     drawing: (
       <>
         <path d="M 28 40 l 48 -12 l 48 12 l 48 -12 v 84 l -48 12 l -48 -12 l -48 12 Z" fill={CREAM} stroke={LILAC} strokeWidth="3" strokeLinejoin="round" />
@@ -283,7 +283,7 @@ export const SCENES = {
 
 export const OBJECTS = {
   parcel: {
-    box: [26, 50, 148, 84],
+    box: [24, 48, 152, 88],
     drawing: (
       <>
         <g fill={ORANGE}>
@@ -295,10 +295,10 @@ export const OBJECTS = {
       </>
     ),
   },
-  coins: { box: [114, 58, 68, 60], drawing: coinStack },
-  computer: { box: [26, 22, 148, 102], drawing: laptop },
+  coins: { box: [112, 56, 72, 64], drawing: coinStack },
+  computer: { box: [24, 20, 152, 106], drawing: laptop },
   click: {
-    box: [2, 8, 60, 57],
+    box: [0, 6, 63.5, 60.5],
     drawing: (
       <>
         <rect x="4" y="10" width="44" height="26" rx="13" fill={ORANGE} />
