@@ -1971,7 +1971,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       integrations: { device: proxy("device"), email: proxy("email") } });
     await recorder.until((event) => event.type === "turn.completed");
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.argv, "a card waits up to 5 min, then the job runs").toContain("mcp_servers.device.tool_timeout_sec=960");
+    expect(seen.argv, "a phone send's hold waits up to 9 min, then the job runs").toContain("mcp_servers.device.tool_timeout_sec=715");
     expect(seen.argv).toContain("mcp_servers.email.tool_timeout_sec=140");
   });
 

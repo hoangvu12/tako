@@ -38,7 +38,7 @@ const IMPORT_REPAIRS: Readonly<Record<string, string>> = {
 export const JSX_PAGE_SUCRASE = `${NPM}/sucrase@${JSX_PAGE_LIBRARIES.sucrase}/+esm`;
 export const JSX_PAGE_TAILWIND = `${NPM}/@tailwindcss/browser@${JSX_PAGE_LIBRARIES["@tailwindcss/browser"]}/dist/index.global.js`;
 
-/** The same options in the frame and on the server, so a published page runs the code the preview ran. */
+/** The same options in the frame and on the server, so the server refuses a page the frame could not run. */
 export const JSX_TRANSFORM_OPTIONS = { transforms: ["jsx", "typescript", "imports"], jsxRuntime: "automatic", production: true } as const;
 
 /** JSON, made safe to sit in a script element: no `<` survives, so neither `</script` nor `<!--` can appear. */

@@ -42,7 +42,7 @@ it("a bot given Gmail by its app switch reaches gmail.search_emails by name on C
   const scratch = mkdtempSync(join(tmpdir(), "dusk-app-tools-"));
   const gate = join(scratch, "finish");
   const fixture = await launchVerificationServer({
-    ...process.env, DUSK_COMPOSIO_BROKER_URL: apps.url, DUSK_COMPOSIO_BROKER_TOKEN: apps.token,
+    ...process.env, DUSK_COMPOSIO_API: apps.url, COMPOSIO_API_KEY: apps.apiKey,
     FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate, FAKE_ACP_HANG_ON: "Find Ada's mail again",
   }, undefined, undefined, undefined, undefined, ["cline"]);
   const api = async (method: string, path: string, body?: unknown, expected = 200) => {

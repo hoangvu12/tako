@@ -137,7 +137,7 @@ describe("harness MCP capability proxy", () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new DOMException("The operation was aborted due to timeout", "TimeoutError"); }));
     try {
       const answer = await harnessMcpRequest(frame("tools/call", { name: "phone_send", arguments: {} }), connection("device")) as { result: { content: Array<{ text: string }> } };
-      expect(answer.result.content[0]!.text).toContain("within 950 seconds");
+      expect(answer.result.content[0]!.text).toContain("within 705 seconds");
     } finally { vi.unstubAllGlobals(); }
   });
 

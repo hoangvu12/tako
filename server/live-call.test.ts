@@ -62,14 +62,11 @@ describe("createLiveSession", () => {
     expect(String(init?.body)).not.toContain("sk-live-secret");
   });
 
-  it("tells the voice where it runs: the user's own computer, or their My Cloud", async () => {
+  it("tells the voice it runs on the user's own computer", async () => {
     const fetchImpl = okFetch();
     await createLiveSession({ key: "k", sdp: OFFER, bot: BOT, history: [], fetchImpl });
-    await createLiveSession({ key: "k", sdp: OFFER, bot: BOT, history: [], fetchImpl });
-    const [cloud, computer] = fetchImpl.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).session.instructions as string);
-    expect(cloud).toContain("runs on the user's My Cloud, their always-on dusk bot in the cloud, not on their own computer.");
-    expect(computer).toContain("runs in Takodachi on the user's own computer.");
-    expect(computer).not.toContain("My Cloud");
+    const instructions = JSON.parse(String(fetchImpl.mock.calls[0][1]?.body)).session.instructions as string;
+    expect(instructions).toContain("runs in Takodachi on the user's own computer.");
   });
 
   it("falls back to the default voice and omits empty history", async () => {

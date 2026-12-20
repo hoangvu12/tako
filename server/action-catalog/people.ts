@@ -4,7 +4,6 @@ import { action, type Action } from "./action.ts";
 export const PEOPLE: readonly Action[] = [
   action("team.people", "GET /api/team/people", "See who is on the team", {}, { risk: "everyday" }),
   action("team.person-picture", "GET /api/team/people/:personId/picture", "See a teammate's picture", {}, { risk: "everyday" }),
-  action("team.set-reports-to", "PUT /api/team/reports-to", "Set who a section's bots report to", { botIds: z.array(z.string()), email: z.string() }, { risk: "approval" }),
   action("config.set-sign-in", "PUT /api/config", "Invite, promote or remove people", { signIn: z.unknown() }, { risk: "approval" }),
   action("me.set", "PUT /api/me", "Change my name, picture or About me on a team", { name: z.string().optional(), avatarUrl: z.string().optional(), aboutMe: z.string().optional() }, { risk: "everyday" }),
   action("notification.list", "GET /api/notifications", "See notifications", {}, { risk: "everyday" }),

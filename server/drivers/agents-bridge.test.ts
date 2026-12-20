@@ -87,7 +87,7 @@ describe("what a bridged turn is listed", () => {
       USE_TOOL,
     ];
     expect(names(bridgeFor().listed)).toEqual(smallest);
-    expect(names(bridgeFor({ ...FULL_CHIEF, botId: WATCHER_OPTIONS_CARD_BOT_ID }).listed)).toEqual([...smallest.slice(0, 10), "send_voice_note", ...smallest.slice(10)]);
+    expect(names(bridgeFor({ ...FULL_CHIEF, botId: WATCHER_OPTIONS_CARD_BOT_ID }).listed)).toEqual([...smallest.slice(0, 9), "send_voice_note", ...smallest.slice(9)]);
   });
 
   it("names every hot tool the catalog really has, so a renamed tool cannot fall out of the list unnoticed", () => {

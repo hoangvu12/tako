@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import packageJson from "../../package.json" with { type: "json" };
 import { BOT_HTML_CDNS } from "./csp.ts";
 import {
-  JSX_PAGE_IMPORTS, JSX_PAGE_LIBRARIES, JSX_PAGE_MODULES, JSX_PAGE_SUCRASE, JSX_PAGE_TAILWIND, JSX_RUNTIME_SOURCE, JSX_TRANSFORM_OPTIONS,
+  JSX_PAGE_IMPORTS, JSX_PAGE_LIBRARIES, JSX_PAGE_MODULES, JSX_PAGE_SUCRASE, JSX_PAGE_TAILWIND, JSX_RUNTIME_SOURCE,
   jsxPageHtml,
 } from "./jsx-page.ts";
 
@@ -130,15 +130,6 @@ export default function Page() { const theme = useTheme(); return <div><p id="th
     expect(rendered.querySelector("#theme")?.textContent).toBe("dark");
     expect(rendered.querySelector("[role=img]")?.getAttribute("aria-label")).toBe("Sales");
     expect(fakeEcharts.made[0]).toMatchObject({ theme: "dark", options: [{ backgroundColor: "transparent", series: [{ type: "bar", data: [1, 2] }] }] });
-  });
-
-  it("runs a published page's transpiled code without loading the compiler", async () => {
-    const compiled = transform(PRICING, { ...JSX_TRANSFORM_OPTIONS, transforms: [...JSX_TRANSFORM_OPTIONS.transforms] }).code;
-    const page = new Function("require", "module", "exports", compiled);
-    const { problems, loads, rendered } = await start("", { page });
-    expect(problems).toEqual([]);
-    expect(loads).not.toContain("sucrase");
-    expect(rendered.querySelectorAll("section")).toHaveLength(2);
   });
 });
 

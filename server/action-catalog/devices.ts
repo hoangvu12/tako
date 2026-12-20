@@ -29,12 +29,6 @@ export const DEVICES: readonly Action[] = [
   action("cloud-send.manifest", "GET /api/cloud-send/manifest", "See the manifest of a move to My Cloud", {}, { risk: "everyday" }),
   action("places.elsewhere", "GET /api/places/elsewhere", "See the bots this place knows about elsewhere", {}, { risk: "everyday" }),
   action("places.set-elsewhere", "PUT /api/places/elsewhere", "Tell this place about bots in other places", { places: z.unknown() }, { risk: "everyday" }),
-  action("sync.stop-folder", "DELETE /api/sync/folders/:id", "Stop sharing a folder with My Cloud", { keepCloudCopy: z.enum(["0", "1"]).optional() }, { risk: "approval", query: ["keepCloudCopy"] }),
-  action("sync.summary", "GET /api/sync", "See the files shared with My Cloud", {}, { risk: "everyday" }),
-  action("sync.files", "GET /api/sync/folders/:id/files", "List a shared folder's files", {}, { risk: "everyday" }),
-  action("sync.file", "GET /api/sync/folders/:id/file", "Download a shared file", { path: z.string() }, { risk: "everyday" }),
-  action("sync.trash", "GET /api/sync/trash", "List the Cloud trash", {}, { risk: "everyday" }),
-  action("sync.trash-restore", "POST /api/sync/trash/restore", "Restore a file from the Cloud trash", { entryId: z.string() }, { risk: "everyday" }),
   action("updates.check", "GET /api/updates/check", "Check for server updates", {}, { risk: "everyday" }),
   action("updates.apply", "POST /api/updates/apply", "Install a server update now", {}, { risk: "approval" }),
   action("updates.set-automatic", "POST /api/updates/automatic", "Turn automatic server updates on or off", { enabled: z.boolean() }, { risk: "approval" }),
@@ -57,5 +51,4 @@ export const DEVICES: readonly Action[] = [
   action("setup-import.notes", "GET /api/setup-import/notes", "Pick up notes another AI saved", { since: z.string().optional() }, { risk: "everyday" }),
   action("time-zone", "GET /api/time-zone", "See the server's time zone", {}, { risk: "everyday" }),
   action("time-zone.set", "PUT /api/time-zone", "Set the server's time zone", { timeZone: z.string() }, { risk: "everyday" }),
-  action("cloud.wake", "POST /api/cloud/wake", "Wake a sleeping Cloud", {}, { risk: "everyday" }),
 ];
