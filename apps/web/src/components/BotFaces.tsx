@@ -8,10 +8,6 @@ import { BotAvatar } from "./Avatar";
 import { MarkCrossfade } from "./MarkCrossfade";
 import type { MarkState } from "./mascot-engine";
 
-/** A room's members as a small overlapping stack of faces, at most `max` and then "+N". A member at work comes first and
- * plays its working state; the rest hold still in `rest`. `ground` paints a disc behind each face in the surface's own
- * colour (a css colour), so a face cuts cleanly over the one before it and the +N chip is ringed in that colour, not the app's. `motion` lets faces join and leave the stack, the rest gliding
- * over to make room; `stateOf` picks a working face's state, as the status line's mark has. */
 export function BotFaces({ members, size, max = 3, working, rest = "idle", overlap = Math.round(size * 0.3), ground, className, motion: moving = false, stateOf }: {
   members: readonly Bot[];
   size: number;

@@ -10,9 +10,7 @@ import { presenceKind, TYPING_MARK, useHeldPresence, workingMark } from "@/lib/p
 
 /** A turn's finished or failed state shows this long after it settles. */
 export const SETTLED_HOLD_MS = 8000;
-/** A bot with no activity for this long sleeps. */
 export const QUIET_SLEEP_MS = 30 * 60_000;
-/** A sleeping bot that becomes active shows waking this long first. */
 export const WAKING_MS = 1600;
 
 export type TurnOutcome = "success" | "error" | "cancelled";

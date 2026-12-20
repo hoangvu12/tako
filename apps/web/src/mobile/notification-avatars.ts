@@ -30,7 +30,6 @@ export function mascotSvg(bot: AvatarBot, size = NOTIFICATION_AVATAR_PX): string
     + `<rect width="${size}" height="${size}" fill="#f4f4f2"/><rect width="${size}" height="${size}" fill="${ink}" fill-opacity="0.14"/>${placed}</svg>`;
 }
 
-/** The mark's picture with its view fitted around the whole tako and its item, measured where a page can measure it. */
 function fitMascotSvg(svg: string): string {
   if (typeof document === "undefined" || !svg) return svg;
   const host = document.createElement("div");
