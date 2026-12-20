@@ -56,6 +56,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
 ) {
   const lookId = takoLookId(look), bodyId = takoBodyId(body);
   const hold = useRef<TakoHold | null>(null);
+  const svg = useRef<SVGSVGElement>(null);
   const [held, setHeld] = useState<string | null>(null);
   const shown = markState(held ?? (expression !== undefined ? expressionState(expression) : state));
   const reducedMotion = usePrefersReducedMotion();
@@ -78,7 +79,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   useClientLayoutEffect(() => {
     if (!live) return;
     const p = latest.current;
-    const made = holdTako(key, { state: p.moving, paint: p.paint, small: cueKey !== undefined || size < SMALL_SLOT_PX });
+    const made = holdTako(key, { state: p.moving, paint: p.paint, small: cueKey !== undefined || size < SMALL_SLOT_PX, onlySurface: cueKey ? undefined : svg.current ?? undefined });
     hold.current = made;
     made.setEmphasis(p.emphasized);
     applyGaze();
@@ -135,6 +136,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
       onDoubleClick={awake ? () => poke() : undefined}
     >
       <svg
+        ref={svg}
         aria-hidden="true"
         width={size}
         height={size}

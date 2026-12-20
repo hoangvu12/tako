@@ -37,6 +37,7 @@ interface Live {
   resting: boolean;
   idleFor: number;
   asleep: boolean;
+  offScreen: boolean;
   drawn: string;
   leaving?: ReturnType<typeof setTimeout>;
 }
@@ -45,6 +46,22 @@ const lives = new Map<string, Live>();
 let stage: SVGDefsElement | null = null;
 let raf = 0;
 let lastTick: number | null = null;
+let seen: IntersectionObserver | null = null;
+const watched = new Map<Element, Live>();
+
+function watch(surface: Element, live: Live) {
+  if (typeof IntersectionObserver !== "function") return;
+  seen ??= new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      const owner = watched.get(entry.target);
+      if (!owner) continue;
+      owner.offScreen = !entry.isIntersecting;
+      if (entry.isIntersecting) stir(owner);
+    }
+  });
+  watched.set(surface, live);
+  seen.observe(surface);
+}
 
 function stageNode(): SVGDefsElement {
   if (stage?.isConnected) return stage;
@@ -80,7 +97,7 @@ function tick(now: number) {
   lastTick = now;
   let moving = false;
   for (const live of lives.values()) {
-    if (live.asleep) continue;
+    if (live.asleep || live.offScreen) continue;
     if (!live.resting && stateOf(live) === "idle" && (live.idleFor += seconds) >= IDLE_SETTLE_SECONDS) {
       live.resting = true;
       live.director.setResting(true);
@@ -118,16 +135,20 @@ function born(key: string, state: MarkState, paint: TakoPaint, small: boolean): 
   node.id = takoSourceId(key);
   stageNode().appendChild(node);
   const animator = createAnimator(), resting = state === "idle";
-  const live: Live = { node, animator, director: createDirector(animator, state, { seed: seedOf(key), small, resting }), paint, states: new Map(), resting, idleFor: 0, asleep: false, drawn: "" };
+  const live: Live = { node, animator, director: createDirector(animator, state, { seed: seedOf(key), small, resting }), paint, states: new Map(), resting, idleFor: 0, asleep: false, offScreen: false, drawn: "" };
   lives.set(key, live);
   draw(live);
   return live;
 }
 
-/** One surface's share of a tako. Every hold on the same key mirrors one engine, which lives until the last lets go. */
-export function holdTako(key: string, options: { state: MarkState; paint: TakoPaint; small: boolean }): TakoHold {
+/**
+ * One surface's share of a tako. Every hold on the same key mirrors one engine, which lives until the last lets go.
+ * `onlySurface` is the one element that shows a tako nothing else holds: its engine stops while that element is off screen.
+ */
+export function holdTako(key: string, options: { state: MarkState; paint: TakoPaint; small: boolean; onlySurface?: Element }): TakoHold {
   const live = lives.get(key) ?? born(key, options.state, options.paint, options.small);
   clearTimeout(live.leaving);
+  if (options.onlySurface) watch(options.onlySurface, live);
   const mine = {};
   live.states.set(mine, options.state);
   follow(live);
@@ -154,10 +175,15 @@ export function holdTako(key: string, options: { state: MarkState; paint: TakoPa
     },
     release() {
       live.states.delete(mine);
+      if (options.onlySurface) {
+        seen?.unobserve(options.onlySurface);
+        watched.delete(options.onlySurface);
+      }
       if (live.states.size > 0) {
         follow(live);
         return;
       }
+      live.asleep = true;
       live.leaving = setTimeout(() => {
         live.node.remove();
         lives.delete(key);
