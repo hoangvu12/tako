@@ -29,6 +29,7 @@ import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, settingsLocation, use
 import type { LocaleKey } from "@/locales";
 import { VaultNewItem } from "./LoginsSettings";
 import { VoiceInputSettings } from "./VoiceInputSettings";
+import { StoragePane } from "./storage/StoragePane";
 import { BotsPane, chooseBotsScope, scopeOf, targetPage } from "./SettingsBots";
 import { BOT_SHARING_ENABLED } from "../../../../packages/shared/bot-sharing";
 import { hasSharedPeople } from "./bot-access/access";
@@ -44,7 +45,7 @@ const REMOTE_SECTIONS: readonly AppSettingsSection[] = ["appearance", "companion
 const RAIL_GROUPS: ReadonlyArray<{ id: string; labelKey: LocaleKey; panes: readonly SettingsPane[] }> = [
   { id: "you", labelKey: "settings.rail.you", panes: ["general", "voice"] },
   { id: "bots", labelKey: "settings.rail.yourBots", panes: ["computer", "texting", "permissions", "vault", "models", "bots"] },
-  { id: "app", labelKey: "settings.rail.thisApp", panes: ["usage", "updates", "advanced"] },
+  { id: "app", labelKey: "settings.rail.thisApp", panes: ["usage", "storage", "updates", "advanced"] },
 ];
 
 export function revealSettingsBlock(
@@ -113,7 +114,7 @@ export function SettingsModal() {
   const offered: Record<AppSettingsSection, boolean> = {
     general: true, appearance: true, texting: true, companion: true, remote: true, computer: true, logins: true, updates: true,
     advanced: true, apps: true, looks: true, bots: true, data: true, builder: true, about: true, engines: true, connections: true,
-    skills: true, usage: true, backups: true, import: true, experimental: true, voice: true,
+    skills: true, usage: true, storage: true, backups: true, import: true, experimental: true, voice: true,
     desktopWorkspaces: Boolean(window.duskDesktop?.environments),
     activity: !window.duskDesktop && ownerOrAdmin === true,
     botAccess: Boolean(state.config?.team) && ownerOrAdmin === true && (BOT_SHARING_ENABLED || hasSharedPeople(state.bots)),
@@ -265,6 +266,7 @@ export function SettingsModal() {
       case "models": return <ModelsPane has={has} disclose={disclose} connections={<AdminOnly><KeysPage /></AdminOnly>} />;
       case "bots": return <BotsPane />;
       case "usage": return <UsagePane has={has} />;
+      case "storage": return <StoragePane />;
       case "updates": return <UpdatesPane />;
       case "advanced": return at
         ? <AdvancedPageView page={at} has={has} remoteActive={remoteActive} />

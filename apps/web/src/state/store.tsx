@@ -500,7 +500,7 @@ export type AppSettingsSection =
   | "remote"
   | "computer"
   | "logins"
-  | "usage"
+  | "usage" | "storage"
   | "botAccess"
   | "activity"
   | "backups"

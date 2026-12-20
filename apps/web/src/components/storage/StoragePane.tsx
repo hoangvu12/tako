@@ -1,0 +1,267 @@
+import { useRef, useState, type ReactNode, type RefObject } from "react";
+
+import { ChevronDown, ChevronRight } from "../../icons";
+import { botBytes, cleanChatFolder, formatSize, useBotFiles, type BotFiles, type BotFilesChat, type BotFilesRefusal } from "@/lib/bot-files";
+import { cn } from "@/lib/cn";
+import { activeLocale, t } from "@/lib/i18n";
+import { MASCOT_INK } from "@/lib/mascot";
+import { friendlyError } from "@/lib/plain-error";
+import { localizedRelativeTime } from "@/lib/relative-time";
+import { ApiError } from "@/state/api";
+import { useStore, type Bot } from "@/state/store";
+import { AdminOnly } from "../AdminOnly";
+import { BotAvatar } from "../Avatar";
+import { ConfirmDialog } from "../ConfirmDialog";
+import { Card as RowsCard, NoteRow, RowText, rowCls } from "../ListRows";
+import { ArtState } from "../ui/Art";
+import { LoadFailedRow } from "../usage/LoadFailedRow";
+
+const CHATS_SHOWN = 3;
+const REMOVED_BOT_INK = "color-mix(in srgb, var(--color-ink) 35%, transparent)";
+const rowButtonFocusCls = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+const sizeCls = "min-w-[4.5rem] shrink-0 text-end text-[13px] leading-[18px] tabular-nums";
+const actionSlotCls = "flex min-w-24 shrink-0 items-center justify-end";
+const nestedRowCls = cn(rowCls, "ps-[38px]");
+
+type Target = { bot: BotFiles; chat: BotFilesChat };
+type RowKey = string;
+const rowKey = (botId: string, chatId: string): RowKey => `${botId}/${chatId}`;
+
+function revealBridge(): ((path: string) => void) | undefined {
+  const desktop = typeof window === "undefined" ? undefined : window.duskDesktop;
+  const reveal = desktop?.remoteClient?.active ? undefined : desktop?.revealInFolder;
+  return reveal ? (path) => void reveal(path) : undefined;
+}
+
+function refusalLine(error: unknown, botName: string | undefined): string {
+  const code = error instanceof ApiError ? (error.body?.code as BotFilesRefusal | undefined) : undefined;
+  if (code === "working") return botName ? t("storage.clean.working", { bot: botName }) : t("storage.clean.workingNoBot");
+  if (code === "linked") return t("storage.clean.linked");
+  if (code === "failed") return t("storage.clean.failed");
+  return friendlyError(error);
+}
+
+function Size({ bytes, quiet = false }: { bytes: number | undefined; quiet?: boolean }) {
+  return (
+    <span data-storage-size="" className={cn(sizeCls, bytes === undefined || quiet ? "text-ink-secondary" : "text-ink")}>
+      {bytes === undefined ? t("storage.measuring") : formatSize(bytes)}
+    </span>
+  );
+}
+
+function ShareBar({ bots, inkOf }: { bots: readonly BotFiles[]; inkOf: (bot: BotFiles) => string }) {
+  const shown = bots.filter((bot) => botBytes(bot) > 0);
+  return (
+    <div aria-hidden="true" className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-ink/[0.06]">
+      {shown.map((bot) => <span key={bot.botId} className="min-w-0.5 basis-0" style={{ flexGrow: botBytes(bot), background: inkOf(bot) }} />)}
+    </div>
+  );
+}
+
+function WhatGoes({ target }: { target: Target }) {
+  const contents = target.chat.contents;
+  const botName = target.bot.name;
+  const from = !botName ? t("storage.confirm.fromRemovedBot")
+    : target.chat.title ? t("storage.confirm.from", { bot: botName, chat: target.chat.title })
+      : t("storage.confirm.fromDeletedChat", { bot: botName });
+  const stays = !botName ? null : target.chat.title ? t("storage.confirm.stays", { bot: botName }) : t("storage.confirm.memoryStays", { bot: botName });
+  return (
+    <>
+      <p className="m-0">{from} {t("storage.confirm.noUndo")}</p>
+      {contents && contents.items.length > 0 && (
+        <>
+          <p id="storage-what-goes" className="mb-1.5 mt-3 text-[12px] leading-4 text-ink-secondary">{t("storage.confirm.whatGoes")}</p>
+          <ul aria-labelledby="storage-what-goes" className="m-0 flex list-none flex-col rounded-[10px] bg-ink/[0.0275] p-1">
+            {contents.items.map((item) => (
+              <li key={item.name} className="flex items-center gap-3 px-2 py-1 text-ink">
+                <span className="min-w-0 flex-1 truncate" title={item.name}>{item.folder ? `${item.name}/` : item.name}</span>
+                <span className="shrink-0 tabular-nums">{formatSize(item.bytes)}</span>
+              </li>
+            ))}
+            {contents.otherCount > 0 && (
+              <li className="flex items-center gap-3 px-2 py-1 text-ink">
+                <span className="min-w-0 flex-1">{contents.otherCount === 1 ? t("storage.confirm.other.one") : t("storage.confirm.other", { count: contents.otherCount })}</span>
+                <span className="shrink-0 tabular-nums">{formatSize(contents.otherBytes)}</span>
+              </li>
+            )}
+          </ul>
+        </>
+      )}
+      {stays && <p className="mb-0 mt-3">{stays}</p>}
+    </>
+  );
+}
+
+function ChatRow({ chat, cleaning, error, onClean }: { chat: BotFilesChat; cleaning: boolean; error: string | undefined; onClean: () => void }) {
+  const when = localizedRelativeTime(chat.lastUsedAt, activeLocale());
+  const title = chat.title ?? t("storage.chat.deleted");
+  return (
+    <li data-storage-chat={chat.chatId}>
+      <div className={nestedRowCls}>
+        <RowText title={title} hint={chat.title ? t("storage.chat.lastUsed", { when }) : t("storage.chat.lastChanged", { when })} />
+        <Size bytes={chat.contents?.bytes} />
+        <span className={actionSlotCls}>
+          {cleaning ? <span className="text-[13px] leading-[18px] text-ink-secondary">{t("storage.clean.running")}</span>
+            : chat.contents && (
+              <button type="button" className="ui-button" onClick={onClean} aria-label={t("storage.clean.label", { chat: title })}>{t("storage.clean")}</button>
+            )}
+        </span>
+      </div>
+      {error && <p role="alert" className="m-0 px-2 pb-1.5 ps-[38px] text-[12px] leading-4 text-danger">{error}</p>}
+    </li>
+  );
+}
+
+function BotRows({ bot, cleaning, errors, onClean }: { bot: BotFiles; cleaning: ReadonlySet<RowKey>; errors: Readonly<Record<RowKey, string>>; onClean: (target: Target) => void }) {
+  const [all, setAll] = useState(false);
+  const reveal = revealBridge();
+  const folds = !all && bot.chats.length > CHATS_SHOWN + 1;
+  const top = folds ? bot.chats.slice(0, CHATS_SHOWN) : bot.chats;
+  const rest = folds ? bot.chats.slice(CHATS_SHOWN) : [];
+  const restMeasured = rest.every((chat) => chat.contents);
+  const row = (chat: BotFilesChat) => (
+    <ChatRow key={chat.chatId} chat={chat} cleaning={cleaning.has(rowKey(bot.botId, chat.chatId))} error={errors[rowKey(bot.botId, chat.chatId)]} onClean={() => onClean({ bot, chat })} />
+  );
+  const own = bot.ownFolder;
+  return (
+    <ul className="m-0 flex list-none flex-col p-0 pb-1">
+      {top.map(row)}
+      {own && (
+        <li data-storage-own="" className={nestedRowCls}>
+          <RowText title={bot.name ? t("storage.own.title", { bot: bot.name }) : t("storage.own.titleRemoved")} hint={bot.name ? t("storage.own.hint", { bot: bot.name }) : undefined} />
+          <Size bytes={own.bytes} />
+          <span className={actionSlotCls}>
+            {reveal && <button type="button" className="ui-button" onClick={() => reveal(own.path)} aria-label={bot.name ? t("storage.own.open", { bot: bot.name }) : undefined}>{t("settings.s2.open")}</button>}
+          </span>
+        </li>
+      )}
+      {folds && (
+        <li>
+          <button type="button" data-storage-more="" onClick={() => setAll(true)} className={cn(nestedRowCls, rowButtonFocusCls, "w-full cursor-pointer text-start hover:bg-ink/[0.035]")}>
+            <span className="min-w-0 flex-1 text-[13px] leading-[18px] text-ink-secondary">{t("storage.chats.more", { count: rest.length })}</span>
+            <Size bytes={restMeasured ? rest.reduce((sum, chat) => sum + (chat.contents?.bytes ?? 0), 0) : undefined} quiet />
+            <span className={actionSlotCls}><ChevronRight size={14} aria-hidden="true" className="-me-0.5 text-ink-tertiary rtl:-scale-x-100" /></span>
+          </button>
+        </li>
+      )}
+    </ul>
+  );
+}
+
+function BotFilesPage() {
+  const { state } = useStore();
+  const { report, failed, reload } = useBotFiles();
+  const [open, setOpen] = useState<string | null>(null);
+  const [asked, setAsked] = useState<{ target: Target; open: boolean } | null>(null);
+  const [cleaning, setCleaning] = useState<ReadonlySet<RowKey>>(new Set());
+  const [errors, setErrors] = useState<Readonly<Record<RowKey, string>>>({});
+  const [freed, setFreed] = useState("");
+  const openedRow = useRef<HTMLButtonElement>(null);
+  const reveal = revealBridge();
+
+  const botOf = (files: BotFiles): Bot | undefined => state.bots.find((bot) => bot.id === files.botId);
+  const inkOf = (files: BotFiles) => { const bot = botOf(files); return bot ? MASCOT_INK[bot.color] ?? MASCOT_INK.blue : REMOVED_BOT_INK; };
+
+  const clean = async ({ bot, chat }: Target) => {
+    const key = rowKey(bot.botId, chat.chatId);
+    setCleaning((current) => new Set(current).add(key));
+    setErrors(({ [key]: _cleared, ...others }) => others);
+    setFreed("");
+    try {
+      const cleaned = await cleanChatFolder(bot.botId, chat.chatId);
+      setFreed(t("storage.clean.done", { size: formatSize(cleaned.freedBytes) }));
+    } catch (error) {
+      if (!(error instanceof ApiError && error.body?.code === "missing")) setErrors((current) => ({ ...current, [key]: refusalLine(error, bot.name) }));
+    } finally {
+      setCleaning((current) => { const next = new Set(current); next.delete(key); return next; });
+      reload();
+    }
+  };
+
+  const status = <p role="status" className="sr-only">{freed}</p>;
+  if (!report) {
+    return (
+      <RowsCard label={t("storage.total.title")} data-settings-block="storage">
+        {failed ? <LoadFailedRow text={t("storage.failed")} onRetry={reload} /> : <NoteRow>{t("storage.loading")}</NoteRow>}
+      </RowsCard>
+    );
+  }
+
+  const totalBytes = report.bots.reduce((sum, bot) => sum + botBytes(bot), 0);
+  const biggest = Math.max(1, ...report.bots.map(botBytes));
+  const askedSize = formatSize(asked?.target.chat.contents?.bytes ?? 0);
+
+  return (
+    <>
+      <RowsCard label={t("storage.total.title")} data-settings-block="storage">
+        {failed && <LoadFailedRow text={t("storage.failed")} onRetry={reload} />}
+        <div className="flex flex-col gap-3 px-2 pb-2.5 pt-2">
+          <div className="flex items-center gap-2">
+            <p className="m-0 flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+              <span data-storage-total="" className="text-[26px] font-semibold leading-8 tracking-[-0.01em] tabular-nums text-ink">{formatSize(totalBytes)}</span>
+              <span className="text-[13px] leading-[18px] text-ink-secondary">{report.measuring ? t("storage.total.measuring") : t("storage.total.where")}</span>
+            </p>
+            {reveal && report.bots.length > 0 && <button type="button" className="ui-button" onClick={() => reveal(report.folder)}>{t("storage.total.open")}</button>}
+          </div>
+          <ShareBar bots={report.bots} inkOf={inkOf} />
+        </div>
+      </RowsCard>
+
+      <RowsCard label={t("storage.bots.title")}>
+        {report.bots.length === 0 ? <ArtState data-art-state="storage" art="mug" title={t("storage.empty.title")} className="py-6">{t("storage.empty.hint")}</ArtState> : (
+          <ul className="contents">
+            {report.bots.map((files) => {
+              const bot = botOf(files);
+              const expanded = open === files.botId;
+              const Chevron = expanded ? ChevronDown : ChevronRight;
+              return (
+                <li key={files.botId} data-storage-bot={files.botId}>
+                  <button type="button" ref={expanded ? openedRow : undefined} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : files.botId)}
+                    className={cn(rowCls, rowButtonFocusCls, "grid min-h-[36px] w-full cursor-pointer grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] gap-3 text-start text-[13px] leading-[18px] hover:bg-ink/[0.035]")}>
+                    <span className="flex min-w-0 items-center gap-2.5 text-ink">
+                      {bot ? <BotAvatar bot={bot} state="idle" size={20} animated={false} /> : <span aria-hidden="true" className="size-5 shrink-0 rounded-full bg-ink/[0.08]" />}
+                      <span className="truncate">{files.name ?? t("storage.bot.removed")}</span>
+                    </span>
+                    <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-ink/[0.06] max-sm:invisible">
+                      <span className="block h-full rounded-full" style={{ width: `${Math.max(2, (botBytes(files) / biggest) * 100)}%`, background: inkOf(files), opacity: 0.85 }} />
+                    </span>
+                    <span className="flex items-center">
+                      <Size bytes={files.chats.every((chat) => chat.contents) && (!files.ownFolder || files.ownFolder.bytes !== undefined) ? botBytes(files) : undefined} />
+                      <span className={actionSlotCls}><Chevron size={14} aria-hidden="true" className="-me-0.5 text-ink-tertiary rtl:-scale-x-100" /></span>
+                    </span>
+                  </button>
+                  {expanded && <BotRows bot={files} cleaning={cleaning} errors={errors} onClean={(target) => setAsked({ target, open: true })} />}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </RowsCard>
+
+      <RowsCard label={t("storage.auto.title")}>
+        <div className={rowCls}>
+          <RowText title={t("storage.scratch.title")} hint={t("storage.scratch.hint")} />
+          <Size bytes={report.scratchBytes} />
+          <span className={actionSlotCls} />
+        </div>
+      </RowsCard>
+      {status}
+
+      {asked && (
+        <ConfirmDialog
+          open={asked.open}
+          title={t("storage.confirm.title", { size: askedSize })}
+          body={<WhatGoes target={asked.target} />}
+          confirmLabel={t("storage.confirm.delete", { size: askedSize })}
+          returnFocusRef={openedRow as RefObject<HTMLElement | null>}
+          onCancel={() => setAsked({ target: asked.target, open: false })}
+          onConfirm={() => { setAsked({ target: asked.target, open: false }); void clean(asked.target); }}
+        />
+      )}
+    </>
+  );
+}
+
+export function StoragePane(): ReactNode {
+  return <AdminOnly note="settings.adminOnly.storage"><BotFilesPage /></AdminOnly>;
+}
