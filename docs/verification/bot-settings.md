@@ -169,8 +169,8 @@ Check these user paths:
 1. `ui click --name "Edit: Instructions"` opens the box in place; Done closes
    it. Name and job opens its two fields the same way, and opening one row
    closes the other. `ui click --name "Change how Pepper looks"` (the mascot
-   itself) opens the look editor from any tab: pick a color and a body, then
-   `GET /api/bots` reports that `color` and `mascotBody`.
+   itself) opens the look editor from any tab: pick a color and a look, then
+   `GET /api/bots` reports that `color` and `look`.
 2. Pick a Thinking step, then `GET /api/bots` on the printed fixture URL: the
    bot's `modelSelection.effort` is that step. Expand Default model: the
    picker shows no second copy of the steps.

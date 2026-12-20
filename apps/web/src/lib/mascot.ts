@@ -3,6 +3,7 @@ import { botShowsUnread } from "./bot-unread";
 import { lastNonReceipt } from "./receipts";
 import type { MausColor } from "../../../../packages/shared/wire";
 import { ELECTRIC } from "../../../../packages/shared/pixel-bodies";
+import { PINNABLE_TAKO_FACES } from "../../../../packages/shared/tako-faces";
 import type { LocaleKey } from "@/locales";
 
 export { MAUS_COLOR_NAMES, type MausColor } from "../../../../packages/shared/wire";
@@ -104,19 +105,7 @@ export function normalizeState(value: string | null | undefined): MausState | nu
   return value && KNOWN_STATES.has(value) ? (value as MausState) : null;
 }
 
-/** The faces a person can pin a bot to, in the picker's order. */
-export const PICKABLE_STATES: MausState[] = [
-  "idle",
-  "happy",
-  "curious",
-  "drowsy",
-  "working",
-  "thinking",
-  "listening",
-  "sleeping",
-  "suspicious",
-  "proud",
-];
+export const PICKABLE_STATES: readonly MausState[] = PINNABLE_TAKO_FACES;
 
 /** Pinned faces older versions saved under other names. */
 const PINNED_ALIASES: Record<string, MausState> = { focused: "working", sleepy: "drowsy", worried: "scared" };

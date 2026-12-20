@@ -3,6 +3,7 @@ import { soulDiffLines } from "../../packages/shared/line-diff.ts";
 import { BOT_PROFILE_LIMITS } from "../../packages/shared/bot-profile.ts";
 import { isMausColor, MAUS_COLOR_NAMES } from "../../packages/shared/wire.ts";
 import { REPLY_STYLES, type ReplyStyle } from "../../packages/shared/reply-style.ts";
+import { takoLookId } from "../../packages/shared/tako-looks.ts";
 import { isProfileRequestToggle, PROFILE_REQUEST_FIELDS, type ProfileRequestCardData, type ProfileRequestChanges } from "../../packages/shared/profile-request.ts";
 import { parseBotProfilePatch, type BotProfilePatchInput } from "./bot-profile.ts";
 import { validateBotCwd } from "./bot-cwd.ts";
@@ -23,6 +24,7 @@ const LABELS: Record<Exclude<(typeof PROFILE_REQUEST_FIELDS)[number], "soul" | "
   notifications: "Notifications",
   speakReplies: "Speak replies",
   color: "Colour",
+  look: "Look",
   replyStyle: "Reply style",
   voice: "Voice",
   voiceNotes: "Voice notes",
@@ -62,7 +64,7 @@ export interface ProfileRequestStore {
     },
   ): { id: string };
   patchMessage(threadId: string, messageId: string, patch: { card: OptionCardLike }): { id: string } | null;
-  patchBotProfile(id: string, patch: Partial<Pick<BotRecord, "name" | "title" | "description" | "cwd" | "soul" | "notifications" | "speakReplies" | "color" | "replyStyle" | "voice" | "voiceNotes" | "lastProfileRequestId">>): BotRecord | null;
+  patchBotProfile(id: string, patch: Partial<Pick<BotRecord, "name" | "title" | "description" | "cwd" | "soul" | "notifications" | "speakReplies" | "color" | "look" | "replyStyle" | "voice" | "voiceNotes" | "lastProfileRequestId">>): BotRecord | null;
 }
 
 export interface ProfileRequestServiceOptions {
@@ -156,8 +158,8 @@ function parseChanges(input: unknown): ProfileRequestChanges {
       if (value !== undefined) changes[field] = value as boolean;
       continue;
     }
-    if (field === "replyStyle") {
-      if (typeof value === "string") changes.replyStyle = value;
+    if (field === "replyStyle" || field === "look") {
+      if (typeof value === "string") changes[field] = value;
       continue;
     }
     // Hidden under the card's visible fields, where the store's shallow card redaction cannot reach.
@@ -446,9 +448,10 @@ export class ProfileRequestService {
       }
 
       const { cwd, ...rest } = payload.changes;
-      const { color, replyStyle, ...validated }: ProfileRequestChanges = Object.keys(rest).length ? parseChanges(rest) : {};
+      const { color, look, replyStyle, ...validated }: ProfileRequestChanges = Object.keys(rest).length ? parseChanges(rest) : {};
       const patch: Parameters<ProfileRequestStore["patchBotProfile"]>[1] = {
-        ...validated, ...(isMausColor(color) ? { color } : {}), ...(isReplyStyle(replyStyle) ? { replyStyle } : {}), lastProfileRequestId: payload.requestId,
+        ...validated, ...(isMausColor(color) ? { color } : {}), ...(look === undefined ? {} : { look: takoLookId(look) }),
+        ...(isReplyStyle(replyStyle) ? { replyStyle } : {}), lastProfileRequestId: payload.requestId,
       };
       if (cwd !== undefined) {
         const checked = validateBotCwd(cwd || null);

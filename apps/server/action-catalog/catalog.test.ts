@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import en from "../../web/src/locales/en.json" with { type: "json" };
+import { TAKO_LOOK_IDS } from "../../../packages/shared/tako-looks.ts";
+import { describeAction } from "./call.ts";
 import { ACTION_CATALOG, BORDERLINE, NOT_ACTIONS, findAction } from "./index.ts";
 
 const SERVER = new URL("..", import.meta.url).pathname;
@@ -113,6 +115,16 @@ describe("the Action catalog", () => {
     const features = findAction("config.set-features")!;
     expect(features.input.safeParse({ features: { quickUpdates: true } }).success).toBe(true);
     expect(features.input.safeParse({ features: { quickUpdates: true, browser: true } }).success).toBe(false);
+  });
+
+  it("offers a bot only the looks, faces and colours a mascot draws, and names them in the search result", () => {
+    const look = findAction("bot.set-look")!;
+    expect(look.input.safeParse({ id: "b1", look: "top-hat", mascotExpression: "drowsy" }).success).toBe(true);
+    expect(look.input.safeParse({ id: "b1", look: "pumpkin" }).success).toBe(false);
+    expect(ACTION_CATALOG.filter((action) => "mascotBody" in action.input.shape).map((action) => action.id)).toEqual([]);
+    expect(findAction("bot.set-color")!.input.safeParse({ id: "b1", color: "plaid" }).success).toBe(false);
+    expect(describeAction(look)).toContain(`look? = ${TAKO_LOOK_IDS.join("|")}`);
+    expect(describeAction(look)).toContain("mascotExpression? = idle|happy");
   });
 
   it("asks first to turn a browser or X research on, and turns them off at once", () => {

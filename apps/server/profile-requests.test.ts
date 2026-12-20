@@ -233,6 +233,16 @@ describe("ProfileRequestService", () => {
     expect(readHistory(bot.id)[0].summary).toBe('speakReplies: "off" → "on"');
   });
 
+  it("proposes a look the mascot draws, applies it on confirm, and refuses a legacy body shape as a look", () => {
+    const { service, store, bot } = harness({ name: "Scout" });
+    expect(() => service.propose({ botId: bot.id, threadId: bot.threadId, changes: { look: "pumpkin" }, reason: "r" })).toThrow("look must be plain, halo");
+    const proposed = service.propose({ botId: bot.id, threadId: bot.threadId, changes: { look: "top-hat" }, reason: "r" });
+    expect(store.messagesFor(bot.threadId).at(-1)!.card!.subtitle).toContain('Look: "plain" → "top-hat"');
+    expect(service.resolve({ botId: bot.id, threadId: bot.threadId, requestId: proposed.requestId, behavior: "allow" }))
+      .toMatchObject({ state: "applied", fields: ["look"] });
+    expect(store.bot(bot.id)!.look).toBe("top-hat");
+  });
+
   it("describes a mixed folder-and-toggle card without the instruction line, and a text-plus-toggle card with it", () => {
     const { service, bot } = harness({ name: "Scout" });
     const dir = mkdtempSync(join(tmpdir(), "dusk-cwd-"));

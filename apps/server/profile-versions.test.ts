@@ -28,12 +28,13 @@ describe("profileRevision", () => {
     for (const field of ["color", "replyStyle", "voice"] as const) {
       expect(profileRevision({ ...base, [field]: "x" })).not.toBe(profileRevision(base));
     }
+    expect(profileRevision({ ...base, look: "top-hat" })).not.toBe(profileRevision(base));
     for (const field of ["notifications", "speakReplies", "voiceNotes"] as const) {
       expect(profileRevision({ ...base, [field]: !base[field] })).not.toBe(profileRevision(base));
     }
     expect(profileSnapshot({ name: "A", title: "B", description: "C", soul: undefined })).toEqual({
       name: "A", title: "B", description: "C", soul: "", cwd: "", notifications: true, speakReplies: false,
-      color: "", replyStyle: "default", voice: "", voiceNotes: true,
+      color: "", look: "plain", replyStyle: "default", voice: "", voiceNotes: true,
     });
   });
 });

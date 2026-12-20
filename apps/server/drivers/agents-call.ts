@@ -732,10 +732,11 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     if (typeof args.speakReplies === "boolean") changes.speakReplies = args.speakReplies;
     if (typeof args.voiceNotes === "boolean") changes.voiceNotes = args.voiceNotes;
     if (typeof args.color === "string") changes.color = args.color.trim();
+    if (typeof args.look === "string") changes.look = args.look.trim();
     if (typeof args.replyStyle === "string") changes.replyStyle = args.replyStyle.trim();
     if (typeof args.voice === "string") changes.voice = args.voice.trim();
     if (!Object.keys(changes).length) {
-      return { text: "propose_profile needs at least one of name, title, description, soul, cwd, color, replyStyle, voice, notifications, speakReplies, or voiceNotes.", isError: true };
+      return { text: "propose_profile needs at least one of name, title, description, soul, cwd, color, look, replyStyle, voice, notifications, speakReplies, or voiceNotes.", isError: true };
     }
     const forBotId = String(args.for_bot_id ?? "").trim();
     const r = await api("/api/internal/profile-requests", {
