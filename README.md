@@ -37,7 +37,7 @@ Bots, chats and files stay on your machine, or on a server you choose. There is 
 
 **Use the AI you already have.** Sign in once to ChatGPT, Claude, Grok, Gemini, Cursor or GitHub Copilot, use an API key, or run a local model. Each bot can use a different one.
 
-![Settings, Models: ChatGPT, Claude, Grok, Gemini, Cursor, GitHub Copilot, OpenRouter and a local model](docs/readme/shots/connect-ai.webp)
+![Settings, Models: ChatGPT, Claude, Grok, Antigravity, Cursor, GitHub Copilot, OpenRouter and a local model](docs/readme/shots/connect-ai.webp)
 
 Bots also:
 
