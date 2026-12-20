@@ -196,6 +196,7 @@ export function createAnimator(): Animator {
   };
 
   const start = (name: Shown, phase: number) => {
+    looking = null;
     shown = name;
     clip = clipOf(name);
     bridge = null;
@@ -213,6 +214,7 @@ export function createAnimator(): Animator {
   const bridgeTo = (name: Shown, phase: number) => {
     const target = entryPose(clipOf(name));
     const from = { degrees: steadyDegrees(), move: steadyMove(), squash, zoom, lids: lidsNow() };
+    looking = null;
     const pair = (a: readonly number[], b: readonly number[]): Key[] => [[0, a, BRIDGE_EASE], [BRIDGE_SECONDS, b]];
     clip = {
       seconds: BRIDGE_SECONDS,

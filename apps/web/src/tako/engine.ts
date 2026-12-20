@@ -118,11 +118,16 @@ function awaitBeat(live: Live) {
   }, BEAT_WAIT_MS + Math.round(Math.random() * BEAT_WAIT_MS));
 }
 
-function stopBeats(live: Live) {
+function endBeats(live: Live): boolean {
   clearTimeout(live.beat);
   live.beat = undefined;
-  if (!live.glancing) return;
+  const wasGlancing = live.glancing;
   live.glancing = false;
+  return wasGlancing;
+}
+
+function stopBeats(live: Live) {
+  if (!endBeats(live)) return;
   live.animator.look("center");
   stir(live);
 }
@@ -163,7 +168,7 @@ function follow(live: Live) {
   const state = stateOf(live);
   live.director.setState(state);
   if (markMoves(state)) {
-    stopBeats(live);
+    endBeats(live);
     live.idleFor = 0;
     if (live.resting) {
       live.resting = false;

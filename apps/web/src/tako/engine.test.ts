@@ -178,6 +178,23 @@ describe("a tako's movement", () => {
     expect(worst).toBeLessThan(6.1);
   });
 
+  it("glides from a glance into work without a jump", () => {
+    const { animator, director, run } = tako();
+    animator.look("left");
+    run(0.25);
+    director.setState("working");
+    director.setResting(false);
+    let last = animator.frame(), worst = 0;
+    for (let frame = 1; frame <= 60; frame += 1) {
+      director.advance(FRAME);
+      animator.advance(FRAME);
+      const now = animator.frame();
+      worst = Math.max(worst, ...now.degrees.map((angle, axis) => Math.abs(angle - last.degrees[axis]!)), ...now.move.map((at, axis) => 40 * Math.abs(at - last.move[axis]!)));
+      last = now;
+    }
+    expect(worst).toBeLessThan(6.1);
+  });
+
   it("celebrates a finished turn with its two clips, smiling, then goes idle by itself", () => {
     const { director, start, run, clip, face } = tako();
     start("finished");
