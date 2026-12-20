@@ -484,6 +484,34 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect((settled[0] as any).text).toBe("hello from fake claude");
   });
 
+  it("holds the turn until both background subagents end, and wakes for the result when one of them failed", async () => {
+    const release = join(scratch, "release");
+    const launch = (id: string) => [
+      { frame: { type: "assistant", message: { id: `m-${id}`, role: "assistant", content: [{ type: "tool_use", id, name: "Agent", input: { description: id, prompt: id } }] } } },
+      { frame: { type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: id, content: "Async agent launched successfully." }] },
+        tool_use_result: { status: "async_launched", isAsync: true, agentId: `agent-${id}` } } },
+    ];
+    const notify = (id: string, status: string) =>
+      ({ frame: { type: "system", subtype: "task_notification", task_id: `agent-${id}`, tool_use_id: id, status, summary: `${id} ${status}` } });
+    await create("happy", { FAKE_CLAUDE_RELEASE: release, FAKE_CLAUDE_SCRIPT: JSON.stringify([
+      ...launch("toolu_a"), ...launch("toolu_b"), { text: "Both are running." }, { endTurn: true },
+      notify("toolu_a", "completed"), { untilRelease: true }, notify("toolu_b", "failed"), { notificationTurn: true },
+    ]) });
+    await instance.adapter.sendTurn({ threadId: "t-two-subagents", text: "research both" });
+    const ended = (id: string) => recorder.until((e) => e.type === "subagent.completed" && e.subagentId === id);
+
+    expect(await ended("toolu_a")).toMatchObject({ ok: true });
+    expect(instance.adapter.backgroundRunning?.("t-two-subagents")).toBe(true);
+    expect(recorder.events.some((e) => e.type === "turn.completed")).toBe(false);
+
+    writeFileSync(release, "go");
+    expect(await ended("toolu_b")).toMatchObject({ ok: false });
+    expect(await recorder.until((e) => e.type === "turn.completed")).toMatchObject({ ok: true });
+    expect(instance.adapter.backgroundRunning?.("t-two-subagents")).toBe(false);
+    const said = recorder.events.flatMap((e) => e.type === "item.completed" && e.itemType === "assistant_text" ? [e.text] : []);
+    expect(said).toEqual(["Both are running.", "The background command finished."]);
+  });
+
   it("passes on a running tool's heartbeat as tool activity, so a long tool is not taken for a stall", async () => {
     await create("tool-heartbeat");
     await instance.adapter.sendTurn({ threadId: "t-heartbeat", text: "hi" });
