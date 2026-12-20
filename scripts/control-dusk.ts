@@ -148,6 +148,7 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   const home = verificationHome(parentEnv, dataDir);
   Object.assign(childEnv, {
     DUSK_ZEN_LIVE_MODELS: "0",
+    DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
     HOME: home,
     USERPROFILE: home,
     APPDATA: join(home, "AppData", "Roaming"),
