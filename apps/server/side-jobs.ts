@@ -36,8 +36,8 @@ export function helperSelection(cfg: HelperConfig, env: Record<string, string | 
 
 /** "representative": a person's assistant answering a teammate's question for them, which must never get tools. */
 /** "turn-beat": the short ack and progress lines sent while a turn works (turn-beats.ts), on the engine's quick model. */
-/** "side-reply": the quick reply to the person's message sent while a turn works (host/side-replies.ts), on the engine's
- * quick model; with neither an engine call nor a helper, OpenCode's free backup writes it. */
+/** "side-reply": the quick reply to the person's message sent while a turn works (host/side-replies.ts), on the bot's own
+ * model; with neither an engine call nor a helper, OpenCode's free backup writes it. */
 /** "deliverable-check": one fresh look at a finished document, page or file against the person's ask (host/deliverable-check.ts). */
 /** "new-chat-greeting": the bot's first line in a chat the person opened (new-chat-greeting.ts), on the engine's quick model. */
 /** "thread-title": a conversation's title from its first message, on the engine's quick model. */
@@ -202,16 +202,16 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
       const call = ownCall(job, own);
       if (call) {
         if (job === "compaction") return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({})) };
-        if (job === "skill-review") {
+        if (job === "skill-review" || job === "side-reply") {
           const model = bot.modelSelection.instanceId === own.instanceId ? bot.modelSelection.model : undefined;
           const same = model && (!deps.modelAllowed || deps.modelAllowed({ instanceId: own.instanceId, model })) ? { model } : {};
-          return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({ fallback: ownFallback(bot, own), ...same })) };
+          const readsFiles = job === "side-reply" && own.adapter.capabilities.readsFilesInText === true ? { readsFiles: true as const } : {};
+          return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({ fallback: ownFallback(bot, own), ...same })), ...readsFiles };
         }
-        if (job === "setup-suggestions" || job === "turn-beat" || job === "side-reply" || job === "new-chat-greeting" || job === "thread-title" || job === "import-schedule") {
+        if (job === "setup-suggestions" || job === "turn-beat" || job === "new-chat-greeting" || job === "thread-title" || job === "import-schedule") {
           const quick = quickModel(bot, own);
           const write = booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({ fallback: ownFallback(bot, own), ...quick }));
-          const readsFiles = job === "side-reply" && own.adapter.capabilities.readsFilesInText === true ? { readsFiles: true as const } : {};
-          return { via: "engine", generateText: quick.model ? rememberRefusal(write, own, quick.model) : write, ...readsFiles };
+          return { via: "engine", generateText: quick.model ? rememberRefusal(write, own, quick.model) : write };
         }
         return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({ fallback: ownFallback(bot, own) })) };
       }

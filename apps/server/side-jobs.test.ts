@@ -610,15 +610,16 @@ describe("the quick reply while a bot works", () => {
       book: (row, tokensReported) => booked.push({ row, tokensReported }),
       ...(options.free === false ? {} : { freeBackup: () => free.instance }),
     });
-    return { jobs, fast, codex, free, helper, booked };
+    return { jobs, fast, codex, free, helper, booked, bots };
   }
 
-  it("runs on the bot's own engine, on its fastest model, as a separate call", async () => {
-    const { jobs, fast } = quickSetup();
+  it("runs on the bot's own engine and the bot's own model, as a separate call", async () => {
+    const { jobs, fast, bots } = quickSetup();
+    bots.set("api", { ...bot("api", "api"), modelSelection: { instanceId: "api", model: "big-model" } });
     const writer = jobs.text("side-reply", "api");
     expect(writer?.via).toBe("engine");
     await writer!.generateText("hi");
-    expect(fast.calls[0]?.options?.model).toBe("big-model-mini");
+    expect(fast.calls[0]?.options?.model).toBe("big-model");
   });
 
   it("runs a CLI engine's own one-shot process when it has no quicker call", async () => {

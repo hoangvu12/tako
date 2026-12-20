@@ -1,9 +1,11 @@
-import type { RuntimeEvent, SteerOutcome } from "../contracts.ts";
+import type { RuntimeEvent, SideExchange, SteerOutcome } from "../contracts.ts";
 import type { Checklist } from "../batch-checklist.ts";
 import { derivedLabel } from "../harness/derived-status.ts";
-import { burstNote, continuationNote, sideReplyPrompt, sideReplyText, steerNote, unsortedNote, type SideLine, type SideRunning } from "../side-reply-prompt.ts";
+import { burstNote, continuationNote, engineFraming, sideReplyPrompt, sideReplyText, steerNote, unsortedNote, type SideRunning } from "../side-reply-prompt.ts";
+import { sideTranscript, type TranscriptRow } from "./side-transcript.ts";
 
-export const SIDE_REPLY_TIMEOUT_MS = 15_000;
+export const SIDE_REPLY_TIMEOUT_MS = 45_000;
+export const ENGINE_QUESTION_MS = 20_000;
 export const FILE_LOOK_MS = 8_000;
 export const FILE_LOOK_ROUNDS = 3;
 /** How long a turn that has said and done nothing yet counts as just started: a message then is part of the same burst. */
@@ -13,7 +15,6 @@ const LAUNCH_WAIT_MS = 15_000;
 const STEP_CHARS = 90;
 const KEPT_STEPS = 12;
 const KEPT_SAID = 4;
-const RECENT_ROWS = 8;
 
 export type SideWriter = (prompt: string, options: { signal: AbortSignal; timeoutMs: number; readFiles?: { folder: string; rounds: number } }) => Promise<string>;
 
@@ -23,13 +24,7 @@ export interface SideAuthor {
   folder?: string;
 }
 
-export interface SideRow {
-  id: string;
-  role: string;
-  kind: string;
-  text?: string;
-  steered?: boolean;
-}
+export type EngineQuestion = (question: string, history: readonly SideExchange[], signal: AbortSignal) => Promise<string>;
 
 export interface SideRequest {
   botId: string;
@@ -71,7 +66,11 @@ export type SideOutcome = "steered" | "queued" | "folded" | "dropped" | "fallbac
 export interface SideRepliesDeps<R extends SideRequest> {
   writer(botId: string, threadId: string): SideAuthor | null;
   bot(botId: string): { name: string; soul?: string } | null | undefined;
-  transcript(threadId: string): readonly SideRow[];
+  transcript(threadId: string): readonly TranscriptRow[];
+  /** A tool's whole redacted result, saved beside the chat. */
+  savedResult(botId: string, threadId: string, file: string): string | null;
+  /** The running turn's own engine answering beside the turn, where it can. */
+  engineQuestion(threadId: string): EngineQuestion | null;
   checklist(botId: string, threadId: string): Checklist | null;
   threads(botId: string, threadId: string): readonly SideRunning[];
   /** The thread's turn still runs. */
@@ -85,6 +84,7 @@ export interface SideRepliesDeps<R extends SideRequest> {
   /** The quick reply, a bot message of its own outside any turn. */
   post(threadId: string, text: string): void;
   timeoutMs?: number;
+  engineMs?: number;
   fileLookMs?: number;
   now?: () => number;
   log?: (line: string) => void;
@@ -100,24 +100,15 @@ interface Progress {
   steps: string[];
   latest?: { step: string; at: number };
   said: string[];
+  asked: SideExchange[];
+  cancel: AbortController;
 }
 
-const textOf = (row: SideRow) => (row.kind === "text" && typeof row.text === "string" ? row.text.trim() : "");
+const textOf = (row: TranscriptRow) => (row.kind === "text" && typeof row.text === "string" ? row.text.trim() : "");
 
 /** The request the running turn works on: the person's last message that started a turn of its own. */
-export function runningAsk(rows: readonly SideRow[], newMessageId: string): string {
+export function runningAsk(rows: readonly TranscriptRow[], newMessageId: string): string {
   return textOf(rows.findLast((row) => row.id !== newMessageId && row.role === "user" && !row.steered && textOf(row)) ?? { id: "", role: "", kind: "" });
-}
-
-export function recentLines(rows: readonly SideRow[], newMessageId: string): SideLine[] {
-  const lines: SideLine[] = [];
-  for (let i = rows.length - 1; i >= 0 && lines.length < RECENT_ROWS; i -= 1) {
-    const row = rows[i]!;
-    if (row.id === newMessageId || (row.role !== "user" && row.role !== "bot")) continue;
-    const text = textOf(row);
-    if (text) lines.unshift({ who: row.role === "user" ? "person" : "bot", text });
-  }
-  return lines;
 }
 
 function checklistState(list: Checklist | null): { title?: string; done: number; total: number; next?: string } | undefined {
@@ -127,20 +118,40 @@ function checklistState(list: Checklist | null): { title?: string; done: number;
   return { ...(list.title ? { title: list.title } : {}), done, total: list.items.length, ...(next ? { next } : {}) };
 }
 
-async function attempt(author: SideAuthor, prompt: string, timeoutMs: number, readFiles?: { folder: string; rounds: number }): Promise<string> {
+type AsideFailureKind = "failed" | "empty" | "timeout" | "cancelled";
+
+class AsideFailure extends Error {
+  readonly outcome: AsideFailureKind;
+  constructor(outcome: AsideFailureKind, message: string) {
+    super(message);
+    this.outcome = outcome;
+  }
+}
+
+const reason = (error: unknown) => (error instanceof Error ? error.message.slice(0, 160) : "unknown");
+
+async function attempt(write: (signal: AbortSignal) => Promise<string>, timeoutMs: number, cancel: AbortSignal): Promise<string> {
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), timeoutMs);
+  let stoppedBy: "timeout" | "cancelled" | undefined;
+  const stopped = new Promise<never>((_, reject) => abort.signal.addEventListener("abort", () => reject(new AsideFailure(stoppedBy ?? "cancelled", stoppedBy === "timeout" ? "timed out" : "cancelled")), { once: true }));
+  const stop = (why: "timeout" | "cancelled") => { stoppedBy ??= why; abort.abort(); };
+  const onCancel = () => stop("cancelled");
+  const timer = setTimeout(() => stop("timeout"), timeoutMs);
   timer.unref?.();
+  if (cancel.aborted) onCancel();
+  else cancel.addEventListener("abort", onCancel, { once: true });
   try {
-    const raw = await Promise.race([
-      author.write(prompt, { signal: abort.signal, timeoutMs, ...(readFiles ? { readFiles } : {}) }),
-      new Promise<never>((_, reject) => abort.signal.addEventListener("abort", () => reject(new Error("timed out")), { once: true })),
-    ]);
+    const raw = await Promise.race([write(abort.signal), stopped]);
+    if (!raw.trim()) throw new AsideFailure("empty", "empty answer");
     const reply = sideReplyText(raw);
-    if (!reply) throw new Error("unusable answer");
+    if (!reply) throw new AsideFailure("failed", "unusable answer");
     return reply;
+  } catch (error) {
+    throw error instanceof AsideFailure ? error : new AsideFailure(stoppedBy ?? "failed", reason(error));
   } finally {
     clearTimeout(timer);
+    cancel.removeEventListener("abort", onCancel);
+    stopped.catch(() => undefined);
     abort.abort();
   }
 }
@@ -151,15 +162,41 @@ export function createSideReplies<R extends SideRequest>(deps: SideRepliesDeps<R
   /** Bursts waiting for their thread's turn to start on its engine. */
   const launches = new Map<string, Array<(started: boolean) => void>>();
   const chains = new Map<string, Promise<unknown>>();
+  const inFlight = new Map<string, Promise<SideOutcome>>();
 
   const steerable = (request: R) => deps.busy(request.botId, request.threadId) && deps.canSteer(request.threadId);
 
-  const write = async (request: R): Promise<string | null> => {
-    const author = deps.writer(request.botId, request.threadId);
-    const bot = deps.bot(request.botId);
-    if (!author || !bot) return null;
-    const rows = deps.transcript(request.threadId);
+  const NEVER = new AbortController().signal;
+
+  const run = async (request: R, path: string, startedAt: number, write: (signal: AbortSignal) => Promise<string>, timeoutMs: number): Promise<string | null> => {
     const live = progress.get(request.threadId);
+    try {
+      const reply = await attempt(write, timeoutMs, live?.cancel.signal ?? NEVER);
+      if (live) live.asked = [...live.asked, { question: request.text, response: reply }];
+      deps.log?.(`side reply: done by ${path} in ${request.threadId} after ${now() - startedAt} ms`);
+      return reply;
+    } catch (error) {
+      const outcome = error instanceof AsideFailure ? error.outcome : "failed";
+      deps.log?.(`side reply: ${outcome} by ${path} in ${request.threadId} after ${now() - startedAt} ms (${reason(error)})`);
+      return null;
+    }
+  };
+
+  const write = async (request: R): Promise<string | null> => {
+    const startedAt = now();
+    const bot = deps.bot(request.botId);
+    if (!bot) return null;
+    const live = progress.get(request.threadId);
+    const ask = live && deps.busy(request.botId, request.threadId) ? deps.engineQuestion(request.threadId) : null;
+    if (ask) {
+      const question = `${engineFraming({ name: bot.name, notesNow: steerable(request) })}\n\n${request.text}`;
+      const history = live?.asked ?? [];
+      const answered = await run(request, "the running engine", startedAt, (signal) => ask(question, history, signal), deps.engineMs ?? ENGINE_QUESTION_MS);
+      if (answered || live?.cancel.signal.aborted) return answered;
+    }
+    const author = deps.writer(request.botId, request.threadId);
+    if (!author) return null;
+    const rows = deps.transcript(request.threadId);
     const at = now();
     const input = {
       name: bot.name,
@@ -171,34 +208,22 @@ export function createSideReplies<R extends SideRequest>(deps: SideRepliesDeps<R
         ...(live?.status ? { status: live.status } : {}),
         running: [...(live?.openSteps.values() ?? [])].map((open) => ({ label: open.step, ms: at - open.at })),
         alongside: [...[...(live?.subagents.values() ?? [])].map((sub) => ({ label: sub.title, ms: at - sub.at })), ...deps.threads(request.botId, request.threadId)],
-        steps: live?.steps ?? [],
         checklist: checklistState(deps.checklist(request.botId, request.threadId)),
-        said: live?.said ?? [],
       },
-      recent: recentLines(rows, request.messageId),
+      transcript: sideTranscript(rows.filter((row) => row.id !== request.messageId), bot.name, (file) => deps.savedResult(request.botId, request.threadId, file)),
+      history: live?.asked ?? [],
       message: request.text,
       notesNow: steerable(request),
     };
-    const timeoutMs = deps.timeoutMs ?? SIDE_REPLY_TIMEOUT_MS;
-    const startedAt = now();
-    const why = (error: unknown) => (error instanceof Error ? error.message.slice(0, 160) : "unknown");
+    const left = () => (deps.timeoutMs ?? SIDE_REPLY_TIMEOUT_MS) - (now() - startedAt);
     if (author.folder) {
-      try {
-        const reply = await attempt(author, sideReplyPrompt({ ...input, readsFolder: true }), Math.min(deps.fileLookMs ?? FILE_LOOK_MS, timeoutMs), { folder: author.folder, rounds: FILE_LOOK_ROUNDS });
-        deps.log?.(`side reply: written in ${request.threadId} after ${now() - startedAt} ms, with the working folder`);
-        return reply;
-      } catch (error) {
-        deps.log?.(`side reply: no answer from the working folder in ${request.threadId} after ${now() - startedAt} ms (${why(error)}), answering without it`);
-      }
+      const readFiles = { folder: author.folder, rounds: FILE_LOOK_ROUNDS };
+      const timeoutMs = Math.min(deps.fileLookMs ?? FILE_LOOK_MS, left());
+      const reply = await run(request, "the conversation and the working folder", startedAt, (signal) => author.write(sideReplyPrompt({ ...input, readsFolder: true }), { signal, timeoutMs, readFiles }), timeoutMs);
+      if (reply || live?.cancel.signal.aborted) return reply;
     }
-    try {
-      const reply = await attempt(author, sideReplyPrompt({ ...input, readsFolder: false }), timeoutMs - (now() - startedAt));
-      deps.log?.(`side reply: written in ${request.threadId} after ${now() - startedAt} ms`);
-      return reply;
-    } catch (error) {
-      deps.log?.(`side reply: none in ${request.threadId} (${why(error)}), the message takes its usual path`);
-      return null;
-    }
+    const timeoutMs = left();
+    return run(request, "the conversation", startedAt, (signal) => author.write(sideReplyPrompt({ ...input, readsFolder: false }), { signal, timeoutMs }), timeoutMs);
   };
 
   const passOn = async (request: R, reply: string): Promise<SideOutcome> => {
@@ -277,24 +302,31 @@ export function createSideReplies<R extends SideRequest>(deps: SideRepliesDeps<R
 
     /** Handles one message; a thread's messages are handled in the order they came. Never throws. */
     handle(request: R): Promise<SideOutcome> {
+      const joined = inFlight.get(request.messageId);
+      if (joined) return joined;
       const before = chains.get(request.threadId) ?? Promise.resolve();
       const run = before.then(() => act(request)).catch((error: unknown) => {
         deps.log?.(`side reply: failed in ${request.threadId} (${error instanceof Error ? error.message.slice(0, 160) : "unknown"})`);
         return "fallback" as const;
       });
       chains.set(request.threadId, run);
-      void run.finally(() => { if (chains.get(request.threadId) === run) chains.delete(request.threadId); });
+      inFlight.set(request.messageId, run);
+      void run.finally(() => {
+        if (chains.get(request.threadId) === run) chains.delete(request.threadId);
+        inFlight.delete(request.messageId);
+      });
       return run;
     },
 
     onEvent(event: RuntimeEvent): void {
       const { threadId } = event;
       if (event.type === "turn.started") {
-        progress.set(threadId, { turnId: event.turnId, startedAt: now(), heardAt: now(), openSteps: new Map(), subagents: new Map(), steps: [], said: [] });
+        progress.set(threadId, { turnId: event.turnId, startedAt: now(), heardAt: now(), openSteps: new Map(), subagents: new Map(), steps: [], said: [], asked: [], cancel: new AbortController() });
         for (const done of launches.get(threadId) ?? []) done(true);
         return;
       }
       if (event.type === "turn.completed" || event.type === "session.exited") {
+        progress.get(threadId)?.cancel.abort();
         progress.delete(threadId);
         for (const done of launches.get(threadId) ?? []) done(false);
         return;
