@@ -10,12 +10,14 @@ const call = (itemId: string, input: Record<string, unknown>, done = false) =>
 
 function fixture(onPublish?: (sends: ReturnType<typeof createTurnSends>, text: string) => void) {
   const published: string[] = [], interrupted: string[] = [], logged: string[] = [];
+  const engine = { background: false };
   const sends = createTurnSends({
     publishUnreported: (_threadId, sent) => { published.push(sent.text); onPublish?.(sends, sent.text); },
     interrupt: (threadId) => interrupted.push(threadId),
+    backgroundRunning: () => engine.background,
     log: (line) => logged.push(line),
   });
-  return { sends, published, interrupted, logged };
+  return { sends, published, interrupted, logged, engine };
 }
 
 describe("a turn whose reply stayed private", () => {
@@ -131,6 +133,35 @@ describe("a send that ends its turn", () => {
     expect(interrupted).toEqual([THREAD]);
   });
 
+  it("keeps the turn open while background work runs, wakes for its result, then stops the engine after the result's send", () => {
+    const { sends, interrupted, engine } = fixture();
+    sends.mark(started);
+    engine.background = true;
+    sends.mark(call("wait", { text: "Waiting on the research.", end_turn: true }));
+    sends.mark(call("wait", { text: "Waiting on the research.", end_turn: true }, true));
+    sends.mark(at({ type: "item.started", itemType: "tool", itemId: "s1", title: "WebFetch", subagentId: "agent-1" }));
+    sends.mark(at({ type: "content.delta", streamKind: "assistant_text", delta: "Found it", subagentId: "agent-1" }));
+    engine.background = false;
+    sends.mark(at({ type: "subagent.completed", subagentId: "agent-1", ok: true }));
+    sends.mark(at({ type: "content.delta", streamKind: "assistant_text", delta: "The research is back" }));
+    sends.mark(at({ type: "item.started", itemType: "tool", itemId: "r", title: "Read" }));
+    expect(interrupted).toEqual([]);
+
+    sends.mark(call("result", { text: "Here is the full picture.", end_turn: true }));
+    sends.mark(call("result", { text: "Here is the full picture.", end_turn: true }, true));
+    sends.mark(at({ type: "content.delta", streamKind: "assistant_text", delta: "Also" }));
+    expect(interrupted).toEqual([THREAD]);
+  });
+
+  it("never takes a subagent's own step for the engine talking past its last send", () => {
+    const { sends, interrupted } = fixture();
+    sends.mark(started);
+    sends.mark(call("last", { text: "Done.", end_turn: true }));
+    sends.mark(call("last", { text: "Done.", end_turn: true }, true));
+    sends.mark(at({ type: "item.started", itemType: "tool", itemId: "s1", title: "Bash", subagentId: "agent-1" }));
+    expect(interrupted).toEqual([]);
+  });
+
   it("leaves an engine's errors alone in a turn no send ended", () => {
     const { sends } = fixture();
     sends.mark(started);
@@ -161,7 +192,7 @@ describe("the resume after a reply that stayed private", () => {
 
 describe("a room turn's sends", () => {
   it("delivers at most three, private ones included, across a resumed attempt of the same turn, and starts over on the next turn", () => {
-    const sends = createTurnSends({ sendCap: () => ROOM_SENDS_PER_TURN, publishUnreported: () => {}, interrupt: () => {} });
+    const sends = createTurnSends({ sendCap: () => ROOM_SENDS_PER_TURN, publishUnreported: () => {}, interrupt: () => {}, backgroundRunning: () => false });
     const land = (text: string, outcome: "posted" | "private") => {
       if (!sends.admits(THREAD)) sends.landed(THREAD, { text }, "capped");
       else sends.landed(THREAD, { text }, outcome);
@@ -178,7 +209,7 @@ describe("a room turn's sends", () => {
   });
 
   it("has no limit outside a room", () => {
-    const sends = createTurnSends({ publishUnreported: () => {}, interrupt: () => {} });
+    const sends = createTurnSends({ publishUnreported: () => {}, interrupt: () => {}, backgroundRunning: () => false });
     sends.mark(started);
     for (let n = 0; n < 5; n++) sends.landed(THREAD, { text: `Line ${n}.` }, "posted");
     expect(sends.admits(THREAD)).toBe(true);

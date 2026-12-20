@@ -2252,17 +2252,19 @@ describe("Antigravity background waits", () => {
     ["antigravity-1.5.13-schedule-wake.ndjson", "I have scheduled a one-shot timer for 30 seconds. Waiting for the notification.", "TIMER FIRED."],
     ["antigravity-1.5.13-command-wake.ndjson", "I have started the background command and will wait for it to finish.", "DONE ready"],
   ])("keeps the turn working through %s until the wake reply lands", async (fixture, before, after) => {
-    const { turnId, said } = await replay(fixture, fixture.replace(/\W+/gu, "-"));
+    const { turnId, threadId, said } = await replay(fixture, fixture.replace(/\W+/gu, "-"));
     // the first reply lands while the turn goes on waiting
     await recorder!.until((event) => event.turnId === turnId && event.type === "item.completed" && event.itemType === "assistant_text");
     expect(said()).toEqual([before]);
     expect(recorder!.events.some((event) => event.turnId === turnId && event.type === "turn.completed")).toBe(false);
+    expect(instance!.adapter.backgroundRunning?.(threadId)).toBe(true);
     // the status line goes back to the work being waited on
     const replied = recorder!.events.findIndex((event) => event.turnId === turnId && event.type === "item.completed" && event.itemType === "assistant_text");
     expect(recorder!.events.slice(replied).some((event) => event.type === "turn.progress")).toBe(true);
     const completed = await recorder!.until((event) => event.turnId === turnId && event.type === "turn.completed", 15_000);
     expect(completed).toMatchObject({ ok: true, stopReason: null });
     expect(said()).toEqual([before, after]);
+    expect(instance!.adapter.backgroundRunning?.(threadId)).toBe(false);
   });
 
   it("ends the wait at once when the person stops it, and cancels Antigravity's timer", async () => {

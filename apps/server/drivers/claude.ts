@@ -680,6 +680,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       nativePermissionMode: string | null;
       replaysUserMessages: boolean;
       shells: ClaudeShellTasks;
+      subagents: Map<string, { background?: true; said?: string }>;
       turn: {
         turnId: string;
         input: SendTurnInput;
@@ -716,6 +717,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       closed: Promise<void>;
     }
     const sessions = new Map<string, Session>();
+    const sessionBackgroundRunning = (session: Session) =>
+      session.shells.running() || [...session.subagents.values()].some((subagent) => subagent.background);
     const warmContracts = new Map<string, KeepWarmContract>();
     const warmHolds = new Map<string, number>();
     const sessionIdle = sessionIdlePolicy("CLAUDE");
@@ -1232,6 +1235,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           appendNative(threadId, { dir: "out", source: "claude.session", msg: request });
           void writeControl(request);
         } : null),
+        subagents: new Map(),
         turn: { turnId, input: turn, retryAbort, settled: false, sawStreamDelta: false, pendingSteers: new Set(), deferred: null, continuationGrace: null, continuationSilence: null },
         idleTimer: null,
         closing: false,
@@ -1301,8 +1305,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         if (session.sessionId) recordCostState(session.sessionId, state);
       };
 
-      const subagents = new Map<string, { background?: true; said?: string }>();
-      const backgroundRunning = () => session.shells.running() || [...subagents.values()].some((subagent) => subagent.background);
+      const { subagents } = session;
+      const backgroundRunning = () => sessionBackgroundRunning(session);
       const releaseHeldTurn = () => {
         if (!backgroundRunning() && session.turn?.deferred) session.turn.armGrace?.();
       };
@@ -2003,6 +2007,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         sendTurn: (turn) => authRecovery.send(turn, sendTurn),
         steer,
         interruptTurn: async (threadId) => active.get(threadId)?.stop(),
+        backgroundRunning: (threadId) => { const session = sessions.get(threadId); return session !== undefined && sessionBackgroundRunning(session); },
         respondToRequest: async (threadId, requestId, decision) => {
           const elicited = await sessions.get(threadId)?.elicit.answer(requestId, decision.behavior);
           if (elicited === "failed") return "unavailable";
