@@ -144,6 +144,7 @@ describe("one dusk bot, on Home", () => {
     await expect.poll(async () => (await devices(home)).find((device) => device.id === laptopC.id)?.online, POLL).toBe(false);
     laptopCOnline(true);
 
+    await expect.poll(async () => (await api(home, "GET", `/api/device-moves/${homeDusk}`)).body.move, { ...POLL, timeout: 90_000 }).toMatchObject({ state: "moved", device: { id: laptopC.id } });
     await expect.poll(async () => (await ownRecords(laptopC)).filter((bot) => bot.defaultBot).map((bot) => bot.id), { ...POLL, timeout: 90_000 }).toEqual([homeDusk]);
     for (const server of [home, laptopC, serverA]) {
       await expect.poll(async () => (await duskBots(server)).map((bot) => bot.id), POLL).toEqual([homeDusk]);
