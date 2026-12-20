@@ -15,9 +15,10 @@ const names = (tools: readonly { name: string }[]) => tools.map((tool) => tool.n
 const loadedUpFront = (tools: readonly { name: string; _meta?: unknown }[]) => names(tools.filter((tool) => tool._meta === undefined));
 
 describe("the tool split", () => {
-  it("lists 32 tools beside the tako command, 4 of them loaded up front on Claude", () => {
+  it("lists 33 tools beside the tako command, 4 of them loaded up front on Claude", () => {
     const listed = agentsToolList({ ...ARM_B, DUSK_AGENTS_DEFER: "1" }).listed;
-    expect(listed).toHaveLength(32);
+    expect(listed).toHaveLength(33);
+    expect(names(listed)).toContain("chat_app_bots");
     expect(loadedUpFront(listed).sort()).toEqual(["request_credential", "send_message", "set_status", "use_secret"]);
   });
 
@@ -26,7 +27,7 @@ describe("the tool split", () => {
     const tools = names(agentsToolList(ARM_B).available);
     const commands = names(agentsToolList({ ...FULL, DUSK_TAKO_CLI: "commands" }).available);
     expect(today).toHaveLength(84);
-    expect(commands).toHaveLength(53);
+    expect(commands).toHaveLength(52);
     expect(tools.filter((name) => commands.includes(name))).toEqual(["tako_action"]);
     expect([...new Set([...tools, ...commands])].sort()).toEqual([...today].sort());
   });

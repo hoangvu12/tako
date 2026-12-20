@@ -17,7 +17,7 @@ export const TAKO_COMMAND_TOOL_NAMES: ReadonlySet<string> = new Set([
   "message_thread", "read_thread", "stop_thread", "list_engines", "list_models", "create_tracked_tasks", "list_tracked_tasks",
   "update_tracked_tasks", "create_bot", "list_team_setup", "list_team_library", "manage_room", "web_search_many", "x_search",
   "research_search", "research_endpoint", "research_call", "decide", "extract", "tell_me_about", "commitment",
-  "manage_bot_skills", "chat_app_bots", "list_devices", "memory_update", "retry_thread", "recall_memory", "session_search",
+  "manage_bot_skills", "list_devices", "memory_update", "retry_thread", "recall_memory", "session_search",
   "trigger_info", "trigger", "delete_trigger", "wait_until", "list_waits", "cancel_wait", "background_job", "read_skill",
   "skills_list", "skill_manage", "read_pages", "list_unread_notifications", "mark_notifications_read", "list_group_bots",
   "read_group_chat",
