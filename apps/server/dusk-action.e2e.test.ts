@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
+import { DUSK_ACTION_CARD } from "../../packages/shared/ask-first.ts";
 import { runControlDusk } from "../../scripts/control-dusk.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
@@ -23,7 +24,7 @@ async function api(server: LinkedServer, method: string, path: string, body?: un
 const ownBots = async (server: LinkedServer) => (await api(server, "GET", "/api/bots?messages=0", undefined, { "x-dusk-own-only": "1" })).body.bots as Array<{ id: string; name: string; threadId: string; defaultBot?: unknown; tasks?: Array<{ threadId: string; title: string }> }>;
 const computers = async () => ((await api(serverA, "GET", "/api/computers")).body.computers as Array<{ name: string }>).map((one) => one.name);
 const openCard = async () => ((await api(serverA, "GET", `/api/threads/${duskBot.threadId}/messages?limit=200`)).body.messages as Array<{ card?: Card }>)
-  .map((message) => message.card).find((card) => card?.tool === "dusk_action" && !card.answered);
+  .map((message) => message.card).find((card) => card?.tool === DUSK_ACTION_CARD && !card.answered);
 
 async function duskBotTurn(key: string, steps: unknown[]): Promise<string[]> {
   writeFileSync(serverA.planPath, JSON.stringify({ [duskBot.id]: { script: [{ key, match: [key], steps, reply: `${key} done.`, timeoutMs: 90_000 }] } }));
@@ -56,11 +57,11 @@ afterAll(async () => {
   else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
-describe("dusk_action", () => {
+describe("tako_action", () => {
   it("is refused adding an SSH computer, which takes a secret, and told where the person does it", async () => {
     const [found, refused] = await duskBotTurn("T30-SSH", [
-      { tool: "dusk_action", arguments: { search: "add ssh computer" } },
-      { tool: "dusk_action", arguments: { action: "computer-host.add-ssh", input: { kind: "ssh", name: "Build box", address: "me@10.0.0.9", login: "key", secret: KEY } }, expectError: true },
+      { tool: "tako_action", arguments: { search: "add ssh computer" } },
+      { tool: "tako_action", arguments: { action: "computer-host.add-ssh", input: { kind: "ssh", name: "Build box", address: "me@10.0.0.9", login: "key", secret: KEY } }, expectError: true },
     ]);
     expect(found).toContain("computer-host.add-ssh: Add an SSH computer (the person's to do, in Settings → Computer → Add a computer");
     expect(refused).toContain("is the person's to do, never a bot's");
@@ -71,7 +72,7 @@ describe("dusk_action", () => {
 
   it("turns a bot's browser on only after the person approves the card naming that bot", async () => {
     const turn = duskBotTurn("T30-BROWSER-ON", [
-      { tool: "dusk_action", arguments: { action: "bot.set-browser", input: { id: scout.id, browser: true } } },
+      { tool: "tako_action", arguments: { action: "bot.set-browser", input: { id: scout.id, browser: true } } },
     ]);
     await expect.poll(openCard, { timeout: 60_000 }).toBeDefined();
     const card = (await openCard())!;
@@ -87,7 +88,7 @@ describe("dusk_action", () => {
   it("renames a thread on another Device at once, with no card", async () => {
     const threadId: string = (await api(laptopC, "POST", `/api/bots/${scout.id}/tasks`, { title: "Draft" })).body.task.threadId;
     const [renamed] = await duskBotTurn("T30-RENAME", [
-      { tool: "dusk_action", arguments: { action: "thread.set-title", input: { id: scout.id, threadId, title: "Launch plan" } } },
+      { tool: "tako_action", arguments: { action: "thread.set-title", input: { id: scout.id, threadId, title: "Launch plan" } } },
     ]);
     expect(renamed).toContain("Rename a thread: done.");
     expect((await ownBots(laptopC)).find((bot) => bot.id === scout.id)!.tasks!.find((task) => task.threadId === threadId)!.title).toBe("Launch plan");
@@ -96,7 +97,7 @@ describe("dusk_action", () => {
 
   it("changes a bot that lives on another Device", async () => {
     const [renamed] = await duskBotTurn("T30-BOT", [
-      { tool: "dusk_action", arguments: { action: "bot.set-color", input: { id: scout.id, color: "teal" } } },
+      { tool: "tako_action", arguments: { action: "bot.set-color", input: { id: scout.id, color: "teal" } } },
     ]);
     expect(renamed).toContain("Change a bot's colour: done.");
     expect((await ownBots(laptopC)).find((bot) => bot.id === scout.id)).toMatchObject({ color: "teal" });
@@ -105,7 +106,7 @@ describe("dusk_action", () => {
 
   it("turns a bot's browser off at once, with no card", async () => {
     const [off] = await duskBotTurn("T30-BROWSER-OFF", [
-      { tool: "dusk_action", arguments: { action: "bot.set-browser", input: { id: scout.id, browser: false } } },
+      { tool: "tako_action", arguments: { action: "bot.set-browser", input: { id: scout.id, browser: false } } },
     ]);
     expect(off).toContain("Turn a bot's browser on or off: done.");
     expect((await ownBots(laptopC)).find((bot) => bot.id === scout.id)).toMatchObject({ browser: false });
@@ -114,7 +115,7 @@ describe("dusk_action", () => {
 
   it("is refused answering an approval card, and told where the person does it", async () => {
     const [refused] = await duskBotTurn("T30-CARD", [
-      { tool: "dusk_action", arguments: { action: "card.respond", input: { id: duskBot.threadId, requestId: "abcdefghijklmnop", behavior: "allow" } }, expectError: true },
+      { tool: "tako_action", arguments: { action: "card.respond", input: { id: duskBot.threadId, requestId: "abcdefghijklmnop", behavior: "allow" } }, expectError: true },
     ]);
     expect(refused).toContain("is the person's to do, never a bot's");
     expect(refused).toContain("Approval card in the chat");
@@ -124,7 +125,7 @@ describe("dusk_action", () => {
     const plain = await fetch(`${serverA.url}/api/local-computer/interrupt`, { method: "POST" });
     expect(plain.status).toBe(415);
     const [stopped] = await duskBotTurn("T30-JSON", [
-      { tool: "dusk_action", arguments: { action: "local-computer.interrupt", input: {} } },
+      { tool: "tako_action", arguments: { action: "local-computer.interrupt", input: {} } },
     ]);
     expect(stopped).toContain("Stop every bot using this computer: done.\n{\"ok\":true}");
   }, 120_000);

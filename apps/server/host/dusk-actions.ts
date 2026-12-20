@@ -61,7 +61,7 @@ export function createDuskActions(deps: DuskActionsDeps) {
       if (ctx.path !== DUSK_ACTION_PATH) return PASS;
       if (ctx.method !== "POST") return ctx.json(ctx.res, 405, { error: "method not allowed" });
       const parsed = bodySchema.safeParse(await ctx.readBody());
-      if (!parsed.success) return ctx.json(ctx.res, 400, { error: "dusk_action takes search (words), or action (an id from search) with input and optionally device." });
+      if (!parsed.success) return ctx.json(ctx.res, 400, { error: "tako_action takes search (words), or action (an id from search) with input and optionally device." });
       const body = parsed.data;
       if ("search" in body) {
         const found = searchActions(body.search);
@@ -91,7 +91,7 @@ export function createDuskActions(deps: DuskActionsDeps) {
       if (asked === "deny") return ctx.json(ctx.res, 403, { error: NOT_ALLOWED });
       const answer = await deps.answer(acting.auth, routeCall(action, input.data, device?.id));
       if (answer.status < 200 || answer.status >= 300) return ctx.json(ctx.res, answer.status, { error: `${action.title}: ${errorOf(answer)}` });
-      if (writes) deps.decided({ threadId: ctx.threadId, botId: ctx.bot.id, botName: ctx.bot.name, tool: "dusk_action", summary: `${action.title}: ${change.replace(/\n/g, "; ")}`, asked });
+      if (writes) deps.decided({ threadId: ctx.threadId, botId: ctx.bot.id, botName: ctx.bot.name, tool: "tako_action", summary: `${action.title}: ${change.replace(/\n/g, "; ")}`, asked });
       return ctx.json(ctx.res, 200, { text: `${action.title}: done.${action.done ? ` ${action.done}` : ""}\n${answerText(answer)}` });
     },
   };

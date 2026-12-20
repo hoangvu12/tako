@@ -2078,8 +2078,8 @@
       }
     },
     {
-      "name": "manage_dusk",
-      "description": "The app's settings: default model, new bots, language, memory and more. Change them with dusk_action.",
+      "name": "manage_tako",
+      "description": "The app's settings: default model, new bots, language, memory and more. Change them with tako_action.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -2087,7 +2087,7 @@
       }
     },
     {
-      "name": "dusk_action",
+      "name": "tako_action",
       "description": "Do anything the person can do in the dusk app, as them: search for the Action in a few words, then call it by id with its input. Everyday Actions apply at once; risky ones show the person a card and wait for their answer. Answering cards, typing secrets, purchases and live screens stay theirs. A bot or thread on another device is reached by its id; device sends any other Action to that device.",
       "inputSchema": {
         "type": "object",

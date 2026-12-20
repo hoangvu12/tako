@@ -73,7 +73,7 @@ describe("every edit goes to its Owner", () => {
   it("dusk bot on Home reads and renames a bot that lives on another Device, and the Owner's store and the Index show the new name", async () => {
     const [read, renamed] = await duskBotTurn("T24-RENAME", [
       { tool: "get_bot", arguments: { bot: "Scout" } },
-      { tool: "dusk_action", arguments: { action: "bot.set-name", input: { id: scout.id, name: "Ranger" } } },
+      { tool: "tako_action", arguments: { action: "bot.set-name", input: { id: scout.id, name: "Ranger" } } },
     ]);
     expect(read).toContain(`@Scout (id ${scout.id})`);
     expect(read).toContain(SOUL);
@@ -110,7 +110,7 @@ describe("every edit goes to its Owner", () => {
       expect(fromApp.status).toBe(503);
       expect(fromApp.body.error).toMatch(recentlyOfflineError("laptop-c", ", so nothing was changed."));
       const [fromDuskBot] = await duskBotTurn("T24-OFFLINE", [
-        { tool: "dusk_action", arguments: { action: "bot.set-name", input: { id: scout.id, name: "Lost" } }, expectError: true },
+        { tool: "tako_action", arguments: { action: "bot.set-name", input: { id: scout.id, name: "Lost" } }, expectError: true },
       ]);
       expect(fromDuskBot).toMatch(recentlyOfflineError("laptop-c", ", so nothing was changed."));
       expect(await indexedName(scout.id)).toBe(before);
