@@ -3,7 +3,7 @@ import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } 
 import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk, verificationServerEnvironment } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlDusk, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-dusk.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 
@@ -85,9 +85,10 @@ async function withRecoveryFixture(
     writeFileSync(configPath, JSON.stringify(config));
     const start = async () => {
       const log = openSync(logPath, "a", 0o600);
-      server = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("./index.ts", import.meta.url))], {
+      const env = verificationServerEnvironment({}, dataDir, Number(new URL(url).port));
+      server = spawn(process.execPath, verificationServerArgs(env), {
         cwd: fileURLToPath(new URL("../..", import.meta.url)),
-        env: verificationServerEnvironment({}, dataDir, Number(new URL(url).port)), stdio: ["ignore", log, log],
+        env, stdio: ["ignore", log, log],
       });
       closeSync(log);
       await expect.poll(async () => {

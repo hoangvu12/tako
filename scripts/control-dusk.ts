@@ -258,6 +258,8 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   }
   // The driver record the app hands its own server: without it, no server may use this computer.
   if (parentEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION) childEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION = parentEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION;
+  const worker = process.env.VITEST_POOL_ID;
+  if (worker && /^\d+$/.test(worker)) childEnv.DUSK_SERVER_COMPILE_CACHE = join(ROOT, "node_modules", ".cache", "dusk-server", worker);
   return childEnv;
 }
 
@@ -374,8 +376,6 @@ export async function launchVerificationServer(
 
   const log = openSync(logPath, "a", 0o600);
   const childEnv = verificationServerEnvironment(parentEnv, dataDir, port);
-  const worker = process.env.VITEST_POOL_ID;
-  if (worker && /^\d+$/.test(worker)) childEnv.DUSK_SERVER_COMPILE_CACHE = join(ROOT, "node_modules", ".cache", "dusk-server", worker);
   // Opt-in live Local VM fixture: keep the temporary home and fake engine,
   // granting only the explicitly selected machine connection and static UI.
   if (localVm) Object.assign(childEnv, {
