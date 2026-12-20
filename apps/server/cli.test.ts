@@ -23,7 +23,7 @@ describe("duskbot command line", () => {
       const err = vi.spyOn(console, "error").mockImplementation(() => {});
       try {
         expect(await main([command, "--help"])).toBe(0);
-        expect(out.mock.calls.flat().join("\n")).toContain(`duskbot ${command} [--check]`);
+        expect(out.mock.calls.flat().join("\n")).toContain(`tako ${command} [--check]`);
         expect(err).not.toHaveBeenCalled();
       } finally {
         out.mockRestore();

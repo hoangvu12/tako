@@ -24,7 +24,7 @@ function cli(args: string[], env: NodeJS.ProcessEnv = {}): Promise<Ran> {
     let stderr = "";
     child.stdout.on("data", (chunk) => { stdout += chunk; });
     child.stderr.on("data", (chunk) => { stderr += chunk; });
-    const timer = setTimeout(() => { child.kill("SIGKILL"); reject(new Error(`duskbot ${args.join(" ")} did not finish: ${stderr}`)); }, 90_000);
+    const timer = setTimeout(() => { child.kill("SIGKILL"); reject(new Error(`tako ${args.join(" ")} did not finish: ${stderr}`)); }, 90_000);
     child.on("error", reject);
     child.on("close", (code) => { clearTimeout(timer); resolve({ code, stdout, stderr }); });
   });

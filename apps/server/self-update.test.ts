@@ -86,7 +86,7 @@ describe("the server updating itself", () => {
     expect(selfUpdateBlocked(deps, { ...probes, writable: () => false })).toMatch(/cannot write/);
     expect(selfUpdateBlocked({ ...deps, serverRoot: "/srv/duskbot/dist-server" }, probes)).toMatch(/lasting npm install/);
     updateSelfUpdate(deps.dataDir, (state) => { state.automatic = false; });
-    expect(selfUpdateBlocked(deps, probes)).toMatch(/duskbot update --auto/);
+    expect(selfUpdateBlocked(deps, probes)).toMatch(/tako update --auto/);
   });
 
   it("installs a newer signed release beside itself, swaps it in once idle and restarts on it", async () => {

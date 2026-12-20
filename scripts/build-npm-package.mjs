@@ -77,7 +77,7 @@ Every dusk bot release carries this package on GitHub as \`duskbot-<version>.tgz
 
 \`\`\`sh
 npm install --global --prefix "$HOME/.local" https://github.com/DuskBotAI/duskbot-releases/releases/latest/download/duskbot.tgz
-"$HOME/.local/bin/duskbot" setup
+"$HOME/.local/bin/tako" setup
 \`\`\`
 
 Use the installed \`duskbot\` command on later launches. Add
