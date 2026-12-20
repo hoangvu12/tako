@@ -31,6 +31,11 @@ const SCRIPT = [
   { untilRelease: true },
   fromSubagent("user", [{ type: "tool_result", tool_use_id: "toolu_g1", content: "gamma" }]),
   { frame: { type: "system", subtype: "task_notification", task_id: "a5e1c0", tool_use_id: "toolu_gamma", status: "completed", output_file: "/tmp/a5e1c0.output", summary: "Gamma report: it printed gamma." } },
+  { frame: { type: "assistant", message: { id: "m-3", role: "assistant", content: [
+    { type: "tool_use", id: "toolu_report", name: "Read", input: { file_path: "/tmp/a5e1c0.output" } },
+  ] } } },
+  { frame: { type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_report", content: "Gamma report: it printed gamma." }] } } },
+  { waitMs: 1500 },
   { notificationTurn: true },
 ];
 
