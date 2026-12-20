@@ -63,6 +63,24 @@ describe("a tako's face", () => {
     expect(stillFace("sleeping")).toBe("asleep");
   });
 
+  it("keeps a busy tako's eyes open through a calm beat, and closes them for calm at rest", () => {
+    const calm = (state: MarkState) => faceLook(state, { face: "calm", faceChange: null, lidsShut: 0, degrees: [0, 0, 0] });
+    for (const state of ["working", "thinking", "streaming", "searching"] as const) {
+      expect(calm(state).face, state).toBe("working");
+      expect(calm(state).eyesOpen, state).toBeGreaterThan(0.5);
+    }
+    expect(calm("idle").face).toBe("content");
+    expect(calm("listening").face).toBe("content");
+  });
+
+  it("draws a pinned face as the nearest face there is", () => {
+    expect(stillFace("curious")).toBe("peek");
+    expect(stillFace("suspicious")).toBe("sideEye");
+    expect(stillFace("scared")).toBe("sideEye");
+    expect(stillFace("drowsy")).toBe("asleep");
+    expect(stillFace("proud")).toBe("content");
+  });
+
   it("peeks with one eye when the pointer rests on a resting tako, and shuts it again after", () => {
     const { animator, director, face } = tako();
     director.setHovered(true);
