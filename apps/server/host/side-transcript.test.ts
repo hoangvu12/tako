@@ -25,7 +25,7 @@ describe("the conversation a side reply reads", () => {
   it("gives the same text for the earlier rows while a turn adds steps, until a new block must be stubbed", () => {
     const rows: TranscriptRow[] = [{ id: "u", role: "user", kind: "text", text: "the request" }, ...Array.from({ length: 25 }, (_, i) => step(i + 1, `result ${i + 1} ${"x".repeat(100)}`))];
     const before = sideTranscript(rows, "Pepper", noSaved, 3_000);
-    const after = sideTranscript([...rows, step(26, "short")], "Pepper", noSaved, 3_000);
+    const after = sideTranscript([...rows, step(26, "y".repeat(120))], "Pepper", noSaved, 3_000);
     expect(after.startsWith(before)).toBe(true);
   });
 
