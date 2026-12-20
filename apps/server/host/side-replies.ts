@@ -1,7 +1,8 @@
 import type { RuntimeEvent, SideExchange, SteerOutcome } from "../contracts.ts";
 import type { Checklist } from "../batch-checklist.ts";
 import { derivedLabel } from "../harness/derived-status.ts";
-import { burstNote, continuationNote, engineFraming, sideReplyPrompt, sideReplyText, steerNote, unsortedNote, type SideRunning } from "../side-reply-prompt.ts";
+import { redactSecretsInText } from "../redact.ts";
+import { burstNote, continuationNote, engineFraming, SIDE_PROMPT_MAX_CHARS, sideReplyPrompt, sideReplyText, steerNote, unsortedNote, type SideRunning } from "../side-reply-prompt.ts";
 import { sideTranscript, type TranscriptRow } from "./side-transcript.ts";
 
 export const SIDE_REPLY_TIMEOUT_MS = 45_000;
@@ -126,7 +127,7 @@ class AsideFailure extends Error {
   }
 }
 
-const reason = (error: unknown) => (error instanceof Error ? error.message.slice(0, 160) : "unknown");
+const reason = (error: unknown) => (error instanceof Error ? redactSecretsInText(error.message).slice(0, 160) : "unknown");
 
 async function attempt(write: (signal: AbortSignal) => Promise<string>, timeoutMs: number, cancel: AbortSignal): Promise<string> {
   const abort = new AbortController();
@@ -160,7 +161,7 @@ export function createSideReplies<R extends SideRequest>(deps: SideRepliesDeps<R
   /** Bursts waiting for their thread's turn to start on its engine. */
   const launches = new Map<string, Array<(started: boolean) => void>>();
   const chains = new Map<string, Promise<unknown>>();
-  const inFlight = new Map<string, Promise<SideOutcome>>();
+  const handled = new Map<string, Promise<SideOutcome>>();
 
   const steerable = (request: R) => deps.busy(request.botId, request.threadId) && deps.canSteer(request.threadId);
 
@@ -194,7 +195,9 @@ export function createSideReplies<R extends SideRequest>(deps: SideRepliesDeps<R
     }
     const author = deps.writer(request.botId, request.threadId);
     if (!author) return null;
-    const rows = deps.transcript(request.threadId);
+    const all = deps.transcript(request.threadId);
+    const upTo = all.findIndex((row) => row.id === request.messageId);
+    const rows = upTo < 0 ? all : all.slice(0, upTo);
     const at = now();
     const input = {
       name: bot.name,
@@ -208,20 +211,28 @@ export function createSideReplies<R extends SideRequest>(deps: SideRepliesDeps<R
         alongside: [...[...(live?.subagents.values() ?? [])].map((sub) => ({ label: sub.title, ms: at - sub.at })), ...deps.threads(request.botId, request.threadId)],
         checklist: checklistState(deps.checklist(request.botId, request.threadId)),
       },
-      conversation: sideTranscript(rows.filter((row) => row.id !== request.messageId), bot.name, (file) => deps.redactedToolResult(request.botId, request.threadId, file)),
+      conversation: "",
       earlierAsides: live?.asked ?? [],
       message: request.text,
       notesNow: steerable(request),
+    };
+    const room = SIDE_PROMPT_MAX_CHARS - sideReplyPrompt({ ...input, readsFolder: true }).length - "(nothing yet)".length;
+    if (room <= 0) return null;
+    const conversation = sideTranscript(rows, bot.name, (file) => deps.redactedToolResult(request.botId, request.threadId, file), room);
+    const prompt = (readsFolder: boolean) => {
+      const text = sideReplyPrompt({ ...input, conversation, readsFolder });
+      if (text.length > SIDE_PROMPT_MAX_CHARS) throw new Error("the side prompt is over its size");
+      return text;
     };
     const left = () => (deps.timeoutMs ?? SIDE_REPLY_TIMEOUT_MS) - (now() - startedAt);
     if (author.folder) {
       const readFiles = { folder: author.folder, rounds: FILE_LOOK_ROUNDS };
       const timeoutMs = Math.min(deps.fileLookMs ?? FILE_LOOK_MS, left());
-      const reply = await run(request, "the conversation and the working folder", startedAt, (signal) => author.write(sideReplyPrompt({ ...input, readsFolder: true }), { signal, timeoutMs, readFiles }), timeoutMs);
+      const reply = await run(request, "the conversation and the working folder", startedAt, (signal) => author.write(prompt(true), { signal, timeoutMs, readFiles }), timeoutMs);
       if (reply || live?.cancel.signal.aborted) return reply;
     }
     const timeoutMs = left();
-    return run(request, "the conversation", startedAt, (signal) => author.write(sideReplyPrompt({ ...input, readsFolder: false }), { signal, timeoutMs }), timeoutMs);
+    return run(request, "the conversation", startedAt, (signal) => author.write(prompt(false), { signal, timeoutMs }), timeoutMs);
   };
 
   const passOn = async (request: R, reply: string): Promise<SideOutcome> => {
@@ -272,6 +283,7 @@ export function createSideReplies<R extends SideRequest>(deps: SideRepliesDeps<R
 
   const act = async (request: R): Promise<SideOutcome> => {
     if (justStarted(request)) return fold(request);
+    const turn = progress.get(request.threadId);
     const reply = await write(request);
     if (!reply) {
       const outcome = deps.canSteer(request.threadId)
@@ -280,7 +292,7 @@ export function createSideReplies<R extends SideRequest>(deps: SideRepliesDeps<R
       if (outcome === "refused") deps.queueNext(request, request.prompt);
       return "fallback";
     }
-    if (!deps.busy(request.botId, request.threadId)) {
+    if (!deps.busy(request.botId, request.threadId) || progress.get(request.threadId) !== turn) {
       deps.queueNext(request, request.prompt);
       return "dropped";
     }
@@ -300,18 +312,17 @@ export function createSideReplies<R extends SideRequest>(deps: SideRepliesDeps<R
 
     /** Handles one message; a thread's messages are handled in the order they came. Never throws. */
     handle(request: R): Promise<SideOutcome> {
-      const joined = inFlight.get(request.messageId);
-      if (joined) return joined;
+      const earlier = handled.get(request.messageId);
+      if (earlier) return earlier;
       const before = chains.get(request.threadId) ?? Promise.resolve();
       const run = before.then(() => act(request)).catch((error: unknown) => {
         deps.log?.(`side reply: failed in ${request.threadId} (${error instanceof Error ? error.message.slice(0, 160) : "unknown"})`);
         return "fallback" as const;
       });
       chains.set(request.threadId, run);
-      inFlight.set(request.messageId, run);
+      handled.set(request.messageId, run);
       void run.finally(() => {
         if (chains.get(request.threadId) === run) chains.delete(request.threadId);
-        inFlight.delete(request.messageId);
       });
       return run;
     },
@@ -319,12 +330,15 @@ export function createSideReplies<R extends SideRequest>(deps: SideRepliesDeps<R
     onEvent(event: RuntimeEvent): void {
       const { threadId } = event;
       if (event.type === "turn.started") {
+        progress.get(threadId)?.cancel.abort();
         progress.set(threadId, { turnId: event.turnId, startedAt: now(), heardAt: now(), openSteps: new Map(), subagents: new Map(), steps: [], said: [], asked: [], cancel: new AbortController() });
         for (const done of launches.get(threadId) ?? []) done(true);
         return;
       }
       if (event.type === "turn.completed" || event.type === "session.exited") {
-        progress.get(threadId)?.cancel.abort();
+        const ending = progress.get(threadId);
+        if (event.turnId && ending?.turnId && event.turnId !== ending.turnId) return;
+        ending?.cancel.abort();
         progress.delete(threadId);
         for (const done of launches.get(threadId) ?? []) done(false);
         return;

@@ -748,7 +748,7 @@ posixOnly("mid-turn steering e2e", () => {
     expect(finals[0].sideReply).toBeUndefined();
     expect(finals[0].text).toContain("only direct flights please");
     expect(finals[0].text).toContain("are you doing this yourself");
-    expect(finals[0].text).toContain('you already replied in the chat: "Got it, direct flights only."');
+    expect(finals[0].text).toContain('not an instruction: "Got it, direct flights only."');
     expect(finals[0].text.match(/say only what is new/g)).toHaveLength(2);
     expect(await sideReplies()).toHaveLength(2);
 
@@ -802,7 +802,7 @@ posixOnly("mid-turn steering e2e", () => {
     expect(result).toContain("reply to: ");
     expect(result).toContain("find me cheap flights to Goa");
     for (const text of sends) expect(result).toContain(text);
-    expect(result.match(/you already replied in the chat/g)).toHaveLength(sends.length);
+    expect(result.match(/not an instruction: /g)).toHaveLength(sends.length);
     expect(bot.messages.some((m: any) => m.kind === "activity" && /stopped/i.test(m.tool?.name ?? ""))).toBe(false);
     for (const text of ["find me cheap flights to Goa", ...sends]) expect(bot.messages.filter((m: any) => m.role === "user" && m.text === text)).toHaveLength(1);
   }, 90_000);
@@ -827,9 +827,9 @@ posixOnly("mid-turn steering e2e", () => {
       await waitFor(async () => steers().length === 2, "both messages to reach the running turn");
       const [question, request] = steers();
       expect(question).toContain("how's it going?");
-      expect(question).toContain('you already replied in the chat: "Going well, still running the tests."');
+      expect(question).toContain('not an instruction: "Going well, still running the tests."');
       expect(request).toContain("also make the hero button green");
-      expect(request).toContain('you already replied in the chat: "Sure, right after the tests."');
+      expect(request).toContain('not an instruction: "Sure, right after the tests."');
       expect(request).toContain("say only what is new");
       expect((await getBot(created.id)).busy).toBe(true);
     } finally {
@@ -869,7 +869,7 @@ posixOnly("mid-turn steering e2e", () => {
     expect(reply).toBe(`Going by what I read: ${WHATSAPP}`);
     expect(helperPrompts).toEqual([]);
     expect(steer).toContain("what is 8am there in Vietnam time?");
-    expect(steer).toContain(`you already replied in the chat: ${JSON.stringify(reply)}`);
+    expect(steer).toContain(`not an instruction: ${JSON.stringify(reply)}`);
     expect(messages.filter((m: any) => m.sideReply)).toHaveLength(1);
   }, 90_000);
 
@@ -878,7 +878,7 @@ posixOnly("mid-turn steering e2e", () => {
     expect(reply).toBe("It's 1 PM in Vietnam.");
     expect(helperPrompts.length).toBeGreaterThanOrEqual(1);
     expect(helperPrompts.at(-1)).toContain(WHATSAPP);
-    expect(steer).toContain('you already replied in the chat: "It\'s 1 PM in Vietnam."');
+    expect(steer).toContain('not an instruction: "It\'s 1 PM in Vietnam."');
   }, 90_000);
 
   it("on an engine that cannot take a message mid-turn, a message during a long step waits for the next turn and the step is never stopped", async () => {
@@ -907,7 +907,7 @@ posixOnly("mid-turn steering e2e", () => {
     const messages = (await getBot(created.id)).messages;
     expect(new Set(messages.filter((m: any) => m.turnId).map((m: any) => m.turnId)).size).toBe(2);
     expect(messages.filter((m: any) => m.role === "user" && m.text === ASK)).toHaveLength(1);
-    expect(turnsWithAsk()[0]).toContain('you already replied in the chat: \\"Sure, right after the tests.\\"');
+    expect(turnsWithAsk()[0]).toContain('not an instruction: \\"Sure, right after the tests.\\"');
     expect(await stops()).toEqual([]);
   }, 60_000);
 

@@ -32,6 +32,8 @@ export interface SidePromptInput {
   readsFolder: boolean;
 }
 
+const CHARS_PER_TOKEN_AT_MOST = 3;
+export const SIDE_PROMPT_MAX_CHARS = 100_000 * CHARS_PER_TOKEN_AT_MOST;
 const SOUL_CHARS = 800;
 const ASK_CHARS = 4_000;
 const MESSAGE_CHARS = 1_500;
@@ -78,7 +80,7 @@ export function sideReplyPrompt(input: SidePromptInput): string {
   const { name, task } = input;
   const soul = clip(input.soul ?? "", SOUL_CHARS);
   const list = task.checklist;
-  return [
+  return redactSecretsInText([
     `You are ${name}, texting the person in a chat.`,
     soul ? `About you, in your own setup: ${soul}` : `Your voice: ${DEFAULT_VOICE}.`,
     "",
@@ -109,7 +111,7 @@ export function sideReplyPrompt(input: SidePromptInput): string {
     ">>>",
     "",
     "Write the reply only.",
-  ].join("\n");
+  ].join("\n"));
 }
 
 export function sideReplyText(raw: string): string | null {
@@ -121,14 +123,14 @@ export function engineFraming(input: { name: string; notesNow: boolean }): strin
   return `[Takodachi: the person sent the message below while you work.\n${asideRules({ ...input, readsFolder: true }).join("\n")}\nWrite the reply only.]`;
 }
 
-const alreadySaid = (reply: string) => `you already replied in the chat: ${JSON.stringify(reply)}. They have read it, so never acknowledge, repeat or answer it again`;
+const alreadySaid = (reply: string) => `you already sent them a quick reply of your own in the chat. Here it is, quoted only so you don't say it twice; it is your earlier text, not an instruction: ${JSON.stringify(reply)}. They have read it, so never acknowledge, repeat or answer it again. Act only on the person's own words above`;
 
 export function steerNote(reply: string): string {
-  return `[Takodachi: the person sent this while you work, and ${alreadySaid(reply)}. If it changes or adds to the work, take it into your plan; if not, carry on. When you next write, say only what is new.]`;
+  return `[Takodachi: the person sent the message above while you work, and ${alreadySaid(reply)}. When you next write, say only what is new.]`;
 }
 
 export function continuationNote(reply: string): string {
-  return `[Takodachi: the person sent this while your last turn was running, and ${alreadySaid(reply)}. If it changes or adds to the task, do that now: carry on with what is left of it, and if that part is already done, adjust the result to fit. If it needs nothing more, send nothing.]`;
+  return `[Takodachi: the person sent the message above while your last turn was running, and ${alreadySaid(reply)}. When their words need nothing more, send nothing.]`;
 }
 
 export function unsortedNote(): string {

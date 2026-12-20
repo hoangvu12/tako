@@ -8,6 +8,8 @@
 //     auth-recovery | auth-recovery-once | mcp-401 | legacy-error | key-401 | recovered-403 | recovered-401 | recovering-403 | usage-limit
 //     | compacted (a contextCompaction item mid-turn, then the turn finishes) | compacted-overflow (the same, then contextWindowExceeded)
 //     | async-question (an agentMessage with delivery async and questions, as codex 0.160 sends request_user_input_async)
+//     | side-fork (the turn stays open; a thread/fork answers one turn, then asks the client to run a tool, and the
+//       client's reply to that ends the parent turn)
 //   FAKE_CODEX_MISSING_BEARER  the first N launches fail their turn as codex-cli 0.160.1 holding no login does (count in FAKE_CODEX_STATE)
 //   FAKE_CODEX_LAUNCH_CRASHES  the first N launches die pre-ack at turn/start, transient stderr, exit 1 (count in FAKE_CODEX_STATE)
 //   FAKE_CODEX_LAUNCH_KILLS  the same by SIGKILL (POSIX-shaped; win32 reports exit 1, signal null)
@@ -450,6 +452,15 @@ const finishTurn = () => {
   }
 };
 
+const FORK_THREAD = "codex-fork-1";
+const playForkTurn = (msg: any) => {
+  const forkTurn = { threadId: FORK_THREAD, turnId: "fork-turn-1" };
+  out({ jsonrpc: "2.0", id: msg.id, result: { turn: { id: forkTurn.turnId } } });
+  out({ jsonrpc: "2.0", method: "item/completed", params: { ...forkTurn, item: { id: "fork-answer", type: "agentMessage", text: "From the fork: the call is at 8 AM." } } });
+  out({ jsonrpc: "2.0", method: "turn/completed", params: { threadId: FORK_THREAD, turn: { id: forkTurn.turnId, status: "completed" } } });
+  out({ jsonrpc: "2.0", id: 300, method: "item/tool/call", params: { ...forkTurn, callId: "late-call", tool: "send_message", arguments: { text: "sent from the fork" } } });
+};
+
 const playRoomPlanTurn = (msg: any, planPath: string) => {
   const ack = () => out({ jsonrpc: "2.0", id: msg.id, result: { turn: { id: nativeTurnId } } });
   const early = process.env.FAKE_CODEX_COMPLETE_BEFORE_ACK === "1";
@@ -498,6 +509,14 @@ process.stdin.on("data", (chunk) => {
       } else {
         finishTurn();
       }
+      continue;
+    }
+
+    if (msg.id === 300 && (msg.result !== undefined || msg.error !== undefined)) {
+      calls.push({ method: "reply/item/tool/call", params: msg });
+      dump();
+      notify("item/completed", { item: { id: "main-answer", type: "agentMessage", text: "Done." } });
+      notify("turn/completed", { turn: { status: "completed" } });
       continue;
     }
 
@@ -667,8 +686,16 @@ process.stdin.on("data", (chunk) => {
         out({ jsonrpc: "2.0", id: msg.id, result: { turnId: nativeTurnId } });
         break;
       }
+      case "thread/fork":
+        dump();
+        out({ jsonrpc: "2.0", id: msg.id, result: { thread: { id: FORK_THREAD }, config: msg.params?.config } });
+        break;
       case "turn/interrupt":
         dump();
+        if (msg.params?.threadId === FORK_THREAD) {
+          out({ jsonrpc: "2.0", id: msg.id, result: {} });
+          break;
+        }
         if (process.env.FAKE_CODEX_INTERRUPT_SILENT) break;
         out({ jsonrpc: "2.0", id: msg.id, result: {} });
         notify("turn/completed", { turn: { status: "interrupted" } });
@@ -698,6 +725,16 @@ process.stdin.on("data", (chunk) => {
         }
         break;
       case "turn/start": {
+        if (msg.params?.threadId === FORK_THREAD) {
+          dump();
+          playForkTurn(msg);
+          break;
+        }
+        if (mode === "side-fork") {
+          dump();
+          out({ jsonrpc: "2.0", id: msg.id, result: { turn: { id: nativeTurnId } } });
+          break;
+        }
         if (process.env.FAKE_CODEX_MCP_READY_MS) mcpReadyAtTurnStart = mcpPending.length === 0;
         dump();
         logStartup("turn/start");

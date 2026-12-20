@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { codexSideForks } from "./codex-side-fork.ts";
+import { codexSideForks, mcpCatalog } from "./codex-side-fork.ts";
 
-function appServer(play: (forkId: string, note: (method: string, params: Record<string, unknown>) => void) => void) {
+function appServer(play: (forkId: string, note: (method: string, params: Record<string, unknown>) => void) => void, fork: () => unknown = () => ({ thread: { id: "fork-1" } })) {
   const sent: Array<{ method: string; params: any }> = [];
   const forks = codexSideForks(async (method, params) => {
     sent.push({ method, params });
-    if (method === "thread/fork") return { thread: { id: "fork-1" } };
+    if (method === "thread/fork") return fork();
     if (method === "turn/start") {
       setTimeout(() => play("fork-1", (name, fields) => forks.consumesNotification({ method: name, params: { threadId: "fork-1", ...fields } })), 0);
       return { turn: { id: "fork-turn-1" } };
     }
     return {};
-  });
+  }, new Set());
   return { forks, sent };
 }
 
@@ -63,5 +63,58 @@ describe("a Codex side question on a fork of the live thread", () => {
     abort.abort();
     await expect(answer).rejects.toThrow("aborted");
     expect(sent.map((call) => call.method)).toContain("turn/interrupt");
+  });
+
+  it("still declines the fork's requests and swallows its messages after it answered", async () => {
+    const { forks } = appServer((_id, note) => {
+      note("item/completed", { item: { type: "agentMessage", text: "8 AM." } });
+      note("turn/completed", { turn: { id: "fork-turn-1", status: "completed" } });
+    });
+    expect(await ask(forks)).toBe("8 AM.");
+    expect(forks.endsOnRequest({ id: 9, method: "item/tool/call", params: { threadId: "fork-1", tool: "send_message" } })).toBe(true);
+    expect(forks.consumesNotification({ method: "item/started", params: { threadId: "fork-1", item: { type: "mcpToolCall" } } })).toBe(true);
+    expect(forks.endsOnRequest({ id: 10, method: "item/tool/call", params: { threadId: "main" } })).toBe(false);
+  });
+
+  it("fails when the fork's turn did not complete, even after it wrote something", async () => {
+    const { forks } = appServer((_id, note) => {
+      note("item/completed", { item: { type: "agentMessage", text: "Half an answer" } });
+      note("turn/completed", { turn: { id: "fork-turn-1", status: "failed" } });
+    });
+    await expect(ask(forks)).rejects.toThrow("the fork's turn ended failed");
+  });
+
+  it("refuses a fork that comes back as the running thread and leaves that thread alone", async () => {
+    const { forks, sent } = appServer(() => undefined, () => ({ thread: { id: "main" } }));
+    await expect(ask(forks)).rejects.toThrow("Codex returned the running thread as the fork");
+    expect(sent.map((call) => call.method)).toEqual(["thread/fork"]);
+  });
+
+  it("only unsubscribes when aborted before the fork's turn started", async () => {
+    const { forks, sent } = appServer(() => undefined);
+    const abort = new AbortController();
+    abort.abort();
+    await expect(ask(forks, abort.signal)).rejects.toThrow("aborted");
+    expect(sent.map((call) => call.method)).toEqual(["thread/fork", "thread/unsubscribe"]);
+    expect(forks.endsOnRequest({ id: 11, method: "item/tool/call", params: { threadId: "fork-1" } })).toBe(true);
+  });
+
+  it("never passes on what Codex said when it refused the fork", async () => {
+    const { forks } = appServer(() => undefined, () => { throw new Error("invalid transport in mcp_servers.notes: token canary-5150"); });
+    const error = await ask(forks).catch((caught: Error) => caught);
+    expect(error.message).toBe("Codex refused to fork the thread");
+  });
+});
+
+describe("the MCP servers a fork turns off", () => {
+  it("joins the configured servers with the thread's own", () => {
+    expect(mcpCatalog({ notes: { url: "https://mcp.example.test" } }, { agents: { command: "node", args: [] } }))
+      .toEqual({ notes: { url: "https://mcp.example.test" }, agents: { command: "node", args: [] } });
+  });
+
+  it("is unknown when either list is not a table of entries", () => {
+    expect(mcpCatalog(["notes"])).toBeNull();
+    expect(mcpCatalog({ notes: "https://mcp.example.test" })).toBeNull();
+    expect(mcpCatalog(null)).toBeNull();
   });
 });

@@ -17,7 +17,7 @@ function backgroundSettings(model: string): string {
 
 /** Isolated like a turn (no MCP servers, user or local settings) and with no built-in tools, each flag only where the CLI
  * accepts it. With `readFiles` the call has only READ_ONLY_TOOLS, confined by --restricted to the folder it runs in, for
- * at most `rounds` rounds of tool calls; null where the CLI cannot confine them. */
+ * at most `rounds` rounds of tool calls; null where the CLI cannot confine them or the person's own settings apply. */
 export function backgroundCallArgs(input: {
   model: string;
   outputFormat: "json" | "text";
@@ -28,7 +28,7 @@ export function backgroundCallArgs(input: {
 }): string[] | null {
   const args = ["-p", "--model", input.model, "--output-format", input.outputFormat, "--settings", backgroundSettings(input.model)];
   if (input.readFiles) {
-    if (!input.supports("--restricted") || !input.supports("--tools") || !input.supports("--strict-mcp-config")) return null;
+    if (!input.isolated || !input.supports("--restricted") || !input.supports("--tools") || !input.supports("--strict-mcp-config")) return null;
     const tools = READ_ONLY_TOOLS.join(",");
     args.push("--restricted", "--strict-mcp-config", "--tools", tools, "--allowedTools", tools, "--max-turns", String(input.readFiles.rounds + 1));
   } else if (input.supports("--tools")) args.push("--tools", "");

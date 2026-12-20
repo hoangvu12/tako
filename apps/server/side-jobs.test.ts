@@ -596,21 +596,20 @@ describe("memory upkeep through the resolver", () => {
 });
 
 describe("the quick reply while a bot works", () => {
-  function quickSetup(options: { helper?: { instanceId: string } | null; free?: boolean; helperModel?: boolean } = {}) {
+  function quickSetup(options: { helper?: { instanceId: string } | null; modelAllowed?: SideJobsDeps["modelAllowed"] } = {}) {
     const fast = textEngine("api", "openai-compat", () => "api wrote this", { default: "big-model", options: [{ id: "big-model", label: "Big" }, { id: "big-model-mini", label: "Big mini" }] });
     const codex = backgroundEngine("codex", "codex");
-    const free = backgroundEngine("opencode", "opencode");
-    const helper = textEngine("claude", "claudeAgent");
-    const instances = new Map<string, SideJobInstance>([["api", fast.instance], ["codex", codex.instance], ["pi", turnsOnly("pi", "piAgent")], ["claude", helper.instance]]);
-    const bots = new Map<string, SideJobBot>(["api", "codex", "pi", "claude"].map((id) => [id, { ...bot(id, id), ...(options.helperModel === false ? { helperModel: false } : {}) }]));
+    const helper = textEngine("claude", "claudeAgent", undefined, { default: "claude-main", options: [{ id: "claude-main", label: "Main" }] });
+    const instances = new Map<string, SideJobInstance>([["api", fast.instance], ["codex", { ...codex.instance, models: { default: "codex-main", options: [{ id: "codex-main", label: "Main" }] } }], ["pi", turnsOnly("pi", "piAgent")], ["claude", helper.instance]]);
+    const bots = new Map<string, SideJobBot>(["api", "codex", "pi", "claude"].map((id) => [id, bot(id, id)]));
     const booked: Booked[] = [];
     const jobs = createSideJobs({
       bot: (id) => bots.get(id), instance: (id) => instances.get(id) ?? null,
       helper: () => options.helper ?? null, smallModels: { refused: () => new Set(), remember: () => {} },
       book: (row, tokensReported) => booked.push({ row, tokensReported }),
-      ...(options.free === false ? {} : { freeBackup: () => free.instance }),
+      ...(options.modelAllowed ? { modelAllowed: options.modelAllowed } : {}),
     });
-    return { jobs, fast, codex, free, helper, booked, bots };
+    return { jobs, fast, codex, helper, booked, bots };
   }
 
   it("runs on the bot's own engine and the bot's own model, as a separate call", async () => {
@@ -622,24 +621,26 @@ describe("the quick reply while a bot works", () => {
     expect(fast.calls[0]?.options?.model).toBe("big-model");
   });
 
-  it("runs a CLI engine's own one-shot process when it has no quicker call", async () => {
-    const { jobs, codex, free } = quickSetup();
-    expect(await jobs.text("side-reply", "codex")!.generateText("hi")).toBe("codex's own engine wrote this");
-    expect(codex.calls).toHaveLength(1);
-    expect(free.calls).toHaveLength(0);
+  it("runs on the model the conversation runs on when it has one of its own", async () => {
+    const { jobs, fast } = quickSetup();
+    await jobs.text("side-reply", "api", { model: "big-model-mini" })!.generateText("hi");
+    expect(fast.calls[0]?.options?.model).toBe("big-model-mini");
   });
 
-  it("falls back to the helper, then to OpenCode's free backup, for an engine with no one-off call", async () => {
-    const withHelper = quickSetup({ helper: { instanceId: "claude" } });
-    expect(await withHelper.jobs.text("side-reply", "pi")!.generateText("hi")).toBe("claude wrote this");
-    expect(withHelper.free.calls).toHaveLength(0);
+  it("runs on the engine's main model when the bot names none, never a quicker one first", async () => {
+    const { jobs, fast, codex } = quickSetup();
+    await jobs.text("side-reply", "api")!.generateText("hi");
+    expect(fast.calls[0]?.options).toMatchObject({ model: "big-model" });
+    expect(fast.calls[0]?.options?.fallback).toBeUndefined();
+    expect(await jobs.text("side-reply", "codex")!.generateText("hi")).toBe("codex's own engine wrote this");
+    expect(codex.calls[0]?.options?.model).toBe("codex-main");
+  });
 
-    const freeOnly = quickSetup();
-    const writer = freeOnly.jobs.text("side-reply", "pi");
-    expect(writer?.via).toBe("helper");
-    await writer!.generateText("hi");
-    expect(freeOnly.free.calls).toHaveLength(1);
-    expect(freeOnly.booked[0]?.row.trigger).toEqual({ kind: "helper", botId: "pi", job: "side-reply" });
+  it("never goes to the helper or another engine: without the bot's own call or model, nothing writes it", () => {
+    const { jobs, helper } = quickSetup({ helper: { instanceId: "claude" } });
+    expect(jobs.text("side-reply", "pi")).toBeNull();
+    expect(quickSetup({ modelAllowed: () => false }).jobs.text("side-reply", "api")).toBeNull();
+    expect(helper.calls).toHaveLength(0);
   });
 
   it("reads the working folder only on the bot's own engine whose one-off call can have read-only file tools", async () => {
@@ -652,12 +653,5 @@ describe("the quick reply while a bot works", () => {
 
     expect(jobs.text("turn-beat", "claude")?.readsFiles).toBeUndefined();
     expect(jobs.text("side-reply", "api")?.readsFiles).toBeUndefined();
-    expect(jobs.text("side-reply", "pi")?.readsFiles, "the helper never reads another engine's folder").toBeUndefined();
-  });
-
-  it("never sends a bot switched off the helper to the free backup, and other jobs never use it", () => {
-    expect(quickSetup({ helperModel: false }).jobs.text("side-reply", "pi")).toBeNull();
-    expect(quickSetup({ free: false }).jobs.text("side-reply", "pi")).toBeNull();
-    expect(quickSetup().jobs.text("turn-beat", "pi")).toBeNull();
   });
 });

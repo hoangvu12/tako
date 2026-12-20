@@ -1074,6 +1074,29 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     },
   );
 
+  it("answers a side question from a fork with every MCP server off, keeps their settings out of the log and declines the fork's late request", async () => {
+    const dump = join(scratch, "fork.json");
+    process.env.FAKE_CODEX_DUMP = dump;
+    mkdirSync(NATIVE_DIR, { recursive: true });
+    const canary = { command: "node", args: ["canary.js"], env: { TOKEN: "canary-env-5150" }, http_headers: { "X-Key": "canary-header-6061" } };
+    await create({ mode: "side-fork", environment: { FAKE_CODEX_MCP_CONFIG: JSON.stringify({ canary }) } });
+    await instance.adapter.sendTurn({ threadId: "t-fork", text: "read Linh's chat" });
+    const answer = await vi.waitFor(() => instance.adapter.sideQuestion!("t-fork", "what time is the call?", [], new AbortController().signal), { timeout: 10_000, interval: 50 });
+    await recorder.until((event) => event.type === "turn.completed");
+
+    expect(answer).toBe("From the fork: the call is at 8 AM.");
+    const calls = JSON.parse(readFileSync(dump, "utf8")).calls as Array<{ method: string; params: any }>;
+    expect(calls.find((call) => call.method === "thread/fork")?.params).toEqual({
+      threadId: "codex-thread-1", ephemeral: true, excludeTurns: true, approvalPolicy: "never", sandbox: "read-only",
+      config: { mcp_servers: { canary: { ...canary, enabled: false } } },
+    });
+    expect(calls.find((call) => call.method === "reply/item/tool/call")?.params.error).toMatchObject({ message: "declined" });
+    const nativeLog = readFileSync(join(NATIVE_DIR, "t-fork.ndjson"), "utf8");
+    expect(nativeLog).toContain("thread/fork");
+    expect(nativeLog).not.toContain("canary-env-5150");
+    expect(nativeLog).not.toContain("canary-header-6061");
+  });
+
   it("reasserts the effective config.toml settings for Custom", async () => {
     await create({ mode: "resume", fullAuto: true });
     const dump = join(scratch, "custom.json");

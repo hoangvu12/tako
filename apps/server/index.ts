@@ -16,7 +16,7 @@ import { basename, join } from "node:path";
 import { aboutYouPrompt } from "./about-you.ts";
 import { authorizeExternalRuntime, externalRuntimeIsActive, type ExternalRuntimeGrant } from "./external-runtime.ts";
 import { z } from "zod";
-import { selectReplay, replayToolCalls } from "./context-rebuild.ts";
+import { latestCompaction, selectReplay, replayToolCalls } from "./context-rebuild.ts";
 import { draftSummary, foldPoint, nativeCompactionAnchors, openWork } from "./compaction-summary.ts"; import { ContextOverflow } from "./context-overflow.ts"; import { archiveFoldedTools } from "./compaction-archive.ts";
 import { compactionReading } from "./context-budget.ts";
 import { moveCodexModels } from "./codex-model-moves.ts";
@@ -4913,7 +4913,6 @@ const sideJobs = createSideJobs({
   instance: (instanceId) => registry.get(instanceId),
   smallModels: quickFallback,
   helper: cacheUntilConfigChanges((config) => helperSelection(config)),
-  freeBackup: () => connectedOnly(registry.instances(), instanceConfigs(cfg)).find((instance) => instance.enabled && registry.lastSnapshot(instance.instanceId)?.freeFallback === true) ?? null,
   book: bookTurnUsage,
   log: (line) => console.log(line),
 });
@@ -7105,11 +7104,6 @@ function markTaskContextExternallyUpdated(bot: BotRecord, threadId: string): voi
   });
 }
 
-function latestCompaction(messages: readonly Message[]) {
-  const record = messages.findLast(message => message.kind === "compaction" && message.compaction);
-  return record?.compaction ? { ...record.compaction, id: record.id, at: record.at } : undefined;
-}
-
 function directContext(bot: BotRecord, threadId: string, messages: Message[]): ContextMessage[] {
   const messagesById = new Map(store.messagesFor(threadId).map(message => [message.id, message]));
   const userName = userNameFor(), labels = lineLabels(threadId);
@@ -7252,8 +7246,9 @@ const sideSteer = async (send: SideSend, prompt: string): Promise<SteerOutcome> 
 };
 const sideReplies = createSideReplies<SideSend>({
   writer: (botId, threadId) => {
-    const id = runningTurnEngines.get(threadId)?.instanceId ?? botForThread(botId, threadId)?.modelSelection.instanceId; const instance = id ? registry.get(id) : undefined;
-    const text = instance ? sideJobs.text("side-reply", botId, { instance }) : null, folder = text?.readsFiles ? store.taskByThread(botId, threadId)?.cwd : undefined;
+    const selection = botForThread(botId, threadId)?.modelSelection, id = runningTurnEngines.get(threadId)?.instanceId ?? selection?.instanceId; const instance = id ? registry.get(id) : undefined;
+    const model = selection?.instanceId === id ? selection?.model : undefined;
+    const text = instance ? sideJobs.text("side-reply", botId, { instance, ...(model ? { model } : {}) }) : null, folder = text?.readsFiles ? store.taskByThread(botId, threadId)?.cwd : undefined;
     return text ? { write: text.generateText, ...(folder && existsSync(folder) ? { folder } : {}) } : null;
   },
   bot: (botId) => store.bot(botId),

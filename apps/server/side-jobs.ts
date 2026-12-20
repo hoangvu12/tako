@@ -69,14 +69,13 @@ export interface SideJobsDeps {
   /** Hosted workspaces only. */
   modelAllowed?: (selection: { instanceId: string; model: string }) => boolean;
   book: (row: Omit<UsageRow, "at" | "costSource">, tokensReported: boolean) => void;
-  /** OpenCode's free backup, when it is installed and ready: the last writer of a side reply. */
-  freeBackup?: () => SideJobInstance | null;
   log?: (line: string) => void;
 }
 
 export interface SideJobs {
-  /** Null when nobody can write it and the job keeps its fallback. `at.instance`: the conversation's engine, for the summary. */
-  text(job: SideJob, botId: string, at?: { instance?: SideJobInstance }): SideJobText | null;
+  /** Null when nobody can write it and the job keeps its fallback. `at.instance`: the conversation's engine, for the summary.
+   * `at.model`: the model the conversation runs on, which a side reply uses too. */
+  text(job: SideJob, botId: string, at?: { instance?: SideJobInstance; model?: string }): SideJobText | null;
 }
 
 type TextCall = (prompt: string, options?: TextGenerationOptions) => Promise<string>;
@@ -183,13 +182,6 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
     return { instance, call: instance.generateText.bind(instance), ...(helper.model ? { model: helper.model } : {}) };
   }
 
-  function freeBackupText(bot: SideJobBot): SideJobText | null {
-    const free = deps.freeBackup?.();
-    const call = free ? ownCall("side-reply", free) : undefined;
-    if (!free || !call) return null;
-    return { via: "helper", generateText: booked("side-reply", bot, free, call, { kind: "helper", botId: bot.id, job: "side-reply" }, () => ({})) };
-  }
-
   return {
     text(job, botId, at = {}) {
       const bot = deps.bot(botId);
@@ -198,13 +190,18 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
       // The review's changes are written with the bot's own skill tools, whoever read the conversation.
       if (job === "skill-review" && own.adapter.capabilities.agentsMcp !== true) return null;
       const call = ownCall(job, own);
+      if (job === "side-reply") {
+        const model = at.model || (bot.modelSelection.instanceId === own.instanceId ? bot.modelSelection.model : undefined) || own.models.default;
+        if (!call || (model && deps.modelAllowed && !deps.modelAllowed({ instanceId: own.instanceId, model }))) return null;
+        const readsFiles = own.adapter.capabilities.readsFilesInText === true ? { readsFiles: true as const } : {};
+        return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => (model ? { model } : {})), ...readsFiles };
+      }
       if (call) {
         if (job === "compaction") return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({})) };
-        if (job === "skill-review" || job === "side-reply") {
+        if (job === "skill-review") {
           const model = bot.modelSelection.instanceId === own.instanceId ? bot.modelSelection.model : undefined;
           const same = model && (!deps.modelAllowed || deps.modelAllowed({ instanceId: own.instanceId, model })) ? { model } : {};
-          const readsFiles = job === "side-reply" && own.adapter.capabilities.readsFilesInText === true ? { readsFiles: true as const } : {};
-          return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({ fallback: ownFallback(bot, own), ...same })), ...readsFiles };
+          return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({ fallback: ownFallback(bot, own), ...same })) };
         }
         if (job === "setup-suggestions" || job === "turn-beat" || job === "new-chat-greeting" || job === "thread-title" || job === "import-schedule") {
           const quick = quickModel(bot, own);
@@ -217,7 +214,7 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
       if (helper) return { via: "helper", generateText: booked(job, bot, helper.instance, helper.call, { kind: "helper", botId: bot.id, job }, () => (helper.model ? { model: helper.model } : {})) };
       const compactionOnOwnEngine = job === "compaction" ? own.generateMemoryText?.bind(own) : undefined;
       if (compactionOnOwnEngine) return { via: "engine", generateText: booked(job, bot, own, compactionOnOwnEngine, { kind: "upkeep", botId: bot.id, job }, () => ({ fallback: ownFallback(bot, own) })) };
-      return job === "side-reply" && helperModelAllowed(bot) ? freeBackupText(bot) : null;
+      return null;
     },
   };
 }
