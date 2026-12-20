@@ -1,6 +1,6 @@
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
 import { ownerOnlyConversation } from "./cloud-owner-turns.ts";

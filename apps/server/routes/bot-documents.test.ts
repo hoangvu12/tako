@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { ChatDocumentCard } from "../../../packages/shared/documents.ts";
 import { BotDocuments } from "../bot-documents.ts";

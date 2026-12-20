@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Surface } from "../../../packages/shared/wire.ts";
 import type { BotRecord } from "../store.ts";

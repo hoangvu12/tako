@@ -7,8 +7,8 @@ actions transactional, nor authorize a deployment.
 ## Drive and evidence
 
 ```sh
-pnpm exec vitest run apps/server/digest-control.e2e.test.ts
-pnpm exec vitest run apps/server/commands.test.ts apps/server/store.test.ts apps/server/message-db.test.ts apps/server/digest.test.ts apps/server/checkpoints.test.ts apps/server/hooks/dusk-hook.test.ts apps/server/hooks.e2e.test.ts apps/server/digest.e2e.test.ts
+pnpm exec vp test run apps/server/digest-control.e2e.test.ts
+pnpm exec vp test run apps/server/commands.test.ts apps/server/store.test.ts apps/server/message-db.test.ts apps/server/digest.test.ts apps/server/checkpoints.test.ts apps/server/hooks/dusk-hook.test.ts apps/server/hooks.e2e.test.ts apps/server/digest.e2e.test.ts
 ```
 
 The first test starts `launchVerificationServer`, then uses the shared
@@ -36,7 +36,7 @@ commands" prompt section, and a timed-out call's `PostToolUseFailure` hook gets
 detached, or to use `mdfind`/a scoped folder instead of `find /`.
 
 ```sh
-pnpm exec vitest run apps/server/shell-timeout-hint.test.ts apps/server/hooks.e2e.test.ts
+pnpm exec vp test run apps/server/shell-timeout-hint.test.ts apps/server/hooks.e2e.test.ts
 FAKE_CLAUDE_HOOKS=1 FAKE_CLAUDE_TOOL_CALLS='[{"name":"Bash","input":{"command":"find / -name x"},"ok":false,"output":"Exit code 143\nCommand timed out after 2m 0s"}]' \
   node --experimental-strip-types scripts/control-dusk.ts launch
 ```
@@ -57,7 +57,7 @@ sections remain visible; the stored digest is not deleted.
 Regression checks:
 
 ```sh
-pnpm exec vitest run apps/web/src/components/DigestChip.test.ts
+pnpm exec vp test run apps/web/src/components/DigestChip.test.ts
 (cd ios && swift test --filter RoutineRunDigestTests)
 (cd android && ./gradlew :core:test --tests '*TurnDigestTest' --tests '*ChatPreferencesTest' :app:testDebugUnitTest --tests '*TranscriptPresentationTest')
 ```

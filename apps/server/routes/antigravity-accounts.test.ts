@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { InstanceConfigMap } from "../contracts.ts";
 import { withInstanceConfig, type SelectableInstance } from "../default-model-selection.ts";
 import { createAntigravityAccountRoutes } from "./antigravity-accounts.ts";

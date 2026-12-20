@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "vite-plus/test";
 
 import type { Bot } from "@/state/store";
 import { setTeamPeople, teamBotName } from "@/state/team-people";

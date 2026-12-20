@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { HandoffView } from "../coordinator.ts";
 import type { BotRecord, Message } from "../store.ts";

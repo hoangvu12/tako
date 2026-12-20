@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ProviderInstance, RuntimeEvent, RuntimeEventListener, SendTurnInput } from "./contracts.ts";
 import { ContextOverflow, OVERFLOW_AFTER_WORK, OVERFLOW_DEAD_END, overflowsInput } from "./context-overflow.ts";

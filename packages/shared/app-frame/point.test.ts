@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { APP_POINT_SOURCE, POINT_ENDED_METHOD, POINT_LIMITS, POINTED_METHOD, pointedLabel, pointMessage, readPointEvent } from "./point.ts";
 

@@ -1,5 +1,5 @@
 import { Dot } from "../../icons";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { WIDGET_ICON_NAMES } from "../../../../../packages/shared/widget";
 import { isWidgetDot, WIDGET_ICONS, widgetIcon, widgetIconFilled } from "./widget-icons";

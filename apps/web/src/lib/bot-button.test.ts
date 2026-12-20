@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { BOT_BUTTON, botButton, botButtonStyle, botButtonTone } from "./bot-button";
 import { contrastRatio, mixSrgb } from "./color-contrast";
 import { MAUS_COLOR_NAMES, type MausColor } from "./mascot";

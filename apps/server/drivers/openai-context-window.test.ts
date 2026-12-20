@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { OpenAICompatDriver, advertisedContextWindow } from "./openai-compat.ts";
 import { recordEvents } from "../testing/events.ts";
 import { contextWindowFor } from "../context-budget.ts";

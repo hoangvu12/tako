@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { Message } from "../store.ts";
 import { createPersonStop, type PersonStopDeps, type TypedStop } from "./person-stop.ts";

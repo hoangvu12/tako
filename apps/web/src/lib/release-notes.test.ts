@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { notesForUpdate, updatedFrom } from "./release-notes";
 import { parseChangelog } from "../../../../packages/shared/release-notes";
 

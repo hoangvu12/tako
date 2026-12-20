@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { onCodexRun, type CodexRun } from "../codex-launch-watch.ts";
 import { initializeCodexAppServer, noteCodexTurnFailure, reportCodexTurn } from "./codex-launch-report.ts";
 

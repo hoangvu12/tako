@@ -5,7 +5,7 @@ of this computer's bots to that server, and this computer then working for it by
 itself; and that none of it happens for a server other people sign in to.
 
 ```sh
-pnpm exec vitest run apps/server/own-home.e2e.test.ts apps/server/own-home.test.ts apps/server/move-freeze.test.ts
+pnpm exec vp test run apps/server/own-home.e2e.test.ts apps/server/own-home.test.ts apps/server/move-freeze.test.ts
 node --test apps/desktop/own-home-main.node-test.mjs apps/desktop/one-home-main.node-test.mjs apps/desktop/cloud-rail.node-test.mjs apps/desktop/home-window.node-test.mjs apps/desktop/cloud-connections.node-test.mjs
 ```
 
@@ -46,7 +46,7 @@ has no such service, so the move's check still passes.
 ## Bots in two places, noticed
 
 ```sh
-pnpm exec vitest run apps/server/two-places.e2e.test.ts apps/web/src/components/AppNotices.test.ts apps/web/src/lib/notices.test.ts
+pnpm exec vp test run apps/server/two-places.e2e.test.ts apps/web/src/components/AppNotices.test.ts apps/web/src/lib/notices.test.ts
 node --test apps/desktop/two-places.node-test.mjs
 ```
 
@@ -69,7 +69,7 @@ or the tour, and never on a Cloud's or a server's page, which never get the brid
 ## Bots that say where another bot lives
 
 ```sh
-pnpm exec vitest run apps/server/places-elsewhere.e2e.test.ts apps/server/places-elsewhere.test.ts apps/server/routes/waits.test.ts
+pnpm exec vp test run apps/server/places-elsewhere.e2e.test.ts apps/server/places-elsewhere.test.ts apps/server/routes/waits.test.ts
 node --test apps/desktop/two-places.node-test.mjs
 ```
 

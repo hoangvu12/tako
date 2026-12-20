@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { MENU_MOTION_MS } from "@/components/MenuMotion";
 import { applyDesktopMotion, DESKTOP_MOTION, DESKTOP_MOTIONS, desktopMotionVars } from "./desktop-motion";
 import { dialogMotion, SHEET_EXIT, sheetLeave, SWAP, swapMotion } from "./motion-presets";

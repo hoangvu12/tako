@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 // @ts-expect-error a plain script, run by node and by the Xcode build
 import { flaggedHashes, inspect } from "../../apps/mobile/scripts/release-gate.mjs";
 

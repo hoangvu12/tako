@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { flightLanded, setSendFlyer, type FlightTarget } from "@/lib/composer-words";
 import { SEND_HOLD_MS, dropSendLaunch, enterFromComposer, noteSendLaunch } from "./bubble-entrance";
 import { SEND_FLIGHT_MS, SEND_LANDED_MS, sendEase } from "@/hooks/use-arrival-flow";

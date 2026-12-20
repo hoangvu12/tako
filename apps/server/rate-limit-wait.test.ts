@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
 import { EventBus } from "./harness/bus.ts";

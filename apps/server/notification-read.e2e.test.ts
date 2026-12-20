@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import { openSse } from "./testing/sse.ts";
 

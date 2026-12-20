@@ -3,7 +3,7 @@
 // it was given.
 import { homedir } from "node:os";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { DATA_DIR, ensureDirs, loadConfig, parseConfigPatch, parseStoredConfig, saveConfig, type AppConfig } from "./config.ts";
 import type { RequestOutcome } from "./contracts.ts";

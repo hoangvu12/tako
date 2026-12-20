@@ -1,7 +1,7 @@
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { parsePackageDocument } from "../../../packages/shared/package-format.ts";
 import { parseTeamBackup } from "../../../packages/shared/team-backup.ts";

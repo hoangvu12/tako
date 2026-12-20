@@ -1,5 +1,5 @@
 // Page reads on real Chrome wait out loading placeholders and a bot check that clears by itself.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { hostTimeout } from "../testing/host-timeout.ts";
 import { FixtureServer } from "./cdp/testing/fixtures.ts";

@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "../control-dusk.ts";
 

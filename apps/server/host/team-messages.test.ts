@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { ADA, CARL, key, BEN, CLEO, session, teamInbox } from "../testing/team-inbox-fixture.ts";
 import { ASSISTANT_HOURLY } from "./person-inbox.ts";

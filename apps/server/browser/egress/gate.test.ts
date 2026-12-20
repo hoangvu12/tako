@@ -4,7 +4,7 @@
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import type { NetworkInterfaceInfo } from "node:os";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { gateChromeFlags, openGate, resolveTarget, type EgressGate, type GateTarget } from "./gate.ts";
 import { ownAddresses, refusalFor, type EgressRules, type Refusal } from "./policy.ts";

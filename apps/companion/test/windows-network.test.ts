@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 // WSL's virtual switch listed first, the real Wi-Fi second.
 vi.mock("node:os", async (original) => ({

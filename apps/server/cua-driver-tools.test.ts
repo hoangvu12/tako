@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { CUA_DRIVER_VERSION } from "./container-computer.ts";
 import { CUA_DRIVER_TOOLS_VERSION, SANDBOX_DESKTOP_TOOLS } from "./cua-driver-tools.ts";

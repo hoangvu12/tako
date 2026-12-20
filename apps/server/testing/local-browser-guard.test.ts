@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 it("refuses container subprocesses before launching them inside an isolated native-browser fixture", () => {
   const directory = mkdtempSync(join(tmpdir(), "dusk-native-guard-"));

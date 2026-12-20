@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import { runControlDusk } from "../../scripts/control-dusk.ts";
 import type { HomeView } from "../../packages/shared/home.ts";

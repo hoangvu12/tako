@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { ConfigStatus } from "@/state/store";
 import { botsHaveNoVoice, botVoiceKey } from "./VoiceServerRows";
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { browserFallbackHint, scopeHint, withBrowserFallback, withScopeHint } from "./connector-scope-hint.ts";
 import { recordsAnswer } from "./records-block.ts";

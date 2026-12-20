@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "vite-plus/test";
 
 import { claudeDenyRules, claudeRulePath, codexWorkspaceFilesystem, engineReadScope } from "./engine-read-scope.ts";
 

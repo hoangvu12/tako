@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 
 const HELLO = "Hi, I'm Scout. I keep watch on your competitors. Which ones should I start with?";

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
 import { forgetTurnStatuses, noteTurnEvent, resetTurnLive, turnLive } from "./turn-status";

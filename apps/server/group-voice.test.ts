@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { answeredAboveNote, cleanBotVoice, mentionCueNote, roomTalkRules, roomTurnVoiceNote, VOICE_RULES } from "./group-voice.ts";
 import { teammatesNote } from "./teammates-note.ts";
 import { buildMentionNotification } from "./notify.ts";

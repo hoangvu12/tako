@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { MobileConnectionRecord, MobileTransport } from "../../../../../packages/shared/mobile-link";
 import { learnRoutes, mergedRoutes } from "./learn-routes";
 

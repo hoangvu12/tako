@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { WireMessage as Message } from "../../packages/shared/wire.ts";
 import { roomTurnNarrationIds } from "./room-reply.ts";

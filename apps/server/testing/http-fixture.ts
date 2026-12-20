@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect } from "vitest";
+import { expect } from "vite-plus/test";
 
 export const SERVER_DIR = dirname(fileURLToPath(new URL("../index.ts", import.meta.url)));
 export const ROOT = join(SERVER_DIR, "..", "..");

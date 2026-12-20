@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { canWriteIn } from "./cloud-guest";
 import { readSessionState } from "./session";

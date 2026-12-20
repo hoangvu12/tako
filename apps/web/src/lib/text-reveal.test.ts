@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { streamingBlocks, closeOpenMarks, nextReveal, noteRevealed, revealedWords, REVEAL_MIN_CPS, rehypeRevealWords, revealStep, REVEAL_SPAN_MS} from "./text-reveal";
 
 type Node = { type: string; value?: string; tagName?: string; properties?: Record<string, unknown>; children?: Node[] };

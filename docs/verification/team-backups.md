@@ -69,7 +69,7 @@ download UI; verify those separately in a renderer connected to a fixture.
 ### Template sidebar UI
 
 ```sh
-DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/team-template-ui.e2e.test.ts --silent=false
+DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/team-template-ui.e2e.test.ts --silent=false
 ```
 
 This owns a disposable `control-dusk ui` app. It sends a fixture conversation,
@@ -103,7 +103,7 @@ imported skills stay disabled until individually reviewed and enabled in the
 bot profile. Existing scheduled routines still arrive paused.
 
 ```sh
-pnpm exec vitest run apps/server/team-package-skills.e2e.test.ts --silent=false
+pnpm exec vp test run apps/server/team-package-skills.e2e.test.ts --silent=false
 ```
 
 This launches and cleans its own fake-engine fixture. It verifies explicit-only

@@ -3,7 +3,7 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "../../scripts/control-dusk.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";

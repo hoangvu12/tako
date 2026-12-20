@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer } from "../../scripts/control-dusk.ts";
 import { BOT_HTML_CSP } from "../../packages/shared/app-frame/csp.ts";

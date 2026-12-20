@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { RuntimeEvent } from "../contracts.ts";
 import { sessionIdlePolicy } from "../drivers/session-idle.ts";

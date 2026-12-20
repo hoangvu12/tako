@@ -1,6 +1,6 @@
 import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
 import { independentScreenTarget } from "./shared-desktop-screens.ts";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { gateDockerHost } from "./vps-docker-transport.ts";
 import { EventEmitter } from "node:events";
 import { execFileSync } from "node:child_process";

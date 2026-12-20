@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { modelContextWindow } from "./model-context-window.ts";
 
 describe("model context window fallback", () => {

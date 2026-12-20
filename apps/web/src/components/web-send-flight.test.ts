@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { PHONE_SEND_FLOW, SEND_FLIGHT_MS, sendRowsEase } from "@/hooks/use-arrival-flow";
 import { INK, flightFrames, followShift, type FlightInput } from "./web-send-flight";
 

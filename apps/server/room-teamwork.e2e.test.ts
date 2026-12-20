@@ -3,7 +3,7 @@
 // the measured numbers are written to.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 
 type Message = { id: string; at: number; role: string; kind: string; text?: string; from?: { botId: string }; tool?: { name?: string } };

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { adoptConversationSettings, conversationSettings } from "./cloud-send-chats.ts";
 import { listConnections, connectionFingerprints, answerConnection } from "./cloud-connections.ts";
 import type { AppConfig } from "./config.ts";

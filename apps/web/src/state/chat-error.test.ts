@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ApiError } from "./api";
 import { CHAT_ERROR_CLEAR_MS, errorWaitsForFix, isNoAiRefusal, refusalConnects, refusalFoundAi, useChatErrorClear } from "./chat-error";
 

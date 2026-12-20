@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { backgroundSyncing, StoreProvider, useStore, type Action, type AppState, type Bot, type Group, type Message } from "./store";
 import { forgetChatsInFront } from "../lib/chat-in-front";
 import { LAST_CONVERSATION_KEY } from "../lib/last-conversation";

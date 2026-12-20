@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 // Some providers allow only loopback redirects, so their sign-in is completed by paste-back under Apps → MCP servers.
 const DIR = __dirname;

@@ -1,7 +1,7 @@
 // A sign-in that stops at a passkey, on real Chrome: fixture pages shaped like Google's sign-in, whose passkey and
 // security-key steps ask WebAuthn for a credential as Google's do. The bot's answers go through the runtime router, as
 // on a server.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { BrowserRuntime } from "../browser-runtime.ts";
 import { hostTimeout } from "../testing/host-timeout.ts";

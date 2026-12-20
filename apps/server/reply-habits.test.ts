@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { HEAVY_WORK_PROMPT, REPLY_HABITS_PROMPT, replyHabitsPrompt, TOOL_HABITS_PROMPT, workHabitsPrompt } from "./reply-habits.ts";
 import { buildSystemPrompt } from "./system-prompt.ts";
 

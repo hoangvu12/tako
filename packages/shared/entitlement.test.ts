@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { ENTITLEMENT_MAX_TTL_MS, ENTITLEMENT_SKEW_MS, generateEntitlementSigner, parseEntitlementKeys, parseEntitlementSigner, PINNED_ENTITLEMENT_KEYS, signEntitlement, verifyEntitlement } from "./entitlement.ts";
 
 const CLOUD = `c${"a".repeat(24)}`, NOW = 1_800_000_000_000;

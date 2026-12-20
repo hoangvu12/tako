@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 const live = vi.hoisted(() => ({ value: { ended: false, status: null } as Record<string, unknown> }));
 vi.mock("@/state/turn-status", () => ({ useTurnLive: () => live.value }));

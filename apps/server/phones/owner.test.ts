@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { ownerTurnRefusal, type CloudOwnerTurn } from "../cloud-owner-turns.ts";
 import { adoptExistingRoutines, desktopOwnerTurn, desktopPhonesOffered, NOT_THE_OWNER, type DesktopTurn } from "./owner.ts";

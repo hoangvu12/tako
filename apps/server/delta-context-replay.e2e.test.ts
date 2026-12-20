@@ -1,7 +1,7 @@
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { count, fixture, warmUp, leadRunning, cursor, sourceWaiting } from "./testing/delta-context-fixture.ts";
 

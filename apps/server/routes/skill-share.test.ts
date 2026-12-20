@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { SkillShareRecord } from "../../../packages/shared/skill-request.ts";
 import { json, readBody } from "../harness/http.ts";

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Plugin } from "vite";
-import { BaseSequencer, type TestSpecification } from "vitest/node";
+import { BaseSequencer, type TestSpecification } from "vite-plus/test/node";
 
 import { E2E, hostE2eOnly, isPortableE2e } from "./host-e2e.ts";
 

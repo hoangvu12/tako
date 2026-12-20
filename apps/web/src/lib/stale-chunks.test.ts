@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { isStaleChunkError, reloadForStaleChunks, watchStaleChunks } from "./stale-chunks";
 
 it("knows a failed lazy import from other errors", () => {

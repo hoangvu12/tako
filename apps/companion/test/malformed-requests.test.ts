@@ -1,7 +1,7 @@
 import { createServer, request, type Server } from "node:http";
 import { once } from "node:events";
 import { createConnection } from "node:net";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { createProxyHandler } from "../src/proxy.ts";
 
 const servers: Server[] = [];

@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { describeTool, readBotActivity, type ActivityRow } from "./activity.ts";
 import type { DecisionRow } from "./decision-log.ts";

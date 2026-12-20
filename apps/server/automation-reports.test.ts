@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { RoutineRunReport } from "../../packages/shared/routines.ts";
 import "./server-line-packs.ts";

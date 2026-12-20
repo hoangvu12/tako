@@ -1,6 +1,6 @@
 // Against the real server: the two prompts are assembled in two places, and only the assembled bytes prove they agree.
 import { readFileSync } from "node:fs";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 
 it("gives a room turn the memory_update guidance, not the file-tools one", async () => {

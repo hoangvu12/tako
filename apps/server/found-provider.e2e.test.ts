@@ -3,7 +3,7 @@
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 import { removeTempDir } from "./testing/cleanup.ts";

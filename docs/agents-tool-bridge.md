@@ -217,7 +217,7 @@ names instead.
 ## Checking a change
 
 ```sh
-pnpm exec vitest run apps/server/drivers/agents-bridge.test.ts apps/server/drivers/agents-bridge-wire.test.ts apps/server/drivers/agents-bridge-chat.test.ts apps/server/drivers/agents-proxy.test.ts apps/server/agents-bridge-switch.test.ts apps/server/agents-bridge-names.test.ts apps/server/agents-bridge-gates.test.ts apps/server/agents-bridge.e2e.test.ts
+pnpm exec vp test run apps/server/drivers/agents-bridge.test.ts apps/server/drivers/agents-bridge-wire.test.ts apps/server/drivers/agents-bridge-chat.test.ts apps/server/drivers/agents-proxy.test.ts apps/server/agents-bridge-switch.test.ts apps/server/agents-bridge-names.test.ts apps/server/agents-bridge-gates.test.ts apps/server/agents-bridge.e2e.test.ts
 ```
 
 The bridged list is pinned byte for byte, like the catalog itself. After any

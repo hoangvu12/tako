@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { commandReceipt, runCommand } from "./commands.ts";
 import { DATA_DIR } from "./config.ts";
 import { appendMessage, closeMessageDb, readThread } from "./message-db.ts";

@@ -1,5 +1,5 @@
 import type { NetworkInterfaceInfoIPv4 } from "node:os";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   companionEndpointCandidates,

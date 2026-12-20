@@ -4,7 +4,7 @@
 // the person, while a deletion still is. It proves where things land, not a model's judgement.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";

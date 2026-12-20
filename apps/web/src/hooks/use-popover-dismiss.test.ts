@@ -1,5 +1,5 @@
 import type { EffectCallback } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const fixture = vi.hoisted(() => ({ effects: [] as EffectCallback[] }));
 vi.mock("react", async (original) => ({

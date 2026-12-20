@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { Frame } from "./events.ts";
 import { parallelism, SAME_ROUND_MS } from "./parallel.ts";

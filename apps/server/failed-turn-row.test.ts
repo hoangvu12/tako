@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { failedTurnCause } from "../../packages/shared/failed-turn.ts";
 import { isErrorRef } from "../../packages/shared/failure-plan.ts";

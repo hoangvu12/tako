@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { heldPresence, PRESENCE_HOLD_MS, presenceKind, turnWorked, TYPING_MARK, workingMark, type PresenceKind } from "./presence-mark";
 import type { Message } from "@/state/store";

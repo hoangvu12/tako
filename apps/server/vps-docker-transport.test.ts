@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { COMPUTER_UNREACHABLE, plainComputerFailure } from "../../packages/shared/computer-unreachable.ts";
 import { failedTurnTool, failedTurnCause } from "../../packages/shared/failed-turn.ts";
 import { computerSkippedNote, continuesWithoutComputer } from "./surface.ts";

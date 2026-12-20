@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ResearchClient } from "./research.ts";
 import { WebSearchCache, webSearchMany, WEB_SEARCH_CACHE_MS, WEB_SEARCH_ENDPOINT, WEB_SEARCH_NOT_CONFIGURED } from "./web-search-many.ts";
 

@@ -11,7 +11,7 @@ Settings → Models, which its menu's **Hide from sidebar** also turns off.
 ## Automated checks
 
 ```sh
-pnpm exec vitest run apps/server/default-bot.test.ts apps/server/default-bot.e2e.test.ts \
+pnpm exec vp test run apps/server/default-bot.test.ts apps/server/default-bot.e2e.test.ts \
   apps/server/team-setup-requests.test.ts apps/web/src/lib/default-bot.test.ts \
   apps/web/src/lib/dusk-landing.test.ts
 ```

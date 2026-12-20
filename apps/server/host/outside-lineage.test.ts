@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { CLOUD_OUTSIDE_KEY } from "../cloud-sharing.ts";
 import type { HandoffView } from "../coordinator.ts";

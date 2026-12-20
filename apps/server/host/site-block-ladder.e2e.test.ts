@@ -4,7 +4,7 @@
 // request (request_sign_in with human_check) runs the real request flow and ladder against the real page.
 import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { connect, createServer, type AddressInfo, type Server as NetServer, type Socket } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { PROBE_EXPRESSION, settlePage, type PageProbe } from "../browser/cdp/settle.ts";
 import type { CdpPage } from "../browser/cdp/page.ts";

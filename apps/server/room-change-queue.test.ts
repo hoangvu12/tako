@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { createRoomChangeQueue, mergeRoomChange, ROOM_CHANGE_DROPPED_LINE, type QueuedRoomChange } from "./room-change-queue.ts";
 

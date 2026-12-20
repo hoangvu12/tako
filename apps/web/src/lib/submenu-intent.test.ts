@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { SUBMENU_DWELL_MS, SUBMENU_EDGE_PAD, SUBMENU_GRACE_MS, submenuBridgeBox, submenuIntent, towardSubmenu } from "./submenu-intent";
 

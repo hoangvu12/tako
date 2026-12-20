@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { instanceIcon, serverIconPreset } from "./provider-icon.ts";
 
 describe("a server's mark comes from its host", () => {

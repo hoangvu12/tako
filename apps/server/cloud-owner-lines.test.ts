@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { composeExecutionPrompt } from "./routine-execution.ts";
 import { ownersOwnLine, stampOwner } from "./cloud-owner-lines.ts";
 import type { Message } from "./store.ts";

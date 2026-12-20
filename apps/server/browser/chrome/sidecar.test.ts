@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { Cdp, CdpListeners } from "../../browser-sites.ts";
 import { NO_PASSKEY_AUTHENTICATOR } from "../cdp/passkeys.ts";

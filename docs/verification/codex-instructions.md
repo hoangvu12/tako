@@ -49,7 +49,7 @@ permission profiles and older-server fallback.
 ## Checks
 
 ```sh
-pnpm exec vitest run apps/server/drivers/codex.test.ts apps/server/drivers/codex-instructions.test.ts
+pnpm exec vp test run apps/server/drivers/codex.test.ts apps/server/drivers/codex-instructions.test.ts
 pnpm typecheck
 pnpm test
 node --experimental-strip-types scripts/verify-codex-instructions.mjs

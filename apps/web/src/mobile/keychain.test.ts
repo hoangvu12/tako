@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it } from "vite-plus/test";
 import { AFTER_FIRST_UNLOCK, keychainSecrets, UPGRADED_KEY } from "./keychain";
 import { SecretsLocked, type MobilePlatform } from "./platform";
 

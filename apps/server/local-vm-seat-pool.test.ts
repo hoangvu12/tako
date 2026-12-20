@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { LocalVmLeasePool } from "./local-vm-lease.ts";
 import { LocalVmSeatPool } from "./local-vm-seat-pool.ts";

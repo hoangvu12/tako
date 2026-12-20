@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { codexProbeEnv, probeCodexVersion } from "./codex-probe.ts";
 import { CodexReleaseRefused, type CheckedCodexRelease } from "./codex-release-check.ts";
 import {

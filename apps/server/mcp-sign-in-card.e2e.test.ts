@@ -2,7 +2,7 @@ import { MCP_OAUTH_PROXY_PATH } from "./mcp-oauth-proxy.ts";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer } from "../../scripts/control-dusk.ts";
 import { startFakePostiz, type FakePostiz } from "./testing/fake-postiz.ts";

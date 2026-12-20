@@ -37,8 +37,8 @@ No personal provider account, real credentials, or user workspace is used.
 ## Regression checks
 
 ```sh
-pnpm exec vitest run apps/web/src/components/AttachmentGallery.test.ts apps/web/src/components/AttachmentPreview.test.ts apps/web/src/components/ToolActivity.test.ts apps/web/src/components/SettingsPrimitives.test.ts apps/web/src/components/ShortcutHint.test.ts apps/server/message-file.test.ts scripts/testing/verification-docs.test.ts
-pnpm exec vitest run apps/server/tool-summary.test.ts apps/server/control-dusk.test.ts apps/server/drivers/claude.test.ts apps/server/drivers/codex.test.ts apps/server/drivers/pi.test.ts apps/server/drivers/acp/acp.test.ts
+pnpm exec vp test run apps/web/src/components/AttachmentGallery.test.ts apps/web/src/components/AttachmentPreview.test.ts apps/web/src/components/ToolActivity.test.ts apps/web/src/components/SettingsPrimitives.test.ts apps/web/src/components/ShortcutHint.test.ts apps/server/message-file.test.ts scripts/testing/verification-docs.test.ts
+pnpm exec vp test run apps/server/tool-summary.test.ts apps/server/control-dusk.test.ts apps/server/drivers/claude.test.ts apps/server/drivers/codex.test.ts apps/server/drivers/pi.test.ts apps/server/drivers/acp/acp.test.ts
 pnpm typecheck
 pnpm lint
 pnpm check:contrast

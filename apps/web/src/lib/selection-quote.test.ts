@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { cleanSelectionText, selectionQuoteFor, setSelectionQuote, splitSelectionQuote, withSelectionQuote } from "./selection-quote";
 import { asksAboutSelection, pillPlace } from "@/components/SelectionAskPill";

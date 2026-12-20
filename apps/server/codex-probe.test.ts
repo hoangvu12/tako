@@ -1,7 +1,7 @@
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vite-plus/test";
 import { codexProbeEnv, probeCodexModels, probeCodexVersion, versionFromUserAgent } from "./codex-probe.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 

@@ -1,6 +1,6 @@
 import { createElement, type Dispatch } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { initialState, StoreProvider, useStore, type Action, type Bot } from "./store";
 import { followSentTurn, resetSentTurns, sentTurn, SENT_TURN_GIVE_UP_MS } from "./sent-turn";
 

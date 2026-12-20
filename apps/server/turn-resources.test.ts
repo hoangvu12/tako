@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { TurnResources, type TurnOwner } from "./turn-resources.ts";
 
 const a = { threadId: "a", generation: "1" };

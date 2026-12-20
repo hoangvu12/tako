@@ -361,4 +361,4 @@ OK") is preferred over one that did not answer or was not tested.
   `apps/server/model-providers.test.ts`, `apps/server/routes/model-providers.test.ts`,
   and `apps/web/src/components/models/ModelDirectory.dom.test.ts`. The live check against a real
   gateway, which sends one short message, is
-  `DUSK_LIVE_GATEWAY_URL=http://127.0.0.1:8317/v1 DUSK_LIVE_GATEWAY_KEY=… pnpm exec vitest run apps/server/model-providers.live.test.ts`.
+  `DUSK_LIVE_GATEWAY_URL=http://127.0.0.1:8317/v1 DUSK_LIVE_GATEWAY_KEY=… pnpm exec vp test run apps/server/model-providers.live.test.ts`.

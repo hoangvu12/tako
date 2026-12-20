@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { otherSpeaker } from "./own-profile";
 
 describe("whose line a person sees", () => {

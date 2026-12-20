@@ -1,5 +1,5 @@
 import { gzipSync } from "node:zlib";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer } from "../../scripts/control-dusk.ts";
 import type { BackupTask, TeamBackup } from "../../packages/shared/team-backup.ts";
 import type { WireBot, WireGroup, WireMessage } from "../../packages/shared/wire.ts";

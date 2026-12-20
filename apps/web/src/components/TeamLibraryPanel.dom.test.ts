@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const opened = vi.hoisted(() => ({ connectApps: 0 }));
 vi.mock("@/state/store", async (original) => {

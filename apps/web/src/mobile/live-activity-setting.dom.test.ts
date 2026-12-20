@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { initialState, type AppState, type Bot, type Message } from "@/state/store";
 import { installLiveActivitySetting, setLiveActivityEnabled } from "./live-activity-setting";
 import type { MobilePlatform, TurnActivityBridge } from "./platform";

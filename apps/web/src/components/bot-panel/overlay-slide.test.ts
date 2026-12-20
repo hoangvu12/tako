@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { overlaySlide } from "./overlay-slide";
 
 type Target = { transform?: string; opacity?: number; transition?: { duration?: number } };

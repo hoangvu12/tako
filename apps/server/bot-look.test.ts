@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { DEFAULT_BOT_BODY } from "../../packages/shared/body-migration.ts";
 import { TAKO_LOOK_IDS } from "../../packages/shared/tako-looks.ts";

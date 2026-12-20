@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { SyncedVoiceInput } from "../../../../../packages/shared/voice-input-sync";
 
 const sent = vi.hoisted(() => [] as Array<{ path: string; body: unknown }>);

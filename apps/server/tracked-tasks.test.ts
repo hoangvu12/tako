@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { createTrackedTaskLifecycle } from "./host/tracked-task-lifecycle.ts";
 import { exportBotLedger, mergeBotLedger } from "./tracked-task-move.ts";

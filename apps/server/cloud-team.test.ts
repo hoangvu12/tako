@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { TEAM_SESSION_MAX_MS, isTeamRole, memberLoginRefusal, parseMemberClaim, personalConnectionRefusal, personalMoveRefusal, teamRoleScopes, teamSessionExpiresAt } from "./cloud-team.ts";
 
 const ACME = { id: "team-1", name: "Acme" };

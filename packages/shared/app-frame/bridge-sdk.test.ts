@@ -1,7 +1,7 @@
 // The official MCP Apps SDK View (`App` from @modelcontextprotocol/ext-apps) against our bridge router, over a
 // fake window pair that behaves like an iframe and its parent: postMessage delivers a structured clone
 // asynchronously, with `source` set to the sending window.
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { App, PostMessageTransport } from "@modelcontextprotocol/ext-apps/app-with-deps";
 
 import type { AppDocument } from "../app.ts";

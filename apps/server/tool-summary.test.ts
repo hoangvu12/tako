@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { HELD_SECRET_MASK } from "./redact.ts";
 import { COMMAND_SUMMARY_MAX, askInputSummary, commandSummary, previewIsPartial, toolDetailPreview } from "./tool-summary.ts";

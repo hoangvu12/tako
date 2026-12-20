@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import type { DesktopPresenceReport } from "../../../../packages/shared/notification";
 import { createDesktopPresence, personHere, type SystemIdle } from "./desktop-presence";
 

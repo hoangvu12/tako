@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { STATUS_LABEL_MAX, STATUS_TOOL } from "../../../packages/shared/turn-progress.ts";
 import type { RuntimeEvent } from "../contracts.ts";

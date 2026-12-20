@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { sendClearing } from "./native-glass";
 
 describe("the page's answer to each native press that sent the field's words", () => {

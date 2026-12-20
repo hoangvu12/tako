@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 import { WELCOME_VERSION } from "../desktop/onboarding-record.mjs";
 import { launchVerificationServer } from "../../scripts/control-dusk.ts";
 

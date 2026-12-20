@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { launchVerificationServer, type VerificationServer } from "../../scripts/control-dusk.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
 import { fakeDesktopFrame } from "../../scripts/testing/fake-desktop-frame.ts";

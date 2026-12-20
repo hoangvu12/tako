@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { ToolRunMessage } from "@/lib/tool-liveness";
 import { useLiveToolIds } from "./use-live-tool-ids";
 

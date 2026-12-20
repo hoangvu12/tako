@@ -8,7 +8,7 @@ uses the operator's browser profiles, dusk bot home, provider logins, or API key
 ```sh
 DUSK_VERIFY_BROWSER_BINARY=/absolute/path/to/agent-browser \
 DUSK_VERIFY_BROWSER_CHROME=/absolute/path/to/chrome-headless-shell \
-pnpm exec vitest run scripts/testing/local-browser.e2e.test.ts
+pnpm exec vp test run scripts/testing/local-browser.e2e.test.ts
 ```
 
 On macOS, this opt-in check uses the real native engine and headless Chrome
@@ -148,7 +148,7 @@ from the menu (new engine) still shows bands on purpose.
 Focused automated coverage:
 
 ```sh
-pnpm exec vitest run apps/server/browser-engine.test.ts apps/server/browser-runtime.test.ts apps/server/browser-page-size.test.ts \
+pnpm exec vp test run apps/server/browser-engine.test.ts apps/server/browser-runtime.test.ts apps/server/browser-page-size.test.ts \
   apps/server/harness-mcp-proxy.test.ts apps/server/browser-live.test.ts apps/server/browser-dialogs.test.ts \
   apps/server/browser-live-routes.test.ts apps/server/browser-codex-path.integration.test.ts \
   apps/web/src/lib/browser-stream-v1.test.ts apps/web/src/lib/browser-stream-client.test.ts apps/web/src/lib/browser-control.test.ts \

@@ -2,7 +2,7 @@ import "../testing/scrub-ambient-dusk-env.ts";
 
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { HeadlessIo } from "./output.ts";
 import { runHeadless } from "./main.ts";

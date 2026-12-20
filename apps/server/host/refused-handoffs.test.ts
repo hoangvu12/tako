@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { RosterMember } from "../peer-roster.ts";
 import { createRefusedHandoffs } from "./refused-handoffs.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createUsageAttribution } from "./usage-attribution.ts";
 import type { UsageTrigger } from "./usage-ledger.ts";
 

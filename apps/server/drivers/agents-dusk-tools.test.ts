@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { availableTools, catalogProfileFromEnv, fullInputSchema } from "./agents-catalog.ts";
 import { DUSK_TOOL_DEFINITIONS } from "./agents-dusk-tools.ts";

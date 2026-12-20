@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { failureKey, HARNESS_NOTICE, isToolIdentifier, normalizeSignatureText, signatureOf, toolOrigin } from "./normalize.ts";
 

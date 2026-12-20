@@ -8,7 +8,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import { failedTurnCause } from "../../packages/shared/failed-turn.ts";

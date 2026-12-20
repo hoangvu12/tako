@@ -1,6 +1,6 @@
 // The row a transcript gets when an automatic approval did not land. The
 // words moved here from apps/server/index.ts unchanged; this pins them.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { undeliveredApprovalTool } from "./auto-approve.ts";
 

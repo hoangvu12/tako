@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Action } from "./store";
 import { createOutbox } from "./outbox-queue";
 import { desktopOutboxKey, storagePrefs } from "./desktop-outbox";

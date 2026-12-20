@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it } from "vite-plus/test";
 import { importFirst, previousOpenAt, resetPreviousOpenForTests } from "./import-first";
 
 const DAY = 86_400_000;

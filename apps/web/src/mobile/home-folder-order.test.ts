@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { folderSlot, moveTo, orderedFolders, reorderedFolders } from "./home-folder-order";
 import { homeFolders } from "./home-folders";
 

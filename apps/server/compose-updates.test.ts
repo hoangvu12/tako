@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { createComposeUpdates } from "./compose-updates.ts";
 import { WorkspaceBackupMaintenance } from "./workspace-backup-maintenance.ts";
 import type { ComposeUpdateStatus } from "../../packages/shared/server-update.ts";

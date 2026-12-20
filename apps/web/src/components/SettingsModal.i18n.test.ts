@@ -2,7 +2,7 @@
 // language.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
 import { en, locales } from "@/locales";

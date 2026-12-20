@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { X_MESSAGES, XResearchError, type XPost, type XPostList } from "../x-research.ts";
 import { XRouter } from "./router.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { DATA_CONTEXT_DRAFT_MAX_BYTES, parseDataContext } from "./data-context.ts";
 

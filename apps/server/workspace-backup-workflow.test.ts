@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { verifyWorkspaceBackup } from "../../scripts/verify-workspace-backup.ts";
 
 it("restores an encrypted workspace through the real server and continues its original chat", async () => {

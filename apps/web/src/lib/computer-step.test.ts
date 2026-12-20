@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { computerStepLine } from "./computer-step";
 
 describe("computer step lines on the Team map", () => {

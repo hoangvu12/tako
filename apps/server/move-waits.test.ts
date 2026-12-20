@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { createCoordinator, type Coordinator, type CoordinatorHost, type HandoffView } from "./coordinator.ts";
 import { createMoveFreeze } from "./move-freeze.ts";

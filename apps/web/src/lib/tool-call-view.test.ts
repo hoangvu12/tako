@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Message } from "@/state/store";
 import { callView, exploreParts, foldDiff, formatDuration, formatTokens, groupCalls, lineDiff, resultLines, tallyCalls, webSources } from "./tool-call-view";
 

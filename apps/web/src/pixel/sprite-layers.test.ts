@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { PIXEL_BODY_IDS } from "../../../../packages/shared/pixel-bodies";
 import { stillSvgPaths } from "./engine";
 import { spriteLayers, type EyeKind } from "./sprite-layers";

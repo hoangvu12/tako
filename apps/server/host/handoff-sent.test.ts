@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { awayStart, outsideRoomNote, sentRow } from "./handoff-sent.ts";
 

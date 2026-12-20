@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { agentsToolList } from "./drivers/agents-mcp.ts";
 import { chiefOfStaffSystemPrompt } from "./chief-of-staff.ts";
 import { HANDOFF_BRIEF_RULE } from "./handoff-brief.ts";

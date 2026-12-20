@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 process.env.DUSK_DATA_DIR = mkdtempSync(join(tmpdir(), "dusk-skill-share-manifest-"));
 

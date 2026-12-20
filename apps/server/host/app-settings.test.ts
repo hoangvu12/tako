@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { APP_SETTINGS_PATH } from "../drivers/agents-app-settings-tool.ts";
 import { createAppSettings } from "./app-settings.ts";

@@ -1,8 +1,8 @@
 # GitHub Copilot engine
 
 ```sh
-pnpm exec vitest run apps/server/drivers/acp/copilot.test.ts apps/server/drivers/acp/custom-model-catalog.test.ts
-pnpm exec vitest run apps/server/copilot-engine.e2e.test.ts apps/web/src/components/CopilotModelPicker.test.ts
+pnpm exec vp test run apps/server/drivers/acp/copilot.test.ts apps/server/drivers/acp/custom-model-catalog.test.ts
+pnpm exec vp test run apps/server/copilot-engine.e2e.test.ts apps/web/src/components/CopilotModelPicker.test.ts
 ```
 
 The driver tests run `copilotAgent` against the repository's `fake-acp-cli.ts`.

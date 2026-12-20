@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { AppEntry } from "@/components/connect-apps/catalog";
 import type { NotificationLogEntry } from "../../../../../packages/shared/notification";
 import { createElement } from "react";

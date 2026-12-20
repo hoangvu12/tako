@@ -1,7 +1,7 @@
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { createUpdateState, UPDATE_STATE_FILE, type FinishedRun } from "./update-state.ts";
 import { browserPageCheck, runSelfTest, type SelfTestChecks } from "./update-selftest.ts";
 

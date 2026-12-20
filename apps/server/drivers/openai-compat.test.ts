@@ -1,5 +1,5 @@
 import { replaysTranscriptNatively } from "../runtime/capabilities.ts";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { recordEvents } from "../testing/events.ts";
 import { buildTurnContext } from "../turn-context.ts";
 import { instanceConfigs } from "../config.ts";

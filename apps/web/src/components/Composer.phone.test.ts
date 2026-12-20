@@ -4,7 +4,7 @@
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot, Group } from "@/state/store";
 import { failedComposerSends, rememberFailedComposerSend, restoreComposerDraft } from "@/lib/drafts";
 import { setCallMode } from "@/lib/call-mode";

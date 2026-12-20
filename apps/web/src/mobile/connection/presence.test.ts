@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { PRESENCE_BEAT_MS, reportPresence, setPresenceThread } from "./presence";
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });

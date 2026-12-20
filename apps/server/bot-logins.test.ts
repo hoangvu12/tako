@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { BotLogins, cardLoginPlace, cardSignInElsewhere, ONCE_LOGIN_MS, observeSignInPage } from "./bot-logins.ts";
 import { mkdtempSync, rmSync } from "node:fs";

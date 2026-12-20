@@ -1,7 +1,7 @@
 // The server's own read of what a page fetched (x_search's X sign-in route) on real Chrome: a background tab, the
 // named answers' bodies, nothing else kept, and the tab gone after. x.com's app reads every answer it fetches; Chrome
 // reports a fetch finished (and its body readable) only once the page has read it.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { hostTimeout } from "../testing/host-timeout.ts";
 import { graphqlOp } from "../x-providers/session.ts";

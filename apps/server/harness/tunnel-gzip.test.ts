@@ -4,7 +4,7 @@ import { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { json } from "./http.ts";
 import { acceptsGzip, GZIP_MIN_BYTES, gzipCandidate, gzipTunnelReplies, varyOnEncoding } from "./tunnel-gzip.ts";

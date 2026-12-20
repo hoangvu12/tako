@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { LATE_MS, lateRoutineRun, RECENT_MS } from "./late-routine";
 
 const NOW = Date.UTC(2026, 10, 12, 12);

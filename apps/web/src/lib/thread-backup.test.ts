@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import type { Bot } from "@/state/store";
 import { answeringModel, backupLine, ownModel, threadBackup } from "./thread-backup";

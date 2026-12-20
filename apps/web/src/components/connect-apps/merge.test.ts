@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { directoryKey } from "../../../../../packages/shared/connector-directory";
 import { REMOTE_MCP_APPS } from "../../../../server/connectors/remote-mcp.ts";

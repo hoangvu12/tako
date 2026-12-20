@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { boundTurnResults, SHORTENED_RESULT_BYTES, shortenedNote, TURN_RESULTS_BUDGET_BYTES } from "./chat-turn-budget.ts";
 import type { OpenAIChatMessage } from "./openai-chat.ts";
 

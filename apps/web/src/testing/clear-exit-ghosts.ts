@@ -1,4 +1,4 @@
-import { afterEach } from "vitest";
+import { afterEach } from "vite-plus/test";
 
 // A closed overlay's exit copy is a page-level node no test renders; one left from a test is gone before the next.
 afterEach(() => {

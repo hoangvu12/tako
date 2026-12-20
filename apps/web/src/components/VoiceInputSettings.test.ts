@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale, t } from "@/lib/i18n";
 import type { VoiceDevice } from "@/lib/voice-input/engines";
 import type { InstanceInfo } from "@/state/store";

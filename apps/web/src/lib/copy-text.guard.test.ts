@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 // A direct navigator.clipboard.writeText fails silently where Chromium refuses (or never settles) the write.
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "..");

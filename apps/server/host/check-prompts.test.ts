@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { CalendarEvent, EmailHeader } from "../connected-reads.ts";
 import { checkedPrompt, parseWatchResult, watchPrompt } from "./check-prompts.ts";

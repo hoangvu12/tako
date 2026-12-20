@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { changedInstanceIds, engineLaunches } from "./config.ts";
 
 // Runs the real cleanup functions sliced from index.ts: importing index.ts would start a server.

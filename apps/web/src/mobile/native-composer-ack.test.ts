@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { COMPOSER_ACK_MS, composerHandoff } from "./native-composer-ack";
 
 const clock = () => {

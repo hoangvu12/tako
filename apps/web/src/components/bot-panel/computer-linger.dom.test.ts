@@ -2,7 +2,7 @@
 import { createElement, useEffect, useState } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { COMPUTER_LINGER_MAX, COMPUTER_LINGER_MS, ComputerLingerHost, LingeringScreen, computerLingering } from "./computer-linger";
 import { queueComputerWake, takeQueuedComputerWake } from "./computer-wake-queue";
 

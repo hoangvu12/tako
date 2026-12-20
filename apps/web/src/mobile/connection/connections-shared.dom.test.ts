@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
 import { PlatformContext, webPlatform, type MobilePlatform } from "../platform";
 import { useConnections } from "./connections";

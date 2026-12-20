@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { RuntimeEvent } from "../contracts.ts";
 import type { ProcessSample } from "../drivers/acp/quiet-status.ts";

@@ -71,7 +71,7 @@ The automated browser regression runs these contention, cancellation, decoded
 frame retention, and join-pause checks against the same fixture:
 
 ```sh
-DUSK_UI_E2E=1 node node_modules/vitest/vitest.mjs run scripts/testing/cloud-preview.e2e.test.ts
+DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/cloud-preview.e2e.test.ts
 ```
 
 It reuses the standard isolated UI harness and prints the temporary data path

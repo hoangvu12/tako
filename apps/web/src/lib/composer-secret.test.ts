@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { Message } from "@/state/store";
 import { keyInSend, maskKey, offerToSecretCard, openSecretCard, suggestedName, takeOfferedSecret, watchOfferedSecrets } from "./composer-secret";

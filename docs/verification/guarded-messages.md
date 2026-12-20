@@ -35,7 +35,7 @@ to return the original accepted action before rechecking admission conditions.
 Run the permanent isolated HTTP checks:
 
 ```sh
-pnpm exec vitest run apps/server/guarded-messages-api.test.ts
+pnpm exec vp test run apps/server/guarded-messages-api.test.ts
 ```
 
 Each case launches the prescribed `control-dusk` verification server in a fresh
@@ -111,7 +111,7 @@ tools.
 Run the isolated request/continuation checks:
 
 ```sh
-pnpm exec vitest run apps/server/guarded-requests.test.ts apps/server/guarded-messages-api.test.ts apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts apps/server/team-setup.e2e.test.ts apps/server/turn-dispatch-guard.test.ts apps/server/request-auth.test.ts
+pnpm exec vp test run apps/server/guarded-requests.test.ts apps/server/guarded-messages-api.test.ts apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts apps/server/team-setup.e2e.test.ts apps/server/turn-dispatch-guard.test.ts apps/server/request-auth.test.ts
 pnpm exec tsc -p apps/server/tsconfig.json --noEmit
 ```
 

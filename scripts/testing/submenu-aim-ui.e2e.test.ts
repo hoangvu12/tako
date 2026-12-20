@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { CHROME_PATH, openHeadlessChrome, type HeadlessPage } from "./headless-chrome.ts";
 import { mountPreview, type MountedPreview } from "./preview-fixture.ts";
 

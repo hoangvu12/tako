@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { WIDGET_SAMPLES } from "../../../packages/shared/widget-samples.ts";
 import { callTool, type ToolCallContext } from "./agents-call.ts";

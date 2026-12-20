@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { BrowserRuntime } from "../browser-runtime.ts";
 import { CHROME_ENGINE, RuntimeRouter, type ChromeEngine } from "./engines.ts";
 import { passkeyAnnotation, passkeyNotice, withPasskeyNotice } from "./passkey-notice.ts";

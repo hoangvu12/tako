@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { InstanceInfo, ModelSelection } from "@/state/store";
 import { dropAi, inAiOrder, parseAiOrder, savedAiOrder, stepAi } from "./ai-order";
 import { simpleModelMenu } from "./simple-model-menu";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { spokenProgressLine, spokenProgressOf, toolPhrase, type ProgressLineKey } from "./spoken-progress.ts";
 

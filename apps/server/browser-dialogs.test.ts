@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { BotDialogs, dialogAnswerOf, dialogNote, DialogWatch, localDevToolsUrl, stoppedLoad, withoutDialogAnswer, withoutDialogWarning } from "./browser-dialogs.ts";
 import type { Cdp, CdpListeners } from "./browser-sites.ts";

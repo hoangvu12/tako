@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { refusedSignInNote, refusesAutomatedSignIn } from "./browser/agent-browser-args.ts";
 import { withDialogTool } from "./browser-relayed-tools.ts";

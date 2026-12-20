@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot, InstanceInfo } from "@/state/store";
 import { EnginesSettings, enginePageOf } from "./EnginesSettings";
 import { accountActions, accountInUse } from "./EngineAccounts";

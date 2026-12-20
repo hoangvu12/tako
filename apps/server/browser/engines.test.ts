@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { BrowserLive } from "../browser-live.ts";
 import { attachesToChrome, type BrowserRuntime } from "../browser-runtime.ts";

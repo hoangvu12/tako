@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { Bot, Message } from "@/state/store";
 import type { TurnLive } from "@/state/turn-status";

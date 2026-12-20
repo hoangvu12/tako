@@ -4,7 +4,7 @@
 // 401 "login fail (1004)", and some refusals come back as HTTP 200 with a nonzero base_resp.
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { connectedProviders, providerOfInstance } from "../../packages/shared/model-providers.ts";
 import { createCardSealer } from "./card-seal.ts";

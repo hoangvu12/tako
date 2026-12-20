@@ -1,11 +1,11 @@
 // Live eval against the real decision model; spends real money, so it runs only when asked:
-//   DUSK_JEV_LIVE_EVAL=1 DUSK_JEV_API_KEY=… npx vitest run apps/server/decider/room-routing.eval.test.ts --reporter=default
+//   DUSK_JEV_LIVE_EVAL=1 DUSK_JEV_API_KEY=… pnpm exec vp test run apps/server/decider/room-routing.eval.test.ts --reporter=default
 //   DUSK_OPENROUTER_LIVE_EVAL=1 DUSK_OPENROUTER_DECIDER_KEY=… [DUSK_OPENROUTER_EVAL_MODEL=vendor/model] (same command)
 // Messages labelled "nobody" are reported, not scored: an Auto room has no silent answer.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { createDecider } from "./index.ts";
 import { decideRoomResponder, type RoomRoute, type RoomRoutingInput } from "./room-routing.ts";

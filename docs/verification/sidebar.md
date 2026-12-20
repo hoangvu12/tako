@@ -65,7 +65,7 @@ were not exercised by this browser check.
 Run the isolated server lifecycle fixture:
 
 ```sh
-pnpm exec vitest run apps/server/team-lifecycle.e2e.test.ts apps/web/src/components/SidebarSectionHeader.test.ts --maxWorkers=1
+pnpm exec vp test run apps/server/team-lifecycle.e2e.test.ts apps/web/src/components/SidebarSectionHeader.test.ts --maxWorkers=1
 ```
 
 The API fixture checks retaining conversations and archived state when a

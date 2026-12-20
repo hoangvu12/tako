@@ -2,7 +2,7 @@
 // primary. Deny, Cancel and the quiet actions stay neutral.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot, Message } from "@/state/store";
 
 const fixture = vi.hoisted(() => {

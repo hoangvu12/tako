@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { createAutomationDestinations, type AutomationDestinationDeps } from "./automation-destinations.ts";
 import type { Routine, RoutineRun } from "./routines.ts";

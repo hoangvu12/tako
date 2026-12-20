@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { MausAvatar, type MausAvatarHandle, type MausAvatarProps } from "./Avatar";
 import { UNREAD_NOTICE_MS, useUnreadNotice } from "./unread-notice";

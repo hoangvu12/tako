@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { AppState, Bot, Group, InstanceInfo, Message } from "@/state/store";
 
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({

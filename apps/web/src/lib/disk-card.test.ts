@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import type { StorageItem, StorageReport } from "../../../../packages/shared/storage-api";
 import { setLocale } from "@/lib/i18n";
 import { diskCardHidden, diskCardItems, diskCardPending, diskCardView, diskCleanedText, diskSize } from "@/lib/disk-card";

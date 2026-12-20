@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { INSTRUCTION_SKILL_WARNING, OUTSIDE_SKILL_WARNING, skillAppliesNow, skillTrustWarnings } from "./skill-write-trust.ts";
 
 const PLAIN = [{ content: "---\nname: file-expense\ndescription: Files an expense.\n---\n\n1. Open the portal.\n2. Attach the receipt.\n" }];

@@ -6,8 +6,8 @@ Run the regression tests with synthetic Japanese text:
 
 ```sh
 node --test apps/desktop/speech-transcript.node-test.mjs
-pnpm exec vitest run apps/desktop/speech.test.mjs apps/web/src/components/Composer.dictation.test.ts apps/web/src/components/Composer.ime.test.ts apps/web/src/components/CallView.composer.test.ts apps/web/src/components/CallView.voiceSetup.test.ts apps/web/src/components/ChatView.voice.test.ts --maxWorkers=1
-pnpm exec vitest run scripts/testing/dictation.e2e.test.ts --maxWorkers=1
+pnpm exec vp test run apps/desktop/speech.test.mjs apps/web/src/components/Composer.dictation.test.ts apps/web/src/components/Composer.ime.test.ts apps/web/src/components/CallView.composer.test.ts apps/web/src/components/CallView.voiceSetup.test.ts apps/web/src/components/ChatView.voice.test.ts --maxWorkers=1
+pnpm exec vp test run scripts/testing/dictation.e2e.test.ts --maxWorkers=1
 ```
 
 Launch the isolated fake-engine browser fixture:

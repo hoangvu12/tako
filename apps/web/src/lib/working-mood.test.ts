@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { TYPING_PHASE } from "./friendly-activity";
 import { wordGroup, workingMood } from "./working-mood";
 

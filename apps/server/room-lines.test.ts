@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { heldMemberLine, isHeldMemberLine } from "./room-holds.ts";
 import { roomTurnTimeoutMessage } from "./room-turn-timeout.ts";

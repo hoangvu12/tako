@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "vite-plus/test";
 
 import { archiveFoldedTools, archivePointer, renderToolArchive, writeToolArchive } from "./compaction-archive.ts";
 import type { Message } from "./store.ts";

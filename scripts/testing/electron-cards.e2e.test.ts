@@ -3,14 +3,14 @@
 // (FAKE_CLAUDE_MCP_TOOLS), so the server posts real secret, login, sign-in and widget cards; the chat-gallery layout
 // check then runs in the app's own window. Screenshots go beside the gallery's.
 //
-//   DUSK_ELECTRON_E2E=1 pnpm exec vitest run scripts/testing/electron-cards.e2e.test.ts
+//   DUSK_ELECTRON_E2E=1 pnpm exec vp test run scripts/testing/electron-cards.e2e.test.ts
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { createServer, type ViteDevServer } from "vite";
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "../control-dusk.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";

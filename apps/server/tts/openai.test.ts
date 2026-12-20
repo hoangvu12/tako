@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AppConfig } from "../config.ts";
 import { describeVoice, listVoices, providerConfigured, speak, voiceReady } from "./index.ts";
 // the computer's voice standing in for a missing key has its own cases in tts.test.ts

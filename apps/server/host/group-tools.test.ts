@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { PASS } from "../routes/table.ts";
 import type { BotRecord, GroupRecord } from "../store.ts";
 import { GROUP_BOTS_PATH, GROUP_CHAT_PATH, createGroupTools } from "./group-tools.ts";

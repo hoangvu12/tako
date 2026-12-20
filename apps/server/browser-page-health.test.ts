@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { addHeldSecretScrubber, HELD_SECRET_MASK } from "../../packages/shared/redact.ts";
 import { siteOf } from "../../packages/shared/site.ts";

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, utimesSy
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { chromeForTestingDirectory, chromeForTestingExecutable, chromeForTestingPin, chromeForTestingUrl, downloadArchive, installChromeForTesting, type ChromeForTestingPin, type DownloadProgress, type Extract } from "./install.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { assertImageTransport, CHAT_IMAGE_BUDGET, chatImageBudget, chatImage } from "./chat-images.ts";
 
 describe("chat image transport and retained budget", () => {

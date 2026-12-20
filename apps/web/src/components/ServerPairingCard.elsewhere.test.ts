@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vite-plus/test";
 
 // React's state is replayed by hand: the offer is the fourth useState
 const f = vi.hoisted(() => ({ values: [] as unknown[], index: 0 }));

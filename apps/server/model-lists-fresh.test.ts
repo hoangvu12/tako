@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ModelCatalog, ProviderDriver, ProviderInstance } from "./contracts.ts";
 import { MODEL_LISTS_FRESHEN_MS, ProviderRegistry } from "./harness/registry.ts";

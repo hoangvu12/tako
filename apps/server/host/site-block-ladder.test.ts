@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { HumanCheckPage } from "./human-check-watch.ts";
 import { HARD_BLOCK_WAIT_MS, HOME_SETTLE_MS, LADDER_RELOAD_AT_MS, LADDER_WAIT_MS, otherRoutesHint, runSiteBlockLadder, wallState } from "./site-block-ladder.ts";
 

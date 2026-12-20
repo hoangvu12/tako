@@ -4,7 +4,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { Message } from "../store.ts";
 import { startFakeTelegram, type FakeTelegram } from "../testing/fake-telegram.ts";
 import { createMessengerHost, messengerSendAs, type MessengerHost } from "./host.ts";

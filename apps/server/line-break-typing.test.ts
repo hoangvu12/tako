@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { agentBrowserTypeInLines, linesToType, runAgentBrowserTypeInLines, typeWithLineBreaks, typesLineBreaks } from "./line-break-typing.ts";
 import { localComputerRelay } from "./local-computer-guidance.ts";

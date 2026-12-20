@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { RESUME_CAUSE, RESUME_OPENS, TAKEOVER_CAUSE } from "../limit-resume.ts";
 import { carriedSteps, chatLimitFacts, createCarriedWork, sharedCarriedWork } from "./openai-chat-carry.ts";
 

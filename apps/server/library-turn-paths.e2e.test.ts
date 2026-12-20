@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer } from "../../scripts/control-dusk.ts";
 import { callTool, toolCallContextFromEnv } from "./drivers/agents-call.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";

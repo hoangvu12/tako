@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 const plist = readFileSync(new URL("../build/entitlements.mac.plist", import.meta.url), "utf8");
 const granted = (key) => new RegExp(`<key>${key.replaceAll(".", "\\.")}</key>\\s*<true/>`).test(plist);

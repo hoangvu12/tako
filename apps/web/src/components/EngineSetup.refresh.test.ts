@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { BotEditorStore, initialState, type InstanceInfo, type useStore } from "@/state/store";
 import { EngineSetup } from "./EngineSetup";
 import { RefreshEngines } from "./EngineLibrary";

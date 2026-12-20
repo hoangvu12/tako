@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { TOOL_LIST as BROWSER_TOOLS } from "./browser/tools.ts";
 import { DATA_TOOLS } from "./data/tools.ts";

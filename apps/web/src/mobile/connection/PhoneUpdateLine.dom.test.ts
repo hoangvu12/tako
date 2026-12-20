@@ -2,7 +2,7 @@
 // the update cards sit in the home list and push it down: never a fixed layer over the top bar's buttons
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { PlatformContext, type MobilePlatform } from "../platform";
 import { PhoneUpdateLine } from "./PhoneUpdateLine";

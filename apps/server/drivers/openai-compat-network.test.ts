@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { onThisNetwork } from "./openai-compat.ts";
 
 it("treats fd00::/8 ULA as this network", () => {

@@ -1,6 +1,6 @@
 import { createElement, type DependencyList, type EffectCallback } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, expect, it, vi } from "vitest";
+import { afterAll, expect, it, vi } from "vite-plus/test";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 
 const fixture = vi.hoisted(() => {

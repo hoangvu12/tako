@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { installNpmEngine, npmModulesDir } from "./engine-install.ts";
 import { InstallProgressBoard, downloadMeter, parseDryRun, treeBytes, unpackedTotal, watchFolder, type InstallProgress } from "./install-progress.ts";
 import { removeTempDir } from "./testing/cleanup.ts";

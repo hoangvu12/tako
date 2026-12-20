@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { isOutboundTool, isReadOnlyTool } from "./outbound.ts";
 import { ALL_PHONE_APPS, PHONE_CAPABILITIES, PHONE_TOOL_NAMES, isPhoneWrite, normalizePhoneApps, phoneToolCapability, phoneToolSends } from "./phone-apps.ts";
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { manualChunks, treeshake } from "./manual-chunks.ts";
 
 const pnpm = (name: string) => `/repo/node_modules/.pnpm/${name}@1.0.0/node_modules/${name}/index.js`;

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import en from "../locales/en.json";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { MobileDevice } from "../../../../packages/shared/mobile-link";
 import { newDeviceSince, noRouteFix, platformLabelKey } from "./MobilePairingCard";

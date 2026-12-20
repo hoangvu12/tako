@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { connectorAvailability, connectorSetup } from "./composio.ts";
 import type { AppConfig } from "./config.ts";

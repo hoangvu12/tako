@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { SANDBOX_DRIVER_INSTRUCTIONS, sandboxComputerResultLine } from "./sandbox-computer-guidance.ts";
 
 const frame = (result: unknown) => JSON.stringify({ jsonrpc: "2.0", id: 7, result });

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { inThreadOrder, SEND_ORDER_WAIT_MS } from "./send-order";
 
 afterEach(() => vi.useRealTimers());

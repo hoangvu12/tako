@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { QUIET_RESUME_MS, watchQuietResume } from "./quiet-resume";
 
 afterEach(() => { vi.useRealTimers(); });

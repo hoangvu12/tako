@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { BotEditorStore, initialState, type AppState, type Bot, type Message } from "../state/store";
 import { ChatView } from "./ChatView";

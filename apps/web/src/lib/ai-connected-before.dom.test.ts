@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { InstanceInfo } from "@/state/store";
 import { AI_CONNECTED_BEFORE_KEY, disconnectedAi, noteConnectedAis, parseConnectedBefore } from "./ai-connected-before";
 

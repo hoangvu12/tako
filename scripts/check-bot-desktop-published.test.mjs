@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { botDesktopImage, checkBotDesktopPublished } from "./check-bot-desktop-published.mjs";
 

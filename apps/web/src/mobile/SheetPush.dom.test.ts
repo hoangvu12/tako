@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { installSystemControls, useSystemControl } from "@/lib/system-control";
 import { PlatformContext, webPlatform, type BarConfig, type MobileChrome } from "./platform";
 import { phoneControlCover } from "./control-cover";

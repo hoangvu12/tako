@@ -1,5 +1,5 @@
 // An API-model turn whose built-in tool server fails to start still answers; a turn that cannot start says why in its code.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { RuntimeEvent, SendTurnInput } from "../contracts.ts";
 import { failureOf } from "../../../packages/shared/usage-signals.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { DEFAULT_VOICE_PREFS } from "./prefs";
 import { providerReady, providerRunsOn, resolveEngine, type VoiceDevice } from "./engines";
 import { hearsLanguage, listHearModels, localTranscriber } from "./local-hearing";

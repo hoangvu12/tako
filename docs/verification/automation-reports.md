@@ -90,7 +90,7 @@ nothing is deleted. Chat-app conversations (Slack, Telegram, email) are the
 person's own and stay listed.
 
 ```sh
-pnpm exec vitest run apps/server/background-threads.test.ts apps/server/automation-destinations.test.ts apps/server/wait-host.test.ts
+pnpm exec vp test run apps/server/background-threads.test.ts apps/server/automation-destinations.test.ts apps/server/wait-host.test.ts
 ```
 
 ## The concurrency rule
@@ -109,10 +109,10 @@ waits on a teammate, is never taken for the run's result or failure.
 ## Automated checks
 
 ```sh
-pnpm exec vitest run apps/server/automation-reports.test.ts apps/server/automation-reports.e2e.test.ts \
+pnpm exec vp test run apps/server/automation-reports.test.ts apps/server/automation-reports.e2e.test.ts \
   apps/server/routine-results.e2e.test.ts apps/server/triggers.e2e.test.ts apps/server/routines.test.ts \
   apps/server/today.test.ts apps/server/recent-work.test.ts apps/web/src/components/ChatView.automation.test.ts apps/web/src/lib/automations.test.ts
-pnpm exec vitest run apps/server/card-answerers.e2e.test.ts
+pnpm exec vp test run apps/server/card-answerers.e2e.test.ts
 ```
 
 The end-to-end file runs the real server and Claude driver with the scripted

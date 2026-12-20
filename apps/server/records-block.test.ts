@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { eventBlock } from "./app-events.ts";
 import { cardRecords, clean, defuse, recordsAnswer, recordsBlock, recordsText, RECORDS_END } from "./records-block.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { DataColumn } from "../../../packages/shared/data-surface.ts";
 import { compileChart } from "./chart-compiler.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { initialState, reducer, type AppState, type Bot, type Message } from "./store";
 
 const line = (id: string, role: Message["role"] = "bot"): Message => ({ id, role, kind: "text", text: id, at: 1 });

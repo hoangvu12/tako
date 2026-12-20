@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { geminiEffortLevels, openAiEffortLevels, xaiEffortLevels } from "./api-effort.ts";
 import { responsesRequest } from "./openai-responses.ts";

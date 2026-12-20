@@ -1,6 +1,6 @@
 import { Children, createElement, isValidElement, type KeyboardEvent, type MemoExoticComponent, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { setPinnedCircleOrder } from "@/lib/sidebar-preferences";
 import { initialState, type Bot } from "@/state/store";

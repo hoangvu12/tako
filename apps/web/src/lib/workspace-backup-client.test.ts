@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { applyWorkspaceClientState, collectWorkspaceClientState } from "./workspace-backup-client";
 import { SEND_KEY_KEY } from "./send-key";
 

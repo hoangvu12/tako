@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { createReadAndDraft, draftReply, READ_AND_DRAFT_REFUSAL, refusedConnectorCall } from "./read-and-draft.ts";
 import type { RoutineRun } from "./routines.ts";

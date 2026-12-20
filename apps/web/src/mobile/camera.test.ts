@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { cameraPermission, distinctCodes, scannerCamera, type ScanDriver } from "../../../mobile/src/native-platform";
 import { webPlatform } from "./platform";
 

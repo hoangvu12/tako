@@ -81,7 +81,7 @@ user's own VPS; there is no paid desktop agent runner.
 Run the regression coverage without a container engine:
 
 ```sh
-node node_modules/vitest/vitest.mjs run apps/server/group-local-vm.e2e.test.ts apps/server/vps-routing.test.ts apps/server/local-vm-lease.test.ts apps/server/group-goal-run.test.ts apps/server/room-chat-wait-cap.e2e.test.ts apps/server/control-dusk.test.ts
+pnpm exec vp test run apps/server/group-local-vm.e2e.test.ts apps/server/vps-routing.test.ts apps/server/local-vm-lease.test.ts apps/server/group-goal-run.test.ts apps/server/room-chat-wait-cap.e2e.test.ts apps/server/control-dusk.test.ts
 ```
 
 The test-only Node loader in `apps/server/testing/group-local-vm-hooks.mjs` replaces

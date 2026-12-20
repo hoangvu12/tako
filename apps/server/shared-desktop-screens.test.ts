@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { createSharedScreenBroker, independentScreenExecArgs, independentScreenTarget, type ScreenContainer, type SharedScreenHooks } from "./shared-desktop-screens.ts";
 
 const tick = () => new Promise(resolve => setImmediate(resolve));

@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { BOT_API_MESSAGE_DATA, BOT_API_RATE_LIMIT, BotApiManager, botApiPrompt, hashBotApiKey, withoutAttachedImages } from "./bot-api.ts";
 import { extractTurnImages } from "./turn-images.ts";

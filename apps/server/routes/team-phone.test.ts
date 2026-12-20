@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { RequestAuth } from "../request-auth.ts";
 import type { PublicSession, SessionRecord } from "../sessions.ts";

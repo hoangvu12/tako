@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { signInResumePrompt } from "../../../packages/shared/sign-in-request.ts";
 import { createSignInRequests, type SignInRequestDeps } from "./sign-in-requests.ts";
 import type { LadderResult } from "./site-block-ladder.ts";

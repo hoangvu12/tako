@@ -3,7 +3,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach } from "vitest";
+import { afterAll, afterEach } from "vite-plus/test";
 
 import { LEGACY } from "../../desktop/legacy-names.mjs";
 import { flushDeferredSaves } from "../save-batch.ts";

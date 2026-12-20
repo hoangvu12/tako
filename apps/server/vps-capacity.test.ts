@@ -1,5 +1,5 @@
 import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   admitVpsDesktop, createVpsCapacityHost, desktopCapacity, desktopLimitArgs, desktopLimits, desktopUpdateArgs, knownScreenCapacity,
   resetVpsCapacityForTests, setVpsCapacityHost, swapIsZram, type VpsDocker,

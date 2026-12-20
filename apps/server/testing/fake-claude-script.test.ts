@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { removeTempDir, waitForExit } from "./cleanup.ts";
 
 type Frame = { type: string; message?: { content?: Array<{ type: string; text?: string; name?: string; input?: unknown; content?: unknown }> } };

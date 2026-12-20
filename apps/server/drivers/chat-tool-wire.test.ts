@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { refusedToolName, refusesToolSchema, refusesToolsInWords, strictToolParameters, wantsStrictToolSchemas } from "./chat-tool-wire.ts";
 
 const tool = (name: string) => ({ type: "function" as const, function: { name, description: "", parameters: { type: "object", properties: {} } } });

@@ -60,9 +60,9 @@ pinned upstream revision, hash-checked.
 ## Recipe
 
 ```sh
-DUSK_VITEST_WORKERS=2 pnpm exec vitest run apps/server/local-voice apps/server/routes/local-voice.test.ts apps/server/routes/bot-messages.test.ts apps/web/src/lib/voice-call
+DUSK_VITEST_WORKERS=2 pnpm exec vp test run apps/server/local-voice apps/server/routes/local-voice.test.ts apps/server/routes/bot-messages.test.ts apps/web/src/lib/voice-call
 # the real models, once downloaded (any DUSK_VOICE_MODELS_DIR that holds them):
-DUSK_VOICE_MODELS_DIR=~/Library/Caches/bot.dusk.app/voice pnpm exec vitest run apps/server/local-voice/engine.e2e.test.ts
+DUSK_VOICE_MODELS_DIR=~/Library/Caches/bot.dusk.app/voice pnpm exec vp test run apps/server/local-voice/engine.e2e.test.ts
 ```
 
 By hand, a whole call in headless Chromium with a WAV as the microphone:

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { HARNESS_NOTICE } from "../normalize.ts";
 import type { DetectorConfig, SentinelRecord } from "../types.ts";

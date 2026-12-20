@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createVoiceEvents, type VoiceBridge } from "./bridge";
 import { listenOnce } from "./listen-once";
 

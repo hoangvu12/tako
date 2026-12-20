@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { automaticBackups, goneModelBackup, recoveryCapabilityError, startupBackups } from "./automatic-recovery.ts";
 import type { SelectableInstance } from "./default-model-selection.ts";
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { StoreChange } from "../store.ts";
 import { createBotNameClash } from "./bot-name-clash.ts";

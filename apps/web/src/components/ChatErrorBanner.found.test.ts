@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 const fixture = vi.hoisted(() => ({ calls: [] as Array<{ path: string; body?: unknown }>, dispatch: vi.fn(), refresh: vi.fn(async () => {}) }));
 vi.mock("@/state/store", async (original) => ({

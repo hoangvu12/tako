@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { eventBlock } from "./app-events.ts";
 import { escapeNotes, labelledLine, peerLineText, peerProvenanceNote, reportNote, webhookPostNote, withoutDeliveredNote } from "./peer-provenance.ts";

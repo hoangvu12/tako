@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { settleParkedFiles } from "./turn-attachments.ts";
 
 const image = { kind: "image" as const, path: "/a/one.png", mime: "image/png" };

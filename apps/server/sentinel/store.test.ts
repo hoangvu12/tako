@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { removeTempDir } from "../testing/cleanup.ts";
 import { emptyState, ISSUES_FILE, pruneSeen, readIssues, readState, STATE_FILE, STATE_VERSION, upsertIssues, writeSentinelFiles } from "./store.ts";

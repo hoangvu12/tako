@@ -2,7 +2,7 @@
 // sidebar by its switch, and still holding a Chief's tools once another bot is the Chief. The fake engine holds its turn
 // open so this test can start the agents server that turn was handed and call create_bot the way the engine would.
 import { existsSync, readFileSync, rmSync } from "node:fs";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import { childEnv } from "./testing/dusk-env.ts";
 import { agentsEnv, connectMcp, type McpMount } from "./testing/mounted-mcp.ts";

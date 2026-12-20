@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SELF = ["scripts/testing/third-party-assets.test.ts", "scripts/testing/third-party-asset-hashes.txt"];

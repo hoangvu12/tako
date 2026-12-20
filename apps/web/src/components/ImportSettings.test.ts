@@ -2,7 +2,7 @@
 // Settings → general → bring in from other apps: what this computer holds (BringIn), then the first run's prompt for AIs online.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { bringRunNow, resetBringRunForTests } from "@/lib/first-run-import";
 import { GROK_EXPORT_FORMAT } from "../../../../packages/shared/grok-import";

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { BrowserLanes, type LaneGaveUp } from "./browser-lane.ts";
 
 describe("a browser's lane", () => {

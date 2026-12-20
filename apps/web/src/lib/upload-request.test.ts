@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { sendUpload, setUploadRoute, UPLOAD_STALL_MS, xhrUpload } from "./upload-request";
 
 type Listener = (() => void) | null;

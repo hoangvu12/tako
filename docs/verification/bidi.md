@@ -44,7 +44,7 @@ catch that regression.
 ## Permanent regression checks
 
 ```sh
-pnpm exec vitest run apps/web/src/components/ChatMarkdown.test.ts apps/web/src/components/ChatView.controls.test.ts
+pnpm exec vp test run apps/web/src/components/ChatMarkdown.test.ts apps/web/src/components/ChatView.controls.test.ts
 ```
 
 These cover first-strong-character resolution, per-block direction, the

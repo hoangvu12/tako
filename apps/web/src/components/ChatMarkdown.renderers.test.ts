@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const captured = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 vi.mock("react-markdown", async (importOriginal) => {

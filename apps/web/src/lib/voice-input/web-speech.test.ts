@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 
 vi.mock("./mic-capture", () => ({ openMic: () => new Promise(() => {}) }));
 const { createWebSpeech } = await import("./web-speech");

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { COMPUTER_UNREACHABLE } from "../../../packages/shared/computer-unreachable.ts";
 
 import { checkInvariants } from "./invariants.ts";

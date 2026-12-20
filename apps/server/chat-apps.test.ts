@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, statSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { APP_LIMITS, APP_PAGE_VERSIONS, type AppPayload } from "../../packages/shared/app.ts";
 import { BOT_HTML_CSP, BOT_HTML_NETWORK } from "../../packages/shared/app-frame/csp.ts";

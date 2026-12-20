@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { AppEntry } from "@/components/connect-apps/catalog";
 import { appIsAdded } from "./ConnectorsSheet";
 import { botOpensTo } from "@/state/thread-navigation";

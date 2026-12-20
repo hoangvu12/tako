@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { TeamComputers, teamComputerOwner, workspaceComputerId } from "./team-computers.ts";
 import { teamComputerVpsTarget } from "./team-computer-vps.ts";
 

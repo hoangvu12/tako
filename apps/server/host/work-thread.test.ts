@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { TaskRecord } from "../store.ts";
 import { OUTSIDE_STAYS_HERE } from "./outside-lineage.ts";

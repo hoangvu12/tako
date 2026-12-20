@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { runInNewContext, Script } from "node:vm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { agentBrowserArguments, needsPageSelector, PAGE_SCRIPT_MS, pageScript, pageSelectorOf, pickPageSelector, PICK_ATTRIBUTE, resolveSelectorScript } from "./agent-browser-args.ts";
 import { agentBrowserStep } from "./agent-browser-batch.ts";

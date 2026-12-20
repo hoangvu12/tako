@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { RegistrySaveError } from "./registry-save.ts";
 import { flushDeferredSaves } from "./save-batch.ts";

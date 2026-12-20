@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { freePortBlock } from "./ports.ts";
 
 const someFreePort = () => new Promise<number>((resolve) => {

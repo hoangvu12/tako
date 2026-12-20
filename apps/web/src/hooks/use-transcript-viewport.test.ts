@@ -1,6 +1,6 @@
 // Runs against a small stand-in for React's hooks (no DOM) and a scroller whose height is its mounted row count.
 import type { DependencyList } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const react = vi.hoisted(() => {
   type Committed = { deps?: DependencyList; cleanup?: void | (() => void) };

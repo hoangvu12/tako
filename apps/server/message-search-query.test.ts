@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import fc from "fast-check";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { LAST_CASED_CODE_POINT, searchMessagesInDatabase } from "./message-search-query.ts";
 import { ensureMessageSearchIndex } from "./message-text-index.ts";

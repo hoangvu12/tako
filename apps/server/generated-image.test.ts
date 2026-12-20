@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { decodeGeneratedImage } from "./generated-image.ts";
 
 const ONE_PIXEL_PNG =

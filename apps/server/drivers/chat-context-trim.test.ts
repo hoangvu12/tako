@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { chatImageBudget, chatToolImages, CHAT_IMAGE_BUDGET } from "./chat-images.ts";
 import { PAGE_TEXT_DROPPED, PAGE_TEXT_MIN_CHARS, SCREENSHOT_DROPPED, trimBrowserContext } from "./chat-context-trim.ts";

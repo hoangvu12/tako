@@ -41,8 +41,8 @@ unchanged. The desktop and web app show that sentence under the call button
 with **Open API keys**, which opens Settings at API keys.
 
 ```sh
-pnpm exec vitest run apps/server/live-settings.test.ts apps/server/live-call-controller.test.ts apps/server/routes/live.test.ts apps/companion/test/proxy-response.test.ts
-pnpm exec vitest run apps/web/src/lib/live-call-media.test.ts apps/web/src/components/CallView.live-mode.test.ts apps/web/src/components/LiveKeyNeeded.test.ts apps/web/src/components/LiveCallBar.render.test.ts
+pnpm exec vp test run apps/server/live-settings.test.ts apps/server/live-call-controller.test.ts apps/server/routes/live.test.ts apps/companion/test/proxy-response.test.ts
+pnpm exec vp test run apps/web/src/lib/live-call-media.test.ts apps/web/src/components/CallView.live-mode.test.ts apps/web/src/components/LiveKeyNeeded.test.ts apps/web/src/components/LiveCallBar.render.test.ts
 ```
 
 `apps/server/live-call.e2e.test.ts` boots a server with no plan and no key: a
@@ -127,9 +127,9 @@ The server paths, including steer, queue, restart and late answers, need a
 scripted voice, so their recipe is the end-to-end test:
 
 ```sh
-pnpm exec vitest run apps/server/live-call.e2e.test.ts apps/server/chat-followups-restart.test.ts
-pnpm exec vitest run apps/server/live-call-record.test.ts apps/server/live-call-controller.test.ts apps/server/steer-queue.test.ts apps/server/thread-title.test.ts apps/server/delta-context.test.ts apps/server/live-call.test.ts apps/server/store.test.ts
-pnpm exec vitest run apps/web/src/lib/call-record.test.ts apps/web/src/lib/live-activity.test.ts apps/web/src/lib/activity-runs.test.ts apps/web/src/components/CallRecordRow.test.ts apps/web/src/components/ChatView.via-call.test.ts apps/web/src/components/ChatView.rows.test.ts
+pnpm exec vp test run apps/server/live-call.e2e.test.ts apps/server/chat-followups-restart.test.ts
+pnpm exec vp test run apps/server/live-call-record.test.ts apps/server/live-call-controller.test.ts apps/server/steer-queue.test.ts apps/server/thread-title.test.ts apps/server/delta-context.test.ts apps/server/live-call.test.ts apps/server/store.test.ts
+pnpm exec vp test run apps/web/src/lib/call-record.test.ts apps/web/src/lib/live-activity.test.ts apps/web/src/lib/activity-runs.test.ts apps/web/src/components/CallRecordRow.test.ts apps/web/src/components/ChatView.via-call.test.ts apps/web/src/components/ChatView.rows.test.ts
 pnpm typecheck
 pnpm i18n:check
 ```
@@ -258,7 +258,7 @@ repository, that called `startFakeOpenAiLive` and `emit` the way the e2e does.
   nor the key anywhere.
 - Ctrl-C stopped the fixture and removed its data directory; no fixture, preview
   or driver process was left. The log stays at its printed path.
-- `pnpm exec vitest run apps/server/live-call.e2e.test.ts apps/server/chat-followups-restart.test.ts`:
+- `pnpm exec vp test run apps/server/live-call.e2e.test.ts apps/server/chat-followups-restart.test.ts`:
   2 files, 18 tests passed in 258 s with the machine's load average above 150.
   The 13 unit files in the second and third commands above: 404 passed.
 - Since that run the final fix wave changed what the renderer draws: the record

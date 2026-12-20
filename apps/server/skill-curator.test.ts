@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import {
   createSkillCurator, IDLE_ARCHIVE_MS, NEVER_USED_ARCHIVE_MS, RARELY_USED_ARCHIVE_MS, RARELY_USED_UNDER, skillsReadInTurn, STALE_AFTER_MS,

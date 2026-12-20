@@ -2,7 +2,7 @@ import { execFile, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { createE2bSandboxes, E2B_TEMPLATE, type E2bSandboxes } from "./e2b-sandboxes.ts";
 import { startFakeE2b } from "./testing/fake-e2b.ts";

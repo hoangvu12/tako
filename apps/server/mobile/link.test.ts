@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { parseMobileLink, type MobilePairingResponse, type MobileRedeemResponse } from "../../../packages/shared/mobile-link.ts";
 import type { RequestAuth } from "../request-auth.ts";

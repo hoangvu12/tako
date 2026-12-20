@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 
 const destroy = vi.fn(async () => {});
 // pdfjs-dist 6: a loaded document has no destroy(), only its loading task does

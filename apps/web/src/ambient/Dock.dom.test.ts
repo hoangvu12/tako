@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "vite-plus/test";
 import { CARD_LEAVE_MS, DWELL_MS, Dock, HIDE_MS } from "./Dock";
 import { REVEAL } from "./edge-intent";
 import { HISTORY } from "./MiniChat";

@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ADVANCED_FEATURE_KEYS } from "../../packages/shared/advanced-features.ts";
 import { botThreadLimitText, defaultBotThreads, maxConcurrentBotThreads } from "./bot-thread-limits.ts";
 import type { JsonValue } from "./schema.ts";

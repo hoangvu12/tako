@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { SPAWNED_PROXIES } from "../proxy-paths.ts";
 import { harnessMcpTokenEnv } from "../harness-mcp-token.ts";
 import { ChatToolSessionError, mountChatTools, ownServerAnswer, type ChatToolSession } from "./chat-mcp-tools.ts";

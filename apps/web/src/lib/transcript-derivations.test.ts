@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import type { Message } from "@/state/store";
 import { formatTime } from "@/state/store";
 import { activeLocale, setLocale, t } from "./i18n";

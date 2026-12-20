@@ -1,6 +1,6 @@
 // Adapted from pingdotgg/t3code@00cdceb1 apps/server/src/preview/SessionControl.test.ts, MIT License, Copyright (c) 2026
 // T3 Tools Inc. (full text in third_party/t3-code/LICENSE); modified: run by vitest, with a local withResolvers.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { BrowserControlInterrupted, SessionControl } from "./session-control.ts";
 

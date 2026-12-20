@@ -10,7 +10,7 @@ import { createServer, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "vite-plus/test";
 
 import type { SendTurnInput } from "../contracts.ts";
 import { recordEvents } from "../testing/events.ts";

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { coolFreeRung, freeFailure, freeRungCooling, FREE_RUNG_COOL_MS, resetFreeLadder } from "./free-ladder.ts";
 import { openCodeFreeModelOrder } from "./opencode-go.ts";

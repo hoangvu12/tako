@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { asksSomething, commits, createRepresentative, readAnswer, representativePrompt, waitsForPerson, type Question } from "./representative.ts";
 

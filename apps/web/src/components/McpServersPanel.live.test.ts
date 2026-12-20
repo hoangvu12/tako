@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 const listing = [{ name: "notes", command: "npx", args: [], envKeys: [], enabled: true }];
 const api = vi.hoisted(() => vi.fn());

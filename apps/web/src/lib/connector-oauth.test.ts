@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { reserveConnectionPage, reusableConnectionUrl } from "./connector-oauth";
 import { closeExternalPage, openExternalLink, setExternalPages } from "./app-links";
 

@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync 
 import { request as httpRequest } from "node:http";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import WebSocket from "ws";
 
 import { launchVerificationServer, type VerificationServer } from "../../scripts/control-dusk.ts";

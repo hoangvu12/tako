@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { escapeIsUnclaimed, keyTypesIntoComposer, openOverlays, watchComposerFocus } from "./composer-focus";
 
 const key = (k: string, extra: Partial<KeyboardEventInit> = {}) => ({ key: k, defaultPrevented: false, isComposing: false, metaKey: false, ctrlKey: false, altKey: false, ...extra });

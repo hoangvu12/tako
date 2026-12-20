@@ -10,7 +10,7 @@ reply itself goes the way a late answer to a question card goes
 ## Server
 
 ```sh
-pnpm exec vitest run apps/server/reactions.e2e.test.ts
+pnpm exec vp test run apps/server/reactions.e2e.test.ts
 ```
 
 The first test starts the launcher-managed fixture with scripted fake-engine
@@ -48,7 +48,7 @@ Evidence is written beside the fixture's server log as
 On a workspace several people share, each person reacts as their own key:
 
 ```sh
-pnpm exec vitest run apps/server/bot-visibility.e2e.test.ts -t "reaction their own"
+pnpm exec vp test run apps/server/bot-visibility.e2e.test.ts -t "reaction their own"
 ```
 
 Ada's and Bob's 👍 sit side by side with their names, Ada's 👎 replaces only
@@ -58,7 +58,7 @@ three replies reach the bot attributed to the person who reacted.
 ## A bot's reaction
 
 ```sh
-pnpm exec vitest run apps/server/bot-reactions.test.ts
+pnpm exec vp test run apps/server/bot-reactions.test.ts
 ```
 
 The `react` tool (`apps/server/drivers/agents-react-tool.ts`, internal route
@@ -118,7 +118,7 @@ entries.
 The components themselves:
 
 ```sh
-pnpm exec vitest run apps/web/src/components/Reactions.test.ts apps/web/src/components/Reactions.shared.test.ts apps/web/src/lib/activity-runs.test.ts
+pnpm exec vp test run apps/web/src/components/Reactions.test.ts apps/web/src/components/Reactions.shared.test.ts apps/web/src/lib/activity-runs.test.ts
 ```
 
 These mount the real components: the **Add reaction** button opens a toolbar

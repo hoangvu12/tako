@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { BOT_PARTS, EMPTY, PICTURE_PART, itemKey } from "../desktop/cloud-send-parts.mjs";
 import { botParts, cloudSendSummary, partHash, unused, type CloudSendSources } from "./cloud-send.ts";
 import { keptBotIds } from "./routes/bots-create.ts";

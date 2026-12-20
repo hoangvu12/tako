@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { codelessSignIn, deviceSignInLink, deviceSignInPrompt } from "../../../../packages/shared/device-sign-in.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { DeviceAuthController } from "../device-auth.ts";

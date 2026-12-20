@@ -1,7 +1,7 @@
 // The real server killed in the middle of a turn: what the files hold is what a later start reads.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "../../scripts/control-dusk.ts";
 import { waitForExit } from "./testing/cleanup.ts";

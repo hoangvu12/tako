@@ -45,7 +45,7 @@ them as frequent stalls.
 ## Verification
 
 ```sh
-pnpm exec vitest run apps/server/workspace-backup-worker.test.ts \
+pnpm exec vp test run apps/server/workspace-backup-worker.test.ts \
   apps/server/workspace-backup.test.ts apps/server/workspace-backup-policy.test.ts \
   apps/server/workspace-backup-http.test.ts apps/server/workspace-backup-maintenance.test.ts \
   apps/server/workspace-backup-workflow.test.ts \

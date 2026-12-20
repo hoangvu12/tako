@@ -1,5 +1,5 @@
 import type { WheelEvent } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { scrollTabsWithWheel } from "./computer-panel-tabs";
 

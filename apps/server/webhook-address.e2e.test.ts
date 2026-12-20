@@ -3,7 +3,7 @@
 // it does too; a teammate, a Chief with another audience and a run an outside event started do not; the transcript masks it.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 
 type Entry = { step?: { tool: string }; response: any };

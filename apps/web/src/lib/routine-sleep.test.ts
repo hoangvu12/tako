@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { LATE_MS } from "./late-routine";
 import { MISSED_WITHIN_MS, routineSleep, SLEPT_FRESH_MS, sleepDevice } from "./routine-sleep";
 

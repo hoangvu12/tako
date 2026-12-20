@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { askLocalBrowser, blankPage, browserHeadline, closePath, keepView, keptKey, keptView, pageTitle, parseLocalBrowser, tabLetter } from "./local-browser";
 import { wideWidth } from "./panel-wide";

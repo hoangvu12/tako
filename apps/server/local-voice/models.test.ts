@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { defaultModelDir, groupOf, isHearModel, MODEL_FILES, ModelStore, PARAKEET_FILES, TOTAL_BYTES, type ModelFile } from "./models.ts";
 
 const dirs: string[] = [];

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { LIFE_DOTS_MS, LIFE_DOTS_STATE, LIFE_MASCOT_MS, LIFE_MASCOT_STATE, lifeAt, lifeMarkState, lifeSpan } from "./reply-life";
 

@@ -1,5 +1,5 @@
 // A first run's default profile name: the full name on this computer's own account, never a login or a generic one.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { accountFullName, systemFullName } from "./system-name.mjs";
 
 describe("the name a first run greets someone by", () => {

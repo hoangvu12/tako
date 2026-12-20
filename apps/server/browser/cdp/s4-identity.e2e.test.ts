@@ -6,7 +6,7 @@ import { mkdtempSync } from "node:fs";
 import type { IncomingHttpHeaders } from "node:http";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { removeTempDir, waitForExit } from "../../testing/cleanup.ts";
 import { hostTimeout, HOST_TIMEOUT_FACTOR } from "../../testing/host-timeout.ts";

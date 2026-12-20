@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { generateEntitlementSigner, PINNED_ENTITLEMENT_KEYS as SHARED_KEYS, signEntitlement, verifyEntitlement as sharedVerify } from "../../packages/shared/entitlement.ts";
 import { entitlementKeys, PINNED_ENTITLEMENT_KEYS, verifyEntitlement } from "./entitlement.mjs";
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { homeFolders } from "./home-folders";
 
 const entry = (id: string, at: number, folder?: string, unread = false) => ({ id, at, folder, unread });

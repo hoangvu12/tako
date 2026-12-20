@@ -1,7 +1,7 @@
 import type { IncomingMessage } from "node:http";
 import { EventEmitter } from "node:events";
 import { Readable } from "node:stream";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { onParsedBody, parsedBodyOf, readBody } from "./http.ts";
 

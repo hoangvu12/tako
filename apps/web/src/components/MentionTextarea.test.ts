@@ -1,6 +1,6 @@
 import { createElement, createRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { MentionTextarea } from "./MentionTextarea";
 
 it.each(["auto", "rtl", "ltr"])("shares the %s direction between the native input and its mirror", (dir) => {

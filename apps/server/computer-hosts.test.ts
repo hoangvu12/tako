@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { isValidSshAlias } from "./config.ts";
 import { vpsAliasesInPlay, vpsSshAliasForBot } from "./vps-hosts.ts";

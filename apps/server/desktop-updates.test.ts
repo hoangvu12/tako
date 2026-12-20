@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { type ContainerComputerStatus, type LocalVmTarget } from "./container-computer.ts";
 import { createLocalVmUpdater, createVpsDesktopUpdater, localVmUpdateNeed, VPS_UPDATE_RETRY_MS, vpsDesktopOutdated, vpsDesktopSelfUpdates, vpsUpdateDecision } from "./desktop-updates.ts";

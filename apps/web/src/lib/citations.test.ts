@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { withoutCitationMarkers, withoutCitationTraces } from "./citations";
 
 const MARK = "<!--omb-citation-v1:eyJraW5kIjoiY2l0YXRpb24ifQ-->";

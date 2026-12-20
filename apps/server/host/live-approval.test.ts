@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { approvalModeFor } from "../../../packages/shared/approval-mode.ts";
 import type { BotRecord } from "../store.ts";

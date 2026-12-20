@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { formatEvent, matches, parseArgs, parseWhen } from "./trail.mjs";
 
 describe("scripts/trail.mjs", () => {

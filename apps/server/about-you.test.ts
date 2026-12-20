@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { aboutYouPrompt, type AboutYouFacts } from "./about-you.ts";
 
 const base: AboutYouFacts = {

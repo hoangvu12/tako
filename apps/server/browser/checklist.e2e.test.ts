@@ -3,7 +3,7 @@
 // restart, idle close, and what the egress gate refused.
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { removeTempDir } from "../testing/cleanup.ts";
 import { hostTimeout } from "../testing/host-timeout.ts";

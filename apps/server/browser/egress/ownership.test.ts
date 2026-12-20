@@ -1,5 +1,5 @@
 import { createServer, type AddressInfo } from "node:net";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { botEngineSessions, killCliTree, spawnCli } from "../../procs.ts";
 import { ListenerOwnership, parseProcNetTcp, procLocalAddress, sessionOfStat, type ProcFiles } from "./ownership.ts";

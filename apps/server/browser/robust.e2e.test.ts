@@ -1,6 +1,6 @@
 // The bot's clicks get past what covers their element as a person's would, give up quickly with a way forward when
 // they cannot, and each action's answer names the controls it brought up, on real Chrome.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { hostTimeout } from "../testing/host-timeout.ts";
 import { FixtureServer } from "./cdp/testing/fixtures.ts";

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { WireMessage } from "../../packages/shared/wire.ts";
 import { attachmentImageSize, imageDimensions, messageImageNames, missingMediaSizes, withMediaSizes } from "./media-size.ts";

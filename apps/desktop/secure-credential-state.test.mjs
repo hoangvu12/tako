@@ -1,6 +1,6 @@
 import { runInNewContext } from "node:vm";
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { createSecureCredentialState } from "./secure-credential-state.mjs";
 

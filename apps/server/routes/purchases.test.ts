@@ -1,5 +1,5 @@
 import type { ServerResponse } from "node:http";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { PURCHASE_REFUSAL, purchaseGate } from "../purchase-gate.ts";
 import { CONFIRM_PURCHASE_PATH, createPurchaseRoutes } from "./purchases.ts";

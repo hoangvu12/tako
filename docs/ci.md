@@ -164,13 +164,13 @@ For example, a full Windows shard 3/8 uses PowerShell syntax:
 ```powershell
 $env:DUSK_VITEST_E2E = "host"
 $env:DUSK_VITEST_SUBSET = ""
-pnpm exec vitest run --shard=3/8
+pnpm exec vp test run --shard=3/8
 ```
 
 The full Linux shard 3/8 uses a POSIX shell:
 
 ```sh
-DUSK_VITEST_E2E=all DUSK_VITEST_SUBSET= DUSK_VITEST_WORKERS=4 pnpm exec vitest run --shard=3/8
+DUSK_VITEST_E2E=all DUSK_VITEST_SUBSET= DUSK_VITEST_WORKERS=4 pnpm exec vp test run --shard=3/8
 ```
 
 Docs and locale jobs select smaller file lists and have their own shard
@@ -288,7 +288,7 @@ to it, the page's cursor and copied text).
   release, and the GoogleUpdater it starts swaps the new version into the app
   about a minute and a half after Chrome first runs, in the middle of the
   suites.
-- Locally: `DUSK_CDP_CHROME=<chrome executable> pnpm exec vitest run
+- Locally: `DUSK_CDP_CHROME=<chrome executable> pnpm exec vp test run
   apps/server/browser/cdp/s4- apps/server/browser/checklist.e2e apps/server/browser/passkey-wall.e2e
   apps/server/browser/viewers/viewers.e2e apps/server/browser/viewers/stream-v2.e2e` (or
   `DUSK_CDP_E2E=1` for the installed Google Chrome). Without either the suites

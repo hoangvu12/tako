@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { commitmentsBlock, createCommitments, parseCommitments, renderCommitments, withCommitment, type Commitments } from "./commitments.ts";
 

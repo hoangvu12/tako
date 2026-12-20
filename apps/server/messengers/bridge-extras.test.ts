@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { Message } from "../store.ts";
 import { createMessengerBridge, type InboundMessage, type MessengerTransport } from "./bridge.ts";
 import { GroupContext, GROUP_CONTEXT_LINES, withGroupContext } from "./group-context.ts";

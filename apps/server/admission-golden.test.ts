@@ -1,6 +1,6 @@
 // Golden freeze of every admission surface's policy: the recorded behaviour, not the wished-for one. A failing row means a
 // surface's policy changed; pair an intentional change with an update here so the diff says so.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { admit, roomTurnHolds } from "./admission.ts";
 

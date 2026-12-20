@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { moveItems, type MoveKindsDeps } from "./cloud-send-kinds.ts";
 import { cloudSendSummary, type CloudSendSources } from "./cloud-send.ts";

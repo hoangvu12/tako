@@ -1,5 +1,5 @@
 import type { ServerResponse } from "node:http";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { BOT_SKILLS_PATH } from "../drivers/agents-skill-tools.ts";
 import type { RosterMember } from "../peer-roster.ts";

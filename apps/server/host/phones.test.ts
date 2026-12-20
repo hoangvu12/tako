@@ -4,7 +4,7 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { CloudOwnerTurn } from "../cloud-owner-turns.ts";
 import { PHONE_PLACE_PROMPT } from "../phones/instructions.ts";

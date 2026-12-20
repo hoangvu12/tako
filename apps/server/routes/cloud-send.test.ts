@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createCloudSendRoutes } from "./cloud-send.ts";
 
 const handler = (messages: Array<{ role: string; text?: string }>, hasMore = false) => createCloudSendRoutes({

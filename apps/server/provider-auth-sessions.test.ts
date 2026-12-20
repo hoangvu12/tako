@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { BoxFenceError } from "./bot-box/plan.ts";
 import { ProviderAuthSessions } from "./provider-auth-sessions.ts";
 import type { ProviderAuthenticationStart } from "./contracts.ts";

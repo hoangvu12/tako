@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { pdfText } from "./pdf-text.ts";
 import { PDF_TEXT_LIMITS } from "./pdf-text-contract.ts";
 import { pdfFixture } from "./testing/pdf-fixture.ts";

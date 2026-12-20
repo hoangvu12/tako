@@ -1,7 +1,7 @@
 // Golden freeze of the drain-coalescing rule: a sender's contiguous burst inside a short window is one drained item, senders
 // never merge, provenance kind is part of the sender, and rooms drain one coalesced item per turn. A failing row means the
 // batching changed; pair an intentional change with an update here.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { DRAIN_COALESCE_MAX_ITEMS, DRAIN_COALESCE_WINDOW_MS } from "./admission.ts";
 import {

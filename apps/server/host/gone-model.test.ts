@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createGoneModel } from "./gone-model.ts";
 
 function fixture(options: { fallback?: { instanceId: string; model: string }[]; settling?: boolean } = {}) {

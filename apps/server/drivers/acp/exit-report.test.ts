@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { StderrTail, exitDetail, exitInWords, maskDiagnosticLine } from "./exit-report.ts";
 

@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { PROVIDER_NAME as RETIRED_PROVIDER, PROVIDER_WORD } from "../../../../scripts/provider-names.ts";
 import en from "./en.json";

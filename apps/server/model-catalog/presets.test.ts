@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { normalizeApiUrl } from "../cli-api-setup.ts";
 import { PROVIDER_PRESETS, codexModels, codexVerdict, providerPreset, type ResponsesCheck } from "./presets.ts";
 import { containsBrace, trimModelsDevCatalog, unpackCatalog } from "./trim.ts";

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 
 import { runControlDusk } from "../../scripts/control-dusk.ts";
 import type { MobilePairingResponse, MobileRedeemResponse } from "../../packages/shared/mobile-link.ts";

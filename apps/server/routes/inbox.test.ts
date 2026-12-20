@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "vite-plus/test";
 
 import { requiredScope, type RequestAuth } from "../request-auth.ts";
 import { BEN, CLEO, session, teamInbox } from "../testing/team-inbox-fixture.ts";

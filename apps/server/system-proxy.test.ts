@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { alwaysDirect, createProxyResolver, installSystemProxy, routeFromRule, type ProxyResolveRequest } from "./system-proxy.ts";
 
 const LEGACY = Symbol.for("undici.globalDispatcher.1");

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { routineRunFallbackText } from "./routine-run-card.ts";
 import "./server-line-packs.ts";

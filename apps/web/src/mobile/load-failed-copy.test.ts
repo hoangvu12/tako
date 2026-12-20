@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { t } from "@/lib/i18n";
 import { loadFailedBody, loadFailedCard } from "./load-failed-copy";
 

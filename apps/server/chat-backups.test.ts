@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { chatBackups } from "./chat-backups.ts";
 
 describe("chatBackups", () => {

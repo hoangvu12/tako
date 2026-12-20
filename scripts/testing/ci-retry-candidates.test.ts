@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { collectReruns, findFlakes, report } from "./ci-retry-candidates.mjs";
 
 const recorded: Record<string, unknown> = JSON.parse(readFileSync(new URL("./ci-retry-candidates.fixture.json", import.meta.url), "utf8"));

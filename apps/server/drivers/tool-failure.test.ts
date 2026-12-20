@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { classifyContinuable } from "../turn-continuation.ts";
 import { toolFailureMessage } from "./tool-failure.ts";

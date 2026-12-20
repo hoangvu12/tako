@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { TURN_QUIET_MS, turnQuietMs } from "./turn-end";
 
 describe("turnQuietMs", () => {

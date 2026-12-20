@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { ERROR_LINE_MAX, errorSource, isErrorSource, isScrubbedErrorLine, scrubErrorLine } from "./error-line.ts";
 
 describe("scrubErrorLine", () => {

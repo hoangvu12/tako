@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { vpsContainerName } from "../vps-computer.ts";
 import { probeBox } from "./auto-computer.ts";

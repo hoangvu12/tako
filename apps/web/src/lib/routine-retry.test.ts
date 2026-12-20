@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { routineRetryFor, routineToRun } from "./routine-retry";
 
 const routines = [{ id: "r1", name: "Inbox check", enabled: true }, { id: "r2", name: "Provider failure example", enabled: false }];

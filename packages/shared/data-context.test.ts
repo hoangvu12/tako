@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { DATA_CONTEXT_HINT, dataContextFor, dataContextPrompt, promptWithDataContext } from "./data-context.ts";
 import { SAVE_RUN_AS_SKILL_LINE } from "./learn-request.ts";

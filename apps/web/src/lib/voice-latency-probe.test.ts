@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
 import type { VoiceProbeSample } from "../../../../packages/shared/voice-latency-probe";
 import { recordBotTextMessage, recordRuntimeEvent } from "./voice-latency-probe";

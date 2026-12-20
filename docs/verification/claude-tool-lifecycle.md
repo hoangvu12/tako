@@ -43,7 +43,7 @@ Sources:
 Regression checks:
 
 ```sh
-pnpm exec vitest run apps/server/drivers/claude.test.ts apps/server/drivers/claude-tool-search.test.ts apps/server/drivers/agents-proxy.test.ts apps/server/harness-mcp-proxy.test.ts
+pnpm exec vp test run apps/server/drivers/claude.test.ts apps/server/drivers/claude-tool-search.test.ts apps/server/drivers/agents-proxy.test.ts apps/server/harness-mcp-proxy.test.ts
 ```
 
 The turn boundary itself — a capability whose owning turn has been replaced
@@ -66,7 +66,7 @@ turn that made it) are counted by the harness for each turn, not by the
 proxy, which a warm engine keeps across turns.
 
 ```sh
-pnpm exec vitest run apps/server/session-credentials.e2e.test.ts apps/server/post-to-room.test.ts apps/server/vps-routing.test.ts
+pnpm exec vp test run apps/server/session-credentials.e2e.test.ts apps/server/post-to-room.test.ts apps/server/vps-routing.test.ts
 ```
 
 A message steered into a running Claude turn is folded in only before a
@@ -95,9 +95,9 @@ consultation on the job runtime, answered in a work thread of its own.) The CLI'
 figure; per-turn token usage adds up.
 
 ```sh
-pnpm exec vitest run apps/server/drivers/claude.test.ts -t "could not fold"
-pnpm exec vitest run apps/server/drivers/claude.test.ts -t "queued_turn_count|tool result did not take in|echoed as taken in|does not echo|held window|stays silent|steered continuation|whole grace"
-pnpm exec vitest run apps/server/steer-e2e.test.ts -t "internal tool pass"
+pnpm exec vp test run apps/server/drivers/claude.test.ts -t "could not fold"
+pnpm exec vp test run apps/server/drivers/claude.test.ts -t "queued_turn_count|tool result did not take in|echoed as taken in|does not echo|held window|stays silent|steered continuation|whole grace"
+pnpm exec vp test run apps/server/steer-e2e.test.ts -t "internal tool pass"
 ```
 
 For end-to-end verification, launch the isolated fixture described in
@@ -115,8 +115,8 @@ resuming the current session. A transient retry after a reset resumes the
 replacement session, not the abandoned one.
 
 ```sh
-pnpm exec vitest run apps/server/drivers/claude.test.ts apps/server/turn-context.test.ts apps/server/resume-recovery.test.ts
-pnpm exec vitest run apps/server/delta-context.e2e.test.ts -t "resets Claude's native context"
+pnpm exec vp test run apps/server/drivers/claude.test.ts apps/server/turn-context.test.ts apps/server/resume-recovery.test.ts
+pnpm exec vp test run apps/server/delta-context.e2e.test.ts -t "resets Claude's native context"
 ```
 
 The second command launches a disposable server and fake CLI through the

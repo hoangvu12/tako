@@ -3,7 +3,7 @@
 // what Vega drew.
 import { None, logger, parse, View } from "vega";
 import { compile, type Config, type TopLevelSpec } from "vega-lite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { VEGA_CATEGORY_RANGE, vegaConfig } from "./vega-config.ts";
 import { parseWidgetInput, type WidgetNode } from "./widget.ts";

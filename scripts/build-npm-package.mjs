@@ -2,7 +2,7 @@
 // the built UI, the bundled skills and the CLI, with a package.json of its
 // own. Installed from the release's duskbot.tgz, `duskbot serve` then needs Node 24+ and nothing else.
 //
-//   pnpm build:server && pnpm exec vite build && node scripts/build-npm-package.mjs
+//   pnpm build:server && pnpm exec vp build --config vite.config.ts && node scripts/build-npm-package.mjs
 //   cd release/npm && npm pack        # or npm publish --access public
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

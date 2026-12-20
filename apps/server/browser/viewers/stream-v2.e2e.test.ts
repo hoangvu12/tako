@@ -3,7 +3,7 @@
 // page's file picker and dropdown lists, takes its downloads and its copied text.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { json, readBody } from "../../harness/http.ts";
 import type { RequestAuth } from "../../request-auth.ts";

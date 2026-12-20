@@ -1,10 +1,10 @@
-//   DUSK_ELECTRON_E2E=1 xvfb-run -a pnpm exec vitest run scripts/testing/electron-desktop-commands.e2e.test.ts
+//   DUSK_ELECTRON_E2E=1 xvfb-run -a pnpm exec vp test run scripts/testing/electron-desktop-commands.e2e.test.ts
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { findAction } from "../../apps/server/action-catalog/index.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";

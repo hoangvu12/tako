@@ -2,7 +2,7 @@
 // No money in a chat thread, ever: a reply's work line never shows what the turn cost (that lives in Usage & Billing).
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test } from "vite-plus/test";
 
 import type { Message } from "@/state/store";
 import { DigestChip } from "./DigestChip";

@@ -1,6 +1,6 @@
 // A chat site's composer on real Chrome: a contenteditable textbox the page swaps for a new node when it takes focus or
 // re-renders between the snapshot and the action, in the page, an open shadow root, a same-site and a cross-site frame.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { hostTimeout } from "../../testing/host-timeout.ts";
 import { threadPage, type ComposerPlace } from "../testing/dm-composer.ts";

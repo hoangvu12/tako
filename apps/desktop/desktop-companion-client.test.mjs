@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import fs from "node:fs";
 import http, { createServer } from "node:http";
 import { createConnection } from "node:net";

@@ -11,7 +11,7 @@ code execution needs consent because its effects cannot be counted.
 Run the isolated server and bridge regressions:
 
 ```sh
-pnpm exec vitest run apps/server/trust-controls.e2e.test.ts apps/server/connected-app-tools.e2e.test.ts apps/server/connector-proxy.test.ts apps/server/connector-app-tools.test.ts apps/server/gmail-draft-policy.test.ts apps/server/outbound-hold.test.ts
+pnpm exec vp test run apps/server/trust-controls.e2e.test.ts apps/server/connected-app-tools.e2e.test.ts apps/server/connector-proxy.test.ts apps/server/connector-app-tools.test.ts apps/server/gmail-draft-policy.test.ts apps/server/outbound-hold.test.ts
 ```
 
 The trust-controls fixture launches disposable verification servers and points

@@ -1,7 +1,7 @@
 // Actual settings, store and HTTP persistence in the owned browser fixture.
 import { spawn, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { runControlDusk } from "../control-dusk.ts";

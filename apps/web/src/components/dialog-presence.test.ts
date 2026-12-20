@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 const SRC = fileURLToPath(new URL("..", import.meta.url));
 /** an AnimatePresence holding the conditional sits this close before it */

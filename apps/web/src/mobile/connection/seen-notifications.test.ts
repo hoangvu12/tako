@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import { setAppAway } from "@/lib/chat-in-front";
 import { clearSeenNotifications, seenDelivered } from "./seen-notifications";
 

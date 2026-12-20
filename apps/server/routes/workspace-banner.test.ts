@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { Readable } from "node:stream";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { requiredScope } from "../request-auth.ts";
 import { BANNER_MAX_BYTES, type StoredBanner } from "../workspace-banner.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { around, newElements } from "./after-action.ts";
 import { coverAdvice, samplePoints } from "./cdp/cover.ts";

@@ -69,7 +69,7 @@ unchecked material.
 ## Checking a change
 
 ```sh
-pnpm vitest run apps/server/host/offers.test.ts apps/server/host/offer-interests.test.ts
+pnpm exec vp test run apps/server/host/offers.test.ts apps/server/host/offer-interests.test.ts
 ```
 
 `DUSK_SUGGESTIONS_FAST=1` on a fixture server shortens the timings (15 s ticks, a pass a minute, no boot wait, 30 s idle, offers a minute apart) for a live run.

@@ -1,5 +1,5 @@
 import { createPublicKey, generateKeyPairSync } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { signRelease, verifyRelease, type ReleaseKey } from "./release-signing.ts";
 
 function releaseKey(kid = "rel-test"): { signing: string; key: ReleaseKey } {

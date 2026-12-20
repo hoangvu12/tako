@@ -1,5 +1,5 @@
 import type { ServerResponse } from "node:http";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { RequestAuth } from "../request-auth.ts";
 import { createUpdateRoutes, UPDATE_BUSY_PATH } from "./updates.ts";
 import type { RouteContext } from "./table.ts";

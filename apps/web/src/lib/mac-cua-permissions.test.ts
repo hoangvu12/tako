@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { macCuaPermissionHelper, macCuaPermissionMessage, macPermissionPaneToOpen, missingMacCuaPermissions } from "./mac-cua-permissions";
 
 describe("macOS CUA permission recovery", () => {

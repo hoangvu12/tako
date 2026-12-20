@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const fixture = vi.hoisted(() => ({ api: vi.fn(), effects: [] as Array<() => void> }));
 vi.mock("@/state/store", () => ({ api: fixture.api }));

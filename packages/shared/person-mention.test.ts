@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { mentionablePeople, personMentionExcerpt, personMentionRanges, personNameClash, personTagNames, teammateMentions, withoutPersonTags } from "./person-mention.ts";
 

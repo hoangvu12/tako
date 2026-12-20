@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { DUSK_BODY_IDS } from "../../../../packages/shared/body-migration";
 import { PIXEL_STATES, PixelCore, stillFrame } from "./core";

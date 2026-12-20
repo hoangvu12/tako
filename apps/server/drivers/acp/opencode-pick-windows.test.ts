@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 // Windows Node (since CVE-2024-27980) throws spawn EINVAL synchronously for a .cmd/.bat started without a shell.
 vi.mock("node:child_process", async (original) => {

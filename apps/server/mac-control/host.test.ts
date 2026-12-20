@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { MAC_TOOL_NAMES } from "../../../packages/shared/mac-control.ts";
 import { json, readBody } from "../harness/http.ts";

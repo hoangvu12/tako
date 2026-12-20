@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renameSync } from "node:fs";
 import { LEGACY } from "../desktop/legacy-names.mjs";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { sealCardSecret } from "../web/src/lib/card-seal.ts";
 import { createCardSealer, CardSealError } from "./card-seal.ts";

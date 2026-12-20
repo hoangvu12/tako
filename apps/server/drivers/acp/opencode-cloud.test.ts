@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { BOX_DENY_ENV } from "../../bot-box/boot.ts";
 import { botBox, BoxRunner, BOX_EGRESS_PORT } from "../../bot-box/box.ts";

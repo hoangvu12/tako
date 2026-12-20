@@ -6,11 +6,11 @@
 // once did. Presses that would reach outside the test (the OS, a real browser, money, ending the session) are skipped
 // by name (dead-clicks/crawl.ts). Evidence: DUSK_DEAD_CLICKS_DIR (default .dusk-scratch/verify-evidence/dead-clicks).
 //
-//   DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/dead-clicks.e2e.test.ts
+//   DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/dead-clicks.e2e.test.ts
 //   DUSK_DEAD_CLICKS_ONLY=gallery (or app) and DUSK_DEAD_CLICKS_SCENARIOS=cards-pending narrow the run.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "../control-dusk.ts";
 import { ensureUiBrowser } from "./control-dusk-ui.ts";
 import { encodePng } from "./png.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { Bot } from "@/state/store";
 import { duplicateBotProfile, duplicateCreateRequest, restrictedCopyRequest } from "./bot-duplicate";

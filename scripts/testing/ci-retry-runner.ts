@@ -3,8 +3,8 @@
 // DUSK_VITEST_RETRY_LOG for the job summary. Retries are bounded per file: once
 // a listed test fails every attempt, the file's later listed tests get none.
 import { appendFileSync } from "node:fs";
-import type { RunnerTask, RunnerTestCase } from "vitest";
-import { TestRunner as VitestTestRunner } from "vitest";
+import type { RunnerTask, RunnerTestCase } from "vite-plus/test";
+import { TestRunner as VitestTestRunner } from "vite-plus/test";
 import { CI_RETRIES, findRetryEntry, loadRetryList, retriesInCi, testIdentity } from "./ci-retry-list.mjs";
 
 // Fails open: the list is a CI convenience, and a list that cannot be read

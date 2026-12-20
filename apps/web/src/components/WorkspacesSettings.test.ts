@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import { currentKind, placeHealth, placeTitle, withThisComputer } from "./WorkspacesSettings";
 import { Segmented } from "./ui/Segmented";
 

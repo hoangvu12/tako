@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { InstanceInfo, ModelSelection } from "@/state/store";
 import { choiceIsSelected, modelChoices, withTypedModels } from "./model-choices";

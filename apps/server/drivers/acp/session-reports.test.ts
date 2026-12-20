@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { DATA_DIR, loadConfig, parseConfigPatch, saveConfig } from "../../config.ts";
 import { acpPlanLinesEnabled, hermesCompaction, planLine, readSessionReport, type UsageState } from "./session-reports.ts";

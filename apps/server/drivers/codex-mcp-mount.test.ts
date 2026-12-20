@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { OWN_APPS_SERVER } from "../../../packages/shared/own-apps.ts";
 import { codexParallelMcpArgs } from "./codex-mcp-mount.ts";

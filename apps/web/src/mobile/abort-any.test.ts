@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { anySignal, installAbortSignalAny } from "./abort-any";
 
 const native = AbortSignal.any;

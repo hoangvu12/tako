@@ -1,5 +1,5 @@
 import { Duplex } from "node:stream";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { joinViewer, openDesktop, readFrame, writeFrame } from "./rfb-handshake.ts";
 import { vncAuthResponse } from "./vnc-des.ts";
 

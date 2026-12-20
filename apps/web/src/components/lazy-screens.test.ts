@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { createElement, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const screens = await import("./lazy-screens");
 const { lazyScreen, preloadScreens } = screens;

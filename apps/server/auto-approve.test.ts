@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import englishCatalog from "../web/src/locales/en.json" with { type: "json" };
 

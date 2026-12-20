@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { CROSS_READ_REFUSALS, crossReadRefusal, crossReadTarget, crossReadThreads, type CrossReadTurn } from "./cross-bot-read.ts";
 

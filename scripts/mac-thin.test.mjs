@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { isMachO, writeThinMachO } from "./mac-thin.mjs";
 
 // Real Mach-O fixtures: /usr/bin binaries are arm64e, not arm64, so compile.

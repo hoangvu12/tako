@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { checkProviderKey, providerModelsUrl } from "./provider-key-check.ts";
 
 // A local stand-in for a provider's models endpoint; no real provider is contacted in this file.

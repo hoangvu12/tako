@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { roomRowLayout, type RoomSlot } from "./room-row-layout";
 
 const you: RoomSlot = { group: "user:", sender: null, stamped: false };

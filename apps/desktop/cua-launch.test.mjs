@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const fixture = vi.hoisted(() => ({ home: "", script: "", ps: "", gated: false, socketExists: false, socketReady: false, children: [], calls: [], embeddedDelays: [], hosts: [], handlers: new Map(), asked: [], checked: [], packaged: false }));
 vi.mock("electron", () => ({ app: { get isPackaged() { return fixture.packaged; }, getPath: () => fixture.home }, ipcMain: { handle: (name, handler) => fixture.handlers.set(name, handler) },

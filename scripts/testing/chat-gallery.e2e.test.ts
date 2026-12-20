@@ -4,11 +4,11 @@
 // native checkbox or a control with no focus look fails the run. Contrast and small touch targets are listed for a
 // person to judge. Screenshots go to DUSK_GALLERY_DIR (default .dusk-scratch/verify-evidence/chat-gallery).
 //
-//   DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/chat-gallery.e2e.test.ts
+//   DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/chat-gallery.e2e.test.ts
 //   DUSK_GALLERY_ONLY=cards-pending DUSK_GALLERY_SKINS=grok  narrows the run.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "../control-dusk.ts";
 import { ensureUiBrowser } from "./control-dusk-ui.ts";
 import { encodePng } from "./png.ts";

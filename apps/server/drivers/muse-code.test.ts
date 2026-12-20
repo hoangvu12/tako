@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Connection } from "@muse-code/sdk";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { RuntimeEvent, SendTurnInput } from "../contracts.ts";
 import { engineHomes } from "../engine-homes/engine-homes.ts";
 import { audienceHome } from "../engine-homes/layout.ts";

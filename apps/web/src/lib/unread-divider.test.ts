@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { NEW_DIVIDER_AWAY_MS, forgetChatsInFront, noteChatInFront } from "./chat-in-front";
 import { firstUnreadMessageId, threadOpensUnread, unreadMessageIds } from "./unread-divider";
 import { initialState, reducer, type AppState, type Bot, type Group, type Message } from "@/state/store";

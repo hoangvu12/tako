@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { botAccent, botAccentScope, botAccentStyle, SHEET_SURFACES } from "./bot-accent";
 import { contrastRatio } from "./color-contrast";
 import { MAUS_COLORS, type MausColor } from "./mascot";

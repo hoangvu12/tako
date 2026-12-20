@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { lanePool, runLanes, uiLanes } from "./ui-lanes.ts";
 
 const tick = () => new Promise((done) => setTimeout(done, 1));

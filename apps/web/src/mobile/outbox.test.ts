@@ -1,6 +1,6 @@
 import { createElement, type Dispatch } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { initialState, StoreProvider, useStore, type Action } from "@/state/store";
 import { installSendOutbox, type OutboxSend } from "@/state/send-outbox";
 import { createOutbox, onBackOnline, OUTBOX_MAX_AGE_MS, OUTBOX_MAX_TRIES, replayAction } from "./outbox";

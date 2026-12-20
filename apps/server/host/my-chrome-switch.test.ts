@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { YourComputerDeclined } from "../your-computer-consent.ts";
 import { createMyChromeSwitch, MY_CHROME_MOVED, MY_CHROME_NOT_THIS_TURN, MY_CHROME_WAITING, type MyChromeSwitchDeps, type SwitchTurn } from "./my-chrome-switch.ts";

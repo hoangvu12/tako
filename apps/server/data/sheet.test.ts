@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { DataBroadcast } from "../../../packages/shared/data-surface.ts";
 import { DataSheetRegistry, DataSheetStore, SHEET_FILE } from "./sheet.ts";

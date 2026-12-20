@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { toolErrorClass } from "../../packages/shared/usage-signals.ts";
 import { toolErrorLine } from "./usage-trace/detail.ts";

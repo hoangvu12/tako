@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // One connection path for every in-app desktop: the panel's live desktop and the full-page viewer.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const paint = vi.hoisted(() => ({ opaque: true }));
 const clients = vi.hoisted(() => [] as Array<{

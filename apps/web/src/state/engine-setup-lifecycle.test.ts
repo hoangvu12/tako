@@ -2,7 +2,7 @@
 // Real store + setup components; every request is synthetic and stays in-process.
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { StoreProvider, useStore, type InstanceInfo } from "./store";
 import { EngineCard, engineReady } from "../components/EngineLibrary";
 import { EngineSetup } from "../components/EngineSetup";

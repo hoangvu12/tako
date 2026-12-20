@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { defaultAccount, nextAccountName } from "./account-choices";
 import { plainConnectError } from "./connector-helpers";

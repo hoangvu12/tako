@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { importNoteSchema } from "../../packages/shared/import-note.ts";
 import { importedSoul } from "../../packages/shared/imported-soul.ts";

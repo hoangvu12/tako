@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { DATA_DIR } from "./config.ts";
 import { remoteMcpCacheIdentity, remoteMcpCacheKey } from "./mcp-remote-proxy-cache.ts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { customServerGate, gateServer, hasOwnResultBudget, mcpStdioServer, resultBudget, serverResultBudget } from "./mcp-gate-config.ts";
 import { SPILL_BYTES } from "./tool-output-file.ts";

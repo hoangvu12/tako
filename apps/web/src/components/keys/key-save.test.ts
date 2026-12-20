@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), api }));

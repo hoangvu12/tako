@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { createConnectionPrompt, type ConnectionPromptSources } from "./cloud-connections-prompt.ts";
 import type { McpAuthState } from "./mcp-oauth.ts";

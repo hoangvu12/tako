@@ -1,5 +1,5 @@
 import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { AppDocument } from "../app.ts";
 import { createAppBridge, type AppBridge } from "./bridge.ts";

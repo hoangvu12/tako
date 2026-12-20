@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { editedEmailArguments, emailReviewOf, normalizeEmailEdits } from "./email-review.ts";
 import { liveCardKind, liveDecisionRefusal } from "./live-approval.ts";

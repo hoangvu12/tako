@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { createSharedScreenBroker, independentScreenTarget, isManagedScreenViewerPort, type ScreenContainer, type SharedScreenHooks } from "./shared-desktop-screens.ts";
 
 const container: ScreenContainer = { sshAlias: "workspace-vps", ownerId: "computer_workspace", containerId: "a".repeat(64) };

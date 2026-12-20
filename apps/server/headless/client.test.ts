@@ -3,7 +3,7 @@ import "../testing/scrub-ambient-dusk-env.ts";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { removeTempDir } from "../testing/cleanup.ts";
 import { HeadlessError } from "./args.ts";

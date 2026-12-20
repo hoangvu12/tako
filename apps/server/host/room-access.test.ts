@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { BotRecord, Store } from "../store.ts";
 import { createRoomAccess, PRIVATE_CHAT_ROOM_WRITE } from "./room-access.ts";

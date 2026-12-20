@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import { botBox, type WrappedSpawn } from "../bot-box/box.ts";
 import { harnessTarget } from "../bot-box/harness-gate.ts";

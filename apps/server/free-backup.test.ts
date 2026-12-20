@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { StandaloneRelease } from "./contracts.ts";
 import { OPENCODE_STANDALONE } from "./drivers/acp/opencode-release.ts";

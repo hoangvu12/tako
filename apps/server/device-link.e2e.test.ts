@@ -1,6 +1,6 @@
 // Linux and Windows route all of 127.0.0.0/8 to loopback, so each Device takes its own 127.0.0.x address on one link port.
 import { request } from "node:http";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { DevicesView, WireDevice } from "../../packages/shared/device-link.ts";
 import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";

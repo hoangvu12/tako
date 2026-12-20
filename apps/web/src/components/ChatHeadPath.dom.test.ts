@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AppState, Bot, Task } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), state: undefined as unknown as AppState, phone: false }));

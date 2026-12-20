@@ -1,6 +1,6 @@
 import { createElement, type Dispatch } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { initialState, StoreProvider, useStore, type Action } from "./store";
 
 const SEND = "/api/bots/bot/messages";

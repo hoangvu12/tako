@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { cloudAsleep, markCloudAsleep, resetCloudPowerForTests } from "../lib/cloud-power";
 import { api, ApiError } from "./store";
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { isOutboundTool } from "../../../packages/shared/outbound.ts";
 import { WIDGET_SAMPLES } from "../../../packages/shared/widget-samples.ts";

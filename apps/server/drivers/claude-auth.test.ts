@@ -1,5 +1,5 @@
 // These tests inject the CLI runner, so they never read or change the developer's real credentials.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { claudeAuthStatus, claudeSignedIn } from "./claude-auth-status.ts";
 import { claudeAuthFailure } from "./claude-auth-recovery.ts";

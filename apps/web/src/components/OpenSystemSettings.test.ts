@@ -2,7 +2,7 @@
 // A refused permission's line comes with the way to the pane that grants it, where the desktop app can open one.
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { withOpenSettings } from "./OpenSystemSettings";
 

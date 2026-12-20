@@ -99,7 +99,7 @@ inside the card and composer still target those controls. This checks browser
 pointer targeting, not native OS wheel delivery.
 
 ```sh
-DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/control-dusk-ui.e2e.test.ts
+DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/control-dusk-ui.e2e.test.ts
 ```
 
 The asserted recipe now also covers the floating **This run** card with a
@@ -151,8 +151,8 @@ screenshot; it is not one of the required checks.
 ## Mobile text and code blocks
 
 ```sh
-DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/mobile-code-blocks-ui.e2e.test.ts
-pnpm exec vitest run apps/web/src/components/ChatMarkdown.test.ts apps/web/src/lib/copy-text.test.ts
+DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/mobile-code-blocks-ui.e2e.test.ts
+pnpm exec vp test run apps/web/src/components/ChatMarkdown.test.ts apps/web/src/lib/copy-text.test.ts
 ```
 
 The browser recipe sends a synthetic reply through a disposable fake-engine
@@ -208,7 +208,7 @@ and back mid-turn and holds the resumed readout to the same claim stamp,
 keeping a second screenshot.
 
 ```sh
-DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/thinking-timer-ui.e2e.test.ts
+DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/thinking-timer-ui.e2e.test.ts
 ```
 
 ## In-flight reply text
@@ -221,7 +221,7 @@ delta leaves the store state unchanged. `apps/web/src/components/ChatView.follow
 checks that the finished reply still moves a following transcript to its end.
 
 ```sh
-pnpm exec vitest run apps/web/src/state/store.test.ts apps/web/src/components/ChatView.follow.test.ts
+pnpm exec vp test run apps/web/src/state/store.test.ts apps/web/src/components/ChatView.follow.test.ts
 ```
 
 ## What a bot is doing right now

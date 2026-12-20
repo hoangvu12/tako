@@ -1,7 +1,7 @@
 import { TAKO_LOOK_IDS, type TakoLookId } from "../../../../packages/shared/tako-looks";
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Routine } from "@/lib/routines";
 import type { Bot, BotSettingsSection, InstanceInfo } from "@/state/store";

@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } fro
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { removeTempDir, waitForExit } from "./cleanup.ts";
 
 it.each(["stream", "text", "text-fallback"])("%s capture stays complete while another process writes it", async (mode) => {

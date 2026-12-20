@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { escapeCancelsReply, replyAuthor, replySnippet } from "./replies";
 import type { Message } from "@/state/store";

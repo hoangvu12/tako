@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { createShortcutHold, SHORTCUT_HOLD_MS, shortcutBadgeText } from "./SidebarShortcutHold";
 

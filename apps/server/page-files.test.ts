@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
 import { finished } from "node:stream/promises";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { AppDocs } from "./app-docs.ts";
 import { createPageFiles, pageFilePath, PAGE_FILES_PREFIX } from "./page-files.ts";

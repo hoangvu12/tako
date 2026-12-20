@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { savedStateAction, type SavedSnapshot } from "./saved-state";
 import { initialState, reducer, type AppState, type Bot, type Group, type Message } from "./store";

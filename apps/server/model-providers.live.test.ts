@@ -1,8 +1,8 @@
 // Against a real CLIProxyAPI gateway (or any OpenAI- and Anthropic-compatible server). Skipped unless
 // DUSK_LIVE_GATEWAY_URL and DUSK_LIVE_GATEWAY_KEY are set: it sends one short message through the gateway's accounts
 // (DUSK_LIVE_GATEWAY_MODEL picks the model).
-//   DUSK_LIVE_GATEWAY_URL=http://127.0.0.1:8317/v1 DUSK_LIVE_GATEWAY_KEY=… pnpm exec vitest run apps/server/model-providers.live.test.ts
-import { afterAll, describe, expect, it } from "vitest";
+//   DUSK_LIVE_GATEWAY_URL=http://127.0.0.1:8317/v1 DUSK_LIVE_GATEWAY_KEY=… pnpm exec vp test run apps/server/model-providers.live.test.ts
+import { afterAll, describe, expect, it } from "vite-plus/test";
 
 import { modelProvider } from "../../packages/shared/model-providers.ts";
 import type { ProviderInstance, RuntimeEvent } from "./contracts.ts";

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { Speaker } from "./tts";
 import { bestSystemVoice, deviceSpeaker, deviceVoiceAvailable, onDeviceVoiceChange, primeDeviceVoice, speakableChunks, webSpeaker, type DeviceSpeaker, type DeviceSpeakOptions, type DeviceSpeakResult } from "./device-voice";

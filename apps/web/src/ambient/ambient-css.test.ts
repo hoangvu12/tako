@@ -1,6 +1,6 @@
 // The rules the surfaces cannot do without, checked in the stylesheet itself (DOM tests run without it).
 import { readFileSync } from "node:fs";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 const css = readFileSync(new URL("./ambient.css", import.meta.url), "utf8");
 const rule = (selector: string) => {

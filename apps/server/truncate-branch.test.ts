@@ -1,5 +1,5 @@
 import fc from "fast-check";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { truncateLeaf } from "./truncate-branch.ts";
 

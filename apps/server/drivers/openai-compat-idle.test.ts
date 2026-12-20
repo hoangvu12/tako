@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { OpenAICompatDriver, onThisNetwork } from "./openai-compat.ts";
 import { recordEvents } from "../testing/events.ts";
 

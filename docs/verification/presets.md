@@ -9,7 +9,7 @@ behaviour is described in [../presets.md](../presets.md).
 ## HTTP round trip
 
 ```sh
-pnpm exec vitest run apps/server/presets.e2e.test.ts --silent=false
+pnpm exec vp test run apps/server/presets.e2e.test.ts --silent=false
 ```
 
 This launches and cleans its own fake-engine fixture through
@@ -45,7 +45,7 @@ The printed JSON line names the fixture's data directory and server log.
 ## Units
 
 ```sh
-pnpm exec vitest run apps/server/presets.test.ts apps/server/routes/bot-presets.test.ts apps/server/package-import.test.ts apps/server/package-export.test.ts packages/shared/package-format.test.ts
+pnpm exec vp test run apps/server/presets.test.ts apps/server/routes/bot-presets.test.ts apps/server/package-import.test.ts apps/server/package-export.test.ts packages/shared/package-format.test.ts
 ```
 
 - `apps/server/presets.test.ts` imports into a real store, skill store and memory
@@ -66,8 +66,8 @@ pnpm exec vitest run apps/server/presets.test.ts apps/server/routes/bot-presets.
 ## Renderer
 
 ```sh
-pnpm exec vitest run apps/web/src/lib/bot-presets.test.ts apps/web/src/components/SharePresetDialog.test.ts apps/web/src/lib/team-import.test.ts apps/web/src/lib/team-share.test.ts apps/web/src/components/NewBotDialog.test.ts apps/web/src/lib/create-configured-bot.test.ts
-DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/presets-ui.e2e.test.ts --silent=false
+pnpm exec vp test run apps/web/src/lib/bot-presets.test.ts apps/web/src/components/SharePresetDialog.test.ts apps/web/src/lib/team-import.test.ts apps/web/src/lib/team-share.test.ts apps/web/src/components/NewBotDialog.test.ts apps/web/src/lib/create-configured-bot.test.ts
+DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/presets-ui.e2e.test.ts --silent=false
 ```
 
 The first command covers the Starting role grouping, the draft fields a preset

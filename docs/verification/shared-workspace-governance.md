@@ -46,7 +46,7 @@ prompt or dialog: visibility is access control and the log is a record.
 ## Driving it
 
 ```sh
-pnpm exec vitest run apps/server/bot-visibility.test.ts apps/server/bot-visibility.e2e.test.ts \
+pnpm exec vp test run apps/server/bot-visibility.test.ts apps/server/bot-visibility.e2e.test.ts \
   apps/server/admin-activity.test.ts apps/server/admin-activity.e2e.test.ts apps/server/peer-roster.test.ts \
   apps/server/cli.test.ts apps/web/src/components/ActivitySection.test.ts \
   apps/web/src/components/bot-settings/VisibilitySection.test.ts

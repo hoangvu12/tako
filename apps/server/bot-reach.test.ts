@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { runsCommands } from "./bot-reach.ts";
 
 it("counts an engine with its own shell or a computer the bot was given, and nothing else, as running commands", () => {

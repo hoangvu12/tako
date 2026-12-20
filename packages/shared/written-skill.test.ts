@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { parseSkillMd } from "./skill-md.ts";
 import { writtenSkillMd, writtenSkillProblem } from "./written-skill.ts";
 

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { Message } from "../store.ts";
 import { startFakeDiscord } from "../testing/fake-discord.ts";
 import { createMessengerHost } from "./host.ts";

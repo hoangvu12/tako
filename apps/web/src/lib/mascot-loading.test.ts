@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import en from "@/locales/en.json";
 import { PICKER_COLORS } from "./mascot";
 import { LOADING_MOODS, loadingFace, loadingLineAt, pickLoadingLook } from "./mascot-loading";

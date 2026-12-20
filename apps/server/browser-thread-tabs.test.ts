@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { ThreadTabs, threadOfTabLabel, threadTabLabel } from "./browser-thread-tabs.ts";
 import { normalizeBrowserLiveMessage } from "./browser-live.ts";

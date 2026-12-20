@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 
 const local = vi.hoisted(() => ({ openPlaceSetup: vi.fn() }));
 vi.mock("@/lib/place-setup", () => ({ openPlaceSetup: local.openPlaceSetup }));

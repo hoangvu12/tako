@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import type { MobileOpenTarget } from "../../../../packages/shared/mobile-link";
 import { MobileApp } from "./MobileApp";
 import { PlatformContext, webPlatform } from "./platform";

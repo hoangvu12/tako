@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { BOT_HTML_CSP } from "../packages/shared/app-frame/csp.ts";
 import { CSP_META_PREFIX } from "../packages/shared/app-frame/document.ts";

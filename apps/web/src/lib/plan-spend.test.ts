@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { loadLocale, setLocale } from "./i18n";
 import { formatPlanSpend } from "./plan-spend";

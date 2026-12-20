@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { mainThread } from "./main-thread.ts";
 import { archiveEmptySideConversations, markSideConversation } from "./side-conversations.ts";

@@ -13,7 +13,7 @@ and its Chrome (Chrome for Testing in CI's ui-smoke job, which reproduces the
 500 endpoint, a dead port and a flood of 1,100 errors:
 
 ```sh
-DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/browser-evidence.e2e.test.ts
+DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/browser-evidence.e2e.test.ts
 ```
 
 Locally, `DUSK_AGENT_BROWSER_PATH` and `AGENT_BROWSER_EXECUTABLE_PATH` pick an

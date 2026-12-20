@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { APP_HOST_HTML, appHostHash, appHostHashOf, buildAppHostHtml } from "../../../scripts/build-app-host.ts";
 import type { AppDocument } from "../app.ts";

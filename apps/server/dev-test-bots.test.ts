@@ -2,7 +2,7 @@
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
 import { PassThrough } from "node:stream";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 // @ts-expect-error plain .mjs script without types
 import { call, readOwnerToken, useOwnerToken } from "../../scripts/demo/seed-live.mjs";

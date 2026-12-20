@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { HOSTED_MCP_APPS, hostedConnections, hostedMcpApp, hostedServerName } from "./hosted-mcp-apps";
 
 describe("hosted MCP apps", () => {

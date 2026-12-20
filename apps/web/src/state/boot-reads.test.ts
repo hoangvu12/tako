@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { LAST_CONVERSATION_KEY } from "@/lib/last-conversation";
 import { BOOT_READ_MS, dropBootReads, ENVIRONMENT_PATH, SESSION_PATH, startBootReads, takeBootRead, takeBootReply } from "./boot-reads";
 import { ROUTINE_RUNS_WINDOW_MS } from "./routine-runs";

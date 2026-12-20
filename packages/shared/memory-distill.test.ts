@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { NOISY_MEMORIES } from "../../apps/server/testing/agent-app-fixtures.ts";
 import { DISTILL_CHUNK_CHARS, DISTILL_MAX_CHARS, distillChunks, distillLines, NOTE_MAX_CHARS, nearDuplicate, noiseReason } from "./memory-distill.ts";

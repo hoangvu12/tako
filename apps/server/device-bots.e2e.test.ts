@@ -4,7 +4,7 @@ import type { OutgoingHttpHeaders } from "node:http";
 import { connect, type TcpNetConnectOpts } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { runControlDusk } from "../../scripts/control-dusk.ts";
 import { APP_STREAM, appStreamRequest } from "./device-bots/serve.ts";

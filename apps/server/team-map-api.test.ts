@@ -1,7 +1,7 @@
 // The only provider is the launcher's fake CLI; the teammate waits on a gate.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 

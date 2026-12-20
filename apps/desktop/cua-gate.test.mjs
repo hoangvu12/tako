@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { driverGateFromReason, driverGateReason, parseDriverGate } from "./cua-gate.mjs";
 import { COMPUTER_HELPER_APP, permissionHolder } from "../../packages/shared/your-computer.ts";
 

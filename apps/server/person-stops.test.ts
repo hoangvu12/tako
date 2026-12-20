@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { PERSON_STOPPED_TURN_NAME, STOPPED_TURN_NAME } from "../../packages/shared/client-cancel.ts";
 import { LiveTurns } from "./live-turns.ts";

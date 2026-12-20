@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer } from "../../scripts/control-dusk.ts";
 import { GROK_EXPORT_FORMAT, grokMovePlan, parseGrokExport } from "../../packages/shared/grok-import.ts";

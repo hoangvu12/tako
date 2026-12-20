@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { CUSTOM_SECRET_TARGET } from "../../../packages/shared/credential-request.ts";
 import type { Notification } from "../../../packages/shared/notification.ts";

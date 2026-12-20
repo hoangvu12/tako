@@ -1,7 +1,7 @@
 import { createServer as createHttpServer, get, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { createServer, type ViteDevServer } from "vite";
 
 import { devApiProxy } from "./dev-api-proxy.ts";

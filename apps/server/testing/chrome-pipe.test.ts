@@ -1,5 +1,5 @@
 import { userInfo } from "node:os";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { chromeLaunchArgs, chromeLaunchEnv } from "./chrome-pipe.ts";
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { draggedFolder, FOLDER_DRAG_TYPE, moveFolder, placeFolder } from "./folder-order";
 
 describe("folder ordering", () => {

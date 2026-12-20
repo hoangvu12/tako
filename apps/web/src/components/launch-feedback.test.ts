@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { onDockLauncher, screenChanged } from "./launch-feedback";
 
 it("knows the dock launchers from the rest of the desktop", () => {

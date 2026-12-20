@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { createGoalCards } from "./host/goal-cards.ts";
 import { sentRow, teammateResultRow } from "./host/handoff-sent.ts";

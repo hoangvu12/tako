@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { chiefOfStaffSystemPrompt } from "./chief-of-staff.ts";
 import { canManage, canReach, hasAuthority, reachablePeers } from "./peer-roster.ts";

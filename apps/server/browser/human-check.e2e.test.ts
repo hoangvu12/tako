@@ -1,6 +1,6 @@
 // A human check card hands back by itself on real Chrome: the watch reads the page through fill_login's reads, sees the
 // check, and settles once the page behind it loads, without anyone pressing Done.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { createHumanCheckWatch, HUMAN_CHECK_PAGE, humanCheckState, parseHumanCheckPage, type HumanCheckRef } from "../host/human-check-watch.ts";
 import { hostTimeout } from "../testing/host-timeout.ts";

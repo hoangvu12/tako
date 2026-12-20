@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { appliedTextScale, followSystemTextSize, readTextSize, RESUME_REMEASURE_MS, setTextSize, textScale, textScaleFor } from "./text-scale";
 
 const saved = new Map<string, string>();

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { intendedModel, namesUnknownModel, unavailableModelMessage } from "./model-intent.ts";
 import { failedReplyReason } from "../failed-reply-reason.ts";
 

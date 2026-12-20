@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 // the menus as the app ships; the developer row is checked on its own below
 vi.stubEnv("VITE_DUSK_DEV_TOOLS", "0");

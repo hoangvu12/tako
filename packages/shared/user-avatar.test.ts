@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { AVATAR_SKINS, AVATAR_TILES, avatarDistance, avatarLightness, avatarReadable, drawUserAvatar, newAvatarSeed, parseUserAvatarChoice, seededRandom, userAvatarFace } from "./user-avatar";
 
 describe("user avatars", () => {

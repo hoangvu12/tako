@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { computerLikely, lastTurnUsedComputer, rememberComputerTurn, takeComputerLikely, type ComputerLikelyInput } from "./computer-likely.ts";
 
 const input: ComputerLikelyInput = { place: "auto", ownComputer: true, enabled: true, personMessage: "hello", history: [] };

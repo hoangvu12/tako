@@ -1,5 +1,5 @@
 import { Children, isValidElement, type EffectCallback, type ReactElement, type ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AppState, Bot } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({

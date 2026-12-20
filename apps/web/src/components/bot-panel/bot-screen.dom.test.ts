@@ -3,7 +3,7 @@
 // of the server, and Off showing nothing.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({ api: vi.fn(), platform: "darwin" as string, flush: () => Promise.resolve(null) }));

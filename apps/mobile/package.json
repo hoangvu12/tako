@@ -5,13 +5,13 @@
   "license": "SEE LICENSE IN ../../LICENSE",
   "type": "module",
   "scripts": {
-    "dev": "vite --config vite.config.ts",
+    "dev": "vp dev --config vite.config.ts",
     "preview:phone": "node scripts/phone-preview.mjs",
-    "build": "vite build --config vite.config.ts",
+    "build": "vp build --config vite.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "sync": "vite build --config vite.config.ts && cap sync",
-    "ios": "vite build --config vite.config.ts && cap sync ios && cap run ios",
-    "android": "vite build --config vite.config.ts && cap sync android && cap run android"
+    "sync": "vp build --config vite.config.ts && cap sync",
+    "ios": "vp build --config vite.config.ts && cap sync ios && cap run ios",
+    "android": "vp build --config vite.config.ts && cap sync android && cap run android"
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "8.0.1",

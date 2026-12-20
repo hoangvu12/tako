@@ -1,6 +1,6 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { Notification } from "../../../packages/shared/notification.ts";
 import { cloudSendSummary, type CloudSendSources } from "../cloud-send.ts";

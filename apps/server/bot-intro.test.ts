@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { introFallback, introMoment, introName, introPrompt, toneSamples, writingHabits, type IntroFacts } from "./bot-intro.ts";
 

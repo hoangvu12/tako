@@ -1,10 +1,10 @@
 // Against the real Muse Code CLI, signed in on this machine. Skipped unless
 // DUSK_LIVE_MUSE=1: it spends the account's Muse usage.
-//   DUSK_LIVE_MUSE=1 pnpm exec vitest run apps/server/drivers/muse-code.live.test.ts
+//   DUSK_LIVE_MUSE=1 pnpm exec vp test run apps/server/drivers/muse-code.live.test.ts
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vite-plus/test";
 import type { ProviderInstance, RuntimeEvent } from "../contracts.ts";
 import { MuseCodeDriver } from "./muse-code.ts";
 

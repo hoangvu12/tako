@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { motionValue } from "motion/react";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import { recedeStyle, riseOnCompositor } from "./Sheet";
 
 function layer() {

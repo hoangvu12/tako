@@ -1,7 +1,7 @@
 // The v2 stream's video negotiation: the client asks for H.264 only when it decodes it, follows the server's answer
 // (an old server or one without ffmpeg keeps sending JPEG), and a decoder that loses its place asks for a keyframe,
 // then gives video up for JPEG.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { browserStreamAccess, createPreviewFramePainter, createPreviewStreamClient, type PreviewStreamEvents } from "./browser-stream-client";
 import { isKeyUnit, resetH264Support } from "./h264-decoder";

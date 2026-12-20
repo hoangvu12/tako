@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Message } from "@/state/store";
 import type { AskQuestion, QuestionRequestCardData } from "../../../../packages/shared/ask-question";

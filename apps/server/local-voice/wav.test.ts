@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { decodeWav, encodeWav, normalizeLoudness, normalizePeak, speechLevelDb } from "./wav.ts";
 
 const RATE = 24_000;

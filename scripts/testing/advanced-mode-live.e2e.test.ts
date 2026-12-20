@@ -4,11 +4,11 @@
 // a height pop or a chat that lets go of the bottom. Evidence goes to DUSK_ADVANCED_DIR (default
 // .dusk-scratch/verify-evidence/advanced-mode-live).
 //
-//   DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/advanced-mode-live.e2e.test.ts
+//   DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/advanced-mode-live.e2e.test.ts
 //   DUSK_ADVANCED_WIDTH=390 DUSK_ADVANCED_SKIN=grok-dark for the phone width or dark.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "../control-dusk.ts";
 import { ensureUiBrowser } from "./control-dusk-ui.ts";
 import { fixtureApi, mountPreview, REPO_ROOT, type MountedPreview } from "./preview-fixture.ts";

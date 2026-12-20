@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { hangUpRemoteCall, liveCallBarView, liveLineHeldElsewhere } from "./LiveCallBar";
 import type { LiveMediaState } from "@/lib/live-call-media";
 

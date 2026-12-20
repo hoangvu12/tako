@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { resetCloudPowerForTests } from "../lib/cloud-power";
 import { t } from "../lib/i18n";
 import { api, ApiError } from "./store";

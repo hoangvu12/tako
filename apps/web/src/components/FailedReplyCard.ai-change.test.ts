@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { aiChangedSince } from "./FailedReplyCard";
 
 describe("a failed reply's card closes once its AI changes", () => {

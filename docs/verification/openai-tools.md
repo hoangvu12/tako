@@ -8,7 +8,7 @@ It needs no provider account, API key, browser, or desktop access.
 Run the permanent acceptance test:
 
 ```sh
-pnpm exec vitest run apps/server/openai-tools.e2e.test.ts
+pnpm exec vp test run apps/server/openai-tools.e2e.test.ts
 ```
 
 `apps/server/openai-tools.e2e.test.ts` launches its own server with
@@ -51,7 +51,7 @@ Driver contract tests cover the three shared adapters, protocol errors,
 non-streaming responses, tool errors, and lifecycle edge cases:
 
 ```sh
-pnpm exec vitest run apps/server/drivers/openai-chat-tools.test.ts apps/server/workspace.test.ts
+pnpm exec vp test run apps/server/drivers/openai-chat-tools.test.ts apps/server/workspace.test.ts
 ```
 
 OpenAI-compatible and Cerebras turns recover explicit unfinished action
@@ -79,7 +79,7 @@ last budget is read at `GET /api/bots/ID/tool-budget`. The driver tests
 cover it with real stdio servers:
 
 ```sh
-pnpm exec vitest run apps/server/drivers/chat-mcp-tools.test.ts apps/server/drivers/openai-chat-tools.test.ts
+pnpm exec vp test run apps/server/drivers/chat-mcp-tools.test.ts apps/server/drivers/openai-chat-tools.test.ts
 ```
 
 In a provider's tool-call batch, up to eight adjacent explicitly read-only MCP
@@ -156,8 +156,8 @@ inference, and do not establish vision/tool support for every provider model.
 Run the scoped bridge, model tool transport and VPS routing checks:
 
 ```sh
-pnpm exec vitest run apps/server/vps-container-mcp.test.ts apps/server/vps-routing.test.ts apps/server/drivers/chat-mcp-tools.test.ts apps/server/drivers/openai-chat-tools.test.ts
-pnpm exec vitest run apps/server/computer-selection.test.ts apps/server/room-turn-end.test.ts apps/web/src/components/ComputerPanel.lazy.test.ts
+pnpm exec vp test run apps/server/vps-container-mcp.test.ts apps/server/vps-routing.test.ts apps/server/drivers/chat-mcp-tools.test.ts apps/server/drivers/openai-chat-tools.test.ts
+pnpm exec vp test run apps/server/computer-selection.test.ts apps/server/room-turn-end.test.ts apps/web/src/components/ComputerPanel.lazy.test.ts
 ```
 
 The real-server VPS fixture uses fake Docker/SSH and fake engines. It proves
@@ -220,7 +220,7 @@ including an inherited team computer where eligible. They do not require a
 paid desktop account. Readiness and setup remain owned by the turn generation;
 failed or cancelled shared preparation releases its claim.
 
-Run `pnpm exec vitest run apps/server/routine-requests.test.ts apps/server/vps-routing.test.ts`
+Run `pnpm exec vp test run apps/server/routine-requests.test.ts apps/server/vps-routing.test.ts`
 for target selection, an explicitly cloud-targeted routine on the VPS, shared
 setup cancellation and direct-turn mounting. The selected-image and browser
 checks are fixture evidence; real provider authentication and production VPS
@@ -236,8 +236,8 @@ Across turns the whole conversation after the latest checkpoint is replayed
 (`selectReplay`); only a real context overflow writes a checkpoint.
 
 ```sh
-pnpm exec vitest run apps/server/api-turn-budget.e2e.test.ts
-pnpm exec vitest run apps/server/drivers/chat-turn-budget.test.ts apps/server/context-rebuild.test.ts apps/server/turn-stop-gates.test.ts
+pnpm exec vp test run apps/server/api-turn-budget.e2e.test.ts
+pnpm exec vp test run apps/server/drivers/chat-turn-budget.test.ts apps/server/context-rebuild.test.ts apps/server/turn-stop-gates.test.ts
 ```
 
 `apps/server/api-turn-budget.e2e.test.ts` replays a 40-turn chat on a fake

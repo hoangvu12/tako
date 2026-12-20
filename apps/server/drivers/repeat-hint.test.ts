@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { REPEAT_HINT, withRepeatHint } from "./repeat-hint.ts";
 
 const done = { text: "Created the schedule trigger." };

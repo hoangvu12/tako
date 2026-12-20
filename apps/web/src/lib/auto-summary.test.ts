@@ -1,5 +1,5 @@
 import type { Message } from "@/state/store";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { lastPreviewable } from "@/components/sidebar-preview";
 import { isAutoSummaryRow } from "./auto-summary";
 

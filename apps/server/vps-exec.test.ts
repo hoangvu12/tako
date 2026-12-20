@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { VpsCommandRunner } from "./vps-computer.ts";
 import { pullVpsFile, VPS_PULL_MAX_BYTES, vpsContainerExec, vpsExecArgs, withVpsGuestFile } from "./vps-exec.ts";
 

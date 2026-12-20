@@ -1,7 +1,7 @@
 // The keep-warm window on a manual clock: when it pings, what stops it, and
 // that a busy thread, a new turn, a deletion or a quit never leaves a ping
 // or a held session behind. Rules from Cache Tax (MIT), hooks/register.ts.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   BUSY_RETRY_MS,

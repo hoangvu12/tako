@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 // the theme has a colour named `inset`, so tailwind's ring-inset also sets the ring colour to it and can override the
 // ring colour beside it; inset-ring draws the same inside hairline with no such clash.

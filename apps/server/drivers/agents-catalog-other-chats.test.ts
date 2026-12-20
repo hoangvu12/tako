@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { agentsServerEnv } from "../agents-turn.ts";
 import { availableTools, fullInputSchema } from "./agents-catalog.ts";

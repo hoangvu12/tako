@@ -2,7 +2,7 @@
 import { createElement, useRef } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { dismissKeyboard, keyboardRide, useKeyboardDismiss, useKeyboardSync } from "./keyboard";
 import type { KeyboardFrame, MobilePlatform } from "./platform";
 
