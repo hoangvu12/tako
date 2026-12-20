@@ -320,7 +320,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const { canonical, ids, brief, expecting } = call;
     if (typeof canonical.device === "string" && canonical.device.trim()) return coordinateRemoteBots(canonical.device, ids, canonical, brief, context);
     const r = await api("/api/internal/coordinate-bots", { method: "POST", body: JSON.stringify({
-      groupId: canonical.group_id, botIds: ids, message: brief, expecting,
+      groupId: canonical.group_id, botIds: ids, message: brief, expecting: expecting || undefined,
       reason: typeof canonical.reason === "string" && canonical.reason.trim() ? canonical.reason.trim() : undefined,
       rework: canonical.rework,
       thread: canonical.thread, reply: canonical.reply,
