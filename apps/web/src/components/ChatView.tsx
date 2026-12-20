@@ -56,7 +56,6 @@ import { BotAvatar } from "./Avatar";
 import { poolWords } from "@/lib/friendly-activity";
 import { STATUS_EXIT_MS, TurnPresence, TYPING_PHASE } from "./TurnPresence";
 import { TranscriptCardSlot } from "./TranscriptCardSlot";
-import { workingMood } from "@/lib/working-mood";
 import { WorkingMascot } from "./WorkingMascot";
 import { BrowserPartLine } from "./BrowserPartLine";
 import { browserPartFor } from "@/lib/browser-part";
@@ -1215,9 +1214,6 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
   if (shownLabel.current.chat !== chatKey || ((turnBusy || busySince !== null) && shownLabel.current.seed !== presenceSeed)) shownLabel.current = { chat: chatKey, seed: presenceSeed };
   if (live.label) shownLabel.current.label = live.label;
   const turnLabel = live.label ?? shownLabel.current.label;
-  const waitingOnSomeone = teammatesWorking || pendingApprovals(messages).length > 0;
-  const stepFailed = lastForLine?.kind === "activity" && lastForLine.tool?.ok === false;
-  const moodOfShownWords = (shown: string | null) => workingMood({ phase: shown && !shown.startsWith("label:") ? shown : writing ? TYPING_PHASE : now.phase, waiting: waitingOnSomeone, failed: stepFailed });
   const rescuing = useRescueGrace(Boolean(bot.busy), mayTakeOver(bot, state.instances), `${bot.id}:${bot.threadId}`);
   const answering = answeringModel(profile, bot.threadId, bot.modelSelection);
   const folded = useMemo(() => {
@@ -1443,7 +1439,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
           <div className={statusSlot ? cn("turn-status-slot h-9 shrink-0", presenceUnderBubble && SIMPLE_STACKED) : "contents"}>
           {(presenceVisible || presenceShown) && !turnLineSays && <TurnPresence
             key={chatKey}
-            avatar={(shown) => <WorkingMascot bot={bot} size={phoneApp() ? 24 : 26} mood={moodOfShownWords(shown)} />}
+            avatar={<WorkingMascot bot={bot} size={phoneApp() ? 24 : 26} />}
             wordsAtOnce
             simple
             className={cn(!statusSlot && presenceUnderBubble && SIMPLE_STACKED)}
