@@ -162,4 +162,20 @@ describe("marks on the shared loop", () => {
     run(100);
     expect(framesOver(1000)).toBe(0);
   });
+
+  it("calms an animating mascot when the app's own reduced-motion setting is switched on", async () => {
+    render([{ state: "working", size: 36 }]);
+    run(200);
+    await act(async () => { document.documentElement.dataset.reducedMotion = "true"; });
+    run(100);
+    expect(framesOver(1000)).toBe(0);
+    delete document.documentElement.dataset.reducedMotion;
+  });
+
+  it("stops a resting mascot's idle beats once they are turned off", () => {
+    render([{ state: "idle", size: 56, idleBeats: true }]);
+    run(500);
+    render([{ state: "idle", size: 56, idleBeats: false }]);
+    expect(framesOver(13_000)).toBe(0);
+  });
 });
