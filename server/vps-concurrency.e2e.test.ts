@@ -1,4 +1,3 @@
-import { DOCKER_NAMES } from "../electron/legacy-names.mjs";
 import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { dirname, join } from "node:path";
@@ -9,7 +8,6 @@ import WebSocket from "ws";
 import { launchVerificationServer, type VerificationServer } from "../scripts/control-dusk.ts";
 import { createTeamVpsFixture } from "../scripts/testing/team-vps-fixture.ts";
 import { openSse } from "./testing/sse.ts";
-import { vpsContainerName } from "./vps-computer.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 import { askMountedComputer } from "./testing/mounted-computer.ts";
 

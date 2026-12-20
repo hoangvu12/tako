@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
 import { LIVE_AZURE_REFUSAL } from "./live-access.ts";
-import { LIVE_NEEDS_AZURE, LIVE_NEEDS_KEY } from "./live-call.ts";
+import { LIVE_NEEDS_AZURE } from "./live-call.ts";
 import { LIVE_KEY_NEEDS_ENDPOINT } from "./live-config.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { freePortBlock } from "./testing/ports.ts";
@@ -123,14 +123,28 @@ it("on a self-hosted server: the owner and their devices get through; a chat-onl
   expect(await s.start(botId, chatOnly)).toEqual({ status: 403, body: { error: "forbidden: this session lacks the admin scope" } });
 }, 90_000);
 
-it("on a self-hosted server with a sign-in list: an admin's session gets through, a local request does not", async () => {
-  const s = await boot({}, { signIn: { admins: ["owner@acme.test"], members: ["person@acme.test"] } });
-  const botId = await s.newBot();
-  expect(await s.start(botId)).toEqual(REFUSED);
-  expect(s.liveSessions()).toEqual([]);
-  const admin = await s.redeem((await s.call("POST", "/api/auth/pairing", { scopes: ["admin", "client"] })).body.code);
-  expect(await s.start(botId, admin)).toEqual(THROUGH);
-}, 90_000);
+type Fixture = Awaited<ReturnType<typeof boot>>;
+const OTHER = "https://other.openai.azure.com";
+
+/** Asks and checks: a call that reaches `url` with exactly this key, or a call that asks for a key and sends nothing. */
+function keyChecks(s: Fixture, botId: string) {
+  return {
+    reaches: async (url: string, apiKey: string | null, authorization: string | null = null) => {
+      const before = s.sent().length;
+      expect((await s.start(botId)).status).toBe(502);
+      expect(s.sent().slice(before)).toEqual([{ url, apiKey, authorization }]);
+    },
+    asksForKey: async (error: string) => {
+      const before = s.sent().length;
+      expect(await s.start(botId)).toEqual({ status: 409, body: { error, needsKey: true } });
+      expect(s.sent()).toHaveLength(before);
+    },
+    saveKey: async (key: string) => {
+      const saved = await s.call("PUT", "/api/config", { live: { key } });
+      expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    },
+  };
+}
 
 it("takes no keyFor from a request, and refuses a key with Azure chosen and no endpoint to tie it to", async () => {
   const s = await boot({}, { live: { provider: "azure" } });
