@@ -11,8 +11,8 @@ import {
   type MausState,
 } from "@/lib/mascot";
 import { BOT_AVATAR_CROPS } from "../../../../packages/shared/bot-avatar";
-import { takoLookId } from "../../../../packages/shared/tako-looks";
-import { LookGrid } from "./LookGrid";
+import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks";
+import { BodyGrid, LookGrid } from "./LookGrid";
 import { BotAvatar, MausAvatar } from "./Avatar";
 import { AvatarImageGenerator } from "./AvatarImageGenerator";
 import { AvatarFraming, RESET_MASCOT_PATCH, useAvatarImage, type AvatarPatch } from "./avatar-editing";
@@ -141,7 +141,7 @@ export function BotProfileAvatarCard({
                   title={expression}
                   aria-label={`Use ${expression} expression`}
                 >
-                  <MausAvatar color={bot.color} faceColor={bot.mascotFaceColor} look={bot.look} state={expression} size={32} animated={false} />
+                  <MausAvatar color={bot.color} faceColor={bot.mascotFaceColor} look={bot.look} body={bot.takoBody} state={expression} size={32} animated={false} />
                 </button>
               ))}
             </div>
@@ -170,7 +170,12 @@ export function BotProfileAvatarCard({
             </div>
 
             <div className={LABEL}>
-              {t("botPanel.avatar.looks")}
+              {t("botPanel.avatar.body")}
+            </div>
+            <BodyGrid color={bot.color} faceColor={bot.mascotFaceColor} selected={takoBodyId(bot.takoBody)} disabled={busy} onPick={(takoBody) => onPatch({ takoBody })} />
+
+            <div className={LABEL}>
+              {t("botPanel.avatar.item")}
             </div>
             <LookGrid color={bot.color} faceColor={bot.mascotFaceColor} selected={takoLookId(bot.look)} disabled={busy} onPick={(look) => onPatch({ look })} />
           </>

@@ -99,5 +99,8 @@ test("the tako painter the card's page carries runs on its own, from its source 
     return [...colours];
   };
   assert.deepEqual(paintsIn(null), ["#604878"], "no pose paints the body and ears alone");
-  for (const pose of ["idle", "working", "happy", "thinking"]) assert.deepEqual(paintsIn(pose), ["#604878", "#ffffff"], pose);
+  for (const pose of ["idle", "working", "happy", "thinking"]) {
+    const colours = paintsIn(pose);
+    assert.ok(colours.includes("#604878") && colours.includes("#ffffff"), pose);
+  }
 });

@@ -37,12 +37,14 @@ function type(value: string) {
   flushSync(() => { setter.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); });
 }
 
-it("is Create New Bot: a name, the 49 looks, the colours, and Create only once named", () => {
+it("is Create New Bot: a name, the colours, the six bodies, the 50 items, and Create only once named", () => {
   flushSync(() => openCreateBot("GOATS"));
   expect(dialog()!.querySelector("h2")!.textContent).toBe("Create new bot");
   expect(dialog()!.querySelector("input")!.placeholder).toBe("Name your bot");
-  expect(dialog()!.querySelectorAll('button[aria-label$=" look"]')).toHaveLength(49);
+  expect(dialog()!.querySelectorAll('button[aria-label$=" look"]')).toHaveLength(50);
   expect(dialog()!.querySelectorAll('button[aria-label$=" look"][aria-pressed="true"]')).toHaveLength(1);
+  expect(dialog()!.querySelectorAll('button[aria-label$=" body"]')).toHaveLength(6);
+  expect(dialog()!.querySelectorAll('button[aria-label$=" body"][aria-pressed="true"]')).toHaveLength(1);
   expect(dialog()!.querySelectorAll('button[aria-label$="character color"][aria-pressed="true"]')).toHaveLength(1);
   expect(button("Create").disabled).toBe(true);
   type("   ");
@@ -50,8 +52,9 @@ it("is Create New Bot: a name, the 49 looks, the colours, and Create only once n
   type("Rex");
   flushSync(() => button("Wizard look").click());
   flushSync(() => button("Blue character color").click());
+  flushSync(() => button("Tall body").click());
   flushSync(() => button("Create").click());
-  expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "newBot", section: "GOATS", choices: { name: "Rex", color: "blue", look: "wizard" } }));
+  expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "newBot", section: "GOATS", choices: { name: "Rex", color: "blue", look: "wizard", body: "tall" } }));
   expect(dialog(), "it stays until the bot exists").not.toBeNull();
   expect(button("Creating…").disabled).toBe(true);
   flushSync(() => fixture.dispatch.mock.calls[0]![0].onCreated({ id: "rex" }));

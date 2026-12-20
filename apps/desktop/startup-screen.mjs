@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { TAKO_BODY, paintTako } from './tako-still.mjs';
+import { TAKO_BODY, TAKO_LINE, paintTako } from './tako-still.mjs';
 
 /** How long a page that shows its own waiting mascot keeps the splash up before it takes over. */
 export const BOOT_SHELL_HANDOFF_MS = 600;
@@ -113,7 +113,7 @@ export function startupDark({ systemDark, saved }) {
 
 export function startupScreenHtml({ dark = false, expectedMs = PACE.firstRunMs } = {}) {
   const t = dark ? THEMES.dark : THEMES.light;
-  const crew = CREW.map(name => ({ name, color: CREW_COLORS[name] ?? t.ink, eyeColor: CREW_COLORS[name] ? "#ffffff" : t.kitEyes }));
+  const crew = CREW.map(name => ({ name, color: CREW_COLORS[name] ?? t.ink, eyeColor: CREW_COLORS[name] ? TAKO_LINE : t.kitEyes }));
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="${dark ? "dark" : "light"}"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>Takodachi</title><style>
   @font-face{font-family:"General Sans";src:url("${font}") format("woff2");font-weight:200 700}
   :root{--bg:${t.bg};--ink:${t.ink};--soft:${t.soft};--track:${t.track};--hover:${t.hover};--ease-out:cubic-bezier(.23,1,.32,1)}
@@ -178,7 +178,7 @@ const pageScript = ({ crew, ghost, shadow, track, expectedMs }) => `(() => {
     if (sprites.has(key)) return sprites.get(key);
     const c = document.createElement('canvas'); c.width = c.height = 64 * dpr;
     const x = c.getContext('2d');
-    x.scale(64 * dpr / 80, 64 * dpr / 80); x.translate(40, 43);
+    x.scale(64 * dpr / 84, 64 * dpr / 84); x.translate(42, 82);
     paintTako(x, ${JSON.stringify(TAKO_BODY)}, fill, m.eyeColor, pose);
     sprites.set(key, c); return c;
   };

@@ -20,6 +20,7 @@ export type BotPatch = Partial<
     | "color"
     | "mascotExpression"
     | "look"
+    | "takoBody"
     | "mascotFaceColor"
     | "avatarUrl"
     | "avatarCrop"

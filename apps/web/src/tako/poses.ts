@@ -34,7 +34,7 @@ const MOTIONS = {
     return { eye: "working", lookY: -4, lookX: 1.5 * sine(t, 4), y: 1.2 * bob, scaleY: 1 - 0.012 * bob, scaleX: 1 + 0.008 * bob,
       open: 1 - pulse(t, 2.6, 0.16), earRaiseL: 6, earRaiseR: 6, ripple: 1.8, ripplePhase: (TAU * t) / 2 };
   } },
-  talking: { seconds: 3, stillAt: 0.19, pose(t) {
+  talking: { seconds: 3, stillAt: 0, pose(t) {
     const beat = Math.abs(Math.sin((Math.PI * t) / 0.375));
     return { eye: "working", y: -2.2 * beat, scaleY: 1 + 0.035 * beat, scaleX: 1 - 0.02 * beat, lookX: 3 * sine(t, 3), lookY: -1,
       open: 1 - pulse(t, 1.5, 0.16), earRaiseL: 7 * beat, earRaiseR: 7 * beat, ripple: 3.5, ripplePhase: (TAU * t) / 0.75 };
@@ -112,7 +112,7 @@ const MOTIONS = {
       earRaiseL: -18 * (1 - up) + 20 * stretch, earRaiseR: -18 * (1 - up) + 20 * stretch,
       scaleY: 0.97 + 0.03 * up + 0.07 * stretch + 0.012 * b * up, scaleX: 1.02 - 0.02 * up - 0.04 * stretch, ripple: 0.8 + 1.7 * up, ripplePhase: (TAU * t) / 3 };
   } },
-  happy: { seconds: 3, stillAt: 0.4, pose(t) {
+  happy: { seconds: 3, stillAt: 0, pose(t) {
     const bounce = Math.abs(sine(t, 1.5));
     return { eye: "happy", y: -3 * bounce, scaleY: 1 + 0.03 * bounce, scaleX: 1 - 0.018 * bounce,
       earRaiseL: 10 * bounce, earRaiseR: 10 * bounce, ripple: 3, ripplePhase: (TAU * t) / 1 };
@@ -188,7 +188,7 @@ const MOTIONS = {
     return { eye: fear > 0.5 ? "working" : "content", lookY: -1.5 * fear, x: 1.5 * sine(t, 0.1) * fear, scaleY: 1 - 0.07 * fear, scaleX: 1 - 0.05 * fear,
       earRaiseL: -30 * fear, earRaiseR: -30 * fear, ripple: 4.5, ripplePhase: (TAU * t) / 0.25 };
   } },
-  approving: { seconds: 3, stillAt: 0.5, pose(t) {
+  approving: { seconds: 3, stillAt: 1.6, pose(t) {
     const nod = pulse(t, 0.3, 0.4) + pulse(t, 0.9, 0.4), glad = hold(t, 0.1, 0.3, 2.4, 2.8);
     return { eye: glad > 0.5 ? "happy" : "content", y: 3.5 * nod, lookY: 2 * nod, scaleY: 1 - 0.05 * nod, scaleX: 1 + 0.03 * nod,
       earRaiseL: 8 * glad - 10 * nod, earRaiseR: 8 * glad - 10 * nod, ripplePhase: (TAU * t) / 3 };

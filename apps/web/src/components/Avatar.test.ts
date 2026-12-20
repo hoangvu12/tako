@@ -56,7 +56,7 @@ describe("mascot facial feature colors", () => {
   });
 
   it("draws the eyes white when no face ink is chosen", () => {
-    for (const bot of [{ color: "chrome" as const, mascotFaceColor: null }, {}]) expect(attr(renderBot(bot), "eyes")).toBe("#fff");
+    for (const bot of [{ color: "chrome" as const, mascotFaceColor: null }, {}]) expect(attr(renderBot(bot), "eyes")).toBe("#2a1116");
   });
 
   it("does not paint features over an uploaded image", () => {

@@ -2,7 +2,7 @@ import { ModalLayer } from "./ui/ModalLayer";
 import { ScrimMotion, SheetMotion, useDialogMotion } from "./ui/SheetMotion";
 import { AnimatePresence } from "motion/react";
 import { useEffect, useId, useRef, useState, type FocusEvent as ReactFocusEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { TAKO_LOOK_IDS, type TakoLookId } from "../../../../packages/shared/tako-looks";
+import { TAKO_BODY_IDS, TAKO_LOOK_IDS, type TakoBodyId, type TakoLookId } from "../../../../packages/shared/tako-looks";
 import { takeImportName } from "../../../../packages/shared/import-name";
 import { MAUS_COLOR_LABEL, PICKER_COLORS, colorSwatch, type MausColor } from "@/lib/mascot";
 import { useStore } from "@/state/store";
@@ -15,7 +15,7 @@ import { MausAvatar, type MausAvatarHandle } from "./Avatar";
 import { focusComposerWhenShown } from "./AskCard";
 import { Icon } from "./Icon";
 import { hoverGaze } from "./mascot-engine";
-import { LookGrid } from "./LookGrid";
+import { BodyGrid, LookGrid } from "./LookGrid";
 import { NewBotDevice } from "./DeviceMenu";
 import { SIMPLE_BUTTONS, SIMPLE_CARD, SettingsGroup } from "./SettingsPrimitives";
 import { compactBackdropStyle, compactSheetStyle } from "./compact-settings-sheet";
@@ -46,6 +46,7 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
   const [name, setName] = useState("");
 
   const [lookId, setLookId] = useState<TakoLookId>(() => pick(TAKO_LOOK_IDS));
+  const [bodyId, setBodyId] = useState<TakoBodyId>(() => pick(TAKO_BODY_IDS));
   const [color, setColor] = useState<MausColor>(() => pick(PICKER_COLORS));
   const [device, setDevice] = useState<string>();
   const dialog = useRef<HTMLDivElement>(null);
@@ -82,6 +83,7 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
   };
   const rest = () => setGaze(FACING);
   const pickLook = (id: TakoLookId) => { if (id !== lookId) { setLookId(id); mascot.current?.react?.("hop"); } };
+  const pickBody = (id: TakoBodyId) => { if (id !== bodyId) { setBodyId(id); mascot.current?.react?.("hop"); } };
   const pickColor = (next: MausColor) => { if (next !== color) { setColor(next); mascot.current?.react?.("wiggle"); } };
   const rename = (next: string) => {
     if (!name.trim() && next.trim()) mascot.current?.react?.("greet");
@@ -93,7 +95,7 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
     started.current = false;
     setError(null);
     setCreating(true);
-    dispatch({ type: "newBot", section, device, choices: { name: name.trim(), color, look: lookId },
+    dispatch({ type: "newBot", section, device, choices: { name: name.trim(), color, look: lookId, body: bodyId },
       // the new chat's box takes the keyboard from this closing dialog, however long the bot took to make
       onCreated: () => { if (dialog.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur(); onClose(); focusComposerWhenShown(); }, onError: (message) => { setCreating(false); setError(message); } });
   };
@@ -146,8 +148,8 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
           </div>
           <div className="settings-scroll">
             <div className={cn("settings-pane", SIMPLE_BUTTONS)} style={{ gap: 20, paddingBottom: 12 }}>
-              <span ref={preview} className="flex self-center pt-6" data-create-bot-preview>
-                <MausAvatar ref={mascot} look={lookId} color={color} size={88} gaze={gaze} />
+              <span ref={preview} className="flex self-center pt-9" data-create-bot-preview>
+                <MausAvatar ref={mascot} look={lookId} body={bodyId} color={color} size={88} gaze={gaze} />
               </span>
               <div className={SIMPLE_CARD}>
                 <input
@@ -163,12 +165,7 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
                 />
               </div>
               {sameName && <p role="status" data-create-bot-same-name className="-mt-3 mb-0 px-3 text-[12px] leading-4 text-ink-secondary">{t("createBot.sameName", { name: sameName, next: takeImportName(name, new Set(state.bots.map((bot) => bot.name.toLowerCase())), 80) })}</p>}
-              <SettingsGroup label={t("botPanel.avatar.looks")}>
-                <div className={SIMPLE_CARD}>
-                  <LookGrid color={color} selected={lookId} onPick={pickLook} onPointerLeave={rest} onBlur={rest} {...watch} />
-                </div>
-              </SettingsGroup>
-              <SettingsGroup label={t("botPanel.avatar.colors")}>
+              <SettingsGroup label={t("botPanel.avatar.colour")}>
                 <div className={SIMPLE_CARD}>
                   <div role="group" aria-label={t("botPanel.avatar.colors")} className="flex max-w-[232px] flex-wrap items-center justify-center gap-2 self-center py-2" onPointerLeave={rest} onBlur={rest}>
                     {PICKER_COLORS.map((swatch) => (
@@ -188,6 +185,16 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
                       </button>
                     ))}
                   </div>
+                </div>
+              </SettingsGroup>
+              <SettingsGroup label={t("botPanel.avatar.body")}>
+                <div className={SIMPLE_CARD}>
+                  <BodyGrid color={color} selected={bodyId} onPick={pickBody} onPointerLeave={rest} onBlur={rest} {...watch} />
+                </div>
+              </SettingsGroup>
+              <SettingsGroup label={t("botPanel.avatar.item")}>
+                <div className={SIMPLE_CARD}>
+                  <LookGrid color={color} selected={lookId} onPick={pickLook} onPointerLeave={rest} onBlur={rest} {...watch} />
                 </div>
               </SettingsGroup>
               <NewBotDevice device={device} disabled={creating} onChange={setDevice} />

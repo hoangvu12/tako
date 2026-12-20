@@ -13,6 +13,7 @@ export interface AmbientBot {
   name: string;
   color: MausColor;
   look: string | null;
+  body?: string | null;
   face: "white" | "black" | null;
   avatar: string | null;
   status: AmbientStatus;

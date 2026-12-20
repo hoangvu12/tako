@@ -1,9 +1,9 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
-import { TAKO_VIEWBOX, surfaceInk } from "@/tako/draw";
+import { TAKO_LINE, TAKO_VIEWBOX, surfaceInk } from "@/tako/draw";
 import { createTako, stillTakoMarkup, takoReaction, type TakoBot } from "@/tako/engine";
 import { stillSnapshot, takoMotion, type TakoSnapshot } from "@/tako/poses";
-import { takoLookId } from "../../../../packages/shared/tako-looks";
+import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks";
 import { EXPRESSION_STATES, type MarkGaze, type MarkPoke, type MarkReaction } from "./mascot-engine";
 import { usePrefersReducedMotion } from "./mascot-clock";
 import { onMascotCue } from "./mascot-events";
@@ -28,12 +28,13 @@ const POKE_REACTION: Record<MarkPoke, MarkReaction> = { spin: "spin", bounce: "h
 
 export interface DuskMarkProps {
   look?: string | null;
+  body?: string | null;
   colour: string;
   eyes?: string;
   state?: string;
   size?: number;
   animated?: boolean;
-  /** A resting mark looks up, surprised, while the pointer is on it. */
+  /** A resting mark peeks with one eye while the pointer is on it. */
   emphasized?: boolean;
   /** Where the mark looks, -1..1 on each axis with y down; null looks about on its own. */
   gaze?: MarkGaze | null;
@@ -61,20 +62,20 @@ export interface DuskMarkHandle {
 const expressionState = (index: number) => EXPRESSION_STATES[((index % EXPRESSION_STATES.length) + EXPRESSION_STATES.length) % EXPRESSION_STATES.length]!;
 
 export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskMark(
-  { look, colour, eyes, state = "idle", size = 44, animated = true, emphasized = false, gaze = null, expression, label, life = true, thinkingDots = true, cueKey, handOverKey, className, style },
+  { look, body, colour, eyes, state = "idle", size = 44, animated = true, emphasized = false, gaze = null, expression, label, life = true, thinkingDots = true, cueKey, handOverKey, className, style },
   ref,
 ) {
-  const lookId = takoLookId(look);
+  const lookId = takoLookId(look), bodyId = takoBodyId(body);
   const svg = useRef<SVGSVGElement>(null);
   const bot = useRef<TakoBot | null>(null);
   const [held, setHeld] = useState<string | null>(null);
-  const shown = held ?? (expression !== undefined ? expressionState(expression) : emphasized && state === "idle" ? "surprised" : state);
+  const shown = held ?? (expression !== undefined ? expressionState(expression) : emphasized && state === "idle" ? "petted" : state);
   const reducedMotion = usePrefersReducedMotion();
   const awake = animated && !reducedMotion;
   const [woken, setWoken] = useState(() => awake || handedOverTo(handOverKey)?.moving === true);
   if (awake && !woken) setWoken(true);
   const live = woken && !reducedMotion;
-  const paint = { ink: surfaceInk(colour), face: eyes || "#fff", look: lookId };
+  const paint = { ink: surfaceInk(colour), face: eyes || undefined, look: lookId, body: bodyId };
   const [firstFrame] = useState(() => ({ __html: stillTakoMarkup(shown, paint, gaze) }));
   const watching = useRef(false);
   const latest = useRef({ shown, paint, life, gaze, size, awake });
@@ -93,7 +94,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
 
   useEffect(() => { if (!live) stillOnScreen.current = stillSnapshot(takoMotion(shown, false), gaze); });
   useEffect(() => { bot.current?.setState(shown); }, [shown]);
-  useEffect(() => { bot.current?.setPaint(latest.current.paint); }, [colour, eyes, lookId]);
+  useEffect(() => { bot.current?.setPaint(latest.current.paint); }, [colour, eyes, lookId, bodyId]);
   useEffect(() => { bot.current?.setLife(life); }, [life]);
   useEffect(() => { bot.current?.setSize(size); }, [size]);
   useEffect(() => { bot.current?.setResting(!awake); }, [awake]);
@@ -128,10 +129,11 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
     <span
       data-dusk-mark=""
       data-look={lookId}
+      data-body={bodyId}
       data-state={state}
       data-motion={takoMotion(shown, false)}
       data-colour={colour}
-      data-eyes={eyes || "#fff"}
+      data-eyes={eyes || TAKO_LINE}
       role={label ? "img" : undefined}
       aria-label={label || undefined}
       aria-hidden={label ? undefined : true}
