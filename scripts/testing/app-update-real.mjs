@@ -1,5 +1,5 @@
 // a real mac update without opening a window: unpacks a published older build into a temp folder, then runs this
-// checkout's updater (electron/app-update.mjs) against the live signed manifest, SHA256SUMS and the real zip, with
+// checkout's updater (apps/desktop/app-update.mjs) against the live signed manifest, SHA256SUMS and the real zip, with
 // GitHub failing once and the dusk.bot download dropping part way (both injected at fetch), so it falls back and
 // resumes. the zip goes through squirrelInstaller's real 127.0.0.1 feed to a stand-in for Squirrel.Mac that does what
 // Squirrel checks before a swap (unzip with ditto, the new app must satisfy the running app's designated requirement)
@@ -12,7 +12,7 @@ import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { createAppUpdater, squirrelInstaller, zipUrl } from "../../electron/app-update.mjs";
+import { createAppUpdater, squirrelInstaller, zipUrl } from "../../apps/desktop/app-update.mjs";
 
 const arg = (name, fallback) => { const at = process.argv.indexOf(`--${name}`); return at > 0 ? process.argv[at + 1] : fallback; };
 const from = arg("from", "0.2.14"), bucket = Number(arg("bucket", "0")), keep = process.argv.includes("--keep"), arch = process.arch;

@@ -32,7 +32,7 @@ import { standaloneAssetFor, standaloneEngineDir } from "../../engine-standalone
 import { DATA_DIR, OPENCODE_PROVIDER_ENV } from "../../config.ts";
 import * as quietStatus from "./quiet-status.ts";
 import { resetFreeLadder } from "./free-ladder.ts";
-import { configureTrail } from "../../../../electron/trail.mjs";
+import { configureTrail } from "../../../desktop/trail.mjs";
 import { TASK_WORKSPACES_DIR, workspaceDir } from "../../workspace.ts";
 import type { ModelCatalog, ProviderInstance, SendTurnInput } from "../../contracts.ts";
 

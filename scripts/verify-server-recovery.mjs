@@ -9,9 +9,9 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { createServerSupervisor } from "../electron/server-supervisor.mjs";
-import { pollServerIdentity } from "../electron/server-boot-probe.mjs";
-import { acquireDataDirLease } from "../electron/data-dir-lease.mjs";
+import { createServerSupervisor } from "../apps/desktop/server-supervisor.mjs";
+import { pollServerIdentity } from "../apps/desktop/server-boot-probe.mjs";
+import { acquireDataDirLease } from "../apps/desktop/data-dir-lease.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const flag = "--dusk-server-recovery-fixture";
@@ -42,8 +42,8 @@ if (process.versions.electron && process.argv.includes(flag)) {
   app.commandLine.appendSwitch("disable-background-networking");
   process.once("SIGTERM", () => app.quit());
   process.once("SIGINT", () => app.quit());
-  const { createTrustedApprovalModeCoordinator } = createRequire(import.meta.url)("../electron/approval-trusted-mode.cjs");
-  const { DESKTOP_MUTATION_HEADER } = createRequire(import.meta.url)("../electron/desktop-server-auth.cjs");
+  const { createTrustedApprovalModeCoordinator } = createRequire(import.meta.url)("../apps/desktop/approval-trusted-mode.cjs");
+  const { DESKTOP_MUTATION_HEADER } = createRequire(import.meta.url)("../apps/desktop/desktop-server-auth.cjs");
   const approval = createTrustedApprovalModeCoordinator({ randomId: randomUUID });
   const events = [];
   const commands = [];

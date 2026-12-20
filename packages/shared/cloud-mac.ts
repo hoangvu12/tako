@@ -33,7 +33,7 @@ export interface CloudMacState {
   /** Settings > Your computer > "Let my cloud bots use this Mac". On unless the person turned it off on this Mac. When on,
    * cloud bots may do anything the person can, unless they opt into `ask` or `limitFolders`. */
   enabled: boolean;
-  /** auto (default): only risky actions (electron/cloud-mac-risk.mjs) wait for Allow on a card; ask: every action but an
+  /** auto (default): only risky actions (apps/desktop/cloud-mac-risk.mjs) wait for Allow on a card; ask: every action but an
    * ordinary read does; never: nothing asks. */
   mode: CloudMacMode;
   /** "Only these folders": reads, writes, downloads and a command's folder stay inside `folders`. Default off. */

@@ -4,7 +4,7 @@ import { dirname, isAbsolute, join } from "node:path";
 import { SPAWNED_PROXIES } from "./proxy-paths.ts";
 
 export const REQUIRED_LINUX_TOOLS = ["click", "get_window_state", "list_apps", "type_text"];
-// Keep in sync with DRIVER_FILE_IDENTITY_KEYS in electron/cua-linux.cjs: Electron publishes it, the server revalidates it.
+// Keep in sync with DRIVER_FILE_IDENTITY_KEYS in apps/desktop/cua-linux.cjs: Electron publishes it, the server revalidates it.
 export const DRIVER_FILE_IDENTITY_KEYS = [
   "dev",
   "ino",

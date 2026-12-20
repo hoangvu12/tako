@@ -11,7 +11,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { WELCOME_VERSION } from "../electron/onboarding-record.mjs";
+import { WELCOME_VERSION } from "../apps/desktop/onboarding-record.mjs";
 import { openHeadlessChrome, type HeadlessPage } from "./testing/headless-chrome.ts";
 
 const args = process.argv.slice(2);

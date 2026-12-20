@@ -2,7 +2,7 @@
 // service learns which sites someone keeps logins for or reads about.
 //
 // Adapted from Threebot's server/site-icons.mjs, MIT License, Copyright (c) 2026 Threebot contributors (full text in
-// third_party/threebot/LICENSE); modified: addresses are classed by electron/egress-addresses.mjs, each request is
+// third_party/threebot/LICENSE); modified: addresses are classed by apps/desktop/egress-addresses.mjs, each request is
 // pinned to the address that was checked so a DNS rebind cannot reach the local network, every icon (ICO and SVG
 // included) is re-encoded to a 96px PNG with resvg instead of sharp, and one lookup has an overall deadline.
 import { createHash } from "node:crypto";
@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import type { Resvg as ResvgClass } from "@resvg/resvg-js";
 
-import { addressClass } from "../../electron/egress-addresses.mjs";
+import { addressClass } from "../desktop/egress-addresses.mjs";
 import { writeFileAtomic } from "./atomic.ts";
 import { nativeRequire } from "./data/engine.ts";
 

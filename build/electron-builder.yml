@@ -6,7 +6,7 @@ artifactName: Takodachi-${version}-${arch}.${ext}
 protocols:
   - name: Takodachi package install
     schemes: [duskbot]
-  # links made before the rename (chat history, notifications) still open the app; electron/legacy-names.mjs reads them
+  # links made before the rename (chat history, notifications) still open the app; apps/desktop/legacy-names.mjs reads them
   - name: Takodachi links from before the rename
     schemes: [openmausbot]
 
@@ -21,25 +21,25 @@ directories:
 afterPack: ./scripts/after-pack.mjs
 
 files:
-  - electron/**
-  - "!electron/**/*.test.*"
-  - "!electron/**/*.node-test.mjs"
-  - "!electron/**/*.d.mts"
-  - "!electron/fixtures/**"
+  - apps/desktop/**
+  - "!apps/desktop/**/*.test.*"
+  - "!apps/desktop/**/*.node-test.mjs"
+  - "!apps/desktop/**/*.d.mts"
+  - "!apps/desktop/fixtures/**"
   # cloud-seal's typescript entry; the app loads deps.bundle.mjs (package:prepare) instead
-  - "!electron/seal/deps.ts"
-  - "!electron/resources/speech-helper"
-  - "!electron/resources/speech-helper.swift"
-  - "!electron/resources/speech-helper-Info.plist"
-  - "!electron/resources/Dusk Bot Speech.app/**"
+  - "!apps/desktop/seal/deps.ts"
+  - "!apps/desktop/resources/speech-helper"
+  - "!apps/desktop/resources/speech-helper.swift"
+  - "!apps/desktop/resources/speech-helper-Info.plist"
+  - "!apps/desktop/resources/Dusk Bot Speech.app/**"
   # windows ships it in Resources (win.extraResources): powershell cannot read inside app.asar
-  - "!electron/resources/windows-speech.ps1"
+  - "!apps/desktop/resources/windows-speech.ps1"
   # The Teach a skill recorder is gone, but a machine that once ran
   # `pnpm build:recorder` may still hold its helper build; never ship it.
-  - "!electron/resources/recorder-helper"
-  - "!electron/resources/recorder-helper.swift"
-  - "!electron/resources/recorder-helper-Info.plist"
-  - "!electron/resources/Dusk Bot Recorder.app/**"
+  - "!apps/desktop/resources/recorder-helper"
+  - "!apps/desktop/resources/recorder-helper.swift"
+  - "!apps/desktop/resources/recorder-helper-Info.plist"
+  - "!apps/desktop/resources/Dusk Bot Recorder.app/**"
   - "!**/node_modules/**"
   - package.json
 
@@ -109,7 +109,7 @@ mac:
   entitlementsInherit: build/entitlements.mac.plist
   # the dictation helper is a signed background app — Windows and Linux never see it
   extraResources:
-    - from: electron/resources/Dusk Bot Speech.app
+    - from: apps/desktop/resources/Dusk Bot Speech.app
       to: Dusk Bot Speech.app
     # CUA must live outside ASAR. prepare-cua stages the signed executable and
     # a self-contained JS/native SDK bundle selected for macOS arm64.
@@ -175,8 +175,8 @@ win:
   icon: build/icon.ico
   electronLanguages: [en-US, en-GB, de, es, fr, hi, it, ja, ko, pl, pt-BR, ru, tr, uk, vi, zh-CN, zh-TW]
   extraResources:
-    # built-in dictation: Windows PowerShell 5.1 + System.Speech, run by electron/speech.mjs
-    - from: electron/resources/windows-speech.ps1
+    # built-in dictation: Windows PowerShell 5.1 + System.Speech, run by apps/desktop/speech.mjs
+    - from: apps/desktop/resources/windows-speech.ps1
       to: windows-speech.ps1
     - from: dist-native/cloudflared/win32-x64/cloudflared.exe
       to: cloudflared/cloudflared.exe
@@ -190,7 +190,7 @@ win:
 nsis:
   # the app archive inside the installer is packed non-solid with a 1 MB dictionary (app-builder-lib 26
   # configureDifferentialAwareArchiveOptions), so files that did not change keep their bytes and an update fetches only
-  # what changed (electron/app-update-delta.mjs). it also writes Takodachi-<version>-setup.exe.blockmap, which nothing ships.
+  # what changed (apps/desktop/app-update-delta.mjs). it also writes Takodachi-<version>-setup.exe.blockmap, which nothing ships.
   differentialPackage: true
   # build/installerSidebar.bmp, uninstallerSidebar.bmp and installerHeader.bmp (node build/art/render.mjs) are picked up
   # by name, but electron-builder 26 shows them only on the assisted installer's pages; oneClick never draws them
@@ -231,7 +231,7 @@ linux:
       to: duckdb/node_modules
     - from: build/linux-dusk-browser.apparmor
       to: duskbot-browser.apparmor
-    # the icon an AppImage copies into the person's app menu (electron/appimage-menu-entry.mjs)
+    # the icon an AppImage copies into the person's app menu (apps/desktop/appimage-menu-entry.mjs)
     - from: build/icon.svg
       to: icon.svg
   # the install folder is /opt/<productName>: package:linux passes -c.productName=dusk-bot, because Chromium splits the

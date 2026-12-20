@@ -22,7 +22,7 @@ import { NOTICES } from "../../src/lib/notices.ts";
 const enabled = process.env.DUSK_UI_E2E === "1";
 if (!enabled) console.log("skipping the chat gallery: set DUSK_UI_E2E=1 for isolated browser qualification");
 
-// "min" is the desktop window's smallest size (electron/window-state.cjs MIN_BOUNDS)
+// "min" is the desktop window's smallest size (apps/desktop/window-state.cjs MIN_BOUNDS)
 const ALL_VIEWPORTS = [
   { id: "desktop", width: 1100, height: 900, touch: false },
   { id: "min", width: 768, height: 520, touch: false },

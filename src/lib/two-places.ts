@@ -1,4 +1,4 @@
-// Bots in two places (electron/two-places.mjs), as this computer's page sees it: the one place main suggests bringing them
+// Bots in two places (apps/desktop/two-places.mjs), as this computer's page sees it: the one place main suggests bringing them
 // together on, or none; undefined until main first answers, and always none in a browser or on another place's page.
 import { useEffect, useState } from "react";
 

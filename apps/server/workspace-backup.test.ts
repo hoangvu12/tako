@@ -1,4 +1,4 @@
-import { SERVER_LEASE_NAME } from "../../electron/legacy-names.mjs";
+import { SERVER_LEASE_NAME } from "../desktop/legacy-names.mjs";
 import { createCipheriv, createHash, randomBytes, scryptSync } from "node:crypto";
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

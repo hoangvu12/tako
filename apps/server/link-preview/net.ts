@@ -1,5 +1,5 @@
 // SECURITY: a link in chat makes this server fetch an address someone else wrote. Every hop is resolved and every
-// address it resolves to must be public (electron/egress-addresses.mjs), the socket is pinned to the address that was
+// address it resolves to must be public (apps/desktop/egress-addresses.mjs), the socket is pinned to the address that was
 // checked so a DNS rebind cannot swap in a private one, no cookie or credential is ever sent, and bodies are capped
 // after decompression.
 import type { LookupAddress } from "node:dns";

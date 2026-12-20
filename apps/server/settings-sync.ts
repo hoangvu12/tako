@@ -1,6 +1,6 @@
 // Settings follow the person across every place of their own: this computer, My Cloud and servers of their own. Like
 // connector sync (connector-sync.ts), the desktop app's main process reads each place's settings here, by digest and
-// time, and brings them level (electron/settings-sync.mjs): the last change wins, wherever it was made.
+// time, and brings them level (apps/desktop/settings-sync.mjs): the last change wins, wherever it was made.
 //
 // What follows the person is listed below (SYNCED): appearance and the rest of the app's own preferences (kept here for
 // the page, `ui.*`), language, voice and dictation, default model and new-bot defaults, data sharing, each app's default account,

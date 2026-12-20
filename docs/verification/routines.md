@@ -153,7 +153,7 @@ such as a standalone one, counts every process start.
 
 ```sh
 pnpm exec vitest run apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/server/routine-requests.test.ts apps/server/drivers/agents-proxy.test.ts packages/shared/package-format.test.ts apps/server/package-export.test.ts apps/server/package-import.test.ts
-node --test electron/server-child-launch.node-test.mjs
+node --test apps/desktop/server-child-launch.node-test.mjs
 ```
 
 ## Evidence and cleanup

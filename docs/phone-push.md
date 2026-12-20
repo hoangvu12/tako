@@ -52,7 +52,7 @@ workspace sends that phone a data-only `read` push (normal priority, as it shows
 app takes the notification away unless a newer line arrived since. An older app's system-drawn notifications carry the
 conversation as their tag, so a conversation still shows as one notification there.
 
-The desktop app posts its own system banners from the main process (`electron/desktop-notifications.mjs`), except while
+The desktop app posts its own system banners from the main process (`apps/desktop/desktop-notifications.mjs`), except while
 its window has focus; the dock, island and unread dots carry the rest.
 
 The code is in `apps/server/mobile/presence.ts` (where each phone is), `apps/server/mobile/link.ts` (the grace and wiring) and

@@ -14,7 +14,7 @@ const path = option("--path", "mac");
 if (!["mac", "server"].includes(path)) throw new Error("--path is mac or server");
 const flow = createFlow({ name: `onboarding-${path}`, title: `onboarding (${path === "mac" ? "this Mac" : "own server"})`, root, out, profile });
 
-/** the app's main window sizes (electron/window-state.cjs): the default and the smallest it can be */
+/** the app's main window sizes (apps/desktop/window-state.cjs): the default and the smallest it can be */
 const SIZES = walkthrough.enabled ? [["normal", 1040, 760]] : [["normal", 1040, 760], ["min", 768, 520]];
 const stepsDir = join(out, "steps");
 mkdirSync(stepsDir, { recursive: true });

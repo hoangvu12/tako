@@ -95,7 +95,7 @@ hand real work to specialists with `coordinate_bots` — no new machinery requir
 ## Known gaps
 
 - **Take-turns calls listen differently on Linux.** On macOS the dictation
-  helper listens on-device. On Windows `electron/resources/windows-speech.ps1`
+  helper listens on-device. On Windows `apps/desktop/resources/windows-speech.ps1`
   does the same with the built-in System.Speech recognizer, run by the Windows
   PowerShell 5.1 that ships with Windows (nothing to install, same NDJSON as
   the Mac helper). Its dictation is older and less accurate than Apple's, it

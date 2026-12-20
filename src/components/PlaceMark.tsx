@@ -1,4 +1,4 @@
-import type { RailPlace } from "../../electron/cloud-rail.mjs";
+import type { RailPlace } from "../../apps/desktop/cloud-rail.mjs";
 import { Laptop, UserRound } from "../icons";
 import { cn } from "@/lib/cn";
 import { cloudColor, cloudColorFill } from "@/lib/cloud-look";

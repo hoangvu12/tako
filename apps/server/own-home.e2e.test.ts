@@ -1,5 +1,5 @@
 // A server of the person's own made their bots' home, end to end: this computer's server and a server of the person's own
-// (scripts/testing/own-home-fixture.ts), with main's own wiring for the move (electron/own-home-main.mjs). Disposable homes;
+// (scripts/testing/own-home-fixture.ts), with main's own wiring for the move (apps/desktop/own-home-main.mjs). Disposable homes;
 // no network.
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

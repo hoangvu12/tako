@@ -439,7 +439,7 @@ team's own page in the desktop app, **Bring your stuff**, which lists My Cloud's
 same before anything moves: who can use it there, what goes (instructions, skills, files, routines, their chats), what
 stays on My Cloud (what the bot remembers, their connections, Dusk), and that there is no way back.
 
-A team's server isn't the person's own, so its page gets less than My Cloud's does (`electron/team-move-main.mjs`). It reads
+A team's server isn't the person's own, so its page gets less than My Cloud's does (`apps/desktop/team-move-main.mjs`). It reads
 only the names of My Cloud's bots and which can go, and only while it is the window's active page and the Admin's verified
 session says the person is in that team. It names a bot by id, and main reads the name from My Cloud. The confirm is main's
 own window, in English, because a page could soften or skip one of its own.

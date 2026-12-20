@@ -1,4 +1,4 @@
-import { transcribeClip } from "../../../electron/voice-providers.mjs";
+import { transcribeClip } from "../../desktop/voice-providers.mjs";
 import type { AppConfig } from "../config.ts";
 import * as cartesia from "./cartesia.ts";
 import * as fish from "./fish.ts";

@@ -1,12 +1,12 @@
-// A linked VPS's bot works on the owner's Mac: a fixture server, the Mac app's own host and executor (electron/) signed in
+// A linked VPS's bot works on the owner's Mac: a fixture server, the Mac app's own host and executor (apps/desktop/) signed in
 // with an admin session as the linked app is, and a scripted engine calling the device server's mac_ tools.
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
-import { createMacControlHost } from "../../electron/mac-control.mjs";
-import { createMacExecutor, macLogFile } from "../../electron/mac-control-tools.mjs";
+import { createMacControlHost } from "../desktop/mac-control.mjs";
+import { createMacExecutor, macLogFile } from "../desktop/mac-control-tools.mjs";
 import { launchVerificationServer } from "../../scripts/control-dusk.ts";
 import { MAC_OFFLINE_TEXT } from "./mac-control/instructions.ts";
 

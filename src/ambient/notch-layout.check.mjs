@@ -13,7 +13,7 @@ await server.listen();
 const { port } = server.httpServer.address();
 const browser = await chromium.launch({ executablePath: process.env.DUSK_VERIFY_BROWSER_CHROME || undefined, headless: true, args: ["--use-mock-keychain", "--password-store=basic"] });
 
-// electron/ambient-geometry.mjs: the island window, and a 14-inch MacBook Pro's notch
+// apps/desktop/ambient-geometry.mjs: the island window, and a 14-inch MacBook Pro's notch
 const WINDOW = { width: 560, height: 680 };
 const COLLAPSED = { kind: "notch", width: 270, height: 37, top: 0, notch: 186 };
 

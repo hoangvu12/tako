@@ -9,7 +9,7 @@ import { EXIT, flag, HeadlessError, parseCount, parseSize, usageError } from "./
 import { readJob, type HeadlessClient } from "./client.ts";
 import { resolveTarget, type VerbContext, type VerbOutcome } from "./context.ts";
 import { redactDeep, type Output } from "./output.ts";
-import { readHeader } from "../../../electron/legacy-names.mjs";
+import { readHeader } from "../../desktop/legacy-names.mjs";
 
 type Rec = Record<string, any>;
 

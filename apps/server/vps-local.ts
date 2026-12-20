@@ -1,6 +1,6 @@
 // A server that "Add your VPS" installed runs on the VPS itself: its bots' VPS computers live on this machine's own
 // Docker (the install gave the service user the docker group, gVisor and the host fence), with no SSH in between.
-import { LEGACY } from "../../electron/legacy-names.mjs";
+import { LEGACY } from "../desktop/legacy-names.mjs";
 import { independentScreenExecArgs, isManagedScreenViewerPort, type IndependentScreenTarget } from "./shared-desktop-screens.ts";
 import type { ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";

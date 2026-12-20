@@ -2,7 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { itemKey } from "../../electron/cloud-send-parts.mjs";
+import { itemKey } from "../desktop/cloud-send-parts.mjs";
 import { importedSkillHash, kindRecord, moveItems, moveKindsRoute, type MoveKindsDeps } from "./cloud-send-kinds.ts";
 import { readImportedSkills } from "./imported-skills.ts";
 import type { Routine, RoutineRun } from "./routines.ts";

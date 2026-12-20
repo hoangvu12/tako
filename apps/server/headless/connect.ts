@@ -1,5 +1,5 @@
 // The token is written to a file only you can read and never printed: pass the file to other verbs with --token-file.
-import { toLegacyPath } from "../../../electron/legacy-names.mjs";
+import { toLegacyPath } from "../../desktop/legacy-names.mjs";
 import { closeSync, existsSync, fchmodSync, fstatSync, openSync, writeSync } from "node:fs";
 import { isatty } from "node:tty";
 

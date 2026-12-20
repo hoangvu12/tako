@@ -1,4 +1,4 @@
-import { dataDirFor } from "../../electron/legacy-names.mjs";
+import { dataDirFor } from "../desktop/legacy-names.mjs";
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";

@@ -8,7 +8,7 @@ import { test } from "node:test";
 
 import { serverChildLaunch } from "./server-child-launch.mjs";
 
-const bootstrapSource = fileURLToPath(new URL("../scripts/desktop-server-entry.mjs", import.meta.url));
+const bootstrapSource = fileURLToPath(new URL("../../scripts/desktop-server-entry.mjs", import.meta.url));
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 test("the packaged server forks the bootstrap with a compile cache under userData", () => {

@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { assetIn } from "../electron/app-update.mjs";
-import { parseMap } from "../electron/app-update-blocks.mjs";
+import { assetIn } from "../apps/desktop/app-update.mjs";
+import { parseMap } from "../apps/desktop/app-update-blocks.mjs";
 import { checkAssets, releaseAssets, writeBlockMaps } from "./release-assets.ts";
 import { sha256sums } from "./release-manifest.ts";
 

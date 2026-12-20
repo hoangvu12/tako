@@ -122,7 +122,7 @@ There are three deliberately separate trust surfaces:
 | Hosted gateway | `127.0.0.1:8812` | Guardian-owned route to one exact sidecar generation |
 
 The desktop app owns the sidecar lifecycle through
-`electron/companion.mjs`. The renderer only receives narrow IPC operations; it
+`apps/desktop/companion.mjs`. The renderer only receives narrow IPC operations; it
 does not fetch the control port directly. Every control route needs a token
 the app makes for each sidecar launch and hands over Electron's private port,
 so a page served from `127.0.0.1:8811` itself, as a bot's browser could open
@@ -283,7 +283,7 @@ credential request on the computer instead.
 
 Each submission uses RFC 9180 base-mode HPKE with P-256/HKDF-SHA256/AES-GCM-256
 and authenticates this exact newline-separated context (its first line and the HPKE info string keep their values from
-before the rename: `SEAL_LABELS.phoneCredential` and `SEAL_LABELS.phoneCredentialInfo` in `electron/legacy-names.mjs`):
+before the rename: `SEAL_LABELS.phoneCredential` and `SEAL_LABELS.phoneCredentialInfo` in `apps/desktop/legacy-names.mjs`):
 
 ```text
 <SEAL_LABELS.phoneCredential>

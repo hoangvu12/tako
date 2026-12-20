@@ -25,7 +25,7 @@ const FAVICON = svg(32, 32, `<title>Takodachi</title>${logoTile({ size: 32, radi
 
 write("build/icon.svg", `${MAC}\n`);
 write("build/icon-1024.png", png(MAC, 1024));
-write("electron/resources/app-icon.png", png(MAC, 1024));
+write("apps/desktop/resources/app-icon.png", png(MAC, 1024));
 
 const iconset = join(root, "build/icon.iconset");
 for (const base of [16, 32, 64, 128, 256, 512]) {
@@ -74,10 +74,10 @@ write("build/icon.ico", ico([16, 24, 32, 48, 64, 128, 256].map((size) => ({ size
 
 // a macOS template image: only its alpha is read, the system paints it to match the menu bar
 const TRAY = svg(16, 16, `<path fill="#000" d="${markPath({ cx: 8, cy: 8, width: 15 })}"/>`);
-write("electron/resources/trayTemplate.png", png(TRAY, 16));
-write("electron/resources/trayTemplate@2x.png", png(TRAY, 32));
+write("apps/desktop/resources/trayTemplate.png", png(TRAY, 16));
+write("apps/desktop/resources/trayTemplate@2x.png", png(TRAY, 32));
 for (const [name, fill] of [["white", "#fff"], ["black", "#000"]]) {
-  write(`electron/resources/tray-${name}.png`, png(svg(16, 16, `<path fill="${fill}" d="${markPath({ cx: 8, cy: 8, width: 15 })}"/>`), 32));
+  write(`apps/desktop/resources/tray-${name}.png`, png(svg(16, 16, `<path fill="${fill}" d="${markPath({ cx: 8, cy: 8, width: 15 })}"/>`), 32));
 }
 
 write("public/app-icon.svg", `${FAVICON}\n`);

@@ -11,7 +11,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import { parseReleaseKeys } from "./release-signing.ts";
-import { dataDirFor } from "../../electron/legacy-names.mjs";
+import { dataDirFor } from "../desktop/legacy-names.mjs";
 import { automaticOff, updateSelfUpdate } from "./self-update-state.ts";
 import { LAUNCHD_LABEL, SYSTEMD_UNIT_NAME } from "./service-unit.ts";
 import { DESKTOP_RELEASE_KEYS, installKind, newerVersion, OFFICIAL_SERVER_IMAGE, RELEASES_PAGE, tracksOfficialLatest, verifiedDesktopRelease } from "./update-check.ts";

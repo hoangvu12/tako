@@ -263,7 +263,7 @@ test("a clean workspace's first config carries the language and that the setup w
 });
 
 test("nothing pops up to bring bots here beside a line saying they're safe in the Cloud: the hint is the one that popup looks for", () => {
-  const notices = readFileSync(new URL("../src/lib/notices.ts", import.meta.url), "utf8");
+  const notices = readFileSync(new URL("../../src/lib/notices.ts", import.meta.url), "utf8");
   const popup = /GROK_MOVE_NOTICE = "([^"]+)"/u.exec(notices)?.[1];
   assert.ok(popup);
   assert.equal(cleanWorkspaceConfig().onboarding.hintsSeen.includes(popup), true);

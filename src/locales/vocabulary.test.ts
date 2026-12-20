@@ -32,7 +32,7 @@ function retiredIn(text: string): string[] {
 }
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
-const SCANNED = ["src", "apps/server", "electron", "packages/shared"];
+const SCANNED = ["src", "apps/server", "apps/desktop", "packages/shared"];
 // Test fixtures and generated output are not copy anyone reads.
 const SKIPPED_DIRS = new Set(["node_modules", "resources", "testing", "dist"]);
 const isSource = (name: string) => /\.(?:ts|tsx|mjs|cjs|js)$/.test(name) && !/\.test\.|\.node-test\.|\.d\.ts$/.test(name);
@@ -114,10 +114,10 @@ describe("one name per thing", () => {
   it("copy that points at a control names it exactly as the control is labelled", () => {
     const e = en as Record<string, string>;
     const source = (file: string) => readFileSync(join(ROOT, file), "utf8");
-    const myCloud = /CLOUD_HOME_NAME = "([^"]+)"/.exec(source("electron/cloud-home.mjs"))?.[1];
+    const myCloud = /CLOUD_HOME_NAME = "([^"]+)"/.exec(source("apps/desktop/cloud-home.mjs"))?.[1];
     // the places popup says This Mac on macOS, by the coordinator's call; elsewhere it matches the app's copy
-    const thisComputer = /platform === "darwin" \? "This Mac" : "([^"]+)"/.exec(source("electron/environments.cjs"))?.[1];
-    const serverMenuLocal = /\{ label: "([^"]+)", type: "radio", checked: !active/.exec(source("electron/menu.mjs"))?.[1];
+    const thisComputer = /platform === "darwin" \? "This Mac" : "([^"]+)"/.exec(source("apps/desktop/environments.cjs"))?.[1];
+    const serverMenuLocal = /\{ label: "([^"]+)", type: "radio", checked: !active/.exec(source("apps/desktop/menu.mjs"))?.[1];
     // compared without case: native menus and saved names keep their own capitals
     const lower = (text: string | undefined) => text?.toLowerCase();
     expect([myCloud, thisComputer, serverMenuLocal].map(lower)).toEqual([e["cloudSetup.myCloud"], e["place.local"], e["place.local"]].map(lower));

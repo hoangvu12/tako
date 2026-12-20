@@ -1,4 +1,4 @@
-import { SERVER_LEASE_NAME } from "../../electron/legacy-names.mjs";
+import { SERVER_LEASE_NAME } from "../desktop/legacy-names.mjs";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";

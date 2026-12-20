@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { ReconnectBridge, ReconnectView } from "../../electron/workspace-reconnect.mjs";
+import type { ReconnectBridge, ReconnectView } from "../../apps/desktop/workspace-reconnect.mjs";
 import { setLocale } from "@/lib/i18n";
 import { ReconnectScreen, reconnectText, secondsLeft } from "./ReconnectScreen";
 

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach } from "vitest";
 
-import { LEGACY } from "../../../electron/legacy-names.mjs";
+import { LEGACY } from "../../desktop/legacy-names.mjs";
 import { flushDeferredSaves } from "../save-batch.ts";
 import { removeTempDir } from "./cleanup.ts";
 

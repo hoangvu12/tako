@@ -1,7 +1,7 @@
 // Speech service keys live in this device's secret storage: the desktop app's credential store (sealed by the OS
 // keychain, read only by its main process) or the phone's Keychain/Keystore. Never localStorage, never the server.
 import { useEffect, useState } from "react";
-import { VOICE_PROVIDERS, VOICE_PROVIDER_INFO, type VoiceProvider } from "../../../electron/voice-catalog.mjs";
+import { VOICE_PROVIDERS, VOICE_PROVIDER_INFO, type VoiceProvider } from "../../../apps/desktop/voice-catalog.mjs";
 import { phoneVoice } from "./device";
 import type { KeyState } from "./engines";
 

@@ -29,7 +29,7 @@ background-input guarantee.
 
 ## Responsive desktop startup
 
-`pnpm exec vitest run electron/cua-launch.test.mjs` checks the desktop CUA
+`pnpm exec vitest run apps/desktop/cua-launch.test.mjs` checks the desktop CUA
 startup boundary without native permissions or controlling a real app. Electron
 and the CUA SDK are mocked; every subprocess is redirected to an inert Node
 child in a disposable home. The checks cover responsive asynchronous launch,
@@ -113,7 +113,7 @@ driver older than 0.35.0, dusk bot types such text one character at a time
 and tells the bot that the click was sent:
 
 ```sh
-node --test electron/paced-typing.node-test.mjs
+node --test apps/desktop/paced-typing.node-test.mjs
 pnpm exec vitest run apps/server/local-computer-proxy.test.ts apps/server/mcp-bridge.test.ts \
   apps/server/local-computer-guidance.test.ts apps/server/unconfirmed-click.test.ts
 ```
@@ -127,10 +127,10 @@ The portable conversion checks use synthetic inert PE data:
 
 ```sh
 pnpm exec vitest run scripts/cua-windows-background.test.mjs \
-  electron/cua-windows-isolation.test.mjs electron/cua-launch.test.mjs
+  apps/desktop/cua-windows-isolation.test.mjs apps/desktop/cua-launch.test.mjs
 ```
 
-`pnpm exec vitest run electron/cua-windows-isolation.test.mjs` exercises the
+`pnpm exec vitest run apps/desktop/cua-windows-isolation.test.mjs` exercises the
 Windows branch with a disposable directory and mocked SDK: private embedded
 startup, failed host, cancellation, replacement isolation, shutdown,
 and development binary discovery. It refuses macOS permission imports and any

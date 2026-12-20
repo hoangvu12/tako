@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Loader2 } from "../icons";
-import type { RailAddChoices } from "../../electron/cloud-rail.mjs";
+import type { RailAddChoices } from "../../apps/desktop/cloud-rail.mjs";
 import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";

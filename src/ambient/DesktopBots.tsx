@@ -1,4 +1,4 @@
-// The app window's side of electron/desktop-bots.mjs: it tells main which bots are working, so one ⌘Q waits for a
+// The app window's side of apps/desktop/desktop-bots.mjs: it tells main which bots are working, so one ⌘Q waits for a
 // hold while they do, shows the pill that press brings up, and carries out the menu's Stop Bot and Stop All Bots. It
 // also tells main which bots wait on the person, so an ask's banner closes once it is answered anywhere.
 import { useEffect, useRef, useState } from "react";

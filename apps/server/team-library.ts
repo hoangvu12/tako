@@ -1,9 +1,9 @@
-import { UPSTREAM } from "../../electron/legacy-names.mjs";
+import { UPSTREAM } from "../desktop/legacy-names.mjs";
 import { parseJson, type JsonValue } from "./schema.ts";
 import { isBotPackage, parseBotPackage, parsePackageDocument, upgradeV1, type PackageDocument, type ParsedBotPackage } from "./bot-package.ts";
 import { PACKAGE_V1_VERSION } from "../../packages/shared/package-format.ts";
 import { parseTeamManifest, type ParsedTeamManifest } from "./team-manifest.ts";
-import { withCurrentFormat } from "../../electron/legacy-names.mjs";
+import { withCurrentFormat } from "../desktop/legacy-names.mjs";
 
 export const TEAM_LIBRARY_REPOSITORY = UPSTREAM.teamLibrary.repository;
 export const TEAM_LIBRARY_RAW_ROOT = UPSTREAM.teamLibrary.raw;

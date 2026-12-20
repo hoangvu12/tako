@@ -1,4 +1,4 @@
-import { SEAL_LABELS } from "../../electron/legacy-names.mjs";
+import { SEAL_LABELS } from "../desktop/legacy-names.mjs";
 import { createHash, webcrypto } from "node:crypto";
 
 import {

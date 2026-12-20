@@ -1,6 +1,6 @@
 // Runs before the app's own code: a page a switch of place opened paints the mascot the page before handed on, where
 // the boot cover draws it, so no frame between the two pages is empty. Kept tiny so it is first to run.
-import { takoStillSvg } from "../electron/tako-still.mjs";
+import { takoStillSvg } from "../apps/desktop/tako-still.mjs";
 import { HANDED_KEY, HOLD_ID } from "./lib/switch-hold-key";
 
 const PAGES_WITHOUT_THE_APP = new Set(["/home", "/reconnect", "/pair", "/desktop-viewer"]);

@@ -1,4 +1,4 @@
-import { SERVER_CHILD_DIR, SERVER_LEASE_NAME } from "../../electron/legacy-names.mjs";
+import { SERVER_CHILD_DIR, SERVER_LEASE_NAME } from "../desktop/legacy-names.mjs";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -10,9 +10,9 @@ import type { WebhookManager } from "./webhooks.ts";
 export const MOVED_REFUSAL = "This bot lives on My Cloud now.";
 /** Why a frozen copy refuses, naming the server of the person's own its bots moved to (`place`), else My Cloud. */
 export const movedRefusal = (place: string | null): string => (place ? `This bot lives on ${place} now.` : MOVED_REFUSAL);
-/** The one page a frozen copy serves: the desktop app's screen while My Cloud can't be opened (electron/home-window.mjs). */
+/** The one page a frozen copy serves: the desktop app's screen while My Cloud can't be opened (apps/desktop/home-window.mjs). */
 export const HOME_SCREEN = "/home";
-/** The desktop window's own rail of places (electron/chrome-rail.mjs): this app's page, beside whichever place is open. */
+/** The desktop window's own rail of places (apps/desktop/chrome-rail.mjs): this app's page, beside whichever place is open. */
 export const RAIL_PAGE = "/rail";
 /** A path whose last part has an extension is a file of the page (a script, a picture), never a page. */
 const FILE = /\.[A-Za-z0-9]+$/u;

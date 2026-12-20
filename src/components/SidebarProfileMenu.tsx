@@ -41,7 +41,7 @@ import { activeLocale, t } from "@/lib/i18n";
 import { appVersion, openExternalLink } from "@/lib/app-links";
 import { useOtherServerName } from "@/lib/other-server";
 import { showsOtherServer } from "./AppVersionRow";
-import type { AppUpdateBridge } from "../../electron/app-update.mjs";
+import type { AppUpdateBridge } from "../../apps/desktop/app-update.mjs";
 import { profileForSession, readSessionState, type SessionState } from "@/lib/session";
 import {
   connectPhoneEntry,

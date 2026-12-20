@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { TalkKeyId, TalkShortcutState } from "../../electron/talk-shortcut.mjs";
+import type { TalkKeyId, TalkShortcutState } from "../../apps/desktop/talk-shortcut.mjs";
 import { t } from "@/lib/i18n";
 import { SettingsSelect } from "./SettingsSelect";
 import { SettingRow, Switch } from "./SettingsPrimitives";

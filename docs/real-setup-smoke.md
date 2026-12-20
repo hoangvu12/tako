@@ -18,7 +18,7 @@ nothing and says why when:
 - the checkout has local edits in files the update touches
 
 After a move it runs `pnpm install` if the lockfile changed, and tells you to
-restart the dev app if `electron/` changed. It also prints the app version next
+restart the dev app if `apps/desktop/` changed. It also prints the app version next
 to the owner's server package (`oracle`) and the preview cloud package
 (`omb-home.tgz` on `contabo`), and says which one needs a roll.
 

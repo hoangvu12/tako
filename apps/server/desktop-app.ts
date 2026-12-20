@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { CLOUD_SWATCHES } from "../../packages/shared/billing-api.ts";
-import { DESKTOP_COMMAND, DESKTOP_COMMAND_RESULT, DESKTOP_COMMANDS_OFFER, DESKTOP_COMMANDS_WANTED } from "../../electron/desktop-commands.mjs";
+import { DESKTOP_COMMAND, DESKTOP_COMMAND_RESULT, DESKTOP_COMMANDS_OFFER, DESKTOP_COMMANDS_WANTED } from "../desktop/desktop-commands.mjs";
 import { PASS, type RouteHandler } from "./routes/table.ts";
 
 export interface DesktopAppCommand {

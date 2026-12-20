@@ -1,4 +1,4 @@
-import { DOCKER_NAMES } from "../../electron/legacy-names.mjs";
+import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
 export const VPS_MANAGED_LABEL = DOCKER_NAMES.label("vps");
 export const VPS_CONTAINER_LABEL = DOCKER_NAMES.label("container");
 export const MANAGED_VPS_CONTAINER_NAME = new RegExp(`^${DOCKER_NAMES.vpsPrefix}-[a-z0-9]{1,12}-[a-f0-9]{12}$`);

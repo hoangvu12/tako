@@ -8,13 +8,13 @@
 #   {"level":0.42}                                      input loudness 0..1, about 20 times a second
 # Error codes: recognizer-unavailable, mic-failed, recognition-error.
 # No speechStart is sent: every text is already the whole session, and a timing
-# jump would make electron/speech-transcript.mjs prepend the last phrase twice.
+# jump would make apps/desktop/speech-transcript.mjs prepend the last phrase twice.
 #
 # -EndpointMs N   finish once N ms pass with no transcript change, after something was said
 # -Locale en-US   prefer an installed recognizer for that language, else the default one
 # -StopFile p     exit 0 at once when p exists (mute, hang-up, replacement)
 # -FinishFile p   when p exists, stop listening, emit the final line and exit 0
-# Launched by electron/speech.mjs. This file must stay ASCII: PowerShell 5.1 reads
+# Launched by apps/desktop/speech.mjs. This file must stay ASCII: PowerShell 5.1 reads
 # a BOM-less script in the ANSI code page.
 param(
   [int]$EndpointMs = 0,

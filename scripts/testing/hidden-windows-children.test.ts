@@ -7,7 +7,7 @@ const STARTED_FROM_A_WINDOWLESS_PROCESS = [
   "apps/server/mcp-bridge.ts",
   "apps/server/container-computer.ts",
   "apps/server/local-vm-profiles.ts",
-  "electron/cua.mjs",
+  "apps/desktop/cua.mjs",
   "apps/server/device-link/network-addresses.ts",
   "apps/server/vps-computer-relay.ts",
   "apps/server/drivers/pi-mcp-extension.ts",

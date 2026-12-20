@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const scriptPath = fileURLToPath(new URL("./resources/windows-speech.ps1", import.meta.url));
 const script = readFileSync(scriptPath, "utf8");
 const speech = readFileSync(fileURLToPath(new URL("./speech.mjs", import.meta.url)), "utf8");
-const builder = readFileSync(fileURLToPath(new URL("../build/electron-builder.yml", import.meta.url)), "utf8");
+const builder = readFileSync(fileURLToPath(new URL("../../build/electron-builder.yml", import.meta.url)), "utf8");
 
 test("the script stays ASCII, since Windows PowerShell 5.1 reads a BOM-less file in the ANSI code page", () => {
   const plain = (code) => code === 9 || code === 10 || code === 13 || (code >= 32 && code <= 126);
@@ -29,9 +29,9 @@ test("the script reports only the documented error codes", () => {
 });
 
 test("the Windows build carries the script outside app.asar, and the other builds leave it out", () => {
-  assert.match(builder, /- "!electron\/resources\/windows-speech\.ps1"/);
+  assert.match(builder, /- "!apps\/desktop\/resources\/windows-speech\.ps1"/);
   const win = builder.slice(builder.indexOf("\nwin:"), builder.indexOf("\nnsis:"));
-  assert.match(win, /- from: electron\/resources\/windows-speech\.ps1\n\s+to: windows-speech\.ps1/);
+  assert.match(win, /- from: apps\/desktop\/resources\/windows-speech\.ps1\n\s+to: windows-speech\.ps1/);
   assert.match(speech, /path\.join\(process\.resourcesPath, WINDOWS_SCRIPT\)/);
 });
 

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { WELCOME_VERSION } from "../../electron/onboarding-record.mjs";
+import { WELCOME_VERSION } from "../../apps/desktop/onboarding-record.mjs";
 import { freeFallback, rankAis, type AiTestState, type RankableAi } from "../../packages/shared/ai-ranking";
 
 export interface OnboardingStatus {

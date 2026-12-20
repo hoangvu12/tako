@@ -10,10 +10,10 @@ dist-server
 *.local
 .DS_Store
 *.tsbuildinfo
-electron/resources/speech-helper
-electron/resources/Dusk Bot Speech.app
+apps/desktop/resources/speech-helper
+apps/desktop/resources/Dusk Bot Speech.app
 # stale helper from the removed Teach a skill recorder
-electron/resources/Dusk Bot Recorder.app
+apps/desktop/resources/Dusk Bot Recorder.app
 release
 .omb-scratch
 .claude/worktrees/
@@ -53,7 +53,7 @@ id_ed25519
 *.mp4
 *.dmg
 
-# electron/cloud-seal.mjs deps for the packaged app, made by scripts/bundle-cloud-seal.mjs in package:prepare
-electron/seal/deps.bundle.mjs
+# apps/desktop/cloud-seal.mjs deps for the packaged app, made by scripts/bundle-cloud-seal.mjs in package:prepare
+apps/desktop/seal/deps.bundle.mjs
 
 /deploy/.dusk-updater/

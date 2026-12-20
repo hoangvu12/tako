@@ -13,7 +13,7 @@ const fixtureFlag = "--dusk-server-connection-fixture";
 
 if (process.versions.electron && process.argv.includes(fixtureFlag)) {
   const { app, BrowserWindow, ipcMain, Menu, session } = await import("electron");
-  const { parseHostedWorkspaceLink, withEnvironment, withActive, withoutEnvironment, workspaceSummary, workspaceMenuTemplate } = createRequire(import.meta.url)("../electron/environments.cjs");
+  const { parseHostedWorkspaceLink, withEnvironment, withActive, withoutEnvironment, workspaceSummary, workspaceMenuTemplate } = createRequire(import.meta.url)("../apps/desktop/environments.cjs");
   const [url, output, serverUrl] = process.argv.slice(process.argv.indexOf(fixtureFlag) + 1);
   app.setPath("userData", join(output, "user-data"));
   app.setPath("sessionData", join(output, "user-data"));
@@ -25,7 +25,7 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
   let menuChoice = "workspace-connect";
   let forgetConfirmed = false;
   ipcMain.handle("companion:state", () => ({ running: false, enabled: false, devices: [], bind: null, publicUrl: null }));
-  ipcMain.handle("desktop:capabilities", () => createRequire(import.meta.url)("../electron/capabilities.cjs").desktopCapabilities({ platform: process.platform }));
+  ipcMain.handle("desktop:capabilities", () => createRequire(import.meta.url)("../apps/desktop/capabilities.cjs").desktopCapabilities({ platform: process.platform }));
   const chooseWorkspace = (id) => { calls.push({ kind: "switch", id }); saved = withActive(saved, id); };
   ipcMain.handle("environments:state", () => ({ ...saved, localOrigin: new URL(url).origin, remote: false }));
   ipcMain.handle("environments:switch", (_event, id) => chooseWorkspace(id));
@@ -75,7 +75,7 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
       const win = new BrowserWindow({
         show: false, width: 720, height: 650,
         webPreferences: {
-          preload: join(root, "electron/preload.cjs"), contextIsolation: true,
+          preload: join(root, "apps/desktop/preload.cjs"), contextIsolation: true,
           sandbox: true, nodeIntegration: false,
           additionalArguments: [`--dusk-local-origin=${local ? new URL(url).origin : "https://remote-fixture.invalid"}`],
         },
@@ -209,7 +209,7 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
     const opened = await fetch(`${serverUrl}/api/auth/pairing`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ label: "Electron fixture", scopes: ["client"] }) }).then(response => response.json());
     const paired = await session.defaultSession.fetch(`${serverUrl}/api/auth/pair`, { method: "POST", credentials: "include", headers: { "content-type": "application/json", origin: serverUrl }, body: JSON.stringify({ code: opened.code, cookie: true }) });
     assert.equal(paired.status, 200);
-    const receipt = { passed: true, renderer: ["RemoteComputerSection", "ConnectedWorkspacesSettings", "DesktopWorkspaceSwitcher"], preload: "electron/preload.cjs", calls,
+    const receipt = { passed: true, renderer: ["RemoteComputerSection", "ConnectedWorkspacesSettings", "DesktopWorkspaceSwitcher"], preload: "apps/desktop/preload.cjs", calls,
       checks: ["companion pairing row opens its form", "companion six-digit routing", "companion rejection shown, retry possible", "390px overflow", "one hosted submission in flight", "hosted cancel reset", "full hosted pairing link", "remote-safe bridge", "native connect menu item requests Settings", "hosted URL validation", "optional name", "pairing code excluded from saved list", "switch local/cloud", "cancel/confirm forget", "real app Settings deep link", "connect request opens no Settings", "native share request opens Settings"],
       limitation: "UI IPC replaces native dialogs, workspace persistence and navigation. No public DNS/TLS tested." };
     writeFileSync(join(output, "receipt.json"), `${JSON.stringify(receipt, null, 2)}\n`);

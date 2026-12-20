@@ -1,7 +1,7 @@
 import { SERVER_DIR, ROOT, FAKE_CLAUDE_CLI, TEST_CAPABILITY_KEY, mintTestCapability, chiefRoomRequest, readJsonFileWhenReady } from "./testing/http-fixture.ts";
 import { asTeamBot } from "./testing/team-bot.ts";
 import { openMcpOAuthFile } from "./mcp-oauth-store.ts";
-import { DOCKER_NAMES } from "../../electron/legacy-names.mjs";
+import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
 // The config pins one deliberately unknown driver, so the suite is deterministic with or without agent CLIs installed.
 import { EMAIL_TOOLS } from "./email/tools.ts";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -259,7 +259,7 @@ beforeAll(async () => {
   writeFileSync(fakeDockerProgram, [
     'import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";',
     'import { spawnSync } from "node:child_process";',
-    `import { DOCKER_NAMES } from ${JSON.stringify(new URL("../../electron/legacy-names.mjs", import.meta.url).href)};`,
+    `import { DOCKER_NAMES } from ${JSON.stringify(new URL("../desktop/legacy-names.mjs", import.meta.url).href)};`,
     'const args = process.argv.slice(2);',
     `const fixture = ${JSON.stringify(fakeDockerFixture)};`,
     `const vpsFixture = ${JSON.stringify(fakeVpsFixture)};`,

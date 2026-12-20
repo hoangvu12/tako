@@ -1,4 +1,4 @@
-import { SEAL_LABELS } from "../../electron/legacy-names.mjs";
+import { SEAL_LABELS } from "../desktop/legacy-names.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { z } from "zod";

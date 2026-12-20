@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import type { AppUpdateState } from "../../electron/app-update.mjs";
+import type { AppUpdateState } from "../../apps/desktop/app-update.mjs";
 import { AppVersionRow } from "./AppVersionRow";
 import { SidebarSpot } from "./SidebarSpot";
 

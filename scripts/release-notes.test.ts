@@ -17,7 +17,7 @@ describe("release notes", () => {
   it("turns a commit subject into one plain line with its number, and drops build and test commits", () => {
     expect(draftLine(commit("routines: a script's output keeps a character split across two reads (#335)", ["apps/server/routines.ts"])))
       .toEqual({ text: "Routines: a script's output keeps a character split across two reads.", area: "server", pr: 335 });
-    expect(draftLine(commit("menu: Cmd+= makes text bigger; and more detail here (Refs #200)", ["electron/menu.mjs"])))
+    expect(draftLine(commit("menu: Cmd+= makes text bigger; and more detail here (Refs #200)", ["apps/desktop/menu.mjs"])))
       .toEqual({ text: "Menu: Cmd+= makes text bigger.", area: "desktop", pr: 200 });
     expect(draftLine(commit("ios: version 1.6", ["apps/mobile/ios/x"]))?.text).toBe("iOS: version 1.6.");
     expect(draftLine(commit("user-sim: vibe suite", ["scripts/user-sim/x.ts"]))).toBeNull();

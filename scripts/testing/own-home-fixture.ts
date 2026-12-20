@@ -1,6 +1,6 @@
 // This computer's server, started as the desktop app starts it (its private port emulated over Node's IPC), and servers of
 // the person's own (`duskbot serve`, nothing of dusk cloud), each paired with this app as a pairing link pairs it.
-// Main's own wiring for the move to such a server (electron/own-home-main.mjs) sits between them, its requests carrying
+// Main's own wiring for the move to such a server (apps/desktop/own-home-main.mjs) sits between them, its requests carrying
 // the pairing's session as the window's would. Disposable homes and a synthetic Claude CLI; no network.
 import { randomBytes } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -8,8 +8,8 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { createLoginHandoffClient } from "../../electron/cloud-logins.mjs";
-import { installOwnHome } from "../../electron/own-home-main.mjs";
+import { createLoginHandoffClient } from "../../apps/desktop/cloud-logins.mjs";
+import { installOwnHome } from "../../apps/desktop/own-home-main.mjs";
 import { removeTempDir, waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { freePortBlock } from "../../apps/server/testing/ports.ts";
 

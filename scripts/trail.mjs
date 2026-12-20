@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Reads the debug trail (electron/trail.mjs) as one timeline: main's and the renderer's trail.jsonl, the server's
+// Reads the debug trail (apps/desktop/trail.mjs) as one timeline: main's and the renderer's trail.jsonl, the server's
 // trail-server.jsonl and anything rotated beside them.
 //
 //   node scripts/trail.mjs --since 10m --grep takeover        what path did take-overs use
@@ -13,7 +13,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { readTrail, trailFiles } from "../electron/trail.mjs";
+import { readTrail, trailFiles } from "../apps/desktop/trail.mjs";
 
 const HELP = `usage: node scripts/trail.mjs [--since 10m|2h|1d|<iso>] [--until <iso>] [--grep <regex>] [--ev <prefix>] [--cid <id>] [--last N] [--dir <folder>]... [--json] [--follow]`;
 

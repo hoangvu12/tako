@@ -41,10 +41,10 @@ const { setVoicePrefs: setBotVoicePrefs } = await import("./bot-panel/voice-pref
 const { configureLiveMedia, liveMedia, resetLiveMedia } = await import("@/lib/live-call-media");
 const { cacheDesktopCapabilities, initialDesktopCapabilities } = await import("@/lib/desktop");
 
-const { desktopCapabilities } = createRequire(import.meta.url)("../../electron/capabilities.cjs") as {
+const { desktopCapabilities } = createRequire(import.meta.url)("../../apps/desktop/capabilities.cjs") as {
   desktopCapabilities(options: { platform: string; remote?: boolean; placeSpeech?: boolean; env?: Record<string, string>; homeDir?: string }): DesktopCapabilities;
 };
-const PRELOAD = readFileSync(join(process.cwd(), "electron", "preload.cjs"), "utf8");
+const PRELOAD = readFileSync(join(process.cwd(), "apps", "desktop", "preload.cjs"), "utf8");
 const LOCAL_ORIGIN = "http://127.0.0.1:8799";
 const CLOUD_ORIGIN = "https://dusk-t-0123456789ab.fly.dev";
 

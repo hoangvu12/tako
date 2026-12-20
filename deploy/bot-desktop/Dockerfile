@@ -106,7 +106,7 @@ RUN chmod 0755 /usr/local/bin/omb-* && chmod 0644 /etc/chromium.d/omb \
  && printf '%s\n' '[Icon Theme]' 'Inherits=omb-hidden' > /usr/share/icons/default/index.theme
 
 ARG BOT_DESKTOP_VERSION=6
-# label names from before the rename: servers and apps find this image by them (DOCKER_NAMES, electron/legacy-names.mjs)
+# label names from before the rename: servers and apps find this image by them (DOCKER_NAMES, apps/desktop/legacy-names.mjs)
 LABEL com.openmausbot.bot-desktop="${BOT_DESKTOP_VERSION}" \
       com.openmausbot.cua-driver="${CUA_DRIVER_VERSION}" \
       org.opencontainers.image.title="dusk-desktop" \

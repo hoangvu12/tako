@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { StartFreshView } from "../../../electron/start-fresh.mjs";
+import type { StartFreshView } from "../../../apps/desktop/start-fresh.mjs";
 
 const { StartFreshHost, StartFreshDialog, openStartFresh, startFreshTyped } = await import("./StartFresh");
 

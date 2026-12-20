@@ -100,7 +100,7 @@ Automated coverage:
 
 ```sh
 pnpm exec vitest run apps/server/new-bot-defaults.test.ts apps/server/new-bot-defaults.e2e.test.ts src/lib/bot-creation-draft.test.ts src/lib/create-configured-bot.test.ts src/lib/new-bot.test.ts src/state/bot-creation.test.ts src/components/NewBotDialog.test.ts
-node --test electron/approval-trusted-mode.node-test.mjs
+node --test apps/desktop/approval-trusted-mode.node-test.mjs
 ```
 
 The HTTP tests launch a fresh temporary server. They cover defaults persistence,

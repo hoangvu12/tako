@@ -1,5 +1,5 @@
 // Import first: it reads a Cloud home's secrets off the launcher's pipe before any module can start a process.
-import "./engine-guard.ts"; import "./system-proxy.ts";import { aliasLegacyCookies, aliasLegacyHeaders, fromLegacyPath } from "../../electron/legacy-names.mjs";
+import "./engine-guard.ts"; import "./system-proxy.ts";import { aliasLegacyCookies, aliasLegacyHeaders, fromLegacyPath } from "../desktop/legacy-names.mjs";
 import { wslPortShareWarning } from "./wsl-port-share.ts";
 import { reserveGmailDrafts } from "./gmail-draft-policy.ts";
 import { createGmailDrafts } from "./host/gmail-drafts.ts";

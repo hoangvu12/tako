@@ -3,7 +3,7 @@
 import { BlockList, isIP } from "node:net";
 import { z } from "zod";
 
-import { addressClass, listed, ownAddresses, type AddressClass } from "../../../../electron/egress-addresses.mjs";
+import { addressClass, listed, ownAddresses, type AddressClass } from "../../../desktop/egress-addresses.mjs";
 
 export { addressClass, ownAddresses, type AddressClass };
 

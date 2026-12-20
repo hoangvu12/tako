@@ -1,5 +1,5 @@
 // Cua-backed Local VM: dusk bot owns only the sandbox boundary; desktop automation is Cua Driver's (`cua-driver mcp` in the container).
-import { DOCKER_NAMES } from "../../electron/legacy-names.mjs";
+import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
 import { execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { lstatSync } from "node:fs";

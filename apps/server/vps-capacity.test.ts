@@ -1,4 +1,4 @@
-import { DOCKER_NAMES } from "../../electron/legacy-names.mjs";
+import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   admitVpsDesktop, createVpsCapacityHost, desktopCapacity, desktopLimitArgs, desktopLimits, desktopUpdateArgs, knownScreenCapacity,

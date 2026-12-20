@@ -2,7 +2,7 @@
 // how they ended; never their arguments or output), the cards that ask the person, waits for a computer, and engine
 // errors. A turn a person's send started carries that send's trail id (cid), so the app's trail and this one meet.
 import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
-import { toolName } from "../../electron/trail.mjs";
+import { toolName } from "../desktop/trail.mjs";
 import { trail, trailError } from "./trail.ts";
 
 const MAX_OPEN = 2000;

@@ -1,5 +1,5 @@
 // Container entry: restarts the server in place on RESTART_EXIT_CODE, since a container restart cuts off a Caddy sharing its network.
-import { dataDirFor } from "../../electron/legacy-names.mjs";
+import { dataDirFor } from "../desktop/legacy-names.mjs";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";

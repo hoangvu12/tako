@@ -53,7 +53,7 @@ async function loadThisTree(scratch: string): Promise<ShippedPhone> {
 async function releasedCompanion(scratch: string): Promise<typeof createProxyHandler> {
   const at = join(scratch, RELEASED_DESKTOP);
   mkdirSync(at, { recursive: true });
-  const archive = execFileSync("git", ["archive", RELEASED_DESKTOP, "apps/companion/src", "packages/shared", "electron/legacy-names.mjs"], { cwd: ROOT, maxBuffer: 256 * 1024 * 1024 });
+  const archive = execFileSync("git", ["archive", RELEASED_DESKTOP, "apps/companion/src", "packages/shared", "apps/desktop/legacy-names.mjs"], { cwd: ROOT, maxBuffer: 256 * 1024 * 1024 });
   execFileSync("tar", ["-x", "-C", at], { input: archive });
   return (await import(pathToFileURL(join(at, "apps/companion/src/proxy.ts")).href) as { createProxyHandler: typeof createProxyHandler }).createProxyHandler;
 }

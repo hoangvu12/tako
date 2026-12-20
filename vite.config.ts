@@ -76,7 +76,7 @@ function thirdPartyNotices(): Plugin {
 
 const include = [
   "apps/server/**/*.test.ts",
-  "electron/**/*.test.mjs",
+  "apps/desktop/**/*.test.mjs",
   "src/**/*.test.ts",
   "packages/shared/**/*.test.ts",
   "apps/companion/**/*.test.ts",
@@ -154,7 +154,7 @@ export default defineConfig({
     // clients that resolve IPv4 first
     host: "127.0.0.1",
     port: Number(process.env.DUSK_UI_PORT) || 5199,
-    // the desktop window also runs this dev UI on a server's origin (electron/local-ui.mjs), so the client is told
+    // the desktop window also runs this dev UI on a server's origin (apps/desktop/local-ui.mjs), so the client is told
     // where hot reload lives instead of reaching for the page's host
     hmr: { protocol: "ws", host: "127.0.0.1", clientPort: Number(process.env.DUSK_UI_PORT) || 5199 },
     warmup: {

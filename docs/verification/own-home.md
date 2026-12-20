@@ -6,13 +6,13 @@ itself; and that none of it happens for a server other people sign in to.
 
 ```sh
 pnpm exec vitest run apps/server/own-home.e2e.test.ts apps/server/own-home.test.ts apps/server/move-freeze.test.ts
-node --test electron/own-home-main.node-test.mjs electron/one-home-main.node-test.mjs electron/cloud-rail.node-test.mjs electron/home-window.node-test.mjs electron/cloud-connections.node-test.mjs
+node --test apps/desktop/own-home-main.node-test.mjs apps/desktop/one-home-main.node-test.mjs apps/desktop/cloud-rail.node-test.mjs apps/desktop/home-window.node-test.mjs apps/desktop/cloud-connections.node-test.mjs
 ```
 
 `scripts/testing/own-home-fixture.ts` starts this computer's server as the
 desktop app starts it, and servers of the person's own (`duskbot serve`,
 nothing of dusk cloud), each paired as a pairing link pairs it, with main's
-own wiring for the move (`electron/own-home-main.mjs`) between them. Its
+own wiring for the move (`apps/desktop/own-home-main.mjs`) between them. Its
 requests carry the pairing's session as the window's would. Temp homes and a
 synthetic Claude CLI; no network.
 
@@ -47,11 +47,11 @@ has no such service, so the move's check still passes.
 
 ```sh
 pnpm exec vitest run apps/server/two-places.e2e.test.ts src/components/AppNotices.test.ts src/lib/notices.test.ts
-node --test electron/two-places.node-test.mjs
+node --test apps/desktop/two-places.node-test.mjs
 ```
 
 `apps/server/two-places.e2e.test.ts` runs main's own wiring for the suggestion
-(`electron/two-places-main.mjs`) over the same fixture: nothing while each place
+(`apps/desktop/two-places-main.mjs`) over the same fixture: nothing while each place
 has only its untouched first bot; nothing for bots that live only where others
 sign in; once this computer and the person's own server both have bots, one
 suggestion names that server, the shared server is never even asked, and Not
@@ -70,7 +70,7 @@ or the tour, and never on a Cloud's or a server's page, which never get the brid
 
 ```sh
 pnpm exec vitest run apps/server/places-elsewhere.e2e.test.ts apps/server/places-elsewhere.test.ts apps/server/routes/waits.test.ts
-node --test electron/two-places.node-test.mjs
+node --test apps/desktop/two-places.node-test.mjs
 ```
 
 The person's app tells each of their own places (this computer, a server that

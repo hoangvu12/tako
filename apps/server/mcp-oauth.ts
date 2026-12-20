@@ -3,7 +3,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer, type Server } from "node:http";
 
-import { handoffPage } from "../../electron/pixel-page.mjs";
+import { handoffPage } from "../desktop/pixel-page.mjs";
 
 import { MCP_CLIENT_ID, MCP_CLIENT_METADATA_FIRST, MCP_CLIENT_METADATA_PORT } from "../../packages/shared/mcp-client-metadata.ts";
 import type { McpServerSpec } from "./contracts.ts";

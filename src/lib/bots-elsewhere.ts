@@ -1,5 +1,5 @@
 // This computer's page with no bots of its own while the person's live somewhere else: which screen it shows instead of a
-// blank first run (electron/bots-elsewhere.mjs answers where), and the dev-only stand-in for a fresh install.
+// blank first run (apps/desktop/bots-elsewhere.mjs answers where), and the dev-only stand-in for a fresh install.
 import { useSyncExternalStore } from "react";
 
 export type ElsewhereWhy = "moved" | "cloud" | "team" | "server";

@@ -61,13 +61,13 @@ line in SHA256SUMS, whose own hash the signature vouches for.
 
 An update fetches only the bytes that changed since the installer the app already has. `release-assets.ts` cuts each
 update file (`DuskBot-<v>-setup.exe`, `DuskBot-<v>-{arm64,x64}.zip`, `DuskBot-<v>-x86_64.AppImage`) into
-content-defined blocks (`electron/app-update-blocks.mjs`, about 64 KB each, a sha256 per block) and writes
+content-defined blocks (`apps/desktop/app-update-blocks.mjs`, about 64 KB each, a sha256 per block) and writes
 `<file>.blocks` beside it. It does this right before it writes `SHA256SUMS`, over the final signed files, so the
 sums vouch for every map. A release assembled by hand must run it after its last signing step and upload the
 `.blocks` files with the installers. `publish-downloads.sh` puts the maps on the downloads repo and
 `mirror-release.sh` puts them on dusk.bot.
 
-The app (`electron/app-update-delta.mjs`) keeps the installer it last downloaded in its `app-update` folder; an
+The app (`apps/desktop/app-update-delta.mjs`) keeps the installer it last downloaded in its `app-update` folder; an
 AppImage uses its own running file. On the next update it reads the new file's map from dusk.bot or GitHub and
 accepts it only when its sha256 is the one SHA256SUMS lists. It cuts the old file the same way and copies the
 blocks both files share. The rest it fetches with single `Range` requests, each block checked against its sha256
@@ -131,7 +131,7 @@ AppArmor profile is bound to its install path).
 
 ### How the Mac app updates itself
 
-`electron/app-update.mjs`, packaged Mac builds only:
+`apps/desktop/app-update.mjs`, packaged Mac builds only:
 
 1. Every 30 minutes (plus up to 10 minutes of jitter, the first 20 seconds after start, and 30 seconds after a wake), reads `latest.json`, checks its signature, and when the version is newer reads
    `https://dusk.bot/releases/<version>/SHA256SUMS` and checks it against the sha256 the signature vouches for.
@@ -147,8 +147,8 @@ AppArmor profile is bound to its install path).
 
 Anything that fails on the way, and every build that is not Developer ID signed (`codesign -dv` names no
 `Developer ID Application` authority and team), falls back to the old behaviour: one notification per version that
-opens dusk.bot/download (`electron/update-notice.mjs`). A Windows install and an AppImage install their own updates
-the same way (`electron/app-update-windows.mjs`, `electron/app-update-linux.mjs`); a .deb keeps that notification.
+opens dusk.bot/download (`apps/desktop/update-notice.mjs`). A Windows install and an AppImage install their own updates
+the same way (`apps/desktop/app-update-windows.mjs`, `apps/desktop/app-update-linux.mjs`); a .deb keeps that notification.
 Every self-installing platform fetches its update as a delta when it can (see "Block maps and delta updates").
 
 What is needed once the Apple certificate exists:
@@ -291,5 +291,5 @@ Nothing is uploaded; attach the dmgs, zips and the stable `DuskBot.dmg` / `DuskB
 
 `cs.allow-unsigned-executable-memory` is deliberately absent: the app run as Node with only these entitlements and the
 hardened runtime ran optimized JIT code, WebAssembly and DuckDB on arm64 and x64 (2026-11-14). Add it back only with a
-crash that proves the need. No camera, location, contacts or calendar access is used on the Mac (`electron/app-permissions.mjs` keeps camera off).
+crash that proves the need. No camera, location, contacts or calendar access is used on the Mac (`apps/desktop/app-permissions.mjs` keeps camera off).
 The matching purpose strings are in `mac.extendInfo` in `build/electron-builder.yml`.

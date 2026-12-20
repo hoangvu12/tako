@@ -28,7 +28,7 @@ export async function createTeamVpsFixture(options: { frames?: boolean; missingI
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { DOCKER_NAMES } = require(${JSON.stringify(fileURLToPath(new URL("../../electron/legacy-names.mjs", import.meta.url)))});
+const { DOCKER_NAMES } = require(${JSON.stringify(fileURLToPath(new URL("../../apps/desktop/legacy-names.mjs", import.meta.url)))});
 const records = ${JSON.stringify(records)};
 const screens = ${JSON.stringify(screenRecords)};
 let args = process.argv.slice(2);

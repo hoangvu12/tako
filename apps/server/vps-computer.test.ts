@@ -1,4 +1,4 @@
-import { DOCKER_NAMES } from "../../electron/legacy-names.mjs";
+import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
 import { independentScreenTarget } from "./shared-desktop-screens.ts";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { gateDockerHost } from "./vps-docker-transport.ts";

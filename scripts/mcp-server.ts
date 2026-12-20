@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Model Context Protocol (MCP) server for dusk bot over JSON-RPC 2.0 stdio,
 // for external agents (Hermes, Claude Desktop, Cursor, etc.).
-import { isOwnAppId } from "../electron/legacy-names.mjs";
+import { isOwnAppId } from "../apps/desktop/legacy-names.mjs";
 import readline from "node:readline";
 import { isRecord, projectMessage } from "./mcp-message-projection.ts";
 

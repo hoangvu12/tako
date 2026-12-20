@@ -52,7 +52,7 @@ export function linuxPkexecCheck({ spawn = nodeSpawn, exists = fs.existsSync, en
 
 /**
  * `confirm(reason)`: the in-app dialog, parented to the app's window. `windowsHello({ reason, hwnd })` resolves the
- * helper's output (electron/windows-hello.mjs); `helloOutcome` maps it. `linuxCheck()` resolves pass|fail|unavailable.
+ * helper's output (apps/desktop/windows-hello.mjs); `helloOutcome` maps it. `linuxCheck()` resolves pass|fail|unavailable.
  */
 export function createUserPresence({ platform = process.platform, systemPreferences, confirm, windowsHello = runWindowsHello, helloOutcome = windowsHelloOutcome, linuxCheck = linuxPkexecCheck, log = () => {}, timeoutMs = PRESENCE_TIMEOUT_MS }) {
   let inflight = null;

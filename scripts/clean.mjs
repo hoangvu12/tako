@@ -6,8 +6,8 @@ const generatedPaths = [
   "dist-native",
   "dist-server",
   "release",
-  "electron/resources/speech-helper",
-  "electron/resources/Dusk Bot Speech.app",
+  "apps/desktop/resources/speech-helper",
+  "apps/desktop/resources/Dusk Bot Speech.app",
 ];
 
 await Promise.all(

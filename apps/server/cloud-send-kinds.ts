@@ -3,8 +3,8 @@ import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-import { EMPTY, MOVE_BOT_PARTS, itemKey } from "../../electron/cloud-send-parts.mjs";
-import type { MoveKind } from "../../electron/cloud-send-parts.mjs";
+import { EMPTY, MOVE_BOT_PARTS, itemKey } from "../desktop/cloud-send-parts.mjs";
+import type { MoveKind } from "../desktop/cloud-send-parts.mjs";
 import { canonicalJson } from "../../packages/shared/package-format.ts";
 import { isSkillName } from "../../packages/shared/skill-md.ts";
 import type { InstalledPlaybook, InstalledPackageMetadata } from "../../packages/shared/wire.ts";

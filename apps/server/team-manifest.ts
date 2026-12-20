@@ -8,7 +8,7 @@ import { takeImportName } from "../../packages/shared/import-name.ts";
 import { MAUS_COLOR_NAMES } from "../../packages/shared/wire.ts";
 import { BOT_PROFILE_LIMITS } from "../../packages/shared/bot-profile.ts";
 import { optionalText, requiredText } from "../../packages/shared/package-format.ts";
-import { withCurrentFormat } from "../../electron/legacy-names.mjs";
+import { withCurrentFormat } from "../desktop/legacy-names.mjs";
 
 export const TEAM_MANIFEST_FORMAT = "dusk.team" as const;
 export const TEAM_MANIFEST_VERSION = 2 as const;

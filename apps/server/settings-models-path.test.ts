@@ -36,7 +36,7 @@ describe("messages that send people to sign in or set up an AI", () => {
     expect(`${MODELS} → ChatGPT`).not.toMatch(RETIRED);
     const code = (name: string) => /\.(ts|tsx|mts|mjs)$/.test(name) && !/\.test\./.test(name);
     const files = [
-      ...["apps/server", "packages/shared", "src", "electron"].flatMap((dir) => sources(join(ROOT, dir), code)),
+      ...["apps/server", "packages/shared", "src", "apps/desktop"].flatMap((dir) => sources(join(ROOT, dir), code)),
       ...sources(join(ROOT, "docs"), (name) => name.endsWith(".md")),
       join(ROOT, "src/locales/en.json"),
     ];

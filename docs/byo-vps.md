@@ -118,7 +118,7 @@ host is unknown simply fails until you have done this once.
 
 ## Container lifecycle
 
-Each bot owns one container on the VPS, named with `DOCKER_NAMES.vpsPrefix` from `electron/legacy-names.mjs` plus the bot id and a hash, stable across restarts and
+Each bot owns one container on the VPS, named with `DOCKER_NAMES.vpsPrefix` from `apps/desktop/legacy-names.mjs` plus the bot id and a hash, stable across restarts and
 independent of the bot's display name. It lives on the bot's server: the default alias, or the bot's own
 when it has one.
 

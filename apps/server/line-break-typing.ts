@@ -3,7 +3,7 @@
 // DMs, WhatsApp, Slack, Telegram, Discord and iMessage: a multi-line message went out one line at a time. agent-browser
 // 0.37.0's agent_browser_type does the same (a bare Enter keydown per line break); its press takes "Shift+Enter", and its
 // type into the same selector again goes on at the caret.
-import { withoutLeakedToolTags } from "../../electron/paced-typing.mjs";
+import { withoutLeakedToolTags } from "../desktop/paced-typing.mjs";
 
 type Args = Record<string, unknown>;
 type Result = Record<string, unknown>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateEntitlementSigner, PINNED_ENTITLEMENT_KEYS as SHARED_KEYS, signEntitlement, verifyEntitlement as sharedVerify } from "../packages/shared/entitlement.ts";
+import { generateEntitlementSigner, PINNED_ENTITLEMENT_KEYS as SHARED_KEYS, signEntitlement, verifyEntitlement as sharedVerify } from "../../packages/shared/entitlement.ts";
 import { entitlementKeys, PINNED_ENTITLEMENT_KEYS, verifyEntitlement } from "./entitlement.mjs";
 
 const CLOUD = `c${"1".repeat(24)}`, NOW = 1_800_000_000_000;

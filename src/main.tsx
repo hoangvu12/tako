@@ -1,4 +1,4 @@
-import "../electron/legacy-names.mjs";
+import "../apps/desktop/legacy-names.mjs";
 import { installTrailCapture } from "./lib/trail";
 import { watchStaleChunks } from "./lib/stale-chunks";
 import { WindowDragStrip } from "./components/DesktopCapabilities";

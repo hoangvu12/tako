@@ -1,10 +1,10 @@
-// The server's side of the debug trail (electron/trail.mjs): the same JSON lines, in trail-server.jsonl in the desktop
+// The server's side of the debug trail (apps/desktop/trail.mjs): the same JSON lines, in trail-server.jsonl in the desktop
 // app's logs folder when the app started this server, else in <data dir>/logs (a VPS, a Cloud home). A request that
 // carries x-dusk-trail names every event it causes with that id (cid), so one action reads the same on both machines.
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
-import { TRAIL_CAP_BYTES, TRAIL_HEADER, configureTrail, createTrailWriter, trail, trailError, validTrailId } from "../../electron/trail.mjs";
+import { TRAIL_CAP_BYTES, TRAIL_HEADER, configureTrail, createTrailWriter, trail, trailError, validTrailId } from "../desktop/trail.mjs";
 
 export { trail, trailError };
 

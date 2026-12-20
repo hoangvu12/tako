@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Dispatcher } from "undici";
 import { isIP } from "node:net";
-import { addressClass } from "../../electron/egress-addresses.mjs";
+import { addressClass } from "../desktop/egress-addresses.mjs";
 
 /** asked of the desktop main process: `rule` is Chromium's `session.resolveProxy` answer for `url` (PAC syntax,
  * "PROXY host:port; DIRECT"), so the computer's own proxy settings, PAC script and WPAD apply; null when it has none */

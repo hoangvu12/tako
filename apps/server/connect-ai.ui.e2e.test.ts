@@ -9,7 +9,7 @@ import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { WELCOME_VERSION } from "../../electron/onboarding-record.mjs";
+import { WELCOME_VERSION } from "../desktop/onboarding-record.mjs";
 import { launchVerificationServer } from "../../scripts/control-dusk.ts";
 
 const { DUSK_UI_CHROMIUM: chromiumPath, DUSK_UI_PLAYWRIGHT_CORE: playwrightPath, DUSK_UI_DIST: dist } = process.env;

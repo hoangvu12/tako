@@ -4,7 +4,7 @@ import { activeLocale, t } from "@/lib/i18n";
 import { BotAvatar } from "./Avatar";
 import { SettingRow, Switch } from "./SettingsPrimitives";
 import { SettingsSelect } from "./SettingsSelect";
-import { ISLAND_SIZES, notchOf } from "../../electron/ambient-geometry.mjs";
+import { ISLAND_SIZES, notchOf } from "../../apps/desktop/ambient-geometry.mjs";
 import { MOOD_EMOJI, moodOf } from "@/ambient/mood";
 import { ambientSnapshot } from "@/ambient/summary";
 import { turnLive } from "@/state/turn-status";
@@ -17,7 +17,7 @@ const DISPLAYS: AmbientPrefs["display"][] = ["active", "built-in", "main"];
 const SAMPLE_NOTCH = notchOf({ internal: true, bounds: { x: 0, y: 0, width: 1512, height: 982 }, workArea: { x: 0, y: 37, width: 1512, height: 945 } }, "darwin")!;
 const PREVIEW_SCALE = 0.72;
 
-/** Settings → Appearance: the notch island and the bot dock (electron/ambient-main.mjs), on the desktop app only. */
+/** Settings → Appearance: the notch island and the bot dock (apps/desktop/ambient-main.mjs), on the desktop app only. */
 export function AmbientRows() {
   const bridge = window.duskDesktop?.ambient;
   const [state, setState] = useState<AmbientPrefs | null>(null);

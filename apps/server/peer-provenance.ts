@@ -1,4 +1,4 @@
-import { LEGACY } from "../../electron/legacy-names.mjs";
+import { LEGACY } from "../desktop/legacy-names.mjs";
 import { z } from "zod";
 import { redactSecretsInText } from "../../packages/shared/redact.ts";
 import type { RoutineRunTrigger } from "../../packages/shared/routines.ts";

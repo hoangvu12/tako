@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { z } from "zod";
 
-import { createCloudSend, type CloudSendSession } from "../../../electron/cloud-send.mjs";
+import { createCloudSend, type CloudSendSession } from "../../desktop/cloud-send.mjs";
 import { readSavedStateOrEmpty, writeFileAtomic } from "../atomic.ts";
 import { botMoveRefusal, createBotMoves, type BotMovesDeps } from "../bot-moves.ts";
 import type { AutoChoice } from "../computers/auto-computer.ts";

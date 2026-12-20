@@ -40,7 +40,7 @@ test. The fixture does not prove paid provider access or native desktop secure
 storage; payload/credential mapping tests cover those contracts offline.
 
 ```sh
-pnpm exec vitest run apps/server/avatar-image.test.ts apps/server/generated-image.test.ts apps/server/config.test.ts packages/shared/image-generation.test.ts electron/workspace-credentials.test.mjs electron/diagnostics.test.mjs
+pnpm exec vitest run apps/server/avatar-image.test.ts apps/server/generated-image.test.ts apps/server/config.test.ts packages/shared/image-generation.test.ts apps/desktop/workspace-credentials.test.mjs apps/desktop/diagnostics.test.mjs
 pnpm exec vitest run apps/server/index.test.ts -t 'avatar|image key'
 pnpm build
 ```

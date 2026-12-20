@@ -1,5 +1,5 @@
 // Alias for `duskbot pair`: docs and images reference dist-server/pair-cli.js.
-import "../../electron/legacy-names.mjs";
+import "../desktop/legacy-names.mjs";
 import { main } from "./cli.ts";
 import { exitAfterFlush } from "./exit.ts";
 

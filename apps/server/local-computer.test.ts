@@ -28,9 +28,9 @@ import { SPAWNED_PROXIES } from "./proxy-paths.ts";
 
 const require = createRequire(import.meta.url);
 const { DRIVER_FILE_IDENTITY_KEYS: ELECTRON_DRIVER_FILE_IDENTITY_KEYS } = require(
-  "../../electron/cua-linux.cjs",
+  "../desktop/cua-linux.cjs",
 );
-const { REQUIRED_TOOLS: ELECTRON_REQUIRED_TOOLS } = require("../../electron/cua-linux-runtime.cjs");
+const { REQUIRED_TOOLS: ELECTRON_REQUIRED_TOOLS } = require("../desktop/cua-linux-runtime.cjs");
 
 function linuxDescriptor(userData: string, { session = "x11" }: { session?: "x11" | "wayland" } = {}) {
   const binary = join(userData, "cua-driver");

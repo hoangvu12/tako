@@ -1,6 +1,6 @@
 // Encrypted filesystem snapshot: quiesce writers before create/commit; restore runs before config/store load.
 import { flushDeferredSaves } from "./save-batch.ts";
-import { SERVER_CHILD_DIR, SERVER_LEASE_NAME } from "../../electron/legacy-names.mjs";
+import { SERVER_CHILD_DIR, SERVER_LEASE_NAME } from "../desktop/legacy-names.mjs";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID, scrypt } from "node:crypto";
 import {
   chmodSync, closeSync, constants, cpSync, createReadStream, createWriteStream, existsSync,
@@ -20,7 +20,7 @@ import { ephemeralWorkspaceTokenPath, excludedWorkspaceAuthPath, liveDataEngineP
 import { omittedAsTeamPrivate, stripTeamPrivate, TEAM_PRIVATE_NOTE, teamPrivateAttachments, teamPrivateThreads, withoutTeamPrivate } from "./workspace-backup-team-private.ts";
 import type { WorkspaceBackupClientState, WorkspaceBackupPrivateMetadata, WorkspaceBackupSummary, WorkspaceLeftBehind } from "../../packages/shared/workspace-backup.ts";
 import { isSafetyCopy } from "./registry-file.ts";
-import { withCurrentFormat } from "../../electron/legacy-names.mjs";
+import { withCurrentFormat } from "../desktop/legacy-names.mjs";
 
 export type { WorkspaceBackupSummary, WorkspaceBackupPrivateMetadata } from "../../packages/shared/workspace-backup.ts";
 export const MAX_WORKSPACE_BACKUP_BYTES = 10 * 1024 ** 3;

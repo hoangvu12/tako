@@ -10,7 +10,7 @@ const { join, resolve } = require("node:path");
 const { createServer } = require("node:net");
 const { once } = require("node:events");
 const { setTimeout: delay } = require("node:timers/promises");
-const { createTrustedApprovalModeCoordinator } = require("../electron/approval-trusted-mode.cjs");
+const { createTrustedApprovalModeCoordinator } = require("../apps/desktop/approval-trusted-mode.cjs");
 
 const root = resolve(__dirname, "..");
 const home = mkdtempSync(join(tmpdir(), "dusk-approval-smoke-"));

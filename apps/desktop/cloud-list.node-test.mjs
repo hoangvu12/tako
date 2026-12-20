@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { cloudMachine, cloudSetupProgress, cloudState, listedColors, MAX_CLOUDS, olderRelease, otherOwnClouds, ownCloudPlaces, parseCloudList, parseCloudPayment, parseCloudRenewal, parseOrganizations, releaseVersion, signedInServers, swatchColor } from "./cloud-list.mjs";
-import { generateEntitlementSigner, signEntitlement } from "../packages/shared/entitlement.ts";
+import { generateEntitlementSigner, signEntitlement } from "../../packages/shared/entitlement.ts";
 import environments from "./environments.cjs";
 import { createHomePlaces } from "./home-places.mjs";
 

@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { appVersion, openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 
-import type { AppUpdateBridge, AppUpdateState } from "../../electron/app-update.mjs";
+import type { AppUpdateBridge, AppUpdateState } from "../../apps/desktop/app-update.mjs";
 import { RELEASES_PAGE } from "../../packages/shared/release-notes";
 import { productName } from "../lib/brand";
 import { ItemRow, NavRow } from "./ListRows";
@@ -20,7 +20,7 @@ export function showsOtherServer(): boolean {
 }
 
 /**
- * Settings > Version on this app's own page (electron/app-update.mjs). A mac or Windows app that installs its own updates
+ * Settings > Version on this app's own page (apps/desktop/app-update.mjs). A mac or Windows app that installs its own updates
  * (or a Linux AppImage) checks, downloads and restarts here, and always says how a check went; a source checkout says it is a dev build.
  * Anything else (a .deb, a server's page, the browser) keeps `fallback`, the server's check.
  */
