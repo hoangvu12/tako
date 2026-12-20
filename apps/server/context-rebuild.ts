@@ -172,6 +172,20 @@ export function boundedContextText(text: string, limit: number): string {
   return head + notice + bytes.subarray(start).toString("utf8");
 }
 
+export function latestCompaction<M extends { id: string; kind: string; at?: unknown; compaction?: CompactionRecord }>(messages: readonly M[]) {
+  const record = messages.findLast((message) => message.kind === "compaction" && message.compaction);
+  return record?.compaction ? { ...record.compaction, id: record.id, at: record.at as M["at"] } : undefined;
+}
+
+export function compactionCut(history: readonly { id: string }[], record: (CompactionRecord & { id: string }) | undefined): number {
+  if (!record) return 0;
+  const foldedThrough = history.findIndex((entry) => entry.id === record.foldedThroughId);
+  const cut = record.firstKeptId ? history.findIndex((entry) => entry.id === record.firstKeptId) : foldedThrough + 1;
+  const recordAt = history.findIndex((entry) => entry.id === record.id);
+  // Both anchors must still belong to this branch in order: a stale record must never hide a rewritten or other fork.
+  return cut > foldedThrough && foldedThrough >= 0 && recordAt >= cut ? cut : 0;
+}
+
 export function selectReplay(
   history: readonly ReplayEntry[],
   options: {
@@ -185,11 +199,8 @@ export function selectReplay(
   representedIds: string[]; compacted: number;
 } {
   const record = options.compaction;
-  const foldedThrough = record ? history.findIndex((entry) => entry.id === record.foldedThroughId) : -1;
-  const cut = record ? (record.firstKeptId ? history.findIndex((entry) => entry.id === record.firstKeptId) : foldedThrough + 1) : -1;
-  const recordAt = record ? history.findIndex((entry) => entry.id === record.id) : -1;
-  // Both anchors must still belong to this branch in order: a stale record must never hide a rewritten or other fork.
-  const applies = Boolean(record && cut > foldedThrough && foldedThrough >= 0 && recordAt >= cut);
+  const cut = compactionCut(history, record);
+  const applies = cut > 0;
   const representedIds = applies ? history.slice(0, cut).map((entry) => entry.id) : [];
   const entries = history.slice(applies ? cut : 0).filter((entry) =>
     entry.text && entry.id !== record?.id && !options.excludedIds?.has(entry.id));

@@ -47,7 +47,7 @@ import { newEventId, newId } from "../contracts.ts";
 import { codexProviderArgs, codexUsableModel, decodeCodexSelection, OFFICIAL_CODEX_PROVIDER, readCodexModelCatalog, STATIC_CODEX_MODELS } from "./codex-catalog.ts";
 import { codexLocalProviderArgs } from "./local-inject.ts";
 import { codexBackgroundRoute, runCodexBackgroundRoute, runCodexOneShot } from "./codex-background-text.ts";
-import { codexSideForks } from "./codex-side-fork.ts";
+import { codexSideForks, mcpCatalog, type McpCatalog } from "./codex-side-fork.ts";
 import { augmentedPath } from "../env-path.ts";
 import { turnScratchFolder } from "../scratch-folders.ts";
 import { classifyError, computeBackoff, interruptibleDelay, RETRY_MAX_ATTEMPTS } from "./retry.ts";
@@ -259,6 +259,9 @@ function codexNativeLogMessage(message: unknown): unknown {
   if (!params || typeof params !== "object" || Array.isArray(params)) return message;
   if (record.method === "thread/start" || record.method === "thread/resume") {
     return { ...record, params: { ...params, developerInstructions: "[developer instructions omitted]" } };
+  }
+  if (record.method === "thread/fork") {
+    return { ...record, params: { ...params, config: "[fork config omitted]" } };
   }
   if (record.method === "thread/inject_items") {
     return { ...record, params: { ...params, items: "[developer instruction update omitted]" } };
@@ -725,7 +728,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       const request = (method: string, params: unknown, timeoutMs = codexRpcTimeoutMs(method)) =>
         new Promise<any>((resolve, reject) => {
           const id = server.id();
-          if (method === "config/read") sensitiveResponseIds.add(id);
+          if (method === "config/read" || method === "thread/fork") sensitiveResponseIds.add(id);
           // A wedged app-server can accept stdin and never reply.
           const timer = setTimeout(() => {
             if (rpcPending.delete(id)) reject(new Error(`codex ${method} timed out after ${timeoutMs}ms`));
@@ -766,11 +769,12 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           send({ jsonrpc: "2.0", id, method, params });
         });
 
-      const sideForks = codexSideForks(request);
-      let mcpCatalog: Record<string, unknown> = {};
+      const sideForks = codexSideForks(request, server.sideForks);
+      let forkMcpServers: McpCatalog | null = null;
       const askSideFork = (question: string, history: readonly SideExchange[], signal: AbortSignal): Promise<string> => {
         if (state.settled || abandoned || stopRequested || !codexThreadId || !codexTurnId) return Promise.reject(new Error("no running turn"));
-        return sideForks.ask({ threadId: codexThreadId, mcpServers: mcpCatalog, question, history, signal });
+        if (!forkMcpServers) return Promise.reject(new Error("Codex's MCP servers are not known"));
+        return sideForks.ask({ threadId: codexThreadId, mcpServers: forkMcpServers, question, history, signal });
       };
 
       let stopping: Promise<boolean> | undefined;
@@ -1429,7 +1433,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           });
           effectiveConfig = configured?.config;
           const servers = (effectiveConfig as { mcp_servers?: unknown } | null)?.mcp_servers;
-          mcpCatalog = servers && typeof servers === "object" && !Array.isArray(servers) ? servers as Record<string, unknown> : {};
+          forkMcpServers = servers === undefined ? null : mcpCatalog(servers, selectionConfig.config?.mcp_servers);
         } catch (error) {
           // Never expose a possibly secret-bearing config error; codex's "invalid configuration" carries none.
           const invalid = error instanceof CodexRpcError && /^invalid configuration\b/i.test(error.message);
@@ -1723,7 +1727,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       }
       providerArgs = managedCodexArgs(config.managed);
     }
-    const route = codexBackgroundRoute(models, smallModelsUsable(), options.fallback);
+    const route = options.model ? { model: options.model } : codexBackgroundRoute(models, smallModelsUsable(), options.fallback);
     if (!route) throw new Error("Codex lists no model for background calls. Refresh models in Settings → Models → ChatGPT.");
     return runCodexBackgroundRoute(route, (id) => {
       const selection = planAuth || config.managed ? { model: id, modelProvider: null } : decodeCodexSelection(id);

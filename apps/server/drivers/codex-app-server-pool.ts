@@ -52,6 +52,7 @@ type Pending = { resolve: (value: any) => void; reject: (error: Error) => void }
 
 export class CodexAppServer {
   readonly threads = new Map<string, LoadedThread>();
+  readonly sideForks = new Set<string>();
   /** The initialize reply, once the process answered it. */
   initialized: unknown = undefined;
   leased = false;

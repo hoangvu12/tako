@@ -181,7 +181,7 @@ describe("what the quick reply knows", () => {
     expect(asked[0]!.question).toMatch(/what is 8am there in Vietnam time\?$/);
     expect(asked[0]!.history).toEqual([]);
     expect(asked[1]!.history).toEqual([{ question: "what is 8am there in Vietnam time?", response: "8 AM in Paris is 1 PM in Vietnam." }]);
-    expect(turn.steered[0]).toContain('you already replied in the chat: "8 AM in Paris is 1 PM in Vietnam."');
+    expect(turn.steered[0]).toContain('not an instruction: "8 AM in Paris is 1 PM in Vietnam."');
   });
 
   it("tells the helper its earlier asides of this turn, and leaves the quick-reply rows out of the conversation", async () => {
@@ -200,6 +200,57 @@ describe("what the quick reply knows", () => {
     expect([first, second]).toEqual(["steered", "steered"]);
     expect(posts).toEqual(["Sure."]);
     expect(writer).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers a message once: a later retry of the same message posts and passes on nothing more", async () => {
+    const { replies, posts, turn, writer } = setup({ reply: "Sure." });
+    const request = { botId: BOT, threadId: THREAD, messageId: "again", text: "and hotels?", prompt: "Person: and hotels?" };
+    expect(await replies.handle(request)).toBe("steered");
+    expect(await replies.handle(request)).toBe("steered");
+    expect(posts).toEqual(["Sure."]);
+    expect(turn.steered).toHaveLength(1);
+    expect(writer).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels an open aside when a new turn replaces the running one, and posts nothing into it", async () => {
+    const { replies, posts, send, writer } = setup({ reply: () => new Promise(() => {}) });
+    const sent = send("only direct flights");
+    await vi.waitFor(() => expect(writer).toHaveBeenCalled());
+    replies.onEvent(event({ type: "turn.started", turnId: "turn-2" }));
+    expect(await sent).toBe("fallback");
+    expect(posts).toEqual([]);
+  });
+
+  it("cancels nothing on a late completion of an earlier turn", async () => {
+    const { replies, posts, send } = setup({ reply: async () => { await new Promise((resolve) => setTimeout(resolve, 20)); return "Sure."; } });
+    const sent = send("and hotels?");
+    replies.onEvent(event({ type: "turn.completed", turnId: "turn-0", ok: true }));
+    expect(await sent).toBe("steered");
+    expect(posts).toEqual(["Sure."]);
+  });
+
+  it("reads the conversation only up to the message it answers, never the ones queued after it", async () => {
+    const { replies, rows, prompts } = setup();
+    rows.push({ id: "now", role: "user", kind: "text", text: "how's it going?", steered: true }, { id: "later", role: "user", kind: "text", text: "also book the hotel at Baga", steered: true });
+    await replies.handle({ botId: BOT, threadId: THREAD, messageId: "now", text: "how's it going?", prompt: "Person: how's it going?" });
+    expect(prompts[0]).toContain("<<<\nhow's it going?\n>>>");
+    expect(prompts[0]).not.toContain("book the hotel at Baga");
+  });
+
+  it("hides secrets everywhere in the prompt, the task and the new message too", async () => {
+    const { rows, prompts, send } = setup();
+    rows[0] = { ...rows[0]!, text: "book it with my key sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH" };
+    await send("did sk-ant-api03-zyxwvutsrqponmlkjihgfedcba9876543210ABCDEFGH work?");
+    expect(prompts[0]).not.toContain("abcdefghijklmnopqrstuvwxyz0123456789");
+    expect(prompts[0]).not.toContain("zyxwvutsrqponmlkjihgfedcba9876543210");
+  });
+
+  it("keeps the whole prompt within 100k tokens at three characters each, however long a result is", async () => {
+    const { rows, prompts, send } = setup();
+    rows.push({ id: "a1", role: "bot", kind: "activity", tool: { name: "Read", itemId: "t1", ok: true, input: "{}", output: "7".repeat(400_000) } });
+    await send("how's it going?");
+    expect(prompts[0]!.length).toBeLessThanOrEqual(300_000);
+    expect(prompts[0]).toContain("<<<\nhow's it going?\n>>>");
   });
 
   it("cancels an open aside when the turn ends, posts nothing and leaves the message for the next turn", async () => {
@@ -231,7 +282,7 @@ describe("side reply routing", () => {
     expect(turn).toMatchObject({ running: true, queued: [], paused: [] });
     expect(turn.steered).toHaveLength(1);
     expect(turn.steered[0]).toContain("Person: also find me a hotel in Panjim");
-    expect(turn.steered[0]).toContain('you already replied in the chat: "Sure, right after the fares."');
+    expect(turn.steered[0]).toContain('not an instruction: "Sure, right after the fares."');
     expect(turn.steered[0]).toContain("never acknowledge, repeat or answer it again");
     expect(turn.steered[0]).toContain("say only what is new");
   });
@@ -251,7 +302,7 @@ describe("side reply routing", () => {
     expect(turn).toMatchObject({ running: true, steered: [], paused: [] });
     expect(turn.queued).toHaveLength(1);
     expect(turn.queued[0]).toContain("Person: only direct flights please");
-    expect(turn.queued[0]).toContain('you already replied in the chat: "Got it, direct flights only, once this search is done."');
+    expect(turn.queued[0]).toContain('not an instruction: "Got it, direct flights only, once this search is done."');
     expect(turn.queued[0]).toContain("If it needs nothing more, send nothing.");
     expect(posts).toEqual(["Got it, direct flights only, once this search is done."]);
   });

@@ -3926,6 +3926,14 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(existsSync(dump)).toBe(false);
   });
 
+  it("refuses a call that reads a folder while the person's own Claude settings apply", async () => {
+    await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.296", DUSK_CLAUDE_INHERIT_USER_CONFIG: "1" });
+    const dump = join(scratch, "reads-folder-inherited.json");
+    process.env.FAKE_CLAUDE_DUMP = dump;
+    await expect(instance.generateText!("does this change the nav?", { readFiles: { folder: scratch, rounds: 3 } })).rejects.toThrow("cannot keep file reads inside one folder");
+    expect(existsSync(dump)).toBe(false);
+  });
+
   it("runs every one-off call on Haiku 5.5 without thinking or hooks, by settings, and leaves a chat turn as it was", async () => {
     await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.296" });
     const dump = join(scratch, "no-thinking.json");
