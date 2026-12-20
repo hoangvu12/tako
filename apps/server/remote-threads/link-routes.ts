@@ -15,6 +15,7 @@ export const remoteParent = z.object({ botId: z.string().min(1), botName: z.stri
 export const startRemoteThread = linkRoute("remote-thread-start",
   z.object({
     parent: remoteParent,
+    startId: z.string().optional(),
     title: z.string().trim().min(1).max(80),
     message: z.string().trim().min(1).max(100_000),
     modelSelection,
@@ -30,6 +31,10 @@ export const startRemoteThread = linkRoute("remote-thread-start",
     depth: z.number().int().min(1).default(1),
   }),
   z.object({ threadId: z.string(), botId: z.string(), title: z.string(), state: remoteThreadState, position: z.number().int().optional(), error: z.string().optional(), warning: z.string().optional() }));
+
+export const registerRemoteThread = linkRoute("remote-thread-register",
+  z.object({ startId: z.string(), threadId: z.string().min(1), title: z.string() }),
+  z.object({ registered: z.boolean() }));
 
 export const reportRemoteThread = linkRoute("remote-thread-report",
   z.object({ threadId: z.string().min(1), parentThreadId: z.string().min(1), ok: z.boolean(), result: z.string() }),
