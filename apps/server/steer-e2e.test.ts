@@ -25,6 +25,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const posixOnly = describe.skipIf(process.platform === "win32");
 const QUICK_ACK = "On it.";
 const WHATSAPP = "Linh: the call is at 8:00 AM Paris time on Friday.";
+const TOOL_FREE_CLAUDE = "2.1.353";
 const SIDE_SCRIPT = JSON.stringify([{ text: "On it, reading Linh's chat." }, { tool: { name: "mcp__whatsapp__read_chat", input: { chat: "Linh" }, ok: true, output: WHATSAPP } }, { untilRelease: true }, { text: "All done." }]);
 /** a stored picture is read only when its bytes start as one */
 const png = (text: string) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(text)]);
@@ -157,7 +158,7 @@ posixOnly("mid-turn steering e2e", () => {
           // the side responder's one-shot answers come from FAKE_CLAUDE_TEXT_ROUTES, picked by the person's new message
           claudeQuick: {
             driver: "claudeAgent",
-            environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: quickFinishGate, FAKE_CLAUDE_TEXT_ROUTES: quickRoutes, FAKE_CLAUDE_SLOW_ACK: QUICK_ACK },
+            environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: quickFinishGate, FAKE_CLAUDE_TEXT_ROUTES: quickRoutes, FAKE_CLAUDE_SLOW_ACK: QUICK_ACK, FAKE_CLAUDE_VERSION: TOOL_FREE_CLAUDE },
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
           // says nothing until it finishes, so a message sent meanwhile is the rest of a burst
@@ -170,18 +171,18 @@ posixOnly("mid-turn steering e2e", () => {
             driver: "claudeAgent",
             environment: {
               FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([{ name: "Bash", input: { command: "pnpm test" }, hold: true }]),
-              FAKE_CLAUDE_RELEASE: longRelease, FAKE_CLAUDE_STEERS: longSteers, FAKE_CLAUDE_TEXT_ROUTES: quickRoutes, FAKE_CLAUDE_TEXT_LOG: quickPrompts,
+              FAKE_CLAUDE_RELEASE: longRelease, FAKE_CLAUDE_STEERS: longSteers, FAKE_CLAUDE_TEXT_ROUTES: quickRoutes, FAKE_CLAUDE_TEXT_LOG: quickPrompts, FAKE_CLAUDE_VERSION: TOOL_FREE_CLAUDE,
             },
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
           claudeSide: {
             driver: "claudeAgent",
-            environment: { FAKE_CLAUDE_SCRIPT: SIDE_SCRIPT, FAKE_CLAUDE_RELEASE: sideRelease, FAKE_CLAUDE_SIDE_QUESTION: "answer", FAKE_CLAUDE_STEERS: sideSteers, FAKE_CLAUDE_TEXT_ROUTES: quickRoutes, FAKE_CLAUDE_TEXT_LOG: sideTextLog },
+            environment: { FAKE_CLAUDE_VERSION: TOOL_FREE_CLAUDE, FAKE_CLAUDE_SCRIPT: SIDE_SCRIPT, FAKE_CLAUDE_RELEASE: sideRelease, FAKE_CLAUDE_SIDE_QUESTION: "answer", FAKE_CLAUDE_STEERS: sideSteers, FAKE_CLAUDE_TEXT_ROUTES: quickRoutes, FAKE_CLAUDE_TEXT_LOG: sideTextLog },
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
           claudeSideRefused: {
             driver: "claudeAgent",
-            environment: { FAKE_CLAUDE_SCRIPT: SIDE_SCRIPT, FAKE_CLAUDE_RELEASE: sideRelease, FAKE_CLAUDE_SIDE_QUESTION: "refuse", FAKE_CLAUDE_STEERS: sideSteers, FAKE_CLAUDE_TEXT_ROUTES: quickRoutes, FAKE_CLAUDE_TEXT_LOG: sideTextLog },
+            environment: { FAKE_CLAUDE_VERSION: TOOL_FREE_CLAUDE, FAKE_CLAUDE_SCRIPT: SIDE_SCRIPT, FAKE_CLAUDE_RELEASE: sideRelease, FAKE_CLAUDE_SIDE_QUESTION: "refuse", FAKE_CLAUDE_STEERS: sideSteers, FAKE_CLAUDE_TEXT_ROUTES: quickRoutes, FAKE_CLAUDE_TEXT_LOG: sideTextLog },
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
           acp: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "hang" }, config: { cli: FAKE_ACP, fullAuto: true } },
