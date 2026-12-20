@@ -11,6 +11,7 @@ type AvatarBot = BotAvatarProps["bot"] & { id: string };
 export const NOTIFICATION_AVATAR_PX = 128;
 const KEY = "dusk.mobile.notificationAvatars";
 const SETTLE_MS = 1500;
+const FIT_MARGIN = 6;
 
 /** What the picture depends on, so it is drawn again only when the bot's look changes. */
 export function avatarLook(bot: AvatarBot): string {
@@ -27,6 +28,29 @@ export function mascotSvg(bot: AvatarBot, size = NOTIFICATION_AVATAR_PX): string
   const placed = inner.replace("<svg", `<svg x="${left}" y="${top}"`).replace(/ style="[^"]*"/, "");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">`
     + `<rect width="${size}" height="${size}" fill="#f4f4f2"/><rect width="${size}" height="${size}" fill="${ink}" fill-opacity="0.14"/>${placed}</svg>`;
+}
+
+/** The mark's picture with its view fitted around the whole tako and its item, measured where a page can measure it. */
+function fitMascotSvg(svg: string): string {
+  if (typeof document === "undefined" || !svg) return svg;
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:-10000px;top:0;visibility:hidden";
+  host.innerHTML = svg;
+  document.body.append(host);
+  try {
+    const mark = host.querySelector("svg svg");
+    if (!(mark instanceof SVGSVGElement) || typeof mark.getBBox !== "function") return svg;
+    const box = mark.getBBox();
+    if (!box.width || !box.height) return svg;
+    const side = Math.max(box.width, box.height) + 2 * FIT_MARGIN;
+    const left = box.x + box.width / 2 - side / 2, top = box.y + box.height + FIT_MARGIN - side;
+    mark.setAttribute("viewBox", `${left} ${top} ${side} ${side}`);
+    mark.setAttribute("x", "0");
+    mark.setAttribute("y", "0");
+    return host.innerHTML;
+  } finally {
+    host.remove();
+  }
 }
 
 async function bitmapOf(blob: Blob): Promise<CanvasImageSource | null> {
@@ -70,7 +94,7 @@ export async function drawNotificationAvatar(bot: AvatarBot): Promise<string | n
     const drawnW = width * cover, drawnH = height * cover;
     context.drawImage(photo, (size - drawnW) * fx, (size - drawnH) * fy, drawnW, drawnH);
   } else {
-    const svg = mascotSvg(bot, size);
+    const svg = fitMascotSvg(mascotSvg(bot, size));
     const image = svg ? await imageOf(svg) : null;
     if (!image) return null;
     context.drawImage(image, 0, 0, size, size);

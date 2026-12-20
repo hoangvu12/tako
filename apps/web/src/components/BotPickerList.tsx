@@ -39,7 +39,7 @@ export function BotPickerList({
           key={b.id}
           data-bot-id={b.id}
           aria-label={teamBotName(b, team)}
-          leading={<BotAvatar bot={b} state="happy" size={20} animated={false} />}
+          leading={<BotAvatar bot={b} size={20} animated={false} />}
           title={<span className="block truncate">{teamBotName(b, team)}</span>}
           checked={picked.has(b.id)}
           onClick={() => onToggle(b.id)}

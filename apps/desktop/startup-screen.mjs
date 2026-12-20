@@ -211,7 +211,7 @@ const pageScript = ({ crew, ghost, shadow, track, expectedMs }) => `(() => {
           const c = (now - cheerAt - k * CHEER_GAP) / CHEER_HOP;
           if (!still.matches && c > 0 && c < 1) { y -= Math.sin(c * Math.PI) * 14; moving = true; }
           else if (!still.matches && c <= 0) moving = true;
-        } else if (mood === 'failed') pose = 'working';
+        } else if (mood === 'failed') pose = 'crying';
         else if (mood === 'stuck') pose = 'thinking';
         else if (!still.matches && Math.sin(now / 420 + k * 1.7) > .7) y -= 4;
       }

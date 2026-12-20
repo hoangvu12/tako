@@ -11,8 +11,8 @@ import type { MarkState } from "./mascot-engine";
 /** A room's members as a small overlapping stack of faces, at most `max` and then "+N". A member at work comes first and
  * plays its working state; the rest hold still in `rest`. `ground` paints a disc behind each face in the surface's own
  * colour (a css colour), so a face cuts cleanly over the one before it and the +N chip is ringed in that colour, not the app's. `motion` lets faces join and leave the stack, the rest gliding
- * over to make room; `stateOf` picks a working face's state and `eyeInk` its eye paint, as the status line's mark has. */
-export function BotFaces({ members, size, max = 3, working, rest = "idle", overlap = Math.round(size * 0.3), ground, className, motion: moving = false, stateOf, eyeInk }: {
+ * over to make room; `stateOf` picks a working face's state, as the status line's mark has. */
+export function BotFaces({ members, size, max = 3, working, rest = "idle", overlap = Math.round(size * 0.3), ground, className, motion: moving = false, stateOf }: {
   members: readonly Bot[];
   size: number;
   max?: number;
@@ -23,7 +23,6 @@ export function BotFaces({ members, size, max = 3, working, rest = "idle", overl
   className?: string;
   motion?: boolean;
   stateOf?: (bot: Bot) => MarkState;
-  eyeInk?: string;
 }) {
   const reduced = usePrefersReducedMotion();
   const busy = (bot: Bot) => working?.has(bot.id) ?? false;
@@ -34,7 +33,7 @@ export function BotFaces({ members, size, max = 3, working, rest = "idle", overl
   const disc = (index: number) => ({ ...(ground ? { backgroundColor: ground } : {}), ...(index > 0 ? { marginInlineStart: -overlap } : {}) });
   const face = (member: Bot) => {
     const state = busy(member) ? (stateOf?.(member) ?? "working") : rest;
-    const avatar = <BotAvatar bot={member} size={size} state={state} animated={busy(member)} eyeInk={eyeInk} trackPointer={false} forward={false} />;
+    const avatar = <BotAvatar bot={member} size={size} state={state} animated={busy(member)} trackPointer={false} forward={false} />;
     // a status line's face that cannot morph (reduced motion) crossfades between its states
     return moving ? <MarkCrossfade swap={state}>{avatar}</MarkCrossfade> : avatar;
   };

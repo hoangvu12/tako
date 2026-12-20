@@ -54,7 +54,7 @@ describe("mascot facial feature colors", () => {
     }
   });
 
-  it("draws the eyes white when no face ink is chosen", () => {
+  it("draws the dark face line when no face ink is chosen", () => {
     for (const bot of [{ color: "chrome" as const, mascotFaceColor: null }, {}]) expect(attr(renderBot(bot), "eyes")).toBe("#2a1116");
   });
 
