@@ -157,7 +157,7 @@ Run the scoped bridge, model tool transport and VPS routing checks:
 
 ```sh
 pnpm exec vitest run apps/server/vps-container-mcp.test.ts apps/server/vps-routing.test.ts apps/server/drivers/chat-mcp-tools.test.ts apps/server/drivers/openai-chat-tools.test.ts
-pnpm exec vitest run apps/server/computer-selection.test.ts apps/server/room-turn-end.test.ts src/components/ComputerPanel.lazy.test.ts
+pnpm exec vitest run apps/server/computer-selection.test.ts apps/server/room-turn-end.test.ts apps/web/src/components/ComputerPanel.lazy.test.ts
 ```
 
 The real-server VPS fixture uses fake Docker/SSH and fake engines. It proves

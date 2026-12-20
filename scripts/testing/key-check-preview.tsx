@@ -1,11 +1,11 @@
 import { createRoot } from "react-dom/client";
-import { KeyRow } from "../../src/components/keys/KeyRow";
-import { OtherOpenAiCompatServers } from "../../src/components/OpenAiCompatServers";
-import { setEmailGateDone } from "../../src/lib/email-gate";
-import { applySkin, type SkinId } from "../../src/lib/skins";
-import { StoreProvider } from "../../src/state/store";
-import "../../src/styles.css";
-import "../../src/styles/overlays.css";
+import { KeyRow } from "../../apps/web/src/components/keys/KeyRow";
+import { OtherOpenAiCompatServers } from "../../apps/web/src/components/OpenAiCompatServers";
+import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
+import { applySkin, type SkinId } from "../../apps/web/src/lib/skins";
+import { StoreProvider } from "../../apps/web/src/state/store";
+import "../../apps/web/src/styles.css";
+import "../../apps/web/src/styles/overlays.css";
 
 // Served only by scripts/verify-key-check.ts: the OpenAI-compatible key field (?view=row) and the form that adds
 // another server (?view=server), whose checks it photographs. ?skin=.

@@ -4,7 +4,7 @@ Run from the repository root:
 
 ```sh
 node --experimental-strip-types scripts/verify-connected-apps.ts
-pnpm exec vitest run apps/server/composio.test.ts apps/server/composio-availability.test.ts src/lib/connector-oauth.test.ts src/components/connect-apps/connector-helpers.test.ts
+pnpm exec vitest run apps/server/composio.test.ts apps/server/composio-availability.test.ts apps/web/src/lib/connector-oauth.test.ts apps/web/src/components/connect-apps/connector-helpers.test.ts
 pnpm exec vitest run apps/server/index.test.ts -t 'second-account cards|retries abandoned connector OAuth'
 pnpm broker:test
 pnpm broker:check

@@ -19,7 +19,7 @@ The preview mounts the actual Sidebar and StoreProvider. Verify:
    remaining bots are unchanged and keyboard focus remains in the sidebar.
 
 Verified on 2026-09-05 against the isolated renderer. Static regression coverage
-in `src/components/SidebarBotListItem.test.ts` checks dialog semantics/copy,
+in `apps/web/src/components/SidebarBotListItem.test.ts` checks dialog semantics/copy,
 chief labels, role badges, and working/waiting indicators. The interaction checks
 above are manual browser verification, not assertions made by those unit tests.
 This fixture covers the sidebar confirmation and bot-row result only; it does
@@ -46,9 +46,9 @@ Open only the printed `previewUrl`:
    app it also remains available with **Show threads** off; thread-pinned
    remote clients do not receive an action that targets their siblings.
 
-`src/lib/bot-read.test.ts` covers legacy state, all folders/unfiled/archived
+`apps/web/src/lib/bot-read.test.ts` covers legacy state, all folders/unfiled/archived
 threads, work and approval preservation, ordered requests for 250 threads,
-partial failure/retry and new-thread arrivals. `src/components/SidebarBotRead.test.ts` mounts
+partial failure/retry and new-thread arrivals. `apps/web/src/components/SidebarBotRead.test.ts` mounts
 the actual menu to check progress, duplicate-click protection, error recovery,
 Portuguese copy, hidden thread trees and a menu reopened during a read.
 Folder reads use the same request helper and retain their existing tests.
@@ -65,7 +65,7 @@ were not exercised by this browser check.
 Run the isolated server lifecycle fixture:
 
 ```sh
-pnpm exec vitest run apps/server/team-lifecycle.e2e.test.ts src/components/SidebarSectionHeader.test.ts --maxWorkers=1
+pnpm exec vitest run apps/server/team-lifecycle.e2e.test.ts apps/web/src/components/SidebarSectionHeader.test.ts --maxWorkers=1
 ```
 
 The API fixture checks retaining conversations and archived state when a
@@ -85,8 +85,8 @@ sole thread must still appear during search even when its normal tree is hidden.
 
 In Settings → Appearance, **Notification sounds** controls the operating
 system alert sound on this computer only; it does not disable notification
-banners or the bot's own notification setting. `src/lib/notification-preferences.test.ts`
-and `src/lib/notify.test.ts` cover persisted preferences, blocked storage, cross-window
+banners or the bot's own notification setting. `apps/web/src/lib/notification-preferences.test.ts`
+and `apps/web/src/lib/notify.test.ts` cover persisted preferences, blocked storage, cross-window
 reads after Settings unmounts, and the silent flag sent to the desktop bridge.
 Actual operating-system sound delivery requires a native Electron smoke test;
 the isolated browser cannot prove it.
@@ -120,9 +120,9 @@ the page's own drag events, and exits.
 7. Switch to Advanced: the same departments and order show, and rows drag the
    same way.
 
-`src/lib/sidebar-bot-drop.test.ts` covers where a drop lands,
-`src/components/Sidebar.departments.test.ts` the sidebar's wiring, and
-`src/components/SidebarSectionHeader.naming.dom.test.ts` the name field. The
+`apps/web/src/lib/sidebar-bot-drop.test.ts` covers where a drop lands,
+`apps/web/src/components/Sidebar.departments.test.ts` the sidebar's wiring, and
+`apps/web/src/components/SidebarSectionHeader.naming.dom.test.ts` the name field. The
 headless pictures cannot prove the operating system's own drag image or a drag
 between two windows.
 
@@ -145,7 +145,7 @@ new place without being clipped; names fade where they stood and never reflow;
 the avatar column, profile, feedback and section headers sit on the same 40px
 centre line open and as avatars. With reduced motion it swaps at once.
 
-`src/components/sidebar-motion.dom.test.ts` checks the shared clock, the
+`apps/web/src/components/sidebar-motion.dom.test.ts` checks the shared clock, the
 avatar's glide, the clip when opening, the reduced-motion swap and the curve.
 Electron's own compositor and a transcript of hundreds of messages were not
 part of the headless run.

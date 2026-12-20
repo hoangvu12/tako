@@ -1,4 +1,4 @@
-// Builds the working line lab (src/testing/working-line-lab.html) into a static site with a small node server, ready
+// Builds the working line lab (apps/web/src/testing/working-line-lab.html) into a static site with a small node server, ready
 // for `deploy <out> --domain <name>`. Run: node scripts/motion-lab/working-line-lab.mjs <out dir>
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -18,10 +18,10 @@ await build({
   base: "./",
   cacheDir: join(repo, "node_modules/.vite-working-line-lab"),
   plugins: [react(), tailwindcss()],
-  resolve: { alias: { "@": join(repo, "src") } },
+  resolve: { alias: { "@": join(repo, "apps", "web", "src") } },
   define: { __APP_VERSION__: JSON.stringify("lab") },
   logLevel: "warn",
-  build: { outDir: join(out, "public"), emptyOutDir: true, rollupOptions: { input: join(repo, "src/testing/working-line-lab.html") } },
+  build: { outDir: join(out, "public"), emptyOutDir: true, rollupOptions: { input: join(repo, "apps/web/src/testing/working-line-lab.html") } },
 });
 
 const built = join(out, "public/src/testing/working-line-lab.html");

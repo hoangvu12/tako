@@ -2,16 +2,16 @@ import { createRoot } from "react-dom/client";
 import type { CloudSwatch } from "../../apps/desktop/cloud-list.mjs";
 import type { AddCloudView, RailPlace, RailState } from "../../apps/desktop/cloud-rail.mjs";
 import type { PlaceLook } from "../../apps/desktop/place-look.mjs";
-import App from "../../src/App";
-import { ChromeRail } from "../../src/components/ChromeRail";
-import { setEmailGateDone } from "../../src/lib/email-gate";
-import { NOTICES } from "../../src/lib/notices";
-import { setSidebarDensity, SIDEBAR_WIDTH_KEY, SIMPLE_SIDEBAR_WIDTH_KEY } from "../../src/lib/sidebar-preferences";
-import { GROK_MOVE_NOTICE } from "../../src/lib/notices";
-import { applySkin, type SkinId } from "../../src/lib/skins";
-import "../../src/styles.css";
-import "../../src/styles/overlays.css";
-import "../../src/styles/motion.css";
+import App from "../../apps/web/src/App";
+import { ChromeRail } from "../../apps/web/src/components/ChromeRail";
+import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
+import { NOTICES } from "../../apps/web/src/lib/notices";
+import { setSidebarDensity, SIDEBAR_WIDTH_KEY, SIMPLE_SIDEBAR_WIDTH_KEY } from "../../apps/web/src/lib/sidebar-preferences";
+import { GROK_MOVE_NOTICE } from "../../apps/web/src/lib/notices";
+import { applySkin, type SkinId } from "../../apps/web/src/lib/skins";
+import "../../apps/web/src/styles.css";
+import "../../apps/web/src/styles/overlays.css";
+import "../../apps/web/src/styles/motion.css";
 
 // Served only by scripts/verify-cloud-rail.ts: the real app, as a Cloud's page in the desktop window sees it, with the
 // desktop bridge a hosted Cloud's page gets (its rail and add-a-Cloud sheet answered here). ?skin= picks the skin,

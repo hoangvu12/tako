@@ -348,7 +348,7 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
   assert.equal(notice.status, 200);
   assert.equal(notice.headers.get("content-type"), "text/plain; charset=utf-8");
   const noticeText = await notice.text();
-  assert.equal(noticeText, readFileSync(join(root, "public/novnc-NOTICE.txt"), "utf8"));
+  assert.equal(noticeText, readFileSync(join(root, "apps/web/public/novnc-NOTICE.txt"), "utf8"));
   const novncVersion = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).dependencies["@novnc/novnc"];
   assert.ok(noticeText.includes(`https://github.com/novnc/noVNC/tree/v${novncVersion}`));
   assert.ok(noticeText.includes(readFileSync(join(root, "node_modules/@novnc/novnc/vendor/pako/LICENSE"), "utf8")));

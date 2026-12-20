@@ -15,12 +15,12 @@ too) into areas, and runs only the jobs some area can affect:
 | Area | Paths | What runs |
 | --- | --- | --- |
 | docs | `*.md` at the root, everything under `docs/` and `apps/docs/`, `.github/FUNDING.yml` | lint, the docs tests (the three vitest files that read the docs) on Linux |
-| locales | `src/locales/*.json` except `en.json`, `src/locales/*.test.ts` | the build, the locale tests: every `src/` test and `scripts/generate-locale.test.mjs` in two Linux shards, with the Electron node tests |
-| web | the rest of `src/`, `public/` | the build, the eight Linux shards, the renderer smoke |
+| locales | `apps/web/src/locales/*.json` except `en.json`, `apps/web/src/locales/*.test.ts` | the build, the locale tests: every `apps/web/src/` test and `scripts/generate-locale.test.mjs` in two Linux shards, with the Electron node tests |
+| web | the rest of `apps/web/src/`, `apps/web/public/` | the build, the eight Linux shards, the renderer smoke |
 | script tests | `scripts/**/*.test.*` | the Linux shards (and Windows', see Windows), the renderer smoke, browser identity |
 | server | `apps/server/`, `packages/shared/`, `apps/companion/`, `evals/`, `skills/`, `deploy/`, the composio broker, the Dockerfile, and the renderer files the server or a smoke loads | the build, Linux shards (and Windows', see Windows), behavior evals, packaged server, the macOS smokes, renderer smoke, browser identity, browser driver, Linux package |
 | Windows computer control | the `apps/desktop/` modules that start computer control: `cua`, `cua-failure`, `cua-connection`, `capabilities`, `paced-typing` | the same as server, and Windows CUA |
-| desktop | the rest of `apps/desktop/`, `build/` (with `build/electron-builder.yml`), `index.html`, the window pages in `src/windows/*.html` | the same as server |
+| desktop | the rest of `apps/desktop/`, `build/` (with `build/electron-builder.yml`), `index.html`, the window pages in `apps/web/src/windows/*.html` | the same as server |
 | control plane | `cloudflare/control-plane/` | the control-plane job |
 | everything | anything else: `.github/` workflows, `package.json`, the lockfile and workspace, tsconfig, vite and vitest config, `third_party/`, `scripts/` code, unknown paths | every job |
 
@@ -37,7 +37,7 @@ areas run the union of their jobs. Why the mapping is what it is:
   the platform from the desktop bridge, never the host. The full lane still
   runs both.
 - English (`en.json`) is the text every test reads, so it is web. Other
-  catalogs are read only by `src/` tests, the locale generator's test and an
+  catalogs are read only by `apps/web/src/` tests, the locale generator's test and an
   Electron node test; `scripts/ci-scope.test.ts` fails if another test starts
   reading them, or the docs, without being listed.
 - Windows CUA starts computer control the way the installed app does, so a

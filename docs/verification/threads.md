@@ -154,7 +154,7 @@ renderer action or native folder picker.
 ## Permanent regression checks
 
 ```sh
-pnpm exec vitest run apps/server/independent-threads-api.test.ts apps/server/paired-thread-targets-api.test.ts apps/server/direct-screen-settlement-api.test.ts apps/server/bot-projects-api.test.ts apps/server/thread-capacity-api.test.ts src/components/ComposerQueuedMessages.test.ts src/lib/folder-order.test.ts src/state/store.test.ts
+pnpm exec vitest run apps/server/independent-threads-api.test.ts apps/server/paired-thread-targets-api.test.ts apps/server/direct-screen-settlement-api.test.ts apps/server/bot-projects-api.test.ts apps/server/thread-capacity-api.test.ts apps/web/src/components/ComposerQueuedMessages.test.ts apps/web/src/lib/folder-order.test.ts apps/web/src/state/store.test.ts
 ```
 
 These cover thread-pinned tools and permissions, stale legacy phone requests,

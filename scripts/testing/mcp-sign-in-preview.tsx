@@ -1,8 +1,8 @@
 import { createRoot } from "react-dom/client";
-import { McpServersPanel } from "../../src/components/McpServersPanel";
-import { StoreProvider } from "../../src/state/store";
-import { applySkin, readSkin } from "../../src/lib/skins";
-import "../../src/styles.css";
+import { McpServersPanel } from "../../apps/web/src/components/McpServersPanel";
+import { StoreProvider } from "../../apps/web/src/state/store";
+import { applySkin, readSkin } from "../../apps/web/src/lib/skins";
+import "../../apps/web/src/styles.css";
 
 applySkin(readSkin());
 createRoot(document.getElementById("root")!).render(

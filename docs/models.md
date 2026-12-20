@@ -352,13 +352,13 @@ OK") is preferred over one that did not answer or was not tested.
     (sealed)
 
   All four routes are admin only.
-- UI: `src/components/models/` (`ModelDirectory`, `ConnectProviderDialog`,
+- UI: `apps/web/src/components/models/` (`ModelDirectory`, `ConnectProviderDialog`,
   `ModelBadges`), wired into Settings > Models. The bot's model picker lists
   the connected models; a Not connected row hands its connect to the Connect
   an AI dialog on that provider (`ConnectAiDialog` with `start`), and links to
   the directory for the rest.
 - Tests: `packages/shared/model-providers.test.ts`, `packages/shared/model-search.test.ts`,
   `apps/server/model-providers.test.ts`, `apps/server/routes/model-providers.test.ts`,
-  and `src/components/models/ModelDirectory.dom.test.ts`. The live check against a real
+  and `apps/web/src/components/models/ModelDirectory.dom.test.ts`. The live check against a real
   gateway, which sends one short message, is
   `DUSK_LIVE_GATEWAY_URL=http://127.0.0.1:8317/v1 DUSK_LIVE_GATEWAY_KEY=… pnpm exec vitest run apps/server/model-providers.live.test.ts`.

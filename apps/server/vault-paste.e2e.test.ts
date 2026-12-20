@@ -6,7 +6,7 @@ import { runControlDusk } from "../../scripts/control-dusk.ts";
 import type { HomeView } from "../../packages/shared/home.ts";
 import { VAULT_SECRET_TARGET } from "../../packages/shared/saved-secrets.ts";
 import { vaultRef } from "../../packages/shared/vault-ref.ts";
-import { sealValues } from "../../src/lib/card-seal.ts";
+import { sealValues } from "../web/src/lib/card-seal.ts";
 import { startFakeHttpMcp, type FakeHttpMcp } from "./testing/fake-http-mcp-server.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { fetchSealKey } from "./testing/sealed-config.ts";

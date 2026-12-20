@@ -31,7 +31,7 @@ data are cleaned up after the run; the evidence remains.
 ## Ordering regressions
 
 ```sh
-pnpm exec vitest run src/state/store.test.ts src/components/ChatView.controls.test.ts src/components/ApprovalCard.test.ts apps/server/skills.test.ts apps/server/independent-task-store.test.ts
+pnpm exec vitest run apps/web/src/state/store.test.ts apps/web/src/components/ChatView.controls.test.ts apps/web/src/components/ApprovalCard.test.ts apps/server/skills.test.ts apps/server/independent-task-store.test.ts
 pnpm exec vitest run apps/server/index.test.ts -t 'only enables the exact learned-skill'
 pnpm typecheck
 pnpm lint

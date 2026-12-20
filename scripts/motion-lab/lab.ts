@@ -1,8 +1,8 @@
-// Side-by-side stand-ins for the transitions the owner feels, each played at speeds a, b and c of src/lib/motion-speed.ts.
+// Side-by-side stand-ins for the transitions the owner feels, each played at speeds a, b and c of apps/web/src/lib/motion-speed.ts.
 // The surfaces are drawn here, not mounted from the app; the timings come from the app's own tokens and functions.
-import { springTiming } from "../../src/hooks/use-arrival-flow";
-import { cssBezier, MOTION_SPEEDS, pacedInOut, pacedMs, pacedOut, pacedSpring, type MotionPick, type MotionSpeed } from "../../src/lib/motion-speed";
-import { springPath } from "../../src/mobile/motion";
+import { springTiming } from "../../apps/web/src/hooks/use-arrival-flow";
+import { cssBezier, MOTION_SPEEDS, pacedInOut, pacedMs, pacedOut, pacedSpring, type MotionPick, type MotionSpeed } from "../../apps/web/src/lib/motion-speed";
+import { springPath } from "../../apps/web/src/mobile/motion";
 
 export type Size = "phone" | "desktop";
 export type SceneName = "push" | "sheet" | "overlay" | "reply" | "error" | "send" | "sidebar";

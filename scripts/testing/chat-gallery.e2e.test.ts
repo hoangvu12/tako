@@ -17,7 +17,7 @@ import { GALLERY_IMAGE, GALLERY_WIDE_IMAGE, SCENARIOS } from "./chat-gallery/fix
 import type { LayoutIssue } from "./chat-gallery/layout-audit.ts";
 import { openGalleryTab, type GalleryTab } from "./chat-gallery/cdp.ts";
 import { runLanes, uiLanes } from "./ui-lanes.ts";
-import { NOTICES } from "../../src/lib/notices.ts";
+import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 
 const enabled = process.env.DUSK_UI_E2E === "1";
 if (!enabled) console.log("skipping the chat gallery: set DUSK_UI_E2E=1 for isolated browser qualification");

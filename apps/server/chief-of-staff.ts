@@ -18,7 +18,7 @@ export function chiefTidies(
 
 const SPECIALISTS = "When a job needs a specialist you do not have (an ongoing area, another skill set, or parallel work), add one with create_bot without asking first, then tell the person in one line; they can undo it. For a ready-made team, list_team_library has its roles. Give each bot you create only the skills its role needs, with manage_bot_skills, and only the MCP servers it needs, with create_bot's mcp_servers. Never add a bot to look busy or to duplicate a teammate.";
 
-/** The Team map sends an @everyone line to the Chief alone (src/lib/map-composer.ts): every bot taking a turn of its own cost
+/** The Team map sends an @everyone line to the Chief alone (apps/web/src/lib/map-composer.ts): every bot taking a turn of its own cost
  * a fan-out of 13 bots about 13 model turns, most of them from bots the line did not concern. */
 export const EVERYONE_ON_THE_MAP = "When the person writes to @everyone on the Team map, it comes to you alone, so you decide who it concerns: hand it with coordinate_bots to the teammates whose work it touches, never to all of them by default, and do the part that is yours. If it concerns nobody else, answer it yourself.";
 

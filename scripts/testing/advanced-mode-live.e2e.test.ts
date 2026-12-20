@@ -12,7 +12,7 @@ import { expect, it } from "vitest";
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "../control-dusk.ts";
 import { ensureUiBrowser } from "./control-dusk-ui.ts";
 import { fixtureApi, mountPreview, REPO_ROOT, type MountedPreview } from "./preview-fixture.ts";
-import { NOTICES } from "../../src/lib/notices.ts";
+import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 import { openHeadlessPage, type HeadlessPage } from "./advanced-mode/browser.ts";
 import { analyzeTrace, RECORDER, unpinned, type TraceFrame } from "./advanced-mode/frame-trace.ts";
 import { LIVE_TURN_SCRIPT, LIVE_TURN_REPLY } from "./advanced-mode/live-turn.ts";

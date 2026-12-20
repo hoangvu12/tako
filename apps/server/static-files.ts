@@ -67,7 +67,7 @@ export function serveStatic(res: ServerResponse, path: string, staticDir: string
   try {
     const data = readFileSync(file);
     const type = MIME[extname(file)] ?? "application/octet-stream";
-    // Vite content-hashes every file under /assets/, so those URLs are immutable while public/ has no assets/ dir.
+    // Vite content-hashes every file under /assets/, so those URLs are immutable while apps/web/public/ has no assets/ dir.
     const cache = type === "text/html" ? "no-cache" : safe.startsWith("/assets/") ? "public, max-age=31536000, immutable" : null;
     const headers = { "content-type": type, ...(type === "text/html" ? PAGE_HEADERS : {}), ...(cache ? { "cache-control": cache } : {}) };
     const encoding = cache?.endsWith("immutable") && COMPRESSIBLE.has(type) && data.length >= COMPRESS_MIN_BYTES ? staticEncoding(req) : null;

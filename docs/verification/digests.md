@@ -57,7 +57,7 @@ sections remain visible; the stored digest is not deleted.
 Regression checks:
 
 ```sh
-pnpm exec vitest run src/components/DigestChip.test.ts
+pnpm exec vitest run apps/web/src/components/DigestChip.test.ts
 (cd ios && swift test --filter RoutineRunDigestTests)
 (cd android && ./gradlew :core:test --tests '*TurnDigestTest' --tests '*ChatPreferencesTest' :app:testDebugUnitTest --tests '*TranscriptPresentationTest')
 ```

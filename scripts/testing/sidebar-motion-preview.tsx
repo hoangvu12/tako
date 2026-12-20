@@ -1,10 +1,10 @@
 import { createRoot } from "react-dom/client";
-import App from "../../src/App";
-import { setEmailGateDone } from "../../src/lib/email-gate";
-import { GROK_MOVE_NOTICE } from "../../src/lib/notices";
-import { applySkin, type SkinId } from "../../src/lib/skins";
-import { SIDEBAR_DENSITY_KEY } from "../../src/lib/sidebar-preferences";
-import "../../src/styles.css";
+import App from "../../apps/web/src/App";
+import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
+import { GROK_MOVE_NOTICE } from "../../apps/web/src/lib/notices";
+import { applySkin, type SkinId } from "../../apps/web/src/lib/skins";
+import { SIDEBAR_DENSITY_KEY } from "../../apps/web/src/lib/sidebar-preferences";
+import "../../apps/web/src/styles.css";
 
 // Served only by scripts/verify-sidebar-motion.ts: the real app against its disposable fixture. ?skin= the skin,
 // ?rail=1 opens the sidebar as its column of avatars.

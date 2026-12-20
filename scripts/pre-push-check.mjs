@@ -10,8 +10,8 @@ import { fileURLToPath } from "node:url";
 const BUDGET_MS = 30_000;
 const CODE = /\.[cm]?[jt]sx?$/;
 // The tree the size ratchet counts, without tests, and the sources the vocabulary test reads.
-const RATCHETED = /^(?:apps\/server|packages\/shared|src|scripts|evals|apps\/desktop|apps\/companion)\/.+\.(?:ts|tsx|mjs|cjs)$/;
-const WORDED = /^(?:src|apps\/server)\/.+\.(?:ts|tsx|json)$/;
+const RATCHETED = /^(?:apps\/server|packages\/shared|apps\/web\/src|scripts|evals|apps\/desktop|apps\/companion)\/.+\.(?:ts|tsx|mjs|cjs)$/;
+const WORDED = /^(?:apps\/web\/src|apps\/server)\/.+\.(?:ts|tsx|json)$/;
 const isTest = (file) => /\.test\.[cm]?[jt]sx?$/.test(file) || file.includes("/testing/");
 
 /** The commits this push sends, from the hook's stdin: "<local ref> <local sha> <remote ref> <remote sha>" per line; a delete sends none. */
@@ -26,10 +26,10 @@ export function checksFor(files) {
   const checks = [];
   const code = files.filter((file) => CODE.test(file));
   if (code.length > 0) checks.push({ name: "lint", command: "node_modules/.bin/oxlint", args: ["--deny-warnings", ...code] });
-  if (files.some((file) => file.startsWith("src/locales/"))) checks.push({ name: "locale catalogs", command: "node", args: ["scripts/generate-locale.mjs", "--check"] });
+  if (files.some((file) => file.startsWith("apps/web/src/locales/"))) checks.push({ name: "locale catalogs", command: "node", args: ["scripts/generate-locale.mjs", "--check"] });
   const guards = [
     ...(files.some((file) => RATCHETED.test(file) && !isTest(file)) ? ["scripts/testing/file-size-ratchet.test.ts"] : []),
-    ...(files.some((file) => WORDED.test(file) && !isTest(file)) ? ["src/locales/vocabulary.test.ts"] : []),
+    ...(files.some((file) => WORDED.test(file) && !isTest(file)) ? ["apps/web/src/locales/vocabulary.test.ts"] : []),
   ];
   if (guards.length > 0) checks.push({ name: "source guards", guards });
   return checks;
@@ -49,7 +49,7 @@ function runGuards(guards, files, timeout) {
     if (JSON.parse(readFileSync(report, "utf8")).numFailedTests === 0) return {};
     const output = `${run.stdout}${run.stderr}`;
     // The vocabulary test names a catalog's key, not the catalog.
-    if (files.some((file) => output.includes(file) || file === "src/locales/en.json")) {
+    if (files.some((file) => output.includes(file) || file === "apps/web/src/locales/en.json")) {
       console.error(output);
       return { failed: true };
     }

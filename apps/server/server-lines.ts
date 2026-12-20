@@ -3,7 +3,7 @@
 // module reads English; server-line-packs.ts adds every other language when the server starts. The packaged server
 // bundles only the "server." keys (scripts/server-locale-plugin.mjs). Text only a model reads stays English and never
 // comes from here. A guard beside the packs (server-lines.test.ts) fails on an English line written straight into one.
-import en from "../../src/locales/en.json" with { type: "json" };
+import en from "../web/src/locales/en.json" with { type: "json" };
 import { byLanguage } from "./language.ts";
 
 export type ServerLineKey = Extract<keyof typeof en, `server.${string}`>;

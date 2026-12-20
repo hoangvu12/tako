@@ -8,7 +8,7 @@ const ROOT = new URL("../../", import.meta.url);
 const OUR_REF = /(?<![\w./-])(?:(?:PR|issue|pull request)\s+)?#\d{3,5}\b/i;
 
 function sourceFiles(): string[] {
-  const out = execFileSync("git", ["ls-files", "apps/server", "packages/shared", "src", "scripts", "evals", "apps/desktop", "apps/companion"], { cwd: ROOT, encoding: "utf8" });
+  const out = execFileSync("git", ["ls-files", "apps/server", "packages/shared", "apps/web/src", "scripts", "evals", "apps/desktop", "apps/companion"], { cwd: ROOT, encoding: "utf8" });
   return out.split("\n").filter((file) => /\.(ts|tsx|mts|mjs|cjs|js)$/.test(file) && !file.startsWith("apps/desktop/vendor/") && !file.endsWith(".d.ts"));
 }
 

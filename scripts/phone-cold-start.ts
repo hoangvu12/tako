@@ -37,13 +37,13 @@ async function loadThisTree(scratch: string): Promise<ShippedPhone> {
   mkdirSync(at, { recursive: true });
   const entry = join(at, "entry.ts");
   writeFileSync(entry, [
-    `export { readScanned, redeemPairing, PairError } from ${JSON.stringify(join(ROOT, "src/mobile/connection/pair"))};`,
-    `export { connectToWorkspace, createConnectionStore } from ${JSON.stringify(join(ROOT, "src/mobile/connection/connections"))};`,
+    `export { readScanned, redeemPairing, PairError } from ${JSON.stringify(join(ROOT, "apps/web/src/mobile/connection/pair"))};`,
+    `export { connectToWorkspace, createConnectionStore } from ${JSON.stringify(join(ROOT, "apps/web/src/mobile/connection/connections"))};`,
   ].join("\n"));
   const out = join(at, "phone.mjs");
   await build({
     entryPoints: [entry], outfile: out, bundle: true, format: "esm", platform: "node", target: "node22", logLevel: "error",
-    alias: { "@": join(ROOT, "src") }, nodePaths: [join(ROOT, "node_modules")], loader: { ".css": "empty", ".svg": "empty", ".png": "empty", ".json": "json" },
+    alias: { "@": join(ROOT, "apps", "web", "src") }, nodePaths: [join(ROOT, "node_modules")], loader: { ".css": "empty", ".svg": "empty", ".png": "empty", ".json": "json" },
     define: { "import.meta.env": "{}" },
   });
   return await import(pathToFileURL(out).href) as ShippedPhone;

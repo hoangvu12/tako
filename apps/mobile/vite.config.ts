@@ -18,7 +18,7 @@ export default defineConfig({
   root,
   plugins: [react(), tailwindcss(), licenseFiles(repoRoot)],
   worker: { format: "es" },
-  resolve: { alias: { "@": fileURLToPath(new URL("../../src", import.meta.url)) } },
+  resolve: { alias: { "@": fileURLToPath(new URL("../web/src", import.meta.url)) } },
   define: { __APP_VERSION__: JSON.stringify(version) },
   server: {
     host: "127.0.0.1",

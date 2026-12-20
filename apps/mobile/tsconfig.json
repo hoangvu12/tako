@@ -26,7 +26,7 @@
     "baseUrl": ".",
     "paths": {
       "@/*": [
-        "../../src/*"
+        "../web/src/*"
       ]
     }
   },
@@ -34,7 +34,7 @@
     "src",
     "vite.config.ts",
     "capacitor.config.ts",
-    "../../src/types/duskDesktop.d.ts",
-    "../../src/novnc.d.ts"
+    "../web/src/types/duskDesktop.d.ts",
+    "../web/src/novnc.d.ts"
   ]
 }

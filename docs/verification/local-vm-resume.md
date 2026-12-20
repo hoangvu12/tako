@@ -3,7 +3,7 @@
 Run the focused lifecycle checks in disposable homes:
 
 ```sh
-pnpm exec vitest run apps/server/container-computer.test.ts apps/server/local-vm-browser-profiles.test.ts apps/server/local-vm-stop-reason.test.ts apps/server/computer-idle.test.ts apps/server/group-local-vm.e2e.test.ts apps/server/routes/desktop-viewer.test.ts src/components/LocalComputerSection.test.ts src/components/ComputerPanel.test.ts src/components/ComputerPanel.i18n.test.ts
+pnpm exec vitest run apps/server/container-computer.test.ts apps/server/local-vm-browser-profiles.test.ts apps/server/local-vm-stop-reason.test.ts apps/server/computer-idle.test.ts apps/server/group-local-vm.e2e.test.ts apps/server/routes/desktop-viewer.test.ts apps/web/src/components/LocalComputerSection.test.ts apps/web/src/components/ComputerPanel.test.ts apps/web/src/components/ComputerPanel.i18n.test.ts
 node --experimental-strip-types scripts/verify-local-vm-resume.ts
 ```
 

@@ -48,7 +48,7 @@ function fakeGitHub(polls: Array<{ runs: Run[]; jobs?: Record<number, Job[]> }>,
   const state = () => polls[Math.min(poll, polls.length - 1)]!;
   const commits: Record<string, Commit> = setup.commits ?? {
     [SHA]: { tree: TREE, parents: [PARENT], files: ["apps/server/index.ts"] },
-    [PARENT]: { tree: PARENT_TREE, parents: [OTHER], files: ["src/App.tsx"] },
+    [PARENT]: { tree: PARENT_TREE, parents: [OTHER], files: ["apps/web/src/App.tsx"] },
   };
   const api = {
     async runsForCommit(sha: string) { return state().runs.filter((run) => run.head_sha === sha); },

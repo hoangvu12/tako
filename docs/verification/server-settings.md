@@ -6,7 +6,7 @@ domain, or configuration to verify these controls.
 ## Automated checks
 
 ```sh
-pnpm exec vitest run apps/server/custom-domain.test.ts apps/server/provider-auth-sessions.test.ts apps/server/drivers/codex-device-auth.test.ts apps/server/drivers/acp/grok-device-auth.test.ts apps/server/grok-sign-in-api.test.ts apps/server/request-auth.test.ts apps/server/config.test.ts src/components/DeviceSignIn.test.ts src/components/EngineSetup.test.ts src/components/EnginesSettings.test.ts
+pnpm exec vitest run apps/server/custom-domain.test.ts apps/server/provider-auth-sessions.test.ts apps/server/drivers/codex-device-auth.test.ts apps/server/drivers/acp/grok-device-auth.test.ts apps/server/grok-sign-in-api.test.ts apps/server/request-auth.test.ts apps/server/config.test.ts apps/web/src/components/DeviceSignIn.test.ts apps/web/src/components/EngineSetup.test.ts apps/web/src/components/EnginesSettings.test.ts
 pnpm typecheck
 pnpm build
 pnpm build:server

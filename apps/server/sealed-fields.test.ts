@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { sealValues } from "../../src/lib/card-seal.ts";
+import { sealValues } from "../web/src/lib/card-seal.ts";
 import { createCardSealer, loadSealIdentity, SEAL_IDENTITY_FILE, sealIdentityOf } from "./card-seal.ts";
 import { excludedWorkspaceAuthPath } from "./workspace-backup-policy.ts";
 import type { RequestAuth } from "./request-auth.ts";

@@ -1,10 +1,10 @@
 // Real conversation and task controls, connected only to the disposable server.
 import { createRoot } from "react-dom/client";
-import { ChatView } from "../../src/components/ChatView";
-import { DesktopCapabilitiesProvider } from "../../src/components/DesktopCapabilities";
-import { StoreProvider, useStore } from "../../src/state/store";
-import { applySkin } from "../../src/lib/skins";
-import "../../src/styles.css";
+import { ChatView } from "../../apps/web/src/components/ChatView";
+import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
+import { StoreProvider, useStore } from "../../apps/web/src/state/store";
+import { applySkin } from "../../apps/web/src/lib/skins";
+import "../../apps/web/src/styles.css";
 
 function Fixture() {
   const { state } = useStore();

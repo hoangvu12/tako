@@ -1,5 +1,5 @@
 // The native chrome CSS cannot reach (the Windows caption-button overlay accepts no alpha, so opaque hex).
-// Keep in step with src/styles.css and src/lib/skins.ts.
+// Keep in step with apps/web/src/styles.css and apps/web/src/lib/skins.ts.
 "use strict";
 
 const SKIN_CHROME = Object.freeze({

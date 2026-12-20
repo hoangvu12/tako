@@ -159,7 +159,7 @@ posixOnly("the helper model, through the real server", () => {
 
   it("creates a bot already kept off the helper when the creation request says so, which is how a duplicate keeps its source's switch", async () => {
     const { api, getBot, dataDir } = server;
-    // the body src/lib/bot-duplicate.ts builds for a source with helperModel: false
+    // the body apps/web/src/lib/bot-duplicate.ts builds for a source with helperModel: false
     const created = await api("POST", "/api/bots", { settings: { helperModel: false } });
     expect(created.status).toBe(201);
     expect(created.body.bot).toMatchObject({ helperModel: false });

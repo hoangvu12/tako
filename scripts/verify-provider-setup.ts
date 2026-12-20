@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { InstanceInfo } from "../src/state/store.tsx";
+import type { InstanceInfo } from "../apps/web/src/state/store.tsx";
 import { launchVerificationServer } from "./control-dusk.ts";
 import { mountPreview } from "./testing/preview-fixture.ts";
 import { ensureUiBrowser, sessionEnv, agentBrowser } from "./testing/control-dusk-ui.ts";

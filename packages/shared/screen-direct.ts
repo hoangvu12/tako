@@ -2,7 +2,7 @@
 // server, with the link relay underneath. Signaling is one authenticated request on the existing link
 // (POST /api/desktop-viewer/<target>/direct), so the DTLS fingerprints in both descriptions arrive over the same
 // sealed, signed-in channel the relay uses. One rule for the server (apps/server/screen-direct.ts) and the app
-// (src/lib/screen-direct.ts).
+// (apps/web/src/lib/screen-direct.ts).
 
 export const SCREEN_DIRECT_ICE_SERVERS: readonly string[] = ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"];
 

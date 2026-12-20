@@ -108,7 +108,7 @@ const SWITCH = (botId: string, lastId: string, name: string, timeoutMs: number) 
 
 async function buildUi(outDir: string) {
   const { build } = await import("vite");
-  await build({ configFile: join(ROOT, "vite.config.ts"), root: ROOT, logLevel: "warn", mode: "production", build: { outDir, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000 } });
+  await build({ configFile: join(ROOT, "apps", "web", "vite.config.ts"), logLevel: "warn", mode: "production", build: { outDir, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000 } });
 }
 
 function newDataDir(): string {

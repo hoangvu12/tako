@@ -117,7 +117,7 @@ test("keeps the last bot on My Cloud, and leaves out what already left", () => {
 });
 
 test("its confirm says what the page's confirm says, word for word", () => {
-  const en = JSON.parse(readFileSync(new URL("../../src/locales/en.json", import.meta.url), "utf8"));
+  const en = JSON.parse(readFileSync(new URL("../web/src/locales/en.json", import.meta.url), "utf8"));
   const fill = (key) => en[key].replaceAll("{bot}", "Atlas").replaceAll("{team}", "Acme");
   const words = teamMoveConfirmWords({ bot: "Atlas", team: "Acme" });
   assert.equal(words.message, fill("teamMove.title"));

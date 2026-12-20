@@ -46,7 +46,7 @@ export const AREA_CHECKS = {
 export const VITEST_SUBSETS = {
   "locale-tests": {
     part: "locale tests",
-    files: ["src/", "scripts/generate-locale.test.mjs", "scripts/testing/key-readback.e2e.test.ts", "scripts/server-locale-plugin.test.ts",
+    files: ["apps/web/src/", "scripts/generate-locale.test.mjs", "scripts/testing/key-readback.e2e.test.ts", "scripts/server-locale-plugin.test.ts",
       "apps/server/server-lines.test.ts", "apps/server/automation-reports.test.ts", "apps/server/incidents.test.ts",
       "apps/server/routine-run-card.test.ts", "apps/server/connector-card-text.test.ts", "apps/server/host/secret-cards.test.ts",
       "apps/server/notify.test.ts", "apps/server/room-lines.test.ts", "apps/server/post-to-room.test.ts",
@@ -70,17 +70,17 @@ export const VITEST_SUBSETS = {
  * server reads their "server." lines: a change to English runs every Linux test,
  * and one to another language runs every test that reads it (the locale tests). */
 export const SRC_OUTSIDE_RENDERER = [
-  "src/components/app/app-frame-host.ts",
-  "src/lib/card-seal.ts",
-  "src/lib/composer-attachments.ts",
-  "src/lib/media-sizes.ts",
-  "src/lib/plain-preview.ts",
-  "src/lib/random-uuid.ts",
-  "src/lib/ready-bot-kit.ts",
-  "src/lib/ready-bots-catalog.ts",
-  "src/lib/ready-bots-work.ts",
-  "src/lib/ready-bots.ts",
-  "src/lib/upload-request.ts",
+  "apps/web/src/components/app/app-frame-host.ts",
+  "apps/web/src/lib/card-seal.ts",
+  "apps/web/src/lib/composer-attachments.ts",
+  "apps/web/src/lib/media-sizes.ts",
+  "apps/web/src/lib/plain-preview.ts",
+  "apps/web/src/lib/random-uuid.ts",
+  "apps/web/src/lib/ready-bot-kit.ts",
+  "apps/web/src/lib/ready-bots-catalog.ts",
+  "apps/web/src/lib/ready-bots-work.ts",
+  "apps/web/src/lib/ready-bots.ts",
+  "apps/web/src/lib/upload-request.ts",
 ];
 
 export const DOCS = /^(?:[^/]+\.md|docs\/.+\.md|\.github\/FUNDING\.yml)$/;
@@ -91,12 +91,12 @@ const AREAS = [
   [DOCS, "docs"],
   [/^(?:apps\/)?docs\//, "docs"],
   [/^scripts\/.+\.test\.[cm]?[jt]sx?$/, "script-tests"],
-  [/^src\/locales\/(?:(?!en\.json$)[^/]+\.json|[^/]+\.test\.ts)$/, "locales"],
-  [/^src\/windows\/[^/]+\.html$/, "desktop"],
-  [/^(?:src|public)\//, "web"],
+  [/^apps\/web\/src\/locales\/(?:(?!en\.json$)[^/]+\.json|[^/]+\.test\.ts)$/, "locales"],
+  [/^apps\/web\/src\/windows\/[^/]+\.html$/, "desktop"],
+  [/^(?:apps\/web\/src|apps\/web\/public)\//, "web"],
   [/^(?:apps\/server|packages\/shared|apps\/companion|evals|skills|deploy)\//, "server"],
   [/^apps\/desktop\/(?:cua|cua-failure|cua-connection|capabilities|paced-typing)\.[cm]js$/, "windows-computer-control"],
-  [/^(?:apps\/desktop|build)\/|^index\.html$/, "desktop"],
+  [/^(?:apps\/desktop|build)\/|^apps\/web\/index\.html$/, "desktop"],
   [/^cloudflare\/control-plane\//, "control-plane"],
 ];
 
@@ -140,7 +140,7 @@ export const WINDOWS_PATH = new RegExp([
   String.raw`(?:^|[/._-])(?:win|win32|win64|windows|nsis|powershell|pwsh)(?:[/._-]|$)`,
   String.raw`\.(?:ps1|psm1|psd1|cmd|bat|exe|msi|nsh|nsi)$`,
   String.raw`^(?:apps/desktop|build|third_party)/`,
-  String.raw`^(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.gitattributes|vite\.config\.ts)$`,
+  String.raw`^(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.gitattributes|apps/web/vite\.config\.ts)$`,
   String.raw`^\.github/workflows/ci\.yml$|^scripts/ci-scope\.mjs$`,
   String.raw`^scripts/testing/(?:host-e2e\.ts|duration-sequencer\.ts|vitest-shard-weights\.json|ci-retry-[^/]+)$|^apps/server/testing/host-timeout\.ts$`,
   String.raw`^scripts/(?:build|bundle|prepare|package|smoke|after-pack|stage)[^/]*$`,
@@ -307,7 +307,7 @@ function changedFiles(range) {
 /** The added and removed lines of a range's code, docs and translations left out. */
 function changedCodeLines(range) {
   return execFileSync("git", [
-    "diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff", range, "--", ".", ":(exclude)*.md", ":(exclude)docs/**", ":(exclude)src/locales/**",
+    "diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff", range, "--", ".", ":(exclude)*.md", ":(exclude)docs/**", ":(exclude)apps/web/src/locales/**",
   ], { encoding: "utf8", timeout: 30_000, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] }).split("\n");
 }
 

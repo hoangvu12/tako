@@ -1,7 +1,7 @@
-// The phone's interactions at feels b, b+ and b++ of src/mobile/phone-feel.ts, side by side. The surfaces are drawn
+// The phone's interactions at feels b, b+ and b++ of apps/web/src/mobile/phone-feel.ts, side by side. The surfaces are drawn
 // here, not mounted from the app; the springs, durations and curves are the feel's own.
-import { feel as phone, springPath } from "../../src/mobile/motion";
-import { PHONE_FEELS, type PhoneFeel, type PhoneFeelPick } from "../../src/mobile/phone-feel";
+import { feel as phone, springPath } from "../../apps/web/src/mobile/motion";
+import { PHONE_FEELS, type PhoneFeel, type PhoneFeelPick } from "../../apps/web/src/mobile/phone-feel";
 
 export type Device = "iphone-light" | "pixel-dark";
 export type PhoneScene = "push" | "swipe" | "sheet" | "hold" | "viewer" | "send" | "reply" | "rows" | "pill" | "toast" | "refresh";

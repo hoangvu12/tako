@@ -151,12 +151,12 @@ Focused automated coverage:
 pnpm exec vitest run apps/server/browser-engine.test.ts apps/server/browser-runtime.test.ts apps/server/browser-page-size.test.ts \
   apps/server/harness-mcp-proxy.test.ts apps/server/browser-live.test.ts apps/server/browser-dialogs.test.ts \
   apps/server/browser-live-routes.test.ts apps/server/browser-codex-path.integration.test.ts \
-  src/lib/browser-stream-v1.test.ts src/lib/browser-stream-client.test.ts src/lib/browser-control.test.ts \
-  src/lib/browser-profiles.test.ts src/components/BrowserProfilesManager.test.ts \
-  src/components/browser/StreamSurface.test.ts apps/server/routes/browser-viewers.test.ts \
-  src/components/BrowserPanel.test.ts src/components/SignInRequestCard.test.ts \
+  apps/web/src/lib/browser-stream-v1.test.ts apps/web/src/lib/browser-stream-client.test.ts apps/web/src/lib/browser-control.test.ts \
+  apps/web/src/lib/browser-profiles.test.ts apps/web/src/components/BrowserProfilesManager.test.ts \
+  apps/web/src/components/browser/StreamSurface.test.ts apps/server/routes/browser-viewers.test.ts \
+  apps/web/src/components/BrowserPanel.test.ts apps/web/src/components/SignInRequestCard.test.ts \
   apps/server/sign-in-request.e2e.test.ts apps/server/login-fill.test.ts apps/server/login-store.test.ts \
-  apps/server/totp.test.ts apps/server/routes/logins.test.ts src/components/LoginsSettings.test.ts \
+  apps/server/totp.test.ts apps/server/routes/logins.test.ts apps/web/src/components/LoginsSettings.test.ts \
   apps/server/saved-login.e2e.test.ts apps/server/onepassword.test.ts scripts/prepare-duckdb.test.mjs
 ```
 

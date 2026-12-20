@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RECORDS_END, recordsText } from "../records-block.ts";
-import { parseThreadRefUrl } from "../../../src/lib/thread-refs.ts";
+import { parseThreadRefUrl } from "../../web/src/lib/thread-refs.ts";
 import { callTool, type ToolCallContext } from "./agents-call.ts";
 import { signInBefore } from "./sign-in-answers.ts";
 import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";

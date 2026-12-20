@@ -66,7 +66,7 @@ pnpm exec vitest run apps/server/presets.test.ts apps/server/routes/bot-presets.
 ## Renderer
 
 ```sh
-pnpm exec vitest run src/lib/bot-presets.test.ts src/components/SharePresetDialog.test.ts src/lib/team-import.test.ts src/lib/team-share.test.ts src/components/NewBotDialog.test.ts src/lib/create-configured-bot.test.ts
+pnpm exec vitest run apps/web/src/lib/bot-presets.test.ts apps/web/src/components/SharePresetDialog.test.ts apps/web/src/lib/team-import.test.ts apps/web/src/lib/team-share.test.ts apps/web/src/components/NewBotDialog.test.ts apps/web/src/lib/create-configured-bot.test.ts
 DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/presets-ui.e2e.test.ts --silent=false
 ```
 
@@ -95,7 +95,7 @@ headless-renderer run with `DUSK_UI_E2E=1`),
 `apps/server/team-package-skills.e2e.test.ts`, `apps/server/bot-package.test.ts`,
 `apps/server/index.test.ts`, `apps/server/request-auth.test.ts`,
 `apps/server/new-bot-defaults.test.ts`, `apps/server/new-bot-defaults.e2e.test.ts`,
-`apps/server/bot-setup.e2e.test.ts`, `src/state/bot-creation.test.ts` and the
+`apps/server/bot-setup.e2e.test.ts`, `apps/web/src/state/bot-creation.test.ts` and the
 Share team and New bot headless-renderer recipes passed; the presets
 headless recipe passed six runs in a row after its sidebar clicks learned to
 wait for a closing panel.

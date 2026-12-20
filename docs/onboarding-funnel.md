@@ -1,7 +1,7 @@
 # The desktop first run as a funnel
 
 What a brand-new person meets in the desktop app, where they hesitate, and how the run was reshaped (November 2026). The
-code lives in `src/components/onboarding/` (`WelcomeFlow.tsx` orders it, `funnel.ts` decides the steps). The end-to-end
+code lives in `apps/web/src/components/onboarding/` (`WelcomeFlow.tsx` orders it, `funnel.ts` decides the steps). The end-to-end
 check is `scripts/smoke/flows/onboarding.mjs --path mac|cloud|server`.
 
 ## The job
@@ -83,14 +83,14 @@ A first run saved on a screen that is gone (place, bring, phone, permissions) re
 **This Mac:** welcome → account (Skip for now) → where bots live → this Mac's sheet → connect an AI →
 bring what you already use → the chat, where Dusk greets you and the first reply comes. The chat opens with its message
 box focused, and once Dusk has an AI to think with its follow-up ends with two first jobs to tap ("Keep an eye on my
-day", "Set up a bot for my inbox", `INTRO_ASKS` in `src/components/HelperSetup.tsx`), each sent as the person's first
+day", "Set up a bot for my inbox", `INTRO_ASKS` in `apps/web/src/components/HelperSetup.tsx`), each sent as the person's first
 message, before the setup chips.
 
 **dusk cloud:** where bots live → **Continue in your browser** (account, plan and checkout happen there) → making your
 cloud → the cloud's own first run: connect your AI there (skipped when one came along already), then this computer's bots
 when it has some to move (the existing bring step), then the cloud's chat. This computer's AI grid never shows on this
 path. An account counts as having dusk cloud once it has a purchase, a cloud being made or ready, an active paid plan of
-its own (not a team's) or a trial in progress (`cloudOwned` in `src/components/onboarding/funnel.ts`); the run switches
+its own (not a team's) or a trial in progress (`cloudOwned` in `apps/web/src/components/onboarding/funnel.ts`); the run switches
 to it from any step as soon as the account says so, and back to this computer's run if the plan goes before the cloud is
 there.
 
@@ -101,7 +101,7 @@ there.
 | 1 | Where should your bots live | The first screen on the desktop app is now the first real question. The hello moved onto it (the animated mascot plus "A team of bots that does real work for you. You can move them any time."), which removes a screen and a click. dusk cloud's tile shows the live offer: "N days free" as its tag and "Then from $X/month + tax." under it, or "From $X/month" when no trial is offered. The price is shown before anything is asked for. |
 | 1a | This Mac's sheet | Unchanged, as the owner wrote it. "Use dusk cloud" there goes to the same browser step as the tile. |
 | 2 | Account | Still in the run, right after the welcome, for anyone not signed in yet (`AccountStep.tsx`): Google or Apple in the browser, or an email. **Skip for now** sits in the step's footer under the sign-ins at full strength (not in the top corner, where Windows draws its window buttons). While a browser or magic-link sign-in is under way the step shows "Waiting for your browser" with **Continue without an account** beside it, which goes on and leaves that sign-in to finish in the browser; a sign-in that lands moves the run on by itself, and the app reads the account again whenever its window comes back to the front, so a missed change still counts. A browser that didn't open goes back to the sign-ins. An install that requires an account (`DUSK_REQUIRE_ACCOUNT=1`) shows no way past it. |
-| 2c | Continue in your browser (dusk cloud) | The app calls `continueInBrowser({ kind: "upgrade", source: "app_onboarding", move: "computer" })` (`src/lib/account-intent.ts`). Signed out, the browser signs up or in and lands on the plans; signed in, a one-time handoff opens the plans already signed in. This screen is the calm waiting state: what is left ("Create your account, pick a plan and check out", or "Pick a plan and check out" once signed in), a pulsing "Waiting for your sign-in / checkout" line, **Open the page again**, a small, light **Use this Mac instead** text link (which lets go of a sign-in still waiting) and **Back**. No price line here: the price is on the place step and on the page asking for the money. It moves on by itself when the payment shows on the account (main's watch, a re-read every 6 s and whenever the window comes back to the front) and brings the app to the front. The app-wide "Continue in your browser" sheet stays closed during the first run because this screen is that state. |
+| 2c | Continue in your browser (dusk cloud) | The app calls `continueInBrowser({ kind: "upgrade", source: "app_onboarding", move: "computer" })` (`apps/web/src/lib/account-intent.ts`). Signed out, the browser signs up or in and lands on the plans; signed in, a one-time handoff opens the plans already signed in. This screen is the calm waiting state: what is left ("Create your account, pick a plan and check out", or "Pick a plan and check out" once signed in), a pulsing "Waiting for your sign-in / checkout" line, **Open the page again**, a small, light **Use this Mac instead** text link (which lets go of a sign-in still waiting) and **Back**. No price line here: the price is on the place step and on the page asking for the money. It moves on by itself when the payment shows on the account (main's watch, a re-read every 6 s and whenever the window comes back to the front) and brings the app to the front. The app-wide "Continue in your browser" sheet stays closed during the first run because this screen is that state. |
 | 3 | Connect an AI | On dusk cloud it says the cloud is getting ready, so the wait is used for something. There is no way back to a purchase that is done. |
 | 4 | Bring what you already use (this Mac) | Kept: it is optional, quiet, and the memory import makes the first reply better. |
 | 5 | Making your cloud (dusk cloud) | Unchanged. When the cloud is ready the app opens it, and now marks its onboarding with `cloud-welcome-done` (`electron/cloud-welcome-carry.mjs`, the same idea as `welcomeForServer` for servers). It does the same when the website's "you're all set" deep link (`duskbot://cloud`) opens it. The person lands in a working chat. The one useful part of the cloud's own welcome, connecting an AI, already happened in step 3 while the cloud was made. |

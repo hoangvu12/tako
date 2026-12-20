@@ -1,17 +1,17 @@
 import { createRoot } from "react-dom/client";
-import App from "../../src/App";
-import { setEmailGateDone } from "../../src/lib/email-gate";
-import { GROK_MOVE_NOTICE } from "../../src/lib/notices";
-import { applySkinChoice, readSkinChoice } from "../../src/lib/skins";
-import { applyChatWidth, readChatWidth } from "../../src/lib/chat-width";
-import { applyFont, readFont } from "../../src/lib/fonts";
-import "../../src/styles.css";
-import "../../src/styles/overlays.css";
-import "../../src/styles/motion.css";
+import App from "../../apps/web/src/App";
+import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
+import { GROK_MOVE_NOTICE } from "../../apps/web/src/lib/notices";
+import { applySkinChoice, readSkinChoice } from "../../apps/web/src/lib/skins";
+import { applyChatWidth, readChatWidth } from "../../apps/web/src/lib/chat-width";
+import { applyFont, readFont } from "../../apps/web/src/lib/fonts";
+import "../../apps/web/src/styles.css";
+import "../../apps/web/src/styles/overlays.css";
+import "../../apps/web/src/styles/motion.css";
 
 // This entry point is served only by the disposable verification launcher.
 // The voice-latency harness opts in with ?duskVoiceProbe=1; the recorder in
-// src/lib/voice-latency-probe stays inert without this sink.
+// apps/web/src/lib/voice-latency-probe stays inert without this sink.
 if (new URLSearchParams(location.search).has("duskVoiceProbe")) {
   (window as typeof window & { __duskVoiceProbe?: unknown[] }).__duskVoiceProbe = [];
 }

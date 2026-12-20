@@ -152,7 +152,7 @@ if (!process.versions.electron) {
     const bundle = await build({
       stdin: {
         contents: "import { mountAppFrame, APP_FRAME_SANDBOX } from \"./app-frame-host.ts\";\nwindow.__appFrameHost = { mountAppFrame, APP_FRAME_SANDBOX };\n",
-        resolveDir: join(ROOT, "src/components/app"), sourcefile: "smoke-entry.ts", loader: "ts",
+        resolveDir: join(ROOT, "apps/web/src/components/app"), sourcefile: "smoke-entry.ts", loader: "ts",
       },
       bundle: true, write: false, format: "iife", platform: "browser", target: ["chrome120"],
     });

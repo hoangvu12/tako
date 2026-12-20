@@ -23,7 +23,7 @@ pinned upstream revision, hash-checked.
   steps back behind the bot.
 - Talking over the bot dips it at once and stops it after a further 160 ms of
   voice; a short noise only dips it. A turn goes by how finished it sounds
-  (`src/lib/voice-call/turn-end.ts`): a question as soon as the turn detector
+  (`apps/web/src/lib/voice-call/turn-end.ts`): a question as soon as the turn detector
   ends it (about 0.6 s after the last word), a full sentence 0.85 s after, words
   with no ending 1.2 s after, a turn past 22 words (someone thinking out loud)
   1.5 s after, a trailing "and" or "um", or an opener such as "Here's the plan."
@@ -33,7 +33,7 @@ pinned upstream revision, hash-checked.
   finish; it is never started and then cut off as a barge-in.
 - A call hears with Parakeet TDT 0.6B v3 when it is on this computer (picked in
   Settings > Voice), else Moonshine base. Heard names are mended against the
-  person's bots, their name and common products (`src/lib/voice-input/vocabulary.ts`).
+  person's bots, their name and common products (`apps/web/src/lib/voice-input/vocabulary.ts`).
 - Until the built-in voice has downloaded, a voice service set up in Settings
   (ElevenLabs, Fish Audio…) speaks for the whole call; with none, the
   computer's own voice does.
@@ -54,13 +54,13 @@ pinned upstream revision, hash-checked.
   harness, and every played clip (read-aloud too) goes through a soft
   compressor and a -1.5 dBFS limiter. A quiet microphone turn is raised before
   it is heard.
-- Soft connect and hang-up chimes (`src/lib/voice-call/chime.ts`), where the
+- Soft connect and hang-up chimes (`apps/web/src/lib/voice-call/chime.ts`), where the
   app's sounds are on; the first words wait for the connect chime.
 
 ## Recipe
 
 ```sh
-DUSK_VITEST_WORKERS=2 pnpm exec vitest run apps/server/local-voice apps/server/routes/local-voice.test.ts apps/server/routes/bot-messages.test.ts src/lib/voice-call
+DUSK_VITEST_WORKERS=2 pnpm exec vitest run apps/server/local-voice apps/server/routes/local-voice.test.ts apps/server/routes/bot-messages.test.ts apps/web/src/lib/voice-call
 # the real models, once downloaded (any DUSK_VOICE_MODELS_DIR that holds them):
 DUSK_VOICE_MODELS_DIR=~/Library/Caches/bot.dusk.app/voice pnpm exec vitest run apps/server/local-voice/engine.e2e.test.ts
 ```

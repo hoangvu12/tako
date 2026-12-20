@@ -1,14 +1,14 @@
-// The update lab: the real sidebar update pill (src/components/SidebarSpot.tsx) in every state, and a pretend release
+// The update lab: the real sidebar update pill (apps/web/src/components/SidebarSpot.tsx) in every state, and a pretend release
 // to click through each flow (a download that finishes, one that drops and resumes, one that fails, a copy that has to
 // move to Applications, Windows and Linux). Nothing is downloaded or installed. Without ?skin= it shows the page twice,
 // light and dark, side by side. Built by scripts/testing/update-lab.vite.config.ts.
 import { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import { RailSpot, SpotView, spotFor, useSidebarSpot } from "../../src/components/SidebarSpot";
-import { applySkin } from "../../src/lib/skins";
+import { RailSpot, SpotView, spotFor, useSidebarSpot } from "../../apps/web/src/components/SidebarSpot";
+import { applySkin } from "../../apps/web/src/lib/skins";
 import type { AppUpdateBridge, AppUpdateState } from "../../apps/desktop/app-update.mjs";
-import "../../src/styles.css";
+import "../../apps/web/src/styles.css";
 
 const params = new URLSearchParams(location.search);
 const skin = params.get("skin");

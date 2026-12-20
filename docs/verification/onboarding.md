@@ -15,8 +15,8 @@ should we start with?" card with three first jobs and Something else, and
 chips for what is still missing (Connect an AI, Connect email & calendar,
 Connect your phone, Try cloud), all gone once the person writes. Dusk becomes
 Chief only when there is no existing Chief. Which steps, in which order, are
-in `src/components/onboarding/funnel.ts`. The packaged app's account gate
-(`src/components/account-gate`) still comes before the app itself.
+in `apps/web/src/components/onboarding/funnel.ts`. The packaged app's account gate
+(`apps/web/src/components/account-gate`) still comes before the app itself.
 
 On a Mac the desktop app asks for no system permission during the first run:
 Accessibility and Screen Recording are asked by the card in a chat when a bot
@@ -31,7 +31,7 @@ desktop bridge and staged AI list.
 The current offline checks are:
 
 ```sh
-pnpm exec vitest run src/components/onboarding/WelcomeFlow.test.ts src/components/onboarding/WelcomeGate.test.ts src/components/onboarding/ConnectAi.test.ts src/components/onboarding/funnel.test.ts src/components/HelperIntro.test.ts src/lib/default-bot.test.ts apps/server/routes/helper-followup.test.ts apps/desktop/system-name.test.mjs src/components/CardHint.test.ts
+pnpm exec vitest run apps/web/src/components/onboarding/WelcomeFlow.test.ts apps/web/src/components/onboarding/WelcomeGate.test.ts apps/web/src/components/onboarding/ConnectAi.test.ts apps/web/src/components/onboarding/funnel.test.ts apps/web/src/components/HelperIntro.test.ts apps/web/src/lib/default-bot.test.ts apps/server/routes/helper-followup.test.ts apps/desktop/system-name.test.mjs apps/web/src/components/CardHint.test.ts
 ```
 
 They cover navigation, AI readiness and sign-in errors, talking-style saves,
@@ -67,7 +67,7 @@ only; the fixture has no OpenCode free model. Stop the fixture launcher with Ctr
 ## Providers connected after first launch
 
 ```sh
-pnpm exec vitest run apps/server/onboarding-model-default.e2e.test.ts apps/server/default-model-selection.test.ts src/components/NewBotDialog.test.ts
+pnpm exec vitest run apps/server/onboarding-model-default.e2e.test.ts apps/server/default-model-selection.test.ts apps/web/src/components/NewBotDialog.test.ts
 ```
 
 The server tests launch only disposable homes and repository-owned fake engines.
@@ -88,11 +88,11 @@ What each first-run surface depends on, and how it was checked:
 
 | Who opens the app | What they get | Checked by |
 |---|---|---|
-| Desktop app, own server (full bridge, `remoteClient` present) | The current first run, decided without a new request | `src/components/onboarding/WelcomeGate.test.ts`, `src/components/onboarding/WelcomeFlow.test.ts` |
-| Hosted workspace opened inside the desktop app (reduced bridge, no `remoteClient`) | Treated like a browser: the server is asked | `src/components/onboarding/WelcomeGate.test.ts` |
-| Browser, admin of a hosted workspace | The first screen only, with the shared-workspace line, then the chat | `src/components/onboarding/WelcomeGate.test.ts`, `src/components/onboarding/WelcomeFlow.test.ts`, `src/lib/onboarding.test.ts` |
-| Browser, hosted member (no admin scope) | No welcome flow; one dismissible note kept in browser storage; no first-conversation spotlights | `src/components/onboarding/WelcomeGate.test.ts` |
-| Browser, client-scope session on a server that is not hosted | Nothing new: the flow does not open itself (it could not be saved); Settings replay and spotlights as before | `src/components/onboarding/WelcomeGate.test.ts`, `src/lib/onboarding.test.ts` |
+| Desktop app, own server (full bridge, `remoteClient` present) | The current first run, decided without a new request | `apps/web/src/components/onboarding/WelcomeGate.test.ts`, `apps/web/src/components/onboarding/WelcomeFlow.test.ts` |
+| Hosted workspace opened inside the desktop app (reduced bridge, no `remoteClient`) | Treated like a browser: the server is asked | `apps/web/src/components/onboarding/WelcomeGate.test.ts` |
+| Browser, admin of a hosted workspace | The first screen only, with the shared-workspace line, then the chat | `apps/web/src/components/onboarding/WelcomeGate.test.ts`, `apps/web/src/components/onboarding/WelcomeFlow.test.ts`, `apps/web/src/lib/onboarding.test.ts` |
+| Browser, hosted member (no admin scope) | No welcome flow; one dismissible note kept in browser storage; no first-conversation spotlights | `apps/web/src/components/onboarding/WelcomeGate.test.ts` |
+| Browser, client-scope session on a server that is not hosted | Nothing new: the flow does not open itself (it could not be saved); Settings replay and spotlights as before | `apps/web/src/components/onboarding/WelcomeGate.test.ts`, `apps/web/src/lib/onboarding.test.ts` |
 
 On a fresh `ui launch` fixture, the recipe above still passed end to end
 through the new session check. In the same fixture browser, a client-scope
@@ -114,7 +114,7 @@ some within two seconds.
 Desktop app only.
 
 ```sh
-pnpm exec vitest run apps/server/setup-import.test.ts apps/server/imported-skills.test.ts apps/server/toml-lite.test.ts apps/server/routes/setup-import.test.ts apps/server/setup-import.e2e.test.ts src/components/ImportSettings.test.ts src/components/HelperIntro.test.ts src/lib/setup-import.test.ts
+pnpm exec vitest run apps/server/setup-import.test.ts apps/server/imported-skills.test.ts apps/server/toml-lite.test.ts apps/server/routes/setup-import.test.ts apps/server/setup-import.e2e.test.ts apps/web/src/components/ImportSettings.test.ts apps/web/src/components/HelperIntro.test.ts apps/web/src/lib/setup-import.test.ts
 ```
 
 Every test builds its own temporary home; none reads the real `~/.claude`,
@@ -130,14 +130,14 @@ get the skills in their turn's index, task folder links and `/name`, that a
 Claude turn with "Also use my Claude Code skills" on sees a Claude Code skill
 once, and that a bot can switch one off for itself. The rows, working, failed
 and with their result, are covered in Settings by
-`src/components/ImportSettings.test.ts`; the chip by
-`src/components/HelperIntro.test.ts`. Not covered here: the packaged Electron
+`apps/web/src/components/ImportSettings.test.ts`; the chip by
+`apps/web/src/components/HelperIntro.test.ts`. Not covered here: the packaged Electron
 window itself.
 
 ## First-run state checks
 
 ```sh
-pnpm exec vitest run src/lib/onboarding.test.ts src/lib/welcome-draft.test.ts src/lib/default-bot.test.ts src/components/onboarding src/components/HelperIntro.test.ts src/components/AppNotices.test.ts
+pnpm exec vitest run apps/web/src/lib/onboarding.test.ts apps/web/src/lib/welcome-draft.test.ts apps/web/src/lib/default-bot.test.ts apps/web/src/components/onboarding apps/web/src/components/HelperIntro.test.ts apps/web/src/components/AppNotices.test.ts
 ```
 
 The current flow components cover first-run state and replay. The
@@ -155,7 +155,7 @@ notch and dock tour (`IslandIntro`) is in no step and no Settings row: dev build
 `{ island: false, dock: true }`, and leaving with neither puts the island back as it was.
 
 ```sh
-pnpm exec vitest run src/components/onboarding/IslandIntro.test.ts src/components/onboarding/WelcomeFlow.test.ts
+pnpm exec vitest run apps/web/src/components/onboarding/IslandIntro.test.ts apps/web/src/components/onboarding/WelcomeFlow.test.ts
 ```
 
 For a look without the app, `pnpm dev` and open `/src/windows/previews/island-intro-preview.html` (fake bridge; `?reduced=1`,
@@ -182,7 +182,7 @@ section named after it. Logins, keys, sessions, transcripts and chat history (`.
 nothing in the app's folder is written, and a file that can't be read is skipped and counted.
 
 ```sh
-pnpm exec vitest run apps/server/bot-move-local.test.ts apps/server/bot-move.test.ts apps/server/routes/setup-import.test.ts src/lib/bot-move.test.ts src/lib/grok-move.test.ts packages/shared/grok-import.test.ts src/components/onboarding/WelcomeFlow.test.ts
+pnpm exec vitest run apps/server/bot-move-local.test.ts apps/server/bot-move.test.ts apps/server/routes/setup-import.test.ts apps/web/src/lib/bot-move.test.ts apps/web/src/lib/grok-move.test.ts packages/shared/grok-import.test.ts apps/web/src/components/onboarding/WelcomeFlow.test.ts
 ```
 
 The fixtures (`apps/server/testing/agent-app-fixtures.ts`) lay out each app's folder as it does on disk, with a sentinel in

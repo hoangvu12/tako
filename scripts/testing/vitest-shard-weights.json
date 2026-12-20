@@ -214,7 +214,7 @@
     "apps/server/workspace-backup-workflow.test.ts": 11,
     "apps/server/workspace-backup.test.ts": 57,
     "apps/server/x-research.e2e.test.ts": 13,
-    "src/components/ComputerPanel.takeover.test.ts": 6
+    "apps/web/src/components/ComputerPanel.takeover.test.ts": 6
   },
   "linux": {
     "apps/companion/test/mdns.test.ts": 5,
@@ -675,16 +675,16 @@
     "apps/server/x-providers/session-engines.e2e.test.ts": 1,
     "apps/server/x-research.e2e.test.ts": 30,
     "packages/shared/user-avatar.test.ts": 7,
-    "src/ambient/Dock.dom.test.ts": 16,
-    "src/ambient/Island.dom.test.ts": 5,
-    "src/components/ComputerPanel.takeover.test.ts": 7,
-    "src/components/SettingsModal.i18n.test.ts": 6,
-    "src/components/connect-apps/ConnectAppsWindow.dom.test.ts": 5,
-    "src/lib/direct-socket.e2e.test.ts": 13,
-    "src/lib/notes-import.e2e.test.ts": 18,
-    "src/lib/screen-direct.e2e.test.ts": 16,
-    "src/locales/hard-coded-case.test.ts": 5,
-    "src/locales/vocabulary.test.ts": 12
+    "apps/web/src/ambient/Dock.dom.test.ts": 16,
+    "apps/web/src/ambient/Island.dom.test.ts": 5,
+    "apps/web/src/components/ComputerPanel.takeover.test.ts": 7,
+    "apps/web/src/components/SettingsModal.i18n.test.ts": 6,
+    "apps/web/src/components/connect-apps/ConnectAppsWindow.dom.test.ts": 5,
+    "apps/web/src/lib/direct-socket.e2e.test.ts": 13,
+    "apps/web/src/lib/notes-import.e2e.test.ts": 18,
+    "apps/web/src/lib/screen-direct.e2e.test.ts": 16,
+    "apps/web/src/locales/hard-coded-case.test.ts": 5,
+    "apps/web/src/locales/vocabulary.test.ts": 12
   },
   "win32": {
     "apps/companion/test/mdns.test.ts": 5,
@@ -914,10 +914,10 @@
     "apps/server/workspace-backup.test.ts": 69,
     "apps/server/workspace.test.ts": 9,
     "apps/server/x-research.e2e.test.ts": 17,
-    "src/components/BrowserPanel.test.ts": 7,
-    "src/components/ChatMarkdown.test.ts": 6,
-    "src/components/ComputerPanel.tabs.test.ts": 6,
-    "src/components/ComputerPanel.takeover.test.ts": 11,
-    "src/locales/vocabulary.test.ts": 5
+    "apps/web/src/components/BrowserPanel.test.ts": 7,
+    "apps/web/src/components/ChatMarkdown.test.ts": 6,
+    "apps/web/src/components/ComputerPanel.tabs.test.ts": 6,
+    "apps/web/src/components/ComputerPanel.takeover.test.ts": 11,
+    "apps/web/src/locales/vocabulary.test.ts": 5
   }
 }

@@ -14,7 +14,7 @@ You menu. The rail's page still opens, held over the window, for the accounts
 sheet. The rail's list and ＋ below are kept for that sheet and the Server
 menu; the rail is not to be turned back on without the owner.
 
-`/rail` is a small page of its own (`rail.html`, `src/rail.tsx`,
+`/rail` is a small page of its own (`rail.html`, `apps/web/src/rail.tsx`,
 apps/desktop/chrome-rail.mjs): only the accounts sheet, in a view over the whole
 window while the sheet is open, in the app's skin and language. Nothing moves
 the page in the window over and nothing hides or shows a rail.
@@ -74,8 +74,8 @@ Nothing here needs a real dusk cloud account, a payment or the Electron app.
 
 ```sh
 node --test apps/desktop/cloud-list.node-test.mjs apps/desktop/cloud-rail.node-test.mjs apps/desktop/chrome-rail.node-test.mjs apps/desktop/home-window.node-test.mjs apps/desktop/place-look.node-test.mjs apps/desktop/desktop-prefs.node-test.mjs
-pnpm exec vitest run src/components/ChromeRail.test.ts src/components/Sidebar.header.test.ts src/components/PlaceLookCard.test.ts
-pnpm exec vitest run apps/server/workspace-banner.test.ts apps/server/routes/workspace-banner.test.ts src/lib/place-banner.test.ts src/components/PlacePicture.test.ts
+pnpm exec vitest run apps/web/src/components/ChromeRail.test.ts apps/web/src/components/Sidebar.header.test.ts apps/web/src/components/PlaceLookCard.test.ts
+pnpm exec vitest run apps/server/workspace-banner.test.ts apps/server/routes/workspace-banner.test.ts apps/web/src/lib/place-banner.test.ts apps/web/src/components/PlacePicture.test.ts
 ```
 
 The account tests answer as a loopback Admin, with and without `clouds`. The

@@ -66,7 +66,7 @@ Delta replay cadence, identical on both sides: `FAKE_CLAUDE_STREAM_CADENCE`
 Injection point: the fake claude CLI's turn output — the real driver
 (apps/server/drivers/claude.ts stream_event → content.delta) forwards it, the
 server broadcasts {kind:"runtime"} frames, and the renderer store records
-arrival (src/lib/voice-latency-probe.ts, enabled only by `?duskVoiceProbe=1`
+arrival (apps/web/src/lib/voice-latency-probe.ts, enabled only by `?duskVoiceProbe=1`
 on the preview page).
 
 Reply routing is by prompt marker, not ordered slots: the harness POSTs
@@ -84,9 +84,9 @@ block j and the start of block j+1 longer than 200 ms, counted after first
 audio, within one reply.
 
 Instrumentation is inert without the probe sink: with the harness disabled, the
-speak path and the discard-delta behavior (src/state/store.tsx
+speak path and the discard-delta behavior (apps/web/src/state/store.tsx
 runtimeFrameAction / case "runtime") are byte-for-byte the shipped path.
-src/state/store.test.ts and src/lib/tts/index.test.ts pin that.
+apps/web/src/state/store.test.ts and apps/web/src/lib/tts/index.test.ts pin that.
 
 ## Run
 

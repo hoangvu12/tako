@@ -247,7 +247,7 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
       return [style.outlineStyle, style.outlineWidth, style.outlineColor, style.boxShadow, style.backgroundColor, style.backgroundImage, style.borderColor, style.textDecorationLine].join("|");
     };
     const previous = document.activeElement as HTMLElement | null;
-    // the app draws its focus tint only while someone moves with the keyboard (src/lib/focus-nav.ts)
+    // the app draws its focus tint only while someone moves with the keyboard (apps/web/src/lib/focus-nav.ts)
     const root = document.documentElement;
     const navigating = root.hasAttribute("data-focus-nav");
     root.setAttribute("data-focus-nav", "");

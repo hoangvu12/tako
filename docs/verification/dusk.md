@@ -12,8 +12,8 @@ Settings → Models, which its menu's **Hide from sidebar** also turns off.
 
 ```sh
 pnpm exec vitest run apps/server/default-bot.test.ts apps/server/default-bot.e2e.test.ts \
-  apps/server/team-setup-requests.test.ts src/lib/default-bot.test.ts \
-  src/lib/dusk-landing.test.ts
+  apps/server/team-setup-requests.test.ts apps/web/src/lib/default-bot.test.ts \
+  apps/web/src/lib/dusk-landing.test.ts
 ```
 
 - `apps/server/default-bot.test.ts`: a fresh install gets one Dusk once; an
@@ -43,11 +43,11 @@ pnpm exec vitest run apps/server/default-bot.test.ts apps/server/default-bot.e2e
   each within 2% of the same Chief's list without them.
 - `apps/server/team-setup-requests.test.ts` ("Dusk's Chief-level team setup"):
   it adds specialists like a Chief but never changes who the Chief is.
-- `src/lib/default-bot.test.ts`: a renamed Dusk is found by its mark,
+- `apps/web/src/lib/default-bot.test.ts`: a renamed Dusk is found by its mark,
   visibility follows the saved switch, and the viewer gets their own helper.
-  Current first-run UI is covered by `src/components/onboarding/WelcomeFlow.test.ts`,
+  Current first-run UI is covered by `apps/web/src/components/onboarding/WelcomeFlow.test.ts`,
   not the removed Meet Dusk popup.
-- `src/lib/dusk-landing.test.ts`: the rows already in the sidebar glide down
+- `apps/web/src/lib/dusk-landing.test.ts`: the rows already in the sidebar glide down
   by the new row's height, the avatar lands in the new slot and leaves nothing
   behind, reduced motion only fades the row in, and a hidden sidebar just adds it.
 - `apps/server/default-bot.test.ts` also: a place with no Chief gets Dusk as its

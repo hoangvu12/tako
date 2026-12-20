@@ -111,7 +111,7 @@ export async function launchSmokeApp({ root, profile, env: extra = {}, log: prin
   process.env.DUSK_PORT = String(port);
   const { createServer } = await import(pathToFileURL(requireFromRoot.resolve("vite")).href);
   const vite = await createServer({
-    root, configFile: join(root, "vite.config.ts"), logLevel: "error",
+    configFile: join(root, "apps", "web", "vite.config.ts"), logLevel: "error",
     // never the checkout's node_modules/.vite: that cache is the owner's running dev app's
     cacheDir: join(profile, "vite-cache"),
     server: { host: "127.0.0.1", port: uiPort, strictPort: true, hmr: false, fs: { allow: [root, realpathSync(join(root, "node_modules"))] } },

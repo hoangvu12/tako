@@ -1,6 +1,6 @@
 import { constants, copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { decodeAttachmentAttribute, escapeAttribute } from "../../src/lib/composer-attachments.ts";
+import { decodeAttachmentAttribute, escapeAttribute } from "../web/src/lib/composer-attachments.ts";
 import { ATTACHMENTS_DIR } from "./attachments.ts";
 import { botBox } from "./bot-box/box.ts";
 import { boxUploadsDir, taskWorkspaceIds } from "./bot-box/plan.ts";

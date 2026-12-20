@@ -1,4 +1,4 @@
-// renders the notification sounds in src/assets/sounds from scratch: soft sine and triangle partials with
+// renders the notification sounds in apps/web/src/assets/sounds from scratch: soft sine and triangle partials with
 // exponential decays, 48 kHz 16-bit stereo, each levelled to a quiet rms under a -5.2 dBFS ceiling.
 // run: node scripts/gen-ui-sounds.mjs
 import { writeFileSync } from "node:fs";
@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const RATE = 48_000;
 const PEAK = 0.55;
-const out = join(dirname(fileURLToPath(import.meta.url)), "../src/assets/sounds");
+const out = join(dirname(fileURLToPath(import.meta.url)), "../apps/web/src/assets/sounds");
 
 const sine = (phase) => Math.sin(2 * Math.PI * phase);
 const triangle = (phase) => 1 - 4 * Math.abs(((phase + 0.25) % 1) - 0.5);

@@ -1,4 +1,4 @@
-// A server with a VPS desktop for the direct screen end-to-end test (src/lib/screen-direct.e2e.test.ts), run as its own
+// A server with a VPS desktop for the direct screen end-to-end test (apps/web/src/lib/screen-direct.e2e.test.ts), run as its own
 // process: the real desktop viewer route and node-datachannel, one signed-in session, and a fake desktop that answers
 // the VNC handshake, then sends a steady picture stream and echoes what it is sent (take-control input).
 // Prints {"port","token"} once listening.

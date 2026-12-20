@@ -22,7 +22,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
-const LOCALES_DIR = join(dirname(SCRIPT_PATH), "..", "src", "locales");
+const LOCALES_DIR = join(dirname(SCRIPT_PATH), "..", "apps", "web", "src", "locales");
 const SOURCE_FILE = "en.json";
 const SOURCE_HASH_FILE = "source-hashes.json";
 const LOCALE_CODE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/;
@@ -549,7 +549,7 @@ export function main(argv = process.argv.slice(2)) {
     installDraft(code, outFile, source, existing, state, hashes, draft);
     console.error(`${Object.keys(draft).length}/${keys.length} drafted`);
   }
-  console.error(`wrote ${outFile}; review every changed string and register new locale "${code}" in src/locales/index.ts`);
+  console.error(`wrote ${outFile}; review every changed string and register new locale "${code}" in apps/web/src/locales/index.ts`);
 }
 
 const BATCH_KEYS = 150;

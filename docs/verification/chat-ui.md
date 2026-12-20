@@ -152,7 +152,7 @@ screenshot; it is not one of the required checks.
 
 ```sh
 DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/mobile-code-blocks-ui.e2e.test.ts
-pnpm exec vitest run src/components/ChatMarkdown.test.ts src/lib/copy-text.test.ts
+pnpm exec vitest run apps/web/src/components/ChatMarkdown.test.ts apps/web/src/lib/copy-text.test.ts
 ```
 
 The browser recipe sends a synthetic reply through a disposable fake-engine
@@ -215,13 +215,13 @@ DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/thinking-timer-ui.e2e.test.ts
 
 The desktop shows a reply once it is finished; while a turn runs, the chat
 shows the bot's busy state. The renderer keeps no streamed text:
-`runtimeFrameAction` in `src/state/store.tsx` passes only the model-variant
-frames on, and `src/state/store.test.ts` checks that a reply or reasoning
-delta leaves the store state unchanged. `src/components/ChatView.follow.test.ts`
+`runtimeFrameAction` in `apps/web/src/state/store.tsx` passes only the model-variant
+frames on, and `apps/web/src/state/store.test.ts` checks that a reply or reasoning
+delta leaves the store state unchanged. `apps/web/src/components/ChatView.follow.test.ts`
 checks that the finished reply still moves a following transcript to its end.
 
 ```sh
-pnpm exec vitest run src/state/store.test.ts src/components/ChatView.follow.test.ts
+pnpm exec vitest run apps/web/src/state/store.test.ts apps/web/src/components/ChatView.follow.test.ts
 ```
 
 ## What a bot is doing right now
@@ -266,9 +266,9 @@ The checks are `apps/server/step-summary.test.ts` (the words and their redaction
 `apps/server/harness/live-steps.test.ts` and `apps/server/harness/bus.test.ts` (one path
 for every engine, the sign of life, the output's last lines),
 `apps/server/bot-visibility.test.ts` (a step reaches only someone who may see the
-chat), `src/components/TurnPresence.test.ts`,
-`src/components/ChatView.live-status.test.ts` (the line and the card) and
-`src/components/Sidebar.simple-mode.test.ts` (the sidebar row).
+chat), `apps/web/src/components/TurnPresence.test.ts`,
+`apps/web/src/components/ChatView.live-status.test.ts` (the line and the card) and
+`apps/web/src/components/Sidebar.simple-mode.test.ts` (the sidebar row).
 
 ## Bot setup and MCP access recipe
 

@@ -22,7 +22,7 @@ try {
   for (const name of files) writeFileSync(join(workspace, name), `Synthetic UI fixture: ${name}\n`, "utf8");
   const image = await fetch(`${fixture.info.url}/api/attachments`, {
     method: "POST", headers: { "content-type": "image/png" },
-    body: readFileSync(join(root, "public/app-icon-512.png")),
+    body: readFileSync(join(root, "apps/web/public/app-icon-512.png")),
   }).then(async (response) => { if (!response.ok) throw new Error("fixture image upload failed"); return response.json(); });
   const reply = [
     "Here are the demo recording and files for review. These are isolated test artifacts.",

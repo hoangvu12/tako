@@ -6,7 +6,7 @@
 // replaced, closes, so nothing stale waits on the person.
 import { formatQuestionAnswers, isPersistentQuestionCard } from "../../../packages/shared/ask-question.ts";
 import { liveCardKind } from "../../../packages/shared/live-approval.ts";
-import { splitTranscriptAttachments } from "../../../src/lib/composer-attachments.ts";
+import { splitTranscriptAttachments } from "../../web/src/lib/composer-attachments.ts";
 import { movesPastCards, personWait } from "../../../packages/shared/person-wait.ts";
 import { allowsTool, type ToolIdentity } from "../../../packages/shared/tool-scope.ts";
 import type { OptionCardData } from "../../../packages/shared/wire.ts";

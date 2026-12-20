@@ -1344,7 +1344,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
     const total = Number(process.env.FAKE_CLAUDE_WRITE_BYTES) || 16_384;
     const stepMs = Number(process.env.FAKE_CLAUDE_WRITE_STEP_MS) || 100;
     const id = `toolu-write-${process.pid}-${++toolUseCount}`;
-    const filePath = join(process.cwd(), "index.html");
+    const filePath = join(process.cwd(), "apps", "web", "index.html");
     const content = `<!doctype html>\n<title>Dashboard</title>\n${"<div class=\"card\">sales</div>\n".repeat(Math.ceil(total / 32))}`.slice(0, total);
     const event = (e: unknown) => out({ type: "stream_event", event: e, parent_tool_use_id: null, session_id: "fake-session" });
     out({ type: "assistant", message: { id: "msg-intro", content: [{ type: "text", text: "I'll build the dashboard now." }], usage } });

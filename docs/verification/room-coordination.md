@@ -257,7 +257,7 @@ member at a time. Nothing hides that any more:
   sidebar row reads "First is working… · 2 queued".
 
 ```sh
-pnpm exec vitest run apps/server/room-queue.test.ts src/lib/room-threads.test.ts src/components/GroupView.queue.test.ts
+pnpm exec vitest run apps/server/room-queue.test.ts apps/web/src/lib/room-threads.test.ts apps/web/src/components/GroupView.queue.test.ts
 pnpm exec vitest run apps/server/room-queue.e2e.test.ts -t "run in turn"
 ```
 
@@ -388,7 +388,7 @@ thread is skipped because they all woke on the same release. Stop reaches only
 its own thread.
 
 ```sh
-pnpm exec vitest run apps/server/room-member-lock.test.ts apps/server/room-parallel-threads.e2e.test.ts src/lib/room-threads.test.ts
+pnpm exec vitest run apps/server/room-member-lock.test.ts apps/server/room-parallel-threads.e2e.test.ts apps/web/src/lib/room-threads.test.ts
 ```
 
 The e2e holds every fake-Claude reply behind a gate file and asserts each
@@ -398,7 +398,7 @@ check with the fake engine, not a UI or live-model check.
 ### Broader coordination checks
 
 ```sh
-pnpm exec vitest run apps/server/runtime-coordinator.test.ts apps/server/room-coordination.e2e.test.ts src/components/GroupView.test.ts src/lib/room-activity.test.ts --maxWorkers=2
+pnpm exec vitest run apps/server/runtime-coordinator.test.ts apps/server/room-coordination.e2e.test.ts apps/web/src/components/GroupView.test.ts apps/web/src/lib/room-activity.test.ts --maxWorkers=2
 pnpm exec vitest run apps/server/room-chat-wait-cap.e2e.test.ts apps/server/drivers/agents-proxy.test.ts --maxWorkers=2
 pnpm exec vitest run apps/server/room-recovery.e2e.test.ts apps/server/testing/room-handoff-agent.test.ts
 pnpm exec vitest run apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts --maxWorkers=1

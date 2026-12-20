@@ -1,4 +1,4 @@
-// The language each person's app shows, from its presence pings (src/hooks/use-presence.ts), so the lines the server
+// The language each person's app shows, from its presence pings (apps/web/src/hooks/use-presence.ts), so the lines the server
 // writes for a person read in it (apps/server/server-lines.ts). The app keeps a person's language pick on their own computer,
 // so this is the only way the server learns it. Kept on disk: a routine's line at night, with no app open, still knows.
 // A line for nobody in particular reads in the place's language: the one set on this server or by the team's Admin,

@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import viteConfig from "../../vite.config.ts";
+import viteConfig from "../../vitest.config.ts";
 import { E2E, HOST_E2E, hostE2eOnly, isPortableE2e, portableE2eFiles } from "./host-e2e.ts";
 
 const ROOT = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));

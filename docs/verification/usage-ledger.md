@@ -76,7 +76,7 @@ listed with its bot, and that **Where it went** shows it under **Bot** and under
 ## Traces
 
 ```sh
-pnpm exec vitest run apps/server/usage-trace apps/server/usage-traces.e2e.test.ts src/lib/usage-trace.test.ts
+pnpm exec vitest run apps/server/usage-trace apps/server/usage-traces.e2e.test.ts apps/web/src/lib/usage-trace.test.ts
 ```
 
 The e2e sends a person's message to a Chief whose scripted engine delegates to a
@@ -113,7 +113,7 @@ waits for settlement, and checks that the tooltip separates 10 uncached input,
 headline. Its JSON evidence sits next to the fixture log; no live account is used.
 
 ```sh
-pnpm exec vitest run apps/server/usage-ledger.test.ts src/lib/usage-trace.test.ts apps/server/request-auth.test.ts
+pnpm exec vitest run apps/server/usage-ledger.test.ts apps/web/src/lib/usage-trace.test.ts apps/server/request-auth.test.ts
 ```
 
 These cover month files and 0600 modes, torn lines, clamped tokens, a blocked

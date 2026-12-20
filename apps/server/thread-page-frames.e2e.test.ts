@@ -138,7 +138,7 @@ describe("transcript pages on bot and room frames", () => {
 
   it("unlocks another window whose open thread is deleted, with the newest page", async () => {
     // The server suite cannot type-import the desktop app (separate tsconfig), so window B's reducer loads at run time.
-    const desktop = await import(pathToFileURL(join(ROOT, "src", "state", "store.tsx")).href);
+    const desktop = await import(pathToFileURL(join(ROOT, "apps", "web", "src", "state", "store.tsx")).href);
     const bot = await longBot();
     const open = (await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Open in window B" })).body.task;
     const hydrated = (await api("GET", "/api/bots?messages=50")).body.bots.find((candidate: { id: string }) => candidate.id === bot.id);
@@ -155,7 +155,7 @@ describe("transcript pages on bot and room frames", () => {
   });
 
   it("leaves another window's scrollback alone when someone else opens a thread", async () => {
-    const desktop = await import(pathToFileURL(join(ROOT, "src", "state", "store.tsx")).href);
+    const desktop = await import(pathToFileURL(join(ROOT, "apps", "web", "src", "state", "store.tsx")).href);
     const bot = await longBot();
     const hydrated = (await api("GET", "/api/bots?messages=50")).body.bots.find((candidate: { id: string }) => candidate.id === bot.id);
     let windowB = { ...desktop.initialState, bots: [hydrated], selectedId: bot.id };

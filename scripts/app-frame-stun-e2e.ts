@@ -18,8 +18,8 @@ const EXPECT: Record<(typeof ATTACKS)[number], string[]> = {
 const APP_HOST_HTML = readFileSync(`${ROOT}packages/shared/app-frame/app-host.html`, "utf8");
 const GUARD = rtcGuardScript(APP_RTC_GUARD_LABEL);
 // read from the desktop's source, which imports by bare paths node cannot load
-const APP_FRAME_SANDBOX = /export const APP_FRAME_SANDBOX = "([^"]+)"/.exec(readFileSync(`${ROOT}src/components/app/app-frame-host.ts`, "utf8"))?.[1];
-if (!APP_FRAME_SANDBOX) throw new Error("APP_FRAME_SANDBOX not found in src/components/app/app-frame-host.ts");
+const APP_FRAME_SANDBOX = /export const APP_FRAME_SANDBOX = "([^"]+)"/.exec(readFileSync(`${ROOT}apps/web/src/components/app/app-frame-host.ts`, "utf8"))?.[1];
+if (!APP_FRAME_SANDBOX) throw new Error("APP_FRAME_SANDBOX not found in apps/web/src/components/app/app-frame-host.ts");
 const SETTLE_MS = 7_000;
 
 type Kind = "bot" | "mcp";

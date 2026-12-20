@@ -3,16 +3,16 @@
 // travels the real path. window.__track records boxes and styles every animation frame; window.__marks timestamps.
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { ChatView } from "../../src/components/ChatView";
-import { DesktopCapabilitiesProvider } from "../../src/components/DesktopCapabilities";
-import { initialDesktopCapabilities } from "../../src/lib/desktop";
-import { setLocale } from "../../src/lib/i18n";
-import { applySkin, SKINS } from "../../src/lib/skins";
-import { setEmailGateDone } from "../../src/lib/email-gate";
-import { StoreProvider, useStore } from "../../src/state/store";
-import "../../src/styles.css";
-import "../../src/styles/overlays.css";
-import "../../src/styles/motion.css";
+import { ChatView } from "../../apps/web/src/components/ChatView";
+import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
+import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
+import { setLocale } from "../../apps/web/src/lib/i18n";
+import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
+import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
+import { StoreProvider, useStore } from "../../apps/web/src/state/store";
+import "../../apps/web/src/styles.css";
+import "../../apps/web/src/styles/overlays.css";
+import "../../apps/web/src/styles/motion.css";
 
 setLocale("en");
 setEmailGateDone("skipped");

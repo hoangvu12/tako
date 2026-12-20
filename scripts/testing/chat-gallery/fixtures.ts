@@ -1,6 +1,6 @@
 // The chat gallery's transcripts: every row kind the chat can draw, in its states, as the store holds them. Each
 // scenario is one conversation, so the layout check sees each card between real bubbles, not alone on a page.
-import type { Message } from "../../../src/state/store";
+import type { Message } from "../../../apps/web/src/state/store";
 import { CUSTOM_SECRET_TARGET } from "../../../packages/shared/credential-request";
 import { WIDGET_SAMPLES } from "../../../packages/shared/widget-samples";
 import { parseWidgetInput, widgetToText, type WidgetPayload } from "../../../packages/shared/widget";

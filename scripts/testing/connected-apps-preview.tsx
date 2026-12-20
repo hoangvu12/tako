@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ConnectorCard } from "../../src/components/ConnectorCard";
-import { ConnectAppsHost, openConnectApps } from "../../src/components/connect-apps";
-import { StoreProvider, type Message } from "../../src/state/store";
-import { applySkin, readSkin } from "../../src/lib/skins";
-import "../../src/styles.css";
+import { ConnectorCard } from "../../apps/web/src/components/ConnectorCard";
+import { ConnectAppsHost, openConnectApps } from "../../apps/web/src/components/connect-apps";
+import { StoreProvider, type Message } from "../../apps/web/src/state/store";
+import { applySkin, readSkin } from "../../apps/web/src/lib/skins";
+import "../../apps/web/src/styles.css";
 
 // Only the disposable OAuth recipe serves this entry; production components
 // stay mounted, while these controls simulate a server card update/deletion.

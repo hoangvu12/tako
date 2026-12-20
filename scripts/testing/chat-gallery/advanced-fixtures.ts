@@ -1,6 +1,6 @@
 // Advanced mode's transcripts: tool-heavy turns as a Claude bot records them (input as the engine's JSON, output as the
 // tool returned it), so the gallery draws commands, edits, searches, browser steps, a failure, a long run and a live turn.
-import type { Message } from "../../../src/state/store";
+import type { Message } from "../../../apps/web/src/state/store";
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events";
 
 let n = 0;
@@ -27,7 +27,7 @@ const READ_OUT = Array.from({ length: 24 }, (_, i) => `${String(i + 1).padStart(
 const TEST_FAIL = [
   " RUN  v3.2.4 /Users/ada/code/clock",
   "",
-  " ❯ src/lib/working-time.test.ts (6 tests | 1 failed) 41ms",
+  " ❯ apps/web/src/lib/working-time.test.ts (6 tests | 1 failed) 41ms",
   "   ✓ formats seconds",
   "   ✓ formats minutes",
   "   × rounds an hour and a half to 1h 30m",
@@ -37,7 +37,7 @@ const TEST_FAIL = [
   "      Tests  1 failed | 5 passed (6)",
   "   Duration  612ms",
 ].join("\n");
-const TEST_PASS = [" RUN  v3.2.4 /Users/ada/code/clock", "", " ✓ src/lib/working-time.test.ts (6 tests) 38ms", "", " Test Files  1 passed (1)", "      Tests  6 passed (6)", "   Duration  540ms"].join("\n");
+const TEST_PASS = [" RUN  v3.2.4 /Users/ada/code/clock", "", " ✓ apps/web/src/lib/working-time.test.ts (6 tests) 38ms", "", " Test Files  1 passed (1)", "      Tests  6 passed (6)", "   Duration  540ms"].join("\n");
 const BEFORE = [
   "  const minutes = Math.floor(total / 60);",
   "  const seconds = total % 60;",
@@ -51,7 +51,7 @@ const AFTER = [
 ].join("\n");
 const SUMMARY = [
   "Ada is building a small clock app in ~/code/clock (Vite, React, Vitest).",
-  "Done so far: the timer screen and its start and pause buttons; the elapsed label uses formatElapsed in src/lib/working-time.ts.",
+  "Done so far: the timer screen and its start and pause buttons; the elapsed label uses formatElapsed in apps/web/src/lib/working-time.ts.",
   "Open: the elapsed label should read hours past 60 minutes, and the settings page still needs a 24-hour toggle.",
   "Ada prefers small commits and wants tests run before every commit.",
 ].join("\n");
@@ -66,12 +66,12 @@ function codeRun(): Message[] {
     call(clock, turn, { name: "Grep", ok: true, ms: 310, input: json({ pattern: "formatElapsed", path: "src", output_mode: "files_with_matches" }), output: GREP_OUT }),
     call(clock, turn, { name: "Read", ok: true, ms: 120, input: json({ file_path: "/Users/ada/code/clock/src/lib/working-time.ts" }), output: READ_OUT }),
     call(clock, turn, { name: "Read", ok: true, ms: 140, input: json({ file_path: "/Users/ada/code/clock/src/components/NowCard.tsx", offset: 1, limit: 60 }), output: READ_OUT }),
-    call(clock, turn, { name: "Glob", ok: true, ms: 90, input: json({ pattern: "src/**/*.test.ts" }), output: "src/lib/working-time.test.ts\nsrc/components/NowCard.test.ts\nsrc/state/timer.test.ts" }),
-    call(clock, turn, { name: "Bash", ok: false, ms: 4_230, input: json({ command: "pnpm vitest run src/lib/working-time.test.ts", description: "Run the elapsed time tests" }), output: TEST_FAIL }),
+    call(clock, turn, { name: "Glob", ok: true, ms: 90, input: json({ pattern: "apps/web/src/**/*.test.ts" }), output: "apps/web/src/lib/working-time.test.ts\nsrc/components/NowCard.test.ts\nsrc/state/timer.test.ts" }),
+    call(clock, turn, { name: "Bash", ok: false, ms: 4_230, input: json({ command: "pnpm vitest run apps/web/src/lib/working-time.test.ts", description: "Run the elapsed time tests" }), output: TEST_FAIL }),
     say(clock, "One test fails the way you saw. Adding an hours branch.", turn),
     call(clock, turn, { name: "Edit", ok: true, ms: 60, input: json({ file_path: "/Users/ada/code/clock/src/lib/working-time.ts", old_string: BEFORE, new_string: AFTER }), output: "The file /Users/ada/code/clock/src/lib/working-time.ts has been updated." }),
-    call(clock, turn, { name: "Bash", ok: true, ms: 3_870, input: json({ command: "pnpm vitest run src/lib/working-time.test.ts", description: "Run the elapsed time tests again" }), output: TEST_PASS }),
-    call(clock, turn, { name: "Bash", ok: true, ms: 640, input: json({ command: "git add src/lib/working-time.ts && git commit -m \"elapsed label reads hours past 60 minutes\"", description: "Commit the fix" }), output: "[main 4f2a91c] elapsed label reads hours past 60 minutes\n 1 file changed, 1 insertion(+)" }),
+    call(clock, turn, { name: "Bash", ok: true, ms: 3_870, input: json({ command: "pnpm vitest run apps/web/src/lib/working-time.test.ts", description: "Run the elapsed time tests again" }), output: TEST_PASS }),
+    call(clock, turn, { name: "Bash", ok: true, ms: 640, input: json({ command: "git add apps/web/src/lib/working-time.ts && git commit -m \"elapsed label reads hours past 60 minutes\"", description: "Commit the fix" }), output: "[main 4f2a91c] elapsed label reads hours past 60 minutes\n 1 file changed, 1 insertion(+)" }),
     say(clock, "Fixed. Past an hour the label now reads 1h 30m, all 6 tests pass, and it's committed as 4f2a91c.", turn, true),
     { id: nid("digest"), role: "bot", kind: "digest", at: clock.at + 500, text: "Worked for 18s",
       digest: { turnId: turn, botId: "gallery", threadId: "gallery", at: clock.at + 500, durationMs: 18_000, tools: [{ name: "Bash", count: 3 }], toolCalls: 8, memory: [], reply: "Fixed.", hookCoverage: "none" } as unknown as NonNullable<Message["digest"]> },
@@ -155,10 +155,10 @@ function streamRun(): Message[] {
     say(clock, "On it. Looking at how the label is formatted first.", turn),
     step({ name: "Grep", ok: true, ms: 310, input: json({ pattern: "formatElapsed", path: "src" }), output: GREP_OUT }),
     step({ name: "Read", ok: true, ms: 120, input: json({ file_path: "/Users/ada/code/clock/src/lib/working-time.ts" }), output: READ_OUT }),
-    step({ name: "Bash", ok: false, ms: 4_230, input: json({ command: "pnpm vitest run src/lib/working-time.test.ts", description: "Run the elapsed time tests" }), output: TEST_FAIL }),
+    step({ name: "Bash", ok: false, ms: 4_230, input: json({ command: "pnpm vitest run apps/web/src/lib/working-time.test.ts", description: "Run the elapsed time tests" }), output: TEST_FAIL }),
     say(clock, "One test fails the way you saw. Adding an hours branch.", turn),
     step({ name: "Edit", ok: true, ms: 60, input: json({ file_path: "/Users/ada/code/clock/src/lib/working-time.ts", old_string: BEFORE, new_string: AFTER }), output: "updated" }),
-    step({ name: "Bash", ok: true, ms: 3_870, input: json({ command: "pnpm vitest run src/lib/working-time.test.ts", description: "Run the elapsed time tests again" }), output: TEST_PASS }),
+    step({ name: "Bash", ok: true, ms: 3_870, input: json({ command: "pnpm vitest run apps/web/src/lib/working-time.test.ts", description: "Run the elapsed time tests again" }), output: TEST_PASS }),
     say(clock, "Fixed. Past an hour the label now reads 1h 30m and all 6 tests pass.", turn, true),
   ];
 }

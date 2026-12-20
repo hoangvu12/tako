@@ -110,7 +110,7 @@ its own disposable apps/server/browser data; the screenshots remain.
 ## Regression checks
 
 ```sh
-pnpm exec vitest run apps/server/drivers/acp/acp.test.ts apps/server/drivers/claude.test.ts apps/server/drivers/claude-auth.test.ts apps/server/drivers/codex.test.ts apps/server/drivers/retry.test.ts apps/server/store.test.ts src/components/ChatView.controls.test.ts
+pnpm exec vitest run apps/server/drivers/acp/acp.test.ts apps/server/drivers/claude.test.ts apps/server/drivers/claude-auth.test.ts apps/server/drivers/codex.test.ts apps/server/drivers/retry.test.ts apps/server/store.test.ts apps/web/src/components/ChatView.controls.test.ts
 node --test apps/desktop/approval-trusted-mode.node-test.mjs
 pnpm typecheck
 pnpm lint

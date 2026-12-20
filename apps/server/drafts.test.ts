@@ -16,8 +16,8 @@ import {
   selectReplyDraft,
   setDraft,
   setDraftAttachments,
-} from "../../src/lib/drafts.ts";
-import { fileAttachment, pasteAttachment } from "../../src/lib/composer-attachments.ts";
+} from "../web/src/lib/drafts.ts";
+import { fileAttachment, pasteAttachment } from "../web/src/lib/composer-attachments.ts";
 
 function memoryStore() {
   const values = new Map<string, string>();
@@ -132,7 +132,7 @@ describe("composer drafts", () => {
     })).toBe("outbox");
 
     vi.resetModules();
-    const reloaded = await import("../../src/lib/drafts.ts");
+    const reloaded = await import("../web/src/lib/drafts.ts");
     const [kept] = reloaded.failedComposerSends(draftId);
     expect(kept).toMatchObject({
       sendId: "send-reload", text: "the failed words", threadId: "thread-c", channelMode: "goal", mentions: ["bot-b"], attachments: [file],
@@ -140,7 +140,7 @@ describe("composer drafts", () => {
 
     reloaded.forgetFailedComposerSend(draftId, kept!.id);
     vi.resetModules();
-    expect((await import("../../src/lib/drafts.ts")).failedComposerSends(draftId)).toEqual([]);
+    expect((await import("../web/src/lib/drafts.ts")).failedComposerSends(draftId)).toEqual([]);
   });
 
   it("ignores malformed stored outbox sends", async () => {
@@ -148,7 +148,7 @@ describe("composer drafts", () => {
     vi.stubGlobal("localStorage", store);
     store.setItem("dusk-draft-failed-sends", JSON.stringify({ "bot:x": [{ id: "a", text: "no send id" }, "junk"], "bot:y": "junk" }));
     vi.resetModules();
-    const reloaded = await import("../../src/lib/drafts.ts");
+    const reloaded = await import("../web/src/lib/drafts.ts");
     expect(reloaded.failedComposerSends("bot:x")).toEqual([]);
     expect(reloaded.failedComposerSends("bot:y")).toEqual([]);
   });

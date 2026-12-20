@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import englishCatalog from "../../src/locales/en.json" with { type: "json" };
+import englishCatalog from "../web/src/locales/en.json" with { type: "json" };
 
 import {
   HELD_NOTE,

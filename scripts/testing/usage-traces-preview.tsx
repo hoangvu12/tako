@@ -1,8 +1,8 @@
 import { createRoot } from "react-dom/client";
-import { UsageSection } from "../../src/components/UsageSection";
-import { applySkin, readSkin } from "../../src/lib/skins";
-import { StoreProvider } from "../../src/state/store";
-import "../../src/styles.css";
+import { UsageSection } from "../../apps/web/src/components/UsageSection";
+import { applySkin, readSkin } from "../../apps/web/src/lib/skins";
+import { StoreProvider } from "../../apps/web/src/state/store";
+import "../../apps/web/src/styles.css";
 
 // Served only by scripts/verify-usage-traces.ts: the Usage page alone, at the width of the Settings page it lives on.
 applySkin(readSkin());

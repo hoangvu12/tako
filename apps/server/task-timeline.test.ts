@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runLogText, timelineEvents } from "../../src/lib/taskTimeline.ts";
+import { runLogText, timelineEvents } from "../web/src/lib/taskTimeline.ts";
 
 describe("execution timeline", () => {
   it("derives only persisted, observable events and preserves failures", () => {

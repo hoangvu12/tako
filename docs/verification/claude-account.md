@@ -33,7 +33,7 @@ the controller/provider during logout, unknown auth-status results, and the
 renderer using the confirmed response without a second catalog request.
 
 ```sh
-pnpm exec vitest run --no-file-parallelism apps/server/drivers/claude-login-auth.test.ts apps/server/drivers/claude.test.ts apps/server/provider-auth-sessions.test.ts apps/server/request-auth.test.ts src/components/EnginesSettings.test.ts src/components/ClaudeSignIn.interaction.test.ts
+pnpm exec vitest run --no-file-parallelism apps/server/drivers/claude-login-auth.test.ts apps/server/drivers/claude.test.ts apps/server/provider-auth-sessions.test.ts apps/server/request-auth.test.ts apps/web/src/components/EnginesSettings.test.ts apps/web/src/components/ClaudeSignIn.interaction.test.ts
 pnpm typecheck
 pnpm i18n:check
 pnpm build

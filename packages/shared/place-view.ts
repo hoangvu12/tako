@@ -1,7 +1,7 @@
 // Where a bot works, said once: one plain line and at most one next action for
 // every state a place can be in. The server words a failed turn's row from it
 // in English; the app renders the same state in the person's language. The
-// English mirrors src/locales/en.json `place.*` exactly (a test holds them
+// English mirrors apps/web/src/locales/en.json `place.*` exactly (a test holds them
 // together): the server has no i18n.
 
 export type Place = "cloud" | "vm" | "local" | "browser";

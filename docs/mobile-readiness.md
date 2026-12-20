@@ -12,7 +12,7 @@ deployed, and nothing here ran on a real iPhone or in a simulator. The ordered l
 
 ## 1. Architecture
 
-The phone app is the React app's phone layer (`src/mobile/`) inside a Capacitor shell (`apps/mobile/`). The web bundle
+The phone app is the React app's phone layer (`apps/web/src/mobile/`) inside a Capacitor shell (`apps/mobile/`). The web bundle
 is built into the app; the app never loads its interface from a server.
 
 ```text
@@ -44,7 +44,7 @@ is built into the app; the app never loads its interface from a server.
 - **Sends are idempotent.** Each message carries a `sendId`; the workspace stores a `sendId` once. The phone's outbox
   keeps what has not been answered and sends it again with the same id.
 - **Read state lives on the workspace.** A client marks a chat read when the chat is in front of the person
-  (`src/lib/chat-in-front.ts`).
+  (`apps/web/src/lib/chat-in-front.ts`).
 - **Removal lives on the workspace.** Removing a phone revokes its session.
 - **Push is decided by the workspace** from the phone's presence beats (docs/phone-push.md).
 - **The account** is checked at launch and each time the app returns to the front.
@@ -63,7 +63,7 @@ Two runs drive real clients:
 | Phone to desktop, desktop to phone, bot reply on both | pass | two-client run: "it shows on the desktop", "it shows on the phone", replies on both, each stored once |
 | Read and unread, list order and preview | **fixed** | bug 4 below; two-client run fails on exactly the two unread checks without the fix |
 | Bots renamed or deleted on one side | pass | two-client run (rename and delete reach both). Create from the phone: unit tested only |
-| Outbox while offline | pass | two-client run: written offline, not on the server, then on the server and the desktop exactly once. Unit tests in `src/mobile/outbox.test.ts` cover retries and the give-up |
+| Outbox while offline | pass | two-client run: written offline, not on the server, then on the server and the desktop exactly once. Unit tests in `apps/web/src/mobile/outbox.test.ts` cover retries and the give-up |
 | Back from the background | pass (browser) | two-client run freezes the phone page, sends meanwhile, wakes it. **Unverified on a device**, where iOS suspends the web view |
 | Network change, sleeping Mac, workspace restart over the relay | **fixed** | bug 2 below (unit tests). Not driven end to end |
 | Phone removed from the desktop | **fixed** | bug 3 below (unit tests, plus the existing run proves the server side) |
@@ -73,7 +73,7 @@ Two runs drive real clients:
 | Permission asks answered once | **unverified here** | the phone renders the shared approval card and the workspace refuses a second answer (server tests). Not driven with two clients: the fake engine's approval recipe was not wired into the run |
 | Group chats, attachments and file cards across two clients | **unverified here** | rooms render and send on the phone (fixture); file upload and download are in the existing run. Not driven with two clients |
 | Routines switched on or off | **unverified here** | the routines sheet reads the same store; not driven |
-| A dusk cloud computer that is asleep | **fixed** (wording), **unverified** | the store stops reconnecting to a sleeping Cloud by design, and the phone's home said "Reconnecting" though it was not trying. It now says "Asleep · wakes when you type", then "Waking up", from the same power state the desktop reads (`src/lib/cloud-power.ts`). Not checked against a real Cloud computer |
+| A dusk cloud computer that is asleep | **fixed** (wording), **unverified** | the store stops reconnecting to a sleeping Cloud by design, and the phone's home said "Reconnecting" though it was not trying. It now says "Asleep · wakes when you type", then "Waking up", from the same power state the desktop reads (`apps/web/src/lib/cloud-power.ts`). Not checked against a real Cloud computer |
 
 ### Bugs found and fixed
 
@@ -82,7 +82,7 @@ Two runs drive real clients:
    store build was possible. The node-only function moved to `electron/cloud-signin-link.mjs`. CI only typechecked the
    phone app; it now builds it too (`.github/workflows/ci.yml`).
 2. **A phone on the relay never reconnected.** Any failed poll or post closed the relay channel for good
-   (`src/mobile/transport/relay.ts`), so backgrounding the app, a change of network or a relay restart left it on
+   (`apps/web/src/mobile/transport/relay.ts`), so backgrounding the app, a change of network or a relay restart left it on
    "Reconnecting" until it was force-quit. A link (epoch, sequence, poll loop) now ends alone and the next request starts
    another, which the relay already reads as the writer restarting. Three new tests in `relay.test.ts`.
 3. **A phone removed on the computer did not notice until its next cold start.** Only the desktop shell listened for the
@@ -131,7 +131,7 @@ Two runs drive real clients:
   full-screen welcome layer until the welcome flow is done. Test drivers must mark the welcome done and aim at the
   composer by its placeholder. Not a phone matter.
 - Message action buttons in a chat row (reply, copy, more, react) measure 36 x 36 css px in the phone layout
-  (`src/components/`, shared with the desktop). WCAG 2.5.5 asks for 44. Fix: give them `min-width: 44px;
+  (`apps/web/src/components/`, shared with the desktop). WCAG 2.5.5 asks for 44. Fix: give them `min-width: 44px;
   min-height: 44px` inside `.dusk-mobile [data-mobile-chat]`, as `mobile.css` already does for the composer's buttons.
   Left alone because it changes the shared transcript's row layout.
 - `docs/ios-companion.md` and `docs/ios-privacy.md` describe an earlier Swift companion ("DuskMobile": a Share
@@ -275,7 +275,7 @@ store (53 findings)", and `scripts/testing/mobile-release-gate.test.ts` (7 tests
 
 1. `chore/own-assets`: the two xAI typefaces, the icon font and its glyph map, the six sounds, the file-kind glyphs, the
    app logos.
-2. The mascot engine and bodies (the audit's package B): `src/components/mascot-motion-engine.js` and
+2. The mascot engine and bodies (the audit's package B): `apps/web/src/components/mascot-motion-engine.js` and
    `shared/grok-bodies.ts` replaced by our own engine and shapes.
 3. Then run `node apps/mobile/scripts/release-gate.mjs --record` only if new flagged files were found; it never drops a
    hash it already knows.
@@ -319,8 +319,8 @@ Grok's, and the Grok Bot logo in the import dialog. The skin ids are visible in 
 | iOS app compiles for the simulator | `xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build` | BUILD SUCCEEDED |
 | Release build stops at the gate | same with `-configuration Release` | BUILD FAILED at "Release gate", 53 findings (intended) |
 | Typecheck | `pnpm typecheck`, `pnpm --filter @duskbot/mobile typecheck` | pass |
-| Lint | `pnpm lint` | 0 warnings in files this branch touched; the command still exits 1 on 6 warnings that are on `main` in files this branch did not touch (`src/components/chat-bubble.ts`, `apps/server/first-message-job.ts`) |
-| Tests for everything this branch changed | `pnpm exec vitest run src/mobile packages/shared/mobile-link.test.ts src/lib/chat-in-front.test.ts src/lib/random-uuid.test.ts scripts/testing/mobile-release-gate.test.ts scripts/ci-workflow.test.ts src/components/account-gate` | 22 files, 295 tests, all pass |
+| Lint | `pnpm lint` | 0 warnings in files this branch touched; the command still exits 1 on 6 warnings that are on `main` in files this branch did not touch (`apps/web/src/components/chat-bubble.ts`, `apps/server/first-message-job.ts`) |
+| Tests for everything this branch changed | `pnpm exec vitest run apps/web/src/mobile packages/shared/mobile-link.test.ts apps/web/src/lib/chat-in-front.test.ts apps/web/src/lib/random-uuid.test.ts scripts/testing/mobile-release-gate.test.ts scripts/ci-workflow.test.ts apps/web/src/components/account-gate` | 22 files, 295 tests, all pass |
 | Renderer, shared, Electron, companion and link service tests | `pnpm exec vitest run src shared electron apps/companion apps/link-service` | 937 of 952 files pass (9676 tests pass, 24 fail). The same 24 tests in the same 15 files fail on the base commit `b40320d40` (run there from an export of it), so none is new; the `random-uuid` guard that was red on the base is green here |
 | Electron node tests | `pnpm test:electron`, `pnpm check:electron` | 1662 tests, 0 fail; 396 modules syntax-checked |
 | Whole `pnpm test` | `pnpm exec vitest run && pnpm broker:test && pnpm test:electron && pnpm test:packaged-server` | **not completed.** The full vitest run (2398 files, with the slow `apps/server/*.e2e` files) was stopped after about an hour on a busy machine. This branch changes nothing under `apps/server/`. Of the server files that did run: `apps/server/drivers/agents-proxy.test.ts` fails 3 of 160 (also on the base), `apps/server/index.test.ts` fails 3 of 307 when run alone (165 under load). `broker:test` and `test:packaged-server` were not run |

@@ -12,7 +12,7 @@ import { expect, it, vi } from "vitest";
 
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import { failedTurnCause } from "../../packages/shared/failed-turn.ts";
-import { lastNonReceipt } from "../../src/lib/receipts.ts";
+import { lastNonReceipt } from "../web/src/lib/receipts.ts";
 import { openSse } from "./testing/sse.ts";
 
 const CALLS = 12;

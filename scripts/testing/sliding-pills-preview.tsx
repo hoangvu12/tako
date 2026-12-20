@@ -2,11 +2,11 @@
 // scripts/testing/sliding-pills.e2e.test.ts. ?reduced sets the app's own reduced-motion switch.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { setLocale, t } from "../../src/lib/i18n";
-import { applySkin } from "../../src/lib/skins";
-import { SlidingPills } from "../../src/components/ui/SlidingPills";
-import "../../src/styles.css";
-import "../../src/styles/motion.css";
+import { setLocale, t } from "../../apps/web/src/lib/i18n";
+import { applySkin } from "../../apps/web/src/lib/skins";
+import { SlidingPills } from "../../apps/web/src/components/ui/SlidingPills";
+import "../../apps/web/src/styles.css";
+import "../../apps/web/src/styles/motion.css";
 
 setLocale("en");
 applySkin("grok");

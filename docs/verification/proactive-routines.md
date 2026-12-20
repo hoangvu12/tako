@@ -97,13 +97,13 @@ cap, busy bots, and Run now. The others:
   routine without Turn it on, one card, Not now kept, an install that made it
   never asked, an earlier 15-minute watch left alone, owner-only answers) and
   its owner;
-- `src/components/WatchSuggestion.test.ts`: the card and its answers;
+- `apps/web/src/components/WatchSuggestion.test.ts`: the card and its answers;
 - `apps/server/connected-reads.test.ts` and `apps/server/records-block.test.ts`: the
   readers and the sanitiser;
 - `apps/server/read-and-draft.test.ts`: the fence;
 - `apps/server/routes/bot-messages.test.ts` and `apps/server/routes/presence.test.ts`: the
   press fences and presence;
-- `src/lib/automations.test.ts`: the routine display helpers.
+- `apps/web/src/lib/automations.test.ts`: the routine display helpers.
 
 ## Looking at it in the real renderer
 

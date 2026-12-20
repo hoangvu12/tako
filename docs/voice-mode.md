@@ -7,7 +7,7 @@ local Chatterbox.
 ## Shape
 
 ```
-Renderer (src/)                        Harness (apps/server/)
+Renderer (apps/web/src/)                        Harness (apps/server/)
 ├── lib/tts/index.ts   the speaker     ├── tts/speech-text.ts  markdown → speakable
 │     queue · prefetch · interrupt     └── tts/elevenlabs.ts   verify · voices · synthesize
 └── components/CallView.tsx
@@ -101,7 +101,7 @@ hand real work to specialists with `coordinate_bots` — no new machinery requir
   the Mac helper). Its dictation is older and less accurate than Apple's, it
   only knows the languages whose Windows speech recognizer is installed, and it
   has not been run on a real Windows machine yet. On Linux the page records the
-  mic (`src/lib/fish-speech.ts`) and `POST /api/tts/transcribe` sends each
+  mic (`apps/web/src/lib/fish-speech.ts`) and `POST /api/tts/transcribe` sends each
   turn's clip, silence trimmed, to Fish Audio speech-to-text with the saved
   Fish key. Without that key Take turns is off there. The voice half works everywhere. Live
   calls (GPT-Live, `apps/server/live-call.ts`) need no dictation, so they work in

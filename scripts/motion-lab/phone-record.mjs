@@ -1,4 +1,4 @@
-// Renders the phone motion lab: every phone interaction at feels b, b+ and b++ of src/mobile/phone-feel.ts side by side,
+// Renders the phone motion lab: every phone interaction at feels b, b+ and b++ of apps/web/src/mobile/phone-feel.ts side by side,
 // at iPhone light and Pixel dark, as 60 fps clips with an index. Run: node scripts/motion-lab/phone-record.mjs <out dir> [scene ...]
 import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";

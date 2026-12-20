@@ -2,20 +2,20 @@
 // ?state=none|one|all|asked picks what macOS has granted; the rows' buttons move it on the way the app's would.
 // ?skin= picks the skin (grok, grok-dark). Served by scripts/verify-permissions-step.ts.
 import { createRoot } from "react-dom/client";
-import { DesktopCapabilitiesProvider } from "../../src/components/DesktopCapabilities";
-import { FunnelBar } from "../../src/components/onboarding/FunnelSteps";
-import { PermissionsStep } from "../../src/components/onboarding/PermissionsStep";
-import { setEmailGateDone } from "../../src/lib/email-gate";
-import { initialDesktopCapabilities } from "../../src/lib/desktop";
-import { setLocale } from "../../src/lib/i18n";
-import type { MacPermission, MacPermissionState, MacPermissionStatus, MacPermissionsBridge } from "../../src/lib/mac-permissions";
-import { applySkin, SKINS } from "../../src/lib/skins";
-import { StoreProvider } from "../../src/state/store";
-import "../../src/styles.css";
-import "../../src/styles/overlays.css";
-import "../../src/styles/motion.css";
-import "../../src/styles/onboarding.css";
-import "../../src/styles/place-setup.css";
+import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
+import { FunnelBar } from "../../apps/web/src/components/onboarding/FunnelSteps";
+import { PermissionsStep } from "../../apps/web/src/components/onboarding/PermissionsStep";
+import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
+import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
+import { setLocale } from "../../apps/web/src/lib/i18n";
+import type { MacPermission, MacPermissionState, MacPermissionStatus, MacPermissionsBridge } from "../../apps/web/src/lib/mac-permissions";
+import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
+import { StoreProvider } from "../../apps/web/src/state/store";
+import "../../apps/web/src/styles.css";
+import "../../apps/web/src/styles/overlays.css";
+import "../../apps/web/src/styles/motion.css";
+import "../../apps/web/src/styles/onboarding.css";
+import "../../apps/web/src/styles/place-setup.css";
 
 setLocale("en");
 setEmailGateDone("skipped");

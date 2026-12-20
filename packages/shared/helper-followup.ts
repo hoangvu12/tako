@@ -1,6 +1,6 @@
 // Dusk's follow-up after its first look around, under its intro (HelperIntro). The server writes it once, in English,
 // as a real message the model and the sidebar's preview read; clients say it in the viewer's language from its facts.
-// ENGLISH mirrors src/locales/en.json helperIntro.followup.*. It never names the AI it thinks with.
+// ENGLISH mirrors apps/web/src/locales/en.json helperIntro.followup.*. It never names the AI it thinks with.
 
 export interface HelperFollowupFacts {
   /** "own": an AI of the person's own answers; "backup": only the free backup model works; "none": no AI yet. */

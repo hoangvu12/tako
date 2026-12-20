@@ -6,11 +6,11 @@ const commit = (subject: string, files: string[]) => ({ sha: "x", subject, files
 
 describe("release notes", () => {
   it("files a change under the area its files belong to, and leaves internal ones out", () => {
-    expect(areaOf(["src/components/Chat.tsx"])).toBe("desktop");
+    expect(areaOf(["apps/web/src/components/Chat.tsx"])).toBe("desktop");
     expect(areaOf(["apps/mobile/src/App.tsx"])).toBe("phone");
     expect(areaOf(["apps/server/routines.ts", "packages/shared/x.ts"])).toBe("server");
     expect(areaOf(["apps/server/cli-update.ts"])).toBe("cli");
-    expect(areaOf(["src/a.tsx", "apps/mobile/b.ts"])).toBe("all");
+    expect(areaOf(["apps/web/src/a.tsx", "apps/mobile/b.ts"])).toBe("all");
     expect(areaOf(["scripts/release-all.ts", "docs/releasing.md", "apps/server/x.test.ts"])).toBeNull();
   });
 
@@ -22,7 +22,7 @@ describe("release notes", () => {
     expect(draftLine(commit("ios: version 1.6", ["apps/mobile/ios/x"]))?.text).toBe("iOS: version 1.6.");
     expect(draftLine(commit("user-sim: vibe suite", ["scripts/user-sim/x.ts"]))).toBeNull();
     expect(draftLine(commit("release: 0.2.31 on dusk.bot", ["docs/releases/changelog.json"]))).toBeNull();
-    expect(draftLine(commit(`chat: ${"word ".repeat(60)}`, ["src/a.tsx"]))?.text.endsWith("…")).toBe(true);
+    expect(draftLine(commit(`chat: ${"word ".repeat(60)}`, ["apps/web/src/a.tsx"]))?.text.endsWith("…")).toBe(true);
   });
 
   it("calls a number an issue only when it is a closed issue and not a PR", () => {
@@ -31,7 +31,7 @@ describe("release notes", () => {
   });
 
   it("keeps curated lines first and does not repeat a change they already cover", () => {
-    const g: Gathered = { commits: [commit("routines: utf-8 kept (#335)", ["apps/server/r.ts"]), commit("chat: calmer shimmer", ["src/a.tsx"])], prs: [{ number: 335, title: "Preserve UTF-8", author: "p" }], issues: [] };
+    const g: Gathered = { commits: [commit("routines: utf-8 kept (#335)", ["apps/server/r.ts"]), commit("chat: calmer shimmer", ["apps/web/src/a.tsx"])], prs: [{ number: 335, title: "Preserve UTF-8", author: "p" }], issues: [] };
     const { entry, drafts } = buildEntry("0.2.32", "2026-11-27", [{ text: "Script output keeps characters.", area: "server", pr: 335 }], g);
     expect(entry).toEqual({ version: "0.2.32", date: "2026-11-27", items: [{ text: "Script output keeps characters.", area: "server", pr: 335 }] });
     expect(drafts.map(d => d.text)).toEqual(["Chat: calmer shimmer."]);

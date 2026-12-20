@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { LocalComputerSection } from "../../src/components/LocalComputerSection";
-import { ComputerPanel } from "../../src/components/ComputerPanel";
-import { BotSettingsDialog } from "../../src/components/BotSettingsDialog";
-import { SubPageContext } from "../../src/components/ListRows";
-import { StoreProvider, useStore, type Bot } from "../../src/state/store";
-import { rememberComputerPanelOpen } from "../../src/lib/computer-panel-focus";
-import { applySkin, readSkin } from "../../src/lib/skins";
-import { publishLiveFrame } from "../../src/lib/live-events";
+import { LocalComputerSection } from "../../apps/web/src/components/LocalComputerSection";
+import { ComputerPanel } from "../../apps/web/src/components/ComputerPanel";
+import { BotSettingsDialog } from "../../apps/web/src/components/BotSettingsDialog";
+import { SubPageContext } from "../../apps/web/src/components/ListRows";
+import { StoreProvider, useStore, type Bot } from "../../apps/web/src/state/store";
+import { rememberComputerPanelOpen } from "../../apps/web/src/lib/computer-panel-focus";
+import { applySkin, readSkin } from "../../apps/web/src/lib/skins";
+import { publishLiveFrame } from "../../apps/web/src/lib/live-events";
 import { CLOUD_COMPUTER_BUSY_ERROR } from "../../packages/shared/computer-contention";
-import "../../src/styles.css";
-import "../../src/styles/overlays.css";
-import "../../src/styles/motion.css";
+import "../../apps/web/src/styles.css";
+import "../../apps/web/src/styles/overlays.css";
+import "../../apps/web/src/styles/motion.css";
 
 function frame(label: string, color: string) {
   const canvas = document.createElement("canvas");

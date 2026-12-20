@@ -19,7 +19,7 @@ import { GALLERY_IMAGE, GALLERY_WIDE_IMAGE, SCENARIOS } from "./chat-gallery/fix
 import { crawlDeadClicks, type CrawlPage, type CrawlReport, type DeadClick } from "./dead-clicks/crawl.ts";
 import { lanePool, uiLanes } from "./ui-lanes.ts";
 import { openChrome, type ChromeTab } from "./dead-clicks/chrome.ts";
-import { NOTICES } from "../../src/lib/notices.ts";
+import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 
 const enabled = process.env.DUSK_UI_E2E === "1";
 if (!enabled) console.log("skipping the dead-click guard: set DUSK_UI_E2E=1 for isolated browser qualification");
