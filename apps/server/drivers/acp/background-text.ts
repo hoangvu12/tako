@@ -3,7 +3,6 @@
 import type { TextGenerationOptions, TextGenerationUsage } from "../../contracts.ts";
 import type { killCliTree, spawnCli } from "../../procs.ts";
 import { stripLeakedSystemHarnessMessages } from "../../../../packages/shared/system-message-guard.ts";
-import { acpModelOption } from "./config-options.ts";
 import { availableCommandNames } from "./turn-state.ts";
 
 export const BACKGROUND_TEXT_TIMEOUT_MS = 120_000;
@@ -27,7 +26,6 @@ export interface AcpOneShotInput {
   clientCapabilitiesMeta?: Record<string, unknown>;
   sanitizePromptText?: (text: string, availableCommands: readonly string[], cwd?: string) => string;
   configure?: (ctx: { request: (method: string, params: unknown, timeoutMs?: number) => Promise<any>; sessionId: string; session: any }) => Promise<void>;
-  mustRunOn?: readonly string[];
   options?: TextGenerationOptions;
   timeoutMs?: number;
 }
@@ -86,16 +84,6 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
         child.stdin.write(`${JSON.stringify(message)}\n`);
       } catch {}
     };
-    let offeredModels: ReturnType<typeof acpModelOption>;
-    const noteOffer = (result: unknown) => {
-      offeredModels = acpModelOption(result) ?? offeredModels;
-    };
-    const tracked = async (method: string, params: any): Promise<any> => {
-      const result = await request(method, params);
-      noteOffer(result);
-      return result;
-    };
-    let switchReports: string[] | null = null;
     const request = (method: string, params: unknown): Promise<any> => new Promise((ok, fail) => {
       if (settled) return fail(new Error(`${name} background call closed`));
       const id = nextId++;
@@ -122,9 +110,6 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
       if (msg?.method !== "session/update") return;
       if (sessionId !== null && msg.params?.sessionId !== undefined && msg.params.sessionId !== sessionId) return;
       const update = msg.params?.update;
-      if (switchReports && update?.sessionUpdate === "config_option_update" && msg.params?.sessionId === sessionId) {
-        switchReports.push(acpModelOption(update)?.currentValue ?? "");
-      }
       const commands = availableCommandNames(update);
       if (commands) {
         availableCommands = commands;
@@ -169,19 +154,6 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
     });
     signal?.addEventListener("abort", abort, { once: true });
 
-    const switchModel = async (wanted: readonly string[]): Promise<string> => {
-      const target = wanted.find((id) => offeredModels?.options.some((option) => option.id === id));
-      if (!target) throw new Error(`${name} does not offer ${wanted[0]}`);
-      switchReports = [];
-      const result = offeredModels!.configId
-        ? await request("session/set_config_option", { sessionId, configId: offeredModels!.configId, value: target })
-        : await request("session/set_model", { sessionId, modelId: target });
-      const reported = acpModelOption(result)?.currentValue ?? switchReports.at(-1);
-      switchReports = null;
-      if (reported !== target) throw new Error(`${name} did not confirm it runs on ${target}`);
-      return target;
-    };
-
     (async () => {
       const init = await request("initialize", {
         protocolVersion: 1,
@@ -208,9 +180,7 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
       sessionId = session.sessionId;
       model = typeof session?.models?.currentModelId === "string" ? session.models.currentModelId
         : typeof init?._meta?.modelState?.currentModelId === "string" ? init._meta.modelState.currentModelId : undefined;
-      noteOffer(session);
-      await input.configure?.({ request: (method, params) => tracked(method, params), sessionId: session.sessionId, session });
-      if (input.mustRunOn?.length) model = await switchModel(input.mustRunOn);
+      await input.configure?.({ request: (method, params) => request(method, params), sessionId: session.sessionId, session });
       const promptText = input.sanitizePromptText
         ? input.sanitizePromptText(input.prompt, availableCommands, input.cwd)
         : neutralizeLeadingSlashCommand(input.prompt);

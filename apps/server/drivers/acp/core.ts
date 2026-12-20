@@ -1748,13 +1748,13 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
     /** Memory upkeep's one-shot: a fresh process and session, no MCP servers, an empty folder, and
      * every tool, file or permission request refused. */
       const generateMemoryText = (prompt: string, options: TextGenerationOptions = {}): Promise<string> => {
-        const asked = catalog.models.default, order = !options.model && asked && support.selectModel ? support.freeModelOrder?.(asked, childEnv(), catalog.models) : null;
+        if (options.toolFree) return Promise.reject(new Error(`${support.displayName} cannot prove a call has no tools.`));
+        const asked = catalog.models.default, order = asked && support.selectModel ? support.freeModelOrder?.(asked, childEnv(), catalog.models) : null;
         return asked && order ? freeOneShot(freeLadder({ model: asked }, order, catalog.models), (rung) => oneShotText(prompt, options, rung), options.signal, support.displayName)
           : oneShotText(prompt, options);
       };
       // `rung`: run on this model and lighter setting rather than the session's default (the free probe)
       const oneShotText = async (prompt: string, options: TextGenerationOptions, rung?: FreeRung): Promise<string> => {
-        if (options.toolFree) throw new Error(`${support.displayName} cannot prove a call has no tools.`);
         if (startupModelRefresh) await startupModelRefresh;
         const turnConfig: AcpConfig = { ...config, fullAuto: false };
         const env = childEnv(turnConfig);
@@ -1763,9 +1763,8 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         }
         const cwd = mkdtempSync(join(await support.oneShotFolder?.() ?? tmpdir(), "dusk-acp-memory-"));
         try {
-          const resolved = options.model ? support.resolveTurnModel?.(options.model, env) ?? options.model : undefined;
-          const turn = { threadId: `memory-text-${newId()}`, text: prompt, approvalMode: "ask", cwd, ...(resolved ? { model: resolved } : {}) } as SendTurnInput;
-          support.applyTurnEnv?.(env, { fullAuto: false, cwd, threadId: turn.threadId, mcpServers: [], ...(resolved ? { model: resolved, requestedModel: options.model } : {}) });
+          const turn = { threadId: `memory-text-${newId()}`, text: prompt, approvalMode: "ask", cwd } as SendTurnInput;
+          support.applyTurnEnv?.(env, { fullAuto: false, cwd, threadId: turn.threadId, mcpServers: [] });
           const launch = support.resolveCommand ? await support.resolveCommand(env, turnConfig, instanceId) : { command: turnConfig.cli };
           const spawnEnv = launch.env ?? env;
           return await runAcpOneShot({
@@ -1783,7 +1782,6 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             loginNote: support.loginNote,
             clientCapabilitiesMeta: support.clientCapabilitiesMeta,
             sanitizePromptText: support.sanitizePromptText,
-            ...(options.model ? { mustRunOn: [...new Set([options.model, resolved!])] } : {}),
             ...(rung && support.selectModel ? {
               configure: async ({ request, sessionId }) => {
                 const picked = await request("session/set_config_option", { sessionId, configId: support.selectModel!.configId, value: rung.model });
