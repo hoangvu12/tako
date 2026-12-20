@@ -16,6 +16,7 @@ const LEDGER = "default-bot.json";
 
 /** The colour a new install gave its Dusk before Chrome, which an adopted Dusk trades for Chrome. */
 const STARTER_COLOR = "silver";
+const KEPT_HELPER_NAMES: readonly string[] = [DEFAULT_BOT_NAME, "dusk bot"];
 
 export const HELPER_ASKS = ["Help me plan my week", "Watch a price for me", "Research something for me"];
 
@@ -82,13 +83,11 @@ export function forgetDefaultBot(dataDir: string, person: string): void {
   writeFileAtomic(join(dataDir, LEDGER), JSON.stringify({ v: 1, places }), { mode: 0o600 });
 }
 
-/** A new install's own Dusk from before it was marked: the place's oldest bot, still live, outside any department,
- * not installed from a package, and still named dusk bot (or an earlier name) or still in the colour a new install gave it. */
 export function seededDusk(bots: readonly BotRecord[], legacy = false): BotRecord | undefined {
   const oldest = bots.reduce<BotRecord | undefined>((first, bot) => !first || bot.createdAt < first.createdAt ? bot : first, undefined);
   if (!oldest || oldest.hidden || oldest.movedTo || oldest.section?.trim() || oldest.installedPackage) return undefined;
   if (legacy) return legacyNamed(oldest) ? oldest : undefined;
-  return oldest.name === DEFAULT_BOT_NAME || legacyNamed(oldest) || oldest.color === STARTER_COLOR ? oldest : undefined;
+  return KEPT_HELPER_NAMES.includes(oldest.name) || legacyNamed(oldest) || oldest.color === STARTER_COLOR ? oldest : undefined;
 }
 
 /** Puts the intro where its person sees it next: at the end of its open conversation. */
@@ -110,16 +109,11 @@ export function createDefaultBot(store: DefaultBotStore, options: { person?: str
   return bot;
 }
 
-/** The helper's earlier names, oldest first. */
-export const LEGACY_DEFAULT_BOT_NAMES = ["MausBot", "Dusk"] as const;
-export const LEGACY_DEFAULT_BOT_NAME = LEGACY_DEFAULT_BOT_NAMES[0];
+const RENAMED_HELPER_NAMES = ["MausBot", "Dusk"] as const;
 
-const legacyName = (bot: Pick<BotRecord, "name">): string | undefined => LEGACY_DEFAULT_BOT_NAMES.find((name) => bot.name.trim() === name);
+const legacyName = (bot: Pick<BotRecord, "name">): string | undefined => RENAMED_HELPER_NAMES.find((name) => bot.name.trim() === name);
 const legacyNamed = (bot: Pick<BotRecord, "name">): boolean => legacyName(bot) !== undefined;
 
-/** Every helper still called by an earlier name becomes dusk bot, and its seeded intro (and the task that holds it) says so. Runs
- * at every start, on any place, frozen or not, so a copy the island or the dock still reads never shows the old
- * name. A bot someone renamed keeps its name; only an intro still naming the old name is rewritten. */
 export function renameLegacyDefaultBots(store: LegacyNameStore): number {
   let renamed = 0;
   for (const bot of store.bots.slice()) {
