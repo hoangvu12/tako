@@ -9,7 +9,7 @@ import { existsSync, realpathSync, rmSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { rm as removeDirectory } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { agentToolsDir, deleteThreadToolOutputs, expireDeletedChatMarkers, readToolOutput, resumeChatDeletions, savedOutputText, saveToolOutput } from "./tool-output.ts";
+import { agentToolsDir, deleteThreadToolOutputs, expireDeletedChatMarkers, readToolOutput, resumeChatDeletions, savedOutputBytes, savedOutputText, saveToolOutput } from "./tool-output.ts";
 import { FILE_MAX_BYTES } from "./tool-output-file.ts";
 import { scratchRoot, touchScratchFolder, sweepScratchFolders } from "./scratch-folders.ts";
 import { basename, join } from "node:path";
@@ -7253,7 +7253,10 @@ const sideReplies = createSideReplies<SideSend>({
   },
   bot: (botId) => store.bot(botId),
   transcript: (threadId) => store.activePath(threadId),
-  redactedToolResult: (botId, threadId, file) => { const saved = savedOutputText({ botId, threadId }, file); return saved.isError ? null : saved.text; },
+  savedResults: (botId, threadId) => ({
+    bytes: (file) => savedOutputBytes({ botId, threadId }, file),
+    redactedText: (file) => { const saved = savedOutputText({ botId, threadId }, file); return saved.isError ? null : saved.text; },
+  }),
   runningTurnQuestion: (threadId) => { const engine = loopingEngine(threadId); return engine?.sideQuestion ? (question, history, signal) => engine.sideQuestion!(threadId, question, history, signal) : null; },
   checklist: (botId, threadId) => { const dir = checklistDir(TASK_WORKSPACES_DIR, botId, threadId); return dir ? readChecklist(dir) : null; },
   threads: (_botId, threadId) => turnWorkers.threads(threadId).flatMap((worker) => { const task = store.taskByThread(worker.botId, worker.threadId); return task && threadBusy(worker.botId, worker.threadId) ? [{ label: task.title, ms: Date.now() - task.createdAt }] : []; }),

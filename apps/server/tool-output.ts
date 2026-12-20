@@ -41,6 +41,18 @@ export function savedOutputText(owner: Owner, path: string): { text: string; isE
   }
 }
 
+export function savedOutputBytes(owner: Owner, path: string): number | null {
+  const file = managedOutputPath(owner, path);
+  if (!file) return null;
+  try {
+    plainDir(dirname(file));
+    const stat = lstatSync(file);
+    return stat.isFile() ? stat.size : null;
+  } catch {
+    return null;
+  }
+}
+
 export function readToolOutput(owner: Owner, path: string, range: ReadRange = {}): { text: string; isError?: boolean } {
   const saved = savedOutputText(owner, path);
   if (saved.isError) return saved;

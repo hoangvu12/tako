@@ -18,7 +18,7 @@ const threadOf = (msg: any): unknown => msg?.params?.threadId ?? msg?.params?.co
 export type McpCatalog = Record<string, Record<string, unknown>>;
 
 export function mcpCatalog(...sources: unknown[]): McpCatalog | null {
-  const catalog: McpCatalog = {};
+  const catalog: McpCatalog = Object.create(null);
   for (const servers of sources) {
     if (servers === undefined) continue;
     if (!servers || typeof servers !== "object" || Array.isArray(servers)) return null;

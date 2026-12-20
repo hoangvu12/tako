@@ -191,9 +191,9 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
       const call = ownCall(job, own);
       if (job === "side-reply") {
         const model = at.conversationModel || (bot.modelSelection.instanceId === own.instanceId ? bot.modelSelection.model : undefined) || own.models.default;
-        if (!call || (model && deps.modelAllowed && !deps.modelAllowed({ instanceId: own.instanceId, model }))) return null;
+        if (!call || !model || (deps.modelAllowed && !deps.modelAllowed({ instanceId: own.instanceId, model }))) return null;
         const readsFiles = own.adapter.capabilities.readsFilesInText === true ? { readsFiles: true as const } : {};
-        return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => (model ? { model } : {})), ...readsFiles };
+        return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({ model })), ...readsFiles };
       }
       if (call) {
         if (job === "compaction") return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({})) };

@@ -571,6 +571,8 @@ export interface TextGenerationOptions {
   /** Only where the adapter says `readsFilesInText`: the call may read, list and search this folder and nothing else,
    * in at most `rounds` rounds of tool calls. */
   readFiles?: { folder: string; rounds: number };
+  /** The call fails rather than run unless the driver can prove it has no tools and no MCP servers. */
+  toolFree?: true;
 }
 
 export interface SmallModelFallback {

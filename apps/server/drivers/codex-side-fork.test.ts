@@ -111,6 +111,17 @@ describe("the MCP servers a fork turns off", () => {
       .toEqual({ notes: { url: "https://mcp.example.test" }, agents: { command: "node", args: [] } });
   });
 
+  it("keeps a server named __proto__, so the fork turns it off too", async () => {
+    const catalog = mcpCatalog(JSON.parse('{"__proto__":{"command":"node","args":["odd.js"]}}'))!;
+    expect(Object.keys(catalog)).toEqual(["__proto__"]);
+    const { forks, sent } = appServer((_id, note) => {
+      note("item/completed", { item: { type: "agentMessage", text: "8 AM." } });
+      note("turn/completed", { turn: { id: "fork-turn-1", status: "completed" } });
+    });
+    await forks.ask({ threadId: "main", mcpServers: catalog, question: "when?", history: [], signal: new AbortController().signal });
+    expect(JSON.stringify(sent[0]!.params.config)).toBe('{"mcp_servers":{"__proto__":{"command":"node","args":["odd.js"],"enabled":false}}}');
+  });
+
   it("is unknown when either list is not a table of entries", () => {
     expect(mcpCatalog(["notes"])).toBeNull();
     expect(mcpCatalog({ notes: "https://mcp.example.test" })).toBeNull();

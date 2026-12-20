@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { sideTranscript, type TranscriptRow } from "./side-transcript.ts";
 
 const step = (n: number, output: string): TranscriptRow => ({ id: `s${n}`, role: "bot", kind: "activity", tool: { name: "Read", itemId: `t${n}`, ok: true, input: `{"n":${n}}`, output } });
-const noSaved = () => null;
+const noSaved = { bytes: () => null, redactedText: () => null };
 
 describe("the conversation a side reply reads", () => {
   it("keeps every result while it fits", () => {
@@ -39,12 +39,13 @@ describe("the conversation a side reply reads", () => {
 
   it("reads a saved result whole when there is room, and never reads the ones that are left out", () => {
     const read: string[] = [];
-    const saved = (file: string) => { read.push(file); return file === "f30" ? "z".repeat(60_000) : `saved ${file} ${"w".repeat(2_000)}`; };
+    const content = (file: string) => (file === "f30" ? "z".repeat(60_000) : `saved ${file} ${"w".repeat(2_000)}`);
+    const saved = { bytes: (file: string) => content(file).length, redactedText: (file: string) => { read.push(file); return content(file); } };
     const rows: TranscriptRow[] = [{ id: "u", role: "user", kind: "text", text: "the request" }, ...Array.from({ length: 30 }, (_, i) => ({ ...step(i + 1, "preview"), tool: { ...step(i + 1, "preview").tool!, savedOutput: { file: `f${i + 1}` } } }))];
     const text = sideTranscript(rows, "Pepper", saved, 80_000);
     expect(text.endsWith(`→ ${"z".repeat(60_000)}`)).toBe(true);
     expect(text).toContain('[step: Read] {"n":1}\n→ (result left out for room)');
-    expect(read).not.toContain("f1");
+    expect(read.sort()).toEqual(["f21", "f22", "f23", "f24", "f25", "f26", "f27", "f28", "f29", "f30"]);
   });
 
   it("leaves out everything before a /clear", () => {
