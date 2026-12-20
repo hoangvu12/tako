@@ -158,7 +158,7 @@ export function RailSpot({ bridge }: { bridge?: AppUpdateBridge }) {
       onClick={act}
       className={cn("flex size-8 shrink-0 items-center justify-center rounded-full", PRESS, FOCUS, BLUE)}
     >
-      <ArtObject name="parcel" className="h-[18px]" />
+      <ArtObject name="parcel" className="size-[18px]" />
     </button>
   );
 }
