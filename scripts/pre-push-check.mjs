@@ -25,7 +25,7 @@ export function pushedCommits(stdin) {
 export function checksFor(files) {
   const checks = [];
   const code = files.filter((file) => CODE.test(file));
-  if (code.length > 0) checks.push({ name: "lint", command: "node_modules/.bin/oxlint", args: ["--deny-warnings", ...code] });
+  if (code.length > 0) checks.push({ name: "lint", command: "node_modules/.bin/vp", args: ["lint", "--deny-warnings", ...code] });
   if (files.some((file) => file.startsWith("apps/web/src/locales/"))) checks.push({ name: "locale catalogs", command: "node", args: ["scripts/generate-locale.mjs", "--check"] });
   const guards = [
     ...(files.some((file) => RATCHETED.test(file) && !isTest(file)) ? ["scripts/testing/file-size-ratchet.test.ts"] : []),
@@ -43,7 +43,7 @@ function runGuards(guards, files, timeout) {
   const dir = mkdtempSync(join(tmpdir(), "dusk-pre-push-"));
   const report = join(dir, "report.json");
   try {
-    const run = spawnSync("node_modules/.bin/vitest", ["run", ...guards, "--reporter=default", "--reporter=json", `--outputFile.json=${report}`], { encoding: "utf8", timeout, maxBuffer: 16 * 1024 * 1024 });
+    const run = spawnSync("node_modules/.bin/vp", ["test", "run", ...guards, "--reporter=default", "--reporter=json", `--outputFile.json=${report}`], { encoding: "utf8", timeout, maxBuffer: 16 * 1024 * 1024 });
     if (run.error) return { unknown: run.error.code === "ETIMEDOUT" ? `past ${BUDGET_MS / 1000} s` : run.error.code };
     if (!existsSync(report)) return { unknown: "it did not start" };
     if (JSON.parse(readFileSync(report, "utf8")).numFailedTests === 0) return {};

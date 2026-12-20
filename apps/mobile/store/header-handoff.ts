@@ -26,7 +26,7 @@ const GLASS = `(() => {
 })()`;
 
 const out = join(tmpdir(), `dusk-header-build-${process.pid}`);
-const build = spawnSync(join(repoRoot, "node_modules/.bin/vite"), ["build", "--config", "apps/mobile/store/perf.vite.config.ts", "--logLevel", "error"], { cwd: repoRoot, env: { ...process.env, DUSK_PERF_OUT: out }, stdio: "inherit" });
+const build = spawnSync(join(repoRoot, "node_modules/.bin/vp"), ["build", "--config", "apps/mobile/store/perf.vite.config.ts", "--logLevel", "error"], { cwd: repoRoot, env: { ...process.env, DUSK_PERF_OUT: out }, stdio: "inherit" });
 if (build.status !== 0) process.exit(1);
 process.env.DUSK_PERF_OUT = out;
 

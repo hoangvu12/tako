@@ -278,7 +278,7 @@ async function swipeReply(stage: Stage) {
 
 console.log("building the phone app");
 const out = join(tmpdir(), `dusk-perf-build-${process.pid}`);
-const build = spawnSync(join(repoRoot, "node_modules/.bin/vite"), ["build", "--config", "apps/mobile/store/perf.vite.config.ts", "--logLevel", "warn"], { cwd: repoRoot, env: { ...process.env, DUSK_PERF_OUT: out }, stdio: "inherit" });
+const build = spawnSync(join(repoRoot, "node_modules/.bin/vp"), ["build", "--config", "apps/mobile/store/perf.vite.config.ts", "--logLevel", "warn"], { cwd: repoRoot, env: { ...process.env, DUSK_PERF_OUT: out }, stdio: "inherit" });
 if (build.status !== 0) process.exit(1);
 process.env.DUSK_PERF_OUT = out;
 

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
-const vitePath = fileURLToPath(new URL("../../../node_modules/.bin/vite", import.meta.url));
+const vpPath = fileURLToPath(new URL("../../../node_modules/.bin/vp", import.meta.url));
 const children = new Set();
 let stopping = false;
 
@@ -148,7 +148,7 @@ try {
   const port = fixture ? await fixturePort() : workspaceUrl ? portFromUrl(workspaceUrl) : process.env.DUSK_PORT || "8799";
   if (fixture && fixtureUrl) await seedFixture(fixtureUrl).catch((error) => console.error(`seeding the fixture failed: ${error.message}`));
   if (!stopping) {
-    const vite = start(vitePath, ["--config", "apps/mobile/vite.config.ts"], { ...process.env, DUSK_PORT: port });
+    const vite = start(vpPath, ["dev", "--config", "apps/mobile/vite.config.ts"], { ...process.env, DUSK_PORT: port });
     let output = "";
     let ready = false;
     vite.stdout.on("data", (chunk) => {

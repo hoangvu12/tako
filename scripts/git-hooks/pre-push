@@ -10,7 +10,7 @@ if [ -n "$DUSK_SKIP_HOOKS" ]; then
   exit 0
 fi
 cd "$(git rev-parse --show-toplevel)" || exit 0
-if [ ! -x node_modules/.bin/oxlint ] || [ ! -f scripts/pre-push-check.mjs ] || ! command -v node >/dev/null 2>&1; then
+if [ ! -x node_modules/.bin/vp ] || [ ! -f scripts/pre-push-check.mjs ] || ! command -v node >/dev/null 2>&1; then
   echo "pre-push: no dependencies in this checkout, so CI will check this push"
   exit 0
 fi

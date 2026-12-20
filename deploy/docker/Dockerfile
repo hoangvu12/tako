@@ -41,7 +41,7 @@ COPY apps/mobile/package.json ./apps/mobile/package.json
 COPY scripts/install-git-hooks.mjs ./scripts/install-git-hooks.mjs
 RUN pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm build:server && pnpm exec vite build && chmod -R go-w dist dist-server skills
+RUN pnpm build:server && pnpm exec vp build --config vite.config.ts && chmod -R go-w dist dist-server skills
 # The Data engine's native modules (apps/server/data/engine.ts), staged like the
 # desktop app's extraResources for the image's CPU (amd64 -> x64, arm64), into
 # one tree the runtime stages copy. pnpm installed both CPUs' packages

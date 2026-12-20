@@ -20,7 +20,7 @@ const STEPS = [
   { name: "typecheck", cmd: "pnpm", args: ["typecheck"] },
   { name: "check-electron", cmd: "pnpm", args: ["check:electron"] },
   { name: "typecheck-mobile", cmd: "pnpm", args: ["--filter", "@duskbot/mobile", "typecheck"] },
-  { name: "vitest", cmd: "pnpm", args: ["exec", "vitest", "run"], env: { DUSK_VITEST_WORKERS: workers } },
+  { name: "vitest", cmd: "pnpm", args: ["exec", "vp", "test", "run"], env: { DUSK_VITEST_WORKERS: workers } },
   { name: "node-test-electron", cmd: "pnpm", args: ["test:electron"] },
 ];
 

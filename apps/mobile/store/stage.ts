@@ -235,10 +235,10 @@ function startProxy(target: string, threads: () => ReturnType<typeof scripted> |
 
 /** How the phone app is served: vite's dev server by default; perf.ts serves a production build instead. */
 export interface Serve { args: string[]; ready: string }
-const DEV_SERVER: Serve = { args: ["--config", "apps/mobile/store/vite.config.ts"], ready: "ready in" };
+const DEV_SERVER: Serve = { args: ["dev", "--config", "apps/mobile/store/vite.config.ts"], ready: "ready in" };
 
 function startVite(apiPort: number, port: number, serve: Serve): Promise<void> {
-  const child = spawn(join(repoRoot, "node_modules/.bin/vite"), serve.args, {
+  const child = spawn(join(repoRoot, "node_modules/.bin/vp"), serve.args, {
     cwd: repoRoot, env: { ...process.env, DUSK_PORT: String(apiPort), DUSK_MOBILE_PORT: String(port) }, stdio: ["ignore", "pipe", "inherit"],
   });
   children.add(child);

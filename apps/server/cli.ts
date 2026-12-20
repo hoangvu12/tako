@@ -460,7 +460,7 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
     publicUrl = `https://${options.domain}`;
   }
   const entry = serverEntry();
-  if (!entry.staticDir) log("note: no built UI found next to the server; the API runs but browsers get no page (build with `pnpm exec vite build`)");
+  if (!entry.staticDir) log("note: no built UI found next to the server; the API runs but browsers get no page (build with `pnpm exec vp build --config vite.config.ts`)");
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     DUSK_DATA_DIR: options.dataDir,
