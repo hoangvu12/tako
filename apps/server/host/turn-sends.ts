@@ -39,7 +39,9 @@ interface Turn {
   delivered: number;
   endCall?: string;
   endArmed: boolean;
-  wakesForBackground: boolean;
+  heldForBackground: boolean;
+  woken: boolean;
+  startedItems: Set<string>;
   interrupted: boolean;
 }
 
@@ -52,13 +54,16 @@ export interface TurnSendsDeps {
 }
 
 const fresh = (turnId: string | undefined, recovery: boolean, delivered = 0): Turn =>
-  ({ turnId, recovery, outcomes: [], privateText: "", endSent: false, sentAny: false, delivered, endArmed: false, wakesForBackground: false, interrupted: false });
+  ({ turnId, recovery, outcomes: [], privateText: "", endSent: false, sentAny: false, delivered, endArmed: false, heldForBackground: false, woken: false, startedItems: new Set(), interrupted: false });
 
 const endsTurn = (title: string | undefined, input: unknown) => { const send = sendCall(title, input); return send.kind === "send" && send.endTurn; };
 
 const replyStayedPrivate = (turn: Turn) => !turn.endArmed && !turn.endSent && turn.privateText.trim() !== "";
 
-const startsModelStep = (event: RuntimeEvent) => event.type === "content.delta" || event.type === "turn.progress" || event.type === "item.started" ||
+const subagentsOwn = (event: RuntimeEvent) => event.subagentId !== undefined && event.itemId !== event.subagentId;
+
+const startsModelStep = (event: RuntimeEvent, startedItems: ReadonlySet<string>) => event.type === "content.delta" || event.type === "item.started" ||
+  (event.type === "turn.progress" && (event.itemId === undefined || !startedItems.has(event.itemId))) ||
   (event.type === "item.completed" && (event.itemType === "assistant_text" || event.itemType === "assistant_image"));
 
 export function createTurnSends(deps: TurnSendsDeps) {
@@ -83,7 +88,22 @@ export function createTurnSends(deps: TurnSendsDeps) {
 
   const arm = (turn: Turn, threadId: string) => {
     turn.endArmed = true;
-    turn.wakesForBackground = deps.backgroundRunning(threadId);
+    turn.heldForBackground = deps.backgroundRunning(threadId);
+    turn.woken = false;
+  };
+  const disarm = (turn: Turn) => {
+    turn.endCall = undefined;
+    turn.endArmed = false;
+    turn.heldForBackground = false;
+    turn.woken = false;
+  };
+  const stopsModel = (turn: Turn, threadId: string, event: RuntimeEvent) => {
+    if (!turn.endArmed || turn.interrupted || !startsModelStep(event, turn.startedItems)) return false;
+    if (turn.heldForBackground && (turn.woken || !deps.backgroundRunning(threadId))) {
+      disarm(turn);
+      return false;
+    }
+    return true;
   };
 
   return {
@@ -96,29 +116,32 @@ export function createTurnSends(deps: TurnSendsDeps) {
       }
       const turn = turns.get(threadId);
       if (!turn || (turn.turnId && event.turnId && turn.turnId !== event.turnId)) return event;
+      if (event.type === "turn.completed") return turn.interrupted && !event.ok ? { ...event, ok: true, stopReason: "end_turn" } : event;
+      if (event.type === "subagent.completed") {
+        turn.woken = true;
+        return event;
+      }
+      if (subagentsOwn(event)) return event;
+      if (stopsModel(turn, threadId, event)) {
+        turn.interrupted = true;
+        deps.interrupt(threadId);
+        return event;
+      }
+      if (event.type === "item.started" && event.itemId !== undefined) turn.startedItems.add(event.itemId);
       if (event.type === "item.started" && event.itemType === "tool" && turn.endCall === undefined && endsTurn(event.title, event.input)) {
         turn.endCall = event.itemId ?? "";
         if (!event.itemId) arm(turn, threadId);
-        return event;
+      } else if (!turn.endArmed && event.type === "item.completed" && event.itemType === "tool" && event.itemId === turn.endCall) {
+        arm(turn, threadId);
       }
-      if (!turn.endArmed) {
-        if (event.type === "item.completed" && event.itemType === "tool" && event.itemId === turn.endCall) arm(turn, threadId);
-        return event;
-      }
-      if (event.type === "turn.completed") return event.ok ? event : { ...event, ok: true, stopReason: "end_turn" };
-      if (turn.interrupted || event.subagentId !== undefined || !startsModelStep(event)) return event;
-      if (turn.wakesForBackground) {
-        turn.endCall = undefined;
-        turn.endArmed = false;
-        turn.wakesForBackground = false;
-        return event;
-      }
-      turn.interrupted = true;
-      deps.interrupt(threadId);
       return event;
     },
     isEndSendStopError(event: RuntimeEvent): boolean {
       return event.type === "runtime.error" && turns.get(event.threadId)?.interrupted === true;
+    },
+    steered(threadId: string): void {
+      const turn = turns.get(threadId);
+      if (turn) turn.woken = true;
     },
     stopsAfterPostToolUse(payload: Record<string, unknown>): boolean {
       return endsTurn(typeof payload.tool_name === "string" ? payload.tool_name : undefined, payload.tool_input);

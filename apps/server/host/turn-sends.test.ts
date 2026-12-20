@@ -153,13 +153,85 @@ describe("a send that ends its turn", () => {
     expect(interrupted).toEqual([THREAD]);
   });
 
-  it("never takes a subagent's own step for the engine talking past its last send", () => {
-    const { sends, interrupted } = fixture();
+  it("stops the engine after a send that ends the turn when the wake's first step is that send", () => {
+    const { sends, interrupted, engine } = fixture();
     sends.mark(started);
-    sends.mark(call("last", { text: "Done.", end_turn: true }));
-    sends.mark(call("last", { text: "Done.", end_turn: true }, true));
-    sends.mark(at({ type: "item.started", itemType: "tool", itemId: "s1", title: "Bash", subagentId: "agent-1" }));
+    engine.background = true;
+    sends.mark(call("wait", { text: "Waiting on the research.", end_turn: true }));
+    sends.mark(call("wait", { text: "Waiting on the research.", end_turn: true }, true));
+    engine.background = false;
+    sends.mark(at({ type: "subagent.completed", subagentId: "agent-1", ok: true }));
+    sends.mark(call("result", { text: "Here is the full picture.", end_turn: true }));
+    sends.mark(call("result", { text: "Here is the full picture.", end_turn: true }, true));
     expect(interrupted).toEqual([]);
+    sends.mark(at({ type: "content.delta", streamKind: "assistant_text", delta: "Also" }));
+    expect(interrupted).toEqual([THREAD]);
+  });
+
+  it("stops the engine when it talks on while the background work it waits on still runs", () => {
+    const { sends, interrupted, engine } = fixture();
+    sends.mark(started);
+    engine.background = true;
+    sends.mark(at({ type: "item.started", itemType: "tool", itemId: "cmd", title: "Bash" }));
+    sends.mark(call("wait", { text: "Waiting on the build.", end_turn: true }));
+    sends.mark(call("wait", { text: "Waiting on the build.", end_turn: true }, true));
+    sends.mark(at({ type: "turn.progress", activity: "command", itemId: "cmd" }));
+    expect(interrupted).toEqual([]);
+    sends.mark(at({ type: "content.delta", streamKind: "assistant_text", delta: "While we wait" }));
+    expect(interrupted).toEqual([THREAD]);
+  });
+
+  it("lets the engine wake when one of its subagents ends while another still runs", () => {
+    const { sends, interrupted, engine } = fixture();
+    sends.mark(started);
+    engine.background = true;
+    sends.mark(call("wait", { text: "Waiting on both.", end_turn: true }));
+    sends.mark(call("wait", { text: "Waiting on both.", end_turn: true }, true));
+    sends.mark(at({ type: "subagent.completed", subagentId: "agent-1", ok: false }));
+    sends.mark(at({ type: "content.delta", streamKind: "assistant_text", delta: "The first one failed" }));
+    expect(interrupted).toEqual([]);
+  });
+
+  it("lets the engine answer a message the person sends while it waits on background work", () => {
+    const { sends, interrupted, engine } = fixture();
+    sends.mark(started);
+    engine.background = true;
+    sends.mark(call("wait", { text: "Waiting on the build.", end_turn: true }));
+    sends.mark(call("wait", { text: "Waiting on the build.", end_turn: true }, true));
+    sends.steered(THREAD);
+    sends.mark(at({ type: "content.delta", streamKind: "assistant_text", delta: "Still building" }));
+    expect(interrupted).toEqual([]);
+  });
+
+  it("stops only the engine's own steps and arms only on its own sends, a subagent's left alone", () => {
+    const launched = fixture();
+    launched.sends.mark(started);
+    launched.sends.mark(call("last", { text: "Done.", end_turn: true }));
+    launched.sends.mark(call("last", { text: "Done.", end_turn: true }, true));
+    launched.sends.mark(at({ type: "item.started", itemType: "tool", itemId: "s1", title: "Bash", subagentId: "agent-1" }));
+    expect(launched.interrupted).toEqual([]);
+    launched.sends.mark(at({ type: "item.started", itemType: "tool", itemId: "agent-2", title: "Agent", subagentId: "agent-2" }));
+    expect(launched.interrupted).toEqual([THREAD]);
+
+    const child = fixture();
+    child.sends.mark(started);
+    child.sends.mark(at({ type: "item.started", itemType: "tool", itemId: "cs", title: "mcp__agents__send_message", input: JSON.stringify({ text: "Done.", end_turn: true }), subagentId: "agent-1" }));
+    child.sends.mark(at({ type: "item.completed", itemType: "tool", itemId: "cs", ok: true, subagentId: "agent-1" }));
+    child.sends.mark(at({ type: "content.delta", streamKind: "assistant_text", delta: "Next" }));
+    expect(child.interrupted).toEqual([]);
+  });
+
+  it("keeps a stop or a crash during a send's hold as it was, when the stop was not its own", () => {
+    const { sends, engine } = fixture();
+    sends.mark(started);
+    engine.background = true;
+    sends.mark(call("wait", { text: "Waiting.", end_turn: true }));
+    sends.mark(call("wait", { text: "Waiting.", end_turn: true }, true));
+    expect(sends.isEndSendStopError(at({ type: "runtime.error", message: "exited" }))).toBe(false);
+    for (const stopReason of ["interrupted", "exit_before_result"]) {
+      const ended = at({ type: "turn.completed", ok: false, stopReason });
+      expect(sends.mark(ended)).toBe(ended);
+    }
   });
 
   it("leaves an engine's errors alone in a turn no send ended", () => {
