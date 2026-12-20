@@ -77,11 +77,7 @@ test("the name and colour chosen while it was set up are what it is listed under
   assert.deepEqual(saved.environments, [{ id: "cloud-1", kind: "remote", name: "Studio", origin, color: "teal", home: true }]);
   assert.deepEqual(environments.parseEnvironments({ environments: [{ id: "c", origin, color: "url(javascript:x)", home: "yes" }] }).environments,
     [{ id: "c", kind: "remote", name: new URL(origin).host, origin }], "a colour is one of six names; anything else is dropped");
-  const recolored = environments.withEnvironmentLook(saved, origin, { name: "Studio two", color: "red" });
-  assert.deepEqual(recolored.environments[0], { id: "cloud-1", kind: "remote", name: "Studio two", origin, color: "red", home: true });
-  assert.equal(environments.withEnvironmentLook(recolored, origin, { name: "Studio two", color: "red" }), recolored, "nothing to change: the same state");
-  assert.equal(environments.withEnvironmentLook(recolored, "https://elsewhere.example", { name: "X", color: "red" }), recolored);
-  assert.deepEqual(environments.workspaceSummary({ ...recolored, activeId: "cloud-1" }), { local: false, name: "Studio two", origin, color: "red" });
+  assert.deepEqual(environments.workspaceSummary({ ...saved, activeId: "cloud-1" }), { local: false, name: "Studio", origin, color: "teal" });
 });
 
 test("connecting uses the pairing page with the code in the hash, or the machine itself", () => {

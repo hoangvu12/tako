@@ -84,7 +84,7 @@ async function runCase(model: string, run: number, item: Case): Promise<Result> 
   // a pasted provider key is checked against a fake MiniMax on this machine, never the real one
   const minimax = needsMinimax ? await startFakeMiniMax() : null;
   const sandbox = {
-    nodeArgs: [...(minimax ? ["--import", join(here, "fake-minimax-route.mjs")] : [])],
+    nodeArgs: minimax ? ["--import", join(here, "fake-minimax-route.mjs")] : [],
     env: { ...(minimax ? { DUSK_EVAL_FAKE_MINIMAX: minimax.url } : {}),
       ...(values.bridge === "off" ? { DUSK_AGENTS_TOOL_BRIDGE: "0" } : {}) },
   };

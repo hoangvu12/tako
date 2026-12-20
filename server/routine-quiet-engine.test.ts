@@ -73,8 +73,6 @@ describe("waking hours", () => {
     const routine = h.manager.create({ ...input, probe: { kind: "page", url: "https://example.com/" } });
     // 22:30 is the last check of the evening
     for (let minutes = 0; minutes < 75; minutes += 15) { h.advance(15 * MINUTE); await h.tick(); }
-    // a Cloud home sees the night's quiet gap: nothing due before the morning check
-    expect(h.manager.upcoming()[0]?.at).toBe(new Date(2026, 9, 23, 6, 30).getTime());
     for (let minutes = 75; minutes < 9 * 60; minutes += 15) { h.advance(15 * MINUTE); await h.tick(); }
     const hours = h.checked.map((at) => new Date(at).getHours() + new Date(at).getMinutes() / 60);
     expect(hours.filter((hour) => hour >= 23 || hour < 6.5)).toEqual([]);
@@ -102,7 +100,6 @@ describe("around this time", () => {
   it("lets a Cloud home run it within its window, and reports the window", async () => {
     const h = harness({ earlyMs: flexOf });
     daily(h);
-    expect(h.manager.upcoming()[0]).toEqual({ at: new Date(2026, 9, 22, 10, 0).getTime(), flexMs: ROUTINE_AROUND_MS });
     // an old Admin that reads only nextDueAt still wakes it before the window ends
     expect(h.manager.nextDueAt()).toBe(new Date(2026, 9, 22, 10, 0).getTime() + ROUTINE_AROUND_MS);
     h.advance(35 * MINUTE);

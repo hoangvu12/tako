@@ -59,7 +59,7 @@ function sides({ here = [], bots = {}, there = [], connections = [], secrets = {
   const opened = [];
   const asked = [];
   const deps = {
-    local: async (route, init) => {
+    local: async (route) => {
       if (route === "/api/cloud-send" || route === "/api/cloud-send?move=1") return json(summary(here));
       if (route.startsWith("/api/cloud-send/memory?bot=")) return json({ v: 1, files: [], journal: [] });
       if (route === "/api/cloud-send/memory") return json({ v: 1, about: { learned: [], removed: [] }, teams: [] });

@@ -442,16 +442,6 @@ function withListedColors(state, looks, homeOrigin = null) {
   return next;
 }
 
-/** A saved server's name and colour, as its owner chose them (the Cloud's own setup); an invalid colour is left as it was. */
-function withEnvironmentLook(state, origin, { name, color } = {}) {
-  const key = normalizeOrigin(origin);
-  const existing = key ? state.environments.find((e) => e.origin === key) : null;
-  if (!existing) return state;
-  const next = { ...existing, name: cleanName(name, existing.name), ...(cleanColor(color) ? { color } : {}) };
-  if (next.name === existing.name && next.color === existing.color) return state;
-  return { ...state, environments: state.environments.map((e) => (e === existing ? next : e)) };
-}
-
 function withLocalEnvironment(state, input, makeId, defaultDir) {
   const name = typeof input?.name === "string" ? input.name.trim().replace(/\s+/g, " ") : "";
   if (!name || name.length > MAX_NAME) return { ok: false, error: "name" };
@@ -541,7 +531,6 @@ module.exports = {
   startupEnvironmentDir,
   withActive,
   withEnvironment,
-  withEnvironmentLook,
   withListedColors,
   withPlaceColor,
   withLocalEnvironment,

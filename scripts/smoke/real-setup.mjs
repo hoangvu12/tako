@@ -1,12 +1,4 @@
-// The real-setup smoke: this checkout's desktop app, isolated and invisible (scripts/smoke/app.mjs), against the real
-// backends the owner uses: the owner's own server (paired as its own device over an ssh
-// tunnel, read-mostly) and its bots, Composio's real connect flow. Every step passes or fails with a screenshot; the
-// run writes report.md and report.json.
-//
 //   node scripts/smoke/real-setup.mjs [--root DIR] [--out DIR] [--profile DIR] [--only a,b]
-//
-// Writes to the owner's server: one paired session labelled "dusk smoke" (first run only), one short message to the
-// smoke bot (DUSK_SMOKE_BOT, a test bot) per run, and take control / hand back on that bot's screen. Nothing is deleted.
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
@@ -19,11 +11,9 @@ import { compare as compareOwner, snapshot as snapshotOwner } from "./owner-guar
 
 const args = process.argv.slice(2);
 const option = (name, fallback = null) => { const at = args.indexOf(name); return at === -1 ? fallback : args[at + 1] ?? fallback; };
-const flag = (name) => args.includes(name);
 const root = resolve(option("--root", join(dirname(fileURLToPath(import.meta.url)), "..", "..")));
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 const out = resolve(option("--out", join(root, ".dusk-scratch", "smoke", stamp)));
-// kept between runs (the paired server session): outside any checkout
 const profile = resolve(option("--profile", process.env.DUSK_SMOKE_PROFILE || join(homedir(), ".cache", "dusk-smoke", "profile")));
 const only = option("--only")?.split(",") ?? null;
 const SSH_HOST = process.env.DUSK_SMOKE_SSH_HOST || "oracle";
