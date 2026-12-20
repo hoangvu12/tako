@@ -31,12 +31,9 @@ export interface DuskMarkProps {
   /** Index into the older expression list, held until it changes. */
   expression?: number;
   label?: string | null;
-  /** The pointer is on the mark or its row. */
-  emphasized?: boolean;
-  /** A resting mark blinks or glances about now and then. */
+  hovered?: boolean;
   idleBeats?: boolean;
-  /** The bot this mark shows. Every mark of one bot moves as one, and answers its app moments (a message typed). */
-  cueKey?: string;
+  botId?: string;
   className?: string;
   style?: CSSProperties;
 }
@@ -53,7 +50,7 @@ export interface DuskMarkHandle {
 const expressionState = (index: number) => EXPRESSION_STATES[((index % EXPRESSION_STATES.length) + EXPRESSION_STATES.length) % EXPRESSION_STATES.length]!;
 
 export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskMark(
-  { look, body, colour, eyes, state = "idle", size = 44, animated = true, gaze = null, expression, label, emphasized = false, idleBeats = false, cueKey, className, style },
+  { look, body, colour, eyes, state = "idle", size = 44, animated = true, gaze = null, expression, label, hovered = false, idleBeats = false, botId, className, style },
   ref,
 ) {
   const lookId = takoLookId(look), bodyId = takoBodyId(body);
@@ -68,11 +65,11 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   const live = woken && !reducedMotion;
   const paint = { ink: surfaceInk(colour), face: eyes || undefined, look: lookId, body: bodyId };
   const own = useId();
-  const key = `${cueKey ? `bot:${cueKey}` : `own:${own}`}|${paint.ink}|${paint.face ?? ""}|${lookId}|${bodyId}`;
+  const key = `${botId ? `bot:${botId}` : `own:${own}`}|${paint.ink}|${paint.face ?? ""}|${lookId}|${bodyId}`;
   const moving = awake ? shown : "idle";
   const watching = useRef(false);
-  const latest = useRef({ moving, paint, gaze, emphasized });
-  latest.current = { moving, paint, gaze, emphasized };
+  const latest = useRef({ moving, paint, gaze, hovered });
+  latest.current = { moving, paint, gaze, hovered };
   const applyGaze = () => {
     const to = watching.current ? COMPOSER_GAZE : latest.current.gaze;
     hold.current?.setGaze(to ? [to.x, -to.y] : null);
@@ -81,12 +78,12 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   useClientLayoutEffect(() => {
     if (!live) return;
     const p = latest.current;
-    const made = holdTako(key, { state: p.moving, paint: p.paint, small: cueKey !== undefined || size < SMALL_SLOT_PX, onlySurface: cueKey ? undefined : svg.current ?? undefined, idleBeats });
+    const made = holdTako(key, { state: p.moving, paint: p.paint, small: botId !== undefined || size < SMALL_SLOT_PX, stopWhenOffScreen: botId ? undefined : svg.current ?? undefined, idleBeats });
     hold.current = made;
-    made.setEmphasis(p.emphasized);
+    made.setHovered(p.hovered);
     applyGaze();
     return () => {
-      if (latest.current.emphasized) made.setEmphasis(false);
+      if (latest.current.hovered) made.setHovered(false);
       if (latest.current.gaze) made.setGaze(null);
       made.release();
       hold.current = null;
@@ -94,13 +91,13 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   }, [live, key]);
 
   useEffect(() => { hold.current?.setState(moving); }, [moving]);
-  useEffect(() => { hold.current?.setEmphasis(emphasized); }, [emphasized]);
+  useEffect(() => { hold.current?.setHovered(hovered); }, [hovered]);
   useEffect(() => { applyGaze(); }, [gaze?.x, gaze?.y, gaze === null]);
 
   useEffect(() => {
-    if (!cueKey) return;
+    if (!botId) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const off = onMascotCue(cueKey, (cue) => {
+    const off = onMascotCue(botId, (cue) => {
       if (cue !== "watch") return;
       clearTimeout(timer);
       watching.current = true;
@@ -108,7 +105,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
       timer = setTimeout(() => { watching.current = false; applyGaze(); }, WATCH_MS);
     });
     return () => { off(); clearTimeout(timer); watching.current = false; };
-  }, [cueKey]);
+  }, [botId]);
 
   const poke = (kind?: MarkPoke) => hold.current?.poke(kind ?? POKES[Math.floor(Math.random() * POKES.length)]!);
   useImperativeHandle(ref, () => ({

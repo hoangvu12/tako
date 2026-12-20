@@ -28,7 +28,7 @@ export function WorkingMascot({ bot, size, mood, className }: { bot: WorkingBot;
       eyes={mascotFaceInk(bot.mascotFaceColor) ?? undefined}
       state={mood ? MOOD_STATE[mood] : "working"}
       size={size}
-      cueKey={bot.id}
+      botId={bot.id}
       className={className}
     />
   );

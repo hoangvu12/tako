@@ -96,7 +96,7 @@ export interface Director {
   readonly state: MarkState;
   setState(state: MarkState): void;
   setResting(resting: boolean): void;
-  setEmphasis(emphasized: boolean): void;
+  setHovered(hovered: boolean): void;
   setSmall(small: boolean): void;
   advance(seconds: number): void;
 }
@@ -104,13 +104,13 @@ export interface Director {
 export function createDirector(animator: Animator, first: MarkState, options: { seed: number; small: boolean; resting: boolean }): Director {
   const random = seededRandom(options.seed);
   const bags = new Map<readonly ClipName[], ClipName[]>();
-  let state = first, small = options.small, resting = options.resting, emphasized = false;
+  let state = first, small = options.small, resting = options.resting, hovered = false;
   let playing: ClipName | null = null, step = 0, heldFor = 0, loopsSeen = animator.status().loops;
 
   const rule = () => RULES[state];
   const clips = () => (small ? rule().smallClips : undefined) ?? rule().clips;
   const inOrder = () => rule().next !== undefined && rule().holdSeconds === undefined;
-  const holdFace = () => animator.holdFace(rule().face ?? (emphasized ? "surprised" : null));
+  const holdFace = () => animator.holdFace(rule().face ?? (hovered ? "surprised" : null));
 
   const drawn = (list: readonly ClipName[]): ClipName => {
     let bag = bags.get(list);
@@ -130,7 +130,7 @@ export function createDirector(animator: Animator, first: MarkState, options: { 
   const play = (name: ClipName) => {
     if (name === playing) return;
     playing = name;
-    animator.load(name);
+    animator.glideTo(name);
   };
 
   const begin = () => {
@@ -148,7 +148,7 @@ export function createDirector(animator: Animator, first: MarkState, options: { 
   holdFace();
   if (!resting) {
     playing = inOrder() ? clips()[0]! : drawn(clips());
-    animator.cut(playing, inOrder() ? 0 : random());
+    animator.jumpTo(playing, inOrder() ? 0 : random());
   }
 
   return {
@@ -164,8 +164,8 @@ export function createDirector(animator: Animator, first: MarkState, options: { 
         animator.rest();
       } else begin();
     },
-    setEmphasis(next) {
-      emphasized = next;
+    setHovered(next) {
+      hovered = next;
       holdFace();
     },
     setSmall(next) { small = next; },

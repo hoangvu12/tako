@@ -1,5 +1,5 @@
 import type { MarkState } from "../components/mascot-engine.ts";
-import { createAnimator, type Animator, type LookWay, type Pair, type Poke } from "./animator.ts";
+import { createAnimator, type Animator, type Gaze, type LookWay, type Poke } from "./animator.ts";
 import { createDirector, markState, seedOf, settledFace, type Director } from "./director.ts";
 import { RESTING, takoMarkup, type TakoPaint } from "./draw.ts";
 import { faceLook } from "./faces.ts";
@@ -16,7 +16,7 @@ const SVG = "http://www.w3.org/2000/svg";
 
 export function stillTakoMarkup(state: string, paint: TakoPaint): string {
   const shown = markState(state);
-  const look = faceLook(shown, { face: settledFace(shown), faceFrom: null, faceChange: 1, lids: 0, degrees: RESTING.degrees });
+  const look = faceLook(shown, { face: settledFace(shown), faceChange: null, lidsShut: 0, degrees: RESTING.degrees });
   return takoMarkup({ ...RESTING, ...look }, paint);
 }
 
@@ -26,9 +26,8 @@ export interface TakoHold {
   setState(state: MarkState): void;
   poke(kind: Poke, turns?: number): void;
   blink(): void;
-  /** Where to look, -1..1 with y up; null lets go. */
-  setGaze(gaze: Pair | null): void;
-  setEmphasis(emphasized: boolean): void;
+  setGaze(gaze: Gaze | null): void;
+  setHovered(hovered: boolean): void;
   release(): void;
 }
 
@@ -166,15 +165,10 @@ function born(key: string, state: MarkState, paint: TakoPaint, small: boolean): 
   return live;
 }
 
-/**
- * One surface's share of a tako. Every hold on the same key mirrors one engine, which lives until the last lets go.
- * `onlySurface` is the one element that shows a tako nothing else holds: its engine stops while that element is off screen.
- * `idleBeats` lets a resting tako blink or glance about every 6 to 12 s.
- */
-export function holdTako(key: string, options: { state: MarkState; paint: TakoPaint; small: boolean; onlySurface?: Element; idleBeats?: boolean }): TakoHold {
+export function holdTako(key: string, options: { state: MarkState; paint: TakoPaint; small: boolean; stopWhenOffScreen?: Element; idleBeats?: boolean }): TakoHold {
   const live = lives.get(key) ?? born(key, options.state, options.paint, options.small);
   clearTimeout(live.leaving);
-  if (options.onlySurface) watch(options.onlySurface, live);
+  if (options.stopWhenOffScreen) watch(options.stopWhenOffScreen, live);
   if (options.idleBeats) live.idleBeats = true;
   const mine = {};
   live.states.set(mine, options.state);
@@ -196,15 +190,15 @@ export function holdTako(key: string, options: { state: MarkState; paint: TakoPa
       live.animator.setGaze(gaze);
       stir(live);
     },
-    setEmphasis(emphasized) {
-      live.director.setEmphasis(emphasized);
+    setHovered(hovered) {
+      live.director.setHovered(hovered);
       stir(live);
     },
     release() {
       live.states.delete(mine);
-      if (options.onlySurface) {
-        seen?.unobserve(options.onlySurface);
-        watched.delete(options.onlySurface);
+      if (options.stopWhenOffScreen) {
+        seen?.unobserve(options.stopWhenOffScreen);
+        watched.delete(options.stopWhenOffScreen);
       }
       if (live.states.size > 0) {
         follow(live);

@@ -66,11 +66,8 @@ export type MausAvatarProps = {
   body?: string | null;
   gradient?: [string, string, string];
   faceColor?: MascotFaceColor | null;
-  /** The bot this mark shows: every mark of one bot moves as one (see mascot-events for the moments it answers). */
-  cueKey?: string;
-  /** The pointer is on the row or tile around the mark. */
+  botId?: string;
   hovered?: boolean;
-  /** A resting mark blinks or glances about now and then. */
   idleBeats?: boolean;
 };
 
@@ -91,7 +88,7 @@ function MausAvatarComponent(
     body,
     gradient,
     faceColor,
-    cueKey,
+    botId,
     hovered = false,
     idleBeats,
   }: MausAvatarProps,
@@ -144,8 +141,8 @@ function MausAvatarComponent(
         animated={animated}
         gaze={look}
         label={label ?? null}
-        cueKey={cueKey}
-        emphasized={hovered || pointer !== null}
+        botId={botId}
+        hovered={hovered || pointer !== null}
         idleBeats={idleBeats}
       />
     </span>
@@ -209,7 +206,7 @@ export function BotAvatar({ bot, size = 44, label, readable = false, ...mascotPr
         gradient={readable ? roomAvatarGradient(bot.color) : undefined}
         size={size}
         label={label ?? bot.name}
-        cueKey={mascotProps.cueKey ?? bot.id}
+        botId={mascotProps.botId ?? bot.id}
       />
     );
   }

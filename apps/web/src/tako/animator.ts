@@ -5,6 +5,7 @@ export type Poke = "spin" | "nod" | "bounce";
 export type LookWay = "left" | "right" | "up" | "down" | "center";
 export type Degrees = [pitch: number, yaw: number, roll: number];
 export type Pair = [x: number, y: number];
+export type Gaze = [right: number, up: number];
 
 export interface TakoFrame {
   degrees: Degrees;
@@ -12,12 +13,9 @@ export interface TakoFrame {
   squash: Pair;
   squashFrom: "floor" | "centre";
   zoom: number;
-  /** 0 open, 1 shut: the clip's lids, or a blink while one runs. */
-  lids: number;
+  lidsShut: number;
   face: FaceName;
-  /** The face being left while a change runs, with how far the change is, 0..1. */
-  faceFrom: FaceName | null;
-  faceChange: number;
+  faceChange: { from: FaceName; progress: number } | null;
 }
 
 export interface AnimatorStatus {
@@ -129,18 +127,15 @@ function blinkShut(seconds: number): number {
 }
 
 export interface Animator {
-  /** Glides from the pose on screen into the clip; `phase` is where in the clip it lands, 0..1. */
-  load(name: ClipName, phase?: number): void;
-  /** Starts the clip with no glide, for a tako that first appears already busy. */
-  cut(name: ClipName, phase: number): void;
+  glideTo(name: ClipName, landAtPhase?: number): void;
+  jumpTo(name: ClipName, phase: number): void;
   rest(): void;
   advance(seconds: number): void;
   frame(): TakoFrame;
   status(): AnimatorStatus;
   poke(kind: Poke, turns?: number): void;
   look(way: LookWay): void;
-  /** Where to look, -1..1 with y up; null lets go. Only a resting tako follows it. */
-  setGaze(gaze: Pair | null): void;
+  setGaze(gaze: Gaze | null): void;
   blink(): void;
   holdFace(face: FaceName | null): void;
 }
@@ -161,7 +156,7 @@ export function createAnimator(): Animator {
 
   let looking: { fromDegrees: Degrees; fromMove: Pair; way: LookWay; seconds: number } | null = null;
   let pokes: { kind: Poke; turns: number; seconds: number; lasts: number }[] = [];
-  let gaze: Pair = [0, 0], gazeAim: Pair = [0, 0], gazeHold = 0, gazeHeld = false;
+  let gaze: Gaze = [0, 0], gazeAim: Gaze = [0, 0], gazeHold = 0, gazeHeld = false;
 
   const lidsNow = () => (lidsLocked ? 0 : clipLids);
   const shut = () => (blinking === null ? lidsNow() : blinkShut(blinking));
@@ -300,11 +295,11 @@ export function createAnimator(): Animator {
   const gazeSettled = () => gazeHold === (gazeHeld ? 1 : 0) && (!gazeHeld || (gaze[0] === gazeAim[0] && gaze[1] === gazeAim[1]));
 
   return {
-    load(name, phase = 0) {
-      if (name !== shown || bridge) bridgeTo(name, phase);
-      else this.cut(name, phase);
+    glideTo(name, landAtPhase = 0) {
+      if (name !== shown || bridge) bridgeTo(name, landAtPhase);
+      else this.jumpTo(name, landAtPhase);
     },
-    cut(name, phase) {
+    jumpTo(name, phase) {
       start(name, phase);
       playing = true;
       sample();
@@ -342,10 +337,9 @@ export function createAnimator(): Animator {
         squash: [squash[0] * wide, squash[1] * high],
         squashFrom,
         zoom,
-        lids: shut(),
+        lidsShut: shut(),
         face,
-        faceFrom: faceChange?.from ?? null,
-        faceChange: faceChange ? eased(FACE_CHANGE_EASE, faceChange.seconds / FACE_CHANGE_SECONDS) : 1,
+        faceChange: faceChange && { from: faceChange.from, progress: eased(FACE_CHANGE_EASE, faceChange.seconds / FACE_CHANGE_SECONDS) },
       };
     },
     status() {
