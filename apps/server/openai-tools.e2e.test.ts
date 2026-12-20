@@ -162,10 +162,13 @@ it.each(["openaiCompat", "groq", "meta"] as const)("%s runs structured MCP calls
         await api("PATCH", `/api/bots/${bot.id}`, { toolScope: { allow: mode === "selected" ? [`mcp:${mode}:write_file`] : [] } });
       }
       const before = requests.length, resumedBefore = resumes.length;
-      const keptPrivate = async (shown: { messages: any[] }, said: string) => {
-        expect(shown.messages.some((message: any) => message.text?.includes(said))).toBe(false);
+      const resumeTurnEnded = async () => {
         await expect.poll(() => resumes.slice(resumedBefore).some((resume) => resume.messages[0]?.content?.startsWith(`You are API tool ${mode},`)), { timeout: 15_000 }).toBe(true);
         await expect.poll(async () => (await api("GET", "/api/bots")).bots.find((item: any) => item.id === bot.id).busy, { timeout: 15_000 }).toBe(false);
+      };
+      const keptPrivate = async (shown: { messages: any[] }, said: string) => {
+        expect(shown.messages.some((message: any) => message.text?.includes(said))).toBe(false);
+        await resumeTurnEnded();
       };
       expect((await control(["send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Write the verification artifact if a structured tool is requested."])).success).toBe(true);
       const wait = () => control(["wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "20"]);
@@ -218,6 +221,7 @@ it.each(["openaiCompat", "groq", "meta"] as const)("%s runs structured MCP calls
           expect(messages.messages.some((message: any) => message.tool?.ok === false)).toBe(true);
         } else expect(settled.status).toBe("settled");
         if (mode === "text") await keptPrivate(messages, "fixture-call");
+        if (mode === "ordinary" || mode === "scope-empty") await resumeTurnEnded();
       }
       if (mode === "tools-off" || mode === "scope-empty") {
         expect(requests[before]).not.toHaveProperty("tools");
