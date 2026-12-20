@@ -123,15 +123,26 @@ describe("a command with saved secrets on another Device", () => {
     expect(lines("behind")).toEqual(["ran"]);
   });
 
-  it("runs nothing when the Device's clock is more than 10 minutes off", async () => {
+  it("runs nothing when the Device's clock is 10 minutes or more off", async () => {
     const pc = device("pc");
     vi.useFakeTimers({ toFake: ["Date"] });
-    for (const [name, off] of [["late", 11], ["early", -11]] as const) {
+    for (const [name, off] of [["late", 11], ["early", -11], ["edge", 10]] as const) {
       const skewed = linkTo(() => pc, (route) => { if (route === runCommandRoute.name) vi.setSystemTime(Date.now() + off * 60_000); });
       await expect(runOnDevice(skewed, "pc", { command: command(name), timeoutSeconds: 30 }, SECRETS, 30_000))
-        .rejects.toThrow("more than 10 minutes away from this device's clock, so nothing was run");
+        .rejects.toThrow("10 minutes or more away from this device's clock, so nothing was run");
       expect(lines(name)).toEqual([]);
     }
+  });
+
+  it("still refuses a replay in the last millisecond a payload is let in", async () => {
+    const pc = device("pc");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let sent: unknown;
+    const last = linkTo(() => pc, (route, input) => { if (route === runCommandRoute.name) { sent = input; vi.setSystemTime(Date.now() + 10 * 60_000 - 1); } });
+    expect((await runOnDevice(last, "pc", { command: command("last"), timeoutSeconds: 30 }, SECRETS, 30_000)).exitCode).toBe(0);
+    const handler = pc.get(runCommandRoute.name)!.handler;
+    await expect(handler(runCommandRoute.input.parse(sent), { id: "home", address: "127.0.0.1" })).rejects.toThrow("already used once, so nothing was run");
+    expect(lines("last")).toEqual(["ran"]);
   });
 
   it("runs a sealed payload once, and never for another command", async () => {
