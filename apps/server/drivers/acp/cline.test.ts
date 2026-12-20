@@ -184,6 +184,14 @@ describe("Cline ACP driver", () => {
     });
   });
 
+  it("answers a call that must have no tools on its configured model, with nothing auto-approved", async () => {
+    const { instance } = await create();
+    vi.stubEnv("FAKE_ACP_TEXT_REPLY", "side fixture");
+    expect(await instance.generateMemoryText!("what did you read?", { model: "cline-default", toolFree: true })).toBe("side fixture");
+    const launch = JSON.parse(readFileSync(join(scratch, "launch.json"), "utf8"));
+    expect(launch.argv.slice(launch.argv.indexOf("--auto-approve"), launch.argv.indexOf("--auto-approve") + 2)).toEqual(["--auto-approve", "false"]);
+  });
+
   it("does not execute a permission request after the user rejects it", async () => {
     const { instance, recorder } = await create("permission");
     const { turnId } = await instance.adapter.sendTurn({ threadId: "cline-deny", text: "edit", approvalMode: "ask" });

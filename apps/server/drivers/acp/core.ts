@@ -1788,7 +1788,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             loginNote: support.loginNote,
             clientCapabilitiesMeta: support.clientCapabilitiesMeta,
             sanitizePromptText: support.sanitizePromptText,
-            ...(options.model ? { mustRunOn: [...new Set([options.model, resolved!])] } : {}),
+            ...(options.model && catalog.models.options.some((option) => option.id !== options.model) ? { mustRunOn: [...new Set([options.model, resolved!])] } : {}),
             ...(rung && support.selectModel ? {
               configure: async ({ request, sessionId }) => {
                 const picked = await request("session/set_config_option", { sessionId, configId: support.selectModel!.configId, value: rung.model });

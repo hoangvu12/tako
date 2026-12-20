@@ -1485,6 +1485,31 @@ describe("OpenCode free model that never answers, or answers nothing", () => {
     }
   }, 30_000);
 
+  it("fails a call that names its model when that model refuses, asking it once and no other free model", async () => {
+    const scratch = mkdtempSync(join(tmpdir(), "dusk-opencode-named-"));
+    resetOpenCodeModelCache();
+    const driver = createOpenCodeDriver(async () => catalog("opencode/big-pickle", "opencode/grok-code", "opencode/minimax"));
+    const instance = await driver.create({
+      instanceId: "opencode-named",
+      displayName: "OpenCode",
+      environment: { HOME: scratch, USERPROFILE: scratch, XDG_DATA_HOME: join(scratch, "data"), ...noKeys,
+        FAKE_ACP_MODELS: "opencode/big-pickle,opencode/grok-code,opencode/minimax", FAKE_ACP_TEXT_REPLY: "OK",
+        FAKE_ACP_REJECT_MODELS: JSON.stringify({ "opencode/big-pickle": "503 Service Unavailable" }),
+        FAKE_ACP_DUMP: join(scratch, "dump") },
+      enabled: true,
+      config: { cli: FAKE_CLI, fullAuto: false },
+    });
+    try {
+      await expect(instance.generateMemoryText!("Reply with the single word OK.", { model: "opencode/big-pickle" })).rejects.toThrow();
+      const tried = readFileSync(join(scratch, "dump.models.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+      expect(tried).toEqual(["opencode/big-pickle"]);
+    } finally {
+      await instance.dispose();
+      await removeTempDir(scratch);
+      resetOpenCodeModelCache();
+    }
+  }, 30_000);
+
   it("runs the next rung at its lighter setting where the model offers one", async () => {
     const effort = [{ id: "low", label: "Low" }, { id: "high", label: "High" }];
     const models: ModelCatalog = { default: "opencode/big-pickle", options: [
