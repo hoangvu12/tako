@@ -35,6 +35,8 @@ export interface BotFilesChat {
   lastUsedAt: number;
   /** absent while the folder has never been measured */
   contents?: BotFilesContents;
+  /** a room is set to work in this folder, so the delete route refuses it (`room`) */
+  room?: true;
 }
 export interface BotFiles {
   botId: string;
@@ -57,6 +59,6 @@ export interface BotFilesReport {
   measuring: boolean;
 }
 /** Why DELETE /api/storage/bot-files/<bot>/<chat> left the folder alone, or stopped part-way (`failed`). */
-export type BotFilesRefusal = "invalid" | "missing" | "linked" | "working" | "failed";
+export type BotFilesRefusal = "invalid" | "missing" | "linked" | "room" | "working" | "failed";
 /** DELETE /api/storage/bot-files/<bot>/<chat> (admin only): removes that chat's work folder and nothing else. */
 export interface BotFilesCleaned { freedBytes: number }

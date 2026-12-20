@@ -67,6 +67,9 @@ function file(path: string, bytes: number): void {
     file(join(own, pepper, "notes.bin"), 3 * MB);
     file(join(chats, basil.id, basil.threadId, "report.bin"), 6 * MB);
     file(join(chats, basil.id, "chat-that-was-deleted", "leftover.bin"), 5 * MB);
+    const room = await request("POST", "/api/groups", { name: "Launch", memberIds: [pepper, basilId] });
+    expect(room.status).toBe(201);
+    expect((await request("PATCH", `/api/groups/${room.body.group.id}/setup`, { action: "complete", cwd: join(chats, pepper, digest), bulletin: "" })).status).toBe(200);
     const outside = join(handle.dataDir, "not-a-chat-folder");
     file(join(outside, "keep.bin"), MB);
     symlinkSync(outside, join(chats, pepper, "linked-elsewhere"), "junction");
@@ -168,6 +171,7 @@ function file(path: string, bytes: number): void {
         ? [expect.stringMatching(/^Pepper (4[7-9]|5[01]) MB$/), expect.stringMatching(/^Basil 1[1-5] MB$/)]
         : [expect.stringMatching(/^Basil 1[1-5] MB$/), expect.stringMatching(/^Pepper ([7-9]|1[01]) MB$/)]);
       expect(await evaluate("document.querySelector('[data-storage-status]')?.textContent")).toBe(`Deleted ${target.size} of work files.`);
+      if (skin === "grok-dark") expect(after.chats).toContain("Weekly repo digest A room works in this folder 1 MB");
 
       await askCleanUp(pepperMain);
       await confirmDelete();
@@ -187,6 +191,7 @@ function file(path: string, bytes: number): void {
     const refusals = {
       working: await request("DELETE", `/api/storage/bot-files/${pepper}/${pepperMain}`),
       linked: await request("DELETE", `/api/storage/bot-files/${pepper}/linked-elsewhere`),
+      room: await request("DELETE", `/api/storage/bot-files/${pepper}/${digest}`),
       missing: await request("DELETE", `/api/storage/bot-files/${pepper}/no-such-chat`),
       dots: await request("DELETE", `/api/storage/bot-files/${pepper}/%2E%2E`),
       ownFolder: await request("DELETE", `/api/storage/bot-files/..%2Fworkspaces/${pepper}`),
@@ -195,6 +200,7 @@ function file(path: string, bytes: number): void {
     seen.refusals = refusals;
     expect(refusals.working).toMatchObject({ status: 409, body: { code: "working" } });
     expect(refusals.linked).toMatchObject({ status: 409, body: { code: "linked" } });
+    expect(refusals.room).toMatchObject({ status: 409, body: { code: "room" } });
     expect(refusals.missing).toMatchObject({ status: 404, body: { code: "missing" } });
     for (const refused of [refusals.dots, refusals.ownFolder, refusals.deeper]) expect(refused.status).toBeGreaterThanOrEqual(400);
     for (const kept of [join(chats, pepper, pepperMain, "scratchpad.bin"), join(outside, "keep.bin"), join(chats, pepper, digest, "digest.bin"), join(own, pepper, "notes.bin"), join(handle.dataDir, "bots.json")]) {
