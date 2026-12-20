@@ -6,7 +6,7 @@ import { useStore } from "@/state/store";
 import { ActiveConnection } from "../connection/active";
 import { useConnections } from "../connection/connections";
 import { haptic } from "../haptics";
-import { PixelArt } from "../Illustration";
+import { Art } from "@/components/ui/Art";
 import { LEGAL_LINKS } from "../legal";
 import { PRIMARY, QUIET } from "../onboarding/parts";
 import { usePlatform } from "../platform";
@@ -92,7 +92,7 @@ function ConsentBody({ providers, covered, onAllow, onDecline, onDone }: { provi
   ];
   return (
     <div className="px-5 pb-4" data-ai-consent>
-      {!shortNativeScreen && <PixelArt name="key" size={52} className={cn("mb-3", !nativeSheet && "[@media(max-height:700px)]:hidden")} />}
+      {!shortNativeScreen && <Art name="key" size={52} className={cn("mb-3", !nativeSheet && "[@media(max-height:700px)]:hidden")} />}
       <p className="text-[16px] leading-6 text-ink">{t("mobile.consent.lead")}</p>
       <ul className="mt-3 flex flex-col gap-2.5">
         {items.map((item) => (

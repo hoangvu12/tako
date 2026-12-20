@@ -12,7 +12,7 @@ import { Icon } from "./Icon";
 import { DialogPane, fieldLabelCls, GrokDialog, rowButtonCls, rowPrimaryCls } from "./ui/GrokDialog";
 import { SelectPill, type SelectPillOption } from "./ui/SelectPill";
 import { Toggle } from "./ui/Toggle";
-import { ArtState, HeadArt, type ArtName } from "./ui/Art";
+import { ArtState, type ArtName } from "./ui/Art";
 
 /* The one row list the side panel, Settings and the settings sheets all draw: a small grey label over a white 12px card,
    30px rows inside it with the name on the left in ink, the value on the right in secondary ink, a small chevron, and a
@@ -32,10 +32,9 @@ export const pillPrimaryCls = cn(rowButtonCls, "bg-ink text-app shadow-none enab
 
 export const sectionGapCls = (labelled: boolean) => (labelled ? "mt-[22px]" : "mt-3");
 
-export function CardLabel({ children, action, id, art }: { children: ReactNode; action?: ReactNode; id?: string; art?: ArtName }) {
+export function CardLabel({ children, action, id }: { children: ReactNode; action?: ReactNode; id?: string }) {
   return (
     <div data-settings-group-head="" className="mb-2.5 flex min-h-[18px] items-center gap-3 px-3 text-[13px] leading-[18px] tracking-normal text-ink-secondary">
-      {art && <HeadArt name={art} />}
       <div className="flex min-w-0 flex-1 items-center justify-between gap-1">
         <h3 id={id} data-settings-heading="" className="m-0 min-w-0 truncate text-[13px] font-normal leading-[18px]">{children}</h3>
         {action}
@@ -65,9 +64,8 @@ export function PanelSections({ children, className, ...rest }: { children: Reac
 }
 
 /** A labelled white card of rows. */
-export function Card({ label, art, action, anchor, footnote, className, children, ...rest }: {
+export function Card({ label, action, anchor, footnote, className, children, ...rest }: {
   label?: ReactNode;
-  art?: ArtName;
   action?: ReactNode;
   anchor?: string;
   footnote?: ReactNode;
@@ -82,11 +80,10 @@ export function Card({ label, art, action, anchor, footnote, className, children
     <section
       {...rest}
       data-panel-card={anchor}
-      data-settings-art={art}
       aria-labelledby={typeof label === "string" ? labelId : undefined}
       className={cn("scroll-mt-4", !inSections && cn(sectionGapCls(Boolean(label)), "first:mt-0"), className)}
     >
-      {label && <CardLabel id={labelId} action={action} art={art}>{label}</CardLabel>}
+      {label && <CardLabel id={labelId} action={action}>{label}</CardLabel>}
       <div data-panel-card-surface="" className="flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge bg-composer p-1">
         {children}
       </div>
@@ -96,7 +93,7 @@ export function Card({ label, art, action, anchor, footnote, className, children
 }
 
 /** Grok's empty tab: centred 13/18 copy at 56% ink, right under the tabs and 16px in from each side. */
-/** A list with nothing in it yet. Given art and a title, the pixel drawing, the title and this line as its hint. */
+/** A list with nothing in it yet. Given art and a title, the picture, the title and this line as its hint. */
 export function PanelEmpty({ children, art, title, ...rest }: { children: ReactNode; art?: ArtName; title?: ReactNode; "data-panel-empty"?: string }) {
   if (art && title) return <ArtState {...rest} data-art-state={rest["data-panel-empty"]} art={art} title={title}>{children}</ArtState>;
   return (

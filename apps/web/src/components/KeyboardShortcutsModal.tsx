@@ -43,7 +43,7 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
   return (
     <GrokDialog data-panel-modal="shortcuts" title={t("settings.advanced.about.shortcuts")} width={900} onClose={onClose}>
       <div data-art-hover="" className="mb-5 flex items-center gap-4">
-        <Art name="button" size="lg" />
+        <Art name="button" />
         <p className="m-0 max-w-[420px] text-[13px] font-medium leading-[18px] text-ink-secondary">{t("settings.docs.shortcuts.hint")}</p>
       </div>
       <div className="grid grid-cols-1 gap-x-16 gap-y-5 pb-2 md:grid-cols-2">

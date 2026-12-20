@@ -176,7 +176,7 @@ export function ConnectAiDialog({ tested, directory = false, onClose, start, onC
             {more
               ? <div data-connect-ai-directory=""><ModelDirectory /></div>
               : <>
-                  <Art name="plug" size="lg" className="mx-auto mb-4 block" />
+                  <Art name="plug" className="mx-auto mb-4 block" />
                   <ConnectAi tested={tested} onMore={() => setMore(true)} onConnected={onConnected} />
                 </>}
           </StageSwap>
