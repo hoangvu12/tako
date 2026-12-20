@@ -3,6 +3,7 @@
 import type { TextGenerationOptions, TextGenerationUsage } from "../../contracts.ts";
 import type { killCliTree, spawnCli } from "../../procs.ts";
 import { stripLeakedSystemHarnessMessages } from "../../../../packages/shared/system-message-guard.ts";
+import { acpModelOption } from "./config-options.ts";
 import { availableCommandNames } from "./turn-state.ts";
 
 export const BACKGROUND_TEXT_TIMEOUT_MS = 120_000;
@@ -26,6 +27,7 @@ export interface AcpOneShotInput {
   clientCapabilitiesMeta?: Record<string, unknown>;
   sanitizePromptText?: (text: string, availableCommands: readonly string[], cwd?: string) => string;
   configure?: (ctx: { request: (method: string, params: unknown, timeoutMs?: number) => Promise<any>; sessionId: string; session: any }) => Promise<void>;
+  mustRunOn?: readonly string[];
   options?: TextGenerationOptions;
   timeoutMs?: number;
 }
@@ -84,6 +86,18 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
         child.stdin.write(`${JSON.stringify(message)}\n`);
       } catch {}
     };
+    let modelControls: unknown;
+    const noteModel = (result: unknown) => {
+      const option = acpModelOption(result);
+      if (!option) return;
+      modelControls = result;
+      if (option.currentValue) model = option.currentValue;
+    };
+    const tracked = async (method: string, params: any): Promise<any> => {
+      const result = await request(method, params);
+      noteModel(result);
+      return result;
+    };
     const request = (method: string, params: unknown): Promise<any> => new Promise((ok, fail) => {
       if (settled) return fail(new Error(`${name} background call closed`));
       const id = nextId++;
@@ -110,6 +124,7 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
       if (msg?.method !== "session/update") return;
       if (sessionId !== null && msg.params?.sessionId !== undefined && msg.params.sessionId !== sessionId) return;
       const update = msg.params?.update;
+      if (update?.sessionUpdate === "config_option_update") noteModel(update);
       const commands = availableCommandNames(update);
       if (commands) {
         availableCommands = commands;
@@ -180,7 +195,16 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
       sessionId = session.sessionId;
       model = typeof session?.models?.currentModelId === "string" ? session.models.currentModelId
         : typeof init?._meta?.modelState?.currentModelId === "string" ? init._meta.modelState.currentModelId : undefined;
-      await input.configure?.({ request: (method, params) => request(method, params), sessionId: session.sessionId, session });
+      noteModel(session);
+      await input.configure?.({ request: (method, params) => tracked(method, params), sessionId: session.sessionId, session });
+      const pinned = input.mustRunOn;
+      if (pinned?.length && !pinned.includes(model ?? "")) {
+        const controls = acpModelOption(modelControls);
+        const target = pinned.find((id) => controls?.options.some((option) => option.id === id));
+        if (target && controls?.configId) await tracked("session/set_config_option", { sessionId, configId: controls.configId, value: target });
+        else if (target) await tracked("session/set_model", { sessionId, modelId: target });
+        if (!pinned.includes(model ?? "")) throw new Error(`${name} did not confirm it runs on ${pinned[0]}`);
+      }
       const promptText = input.sanitizePromptText
         ? input.sanitizePromptText(input.prompt, availableCommands, input.cwd)
         : neutralizeLeadingSlashCommand(input.prompt);

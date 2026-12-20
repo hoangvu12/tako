@@ -16,7 +16,7 @@ import { GrokAgentDriver } from "./grok.ts";
 import { QwenAgentDriver } from "./qwen.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "testing", "fake-acp-cli.ts");
-const ENV_KEYS = ["FAKE_ACP_MODE", "FAKE_ACP_DUMP", "FAKE_ACP_DUMP_PROMPT", "FAKE_ACP_TEXT_REPLY"];
+const ENV_KEYS = ["FAKE_ACP_MODE", "FAKE_ACP_DUMP", "FAKE_ACP_DUMP_PROMPT", "FAKE_ACP_TEXT_REPLY", "FAKE_ACP_MODELS", "FAKE_ACP_MODEL_STICKS"];
 
 describe("ACP memory one-shot (generateMemoryText)", () => {
   let instance: ProviderInstance | undefined;
@@ -58,6 +58,26 @@ describe("ACP memory one-shot (generateMemoryText)", () => {
     expect(session.cwd).toMatch(/dusk-acp-memory-/);
     expect(existsSync(session.cwd)).toBe(false);
     expect(usage).toEqual([expect.objectContaining({ input: 12, output: 4 })]);
+  });
+
+  it("runs a call that names its model on that model, set on the session before the prompt", async () => {
+    process.env.FAKE_ACP_TEXT_REPLY = "It's 1 PM in Vietnam.";
+    process.env.FAKE_ACP_MODELS = "default-a,chosen-b";
+    process.env.FAKE_ACP_DUMP = join(scratch, "dump.json");
+    const engine = await create(GrokAgentDriver);
+    await expect(engine.generateMemoryText!("what time is it there?", { model: "chosen-b" })).resolves.toBe("It's 1 PM in Vietnam.");
+    const prompts = readFileSync(`${process.env.FAKE_ACP_DUMP}.prompts.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+    expect(prompts.map((prompt) => prompt.model)).toEqual(["chosen-b"]);
+  });
+
+  it("sends no prompt when the session keeps another model than the one named", async () => {
+    process.env.FAKE_ACP_TEXT_REPLY = "It's 1 PM in Vietnam.";
+    process.env.FAKE_ACP_MODELS = "default-a,chosen-b";
+    process.env.FAKE_ACP_MODEL_STICKS = "1";
+    process.env.FAKE_ACP_DUMP = join(scratch, "dump.json");
+    const engine = await create(GrokAgentDriver);
+    await expect(engine.generateMemoryText!("what time is it there?", { model: "chosen-b" })).rejects.toThrow(/did not confirm it runs on chosen-b/);
+    expect(existsSync(`${process.env.FAKE_ACP_DUMP}.prompts.jsonl`)).toBe(false);
   });
 
   it("runs in the interactive mode even on an instance set to full auto", async () => {
