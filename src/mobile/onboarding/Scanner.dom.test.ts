@@ -47,7 +47,7 @@ function fakePlatform(options: { kind?: MobilePlatform["kind"]; fullScreen?: boo
 }
 
 function handlers() {
-  return { onCode: vi.fn(), onClose: vi.fn(), onEnterCode: vi.fn(), onPaste: vi.fn(), onDenied: vi.fn() };
+  return { onCode: vi.fn(), onClose: vi.fn(), onPaste: vi.fn(), onDenied: vi.fn() };
 }
 
 async function render(platform: MobilePlatform, on: ReturnType<typeof handlers>) {
@@ -96,7 +96,6 @@ describe("pairing scanner lifecycle", () => {
 
   it.each([
     ["close", "onClose"],
-    ["code", "onEnterCode"],
     ["paste", "onPaste"],
   ] as const)("the full screen scanner's %s button stops the camera while the page is still mounted", async (key, handler) => {
     const fake = fakePlatform({ kind: "ios", fullScreen: true });

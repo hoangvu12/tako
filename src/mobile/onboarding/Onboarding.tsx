@@ -232,7 +232,7 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
         {step === "scan" && (
           <Scanner key="scan" platform={platform} busy={busy}
             onCode={(text) => void redeem(text, "scan")}
-            onClose={() => go("welcome")} onEnterCode={() => go("paste")} onPaste={() => go("paste")}
+            onClose={() => go("welcome")} onPaste={() => go("paste")}
             onDenied={() => { haptic("error"); go("welcome"); setCameraDenied(true); }} />
         )}
       </AnimatePresence>
