@@ -76,6 +76,7 @@ describe("transcript pages on bot and room frames", () => {
     const proc = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: ROOT,
       env: {
+        DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
         ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         HOME: home, USERPROFILE: home, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1),

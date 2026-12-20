@@ -66,6 +66,7 @@ describe.skipIf(process.platform === "win32")("Codex browser turns with a minima
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, "..", ".."),
       env: {
+        DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
         PATH: FINDER_PATH, HOME: home, DUSK_DATA_DIR: data, DUSK_PORT: String(port),
         DUSK_AGENT_BROWSER_PATH: browser, VITEST: "1",
       },

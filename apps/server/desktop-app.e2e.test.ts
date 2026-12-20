@@ -39,6 +39,7 @@ async function startServer({ withApp }: { withApp: boolean }) {
   ], {
     cwd: ROOT,
     env: {
+      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
       PATH: dirname(process.execPath), HOME: home, USERPROFILE: home, TEMP: home, TMP: home, TMPDIR: home,
       DUSK_DATA_DIR: data, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_STATIC_DIR: join(home, "static"),
       ...(withApp ? { DUSK_TEST_DESKTOP_APP: appDir } : {}),

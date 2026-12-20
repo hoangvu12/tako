@@ -72,6 +72,7 @@ test("persists per-conversation OpenCode efforts and sends them through ACP afte
     return result;
   };
   const isolatedEnv: NodeJS.ProcessEnv = {
+    DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
     HOME: dataDir, USERPROFILE: dataDir, DUSK_DATA_DIR: dataDir,
     APPDATA: join(dataDir, "AppData", "Roaming"), LOCALAPPDATA: join(dataDir, "AppData", "Local"),
     XDG_CONFIG_HOME: join(dataDir, ".config"), XDG_CACHE_HOME: join(dataDir, ".cache"),

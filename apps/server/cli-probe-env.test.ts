@@ -76,6 +76,7 @@ else if (args.at(-1) === "--version") console.log("9.9.9 (Claude Code)");
   child = spawn(process.execPath, ["--import", offlinePrelude, join(SERVER_DIR, "index.ts")], {
     cwd: join(SERVER_DIR, "..", ".."),
     env: {
+      DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
       PATH: process.env.PATH,
       ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),

@@ -22,7 +22,7 @@ it("a second server on a held port says so and stops, instead of crashing on an 
   const roomyDisk = pathToFileURL(join(SERVER_DIR, "testing", "roomy-disk.mjs")).href;
   const child = spawn(process.execPath, ["--import", roomyDisk, "--import", offline, join(SERVER_DIR, "index.ts")], {
     cwd: join(SERVER_DIR, "..", ".."), stdio: ["ignore", "pipe", "pipe"],
-    env: { PATH: engineFreePath(home, process.env.PATH), HOME: home, DUSK_DATA_DIR: join(home, ".duskbot"), DUSK_PORT: String(base), DUSK_WEBHOOK_PORT: String(base + 1), DUSK_NO_TEST_BOTS: "1" },
+    env: { DUSK_DISABLE_MODEL_CATALOG_FETCH: "1", PATH: engineFreePath(home, process.env.PATH), HOME: home, DUSK_DATA_DIR: join(home, ".duskbot"), DUSK_PORT: String(base), DUSK_WEBHOOK_PORT: String(base + 1), DUSK_NO_TEST_BOTS: "1" },
   });
   let said = "";
   child.stderr.on("data", (chunk) => { said += chunk; });

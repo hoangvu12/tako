@@ -30,7 +30,7 @@ it("a test fixture that would launch a real engine CLI stops at its first attemp
   const roomyDisk = pathToFileURL(join(SERVER_DIR, "testing", "roomy-disk.mjs")).href;
   const child = spawn(process.execPath, ["--import", roomyDisk, "--import", offline, join(SERVER_DIR, "index.ts")], {
     cwd: join(SERVER_DIR, "..", ".."), stdio: ["ignore", "pipe", "pipe"],
-    env: { PATH: process.env.PATH, HOME: home, DUSK_DATA_DIR: dataDir, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_NO_TEST_BOTS: "1" },
+    env: { DUSK_DISABLE_MODEL_CATALOG_FETCH: "1", PATH: process.env.PATH, HOME: home, DUSK_DATA_DIR: dataDir, DUSK_PORT: String(port), DUSK_WEBHOOK_PORT: String(port + 1), DUSK_NO_TEST_BOTS: "1" },
   });
   let said = "";
   child.stderr.on("data", (chunk) => { said += chunk; });
