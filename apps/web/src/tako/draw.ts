@@ -30,7 +30,7 @@ const BODIES: Record<TakoBodyId, Body> = {
   squat: { w: 36, h: 40, rollScale: 0.6, snoreAt: [23.5, -49.5, 1.2] },
   ball: { w: 31, h: 58, ball: true, snoreAt: [15.5, -62.5, 1] },
   tiny: { w: 20, h: 36, faceScale: 0.88, smallSlotScale: 1.25, mouthDrop: 2.6, snoreAt: [8.5, -42, 1.1] },
-  big: { w: 36, h: 68, rollScale: 0.65, snoreAt: [6, -66, 1] },
+  big: { w: 36, h: 68, rollScale: 0.65, snoreAt: [30, -71.5, 0.85] },
 };
 
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
