@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { initialState, StoreProvider, type Bot, type InstanceInfo } from "@/state/store";
 import { PlatformContext, type MobilePlatform } from "./platform";
 

@@ -3,7 +3,7 @@
 Run the focused regression tests and the isolated HTTP workflow:
 
 ```sh
-pnpm exec vitest run apps/server/peer-approval.test.ts apps/server/runtime-coordinator.test.ts apps/server/peer-approval.e2e.test.ts
+pnpm exec vp test run apps/server/peer-approval.test.ts apps/server/runtime-coordinator.test.ts apps/server/peer-approval.e2e.test.ts
 ```
 
 The HTTP test uses `launchVerificationServer` and `control-dusk` with disposable

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { isStatusOnly, mayBeStatusOnly, statusReplyPrompt } from "./status-reply.ts";
 import type { Assignment } from "./types.ts";

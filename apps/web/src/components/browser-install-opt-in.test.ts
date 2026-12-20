@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { FeatureFlagConfig } from "@/lib/feature-flags";
 import type { Bot, InstanceInfo } from "@/state/store";
 

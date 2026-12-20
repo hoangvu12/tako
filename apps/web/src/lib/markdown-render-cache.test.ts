@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { createMarkdownRenderCache, MARKDOWN_BYTES_PER_CHAR } from "./markdown-render-cache";
 
 const element = (text: string) => createElement("p", null, text);

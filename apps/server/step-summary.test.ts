@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { commandTarget, maskAssignments, STEP_TARGET_MAX, toolStep } from "./step-summary.ts";
 import { commandSummary, toolDetailPreview } from "./tool-summary.ts";

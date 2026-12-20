@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { COMPUTER_CONTROL_HEARTBEAT_MS } from "../../packages/shared/wire.ts";
 import { CONTROL_SILENCE_MS, CONTROL_SILENCE_SWEEP_MS, ComputerControl, type ControlSnapshot } from "./computer-control.ts";

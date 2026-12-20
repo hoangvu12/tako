@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { Toast } from "@/components/ui/Toast";
 import type { PhoneBridge } from "@/lib/phone-bridge";
 import { ConnectionPill } from "./connection/ConnectionProblem";

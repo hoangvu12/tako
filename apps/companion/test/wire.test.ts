@@ -1,6 +1,6 @@
 // Payloads built to contain what the scrubber removes: whether a real harness
 // leaks depends on which version is checked out.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { createSseScrubber, isJson, MAX_SSE_EVENT_BYTES, scrub } from "../src/wire.ts";
 

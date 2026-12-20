@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { BOT_MEDIA_PACKAGES } from "./bot-tools.ts";
 import { loadBundledSkills, selectBundledSkills } from "./skill-library.ts";
 

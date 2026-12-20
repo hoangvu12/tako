@@ -1,6 +1,6 @@
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { ComposerMenuRow } from "./ComposerMenuRow";
 
 it("keeps the description on its own direction and the kind tag at the logical end", () => {

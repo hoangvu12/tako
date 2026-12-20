@@ -6,7 +6,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vite-plus/test";
 
 import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
 import { connectCdp } from "../../apps/server/browser-sites.ts";

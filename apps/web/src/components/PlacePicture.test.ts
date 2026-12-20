@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 const banner = vi.hoisted(() => ({ prepare: vi.fn(), upload: vi.fn(), remove: vi.fn() }));
 vi.mock("@/lib/place-banner", async (original) => ({

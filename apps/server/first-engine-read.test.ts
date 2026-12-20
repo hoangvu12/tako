@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { FIRST_START_ENGINE_WAIT_MS, settledBefore } from "./first-engine-read.ts";
 

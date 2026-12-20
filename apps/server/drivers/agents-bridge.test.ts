@@ -4,7 +4,7 @@
 // harness use to see through it. The stdio surface built on it is driven end
 // to end in agents-proxy.test.ts, and its bytes are pinned in
 // agents-bridge-wire.test.ts.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { isOutboundTool } from "../../../packages/shared/outbound.ts";
 import { WATCHER_OPTIONS_CARD_BOT_ID } from "../../../packages/shared/options-card.ts";
 import { READ_ONLY_ANNOTATIONS } from "../agent-tool-policy.ts";

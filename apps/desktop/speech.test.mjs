@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import { appendFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const fixture = vi.hoisted(() => ({ launches: [], windows: [] }));
 vi.mock("electron", () => ({ app: { isPackaged: true, getPath: () => tmpdir() } }));

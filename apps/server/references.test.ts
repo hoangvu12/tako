@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vite-plus/test";
 
 import { checkRefs, createReferences, fileRefShapeAllowed, hiddenOrSecret, insideRoot, FILE_REFUSED, listReferenceFiles, referenceContext, refsOfTurn, type ReferenceSources } from "./references.ts";
 import type { RequestAuth } from "./request-auth.ts";

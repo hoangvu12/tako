@@ -3,7 +3,7 @@
 // reply streams), one card from bot to bot with each chat where it was left, and nothing opened by focus coming back.
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { CHAT_MAX_H, CHAT_SHARE, DWELL_MS, Dock, keepHistory } from "./Dock";
 import { REVEAL } from "./edge-intent";
 import { sentSince } from "./MiniChat";

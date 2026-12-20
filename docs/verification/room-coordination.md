@@ -65,11 +65,11 @@ At the next start (the runtime's restart policy, `apps/server/runtime/runtime.ts
 Regression checks (all use disposable fixtures):
 
 ```sh
-pnpm exec vitest run apps/server/runtime/ apps/server/runtime-coordinator.test.ts apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts apps/server/room-coordination.e2e.test.ts
-pnpm exec vitest run apps/server/delta-context-restart.e2e.test.ts apps/server/delta-context-switch.e2e.test.ts -t "restart"
-pnpm exec vitest run apps/server/full-access-workflows.e2e.test.ts apps/server/room-recovery.e2e.test.ts
-pnpm exec vitest run apps/server/room-roots.e2e.test.ts
-DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/direct-coordination-ui.e2e.test.ts
+pnpm exec vp test run apps/server/runtime/ apps/server/runtime-coordinator.test.ts apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts apps/server/room-coordination.e2e.test.ts
+pnpm exec vp test run apps/server/delta-context-restart.e2e.test.ts apps/server/delta-context-switch.e2e.test.ts -t "restart"
+pnpm exec vp test run apps/server/full-access-workflows.e2e.test.ts apps/server/room-recovery.e2e.test.ts
+pnpm exec vp test run apps/server/room-roots.e2e.test.ts
+DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/direct-coordination-ui.e2e.test.ts
 ```
 
 The long-running Chief suite plays one Chief of Staff job per scenario through
@@ -81,7 +81,7 @@ teammate behind a card, two jobs sharing a busy computer, and what a teammate
 is told for the person's own job and for a routine's run:
 
 ```sh
-pnpm exec vitest run apps/server/long-running-chief.e2e.test.ts
+pnpm exec vp test run apps/server/long-running-chief.e2e.test.ts
 ```
 
 Gated fake-model turns prove a teammate starts before the Chief settles,
@@ -230,7 +230,7 @@ now; `busyBotId` is the first of them.
   `create_channel` tool still defaults to the first member as lead.
 
 ```sh
-pnpm exec vitest run apps/server/room-everyone-at-once.e2e.test.ts apps/server/store.test.ts
+pnpm exec vp test run apps/server/room-everyone-at-once.e2e.test.ts apps/server/store.test.ts
 ```
 
 The e2e holds three fake-Claude replies behind a gate, checks all three
@@ -257,8 +257,8 @@ member at a time. Nothing hides that any more:
   sidebar row reads "First is working… · 2 queued".
 
 ```sh
-pnpm exec vitest run apps/server/room-queue.test.ts apps/web/src/lib/room-threads.test.ts apps/web/src/components/GroupView.queue.test.ts
-pnpm exec vitest run apps/server/room-queue.e2e.test.ts -t "run in turn"
+pnpm exec vp test run apps/server/room-queue.test.ts apps/web/src/lib/room-threads.test.ts apps/web/src/components/GroupView.queue.test.ts
+pnpm exec vp test run apps/server/room-queue.e2e.test.ts -t "run in turn"
 ```
 
 The e2e test launches the isolated scripted fixture, has a Lead hand three
@@ -293,7 +293,7 @@ A single job into a quiet room, a one-way notice, and every room with the
 flag off keep running in the room's thread, in turn.
 
 ```sh
-pnpm exec vitest run apps/server/room-queue.e2e.test.ts -t "parallel room jobs"
+pnpm exec vp test run apps/server/room-queue.e2e.test.ts -t "parallel room jobs"
 ```
 
 The e2e test turns the flag on in the isolated fixture, has a Lead send two
@@ -311,7 +311,7 @@ narrows what it can address, and a revoked peer is refused before queued work
 starts.
 
 ```sh
-pnpm exec vitest run apps/server/peer-roster.test.ts apps/server/post-to-room.test.ts apps/server/room-coordination.e2e.test.ts apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts apps/server/runtime-coordinator.test.ts apps/server/peer-allowlist.e2e.test.ts
+pnpm exec vp test run apps/server/peer-roster.test.ts apps/server/post-to-room.test.ts apps/server/room-coordination.e2e.test.ts apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts apps/server/runtime-coordinator.test.ts apps/server/peer-allowlist.e2e.test.ts
 ```
 
 The coordination suites use `launchVerificationServer`, `control-dusk`, and the
@@ -337,7 +337,7 @@ refusals, and a member who left a room's job thread still stops. Nothing asks
 the person to add the bot; `manage_room` stays limited to rooms whose members the Chief can all reach.
 
 ```sh
-pnpm exec vitest run apps/server/host/room-access.test.ts apps/server/room-coordination.e2e.test.ts
+pnpm exec vp test run apps/server/host/room-access.test.ts apps/server/room-coordination.e2e.test.ts
 ```
 
 ### Room changes while a room works, and the Chief's room tools
@@ -368,9 +368,9 @@ pass posts round a ring back to the first, which also pauses bot posts in that
 room for five minutes.
 
 ```sh
-pnpm exec vitest run apps/server/room-change-queue.test.ts apps/server/room-section-tool.test.ts apps/server/room-busy.test.ts
-pnpm exec vitest run apps/server/chief-rooms.e2e.test.ts apps/server/post-to-room.test.ts
-pnpm exec vitest run apps/server/index.test.ts -t "scopes Chief room management|keeps Chief room changes behind an approval|answers a room approval whose turn is already over"
+pnpm exec vp test run apps/server/room-change-queue.test.ts apps/server/room-section-tool.test.ts apps/server/room-busy.test.ts
+pnpm exec vp test run apps/server/chief-rooms.e2e.test.ts apps/server/post-to-room.test.ts
+pnpm exec vp test run apps/server/index.test.ts -t "scopes Chief room management|keeps Chief room changes behind an approval|answers a room approval whose turn is already over"
 ```
 
 The e2e test has a Chief in a room create three bots in its sidebar section and hand
@@ -388,7 +388,7 @@ thread is skipped because they all woke on the same release. Stop reaches only
 its own thread.
 
 ```sh
-pnpm exec vitest run apps/server/room-member-lock.test.ts apps/server/room-parallel-threads.e2e.test.ts apps/web/src/lib/room-threads.test.ts
+pnpm exec vp test run apps/server/room-member-lock.test.ts apps/server/room-parallel-threads.e2e.test.ts apps/web/src/lib/room-threads.test.ts
 ```
 
 The e2e holds every fake-Claude reply behind a gate file and asserts each
@@ -398,14 +398,14 @@ check with the fake engine, not a UI or live-model check.
 ### Broader coordination checks
 
 ```sh
-pnpm exec vitest run apps/server/runtime-coordinator.test.ts apps/server/room-coordination.e2e.test.ts apps/web/src/components/GroupView.test.ts apps/web/src/lib/room-activity.test.ts --maxWorkers=2
-pnpm exec vitest run apps/server/room-chat-wait-cap.e2e.test.ts apps/server/drivers/agents-proxy.test.ts --maxWorkers=2
-pnpm exec vitest run apps/server/room-recovery.e2e.test.ts apps/server/testing/room-handoff-agent.test.ts
-pnpm exec vitest run apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts --maxWorkers=1
-pnpm exec vitest run apps/server/turn-dispatch-guard.test.ts
-pnpm exec vitest run apps/server/comms.test.ts apps/server/thread-aware-bots.e2e.test.ts apps/server/routine-delegation.e2e.test.ts apps/server/independent-threads-api.test.ts apps/server/peer-allowlist.e2e.test.ts apps/server/steer-queue.test.ts
-pnpm exec vitest run apps/server/runtime-paths.e2e.test.ts apps/server/notification-routing.e2e.test.ts apps/server/post-to-room.test.ts
-DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/direct-coordination-ui.e2e.test.ts
+pnpm exec vp test run apps/server/runtime-coordinator.test.ts apps/server/room-coordination.e2e.test.ts apps/web/src/components/GroupView.test.ts apps/web/src/lib/room-activity.test.ts --maxWorkers=2
+pnpm exec vp test run apps/server/room-chat-wait-cap.e2e.test.ts apps/server/drivers/agents-proxy.test.ts --maxWorkers=2
+pnpm exec vp test run apps/server/room-recovery.e2e.test.ts apps/server/testing/room-handoff-agent.test.ts
+pnpm exec vp test run apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts --maxWorkers=1
+pnpm exec vp test run apps/server/turn-dispatch-guard.test.ts
+pnpm exec vp test run apps/server/comms.test.ts apps/server/thread-aware-bots.e2e.test.ts apps/server/routine-delegation.e2e.test.ts apps/server/independent-threads-api.test.ts apps/server/peer-allowlist.e2e.test.ts apps/server/steer-queue.test.ts
+pnpm exec vp test run apps/server/runtime-paths.e2e.test.ts apps/server/notification-routing.e2e.test.ts apps/server/post-to-room.test.ts
+DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/direct-coordination-ui.e2e.test.ts
 ```
 
 The integration suite launches the disposable control fixture and drives the

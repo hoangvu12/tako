@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { backgroundSyncing, initialState, reducer, StoreProvider, useStore, type AppState, type Bot, type Message } from "./store";
 import { canMove, dataShown, savedChatListOf, SOURCE_MOVES, type DataSource, type SavedChatList } from "./saved-chat-list";
 import { cacheEntry, createTranscriptCache, forgetTranscriptShelf, indexedDbShelf, transcriptShelfName, type SavedStart } from "./transcript-cache";

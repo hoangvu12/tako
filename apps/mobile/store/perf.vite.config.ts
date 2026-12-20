@@ -1,6 +1,6 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Plugin } from "vite";
+import type { Plugin } from "vite-plus";
 import base from "./vite.config.ts";
 
 // the phone build perf.ts profiles: the production bundle, unminified so React's commits name their components, with a

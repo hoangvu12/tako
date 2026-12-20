@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { editedMessageArguments, MESSAGE_REVIEW_SLUGS, messageReviewOf, normalizeMessageEdits } from "./message-review.ts";
 import { isOutboundTool } from "./outbound.ts";

@@ -3,10 +3,10 @@
 Run against disposable servers and repository-owned fake engines only:
 
 ```sh
-pnpm exec vitest run apps/server/external-runtime.test.ts apps/server/external-runtime.e2e.test.ts apps/server/external-runtime-busy.e2e.test.ts apps/server/external-runtime-timeout.e2e.test.ts
-pnpm exec vitest run apps/server/runtime-paths.e2e.test.ts -t "external runtime"
-pnpm exec vitest run apps/server/comms.test.ts apps/server/routine-delegation.e2e.test.ts apps/server/peer-allowlist.e2e.test.ts apps/server/drivers/agents-proxy.test.ts
-pnpm exec vitest run apps/server/workspace-backup-policy.test.ts apps/server/workspace-backup.test.ts
+pnpm exec vp test run apps/server/external-runtime.test.ts apps/server/external-runtime.e2e.test.ts apps/server/external-runtime-busy.e2e.test.ts apps/server/external-runtime-timeout.e2e.test.ts
+pnpm exec vp test run apps/server/runtime-paths.e2e.test.ts -t "external runtime"
+pnpm exec vp test run apps/server/comms.test.ts apps/server/routine-delegation.e2e.test.ts apps/server/peer-allowlist.e2e.test.ts apps/server/drivers/agents-proxy.test.ts
+pnpm exec vp test run apps/server/workspace-backup-policy.test.ts apps/server/workspace-backup.test.ts
 ```
 
 An external runtime is a bot's engine the server did not spawn (a Hermes

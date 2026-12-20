@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, type VerificationServer } from "../../scripts/control-dusk.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";

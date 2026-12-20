@@ -131,7 +131,7 @@ Cancellation receipts survive restart. Importing a workspace backup pauses all
 of its queued work for review, even when restoring to the original directory.
 
 ```sh
-pnpm exec vitest run apps/server/chat-followups.test.ts apps/server/chat-followups-restart.test.ts apps/server/workspace-backup.test.ts
+pnpm exec vp test run apps/server/chat-followups.test.ts apps/server/chat-followups-restart.test.ts apps/server/workspace-backup.test.ts
 ```
 
 The restart test launches an isolated real server with the fake engine, accepts
@@ -162,10 +162,10 @@ assignment's status, outcome and result, or everything a conversation still
 waits on; it is read-only and refuses an id handed out in the same turn.
 
 ```sh
-pnpm exec vitest run apps/server/runtime-paths.e2e.test.ts apps/server/runtime-coordinator.test.ts apps/server/runtime/import-legacy.test.ts
-pnpm exec vitest run apps/server/independent-threads-api.test.ts -t "holds coordinated work behind a peer's approval"
-pnpm exec vitest run apps/server/independent-threads-api.test.ts -t "unanswered|what became of each teammate approval"
-pnpm exec vitest run apps/server/comms.test.ts apps/server/thread-capacity-api.test.ts -t "free slot"
+pnpm exec vp test run apps/server/runtime-paths.e2e.test.ts apps/server/runtime-coordinator.test.ts apps/server/runtime/import-legacy.test.ts
+pnpm exec vp test run apps/server/independent-threads-api.test.ts -t "holds coordinated work behind a peer's approval"
+pnpm exec vp test run apps/server/independent-threads-api.test.ts -t "unanswered|what became of each teammate approval"
+pnpm exec vp test run apps/server/comms.test.ts apps/server/thread-capacity-api.test.ts -t "free slot"
 ```
 
 The approval fixtures use the isolated launcher and per-model fake-engine
@@ -193,7 +193,7 @@ claim real-provider performance.
 ### Independent tasks
 
 ```sh
-pnpm exec vitest run apps/server/independent-threads-api.test.ts
+pnpm exec vp test run apps/server/independent-threads-api.test.ts
 ```
 
 This test launches a fresh `control-dusk` fixture for each case, wraps only its
@@ -220,7 +220,7 @@ optional folders, and group-history navigation checks.
 ## CLI Stop regression
 
 ```sh
-pnpm exec vitest run apps/server/kill-tree.test.ts apps/server/engine-install.test.ts apps/server/cli-stop.e2e.test.ts
+pnpm exec vp test run apps/server/kill-tree.test.ts apps/server/engine-install.test.ts apps/server/cli-stop.e2e.test.ts
 ```
 
 The Stop fixture wraps only the isolated launcher's fake Claude CLI with an

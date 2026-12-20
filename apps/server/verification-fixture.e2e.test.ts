@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { FIXTURE_STARTER_BOT_NAME, launchVerificationServer } from "../../scripts/control-dusk.ts";
 
 it("pins the fixture starter bot's name deterministically (#1257)", async () => {

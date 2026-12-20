@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { appLinkFromUniversal, MOBILE_LINK_VERSION, mobileLinkUrl, mobileLinkVersionOf, mobileOpenLink, parseMobileOpenLink, parseMobilePairingLink, pairingQrLink, type MobileLinkPayload } from "./mobile-link.ts";
 import { phonePairingLink } from "./pairing-link.ts";
 

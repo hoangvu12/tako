@@ -1,5 +1,5 @@
 // Real model picker and chat transport against disposable provider CLIs.
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { closeBrowserSession } from "../../apps/server/browser-engine.ts";
 import { launchVerificationServer, runControlDusk } from "../control-dusk.ts";
 import { agentBrowser, ensureUiBrowser, sessionEnv } from "./control-dusk-ui.ts";

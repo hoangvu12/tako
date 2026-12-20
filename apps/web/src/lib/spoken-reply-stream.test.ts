@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { redactSecretsInText } from "../../../../packages/shared/redact";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
 import type { LiveCallState, LiveCallStatus } from "../../../../packages/shared/wire";

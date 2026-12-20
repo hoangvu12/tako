@@ -1,7 +1,7 @@
 import { readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   changedInstanceIds, DATA_DIR, instanceConfigs, loadConfig, parseConfigPatch, parseStoredConfig, saveConfig, stripWorkspaceCredentialEnv, syncCredentialEnv,

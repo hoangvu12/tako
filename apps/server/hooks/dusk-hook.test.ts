@@ -4,7 +4,7 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vite-plus/test";
 
 import { PLAIN_PLACEHOLDER_REFUSAL } from "../placeholder-guard.ts";
 import { removeTempDir } from "../testing/cleanup.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { PHONE_TOOL_NAMES } from "../../../packages/shared/phone-apps.ts";
 import { PHONE_TOOLS, phoneOkResult, phoneToolCallProblem } from "./tools.ts";

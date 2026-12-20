@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { TurnAuthenticationRefusedError, type RuntimeEvent } from "../contracts.ts";
 import { claudeAuthRecovery } from "./claude-auth-recovery.ts";
 

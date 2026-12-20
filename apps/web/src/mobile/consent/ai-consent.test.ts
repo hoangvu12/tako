@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { aiProviders, consentCovers, consentKey, createConsentStore, parseConsent } from "./ai-consent";
 
 const prefs = () => {

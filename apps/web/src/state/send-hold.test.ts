@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { afterSendMotion, holdUpdatesFor, releaseSendHold, resetSendHold } from "./send-hold";
 
 describe("updates while a send moves", () => {

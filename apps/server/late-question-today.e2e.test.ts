@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 
 it("keeps a question nobody answered on Today after its turn ends, and a late answer wakes the bot and clears it", async () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { DataFailure } from "./types.ts";
 import { validateVegaLite } from "./vega-lite-validator.ts";

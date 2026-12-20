@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { markConnectAppsReturn, markTemplatesHandoff, takeConnectAppsReturn, takeTemplatesHandoff } from "./SidebarTemplates";
 
 describe("templates handoff", () => {

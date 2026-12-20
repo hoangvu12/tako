@@ -1,5 +1,5 @@
 // The watcher takes its addresses and its two moves as functions, so no sockets.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { createAddressWatcher, type AddressWatchOptions } from "../src/advertise-watch.ts";
 

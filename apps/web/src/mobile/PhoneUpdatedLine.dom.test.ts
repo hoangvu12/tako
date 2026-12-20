@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const consent = vi.hoisted(() => ({ value: null as null | { consent: unknown; asking: boolean } }));
 vi.mock("./consent/AiConsent", () => ({ useAiConsent: () => consent.value }));

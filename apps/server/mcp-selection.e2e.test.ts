@@ -1,7 +1,7 @@
 import { request } from "node:http";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 

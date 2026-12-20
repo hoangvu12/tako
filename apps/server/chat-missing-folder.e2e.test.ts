@@ -1,7 +1,7 @@
 // A chat whose picked folder is gone keeps working in its own folder instead of failing the turn.
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 
 it("a message to a bot whose folder was deleted still gets a reply, from the chat's own folder", async () => {

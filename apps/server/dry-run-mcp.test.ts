@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { heldInTestRun, testRunMayCall } from "./dry-run-mcp.ts";
 import { testRunMounts } from "./dry-run-mounts.ts";

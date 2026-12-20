@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { replayToolCalls, selectReplay, type ReplayEntry } from "./context-rebuild.ts";
 import { isContextMessage } from "./delta-context.ts";
 import type { Message } from "./store.ts";

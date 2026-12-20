@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import { runControlDusk } from "../../scripts/control-dusk.ts";
 import type { AppSettingsView } from "../../packages/shared/app-settings.ts";

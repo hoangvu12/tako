@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ConnectorStatus } from "./connector-status";
 import { CONNECTOR_POLL_MS, CONNECTOR_POLL_TRIES, connectorPollEnd, pollConnector } from "./connector-poll";

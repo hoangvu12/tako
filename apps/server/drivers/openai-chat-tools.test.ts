@@ -5,7 +5,7 @@ import { createServer, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { ROUTE_SKIP_MS, RouteSkips, routeKey } from "./chat-fallback.ts";
 process.env.FAKE_CHAT_RETRY_SCALE = "0.001";
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";
 
 type Schema = { properties: Record<string, unknown>; required?: string[] };

@@ -11,11 +11,11 @@ through `vault_contact`. See [the memory guide](../memory.md).
 ## Tests
 
 ```sh
-pnpm exec vitest run apps/server/memory-library.test.ts apps/server/memory-library-tools.test.ts apps/server/memory-library-import.test.ts
-pnpm exec vitest run apps/server/memory-digests.test.ts apps/server/memory-upkeep.test.ts apps/server/memory-upkeep-lifecycle.test.ts apps/server/memory-upkeep-writes.test.ts apps/server/memory-dream.test.ts
-pnpm exec vitest run apps/server/host/vault-contacts.test.ts apps/server/host/proactive-tools.test.ts apps/server/drivers/agents-catalog-wire.test.ts
-pnpm exec vitest run apps/server/remote-thread-persona.e2e.test.ts apps/server/prompt-surface.e2e.test.ts apps/server/memory-room-prompt.e2e.test.ts
-pnpm exec vitest run apps/web/src/components/bot-panel/MemoryPage.library.dom.test.ts apps/web/src/components/VaultContacts.dom.test.ts apps/web/src/lib/memory-library.test.ts
+pnpm exec vp test run apps/server/memory-library.test.ts apps/server/memory-library-tools.test.ts apps/server/memory-library-import.test.ts
+pnpm exec vp test run apps/server/memory-digests.test.ts apps/server/memory-upkeep.test.ts apps/server/memory-upkeep-lifecycle.test.ts apps/server/memory-upkeep-writes.test.ts apps/server/memory-dream.test.ts
+pnpm exec vp test run apps/server/host/vault-contacts.test.ts apps/server/host/proactive-tools.test.ts apps/server/drivers/agents-catalog-wire.test.ts
+pnpm exec vp test run apps/server/remote-thread-persona.e2e.test.ts apps/server/prompt-surface.e2e.test.ts apps/server/memory-room-prompt.e2e.test.ts
+pnpm exec vp test run apps/web/src/components/bot-panel/MemoryPage.library.dom.test.ts apps/web/src/components/VaultContacts.dom.test.ts apps/web/src/lib/memory-library.test.ts
 ```
 
 What they cover:
@@ -84,7 +84,7 @@ panel, then the next morning read **Updates**.
 ## Past chats after /new
 
 ```sh
-pnpm exec vitest run apps/server/past-chats.e2e.test.ts apps/server/past-chats.test.ts
+pnpm exec vp test run apps/server/past-chats.e2e.test.ts apps/server/past-chats.test.ts
 ```
 
 `apps/server/past-chats.e2e.test.ts` (fake Claude playing each tool call; set

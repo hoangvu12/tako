@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import { shownTranscript } from "./snapshot-navigation";
 import { CACHED_THREAD_BYTES, CACHED_THREADS, PREFETCHED_KEPT, SAVED_LIST_BYTES, cacheEntry, createTranscriptCache, dropSavedStart, preloadSavedStart, reconcileTranscript, reuseMessages, settledOrLate, takeSavedStart, type CachedTranscript, type TranscriptShelf } from "./transcript-cache";
 import type { SavedChatList } from "./saved-chat-list";

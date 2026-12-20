@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { runBatch, type BatchDeps } from "./batch.ts";
 import { DriverError } from "./cdp/errors.ts";

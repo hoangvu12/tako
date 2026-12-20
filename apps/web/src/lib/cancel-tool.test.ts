@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { runtimeFrameAction } from "@/state/store";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import type { WireMessage } from "../../packages/shared/wire.ts";
 import { agentsProxyLaunch } from "./agents-bridge-switch.ts";

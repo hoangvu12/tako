@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { MAC_TRAFFIC_LIGHT_CLEAR_X, narrowPastLights } from "./DesktopCapabilities";
 
 // #81: a narrow Mac window with its frame off put the bot list's button under the traffic lights

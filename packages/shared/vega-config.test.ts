@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { VEGA_CATEGORY_RANGE, VEGA_FONT, vegaConfig, vegaSurface } from "./vega-config.ts";
 

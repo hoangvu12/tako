@@ -2,7 +2,7 @@
 // Counted per occurrence. A count may not go above its number here; scripts/tighten-ratchets.mjs lowers the numbers
 // at each release, so a PR that moves a route out leaves them alone.
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 const INDEX = readFileSync(new URL("../../apps/server/index.ts", import.meta.url), "utf8");
 

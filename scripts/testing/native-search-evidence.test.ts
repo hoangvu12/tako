@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { verifiedNativeSearch } from "./native-search-evidence.ts";
 const url = "https://developers.openai.com/docs/browser?surface=app";
 const result = { type: "text_result", url, title: "Browser", snippet: "Source text" };

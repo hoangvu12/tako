@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { roomPostRefusal, sameNameRefusal, sameNameRefusalForBots, sharedNamesNote, unreachedMentionLines } from "./same-name-mentions.ts";
 import { mentionedBots, roomResponders } from "./store.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { Message } from "../store.ts";
 import { createXAccountCards } from "./x-account-cards.ts";

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, createRef, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "vite-plus/test";
 import { ComputerFullscreen, type ScreenControl } from "@/components/ComputerFullscreen";
 import { PlatformContext, type MobilePlatform } from "./platform";
 import { ScreenTrackpad, type RemoteInput } from "./ScreenTrackpad";

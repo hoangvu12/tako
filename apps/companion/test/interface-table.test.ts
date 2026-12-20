@@ -1,7 +1,7 @@
 // Windows can refuse the adapter list; Node then throws a SystemError with no syscall or code, and the companion must
 // keep running instead of exiting 1 on the next mDNS query.
 import { createSocket } from "node:dgram";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const os = vi.hoisted(() => ({ refuse: false }));
 vi.mock("node:os", async (original) => {

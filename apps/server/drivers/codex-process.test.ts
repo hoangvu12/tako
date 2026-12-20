@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { codexLaunchesStarting, codexLaunchLimit, codexLaunchSlot, codexRpcTimeoutMs, keepStopping, tryCodexLaunchSlot } from "./codex-process.ts";
 

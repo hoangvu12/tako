@@ -1,5 +1,5 @@
 import { Cron, scheduledJobs } from "croner";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { normalizeCronSchedule, nextCronRuns, type RoutineCronSchedule } from "./routine-schedule.ts";
 
 const schedule = (expression: string, timeZone = "UTC"): RoutineCronSchedule => ({ type: "cron", expression, timeZone });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { claudeLimitFacts } from "./claude-limits.ts";
 import { codexLimitResetsAt } from "./codex-errors.ts";

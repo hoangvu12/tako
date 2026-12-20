@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { RemoteMcpSpec } from "./contracts.ts";
 import { mcpStdioServer } from "./mcp-gate-config.ts";
 import { REMOTE_MCP_CACHE_ENV, remoteMcpCacheKey } from "./mcp-remote-proxy-cache.ts";

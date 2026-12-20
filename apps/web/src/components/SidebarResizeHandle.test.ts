@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
 import { SIMPLE_SIDEBAR_WIDTH_KEY as SIDEBAR_WIDTH_KEY } from "@/lib/sidebar-preferences";

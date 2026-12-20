@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ModelSelection, ProviderSnapshot } from "./contracts.ts";
 import { leavesFreeBackup, selectDefaultModelSelection, type SelectableInstance } from "./default-model-selection.ts";

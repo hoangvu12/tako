@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { accessFromVisibility, atLeast, sharedLevel, visibilityFromAccess } from "../../packages/shared/bot-access.ts";
 import { accessOf, memberBot, memberLevel, parseBotAccess, VisibleSet } from "./bot-visibility.ts";

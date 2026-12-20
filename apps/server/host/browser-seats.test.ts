@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { TurnResources, type TurnOwner } from "../turn-resources.ts";
 import { BROWSER_HANDED_OVER, BROWSER_WAITED, browserBusyText, browserResource, createBrowserSeats } from "./browser-seats.ts";

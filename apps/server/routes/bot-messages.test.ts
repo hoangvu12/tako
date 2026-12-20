@@ -3,7 +3,7 @@
 import { rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { WIDGET_SAMPLES } from "../../../packages/shared/widget-samples.ts";
 import { createAgentCard } from "../chat-widgets.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { BotRecord } from "../store.ts";
 import { createOutsideWrites, type OutsideWriteDeps } from "./outside-writes.ts";

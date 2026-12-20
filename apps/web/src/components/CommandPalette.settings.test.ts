@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import en from "@/locales/en.json";
 import { loadLocale } from "@/lib/i18n";
 import { SETTINGS_PANES } from "@/lib/open-settings";

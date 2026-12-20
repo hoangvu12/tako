@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { ROUTE_CHECK_MS, ROUTE_STUCK_MS, sameRoute, watchRoute } from "./route-watch";
 
 function rig(options: { heardAt?: number | null; online?: boolean; visible?: boolean } = {}) {

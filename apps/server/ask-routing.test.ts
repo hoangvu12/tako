@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { createAskRouting } from "./ask-routing.ts";
 import { memberAudience, roomAudience, type Audience } from "./audience.ts";

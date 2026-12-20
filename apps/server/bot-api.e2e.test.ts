@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { join } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "../../scripts/control-dusk.ts";
 import { botApiCurl } from "../../packages/shared/bot-api.ts";

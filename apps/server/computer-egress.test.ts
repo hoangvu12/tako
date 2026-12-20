@@ -1,5 +1,5 @@
 import { runInNewContext } from "node:vm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { BOT_DESKTOP_LABEL } from "../../packages/shared/bot-desktop.ts";
 import { VPS_MANAGED_LABEL } from "./vps-managed-names.ts";
 import { egressRouteState } from "../../packages/shared/computer-egress.ts";

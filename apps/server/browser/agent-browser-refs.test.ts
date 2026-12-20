@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { browserRefusal } from "../browser-refusals.ts";
 import { CarriedRefs, carriedRefMissing, refsOf, translateRefs } from "./agent-browser-refs.ts";

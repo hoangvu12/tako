@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { DATA_DIR, type AppConfig } from "../config.ts";
 import * as probeModule from "../mcp-probe.ts";

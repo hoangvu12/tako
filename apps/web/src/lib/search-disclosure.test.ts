@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 // A tiny hook runtime: state slots that survive renders, and effects that run when their dependencies change.
 const runtime = vi.hoisted(() => ({

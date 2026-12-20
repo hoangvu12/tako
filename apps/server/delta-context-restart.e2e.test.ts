@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { type AddressInfo } from "node:net";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { openSse } from "./testing/sse.ts";
 import { count, fixture, warmUp } from "./testing/delta-context-fixture.ts";

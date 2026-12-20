@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ASK_USER_TOOL_DEFINITION } from "../../../packages/shared/ask-question.ts";
 import { recordEvents } from "../testing/events.ts";
 import { MistralDriver } from "./mistral.ts";

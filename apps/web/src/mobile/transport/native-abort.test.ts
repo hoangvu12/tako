@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { honorAbort, installNativeAbort } from "./native-abort";
 
 /** CapacitorHttp's fetch patch: never looks at the signal, answers only when URLSession does */

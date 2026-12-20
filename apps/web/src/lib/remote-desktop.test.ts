@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { isRemoteScreenshotContention, isRemoteScreenshotUnconfigured } from "./remote-desktop";
 
 describe("screenshot answers that need a person", () => {

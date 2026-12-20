@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { CASES, type Case } from "./cases.ts";
 import { probeCase } from "./probes.ts";
 import { scoreCase, type Step, type Trace } from "./score.ts";

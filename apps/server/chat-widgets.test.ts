@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { WATCHER_OPTIONS_CARD_BOT_ID } from "../../packages/shared/options-card.ts";
 import { redactSecretsInText } from "../../packages/shared/redact.ts";

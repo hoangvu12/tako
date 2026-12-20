@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const device = vi.hoisted(() => ({ cycle: "h23" as Intl.DateTimeFormatOptions["hourCycle"] }));
 vi.mock("@/lib/format-time", async (original) => ({ ...await original<typeof import("@/lib/format-time")>(), deviceHourCycle: () => device.cycle }));

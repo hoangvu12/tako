@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { APP_SIGN_IN_HOLD_MS, createAppSignIns } from "./app-sign-ins.ts";
 
 describe("app sign-ins", () => {

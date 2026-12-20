@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { GroupUsageChip } from "./GroupUsageChip";
 
 it("separates output from input in both the chip and the latest speaker detail", () => {

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { COPY_FEEDBACK_MS, WEB_WRITE_TIMEOUT_MS, copyText, createCopyFeedback, type CopyFeedback, type CopyResult } from "./copy-text";
 
 const setEnv = (writeText: ((t: string) => Promise<void>) | undefined, bridge?: (t: string) => Promise<boolean>) => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { RECENT_TABS_LIMIT, RECENT_TABS_MS, RecentTabs, within } from "./browser-recent-tabs.ts";
 

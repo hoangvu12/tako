@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import "./server-line-packs.ts";
 import { INCIDENT_HARD_LIMIT, IncidentLedger, incidentChip, type Incident } from "./incidents.ts";

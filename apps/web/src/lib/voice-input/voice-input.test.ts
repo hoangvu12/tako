@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { cleanTranscript, cleanupWanted } from "./cleanup";
 import { providerReady, providerRunsOn, resolveEngine, systemEngineWhere, type VoiceDevice } from "./engines";
 import { DEFAULT_VOICE_PREFS, parseVoicePrefs, type VoicePrefs } from "./prefs";

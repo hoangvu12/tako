@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import type { Bot } from "@/state/store";
 import { publishLiveFrame } from "@/lib/live-events";
 import { useComputerPanelActivity } from "./use-computer-panel-activity";

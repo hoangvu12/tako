@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { ATTACHED_TEXT_MAX_CHARS, DOCUMENT_INLINE_CHARS, prepareAttachedDocuments, withAttachedDocuments, withReplayedDocuments } from "./attached-documents.ts";
 import { whichOnPath } from "./bot-box/detect.ts";

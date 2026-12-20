@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { readSkillFrontmatter } from "./skill-md";
 
 const md = (front: string) => `---\n${front}\n---\nbody`;

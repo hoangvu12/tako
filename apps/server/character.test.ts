@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { DEFAULT_VOICE } from "./character.ts";
 import { buildSystemPrompt } from "./system-prompt.ts";
 import { beatPrompt } from "./turn-beats.ts";

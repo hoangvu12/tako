@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { waitsForNetwork } from "./network-wait";
 
 const sent = { id: "m1", role: "user" as const };

@@ -3,7 +3,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, w
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import { launchVerificationServer, verificationServerEnvironment, type VerificationServer } from "../../scripts/control-dusk.ts";
 import { recordsText } from "./records-block.ts";
 import { SessionRegistry } from "./sessions.ts";

@@ -21,7 +21,7 @@ This guard only applies to agent creation proposals; intentional duplicates
 in the manual editor remain possible. Existing routines are never removed.
 
 ```sh
-pnpm exec vitest run packages/shared/routine-schedule.test.ts apps/server/routine-cron.e2e.test.ts apps/server/routine-requests.test.ts apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/web/src/lib/routine-calendar.test.ts apps/web/src/lib/routine-when.test.ts apps/web/src/lib/schedule-label.test.ts apps/web/src/components/routines/BotRoutines.test.ts apps/server/bot-package.test.ts apps/server/package-export.test.ts
+pnpm exec vp test run packages/shared/routine-schedule.test.ts apps/server/routine-cron.e2e.test.ts apps/server/routine-requests.test.ts apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/web/src/lib/routine-calendar.test.ts apps/web/src/lib/routine-when.test.ts apps/web/src/lib/schedule-label.test.ts apps/web/src/components/routines/BotRoutines.test.ts apps/server/bot-package.test.ts apps/server/package-export.test.ts
 ```
 
 ## Launch the isolated renderer
@@ -152,7 +152,7 @@ that launch queues none; the next launch does. A server without the variable,
 such as a standalone one, counts every process start.
 
 ```sh
-pnpm exec vitest run apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/server/routine-requests.test.ts apps/server/drivers/agents-proxy.test.ts packages/shared/package-format.test.ts apps/server/package-export.test.ts apps/server/package-import.test.ts
+pnpm exec vp test run apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/server/routine-requests.test.ts apps/server/drivers/agents-proxy.test.ts packages/shared/package-format.test.ts apps/server/package-export.test.ts apps/server/package-import.test.ts
 node --test apps/desktop/server-child-launch.node-test.mjs
 ```
 
@@ -205,13 +205,13 @@ the agent without a paid desktop account. These are
 deterministic routing checks, not a live model-choice or real VPS acceptance test.
 
 ```sh
-pnpm exec vitest run apps/server/vps-routing.test.ts apps/server/routine-cron.e2e.test.ts
+pnpm exec vp test run apps/server/vps-routing.test.ts apps/server/routine-cron.e2e.test.ts
 ```
 
 ```sh
-pnpm exec vitest run apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/server/routine-results.e2e.test.ts apps/server/routine-delegation.e2e.test.ts apps/server/drivers/agents-proxy.test.ts
-pnpm exec vitest run apps/server/routine-concurrency.test.ts apps/server/routine-parallel-approvals.e2e.test.ts
-pnpm exec vitest run apps/web/src/components/RoutineRunCard.test.ts apps/web/src/lib/folder-read.test.ts apps/web/src/lib/computer-panel-view.test.ts apps/web/src/state/store.test.ts
+pnpm exec vp test run apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/server/routine-results.e2e.test.ts apps/server/routine-delegation.e2e.test.ts apps/server/drivers/agents-proxy.test.ts
+pnpm exec vp test run apps/server/routine-concurrency.test.ts apps/server/routine-parallel-approvals.e2e.test.ts
+pnpm exec vp test run apps/web/src/components/RoutineRunCard.test.ts apps/web/src/lib/folder-read.test.ts apps/web/src/lib/computer-panel-view.test.ts apps/web/src/state/store.test.ts
 ```
 
 The hand-off integration tests (`apps/server/routine-delegation.e2e.test.ts`,
@@ -243,7 +243,7 @@ unfinished work remains deduplicated beyond that window. A full retry ledger
 rejects new work rather than discarding identities that senders may still retry.
 
 ```sh
-pnpm exec vitest run apps/server/webhook-idempotency.test.ts apps/server/webhook-restart.e2e.test.ts
+pnpm exec vp test run apps/server/webhook-idempotency.test.ts apps/server/webhook-restart.e2e.test.ts
 ```
 
 The restart test launches a disposable fake-engine server, creates a webhook,
@@ -276,7 +276,7 @@ that daily number; 0 switches it off. A test run, a paused routine, a room goal
 and a turn outside a routine run are refused.
 
 ```sh
-pnpm exec vitest run apps/server/routine-again.test.ts apps/server/routines.test.ts -t "again"
+pnpm exec vp test run apps/server/routine-again.test.ts apps/server/routines.test.ts -t "again"
 ```
 
 ## Webhook signatures
@@ -296,5 +296,5 @@ replays. A refused delivery answers 401 with one plain reason and is listed amon
 the webhook's attempts; it starts nothing.
 
 ```sh
-pnpm exec vitest run apps/server/webhook-signing.test.ts apps/server/webhook-ingress.test.ts
+pnpm exec vp test run apps/server/webhook-signing.test.ts apps/server/webhook-ingress.test.ts
 ```

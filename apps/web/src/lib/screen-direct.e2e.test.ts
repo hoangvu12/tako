@@ -8,7 +8,7 @@ import { createInterface } from "node:readline";
 import type { Duplex } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { RTCPeerConnection as NodePeer } from "node-datachannel/polyfill";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import { openDirectScreen, resetDirectScreen } from "./screen-direct";
 
 const root = fileURLToPath(new URL("../../../..", import.meta.url));

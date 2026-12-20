@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { grokImportPreview, grokOpening, routineTime, teamImportPreview, withRoutineTime } from "./team-import";
 import { grokMarketplacePackage, grokRecipeSchema } from "../../../../packages/shared/grok-marketplace";

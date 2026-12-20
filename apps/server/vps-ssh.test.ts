@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { prepareVpsSsh as prepare, sshConfigPath, VPS_COMPUTERS_CONFIG, vpsDockerCommand, vpsSshConfigText } from "./vps-ssh.ts";
 
 const dirs: string[] = [];

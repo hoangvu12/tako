@@ -62,7 +62,7 @@ The full-app automated regression covers those repeated external opens, plus
 role creation, optional setup, connected-app settings and failure recovery:
 
 ```sh
-pnpm exec vitest run scripts/testing/bot-tools-ui.e2e.test.ts apps/web/src/state/store.test.ts
+pnpm exec vp test run scripts/testing/bot-tools-ui.e2e.test.ts apps/web/src/state/store.test.ts
 ```
 
 It uses the disposable `control-dusk ui` launcher, not the running app. Set
@@ -99,7 +99,7 @@ Use only the fixture's harmless skills and routines.
 Automated coverage:
 
 ```sh
-pnpm exec vitest run apps/server/new-bot-defaults.test.ts apps/server/new-bot-defaults.e2e.test.ts apps/web/src/lib/bot-creation-draft.test.ts apps/web/src/lib/create-configured-bot.test.ts apps/web/src/lib/new-bot.test.ts apps/web/src/state/bot-creation.test.ts apps/web/src/components/NewBotDialog.test.ts
+pnpm exec vp test run apps/server/new-bot-defaults.test.ts apps/server/new-bot-defaults.e2e.test.ts apps/web/src/lib/bot-creation-draft.test.ts apps/web/src/lib/create-configured-bot.test.ts apps/web/src/lib/new-bot.test.ts apps/web/src/state/bot-creation.test.ts apps/web/src/components/NewBotDialog.test.ts
 node --test apps/desktop/approval-trusted-mode.node-test.mjs
 ```
 

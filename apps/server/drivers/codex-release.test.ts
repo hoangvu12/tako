@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { codexVersionBehind, createCodexReleaseAgeReader, createCodexReleaseReader } from "./codex-release.ts";
 
 describe("Codex stable releases", () => {

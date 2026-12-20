@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { jobView, type ConversationState, type JobInput } from "./job-view.ts";
 import type { Assignment } from "./runtime/types.ts";

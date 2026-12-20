@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ScreenControl } from "@/components/ComputerFullscreen";
 import type { GlassBridge, GlassEvent, TakeoverGlassState } from "./native-glass";
 import { PlatformContext, type MobilePlatform, type SystemMenuAction } from "./platform";

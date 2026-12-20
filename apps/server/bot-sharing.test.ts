@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { BOT_SHARING_ENABLED, widensAccess } from "../../packages/shared/bot-sharing.ts";
 import { DATA_DIR } from "./config.ts";

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import { contentComing, contentShown, whenContentShown } from "./first-content";
 
 it("keeps the launch screen over a wait whose mascot has not shown, and hands over once content or the mascot shows", () => {

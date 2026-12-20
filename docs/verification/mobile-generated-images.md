@@ -54,7 +54,7 @@ From the repository root, with Node 24, Android SDK and the repository's JDK set
 ```sh
 swift test --package-path ios
 android/gradlew -p android :core:test :app:testDebugUnitTest :app:assemblePreview --max-workers=2
-pnpm exec vitest run apps/server/index.test.ts -t 'structured generated image|downloads only a file|downloads an image|streams an authorized|shared in a user|user attachment|preview'
+pnpm exec vp test run apps/server/index.test.ts -t 'structured generated image|downloads only a file|downloads an image|streams an authorized|shared in a user|user attachment|preview'
 pnpm typecheck
 pnpm test
 ```

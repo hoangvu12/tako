@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import { readFileSync } from "node:fs";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer } from "../../../scripts/control-dusk.ts";
 import type { MobilePairingResponse, MobileRedeemResponse } from "../../../packages/shared/mobile-link.ts";
 import { sessionCookieName } from "../request-auth.ts";

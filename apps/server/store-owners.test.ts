@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { botOwner, chiefScope, nameFromEmail } from "../../packages/shared/bot-owner.ts";
 import { DATA_DIR } from "./config.ts";

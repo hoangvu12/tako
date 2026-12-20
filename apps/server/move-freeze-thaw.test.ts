@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "vite-plus/test";
 
 import { createMoveFreeze, ENDED_REFUSAL, switchAutomationsOff, type MoveAutomations } from "./move-freeze.ts";
 import { RoutineManager } from "./routines.ts";

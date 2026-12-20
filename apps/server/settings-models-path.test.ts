@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import en from "../web/src/locales/en.json" with { type: "json" };
 import { CODEX_SIGN_IN_EXPIRED, codexNotSignedIn, codexUserError } from "./drivers/codex-errors.ts";

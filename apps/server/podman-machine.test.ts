@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { CommandRunner } from "./container-computer.ts";
 import { NOT_ANSWERING_YET, startStoppedPodmanMachine } from "./podman-machine.ts";

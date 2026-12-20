@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { NotificationLogEntry } from "../../../../../packages/shared/notification";
 import { groupNotifications } from "./NotificationsSheet";
 import { normalizeSearch, searchSnippetParts } from "./SearchSheet";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { catalogProfileFromEnv } from "./agents-catalog-profile.ts";
 import { BRIDGE_HOT_TOOL_NAMES } from "./agents-bridge.ts";

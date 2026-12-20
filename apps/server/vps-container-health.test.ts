@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { containerMemory, createMemoryGate, forceStopContainer, outOfMemoryText, parseContainerMemory, type DockerCall } from "./vps-container-health.ts";
 
 const ID = "c".repeat(64);

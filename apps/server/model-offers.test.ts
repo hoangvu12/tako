@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { offeredModel } from "./model-offers.ts";
 
 const pi = { instanceId: "pi", models: { default: "iroha/claude/opus-5", options: [

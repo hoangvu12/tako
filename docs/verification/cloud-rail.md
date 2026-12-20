@@ -74,8 +74,8 @@ Nothing here needs a real dusk cloud account, a payment or the Electron app.
 
 ```sh
 node --test apps/desktop/cloud-list.node-test.mjs apps/desktop/cloud-rail.node-test.mjs apps/desktop/chrome-rail.node-test.mjs apps/desktop/home-window.node-test.mjs apps/desktop/place-look.node-test.mjs apps/desktop/desktop-prefs.node-test.mjs
-pnpm exec vitest run apps/web/src/components/ChromeRail.test.ts apps/web/src/components/Sidebar.header.test.ts apps/web/src/components/PlaceLookCard.test.ts
-pnpm exec vitest run apps/server/workspace-banner.test.ts apps/server/routes/workspace-banner.test.ts apps/web/src/lib/place-banner.test.ts apps/web/src/components/PlacePicture.test.ts
+pnpm exec vp test run apps/web/src/components/ChromeRail.test.ts apps/web/src/components/Sidebar.header.test.ts apps/web/src/components/PlaceLookCard.test.ts
+pnpm exec vp test run apps/server/workspace-banner.test.ts apps/server/routes/workspace-banner.test.ts apps/web/src/lib/place-banner.test.ts apps/web/src/components/PlacePicture.test.ts
 ```
 
 The account tests answer as a loopback Admin, with and without `clouds`. The

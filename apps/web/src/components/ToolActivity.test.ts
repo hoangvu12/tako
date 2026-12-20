@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { TOOL_CANCELLED } from "../../../../packages/shared/tool-cancel";
 

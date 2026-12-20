@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { SEES_EVERYTHING, VisibleSet } from "../bot-visibility.ts";
 import { DATA_DIR } from "../config.ts";
 import { closeMessageDb } from "../message-db.ts";

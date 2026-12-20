@@ -3,11 +3,11 @@
 // stopped turn lands after the press. ?lag holds the Stop on its way out as the owner's app answered (about 400 ms).
 // Evidence (frames, track.json, report.json) goes to DUSK_UI_EVIDENCE_DIR/stop-feel.
 //
-//   DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/stop-feel.e2e.test.ts
+//   DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/stop-feel.e2e.test.ts
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, type VerificationServer } from "../control-dusk.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { ensureUiBrowser } from "./control-dusk-ui.ts";

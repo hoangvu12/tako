@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Message } from "@/state/store";
 import { FUN_AFTER_MS, FUN_FULL_MS, WORD_POOLS, friendlyNowPhrases, funChance, funWords, plainWord, poolWords, startsAnywhere, toolService, workingWord, type PoolName } from "./friendly-activity";
 

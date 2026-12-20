@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { memoryLines, mergeMemoryText } from "./cloud-send-memory.ts";
 import { DATA_DIR } from "./config.ts";
 import { adoptMemoryJournal, flushMemoryJournal, journalFile, readMemoryJournal, recordMemoryChange, type MemoryJournalEntry } from "./memory-journal.ts";

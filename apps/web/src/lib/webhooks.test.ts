@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { recentDeliveries, webhookActivationDefaults, webhookMaxPendingRunsInput } from "./webhooks.js";
 import type { WebhookAttempt } from "../../../../packages/shared/webhooks";

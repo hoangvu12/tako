@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer } from "../../scripts/control-dusk.ts";
 import { BOT_DESKTOP_IMAGE, BOT_DESKTOP_MODE_LABEL, BOT_DESKTOP_NETWORK } from "../../packages/shared/bot-desktop.ts";

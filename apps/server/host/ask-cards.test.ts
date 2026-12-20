@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { personWait } from "../../../packages/shared/person-wait.ts";
 import type { HandoffView } from "../coordinator.ts";

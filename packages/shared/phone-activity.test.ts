@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { endedTurnActivity, nextTurnActivity, pushCategory, replyFirstLine, turnActivityStart, type TurnActivityEvent, type TurnActivityState } from "./phone-activity.ts";
 

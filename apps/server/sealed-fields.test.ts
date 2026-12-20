@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { sealValues } from "../web/src/lib/card-seal.ts";
 import { createCardSealer, loadSealIdentity, SEAL_IDENTITY_FILE, sealIdentityOf } from "./card-seal.ts";

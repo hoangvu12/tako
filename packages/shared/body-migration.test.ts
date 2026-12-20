@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { PIXEL_BODIES } from "./pixel-bodies.ts";
 import { BODY_MIGRATION, DEFAULT_BOT_BODY, DUSK_BODY_IDS, DUSK_BODY_NAMES, LEGACY_BODY_IDS, duskBody, migrateBodyId } from "./body-migration.ts";

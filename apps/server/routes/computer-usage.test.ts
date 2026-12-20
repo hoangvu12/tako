@@ -1,5 +1,5 @@
 import type { ServerResponse } from "node:http";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AppConfig } from "../config.ts";
 import { requiredScope } from "../request-auth.ts";
 import * as vps from "../vps-computer.ts";

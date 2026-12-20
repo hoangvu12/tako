@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { AppDocument } from "../app.ts";
 import { BOT_HTML_CSP, BOT_HTML_NETWORK } from "./csp.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { ECHOED_PROMPT } from "../../../../packages/shared/failed-turn.ts";
 import { acpRpcError } from "./rpc-error.ts";

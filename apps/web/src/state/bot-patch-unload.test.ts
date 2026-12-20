@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, type Dispatch } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { initialState, StoreProvider, useStore, type Action, type BotAnnouncement } from "./store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

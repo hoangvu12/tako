@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { WorkspaceBackupMaintenance } from "./workspace-backup-maintenance.ts";
 
 it("refuses in-flight requests and turns, gates new work, and unlocks on failure", async () => {

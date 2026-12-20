@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { createNotificationTaps, fromBotHost } from "./notification-taps";
 import { phoneActionFrom, type NativeAction } from "./phone-actions";
 

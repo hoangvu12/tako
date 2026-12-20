@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
 import { RoutineManager, RoutineScheduleError, type RoutineManagerOptions } from "./routines.ts";

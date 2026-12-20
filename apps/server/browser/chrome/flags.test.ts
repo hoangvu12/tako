@@ -1,5 +1,5 @@
 import { userInfo } from "node:os";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { gateChromeFlags } from "../egress/gate.ts";
 import { accountHome, chromeArgs, chromeEnv, fitPage, pageLimit, screenInfo, SERVER_SCREEN } from "./flags.ts";

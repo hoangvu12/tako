@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { AppState } from "@/state/store";
 import { firstChatQuiet, firstReplyPending } from "./corner-popup";
 import { EMPTY_ONBOARDING, MET_CHIEF_HINT } from "./onboarding";

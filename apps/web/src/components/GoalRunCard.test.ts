@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { GroupGoalRunCardData } from "../../../../packages/shared/group-goal-run";
 import type { Message } from "@/state/store";

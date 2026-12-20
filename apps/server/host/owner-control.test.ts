@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { readOutsideContent } from "../memory-trust.ts";
 import { CONTROL_REFUSALS, ownerControlRefusal, type ControlTurn } from "./owner-control.ts";

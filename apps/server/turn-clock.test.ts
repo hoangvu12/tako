@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { hostTimeZone, partOfDay, personTimeZone, takesTurnClock, turnClockLine, withTurnClock } from "./turn-clock.ts";
 
 const at = (iso: string) => Date.parse(iso);

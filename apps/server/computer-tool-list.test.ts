@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { listsComputerTool } from "./computer-tool-list.ts";
 import { CUA_DRIVER_WINDOWS_TOOLS } from "./testing/cua-driver-tools.ts";
 

@@ -35,7 +35,7 @@ CSV** stays one line per turn.
 ## Driving it
 
 ```sh
-pnpm exec vitest run --no-file-parallelism apps/server/usage-ledger-api.test.ts apps/server/usage-attribution.e2e.test.ts
+pnpm exec vp test run --no-file-parallelism apps/server/usage-ledger-api.test.ts apps/server/usage-attribution.e2e.test.ts
 ```
 
 The test launches a fresh `control-dusk` fixture with the repository's fake
@@ -76,7 +76,7 @@ listed with its bot, and that **Where it went** shows it under **Bot** and under
 ## Traces
 
 ```sh
-pnpm exec vitest run apps/server/usage-trace apps/server/usage-traces.e2e.test.ts apps/web/src/lib/usage-trace.test.ts
+pnpm exec vp test run apps/server/usage-trace apps/server/usage-traces.e2e.test.ts apps/web/src/lib/usage-trace.test.ts
 ```
 
 The e2e sends a person's message to a Chief whose scripted engine delegates to a
@@ -104,7 +104,7 @@ its preview URL.
 The chat header's input/output breakdown has a separate real-renderer fixture:
 
 ```sh
-DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/usage-details-ui.e2e.test.ts
+DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/usage-details-ui.e2e.test.ts
 ```
 
 It launches a disposable app, sends one scripted-engine turn through the composer,
@@ -113,7 +113,7 @@ waits for settlement, and checks that the tooltip separates 10 uncached input,
 headline. Its JSON evidence sits next to the fixture log; no live account is used.
 
 ```sh
-pnpm exec vitest run apps/server/usage-ledger.test.ts apps/web/src/lib/usage-trace.test.ts apps/server/request-auth.test.ts
+pnpm exec vp test run apps/server/usage-ledger.test.ts apps/web/src/lib/usage-trace.test.ts apps/server/request-auth.test.ts
 ```
 
 These cover month files and 0600 modes, torn lines, clamped tokens, a blocked

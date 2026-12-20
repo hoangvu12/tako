@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { RELEASES_PAGE, apkBehind, parseChangelog, parseGitHubReleases, parseLatestFeed, releasesBetween, releasesFor } from "./release-notes";
 
 const body = {

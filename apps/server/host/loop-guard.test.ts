@@ -4,7 +4,7 @@
 // a stop count was asked for as well. A turn that is working (the same
 // command, a different failure), polling (the same command, succeeding with
 // the same output) or only waiting is never touched.
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { failedTurnCause } from "../../../packages/shared/failed-turn.ts";
 import { parseConfigPatch, parseStoredConfig } from "../config.ts";

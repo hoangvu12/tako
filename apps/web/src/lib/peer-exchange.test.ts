@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Message } from "@/state/store";
 import { exchangeDrawsNothing, exchangeEntries, exchangeHidden, exchangeOpenByDefault, exchangeRuns, exchangeSummary, type ExchangeSummary } from "./peer-exchange";
 

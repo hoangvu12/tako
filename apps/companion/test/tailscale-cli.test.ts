@@ -1,6 +1,6 @@
 import type { ExecFileOptions } from "node:child_process";
 import type { Server } from "node:http";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const standalone = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
 const fixture = vi.hoisted(() => ({

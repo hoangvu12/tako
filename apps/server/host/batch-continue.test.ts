@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { counts, startChecklist, tick, type Checklist } from "../batch-checklist.ts";
 import type { RuntimeEvent } from "../contracts.ts";

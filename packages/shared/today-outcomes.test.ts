@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { classifyToolCall, isReportRoutine, minutesSaved, toolApps, type OutcomeCategory } from "./today-outcomes.ts";
 
 const CASES: ReadonlyArray<[string, OutcomeCategory | null]> = [

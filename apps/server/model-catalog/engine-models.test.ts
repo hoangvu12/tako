@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { ModelCatalog, ProviderDriver, ProviderInstance } from "../contracts.ts";
 import { ProviderRegistry } from "../harness/registry.ts";

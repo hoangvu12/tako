@@ -97,7 +97,7 @@ anyway (the owner pauses it, the cost ceiling), its jobs start again when it wak
 ## Checking a change
 
 ```sh
-pnpm vitest run apps/server/jobs/ apps/server/jobs.e2e.test.ts
+pnpm exec vp test run apps/server/jobs/ apps/server/jobs.e2e.test.ts
 ```
 
 `apps/server/jobs/jobs.linux.test.ts` runs only where an unprivileged bubblewrap works (Linux): run it there.

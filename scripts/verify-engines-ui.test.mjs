@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 const fixture = vi.hoisted(() => ({
   launch: vi.fn(), createServer: vi.fn(), close: vi.fn(),

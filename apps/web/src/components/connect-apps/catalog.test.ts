@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { grokCategories, grokCategory, inCategory, matchRank, presentCategories, recommended, searchApps, type AppEntry, type Category } from "./catalog";
 

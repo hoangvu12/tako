@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { independentScreenTarget } from "./shared-desktop-screens.ts";
 import { ensureVpsScreenBrowser, SCREEN_BROWSER_LOW_MEMORY } from "./vps-browser-ready.ts";
 import { boxChromes, evictVpsBoxChrome } from "./vps-connections.ts";

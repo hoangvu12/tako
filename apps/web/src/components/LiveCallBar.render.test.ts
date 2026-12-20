@@ -1,6 +1,6 @@
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { BotEditorStore, initialState, StoreProvider, type AppState, type Bot } from "@/state/store";
 import { endCall } from "@/lib/call";

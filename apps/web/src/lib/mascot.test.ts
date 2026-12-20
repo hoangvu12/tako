@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { t } from "./i18n";
 import { CHROME_GRADIENT, colorSwatch, MASCOT_INK, MAUS_COLOR_LABEL, MAUS_COLOR_NAMES, MAUS_COLORS, PICKER_COLORS, stateForBot } from "./mascot";

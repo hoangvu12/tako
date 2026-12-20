@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { LimitNotices, UNNAMED_STRETCH_MS, limitNoticeText } from "./limit-notices.ts";
 import { UNNAMED_LIMIT_MS } from "./limit-resets.ts";

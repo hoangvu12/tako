@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { queuedChannelMessage, queueChannelMessage } from "./channel-queue.ts";
 import { DATA_DIR } from "./config.ts";

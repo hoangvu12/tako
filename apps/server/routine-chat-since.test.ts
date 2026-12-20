@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { chatLines, failureStreakBlock, readableRoutineChat, routineChatNote, routineRunContext, windowStart, type RoutineChatGate } from "./routine-chat-since.ts";
 import type { Routine, RoutineRun } from "./routines.ts";

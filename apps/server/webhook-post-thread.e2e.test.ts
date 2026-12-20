@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 
 it("keeps a post webhook's lines in a hidden Updates thread and lands each in the starred chat, a new one after the old was deleted", async () => {

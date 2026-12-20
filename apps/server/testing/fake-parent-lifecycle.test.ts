@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { waitForExit } from "./cleanup.ts";
 
 it.each(["fake-acp-cli.ts", "fake-claude-cli.ts", "fake-codex-app-server.ts"])(

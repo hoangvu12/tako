@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { clampPan, dismisses, doubleTapZoom, dragAxis, fitted, MAX_ZOOM, pageStep, panLimit, pinchTo } from "./image-gesture";
 
 const stage = { w: 400, h: 800 };

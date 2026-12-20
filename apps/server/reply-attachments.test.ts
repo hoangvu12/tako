@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { promptWithReply } from "./replies.ts";
 import { QUOTED_ATTACHMENTS_INTRO, QUOTED_IMAGE_OVER_BUDGET, quotedAttachmentBlock, quotedAttachmentLines, withQuotedImages } from "./reply-attachments.ts";

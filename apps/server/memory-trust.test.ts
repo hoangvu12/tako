@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { looksLikeInstruction, personsOwnWords, readOutsideContent, saidByPerson } from "./memory-trust.ts";
 

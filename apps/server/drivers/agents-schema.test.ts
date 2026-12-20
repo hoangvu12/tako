@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { WATCHER_OPTIONS_CARD_BOT_ID } from "../../../packages/shared/options-card.ts";
 import { callTool, type ToolCallContext } from "./agents-call.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { questionUnderName } from "./PendingApproval";
 
 describe("the approval card's question", () => {

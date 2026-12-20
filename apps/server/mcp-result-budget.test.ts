@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { customMcpServers } from "./config.ts";
 import { attachCustomMcp, customMcpResultBudgets } from "./mcp-result-budget.ts";

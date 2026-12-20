@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { shapeNewRoutine, timeCritical } from "./routine-shape.ts";
 import type { RoutineInput } from "./routines.ts";

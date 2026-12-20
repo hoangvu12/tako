@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { appAccountGroups, chosenAppAccount, withChosenAppAccounts } from "./mcp-app-accounts.ts";
 import { mcpServersPrompt } from "./mcp-apps-prompt.ts";

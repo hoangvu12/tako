@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { OPENROUTER_DECIDER_MODELS, createOpenRouterModelCatalog, decisionsModels, mergeModels } from "./openrouter-models.ts";
 

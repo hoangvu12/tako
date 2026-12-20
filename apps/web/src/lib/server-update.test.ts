@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { setLocale } from "./i18n";
 import { serverCheckPhase, serverUpdateRow, type ServerUpdateCheck } from "./server-update";

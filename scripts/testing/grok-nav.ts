@@ -1,7 +1,7 @@
 // How a person reaches the places the one grok layout keeps off the sidebar:
 // Automations, the Team map and the Inbox from Settings > Advanced features,
 // bot Templates from Connect apps. Every step goes by accessible name.
-import { expect } from "vitest";
+import { expect } from "vite-plus/test";
 
 type Ui = (verb: string, ...args: string[]) => Promise<Record<string, any>>;
 type Ref = { name: string; role: string };

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { Island } from "./Island";
 import { LOOK_MS, attention, eventKey, isFresh, recentOf, useSeen } from "./seen";
 import type { AmbientBot, AmbientBridge, AmbientSnapshot } from "./types";

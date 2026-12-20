@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { asksForComputer, connectedTools, createToolFirst, TOOL_FIRST_STATUS, toolForTask } from "./tools-before-computer.ts";
 

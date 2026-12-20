@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { PLAIN_PLACEHOLDER_REFUSAL } from "../placeholder-guard.ts";
 import { startFakeHttpMcp } from "../testing/fake-http-mcp-server.ts";

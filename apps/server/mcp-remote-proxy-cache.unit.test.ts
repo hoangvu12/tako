@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { RemoteMcpSpec } from "./contracts.ts";
 import { McpRpcError } from "./mcp-http.ts";
 import { RemoteMcpMetadataCache, remoteMcpCacheDirectory, remoteMcpCacheKey } from "./mcp-remote-proxy-cache.ts";

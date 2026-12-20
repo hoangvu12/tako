@@ -3,7 +3,7 @@
 Run the isolated regression fixtures:
 
 ```sh
-pnpm exec vitest run apps/server/vps-routing.test.ts apps/server/vps-computer.test.ts apps/server/vps-computer.runner.test.ts apps/server/vps-ssh.test.ts apps/server/vps-container-mcp.test.ts apps/server/mcp-bridge.test.ts apps/server/vps-inventory.test.ts apps/server/kill-tree.test.ts
+pnpm exec vp test run apps/server/vps-routing.test.ts apps/server/vps-computer.test.ts apps/server/vps-computer.runner.test.ts apps/server/vps-ssh.test.ts apps/server/vps-container-mcp.test.ts apps/server/mcp-bridge.test.ts apps/server/vps-inventory.test.ts apps/server/kill-tree.test.ts
 ```
 
 `apps/server/vps-routing.test.ts` launches the real server and a fake engine in a temporary home.
@@ -42,8 +42,8 @@ The existing [cloud preview fixture](cloud-preview.md) covers renderer error/ret
 ## Shared desktops and VPS-only routines
 
 ```sh
-pnpm exec vitest run apps/server/team-computers.test.ts apps/server/team-computer-vps.test.ts apps/server/routes/computers.test.ts apps/server/routes/computer-frames.test.ts apps/server/routes/computer-usage.test.ts apps/server/computer-frames.test.ts scripts/testing/team-computers-fixture.test.ts
-pnpm exec vitest run apps/server/vps-routing.test.ts -t 'shares one VPS|explicitly cloud-targeted|cleans up shared VPS'
+pnpm exec vp test run apps/server/team-computers.test.ts apps/server/team-computer-vps.test.ts apps/server/routes/computers.test.ts apps/server/routes/computer-frames.test.ts apps/server/routes/computer-usage.test.ts apps/server/computer-frames.test.ts scripts/testing/team-computers-fixture.test.ts
+pnpm exec vp test run apps/server/vps-routing.test.ts -t 'shares one VPS|explicitly cloud-targeted|cleans up shared VPS'
 ```
 
 These checks preserve named desktop identities and sharing acknowledgements while
@@ -79,7 +79,7 @@ at a guessed local port gets no private desktop bridge until the server confirms
 ## Sleeping and waking an idle VPS computer
 
 ```sh
-pnpm exec vitest run apps/server/vps-idle.test.ts apps/server/vps-idle.e2e.test.ts scripts/control-dusk.test.ts
+pnpm exec vp test run apps/server/vps-idle.test.ts apps/server/vps-idle.e2e.test.ts scripts/control-dusk.test.ts
 ```
 
 The default idle window is ten minutes. Settings may select five, ten or thirty

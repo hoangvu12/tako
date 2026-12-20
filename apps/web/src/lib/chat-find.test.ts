@@ -2,7 +2,7 @@
 import { createElement, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { requestChatFind, useChatFindOpen, useChatFindRequests } from "./chat-find";
 
 let root: Root;

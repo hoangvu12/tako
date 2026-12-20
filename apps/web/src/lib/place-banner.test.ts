@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 
 const sent: Array<{ path: string; init: RequestInit | undefined }> = [];
 let answer: () => Promise<unknown> = async () => ({});

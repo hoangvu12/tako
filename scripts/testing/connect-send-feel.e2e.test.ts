@@ -2,12 +2,12 @@
 // Connect an AI opening with nothing running, its panel growing in, each stage crossfading, Cancel folding it away.
 // Frames go to DUSK_MOTION_SHOTS (default ~/Desktop/dusk-motion-shots)/send and /connect.
 //
-//   DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/connect-send-feel.e2e.test.ts
+//   DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/connect-send-feel.e2e.test.ts
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, type VerificationServer } from "../control-dusk.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { ensureUiBrowser } from "./control-dusk-ui.ts";

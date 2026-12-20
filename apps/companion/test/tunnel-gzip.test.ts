@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { createServer, request, type IncomingHttpHeaders, type Server } from "node:http";
 import { gunzipSync } from "node:zlib";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { createProxyHandler } from "../src/proxy.ts";
 import { gzipTunnelReplies } from "../src/tunnel-gzip.ts";

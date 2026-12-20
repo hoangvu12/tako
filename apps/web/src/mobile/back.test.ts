@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { handleBack } from "./platform";
 import { backLayerCount, closesOnBack, subscribeBackLayers } from "./Sheet";
 

@@ -8,7 +8,7 @@ See [the package guide](../team-sharing.md) for the format.
 ## Format, export and import units
 
 ```sh
-pnpm exec vitest run packages/shared/package-format.test.ts apps/server/package-export.test.ts apps/server/package-import.test.ts apps/server/bot-package.test.ts
+pnpm exec vp test run packages/shared/package-format.test.ts apps/server/package-export.test.ts apps/server/package-import.test.ts apps/server/bot-package.test.ts
 ```
 
 - `packages/shared/package-format.test.ts` parses every file in
@@ -37,7 +37,7 @@ pnpm exec vitest run packages/shared/package-format.test.ts apps/server/package-
 ## Renderer state helpers
 
 ```sh
-pnpm exec vitest run apps/web/src/lib/team-share.test.ts apps/web/src/lib/team-import.test.ts
+pnpm exec vp test run apps/web/src/lib/team-share.test.ts apps/web/src/lib/team-import.test.ts
 ```
 
 These pure-function tests cover export-body construction, skill choices and

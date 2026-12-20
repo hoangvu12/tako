@@ -4,7 +4,7 @@
 import * as React from "react";
 import * as ReactDOMClient from "react-dom/client";
 import { transform } from "sucrase";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import packageJson from "../../../package.json" with { type: "json" };
 import { BOT_HTML_CDNS } from "./csp.ts";

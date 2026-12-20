@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { z } from "zod";
 
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";

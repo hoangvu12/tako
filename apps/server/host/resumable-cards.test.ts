@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { ConnectorCardData } from "../../../packages/shared/connector-card.ts";
 import type { McpChangeRequest } from "../../../packages/shared/mcp-request.ts";

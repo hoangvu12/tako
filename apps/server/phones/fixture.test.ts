@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { isPhoneToolName } from "../../../packages/shared/phone-apps.ts";
 import { phoneJobOutcome } from "./jobs.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { MOOD_EMOJI, dockOrder, finishedSince, focusBot, islandBots, moodOf, rankBots, shortAgo, waitingCount } from "./mood";
 import type { AmbientBot, AmbientStatus } from "./types";
 

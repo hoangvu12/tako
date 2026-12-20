@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { BANNER_MAX_BYTES, BANNER_REFUSALS, bannerMime, checkBanner } from "./workspace-banner.ts";
 

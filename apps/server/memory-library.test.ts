@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
 import { botScope, factsIn, forgetExact, insertFact, personForgets, recallFacts, restoreFact, userScope } from "./memory-library.ts";

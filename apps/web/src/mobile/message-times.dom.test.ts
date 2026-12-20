@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { clockTime, decideDrag, installMessageTimes, revealOffset, TIMES_GUTTER } from "./message-times";
 
 afterEach(() => { document.body.innerHTML = ""; });

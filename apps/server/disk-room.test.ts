@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { configureDiskRoom, diskIsTight, ensureRoom, guardDiskFullRejections, refillReserve, reserveBytesFromEnv, reserveStatus, resetDiskRoomForTests, turnTempDir, withRoom } from "./disk-room.ts";
 

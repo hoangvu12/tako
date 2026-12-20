@@ -1,7 +1,7 @@
 import type { SpawnOptions } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 

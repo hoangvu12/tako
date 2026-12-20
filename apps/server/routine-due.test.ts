@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { enabledHereOf, nextDueOf, schedulerDueOf, wakeHoldOf, withHeldTurn } from "./routine-due.ts";
 
 const MINUTE = 60_000;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { EXIT, HEADLESS_VERBS, MUTATING_VERBS, oneOf, parseCommand, parseCount, parseDuration, parseSize } from "./args.ts";
 

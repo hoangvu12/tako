@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { createSharedScreenBroker, independentScreenTarget, type SharedScreenHooks } from "./shared-desktop-screens.ts";
 
 const container = { sshAlias: "fixture-vps", ownerId: "computer_shared", containerId: "a".repeat(64) };

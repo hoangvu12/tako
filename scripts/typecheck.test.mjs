@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { HEAP_MB, STEPS, nodeOptionsFor, typecheck } from "./typecheck.mjs";
 
 describe("the typecheck runner", () => {

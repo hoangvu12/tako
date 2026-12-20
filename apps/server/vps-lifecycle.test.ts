@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { independentScreenTarget } from "./shared-desktop-screens.ts";
 import { createVpsLifecycleManager, type VpsLifecycleDeps, type VpsLifecycleResource, type VpsLifecycleState } from "./vps-lifecycle.ts";
 import type { VpsLifecyclePolicy } from "./vps-config.ts";

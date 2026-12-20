@@ -3,7 +3,7 @@
 // move to a server of their own (apps/desktop/own-home-main.mjs). Disposable homes; no network.
 import { join } from "node:path";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import { installTwoPlacesMain } from "../desktop/two-places-main.mjs";
 import { launchOwnHomeFixture, type OwnHomeFixture, type OwnServer } from "../../scripts/testing/own-home-fixture.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";

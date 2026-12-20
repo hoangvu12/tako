@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { outsideDriven } from "./cloud-sharing.ts";
 
 describe("outside-driven conversations", () => {

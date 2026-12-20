@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { createCardSealer } from "./card-seal.ts";
 import { sealCardSecret, sealValues, SealTrustError, trustSealKey } from "../web/src/lib/card-seal.ts";

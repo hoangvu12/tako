@@ -1,7 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { DEVICE_PROXY_TIMEOUT_MS, HARNESS_PROXY_TIMEOUT_MS, MAC_CALL_BUDGET_MS, PHONE_SEND_BUDGET_MS } from "./harness-budget.ts";
 import { MAC_EXEC_MAX_SECONDS, macJobTimeoutMs } from "./mac-control/tools.ts";
 import { MAC_TOOL_NAMES } from "../../packages/shared/mac-control.ts";

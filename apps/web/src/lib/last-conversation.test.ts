@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { LAST_CONVERSATION_KEY, readLastConversation, rememberConversation } from "./last-conversation";
 

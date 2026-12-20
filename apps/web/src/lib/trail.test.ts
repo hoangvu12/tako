@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { settingsChange, trailApiCall } from "./trail";
 import { safeSettingValue, trailForAction } from "./trail-actions";
 

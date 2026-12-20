@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { EXEC_WRAPPER, execStop, execStopText, parseExecMarker } from "./exec-outcome.ts";
 
 describe("why a bot's command stopped", () => {

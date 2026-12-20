@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { ROUTINE_AGAIN_MESSAGES, routineAgainRequest, type AgainOutcome } from "./routine-again.ts";
 import type { RoutineRun } from "./routines.ts";

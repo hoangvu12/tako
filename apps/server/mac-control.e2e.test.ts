@@ -3,7 +3,7 @@
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { createMacControlHost } from "../desktop/mac-control.mjs";
 import { createMacExecutor, macLogFile } from "../desktop/mac-control-tools.mjs";

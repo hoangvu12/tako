@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { parseLatestFeed } from "../../../../../packages/shared/release-notes";
 import { phoneAppRow, serverRow } from "./UpdatesPage";

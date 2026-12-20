@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { NotificationLogEntry, NotifyKind } from "../../packages/shared/notification.ts";
 import { DUSK_TOOL_DEFINITIONS, DUSK_TOOL_NAMES } from "./drivers/agents-dusk-tools.ts";

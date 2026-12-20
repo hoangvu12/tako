@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import type { AppConfig } from "../config.ts";
 import { shareComposioKey } from "./composio-key.ts";

@@ -2,7 +2,7 @@
 // numbers of this repo. An upstream issue keeps its owner/repo or its URL.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 const ROOT = new URL("../../", import.meta.url);
 const OUR_REF = /(?<![\w./-])(?:(?:PR|issue|pull request)\s+)?#\d{3,5}\b/i;

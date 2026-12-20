@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   DOUBLE_TAP_MS, FIT_VIEW, HOLD_MS, MAX_ZOOM, PointerDispatchQueue, TrackpadGestures,
   WHEEL_MASK, clampView, clientToRemote, containRect, followCursor, moveCursor, pointerEvents, remoteToClient,

@@ -1,6 +1,6 @@
 // The own-API-key chat engine against a fake provider on a real socket, one failure class each: a tool schema the
 // provider rejects, a model without tool support, rate limits, a dropped connection. Each turn must end in a reply.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 process.env.FAKE_CHAT_RETRY_SCALE = "0.001";
 
 import type { RuntimeEvent, SendTurnInput } from "../contracts.ts";

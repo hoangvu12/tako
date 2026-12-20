@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vite-plus/test";
 
 import { BROWSER_HELD_ELSEWHERE } from "../../../../packages/shared/browser-held.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";

@@ -1,6 +1,6 @@
 import { PassThrough } from "node:stream";
 import { RTCPeerConnection } from "node-datachannel/polyfill";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { bridgeScreen, createScreenDirect, directPortRange, DirectRefused, loadDataChannel, screenOffer, type ScreenChannel } from "./screen-direct.ts";
 import { readFrame, writeFrame } from "./routes/rfb-handshake.ts";
 

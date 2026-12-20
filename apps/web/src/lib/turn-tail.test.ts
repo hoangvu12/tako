@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { Message } from "@/state/store";
 import { awaitedMemberId, landedReply, LINE_BACK_AFTER_REPLY_MS, PHONE_LINE_BACK_AFTER_REPLY_MS, replyHidesLine, sendNotYetDelivered, showWorkingDots } from "./turn-tail";

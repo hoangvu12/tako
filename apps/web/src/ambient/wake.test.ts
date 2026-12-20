@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { WAKE, WAKE_EMOJI, WAKE_MOMENT, wakeCount, wakeOf, wakesOf } from "./wake";
 import type { AmbientBot } from "./types";
 

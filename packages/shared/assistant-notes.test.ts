@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   aboutMeWithNotes, closeCutOff, isNotesPrompt, looksLikeNotes, notesMemoryText, notesThreadsText, NOTES_END, NOTES_FORMAT, NOTES_PROMPT, parseNotes,

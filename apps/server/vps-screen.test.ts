@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { INDEPENDENT_DISPLAYS, independentScreenTarget, type ScreenContainer } from "./shared-desktop-screens.ts";
 import type { VpsCommandRunner } from "./vps-computer.ts";
 import { createVpsScreenRuntime } from "./vps-screen.ts";

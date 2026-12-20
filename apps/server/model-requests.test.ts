@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { ModelRequestService, type ModelRequestStore, type OptionCardLike } from "./model-requests.ts";
 import type { ModelSelection } from "../../packages/shared/wire.ts";

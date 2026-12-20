@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { initialState, reducer, visibleMessages, type AppState, type Message } from "./store";
 

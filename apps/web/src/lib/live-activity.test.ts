@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { activityStepLabel, formatProgressSize, liveActivityLabel, liveActivityPhrases, phraseAt, phraseCycle, phraseHoldMs, rotationHoldMs, turnNowPhrases, NOTICE_LABEL_MAX } from "./live-activity";
 import { friendlyNowPhrases } from "./friendly-activity";

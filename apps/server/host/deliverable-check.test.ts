@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { RuntimeEvent } from "../contracts.ts";
 import { checkGaps, createDeliverableCheck, deliverableCheckNote, deliverableCheckPrompt, DELIVERABLE_TOOL } from "./deliverable-check.ts";
 import { createFinishGuard } from "./finish-guard.ts";

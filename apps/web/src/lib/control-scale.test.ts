@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { ChatMarkdown } from "@/components/ChatMarkdown";
 import { DigestChip } from "@/components/DigestChip";
 import type { Message } from "@/state/store";

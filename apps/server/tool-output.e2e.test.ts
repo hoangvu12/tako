@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import { agentsEnv, connectMcp, type McpConnection } from "./testing/mounted-mcp.ts";
 import { TOOL_BRIDGE_ENV } from "./drivers/agents-bridge.ts";

@@ -1,7 +1,7 @@
 // A room keeps the folder it started in; once that folder is gone, a member's turn runs in its own folder instead of failing.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 
 it("work handed into a room whose folder was deleted still runs, in the member's own folder, and the room lets go of it", async () => {

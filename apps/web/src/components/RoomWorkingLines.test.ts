@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { LIFE_MASCOT_MS, LIFE_MASCOT_STATE } from "@/lib/reply-life";
 import type { MarkState } from "./mascot-engine";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { RECORDS_END, recordsText } from "../records-block.ts";
 import { parseThreadRefUrl } from "../../web/src/lib/thread-refs.ts";
 import { callTool, type ToolCallContext } from "./agents-call.ts";

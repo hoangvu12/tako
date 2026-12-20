@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { PICKER_GAP, PICKER_MARGIN, PICKER_MAX_HEIGHT, pickerPlacement } from "./picker-placement";
 
 const viewport = { width: 1338, height: 870 };

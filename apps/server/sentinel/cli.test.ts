@@ -3,7 +3,7 @@ import { appendFileSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { removeTempDir } from "../testing/cleanup.ts";
 import { parseSentinelArgs, runSentinelCli } from "./cli.ts";

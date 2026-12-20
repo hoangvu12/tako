@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 
 const runtime = vi.hoisted(() => ({ timeouts: [] as number[] }));
 vi.mock("./openai-chat.ts", () => ({

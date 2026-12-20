@@ -4,7 +4,7 @@
 // License (third_party/t3-code/LICENSE), rewritten for this driver.
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { hostTimeout } from "../../testing/host-timeout.ts";

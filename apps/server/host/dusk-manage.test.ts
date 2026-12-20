@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { DUSK_MANAGE_PATH } from "../drivers/agents-manage-tool.ts";
 import { createDuskManage } from "./dusk-manage.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { RoutineRequestDefinition } from "../../packages/shared/routine-request.ts";
 import { duplicateOf, duplicateRefusal, endsOnReport, guardBotDefinition, jitter, jitterTime, looksOneOff, MAX_PENDING_ONCE, onceSiblingOf, PENDING_ONCE_DAYS, onceSiblingRefusal, repeatRefusal, WATCH_MAX_DAYS, watchExpired } from "./routine-bot-guard.ts";

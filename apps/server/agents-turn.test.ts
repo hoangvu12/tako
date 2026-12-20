@@ -1,7 +1,7 @@
 // One conversation's agents tools on every kind of turn it gets. The tools/list a turn's server answers is the same bytes
 // whatever started the turn and whatever the turn may do, so the provider's cached prompt carries over from turn to turn.
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { TOOL_BRIDGE_ENV } from "./drivers/agents-bridge.ts";
 import { agentsMcp } from "./drivers/agents-mcp.ts";
 import { agentsServerEnv, COMPUTER_OFF_REFUSAL, computerPickRefusal, directTurnKind, roomSkillsRefusal, type AgentsConversation, type AgentsTurn } from "./agents-turn.ts";

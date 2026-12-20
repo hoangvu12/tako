@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { GRACE, HOVER_OUT_MS, Island } from "./Island";
 import type { AmbientAct, AmbientBot, AmbientBridge, AmbientSnapshot } from "./types";
 

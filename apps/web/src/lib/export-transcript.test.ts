@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { fromMarkdown } from "mdast-util-from-markdown";
 
 import { visibleMessages, type Bot, type Message } from "@/state/store";

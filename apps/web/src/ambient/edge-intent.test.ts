@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { REVEAL, createEdgeIntent } from "./edge-intent";
 
 let clock = 0;

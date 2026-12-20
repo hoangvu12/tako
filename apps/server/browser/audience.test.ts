@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { browserSessionId } from "../browser-engine.ts";
 import { AudienceBrowsers, audienceBrowserSuffix } from "./audience.ts";

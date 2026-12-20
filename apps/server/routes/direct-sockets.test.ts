@@ -1,5 +1,5 @@
 import type { IncomingMessage } from "node:http";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { SOCKET_PIECE } from "../../../packages/shared/screen-direct.ts";
 import { carriedHeaders, socketFraming } from "./direct-sockets.ts";
 

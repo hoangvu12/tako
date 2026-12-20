@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { brandCase, entryCase, isFragment, sentenceCase, startsRight } from "./brand-case";
 import en from "./en.json";

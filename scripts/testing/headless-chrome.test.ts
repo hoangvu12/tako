@@ -1,7 +1,7 @@
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 
 const dir = mkdtempSync(join(tmpdir(), "dusk-fake-chrome-"));
 afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });

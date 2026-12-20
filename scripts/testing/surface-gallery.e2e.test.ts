@@ -3,11 +3,11 @@
 // layout audit (scoped to the open surface). Screenshots go to DUSK_GALLERY_DIR (default
 // .dusk-scratch/verify-evidence/chat-gallery), beside the chat cards'.
 //
-//   DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/surface-gallery.e2e.test.ts
+//   DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/surface-gallery.e2e.test.ts
 //   DUSK_SURFACES_ONLY=settings:appearance,panel:soul  narrows the run.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "../control-dusk.ts";
 import { ensureUiBrowser } from "./control-dusk-ui.ts";
 import { fixtureApi, mountPreview, REPO_ROOT, type MountedPreview } from "./preview-fixture.ts";

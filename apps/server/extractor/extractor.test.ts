@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { AppConfig } from "../config.ts";
 import workersFixture from "./fixtures/workers-ai-clairic.json" with { type: "json" };

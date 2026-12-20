@@ -1,5 +1,5 @@
 // Closing a question card with its X, as both respond endpoints answer it.
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { QUESTION_DISMISS_MESSAGE } from "../../packages/shared/ask-question.ts";
 import { dismissQuestionCard } from "./card-dismissal.ts";

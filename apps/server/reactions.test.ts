@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { OptionCardData } from "../../packages/shared/wire.ts";
 import { DATA_DIR } from "./config.ts";

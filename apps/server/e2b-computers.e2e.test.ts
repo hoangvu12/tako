@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { dirname } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { WireComputer } from "../../packages/shared/computers.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";

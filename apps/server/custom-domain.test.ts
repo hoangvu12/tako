@@ -4,7 +4,7 @@ import type { IncomingMessage } from "node:http";
 import type { RequestOptions } from "node:https";
 import type { NetworkInterfaceInfo } from "node:os";
 import { PassThrough } from "node:stream";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const { httpsRequestMock } = vi.hoisted(() => ({ httpsRequestMock: vi.fn() }));
 vi.mock("node:https", () => ({ request: httpsRequestMock }));

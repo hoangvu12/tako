@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { BOT_API_KEY_PLACEHOLDER, botApiCurl, botApiEndpoint } from "./bot-api.ts";
 

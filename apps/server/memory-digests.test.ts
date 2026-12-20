@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
 import { buildUpdates, digestsOf, dropDigestsCiting, type DayConversation, type DigestDeps } from "./memory-digests.ts";

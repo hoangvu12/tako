@@ -9,5 +9,5 @@ words before it drawn as the chat's Markdown, and a question answered with its c
 by its own card kind and answered with the chat's own card for it.
 
 ```sh
-pnpm exec vitest run apps/web/src/components/inbox/InboxReading.dom.test.ts apps/web/src/components/inbox/InboxPanel.dom.test.ts apps/web/src/components/inbox/InboxEverywhere.dom.test.ts
+pnpm exec vp test run apps/web/src/components/inbox/InboxReading.dom.test.ts apps/web/src/components/inbox/InboxPanel.dom.test.ts apps/web/src/components/inbox/InboxEverywhere.dom.test.ts
 ```

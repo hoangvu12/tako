@@ -53,7 +53,7 @@ description is in [self-hosting](../self-hosting.md#loopback-trust-owner-or-serv
 ## Driving it
 
 ```sh
-pnpm exec vitest run apps/server/request-auth.test.ts apps/server/decision-log.test.ts \
+pnpm exec vp test run apps/server/request-auth.test.ts apps/server/decision-log.test.ts \
   apps/server/card-answerers.e2e.test.ts apps/server/cli-service-trust.e2e.test.ts \
   apps/server/decision-log-wiring.test.ts \
   apps/web/src/components/ServerPairingCard.test.ts apps/web/src/lib/session.test.ts

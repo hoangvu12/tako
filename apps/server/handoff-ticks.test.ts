@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { createHandoffTicks, HANDOFF_TICK_MS, type HandoffPace } from "./handoff-ticks.ts";
 

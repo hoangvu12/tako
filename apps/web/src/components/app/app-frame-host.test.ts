@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // happy-dom runs no script in the frame, so the View is played by message events whose source is its window.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { APP_SAMPLES } from "../../../../../packages/shared/app-samples";
 import { botHtmlDocument } from "../../../../../packages/shared/app-frame/document";

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { Bot, Group, Message } from "@/state/store";
 import { noteTurnEvent, resetTurnLive, turnLive } from "@/state/turn-status";
 import { noteReplyEvent, resetLiveReplies } from "@/state/live-reply";

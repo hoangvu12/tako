@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { deviceSignInLink, deviceSignInPrompt, isDeviceSignInCode } from "../../../../packages/shared/device-sign-in.ts";
 import type { ProviderInstance } from "../../contracts.ts";
 import { serverInstallFor } from "../../engine-install.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { liveToolIds, type ToolRunMessage } from "./tool-liveness";
 
 describe("liveToolIds", () => {

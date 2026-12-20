@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { acpModelOption, acpVariantOption, offeredModels } from "./config-options.ts";
 
 describe("ACP model and reasoning options", () => {

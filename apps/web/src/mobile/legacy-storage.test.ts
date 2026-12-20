@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vite-plus/test";
 import type { MobileConnectionRecord } from "../../../../packages/shared/mobile-link";
 import { createConnectionStore } from "./connection/connections";
 import { LEGACY_MOVED_KEY, moveLegacyStorage } from "./legacy-storage";

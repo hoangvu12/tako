@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { createComposioConnectApps } from "./composio-connect-apps.ts";
 import { COMPOSIO_CONNECT_URL, createComposioConnectRoutes, type AppConnection } from "./composio-connect.ts";
 

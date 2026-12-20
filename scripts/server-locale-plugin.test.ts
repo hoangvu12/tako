@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import { build } from "esbuild";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { serverLinesOnly, serverLocalePlugin } from "./server-locale-plugin.mjs";
 

@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot, Group, Message } from "@/state/store";
 const fixtureAt = Date.UTC(2026, 8, 7, 12);
 const avatarBots: Bot[] = ["Atlas", "Juniper"].map((name, i) => ({

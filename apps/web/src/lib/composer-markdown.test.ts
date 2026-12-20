@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { markdownKeyEdit, markdownKeyOf, type MarkdownKey, type TextEdit } from "./composer-markdown";
 

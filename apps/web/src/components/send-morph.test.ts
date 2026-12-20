@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { morphFrames } from "./send-morph";
 
 const linear = (t: number) => t;

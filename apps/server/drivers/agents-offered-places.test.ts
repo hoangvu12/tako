@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { agentsServerEnv, type AgentsConversation } from "../agents-turn.ts";
 import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";
 import { AGENTS_MCP_ENV } from "./agents-mcp-env.ts";

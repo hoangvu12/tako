@@ -1,7 +1,7 @@
 // One static import anywhere makes esbuild run the module when the bundle loads, so each of these stays a first-use import.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 const ROOT = new URL("../../", import.meta.url);
 const FIRST_USE_ONLY = /^\s*import\s+(?!type\b)[^;]*?from\s+["'](tar|undici|@hpke\/core)["']/m;

@@ -1,7 +1,7 @@
 // The free routes against answers recorded from X on 2026-11-21 (fixtures/); no network.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { ResearchClient } from "../research.ts";
 import { XResearchError } from "../x-research.ts";

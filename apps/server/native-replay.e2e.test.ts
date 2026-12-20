@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { writeFileSync } from "node:fs";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import { fixtureApi } from "../../scripts/testing/preview-fixture.ts";
 

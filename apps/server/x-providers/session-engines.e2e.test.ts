@@ -5,7 +5,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { agentBrowserIntegration, browserEngineStatus, closeBrowserSession } from "../browser-engine.ts";
 import { browserRuntimeEnv } from "../browser-runtime.ts";

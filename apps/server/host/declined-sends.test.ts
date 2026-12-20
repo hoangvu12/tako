@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { DECLINED_BEFORE, outboundSendKey, type SendRow } from "../../../packages/shared/declined-sends.ts";
 import { declinedInternalSend, internalSend } from "./declined-sends.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { DENIED_SYSCALLS, DENIED_SYSCALLS_ARM64, SECCOMP_ARCH_AARCH64, SECCOMP_ARCH_X86_64, seccompBytes, seccompProgram, seccompSupported, seccompTarget, simulate } from "./seccomp.ts";
 

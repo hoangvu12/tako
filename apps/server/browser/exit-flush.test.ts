@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { BROWSERS_FLUSH, BROWSERS_FLUSHED, createBrowsersFlush, type BrowsersFlushReply } from "./exit-flush.ts";
 

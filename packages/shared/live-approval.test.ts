@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { LIVE_COPY, liveCardKind, liveStepLabel, liveDecisionRefusal, spokenApprovalPrompt, spokenQuestionPrompt, spokenReviewPrompt, toolPhrase } from "./live-approval.ts";
 import type { OptionCardData } from "./wire.ts";

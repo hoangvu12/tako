@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { ENVELOPE_MARK } from "./envelope.ts";
 import { checkInvariants, replayStatus } from "./invariants.ts";

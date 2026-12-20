@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { removeTempDir, waitForExit } from "./cleanup.ts";
 
 it.each([true, false])("Codex dump isolates account probes when turns-only is %s", async (turnsOnly) => {

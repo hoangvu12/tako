@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 // The note under Language shows only in a language other than English, so every one of them carries it.
 it("every language pack says in its own words that only part of the app is translated", () => {

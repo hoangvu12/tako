@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { NEXT_STEP_LEAD, nextStepHint, toolFailureKind, withNextStep, withNextStepLine, withNextStepResult } from "./tool-next-step.ts";
 
 describe("tool failure next steps", () => {

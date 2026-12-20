@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { connectionFingerprints } from "./cloud-connections.ts";
 import { fingerprint, loginFingerprints } from "./cloud-send-verify.ts";
 import type { AppConfig } from "./config.ts";

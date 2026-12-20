@@ -3,7 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it as vitestIt } from "vitest";
+import { expect, it as vitestIt } from "vite-plus/test";
 
 // omb-screen runs inside the linux bot computer; its display and socket calls are not windows ones
 const it = process.platform === "win32" ? vitestIt.skip : vitestIt;

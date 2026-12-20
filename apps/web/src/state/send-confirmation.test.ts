@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ServerFrame } from "../../../../packages/shared/wire";
 import { openLiveEvents, publishLiveFrame, publishMissedFrames } from "../lib/live-events";
 import { ApiError } from "./api";

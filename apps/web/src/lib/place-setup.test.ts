@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { pairingBlock } from "../../../server/cli-pairing";
 import { RELEASES_PAGE } from "../../../../packages/shared/release-notes";
 import { onlyServerLocalLink, pairingLink, pastedPairingLink, serverInstallCommand } from "./place-setup";

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { botMadeChat, createBackgroundReports, hideBotMadeChats, type BackgroundReportDeps } from "./background-threads.ts";
 import type { BotRecord, Message, StoreChange, TaskRecord } from "./store.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { HOME_OFFLINE, HomeOffline } from "./home/vault.ts";
 import { PLACEHOLDER_TTL_MS, SecretPlaceholders, UNKNOWN_SECRET, type VaultSecret } from "./secret-placeholders.ts";

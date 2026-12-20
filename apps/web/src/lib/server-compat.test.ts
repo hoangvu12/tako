@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { levelHas, SERVER_API_LEVEL, SERVER_FEATURES, serverApiLevel } from "../../../../packages/shared/server-api";
 import { ApiError } from "@/state/api";

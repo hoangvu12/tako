@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createHumanCheckWatch, HUMAN_CHECK_PAGE, humanCheckState, parseHumanCheckPage, readHumanCheckPage, type HumanCheckPage, type HumanCheckRef } from "./human-check-watch.ts";
 
 const page = (over: Partial<HumanCheckPage> = {}): HumanCheckPage => ({

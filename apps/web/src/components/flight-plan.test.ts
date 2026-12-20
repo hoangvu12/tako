@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { setSendFlyer } from "@/lib/composer-words";
 import { distanceToEnd, forgetFlightPlan, planSendFlight } from "./flight-plan";
 

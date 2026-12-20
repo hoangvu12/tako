@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { composerPlaceholder } from "./composer-simple";
 
 const base = { locked: false, approval: false, attaching: false, listening: false, replying: false, busy: false, goal: false, botName: "Pip", setupHint: null, question: true };

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { CLICK_SENT_UNCONFIRMED, unconfirmedClickResult } from "./unconfirmed-click.ts";
 
 // cua-driver 0.28.2's own words (platform-windows/src/input/mouse.rs), with the conforming error envelope it adds.

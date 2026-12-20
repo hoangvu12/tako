@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { contrastRatio, toOklch } from "./color-contrast";
 import { MASCOT_INK, MAUS_COLORS, MAUS_COLOR_NAMES, type MausColor } from "./mascot";
 import {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import {
   capToolListResult, forgetToolCountLimits, learnedMcpToolBudget, learnedToolCountLimit, nextMcpToolBudget, retryUnderToolLimit, learnToolCountLimit, mcpToolBudget, shareToolBudget, toolCountLimitFromError,

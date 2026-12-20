@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { seenIds } from "./MacEmptyMain";
 
 it("reads a damaged list of seen places as none seen, so a bad saved value can never crash the app on every launch", () => {

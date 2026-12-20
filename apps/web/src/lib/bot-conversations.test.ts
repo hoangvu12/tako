@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { botConversations, filterConversations } from "./bot-conversations";
 
 const row = (title: string, main = false) => ({ threadId: title, title, at: 0, main, current: false, unread: false, busy: false });

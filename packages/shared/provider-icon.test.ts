@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { PROVIDER_ICON_MAX_BYTES, providerIconError } from "./provider-icon";
 
 describe("provider icon validation", () => {

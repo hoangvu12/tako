@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { CHECK_BOOT_HOLD_MS } from "./routine-check-pacing.ts";
 import { shapeNewRoutine } from "./routine-shape.ts";

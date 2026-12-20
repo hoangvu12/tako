@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { compactionReading, contextWindowFor, DEFAULT_CONTEXT_WINDOW } from "./context-budget.ts";
 
 it("ignores invalid provider readings", () => {

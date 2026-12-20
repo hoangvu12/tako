@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { ON_DEVICE_PARAM, type WireDevice } from "../../packages/shared/device-link.ts";
 import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";

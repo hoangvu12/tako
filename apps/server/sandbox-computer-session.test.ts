@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createSandboxComputerSession, REPEAT_LIMIT, runStepsThroughDialogs, SAME_FRAME_MS } from "./sandbox-computer-session.ts";
 
 const call = (id: number, name: string, args: Record<string, unknown> = {}) =>

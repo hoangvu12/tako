@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { forgetPresence, onThreadSeen, personAsks, sawThread, seenWithin } from "./thread-presence.ts";
 

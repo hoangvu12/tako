@@ -2,12 +2,12 @@
 // positions, never a jump), the words' ink crossfades, a quick second pick retargets mid-slide, and the app's
 // reduced-motion switch makes the fill jump. Frames go to DUSK_UI_EVIDENCE_DIR/sliding-pills.
 //
-//   DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/sliding-pills.e2e.test.ts
+//   DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/sliding-pills.e2e.test.ts
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { ensureUiBrowser } from "./control-dusk-ui.ts";
 import { mountPreview, REPO_ROOT, type MountedPreview } from "./preview-fixture.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { BoxLoginOptions } from "../box-login-page.ts";
 import type { BotRecord } from "../store.ts";

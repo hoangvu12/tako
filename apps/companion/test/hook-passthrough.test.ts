@@ -2,7 +2,7 @@
 // receiver, without a paired device and without anything that would read as one.
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { createProxyHandler } from "../src/proxy.ts";
 

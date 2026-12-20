@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { compareVpsContainerStarts } from "./vps-container-start.ts";
 
 it.each<[string, string, number]>([

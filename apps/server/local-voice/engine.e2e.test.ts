@@ -1,5 +1,5 @@
-// Runs the real models where they are already downloaded: DUSK_VOICE_MODELS_DIR=... pnpm exec vitest run apps/server/local-voice/engine.e2e.test.ts
-import { describe, expect, it } from "vitest";
+// Runs the real models where they are already downloaded: DUSK_VOICE_MODELS_DIR=... pnpm exec vp test run apps/server/local-voice/engine.e2e.test.ts
+import { describe, expect, it } from "vite-plus/test";
 import { decodeTokens, KOKORO_RATE, LocalVoiceEngine, MOONSHINE_RATE, trimSilence } from "./engine.ts";
 import { ModelStore } from "./models.ts";
 import { resample } from "./wav.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { isNotesPrompt, looksLikeNotes, NOTES_PROMPT, parseNotes } from "./assistant-notes.ts";
 import { GrokImportError } from "./grok-import.ts";

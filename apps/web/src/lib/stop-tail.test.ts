@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Message } from "@/state/store";
 import { PERSON_STOPPED_TURN_NAME } from "../../../../packages/shared/client-cancel";
 import { personStoppedLastTurn } from "./stop-tail";

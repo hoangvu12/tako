@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import type { DevicesView } from "../../packages/shared/device-link.ts";
 import { runControlDusk } from "../../scripts/control-dusk.ts";

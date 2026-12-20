@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import { savedAgentResult } from "./agents-result.ts";
 
 it("leaves small results unchanged without saving", async () => {

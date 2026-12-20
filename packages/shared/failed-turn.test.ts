@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { ECHOED_PROMPT, FAILED_TURN_MAX_CHARS, failedTurnCause, failedTurnTool, isErrorDump, sendsErrorDump, withoutEchoedPrompt } from "./failed-turn";
 
 describe("a failed turn's row", () => {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { AUTH_WAIT_MS, AuthChallenges } from "./auth.ts";
 import { CdpConnection, type CdpSession, type Params } from "./connection.ts";

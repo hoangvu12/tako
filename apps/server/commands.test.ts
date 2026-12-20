@@ -1,5 +1,5 @@
 import { mkdirSync, rmSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { runCommand, commandReceipt } from "./commands.ts";
 import { DATA_DIR } from "./config.ts";

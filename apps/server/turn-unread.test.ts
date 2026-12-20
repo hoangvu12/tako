@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { failedTurnTool } from "../../packages/shared/failed-turn.ts";
 import { turnEndsUnread, turnShows } from "./turn-unread.ts";
 

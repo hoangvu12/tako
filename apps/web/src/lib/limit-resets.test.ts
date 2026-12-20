@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { EngineLimit } from "../../../../packages/shared/limit-reset";
 
 const api = vi.fn((_path: string) => Promise.resolve({ checkedAt: 2, engines: [] }));

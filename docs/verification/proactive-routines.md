@@ -6,7 +6,7 @@ without a real Google account, a model or the Electron app.
 ## The end-to-end scenario
 
 ```sh
-pnpm exec vitest run apps/server/proactive-routines.e2e.test.ts
+pnpm exec vp test run apps/server/proactive-routines.e2e.test.ts
 ```
 
 It launches the same isolated fixture as `control-dusk launch`: a temporary home
@@ -53,7 +53,7 @@ Expected:
 ## Dusk as the owner
 
 ```sh
-pnpm exec vitest run apps/server/host/proactive-dusk.test.ts
+pnpm exec vp test run apps/server/host/proactive-dusk.test.ts
 ```
 
 Each step starts the store, the routines and the proactive side from the files

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { OptionCardData } from "../../../packages/shared/wire.ts";
 import type { Store } from "../store.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { InstanceInfo } from "@/state/store";
 import { effortLevelsFor, offersReasoning } from "./model-picker-reasoning";

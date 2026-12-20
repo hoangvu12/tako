@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { appendFileSync, closeSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, verificationServerEnvironment } from "../../scripts/control-dusk.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 

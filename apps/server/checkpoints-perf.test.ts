@@ -4,7 +4,7 @@ import { execFile as realExecFile, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 // Shadow repos live under DATA_DIR, which apps/server/testing/setup.ts points at a
 // disposable test home before any test module imports config.ts.

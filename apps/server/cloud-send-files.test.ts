@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkS
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { listBotFiles, movedFilePath, moveFilesRoute } from "./cloud-send-files.ts";
 
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { ICONS } from "../components/Icon";
 import { WIDGET_ICONS } from "../components/widget/widget-icons";
 import * as glyphs from "./index";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { containerExec, perBotLocalVmTarget } from "./container-computer.ts";
 
 const target = perBotLocalVmTarget("bot-under-test");

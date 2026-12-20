@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 // scripts/mcp-server.ts snapshots process.env at import time: scrub ambient DUSK_* / DUSK_* values first.
 import "./testing/scrub-ambient-dusk-env.ts";

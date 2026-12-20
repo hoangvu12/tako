@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   autoScrollStep, clampLift, DRAG_SLOP, landingTop, pressStep, releaseMove, reorderShifts, reorderTarget, sameTarget, targetDrop, TOUCH_HOLD_MS,
   type ReorderSnapshot,

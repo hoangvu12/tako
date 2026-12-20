@@ -3,7 +3,7 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { ffmpegArgs, findH264Encoder, flvUnits, h264Codec, h264Level, H264Stream, jpegSize, videoInterval, videoSize, x264Preset, type H264Config, type H264Encoder } from "./h264-encoder.ts";
 

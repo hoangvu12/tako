@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { threadDepth } from "./self-threads.ts";
 
 const parents: Record<string, string> = { child: "main", grandchild: "child", underRemote: "hosted", loopA: "loopB", loopB: "loopA" };

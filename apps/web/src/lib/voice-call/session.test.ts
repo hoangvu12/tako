@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MicError } from "../voice-input/mic-capture";
 import { callReplyOwner } from "../spoken-reply-stream";
 import { VoiceCallSession, type CallActions, type CallIo } from "./session";

@@ -4,7 +4,7 @@
 import { appendFileSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { readBotActivity } from "./activity.ts";
 import { CATALOG_TOOL_NAMES, bridgedCallName } from "./agents-bridge-names.ts";

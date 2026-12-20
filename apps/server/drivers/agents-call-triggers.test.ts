@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { callTool, type ToolCallContext } from "./agents-call.ts";
 import { secretInInstructions } from "./agents-call-triggers.ts";

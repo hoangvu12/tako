@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { mendTranscript, vocabularyHints, voiceVocabulary } from "./vocabulary";
 
 const DICTIONARY = new Set(["martin", "vessel", "motion", "ember", "cloud", "flood", "linear", "the", "call", "my", "pull", "requests"]);

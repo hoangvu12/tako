@@ -28,7 +28,7 @@ makes doctor name it with "`claude` CLI not found".
 ## Startup engine discovery
 
 ```sh
-pnpm exec vitest run apps/server/harness/registry-start-read.test.ts apps/server/harness/registry.test.ts apps/server/startup-model-catalog.test.ts apps/server/startup-engine-list.e2e.test.ts
+pnpm exec vp test run apps/server/harness/registry-start-read.test.ts apps/server/harness/registry.test.ts apps/server/startup-model-catalog.test.ts apps/server/startup-engine-list.e2e.test.ts
 ```
 
 The restart fixture adds two offline engines whose status probes wait on files
@@ -49,7 +49,7 @@ latency, sign-in state or the desktop's model-picker rendering.
 Run the offline API fixture and driver regressions:
 
 ```sh
-pnpm exec vitest run apps/server/claude-account-api.test.ts apps/server/claude-accounts.test.ts apps/server/drivers/claude-accounts.test.ts
+pnpm exec vp test run apps/server/claude-account-api.test.ts apps/server/claude-accounts.test.ts apps/server/drivers/claude-accounts.test.ts
 ```
 
 The API fixture launches its own disposable server and synthetic CLI. It checks
@@ -75,7 +75,7 @@ prove real OAuth login or native Windows execution.
 ## Groq API setup
 
 ```sh
-pnpm exec vitest run apps/server/drivers/groq.test.ts apps/server/provider-key-check.test.ts apps/server/config.test.ts apps/server/openai-tools.e2e.test.ts apps/web/src/components/keys/key-catalog.test.ts apps/web/src/components/keys/KeyRow.test.ts apps/web/src/state/store.test.ts
+pnpm exec vp test run apps/server/drivers/groq.test.ts apps/server/provider-key-check.test.ts apps/server/config.test.ts apps/server/openai-tools.e2e.test.ts apps/web/src/components/keys/key-catalog.test.ts apps/web/src/components/keys/KeyRow.test.ts apps/web/src/state/store.test.ts
 ```
 
 These fixtures use disposable data and local HTTP providers. They check the
@@ -93,7 +93,7 @@ this recipe.
 ## Greenference API setup
 
 ```sh
-pnpm exec vitest run apps/server/drivers/greenference.test.ts apps/server/provider-key-check.test.ts apps/server/credential-request.test.ts apps/web/src/components/keys/key-catalog.test.ts
+pnpm exec vp test run apps/server/drivers/greenference.test.ts apps/server/provider-key-check.test.ts apps/server/credential-request.test.ts apps/web/src/components/keys/key-catalog.test.ts
 ```
 
 These use a local stand-in for `https://llm.eu.greenference.com/v1`. They check
@@ -110,7 +110,7 @@ chat without a key answers 401. A real chat turn needs a real key.
 ## Meta Muse: Model API and Muse Code
 
 ```sh
-pnpm exec vitest run apps/server/drivers/meta.test.ts apps/server/drivers/muse-code.test.ts apps/server/provider-key-check.test.ts apps/server/config.test.ts apps/server/openai-tools.e2e.test.ts apps/web/src/components/keys/key-catalog.test.ts apps/web/src/components/keys/KeyRow.test.ts apps/web/src/state/store.test.ts
+pnpm exec vp test run apps/server/drivers/meta.test.ts apps/server/drivers/muse-code.test.ts apps/server/provider-key-check.test.ts apps/server/config.test.ts apps/server/openai-tools.e2e.test.ts apps/web/src/components/keys/key-catalog.test.ts apps/web/src/components/keys/KeyRow.test.ts apps/web/src/state/store.test.ts
 ```
 
 The Meta Model API fixtures use a local HTTP provider: preset endpoint,
@@ -122,7 +122,7 @@ with `muse login`. It spends that account's Muse usage, so it runs only when
 asked:
 
 ```sh
-DUSK_LIVE_MUSE=1 pnpm exec vitest run apps/server/drivers/muse-code.live.test.ts
+DUSK_LIVE_MUSE=1 pnpm exec vp test run apps/server/drivers/muse-code.live.test.ts
 ```
 
 It lists the account's models (Muse Wonder 1.0), answers on Muse Wonder, runs

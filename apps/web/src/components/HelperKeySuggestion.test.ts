@@ -1,6 +1,6 @@
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Message } from "@/state/store";
 import { HelperKeySuggestion } from "./HelperKeySuggestion";
 import { richRowKind } from "./RichMessageRow";

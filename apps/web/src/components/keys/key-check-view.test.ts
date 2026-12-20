@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { keyCheckView } from "./key-check-view";
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { askReport, busyBotNames, quitHintText, stopActions } from "./DesktopBots";
 
 describe("the ⌘Q pill", () => {

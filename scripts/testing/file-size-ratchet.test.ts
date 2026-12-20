@@ -9,7 +9,7 @@
 // vendored code are not counted.
 import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 const ROOT = new URL("../../", import.meta.url);
 const HARD_CAP = 2000;

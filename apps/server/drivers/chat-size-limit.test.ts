@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 process.env.FAKE_CHAT_RETRY_SCALE = "0.001";
 
 import type { SendTurnInput } from "../contracts.ts";

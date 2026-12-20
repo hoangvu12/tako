@@ -1,6 +1,6 @@
 import { Children, createElement, isValidElement, type ComponentProps, type MemoExoticComponent, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { initialState, type Bot } from "@/state/store";
 import type { BotAvatarCrop } from "../../../../packages/shared/bot-avatar";

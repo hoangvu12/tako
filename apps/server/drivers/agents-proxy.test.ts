@@ -4,7 +4,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createServer, type Server } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import { childEnv } from "../testing/dusk-env.ts";
 import { readToolOutput, saveToolOutput } from "../tool-output.ts";
 import { waitForExit } from "../testing/cleanup.ts";

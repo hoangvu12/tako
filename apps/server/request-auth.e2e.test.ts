@@ -1,7 +1,7 @@
 // A real self-hosted server, asked the way a browser on its own machine asks: refused until it signs in once, while
 // the CLI keeps working and a development server keeps trusting its local browser.
 import { request } from "node:http";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer } from "../../scripts/control-dusk.ts";
 import { BROWSER_SIGN_IN } from "./request-auth.ts";

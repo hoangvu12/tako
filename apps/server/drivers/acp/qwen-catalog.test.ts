@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { QwenAgentDriver, readQwenModelCatalog, resolveQwenTurnModel } from "./qwen.ts";
 import { recordEvents } from "../../testing/events.ts";

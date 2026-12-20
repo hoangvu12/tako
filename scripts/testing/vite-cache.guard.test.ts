@@ -3,7 +3,7 @@
 // rewrites its optimized deps under it, and that page then fails to load parts it fetches later.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { REPO_ROOT } from "./preview-fixture.ts";
 
 const DIRS = ["scripts", "apps/web/src", "apps/server", "apps", "apps/desktop", "evals"];

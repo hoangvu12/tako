@@ -38,8 +38,8 @@ configured providers remain unchanged.
 ## Verification
 
 ```sh
-pnpm exec vitest run apps/server/drivers/chatgpt-plan-auth.test.ts apps/server/drivers/codex.test.ts apps/server/chatgpt-plan-api.test.ts
-pnpm exec vitest run apps/web/src/components/ChatGptPlanSignIn.interaction.test.ts apps/web/src/components/DeviceSignIn.test.ts apps/web/src/components/EnginesSettings.test.ts apps/web/src/components/EngineSetup.test.ts apps/web/src/components/ModelPicker.interaction.test.ts apps/web/src/components/ChatView.controls.test.ts
+pnpm exec vp test run apps/server/drivers/chatgpt-plan-auth.test.ts apps/server/drivers/codex.test.ts apps/server/chatgpt-plan-api.test.ts
+pnpm exec vp test run apps/web/src/components/ChatGptPlanSignIn.interaction.test.ts apps/web/src/components/DeviceSignIn.test.ts apps/web/src/components/EnginesSettings.test.ts apps/web/src/components/EngineSetup.test.ts apps/web/src/components/ModelPicker.interaction.test.ts apps/web/src/components/ChatView.controls.test.ts
 pnpm typecheck
 pnpm i18n:check
 PROBE_CODEX=/path/to/codex node --experimental-strip-types scripts/verify-chatgpt-plan.mjs

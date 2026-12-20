@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { COMPUTER_UNREACHABLE } from "../../../packages/shared/computer-unreachable.ts";
 import { createUpdateHost } from "./update-host.ts";
 

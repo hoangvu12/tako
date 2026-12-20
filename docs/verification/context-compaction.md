@@ -9,9 +9,9 @@ or summary row.
 ## Exercise the real path
 
 ```sh
-pnpm exec vitest run apps/server/context-compaction.e2e.test.ts apps/server/chat-commands.e2e.test.ts apps/server/past-chats.e2e.test.ts
-pnpm exec vitest run apps/server/context-overflow.test.ts apps/server/context-rebuild.test.ts apps/server/compaction-summary.test.ts apps/server/compaction-archive.test.ts apps/server/context-budget.test.ts apps/server/message-db.test.ts
-pnpm exec vitest run apps/server/side-jobs.test.ts apps/server/store.test.ts apps/server/config.test.ts packages/shared/chat-commands.test.ts
+pnpm exec vp test run apps/server/context-compaction.e2e.test.ts apps/server/chat-commands.e2e.test.ts apps/server/past-chats.e2e.test.ts
+pnpm exec vp test run apps/server/context-overflow.test.ts apps/server/context-rebuild.test.ts apps/server/compaction-summary.test.ts apps/server/compaction-archive.test.ts apps/server/context-budget.test.ts apps/server/message-db.test.ts
+pnpm exec vp test run apps/server/side-jobs.test.ts apps/server/store.test.ts apps/server/config.test.ts packages/shared/chat-commands.test.ts
 pnpm test:packaged-server
 ```
 
@@ -125,7 +125,7 @@ model refuses as too long goes through the same coordinator: it runs once more
 on a fresh session with the room's transcript, and no summary is written.
 
 ```sh
-pnpm exec vitest run apps/server/room-context.test.ts apps/server/room-sessions.e2e.test.ts
+pnpm exec vp test run apps/server/room-context.test.ts apps/server/room-sessions.e2e.test.ts
 ```
 
 ### Room sessions (Claude Code only)
@@ -225,8 +225,8 @@ a model alias). The session reopened is the recorded one and holds what the
 room says it holds; what that costs has not been measured.
 
 ```sh
-pnpm exec vitest run apps/server/room-sessions.e2e.test.ts
-pnpm exec vitest run apps/server/host/room-sessions.test.ts apps/server/host/room-transcript.test.ts
+pnpm exec vp test run apps/server/room-sessions.e2e.test.ts
+pnpm exec vp test run apps/server/host/room-sessions.test.ts apps/server/host/room-transcript.test.ts
 ```
 
 The fixture wraps the fake Claude so every launch records its `--resume` or
@@ -248,7 +248,7 @@ that reading `contextReading: "meter"`: a room keeps no reading for an ACP
 member, and nothing is folded because of it.
 
 ```sh
-pnpm exec vitest run apps/server/acp-context-reports.e2e.test.ts apps/server/context-budget.test.ts
+pnpm exec vp test run apps/server/acp-context-reports.e2e.test.ts apps/server/context-budget.test.ts
 ```
 
 ## Tool history in a rebuilt session
@@ -262,8 +262,8 @@ earlier tool call on one line, between the two messages it ran between, as
 off by default, and off the replay is byte-for-byte what it was.
 
 ```sh
-pnpm exec vitest run apps/server/replay-tool-history.e2e.test.ts
-pnpm exec vitest run apps/server/context-rebuild.test.ts apps/server/replay-settings.test.ts apps/server/turn-context.test.ts apps/server/config.test.ts
+pnpm exec vp test run apps/server/replay-tool-history.e2e.test.ts
+pnpm exec vp test run apps/server/context-rebuild.test.ts apps/server/replay-settings.test.ts apps/server/turn-context.test.ts apps/server/config.test.ts
 ```
 
 The fixture's engine runs a command and reads a file each turn. The test rewinds

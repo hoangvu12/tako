@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { BOT_SETTINGS_SECTION_IDS } from "@/lib/last-bot-section";
 import { resolveTarget, sectionTarget } from "./page-registry";

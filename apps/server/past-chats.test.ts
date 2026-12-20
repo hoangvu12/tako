@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Message } from "./store.ts";
 import { CHAT_LINE_CHARS, chatCursor, chatLines, chatPage, listChats } from "./past-chats.ts";
 

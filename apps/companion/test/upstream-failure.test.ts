@@ -1,7 +1,7 @@
 // A fake harness, so the failure happens on demand: after the phone's response
 // has opened, when writeHead would throw ERR_HTTP_HEADERS_SENT.
 import { createServer, type Server, type ServerResponse } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { createProxyHandler } from "../src/proxy.ts";
 

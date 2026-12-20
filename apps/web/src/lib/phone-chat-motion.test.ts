@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { PHONE_CHAT_MOTION, applyPhoneChatMotion, phoneChatMotionVars } from "./phone-chat-motion";
 import { cssBezier } from "./motion-speed";
 import { REPLY_GROW, REPLY_GROW_FROM, growFromMascot } from "@/components/bubble-entrance";

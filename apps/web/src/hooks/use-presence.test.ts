@@ -1,5 +1,5 @@
 import type { EffectCallback } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { initialState, type Action, type AppState, type Bot } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({ effects: [] as EffectCallback[], refs: [] as Array<{ current: unknown }>, refAt: 0, api: vi.fn(), choice: null as string | null }));

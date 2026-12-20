@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { autoVerdict } from "./auto-approve.ts";
 import { appActionCard, McpToolHints, toolActionPhrase, toolCallFacts, toolCallFactsFromSummary } from "./mcp-tool-hints.ts";

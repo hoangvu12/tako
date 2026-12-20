@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { pendingFileAttachment, type FileAttachment } from "./composer-attachments";
 import { appendDraftAttachments, getDraftAttachments, setDraftAttachments } from "./drafts";
 import { retryPlacedUpload, sendPlacedUpload } from "./placed-upload";

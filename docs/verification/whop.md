@@ -48,7 +48,7 @@ S256, refresh tokens and the `admin` scope.
 ## Regression checks
 
 ```sh
-pnpm exec vitest run apps/web/src/lib/hosted-mcp-apps.test.ts apps/web/src/components/McpServersPanel.test.ts apps/web/src/components/McpServersPanel.embedded.test.ts apps/web/src/components/McpServersPanel.hosted.test.ts apps/web/src/lib/mcp-sign-in.test.ts apps/server/mcp-oauth.test.ts apps/server/mcp-oauth-discovery.test.ts apps/server/mcp-oauth-store.test.ts apps/server/mcp-probe.test.ts apps/server/mcp-selection.e2e.test.ts apps/server/mcp-remote-proxy.test.ts apps/server/mcp-gate-config.test.ts apps/server/drivers/pi-mcp-extension.test.ts scripts/testing/verification-docs.test.ts
+pnpm exec vp test run apps/web/src/lib/hosted-mcp-apps.test.ts apps/web/src/components/McpServersPanel.test.ts apps/web/src/components/McpServersPanel.embedded.test.ts apps/web/src/components/McpServersPanel.hosted.test.ts apps/web/src/lib/mcp-sign-in.test.ts apps/server/mcp-oauth.test.ts apps/server/mcp-oauth-discovery.test.ts apps/server/mcp-oauth-store.test.ts apps/server/mcp-probe.test.ts apps/server/mcp-selection.e2e.test.ts apps/server/mcp-remote-proxy.test.ts apps/server/mcp-gate-config.test.ts apps/server/drivers/pi-mcp-extension.test.ts scripts/testing/verification-docs.test.ts
 pnpm typecheck
 pnpm lint
 pnpm i18n:check

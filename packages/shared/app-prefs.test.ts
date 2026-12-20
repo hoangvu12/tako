@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { CHAT_WIDTH_IDS } from "../../apps/web/src/lib/chat-width";
 import { FONT_IDS } from "../../apps/web/src/lib/fonts";

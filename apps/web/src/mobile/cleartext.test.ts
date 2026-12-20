@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { cleartextAllowed, CleartextRefused, guardCleartext } from "./cleartext";
 
 describe("cleartextAllowed", () => {

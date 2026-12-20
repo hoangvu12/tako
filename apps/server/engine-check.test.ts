@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { checkEngine, engineCheckError } from "./engine-check.ts";
 
 const engine = (generateText?: (prompt: string) => Promise<string>, instanceId = "claude") =>

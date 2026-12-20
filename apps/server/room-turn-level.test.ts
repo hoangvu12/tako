@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { autoVerdict } from "./auto-approve.ts";
 import { createRoomTurnLevels } from "./room-turn-level.ts";
 

@@ -2,7 +2,7 @@ import "../testing/scrub-ambient-dusk-env.ts";
 
 import { spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { USAGE } from "../cli-usage.ts";
 import { HEADLESS_VERBS } from "./args.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { RequestAuth } from "../request-auth.ts";
 import { createPresenceRoutes } from "./presence.ts";

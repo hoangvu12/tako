@@ -87,8 +87,8 @@ upstream rejection/timeouts, and stripping workspace credentials from the
 upstream request:
 
 ```sh
-pnpm exec vitest run apps/server/routes/desktop-viewer.test.ts apps/server/container-computer.test.ts apps/server/request-auth.test.ts apps/server/vps-computer.test.ts
-pnpm exec vitest run scripts/testing/verification-docs.test.ts
+pnpm exec vp test run apps/server/routes/desktop-viewer.test.ts apps/server/container-computer.test.ts apps/server/request-auth.test.ts apps/server/vps-computer.test.ts
+pnpm exec vp test run scripts/testing/verification-docs.test.ts
 ```
 
 The page is built with the app; VM-controlled HTML and JavaScript never run

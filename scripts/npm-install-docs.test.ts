@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 const ROOT = join(import.meta.dirname, "..");
 export const BY_NAME = /\bnpx\s+(?:--yes\s+|-y\s+)?duskbot(?:@[\w.]+)?(?=[\s`'")\]]|$)|\bnpm\s+(?:i|install|add)\s+(?:-g|--global)\s+(?:--prefix\s+\S+\s+)?duskbot(?:@[\w.]+)?(?=[\s`'")\]]|$)|\bduskbot@(?:latest|next|\d+\.\d+\.\d+|X\.Y\.Z)\b/;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { isTypeaheadKey, TYPEAHEAD_RESET_MS, typeaheadMatch, typeaheadText } from "./menu-keys";
 
 const rows = ["Sonnet 5", "Fable 5.1", "Fable 5", "Opus 5.5", "Opus 5", "Show all 8 models"];

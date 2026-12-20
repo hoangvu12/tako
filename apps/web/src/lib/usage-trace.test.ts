@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { TraceDetail, TraceTurn } from "../../../../packages/shared/usage-trace";
 import { formatDuration, groupLabel, timeAxis, toolLabel, traceBadges, traceRootTitle, traceRows, usagePeriodRange } from "./usage-trace";
 

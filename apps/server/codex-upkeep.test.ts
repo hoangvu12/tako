@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { noteCodexRun } from "./codex-launch-watch.ts";
 import type { CodexProbe } from "./codex-probe.ts";
 import { CodexReleaseRefused, type CheckedCodexRelease } from "./codex-release-check.ts";

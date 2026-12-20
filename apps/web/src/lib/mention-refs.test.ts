@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { enterTakesRow, madeInChat, queryAfterTag, refChoices } from "./mention-refs";
 import { refPicksFor, refsForSend, restoreRefPicks, withRefPeers } from "./mention-picks";
 import type { Message } from "@/state/store";

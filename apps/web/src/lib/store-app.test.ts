@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { PANEL_TABS } from "@/components/bot-panel/page-registry";
 import { panelTabs, screenViewAllowed, storeApp } from "./store-app";
 

@@ -31,7 +31,7 @@ desktop bridge and staged AI list.
 The current offline checks are:
 
 ```sh
-pnpm exec vitest run apps/web/src/components/onboarding/WelcomeFlow.test.ts apps/web/src/components/onboarding/WelcomeGate.test.ts apps/web/src/components/onboarding/ConnectAi.test.ts apps/web/src/components/onboarding/funnel.test.ts apps/web/src/components/HelperIntro.test.ts apps/web/src/lib/default-bot.test.ts apps/server/routes/helper-followup.test.ts apps/desktop/system-name.test.mjs apps/web/src/components/CardHint.test.ts
+pnpm exec vp test run apps/web/src/components/onboarding/WelcomeFlow.test.ts apps/web/src/components/onboarding/WelcomeGate.test.ts apps/web/src/components/onboarding/ConnectAi.test.ts apps/web/src/components/onboarding/funnel.test.ts apps/web/src/components/HelperIntro.test.ts apps/web/src/lib/default-bot.test.ts apps/server/routes/helper-followup.test.ts apps/desktop/system-name.test.mjs apps/web/src/components/CardHint.test.ts
 ```
 
 They cover navigation, AI readiness and sign-in errors, talking-style saves,
@@ -67,7 +67,7 @@ only; the fixture has no OpenCode free model. Stop the fixture launcher with Ctr
 ## Providers connected after first launch
 
 ```sh
-pnpm exec vitest run apps/server/onboarding-model-default.e2e.test.ts apps/server/default-model-selection.test.ts apps/web/src/components/NewBotDialog.test.ts
+pnpm exec vp test run apps/server/onboarding-model-default.e2e.test.ts apps/server/default-model-selection.test.ts apps/web/src/components/NewBotDialog.test.ts
 ```
 
 The server tests launch only disposable homes and repository-owned fake engines.
@@ -114,7 +114,7 @@ some within two seconds.
 Desktop app only.
 
 ```sh
-pnpm exec vitest run apps/server/setup-import.test.ts apps/server/imported-skills.test.ts apps/server/toml-lite.test.ts apps/server/routes/setup-import.test.ts apps/server/setup-import.e2e.test.ts apps/web/src/components/ImportSettings.test.ts apps/web/src/components/HelperIntro.test.ts apps/web/src/lib/setup-import.test.ts
+pnpm exec vp test run apps/server/setup-import.test.ts apps/server/imported-skills.test.ts apps/server/toml-lite.test.ts apps/server/routes/setup-import.test.ts apps/server/setup-import.e2e.test.ts apps/web/src/components/ImportSettings.test.ts apps/web/src/components/HelperIntro.test.ts apps/web/src/lib/setup-import.test.ts
 ```
 
 Every test builds its own temporary home; none reads the real `~/.claude`,
@@ -137,7 +137,7 @@ window itself.
 ## First-run state checks
 
 ```sh
-pnpm exec vitest run apps/web/src/lib/onboarding.test.ts apps/web/src/lib/welcome-draft.test.ts apps/web/src/lib/default-bot.test.ts apps/web/src/components/onboarding apps/web/src/components/HelperIntro.test.ts apps/web/src/components/AppNotices.test.ts
+pnpm exec vp test run apps/web/src/lib/onboarding.test.ts apps/web/src/lib/welcome-draft.test.ts apps/web/src/lib/default-bot.test.ts apps/web/src/components/onboarding apps/web/src/components/HelperIntro.test.ts apps/web/src/components/AppNotices.test.ts
 ```
 
 The current flow components cover first-run state and replay. The
@@ -155,7 +155,7 @@ notch and dock tour (`IslandIntro`) is in no step and no Settings row: dev build
 `{ island: false, dock: true }`, and leaving with neither puts the island back as it was.
 
 ```sh
-pnpm exec vitest run apps/web/src/components/onboarding/IslandIntro.test.ts apps/web/src/components/onboarding/WelcomeFlow.test.ts
+pnpm exec vp test run apps/web/src/components/onboarding/IslandIntro.test.ts apps/web/src/components/onboarding/WelcomeFlow.test.ts
 ```
 
 For a look without the app, `pnpm dev` and open `/src/windows/previews/island-intro-preview.html` (fake bridge; `?reduced=1`,
@@ -182,7 +182,7 @@ section named after it. Logins, keys, sessions, transcripts and chat history (`.
 nothing in the app's folder is written, and a file that can't be read is skipped and counted.
 
 ```sh
-pnpm exec vitest run apps/server/bot-move-local.test.ts apps/server/bot-move.test.ts apps/server/routes/setup-import.test.ts apps/web/src/lib/bot-move.test.ts apps/web/src/lib/grok-move.test.ts packages/shared/grok-import.test.ts apps/web/src/components/onboarding/WelcomeFlow.test.ts
+pnpm exec vp test run apps/server/bot-move-local.test.ts apps/server/bot-move.test.ts apps/server/routes/setup-import.test.ts apps/web/src/lib/bot-move.test.ts apps/web/src/lib/grok-move.test.ts packages/shared/grok-import.test.ts apps/web/src/components/onboarding/WelcomeFlow.test.ts
 ```
 
 The fixtures (`apps/server/testing/agent-app-fixtures.ts`) lay out each app's folder as it does on disk, with a sentinel in

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { aiSendAllowed, installAiConsentGate } from "./ai-consent-gate";
 
 let remove: (() => void) | null = null;

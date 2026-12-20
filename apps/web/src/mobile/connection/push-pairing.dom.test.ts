@@ -3,7 +3,7 @@
 import { createElement } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
 import { PlatformContext, type MobilePlatform } from "../platform";
 import { NotificationSettings } from "../sheets/NotificationSettings";

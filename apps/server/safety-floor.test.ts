@@ -26,7 +26,7 @@
 // so what follows `pwsh -c` / `powershell -Command` is read both as a POSIX
 // line and as PowerShell deleting POSIX paths. Nothing outside that wrapper
 // gets a second reading.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { floorReading, floorVerdict, MAX_COMMAND_LENGTH } from "./safety-floor.ts";
 

@@ -50,7 +50,7 @@ and the account selected in dusk bot; never request the user's keys or tokens.
 ## ACP internal-error recovery
 
 ```sh
-pnpm exec vitest run apps/server/drivers/acp/acp.test.ts apps/server/acp-recovery.e2e.test.ts apps/server/resume-recovery.test.ts apps/server/delta-context.test.ts apps/server/incidents.test.ts apps/server/room-coordination.e2e.test.ts
+pnpm exec vp test run apps/server/drivers/acp/acp.test.ts apps/server/acp-recovery.e2e.test.ts apps/server/resume-recovery.test.ts apps/server/delta-context.test.ts apps/server/incidents.test.ts apps/server/room-coordination.e2e.test.ts
 ```
 
 The ACP transport fixture injects an internal RPC error, including one after
@@ -110,7 +110,7 @@ its own disposable apps/server/browser data; the screenshots remain.
 ## Regression checks
 
 ```sh
-pnpm exec vitest run apps/server/drivers/acp/acp.test.ts apps/server/drivers/claude.test.ts apps/server/drivers/claude-auth.test.ts apps/server/drivers/codex.test.ts apps/server/drivers/retry.test.ts apps/server/store.test.ts apps/web/src/components/ChatView.controls.test.ts
+pnpm exec vp test run apps/server/drivers/acp/acp.test.ts apps/server/drivers/claude.test.ts apps/server/drivers/claude-auth.test.ts apps/server/drivers/codex.test.ts apps/server/drivers/retry.test.ts apps/server/store.test.ts apps/web/src/components/ChatView.controls.test.ts
 node --test apps/desktop/approval-trusted-mode.node-test.mjs
 pnpm typecheck
 pnpm lint

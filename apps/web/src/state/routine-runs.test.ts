@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { RoutineRun } from "@/lib/routines";
 import { olderRunsSince, withOlderRoutineRuns } from "./routine-runs";

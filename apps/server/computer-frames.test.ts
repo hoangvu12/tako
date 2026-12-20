@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createComputerFrames, createFrameBudget, mapComputerState, type ComputerFramesOptions, type FrameMachine } from "./computer-frames.ts";
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));

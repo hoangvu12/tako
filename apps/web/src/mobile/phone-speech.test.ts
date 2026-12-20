@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { phoneSpeech, type SpeechPermissions, type SpeechPlugin } from "../../../mobile/src/native-platform";
 
 type Listener = (event: Record<string, unknown>) => void;

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { closeVpsBrowser } from "./vps-browser-close.ts";
 import { independentScreenTarget } from "./shared-desktop-screens.ts";
 import type { VpsCommandRunner } from "./vps-computer.ts";

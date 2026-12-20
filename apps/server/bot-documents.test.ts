@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { DOCUMENT_MAX_BYTES, DOCUMENT_VERSIONS_KEPT, documentCard, documentFileName, markdownLines, parseSheet, sheetExportCsv } from "../../packages/shared/documents.ts";
 import { BotDocuments } from "./bot-documents.ts";

@@ -4,7 +4,7 @@
 // details) all render this one grid, so this is the matrix for each of them. Requests are synthetic and stay in-process.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { BotEditorStore, initialState, type InstanceInfo, type useStore } from "@/state/store";
 import { AiCards } from "./AiCards";

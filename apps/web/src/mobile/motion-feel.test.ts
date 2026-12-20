@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { feel, springEasing, springKeyframes, springPath } from "./motion";
 import { finishesBack } from "./NavStack";
 import { placeContextMenu } from "./ContextMenu";

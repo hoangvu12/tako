@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { ClineAgentDriver } from "../../apps/server/drivers/acp/cline.ts";
 import { execCli } from "../../apps/server/procs.ts";
 import { recordEvents } from "../../apps/server/testing/events.ts";

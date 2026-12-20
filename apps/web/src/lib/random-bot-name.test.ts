@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import female from "../data/given-names/female.json";
 import male from "../data/given-names/male.json";
 import { BOT_PROFILE_LIMITS } from "../../../../packages/shared/bot-profile";

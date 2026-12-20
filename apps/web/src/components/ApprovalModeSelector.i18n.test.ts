@@ -1,4 +1,4 @@
-import { describe, expect, it, afterEach } from "vitest";
+import { describe, expect, it, afterEach } from "vite-plus/test";
 
 import { setLocale, t } from "@/lib/i18n";
 import { locales } from "@/locales";

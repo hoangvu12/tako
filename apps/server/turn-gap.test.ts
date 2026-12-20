@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { MID_CHAT_NOTE } from "./turn-clock.ts";
 import { askedElsewhereAt, gapWords, GREETING_GAP_MS, greetingFits, personClock, previousPersonMessageAt, QUIET_GAP_MS, quietGapNote, withoutStaleGreeting, withoutStaleGreetingIn } from "./turn-gap.ts";
 

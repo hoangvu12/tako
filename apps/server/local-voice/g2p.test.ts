@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createG2p, soundedOut, spelled } from "./g2p.ts";
 import { cardinal, ordinal, wordsForNumbers } from "./numbers.ts";
 

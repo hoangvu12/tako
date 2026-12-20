@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { Message } from "./store.ts";
 import { callTitleExcerpt, sentenceCaseTitle, threadTitlePrompt, titleConversationExcerpt, titleFromLlm, TITLE_INPUT_MAX_CHARS } from "./thread-title.ts";

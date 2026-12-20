@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createProxyHandler } from "../src/proxy.ts";
 
 const listen = (server: Server) => new Promise<number>((resolve) => {

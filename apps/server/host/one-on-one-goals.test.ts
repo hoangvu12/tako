@@ -2,7 +2,7 @@
 // turn as busy: the step retries, and once the retries have filled the wait cap the run ends blocked,
 // as a busy wait does, instead of spinning forever. A lost race followed by a busy chat shares that one
 // cap. A single lost race still retries, and the goal finishes on the done marker.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { HostTurnResult } from "../coordinator.ts";
 import { GROUP_GOAL_CONTROL_CLOSE, GROUP_GOAL_CONTROL_OPEN, GROUP_GOAL_MAX_TURNS, GROUP_GOAL_WAIT_MAX_MS, type GoalRunEnd } from "../group-goal-run.ts";

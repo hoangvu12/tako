@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { createNativeStreamFetch, type StreamPlugin } from "../../../mobile/src/native-platform";
 
 type ChunkEvent = { id: string; data: string };

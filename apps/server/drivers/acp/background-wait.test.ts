@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { WAKE_QUIET_MS, backgroundCall, backgroundWaitMs } from "./background-wait.ts";
 

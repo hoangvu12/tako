@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { agentsServerEnv, engineHasNativeWeb, type AgentsConversation } from "../agents-turn.ts";
 import type { PageRead } from "../page-reader.ts";

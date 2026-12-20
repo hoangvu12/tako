@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { SERVER_SCREEN } from "./chrome/flags.ts";
 import { displayScreen, parseDisplay } from "./display.ts";

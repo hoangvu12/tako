@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { t } from "@/lib/i18n";
 import { installHaptics } from "./haptics";
 import { installMessageTimes } from "./message-times";

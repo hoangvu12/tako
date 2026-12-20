@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { timelineEvents, type TimelineMessage } from "./taskTimeline";
 
 const old: TimelineMessage = { id: "old", role: "bot", kind: "activity", at: 10, turnId: "old-turn", tool: { name: "Bash", summary: "npm run build" } };

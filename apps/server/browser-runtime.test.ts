@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, posix, win32 } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { addHeldSecretScrubber, HELD_SECRET_MASK } from "../../packages/shared/redact.ts";
 import { BROWSER_VIEWPORT } from "./browser-page-size.ts";
 import { pageRecords } from "./browser-tool-shape.ts";

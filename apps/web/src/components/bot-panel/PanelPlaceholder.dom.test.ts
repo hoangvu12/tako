@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("./PanelShell", () => ({ PanelDetailsTab: { preload: () => Promise.resolve() }, PanelAdvancedTab: { preload: () => Promise.resolve() }, PanelComputerTab: { preload: () => Promise.resolve() } }));
 

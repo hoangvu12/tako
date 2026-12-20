@@ -1,5 +1,5 @@
 // A chat-completions turn never ends silently: empty, cut or tool-only replies get one nudged retry, then a plain failure.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { RuntimeEvent, SendTurnInput } from "../contracts.ts";
 import { failedReplyReason } from "../failed-reply-reason.ts";

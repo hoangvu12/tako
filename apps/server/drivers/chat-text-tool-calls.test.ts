@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { TextCallHoldback, textToolCalls, type OfferedTool } from "./chat-text-tool-calls.ts";
 
 const tools: OfferedTool[] = [

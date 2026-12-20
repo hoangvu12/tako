@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { DirectoryApp } from "../../../../../packages/shared/connector-directory";
 import type { RemoteMcpListing } from "../mcp-draft";

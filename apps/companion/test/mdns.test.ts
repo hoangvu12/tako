@@ -4,7 +4,7 @@ import { MDNS_HOST_PREFIX } from "../../desktop/legacy-names.mjs";
 import { createSocket } from "node:dgram";
 import { EventEmitter } from "node:events";
 import type { NetworkInterfaceInfoIPv4 } from "node:os";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { lanAddresses, tailscaleAddress } from "../../server/device-link/network-addresses.ts";
 import {

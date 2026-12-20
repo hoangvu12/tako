@@ -1,6 +1,6 @@
 import { createElement, type EffectCallback } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import type { ServerUpdateCheck } from "@/lib/server-update";
 
 // React's hooks are replayed by hand.

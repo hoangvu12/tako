@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { WireMessage } from "../../packages/shared/wire.ts";
 import { computerFailuresToResolve, computerFixesPlace } from "./computer-failure-resolution.ts";
 

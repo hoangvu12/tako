@@ -7,7 +7,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 
 import { launchVerificationServer, verificationServerEnvironment, type VerificationServer } from "../../scripts/control-dusk.ts";
 import { PHONE_MCP_SERVER } from "../../packages/shared/phone-apps.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { groupPreview, lastLine, sidebarPreviewMessages, withNewerPreview } from "@/components/sidebar-preview";
 import { initialState, reducer, visibleMessages, type Bot, type Group, type Message } from "./store";
 

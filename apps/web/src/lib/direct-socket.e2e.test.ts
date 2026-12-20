@@ -6,7 +6,7 @@ import { request } from "node:http";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { RTCPeerConnection as NodePeer } from "node-datachannel/polyfill";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import WebSocket from "ws";
 import { openStreamSocket } from "./direct-socket";
 import { openDirectScreen, resetDirectScreen } from "./screen-direct";

@@ -2,11 +2,11 @@
 // waveform and one-line preview while talking, the words landing on Done, the first-run sheet and the calm error.
 // Screenshots go to DUSK_UI_EVIDENCE_DIR/voice-input (default .dusk-scratch/verify-evidence/voice-input).
 //
-//   DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/voice-input.e2e.test.ts
+//   DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/voice-input.e2e.test.ts
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, type VerificationServer } from "../control-dusk.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { ensureUiBrowser } from "./control-dusk-ui.ts";

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { FrameTree } from "./frames.ts";
 import { checkboxVendor, classifyChallenge, settleNote, settlePage, type PageProbe, type SettleTarget } from "./settle.ts";

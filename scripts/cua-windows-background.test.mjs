@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createBackgroundExecutable } from "./cua-windows-background.mjs";
 
 const pe = 128, optional = pe + 24, section = optional + 240;

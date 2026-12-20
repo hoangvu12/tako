@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { WebhookTrigger } from "../../../packages/shared/webhooks.ts";
 import { __resetAttachmentAccountingForTests, ATTACHMENTS_DIR } from "../attachments.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { connectedCards, readConnectedCache, writeConnectedCache } from "./ai-connected-cache";
 import type { AiTileId } from "./funnel";
 

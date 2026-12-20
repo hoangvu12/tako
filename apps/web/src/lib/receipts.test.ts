@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Message } from "@/state/store";
 import { trailingRows } from "./failed-reply";
 import { isReceipt, lastNonReceipt } from "./receipts";

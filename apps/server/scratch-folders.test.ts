@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { SCRATCH_IDLE_MS, touchScratchFolder, scratchRoot, sweepScratchFolders } from "./scratch-folders.ts";
 import { removeTempDir } from "./testing/cleanup.ts";

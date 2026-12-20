@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { loadRoutine } from "./routine-load.ts";
 import { composeExecutionPrompt, routineMemory } from "./routine-execution.ts";

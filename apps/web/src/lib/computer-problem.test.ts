@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { computerProblem } from "./computer-problem";
 
 describe("a bot computer's problem in plain words", () => {

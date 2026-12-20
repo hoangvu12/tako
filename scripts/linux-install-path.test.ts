@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 // Chromium splits the setuid sandbox's path on spaces, so a Linux install folder with a space crashes every launch on
 // Ubuntu 24.04. electron-builder names the folder /opt/<productName>, so every Linux build must pass a space-free one.

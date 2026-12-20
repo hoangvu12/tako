@@ -1,5 +1,5 @@
 import { compile as toVega, type TopLevelSpec } from "vega-lite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { DATA_LIMITS, type DataColumn, type DuskChartSpec } from "../../../packages/shared/data-surface.ts";
 import { CHART_SQL_LIMIT, columnClass, compileChart, quoteIdentifier } from "./chart-compiler.ts";

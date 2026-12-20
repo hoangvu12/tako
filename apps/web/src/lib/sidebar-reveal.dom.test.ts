@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { openRowRevealer, revealSidebarRow } from "./sidebar-reveal";
 
 function sidebar(): HTMLElement {

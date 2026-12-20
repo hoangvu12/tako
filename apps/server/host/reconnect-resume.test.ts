@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { RuntimeEvent } from "../contracts.ts";
 import { createReconnectResume, RECONNECT_WAIT_MS, reconnectNote, refusedApps, type NeedsReconnect } from "./reconnect-resume.ts";

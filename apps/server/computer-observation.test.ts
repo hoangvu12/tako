@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { ObservationCoordinator } from "./computer-observation.ts";
 
 describe("computer observation coordinator", () => {

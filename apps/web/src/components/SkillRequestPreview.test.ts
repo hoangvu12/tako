@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { SkillRequestPreview } from "./SkillRequestPreview";
 import type { SkillRequestCardData } from "../../../../packages/shared/skill-request";

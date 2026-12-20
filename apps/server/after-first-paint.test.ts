@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { afterFirstPaint, whenFirstSnapshotServed } from "./after-first-paint.ts";
 
 const servers: Array<ReturnType<typeof createServer>> = [];

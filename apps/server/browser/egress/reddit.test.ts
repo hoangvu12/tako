@@ -1,5 +1,5 @@
 import { connect } from "node:net";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { ListenerOwnership } from "./ownership.ts";
 import type { EgressHost } from "./policy.ts";

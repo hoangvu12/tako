@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { checkTregKey, costLine, createResearchClient, researchRequest } from "./research.ts";
 import { X_MESSAGES, XResearchError } from "./x-research.ts";
 

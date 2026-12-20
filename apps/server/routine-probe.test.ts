@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { createRoutineProbes, feedItems, pagePrice, withProbes } from "./routine-probe.ts";
 import type { Routine, RoutineRun } from "./routines.ts";

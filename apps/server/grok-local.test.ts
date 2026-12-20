@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { lookForGrokBot, lookForNotes, NOTES_FILE_MAX, removeOldCursorSignIn } from "./grok-local.ts";
 import { thisMachine, type SetupFs, type SetupMachine } from "./setup-import.ts";

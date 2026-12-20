@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { botReactor } from "../../packages/shared/reactions.ts";
 import { reactAsBot } from "./bot-reactions.ts";

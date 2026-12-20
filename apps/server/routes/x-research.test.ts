@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { createServer } from "node:http";
 import { X_MESSAGES, XResearchError, type XResearchClient } from "../x-research.ts";
 import type { ResearchClient } from "../research.ts";

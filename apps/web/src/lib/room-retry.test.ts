@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { roomRetryRequest, roomRetryText } from "./room-retry";
 
 const members = [{ id: "q", name: "Quill" }, { id: "e", name: "Echo" }, { id: "r", name: "Rivet" }, { id: "n", name: "Nova" }];

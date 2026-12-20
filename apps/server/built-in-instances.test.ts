@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { BUILT_IN_INSTANCE_DRIVERS } from "../web/src/lib/built-in-instances.ts";
 import { instanceConfigs } from "./config.ts";

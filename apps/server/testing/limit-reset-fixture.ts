@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect } from "vitest";
+import { expect } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk, verificationServerEnvironment } from "../../../scripts/control-dusk.ts";
 import { waitForExit } from "./cleanup.ts";
 

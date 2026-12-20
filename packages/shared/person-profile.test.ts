@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { isProfileEmail, PROFILE_EMAIL_MAX } from "./person-profile.ts";
 
 it("takes an empty email or one address with a dotted domain", () => {

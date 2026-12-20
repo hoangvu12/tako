@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { backgroundSyncing, StoreProvider, useStore, type AppState, type BotAnnouncement } from "./store";
 import { startBootReads } from "./boot-reads";
 import { cacheEntry, preloadSavedStart } from "./transcript-cache";

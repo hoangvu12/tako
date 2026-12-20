@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { composioCallFailure, composioConnectActive, composioConnectServer, createComposioConnectRoutes, hasComposioConnectMounted, isComposioConnectUrl, readAppAccounts, readAppConnection, withoutComposioConnect } from "./composio-connect.ts";
 import { McpHttpError } from "./mcp-http.ts";

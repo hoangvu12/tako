@@ -3,7 +3,7 @@ import { Socket } from "node:net";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 import { resolveHttpRequestAuth, resolveRequestAuth } from "../request-auth.ts";
 import { SessionRegistry } from "../sessions.ts";
 import { answerMobilePreflight } from "./request.ts";

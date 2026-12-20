@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { MOTION, MOTION_SPEEDS, bezierAt, bezierOf, motionCssVars, pacedInOut, pacedMs, pacedOut, pacedSeconds, pacedSpring, setLinearEasingSupport, springCurve, springTiming, supportsLinearEasing } from "./motion-speed";
 
 const peak = ({ stiffness, damping }: { stiffness: number; damping: number }) => {

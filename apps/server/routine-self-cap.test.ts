@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { SELF_CAP_STOP, stripOf } from "./routine-quiet.ts";
 import { createRoutineSelfCap } from "./routine-self-cap.ts";

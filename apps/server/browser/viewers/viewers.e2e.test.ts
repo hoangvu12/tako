@@ -1,7 +1,7 @@
 // People's views of a bot's browser on real Chrome: the page fills the panel at the screen's real scale, frames wait
 // for acknowledgements, the bot's clicks land where they aim while people watch, no window outgrows its screen, and a
 // phone's v1 session matches the golden recorded on agent-browser.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { hostTimeout } from "../../testing/host-timeout.ts";
 import { FixtureServer } from "../cdp/testing/fixtures.ts";

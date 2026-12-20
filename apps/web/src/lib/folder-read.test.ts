@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { initialState, reducer, type AppState, type Bot, type BotAnnouncement, type Message } from "@/state/store";
 import { folderUnreadThreadIds, markFolderRead } from "./folder-read";
 

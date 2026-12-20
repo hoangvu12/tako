@@ -2,7 +2,7 @@
 // Settings > General's Talking style: the first run's choice, casual, warm (until another is picked) or native.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 
 const f = vi.hoisted(() => ({ config: {} as object, api: vi.fn(), dispatch: vi.fn() }));

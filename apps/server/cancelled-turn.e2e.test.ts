@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import { STOPPED_TURN_NAME } from "../../packages/shared/client-cancel.ts";
 import { unaskedStopMessage } from "./harness/unasked-stop.ts";

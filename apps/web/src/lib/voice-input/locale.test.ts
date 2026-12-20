@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { dictationLocale } from "./locale";
 
 describe("the phone's dictation language", () => {

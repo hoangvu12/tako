@@ -1,5 +1,5 @@
 // Waits a person makes without thinking, before the templates group's clicks.
-import { expect } from "vitest";
+import { expect } from "vite-plus/test";
 
 import { dismissNotices, openTemplates } from "./grok-nav.ts";
 

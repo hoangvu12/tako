@@ -1,7 +1,7 @@
 // The setup card: a pick or the person's first line runs as setup; Something else is answered by the server alone, and
 // then only the person's next line in that conversation runs as setup.
 import { rmSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { chiefOfStaffSystemPrompt } from "./chief-of-staff.ts";
 import { DATA_DIR } from "./config.ts";

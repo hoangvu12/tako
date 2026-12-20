@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { initialState, StoreContext, type AppState, type Bot } from "@/state/store";
 import { setInboxSupport } from "@/state/inbox";

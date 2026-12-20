@@ -17,10 +17,10 @@ runner it checks that nothing is applied, and stops there.
 ## Run
 
 ```sh
-pnpm exec vitest run apps/server/safety-floor.test.ts apps/server/safety-floor-gate.test.ts apps/server/auto-approve-undelivered.test.ts
-pnpm exec vitest run apps/server/drivers/openai-chat-safety-floor.test.ts apps/server/drivers/self-answer-safety-floor.test.ts
-pnpm exec vitest run apps/server/safety-floor.e2e.test.ts
-pnpm exec vitest run apps/server/auto-approve.test.ts apps/server/command-allowlist.e2e.test.ts
+pnpm exec vp test run apps/server/safety-floor.test.ts apps/server/safety-floor-gate.test.ts apps/server/auto-approve-undelivered.test.ts
+pnpm exec vp test run apps/server/drivers/openai-chat-safety-floor.test.ts apps/server/drivers/self-answer-safety-floor.test.ts
+pnpm exec vp test run apps/server/safety-floor.e2e.test.ts
+pnpm exec vp test run apps/server/auto-approve.test.ts apps/server/command-allowlist.e2e.test.ts
 ```
 
 ## What it checks

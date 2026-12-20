@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { LoginBots } from "../../packages/shared/logins.ts";
 import { fillLogin, type FillCandidate } from "./login-fill.ts";

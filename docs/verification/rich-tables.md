@@ -32,7 +32,7 @@ The supplied address must be loopback and name this fixture page.
 ## Focused regression checks
 
 ```sh
-pnpm exec vitest run apps/web/src/lib/table-data.test.ts apps/web/src/components/RichTable.test.ts apps/web/src/components/ChatMarkdown.test.ts apps/web/src/components/AttachmentPreview.test.ts apps/web/src/components/AttachmentGallery.test.ts apps/server/message-file.test.ts scripts/testing/verification-docs.test.ts
+pnpm exec vp test run apps/web/src/lib/table-data.test.ts apps/web/src/components/RichTable.test.ts apps/web/src/components/ChatMarkdown.test.ts apps/web/src/components/AttachmentPreview.test.ts apps/web/src/components/AttachmentGallery.test.ts apps/server/message-file.test.ts scripts/testing/verification-docs.test.ts
 pnpm typecheck
 pnpm lint
 pnpm i18n:check

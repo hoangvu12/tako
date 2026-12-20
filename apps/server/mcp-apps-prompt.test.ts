@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { mcpServersPrompt } from "./mcp-apps-prompt.ts";
 import { mcpServerLabel } from "./remote-mcp-label.ts";

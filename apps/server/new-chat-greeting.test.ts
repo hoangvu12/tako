@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { cleanGreeting, greetingPrompt, writeGreeting, type GreetingFacts } from "./new-chat-greeting.ts";
 
 const facts: GreetingFacts = {

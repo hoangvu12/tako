@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { performance } from "node:perf_hooks";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../control-dusk.ts";
 import { publishLiveFrame } from "../../apps/web/src/lib/live-events.ts";
 import { sendReconciled } from "../../apps/web/src/state/optimistic-send.ts";

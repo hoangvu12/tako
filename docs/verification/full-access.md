@@ -3,8 +3,8 @@
 Run the isolated integration recipe:
 
 ```sh
-pnpm exec vitest run apps/server/full-access-workflows.e2e.test.ts
-pnpm exec vitest run apps/server/team-setup-requests.test.ts apps/server/profile-requests.test.ts apps/server/routine-requests.test.ts
+pnpm exec vp test run apps/server/full-access-workflows.e2e.test.ts
+pnpm exec vp test run apps/server/team-setup-requests.test.ts apps/server/profile-requests.test.ts apps/server/routine-requests.test.ts
 pnpm exec electron scripts/smoke-approval-modes.cjs --all-threads-only
 pnpm typecheck
 pnpm lint

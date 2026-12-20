@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { skillCommandTurnText } from "../../../packages/shared/skill-command.ts";
 import { agentsServerEnv } from "../agents-turn.ts";

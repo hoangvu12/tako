@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { SAVE_RUN_AS_SKILL_LINE } from "../../../../packages/shared/learn-request";
 import {

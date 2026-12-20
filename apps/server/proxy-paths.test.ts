@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { SERVER_ROOT, SPAWNED_PROXIES } from "./proxy-paths.ts";
 
 describe("local computer proxy runtime path", () => {

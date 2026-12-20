@@ -6,7 +6,7 @@ tab, or its close button when the panel has no tab row — and closing from the
 panel puts focus back on the button that opened it.
 
 ```sh
-DUSK_UI_E2E=1 node node_modules/vitest/vitest.mjs run scripts/testing/computer-panel-focus-ui.e2e.test.ts
+DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/computer-panel-focus-ui.e2e.test.ts
 ```
 
 The regression drives the real app through the standard isolated
@@ -28,7 +28,7 @@ so the same checks run against `scripts/testing/cloud-preview.tsx`, whose
 opener button stays mounted while its panel is up:
 
 ```sh
-DUSK_UI_E2E=1 node node_modules/vitest/vitest.mjs run scripts/testing/cloud-preview.e2e.test.ts
+DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/cloud-preview.e2e.test.ts
 ```
 
 There the Computer panel lands on its active tab; closing it with **Enter** on

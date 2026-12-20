@@ -8,7 +8,7 @@ and focuses the existing dusk bot window instead of answering MCP requests.
 Run the isolated regression:
 
 ```sh
-pnpm exec vitest run apps/server/local-computer.test.ts \
+pnpm exec vp test run apps/server/local-computer.test.ts \
   apps/server/local-computer-proxy.test.ts apps/server/mcp-bridge.test.ts \
   apps/server/system-prompt.test.ts apps/server/local-routing.test.ts
 ```
@@ -29,7 +29,7 @@ background-input guarantee.
 
 ## Responsive desktop startup
 
-`pnpm exec vitest run apps/desktop/cua-launch.test.mjs` checks the desktop CUA
+`pnpm exec vp test run apps/desktop/cua-launch.test.mjs` checks the desktop CUA
 startup boundary without native permissions or controlling a real app. Electron
 and the CUA SDK are mocked; every subprocess is redirected to an inert Node
 child in a disposable home. The checks cover responsive asynchronous launch,
@@ -44,7 +44,7 @@ The development Mac path starts the installed CuaDriver app through LaunchServic
 when its socket is absent or stale, preserving its existing macOS permission
 identity. Its launch failure stays in the app log; conversation refusals use plain
 recovery or explicit Accessibility/Screen Recording guidance.
-`pnpm exec vitest run apps/server/desktop-computer.test.ts apps/server/desktop-computer.e2e.test.ts`
+`pnpm exec vp test run apps/server/desktop-computer.test.ts apps/server/desktop-computer.e2e.test.ts`
 also verifies that the first local turn waits for the private parent's pending
 helper grant, stops waiting on terminal failure or cancellation, and cannot start
 after Stop when a late ready grant arrives. These tests use an inert fake driver
@@ -114,7 +114,7 @@ and tells the bot that the click was sent:
 
 ```sh
 node --test apps/desktop/paced-typing.node-test.mjs
-pnpm exec vitest run apps/server/local-computer-proxy.test.ts apps/server/mcp-bridge.test.ts \
+pnpm exec vp test run apps/server/local-computer-proxy.test.ts apps/server/mcp-bridge.test.ts \
   apps/server/local-computer-guidance.test.ts apps/server/unconfirmed-click.test.ts
 ```
 
@@ -126,11 +126,11 @@ calls then reach it unchanged.
 The portable conversion checks use synthetic inert PE data:
 
 ```sh
-pnpm exec vitest run scripts/cua-windows-background.test.mjs \
+pnpm exec vp test run scripts/cua-windows-background.test.mjs \
   apps/desktop/cua-windows-isolation.test.mjs apps/desktop/cua-launch.test.mjs
 ```
 
-`pnpm exec vitest run apps/desktop/cua-windows-isolation.test.mjs` exercises the
+`pnpm exec vp test run apps/desktop/cua-windows-isolation.test.mjs` exercises the
 Windows branch with a disposable directory and mocked SDK: private embedded
 startup, failed host, cancellation, replacement isolation, shutdown,
 and development binary discovery. It refuses macOS permission imports and any

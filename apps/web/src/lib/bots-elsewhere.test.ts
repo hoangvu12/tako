@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { beforeEach, vi } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
+import { beforeEach, vi } from "vite-plus/test";
 import { choosePlacesHere, dismissKey, elsewhereCovered, macEmptyFrom, parseBotCounts, elsewhereScreen, emptyHere, parseElsewhereView, SIMULATED_FRESH_INSTALL } from "./bots-elsewhere";
 
 const VPS = { id: "srv", name: "my-vps", why: "moved" as const };

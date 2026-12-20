@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { MIN_MOBILE_APP_LEVEL, SERVER_API_LEVEL } from "../../packages/shared/server-api.ts";
 import { LOCKOUT } from "./sessions.ts";

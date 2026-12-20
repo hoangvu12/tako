@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { ENGINE_KINDS, engineCapabilities } from "./capabilities.ts";
 import { assignmentLevel, type LevelInput } from "./level.ts";

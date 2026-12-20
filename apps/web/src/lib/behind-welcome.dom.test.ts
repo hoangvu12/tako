@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { showWelcome, useBehindWelcome } from "./onboarding";
 
 function Behind() {

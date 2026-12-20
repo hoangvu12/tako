@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 const plugins = vi.hoisted(() => ({ hide: vi.fn(async () => {}), native: true }));
 // the plugins' own folder: the root of the repo does not depend on them

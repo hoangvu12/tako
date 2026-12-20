@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { expectedUserAgent } from "./testing/browser-identity-probe.ts";
 import { completeHints, headerLanguages, openOwnPageAsBot, type BotCall } from "./verify-browser-identity.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { avatarLook, mascotSvg, NOTIFICATION_AVATAR_PX } from "./notification-avatars";
 
 const nova = { id: "b1", name: "Nova", color: "green" as const };

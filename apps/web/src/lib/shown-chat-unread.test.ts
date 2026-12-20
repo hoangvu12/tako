@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { initialState, type AppState, type Bot, type Group } from "@/state/store";
 import { shownChatIsUnread } from "./shown-chat-unread";
 

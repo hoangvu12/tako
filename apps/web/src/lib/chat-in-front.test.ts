@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { chatInFront, setAppAway, setAppSaysAway, setChatCovered } from "./chat-in-front";
 
 afterEach(() => { setChatCovered(false); setAppAway(false); setAppSaysAway(false); });

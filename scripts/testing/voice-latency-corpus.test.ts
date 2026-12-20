@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { toUtterances, VOICE_FIRST_BLOCK_MAX_CHARS } from "../../apps/server/tts/speech-text.ts";
 import {
   buildCorpus,

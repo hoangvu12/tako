@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Bot, Task } from "@/state/store";
 import { startedJobs, startedWork, teammatesWorkingLabel, waitLabel, withStartedWorkWaits } from "./started-work";
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { crestOf, levelDb, soundsUnfinished, Vad } from "./vad";
 
 const FRAME = 32;

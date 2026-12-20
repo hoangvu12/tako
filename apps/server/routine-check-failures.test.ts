@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 it.each(["manual", "scheduled"])("contains a %s check's rejection after its result was saved", (mode) => {
   const dir = mkdtempSync(join(tmpdir(), "dusk-check-failure-"));

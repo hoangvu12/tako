@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import { phoneVoiceOut, type VoicePlugin } from "../../../mobile/src/native-platform";
 
 function fakePlugin() {

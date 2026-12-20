@@ -9,10 +9,10 @@ indicator; desktop browsers report zero insets.
 ## Isolated browser checks
 
 ```sh
-pnpm exec vitest run scripts/testing/web-app-assets.test.ts
-pnpm exec vitest run apps/server/index.test.ts -t 'serves packaged UI'
-pnpm exec vite build
-DUSK_UI_E2E=1 pnpm exec vitest run scripts/testing/web-app-ui.e2e.test.ts
+pnpm exec vp test run scripts/testing/web-app-assets.test.ts
+pnpm exec vp test run apps/server/index.test.ts -t 'serves packaged UI'
+pnpm exec vp build --config vite.config.ts
+DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/web-app-ui.e2e.test.ts
 ```
 
 The UI recipe launches a disposable verification server with fake engines and

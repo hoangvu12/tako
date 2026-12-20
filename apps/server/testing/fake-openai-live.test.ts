@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { fakeAnswerSdp, startFakeOpenAiLive, type FakeOpenAiLive } from "./fake-openai-live.ts";
 
 let fake: FakeOpenAiLive | undefined;

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import type { RailState } from "../../../desktop/cloud-rail.mjs";
 import { setLocale } from "@/lib/i18n";
 import { refreshPlaces } from "@/lib/places";

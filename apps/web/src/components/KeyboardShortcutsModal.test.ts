@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { SendKey } from "@/lib/send-key";
 
 const fixture = vi.hoisted(() => ({ sendKey: "enter" as SendKey }));

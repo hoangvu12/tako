@@ -1,6 +1,6 @@
 import { createServer, request, type IncomingMessage, type Server } from "node:http";
 import { createGunzip } from "node:zlib";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { openEventStream, type EventStreamOut } from "./sse-gzip.ts";
 import { gzipTunnelReplies } from "./tunnel-gzip.ts";
