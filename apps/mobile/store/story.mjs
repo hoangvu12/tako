@@ -76,8 +76,3 @@ export const SIZES = [
   { store: "ios", name: "6.5", width: 1284, height: 2778 },
   { store: "play", name: "phone", width: 1080, height: 1920 },
 ];
-
-export const FEATURE = {
-  headline: "your ai team,\nin your pocket.",
-  line: "text your bots from anywhere.",
-};

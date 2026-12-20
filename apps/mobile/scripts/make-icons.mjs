@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 import { Resvg } from "@resvg/resvg-js";
 
-import { INK, PLUM, logoTile, markPath, svg } from "../../../build/logo.mjs";
+import { FONT_FILES } from "../../../build/art/pixel-scene.mjs";
+import { INK, PLUM, logoTako, logoTile, markPath, svg } from "../../../build/logo.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -25,7 +26,7 @@ function chunk(type, data) {
 /** App Store Connect refuses an icon with an alpha channel, and resvg always writes one: every image here covers its
  * whole canvas, so it is written as plain 8-bit RGB. */
 function png(svg, size, rounded = false) {
-  const image = new Resvg(svg, { fitTo: { mode: "width", value: size } }).render();
+  const image = new Resvg(svg, { fitTo: { mode: "width", value: size }, font: { fontFiles: FONT_FILES, loadSystemFonts: false } }).render();
   // android's own launcher shapes are cut out of their square, so those keep their transparency
   if (rounded) return image.asPng();
   const { width, height, pixels } = image;
@@ -62,6 +63,10 @@ const splash = (ground) => svg(2732, 2732, `<rect width="2732" height="2732" fil
 
 const ios = join(root, "apps/mobile/ios/App/App/Assets.xcassets");
 write(join(ios, "AppIcon.appiconset/AppIcon-512@2x.png"), png(iosIcon, 1024));
+/** ios 18 picks these two by appearance: the mark on a dark ground, and a greyscale mark on black that the system tints */
+const iosVariant = (ground) => svg(1024, 1024, `<rect width="1024" height="1024" fill="${ground}"/><path fill="${INK}" d="${logoTako({ unit: 8 })}"/>`);
+write(join(ios, "AppIcon.appiconset/AppIcon-dark.png"), png(iosVariant("#241a30"), 1024));
+write(join(ios, "AppIcon.appiconset/AppIcon-tinted.png"), png(iosVariant("#000000"), 1024));
 write(join(ios, "Splash.imageset/splash-light.png"), png(splash(LIGHT), 2732));
 write(join(ios, "Splash.imageset/splash-dark.png"), png(splash(DARK), 2732));
 writeFileSync(join(ios, "Splash.imageset/Contents.json"), `${JSON.stringify({
@@ -121,3 +126,9 @@ const monochromeLauncher = [
   "",
 ].join("\n");
 write(join(android, "drawable/ic_launcher_monochrome.xml"), monochromeLauncher);
+
+/** google play rounds the listing icon's corners itself */
+const play = join(root, "docs/store/play");
+write(join(play, "icon-512.png"), png(iosIcon, 512));
+write(join(play, "feature-graphic.png"), png(svg(1024, 500, `<rect width="1024" height="500" fill="${PLUM}"/><path fill="${INK}" d="${markPath({ cx: 232, cy: 250, width: 280 })}"/>`
+  + `<text x="424" y="286" font-family="General Sans Semibold" font-size="104" letter-spacing="-2.6" fill="${INK}">Takodachi</text>`), 1024));

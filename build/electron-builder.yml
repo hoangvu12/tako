@@ -192,7 +192,7 @@ nsis:
   # configureDifferentialAwareArchiveOptions), so files that did not change keep their bytes and an update fetches only
   # what changed (apps/desktop/app-update-delta.mjs). it also writes Takodachi-<version>-setup.exe.blockmap, which nothing ships.
   differentialPackage: true
-  # build/installerSidebar.bmp, uninstallerSidebar.bmp and installerHeader.bmp (node build/art/render.mjs) are picked up
+  # build/installerSidebar.bmp, uninstallerSidebar.bmp and installerHeader.bmp are picked up
   # by name, but electron-builder 26 shows them only on the assisted installer's pages; oneClick never draws them
   oneClick: true
   perMachine: false

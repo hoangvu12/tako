@@ -1,10 +1,7 @@
-// Composes the store images from capture.ts's screens: headline, one line, the screen in a phone frame, pixel art.
-// Writes opaque sRGB PNGs: ios/6.9, ios/6.5, play/phone, play/feature-graphic.png, and a contact sheet.
-//
 //   node --experimental-strip-types apps/mobile/store/compose.ts [storeDir] [sheetPath]
 //     storeDir  default ~/Desktop/code/omb-ref/store (reads raw/, writes ios/ and play/)
 //     sheetPath default ~/.playwright-mcp/store-sheet.png
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -13,7 +10,7 @@ import { Resvg } from "@resvg/resvg-js";
 import { openHeadlessChrome } from "../../../scripts/testing/headless-chrome.ts";
 import { C, opaquePng72, scene } from "../../../build/art/pixel-scene.mjs";
 import { stillSvgPaths } from "../../web/src/pixel/core.ts";
-import { FEATURE, IOS_SHOTS, PLAY_SHOTS, SHOTS, SIZES } from "./story.mjs";
+import { IOS_SHOTS, PLAY_SHOTS, SHOTS, SIZES } from "./story.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const fonts = fileURLToPath(new URL("../../../build/art/fonts/", import.meta.url));
@@ -154,28 +151,6 @@ ${bots}
 </body></html>`;
 }
 
-function featureHtml() {
-  const W = 1024, H = 500;
-  const s = scene(512, 250, { cell: 8, seed: 41 });
-  s.sky([[C.sky0, 0], [C.sky1, 12], [C.sky2, 21], [C.sky3, 23], [C.canvas, 25]], { fray: [0, 1, 1, 1, 2, 2, 3, 4], stray: 0.16 });
-  s.cloud(468, 4, 9, C.pink);
-  s.ground(27, { flowers: 7, speckle: 0.05 });
-  s.hill(400, 27, 16, 3);
-  s.bot("pip", C.blue, 400, 27 * 8 - 24, 3.4);
-  s.bot("kit", C.violet, 352, 27 * 8 - 16, 2.4).bot("mochi", C.pinkBot, 452, 27 * 8 - 16, 2.4, { flip: true });
-  s.bot("loaf", C.tangerine, 344, 46, 2).bot("goo", C.mint, 380, 38, 2);
-  const svg = s.svg().replace(/width="512" height="250"/, `width="${W}" height="${H}"`);
-  return `<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face { font-family: "Display"; src: url("${fileUrl(join(fonts, "general-sans-semibold.ttf"))}"); }
-@font-face { font-family: "Body"; src: url("${fileUrl(join(fonts, "general-sans-medium.ttf"))}"); }
-* { margin: 0; padding: 0; } html, body { width: ${W}px; height: ${H}px; overflow: hidden; }
-svg { position: absolute; inset: 0; display: block; }
-.text { position: absolute; left: 64px; top: 70px; }
-h1 { font: 600 66px/1.1 "Display"; letter-spacing: -0.025em; color: #fff; white-space: pre-line; }
-p { font: 500 26px/1.4 "Body"; color: rgba(255,255,255,0.94); margin-top: 18px; }
-</style></head><body>${svg}<div class="text"><h1>${esc(FEATURE.headline)}</h1><p>${esc(FEATURE.line)}</p></div></body></html>`;
-}
-
 /** drops the alpha channel: App Store Connect refuses a screenshot that has one */
 function opaque(png: Buffer, width: number, height: number) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="${PAPER}"/><image width="${width}" height="${height}" href="data:image/png;base64,${png.toString("base64")}"/></svg>`;
@@ -208,11 +183,6 @@ async function main() {
       const shots = SHOTS.filter((shot) => (size.store === "play" ? PLAY_SHOTS : IOS_SHOTS).includes(shot.id));
       for (const shot of shots) await render(shotHtml(shot, size), size.width, size.height, join(dir, `${shot.id}.png`), `${size.store} ${size.name} ${shot.id}`);
     }
-    await render(featureHtml(), 1024, 500, join(store, "play", "feature-graphic.png"), "play feature graphic");
-    // Play's 512 x 512 listing icon is the app icon itself (Play rounds the corners)
-    const icon = fileURLToPath(new URL("../ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png", import.meta.url));
-    writeFileSync(join(store, "play", "icon-512.png"), opaque(readFileSync(icon), 512, 512));
-    console.log(`${join(store, "play", "icon-512.png")} 512x512`);
 
     const tiles = written.filter((one) => one.label.startsWith("ios 6.9") || one.label.startsWith("play"));
     const sheet = `<!doctype html><html><head><style>
@@ -223,8 +193,7 @@ figure.wide img { height: 260px; } figcaption { margin-top: 6px; }
 h2 { font: 600 20px system-ui; margin: 0 0 14px; color: #222; }
 </style></head><body>
 <h2>App Store, 6.9 inch (1320 x 2868); 6.5 inch is the same set at 1284 x 2778</h2><div class="row">${tiles.filter((t) => t.label.startsWith("ios")).map((t) => `<figure><img src="${fileUrl(t.file)}"><figcaption>${t.label.split(" ").pop()}</figcaption></figure>`).join("")}</div>
-<h2>Google Play, phone (1080 x 1920) and feature graphic (1024 x 500)</h2><div class="row">${tiles.filter((t) => t.label.startsWith("play phone")).map((t) => `<figure><img src="${fileUrl(t.file)}"><figcaption>${t.label.split(" ").pop()}</figcaption></figure>`).join("")}
-<figure class="wide"><img src="${fileUrl(join(store, "play", "feature-graphic.png"))}"><figcaption>feature graphic</figcaption></figure></div>
+<h2>Google Play, phone (1080 x 1920)</h2><div class="row">${tiles.filter((t) => t.label.startsWith("play phone")).map((t) => `<figure><img src="${fileUrl(t.file)}"><figcaption>${t.label.split(" ").pop()}</figcaption></figure>`).join("")}</div>
 </body></html>`;
     writeFileSync(join(work, "sheet.html"), sheet);
     await page.send("Emulation.setDeviceMetricsOverride", { width: 2464, height: 1000, deviceScaleFactor: 1, mobile: false });
