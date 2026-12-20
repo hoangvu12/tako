@@ -9096,6 +9096,7 @@
   "palette.also.vault": "passwords logins credentials secrets",
   "palette.also.models": "engines providers claude codex api keys",
   "palette.also.usage": "billing plan subscription cost spend credits",
+  "palette.also.storage": "disk space files folders clean up delete",
   "palette.also.updates": "version about release upgrade",
   "palette.also.advanced": "experimental developer team organization data",
   "palette.also.language": "locale translation translate",
