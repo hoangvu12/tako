@@ -29,17 +29,17 @@ pairing link for the app:
 ```sh
 npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/takodachi/releases/download/v<version>/duskbot-<version>.tgz
 export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
-duskbot service install --tailscale    # writes the systemd unit and prints the sudo lines that start it
-duskbot pair --label desktop
+tako service install --tailscale    # writes the systemd unit and prints the sudo lines that start it
+tako pair --label desktop
 ```
 
 `<version>` is the release's number. `--tailscale` needs Tailscale signed in on
 the server and HTTPS certificates on for the tailnet; `--domain HOST` (your own
 domain, ports 80 and 443 open) works in its place. To try it before making it a
-service, `duskbot serve --tailscale` runs it in the foreground and prints a
+service, `tako serve --tailscale` runs it in the foreground and prints a
 pairing link itself.
 
-In the app, **Add your own server** takes what `duskbot pair --label desktop`
+In the app, **Add your own server** takes what `tako pair --label desktop`
 printed: paste the whole output into the first field and the app picks the
 server's pairing link out of it. With no public address it prints only a code;
 then enter the address and that code.
@@ -58,7 +58,7 @@ Runs fully on a server:
 - text-to-speech (with a key), the web UI (the server serves it itself)
 
 - a browser for bots, once the engine is installed on the server
-  (`duskbot browser install`, or nothing to do in the Docker image,
+  (`tako browser install`, or nothing to do in the Docker image,
   which ships it): each bot gets its own isolated, persistent session.
   Watching it live from the app is the next step.
   It reaches the public internet and the dev servers a bot starts itself,
@@ -79,7 +79,7 @@ server and CLI from the newest GitHub release, then start it:
 ```sh
 npm install --global --prefix "$HOME/.local" https://github.com/DuskBotAI/duskbot-releases/releases/latest/download/duskbot.tgz
 export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
-duskbot start
+tako start
 ```
 
 The package is not on the npm registry, so installing it by name with npm or npx
@@ -95,8 +95,8 @@ explains the choices, key storage, and how to run setup again safely.
 It then starts the server and keeps your data in `~/.duskbot`. If you
 choose phone access, it prints a pairing link and QR code only after checking
 the HTTPS connection. Choosing **Skip for now** keeps the workspace local-only
-and creates no pairing invitation. Use `duskbot setup` to configure without starting, or
-`duskbot serve` to start non-interactively with your existing config
+and creates no pairing invitation. Use `tako setup` to configure without starting, or
+`tako serve` to start non-interactively with your existing config
 (for services and scripts).
 
 The npm package does not include engine CLIs (`claude`, `codex`, …); setup
@@ -108,20 +108,20 @@ directories, not all under `.duskbot`.
 For a Linux service, the [VPS guide](deploy-vps.md#before-you-start) shows the
 account setup, engine installation, and browser dependency installation.
 After installing browser libraries as administrator, also run
-`duskbot browser install` as the service user so that user's browser
+`tako browser install` as the service user so that user's browser
 is present. Ways to make the server reachable from elsewhere:
 
 - **On your Tailscale network, no domain needed:**
-  `duskbot serve --tailscale`. Tailscale terminates HTTPS with its
+  `tako serve --tailscale`. Tailscale terminates HTTPS with its
   own certificate and the link uses this machine's MagicDNS name, so only
   devices on your tailnet can reach it. Needs Tailscale signed in and HTTPS
   certificates enabled for the tailnet (admin console → DNS).
-- `duskbot login` and `duskbot serve --tunnel` sign in to a secure access
+- `tako login` and `tako serve --tunnel` sign in to a secure access
   service that dusk.bot does not run today, so they fail and say so.
 - **Your own domain, still one command:**
 
   ```sh
-  duskbot serve --domain maus.example.com
+  tako serve --domain maus.example.com
   ```
 
   Point the domain's A record at this machine and open ports 80 and 443.
@@ -130,14 +130,14 @@ is present. Ways to make the server reachable from elsewhere:
   and renews the certificate from Let's Encrypt. On Linux, binding ports 80
   and 443 as a normal user needs one privilege grant; when Caddy reports the
   refusal, `serve` prints the exact `setcap` command to run once.
-- **Behind your own proxy or domain:** `duskbot serve --public-url
+- **Behind your own proxy or domain:** `tako serve --public-url
   https://maus.example.com`, with the proxy rules from "Putting a proxy in
   front".
 
-Later: `duskbot pair --label "Kitchen iPad"` for another device
+Later: `tako pair --label "Kitchen iPad"` for another device
 (`--client` for one that may chat but not change settings), and
-`duskbot sessions` to see or revoke them. `duskbot serve` is a
-plain foreground process. For unattended use, `duskbot service install`
+`tako sessions` to see or revoke them. `tako serve` is a
+plain foreground process. For unattended use, `tako service install`
 writes a systemd unit for the same options ([keep it
 running](deploy-vps.md#keep-it-running)).
 
@@ -171,11 +171,11 @@ pulled away; finish or cancel it first.
 
 Give a self-hosted server its own domain when you start it:
 
-- `duskbot serve --domain bots.yourcompany.com` runs a pinned Caddy beside the
+- `tako serve --domain bots.yourcompany.com` runs a pinned Caddy beside the
   server, which gets the certificate itself. Point the domain's DNS **A** record
   at the server's public IPv4 and open ports 80 and 443.
 - Behind a reverse proxy of your own, start it with
-  `duskbot serve --public-url https://bots.yourcompany.com`. Keep dusk bot on
+  `tako serve --public-url https://bots.yourcompany.com`. Keep dusk bot on
   loopback, forward the original Host and proxy headers, and keep event streams
   unbuffered; the [supplied Caddyfile](../deploy/Caddyfile) is the reference.
 
@@ -263,15 +263,15 @@ DUSK_DATA_DIR="$HOME/.duskbot" DUSK_PORT=8799 \
 For something durable, let the CLI write the service for you:
 
 ```sh
-duskbot service install --domain maus.example.com   # or --tailscale, or nothing
+tako service install --domain maus.example.com   # or --tailscale, or nothing
 ```
 
 It renders a systemd unit (Linux) or a launchd agent (macOS) that runs the
-same `duskbot serve …` with your options, restarts it if it stops, and,
+same `tako serve …` with your options, restarts it if it stops, and,
 for `--domain`, grants the unit the capability to bind ports 80 and 443
 without root. The file is written next to your data and the two commands
 that install and start it are printed (they need `sudo` on Linux).
-`duskbot service uninstall` prints the reverse. Install the package
+`tako service uninstall` prints the reverse. Install the package
 first ([Quickest](#quickest-install-with-node)), so the service runs
 `$HOME/.local/bin/duskbot`.
 
@@ -347,8 +347,8 @@ Pair once, then use the server from any browser on any machine that can
 reach it. On the server:
 
 ```sh
-duskbot pair                             # the app's one-line install
-duskbot pair                         # npm install
+tako pair                             # the app's one-line install
+tako pair                         # npm install
 pnpm dusk pair                                # from a checkout
 docker compose exec dusk node dist-server/duskbot.js pair   # Docker
 ```
@@ -365,9 +365,9 @@ From the **desktop app**, use the server dropdown above Search → **Connect
 to a server…**, or **Settings → Servers**. Enter the server's
 HTTPS address or full pairing link, with an optional name. Custom domains and
 Cloudflare tunnel addresses work; Tailscale is not required. Generate a fresh
-link for each device: `duskbot pair --label "My desktop"` (with `npx` in front on an npm install) creates an
+link for each device: `tako pair --label "My desktop"` (with `npx` in front on an npm install) creates an
 owner link without the phone wizard; add `--client` for chat-only access. That code signs in a browser or the
-desktop app; for the phone app use `duskbot pair --phone ios|android` (below), the only way a phone gets
+desktop app; for the phone app use `tako pair --phone ios|android` (below), the only way a phone gets
 notifications.
 A code already used by your phone cannot also pair your desktop.
 
@@ -460,7 +460,7 @@ address of its own:
 
 ```sh
 ssh -N -L 8790:127.0.0.1:8799 you@your-server
-# then run `duskbot pair` on the server and type its code at http://127.0.0.1:8790/pair
+# then run `tako pair` on the server and type its code at http://127.0.0.1:8790/pair
 ```
 
 Port 8790 on this side keeps clear of the desktop app's own server on 8799.
@@ -480,7 +480,7 @@ server, even when it runs on the same machine. Programs are unaffected: the
 CLI, scripts, `curl` and the companion send neither header.
 
 So the first time you open the web UI in a browser on the server's own
-machine, it shows the sign-in page. `duskbot serve` and `duskbot pair`
+machine, it shows the sign-in page. `tako serve` and `tako pair`
 print a link for it:
 
 ```
@@ -488,7 +488,7 @@ this computer: http://127.0.0.1:8799/pair#code=XXXX-XXXX-XXXX
 ```
 
 Open it and choose **Connect** (or type the code on the sign-in page); the browser
-keeps its session cookie from then on. `duskbot` (the guided start) prints
+keeps its session cookie from then on. `tako` (the guided start) prints
 the same link when it opens the browser. The desktop app is unaffected:
 its window adds the app's own per-launch owner header to every request and
 WebSocket it sends to its server, and no other Electron session may reach the
@@ -533,12 +533,12 @@ it too and is always `service`.
 
 With `service` on a self-hosted server:
 
-- `duskbot serve` still prints the first pairing code. It hands the
+- `tako serve` still prints the first pairing code. It hands the
   server it starts a one-off secret over the server's stdin (never its
   environment, which every engine inherits), and that secret opens the
   pairing route for that CLI alone. Pass `--no-pair` to skip the code; if
   the server refuses one anyway, `serve` says why and keeps running.
-- `duskbot pair` and `duskbot sessions`, run later from another
+- `tako pair` and `tako sessions`, run later from another
   terminal, are refused like any other admin change and say so. Pair from
   Settings → Remote access while signed in as an admin.
 - A browser on an SSH tunnel gets the sign-in page instead of the app.
@@ -723,12 +723,12 @@ creates a one-time code with a QR right in the browser, and lists every
 paired device with a sign-out button. Nobody needs the command line.
 
 The iOS app pairs with a server the same way a laptop does: scan the QR
-code that `duskbot serve` (or `duskbot pair`) prints, paste the
+code that `tako serve` (or `tako pair`) prints, paste the
 whole `https://host/pair#code=…` link into the address field on the pairing
 screen, or type the address and then the code. The phone gets a session of
-its own, listed and revocable with `duskbot sessions`. What it may do is
-the code's scope: a code from `duskbot pair` carries `admin` and the app
-shows everything; a code from `duskbot pair --client` (also what the
+its own, listed and revocable with `tako sessions`. What it may do is
+the code's scope: a code from `tako pair` carries `admin` and the app
+shows everything; a code from `tako pair --client` (also what the
 guided phone setup mints) can chat, approve and read, and the app hides
 creating bots and sections, changing models, generating avatars, connecting
 apps and cloud desktops — those stay with the owner. A server reinstalled at
@@ -738,13 +738,13 @@ than present the old session to it.
 ### Pairing the phone app (and getting notifications)
 
 A phone gets notifications only as a **paired phone**. A phone that signed in
-with a browser code (`duskbot pair` without `--phone`, or the `/pair` page) is a
+with a browser code (`tako pair` without `--phone`, or the `/pair` page) is a
 session like a laptop's: it can chat, but the server has no phone to push to.
 Pair the phone app with `--phone`:
 
 ```sh
-duskbot pair --phone ios                                    # or android
-duskbot pair --phone ios --public-url https://your-domain   # an address the server does not know itself
+tako pair --phone ios                                    # or android
+tako pair --phone ios --public-url https://your-domain   # an address the server does not know itself
 docker compose exec dusk node dist-server/duskbot.js pair --phone android --public-url https://your-domain
 ```
 
@@ -755,7 +755,7 @@ server first checks answers as itself). With none of those it makes no code and
 says so, with what to run. `--phone` also names the push
 service the line under the QR checks: `ios` is APNs, `android` is FCM. Pass it
 whenever nothing is watching the terminal, since a scripted run never reaches the
-question the interactive `duskbot pair` asks.
+question the interactive `tako pair` asks.
 
 The phone can fix an older sign-in itself: in the app, **Settings** shows
 **Notifications can't reach this phone** with **Pair this phone**, which makes
@@ -763,8 +763,8 @@ that signed-in phone a paired phone (`POST /api/mobile/device`). To check
 notifications end to end:
 
 ```sh
-duskbot push        # each paired phone and whether it registered for notifications
-duskbot push test   # sends each a test notification and prints what the push service answered
+tako push        # each paired phone and whether it registered for notifications
+tako push test   # sends each a test notification and prints what the push service answered
 ```
 
 The phone has the same check under **Settings → Send a test notification**.
@@ -776,7 +776,7 @@ only with an app signed by the same accounts. Details:
 Older way, still supported, and only useful on a LAN or a tailnet: run the
 companion sidecar next to the harness and pair by its own QR. It advertises
 on your private networks (Tailscale-aware) and issues its own per-device
-credentials, which are **not** `duskbot sessions` and are revoked from
+credentials, which are **not** `tako sessions` and are revoked from
 its own page at the `127.0.0.1:8811/#token=…` link it prints. It also serves phones over cleartext HTTP
 on port 8810, so do not expose it from a public server. It ships only in a
 git checkout: neither the npm package nor the Docker image contains it.
@@ -872,7 +872,7 @@ unless its status still says signed out.
 
 ### Which engine a new bot uses
 
-A saved default model (Settings, `duskbot setup`, or the New Bot
+A saved default model (Settings, `tako setup`, or the New Bot
 defaults) always wins. Without one, new bots get the first engine that can
 run, in this order: a Claude account, a ChatGPT plan, Gemini, Grok, then the
 rest in the order of `instances`; OpenCode running only Zen's free no-login
@@ -1145,19 +1145,19 @@ settings do not change it.
 
 ## Updating
 
-`duskbot update --check` tells you whether a newer dusk bot is out, lists
+`tako update --check` tells you whether a newer dusk bot is out, lists
 what changed for the server and the CLI since your version (from
 https://dusk.bot/releases/changelog.json, with the issue or pull request for
 each line) and names the one step that updates this install. It never changes
 anything. Exit code 0 means up to date, 10 an update is available, 1 the check
-failed; `--json` prints one document. `duskbot version` prints the version
-and how this copy was installed; `duskbot --version` prints only the number.
+failed; `--json` prints one document. `tako version` prints the version
+and how this copy was installed; `tako --version` prints only the number.
 
-What `duskbot update` does, by how the server was installed:
+What `tako update` does, by how the server was installed:
 
-| Install | What `duskbot update` does |
+| Install | What `tako update` does |
 |---|---|
-| npm (`npm install --global --prefix …`) | Downloads the release's `duskbot-X.Y.Z.tgz`, checks its sha256 against the release's `SHA256SUMS`, whose own hash the signed `latest.json` vouches for, installs it beside the running copy, starts it once (`--version`) and swaps it in, keeping the copy before as `.duskbot-previous`. A download on a terminal shows one progress line. Asks first; `--yes` skips the question, and without a terminal it only looks. Then restart the server (`sudo systemctl restart duskbot` for a `duskbot service install` unit). A server started with `duskbot serve` or its service does all of this by itself (below). |
+| npm (`npm install --global --prefix …`) | Downloads the release's `duskbot-X.Y.Z.tgz`, checks its sha256 against the release's `SHA256SUMS`, whose own hash the signed `latest.json` vouches for, installs it beside the running copy, starts it once (`--version`) and swaps it in, keeping the copy before as `.duskbot-previous`. A download on a terminal shows one progress line. Asks first; `--yes` skips the question, and without a terminal it only looks. Then restart the server (`sudo systemctl restart duskbot` for a `tako service install` unit). A server started with `tako serve` or its service does all of this by itself (below). |
 | Docker or Podman | Prints the host step: `docker compose pull dusk && docker compose up -d` in the deploy folder, or the tag to set when `DUSK_IMAGE` is pinned. |
 | Desktop app | The app runs and updates its server. |
 | git checkout | Prints `git pull && pnpm install && pnpm build:server`, then restart. |
@@ -1165,25 +1165,25 @@ What `duskbot update` does, by how the server was installed:
 
 ### A server installed from the release package updates itself
 
-A server installed with `npm install --global --prefix …` and started with `duskbot serve` (directly, or by the
-`duskbot service install` unit, which runs `serve`) installs new releases by itself. Three to five minutes after it
+A server installed with `npm install --global --prefix …` and started with `tako serve` (directly, or by the
+`tako service install` unit, which runs `serve`) installs new releases by itself. Three to five minutes after it
 starts, and then every 30 to 40 minutes, it reads the signed `latest.json`. When a newer release is out and no bot is
-working (no turn, routine run, call, computer in use or maintenance), it does what `duskbot update` does: downloads the
+working (no turn, routine run, call, computer in use or maintenance), it does what `tako update` does: downloads the
 package, checks it against the signed release, installs it beside the running copy and starts it once. Once the server
-is still idle it holds new work for a moment, swaps the new copy in and starts again on it; `duskbot serve` stays up
+is still idle it holds new work for a moment, swaps the new copy in and starts again on it; `tako serve` stays up
 and starts the new server at the same address. The new version runs its self-test on boot. If the test fails, or the
 new server dies before it settles, the copy before goes back and that release is not tried again by itself.
 
 ```sh
-duskbot version                 # "updates itself", or why not
-duskbot update --no-auto        # stop updating by itself (this data folder); --auto turns it back on
+tako version                 # "updates itself", or why not
+tako update --no-auto        # stop updating by itself (this data folder); --auto turns it back on
 DUSK_AUTO_UPDATE=0              # in the service's environment: off for this machine
 ```
 
 It does not run, and says why in the server log (`update: automatic updates are not running: …`), when the server was
-not started by `duskbot serve`, when the account running it cannot write the npm prefix (a root-owned global install:
-run `sudo duskbot update` instead) and for an `npx` copy. A server
-installed before this release gets it after one `duskbot update` and a restart.
+not started by `tako serve`, when the account running it cannot write the npm prefix (a root-owned global install:
+run `sudo tako update` instead) and for an `npx` copy. A server
+installed before this release gets it after one `tako update` and a restart.
 
 Every release also attaches the server package to its GitHub release:
 `duskbot-X.Y.Z.tgz` at

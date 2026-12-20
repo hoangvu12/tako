@@ -7,7 +7,7 @@ import { installId } from "./pair";
 const pending = new WeakMap<MobilePlatform, { work: Promise<void>; prompt: boolean }>();
 
 /** Whether the place this phone is on can send it notifications. A phone signed in with a plain link (an old
- * `duskbot pair` invite) is not one of the place's paired phones, so it never could: `not-paired` says so, `old-server`
+ * `tako pair` invite) is not one of the place's paired phones, so it never could: `not-paired` says so, `old-server`
  * when the place is too old to let the phone fix that itself. Null until known, and on a place that could not be asked. */
 export type PushPairing = "paired" | "not-paired" | "old-server" | null;
 

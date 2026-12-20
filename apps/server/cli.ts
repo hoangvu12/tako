@@ -205,7 +205,7 @@ export function applyStartupPreferences(options: CliOptions, saved: AppConfig["c
   if (options.local) return { ...options, tailscale: false, publicUrl: undefined, phone: undefined };
   if (!saved || options.tailscale || options.publicUrl) return options;
   if (saved.access === "public-url" && (!saved.publicUrl || !normalizePhoneOrigin(saved.publicUrl))) {
-    throw new Error("The saved phone address is not a valid HTTPS origin. Run duskbot setup to correct it, or duskbot --local to start only on this computer.");
+    throw new Error("The saved phone address is not a valid HTTPS origin. Run tako setup to correct it, or tako --local to start only on this computer.");
   }
   return {
     ...options,
@@ -263,7 +263,7 @@ async function mintPairing(port: number, options: { label?: string; client?: boo
 
 export async function runPair(options: CliOptions): Promise<number> {
   if (!(await serverUp(options.port))) {
-    console.error(`no Takodachi server on http://127.0.0.1:${options.port}; start one with \`duskbot serve\` or set DUSK_PORT`);
+    console.error(`no Takodachi server on http://127.0.0.1:${options.port}; start one with \`tako serve\` or set DUSK_PORT`);
     return 1;
   }
   // `--phone`: the phone app, as a paired phone that gets notifications, or a plain no
@@ -332,7 +332,7 @@ export async function runSessions(options: CliOptions): Promise<number> {
     return 0;
   }
   if (!sessions.length) {
-    console.log("no paired devices yet: run `duskbot pair`");
+    console.log("no paired devices yet: run `tako pair`");
     return 0;
   }
   console.log(formatSessions(sessions));
@@ -348,7 +348,7 @@ export function formatSessions(sessions: Array<{ id: string; label: string; scop
   const head = ["id", "device", "scope", "last seen", "expires"];
   const widths = head.map((h, i) => Math.max(h.length, ...rows.map((r) => r[i].length)));
   const line = (r: string[]) => r.map((c, i) => c.padEnd(widths[i])).join("  ");
-  return [line(head), ...rows.map(line), "", "revoke one with: duskbot sessions revoke <id>"].join("\n");
+  return [line(head), ...rows.map(line), "", "revoke one with: tako sessions revoke <id>"].join("\n");
 }
 
 export async function runStatus(options: CliOptions, io: CliIo = defaultIo()): Promise<number> {
@@ -370,7 +370,7 @@ export async function runBrowser(options: CliOptions, io: CliIo = defaultIo()): 
   if (options.browserAction === "setup") return setUpThisHost(() => runBrowser({ ...options, browserAction: "install", withDeps: true }, io), { ...io, setupCommand: sudoCommand("browser setup") });
   if (options.browserAction === "status") {
     const launcher = status.kind === "ready" ? new (await import("./browser/chrome/launcher.ts")).ChromeLauncher({ dataDir: options.dataDir }) : null, noBrowser = launcher?.hostBrowserMissing() === true;
-    io.log(describeBrowserEngine(status, launcher?.describe()) + ((status.kind !== "ready" && status.installable) || noBrowser ? `\n${noBrowser ? "there is no Chrome or Chromium on this computer for the engine to start; " : ""}install it with:  duskbot browser install` : ""));
+    io.log(describeBrowserEngine(status, launcher?.describe()) + ((status.kind !== "ready" && status.installable) || noBrowser ? `\n${noBrowser ? "there is no Chrome or Chromium on this computer for the engine to start; " : ""}install it with:  tako browser install` : ""));
     return status.kind === "ready" && !noBrowser ? 0 : 1;
   }
   let binary = resolveAgentBrowserBinary({ dataDir: options.dataDir });
@@ -393,18 +393,18 @@ export async function runBrowser(options: CliOptions, io: CliIo = defaultIo()): 
     await ensureChrome(binary, { withDeps: options.withDeps === true, dataDir: options.dataDir, log: io.log });
   } catch (error) {
     io.error(`Chrome is not ready: ${message(error)}`);
-    if (process.platform === "linux" && !options.withDeps) io.error(`on Linux, install Chrome's system libraries with \`${sudoCommand("browser install --with-deps")}\`, then retry \`duskbot browser install\` as the user running serve`);
+    if (process.platform === "linux" && !options.withDeps) io.error(`on Linux, install Chrome's system libraries with \`${sudoCommand("browser install --with-deps")}\`, then retry \`tako browser install\` as the user running serve`);
     return 1;
   }
   io.log("browser installed for this user and data directory; run serve as the same user, then enable it under Settings → Computer → Advanced → Built-in browser, and per bot");
-  if (process.platform === "linux" && options.withDeps) io.log("if serve runs as another user, run `duskbot browser install` from that user's login shell too");
+  if (process.platform === "linux" && options.withDeps) io.log("if serve runs as another user, run `tako browser install` from that user's login shell too");
   return 0;
 }
 
 export async function runFreeBackup(argv: string[], io: CliIo = defaultIo(), env: NodeJS.ProcessEnv = process.env): Promise<number> {
   const [action, flag, dir, ...extra] = argv;
   if (action !== "install" || extra.length || (flag !== undefined && (flag !== "--data-dir" || !dir))) {
-    io.error("usage: duskbot free-backup install [--data-dir DIR]");
+    io.error("usage: tako free-backup install [--data-dir DIR]");
     return 2;
   }
   const dataDir = dir ? resolve(dir) : dataDirFor(env.DUSK_DATA_DIR, homedir());
@@ -436,7 +436,7 @@ export function serverEntry(here = HERE): { command: string; args: string[]; sta
 export async function runServe(options: CliOptions, log: (line: string) => void = console.log): Promise<number> {
   const { browserEngineStatus, describeBrowserEngine } = await import("./browser-engine.ts");
   if (await serverUp(options.port)) {
-    console.error(`something already answers on http://127.0.0.1:${options.port}; use \`duskbot pair\` against it, or --port for a second server`);
+    console.error(`something already answers on http://127.0.0.1:${options.port}; use \`tako pair\` against it, or --port for a second server`);
     return 1;
   }
   let publicUrl = options.publicUrl;
@@ -594,14 +594,14 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
       log("");
       try {
         log(await mintPairing(options.port, { label: options.label ? `${options.label} owner` : undefined, client: options.client, publicUrl: publicUrl ?? undefined, guided: options.guided }));
-        if (!options.guided) log("\nanother device later:  duskbot pair --label \"Kitchen iPad\"");
+        if (!options.guided) log("\nanother device later:  tako pair --label \"Kitchen iPad\"");
       } catch (error) {
         log(`no pairing code: ${message(error)}`);
-        log("start without one next time:  duskbot serve --no-pair");
+        log("start without one next time:  tako serve --no-pair");
       }
     }
     log(options.guided ? "\nKeep this terminal open while using your bots. Ctrl+C stops the server, not your saved work." : "stop with Ctrl+C");
-    if (options.guided) log("Next time: duskbot · Change AI or phone setup: duskbot setup · Pair another phone: duskbot pair");
+    if (options.guided) log("Next time: tako · Change AI or phone setup: tako setup · Pair another phone: tako pair");
     return await childExit;
   } finally {
     serveOwnerToken = undefined;
@@ -631,7 +631,7 @@ export async function runOnboardingCommand(
 ): Promise<number> {
   const interactive = process.stdin.isTTY === true && process.stdout.isTTY === true;
   if (options.command === "setup" && !interactive) {
-    io.error("Setup needs an interactive terminal. Run `duskbot setup` in a terminal, then use `duskbot serve` for unattended starts.");
+    io.error("Setup needs an interactive terminal. Run `tako setup` in a terminal, then use `tako serve` for unattended starts.");
     return 1;
   }
   process.env.DUSK_DATA_DIR = options.dataDir;
@@ -650,11 +650,11 @@ export async function runOnboardingCommand(
   try {
     if (options.command === "setup" || !(await isSetupComplete(options.dataDir))) {
       if (!interactive) {
-        io.error("No completed setup was found. Run `duskbot setup` in an interactive terminal first, or use `duskbot serve` with an existing configuration.");
+        io.error("No completed setup was found. Run `tako setup` in an interactive terminal first, or use `tako serve` with an existing configuration.");
         return 1;
       }
       if (!(await runSetup({ dataDir: options.dataDir, port: options.port }))) {
-        io.log("Setup cancelled. Run duskbot when you're ready.");
+        io.log("Setup cancelled. Run tako when you're ready.");
         return 130;
       }
     }
@@ -668,7 +668,7 @@ export async function runOnboardingCommand(
       saveCliStartup(options.dataDir, startupPreferences(launch));
     }
     if (options.command === "setup") {
-      io.log("\nAll set. Start with: duskbot");
+      io.log("\nAll set. Start with: tako");
       if (options.dataDir !== join(homedir(), ".duskbot") || options.port !== 8799) {
         io.log(`Use the same --data-dir (${options.dataDir}) and --port (${options.port}) options when starting.`);
       }
@@ -678,7 +678,7 @@ export async function runOnboardingCommand(
     return startServer({ ...launch, guided: interactive });
   } catch (error) {
     if (!(error instanceof SetupCancelled)) throw error;
-    io.log("\nSetup stopped. Any AI setup already saved is kept; no server was started. Run duskbot setup to continue.");
+    io.log("\nSetup stopped. Any AI setup already saved is kept; no server was started. Run tako setup to continue.");
     return 130;
   }
 }

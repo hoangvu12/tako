@@ -463,7 +463,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
     return true;
   }
 
-  /** A session signed in with a link (the old `duskbot pair` invite, a dusk cloud's sign-in) is not a phone yet, so it
+  /** A session signed in with a link (the old `tako pair` invite, a dusk cloud's sign-in) is not a phone yet, so it
    * could never get a push. It may make itself one: only its own native bearer session, never a browser's cookie, a
    * person's email sign-in, a team member's or a move-in's, whose notifications are not the workspace's to fan out. */
   function adoptSelf(auth: RequestAuth, body: Record<string, unknown>): { status: number; body: unknown } {
@@ -683,7 +683,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
         for (const replaced of devices.filter((one) => one !== device && one.push?.service === service && one.push.token === token)) revoke(replaced.id);
         persist();
         const delivering = push.configured.includes(service);
-        if (!delivering) log(`mobile push: a phone registered for ${service}, but this server has no ${service} keys to send pushes with; run duskbot push to see why (docs/phone-push.md)`);
+        if (!delivering) log(`mobile push: a phone registered for ${service}, but this server has no ${service} keys to send pushes with; run tako push to see why (docs/phone-push.md)`);
         json(res, 200, { ok: true, delivering });
         return true;
       }

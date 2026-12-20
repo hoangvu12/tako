@@ -1,4 +1,4 @@
-// `duskbot push`: which phones can get notifications from this server, and `duskbot push test` sends each one a test
+// `tako push`: which phones can get notifications from this server, and `tako push test` sends each one a test
 // notification and says what the push service answered, so a phone that never gets pushes is never a silent mystery.
 import type { MobileDevice, PushTestResponse } from "../../packages/shared/mobile-link.ts";
 
@@ -15,13 +15,13 @@ const OUTCOME: Record<PushTestResponse["results"][number]["outcome"], string> = 
 
 export async function runPush(action: "status" | "test", call: Loopback, io: Io): Promise<number> {
   const devices = await call("/api/mobile/devices").catch(() => null);
-  if (!devices) { io.error("No Takodachi server answered on this computer: start one with duskbot serve, or pass its --port."); return 1; }
-  if (devices.status === 403) { io.error("This server did not let this computer list its phones. Run duskbot push on the server itself."); return 1; }
+  if (!devices) { io.error("No Takodachi server answered on this computer: start one with tako serve, or pass its --port."); return 1; }
+  if (devices.status === 403) { io.error("This server did not let this computer list its phones. Run tako push on the server itself."); return 1; }
   if (devices.status !== 200) { io.error(`The server did not list its phones (${devices.status}).`); return 1; }
   const phones = (devices.body?.devices ?? []) as MobileDevice[];
   if (!phones.length) {
     io.log("No paired phones. A phone signed in with a code from a browser is not a paired phone and gets no notifications.");
-    io.log("Pair one with: duskbot pair --phone ios (or android)");
+    io.log("Pair one with: tako pair --phone ios (or android)");
     return action === "test" ? 1 : 0;
   }
   if (action === "status") {
@@ -36,7 +36,7 @@ export async function runPush(action: "status" | "test", call: Loopback, io: Io)
     }
     if (route) io.log(route.own.length ? `push keys on this server: ${route.own.join(", ")}` : "push: off (no keys on this server)");
     if (stuck) io.log("Fix: give this server its own keys (docs/phone-push.md).");
-    io.log("Send each phone a test notification with: duskbot push test");
+    io.log("Send each phone a test notification with: tako push test");
     return stuck ? 1 : 0;
   }
   const answer = await call("/api/mobile/push/test", { method: "POST", body: "{}", timeoutMs: 30_000 }).catch(() => null);

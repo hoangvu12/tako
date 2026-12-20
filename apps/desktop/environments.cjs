@@ -72,7 +72,7 @@ function parseHostedWorkspaceLink(input) {
   }
 }
 
-/** `origin` is this app's own server: what `duskbot pair` prints as "this computer" on a server without a public
+/** `origin` is this app's own server: what `tako pair` prints as "this computer" on a server without a public
  * address names port 8799 there, which here is this app, so it is never added as another place. */
 function isThisAppsServer(origin, port) {
   try {

@@ -159,7 +159,7 @@ function probeLoginShellPath(): void {
 
 /** The PATH an interactive login shell sets up, or null. Runs the shell in its own session, with no terminal: an
  * interactive bash that finds a terminal whose foreground group is not its own sends SIGTTIN to its whole group, which
- * stops the caller with it for good (`duskbot` run by the installer from an ssh session). Killed with SIGKILL at the
+ * stops the caller with it for good (`tako` run by the installer from an ssh session). Killed with SIGKILL at the
  * deadline, since an interactive bash ignores SIGTERM. */
 export function readLoginShellPath(shell: string, timeoutMs = 5000): Promise<string | null> {
   return new Promise((resolvePath) => {

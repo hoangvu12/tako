@@ -103,7 +103,7 @@ included), saying which browser the bot uses and using it, uninstalling an app a
 request sent at night while the AI is at its usage limit that must carry on by itself after the reset. They use:
 
 - `"computer": true`: Works on Auto and the bot's own browser, as a new bot in the app, and this computer's shell (the
-  server runs as `duskbot serve` would start it). The bot works on this Mac for real: keep app and file names in seeds
+  server runs as `tako serve` would start it). The bot works on this Mac for real: keep app and file names in seeds
   that exist nowhere on it.
 - `"cli": ["gh"]`: a signed-in `gh` (`gh.mjs`) on the server's PATH over the same app state, logged as app `gh`.
 - `"apps": [...]`: the connected apps, replacing the world's list.

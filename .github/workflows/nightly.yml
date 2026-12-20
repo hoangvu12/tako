@@ -238,7 +238,7 @@ jobs:
           if-no-files-found: error
 
   # The server and CLI as upstream's npm package (release.yml's "Server and
-  # CLI package"): `npm i -g duskbot-<version>.tgz`, then `duskbot serve`.
+  # CLI package"): `npm i -g duskbot-<version>.tgz`, then `tako serve`.
   linux-server:
     needs: prepare
     if: needs.prepare.outputs.build == 'true'

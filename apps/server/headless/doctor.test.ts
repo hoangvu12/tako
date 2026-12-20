@@ -67,14 +67,14 @@ describe("doctor", () => {
 
   it("keeps the setup advice when no engine is set up and no bot is waiting on one", async () => {
     const { result } = await workspace([{ instanceId: "mistral", snapshot: { state: "unavailable", reason: "No Mistral API key" } }], [])();
-    expect(result.problems).toEqual(["no engine is available: set one up with `duskbot engine set KIND --key-env VAR`"]);
+    expect(result.problems).toEqual(["no engine is available: set one up with `tako engine set KIND --key-env VAR`"]);
   });
 
   it("says the bots have no browser when the engine is installed but there is no Chrome for it to start (Linux ARM64)", async () => {
     const engines = [{ instanceId: "claude", snapshot: { state: "available", authenticated: true } }];
     const config = { browserEngine: { kind: "engine", version: "0.37.0", noBrowser: true, engine: "agent-browser", myChrome: false } };
     const { result } = await workspace(engines, [], config)();
-    expect(result.warnings).toEqual(["bots have no built-in browser here: the engine is installed, but there is no Chrome or Chromium for it to start (install one with `duskbot browser install` as the user running serve)"]);
+    expect(result.warnings).toEqual(["bots have no built-in browser here: the engine is installed, but there is no Chrome or Chromium for it to start (install one with `tako browser install` as the user running serve)"]);
     const { out } = await workspace(engines, [], config, [])();
     expect(out.join("\n")).toContain("Bots' browser: not available");
     expect(out.join("\n")).not.toContain("Bots' browser: installed");

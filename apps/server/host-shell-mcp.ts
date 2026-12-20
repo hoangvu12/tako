@@ -17,7 +17,7 @@ export const HOST_SHELL_SERVER = "shell";
 export const HOST_SHELL_CWD_ENV = "DUSK_SHELL_CWD";
 export const HOST_SHELL_HIDDEN_ENV = "DUSK_SHELL_HIDDEN";
 export const HOST_SHELL_OUTPUT_ENV = "DUSK_SHELL_OUTPUT_DIR";
-/** Set by `duskbot serve` for the server it starts on the person's own computer. */
+/** Set by `tako serve` for the server it starts on the person's own computer. */
 export const SELF_HOSTED_ENV = "DUSK_SELF_HOSTED";
 
 const DEFAULT_SECONDS = 60;
@@ -269,7 +269,7 @@ export async function findFiles(
 }
 
 /** The desktop app's own server lends its computer's shell, a dusk cloud home its own and a server the person runs on a
- * computer of theirs with `duskbot serve` its own to its owner and admins (where Claude Code and Codex run their shell
+ * computer of theirs with `tako serve` its own to its owner and admins (where Claude Code and Codex run their shell
  * too), only to an engine
  * that has none, in a turn that works on this computer: never Off, a VPS or team computer, a policy that bars this
  * computer, a guest's or a confined turn, or an automation's test run. */

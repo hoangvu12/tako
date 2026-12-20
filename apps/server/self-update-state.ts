@@ -1,7 +1,7 @@
 // What an npm install of the server knows about updating itself, kept in <data>/self-update.json: whether the owner
 // turned it off, the update it swapped in and has not judged yet, and the versions that failed here and are not tried
-// again unattended. Written by the server's own updater (apps/server/self-update.ts), `duskbot update --auto/--no-auto` and
-// the `duskbot serve` parent when a new version will not start.
+// again unattended. Written by the server's own updater (apps/server/self-update.ts), `tako update --auto/--no-auto` and
+// the `tako serve` parent when a new version will not start.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { writeFileAtomic } from "./atomic.ts";
@@ -40,11 +40,11 @@ export function updateSelfUpdate(dataDir: string, change: (state: SelfUpdateStat
   return state;
 }
 
-/** why this install does not update itself by its owner's choice: DUSK_AUTO_UPDATE=0 on the host, or `duskbot update --no-auto` */
+/** why this install does not update itself by its owner's choice: DUSK_AUTO_UPDATE=0 on the host, or `tako update --no-auto` */
 export function automaticOff(env: NodeJS.ProcessEnv, dataDir: string): "env" | "setting" | null {
   if (/^(0|off|false|no)$/i.test(env.DUSK_AUTO_UPDATE?.trim() ?? "")) return "env";
   return readSelfUpdate(dataDir).automatic ? null : "setting";
 }
 
-/** set by `duskbot serve` on the server it starts: that parent starts it again on RESTART_EXIT_CODE */
+/** set by `tako serve` on the server it starts: that parent starts it again on RESTART_EXIT_CODE */
 export const SERVE_PARENT_ENV = "DUSK_SERVE_PARENT";

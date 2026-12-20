@@ -34,7 +34,7 @@ export function serviceCommand(spec: Pick<ServiceSpec, "node" | "script" | "serv
 
 export function systemdUnit(spec: ServiceSpec): string {
   const lines = [
-    "# Written by `duskbot service install`. Re-run it to change the options.",
+    "# Written by `tako service install`. Re-run it to change the options.",
     "[Unit]",
     `Description=Takodachi${spec.label ? ` (${spec.label})` : ""}`,
     "After=network-online.target",
@@ -107,7 +107,7 @@ export function launchdPlist(spec: ServiceSpec): string {
 export function unstableInstallWarning(script: string): string | null {
   const normalized = script.replace(/\\/g, "/");
   if (/\/_npx\//.test(normalized) || /\/\.npm\/_npx\//.test(normalized)) {
-    return `this command runs from an npx cache (${dirname(script)}), which npm may delete at any time. Install the private package permanently first (npm install --global --prefix "$HOME/.local" ./duskbot-private.tgz) and run \`duskbot service install\` from that install.`;
+    return `this command runs from an npx cache (${dirname(script)}), which npm may delete at any time. Install the private package permanently first (npm install --global --prefix "$HOME/.local" ./duskbot-private.tgz) and run \`tako service install\` from that install.`;
   }
   return null;
 }
@@ -219,7 +219,7 @@ function systemdQuoted(value: string, command = false): string {
 export function sentinelSystemdService(spec: SentinelServiceSpec): string {
   for (const [label, value] of [["home", spec.home], ["node", spec.node], ["script", spec.script], ["data dir", spec.dataDir], ["output", spec.out]] as const) assertUnitValue(label, value);
   return [
-    "# Written by `duskbot service install --sentinel`. Started by its timer.",
+    "# Written by `tako service install --sentinel`. Started by its timer.",
     "[Unit]",
     "Description=Takodachi Sentinel health scan",
     "",
@@ -236,7 +236,7 @@ export function sentinelSystemdService(spec: SentinelServiceSpec): string {
 
 export function sentinelSystemdTimer(): string {
   return [
-    "# Written by `duskbot service install --sentinel`.",
+    "# Written by `tako service install --sentinel`.",
     "[Unit]",
     "Description=Run the Takodachi Sentinel health scan every two minutes",
     "",

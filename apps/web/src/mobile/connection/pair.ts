@@ -80,7 +80,7 @@ export function parseTypedPairing(input: string): MobilePairingPayload | null {
   } catch { return null; }
 }
 
-/** a server's own `duskbot serve` / `duskbot pair` QR, `https://host/pair#code=XXXX-XXXX-XXXX`: the same code the phone
+/** a server's own `tako serve` / `tako pair` QR, `https://host/pair#code=XXXX-XXXX-XXXX`: the same code the phone
  * redeems with that server's /api/pair as a typed `host CODE` */
 function serverSignInQr(value: string): MobilePairingPayload | null {
   let url: URL;

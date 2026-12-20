@@ -1,4 +1,4 @@
-// `duskbot update` and `duskbot version [--check]`: is there a newer server, what changed for it, and the one right way
+// `tako update` and `tako version [--check]`: is there a newer server, what changed for it, and the one right way
 // to update this install. The version comes from the signed release manifest (latest.json); the npm package is
 // installed only after its sha256 matches the release's SHA256SUMS, whose own sha256 the signature vouches for.
 import { execFile } from "node:child_process";
@@ -230,7 +230,7 @@ function actionFor(install: UpdateInstall, latest: string, probes: UpdateProbes)
     case "npm": {
       const where = npmInstallOf(probes.serverRoot, probes.platform);
       if (!where) return { kind: "manual", message: `This copy of duskbot does not run from a lasting npm install, so it can't update itself. Install it as ${SERVER_DOCS} shows.` };
-      return { kind: "install", command: "duskbot update", message: `duskbot update downloads ${latest}, checks it against the signed release and installs it into ${where.prefix}. ${automaticLine(probes)}` };
+      return { kind: "install", command: "tako update", message: `tako update downloads ${latest}, checks it against the signed release and installs it into ${where.prefix}. ${automaticLine(probes)}` };
     }
     case "git": {
       const command = "git pull && pnpm install && pnpm build:server";
@@ -319,7 +319,7 @@ export function npmSlots(where: { modules: string }) {
   return { next: join(where.modules, ".duskbot-next"), previous: join(where.modules, ".duskbot-previous"), lock: join(where.modules, ".duskbot-update.lock") };
 }
 
-/** one updater at a time per install: the server's own and `duskbot update` share the prefix */
+/** one updater at a time per install: the server's own and `tako update` share the prefix */
 export function takeUpdateLock(where: { modules: string }, now = Date.now()): (() => void) | null {
   const { lock } = npmSlots(where);
   try {
@@ -345,7 +345,7 @@ export async function stageNpm(probes: UpdateProbes, release: SignedRelease, say
   const where = npmInstallOf(probes.serverRoot, probes.platform);
   if (!where) throw new UpdateError(`This copy of duskbot does not run from a lasting npm install, so it can't update itself. See ${SERVER_DOCS}`);
   if (!probes.writable(where.modules)) {
-    throw new UpdateError(`Installing into ${where.prefix} needs more rights than this account has. Run it again as the account that installed duskbot, or with sudo: sudo "$(command -v duskbot)" update --yes`);
+    throw new UpdateError(`Installing into ${where.prefix} needs more rights than this account has. Run it again as the account that installed tako, or with sudo: sudo "$(command -v tako)" update --yes`);
   }
   // the hashes of every file in the release, as signed
   const sums = await getText(probes, `${feed.base}/v${latest}/SHA256SUMS`, "GitHub");
@@ -472,9 +472,9 @@ function printReport(report: UpdateReport, probes: UpdateProbes): void {
 
 function automaticLine(probes: UpdateProbes): string {
   const off = automaticOff(probes.env, probes.dataDir);
-  if (off === "env") return "Automatic updates are off on this machine (DUSK_AUTO_UPDATE). duskbot update installs new versions.";
-  if (off === "setting") return "Automatic updates are off. duskbot update --auto turns them back on.";
-  return "Automatic updates are on: a server started with duskbot serve (or its service) installs new versions itself while no bot is working. duskbot update --no-auto turns them off.";
+  if (off === "env") return "Automatic updates are off on this machine (DUSK_AUTO_UPDATE). tako update installs new versions.";
+  if (off === "setting") return "Automatic updates are off. tako update --auto turns them back on.";
+  return "Automatic updates are on: a server started with tako serve (or its service) installs new versions itself while no bot is working. tako update --no-auto turns them off.";
 }
 
 export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise<number> {
@@ -482,7 +482,7 @@ export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise
   const say = (line: string) => (args.json ? probes.error(line) : probes.log(line));
   if (args.auto !== undefined) {
     if (install !== "npm") {
-      probes.error(`Automatic updates are switched here only for a server installed from the release package. This install updates as duskbot update --check says.`);
+      probes.error(`Automatic updates are switched here only for a server installed from the release package. This install updates as tako update --check says.`);
       return 1;
     }
     updateSelfUpdate(probes.dataDir, (state) => { state.automatic = args.auto!; });
@@ -537,7 +537,7 @@ export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise
     if (install !== "npm" || report.action.kind !== "install") return EXIT_UPDATE_AVAILABLE;
     if (!args.yes) {
       if (!probes.isTTY) {
-        say("Run duskbot update --yes to install it.");
+        say("Run tako update --yes to install it.");
         return EXIT_UPDATE_AVAILABLE;
       }
       say("");
@@ -548,7 +548,7 @@ export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise
     }
     const where = npmInstallOf(probes.serverRoot, probes.platform);
     const unlock = where && probes.writable(where.modules) ? takeUpdateLock(where) : () => {};
-    if (!unlock) throw new UpdateError("The server is installing an update right now. Run duskbot version in a few minutes to see it.");
+    if (!unlock) throw new UpdateError("The server is installing an update right now. Run tako version in a few minutes to see it.");
     try {
       const staged = await stageNpm(probes, release, say, probes.isTTY && !args.json);
       swapNpm(staged);
@@ -565,7 +565,7 @@ export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise
   }
 }
 
-/** `duskbot update|version|--version`, from cli.ts */
+/** `tako update|version|--version`, from cli.ts */
 export async function runUpdateCli(argv: string[], current: string, serverRoot: string, usage: string): Promise<number> {
   if (argv[0] === "--version" || argv[0] === "-v") { console.log(current); return 0; }
   const args = parseUpdateArgs(argv);

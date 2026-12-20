@@ -60,7 +60,7 @@ The code is in `apps/server/mobile/presence.ts` (where each phone is), `apps/ser
 
 ## Checking it end to end
 
-`duskbot push` lists the paired phones and whether each gave the server a push token; `duskbot push test` sends each
+`tako push` lists the paired phones and whether each gave the server a push token; `tako push test` sends each
 one a test notification right away (`POST /api/mobile/push/test`, no grace or retries) and prints what APNs or FCM
 answered: sent, not registered, a dead token (dropped), not deliverable, or failed. The phone app has the same
 check in Settings (**Send a test notification**), for that phone alone. A phone that only signed in with a code, not
@@ -93,7 +93,7 @@ work only with an app signed by the same accounts.
    - `DUSK_APNS_KEY_ID`: the key's ID
    - `DUSK_APNS_TEAM_ID`: your Team ID
    - `DUSK_APNS_TOPIC`: `bot.dusk.mobile`
-4. Restart the workspace. `duskbot push` should name APNs on its `push keys on this server:` line.
+4. Restart the workspace. `tako push` should name APNs on its `push keys on this server:` line.
 
 A build run from Xcode gets sandbox tokens; TestFlight and App Store builds get production tokens. The app marks its
 token sandbox only when its web part was built in development mode, so for a push test from Xcode build with
@@ -114,5 +114,5 @@ token sandbox only when its web part was built in development mode, so for a pus
 2. Put the app in the background, then make a bot answer you (or ask you something) from the desktop.
 3. The phone should get the bot's name with what it said within a few seconds; tapping it opens that conversation.
 
-If nothing arrives, `duskbot push` shows which push keys the server has and `duskbot push test` what APNs or FCM
+If nothing arrives, `tako push` shows which push keys the server has and `tako push test` what APNs or FCM
 answered.

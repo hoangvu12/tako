@@ -1,7 +1,7 @@
 # Verifying dusk bot
 
 dusk bot has one development control surface: `pnpm control:dusk`. It runs
-the published `duskbot` verbs (docs/headless-cli.md), which call the MCP
+the published `tako` verbs (docs/headless-cli.md), which call the MCP
 tools in `scripts/mcp-server.ts`, so verification uses the same URL
 validation, task pinning, bounded transcripts, wait states, and redaction as
 external MCP clients and scripts.

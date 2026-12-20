@@ -20,11 +20,11 @@ description is in [self-hosting](../self-hosting.md#loopback-trust-owner-or-serv
   exactly the set the cloud Slack worker calls (checked against the cloud
   repository's worker source, every released version), so the deployed
   worker needs no change.
-- **The CLI under service trust.** `duskbot serve` hands the server it
+- **The CLI under service trust.** `tako serve` hands the server it
   starts a per-launch secret over the server's stdin; that secret opens
   `/api/auth/pairing` for that CLI alone, so `serve` still prints the first
   pairing code, and if a code is refused anyway it says why and keeps the
-  server running. Later `duskbot pair` and `duskbot sessions` are
+  server running. Later `tako pair` and `tako sessions` are
   refused with an explanation. A browser on an SSH tunnel gets the sign-in
   page, not an app whose every admin call fails.
 - **Who may answer a card.** With an email sign-in list
@@ -74,7 +74,7 @@ pnpm exec vp test run apps/server/request-auth.test.ts apps/server/decision-log.
   cannot approve (or use the bot-scoped route or always-allow) but can
   decline, while a Slack-shaped guarded request stays answerable by any
   member. Each answer's decision row and card name who answered.
-- `apps/server/cli-service-trust.e2e.test.ts` runs the real `duskbot serve`
+- `apps/server/cli-service-trust.e2e.test.ts` runs the real `tako serve`
   with `DUSK_LOOPBACK_TRUST=service`: it prints a pairing code and keeps
   running, the pairing route refuses every other local caller, and later
   `pair` and `sessions` commands exit with the explanation.

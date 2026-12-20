@@ -644,7 +644,7 @@ const decodeHostSetup = (reason: string): PreviewStreamHostSetup => {
       return { need: value.need, command: value.command };
     }
   } catch {}
-  return { need: "sandbox", command: "sudo duskbot browser setup" };
+  return { need: "sandbox", command: "sudo tako browser setup" };
 };
 
 /** What a viewer tells the person; `command` is shown beside it, ready to copy. */

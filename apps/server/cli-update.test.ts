@@ -21,7 +21,7 @@ const changelog = {
   releases: [
     { version: "0.2.34", date: "2026-12-01", items: [{ text: "not out yet", area: "server" }] },
     { version: "0.2.33", date: "2026-11-28", items: [
-      { text: "duskbot pair --phone ios makes a phone pairing", area: "cli", issue: 352 },
+      { text: "tako pair --phone ios makes a phone pairing", area: "cli", issue: 352 },
       { text: "the phone app finds its update", area: "phone", issue: 353 },
       { text: "zip files attach\u001b[31m in chat", area: "all", pr: 400 },
     ] },
@@ -99,7 +99,7 @@ function probes(patch: Partial<UpdateProbes> & { markers?: string[] } = {}) {
 
 const args = (patch: Partial<UpdateArgs> = {}): UpdateArgs => ({ command: "update", check: false, yes: false, json: false, verbose: false, ...patch });
 
-describe("duskbot update arguments", () => {
+describe("tako update arguments", () => {
   it("reads the flags and refuses the rest", () => {
     expect(parseUpdateArgs(["update", "--check", "--json"])).toEqual({ command: "update", check: true, yes: false, json: true, verbose: false });
     expect(parseUpdateArgs(["update", "-y"])).toMatchObject({ yes: true });
@@ -122,7 +122,7 @@ describe("what changed for the server", () => {
     const changes = serverChanges(changelog, "0.2.31", "0.2.33");
     expect(changes.map(release => release.version)).toEqual(["0.2.33", "0.2.32"]);
     expect(changes[0]!.items).toEqual([
-      { text: "duskbot pair --phone ios makes a phone pairing", area: "cli", issue: 352, url: "https://github.com/hoangvu12/takodachi/issues/352" },
+      { text: "tako pair --phone ios makes a phone pairing", area: "cli", issue: 352, url: "https://github.com/hoangvu12/takodachi/issues/352" },
       { text: "zip files attach [31m in chat", area: "all", pr: 400, url: "https://github.com/hoangvu12/takodachi/pull/400" },
     ]);
   });
@@ -132,7 +132,7 @@ describe("what changed for the server", () => {
   });
 });
 
-describe("duskbot update for each install", () => {
+describe("tako update for each install", () => {
   it("tells it is up to date", async () => {
     const p = probes({ current: "0.2.33" });
     expect(await runUpdate(args({ check: true }), p.value)).toBe(0);
@@ -149,13 +149,13 @@ describe("duskbot update for each install", () => {
       "",
       "What's new for your server:",
       "  0.2.33",
-      "  - duskbot pair --phone ios makes a phone pairing  https://github.com/hoangvu12/takodachi/issues/352",
+      "  - tako pair --phone ios makes a phone pairing  https://github.com/hoangvu12/takodachi/issues/352",
       "  - zip files attach [31m in chat  https://github.com/hoangvu12/takodachi/pull/400",
       "  0.2.32",
       "  - faster startup",
       "Full changelog: https://github.com/hoangvu12/takodachi/releases",
       "",
-      `duskbot update downloads 0.2.33, checks it against the signed release and installs it into ${root.prefix}. Automatic updates are on: a server started with duskbot serve (or its service) installs new versions itself while no bot is working. duskbot update --no-auto turns them off.`,
+      `tako update downloads 0.2.33, checks it against the signed release and installs it into ${root.prefix}. Automatic updates are on: a server started with tako serve (or its service) installs new versions itself while no bot is working. tako update --no-auto turns them off.`,
     ].join("\n"));
     expect(p.run).not.toHaveBeenCalled();
     expect((p.value.fetch as ReturnType<typeof vi.fn>).mock.calls.map(call => String(call[0]))).toEqual([`${FEED}/feed/latest.json`, `${FEED}/feed/changelog.json`]);
@@ -215,7 +215,7 @@ describe("duskbot update for each install", () => {
     expect(parseUpdateArgs(["version", "--auto"])).toHaveProperty("error");
     expect(await runUpdate({ ...args(), auto: false }, p.value)).toBe(0);
     expect(readSelfUpdate(p.value.dataDir).automatic).toBe(false);
-    expect(p.out.at(-1)).toBe("Automatic updates are off. duskbot update --auto turns them back on.");
+    expect(p.out.at(-1)).toBe("Automatic updates are off. tako update --auto turns them back on.");
     expect(await runUpdate({ ...args(), auto: true }, p.value)).toBe(0);
     expect(readSelfUpdate(p.value.dataDir).automatic).toBe(true);
     const env = probes({ serverRoot: root.serverRoot, env: { DUSK_AUTO_UPDATE: "0" } });
@@ -226,7 +226,7 @@ describe("duskbot update for each install", () => {
     expect(p.value.fetch).not.toHaveBeenCalled();
   });
 
-  it("npm: names the service restart when duskbot service install made one", async () => {
+  it("npm: names the service restart when tako service install made one", async () => {
     const root = npmRoot();
     const p = probes({ serverRoot: root.serverRoot, markers: ["/etc/systemd/system/duskbot.service"] });
     expect(await runUpdate(args({ yes: true }), p.value)).toBe(0);
@@ -241,7 +241,7 @@ describe("duskbot update for each install", () => {
     expect(declined.out.at(-1)).toBe("Nothing was changed.");
     const piped = probes({ serverRoot: root.serverRoot });
     expect(await runUpdate(args(), piped.value)).toBe(EXIT_UPDATE_AVAILABLE);
-    expect(piped.out.at(-1)).toBe("Run duskbot update --yes to install it.");
+    expect(piped.out.at(-1)).toBe("Run tako update --yes to install it.");
     for (const p of [declined, piped]) expect(p.run).not.toHaveBeenCalled();
   });
 
@@ -279,7 +279,7 @@ describe("duskbot update for each install", () => {
   it("npm: a prefix it cannot write names the command that can", async () => {
     const p = probes({ serverRoot: npmRoot().serverRoot, writable: () => false });
     expect(await runUpdate(args({ yes: true }), p.value)).toBe(1);
-    expect(p.err[0]).toMatch(/needs more rights .* sudo "\$\(command -v duskbot\)" update --yes$/);
+    expect(p.err[0]).toMatch(/needs more rights .* sudo "\$\(command -v tako\)" update --yes$/);
   });
 
   it("refuses a manifest no pinned key signed", async () => {
@@ -307,7 +307,7 @@ describe("duskbot update for each install", () => {
     expect(detectInstall(p.value)).toBe(kind);
     expect(await runUpdate(args({ yes: true }), p.value)).toBe(EXIT_UPDATE_AVAILABLE);
     expect(p.out[0]).toBe("Takodachi 0.2.33 is out (you have 0.2.31).");
-    expect(p.out).toContain("  - duskbot pair --phone ios makes a phone pairing  https://github.com/hoangvu12/takodachi/issues/352");
+    expect(p.out).toContain("  - tako pair --phone ios makes a phone pairing  https://github.com/hoangvu12/takodachi/issues/352");
     expect(p.out.at(-1)).toBe(step);
     expect(p.run).not.toHaveBeenCalled();
   });

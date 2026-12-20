@@ -1700,7 +1700,7 @@
   "botAccess.tools.nativeUnsupported": "यह AI नेटिव टूल सीमित नहीं कर सकता। Allow में native:* रखें और कोई नेटिव टूल बाहर न करें, या कोई समर्थित AI चुनें। यह चयन प्रॉम्प्ट भेजने से पहले रुक जाएगा।",
   "botAccess.tools.unsupported": "यह AI टूल चयन का समर्थन नहीं करता। यह चयन प्रॉम्प्ट भेजने से पहले रुक जाएगा। कोई समर्थित AI चुनें।",
   "botAccess.tools.examples": "उदाहरण और AI समर्थन",
-  "botAccess.browser.windowsUnavailable": "इस Windows मशीन पर अभी उपलब्ध नहीं: `duskbot browser install` से ब्राउज़र इंस्टॉल करें।",
+  "botAccess.browser.windowsUnavailable": "इस Windows मशीन पर अभी उपलब्ध नहीं: `tako browser install` से ब्राउज़र इंस्टॉल करें।",
   "botAccess.browser.disabledInSettings": "बिल्ट-इन ब्राउज़र सेटिंग्स → Computer में बंद है।",
   "botAccess.browser.off": "“काम करता है” बंद पर सेट है, इसलिए इस बॉट के पास कोई ब्राउज़र नहीं है। इसे एक ब्राउज़र देने के लिए स्क्रीन पैनल में कोई दूसरी जगह चुनें।",
   "botAccess.phone.title": "फ़ोन ऐप्स",

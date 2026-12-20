@@ -113,6 +113,6 @@ describe("commands printed for sudo", () => {
   it("name node and the CLI by path, since sudo's PATH has no ~/.local/bin duskbot", () => {
     expect(sudoCommand("browser install --with-deps", "/usr/bin/node", "/home/maus/.local/bin/duskbot")).toBe("sudo /usr/bin/node /home/maus/.local/bin/duskbot browser install --with-deps");
     expect(sudoCommand("browser setup", "/home/maus/.nvm/versions/node/v22.1.0/bin/node", "/home/maus/my tools/duskbot")).toBe("sudo /home/maus/.nvm/versions/node/v22.1.0/bin/node '/home/maus/my tools/duskbot' browser setup");
-    expect(sudoCommand("browser setup", "/usr/bin/node", "")).toBe("sudo duskbot browser setup");
+    expect(sudoCommand("browser setup", "/usr/bin/node", "")).toBe("sudo tako browser setup");
   });
 });

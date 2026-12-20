@@ -1,4 +1,4 @@
-// Alias for `duskbot pair`: docs and images reference dist-server/pair-cli.js.
+// Alias for `tako pair`: docs and images reference dist-server/pair-cli.js.
 import "../desktop/legacy-names.mjs";
 import { main } from "./cli.ts";
 import { exitAfterFlush } from "./exit.ts";

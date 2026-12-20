@@ -69,7 +69,7 @@ describe("updates come from the fork's own releases", () => {
     feed = await fakeFeed(signedBy(ours.signing));
     const check = createUpdateChecker({ current: RUNNING, install: "npm", fetch: network(feed.base), keys: [ours] });
     expect(await check()).toEqual({ current: RUNNING, install: "npm", available: true, latest: NEXT,
-      releaseUrl: `${FORK}/tag/v${NEXT}`, command: "duskbot update", restart: true });
+      releaseUrl: `${FORK}/tag/v${NEXT}`, command: "tako update", restart: true });
     expect(feed.asked).toEqual(["/download/feed/latest.json", "/objects/download/feed/latest.json"]);
     expect(blocked).toEqual([]);
   });
@@ -88,7 +88,7 @@ describe("updates come from the fork's own releases", () => {
     expect(blocked).toEqual([]);
   });
 
-  it("duskbot update installs the next nightly from the feed after checking it against the signed sums", async () => {
+  it("tako update installs the next nightly from the feed after checking it against the signed sums", async () => {
     feed = await fakeFeed(signedBy(ours.signing));
     const prefix = mkdtempSync(join(tmpdir(), "dusk-fork-feed-"));
     try {

@@ -136,7 +136,7 @@ function finalReply(messages: readonly Rec[] | undefined): { text: string; from?
   return reply ? { text: reply.text, ...(reply.from?.name ? { from: reply.from.name } : {}), files: messageFileTargets(reply.text) } : undefined;
 }
 
-const waitAgain = (watching: Watching): string => `duskbot wait --thread ${watching.threadId}${watching.since !== undefined ? ` --since ${watching.since}` : ""}`;
+const waitAgain = (watching: Watching): string => `tako wait --thread ${watching.threadId}${watching.since !== undefined ? ` --since ${watching.since}` : ""}`;
 
 function report(waited: Waited, threadId: string, extra: Rec = {}): { result: Rec; human: string[] } {
   const { result, exitCode } = waited;
@@ -159,7 +159,7 @@ function report(waited: Waited, threadId: string, extra: Rec = {}): { result: Re
 
 const interrupted = (watching: Watching): HeadlessError =>
   new HeadlessError("stopped waiting; the work keeps running", EXIT.interrupted,
-    watching.threadId ? `wait again: ${waitAgain(watching)}` : "duskbot wait TARGET picks it up again");
+    watching.threadId ? `wait again: ${waitAgain(watching)}` : "tako wait TARGET picks it up again");
 
 export async function runVerb(ctx: VerbContext): Promise<VerbOutcome> {
   const named = Boolean(flag(ctx.flags, "bot") ?? flag(ctx.flags, "channel") ?? flag(ctx.flags, "thread"));
@@ -203,7 +203,7 @@ export async function runVerb(ctx: VerbContext): Promise<VerbOutcome> {
     return {
       result: { ok: true, exitCode: EXIT.done, threadId, sendId, since, ...sent },
       exitCode: EXIT.done,
-      human: [`Sent. Thread: ${threadId}`, `Wait for it with: duskbot wait --thread ${threadId} --since ${since}`],
+      human: [`Sent. Thread: ${threadId}`, `Wait for it with: tako wait --thread ${threadId} --since ${since}`],
     };
   }
   let waited: Waited;

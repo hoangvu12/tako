@@ -17,9 +17,9 @@ export interface SentinelArgs {
   checkInstall?: boolean;
 }
 
-export const SENTINEL_USAGE = `duskbot sentinel [--data-dir DIR] [--out DIR] [--once] [--json]
+export const SENTINEL_USAGE = `tako sentinel [--data-dir DIR] [--out DIR] [--once] [--json]
                      [--queue-wait SECONDS] [--cost USD]
-duskbot sentinel --check-install [--json]
+tako sentinel --check-install [--json]
 
 Scans a Takodachi data dir, read-only, for failed tool calls, stopped or
 timed-out turns, long queue waits, expensive turns and retry loops, and keeps
@@ -64,7 +64,7 @@ export function parseSentinelArgs(argv: string[], env: NodeJS.ProcessEnv = proce
         if (!Number.isFinite(scaled) || number < 0) return { error: `${arg} takes a number of 0 or more`, json };
         if (arg === "--queue-wait") args.queueWaitMs = scaled;
         else args.costUsd = scaled;
-      } else return { error: `unknown argument "${arg}"; see duskbot sentinel --help`, json };
+      } else return { error: `unknown argument "${arg}"; see tako sentinel --help`, json };
     } catch (error) {
       return { error: error instanceof Error ? error.message : String(error), json };
     }
@@ -84,10 +84,10 @@ const HOST: SentinelHost = { platform: process.platform, home: homedir(), exists
 export function describeInstallCheck(check: SentinelInstallCheck): string {
   switch (check.status) {
     case "ok": return `sentinel schedule ok: ${check.unit} runs ${check.script} with ${check.node}`;
-    case "stale": return `stale install: ${check.unit} needs ${check.missing.join(" and ")}, which no longer exists; rerun duskbot service install --sentinel`;
-    case "not_installed": return `no Sentinel schedule at ${check.unit}; install one with duskbot service install --sentinel`;
-    case "unreadable": return `could not read the command in ${check.unit}; rerun duskbot service install --sentinel`;
-    default: return "no Sentinel schedule to check on this platform; duskbot service install --sentinel prints the Task Scheduler command for Windows";
+    case "stale": return `stale install: ${check.unit} needs ${check.missing.join(" and ")}, which no longer exists; rerun tako service install --sentinel`;
+    case "not_installed": return `no Sentinel schedule at ${check.unit}; install one with tako service install --sentinel`;
+    case "unreadable": return `could not read the command in ${check.unit}; rerun tako service install --sentinel`;
+    default: return "no Sentinel schedule to check on this platform; tako service install --sentinel prints the Task Scheduler command for Windows";
   }
 }
 

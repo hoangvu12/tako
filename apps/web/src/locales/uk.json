@@ -1989,7 +1989,7 @@
   "botAccess.tools.nativeUnsupported": "Цей ШІ не може обмежувати вбудовані інструменти. Залиште native:* у «Дозволити» без вбудованих винятків або оберіть підтримуваний ШІ. Цей вибір зупиниться перед надсиланням запиту.",
   "botAccess.tools.unsupported": "Цей ШІ не підтримує вибір інструментів. Цей вибір зупиниться перед надсиланням запиту. Оберіть підтримуваний ШІ.",
   "botAccess.tools.examples": "Приклади та підтримка ШІ",
-  "botAccess.browser.windowsUnavailable": "Ще недоступно на цій машині Windows: встановіть браузер командою `duskbot browser install`.",
+  "botAccess.browser.windowsUnavailable": "Ще недоступно на цій машині Windows: встановіть браузер командою `tako browser install`.",
   "botAccess.browser.disabledInSettings": "Вбудований браузер вимкнено в Налаштування → Computer.",
   "botAccess.browser.off": "«Працює на» встановлено як Вимкнено, тож у цього бота немає браузера. Оберіть інше місце на панелі «Екран», щоб дати йому браузер.",
   "botAccess.phone.title": "Застосунки телефона",
