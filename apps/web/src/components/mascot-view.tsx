@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
-import { TAKO_LINE, TAKO_VIEWBOX, surfaceInk } from "@/tako/draw";
+import { SMALL_SLOT_PX, TAKO_LINE, TAKO_VIEWBOX, surfaceInk } from "@/tako/draw";
 import { createTako, stillTakoMarkup, takoReaction, type TakoBot } from "@/tako/engine";
 import { stillSnapshot, takoMotion, type TakoSnapshot } from "@/tako/poses";
 import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks";
@@ -73,7 +73,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   const [woken, setWoken] = useState(() => awake || handedOverTo(handOverKey)?.moving === true);
   if (awake && !woken) setWoken(true);
   const live = woken && !reducedMotion;
-  const paint = { ink: surfaceInk(colour), face: eyes || undefined, look: lookId, body: bodyId };
+  const paint = { ink: surfaceInk(colour), face: eyes || undefined, look: lookId, body: bodyId, smallSlot: size <= SMALL_SLOT_PX };
   const [firstFrame] = useState(() => ({ __html: stillTakoMarkup(shown, paint, gaze) }));
   const watching = useRef(false);
   const latest = useRef({ shown, paint, life, gaze, size, awake });
@@ -92,7 +92,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
 
   useEffect(() => { if (!live) stillOnScreen.current = stillSnapshot(takoMotion(shown, false), gaze); });
   useEffect(() => { bot.current?.setState(shown); }, [shown]);
-  useEffect(() => { bot.current?.setPaint(latest.current.paint); }, [colour, eyes, lookId, bodyId]);
+  useEffect(() => { bot.current?.setPaint(latest.current.paint); }, [colour, eyes, lookId, bodyId, size <= SMALL_SLOT_PX]);
   useEffect(() => { bot.current?.setLife(life); }, [life]);
   useEffect(() => { bot.current?.setSize(size); }, [size]);
   useEffect(() => { bot.current?.setResting(!awake); }, [awake]);

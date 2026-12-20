@@ -20,6 +20,12 @@ describe("tako bodies", () => {
     expect(drawn("kit")).toBe(drawn("regular"));
     expect(drawn("tall")).not.toBe(drawn("regular"));
   });
+
+  it("draws the tiny body larger in a small slot, and no other body", () => {
+    const inSlot = (body: string, smallSlot: boolean) => takoMarkup(stillPose("idle"), { ink: "#604878", body, smallSlot });
+    expect(inSlot("tiny", true)).not.toBe(inSlot("tiny", false));
+    for (const body of ["regular", "tall", "squat", "ball", "big"]) expect(inSlot(body, true), body).toBe(inSlot(body, false));
+  });
 });
 
 describe("tako faces", () => {

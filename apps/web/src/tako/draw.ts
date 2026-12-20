@@ -16,14 +16,16 @@ const FACE_FOLLOWS_GAZE = 0.4, PUPIL_FOLLOWS_GAZE = 0.3;
 const LOOK_HEAD_TOP = -30, LOOK_HEAD_HALF_WIDTH = 34, LOOK_BODY_HEIGHT = 56;
 const SIDE_LOOKS: ReadonlySet<TakoLookId> = new Set(["headphones", "wings"]);
 
-interface Body { w: number; h: number; ball?: true; faceScale?: number }
+export const SMALL_SLOT_PX = 48;
+
+interface Body { w: number; h: number; ball?: true; faceScale?: number; smallSlotScale?: number }
 
 const BODIES: Record<TakoBodyId, Body> = {
   regular: { w: 30, h: 56 },
   tall: { w: 26, h: 78 },
   squat: { w: 36, h: 40 },
   ball: { w: 31, h: 58, ball: true },
-  tiny: { w: 20, h: 36, faceScale: 0.88 },
+  tiny: { w: 20, h: 36, faceScale: 0.88, smallSlotScale: 1.25 },
   big: { w: 36, h: 68 },
 };
 
@@ -160,6 +162,7 @@ export interface TakoPaint {
   face?: string;
   look?: string | null;
   body?: string | null;
+  smallSlot?: boolean;
 }
 
 export function takoMarkup(p: TakoPose, paint: TakoPaint): string {
@@ -167,8 +170,9 @@ export function takoMarkup(p: TakoPose, paint: TakoPaint): string {
   const body = BODIES[takoBodyId(paint.body)], look = takoLookId(paint.look);
   let out = p.dots > 0 ? thinkingDots(p, ink) : "";
   if (p.dots >= 1) return out;
+  const grown = paint.smallSlot ? body.smallSlotScale ?? 1 : 1;
   const item = worn(body, look, ink), shapes = item.behind + silhouette(body, p);
-  out += `<g transform="translate(${f(p.x)} ${f(p.y + CENTRE_Y)}) scale(${f(1 - p.dots)}) translate(0 ${-CENTRE_Y}) rotate(${f(p.tilt)}) scale(${f(p.scaleX)} ${f(p.scaleY)}) translate(0 ${FLOOR_TO_HEM})">`
+  out += `<g transform="translate(${f(p.x)} ${f(p.y + CENTRE_Y)}) scale(${f(1 - p.dots)}) translate(0 ${-CENTRE_Y}) rotate(${f(p.tilt)}) scale(${f(p.scaleX * grown)} ${f(p.scaleY * grown)}) translate(0 ${FLOOR_TO_HEM})">`
     + `<g fill="${TAKO_LINE}" stroke="${TAKO_LINE}" stroke-width="${OUTLINE_WIDTH}" stroke-linejoin="round">${shapes}</g>`
     + `<g style="fill:${ink}">${shapes}</g>${face(body, p, look, line)}${item.front}</g>`;
   return out;
