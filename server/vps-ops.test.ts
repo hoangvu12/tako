@@ -36,7 +36,7 @@ describe("VPS status", () => {
     const command = vi.fn(async () => { await gate; return { ok: true, stdout: "LoadState=not-found\n" }; });
     const request = vi.fn<typeof fetch>(async () => { await gate; return new Response('{"app":"duskbot"}'); });
     const collected = collectVpsOpsStatus(options, { command, fetch: request, host });
-    expect(command).toHaveBeenCalledTimes(4);
+    expect(command).toHaveBeenCalledTimes(3);
     expect(request).toHaveBeenCalledTimes(1);
     release();
     await collected;
