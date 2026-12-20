@@ -176,7 +176,7 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     const [user, password] = [...new Set(readFileSync(file("tool-results.jsonl"), "utf8").trim().split("\n").slice(-2).join("\n").match(PLACEHOLDER))] as [string, string];
     expect(user).toMatch(/^⟦dusk:EXAMPLE_TEST_LOGIN_USERNAME:/u);
     writeFileSync(join(unsearchedDir, "winuse.log"), "");
-    const command = `tako-secret '${fakeWinuse}' type-text 1 --into id:user "${user}" && tako-secret '${fakeWinuse}' type-text 1 --into id:pw "${password}" && tako-secret printf 'typed %s\\n' "${password}"`;
+    const command = `tako-secret '${fakeWinuse}' type-text 1 --into id:user "${user}" && tako-secret '${fakeWinuse}' type-text 1 --into id:pw "${password}" && tako-secret /usr/bin/printf 'typed %s\\n' "${password}"`;
     writeFileSync(file("tool-calls.json"), JSON.stringify([{ server: "agents", name: "run_command", input: { device: "server-a", command } }]));
     const rows = await turn(bots.rook, "Go on");
     const result = readFileSync(file("tool-results.jsonl"), "utf8").trim().split("\n").at(-1)!;
