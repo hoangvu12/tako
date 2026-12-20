@@ -888,7 +888,7 @@ posixOnly("mid-turn steering e2e", () => {
     const person = await asPairedPerson();
     const ASK = "also make the hero button green";
     const turnsWithAsk = () => (existsSync(`${acpDump}.prompts.jsonl`) ? readFileSync(`${acpDump}.prompts.jsonl`, "utf8").trim().split("\n") : [])
-      .map((line) => JSON.stringify(JSON.parse(line).prompt)).filter((prompt) => prompt.includes(ASK) && !prompt.includes("This is an aside:") && !prompt.includes("You write one short chat message"));
+      .map((line) => JSON.stringify(JSON.parse(line).prompt)).filter((prompt) => prompt.includes(ASK) && !prompt.includes("This is an aside:") && !prompt.includes("You write one short chat message") && !prompt.includes("You check a finished piece of work"));
     const stops = async () => (await getBot(created.id)).messages.filter((m: any) => m.kind === "activity" && /stopped|paused/i.test(m.tool?.name ?? ""));
     try {
       expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "run the full test suite" })).status).toBe(202);
