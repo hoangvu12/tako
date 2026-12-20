@@ -79,7 +79,7 @@ afterAll(async () => {
 describe("one bot list across Devices", () => {
   it("lists both Devices' bots in one list, each in its own section, with one Dusk", async () => {
     await expect.poll(async () => (await listed(desktopD)).bots.filter((one) => !one.sidebarHidden).map((one) => one.name).sort(), POLL)
-      .toEqual(["Loner", "Scout", "Scout", "Writer", "dusk bot"]);
+      .toEqual(["Loner", "Scout", "Scout", "Writer", "tako"]);
     const fromDesktopD = await listed(desktopD);
     expect([...fromDesktopD.sections].sort()).toEqual(["Team", "Team Bots"]);
     expect(fromDesktopD.bots.filter((one) => one.section === "Team").map((one) => one.name).sort()).toEqual(["Scout", "Writer"]);

@@ -4,7 +4,7 @@ import type { MausColor } from "./wire.ts";
 /** Dusk: every person's built-in helper. A new install's first bot (its Chief of Staff too); an existing place or
  * person without one is given one once. It can be renamed and recoloured and hidden from the sidebar;
  * it is deleted or archived only once it is not the Chief of Staff and another bot remains, and is never made again. */
-export const DEFAULT_BOT_NAME = "dusk bot";
+export const DEFAULT_BOT_NAME = "tako";
 export const DEFAULT_BOT_COLOR: MausColor = "chrome";
 
 export interface DefaultBotMark {
