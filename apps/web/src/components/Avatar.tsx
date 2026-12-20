@@ -114,14 +114,15 @@ function MausAvatarComponent(
     const next = hoverGaze(event.currentTarget.getBoundingClientRect(), event.clientX, event.clientY);
     setPointer((current) => (current && current.x === next.x && current.y === next.y ? current : next));
   };
-  const onPointerLeave = () => setPointer(null);
+  const forgetPointer = () => setPointer(null);
   const look = pointer ?? (gaze ? { x: gaze.x ?? 0, y: gaze.y ?? 0 } : null);
 
   return (
     <span
       className="inline-flex shrink-0 align-middle"
       onPointerMove={tracking ? onPointerMove : undefined}
-      onPointerLeave={tracking ? onPointerLeave : undefined}
+      onPointerLeave={tracking ? forgetPointer : undefined}
+      onPointerCancel={tracking ? forgetPointer : undefined}
     >
       <DuskMark
         ref={inner}
