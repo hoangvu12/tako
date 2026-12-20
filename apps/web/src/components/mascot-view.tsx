@@ -80,7 +80,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   useClientLayoutEffect(() => {
     if (!live) return;
     const p = latest.current;
-    const made = holdTako(who, { state: p.moving, paint: p.paint, small: botId !== undefined || size < SMALL_SLOT_PX, fromRest: shownStill.current, stopWhenOffScreen: botId ? undefined : svg.current ?? undefined });
+    const made = holdTako(who, { state: p.moving, paint: p.paint, small: botId !== undefined || size < SMALL_SLOT_PX, glideOutOfRest: shownStill.current, stopWhenOffScreen: botId ? undefined : svg.current ?? undefined });
     shownStill.current = false;
     hold.current = made;
     made.setHovered(p.hovered);

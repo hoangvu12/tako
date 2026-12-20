@@ -11,10 +11,8 @@ describe("the working mascot", () => {
     expect(draw()).toContain('data-look="beanie"');
   });
 
-  it("acts out what the bot is doing", () => {
-    expect(draw({ mood: "error" })).toContain('data-state="sad"');
-    expect(draw({ mood: "done" })).toContain('data-state="happy"');
-    expect(draw({ mood: "replying" })).toContain('data-state="streaming"');
-    expect(draw()).toContain('data-state="working"');
+  it("shows the state its bot's sidebar row shows", () => {
+    expect(draw({ bot: { id: "nova", color: "green", busy: true } })).toContain('data-state="working"');
+    expect(draw({ bot: { id: "nova", color: "green", busy: false } })).toContain('data-state="idle"');
   });
 });

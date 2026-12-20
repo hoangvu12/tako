@@ -157,21 +157,20 @@ function follow(live: Live) {
   stir(live);
 }
 
-function born(key: string, who: string, state: MarkState, paint: TakoPaint, small: boolean, fromRest: boolean): Live {
+function born(key: string, who: string, state: MarkState, paint: TakoPaint, small: boolean, glideOutOfRest: boolean): Live {
   const node = document.createElementNS(SVG, "g");
   node.id = takoSourceId(who, paint);
   stageNode().appendChild(node);
-  const animator = createAnimator(), resting = fromRest || !markMoves(state);
+  const animator = createAnimator(), resting = glideOutOfRest || !markMoves(state);
   const live: Live = { node, animator, director: createDirector(animator, state, { seed: seedOf(who), small, resting }), paint, states: new Map(), resting, idleFor: 0, asleep: false, offScreen: false, drawn: "", beating: new Set() };
   lives.set(key, live);
   draw(live);
   return live;
 }
 
-/** `fromRest`: the surface was showing the resting still, so a new engine glides out of rest instead of cutting into a clip. */
-export function holdTako(who: string, options: { state: MarkState; paint: TakoPaint; small: boolean; fromRest: boolean; stopWhenOffScreen?: Element }): TakoHold {
+export function holdTako(who: string, options: { state: MarkState; paint: TakoPaint; small: boolean; glideOutOfRest: boolean; stopWhenOffScreen?: Element }): TakoHold {
   const key = engineKey(who, options.paint);
-  const live = lives.get(key) ?? born(key, who, options.state, options.paint, options.small, options.fromRest);
+  const live = lives.get(key) ?? born(key, who, options.state, options.paint, options.small, options.glideOutOfRest);
   clearTimeout(live.leaving);
   if (options.stopWhenOffScreen) watch(options.stopWhenOffScreen, live);
   const mine = {};

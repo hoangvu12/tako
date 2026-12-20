@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { TurnPresence, TYPING_PHASE } from "../components/TurnPresence";
-import { WorkingMascot } from "../components/WorkingMascot";
+import { DuskMark } from "../components/mascot-view";
+import type { MarkState } from "../components/mascot-engine";
+import { MASCOT_INK } from "../lib/mascot";
 import { applyMotionSpeed } from "../lib/motion-speed";
 import { applySkin, THEME_SKINS } from "../lib/skins";
-import { workingMood } from "../lib/working-mood";
+import { workingMood, type WorkingMood } from "../lib/working-mood";
 import type { WorkingLinePick } from "../lib/working-line";
 import "../font-faces.css";
 import "../styles.css";
@@ -31,7 +33,10 @@ const STEPS: Array<{ at: number; phase: string; phrases: string[] }> = [
 const REPLY_AT = 14_500;
 const CYCLE_MS = 19_500;
 const REPLY = "It moved to 9:40, gate B12. Your seat stayed the same, and the hotel shuttle still lines up with the new time.";
-const BOT = { color: "green" as const };
+const MOOD_STATE: Record<WorkingMood, MarkState> = {
+  thinking: "thinking", reading: "reading", writing: "writing", replying: "streaming", running: "running",
+  searching: "searching", browsing: "searching", waiting: "waiting", error: "sad", done: "happy",
+};
 
 function useCycle(): { start: number; elapsed: number } {
   const [start] = useState(() => Date.now());
@@ -70,7 +75,7 @@ function Turn({ pick, elapsed, start, seed }: { pick: WorkingLinePick; elapsed: 
           since={since}
           phase={step?.phase ?? "friendly:thinking"}
           phrases={step?.phrases ?? ["Thinking"]}
-          avatar={(shown) => <WorkingMascot bot={BOT} size={26} mood={workingMood({ phase: shown && !shown.startsWith("label:") ? shown : writing ? TYPING_PHASE : step?.phase })} />}
+          avatar={(shown) => <DuskMark colour={MASCOT_INK.green} size={26} state={MOOD_STATE[workingMood({ phase: shown && !shown.startsWith("label:") ? shown : writing ? TYPING_PHASE : step?.phase })]} />}
         />}
       </div>
     </div>
