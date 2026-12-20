@@ -14,10 +14,10 @@ const GLANCE_MS = 700;
 const GLANCES: LookWay[] = ["left", "right", "up"];
 const SVG = "http://www.w3.org/2000/svg";
 
-export function stillTakoMarkup(state: string, paint: TakoPaint): string {
+export function stillTakoMarkup(state: string, paint: TakoPaint, id: string): string {
   const shown = markState(state);
   const look = faceLook(shown, { face: settledFace(shown), faceChange: null, lidsShut: 0, degrees: RESTING.degrees });
-  return takoMarkup({ ...RESTING, ...look }, paint);
+  return takoMarkup({ ...RESTING, ...look }, paint, id);
 }
 
 const engineKey = (who: string, paint: TakoPaint) => `${who}|${paint.ink}|${paint.face ?? ""}|${paint.look ?? ""}|${paint.body ?? ""}`;
@@ -46,6 +46,9 @@ interface Live {
   offScreen: boolean;
   drawn: string;
   beating: Set<object>;
+  hovering: Set<object>;
+  gazes: Map<object, Gaze>;
+  glancing: boolean;
   beat?: ReturnType<typeof setTimeout>;
   leaving?: ReturnType<typeof setTimeout>;
 }
@@ -54,6 +57,7 @@ const lives = new Map<string, Live>();
 let stage: SVGDefsElement | null = null;
 let raf = 0;
 let lastTick: number | null = null;
+let nextFrameAt = 0;
 let seen: IntersectionObserver | null = null;
 const watched = new Map<Element, Live>();
 
@@ -85,13 +89,17 @@ function stageNode(): SVGDefsElement {
 }
 
 const stateOf = (live: Live): MarkState => {
-  for (const state of live.states.values()) if (state !== "idle") return state;
-  return "idle";
+  let shown: MarkState = "idle";
+  for (const state of live.states.values()) {
+    if (markMoves(state)) return state;
+    if (state === "sleeping") shown = state;
+  }
+  return shown;
 };
 
 function draw(live: Live) {
   const frame = live.animator.frame();
-  const markup = takoMarkup({ ...frame, ...faceLook(live.director.state, frame) }, live.paint);
+  const markup = takoMarkup({ ...frame, ...faceLook(live.director.state, frame) }, live.paint, live.node.id);
   if (markup !== live.drawn) live.node.innerHTML = live.drawn = markup;
 }
 
@@ -103,22 +111,29 @@ function awaitBeat(live: Live) {
     if (Math.random() < BEAT_IS_A_BLINK) live.animator.blink();
     else {
       live.animator.look(GLANCES[Math.floor(Math.random() * GLANCES.length)]!);
-      live.beat = setTimeout(() => {
-        live.beat = undefined;
-        live.animator.look("center");
-        stir(live);
-      }, GLANCE_MS);
+      live.glancing = true;
+      live.beat = setTimeout(() => stopBeats(live), GLANCE_MS);
     }
     stir(live);
   }, BEAT_WAIT_MS + Math.round(Math.random() * BEAT_WAIT_MS));
 }
 
+function stopBeats(live: Live) {
+  clearTimeout(live.beat);
+  live.beat = undefined;
+  if (!live.glancing) return;
+  live.glancing = false;
+  live.animator.look("center");
+  stir(live);
+}
+
 function tick(now: number) {
   raf = 0;
-  if (lastTick !== null && now - lastTick < FRAME_MS - 1) {
+  if (lastTick !== null && now < nextFrameAt - 1) {
     raf = requestAnimationFrame(tick);
     return;
   }
+  nextFrameAt = lastTick === null || now - nextFrameAt > FRAME_MS ? now + FRAME_MS : nextFrameAt + FRAME_MS;
   const seconds = lastTick === null || document.hidden ? 0 : Math.min((now - lastTick) / 1000, LONGEST_STEP_SECONDS);
   lastTick = now;
   let moving = false;
@@ -148,6 +163,7 @@ function follow(live: Live) {
   const state = stateOf(live);
   live.director.setState(state);
   if (markMoves(state)) {
+    stopBeats(live);
     live.idleFor = 0;
     if (live.resting) {
       live.resting = false;
@@ -157,12 +173,17 @@ function follow(live: Live) {
   stir(live);
 }
 
+function lookWhereAsked(live: Live) {
+  live.animator.setGaze([...live.gazes.values()].at(-1) ?? null);
+  stir(live);
+}
+
 function born(key: string, who: string, state: MarkState, paint: TakoPaint, small: boolean, glideOutOfRest: boolean): Live {
   const node = document.createElementNS(SVG, "g");
   node.id = takoSourceId(who, paint);
   stageNode().appendChild(node);
   const animator = createAnimator(), resting = glideOutOfRest || !markMoves(state);
-  const live: Live = { node, animator, director: createDirector(animator, state, { seed: seedOf(who), small, resting }), paint, states: new Map(), resting, idleFor: 0, asleep: false, offScreen: false, drawn: "", beating: new Set() };
+  const live: Live = { node, animator, director: createDirector(animator, state, { seed: seedOf(who), small, resting }), paint, states: new Map(), resting, idleFor: 0, asleep: false, offScreen: false, drawn: "", beating: new Set(), hovering: new Set(), gazes: new Map(), glancing: false };
   lives.set(key, live);
   draw(live);
   return live;
@@ -190,24 +211,28 @@ export function holdTako(who: string, options: { state: MarkState; paint: TakoPa
       stir(live);
     },
     setGaze(gaze) {
-      live.animator.setGaze(gaze);
-      stir(live);
+      live.gazes.delete(mine);
+      if (gaze) live.gazes.set(mine, gaze);
+      lookWhereAsked(live);
     },
     setHovered(hovered) {
-      live.director.setHovered(hovered);
+      if (hovered) live.hovering.add(mine);
+      else live.hovering.delete(mine);
+      live.director.setHovered(live.hovering.size > 0);
       stir(live);
     },
     setIdleBeats(on) {
       if (on) live.beating.add(mine);
       else live.beating.delete(mine);
-      if (live.beating.size === 0) {
-        clearTimeout(live.beat);
-        live.beat = undefined;
-      } else if (live.asleep && live.resting) awaitBeat(live);
+      if (live.beating.size === 0) stopBeats(live);
+      else if (live.asleep && live.resting) awaitBeat(live);
     },
     release() {
       live.states.delete(mine);
       live.beating.delete(mine);
+      if (live.beating.size === 0) stopBeats(live);
+      if (live.hovering.delete(mine)) live.director.setHovered(live.hovering.size > 0);
+      if (live.gazes.delete(mine)) lookWhereAsked(live);
       if (options.stopWhenOffScreen) {
         seen?.unobserve(options.stopWhenOffScreen);
         watched.delete(options.stopWhenOffScreen);
@@ -217,8 +242,6 @@ export function holdTako(who: string, options: { state: MarkState; paint: TakoPa
         return;
       }
       live.asleep = true;
-      clearTimeout(live.beat);
-      live.beat = undefined;
       live.leaving = setTimeout(() => {
         live.node.remove();
         lives.delete(key);

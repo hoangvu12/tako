@@ -110,7 +110,7 @@ export function createDirector(animator: Animator, first: MarkState, options: { 
   const bags = new Map<readonly ClipName[], ClipName[]>();
   let state = first, small = options.small, resting = options.resting, hovered = false;
   let playing: ClipName | null = null, step = 0, heldFor = 0, loopsSeen = animator.status().loops;
-  let movedOnFrom: MarkState | null = null;
+  let asked = first;
 
   const rule = () => RULES[state];
   const clips = () => (small ? rule().smallClips : undefined) ?? rule().clips;
@@ -141,11 +141,7 @@ export function createDirector(animator: Animator, first: MarkState, options: { 
   const begin = () => {
     step = 0;
     play(inOrder() ? clips()[0]! : drawn(clips()));
-  };
-
-  const moveOn = () => {
-    movedOnFrom = state;
-    enter(rule().next!);
+    loopsSeen = animator.status().loops;
   };
 
   const enter = (next: MarkState) => {
@@ -164,9 +160,9 @@ export function createDirector(animator: Animator, first: MarkState, options: { 
   return {
     get state() { return state; },
     setState(next) {
-      if (next === state || next === movedOnFrom) return;
-      movedOnFrom = null;
-      enter(next);
+      if (next === asked) return;
+      asked = next;
+      if (next !== state) enter(next);
     },
     setResting(next) {
       if (next === resting) return;
@@ -186,12 +182,12 @@ export function createDirector(animator: Animator, first: MarkState, options: { 
       heldFor += seconds;
       const { next, holdSeconds } = rule();
       const loops = animator.status().loops;
-      if (next && holdSeconds !== undefined && heldFor >= holdSeconds) moveOn();
+      if (next && holdSeconds !== undefined && heldFor >= holdSeconds) enter(next);
       else if (loops !== loopsSeen) {
         loopsSeen = loops;
         if (!inOrder()) play(drawn(clips()));
         else if (step + 1 < clips().length) play(clips()[step += 1]!);
-        else moveOn();
+        else enter(next!);
       }
     },
   };
