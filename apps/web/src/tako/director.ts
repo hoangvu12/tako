@@ -72,6 +72,10 @@ export function markState(value: string | null | undefined): MarkState {
   return value && Object.hasOwn(RULES, value) ? (value as MarkState) : "idle";
 }
 
+export const markMoves = (state: MarkState): boolean => state !== "idle" && state !== "sleeping";
+
+export const busyState = (state: MarkState): boolean => RULES[state] === BUSY || state === "streaming" || state === "waking";
+
 export function settledFace(state: MarkState): FaceName {
   return RULES[state].face ?? entryFace(RULES[state].clips[0]!);
 }

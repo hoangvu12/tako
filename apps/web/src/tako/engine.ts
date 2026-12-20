@@ -1,6 +1,6 @@
 import type { MarkState } from "../components/mascot-engine.ts";
 import { createAnimator, type Animator, type Gaze, type LookWay, type Poke } from "./animator.ts";
-import { createDirector, markState, seedOf, settledFace, type Director } from "./director.ts";
+import { createDirector, markMoves, markState, seedOf, settledFace, type Director } from "./director.ts";
 import { RESTING, takoMarkup, type TakoPaint } from "./draw.ts";
 import { faceLook } from "./faces.ts";
 
@@ -121,7 +121,7 @@ function tick(now: number) {
   let moving = false;
   for (const live of lives.values()) {
     if (live.asleep || live.offScreen) continue;
-    if (!live.resting && stateOf(live) === "idle" && (live.idleFor += seconds) >= IDLE_SETTLE_SECONDS) {
+    if (!live.resting && !markMoves(stateOf(live)) && (live.idleFor += seconds) >= IDLE_SETTLE_SECONDS) {
       live.resting = true;
       live.director.setResting(true);
     }
@@ -144,7 +144,7 @@ function stir(live: Live) {
 function follow(live: Live) {
   const state = stateOf(live);
   live.director.setState(state);
-  if (state !== "idle") {
+  if (markMoves(state)) {
     live.idleFor = 0;
     if (live.resting) {
       live.resting = false;
@@ -158,7 +158,7 @@ function born(key: string, state: MarkState, paint: TakoPaint, small: boolean): 
   const node = document.createElementNS(SVG, "g");
   node.id = takoSourceId(key);
   stageNode().appendChild(node);
-  const animator = createAnimator(), resting = state === "idle";
+  const animator = createAnimator(), resting = !markMoves(state);
   const live: Live = { node, animator, director: createDirector(animator, state, { seed: seedOf(key), small, resting }), paint, states: new Map(), resting, idleFor: 0, asleep: false, offScreen: false, drawn: "", idleBeats: false };
   lives.set(key, live);
   draw(live);

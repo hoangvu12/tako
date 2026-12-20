@@ -4,11 +4,16 @@ import { useTurnLive, type LiveStatus } from "@/state/turn-status";
 import { useLiveReplyActive } from "@/state/live-reply";
 import { useStoppedAt } from "@/lib/stop-turn";
 import { lastNonReceipt } from "@/lib/receipts";
+import { botActivityAt } from "@/lib/sidebar-layout";
 import type { MarkState } from "./mascot-engine";
 import { presenceKind, TYPING_MARK, useHeldPresence, workingMark } from "@/lib/presence-mark";
 
 /** A turn's finished or failed state shows this long after it settles. */
 export const SETTLED_HOLD_MS = 8000;
+/** A bot with no activity for this long sleeps. */
+export const QUIET_SLEEP_MS = 30 * 60_000;
+/** A sleeping bot that becomes active shows waking this long first. */
+export const WAKING_MS = 1600;
 
 export type TurnOutcome = "success" | "error" | "cancelled";
 
@@ -53,6 +58,33 @@ export interface MarkBot {
   busy?: boolean;
   activity?: string | null;
   messages?: ReadonlyArray<{ kind: string; tool?: { ok?: boolean } }>;
+  tasks?: Parameters<typeof botActivityAt>[0]["tasks"];
+  createdAt?: number;
+}
+
+function useRerenderAt(at: number) {
+  const [, wake] = useState(0);
+  useEffect(() => {
+    const left = at - Date.now();
+    if (!Number.isFinite(left) || left <= 0) return;
+    const timer = setTimeout(() => wake((tick) => tick + 1), left);
+    return () => clearTimeout(timer);
+  }, [at]);
+}
+
+function useSleepAndWake(awake: MarkState, quietSince: number): MarkState {
+  const sleepsAt = quietSince > 0 ? quietSince + QUIET_SLEEP_MS : Infinity;
+  useRerenderAt(sleepsAt);
+  const shown = awake === "idle" && Date.now() >= sleepsAt ? "sleeping" : awake;
+  const [asleep, setAsleep] = useState(shown === "sleeping");
+  const [wokeAt, setWokeAt] = useState<number | null>(null);
+  if (asleep !== (shown === "sleeping")) {
+    setAsleep(!asleep);
+    setWokeAt(asleep ? Date.now() : null);
+  }
+  const wakingUntil = wokeAt === null ? -Infinity : wokeAt + WAKING_MS;
+  useRerenderAt(wakingUntil);
+  return Date.now() < wakingUntil ? "waking" : shown;
 }
 
 export function useBotMarkState(bot: MarkBot): MarkState {
@@ -85,23 +117,16 @@ export function useBotMarkState(bot: MarkBot): MarkState {
     const stopped = stoppedAt !== undefined && now - stoppedAt < SETTLED_HOLD_MS;
     setSettled(running ? null : { at: now, outcome: stopped ? "cancelled" : failed ? "error" : "success" });
   }
-  const [, wake] = useState(0);
-  useEffect(() => {
-    if (!settled) return;
-    const left = settled.at + SETTLED_HOLD_MS - Date.now();
-    if (left <= 0) return;
-    const timer = setTimeout(() => wake((tick) => tick + 1), left);
-    return () => clearTimeout(timer);
-  }, [settled]);
+  useRerenderAt(settled ? settled.at + SETTLED_HOLD_MS : -Infinity);
   // a running turn shows the typing dots only while its reply is being written, and the bot's own mascot at work otherwise
   const activity = live.status?.activity;
   const presence = useHeldPresence(running ? presenceKind({ writing: composing, activity, worked: true }) : null);
-  if (presence) return presence === "typing" ? TYPING_MARK : workingMark(activity);
-  return turnMarkState({
+  const awake = presence ? presence === "typing" ? TYPING_MARK : workingMark(activity) : turnMarkState({
     running,
     composing: composing || live.status?.activity === "reply",
     activity: running ? live.status?.activity ?? null : null,
     awaiting: bot.activity === "waiting-on-you",
     settled,
   }, Date.now());
+  return useSleepAndWake(awake, botActivityAt(bot));
 }
