@@ -317,12 +317,12 @@ export interface SignedRelease { feed: ReturnType<typeof feedOf>; manifest: unkn
 
 export async function fetchSignedRelease(probes: UpdateProbes): Promise<SignedRelease> {
   const feed = feedOf(probes.env);
-  const manifestText = await getText(probes, `${feed.base}/feed/latest.json`, "dusk.bot");
-  if (manifestText.status === 404) throw new UpdateError("dusk.bot has no release to compare with right now. Try again later.");
+  const manifestText = await getText(probes, `${feed.base}/feed/latest.json`, "GitHub");
+  if (manifestText.status === 404) throw new UpdateError("GitHub has no release to compare with right now. Try again later.");
   let manifest: unknown;
-  try { manifest = JSON.parse(manifestText.text); } catch (error) { throw new UpdateError("The release information from dusk.bot couldn't be read. Try again later.", error); }
+  try { manifest = JSON.parse(manifestText.text); } catch (error) { throw new UpdateError("The release information from GitHub couldn't be read. Try again later.", error); }
   const signed = verifiedDesktopRelease(manifest, feed.keys);
-  if (!signed) throw new UpdateError("The release information from dusk.bot didn't pass its signature check, so nothing was changed.");
+  if (!signed) throw new UpdateError("The release information from GitHub didn't pass its signature check, so nothing was changed.");
   return { feed, manifest, latest: signed.version, sumsSha: signed.sha256 };
 }
 
@@ -360,7 +360,7 @@ export async function stageNpm(probes: UpdateProbes, release: SignedRelease, say
     throw new UpdateError(`Installing into ${where.prefix} needs more rights than this account has. Run it again as the account that installed duskbot, or with sudo: sudo "$(command -v duskbot)" update --yes`);
   }
   // the hashes of every file in the release, as signed
-  const sums = await getText(probes, `${feed.base}/v${latest}/SHA256SUMS`, "dusk.bot");
+  const sums = await getText(probes, `${feed.base}/v${latest}/SHA256SUMS`, "GitHub");
   if (sums.status === 404) throw new UpdateError(`The checksums for ${latest} aren't published yet, so nothing was installed. Try again later.`);
   if (createHash("sha256").update(sums.bytes).digest("hex") !== sumsSha) {
     throw new UpdateError("The release checksums don't match the signed release, so nothing was installed.");
@@ -524,7 +524,7 @@ export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise
     const feed = feedOf(probes.env);
     const [release, changelogText] = await Promise.all([
       fetchSignedRelease(probes),
-      getText(probes, `${feed.base}/feed/changelog.json`, "dusk.bot").catch(() => null),
+      getText(probes, `${feed.base}/feed/changelog.json`, "GitHub").catch(() => null),
     ]);
     const latest = release.latest;
     report.latest = latest;

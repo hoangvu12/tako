@@ -286,7 +286,7 @@ describe("duskbot update for each install", () => {
     const other = generateKeyPairSync("ed25519");
     const p = probes({ fetch: feed({ signedBy: `${kid}:${other.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url")}` }) as unknown as typeof fetch });
     expect(await runUpdate(args({ check: true }), p.value)).toBe(1);
-    expect(p.err).toEqual(["The release information from dusk.bot didn't pass its signature check, so nothing was changed."]);
+    expect(p.err).toEqual(["The release information from GitHub didn't pass its signature check, so nothing was changed."]);
   });
 
   it("trusts extra keys only with a feed of its own", async () => {
@@ -341,7 +341,7 @@ describe("duskbot update for each install", () => {
   it("says plainly when the feed cannot be reached", async () => {
     const p = probes({ fetch: vi.fn(async () => { throw new TypeError("fetch failed"); }) as unknown as typeof fetch });
     expect(await runUpdate(args({ check: true }), p.value)).toBe(1);
-    expect(p.err).toEqual(["Couldn't reach dusk.bot. Check this machine's internet connection and try again."]);
+    expect(p.err).toEqual(["Couldn't reach GitHub. Check this machine's internet connection and try again."]);
   });
 
   it("version prints the version and the install without the network", async () => {
