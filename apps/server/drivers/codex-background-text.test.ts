@@ -286,9 +286,16 @@ describe("Codex generateMemoryText (fake CLI)", () => {
     const memory = jobs(new QuickModelFallback({ file, publish: () => {}, stopped: () => false })).text("memory", "b1")!;
     await memory.generateText("first");
     await memory.generateText("second");
-    await jobs(new QuickModelFallback({ file, publish: () => {}, stopped: () => false })).text("skill-review", "b1")!.generateText("after a restart");
+    await jobs(new QuickModelFallback({ file, publish: () => {}, stopped: () => false })).text("memory", "b1")!.generateText("after a restart");
     expect(modelsRun()).toEqual(["gpt-6-luna", "gpt-fake-default", "gpt-6-astra", "gpt-6-astra"]);
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ [codex.instanceId]: ["gpt-6-luna"] });
+  });
+
+  it("runs a call that names its model on that model, never a small one first", async () => {
+    apiKeyLogin();
+    const codex = await create({ FAKE_CODEX_LUNA: "1", FAKE_CODEX_ASTRA: "1" });
+    await codex.generateMemoryText!("what time is the call?", { model: "gpt-fake-default" });
+    expect(modelsRun()).toEqual(["gpt-fake-default"]);
   });
 
   it("reads past Codex's banners, notices and reasoning to the answer", async () => {
