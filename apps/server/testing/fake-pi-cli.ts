@@ -14,6 +14,7 @@
 //   FAKE_PI_SCOPE_READY  confirm the tool selection the way the dusk bot extension does
 //   FAKE_PI_STEER_REFUSE  answer a steer with an explicit success:false
 //   FAKE_PI_STEER_OUT_OF_ORDER  hold the first steer until a second arrives, then refuse the first and accept the second
+//   FAKE_PI_SET_MODEL_REPORTS  provider/model set_model answers with, whatever was asked
 
 import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -402,7 +403,8 @@ function handle(cmd: any) {
           appendFileSync(process.env.FAKE_PI_DUMP, JSON.stringify({ setModel: { provider: cmd.provider, modelId: cmd.modelId } }) + "\n");
         } catch {}
       }
-      send({ type: "response", command: "set_model", success: true, data: { id: cmd.modelId, provider: cmd.provider } });
+      const [reportedProvider, ...reportedId] = (process.env.FAKE_PI_SET_MODEL_REPORTS ?? `${cmd.provider}/${cmd.modelId}`).split("/");
+      send({ type: "response", command: "set_model", success: true, data: { id: reportedId.join("/"), provider: reportedProvider } });
       return;
     }
     case "set_thinking_level":
