@@ -316,7 +316,7 @@ export function createSideReplies<R extends SideRequest>(deps: SideRepliesDeps<R
       if (earlier) return earlier;
       const before = chains.get(request.threadId) ?? Promise.resolve();
       const run = before.then(() => act(request)).catch((error: unknown) => {
-        deps.log?.(`side reply: failed in ${request.threadId} (${error instanceof Error ? error.message.slice(0, 160) : "unknown"})`);
+        deps.log?.(`side reply: failed in ${request.threadId} (${reason(error)})`);
         return "fallback" as const;
       });
       chains.set(request.threadId, run);

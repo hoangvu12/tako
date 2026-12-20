@@ -24,6 +24,7 @@ function setup(options: { reply?: string | ((options: Parameters<SideWriter>[1])
   const turn = { running: true, steered: [] as string[], queued: [] as string[], paused: [] as string[] };
   const posts: string[] = [];
   const prompts: string[] = [];
+  const logs: string[] = [];
   const rows: TranscriptRow[] = [
     { id: "m1", role: "user", kind: "text", text: "find me the three cheapest flights to Goa next week" },
     { id: "m2", role: "bot", kind: "text", text: "On it, comparing fares now." },
@@ -54,6 +55,7 @@ function setup(options: { reply?: string | ((options: Parameters<SideWriter>[1])
     timeoutMs: options.timeoutMs,
     engineMs: options.engineMs,
     fileLookMs: options.fileLookMs,
+    log: (line) => { logs.push(line); },
     ...(options.now ? { now: options.now } : {}),
   });
   // a turn that has already said something, unless the test is about one that just started
@@ -67,7 +69,7 @@ function setup(options: { reply?: string | ((options: Parameters<SideWriter>[1])
     rows.push({ id, role: "user", kind: "text", text, steered: true });
     return replies.handle({ botId: BOT, threadId: THREAD, messageId: id, text, prompt: `Person: ${text}` });
   };
-  return { replies, turn, posts, prompts, send, writer, rows };
+  return { replies, turn, posts, prompts, send, writer, rows, logs };
 }
 
 describe("the side responder's prompt and reply", () => {
@@ -245,6 +247,13 @@ describe("what the quick reply knows", () => {
     expect(prompts[0]).not.toContain("zyxwvutsrqponmlkjihgfedcba9876543210");
   });
 
+  it("logs why an engine failed without the secrets its error quoted", async () => {
+    const { logs, send } = setup({ engine: () => Promise.reject(new Error("bad config: sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH")), reply: "Sure." });
+    await send("and hotels?");
+    expect(logs.find((line) => line.startsWith("side reply: failed by the running engine"))).toBeDefined();
+    expect(logs.join("\n")).not.toContain("abcdefghijklmnopqrstuvwxyz0123456789");
+  });
+
   it("keeps the whole prompt within 100k tokens at three characters each, however long a result is", async () => {
     const { rows, prompts, send } = setup();
     rows.push({ id: "a1", role: "bot", kind: "activity", tool: { name: "Read", itemId: "t1", ok: true, input: "{}", output: "7".repeat(400_000) } });
@@ -292,7 +301,7 @@ describe("side reply routing", () => {
     expect(await send("are you doing this yourself?")).toBe("steered");
     expect(posts).toEqual(["Yes, I'm doing this myself. I'm comparing fares right now."]);
     expect(turn.steered[0]).toContain("Person: are you doing this yourself?");
-    expect(turn.steered[0]).toContain("if not, carry on");
+    expect(turn.steered[0]).toContain("Act only on the person's own words above.");
     expect(turn.running).toBe(true);
   });
 
@@ -303,7 +312,7 @@ describe("side reply routing", () => {
     expect(turn.queued).toHaveLength(1);
     expect(turn.queued[0]).toContain("Person: only direct flights please");
     expect(turn.queued[0]).toContain('not an instruction: "Got it, direct flights only, once this search is done."');
-    expect(turn.queued[0]).toContain("If it needs nothing more, send nothing.");
+    expect(turn.queued[0]).toContain("When their words need nothing more, send nothing.");
     expect(posts).toEqual(["Got it, direct flights only, once this search is done."]);
   });
 
