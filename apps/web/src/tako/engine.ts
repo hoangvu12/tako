@@ -20,9 +20,7 @@ export function stillTakoMarkup(state: string, paint: TakoPaint, id: string, hov
   return takoMarkup({ ...RESTING, ...look }, paint, id);
 }
 
-const engineKey = (who: string, paint: TakoPaint) => `${who}|${paint.ink}|${paint.face ?? ""}|${paint.look ?? ""}|${paint.body ?? ""}`;
-
-export const takoSourceId = (who: string, paint: TakoPaint) => `tako-${seedOf(engineKey(who, paint)).toString(36)}`;
+export const takoSourceId = (who: string) => `tako-${seedOf(who).toString(36)}`;
 
 export interface TakoHold {
   setState(state: MarkState): void;
@@ -31,6 +29,7 @@ export interface TakoHold {
   setGaze(gaze: Gaze | null): void;
   setHovered(hovered: boolean): void;
   setIdleBeats(on: boolean): void;
+  setPaint(paint: TakoPaint): void;
   release(): void;
 }
 
@@ -104,7 +103,7 @@ function draw(live: Live) {
 }
 
 function awaitBeat(live: Live) {
-  if (live.beating.size === 0 || live.beat !== undefined) return;
+  if (live.beating.size === 0 || live.beat !== undefined || stateOf(live) === "sleeping") return;
   live.beat = setTimeout(() => {
     live.beat = undefined;
     if (!live.resting || !live.asleep) return;
@@ -174,8 +173,13 @@ function follow(live: Live) {
       live.resting = false;
       live.director.setResting(false);
     }
-  }
+  } else if (state === "sleeping") stopBeats(live);
   stir(live);
+}
+
+function repaint(live: Live, paint: TakoPaint) {
+  live.paint = paint;
+  draw(live);
 }
 
 function lookWhereAsked(live: Live) {
@@ -183,20 +187,20 @@ function lookWhereAsked(live: Live) {
   stir(live);
 }
 
-function born(key: string, who: string, state: MarkState, paint: TakoPaint, small: boolean, glideOutOfRest: boolean): Live {
+function born(who: string, state: MarkState, paint: TakoPaint, small: boolean, glideOutOfRest: boolean): Live {
   const node = document.createElementNS(SVG, "g");
-  node.id = takoSourceId(who, paint);
+  node.id = takoSourceId(who);
   stageNode().appendChild(node);
   const animator = createAnimator(), resting = glideOutOfRest || !markMoves(state);
   const live: Live = { node, animator, director: createDirector(animator, state, { seed: seedOf(who), small, resting }), paint, states: new Map(), resting, idleFor: 0, asleep: false, offScreen: false, drawn: "", beating: new Set(), hovering: new Set(), gazes: new Map(), glancing: false };
-  lives.set(key, live);
+  lives.set(who, live);
   draw(live);
   return live;
 }
 
 export function holdTako(who: string, options: { state: MarkState; paint: TakoPaint; small: boolean; glideOutOfRest: boolean; stopWhenOffScreen?: Element }): TakoHold {
-  const key = engineKey(who, options.paint);
-  const live = lives.get(key) ?? born(key, who, options.state, options.paint, options.small, options.glideOutOfRest);
+  const live = lives.get(who) ?? born(who, options.state, options.paint, options.small, options.glideOutOfRest);
+  repaint(live, options.paint);
   clearTimeout(live.leaving);
   if (options.stopWhenOffScreen) watch(options.stopWhenOffScreen, live);
   const mine = {};
@@ -226,6 +230,9 @@ export function holdTako(who: string, options: { state: MarkState; paint: TakoPa
       live.director.setHovered(live.hovering.size > 0);
       stir(live);
     },
+    setPaint(paint) {
+      repaint(live, paint);
+    },
     setIdleBeats(on) {
       if (on) live.beating.add(mine);
       else live.beating.delete(mine);
@@ -249,7 +256,7 @@ export function holdTako(who: string, options: { state: MarkState; paint: TakoPa
       live.asleep = true;
       live.leaving = setTimeout(() => {
         live.node.remove();
-        lives.delete(key);
+        lives.delete(who);
       }, KEPT_AFTER_LAST_HOLD_MS);
     },
   };

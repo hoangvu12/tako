@@ -65,7 +65,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   const paint = { ink: surfaceInk(colour), face: eyes || undefined, look: lookId, body: bodyId };
   const own = useId();
   const who = botId ? `bot:${botId}` : `own:${own}`;
-  const source = takoSourceId(who, paint);
+  const source = takoSourceId(who);
   const shownStill = useRef(!live);
   if (!live) shownStill.current = true;
   const moving = animated || !markMoves(shown) ? shown : "idle";
@@ -90,9 +90,10 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
       made.release();
       hold.current = null;
     };
-  }, [live, source]);
+  }, [live, who]);
 
   useEffect(() => { hold.current?.setState(moving); }, [moving]);
+  useEffect(() => { hold.current?.setPaint(paint); }, [paint.ink, paint.face, lookId, bodyId]);
   useEffect(() => { hold.current?.setHovered(hovered); }, [hovered]);
   useEffect(() => { hold.current?.setIdleBeats(idleBeats); }, [idleBeats]);
   useEffect(() => { applyGaze(); }, [gaze?.x, gaze?.y, gaze === null]);
@@ -107,7 +108,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
       applyGaze();
       timer = setTimeout(() => { watching.current = false; applyGaze(); }, WATCH_MS);
     });
-    return () => { off(); clearTimeout(timer); watching.current = false; };
+    return () => { off(); clearTimeout(timer); watching.current = false; applyGaze(); };
   }, [botId]);
 
   const poke = (kind?: MarkPoke) => hold.current?.poke(kind ?? POKES[Math.floor(Math.random() * POKES.length)]!);

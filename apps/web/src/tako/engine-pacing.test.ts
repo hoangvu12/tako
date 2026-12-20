@@ -20,7 +20,7 @@ function showFrames(hz: number, count: number, onShown: () => void = () => {}) {
 function drawsPerSecond(hz: number): number {
   const paint = { ink: "#ff8a00" };
   const hold = holdTako(`pace-${hz}`, { state: "working", paint, small: false, glideOutOfRest: false });
-  const drawing = document.getElementById(takoSourceId(`pace-${hz}`, paint))!;
+  const drawing = document.getElementById(takoSourceId(`pace-${hz}`))!;
   hold.poke("spin", 20);
   showFrames(hz, hz * 2);
   let draws = 0, last = drawing.innerHTML;
