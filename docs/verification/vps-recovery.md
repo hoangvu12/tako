@@ -39,46 +39,6 @@ These fixtures do not prove a customer's network, remote Docker daemon, or actua
 desktop is healthy. They require no real VPS, Docker daemon, provider key, or live app data.
 The existing [cloud preview fixture](cloud-preview.md) covers renderer error/retry behavior.
 
-## Linked-server startup and cancellation
-
-Run the controller and transport regressions, then the loopback setup fixture:
-
-```sh
-node --test electron/vps-link-startup.node-test.mjs electron/vps-link-transport.node-test.mjs electron/vps-link-retry.node-test.mjs
-pnpm exec vitest run electron/vps-link.test.mjs electron/vps-link-main.unprotect.test.mjs apps/link-service/test/link-service.test.mjs apps/link-service/test/agent.test.mjs
-```
-
-The startup regressions hold credential decryption and listener readiness to prove
-that simultaneous startup and settings requests open exactly one listener per
-linked server. Saved servers start independently, and requests wait for their
-own listener's final origin. Concurrent sign-in checks share one session check
-and one re-pairing operation. Starting an AI sign-in now performs one session
-check rather than two sequential checks; it still refreshes engine sign-in state.
-These assertions measure duplicated operations removed, not real WAN latency.
-
-Cancellation tests hold the relay's delete response, the setup watch response,
-server pairing, initial command creation and credential protection independently.
-Regenerating a command returns without waiting for the relay delete, stale setup
-results cannot replace the new command, and a cancelled or failed pairing never
-saves a server. Cancellation, shutdown and overlapping starts invalidate pending
-command creation; a late unused relay session is revoked. A failed pairing's temporary
-listener closes. Relay deletion is best effort: cancelling the app flow cannot
-stop an installer already running on the VPS, and deleting the linked server
-remains a separate action.
-
-Transport fixtures prove that closing a proxy aborts its outstanding poll and
-upload, clears queued bytes, and releases paused producers. An unlinked tunnel
-returns an immediate local error for subsequent HTTP/control requests instead of
-waiting for the response deadline. Slow HTTP and desktop receivers are given a
-per-stream 8 MiB writable-buffer limit, allowing a full healthy relay batch. A
-16 MiB synthetic flood cancels only the stalled stream while another HTTP
-response completes. Tunnel POST response bodies are cancelled so pooled
-connections can be reused. The loopback service and separate agent process exercise pairing, AI credential transfer, streaming uploads, backup-first
-moves, and WebSocket desktop traffic through the real sealed relay protocol.
-All servers, homes, credentials and desktops in these checks are synthetic.
-They do not establish packaged Electron startup time, real VPS installation time,
-or a latency improvement on the user's network.
-
 ## Shared desktops and VPS-only routines
 
 ```sh
