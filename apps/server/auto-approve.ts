@@ -107,7 +107,6 @@ export function autoVerdict(
     ownFilesRead?: boolean;
     /** An app tool that only reads (mcp-tool-hints.ts readsOnly): reading never asks below Full. */
     readOnly?: boolean;
-    takoRead?: boolean;
   },
 ): AutoVerdict {
   if (ASKS_A_PERSON.has(bareToolName(tool))) {
@@ -120,7 +119,6 @@ export function autoVerdict(
   if (context?.commandAllowed) return { approve: autoApprovalChip(tool, "saved command"), source: "command-allowlist" };
   if (context?.toolAllowed) return { approve: autoApprovalChip(tool, "always allowed"), source: "tool-allowlist" };
   if (context?.ownFilesRead) return { approve: autoApprovalChip(tool, "its own files"), source: "own-files" };
-  if (context?.takoRead) return { approve: autoApprovalChip(tool, "reads only"), source: "read-only" };
   if (context?.readOnly && mode !== "custom") return { approve: autoApprovalChip(tool, "reads only"), source: "read-only" };
   if (mode === "auto" && WEB_SEARCH.has(bareToolName(tool))) {
     return { approve: autoApprovalChip(tool, "web search"), source: "web-search" };
