@@ -404,6 +404,24 @@ describe("PiDriver turns (fake CLI)", () => {
     }
   });
 
+  it.each([
+    ["Pi selects another model than the one named", "openai/gpt-4o", { FAKE_PI_SET_MODEL_REPORTS: "another/different" }, /Pi selected another\/different, not openai\/gpt-4o/],
+    ["the named model has no provider", "gpt-4o", {}, /Pi cannot select the model gpt-4o/],
+  ])("sends no prompt for a background call when %s", async (_case, model, env, refusal) => {
+    const dir = mkdtempSync(join(tmpdir(), "dusk-pi-background-"));
+    const dump = join(dir, "rpc.jsonl");
+    await create(undefined, { FAKE_PI_DUMP: dump, FAKE_PI_SCOPE_READY: "1", ...env });
+    try {
+      const usage: unknown[] = [];
+      await expect(instance.generateMemoryText!("what did you read?", { model, toolFree: true, onUsage: (row) => usage.push(row) })).rejects.toThrow(refusal);
+      expect(usage).toEqual([]);
+      const rows = readFileSync(dump, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+      expect(rows.some((row) => row.prompt !== undefined)).toBe(false);
+    } finally {
+      await removeTempDir(dir);
+    }
+  });
+
   it("drops a background call the moment the engine starts a tool", async () => {
     await create("tooluse", { FAKE_PI_SCOPE_READY: "1" });
     await expect(instance.generateMemoryText!("hi")).rejects.toThrow(/asked for a tool/);

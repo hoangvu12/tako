@@ -44,7 +44,7 @@ import {
   mergeLocalInject,
 } from "./local-inject.ts";
 import { appendNative } from "./native.ts";
-import { createHiddenTurns } from "./hidden-turn-text.ts";
+import { createHiddenTurns, HIDDEN_TURN_PREFIX } from "./hidden-turn-text.ts";
 import { allowsTool, parseToolScope } from "../../../packages/shared/tool-scope.ts";
 import { buildMcpServers } from "./pi-mcp-servers.ts";
 
@@ -794,13 +794,17 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       }
       if (settled) return { turnId };
 
-      const chosen = typeof turn.model === "string" ? splitPiModel(turn.model) : null;
-      if (chosen) {
+      const named = typeof turn.model === "string" ? turn.model : undefined;
+      const chosen = named ? splitPiModel(named) : null;
+      const mustRunOnNamed = named !== undefined && threadId.startsWith(HIDDEN_TURN_PREFIX);
+      if (chosen || mustRunOnNamed) {
         try {
+          if (!chosen) throw new Error(`Pi cannot select the model ${named}`);
           const modelPromise = awaitResponse("set_model");
           send({ type: "set_model", provider: chosen.provider, modelId: chosen.modelId });
           confirmedModel = piModelId(await modelPromise);
           if (!confirmedModel) throw new Error("Pi did not confirm the selected model");
+          if (mustRunOnNamed && confirmedModel !== `${chosen.provider}/${chosen.modelId}`) throw new Error(`Pi selected ${confirmedModel}, not ${named}`);
         } catch (error) {
           if (!settled) {
             emit({ ...base(threadId, turnId), type: "runtime.error", message: String((error as Error).message) });
