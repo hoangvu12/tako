@@ -1,29 +1,41 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
 import type { CommandAllowlistStore } from "./command-allowlist.ts";
+import { localSettingsFolder } from "./drivers/claude-tool-search.ts";
 import { HEADLESS_VERBS } from "./headless/args.ts";
 import { aboutOwner } from "./memory-facts.ts";
-import { botScope, factsIn, inLibraryTransaction, personForgets, restoreFact, userScope, type LibraryFact } from "./memory-library.ts";
+import { botScope, factsIn, libraryFactRows, reviseFactText, userScope } from "./memory-library.ts";
 import type { RoutineManager } from "./routines.ts";
 import { readLibrarySkillFile, readSkillLibraryIndex, skillsLibraryRoot, updateLibrarySkill } from "./skill-library.ts";
-import { applyStagedSkillWrite, listSkills, readSkillFile, rejectStagedSkillWrite, stageSkillWrite } from "./skills.ts";
+import { applyStagedSkillWrite, listSkills, listStagedSkillWrites, readSkillFile, readSkillReferences, rejectStagedSkillWrite, stageSkillWrite, type StagedSkillWrite } from "./skills.ts";
 import type { Store } from "./store.ts";
 import type { WebhookManager } from "./webhooks.ts";
-import { listMemoryTopics, readMemoryTopic, workspaceDir, writeMemoryFile, writeMemoryTopic } from "./workspace.ts";
+import { listMemoryLogs, listMemoryTopics, readMemoryLog, readMemoryTopic, TASK_WORKSPACES_DIR, workspaceDir, writeMemoryFile, writeMemoryTopic } from "./workspace.ts";
 
 export const TAKO_NAMES_MARKER = "tako-names.json";
 export const TAKO_NAMES_BACKUP_DIR = "tako-names-backup";
 
 const CLI_VERBS = [...HEADLESS_VERBS, "setup", "start", "serve", "pair", "push", "sessions", "status", "service", "browser", "help", "vps", "update", "version", "sentinel", "free-backup"];
-const OLD_TOOL = /(?:(?<!\w)|(?<=__))(?:dusk_action|manage_dusk)(?!\w)/g;
+const OLD_TOOL = /(?:(?<![\w/\\])|(?<=__))(?:dusk_action|manage_dusk)(?!\w|\.\w)/g;
 const NEW_TOOL: Record<string, string> = { dusk_action: "tako_action", manage_dusk: "manage_tako" };
-const OLD_CLI = new RegExp(`(?<![\\w./@-])duskbot(?= (?:${CLI_VERBS.join("|")})(?![\\w-]))`, "g");
+const OLD_CLI = new RegExp(`(?<![\\w./\\\\@-])duskbot(?= (?:${CLI_VERBS.join("|")})(?![\\w-]|\\.\\w))`, "g");
 
 export function withTakoNames(text: string): string {
   return text.replace(OLD_TOOL, (name) => NEW_TOOL[name]!).replace(OLD_CLI, "tako");
 }
+
+function withTakoNamesInValues(value: unknown): unknown {
+  if (typeof value === "string") return withTakoNames(value);
+  if (Array.isArray(value)) return value.map(withTakoNamesInValues);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, withTakoNamesInValues(inner)]));
+  return value;
+}
+
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
 export interface TakoNamesDeps {
   dataDir: string;
@@ -33,12 +45,14 @@ export interface TakoNamesDeps {
   commandAllowlist: Pick<CommandAllowlistStore, "list" | "add" | "remove">;
   reloadConfig: () => void;
   now?: Date;
+  home?: string;
 }
 
 export interface TakoNamesReport {
   at: number;
   backup: string;
   changed: string[];
+  left: string[];
   failed: string[];
 }
 
@@ -46,21 +60,35 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
   const marker = join(deps.dataDir, TAKO_NAMES_MARKER);
   if (existsSync(marker)) return null;
   const now = deps.now ?? new Date();
-  const backup = join(deps.dataDir, TAKO_NAMES_BACKUP_DIR, now.toISOString().replace(/[:.]/g, "-"));
-  const report: TakoNamesReport = { at: now.getTime(), backup, changed: [], failed: [] };
+  const backups = join(deps.dataDir, TAKO_NAMES_BACKUP_DIR);
+  const backup = join(backups, now.toISOString().replace(/[:.]/g, "-"));
+  const report: TakoNamesReport = { at: now.getTime(), backup, changed: [], left: [], failed: [] };
+  const insideBackup = (file: string) => {
+    const inside = relative(deps.dataDir, file);
+    return inside.startsWith("..") || isAbsolute(inside) ? join("outside", file.replace(/^[A-Za-z]:/, "")) : inside;
+  };
   const kept = new Set<string>();
   const keep = (file: string) => {
     if (kept.has(file) || !existsSync(file)) return;
-    kept.add(file);
-    const inside = relative(deps.dataDir, file);
-    const target = join(backup, inside.startsWith("..") || isAbsolute(inside) ? join("outside", file.replace(/^[A-Za-z]:/, "")) : inside);
+    const target = join(backup, insideBackup(file));
     mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
     copyFileSync(file, target);
+    kept.add(file);
   };
   const keepText = (inside: string, text: string) => {
     const target = join(backup, inside);
     mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
     writeFileAtomic(target, text, { mode: 0o600 });
+  };
+  const earlierCopy = (file: string, sha: string, current: string): string | null => {
+    const runs = existsSync(backups) ? readdirSync(backups) : [];
+    for (const run of runs) {
+      const copy = join(backups, run, insideBackup(file));
+      if (!existsSync(copy)) continue;
+      const text = readFileSync(copy, "utf8");
+      if (sha256(text) === sha && withTakoNames(text) === current) return text;
+    }
+    return null;
   };
   const step = (what: string, files: string[], change: () => void) => {
     try {
@@ -72,16 +100,31 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
     }
   };
   const renamed = (text: string | undefined | null) => (text ? withTakoNames(text) : text) !== text;
-
-  const configFile = join(deps.dataDir, "config.json");
-  if (existsSync(configFile) && renamed(readFileSync(configFile, "utf8"))) {
-    step("config.json", [configFile], () => {
-      writeFileAtomic(configFile, withTakoNames(readFileSync(configFile, "utf8")), { mode: 0o600 });
-      deps.reloadConfig();
+  const rewriteJson = (what: string, file: string, after: () => void = () => {}) => {
+    if (!existsSync(file)) return;
+    if (lstatSync(file).isSymbolicLink()) {
+      if (renamed(readFileSync(file, "utf8"))) report.left.push(`${what}: ${file} is a symlink`);
+      return;
+    }
+    const text = readFileSync(file, "utf8");
+    if (!renamed(text)) return;
+    let parsed: unknown;
+    try { parsed = JSON.parse(text); } catch {
+      report.left.push(`${what}: ${file} is not valid JSON`);
+      return;
+    }
+    const next = withTakoNamesInValues(parsed);
+    if (JSON.stringify(next) === JSON.stringify(parsed)) return;
+    step(`${what}: ${file}`, [file], () => {
+      writeFileAtomic(file, `${JSON.stringify(next, null, 2)}\n`, { mode: statSync(file).mode & 0o777 });
+      after();
     });
-  }
+  };
+
+  rewriteJson("settings", join(deps.dataDir, "config.json"), deps.reloadConfig);
 
   const botsFile = join(deps.dataDir, "bots.json");
+  const home = deps.home ?? homedir();
   for (const bot of deps.store.bots) {
     if (renamed(bot.soul)) step(`${bot.name}: soul`, [botsFile, join(deps.dataDir, "bots", bot.id, "SOUL.md")], () => { deps.store.setSoul(bot.id, withTakoNames(bot.soul!)); });
     const scope = bot.toolScope;
@@ -97,13 +140,20 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
         deps.commandAllowlist.remove(bot.id, rule.id);
       });
     }
-    const settingsDir = join(bot.cwd ?? workspaceDir(bot.id), ".claude");
-    for (const name of ["settings.json", "settings.local.json"]) {
-      const file = join(settingsDir, name);
-      if (existsSync(file) && renamed(readFileSync(file, "utf8"))) {
-        step(`${bot.name}: ${file}`, [file], () => writeFileSync(file, withTakoNames(readFileSync(file, "utf8"))));
-      }
-    }
+
+    const taskFolders = join(TASK_WORKSPACES_DIR, bot.id);
+    const folders = new Set([
+      bot.cwd ?? workspaceDir(bot.id),
+      ...(bot.tasks ?? []).flatMap((task) => task.cwd ? [task.cwd] : []),
+      ...(existsSync(taskFolders) ? readdirSync(taskFolders).map((name) => join(taskFolders, name)) : []),
+    ]);
+    const settingsFiles = new Set([...folders].flatMap((folder) => [
+      join(localSettingsFolder(folder, home), ".claude", "settings.local.json"),
+      join(folder, ".claude", "settings.local.json"),
+      join(folder, ".claude", "settings.json"),
+    ]));
+    for (const file of settingsFiles) rewriteJson(`${bot.name}: engine settings`, file);
+
     const memory = join(workspaceDir(bot.id), "MEMORY.md");
     if (existsSync(memory) && renamed(readFileSync(memory, "utf8"))) {
       step(`${bot.name}: MEMORY.md`, [memory], () => writeMemoryFile(bot.id, withTakoNames(readFileSync(memory, "utf8"))));
@@ -112,12 +162,35 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
       const text = readMemoryTopic(bot.id, name);
       if (renamed(text)) step(`${bot.name}: memory/${name}`, [join(workspaceDir(bot.id), "memory", name)], () => writeMemoryTopic(bot.id, name, withTakoNames(text!)));
     }
+    for (const name of listMemoryLogs(bot.id)) {
+      if (renamed(readMemoryLog(bot.id, name))) report.left.push(`${bot.name}: memory log ${name} (history)`);
+    }
+
+    const skillState = join(deps.dataDir, "skill-state", bot.id);
+    const pending = listStagedSkillWrites(bot.id);
     for (const skill of listSkills(bot.id)) {
       const text = readSkillFile(bot.id, skill.name);
-      if (!renamed(text)) continue;
-      step(`${bot.name}: skill ${skill.name}`, [], () => {
+      const references = readSkillReferences(bot.id, skill.name) ?? [];
+      const changedReferences = references.filter((file) => renamed(file.content));
+      if (!renamed(text) && !changedReferences.length) continue;
+      if (!skill.editable) {
+        report.left.push(`${bot.name}: skill ${skill.name} (imported)`);
+        continue;
+      }
+      const skillMd = withTakoNames(text!);
+      const waiting = pending.find((write) => write.name === skill.name);
+      const ours = (write: StagedSkillWrite) => write.files.find((file) => file.path === "SKILL.md")?.content === skillMd;
+      if (waiting && !ours(waiting)) {
+        report.left.push(`${bot.name}: skill ${skill.name} (an update is waiting for approval)`);
+        continue;
+      }
+      step(`${bot.name}: skill ${skill.name}`, [join(skillState, "skills.json"), join(skillState, "staged.json")], () => {
         keepText(join("skills", bot.id, skill.name, "SKILL.md"), text!);
-        const staged = stageSkillWrite(bot.id, { action: "update", targetName: skill.name, files: [{ path: "SKILL.md", content: withTakoNames(text!) }], source: skill.source });
+        for (const file of changedReferences) keepText(join("skills", bot.id, skill.name, file.path), file.content);
+        const staged = waiting ?? stageSkillWrite(bot.id, {
+          action: "update", targetName: skill.name, source: skill.source,
+          files: [{ path: "SKILL.md", content: skillMd }, ...changedReferences.map((file) => ({ path: file.path, content: withTakoNames(file.content) }))],
+        });
         if ("error" in staged) throw new Error(staged.error);
         const applied = applyStagedSkillWrite(bot.id, staged.id, { expectedSha256: staged.sha256 });
         if ("error" in applied) {
@@ -128,27 +201,30 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
     }
   }
 
-  const library = skillsLibraryRoot();
+  const library = skillsLibraryRoot(deps.dataDir);
   for (const entry of Object.values(readSkillLibraryIndex(library))) {
-    const text = readLibrarySkillFile(entry.name, library);
-    if (!renamed(text)) continue;
-    step(`library skill ${entry.name}`, [join(library, "skills", entry.name, "SKILL.md")], () => {
-      const updated = updateLibrarySkill({ name: entry.name, instructions: withTakoNames(text!), expectSha256: entry.sha256, root: library });
+    const file = join(library, "skills", entry.name, "SKILL.md");
+    const listed = readLibrarySkillFile(entry.name, library);
+    const onDisk = listed ?? (existsSync(file) ? readFileSync(file, "utf8") : null);
+    const original = listed ?? (onDisk === null ? null : earlierCopy(file, entry.sha256, onDisk));
+    if (original === null) {
+      if (renamed(onDisk)) report.left.push(`library skill ${entry.name} (its SKILL.md no longer matches the library index)`);
+      continue;
+    }
+    if (!renamed(original)) continue;
+    step(`library skill ${entry.name}`, [join(library, "index.json"), file], () => {
+      if (listed === null) writeFileAtomic(file, original, { mode: 0o600 });
+      const updated = updateLibrarySkill({ name: entry.name, instructions: withTakoNames(original), expectSha256: entry.sha256, root: library });
       if ("error" in updated) throw new Error(updated.error);
       if ("stale" in updated) throw new Error("it changed while it was read");
     });
   }
 
-  const facts = factsIn([...deps.store.bots.map((bot) => botScope(bot.id)), userScope(aboutOwner())], ["live", "history", "quarantine"]).filter((fact) => renamed(fact.text));
-  if (facts.length) {
-    step(`${facts.length} memory notes`, [], () => {
-      keepText("memory-notes.json", `${JSON.stringify(facts, null, 2)}\n`);
-      inLibraryTransaction(() => {
-        for (const fact of facts) {
-          personForgets([fact.scope], fact.id);
-          restoreFact({ ...fact, text: withTakoNames(fact.text) } satisfies LibraryFact);
-        }
-      });
+  const notes = factsIn([...deps.store.bots.map((bot) => botScope(bot.id)), userScope(aboutOwner())], ["live", "history", "quarantine"]).filter((fact) => renamed(fact.text));
+  if (notes.length) {
+    step(`${notes.length} memory notes`, [], () => {
+      keepText("memory-notes.json", `${JSON.stringify(libraryFactRows(notes.map((note) => note.id)), null, 2)}\n`);
+      for (const note of notes) reviseFactText(note.id, withTakoNames(note.text));
     });
   }
 
@@ -161,6 +237,6 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
     if (renamed(webhook.prompt)) step(`webhook ${webhook.name}`, [webhooksFile], () => { deps.webhooks.update(webhook.id, { prompt: withTakoNames(webhook.prompt) }); });
   }
 
-  writeFileAtomic(marker, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
+  if (!report.failed.length) writeFileAtomic(marker, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
   return report;
 }

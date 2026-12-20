@@ -15423,8 +15423,9 @@ const firstSnapshot = whenFirstSnapshotServed(server); server.listen(PORT, "127.
   }
   try {
     const renamed = migrateTakoNames({ dataDir: DATA_DIR, store, routines: routines!, webhooks, commandAllowlist, reloadConfig: () => Object.assign(cfg, loadConfig()) });
-    if (renamed) console.log(`tako names: renamed old tool and command names in ${renamed.changed.length} place(s); the originals are kept in ${renamed.backup}`);
-    for (const failed of renamed?.failed ?? []) console.warn(`tako names: left unchanged: ${failed}`);
+    if (renamed?.changed.length) console.log(`tako names: renamed old tool and command names in ${renamed.changed.length} place(s); the originals are kept in ${renamed.backup}`);
+    for (const left of renamed?.left ?? []) console.log(`tako names: kept as it is: ${left}`);
+    for (const failed of renamed?.failed ?? []) console.warn(`tako names: not done, the next start tries again: ${failed}`);
   } catch (error) {
     console.warn(`tako names: could not rename the old tool and command names: ${(error as Error).message}`);
   }

@@ -241,6 +241,30 @@ export function personForgets(scopes: readonly Scope[], id: string): LibraryFact
   return fact;
 }
 
+export function libraryFactRows(ids: readonly string[]): Array<Record<string, unknown>> {
+  if (!ids.length) return [];
+  return db().prepare(`SELECT f.*, l.scope, l.path FROM library_facts f JOIN library_files l ON l.id = f.file_id WHERE f.id IN (${ids.map(() => "?").join(", ")})`)
+    .all(...ids) as Array<Record<string, unknown>>;
+}
+
+export function reviseFactText(id: string, text: string): boolean {
+  return inLibraryTransaction(() => {
+    const row = db().prepare("SELECT f.text, f.learned_at, f.writer, f.state, l.id AS file_id, l.scope, l.type, l.kind, l.name, l.norm, l.path FROM library_facts f JOIN library_files l ON l.id = f.file_id WHERE f.id = ?")
+      .get(id) as { text: string; learned_at: number; writer: string | null; state: FactState; file_id: string; scope: Scope; type: LibraryType; kind: string | null; name: string | null; norm: string | null; path: string } | undefined;
+    if (!row) return false;
+    const next = text.replace(/\s+/g, " ").trim();
+    db().prepare("UPDATE library_facts SET text = ?, ident = ? WHERE id = ?").run(next, factIdentity(foldForMatch(next)), id);
+    bump(row.scope);
+    if (row.state === "live") {
+      const file: FileRow = { id: row.file_id, scope: row.scope, type: row.type, kind: row.kind, name: row.name, norm: row.norm, path: row.path };
+      const now = Date.now();
+      record(row.scope, "forget", storedFact(file, row.text, row.learned_at, row.writer), now);
+      record(row.scope, "write", storedFact(file, next, row.learned_at, row.writer), now);
+    }
+    return true;
+  });
+}
+
 export function restoreFact(fact: LibraryFact): WriteOutcome {
   return insertFact(fact.scope, {
     type: fact.type, meta: { ...(fact.kind ? { kind: fact.kind } : {}), ...(fact.name ? { name: fact.name } : {}) }, text: fact.text,
