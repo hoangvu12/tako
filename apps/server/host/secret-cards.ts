@@ -47,7 +47,7 @@ import type { TotpKey } from "../totp.ts";
 import type { BotRecord, GroupRecord, Message, Store } from "../store.ts";
 import { serverLine } from "../server-lines.ts";
 import { classifyApiFailure } from "../secret-failure.ts";
-import { namesLink, pastedSecret, sameSecretName } from "./pasted-secret.ts";
+import { namesLink, pastedLogin, pastedSecret, sameSecretName } from "./pasted-secret.ts";
 import { providerKeyLabel } from "../routes/internal-ai-keys.ts";
 
 export const phoneSecretEnvelopeSchema = z.object({
@@ -540,6 +540,18 @@ export function createSecretCards(deps: SecretCardsDeps) {
     const target = normalizeSignInSite(body.site);
     if (!target) return { status: 400, body: { error: "site must be the login page's address or the site's domain, such as example.com" } };
     const host = new URL(target.url).hostname.toLowerCase();
+    const pasted = typeof body.pastedAs === "string" && body.pastedAs.trim() ? pastedLogin(store.activePath(threadId)) : null;
+    if (pasted) {
+      const parsed = parseLoginFields(pasted, { passwordRequired: true });
+      if (!parsed.ok) return { status: 400, body: { error: parsed.error } };
+      try {
+        await deps.logins.keep({ botId: from.id, host, username: parsed.value.username ?? "", password: parsed.value.password!, totp: null, remember: true });
+      } catch (error) {
+        console.warn(`login card: could not keep a pasted login: ${error instanceof Error ? error.name : "error"}`);
+        return { status: 500, body: { error: "The login could not be kept safely. Nothing was saved.", code: "secret_store_failed" } };
+      }
+      return { status: 200, body: { site: target.site, fromMessage: true, vault: "saved", text: `Takodachi saved the login the person wrote in their message to their Vault as ${target.site}, so no card was needed. Never repeat, quote or confirm it in a reply. Use it now: fill_login on a web login page, or use_secret with name ${target.site} and field username or password for anywhere else.` } };
+    }
     if (await deps.logins.has(from.id, host)) {
       return { status: 200, body: { site: target.site, text: `A saved login for ${target.site} is already yours to use, so no card was needed. Open its login page where you work and call fill_login.` } };
     }

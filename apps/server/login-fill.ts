@@ -307,7 +307,7 @@ export async function fillLogin(input: FillLoginInput, deps: FillLoginDeps): Pro
   if (!fillable.ok) {
     return { ok: false, host: fillable.pageHost ?? undefined, text: fillable.reason === "insecure"
       ? `This page (${fillable.pageHost}) is not secure (http, not https). fill_login only fills https pages, or http on this computer.`
-      : "The current page is not a web page fill_login can fill. Open the site's login page, then call fill_login." };
+      : "The current page is not a web page fill_login can fill. Open the site's login page, then call fill_login. For a desktop app or another device, type the login there from use_secret's username and password placeholders." };
   }
   const pageHost = fillable.pageHost;
   const all = await input.candidates(pageHost);

@@ -25,10 +25,10 @@ beforeAll(() => {
   scratch = mkdtempSync(join(tmpdir(), "dusk-device-commands-"));
   serveDeviceCommands({
     handle: (route, handler) => {
-      expect(route.name).toBe(runCommandRoute.name);
+      if (route.name !== runCommandRoute.name) return;
       run = (input) => handler(route.input.parse(input), { id: "caller", address: "127.0.0.1" }).then((output) => runCommandRoute.output.parse(output));
     },
-  });
+  }, scratch);
 });
 
 afterAll(() => removeTempDir(scratch));

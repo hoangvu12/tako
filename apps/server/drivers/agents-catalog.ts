@@ -468,7 +468,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "request_credential",
     description:
-      "Ask the person for a secret on a secure card in the app or their QR-paired phone, so the value never passes through chat or through you. credential_id names a key Takodachi keeps: onePasswordToken for a 1Password service account token, email for a mailbox on another mail host (one card for address and password), login for a site password fill_login types. Gmail and Outlook come through connected apps, never this card. Any other secret takes label, reason and delivery. Already pasted in their message, even unnamed? Call with pasted_as: Takodachi saves it and shows no card; never copy the value. After a card, end your turn; you resume when they save or decline. An AI provider key for chatting (OpenAI, MiniMax...) goes to connect_ai_key.",
+      "Ask the person for a secret on a secure card in the app or their QR-paired phone, so the value never passes through chat or through you. credential_id names a key Takodachi keeps: onePasswordToken for a 1Password service account token, email for a mailbox on another mail host (one card for address and password), login for a site's or app's password. Gmail and Outlook come through connected apps, never this card. Any other secret takes label, reason and delivery. Already pasted in their message, even unnamed? Call with pasted_as: Takodachi saves it and shows no card; never copy the value. After a card, end your turn; you resume when they save or decline. An AI provider key for chatting (OpenAI, MiniMax...) goes to connect_ai_key.",
     inputSchema: {
       type: "object",
       properties: {
@@ -487,14 +487,14 @@ const TOOL_DEFINITIONS = [
           description: "ref: a one-use secretRef for mcp_server. file: a private file your commands read.",
         },
         failed: { type: "string", maxLength: 600, description: "A saved one was refused: the service's error (status and message), never the value." },
-        pasted_as: { type: "string", maxLength: 80, description: "The name they pasted it under or beside, e.g. XACTIONS_TOKEN or dagon; not the value." },
+        pasted_as: { type: "string", maxLength: 80, description: "The name they pasted it under or beside (XACTIONS_TOKEN, dagon, a login's site); not the value." },
       },
     },
   },
   {
     name: "use_secret",
     description:
-      "Use a Vault secret (a key, a token, a login) without seeing it: returns a placeholder for you in this conversation, which Takodachi swaps for the value where it goes, as in tako-secret <command>. Not saved: request_credential.",
+      "Use a Vault secret (a key, a token, a login) without seeing it: returns a placeholder for you in this conversation, which Takodachi swaps for the value where it goes: tako-secret <command> in your shell or in run_command on any device (tako-secret winuse type-text types it into a desktop app), and computer or browser typing. Not saved: request_credential.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -537,7 +537,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "fill_login",
     description:
-      "Sign in with a login the person saved in Takodachi or in their connected 1Password. Call it on the login page, in your browser or desktop Chromium: Takodachi types the username, password and any one-time code itself, submits each step, and says where the page went; you never see the password. A login fills only on its own site. None saved: request_credential login first.",
+      "Sign in with a login the person saved in Takodachi or in their connected 1Password. Call it on the login page, in your browser or desktop Chromium: Takodachi types the username, password and any one-time code itself, submits each step, and says where the page went; you never see the password. A login fills only on its own site. A desktop app or another device: use_secret instead. None saved: request_credential login first.",
     inputSchema: {
       type: "object",
       additionalProperties: false,

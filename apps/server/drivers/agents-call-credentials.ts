@@ -24,7 +24,7 @@ export async function requestEmailCard(args: Json, context: ToolCallContext): Pr
 export async function requestLoginCard(args: Json, context: ToolCallContext): Promise<ToolCallResult> {
   const r = await context.client.apiResponse("/api/internal/request-credential", {
     method: "POST",
-    body: JSON.stringify({ fromBotId: context.botId, fromThreadId: context.threadId, credentialId: LOGIN_CREDENTIAL, site: args.site, reason: args.reason }),
+    body: JSON.stringify({ fromBotId: context.botId, fromThreadId: context.threadId, credentialId: LOGIN_CREDENTIAL, site: args.site, reason: args.reason, pastedAs: args.pasted_as }),
   });
   if (!r.ok) return { text: String(r.body.error ?? `request_credential failed (HTTP ${r.status}).`), isError: true };
   if (typeof r.body.text === "string") return { text: r.body.text };

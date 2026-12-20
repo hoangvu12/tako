@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Message } from "../store.ts";
-import { pastedSecret, sameSecretName, valueUnderName } from "./pasted-secret.ts";
+import { pastedLogin, pastedSecret, sameSecretName, valueUnderName } from "./pasted-secret.ts";
 
 const said = (role: "user" | "bot", text: string) => ({ id: text, at: 0, role, kind: "text", text }) as Message;
 
@@ -96,5 +96,25 @@ describe("a secret the person pasted in their own message", () => {
     expect(pastedSecret([card("Stripe key", { savedAt: 1 }), said("user", key)], ["Stripe key"])).toBeNull();
     expect(pastedSecret([card("Stripe key"), said("user", "go ahead and set it up")], ["Stripe key"])).toBeNull();
     expect(pastedSecret([card("Stripe key"), said("user", "abcdefghijklmnopqrstuv")], ["Stripe key"])).toBeNull();
+  });
+});
+
+describe("a login the person pasted in their own message", () => {
+  it("is two bare lines, username first, beside any prose", () => {
+    expect(pastedLogin([said("user", "player.one\nS3cret!pass")])).toEqual({ username: "player.one", password: "S3cret!pass" });
+    expect(pastedLogin([said("user", "player.one\nS3cret!pass\ni dont mind")])).toEqual({ username: "player.one", password: "S3cret!pass" });
+  });
+
+  it("is labelled lines or one user / pass line", () => {
+    expect(pastedLogin([said("user", "username: player.one\npassword: S3cret!pass")])).toEqual({ username: "player.one", password: "S3cret!pass" });
+    expect(pastedLogin([said("user", "- email: one@example.test\n- pw = \"S3cret!pass\"")])).toEqual({ username: "one@example.test", password: "S3cret!pass" });
+    expect(pastedLogin([said("user", "player.one / S3cret!pass")])).toEqual({ username: "player.one", password: "S3cret!pass" });
+  });
+
+  it("is the person's newest one, past later prose, and never a bot's or a sentence", () => {
+    expect(pastedLogin([said("user", "old.name\nOldPass1"), said("user", "new.name\nNewPass2"), said("user", "IM OKAY, DO IT PLEASE")])).toEqual({ username: "new.name", password: "NewPass2" });
+    expect(pastedLogin([said("bot", "player.one\nS3cret!pass")])).toBeNull();
+    expect(pastedLogin([said("user", "JUST TYPE IN THE PASSWORD")])).toBeNull();
+    expect(pastedLogin([said("user", "sign me in please")])).toBeNull();
   });
 });

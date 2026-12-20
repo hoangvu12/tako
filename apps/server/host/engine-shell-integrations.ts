@@ -22,6 +22,7 @@ export function createEngineShellIntegrations(deps: {
   removeShellCommand(commandDir, RETIRED_SECRET_RUN_COMMAND);
   registerPathDir(commandDir);
   return {
+    commandDir,
     hooks: (botId: string, threadId: string, generation: string): { url: string; token: string } => ({ url, token: deps.mint(botId, threadId, generation, "hooks") }),
     secretRun(botId: string, threadId: string, generation: string): { url: string; tokenFile: string; commandDir: string } {
       const tokenFile = secretRunTokenFile(deps.dataDir, botId, threadId);

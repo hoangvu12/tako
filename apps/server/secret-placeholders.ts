@@ -1,11 +1,11 @@
 import { randomBytes } from "node:crypto";
 
 import { HomeOffline } from "./home/vault.ts";
+import { SHAPED } from "./placeholder-guard.ts";
 
 export const PLACEHOLDER_TTL_MS = 60 * 60 * 1000;
 export const UNKNOWN_SECRET = "unknown or expired secret";
 
-const SHAPED = /⟦dusk:[^⟧]{0,200}⟧/gu;
 const ISSUED = /^⟦dusk:[A-Z0-9_]{1,64}:([0-9a-f]{16})⟧$/u;
 
 export interface PlaceholderOwner {
@@ -28,6 +28,8 @@ export type Resolved<T> = { ok: true; value: T; used: SecretUse[] } | { ok: fals
 type Issued = { owner: PlaceholderOwner; secret: VaultSecret; shownName: string; expiresAt: number };
 
 export const hasPlaceholder = (text: string): boolean => text.includes("⟦dusk:");
+
+export const placeholdersIn = (text: string): string[] => [...new Set(text.match(SHAPED) ?? [])];
 
 export function placeholderName(name: string): string {
   return name.normalize("NFKD").replace(/[^A-Za-z0-9]+/gu, "_").replace(/^_+|_+$/gu, "").toUpperCase().slice(0, 64) || "SECRET";
