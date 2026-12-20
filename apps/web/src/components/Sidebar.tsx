@@ -15,6 +15,7 @@ import { hoverGaze } from "./mascot-engine";
 import { usePhoneDrawer } from "./SidebarDrawer";
 import { botTooltip } from "./BotModelBadge"; import { SidebarBotRole } from "./BotRole";
 import { useBotMarkState } from "./mascot-presence";
+import { markMoves } from "@/tako/director";
 import { cn } from "@/lib/cn";
 import { useHeldMenuMotion, useMenuMotion } from "./MenuMotion";
 import { lastNonReceipt } from "@/lib/receipts";
@@ -331,7 +332,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   // grok names a row with what it is doing: "Manager, Main Bot, Needs attention", "Koder, Working", "Content, Unread activity"
   const grokName = [bot.name, bot.teamBot ? t("sidebar.bot.team") : "", main ? t("sidebar.grok.mainBot") : "", waiting ? t("sidebar.grok.needsAttention") : working ? t("sidebar.grok.working") : unread ? t("sidebar.grok.unreadActivity") : ""].filter(Boolean).join(", ");
   const onLiveCall = liveBadgeFor(bot.id, liveMedia, liveCall);
-  const avatarAnimated = working || waiting || markState !== "idle";
+  const avatarAnimated = working || waiting || markMoves(markState);
   const body = (
     <>
       <span data-morph={`bot:${bot.id}`} className="relative flex shrink-0">
