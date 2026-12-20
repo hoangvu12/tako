@@ -57,8 +57,6 @@ export type MausAvatarProps = {
   color: MausColor;
   /** Any mark state: idle rests, working and the other busy states move. */
   state?: MausState;
-  /** A resting face peeks with one eye while the pointer is on the status line. */
-  emphasized?: boolean;
   /** CSS paint for the eyes, over the bot's face colour. */
   eyeInk?: string;
   expression?: number;
@@ -91,7 +89,6 @@ function MausAvatarComponent(
   {
     color,
     state = "idle",
-    emphasized,
     eyeInk,
     expression,
     size = 44,
@@ -160,7 +157,6 @@ function MausAvatarComponent(
         colour={inkFor(color, gradient)}
         eyes={eyeInk ?? faceInk ?? undefined}
         state={motionState ?? state}
-        emphasized={emphasized}
         expression={expression}
         size={size}
         animated={animated}

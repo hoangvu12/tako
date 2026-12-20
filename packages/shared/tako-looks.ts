@@ -21,7 +21,6 @@ export type TakoBodyId = (typeof TAKO_BODY_IDS)[number];
 
 export const DEFAULT_TAKO_BODY: TakoBodyId = "regular";
 
-/** Runtime-safe read of an untrusted persisted or streamed tako body id; absent and unknown ids stand as the regular body. */
 export function takoBodyId(value: unknown): TakoBodyId {
   return (TAKO_BODY_IDS as readonly unknown[]).includes(value) ? (value as TakoBodyId) : DEFAULT_TAKO_BODY;
 }

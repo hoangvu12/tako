@@ -34,8 +34,6 @@ export interface DuskMarkProps {
   state?: string;
   size?: number;
   animated?: boolean;
-  /** A resting mark peeks with one eye while the pointer is on it. */
-  emphasized?: boolean;
   /** Where the mark looks, -1..1 on each axis with y down; null looks about on its own. */
   gaze?: MarkGaze | null;
   /** Index into the older expression list, held until it changes. */
@@ -62,14 +60,14 @@ export interface DuskMarkHandle {
 const expressionState = (index: number) => EXPRESSION_STATES[((index % EXPRESSION_STATES.length) + EXPRESSION_STATES.length) % EXPRESSION_STATES.length]!;
 
 export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskMark(
-  { look, body, colour, eyes, state = "idle", size = 44, animated = true, emphasized = false, gaze = null, expression, label, life = true, thinkingDots = true, cueKey, handOverKey, className, style },
+  { look, body, colour, eyes, state = "idle", size = 44, animated = true, gaze = null, expression, label, life = true, thinkingDots = true, cueKey, handOverKey, className, style },
   ref,
 ) {
   const lookId = takoLookId(look), bodyId = takoBodyId(body);
   const svg = useRef<SVGSVGElement>(null);
   const bot = useRef<TakoBot | null>(null);
   const [held, setHeld] = useState<string | null>(null);
-  const shown = held ?? (expression !== undefined ? expressionState(expression) : emphasized && state === "idle" ? "petted" : state);
+  const shown = held ?? (expression !== undefined ? expressionState(expression) : state);
   const reducedMotion = usePrefersReducedMotion();
   const awake = animated && !reducedMotion;
   const [woken, setWoken] = useState(() => awake || handedOverTo(handOverKey)?.moving === true);
