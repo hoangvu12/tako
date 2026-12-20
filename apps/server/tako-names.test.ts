@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, expect, it } from "vite-plus/test";
 
@@ -13,7 +14,7 @@ import { applyStagedSkillWrite, listStagedSkillWrites, readSkillFile, readSkillR
 import { Store } from "./store.ts";
 import { migrateTakoNames, TAKO_NAMES_BACKUP_DIR, TAKO_NAMES_MARKER, withTakoNames } from "./tako-names.ts";
 import { WebhookManager } from "./webhooks.ts";
-import { ensureTaskWorkspace, readMemoryFile, readMemoryLog, readMemoryTopic, workspaceDir, writeMemoryFile, writeMemoryLog, writeMemoryTopic } from "./workspace.ts";
+import { ensureTaskWorkspace, MEMORY_LOG_DIR, readMemoryFile, readMemoryLog, readMemoryTopic, TASK_WORKSPACES_DIR, workspaceDir, writeMemoryFile, writeMemoryLog, writeMemoryTopic } from "./workspace.ts";
 
 beforeEach(() => {
   closeMessageDb();
@@ -249,25 +250,81 @@ it("renames the program in a saved command or permission rule, and never an argu
   const { store, commandAllowlist, deps } = installation();
   const bot = store.createBot({ name: "Scout" }, { seedMessages: false });
   const program = commandAllowlist.add(bot.id, { command: "GH_TOKEN=x dusk-secret gh api user", cwd: DATA_DIR, providerInstanceId: "claude" });
-  commandAllowlist.add(bot.id, { command: "git branch -d dusk-secret", cwd: DATA_DIR, providerInstanceId: "claude" });
+  const argument = commandAllowlist.add(bot.id, { command: "git branch -d dusk-secret", cwd: DATA_DIR, providerInstanceId: "claude" });
+  const quoted = commandAllowlist.add(bot.id, { command: 'A="hello dusk-secret world" echo ok', cwd: DATA_DIR, providerInstanceId: "claude" });
   const settings = join(bot.cwd ?? workspaceDir(bot.id), ".claude", "settings.local.json");
   writeJson(settings, { permissions: {
     allow: ["Bash(git branch -d dusk-secret)", "Bash(dusk-secret.cmd:*)", "Bash(A=1 duskbot doctor)", "manage_dusk", "mcp__agents__dusk_action"],
-    deny: ["Bash(echo dusk_action)"],
+    deny: ["Bash(echo dusk_action)", "Bash(A='x duskbot' duskbot doctor)"],
   } });
 
   const report = migrateTakoNames(deps);
   expect(report?.failed).toEqual([]);
-  expect(commandAllowlist.list(bot.id).map((rule) => [rule.id, rule.command])).toEqual([[program.id, "GH_TOKEN=x tako-secret gh api user"], [expect.any(String), "git branch -d dusk-secret"]]);
+  expect(commandAllowlist.list(bot.id).map((rule) => [rule.id, rule.command])).toEqual([
+    [program.id, "GH_TOKEN=x tako-secret gh api user"], [argument.id, "git branch -d dusk-secret"], [quoted.id, 'A="hello dusk-secret world" echo ok'],
+  ]);
   expect(readJson(settings)).toEqual({ permissions: {
     allow: ["Bash(git branch -d dusk-secret)", "Bash(tako-secret.cmd:*)", "Bash(A=1 tako doctor)", "manage_tako", "mcp__agents__tako_action"],
-    deny: ["Bash(echo dusk_action)"],
+    deny: ["Bash(echo dusk_action)", "Bash(A='x duskbot' duskbot doctor)"],
   } });
-  expect(report?.left).toEqual(expect.arrayContaining([
-    "Scout: allowed command git branch -d dusk-secret (the old name is only an argument)",
-    `Scout: engine settings: ${settings}: Bash(git branch -d dusk-secret) (the old name is only an argument)`,
-    `Scout: engine settings: ${settings}: Bash(echo dusk_action) (the old name is only an argument)`,
-  ]));
+  expect(report?.left).toEqual([
+    `Scout: allowed command ${argument.id} still has an old name`,
+    `Scout: allowed command ${quoted.id} still has an old name`,
+    `Scout: engine settings: ${settings}: permissions.allow[0] still has an old name`,
+    `Scout: engine settings: ${settings}: permissions.deny[0] still has an old name`,
+    `Scout: engine settings: ${settings}: permissions.deny[1] still has an old name`,
+  ]);
+});
+
+it("renames a bare program rule in a settings file that has nothing else of the old names", () => {
+  const { store, deps } = installation();
+  const bot = store.createBot({ name: "Scout" }, { seedMessages: false });
+  const folder = bot.cwd ?? workspaceDir(bot.id);
+  const shared = join(folder, ".claude", "settings.json");
+  const local = join(folder, ".claude", "settings.local.json");
+  writeJson(shared, { permissions: { deny: ["Bash(duskbot:*)"] } });
+  writeJson(local, { permissions: { allow: ["Bash(duskbot)", "Bash(duskbot.cmd:*)", "Bash(git branch -d duskbot)"] } });
+
+  const report = migrateTakoNames(deps);
+  expect(report?.failed).toEqual([]);
+  expect(readJson(shared)).toEqual({ permissions: { deny: ["Bash(tako:*)"] } });
+  expect(readJson(local)).toEqual({ permissions: { allow: ["Bash(tako)", "Bash(tako.cmd:*)", "Bash(git branch -d duskbot)"] } });
+  expect(report?.left).toEqual([`Scout: engine settings: ${local}: permissions.allow[2] still has an old name`]);
+});
+
+it("skips a symlinked memory topic and never opens a memory log that is not a file", () => {
+  const { store, deps } = installation();
+  const bot = store.createBot({ name: "Scout" }, { seedMessages: false });
+  const elsewhere = join(DATA_DIR, "elsewhere.md");
+  writeFileSync(elsewhere, "- manage_dusk shows the settings\n");
+  mkdirSync(join(workspaceDir(bot.id), "memory", MEMORY_LOG_DIR), { recursive: true });
+  const topic = join(workspaceDir(bot.id), "memory", "app.md");
+  symlinkSync(elsewhere, topic);
+  execFileSync("mkfifo", [join(workspaceDir(bot.id), "memory", MEMORY_LOG_DIR, "2026-11-03.md")]);
+
+  const report = migrateTakoNames(deps);
+  expect(report?.left).toContain("Scout: memory/app.md is a symlink");
+  expect(report?.failed).toEqual(["Scout: memory log 2026-11-03.md: it is not a file"]);
+  expect(lstatSync(topic).isSymbolicLink()).toBe(true);
+  expect(readFileSync(elsewhere, "utf8")).toBe("- manage_dusk shows the settings\n");
+});
+
+it("goes on past a conversation folder or a library skill it cannot list or read", () => {
+  const { store, deps } = installation();
+  const bot = store.createBot({ name: "Scout", soul: "Use dusk_action." }, { seedMessages: false });
+  mkdirSync(TASK_WORKSPACES_DIR, { recursive: true });
+  writeFileSync(join(TASK_WORKSPACES_DIR, bot.id), "");
+  expect(installLibrarySkill({ name: "team-settings", instructions: skillMd("team-settings", "Use manage_dusk."), source: "test" })).not.toHaveProperty("error");
+  expect(installLibrarySkill({ name: "team-notes", instructions: skillMd("team-notes", "Use manage_dusk."), source: "test" })).not.toHaveProperty("error");
+  const blocked = join(DATA_DIR, "skills-library", "skills", "team-settings", "SKILL.md");
+  rmSync(blocked);
+  mkdirSync(blocked);
+
+  let report: ReturnType<typeof migrateTakoNames> = null;
+  expect(() => { report = migrateTakoNames(deps); }).not.toThrow();
+  expect(report!.failed).toEqual([expect.stringMatching(/^Scout: conversation folders: ENOTDIR/), "library skill team-settings: it is not a file"]);
+  expect(store.bot(bot.id)?.soul).toBe("Use tako_action.");
+  expect(readLibrarySkillFile("team-notes")).toBe(skillMd("team-notes", "Use manage_tako."));
 });
 
 it("goes on past a file it cannot read, and finishes it on a later start", () => {
