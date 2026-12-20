@@ -42,13 +42,10 @@ jobs:
         id: version
         working-directory: src
         run: |
-          git fetch --quiet --no-tags --filter=blob:none https://github.com/DuskBotAI/duskbot.git main
-          echo "upstream-commit=$(git merge-base HEAD FETCH_HEAD)" >> "$GITHUB_OUTPUT"
           echo "version=$(python3 .github/nightly/version.py --next 000000000000)" >> "$GITHUB_OUTPUT"
       - uses: ./src/.github/actions/nightly-tree
         with:
           version: ${{ steps.version.outputs.version }}
-          upstream-commit: ${{ steps.version.outputs.upstream-commit }}
       - name: command
         working-directory: src
         env:

@@ -3,7 +3,6 @@
   "electron/diagnostics.test.mjs": {"source": 1},
   "electron/skin-overlay.test.mjs": {"source": 1},
   "scripts/ci-scope.test.ts": {"source": 1},
-  "scripts/ci-workflow.test.ts": {"source": 1},
   "scripts/packaged-native-modules.test.mjs": {"source": 1},
   "scripts/testing/browser-failure-kinds.e2e.test.ts": {"markup": 2},
   "scripts/testing/connect-send-feel.e2e.test.ts": {"markup": 1},
