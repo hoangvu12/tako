@@ -164,7 +164,9 @@ function file(path: string, bytes: number): void {
       const after = await measured();
       await shot(`storage-${tag}-4-after-clean-up`);
       seen[`${tag}.after`] = after;
-      expect(after.bots[0]).toMatch(skin === "grok" ? /^Pepper (4[7-9]|5[01]) MB$/ : /^Pepper ([7-9]|1[01]) MB$/);
+      expect(after.bots.slice(0, 2)).toEqual(skin === "grok"
+        ? [expect.stringMatching(/^Pepper (4[7-9]|5[01]) MB$/), expect.stringMatching(/^Basil 1[1-5] MB$/)]
+        : [expect.stringMatching(/^Basil 1[1-5] MB$/), expect.stringMatching(/^Pepper ([7-9]|1[01]) MB$/)]);
       expect(await evaluate("document.querySelector('[data-storage-status]')?.textContent")).toBe(`Deleted ${target.size} of work files.`);
 
       await askCleanUp(pepperMain);
