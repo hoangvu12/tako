@@ -25,7 +25,7 @@ describe("host setup", () => {
     const diagnosis = await diagnoseLaunchFailure({ executable: "/opt/chrome", output: "[0101/000000.000:FATAL:zygote_host_impl_linux.cc] No usable sandbox! ...", platform: "darwin" });
     expect(diagnosis).toBeInstanceOf(BrowserHostError);
     expect(diagnosis?.kind).toBe("sandbox");
-    expect(diagnosis?.message).toMatch(/duskbot browser setup/);
+    expect(diagnosis?.message).toMatch(/tako browser setup/);
     expect(await diagnoseLaunchFailure({ executable: "/opt/chrome", output: "something else", platform: "darwin" })).toBeNull();
     expect(sandboxDisabled({})).toBe(false);
     expect(sandboxDisabled({ DUSK_BROWSER_SANDBOX: "0" })).toBe(true);
@@ -57,7 +57,7 @@ describe("browser setup", () => {
       const quoted = /`([^`]+)`/.exec(error.message)![1]!;
       expect(quoted).toBe(SETUP_COMMAND);
       const argv = quoted.split(" ");
-      expect(argv.slice(0, 2)).toEqual(["sudo", "duskbot"]);
+      expect(argv.slice(0, 2)).toEqual(["sudo", "tako"]);
       expect(parseArgs(argv.slice(2), {})).toMatchObject({ command: "browser", browserAction: "setup" });
     }
   });
@@ -110,8 +110,8 @@ describe("browser setup", () => {
 });
 
 describe("commands printed for sudo", () => {
-  it("name node and the CLI by path, since sudo's PATH has no ~/.local/bin duskbot", () => {
-    expect(sudoCommand("browser install --with-deps", "/usr/bin/node", "/home/maus/.local/bin/duskbot")).toBe("sudo /usr/bin/node /home/maus/.local/bin/duskbot browser install --with-deps");
+  it("name node and the CLI by path, since sudo's PATH has no ~/.local/bin tako", () => {
+    expect(sudoCommand("browser install --with-deps", "/usr/bin/node", "/home/maus/.local/bin/tako")).toBe("sudo /usr/bin/node /home/maus/.local/bin/tako browser install --with-deps");
     expect(sudoCommand("browser setup", "/home/maus/.nvm/versions/node/v22.1.0/bin/node", "/home/maus/my tools/duskbot")).toBe("sudo /home/maus/.nvm/versions/node/v22.1.0/bin/node '/home/maus/my tools/duskbot' browser setup");
     expect(sudoCommand("browser setup", "/usr/bin/node", "")).toBe("sudo tako browser setup");
   });

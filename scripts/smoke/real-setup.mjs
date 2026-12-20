@@ -122,7 +122,7 @@ function ssh(command, timeout = 60_000) {
 const asServer = (command) => `sudo -n -u ${SERVER_USER} sh -c ${js(`cd ~ && ${command}`)}`;
 /** a single-use pairing code minted on the owner's server for this device; the code itself is never printed */
 async function pairingCode() {
-  const text = await ssh(asServer(`~/.local/bin/duskbot pair --label "dusk smoke" 2>&1`));
+  const text = await ssh(asServer(`~/.local/bin/tako pair --label "dusk smoke" 2>&1`));
   const code = /\b([A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4})\b/.exec(text)?.[1];
   if (!code) throw new Error("the server did not print a pairing code");
   return code;

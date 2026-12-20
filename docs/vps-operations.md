@@ -12,7 +12,7 @@ tako vps doctor --json
 ```
 
 If the installer used its default `dusk` account, its executable is
-`/home/dusk/.local/bin/duskbot`. Use that path when it is absent from your
+`/home/dusk/.local/bin/tako`. Use that path when it is absent from your
 SSH account's PATH.
 
 `status` checks the local HTTP endpoint, server and network-fence systemd

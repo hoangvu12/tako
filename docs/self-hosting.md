@@ -273,7 +273,7 @@ without root. The file is written next to your data and the two commands
 that install and start it are printed (they need `sudo` on Linux).
 `tako service uninstall` prints the reverse. Install the package
 first ([Quickest](#quickest-install-with-node)), so the service runs
-`$HOME/.local/bin/duskbot`.
+`$HOME/.local/bin/tako`.
 
 Engine CLIs read their logins from the service user's home: sign them in
 from Settings → Models (below), or as that user in a terminal, before you
