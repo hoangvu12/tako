@@ -75,23 +75,23 @@ const FULL = "skills+voice+x+team";
  * either: lock a saving in by lowering the number. A Chief's list is longer
  * than another bot's only by the Chief-only names in find_tool's description. */
 const BUDGET_BASELINE: Record<string, number> = {
-  "default": 11932,
-  "voice": 12728,
-  "skills": 11959,
-  "skills+voice": 12755,
-  "non-chief": 11846,
-  "voice+non-chief": 12642,
-  "skills+non-chief": 11873,
-  "skills+voice+non-chief": 12669,
-  "skills+voice+x": 13388,
-  "skills+voice+x+team": 13388,
-  "default+legacy-switches": 11932,
-  "default+dusk": 11984,
-  "skills+voice+dusk": 12807,
-  "default+no-computer-pick": 11915,
-  "default+room": 9159,
-  "non-chief+room": 9073,
-  "default+opened": 11777,
+  "default": 11097,
+  "voice": 11893,
+  "skills": 11124,
+  "skills+voice": 11920,
+  "non-chief": 11011,
+  "voice+non-chief": 11807,
+  "skills+non-chief": 11038,
+  "skills+voice+non-chief": 11834,
+  "skills+voice+x": 11998,
+  "skills+voice+x+team": 11998,
+  "default+legacy-switches": 11097,
+  "default+dusk": 11149,
+  "skills+voice+dusk": 11972,
+  "default+no-computer-pick": 11080,
+  "default+room": 8322,
+  "non-chief+room": 8236,
+  "default+opened": 10942,
 };
 
 type RpcAnswer = { id: number; result?: { tools?: unknown[]; content?: Array<{ text: string }>; isError?: boolean }; error?: { code: number; message: string } };
@@ -249,7 +249,7 @@ describe("agents proxy tools/list golden with the tool bridge on", () => {
     }
     // So a bot that is not a Chief is not told the Chief-only tools exist.
     const nonChief = Object.keys(PROFILES).filter((name) => PROFILES[name]!.DUSK_CHIEF_OF_STAFF === "0");
-    expect(nonChief).toHaveLength(6);
+    expect(nonChief).toHaveLength(5);
     for (const name of nonChief) {
       for (const tool of CHIEF_ONLY_TOOLS) expect(wires[name], `${name}: ${tool}`).not.toContain(tool);
       const chiefTwin = name.startsWith("non-chief") ? name.replace("non-chief", "default") : name.replace("+non-chief", "");

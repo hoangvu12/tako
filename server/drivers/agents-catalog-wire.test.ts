@@ -74,23 +74,23 @@ const FULL = "skills+voice+x+team";
 
 /** Bytes when the budget was last set; a profile may move at most 2% either way (lower it to lock in a win). */
 const BUDGET_BASELINE: Record<string, number> = {
-  "default": 94404,
-  "voice": 95200,
-  "skills": 97371,
-  "skills+voice": 98167,
-  "non-chief": 86922,
-  "voice+non-chief": 87718,
-  "skills+non-chief": 89889,
-  "skills+voice+non-chief": 90685,
-  "skills+voice+x": 105165,
-  "skills+voice+x+team": 105165,
-  "default+legacy-switches": 94404,
-  "default+dusk": 95055,
-  "skills+voice+dusk": 98818,
-  "default+no-computer-pick": 92784,
-  "default+room": 66127,
-  "non-chief+room": 58645,
-  "default+opened": 71348,
+  "default": 90763,
+  "voice": 91559,
+  "skills": 93730,
+  "skills+voice": 94526,
+  "non-chief": 83281,
+  "voice+non-chief": 84077,
+  "skills+non-chief": 86248,
+  "skills+voice+non-chief": 87044,
+  "skills+voice+x": 99968,
+  "skills+voice+x+team": 99968,
+  "default+legacy-switches": 90763,
+  "default+dusk": 91414,
+  "skills+voice+dusk": 95177,
+  "default+no-computer-pick": 89141,
+  "default+room": 62478,
+  "non-chief+room": 54996,
+  "default+opened": 68940,
 };
 
 const RPC_PREFIX = '{"jsonrpc":"2.0","id":1,"result":';
@@ -311,7 +311,7 @@ describe("agents proxy tools/list golden", () => {
   it("writes the trigger fields out once, for every action of the trigger tool", () => {
     type TriggerTool = Tool & { inputSchema: { properties: Record<string, unknown> } };
     const trigger = toolsOf(wires[FULL]!).find((tool) => tool.name === "trigger") as TriggerTool;
-    expect(Object.keys(trigger.inputSchema.properties)).toEqual(expect.arrayContaining(["action", "trigger_id", "when", "name", "instructions", "schedule", "filter", "event_config", "run_on", "timeout_minutes", "clear_timeout", "continuity", "overlap", "run_on_startup", "for_bot_id"]));
+    expect(Object.keys(trigger.inputSchema.properties)).toEqual(expect.arrayContaining(["action", "trigger_id", "when", "name", "instructions", "schedule", "run_on", "timeout_minutes", "clear_timeout", "continuity", "overlap", "run_on_startup", "for_bot_id"]));
     expect(trigger.inputSchema.properties).not.toHaveProperty("changes");
     for (const wire of Object.values(withTriggers())) expect(wire.match(/"every_minutes":/g)).toHaveLength(1);
   });
