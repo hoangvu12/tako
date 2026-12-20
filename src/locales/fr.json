@@ -829,7 +829,6 @@
   "approvalMode.whileWorking": "Le bot est en train de travailler. Un changement s’applique dès sa prochaine étape si son IA le permet, sinon dès son prochain tour.",
   "approvalMode.menuAria": "Mode d'autorisation pour {provider}",
   "approvalMode.question": "Comment les actions de {provider} doivent-elles être autorisées ?",
-  "approvalMode.learnMore": "En savoir plus",
   "approvalMode.customLocalOnly": "L'autorisation personnalisée se modifie uniquement dans l'application de bureau installée",
   "approvalMode.customLocalOnlyDot": "L'autorisation personnalisée se modifie uniquement dans l'application de bureau installée.",
   "approval.someone": "Quelqu'un",

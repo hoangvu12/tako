@@ -1523,7 +1523,6 @@
   "approvalMode.threadTrustedNotice": "Quyền truy cập Đầy đủ và Tùy chỉnh được quản lý trong cài đặt bot trên ứng dụng desktop.",
   "approvalMode.menuAria": "Chế độ phê duyệt cho {provider}",
   "approvalMode.question": "Các hành động của {provider} nên được phê duyệt như thế nào?",
-  "approvalMode.learnMore": "Tìm hiểu thêm",
   "approvalMode.customLocalOnly": "Chỉ có thể thay đổi phê duyệt tùy chỉnh trong ứng dụng desktop cài đặt cục bộ",
   "approvalMode.customLocalOnlyDot": "Chỉ có thể thay đổi phê duyệt tùy chỉnh trong ứng dụng desktop cài đặt cục bộ.",
   "onboarding.start.ai.connect": "Kết nối một AI để {name} có thể bắt đầu.",

@@ -1523,7 +1523,6 @@
   "approvalMode.threadTrustedNotice": "Tam ve Özel erişim, masaüstü uygulamasındaki bot ayarlarından yönetilir.",
   "approvalMode.menuAria": "{provider} için onay modu",
   "approvalMode.question": "{provider} eylemleri nasıl onaylanmalıdır?",
-  "approvalMode.learnMore": "Daha fazla bilgi edinin",
   "approvalMode.customLocalOnly": "Özel onay, yerel paketlenmiş masaüstü uygulamasında değiştirilmelidir",
   "approvalMode.customLocalOnlyDot": "Özel onay, yerel paketlenmiş masaüstü uygulamasında değiştirilmelidir.",
   "onboarding.start.ai.connect": "Bir AI bağlayın, {name} başlasın.",

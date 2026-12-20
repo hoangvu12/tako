@@ -1667,7 +1667,6 @@
   "approvalMode.threadTrustedNotice": "「完整存取權」與「自訂」是在桌面版的機器人設定中管理。",
   "approvalMode.menuAria": "{provider} 的核准模式",
   "approvalMode.question": "{provider} 的操作應如何核准？",
-  "approvalMode.learnMore": "瞭解詳情",
   "approvalMode.customLocalOnly": "自訂核准必須在本機封裝的桌面版中變更",
   "approvalMode.customLocalOnlyDot": "自訂核准必須在本機封裝的桌面版 App 中變更。",
   "onboarding.notch.title": "你的機器人現在住在這裡",

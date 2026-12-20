@@ -1010,7 +1010,6 @@
   "approvalMode.threadTrustedNotice": "Повний і Власний доступ керуються в налаштуваннях бота в десктопному застосунку.",
   "approvalMode.menuAria": "Режим погодження для {provider}",
   "approvalMode.question": "Як погоджувати дії {provider}?",
-  "approvalMode.learnMore": "Дізнатися більше",
   "approvalMode.customLocalOnly": "Власне погодження можна змінити лише в локальному пакованому десктопному застосунку",
   "approvalMode.customLocalOnlyDot": "Власне погодження можна змінити лише в локальному пакованому десктопному застосунку.",
   "onboarding.start.ai.connect": "Підключіть AI, щоб {name} міг почати.",

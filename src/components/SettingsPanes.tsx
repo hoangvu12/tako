@@ -327,7 +327,7 @@ function ServerUpdatesRow() {
   </>;
 }
 
-/** What's new: this version's notes (the newest there are, on a build without its own); with none, the changelog page on dusk.bot */
+/** What's new: this version's notes (the newest there are, on a build without its own); with none, the fork's GitHub releases page */
 export function WhatsNewRow() {
   const releases = useReleases(DESKTOP_AREAS);
   const [open, setOpen] = useState(false);
