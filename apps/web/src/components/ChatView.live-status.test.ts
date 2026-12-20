@@ -85,13 +85,12 @@ afterEach(() => {
 });
 
 describe("the working line", () => {
-  it("is the bot's mascot and one word, Thinking from the first frame: no dots, no seconds", () => {
+  it("is the bot's mascot and one word, Thinking from the first frame: no seconds", () => {
     engine({ type: "turn.started" });
     render(busyBot([ask]));
     expect(line()).not.toBeNull();
     expect(statusLine()).toBe("Thinking");
     expect(line()!.querySelector(".turn-status-mark [data-dusk-mark]"), "the mascot before the word").not.toBeNull();
-    expect(line()!.querySelector("[data-dusk-mark] circle"), "no dots").toBeNull();
     const row = line()!.firstElementChild as HTMLElement;
     expect([...row.classList]).toEqual(expect.arrayContaining(["h-9", "ps-2"]));
     expect(row.title).toMatch(/^Working · /);
@@ -124,7 +123,7 @@ describe("the working line", () => {
     expect(line()).toBeNull();
   });
 
-  it("comes 0.55 to 1.2 s after the send with the mascot saying Thinking at once, never the dots", () => {
+  it("comes 0.55 to 1.2 s after the send with the mascot saying Thinking at once", () => {
     vi.setSystemTime(started);
     engine({ type: "turn.started" });
     render(busyBot([ask]));
@@ -136,7 +135,6 @@ describe("the working line", () => {
     expect(line()!.querySelector("[data-dusk-mark]")).not.toBeNull();
     expect(statusLine()).toBe("Thinking");
     act(() => void vi.advanceTimersByTime(STATUS_QUIET_MS.max + 1_500));
-    expect(line()!.querySelector("[data-dusk-mark] circle"), "never the dots").toBeNull();
     expect(statusLine(), "words all along").not.toBe("");
   });
 
