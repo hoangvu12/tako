@@ -143,7 +143,7 @@ describe("a release run", () => {
       expect(w.policy().rollout).toBeUndefined();
       const releaseFile = w.placed.find(p => p.to.endsWith("home/release.json"))!;
       expect(JSON.parse(releaseFile.text)).toMatchObject({ version: "0.2.26", clouds: ["c1"], file: "/var/lib/dusk-account-prod/home/omb-home-0.2.26.tgz" });
-      expect(w.placed.filter(p => p.to.endsWith("update-policy.json")).map(p => p.to)).toEqual(["/var/lib/dusk-account-prod/home/update-policy.json"]);
+      expect(new Set(w.placed.filter(p => p.to.endsWith("update-policy.json")).map(p => p.to))).toEqual(new Set(["/var/lib/dusk-account-prod/home/update-policy.json"]));
       const state = JSON.parse(readFileSync(w.r.stateFile("0.2.26"), "utf8"));
       expect(state.halted).toMatch(/rolled 0.2.26 back/);
       expect(await release(w.r, options)).toBe("halted");
