@@ -276,7 +276,7 @@ jobs:
           python3 src/.github/nightly/check-license.py --license src/LICENSE "src/release/duskbot-$v.tgz"
           prefix="$RUNNER_TEMP/prefix"
           npm install --global --prefix "$prefix" "src/release/duskbot-$v.tgz"
-          HOME="$RUNNER_TEMP/home" DUSK_PORT=21988 "$prefix/bin/duskbot" serve > "$RUNNER_TEMP/server.log" 2>&1 &
+          HOME="$RUNNER_TEMP/home" DUSK_PORT=21988 "$prefix/bin/tako" serve > "$RUNNER_TEMP/server.log" 2>&1 &
           pid=$!
           for _ in $(seq 1 90); do
             if curl -fsS --max-time 2 http://127.0.0.1:21988/api/health >/dev/null 2>&1; then
