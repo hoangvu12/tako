@@ -2,8 +2,10 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "@/lib/cn";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
+import { botActivityAt } from "@/lib/sidebar-layout";
+import { shortAgo } from "@/ambient/mood";
 import { api, openBot, useStore, visibleMessages, type Bot } from "@/state/store";
 
 import { BotAvatar } from "./Avatar";
@@ -16,6 +18,7 @@ import { GROK_LABEL, GROK_MENU_ITEM, GROK_ROW_FILL, GrokMenuIcon } from "./Sideb
 import { rowSurface } from "./SidebarRowMarkers";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { SIMPLE_ROW_FOCUS } from "./SidebarSimpleTop";
+import { useRelativeNow } from "./SidebarThreadRow";
 
 export const ARCHIVED_OPEN_KEY = "duskbot.sidebarArchivedOpen";
 
@@ -50,9 +53,10 @@ export function useUnarchiveBot() {
   };
 }
 
-function ArchivedRow({ bot, selected, onMenu, onUnarchive }: {
+function ArchivedRow({ bot, selected, ago, onMenu, onUnarchive }: {
   bot: Bot;
   selected: boolean;
+  ago: string;
   onMenu: (menu: { botId: string; x: number; y: number }) => void;
   onUnarchive: () => void;
 }) {
@@ -88,7 +92,10 @@ function ArchivedRow({ bot, selected, onMenu, onUnarchive }: {
           <BotAvatar bot={bot} size={40} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-px pr-7 opacity-60 transition-opacity duration-150 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100">
-          <span className="truncate text-[14px] font-medium leading-5 tracking-[0.01em] text-ink">{bot.name}</span>
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="truncate text-[14px] font-medium leading-5 tracking-[0.01em] text-ink">{bot.name}</span>
+            {ago && <span data-row-ago="" className="shrink-0 text-[12px] tabular-nums text-ink-secondary">{ago}</span>}
+          </span>
           {preview && <span dir="auto" className="truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">{preview}</span>}
         </div>
       </div>
@@ -113,6 +120,7 @@ export function SidebarArchivedSection({ bots }: { bots: readonly Bot[] }) {
   const [menu, setMenu] = useState<{ botId: string; x: number; y: number } | null>(null);
   const motion = useHeldMenuMotion(menu);
   const unarchive = useUnarchiveBot();
+  const now = useRelativeNow();
   const archived = archivedSidebarBots(bots);
   if (archived.length === 0) return null;
   const toggle = () => setOpen((was) => { saveOpen(!was); return !was; });
@@ -122,7 +130,7 @@ export function SidebarArchivedSection({ bots }: { bots: readonly Bot[] }) {
     <div data-sidebar-section-id="builtin:archived" className="flex flex-col gap-1">
       <SidebarSectionHeader name={t("sidebar.archived.section")} line count={archived.length} collapsed={!open} onToggle={toggle} reorderable={false} dragging={false} />
       {open && archived.map((bot) => (
-        <ArchivedRow key={bot.id} bot={bot} selected={state.activeView === "chat" && state.selectedId === bot.id}
+        <ArchivedRow key={bot.id} bot={bot} selected={state.activeView === "chat" && state.selectedId === bot.id} ago={shortAgo(botActivityAt(bot), now, activeLocale(), t("ambient.now"))}
           onMenu={setMenu} onUnarchive={() => void unarchive(bot)} />
       ))}
       {motion.shown && shown && createPortal(

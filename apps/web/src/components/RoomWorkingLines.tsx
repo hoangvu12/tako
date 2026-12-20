@@ -125,7 +125,6 @@ export function RoomWorkingLines({ group, members, workingIds, typingIds = [], s
             size={several ? 22 : 28}
             working={new Set(bots.map((bot) => bot.id))}
             stateOf={stateOf}
-            eyeInk="var(--color-app)"
             overlap={several ? 6 : 0}
             ground="var(--color-app)"
             motion

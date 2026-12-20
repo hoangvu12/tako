@@ -38,34 +38,68 @@ export function paintTako(g, body, ink, line, pose) {
   g.strokeStyle = line;
   g.fillStyle = line;
   g.lineCap = "round";
-  const eyeY = -36.5;
-  for (const side of [-1, 1]) {
+  g.lineJoin = "round";
+  const eyeY = -36.5, eyeX = 14.1;
+  const dash = (side, outer, inner) => {
     g.beginPath();
+    g.lineWidth = 4.2;
+    g.moveTo(side * (eyeX + 4.5), eyeY + outer);
+    g.lineTo(side * (eyeX - 4.5), eyeY + inner);
+    g.stroke();
+  };
+  for (const side of [-1, 1]) {
     if (pose === "working" || pose === "thinking") {
-      g.ellipse(side * 14.1, eyeY - (pose === "thinking" ? 2.5 : 0), 3.5, 4.7, 0, 0, Math.PI * 2);
+      g.beginPath();
+      g.ellipse(side * eyeX, eyeY - (pose === "thinking" ? 2.5 : 0), 3.5, 4.7, 0, 0, Math.PI * 2);
       g.fill();
-    } else {
-      g.lineWidth = 4.2;
-      g.moveTo(side * 18.6, eyeY + 1.1);
-      g.lineTo(side * 9.6, eyeY - 1.1);
-      g.stroke();
-    }
+    } else if (pose === "crying") dash(side, -2.3, 1.6);
+    else dash(side, 1.1, -1.1);
   }
   g.beginPath();
-  g.lineWidth = 3.6;
   if (pose === "happy") {
-    g.moveTo(-7, eyeY + 0.6);
-    g.lineTo(7, eyeY + 0.6);
-    g.quadraticCurveTo(7, eyeY + 8.6, 0, eyeY + 8.6);
-    g.quadraticCurveTo(-7, eyeY + 8.6, -7, eyeY + 0.6);
+    const top = eyeY + 0.4, low = top + 8.6;
+    g.moveTo(-8, top);
+    g.lineTo(8, top);
+    g.quadraticCurveTo(8, low, 0, low);
+    g.quadraticCurveTo(-8, low, -8, top);
     g.closePath();
     g.fillStyle = "#7c2b3f";
     g.fill();
     g.lineWidth = 2.8;
-  } else {
-    g.moveTo(-5, eyeY + 0.3);
-    g.quadraticCurveTo(-2.5, eyeY + 4.8, 0, eyeY + 0.3);
-    g.quadraticCurveTo(2.5, eyeY + 4.8, 5, eyeY + 0.3);
+    g.stroke();
+    g.fillStyle = "#f6a9bd";
+    g.beginPath();
+    g.ellipse(0, low - 2.2, 4.4, 1.9, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#fff";
+    g.beginPath();
+    g.moveTo(1.6, top + 0.9);
+    g.lineTo(5.6, top + 0.9);
+    g.lineTo(3.6, top + 4.6);
+    g.closePath();
+    g.fill();
+    return;
   }
+  if (pose === "crying") {
+    g.lineWidth = 3.4;
+    g.moveTo(-5.2, eyeY + 4);
+    g.quadraticCurveTo(-2.6, eyeY + 0.6, 0, eyeY + 4);
+    g.quadraticCurveTo(2.6, eyeY + 7.4, 5.2, eyeY + 4);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(-eyeX, eyeY + 2.6);
+    g.quadraticCurveTo(-eyeX + 5.6, eyeY + 10.8, -eyeX, eyeY + 14);
+    g.quadraticCurveTo(-eyeX - 5.6, eyeY + 10.8, -eyeX, eyeY + 2.6);
+    g.closePath();
+    g.fillStyle = "#9bd8ff";
+    g.fill();
+    g.lineWidth = 1.8;
+    g.stroke();
+    return;
+  }
+  g.lineWidth = 3.6;
+  g.moveTo(-5, eyeY + 0.3);
+  g.quadraticCurveTo(-2.5, eyeY + 4.8, 0, eyeY + 0.3);
+  g.quadraticCurveTo(2.5, eyeY + 4.8, 5, eyeY + 0.3);
   g.stroke();
 }
