@@ -3,8 +3,8 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { MAUS_COLOR_LABEL, PICKER_COLORS, colorSwatch, type MausState } from "@/lib/mascot";
 import type { Bot } from "@/state/store";
-import { takoLookId } from "../../../../../packages/shared/tako-looks";
-import { LookGrid } from "../LookGrid";
+import { takoBodyId, takoLookId } from "../../../../../packages/shared/tako-looks";
+import { BodyGrid, LookGrid } from "../LookGrid";
 import { useAvatarImage, type AvatarPatch } from "../avatar-editing";
 
 export type AvatarEditorTab = "bot" | "generate" | "upload";
@@ -44,7 +44,7 @@ export function AvatarEditorCard({ bot, onPatch, onClose }: {
       <div className="p-3">
         {(
           <div className="flex flex-col gap-3">
-            <LookGrid color={bot.color} faceColor={bot.mascotFaceColor} selected={showsImage ? null : takoLookId(bot.look)} disabled={busy} onPick={(look) => pickMascot({ look })} />
+            <div className="px-1 text-[12px] leading-4 text-ink-secondary">{t("botPanel.avatar.colour")}</div>
             <div aria-label={t("botPanel.avatar.colors")} className="mx-auto flex w-[232px] flex-wrap justify-center gap-2 py-2">
               {PICKER_COLORS.map((color) => (
                 <button
@@ -64,6 +64,10 @@ export function AvatarEditorCard({ bot, onPatch, onClose }: {
                 </button>
               ))}
             </div>
+            <div className="px-1 text-[12px] leading-4 text-ink-secondary">{t("botPanel.avatar.body")}</div>
+            <BodyGrid color={bot.color} faceColor={bot.mascotFaceColor} selected={showsImage ? null : takoBodyId(bot.takoBody)} disabled={busy} onPick={(takoBody) => pickMascot({ takoBody })} />
+            <div className="px-1 text-[12px] leading-4 text-ink-secondary">{t("botPanel.avatar.item")}</div>
+            <LookGrid color={bot.color} faceColor={bot.mascotFaceColor} selected={showsImage ? null : takoLookId(bot.look)} disabled={busy} onPick={(look) => pickMascot({ look })} />
           </div>
         )}
 

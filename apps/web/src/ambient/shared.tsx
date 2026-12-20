@@ -223,6 +223,7 @@ export function BotMark({ bot, size, state, animated, awake = false, shown, inde
         ref={mark}
         color={bot.color}
         look={bot.look}
+        body={bot.body}
         faceColor={bot.face}
         size={size}
         state={state ?? markState(bot.status, bot.step)}

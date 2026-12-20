@@ -12,6 +12,37 @@ describe("tako looks", () => {
   });
 });
 
+describe("tako bodies", () => {
+  const drawn = (body?: string | null) => takoMarkup(stillPose("idle"), { ink: "#604878", body });
+
+  it("stands a bot with no saved body, or one no version draws, on the regular body", () => {
+    expect(drawn(undefined)).toBe(drawn("regular"));
+    expect(drawn("kit")).toBe(drawn("regular"));
+    expect(drawn("tall")).not.toBe(drawn("regular"));
+  });
+});
+
+describe("tako faces", () => {
+  const faceOf = (state: string) => stillPose(takoMotion(state, false)).eye;
+
+  it("rests with closed eyes and opens them only to watch you", () => {
+    expect(faceOf("idle")).toBe("content");
+    expect(faceOf("blocked")).toBe("sideEye");
+    expect(faceOf("petted")).toBe("peek");
+  });
+
+  it("shows what a turn came to", () => {
+    expect(faceOf("finished")).toBe("happy");
+    expect(faceOf("failed")).toBe("crying");
+    expect(faceOf("working")).toBe("working");
+    expect(faceOf("sleeping")).toBe("asleep");
+  });
+
+  it("stands on the floor in every still", () => {
+    for (const state of MARK_STATES) expect(stillPose(takoMotion(state, false)).y, state).toBeGreaterThanOrEqual(-0.5);
+  });
+});
+
 describe("tako motions", () => {
   it("gives every mark state a motion", () => {
     for (const state of MARK_STATES) expect(() => poseAt(takoMotion(state, true), 0.5), state).not.toThrow();

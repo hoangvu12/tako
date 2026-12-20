@@ -57,7 +57,7 @@ export type MausAvatarProps = {
   color: MausColor;
   /** Any mark state: idle rests, working and the other busy states move. */
   state?: MausState;
-  /** A resting face looks up, surprised, while the pointer is on the status line. */
+  /** A resting face peeks with one eye while the pointer is on the status line. */
   emphasized?: boolean;
   /** CSS paint for the eyes, over the bot's face colour. */
   eyeInk?: string;
@@ -77,6 +77,7 @@ export type MausAvatarProps = {
   trackPointer?: boolean;
   animated?: boolean;
   look?: string | null;
+  body?: string | null;
   gradient?: [string, string, string];
   faceColor?: MascotFaceColor | null;
   /** The bot whose app moments this mark answers (see mascot-events). */
@@ -101,6 +102,7 @@ function MausAvatarComponent(
     trackPointer = true,
     animated = true,
     look: lookId,
+    body,
     gradient,
     faceColor,
     cueKey,
@@ -154,6 +156,7 @@ function MausAvatarComponent(
       <DuskMark
         ref={inner}
         look={lookId}
+        body={body}
         colour={inkFor(color, gradient)}
         eyes={eyeInk ?? faceInk ?? undefined}
         state={motionState ?? state}
@@ -185,6 +188,7 @@ export type BotAvatarProps = Omit<MausAvatarProps, "color" | "gradient"> & {
     avatarFocusX?: number;
     avatarFocusY?: number;
     look?: string | null;
+    takoBody?: string | null;
     mascotFaceColor?: MascotFaceColor | null;
   };
 };
@@ -220,6 +224,7 @@ export function BotAvatar({ bot, size = 44, label, readable = false, ...mascotPr
     return (
       <MausAvatar
         look={bot.look}
+        body={bot.takoBody}
         {...mascotProps}
         color={bot.color}
         faceColor={bot.mascotFaceColor}

@@ -776,14 +776,14 @@ export function Sidebar({ open, onClose }: {
   const archivedEntry = remoteClient ? undefined : { count: archivedBots.length, open: () => setArchivedBotsOpen(true) };
   const pendingBotUndo = teamFeedback?.restoreBot;
   const tabStopId = [rowStop, state.activeView === "chat" ? state.selectedId : null].find((id) => id && matchingBots.some((bot) => bot.id === id)) ?? null;
-  const botRow = (bot: Bot) => botRowProps(state, dispatch, bot, { density, query: q, onMenu: setMenu, renameRequest: renameRequest?.botId === bot.id ? renameRequest.nonce : 0, main: simpleDesk && bot.id === mainBotId,
+  const botRow = (bot: Bot) => botRowProps(state, dispatch, bot, { density, query: q, ago: shortAgo(botActivityAt(bot), now, activeLocale(), t("ambient.now")), onMenu: setMenu, renameRequest: renameRequest?.botId === bot.id ? renameRequest.nonce : 0, main: simpleDesk && bot.id === mainBotId,
     tabStop: simpleDesk && tabStopId ? bot.id === tabStopId : undefined, ...drops.row(bot.id) });
   const firstGroup = sectionIds.findIndex((id, index) => id !== PINNED_SECTION_ID && !(simple && id === BOTS_SECTION_ID && index === 0));
   const needsYouAt = firstGroup < 0 ? sectionIds.length : firstGroup;
   const needsYouList = needsYou.length > 0 && (
     <div data-sidebar-needs-you="" className="flex flex-col gap-1">
       <SidebarSectionHeader name={t("needsYou.title")} line collapsed={false} reorderable={false} dragging={false} />
-      {needsYou.map((bot) => <BotListItem key={bot.id} {...botRow(bot)} ago={shortAgo(botActivityAt(bot), now, activeLocale(), t("ambient.now"))} />)}
+      {needsYou.map((bot) => <BotListItem key={bot.id} {...botRow(bot)} />)}
     </div>
   );
   // grok's rows: one tab stop, then the arrow keys, Home and End walk the list

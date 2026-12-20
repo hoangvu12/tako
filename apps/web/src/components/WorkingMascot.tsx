@@ -23,6 +23,7 @@ export function WorkingMascot({ bot, size, mood, className }: { bot: WorkingBot;
   return (
     <DuskMark
       look={bot.look}
+      body={bot.takoBody}
       colour={MASCOT_INK[bot.color] ?? MASCOT_INK.green}
       eyes={mascotFaceInk(bot.mascotFaceColor) ?? undefined}
       state={mood ? MOOD_STATE[mood] : "working"}
