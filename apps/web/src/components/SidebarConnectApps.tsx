@@ -19,12 +19,11 @@ export type AppFace = Pick<ToolkitCard, "slug" | "label" | "logo" | "domain"> & 
 export const POPULAR_APPS: readonly AppFace[] = [
   { slug: "gmail", label: "Gmail", logo: null, domain: "mail.google.com" },
   { slug: "notion", label: "Notion", logo: null, domain: "notion.so" },
-  { slug: "slack", label: "Slack", logo: null, domain: "slack.com" },
+  { slug: "figma", label: "Figma", logo: null, domain: "figma.com" },
 ];
 
 /** After those, the popular apps that take a connected one's place, in order. */
 const MORE_APPS: readonly AppFace[] = [
-  { slug: "figma", label: "Figma", logo: null, domain: "figma.com" },
   { slug: "linear", label: "Linear", logo: null, domain: "linear.app" },
   { slug: "github", label: "GitHub", logo: null, domain: "github.com" },
   { slug: "googledrive", label: "Google Drive", logo: "https://ssl.gstatic.com/images/branding/product/2x/drive_2020q4_48dp.png", domain: "drive.google.com" },

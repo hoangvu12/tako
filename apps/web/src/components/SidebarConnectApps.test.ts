@@ -17,8 +17,8 @@ describe("the Connect apps faces", () => {
 
   it("shows grok's featured apps not yet connected, in order, and never more than three", () => {
     const cards = new Map([["github", card("github")], ["gmail", card("gmail")]]);
-    expect(appFaces(["github", "linear"], cards).map((face) => face.slug)).toEqual(["gmail", "notion", "slack"]);
-    expect(appFaces(["gmail", "figma"], cards).map((face) => face.slug)).toEqual(["notion", "slack", "linear"]);
+    expect(appFaces(["github", "linear"], cards).map((face) => face.slug)).toEqual(["gmail", "notion", "figma"]);
+    expect(appFaces(["gmail", "figma"], cards).map((face) => face.slug)).toEqual(["notion", "linear", "github"]);
     const many = new Map(["a", "b", "c", "d"].map((slug) => [slug, card(slug)]));
     expect(appFaces(["a", "b", "c", "d"], many)).toHaveLength(APP_FACES);
   });
@@ -44,11 +44,11 @@ describe("the Connect apps faces", () => {
     expect(html).not.toContain("data-app-face");
   });
 
-  it("draws a bare mark (Slack, Notion) the same size as a whole tile's mark (Gmail)", () => {
+  it("draws a bare mark (Notion) the same size as a whole tile's mark (Gmail, Figma)", () => {
     const html = renderToStaticMarkup(createElement(SidebarConnectApps));
     const sizes = [...html.matchAll(/data-app-face="([^"]+)"[\s\S]*?(?:<img[^>]*width="([\d.]+)"|data-ink-mark=""[^>]*width:([\d.]+)px)/g)].map(([, slug, img, ink]) => [slug, Number(img ?? ink)] as const);
-    const mark = (slug: string, width: number) => slug === "gmail" ? width * 36 / 64 : width;
-    expect(sizes.map(([slug]) => slug)).toEqual(["gmail", "notion", "slack"]);
+    const mark = (slug: string, width: number) => slug === "gmail" || slug === "figma" ? width * 36 / 64 : width;
+    expect(sizes.map(([slug]) => slug)).toEqual(["gmail", "notion", "figma"]);
     for (const [slug, width] of sizes) expect(mark(slug, width)).toBeCloseTo(18 * 36 / 64, 5);
   });
 
@@ -60,6 +60,6 @@ describe("the Connect apps faces", () => {
   });
 
   it("keeps a connected app it cannot draw yet out, and the popular ones in", () => {
-    expect(appFaces(["linear"], new Map()).map((face) => face.slug)).toEqual(["gmail", "notion", "slack"]);
+    expect(appFaces(["linear"], new Map()).map((face) => face.slug)).toEqual(["gmail", "notion", "figma"]);
   });
 });
