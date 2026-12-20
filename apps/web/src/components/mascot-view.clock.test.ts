@@ -3,7 +3,7 @@ import { act, createElement, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { MausAvatar, type MausAvatarHandle, type MausAvatarProps } from "./Avatar";
+import { BotAvatar, MausAvatar, type MausAvatarHandle, type MausAvatarProps } from "./Avatar";
 import { UNREAD_NOTICE_MS, useUnreadNotice } from "./unread-notice";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -159,6 +159,44 @@ describe("marks on the shared loop", () => {
     run(500);
     expect(framesOver(5900)).toBe(0);
     expect(framesOver(7000)).toBeGreaterThan(5);
+  });
+
+  it("lets a sleeping mascot with idle beats stay still: no blink or glance", () => {
+    render([{ state: "sleeping", size: 56, idleBeats: true }]);
+    run(500);
+    expect(framesOver(30_000)).toBe(0);
+  });
+
+  it("draws a preview, or a room label's readable tako, apart from the bot's own tako", () => {
+    const bot = { id: "rivet", name: "Rivet", color: "green" as const };
+    const sources = (marks: Array<{ apartFromBot?: boolean; readable?: boolean }>) => {
+      act(() => root.render(marks.map((props, key) => createElement(BotAvatar, { key, bot, state: "working", ...props }))));
+      return [...host.querySelectorAll("use")].map((use) => use.getAttribute("href"));
+    };
+    const [row, sameBot] = sources([{}, {}]);
+    expect(sameBot).toBe(row);
+    for (const apart of [{ apartFromBot: true }, { readable: true }]) {
+      const [rowAgain, drawnApart] = sources([{}, apart]);
+      expect(drawnApart, JSON.stringify(apart)).not.toBe(rowAgain);
+    }
+  });
+
+  it("keeps a spin going when the tako changes hat in the middle of it", () => {
+    const ref = createRef<MausAvatarHandle>();
+    const drawing = () => document.getElementById(markOf().querySelector("use")!.getAttribute("href")!.slice(1))!.innerHTML;
+    const spunInto = (first: string) => {
+      render([{ botId: "quill", look: first, ref }]);
+      run(3200);
+      act(() => ref.current!.spin());
+      run(160);
+      render([{ botId: "quill", look: "crown", ref }]);
+      run(160);
+      const drawn = drawing();
+      render([]);
+      run(480);
+      return drawn;
+    };
+    expect(spunInto("plain")).toBe(spunInto("crown"));
   });
 
   it("settles soon after a turn ends, then sleeps", () => {

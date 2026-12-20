@@ -201,7 +201,7 @@ export function BotAvatar({ bot, size = 44, label, readable = false, apartFromBo
         gradient={readable ? roomAvatarGradient(bot.color) : undefined}
         size={size}
         label={label ?? bot.name}
-        botId={apartFromBot ? undefined : mascotProps.botId ?? bot.id}
+        botId={apartFromBot || readable ? undefined : mascotProps.botId ?? bot.id}
       />
     );
   }

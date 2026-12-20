@@ -257,12 +257,12 @@ function grokWaiting(preview: string): string {
 }
 
 /** Grok's row glance: while the pointer is over the row, the mascot's eyes turn toward it. */
-function RowGazeAvatar({ glanceAtRowPointer, ...props }: Omit<React.ComponentProps<typeof BotAvatar>, "gaze" | "trackPointer"> & { glanceAtRowPointer: boolean }) {
+function RowGazeAvatar(props: Omit<React.ComponentProps<typeof BotAvatar>, "gaze" | "trackPointer">) {
   const anchor = useRef<HTMLSpanElement>(null);
   const [gaze, setGaze] = useState<{ x: number; y: number } | null>(null);
   useEffect(() => {
     const row = anchor.current?.closest<HTMLElement>("[data-sidebar-bot-row]");
-    if (!row || !glanceAtRowPointer) return;
+    if (!row) return;
     let frame = 0;
     const look = (event: PointerEvent) => {
       if (event.pointerType !== "mouse") return;
@@ -278,10 +278,10 @@ function RowGazeAvatar({ glanceAtRowPointer, ...props }: Omit<React.ComponentPro
     row.addEventListener("pointermove", look, { passive: true });
     row.addEventListener("pointerleave", rest);
     return () => { rest(); row.removeEventListener("pointermove", look); row.removeEventListener("pointerleave", rest); };
-  }, [glanceAtRowPointer]);
+  }, []);
   return (
     <span ref={anchor} className="flex">
-      <BotAvatar {...props} gaze={gaze ?? undefined} hovered={gaze !== null} trackPointer={!glanceAtRowPointer} animated={props.animated || gaze !== null} />
+      <BotAvatar {...props} gaze={gaze ?? undefined} hovered={gaze !== null} trackPointer={false} animated={props.animated || gaze !== null} />
     </span>
   );
 }
@@ -338,7 +338,6 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
     <>
       <span data-morph={`bot:${bot.id}`} className="relative flex shrink-0">
         <RowGazeAvatar
-          glanceAtRowPointer={simpleRow}
           bot={bot}
           state={markState}
           size={avatarSize}

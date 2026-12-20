@@ -89,7 +89,7 @@ function ArchivedRow({ bot, selected, ago, onMenu, onUnarchive }: {
         className={cn("flex w-full items-center gap-2.5 rounded-[12px] p-2 text-left md:h-[58px]", SIMPLE_ROW_FOCUS, rowSurface(selected))}
       >
         <span className="flex shrink-0 opacity-60 transition-opacity duration-150 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100">
-          <BotAvatar bot={bot} size={40} />
+          <BotAvatar bot={bot} size={40} animated={false} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-px pr-7 opacity-60 transition-opacity duration-150 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100">
           <span className="flex items-baseline justify-between gap-2">
