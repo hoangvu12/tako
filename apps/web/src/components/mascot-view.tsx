@@ -64,11 +64,14 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   const live = woken && !reducedMotion;
   const paint = { ink: surfaceInk(colour), face: eyes || undefined, look: lookId, body: bodyId };
   const own = useId();
-  const key = `${botId ? `bot:${botId}` : `own:${own}`}|${paint.ink}|${paint.face ?? ""}|${lookId}|${bodyId}`;
+  const who = botId ? `bot:${botId}` : `own:${own}`;
+  const source = takoSourceId(who, paint);
+  const shownStill = useRef(!live);
+  if (!live) shownStill.current = true;
   const moving = animated ? shown : "idle";
   const watching = useRef(false);
-  const latest = useRef({ moving, paint, gaze, hovered });
-  latest.current = { moving, paint, gaze, hovered };
+  const latest = useRef({ moving, paint, gaze, hovered, idleBeats });
+  latest.current = { moving, paint, gaze, hovered, idleBeats };
   const applyGaze = () => {
     const to = watching.current ? COMPOSER_GAZE : latest.current.gaze;
     hold.current?.setGaze(to ? [to.x, -to.y] : null);
@@ -77,9 +80,11 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   useClientLayoutEffect(() => {
     if (!live) return;
     const p = latest.current;
-    const made = holdTako(key, { state: p.moving, paint: p.paint, small: botId !== undefined || size < SMALL_SLOT_PX, stopWhenOffScreen: botId ? undefined : svg.current ?? undefined, idleBeats });
+    const made = holdTako(who, { state: p.moving, paint: p.paint, small: botId !== undefined || size < SMALL_SLOT_PX, fromRest: shownStill.current, stopWhenOffScreen: botId ? undefined : svg.current ?? undefined });
+    shownStill.current = false;
     hold.current = made;
     made.setHovered(p.hovered);
+    made.setIdleBeats(latest.current.idleBeats);
     applyGaze();
     return () => {
       if (latest.current.hovered) made.setHovered(false);
@@ -87,10 +92,11 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
       made.release();
       hold.current = null;
     };
-  }, [live, key]);
+  }, [live, source]);
 
   useEffect(() => { hold.current?.setState(moving); }, [moving]);
   useEffect(() => { hold.current?.setHovered(hovered); }, [hovered]);
+  useEffect(() => { hold.current?.setIdleBeats(idleBeats); }, [idleBeats]);
   useEffect(() => { applyGaze(); }, [gaze?.x, gaze?.y, gaze === null]);
 
   useEffect(() => {
@@ -116,7 +122,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   }), []);
 
   const grown = size <= SMALL_SLOT_PX ? smallSlotGrowth(bodyId) : 1;
-  const picture = live ? `<use href="#${takoSourceId(key)}"/>` : stillTakoMarkup(shown, paint);
+  const picture = live ? `<use href="#${source}"/>` : stillTakoMarkup(shown, paint);
 
   return (
     <span
