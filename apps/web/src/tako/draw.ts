@@ -22,15 +22,15 @@ const SIDE_LOOKS: ReadonlySet<TakoLookId> = new Set(["headphones", "wings"]);
 
 export const SMALL_SLOT_PX = 48;
 
-interface Body { w: number; h: number; ball?: true; faceScale?: number; smallSlotScale?: number; rollScale?: number; mouthDrop?: number }
+interface Body { w: number; h: number; ball?: true; faceScale?: number; smallSlotScale?: number; rollScale?: number; mouthDrop?: number; snoreAt: [left: number, bottom: number, scale: number] }
 
 const BODIES: Record<TakoBodyId, Body> = {
-  regular: { w: 30, h: 56 },
-  tall: { w: 26, h: 78, rollScale: 0.6 },
-  squat: { w: 36, h: 40, rollScale: 0.6 },
-  ball: { w: 31, h: 58, ball: true },
-  tiny: { w: 20, h: 36, faceScale: 0.88, smallSlotScale: 1.25, mouthDrop: 2.6 },
-  big: { w: 36, h: 68, rollScale: 0.65 },
+  regular: { w: 30, h: 56, snoreAt: [18.5, -65, 1] },
+  tall: { w: 26, h: 78, rollScale: 0.6, snoreAt: [29.5, -66, 0.95] },
+  squat: { w: 36, h: 40, rollScale: 0.6, snoreAt: [24.5, -49.5, 1] },
+  ball: { w: 31, h: 58, ball: true, snoreAt: [15.6, -63.5, 1] },
+  tiny: { w: 20, h: 36, faceScale: 0.88, smallSlotScale: 1.25, mouthDrop: 2.6, snoreAt: [9, -42, 0.9] },
+  big: { w: 36, h: 68, rollScale: 0.65, snoreAt: [4, -72.5, 0.65] },
 };
 
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
@@ -169,6 +169,14 @@ function worn({ w, h, ball }: Body, look: TakoLookId, ink: string): { behind: st
     + `<g style="fill:${ink};stroke:${ink}" stroke-width="0">${item.ink}</g>${brim}</g>` };
 }
 
+const SNORE = "M 0 -4.5 L 4.5 -4.5 L 0 0 L 4.5 0 M 5 -13 L 12 -13 L 5 -6 L 12 -6";
+
+function snore({ snoreAt: [left, bottom, scale] }: Body, ink: string): string {
+  const place = `translate(${left} ${bottom}) scale(${scale})`;
+  return `<path d="${SNORE}" transform="${place}" fill="none" stroke="${TAKO_LINE}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`
+    + `<path d="${SNORE}" transform="${place}" fill="none" style="stroke:${ink}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+
 export interface TakoPaint {
   ink: string;
   face?: string;
@@ -180,18 +188,18 @@ export function smallSlotGrowth(body: string | null | undefined): number {
   return BODIES[takoBodyId(body)].smallSlotScale ?? 1;
 }
 
-export function takoMarkup(p: TakoPose, paint: TakoPaint): string {
+export function takoMarkup(p: TakoPose, paint: TakoPaint, id: string): string {
   const ink = attributeSafe(paint.ink), line = attributeSafe(paint.face ?? TAKO_LINE);
   const bodyId = takoBodyId(paint.body), body = BODIES[bodyId], look = takoLookId(paint.look);
   const turn = turnOf(p.degrees), item = worn(body, look, ink);
   const centre = FLOOR_TO_HEM - body.h / 2, zoom = p.zoom / REST_ZOOM;
   const pivot = p.squashFrom === "floor" ? centre * (1 - zoom) : centre;
-  const shapes = item.behind + torso(body) + ears(body, turn), clip = `tako-face-${bodyId}`;
+  const shapes = item.behind + torso(body) + ears(body, turn), clip = `${id}-face`;
   const front = item.front && `<g transform="translate(${f(-ITEM_DEPTH * body.w * turn.side)} 0)">${item.front}</g>`;
   return `<g transform="translate(${f(p.move[0] * body.w * zoom)} ${f(-p.move[1] * body.w * zoom + pivot)}) scale(${fine(p.squash[0])} ${fine(p.squash[1])}) translate(0 ${f(centre - pivot)}) scale(${fine(zoom)}) rotate(${f(-p.degrees[2] * (body.rollScale ?? 1))}) scale(${fine(turn.width)} 1) translate(0 ${f(FLOOR_TO_HEM - centre)})">`
     + `<clipPath id="${clip}">${torso(body)}</clipPath>`
     + `<g fill="${TAKO_LINE}" stroke="${TAKO_LINE}" stroke-width="${OUTLINE_WIDTH}" stroke-linejoin="round">${shapes}</g>`
-    + `<g style="fill:${ink}">${shapes}</g><g clip-path="url(#${clip})">${face(body, p, turn, look, line)}</g>${front}</g>`;
+    + `<g style="fill:${ink}">${shapes}</g><g clip-path="url(#${clip})">${face(body, p, turn, look, line)}</g>${front}${p.face === "asleep" ? snore(body, ink) : ""}</g>`;
 }
 
 const DARK_SURFACE_INK: Record<string, string> = { "#604878": "--tako-plum", "#4744e2": "--tako-indigo" };

@@ -61,13 +61,13 @@ export interface MarkBot {
 }
 
 function useRerenderAt(at: number) {
-  const [, wake] = useState(0);
+  const [wakes, wake] = useState(0);
   useEffect(() => {
     const left = at - Date.now();
     if (!Number.isFinite(left) || left <= 0) return;
-    const timer = setTimeout(() => wake((tick) => tick + 1), left);
+    const timer = setTimeout(() => wake(wakes + 1), left);
     return () => clearTimeout(timer);
-  }, [at]);
+  }, [at, wakes]);
 }
 
 function useSleepAndWake(awake: MarkState, quietSince: number): MarkState {

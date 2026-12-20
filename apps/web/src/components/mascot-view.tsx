@@ -87,8 +87,6 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
     made.setIdleBeats(latest.current.idleBeats);
     applyGaze();
     return () => {
-      if (latest.current.hovered) made.setHovered(false);
-      if (latest.current.gaze) made.setGaze(null);
       made.release();
       hold.current = null;
     };
@@ -122,7 +120,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   }), []);
 
   const grown = size <= SMALL_SLOT_PX ? smallSlotGrowth(bodyId) : 1;
-  const picture = live ? `<use href="#${source}"/>` : stillTakoMarkup(shown, paint);
+  const picture = live ? `<use href="#${source}"/>` : stillTakoMarkup(shown, paint, `tako-still-${own.replace(/[^\w-]/g, "")}`);
 
   return (
     <span

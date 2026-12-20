@@ -109,6 +109,28 @@ describe("marks on the shared loop", () => {
     expect(drawing()).not.toBe(resting);
   });
 
+  it("keeps a bot moving while one of its marks works, though another of them shows it asleep", () => {
+    render([{ botId: "nova", state: "sleeping", animated: true }]);
+    run(2000);
+    render([{ botId: "nova", state: "sleeping", animated: true }, { botId: "nova", state: "working", animated: true }]);
+    run(500);
+    expect(framesOver(1000)).toBeGreaterThan(30);
+  });
+
+  it("turns its head back to the front when idle beats stop in the middle of a glance", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.9);
+    render([{ state: "idle", idleBeats: true }]);
+    run(2000);
+    const drawing = () => document.getElementById(markOf().querySelector("use")!.getAttribute("href")!.slice(1))!.innerHTML;
+    const facingFront = drawing();
+    for (let waited = 0; waited < 12_000 && drawing() === facingFront; waited += 100) run(100);
+    expect(drawing()).not.toBe(facingFront);
+    render([{ state: "idle", idleBeats: false }]);
+    run(2000);
+    expect(drawing()).toBe(facingFront);
+    vi.mocked(Math.random).mockRestore();
+  });
+
   it("lets an idle mascot settle to no frames, and wakes it for a blink", () => {
     const ref = createRef<MausAvatarHandle>();
     render([{ state: "idle", size: 24, ref }]);

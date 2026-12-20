@@ -5,7 +5,7 @@ import { isStaleChunkError, reloadForStaleChunks } from "@/lib/stale-chunks";
 import { TAKO_VIEWBOX } from "@/tako/draw";
 import { stillTakoMarkup } from "@/tako/engine";
 
-const brokenTako = stillTakoMarkup("sad", { ink: "#f75e51" });
+const brokenTako = stillTakoMarkup("sad", { ink: "#f75e51" }, "tako-broken");
 
 // React unmounts everything below a root that has no error boundary when a render or an effect throws (react.dev,
 // "Catching rendering errors with an error boundary"), which left a page showing only the body's background.

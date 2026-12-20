@@ -34,7 +34,7 @@ describe("tako looks", () => {
 });
 
 describe("tako bodies", () => {
-  const drawn = (body?: string | null) => stillTakoMarkup("idle", { ink: "#604878", body });
+  const drawn = (body?: string | null) => stillTakoMarkup("idle", { ink: "#604878", body }, "test");
 
   it("stands a bot with no saved body, or one no version draws, on the regular body", () => {
     expect(drawn(undefined)).toBe(drawn("regular"));
@@ -211,6 +211,30 @@ describe("a tako's movement", () => {
     expect(face()).toBe("asleep");
   });
 
+  it("cries over a failed turn once, however often it is told the turn failed", () => {
+    const { director, start, run } = tako();
+    start("failed");
+    run(4);
+    director.setState("failed");
+    run(1);
+    expect(director.state).toBe("idle");
+  });
+
+  it("plays a failed turn's cry whole when the turn fails in the frame a working clip ends", () => {
+    const { animator, director, start, run, face } = tako();
+    start("working");
+    run(0.5);
+    const loops = animator.status().loops;
+    while (animator.status().loops === loops) {
+      director.advance(FRAME);
+      animator.advance(FRAME);
+    }
+    director.setState("failed");
+    run(1);
+    expect(director.state).toBe("failed");
+    expect(face()).toBe("crying");
+  });
+
   it("stays drowsy when told again that its bot waits on you, and leaves when the bot does something else", () => {
     const { director, start, run } = tako();
     start("blocked");
@@ -268,18 +292,18 @@ describe("the tako drawing", () => {
 
   it("draws a turned, squashed or zoomed pose differently from rest, for every body", () => {
     for (const body of ["regular", "tall", "squat", "ball", "tiny", "big"]) {
-      const rest = takoMarkup(working, { ink: "#604878", body });
-      expect(takoMarkup({ ...working, degrees: [0, 30, 0] }, { ink: "#604878", body }), body).not.toBe(rest);
-      expect(takoMarkup({ ...working, degrees: [20, 0, 0] }, { ink: "#604878", body }), body).not.toBe(rest);
-      expect(takoMarkup({ ...working, degrees: [0, 0, 15] }, { ink: "#604878", body }), body).not.toBe(rest);
-      expect(takoMarkup({ ...working, squash: [1.1, 0.9] }, { ink: "#604878", body }), body).not.toBe(rest);
-      expect(takoMarkup({ ...working, zoom: 0.5 }, { ink: "#604878", body }), body).not.toBe(rest);
+      const rest = takoMarkup(working, { ink: "#604878", body }, "test");
+      expect(takoMarkup({ ...working, degrees: [0, 30, 0] }, { ink: "#604878", body }, "test"), body).not.toBe(rest);
+      expect(takoMarkup({ ...working, degrees: [20, 0, 0] }, { ink: "#604878", body }, "test"), body).not.toBe(rest);
+      expect(takoMarkup({ ...working, degrees: [0, 0, 15] }, { ink: "#604878", body }, "test"), body).not.toBe(rest);
+      expect(takoMarkup({ ...working, squash: [1.1, 0.9] }, { ink: "#604878", body }, "test"), body).not.toBe(rest);
+      expect(takoMarkup({ ...working, zoom: 0.5 }, { ink: "#604878", body }, "test"), body).not.toBe(rest);
     }
   });
 
   it("draws a full turn round the same as facing front, since a tako never shows its back", () => {
-    const front = takoMarkup(working, { ink: "#604878" });
-    expect(takoMarkup({ ...working, degrees: [0, 360, 0] }, { ink: "#604878" })).toBe(front);
-    expect(takoMarkup({ ...working, degrees: [0, 180, 0] }, { ink: "#604878" })).toBe(front);
+    const front = takoMarkup(working, { ink: "#604878" }, "test");
+    expect(takoMarkup({ ...working, degrees: [0, 360, 0] }, { ink: "#604878" }, "test")).toBe(front);
+    expect(takoMarkup({ ...working, degrees: [0, 180, 0] }, { ink: "#604878" }, "test")).toBe(front);
   });
 });
