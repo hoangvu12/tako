@@ -43,7 +43,7 @@ describe("BotProfileAvatarCard look picker", () => {
   it("offers every look, labeled by name", () => {
     const markup = renderCard(makeBot());
 
-    expect(markup).toContain(">Character look<");
+    expect(markup).toContain(">Item<");
     expect(markup.match(/aria-label="[^"]+ look" aria-pressed/g)).toHaveLength(TAKO_LOOK_IDS.length);
     expect(markup).toContain('aria-label="Top hat look"');
   });
@@ -72,7 +72,7 @@ describe("BotProfileAvatarCard look picker", () => {
 
   it("hides the look picker for every flat crop, which has no tako to wear one", () => {
     for (const crop of ["circle", "rounded", "square"] as const) {
-      expect(renderCard(makeBot({ avatarCrop: crop }))).not.toContain(">Character look<");
+      expect(renderCard(makeBot({ avatarCrop: crop }))).not.toContain(">Item<");
     }
   });
 });

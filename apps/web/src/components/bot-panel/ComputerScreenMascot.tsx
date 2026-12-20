@@ -28,7 +28,7 @@ export function AsleepMascot({ bot }: { bot: Bot }) {
 
 /** Grok's starting screen: the grey mascot plays its waking clip over a shimmering line, until the first frame lands.
  * `cover` is the dark full view; otherwise it fills the panel's frame. */
-export function ComputerWaking({ bot, cover = false, updating = false }: { bot: Pick<Bot, "name" | "color" | "look">; cover?: boolean; updating?: boolean }) {
+export function ComputerWaking({ bot, cover = false, updating = false }: { bot: Pick<Bot, "name" | "color" | "look" | "takoBody">; cover?: boolean; updating?: boolean }) {
   const grey = cover ? COVER_GREY : ASLEEP_GREY;
   return (
     <div data-computer-waking="" role="status" className={cn("pointer-events-none absolute inset-0 z-[3]", cover ? "flex flex-col items-center justify-center gap-2 bg-[rgb(20,20,20)] text-center" : COMPUTER_FILL_CLASS)}>
