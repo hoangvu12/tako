@@ -61,7 +61,7 @@ function capture() {
   for (const run of runs) {
     // a gallery's hard checks (overlap, clipping, a modal whose scrim leaves part of the window uncovered, no focus look)
     // fail this run too; its pictures are still written and diffed first, so both reports come out
-    const result = spawnSync("pnpm", ["exec", "vitest", "run", run.test], { cwd: REPO_ROOT, env: { ...env, ...run.env }, stdio: "inherit" });
+    const result = spawnSync("pnpm", ["exec", "vp", "test", "run", run.test], { cwd: REPO_ROOT, env: { ...env, ...run.env }, stdio: "inherit" });
     if (result.status !== 0) failed.push(run.test);
   }
   return failed;

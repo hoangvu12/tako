@@ -9,7 +9,7 @@ import { retrySummary } from "./ci-retry-summary.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const RUNNER = fileURLToPath(new URL("./ci-retry-runner.ts", import.meta.url));
-const VITEST = join(ROOT, "node_modules", "vitest", "vitest.mjs");
+const VP = join(ROOT, "node_modules", "vite-plus", "bin", "vp");
 const list = loadRetryList({});
 
 const scratch: string[] = [];
@@ -114,7 +114,7 @@ describe("the runner", () => {
     const childEnv: Record<string, string | undefined> = { ...process.env, DUSK_VITEST_RETRY_LIST: join(directory, "list.json"), DUSK_VITEST_RETRY_LOG: join(directory, "retries.jsonl"), ...env };
     for (const [key, value] of Object.entries(childEnv)) if (value === undefined) delete childEnv[key];
     return new Promise<{ code: number; output: string }>((resolve) => {
-      execFile(process.execPath, [VITEST, "run", "--config", join(directory, "vitest.config.mjs"), "--reporter=json", `--outputFile=${join(directory, "report.json")}`], { cwd: directory, env: childEnv as NodeJS.ProcessEnv, encoding: "utf8", timeout: 60_000 },
+      execFile(process.execPath, [VP, "test", "run", "--root", directory, "--config", join(directory, "vitest.config.mjs"), "--reporter=json", `--outputFile=${join(directory, "report.json")}`], { cwd: ROOT, env: childEnv as NodeJS.ProcessEnv, encoding: "utf8", timeout: 60_000 },
         (error, stdout, stderr) => resolve({ code: error ? Number(error.code ?? 1) : 0, output: `${stdout}\n${stderr}` }));
     });
   }

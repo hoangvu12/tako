@@ -60,7 +60,7 @@ const COMPUTER = `(() => {
   };
 })()`;
 
-const stage = await startStage({ args: ["--config", "vite.config.ts"], ready: "ready in" });
+const stage = await startStage({ args: ["dev", "--config", "vite.config.ts"], ready: "ready in" });
 try {
   const page = stage.page;
   await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });

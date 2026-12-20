@@ -36,7 +36,7 @@ const run = (args: string[]) => new Promise<void>((resolve, reject) => {
 });
 
 async function startPhone(): Promise<ChildProcess> {
-  const vite = spawn(join(REPO, "node_modules/.bin/vite"), ["--config", "apps/mobile/vite.config.ts"], {
+  const vite = spawn(join(REPO, "node_modules/.bin/vp"), ["dev", "--config", "apps/mobile/vite.config.ts"], {
     cwd: REPO, stdio: ["ignore", "pipe", "inherit"],
     env: { ...process.env, DUSK_PORT: String(PORTS.harness), DUSK_MOBILE_PORT: String(PORTS.phone) },
   });

@@ -17,22 +17,25 @@ makes a PR easy to merge. Read it once before opening anything; it's short on pu
 
 ## Dev setup
 
-Requirements: **Node 24+**, **pnpm**, and for actually chatting with a bot, at least one agent CLI
+Requirements: **Node 24+**, **pnpm** (optionally driven by [Vite+](https://viteplus.dev)'s `vp`, which CI
+uses), and for actually chatting with a bot, at least one agent CLI
 ([`claude`](https://claude.com/claude-code) or [`codex`](https://github.com/openai/codex)) installed
 and logged in. macOS is the primary release platform and Ubuntu 24.04 x64 is the Linux desktop beta;
 the harness server itself is portable Node and the test suite runs on macOS, Linux, and Windows.
 
 ```sh
 git clone https://github.com/DuskBotAI/duskbot && cd duskbot
-pnpm install
+pnpm install       # or: vp install
 
 pnpm dev:server    # harness server → 127.0.0.1:8799
 pnpm dev           # app → http://127.0.0.1:5199
 pnpm dev:desktop   # Electron shell (macOS/Ubuntu; keep server + Vite running)
 
 pnpm typecheck     # app + server
+pnpm lint          # vp lint; `vp check` is the lint CI runs
 pnpm test          # vitest suite (server unit + driver contract + API smoke)
 pnpm test:watch    # same, in watch mode
+pnpm exec vp test run apps/server/foo.test.ts   # some test files
 pnpm check:electron # syntax-check the plain JS Electron entrypoints
 
 pnpm package:mac   # DMG + ZIP; requires Swift/Xcode tools

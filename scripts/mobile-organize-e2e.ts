@@ -144,8 +144,8 @@ async function main() {
   check("fixture bots in three folders", await sectionOf(ids.Rivet!) === "Ops");
 
   const desktopPort = await freePort(), phonePort = await freePort();
-  const desktopServer = start(["node_modules/vite/bin/vite.js"], { DUSK_PORT: harnessPort, DUSK_UI_PORT: String(desktopPort) });
-  const phoneServer = start(["node_modules/vite/bin/vite.js", "--config", "apps/mobile/vite.config.ts"], { DUSK_PORT: harnessPort, DUSK_MOBILE_PORT: String(phonePort) });
+  const desktopServer = start(["node_modules/vite-plus/bin/vp", "dev"], { DUSK_PORT: harnessPort, DUSK_UI_PORT: String(desktopPort) });
+  const phoneServer = start(["node_modules/vite-plus/bin/vp", "dev", "--config", "apps/mobile/vite.config.ts"], { DUSK_PORT: harnessPort, DUSK_MOBILE_PORT: String(phonePort) });
   await Promise.all([printed(desktopServer, /ready in/, "the desktop page server"), printed(phoneServer, /ready in/, "the phone page server")]);
 
   const profiles = [mkdtempSync(join(tmpdir(), "dusk-organize-desktop-")), mkdtempSync(join(tmpdir(), "dusk-organize-phone-"))];

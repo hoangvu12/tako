@@ -14,7 +14,7 @@ const app = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 
 for (const required of ["dist-server/index.js", "dist-server/duskbot.js", "dist/index.html"]) {
   if (!existsSync(join(root, required))) {
-    console.error(`missing ${required}: run \`pnpm build:server && pnpm exec vite build\` first`);
+    console.error(`missing ${required}: run \`pnpm build:server && pnpm exec vp build --config vite.config.ts\` first`);
     process.exit(1);
   }
 }
