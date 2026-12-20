@@ -117,6 +117,7 @@ jobs:
           pnpm i18n:check
           vp check --deny-warnings
           pnpm typecheck
+          pnpm exec tsc -p apps/server/tsconfig.build.json
           pnpm check:electron
           pnpm --filter @duskbot/mobile typecheck
           pnpm mobile:build
@@ -192,6 +193,9 @@ jobs:
           const checkedByStatic = 'node scripts/typecheck.mjs && ';
           if (!pkg.scripts.build.startsWith(checkedByStatic)) throw new Error('Review the Windows build command');
           pkg.scripts.build = pkg.scripts.build.slice(checkedByStatic.length);
+          const serverGate = 'tsc -p apps/server/tsconfig.build.json && ';
+          if (!pkg.scripts['build:server'].includes(serverGate)) throw new Error('Review the server build command');
+          pkg.scripts['build:server'] = pkg.scripts['build:server'].replace(serverGate, '');
           writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
           NODE
           pnpm package:win
@@ -250,7 +254,10 @@ jobs:
       - working-directory: src
         id: packaged
         continue-on-error: true
-        run: pnpm test:packaged-server
+        run: |
+          node scripts/clean-server-build.mjs
+          node scripts/bundle-server.mjs
+          node scripts/smoke-packaged-server.mjs
       - working-directory: src
         id: electron-tests
         continue-on-error: true
@@ -260,7 +267,8 @@ jobs:
         working-directory: src
         run: |
           vp build --config vite.config.ts
-          pnpm build:server
+          node scripts/clean-server-build.mjs
+          node scripts/bundle-server.mjs
           node --input-type=module -e "import { packCli } from './scripts/release-assets.ts'; console.log(packCli('release', process.argv[1]))" "${{ needs.prepare.outputs.version }}"
       - name: install the package and start its server
         run: |
