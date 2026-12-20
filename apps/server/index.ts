@@ -52,7 +52,7 @@ import { createRoomTurnLevels } from "./room-turn-level.ts";
 import { createSignInSettle, lineSettlesSignIn } from "./host/sign-in-settle.ts"; import { createPersonLanguages, THIS_COMPUTER } from "./host/person-languages.ts"; import "./server-line-packs.ts"; import { conversationLanguage, serverLine, setConversationLanguage } from "./server-lines.ts";
 import { RoomMemberLock } from "./room-member-lock.ts";
 import { conversationOfRun, memberRunThreadId, parseMemberRun } from "./room-member-runs.ts";
-import { approvalHeldNote, approvalHeldReason, approvalModeForOrigin, autoVerdict, deliverFullAccessApproval, undeliveredApprovalTool } from "./auto-approve.ts"; import { readsOwnFiles } from "./own-file-reads.ts";
+import { approvalHeldNote, approvalHeldReason, approvalModeForOrigin, autoVerdict, deliverFullAccessApproval, undeliveredApprovalTool } from "./auto-approve.ts"; import { readsOwnFiles, takoReadCommand } from "./own-file-reads.ts";
 import { bindSafetyFloor, denyAtSafetyFloor, heldAtSafetyFloor, safetyFloorOn } from "./safety-floor-gate.ts";
 import { CommandAllowlistStore, commandAllowlistCandidate } from "./command-allowlist.ts";
 import { providerMcpTool, providerToolAllowKey } from "./provider-tool-allow.ts";
@@ -193,7 +193,7 @@ import {
 import { serveStatic } from "./static-files.ts";
 import { startUpkeep } from "./host/start-upkeep.ts"; import { afterFirstPaint, whenFirstSnapshotServed } from "./after-first-paint.ts";
 import { CONTROL_SILENCE_MS, ComputerControl, createControlSilenceSweeper } from "./computer-control.ts"; import { answerBotPointer } from "./bot-pointer.ts";
-import { resetPathCache } from "./env-path.ts"; import { createVaultPlaceholders, maskHeld, TOOL_ARGUMENTS } from "./host/vault-placeholders.ts"; import { createEngineShellIntegrations } from "./host/engine-shell-integrations.ts"; import { createVaultPlaceholderRoutes, SECRET_RUN_PATH } from "./routes/vault-placeholders.ts";
+import { resetPathCache } from "./env-path.ts"; import { createVaultPlaceholders, maskHeld, TOOL_ARGUMENTS } from "./host/vault-placeholders.ts"; import { createEngineShellIntegrations } from "./host/engine-shell-integrations.ts"; import { takoBotCliOn } from "./drivers/tako-commands.ts"; import type { TakoTurn } from "./drivers/tako-commands-mcp.ts"; import { TAKO_COMMAND } from "./secret-run-command.ts"; import { createVaultPlaceholderRoutes, SECRET_RUN_PATH } from "./routes/vault-placeholders.ts";
 import { registerEnginesBinDir } from "./engine-install.ts";
 import { freeBackupArriving, freeBackupDownloading, startFreeBackupPreinstall } from "./free-backup.ts";
 import { appendUsage, flushUsageLedger, queuedTurnTrigger, usageTriggerFor, type UsageRow, type UsageTrigger } from "./usage-ledger.ts"; import { createUsageAttribution } from "./usage-attribution.ts";
@@ -391,7 +391,7 @@ import {
   WIDGET_PROMPT, JUST_DO_IT_PROMPT, EXECUTION_PROMPT,
   LEARN_PROMPT,
   PROFILE_PROMPT,
-  TRIGGER_PROMPT,
+  TRIGGER_PROMPT, TAKO_CLI_PROMPT,
   workspacePrompt,
   OPENED_THREAD_PROMPT,
   ROUTINE_EXECUTION_PROMPT, READ_ONLY_ROUTINE_EXECUTION_PROMPT, NOT_YET_PROMPT,
@@ -1086,7 +1086,7 @@ const teamConnections = createTeamConnectionsHost({ team: null, dataDir: DATA_DI
   botMcp: (bot) => mcpServersHost.mounted(bot), appSignInOpen: () => appSignIns.active(), composio }); teamConnections.primeApps();
 const firstEngineRead = holdUntilFirstEngineRead();
 await registry.load(instanceConfigs(cfg));
-const bundledSkills = loadBundledSkills();
+const bundledSkills = loadBundledSkills().filter((skill) => skill.manifest.id !== TAKO_COMMAND || takoBotCliOn());
 const availableSkills = () => mergeSkills(bundledSkills, loadUserSkills(join(DATA_DIR, "skills")));
 /** a Cloud home has no USB port; bundled phone skills are offered only elsewhere. */
 const usbPhoneOffered = (instance: { adapter: { capabilities: { phoneMcp?: boolean } } }, skills: readonly BundledSkill[]) => instance.adapter.capabilities.phoneMcp === true &&
@@ -1198,7 +1198,7 @@ type InternalCapability = {
   threadId: string;
   generation: string;
   depth: number;
-  kind: "agents" | "connectors" | "computer" | "browser" | "hooks" | "secrets" | "phone" | "data" | "email" | "device";
+  kind: "agents" | "connectors" | "computer" | "browser" | "hooks" | "secrets" | "phone" | "data" | "email" | "device" | "cli";
   skillAuthoring: boolean;
   createdBots: number;
   createdRooms?: number;
@@ -1217,6 +1217,7 @@ type InternalCapability = {
   delegatedThisTurn?: Set<string>;
   externalRuntime?: ExternalRuntimeGrant;
   gmailDrafts?: Set<string>;
+  tako?: TakoTurn;
 };
 const MAX_ATTACHED_FILES_PER_TURN = 10;
 const MAX_CREATED_BOTS_PER_TURN = 4;
@@ -1338,11 +1339,13 @@ function revokeInternalCapabilitiesForThread(threadId: string): void {
   sessionCredentials.delete(threadId);
 }
 
-function ownMcpBearer(token: string, kind: OwnMcpKind): { botId: string; threadId: string } | null {
+function ownMcpBearer(token: string, kind: OwnMcpKind): { botId: string; threadId: string; tako?: TakoTurn } | null {
   const wanted = Buffer.from(token);
   const same = (held: string) => { const bytes = Buffer.from(held); return bytes.length === wanted.length && timingSafeEqual(bytes, wanted); };
   for (const [held, capability] of internalCapabilities) {
-    if (capability.kind === kind && capability.generation !== EXTERNAL_RUNTIME_GENERATION && same(held)) return { botId: capability.botId, threadId: capability.threadId };
+    if (capability.kind === kind && capability.generation !== EXTERNAL_RUNTIME_GENERATION && same(held)) {
+      return { botId: capability.botId, threadId: capability.threadId, ...(capability.tako ? { tako: capability.tako } : {}) };
+    }
   }
   for (const [threadId, credentials] of sessionCredentials) {
     for (const [slot, held] of credentials) {
@@ -1430,19 +1433,21 @@ function agentsIntegration(
   roomHandoffId?: string,
   hostFiles = false,
   engine?: string,
+  takoCli = false,
 ) {
   const bot = store.bot(botId), speaking = botForThread(botId, threadId) ?? bot;
   // Only advertises the tools; the routes behind them refuse regardless.
   const host = { skillAuthoring: skillAuthoringEnabled(cfg),
     voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, x: true, research: researchCredential(cfg.treg?.key) !== null, devices: deviceLink.devices().length > 1, browser: builtInBrowserEnabled(cfg) };
   const screenAccessMissing = Boolean(bot) && screenWaitsOnGrant(bot!, threadId);
-  return { ...agentsProxyLaunch(), env: agentsServerEnv({ threadId, bot: speaking ?? { id: botId }, room: Boolean(store.groupByThread(threadId)), opened: openedThread(threadId), teamComputer: Boolean(bot && inheritedTeamComputer(bot)?.scope !== "workspace" && inheritedTeamComputer(bot)), host, engine, screenAccessMissing },
+  return { ...agentsProxyLaunch(), env: agentsServerEnv({ threadId, bot: speaking ?? { id: botId }, room: Boolean(store.groupByThread(threadId)), opened: openedThread(threadId), teamComputer: Boolean(bot && inheritedTeamComputer(bot)?.scope !== "workspace" && inheritedTeamComputer(bot)), host, engine, screenAccessMissing, takoCli },
     { generation, depth, skillAuthoring, roomHandoffId, ...(hostFiles ? { deliversSavedFiles: true } : {}) },
     (turn) => mintInternalCapability({ botId, threadId, kind: "agents", createdBots: 0, openedThreads: 0, ...turn }), `http://127.0.0.1:${PORT}`) };
 }
 
 const hooksEnabled = () => process.env.DUSK_HOOKS !== "0";
-const shellIntegrations = createEngineShellIntegrations({ port: PORT, dataDir: DATA_DIR, mint: (botId, threadId, generation, kind) => mintInternalCapability({ botId, threadId, generation, depth: 0, kind, skillAuthoring: false, createdBots: 0, openedThreads: 0 }) });
+const shellIntegrations = createEngineShellIntegrations({ port: PORT, dataDir: DATA_DIR, mint: (botId, threadId, generation, kind) => mintInternalCapability({ botId, threadId, generation, depth: 0, kind, skillAuthoring: false, createdBots: 0, openedThreads: 0 }),
+  mintTako: (botId, threadId, generation, tako) => mintInternalCapability({ botId, threadId, generation, depth: 0, kind: "cli", skillAuthoring: false, createdBots: 0, openedThreads: 0, tako }, { perTurn: true }) });
 
 type DirectTurnDispatchClaim = {
   id: string;
@@ -6585,7 +6590,7 @@ bus.subscribe((event: RuntimeEvent) => {
           requiresExplicitApproval: event.requiresExplicitApproval,
           commandAllowed: Boolean(command && commandAllowlist.matches(asker.id, command)),
           toolAllowed: Boolean(toolAllowKey && asker.alwaysAllow?.includes(toolAllowKey)), ownFilesRead: !guestDriven && readsOwnFiles(DATA_DIR, asker.id, event), // never in a guest's turn: the folder holds its owner's memory
-          readOnly,
+          readOnly, takoRead: !guestDriven && event.command !== undefined && takoReadCommand(event.command.command),
         }))
         : null;
       // Claude accepts --permission-mode auto for any model but silently starts in Manual where auto is unavailable (Haiku 4.5, Sonnet 4.5, an org that disabled it).
@@ -8556,13 +8561,15 @@ async function beginTurn(
       }
       // One reachability rule: a bot is never told about a peer that coordinate_bots would refuse.
       const sectionPeers = reachablePeers(botsHere(), bot);
+      const takoCli = takoBotCliOn() && instance.adapter.capabilities.takoCli === true && !guestConfined;
       if (agentsMounted) {
-        integrations.agents = agentsIntegration(bot.id, threadId, commsDepth, skillAuthoring, dispatchClaimId, opts?.coordination?.id, worksInWorkspace, instance.driverKind);
+        integrations.agents = agentsIntegration(bot.id, threadId, commsDepth, skillAuthoring, dispatchClaimId, opts?.coordination?.id, worksInWorkspace, instance.driverKind, takoCli);
       }
       if (instance.adapter.capabilities.hooks === true && hooksEnabled()) {
         integrations.hooks = shellIntegrations.hooks(bot.id, threadId, dispatchClaimId);
       }
       integrations.secretRun = shellIntegrations.secretRun(bot.id, threadId, dispatchClaimId);
+      if (takoCli && integrations.agents) integrations.takoCli = shellIntegrations.takoCli(bot.id, threadId, dispatchClaimId, { env: integrations.agents.env, ...(toolScope ? { toolScope } : {}) });
       // "@Bob" is the teammate Bob (or the writer themselves), never a bot that shares the name.
       const tagged = integrations.agents
         ? mentionedBots(withoutPersonTags(providerText, [...personTagNames(cfg.profile?.name), ...teamMessages.people().flatMap((one) => one.tags)],
@@ -8684,6 +8691,7 @@ async function beginTurn(
         { id: "credential", label: "Credentials", text: credentialPrompt + (integrations.agents ? vaultSays.secrets : "") }, { id: "just-do-it", label: "Just do it", text: liveApprovalMode(bot, threadId, commsDepth > 0) === "full" && !isUnattended(bot.id, threadId) && coordinationNode?.origin?.kind !== "outside" ? JUST_DO_IT_PROMPT : "" },
         { id: "recall", label: "Recall", text: recallPrompt },
         { id: "routine", label: "Routines", text: routinePrompt },
+        { id: "tako", label: "tako command", text: integrations.takoCli ? TAKO_CLI_PROMPT : "" },
         { id: "routine-execution", label: "Routine execution", text: opts?.automationSource === "schedule" || opts?.automationSource === "manual" || opts?.automationSource === "startup" ? (confined ? READ_ONLY_ROUTINE_EXECUTION_PROMPT : ROUTINE_EXECUTION_PROMPT) + (opts?.automationSource === "schedule" && !confined ? NOT_YET_PROMPT : "") : "" },
         { id: "profile", label: "Profile changes", text: profilePrompt },
         { id: "learn", label: "Skill authoring", text: learnPrompt },

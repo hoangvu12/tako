@@ -16,7 +16,7 @@ import { homedir } from "node:os";
 import { codexConfigMcp, codexConfigRunsServer, mountedMcpServerName } from "./codex-mcp-names.ts";
 
 import { DATA_DIR, stripWorkspaceCredentialEnv } from "../config.ts";
-import { botBox } from "../bot-box/box.ts"; import { secretRunEnv, secretRunFolders } from "../secret-run-command.ts";
+import { botBox } from "../bot-box/box.ts"; import { secretRunEnv, shellCommandFolders, takoCliEnv } from "../secret-run-command.ts";
 import { engineReadScope } from "./engine-read-scope.ts";
 import { assertProfileApplied, namedApprovalParams, type CodexApprovalParams } from "./codex-read-profile.ts";
 import { laterStartup, openStartupModelCatalog, unconfirmedModelCatalog, writeStartupModelCache } from "../startup-model-catalog.ts";
@@ -659,7 +659,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             command: server.command, args: server.args, env_vars: Object.keys(server.env), env: {}, default_tools_approval_mode: selectedApprovals.get(name) ?? "prompt",
           }]),
         ) } };
-        Object.assign(env, secretRunEnv(turn.integrations?.secretRun));
+        Object.assign(env, secretRunEnv(turn.integrations?.secretRun), takoCliEnv(turn.integrations?.takoCli));
         const commandCwd = permissionLaunchCwd(turn.cwd ?? homedir());
         // A guest's turn never shares a process with another turn.
         const warm = codexWarmEnabled() && !turn.guestConfined;
@@ -672,7 +672,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         let server: NonNullable<typeof reused>;
         try {
           server = reused ?? appServers.adopt(spawnKey, spawnHoldingSlot(releaseSlot, () => spawnCli(...codexLaunch(config.cli, appServerArgs), {
-            cwd: turn.cwd ?? homedir(), env, stdio: ["pipe", "pipe", "pipe"], box: { ro: secretRunFolders(turn.integrations?.secretRun) },
+            cwd: turn.cwd ?? homedir(), env, stdio: ["pipe", "pipe", "pipe"], box: { ro: shellCommandFolders(turn.integrations?.secretRun, turn.integrations?.takoCli) },
           }, "bot")));
         } catch (error) { renewal?.release(); throw error; }
         renewal?.track(server.child);
@@ -1779,6 +1779,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         sessionModelSwitch: "unsupported",
         guestTurns: "confined",
         queueing: true,
+        takoCli: true,
         computerMcp: true,
         localComputerMcp: true,
         composioMcp: true,

@@ -1,6 +1,6 @@
 ---
 name: automations
-description: "Shapes for automations made with trigger: a series of runs toward one goal, a reminder that nags, a watch for something that may or may not happen, and calendar rules. Use before creating or reshaping one of these."
+description: "Shapes for automations made with trigger: a series of runs toward one goal, a reminder that nags, a watch for something that may or may not happen, and calendar rules, plus how to write a run's instructions and keep automations tidy. Use before creating or reshaping one of these."
 ---
 
 # Automations: the harder shapes
@@ -39,3 +39,17 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
   keeps it exact too.
 - Name it so the name stays true after today: with a date ("Calculus midterm, Nov 26") or none, never "today",
   "tomorrow" or "next week".
+- `L` and `#` in a cron expression are this scheduler's own. A cron line you write for another system uses the standard
+  five fields, where a day-of-month and a weekday together match either one: the first Monday there is `15 2 1-7 * *`
+  plus a weekday test in the command.
+
+## A run's instructions
+- A run reads incoming fields by meaning, under any label, and never drops an item because an id is missing; it
+  dedupes people by email, not by submission id.
+- An alert on Telegram or Discord goes out with `chat_app_bots` action `send`.
+
+## After it is made
+- One whose steps need an app that isn't connected yet is created paused, with that app's Connect card; one another
+  app calls by link stays on.
+- Tidy your own without asking: `delete_trigger` one that is finished, superseded or a duplicate (its `tidy` field
+  says so), fix or delete one that keeps failing the same way, and pause a monitor whose goal is met.

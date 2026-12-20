@@ -1,4 +1,5 @@
 // The DUSK_* switches the harness gives the agents proxy, read into the profile agents-catalog.ts lists tools for.
+import { takoSurfaceFromEnv, type TakoSurface } from "./tako-commands.ts";
 
 /** Which tools a conversation is shown, the same on every one of its turns. Presentation only: the server still
  * authenticates and scopes every call. */
@@ -35,10 +36,12 @@ export interface CatalogProfile {
   devices?: boolean;
   builtInBrowser?: boolean;
   workerThread?: boolean;
+  takoCli?: TakoSurface;
 }
 
 /** Everything is off unless the harness says "1". */
 export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
+  const takoCli = takoSurfaceFromEnv(env);
   return {
     skillAuthoring: env.DUSK_SKILL_AUTHORING_ENABLED === "1",
     voiceNotes: env.DUSK_VOICE_NOTES === "1",
@@ -55,5 +58,6 @@ export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
     nativeWeb: env.DUSK_NATIVE_WEB === "1",
     pageReader: env.DUSK_PAGE_READER === "1",
     ...(env.DUSK_DEVICES === "1" ? { devices: true } : {}), ...(env.DUSK_BUILT_IN_BROWSER === "1" ? { builtInBrowser: true } : {}), ...(env.DUSK_OPENED_THREAD === "1" ? { workerThread: true } : {}),
+    ...(takoCli ? { takoCli } : {}),
   };
 }

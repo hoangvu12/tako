@@ -9,7 +9,7 @@ import { join, dirname, isAbsolute, normalize } from "node:path";
 import { DATA_DIR, stripWorkspaceCredentialEnv } from "../config.ts";
 import { openStartupModelCatalog, unconfirmedModelCatalog, writeStartupModelCache } from "../startup-model-catalog.ts";
 import { writeFileAtomicIfChanged } from "../atomic.ts";
-import { secretRunEnv, secretRunFolders } from "../secret-run-command.ts";
+import { secretRunEnv, shellCommandFolders, takoCliEnv } from "../secret-run-command.ts";
 import { augmentedPath } from "../env-path.ts";
 import { cliVersionReader, describeSpawnFailure, execCli, killCliTree, lentBotFolders, readOnlyBotFolders, spawnCli } from "../procs.ts";
 import { claudeAuthStatus, type ClaudeAuthStatus } from "./claude-auth-status.ts";
@@ -1003,8 +1003,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         // in the packaged app process.execPath is Electron, run the helper as node
         if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
       }
-      const secretRun = turn.integrations?.secretRun;
-      Object.assign(env, secretRunEnv(secretRun));
+      const secretRun = turn.integrations?.secretRun, takoCli = turn.integrations?.takoCli;
+      Object.assign(env, secretRunEnv(secretRun), takoCliEnv(takoCli));
       const cwd = turn.cwd ?? homedir();
       // Every MCP server without alwaysLoad loads on demand behind ToolSearch (claude-tool-search.ts).
       const toolSearch = claudeToolSearchSetting(cwd, env);
@@ -1050,7 +1050,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         base: env.ANTHROPIC_BASE_URL ?? null,
         configDir: env.CLAUDE_CONFIG_DIR ?? null,
         hooks: Boolean(hooks),
-        secretRun: Boolean(secretRun),
+        secretRun: Boolean(secretRun), takoCli: Boolean(takoCli),
         toolSearch,
         botSettings: createHash("sha256").update(JSON.stringify(botSettings)).digest("hex"),
         nativeSkillsOff: turn.nativeSkillsOff ?? [],
@@ -1191,7 +1191,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       let child: ReturnType<typeof spawnCli>;
       const renewal = await enterClaudeRenewal(env);
       try {
-        child = spawnCli(config.cli, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"], box: { ro: [...(hookTokenPath ? [dirname(hookTokenPath)] : []), ...secretRunFolders(secretRun)] } }, "bot");
+        child = spawnCli(config.cli, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"], box: { ro: [...(hookTokenPath ? [dirname(hookTokenPath)] : []), ...shellCommandFolders(secretRun, takoCli)] } }, "bot");
       } catch (error) {
         renewal.release();
         cleanupUnownedLaunch();
@@ -1997,7 +1997,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
             return cliVersionChecked && cliVersion !== null && claudeCliSupports(cliVersion, "--system-prompt-snapshot");
           },
           localComputerMcp: true,
-          hooks: true, askTool: { kind: "mcp", server: "dusk", name: "ask_user" },
+          hooks: true, takoCli: true, askTool: { kind: "mcp", server: "dusk", name: "ask_user" },
           readsFilesInText: true,
         },
         sendTurn: (turn) => authRecovery.send(turn, sendTurn),

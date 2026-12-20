@@ -4,6 +4,7 @@
 // when it calls it.
 import { AGENTS_PROXY_ENV } from "./agents-bridge-switch.ts";
 import { roleToolEnv } from "./chief-level.ts";
+import { TAKO_CLI_ENV } from "./drivers/tako-commands.ts";
 
 /** The facts of a conversation that decide its agents tools. A settings change may change them; a turn never does. */
 export interface AgentsConversation {
@@ -20,6 +21,7 @@ export interface AgentsConversation {
   engine?: string;
   /** The bot works on this Mac and macOS has not let dusk bot control its screen: request_screen_access is mounted. */
   screenAccessMissing?: boolean;
+  takoCli?: boolean;
 }
 
 /** Engines with their own free web search and fetch (Claude Code, Codex): the person never pays treg for a search there. */
@@ -61,6 +63,7 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
     ...roleToolEnv(bot),
     DUSK_COMPUTER_SELECTION: flag(!conversation.room && bot.computer !== "off" && !conversation.teamComputer),
     DUSK_SCREEN_ACCESS: flag(!conversation.room && conversation.screenAccessMissing === true),
+    ...(conversation.takoCli ? { [TAKO_CLI_ENV]: "tools" } : {}),
   };
 }
 

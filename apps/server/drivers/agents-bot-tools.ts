@@ -36,7 +36,8 @@ export async function callBotTool(name: string, args: Json, context: ToolCallCon
   const r = await context.client.api(`/api/internal/agents?self=${encodeURIComponent(context.botId)}`);
   const bots = Array.isArray(r.bots) ? r.bots as Json[] : [];
   const incomplete = typeof r.incomplete === "string" ? [`incomplete: ${r.incomplete}`] : [];
-  if (!bots.length) return { text: ["No other bots you can reach.", ...incomplete].join("\n") };
+  const structured = { bots, ...(typeof r.incomplete === "string" ? { incomplete: r.incomplete } : {}) };
+  if (!bots.length) return { text: ["No other bots you can reach.", ...incomplete].join("\n"), structured };
   const more = bots.length > ROWS_SHOWN ? [`- …and ${bots.length - ROWS_SHOWN} more`] : [];
-  return { text: [`Bots you can reach (${bots.length}):`, ...bots.slice(0, ROWS_SHOWN).map(row), ...more, ...incomplete].join("\n") };
+  return { text: [`Bots you can reach (${bots.length}):`, ...bots.slice(0, ROWS_SHOWN).map(row), ...more, ...incomplete].join("\n"), structured };
 }

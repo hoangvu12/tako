@@ -174,6 +174,8 @@ export interface SendTurnInput {
     /** Loopback URL and turn-scoped bearer for the engine's hook helper; hooks observe and inject context, never decide state. */
     hooks?: { url: string; token: string };
     secretRun?: { url: string; tokenFile: string; commandDir: string };
+    /** The `tako` command for the engine's own shell: the command tools, under this turn's own bearer. */
+    takoCli?: { url: string; tokenFile: string; commandDir: string };
     /** Peer-agent MCP proxy (list_bots / coordinate_bots); the harness owns turns, permissions and recursion limits. */
     agents?: { command: string; args: string[]; env: Record<string, string> };
     /** Physical Android phone tools over authorized USB debugging. */
@@ -290,6 +292,8 @@ export interface ProviderAdapter {
     strictResume?: boolean;
     /** sendTurn can register the harness's hook helper with the engine (integrations.hooks). */
     hooks?: boolean;
+    /** sendTurn puts integrations.takoCli's `tako` command in the engine's own shell. */
+    takoCli?: boolean;
     /** "confined": sendTurn honours `guestConfined`; absent, a guest turn is refused. */
     guestTurns?: "confined";
     /** false: the engine may stream no reasoning before its first tool call, so a turn's silence is not a sign it is idle. */

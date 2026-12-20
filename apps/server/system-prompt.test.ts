@@ -1,5 +1,7 @@
+import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { availableTools } from "./drivers/agents-catalog.ts";
+import { loadBundledSkills } from "./skill-library.ts";
 
 import { soulSystemPrompt } from "./bot-folder.ts";
 import { BUILT_IN_BROWSER_SYSTEM_PROMPT } from "./browser-engine.ts";
@@ -526,10 +528,9 @@ it("a sandboxed engine asks to run a blocked step outside its sandbox instead of
 });
 
 it("pauses only an automation whose steps need an app not connected yet, and keeps one another app calls by link on", () => {
-  // the trigger tool carries it, where the automation is made
-  const trigger = availableTools({} as never).find((tool) => tool.name === "trigger")!.description;
-  expect(trigger).toContain("One whose steps need an app that isn't connected yet is created paused");
-  expect(trigger).toContain("one another app calls by link stays on");
+  const automations = loadBundledSkills(join(import.meta.dirname, "..", "..", "skills")).find((skill) => skill.manifest.id === "automations")!.instructions.replaceAll(/\s+/g, " ");
+  expect(automations).toContain("One whose steps need an app that isn't connected yet is created paused");
+  expect(automations).toContain("one another app calls by link stays on");
   expect(TRIGGER_PROMPT).not.toContain("Connect card");
 });
 

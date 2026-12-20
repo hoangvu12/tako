@@ -3,6 +3,7 @@
 import type { IncomingHttpHeaders } from "node:http";
 
 import { agentsMcp } from "../drivers/agents-mcp.ts";
+import { takoCommandsMcp, type TakoTurn } from "../drivers/tako-commands-mcp.ts";
 import { AGENTS_MCP_ENV } from "../drivers/agents-mcp-env.ts";
 import type { Json } from "../drivers/agents-client.ts";
 import { harnessMcpRequest, MAX_INPUT_BYTES, parseHarnessMcpKind, type HarnessMcpKind } from "../harness-mcp-request.ts";
@@ -12,9 +13,9 @@ import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 
 import { AGENTS_ENV_HEADER, OWN_MCP_HTTP_PATH, SESSION_MCP_SERVER } from "./own-mcp-http-path.ts";
 
-export type OwnMcpKind = "agents" | HarnessMcpKind;
+export type OwnMcpKind = "agents" | "cli" | HarnessMcpKind;
 
-export type OwnMcpBearer = (token: string, kind: OwnMcpKind) => { botId: string; threadId: string } | null;
+export type OwnMcpBearer = (token: string, kind: OwnMcpKind) => { botId: string; threadId: string; tako?: TakoTurn } | null;
 
 function agentsEnv(headers: IncomingHttpHeaders, token: string, harness: string, owner: { botId: string; threadId: string }): NodeJS.ProcessEnv {
   let settings: Record<string, unknown> = {};
@@ -28,7 +29,7 @@ function agentsEnv(headers: IncomingHttpHeaders, token: string, harness: string,
   return { ...env, DUSK_HARNESS_URL: harness, DUSK_COMMS_TOKEN: token, DUSK_BOT_ID: owner.botId, DUSK_THREAD_ID: owner.threadId };
 }
 
-const ownKind = (name: string): OwnMcpKind | null => name === "agents" ? name : parseHarnessMcpKind(name);
+const ownKind = (name: string): OwnMcpKind | null => name === "agents" || name === "cli" ? name : parseHarnessMcpKind(name);
 
 export function createOwnMcpHttpRoutes(bearer: OwnMcpBearer): RouteHandler {
   return async ({ req, res, path, method, json, readBody }: RouteContext) => {
@@ -45,11 +46,13 @@ export function createOwnMcpHttpRoutes(bearer: OwnMcpBearer): RouteHandler {
     const token = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1];
     const owner = token && kind ? bearer(token, kind) : null;
     const session = token && !kind ? sessionMcpAnswer(token) : null;
-    if (!token || (!owner && !session)) return json(res, 401, { error: "unauthorized" });
+    const tako = kind === "cli" ? owner?.tako : undefined;
+    if (!token || (!owner && !session) || (kind === "cli" && !tako)) return json(res, 401, { error: "unauthorized" });
     const body = await readBody(req, MAX_INPUT_BYTES);
     const harness = `http://127.0.0.1:${req.socket.localPort}`;
     const answer: (frame: Json) => Promise<unknown> = session
-      ?? (kind === "agents" ? agentsMcp(agentsEnv(req.headers, token, harness, owner!))
+      ?? (kind === "cli" ? takoCommandsMcp(tako!)
+        : kind === "agents" ? agentsMcp(agentsEnv(req.headers, token, harness, owner!))
         : (frame) => harnessMcpRequest(frame, { url: `${harness}/`, token, kind: kind!, toolLimit: parseToolLimit(req.headers[TOOL_LIMIT_HEADER]) }));
     const frames: Json[] = Array.isArray(body) ? body : [body];
     const replies = (await Promise.all(frames.map(async (frame) => {
