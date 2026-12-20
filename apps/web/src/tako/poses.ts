@@ -1,13 +1,13 @@
 import type { MarkGaze, MarkReaction, MarkState } from "../components/mascot-engine.ts";
 
-export type TakoEye = "pill" | "round" | "happy" | "squeeze" | "sad" | "angry" | "sleepy";
+export type TakoFace = "content" | "happy" | "excited" | "asleep" | "crying" | "sideEye" | "working" | "peek";
 
 export interface TakoPose {
   x: number; y: number; tilt: number; scaleX: number; scaleY: number; lookX: number; lookY: number;
-  eye: TakoEye; open: number; earRaiseL: number; earRaiseR: number; ripple: number; ripplePhase: number; dots: number; litDot: number;
+  eye: TakoFace; open: number; earRaiseL: number; earRaiseR: number; ripple: number; ripplePhase: number; dots: number; litDot: number;
 }
 
-const REST: TakoPose = { x: 0, y: 0, tilt: 0, scaleX: 1, scaleY: 1, lookX: 0, lookY: 0, eye: "pill", open: 1, earRaiseL: 0, earRaiseR: 0, ripple: 2.5, ripplePhase: 0, dots: 0, litDot: 0 };
+const REST: TakoPose = { x: 0, y: 0, tilt: 0, scaleX: 1, scaleY: 1, lookX: 0, lookY: 0, eye: "content", open: 1, earRaiseL: 0, earRaiseR: 0, ripple: 2.5, ripplePhase: 0, dots: 0, litDot: 0 };
 
 const TAU = Math.PI * 2;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -31,60 +31,60 @@ const MOTIONS = {
   } },
   pondering: { seconds: 4, stillAt: 1, pose(t) {
     const bob = sine(t, 2);
-    return { lookY: -4, lookX: 1.5 * sine(t, 4), y: 1.2 * bob, scaleY: 1 - 0.012 * bob, scaleX: 1 + 0.008 * bob,
+    return { eye: "working", lookY: -4, lookX: 1.5 * sine(t, 4), y: 1.2 * bob, scaleY: 1 - 0.012 * bob, scaleX: 1 + 0.008 * bob,
       open: 1 - pulse(t, 2.6, 0.16), earRaiseL: 6, earRaiseR: 6, ripple: 1.8, ripplePhase: (TAU * t) / 2 };
   } },
   talking: { seconds: 3, stillAt: 0.19, pose(t) {
     const beat = Math.abs(Math.sin((Math.PI * t) / 0.375));
-    return { y: -2.2 * beat, scaleY: 1 + 0.035 * beat, scaleX: 1 - 0.02 * beat, lookX: 3 * sine(t, 3), lookY: -1,
+    return { eye: "working", y: -2.2 * beat, scaleY: 1 + 0.035 * beat, scaleX: 1 - 0.02 * beat, lookX: 3 * sine(t, 3), lookY: -1,
       open: 1 - pulse(t, 1.5, 0.16), earRaiseL: 7 * beat, earRaiseR: 7 * beat, ripple: 3.5, ripplePhase: (TAU * t) / 0.75 };
   } },
   working: { seconds: 6, stillAt: 0.5, pose(t) {
     const typing = 1 - hold(t, 4, 4.2, 5.2, 5.4), up = 1 - typing, scan = sine(t, 2);
-    return { eye: up > 0.5 ? "pill" : "round", lookX: 4.5 * scan * typing + 4 * up, lookY: 4 * typing - 4 * up,
+    return { eye: up > 0.5 ? "content" : "working", lookX: 4.5 * scan * typing + 4 * up, lookY: 4 * typing - 4 * up,
       y: 1.4 * Math.abs(sine(t, 0.4)) * typing, tilt: 3 * scan * typing,
       open: 1 - pulse(t, 4.05, 0.15) - pulse(t, 5.25, 0.15),
       earRaiseL: 9 * pulse(t % 1.5, 0.2, 0.2), earRaiseR: 9 * pulse(t % 1.5, 0.9, 0.2), ripple: 2.5 + 3.5 * typing, ripplePhase: (TAU * t) / 0.6 };
   } },
   needsYou: { seconds: 3, stillAt: 1.6, pose(t) {
     const side = hold(t, 0.05, 0.3, 0.8, 0.95), tight = hold(t, 0.9, 1.05, 2.25, 2.4);
-    return { lookX: 6 * side, eye: tight > 0.5 ? "squeeze" : "pill", open: 1 - pulse(t, 2.35, 0.2),
+    return { lookX: 6 * side, eye: "sideEye", open: 1 - pulse(t, 2.35, 0.2),
       x: 1.3 * sine(t, 0.12) * tight, scaleX: 1 - 0.05 * tight, scaleY: 1 - 0.05 * tight,
       earRaiseL: -12 * tight, earRaiseR: -12 * tight, ripplePhase: (TAU * t) / 3 };
   } },
-  finished: { seconds: 4, stillAt: 0.75, pose(t) {
+  finished: { seconds: 4, stillAt: 2, pose(t) {
     const crouch = pulse(t, 0.2, 0.3) + 0.8 * pulse(t, 1.05, 0.25) + 0.5 * pulse(t, 1.9, 0.2);
     const air = pulse(t, 0.45, 0.6), air2 = pulse(t, 1.4, 0.5);
     const sway = Math.sin(TAU * (t - 2.1)) * hold(t, 2.1, 2.3, 3.3, 3.9);
-    return { eye: t > 0.15 && t < 3.85 ? "happy" : "pill", y: -18 * air - 9 * air2, tilt: 6 * sway,
+    return { eye: t > 0.15 && t < 3.85 ? "happy" : "content", y: -18 * air - 9 * air2, tilt: 6 * sway,
       scaleY: 1 - 0.13 * crouch + 0.08 * air + 0.04 * air2, scaleX: 1 + 0.1 * crouch - 0.05 * air - 0.03 * air2,
       earRaiseL: 26 * air + 14 * air2 + 5 * sway, earRaiseR: 26 * air + 14 * air2 - 5 * sway, ripple: 2.5 + 3 * (air + air2), ripplePhase: (TAU * t) / 0.8 };
   } },
   failed: { seconds: 3, stillAt: 1.6, pose(t) {
     const slump = hold(t, 0.2, 0.8, 2.6, 3);
-    return { x: 3 * sine(t, 0.16) * (1 - clamp01(t / 0.5)), eye: slump > 0.4 ? "sad" : "pill",
+    return { x: 3 * sine(t, 0.16) * (1 - clamp01(t / 0.5)), eye: slump > 0.4 ? "crying" : "content",
       scaleY: 1 - 0.1 * slump, scaleX: 1 + 0.06 * slump, earRaiseL: -24 * slump, earRaiseR: -24 * slump, ripple: 1, open: 1 - pulse(t, 0.25, 0.15) };
   } },
   chilling: { seconds: 6, stillAt: 3.6, pose(t) {
     const calm = hold(t, 1.4, 2.3, 5.2, 5.6), b = sine(t, 3);
     const settle = 6 * pulse(t, 2.3, 0.35) - 10 * pulse(t, 5.6, 0.3);
-    return { eye: calm > 0.6 ? "sleepy" : "pill", open: 1 - pulse(t, 0.7, 0.15) - pulse(t, 1.85, 0.2) - pulse(t, 5.35, 0.2),
+    return { eye: calm > 0.6 ? "asleep" : "content", open: 1 - pulse(t, 0.7, 0.15) - pulse(t, 1.85, 0.2) - pulse(t, 5.35, 0.2),
       earRaiseL: -50 * calm + settle, earRaiseR: -50 * calm + settle, scaleY: 1 - 0.035 * calm + 0.02 * b, scaleX: 1 + 0.03 * calm - 0.012 * b, ripple: 1.5, ripplePhase: (TAU * t) / 3 };
   } },
   chilled: { seconds: 6, stillAt: 2, pose(t) {
     const b = sine(t, 3);
-    return { eye: "sleepy", open: 1 - pulse(t, 4.2, 0.22), earRaiseL: -50 + 1.5 * b, earRaiseR: -50 + 1.5 * b,
+    return { eye: "asleep", open: 1 - pulse(t, 4.2, 0.22), earRaiseL: -50 + 1.5 * b, earRaiseR: -50 + 1.5 * b,
       scaleY: 0.965 + 0.02 * b, scaleX: 1.03 - 0.012 * b, ripple: 1.5, ripplePhase: (TAU * t) / 3 };
   } },
   petted: { seconds: 3, stillAt: 1.4, pose(t) {
     const touch = hold(t, 0.3, 0.55, 2.3, 2.5), stroke = Math.sin((TAU * (t - 0.5)) / 0.9) * touch;
     const spring = 12 * pulse(t, 2.5, 0.3);
-    return { eye: touch > 0.5 ? "happy" : "pill", open: 1 - pulse(t, 0.4, 0.15), earRaiseL: -52 * touch + spring, earRaiseR: -52 * touch + spring,
+    return { eye: touch > 0.5 ? "peek" : "content", open: 1 - pulse(t, 0.4, 0.15), earRaiseL: -52 * touch + spring, earRaiseR: -52 * touch + spring,
       scaleY: 1 - 0.07 * touch, scaleX: 1 + 0.045 * touch, tilt: 3.5 * stroke, ripple: 2, ripplePhase: (TAU * t) / 1.5 };
   } },
   sleeping: { seconds: 4, stillAt: 1, pose(t) {
     const b = sine(t, 4);
-    return { eye: "sleepy", scaleY: 0.97 + 0.045 * b, scaleX: 1.02 - 0.03 * b, earRaiseL: -18 + 3 * b, earRaiseR: -18 + 3 * b, ripple: 0.8, ripplePhase: (TAU * t) / 4 };
+    return { eye: "asleep", scaleY: 0.97 + 0.045 * b, scaleX: 1.02 - 0.03 * b, earRaiseL: -18 + 3 * b, earRaiseR: -18 + 3 * b, ripple: 0.8, ripplePhase: (TAU * t) / 4 };
   } },
   listening: { seconds: 4, stillAt: 0.6, pose(t) {
     const b = sine(t, 4), perk = hold(t, 0, 0.3, 3.7, 4);
@@ -93,12 +93,12 @@ const MOTIONS = {
   } },
   searching: { seconds: 4, stillAt: 1, pose(t) {
     const scan = sine(t, 4), peer = Math.abs(scan);
-    return { eye: "round", lookX: 7 * scan, lookY: -1, x: 2 * scan, open: 1 - pulse(t, 2, 0.15),
+    return { eye: "working", lookX: 7 * scan, lookY: -1, x: 2 * scan, open: 1 - pulse(t, 2, 0.15),
       earRaiseL: 10 * clamp01(-scan) + 4, earRaiseR: 10 * clamp01(scan) + 4, scaleY: 1 + 0.015 * peer, ripple: 3, ripplePhase: (TAU * t) / 1.3 };
   } },
   reading: { seconds: 4, stillAt: 0.9, pose(t) {
     const line = (t % 2) / 2, across = seg(line, 0, 0.85) - seg(line, 0.85, 1);
-    return { lookX: -5 + 10 * across, lookY: 3.5, open: 1 - pulse(t, 1.75, 0.15) - pulse(t, 3.75, 0.15),
+    return { eye: "working", lookX: -5 + 10 * across, lookY: 3.5, open: 1 - pulse(t, 1.75, 0.15) - pulse(t, 3.75, 0.15),
       earRaiseL: 5, earRaiseR: 5 + 7 * pulse(t, 2.6, 0.22), scaleY: 1 + 0.012 * sine(t, 4), ripple: 1.8, ripplePhase: (TAU * t) / 2 };
   } },
   waiting: { seconds: 6, stillAt: 0, pose(t) {
@@ -108,7 +108,7 @@ const MOTIONS = {
   } },
   waking: { seconds: 4, stillAt: 1.5, pose(t) {
     const up = seg(t, 0.3, 1.1), stretch = pulse(t, 1, 0.7), b = sine(t, 4);
-    return { eye: up > 0.5 ? "pill" : "sleepy", open: 1 - pulse(t, 0.55, 0.3) - pulse(t, 2.2, 0.16),
+    return { eye: up > 0.5 ? "content" : "asleep", open: 1 - pulse(t, 0.55, 0.3) - pulse(t, 2.2, 0.16),
       earRaiseL: -18 * (1 - up) + 20 * stretch, earRaiseR: -18 * (1 - up) + 20 * stretch,
       scaleY: 0.97 + 0.03 * up + 0.07 * stretch + 0.012 * b * up, scaleX: 1.02 - 0.02 * up - 0.04 * stretch, ripple: 0.8 + 1.7 * up, ripplePhase: (TAU * t) / 3 };
   } },
@@ -117,24 +117,24 @@ const MOTIONS = {
     return { eye: "happy", y: -3 * bounce, scaleY: 1 + 0.03 * bounce, scaleX: 1 - 0.018 * bounce,
       earRaiseL: 10 * bounce, earRaiseR: 10 * bounce, ripple: 3, ripplePhase: (TAU * t) / 1 };
   } },
-  excited: { seconds: 2, stillAt: 0.25, pose(t) {
+  excited: { seconds: 2, stillAt: 0, pose(t) {
     const hop = Math.abs(sine(t, 1)), land = pulse(t % 0.5, 0, 0.12);
-    return { eye: "happy", y: -9 * hop, scaleY: 1 + 0.06 * hop - 0.07 * land, scaleX: 1 - 0.04 * hop + 0.05 * land,
+    return { eye: "excited", y: -9 * hop, scaleY: 1 + 0.06 * hop - 0.07 * land, scaleX: 1 - 0.04 * hop + 0.05 * land,
       earRaiseL: 22 * hop, earRaiseR: 22 * hop, ripple: 2.5 + 3 * hop, ripplePhase: (TAU * t) / 0.5 };
   } },
   laughing: { seconds: 2, stillAt: 0.1, pose(t) {
     const shake = Math.abs(sine(t, 0.4)), lean = sine(t, 2);
-    return { eye: "happy", y: 2.5 * shake, scaleY: 1 - 0.045 * shake, scaleX: 1 + 0.03 * shake, tilt: 2.5 * lean,
+    return { eye: "excited", y: 2.5 * shake, scaleY: 1 - 0.045 * shake, scaleX: 1 + 0.03 * shake, tilt: 2.5 * lean,
       earRaiseL: -8 + 10 * shake, earRaiseR: -8 + 10 * shake, ripple: 4, ripplePhase: (TAU * t) / 0.4 };
   } },
   proud: { seconds: 4, stillAt: 1.5, pose(t) {
     const tall = hold(t, 0, 0.5, 3.5, 4), b = sine(t, 4);
-    return { eye: tall > 0.5 ? "happy" : "pill", lookY: -2 * tall, scaleY: 1 + 0.055 * tall + 0.012 * b, scaleX: 1 - 0.03 * tall,
+    return { eye: tall > 0.5 ? "happy" : "content", lookY: -2 * tall, scaleY: 1 + 0.055 * tall + 0.012 * b, scaleX: 1 - 0.03 * tall,
       earRaiseL: 16 * tall, earRaiseR: 16 * tall, ripple: 2, ripplePhase: (TAU * t) / 4 };
   } },
   curious: { seconds: 4, stillAt: 1, pose(t) {
     const lean = hold(t, 0, 0.4, 1.7, 2.1) - hold(t, 2, 2.4, 3.6, 4);
-    return { eye: "round", lookX: 5.5 * lean, lookY: -3 * Math.abs(lean), x: 1.5 * lean, open: 1 - pulse(t, 1.9, 0.16) - pulse(t, 3.9, 0.1),
+    return { eye: "working", lookX: 5.5 * lean, lookY: -3 * Math.abs(lean), x: 1.5 * lean, open: 1 - pulse(t, 1.9, 0.16) - pulse(t, 3.9, 0.1),
       earRaiseL: 14 * clamp01(-lean) - 10 * clamp01(lean), earRaiseR: 14 * clamp01(lean) - 10 * clamp01(-lean), scaleY: 1 + 0.02 * Math.abs(lean), ripple: 2.5, ripplePhase: (TAU * t) / 2 };
   } },
   playful: { seconds: 2, stillAt: 0, pose(t) {
@@ -149,53 +149,53 @@ const MOTIONS = {
   } },
   surprised: { seconds: 3, stillAt: 0.5, pose(t) {
     const jolt = pulse(t, 0, 0.35), wide = hold(t, 0.05, 0.2, 2.5, 2.9);
-    return { eye: wide > 0.5 ? "round" : "pill", y: -7 * jolt, scaleY: 1 + 0.08 * jolt + 0.02 * wide, scaleX: 1 - 0.05 * jolt,
+    return { eye: wide > 0.5 ? "working" : "content", y: -7 * jolt, scaleY: 1 + 0.08 * jolt + 0.02 * wide, scaleX: 1 - 0.05 * jolt,
       open: 1 - pulse(t, 2.6, 0.2), earRaiseL: 24 * wide + 6 * jolt, earRaiseR: 24 * wide + 6 * jolt, ripple: 2.5 + 3 * jolt, ripplePhase: (TAU * t) / 1.5 };
   } },
   suspicious: { seconds: 4, stillAt: 1.2, pose(t) {
     const glance = hold(t, 0.5, 0.8, 1.9, 2.2) - hold(t, 2.4, 2.7, 3.4, 3.7);
-    return { eye: "sleepy", lookX: 6 * glance, x: 1.2 * glance, earRaiseL: 10 + 8 * clamp01(-glance), earRaiseR: 10 + 8 * clamp01(glance),
+    return { eye: "sideEye", lookX: 6 * glance, x: 1.2 * glance, earRaiseL: 10 + 8 * clamp01(-glance), earRaiseR: 10 + 8 * clamp01(glance),
       scaleY: 0.99 + 0.01 * sine(t, 4), ripple: 1.2, ripplePhase: (TAU * t) / 4 };
   } },
   angry: { seconds: 2.5, stillAt: 1, pose(t) {
     const fume = hold(t, 0, 0.2, 2.2, 2.5), shake = sine(t, 0.1) * (1 - seg(t, 0.15, 0.6)), huff = pulse(t, 1.4, 0.35);
-    return { eye: fume > 0.5 ? "angry" : "pill", lookY: 1 * fume, x: 1.6 * shake * fume, scaleY: 1 - 0.03 * fume + 0.03 * huff, scaleX: 1 + 0.02 * fume - 0.015 * huff,
+    return { eye: fume > 0.5 ? "sideEye" : "content", lookY: 1 * fume, x: 1.6 * shake * fume, scaleY: 1 - 0.03 * fume + 0.03 * huff, scaleX: 1 + 0.02 * fume - 0.015 * huff,
       earRaiseL: 14 * fume + 6 * huff, earRaiseR: 14 * fume + 6 * huff, ripple: 3, ripplePhase: (TAU * t) / 0.5 };
   } },
   confused: { seconds: 4, stillAt: 2, pose(t) {
     const tip = sine(t, 4), left = clamp01(-tip), right = clamp01(tip);
-    return { eye: "round", lookX: 4 * tip, lookY: -2, tilt: 4 * tip, open: 1 - pulse(t, 0.9, 0.15) - pulse(t, 2.9, 0.15),
+    return { eye: "working", lookX: 4 * tip, lookY: -2, tilt: 4 * tip, open: 1 - pulse(t, 0.9, 0.15) - pulse(t, 2.9, 0.15),
       earRaiseL: 12 * left - 16 * right, earRaiseR: 12 * right - 16 * left, ripple: 2, ripplePhase: (TAU * t) / 2 };
   } },
   sad: { seconds: 4, stillAt: 1.5, pose(t) {
     const slump = hold(t, 0, 0.6, 3.5, 4), sigh = pulse(t, 1.8, 0.9);
-    return { eye: slump > 0.4 ? "sad" : "pill", scaleY: 1 - 0.09 * slump + 0.025 * sigh, scaleX: 1 + 0.05 * slump - 0.015 * sigh,
+    return { eye: slump > 0.4 ? "crying" : "content", scaleY: 1 - 0.09 * slump + 0.025 * sigh, scaleX: 1 + 0.05 * slump - 0.015 * sigh,
       earRaiseL: -24 * slump - 4 * sigh, earRaiseR: -24 * slump - 4 * sigh, ripple: 1, ripplePhase: (TAU * t) / 4 };
   } },
   drowsy: { seconds: 6, stillAt: 2.4, pose(t) {
     const nod = hold(t, 0.8, 2, 4.4, 4.7), b = sine(t, 3);
-    return { eye: nod > 0.55 ? "sleepy" : "pill", open: 1 - 0.4 * seg(t, 0, 0.8) * (1 - seg(t, 4.7, 5)) - pulse(t, 5.3, 0.2),
+    return { eye: nod > 0.55 ? "asleep" : "content", open: 1 - 0.4 * seg(t, 0, 0.8) * (1 - seg(t, 4.7, 5)) - pulse(t, 5.3, 0.2),
       y: 2.5 * nod, earRaiseL: -30 * nod + 8 * pulse(t, 4.4, 0.3), earRaiseR: -30 * nod + 8 * pulse(t, 4.4, 0.3),
       scaleY: 1 - 0.03 * nod + 0.015 * b, scaleX: 1 + 0.02 * nod - 0.01 * b, ripple: 1.2, ripplePhase: (TAU * t) / 3 };
   } },
   bored: { seconds: 6, stillAt: 2, pose(t) {
     const away = hold(t, 0.6, 1.1, 4.6, 5.1), sigh = pulse(t, 2.6, 1.2);
-    return { eye: away > 0.5 ? "sleepy" : "pill", lookX: 5 * away, open: 1 - pulse(t, 0.3, 0.16) - pulse(t, 5.4, 0.16),
+    return { eye: away > 0.5 ? "asleep" : "content", lookX: 5 * away, open: 1 - pulse(t, 0.3, 0.16) - pulse(t, 5.4, 0.16),
       scaleY: 1 - 0.03 * away + 0.035 * sigh, scaleX: 1 + 0.02 * away - 0.02 * sigh, earRaiseL: -20 * away, earRaiseR: -20 * away - 5 * sigh, ripple: 1, ripplePhase: (TAU * t) / 6 };
   } },
   scared: { seconds: 2, stillAt: 0.6, pose(t) {
     const fear = hold(t, 0, 0.2, 1.75, 2);
-    return { eye: fear > 0.5 ? "round" : "pill", lookY: -1.5 * fear, x: 1.5 * sine(t, 0.1) * fear, scaleY: 1 - 0.07 * fear, scaleX: 1 - 0.05 * fear,
+    return { eye: fear > 0.5 ? "working" : "content", lookY: -1.5 * fear, x: 1.5 * sine(t, 0.1) * fear, scaleY: 1 - 0.07 * fear, scaleX: 1 - 0.05 * fear,
       earRaiseL: -30 * fear, earRaiseR: -30 * fear, ripple: 4.5, ripplePhase: (TAU * t) / 0.25 };
   } },
   approving: { seconds: 3, stillAt: 0.5, pose(t) {
     const nod = pulse(t, 0.3, 0.4) + pulse(t, 0.9, 0.4), glad = hold(t, 0.1, 0.3, 2.4, 2.8);
-    return { eye: glad > 0.5 ? "happy" : "pill", y: 3.5 * nod, lookY: 2 * nod, scaleY: 1 - 0.05 * nod, scaleX: 1 + 0.03 * nod,
+    return { eye: glad > 0.5 ? "happy" : "content", y: 3.5 * nod, lookY: 2 * nod, scaleY: 1 - 0.05 * nod, scaleX: 1 + 0.03 * nod,
       earRaiseL: 8 * glad - 10 * nod, earRaiseR: 8 * glad - 10 * nod, ripplePhase: (TAU * t) / 3 };
   } },
   spawning: { seconds: 3, stillAt: 1.2, pose(t) {
     const grown = seg(t, 0, 0.45), pop = pulse(t, 0.35, 0.4), glad = hold(t, 0.4, 0.6, 2.5, 2.9);
-    return { eye: glad > 0.5 ? "happy" : "pill", scaleX: 0.55 + 0.45 * grown - 0.04 * pop, scaleY: 0.55 + 0.45 * grown + 0.09 * pop, y: -5 * pop,
+    return { eye: glad > 0.5 ? "happy" : "content", scaleX: 0.55 + 0.45 * grown - 0.04 * pop, scaleY: 0.55 + 0.45 * grown + 0.09 * pop, y: -5 * pop,
       earRaiseL: -40 * (1 - grown) + 22 * pop, earRaiseR: -40 * (1 - grown) + 22 * pop, ripple: 2.5 + 3 * pop, ripplePhase: (TAU * t) / 1.5 };
   } },
   logo: { seconds: 1, stillAt: 0, pose: () => ({}) },
@@ -230,7 +230,7 @@ const wrap = (t: number, seconds: number) => ((t % seconds) + seconds) % seconds
 const BLINK_REACH_SECONDS = 0.09;
 const BLINK_STEPS = 6;
 
-function opennessAcrossEyeChange(eyeAt: (t: number) => TakoEye, t: number): number {
+function opennessAcrossEyeChange(eyeAt: (t: number) => TakoFace, t: number): number {
   const here = eyeAt(t);
   for (let step = 1; step <= BLINK_STEPS; step++) {
     const d = (BLINK_REACH_SECONDS * step) / BLINK_STEPS;
@@ -270,7 +270,7 @@ const REACTIONS: Record<MarkReaction, TakoReaction> = {
   } },
   startle: { seconds: 0.7, delta(t) {
     const jolt = pulse(t, 0, 0.3), wide = hold(t, 0, 0.08, 0.5, 0.7);
-    return { y: -4 * jolt, scaleY: 0.07 * jolt, scaleX: -0.05 * jolt, earRaiseL: 22 * wide, earRaiseR: 22 * wide, ...(wide > 0.5 ? { eye: "round" as const } : {}) };
+    return { y: -4 * jolt, scaleY: 0.07 * jolt, scaleX: -0.05 * jolt, earRaiseL: 22 * wide, earRaiseR: 22 * wide, ...(wide > 0.5 ? { eye: "working" as const } : {}) };
   } },
   nod: { seconds: 0.8, delta(t) {
     const nod = pulse(t, 0, 0.4) + pulse(t, 0.4, 0.4);

@@ -71,14 +71,14 @@ describe("new bot", () => {
 
   it("gives a name typed in the dialog that another bot has, in any case, the next number too", async () => {
     const typed = server();
-    await newBot(typed.request, { choices: { name: "nova", color: "blue", look: "crown" } }, [{ name: "Nova" }] as Bot[]);
+    await newBot(typed.request, { choices: { name: "nova", color: "blue", look: "crown", body: "regular" } }, [{ name: "Nova" }] as Bot[]);
     expect(typed.created()).toMatchObject({ name: "nova 2" });
   });
 
-  it("makes the bot in Create New Bot's look and colour", async () => {
+  it("makes the bot in Create New Bot's look, body and colour", async () => {
     const { calls, request, created } = server();
-    await newBot(request, { choices: { name: "Ada", color: "plum", look: "wizard" } });
-    expect(created()).toMatchObject({ name: "Ada", look: "wizard" });
+    await newBot(request, { choices: { name: "Ada", color: "plum", look: "wizard", body: "tall" } });
+    expect(created()).toMatchObject({ name: "Ada", look: "wizard", takoBody: "tall" });
     expect(calls.find((call) => call.method === "PATCH")!.body).toMatchObject({ color: "plum" });
   });
 
@@ -147,8 +147,8 @@ describe("new bot", () => {
   it("from a paired device, sends Create New Bot's name, look and colour in the one create request", async () => {
     vi.stubGlobal("window", { duskDesktop: { remoteClient: { active: true } } });
     const { calls, request } = server();
-    await newBot(request, { choices: { name: "Ada", color: "blue", look: "halo" } });
-    expect(calls).toEqual([{ method: "POST", path: "/api/bots", body: { greeting: false, name: "Ada", look: "halo", settings: { color: "blue" } } },
+    await newBot(request, { choices: { name: "Ada", color: "blue", look: "halo", body: "squat" } });
+    expect(calls).toEqual([{ method: "POST", path: "/api/bots", body: { greeting: false, name: "Ada", look: "halo", takoBody: "squat", settings: { color: "blue" } } },
       { method: "POST", path: "/api/bots/created/intro", body: {} }]);
   });
 });

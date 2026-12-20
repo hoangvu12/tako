@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 
 import { canonicalJson, decodeBase64 } from "../../packages/shared/package-format.ts";
-import { takoLookId, type TakoLookId } from "../../packages/shared/tako-looks.ts";
+import { takoBodyId, takoLookId, type TakoBodyId, type TakoLookId } from "../../packages/shared/tako-looks.ts";
 import type {
   PackageAgent,
   PackageConnection,
@@ -35,6 +35,7 @@ export interface LookValue {
   mascotExpression: string | null;
   mascotBody: string | null;
   look?: TakoLookId;
+  takoBody?: TakoBodyId;
   avatar: string | null;
   crop: string | null;
 }
@@ -46,6 +47,7 @@ export function releaseLook(appearance: PackageAgent["appearance"]): LookValue {
     mascotExpression: appearance.mascotExpression ?? null,
     mascotBody: appearance.mascotBody ?? null,
     ...(appearance.look ? { look: takoLookId(appearance.look) } : {}),
+    ...(appearance.takoBody ? { takoBody: takoBodyId(appearance.takoBody) } : {}),
     avatar: bytes ? sha256Hex(bytes) : null,
     crop: appearance.avatar?.crop ?? null,
   };

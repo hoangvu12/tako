@@ -201,6 +201,7 @@ export function createBotPackageExport(input: {
     if (bot.mascotExpression) appearance.mascotExpression = bot.mascotExpression;
     if (bot.mascotBody) appearance.mascotBody = bot.mascotBody;
     if (bot.look) appearance.look = bot.look;
+    if (bot.takoBody) appearance.takoBody = bot.takoBody;
     const agent: BotPackageDefinition["agents"][number] = {
       key: idToKey.get(bot.id)!,
       name: bot.name,

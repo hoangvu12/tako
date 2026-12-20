@@ -1,5 +1,5 @@
 import { DEFAULT_BOT_BODY, type DuskBodyId } from "../../packages/shared/body-migration.ts";
-import { TAKO_LOOK_IDS, type TakoLookId } from "../../packages/shared/tako-looks.ts";
+import { TAKO_BODY_IDS, TAKO_LOOK_IDS, type TakoBodyId, type TakoLookId } from "../../packages/shared/tako-looks.ts";
 import { MAUS_COLOR_NAMES, type MausColor } from "../../packages/shared/wire.ts";
 
 export const STARTER_COLORS: readonly MausColor[] = MAUS_COLOR_NAMES.filter((color) => color !== "silver" && color !== "chrome");
@@ -13,7 +13,7 @@ const pick = <T>(pool: readonly T[], random: () => number): T => pool[Math.min(p
 export function freshLook(
   bots: ReadonlyArray<{ color: MausColor }>,
   random: () => number = Math.random,
-): { color: MausColor; mascotBody: DuskBodyId; look: TakoLookId } {
+): { color: MausColor; mascotBody: DuskBodyId; look: TakoLookId; takoBody: TakoBodyId } {
   const unworn = STARTER_COLORS.filter((color) => !bots.some((bot) => bot.color === color));
-  return { color: pick(unworn.length ? unworn : STARTER_COLORS, random), mascotBody: DEFAULT_BOT_BODY, look: pick(TAKO_LOOK_IDS, random) };
+  return { color: pick(unworn.length ? unworn : STARTER_COLORS, random), mascotBody: DEFAULT_BOT_BODY, look: pick(TAKO_LOOK_IDS, random), takoBody: pick(TAKO_BODY_IDS, random) };
 }
