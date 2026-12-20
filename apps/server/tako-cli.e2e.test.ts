@@ -194,15 +194,19 @@ describe.skipIf(process.platform === "win32")("the tako command in a bot's shell
     expect(old.stderr).toContain("this turn has ended");
   }, 90_000);
 
-  it("leaves no token file behind when the server stops mid-turn", async () => {
+  it("leaves no token file behind when the server stops mid-turn, and starts with tako-secret in place of dusk-secret", async () => {
     const held = await armB.create("Hal", "hold");
     await armB.holdTurn(held);
     const tokenFile = JSON.parse(readFileSync(armB.file("hold-dump.json"), "utf8")).env.DUSK_TAKO_FILE as string;
     expect(existsSync(tokenFile)).toBe(true);
     await armB.server.stop();
     const left = existsSync(tokenFile);
+    const commands = join(armB.server.dataDir, "secret-run-bin");
+    writeFileSync(join(commands, "dusk-secret"), "#!/bin/sh\n");
     await armB.server.start();
     expect(left).toBe(false);
+    expect(existsSync(join(commands, "dusk-secret"))).toBe(false);
+    expect(existsSync(join(commands, "tako-secret"))).toBe(true);
   }, 90_000);
 
   it("grants a tako read exactly as it grants a tool read: unasked on Ask, asked on Custom", async () => {

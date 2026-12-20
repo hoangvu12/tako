@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { writeFileAtomicIfChanged } from "./atomic.ts";
 
-export const SECRET_RUN_COMMAND = "dusk-secret";
+export const SECRET_RUN_COMMAND = "tako-secret";
+export const RETIRED_SECRET_RUN_COMMAND = "dusk-secret";
 export const TAKO_COMMAND = "tako";
 
 export function installShellCommand(dir: string, name: string, script: string): void {
@@ -16,6 +17,10 @@ export function installShellCommand(dir: string, name: string, script: string): 
   }
   const quoted = (path: string) => `'${path.replace(/'/g, "'\\''")}'`;
   writeFileSync(join(dir, name), `#!/bin/sh\n${asNode}exec ${quoted(process.execPath)} ${quoted(script)} "$@"\n`, { mode: 0o755 });
+}
+
+export function removeShellCommand(dir: string, name: string): void {
+  for (const file of [name, `${name}.cmd`]) rmSync(join(dir, file), { force: true });
 }
 
 export function secretRunTokenFile(dataDir: string, botId: string, threadId: string): string {

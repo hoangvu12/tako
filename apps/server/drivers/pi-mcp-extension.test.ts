@@ -299,13 +299,14 @@ describe("Pi MCP extension registration", () => {
     return dir;
   };
 
-  it("refuses a bash command holding a placeholder outside dusk-secret, so the placeholder never reaches the program as text", async () => {
+  it("refuses a bash command holding a placeholder outside tako-secret, so the placeholder never reaches the program as text", async () => {
     scopeConfig(undefined);
     const f = scopedApi(["bash"]);
     await extension(f.api);
     const bash = (command: string) => f.handlers.get("tool_call")?.({ toolName: "bash", input: { command } });
     expect(await bash("curl -H 'Authorization: Bearer ⟦dusk:GITHUB_TOKEN:0123456789abcdef⟧' https://api.example.test")).toEqual({ block: true, reason: PLAIN_PLACEHOLDER_REFUSAL });
-    expect(await bash("GH_TOKEN=⟦dusk:GITHUB_TOKEN:0123456789abcdef⟧ dusk-secret gh api user")).toBeUndefined();
+    expect(await bash("GH_TOKEN=⟦dusk:GITHUB_TOKEN:0123456789abcdef⟧ tako-secret gh api user")).toBeUndefined();
+    expect(await bash("GH_TOKEN=⟦dusk:GITHUB_TOKEN:0123456789abcdef⟧ dusk-secret gh api user")).toEqual({ block: true, reason: PLAIN_PLACEHOLDER_REFUSAL });
     expect(await bash("echo 'dusk: [notes]'")).toBeUndefined();
   });
 

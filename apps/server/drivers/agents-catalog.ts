@@ -494,7 +494,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "use_secret",
     description:
-      "Use a Vault secret (a key, a token, a login) without seeing it: returns a placeholder for you in this conversation, which dusk swaps for the value where it goes, as in dusk-secret <command>. Not saved: request_credential.",
+      "Use a Vault secret (a key, a token, a login) without seeing it: returns a placeholder for you in this conversation, which Takodachi swaps for the value where it goes, as in tako-secret <command>. Not saved: request_credential.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
