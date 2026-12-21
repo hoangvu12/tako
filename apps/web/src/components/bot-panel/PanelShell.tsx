@@ -160,7 +160,6 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
         <div className="relative pb-3 pt-2" ref={editorRef}>
           <PanelHero
             bot={bot}
-            activeState={derived.activeState}
             patch={derived.patch}
             editorOpen={editorOpen}
             onToggleEditor={() => { wakeSystemControls(); setEditorOpen((open) => !open); }}
