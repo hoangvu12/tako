@@ -650,7 +650,7 @@ describe("configuration boundaries", () => {
     expect(advancedStopInComposerEnabled({ features: { advancedStopInComposer: true } })).toBe(true);
     expect(parseConfigPatch({ features: { advancedMode: true } })).toEqual({ features: { advancedMode: true } });
     // every Settings > Advanced piece is kept, not dropped as an unknown flag
-    const pieces = Object.fromEntries([...ADVANCED_FEATURE_KEYS, "acpPlanLines"].map((key) => [key, true]));
+    const pieces = Object.fromEntries([...ADVANCED_FEATURE_KEYS, "acpPlanLines", "threadSteps"].map((key) => [key, true]));
     expect(parseConfigPatch({ features: pieces })).toEqual({ features: pieces });
     expect(() => parseConfigPatch({ features: { advancedMode: "yes" } })).toThrow("features.advancedMode");
     expect(advancedModeEnabled({ features: { advancedMode: true } })).toBe(true);

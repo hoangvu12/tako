@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Bug, ChartColumn, Hourglass, Layers, ListChecks, SlidersHorizontal, Sparkles, Square, Timer } from "../../icons";
+import { Bot, Bug, ChartColumn, Hourglass, Layers, ListChecks, SlidersHorizontal, Sparkles, Square, Timer } from "../../icons";
 import { t } from "@/lib/i18n";
 import { useAdvancedSwitches } from "@/components/AdvancedSettings";
 import type { AdvancedFeatureKey } from "../../../../../packages/shared/advanced-features";
@@ -7,7 +7,7 @@ import { Sheet } from "../Sheet";
 import { SettingsSection, SettingsSwitch } from "./SettingsRow";
 
 const ICONS: Partial<Record<AdvancedFeatureKey, ReactNode>> = {
-  advancedSteps: <Layers />, advancedModelName: <Sparkles />, advancedTurnUsage: <ChartColumn />, advancedTurnTiming: <Timer />,
+  advancedSteps: <Layers />, threadSteps: <Bot />, advancedModelName: <Sparkles />, advancedTurnUsage: <ChartColumn />, advancedTurnTiming: <Timer />,
   advancedStopStep: <Square />, advancedStopInComposer: <Hourglass />, advancedTrace: <Bug />, acpPlanLines: <ListChecks />,
 };
 

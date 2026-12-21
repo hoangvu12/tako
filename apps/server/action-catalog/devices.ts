@@ -9,6 +9,7 @@ const EVERYDAY_FEATURES = z.strictObject({
   suggestionsPerDay: z.number().optional(),
   advancedMode: z.boolean().optional(),
   acpPlanLines: z.boolean().optional(),
+  threadSteps: z.boolean().optional(),
   ...Object.fromEntries(ADVANCED_FEATURE_KEYS.map((key) => [key, z.boolean().optional()])),
 });
 

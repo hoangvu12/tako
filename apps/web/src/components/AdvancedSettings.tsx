@@ -16,6 +16,7 @@ const GROUPS: ReadonlyArray<{ id: AdvancedGroup; label: LocaleKey }> = [
 
 const ROWS: Partial<Record<AdvancedFeatureKey, { icon: IconName; title: LocaleKey; hint: LocaleKey }>> = {
   advancedSteps: { icon: "laptop", title: "settings.advancedTab.steps", hint: "settings.advancedTab.steps.hint" },
+  threadSteps: { icon: "robot", title: "settings.advancedTab.threadSteps", hint: "settings.advancedTab.threadSteps.hint" },
   advancedModelName: { icon: "sparkle", title: "settings.advancedTab.model", hint: "settings.advancedTab.model.hint" },
   advancedTurnUsage: { icon: "gauge", title: "settings.advancedTab.usage", hint: "settings.advancedTab.usage.hint" },
   advancedTurnTiming: { icon: "clock", title: "settings.advancedTab.timing", hint: "settings.advancedTab.timing.hint" },
