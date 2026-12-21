@@ -20,7 +20,6 @@ import { ephemeralWorkspaceTokenPath, excludedWorkspaceAuthPath, liveDataEngineP
 import { omittedAsTeamPrivate, stripTeamPrivate, TEAM_PRIVATE_NOTE, teamPrivateAttachments, teamPrivateThreads, withoutTeamPrivate } from "./workspace-backup-team-private.ts";
 import type { WorkspaceBackupClientState, WorkspaceBackupPrivateMetadata, WorkspaceBackupSummary, WorkspaceLeftBehind } from "../../packages/shared/workspace-backup.ts";
 import { isSafetyCopy } from "./registry-file.ts";
-import { NOTHING_DELIVERED } from "./thread-result-log.ts";
 import { withCurrentFormat } from "../desktop/legacy-names.mjs";
 
 export type { WorkspaceBackupSummary, WorkspaceBackupPrivateMetadata } from "../../packages/shared/workspace-backup.ts";
@@ -840,8 +839,7 @@ function prepareRestore(dataDir: string, id: string, manifest: Manifest): string
         }
       }
       if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'thread_results'").get()) {
-        db.prepare("UPDATE thread_results SET delivered_at = ? WHERE delivered_at IS NULL").run(Date.now());
-        db.prepare("DELETE FROM thread_results WHERE message_id = ?").run(NOTHING_DELIVERED);
+        db.exec("DELETE FROM thread_results");
       }
       db.exec("COMMIT");
     } finally { db.close(); }
