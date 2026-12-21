@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { soulFile, soulHash } from "./bot-folder.ts";
 import { flushProfileHistory, readHistory, recordProfileChange } from "./profile-versions.ts";
+import { profileSnapshot } from "./profile-revision.ts";
 import { DATA_DIR } from "./config.ts";
 import { flushDeferredSaves } from "./save-batch.ts";
 import { memberRunThreadId } from "./room-member-runs.ts";
@@ -66,6 +67,14 @@ describe("Store", () => {
     expect(window?.messages).toEqual([expect.objectContaining({ id: pictured.id })]);
     expect(quotedAttachmentLines(restarted.messagesFor(bot.threadId).find((message) => message.id === pictured.id)!))
       .toContain(`<attached-image path="${image}" name="r.png" />`);
+  });
+
+  it("keeps a bot saved wearing a dropped hat as it was across a restart, read as plain", () => {
+    const bot = new Store(selection).createBot({ name: "Hatted", color: "plum", look: "crown" });
+    flushDeferredSaves();
+    const restarted = new Store(selection).bot(bot.id)!;
+    expect(restarted).toMatchObject({ name: "Hatted", color: "plum", look: "crown" });
+    expect(profileSnapshot(restarted).look).toBe("plain");
   });
 
   it("retains tool selection across restarts and distinguishes clearing from no tools", () => {

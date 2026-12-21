@@ -459,10 +459,11 @@ export class ProfileRequestService {
         throw new ProfileRequestError(STALE, 409, { terminal: true });
       }
 
-      const { cwd, ...rest } = payload.changes;
+      const { cwd, look: proposedLook, ...others } = payload.changes;
+      const rest = proposedLook === undefined ? others : { ...others, look: takoLookId(proposedLook) };
       const { color, look, takoBody, mascotExpression, replyStyle, ...validated }: ProfileRequestChanges = Object.keys(rest).length ? parseChanges(rest) : {};
       const patch: Parameters<ProfileRequestStore["patchBotProfile"]>[1] = {
-        ...validated, ...(isMausColor(color) ? { color } : {}), ...(look === undefined ? {} : { look: takoLookId(look) }),
+        ...validated, ...(isMausColor(color) ? { color } : {}), ...(look === undefined ? {} : { look }),
         ...(takoBody === undefined ? {} : { takoBody: takoBodyId(takoBody) }),
         ...(mascotExpression === undefined ? {} : { mascotExpression: mascotExpression || null }),
         ...(isReplyStyle(replyStyle) ? { replyStyle } : {}), lastProfileRequestId: payload.requestId,

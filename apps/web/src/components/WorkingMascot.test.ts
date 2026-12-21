@@ -4,11 +4,11 @@ import { describe, expect, it } from "vite-plus/test";
 import { WorkingMascot } from "./WorkingMascot";
 
 const draw = (props: Partial<Parameters<typeof WorkingMascot>[0]> = {}) =>
-  renderToStaticMarkup(createElement(WorkingMascot, { bot: { id: "nova", color: "green", look: "beanie" }, size: 26, ...props }));
+  renderToStaticMarkup(createElement(WorkingMascot, { bot: { id: "nova", color: "green", look: "headphones" }, size: 26, ...props }));
 
 describe("the working mascot", () => {
   it("is the bot's own tako in its look", () => {
-    expect(draw()).toContain('data-look="beanie"');
+    expect(draw()).toContain('data-look="headphones"');
   });
 
   it("shows the state its bot's sidebar row shows", () => {

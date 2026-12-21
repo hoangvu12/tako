@@ -93,4 +93,6 @@ Source available under [PolyForm Noncommercial 1.0.0](LICENSE), for personal and
 
 Takodachi is built on [dusk bot](https://github.com/DuskBotAI/duskbot), which started as a fork of [OpenMausBot](https://github.com/milind-soni/OpenMausBot) (Apache 2.0). Notices for these and other bundled projects are in [`third_party/`](third_party).
 
+The tako's standing drawing and moves are fitted to fan animations of the takodachi, most of them by chrone_co. Every artist, and what each is credited for, is listed in [`third_party/openmausbot/NOTICE`](third_party/openmausbot/NOTICE).
+
 How the nightly builds are made: [`.github/nightly/README.md`](.github/nightly/README.md).
