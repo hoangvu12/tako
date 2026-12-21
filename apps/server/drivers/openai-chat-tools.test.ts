@@ -393,68 +393,8 @@ describe("independent read-only tool batches", () => {
   });
 });
 
-describe("bounded action announcement recovery", () => {
-  const later = `${"The terminal output is absent; the launch receipt only confirms the process. ".repeat(7)}\n\nLet me execute the commands to create the file and read it back.`;
-
-  it("recovers a later long announcement after the first nudge and preserves earlier results", async () => {
-    const f = await fixture((_body, response, round) => {
-      if (round === 1) answer(response, "I'll open the terminal.");
-      else if (round === 3) answer(response, later);
-      else if (round === 2 || round === 4) sse(response, [chunk({ tool_calls: [toolCall("audit_write", JSON.stringify({ name: `step-${round}`, value: "done" }), `call-${round}`)] }, "tool_calls")]);
-      else answer(response, "Both receipts are verified.");
-    });
-    await f.start({ approvalMode: "full" });
-    expect(await f.completed()).toMatchObject({ ok: true });
-    expect(f.requests).toHaveLength(5);
-    expect(f.effects().map(effect => effect.name)).toEqual(["step-2", "step-4"]);
-    expect(f.requests[3].messages).toContainEqual(expect.objectContaining({ role: "tool", tool_call_id: "call-2" }));
-    expect(f.requests[3].messages.at(-1)).toMatchObject({ content: expect.stringContaining("Never repeat") });
-  });
-
-  it("fails after three nudges even when each recovery makes tool progress", async () => {
-    const f = await fixture((_body, response, round) => round % 2
-      ? answer(response, "I'll inspect the next result.")
-      : sse(response, [chunk({ tool_calls: [toolCall("audit_write", JSON.stringify({ name: `step-${round}`, value: "done" }), `call-${round}`)] }, "tool_calls")]));
-    await f.start({ approvalMode: "full" });
-    expect(await f.completed()).toMatchObject({ ok: false });
-    expect(f.requests).toHaveLength(17);
-    expect(f.effects()).toHaveLength(8);
-    expect(f.recorder.events).toContainEqual(expect.objectContaining({ type: "runtime.error", message: expect.stringContaining("8 announcement nudges") }));
-  });
-
-  it("stops on a second announcement without tool progress, after asking for a tool call", async () => {
-    const f = await fixture((_body, response) => answer(response, "I'll inspect the terminal."));
-    await f.start();
-    expect(await f.completed()).toMatchObject({ ok: false });
-    expect(f.requests).toHaveLength(2);
-    expect((f.requests[0] as { tool_choice?: string }).tool_choice).toBeUndefined();
-    expect((f.requests[1] as { tool_choice?: string }).tool_choice).toBe("required");
-    expect(f.effects()).toEqual([]);
-  });
-
-  it("gets the announced step done when the provider takes tool_choice: required, and sends it once only", async () => {
-    const f = await fixture((body, response, round) => round === 1 ? answer(response, "I'll write the receipt now.")
-      : (body as { tool_choice?: string }).tool_choice === "required" ? sse(response, [chunk({ tool_calls: [toolCall()] }, "tool_calls")])
-      : answer(response, "Wrote the receipt."));
-    await f.start({ approvalMode: "full" });
-    expect(await f.completed()).toMatchObject({ ok: true });
-    expect(f.effects()).toEqual([{ name: "receipt", value: "done" }]);
-    expect(f.requests.map((request) => (request as { tool_choice?: string }).tool_choice)).toEqual([undefined, "required", undefined]);
-  });
-
-  it("asks again without tool_choice when the provider refuses it", async () => {
-    const f = await fixture((body, response, round) => {
-      if (round === 1) answer(response, "I'll write the receipt now.");
-      else if ((body as { tool_choice?: string }).tool_choice) { response.writeHead(400, { "content-type": "application/json" }); response.end('{"error":{"message":"tool_choice required is not supported"}}'); }
-      else if (round === 3) sse(response, [chunk({ tool_calls: [toolCall()] }, "tool_calls")]);
-      else answer(response, "Wrote the receipt.");
-    });
-    await f.start({ approvalMode: "full" });
-    expect(await f.completed()).toMatchObject({ ok: true });
-    expect(f.requests.map((request) => (request as { tool_choice?: string }).tool_choice)).toEqual([undefined, "required", undefined, undefined]);
-  });
-
-  it("does not nudge after a denied operation", async () => {
+describe("failed and refused steps", () => {
+  it("ends a turn whose operation was denied as failed, with no further request", async () => {
     const f = await fixture((_body, response, round) => round === 1
       ? sse(response, [chunk({ tool_calls: [toolCall()] }, "tool_calls")])
       : answer(response, "I'll write the receipt now."));
@@ -493,7 +433,7 @@ describe("bounded action announcement recovery", () => {
     expect(twice.recorder.events.find((event) => event.type === "runtime.error")).toMatchObject({ errorCode: "no_choice" });
   });
 
-  it("does not use an announcement to bypass a failed operation", async () => {
+  it("does not let a reply that only names the next step bypass a failed operation", async () => {
     const f = await fixture((_body, response, round) => round === 1
       ? sse(response, [chunk({ tool_calls: [toolCall("audit_fail")] }, "tool_calls")])
       : answer(response, "I'll write the receipt now."));
@@ -559,18 +499,6 @@ describe("bounded action announcement recovery", () => {
     expect(always.requests).toHaveLength(3);
   });
 
-  // Whether to run an operation again is the model's call under the engine's own permissions: the nudge only asks it not to.
-  it("leaves a repeated operation after a nudge to the model and the turn's permissions", async () => {
-    const f = await fixture((_body, response, round) => {
-      if (round === 2) answer(response, "I'll write the receipt now.");
-      else if (round === 1 || round === 3) sse(response, [chunk({ tool_calls: [toolCall("audit_write", round === 1 ? '{"name":"receipt","value":"done"}' : '{"value":"done","name":"receipt"}', `call-${round}`)] }, "tool_calls")]);
-      else answer(response, "Receipt verified.");
-    });
-    await f.start({ approvalMode: "full" });
-    expect(await f.completed()).toMatchObject({ ok: true });
-    expect(f.requests).toHaveLength(4);
-    expect(f.effects()).toHaveLength(2);
-  });
 });
 
 describe("a searched MCP catalog", () => {
@@ -1245,15 +1173,13 @@ describe("structured tool execution boundaries", () => {
     expect(f.effects()).toEqual([{ name: "receipt", value: "done" }]);
   });
 
-  it.each([
-    ["a steer", "The receipt is stored."],
-    ["an announcement nudge", "I'll write the receipt now."],
-  ])("keeps reasoning_content on an answer resent after %s", async (kind, text) => {
+  it("keeps reasoning_content on an answer resent after a steer", async () => {
+    const text = "The receipt is stored.";
     const first = deferred<ServerResponse>();
     const f = await fixture((_body, response, round) => round === 1 ? first.resolve(response) : answer(response));
     await f.start({ approvalMode: "full" });
     const response = await first.promise;
-    if (kind === "a steer") await expect(f.instance.adapter.steer!(f.threadId, "One more thing.")).resolves.toBe("steered");
+    await expect(f.instance.adapter.steer!(f.threadId, "One more thing.")).resolves.toBe("steered");
     sse(response, [chunk({ reasoning: "Synthetic reasoning." }), chunk({ content: text }, "stop")]);
     expect(await f.completed()).toMatchObject({ ok: true });
     expect(f.requests[1].messages.find((message) => message.role === "assistant"))
@@ -1420,9 +1346,7 @@ describe("structured tool execution boundaries", () => {
     await f.start({ approvalMode: "full" });
     expect(await f.completed()).toMatchObject({ ok: true });
     expect(f.effects()).toHaveLength(2);
-    // the reply calls a write done with no lookup after it, so the unchecked-write gate sends it back once
-    expect(f.requests).toHaveLength(4);
-    expect(f.requests[3].messages.at(-1)).toMatchObject({ role: "user", content: expect.stringContaining("audit_write changed something but only answered that it worked") });
+    expect(f.requests).toHaveLength(3);
     expect(f.recorder.events.some((event) => event.type === "request.opened")).toBe(false);
   });
 
@@ -1799,20 +1723,6 @@ describe("structured tool execution boundaries", () => {
     expect(f.requests).toHaveLength(64);
   });
 
-  it.each([
-    ["an announced action", "audit_write", "I'll write the next receipt."],
-  ])("answers with a summary instead of failing on %s in the last allowed step", async (_, tool, text) => {
-    const f = await fixture((_body, response, round) => round < 64
-      ? sse(response, [chunk({ tool_calls: [toolCall(tool, `{"name":"step","value":"${round}"}`, `call_${round}`)] }, "tool_calls")])
-      : answer(response, round === 64 ? text : "Wrote 63 receipts; the next one is still left."));
-    await f.start({ approvalMode: "full" });
-    expect(await f.completed()).toMatchObject({ ok: true });
-    expect(f.recorder.events.some((event) => event.type === "runtime.error")).toBe(false);
-    expect(f.requests).toHaveLength(65);
-    expect(f.recorder.events.filter((event) => event.type === "item.completed" && event.itemType === "assistant_text").at(-1))
-      .toMatchObject({ text: "Wrote 63 receipts; the next one is still left." });
-  });
-
   it("stops at 200 tool calls in one turn without running the batch that crosses it, and still answers", async () => {
     const f = await fixture((_body, response, round) => round <= 9 ? sse(response, [chunk({
       tool_calls: Array.from({ length: 25 }, (_, index) => ({
@@ -1975,67 +1885,19 @@ describe("a provider that streams whole tool calls without an index", () => {
   });
 });
 
-describe("stop gates", () => {
-  const withTools = (f: Awaited<ReturnType<typeof fixture>>, extra: string): SendTurnInput["integrations"] =>
-    ({ custom: { audit: { ...f.integrations!.custom!.audit!, env: { FIXTURE_EXTRA_TOOLS: extra } } } });
+describe("turn endings", () => {
   const calls = (response: ServerResponse, name: string, value: string, id: string) =>
     sse(response, [chunk({ tool_calls: [toolCall(name, JSON.stringify({ name: value, value }), id)] }, "tool_calls")]);
-  const lastNote = (f: Awaited<ReturnType<typeof fixture>>, round: number) => f.requests[round - 1]!.messages.at(-1)!.content;
 
-  it("sends a promised follow-up back once to set it up, then ends", async () => {
-    const f = await fixture((_body, response, round) => {
-      if (round === 1) answer(response, "The fare is $420 today. I'll let you know when it drops.");
-      else if (round === 2) calls(response, "audit_wait_until", "fare", "call-wait");
-      else answer(response, "Set up: I'll check the fare every morning.");
-    });
-    await f.start({ approvalMode: "full", integrations: withTools(f, "wait_until") });
-    expect(await f.completed()).toMatchObject({ ok: true, stopGates: ["follow_up"] });
-    expect(f.requests).toHaveLength(3);
-    expect(lastNote(f, 2)).toContain("promises to do something later");
-    expect(f.effects().map((effect) => effect.name)).toEqual(["fare"]);
-  });
-
-  it("never sends a routine's own run back to set up more later work", async () => {
-    const f = await fixture((_body, response) => answer(response, "The fare is still $420. I'll check again tomorrow."));
-    await f.start({ approvalMode: "full", automationRun: true, integrations: withTools(f, "wait_until") });
-    expect(await f.completed()).toMatchObject({ ok: true });
-    expect(f.requests).toHaveLength(1);
-  });
-
-  it("lets a promise stand when nothing could set it up", async () => {
-    const f = await fixture((_body, response) => answer(response, "The fare is $420 today. I'll let you know when it drops."));
-    await f.start({ approvalMode: "full" });
-    const done = await f.completed();
-    expect(done).toMatchObject({ ok: true });
-    expect(done).not.toHaveProperty("stopGates");
-    expect(f.requests).toHaveLength(1);
-  });
-
-  it("sends a checklist with open items back after work ran, once", async () => {
-    const f = await fixture((_body, response, round) => {
-      if (round === 1) calls(response, "audit_write", "receipt", "call-1");
-      else if (round === 2) answer(response, "- [x] Saved the receipt\n- [ ] Save the invoice");
-      else if (round === 3) calls(response, "audit_write", "invoice", "call-2");
-      else answer(response, "- [x] Saved the receipt\n- [x] Saved the invoice\n- [ ] Archive both");
-    });
-    await f.start({ approvalMode: "full" });
-    expect(await f.completed()).toMatchObject({ ok: true, stopGates: ["checklist"] });
-    expect(f.requests).toHaveLength(4);
-    expect(lastNote(f, 3)).toContain("Save the invoice");
-    expect(f.effects().map((effect) => effect.name)).toEqual(["receipt", "invoice"]);
-  });
-
-  it("asks for one look at a change whose tool only said ok, and not when a lookup followed", async () => {
-    const f = await fixture((_body, response, round) => {
-      if (round === 1) calls(response, "audit_set_away", "on", "call-set");
-      else if (round === 2) answer(response, "Your status is now away.");
-      else if (round === 3) calls(response, "audit_read", "status", "call-read");
-      else answer(response, "Checked: your status shows away.");
-    });
-    await f.start({ approvalMode: "full", integrations: withTools(f, "set_away") });
-    expect(await f.completed()).toMatchObject({ ok: true, stopGates: ["unconfirmed_write"] });
-    expect(f.requests).toHaveLength(4);
-    expect(lastNote(f, 3)).toContain("only answered that it worked");
+  it("ends the turn on the reply that ends it, with no request after it", async () => {
+    const replies = ["Done: your status is away.", "The fare is $420 today. I'll let you know when it drops.", "- [x] Set your status\n- [ ] Archive the old ones", "I'll check the inbox next."];
+    for (const reply of replies) {
+      const f = await fixture((_body, response, round) => round === 1 ? calls(response, "audit_set_away", "on", "call-set") : answer(response, reply));
+      await f.start({ approvalMode: "full", integrations: { custom: { audit: { ...f.integrations!.custom!.audit!, env: { FIXTURE_EXTRA_TOOLS: "set_away,wait_until" } } } } });
+      expect(await f.completed()).toMatchObject({ ok: true });
+      expect(f.requests, reply).toHaveLength(2);
+      expect(f.recorder.events.filter((event) => event.type === "item.completed" && event.itemType === "assistant_text").at(-1)).toMatchObject({ text: reply });
+    }
   });
 
   it("points a long result repeated word for word at its first call, and notes an A/B cycle", async () => {

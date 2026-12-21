@@ -100,43 +100,37 @@ describe("a bot orchestrates its workers", () => {
     expect(turns(desktopD).some((turn) => turn.unplanned)).toBe(false);
   }, 240_000);
 
-  it("hands a worker's result back once, and a later turn of it only with what that turn added", async () => {
-    const carryOn = "you ended by naming a next step";
+  it("hands a worker's result back once, from the one turn that ended on a question", async () => {
     script(desktopD, bot.id, [
       { key: "report", match: ["Write the report."], streamTools: true, steps: [{ tool: "list_threads", arguments: {} }], reply: "Report: 3 files. Shall I continue?" },
-      { key: "report-more", match: [carryOn], streamTools: true, steps: [{ tool: "list_threads", arguments: {} }], reply: "Also found 2 more. Shall I continue?" },
-      { key: "report-nothing", match: [carryOn], streamTools: true, steps: [{ tool: "list_threads", arguments: {} }], reply: "" },
     ]);
     const [opened] = await say("REPORT JOB", [start("Report job", "Write the report.")]);
     const worker = idOf(opened!.text);
-    await expect.poll(() => turnsOf(desktopD, "report-nothing").length, { timeout: 60_000 }).toBe(1);
+    await expect.poll(() => turnsOf(desktopD, "report").length, { timeout: 60_000 }).toBe(1);
     await settle(desktopD, bot.id, worker);
     await new Promise((resolve) => setTimeout(resolve, 3_000));
     await settle(desktopD, bot.id, bot.threadId);
 
     const handed = (await lines(desktopD, bot.id, bot.threadId)).filter((line) => line.role === "user" && line.text?.startsWith("#Report job ")).map((line) => line.text);
-    expect(handed).toEqual([
-      `#Report job finished [thread id: ${worker}]:\n\nReport: 3 files. Shall I continue?\n\nAlso found 2 more. Shall I continue?`,
-    ]);
+    expect(handed).toEqual([`#Report job finished [thread id: ${worker}]:\n\nReport: 3 files. Shall I continue?`]);
+    expect(turnsOf(desktopD, "report")).toHaveLength(1);
     expect(turns(desktopD).some((turn) => turn.unplanned)).toBe(false);
   }, 240_000);
 
-  it("hands a worker on another device back once, with every reply its carry-ons added", async () => {
-    const carryOn = "you ended by naming a next step";
+  it("hands a worker on another device back once", async () => {
     script(serverA, bot.id, [
       { key: "far-report", match: ["Write the far report."], streamTools: true, steps: [{ tool: "list_threads", arguments: {} }], reply: "Report: 3 files. Shall I continue?" },
-      { key: "far-report-more", match: [carryOn], streamTools: true, steps: [{ tool: "list_threads", arguments: {} }], reply: "Also found 2 more. Shall I continue?" },
-      { key: "far-report-nothing", match: [carryOn], streamTools: true, steps: [{ tool: "list_threads", arguments: {} }], reply: "" },
     ]);
     const [opened] = await say("FAR REPORT JOB", [start("Far report", "Write the far report.", "server-a")]);
     const worker = idOf(opened!.text);
-    await expect.poll(() => turnsOf(serverA, "far-report-nothing").length, { timeout: 60_000 }).toBe(1);
+    await expect.poll(() => turnsOf(serverA, "far-report").length, { timeout: 60_000 }).toBe(1);
     await settle(serverA, bot.id, worker);
     await new Promise((resolve) => setTimeout(resolve, 3_000));
     await settle(desktopD, bot.id, bot.threadId);
 
     const handed = (await lines(desktopD, bot.id, bot.threadId)).filter((line) => line.role === "user" && line.text?.startsWith("#Far report ")).map((line) => line.text);
-    expect(handed).toEqual([`#Far report on server-a finished [thread id: ${worker}]:\n\nReport: 3 files. Shall I continue?\n\nAlso found 2 more. Shall I continue?`]);
+    expect(handed).toEqual([`#Far report on server-a finished [thread id: ${worker}]:\n\nReport: 3 files. Shall I continue?`]);
+    expect(turnsOf(serverA, "far-report")).toHaveLength(1);
     expect(turns(serverA).some((turn) => turn.unplanned)).toBe(false);
   }, 240_000);
 

@@ -211,14 +211,8 @@ can see it, else a trigger whose instructions pause it once it has told the pers
 defaults: at most 3 nags about one thing, at most one a day, and a watch for something that may never happen ends
 within 90 days (a wait ends on its own after its hours).
 
-A reply that promises or claims a follow-up with nothing behind it is sent back, on every engine: the chat loop's
-stop gate (`TurnGates`) inside the turn, and the finish guard's carry-on turn for engines that own their loop. The
-detector (`promisesFollowUp`, `apps/server/turn-stop-gates.ts`) hears "I'll remind you", "I'll check on it tomorrow",
-"I'll send you the summary in 2 hours", "I've set a reminder", "Reminder set for 9", "I'll keep you posted" and the
-German and Spanish forms, and leaves offers, questions, past tense and quoted or code text alone. Only a call that
-sets something up counts as scheduled (`schedulesCall`): `wait_until`, `background_job` or a `trigger` create,
-update, resume or run, never a pause, note, fail or listing. The carry-on note tells the bot to set it up now, or
-say in one line that it can't follow up by itself.
+The server never reads a reply to decide that a promised follow-up is missing: setting it up in the same turn is
+the bot's job, as the prompt says.
 
 ## Not in v1
 

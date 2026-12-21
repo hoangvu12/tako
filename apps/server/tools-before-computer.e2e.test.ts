@@ -96,9 +96,6 @@ async function turn(botId: string, text: string, calls: unknown[]) {
   await api("POST", `/api/bots/${botId}/messages`, { text });
   const sent: any = await dump();
   await idle(botId);
-  // a carry-on the finish guard starts replays the scripted calls; this turn's own results come first
-  await new Promise((resolve) => setTimeout(resolve, 1_000));
-  await idle(botId);
   return sent;
 }
 

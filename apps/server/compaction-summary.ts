@@ -1,6 +1,5 @@
 import { EXCERPT_SUMMARY_HEADER } from "../../packages/shared/wire.ts";
 import { boundedContextText, MAX_SUMMARY_BYTES, type ReplayEntry } from "./context-rebuild.ts";
-import { planSteps } from "./host/finish-guard.ts";
 import { redactSecretsInText } from "./redact.ts";
 import type { Message } from "./store.ts";
 
@@ -284,11 +283,29 @@ export async function draftSummary(history: readonly ReplayEntry[], options: {
   return model ? checkpointText(helperCheckpoint(model), history, options) : null;
 }
 
+const PLAN_TOOL = /\b(?:todowrite|todo_write|write_todos|update_plan|updateplan|plan)\b/i;
+const PLAN_STATUS = /"status"\s*:\s*"(?:pending|in_progress|completed|cancelled)"/;
+const STEP_TEXT_MAX = 160;
+
+function openStepTexts(input: string): string[] {
+  let parsed: unknown;
+  try { parsed = JSON.parse(input); } catch { return []; }
+  const record = parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : {};
+  const list = Array.isArray(record.todos) ? record.todos : Array.isArray(record.plan) ? record.plan : [];
+  return list.flatMap((item: unknown) => {
+    if (!item || typeof item !== "object") return [];
+    const step = item as Record<string, unknown>;
+    const text = typeof step.content === "string" ? step.content : typeof step.step === "string" ? step.step : "";
+    const flat = text.replace(/\s+/g, " ").trim();
+    if ((step.status !== "pending" && step.status !== "in_progress") || !flat) return [];
+    return [flat.length > STEP_TEXT_MAX ? `${flat.slice(0, STEP_TEXT_MAX - 1)}…` : flat];
+  });
+}
+
 function openPlanSteps(messages: readonly Message[]): string[] {
   for (let i = messages.length - 1; i >= 0; i--) {
     const tool = messages[i]!.kind === "activity" ? messages[i]!.tool : undefined;
-    const plan = tool ? planSteps(tool.name, tool.input) : null;
-    if (plan) return plan.steps ?? [];
+    if (tool?.input && PLAN_TOOL.test(tool.name) && PLAN_STATUS.test(tool.input)) return openStepTexts(tool.input);
   }
   return [];
 }

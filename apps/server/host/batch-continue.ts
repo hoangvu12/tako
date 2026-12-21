@@ -51,7 +51,7 @@ export function createBatchContinue(deps: BatchContinueDeps) {
   };
 
   return {
-    /** The list is open and this guard carries it: the finish guard leaves the thread to it. */
+    /** The list is open and this guard carries it: the cut-off continuation leaves the thread to it. */
     active(threadId: string): boolean {
       const botId = deps.botOf(threadId);
       return botId !== null && openList(botId, threadId) !== null;
