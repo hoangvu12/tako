@@ -6,11 +6,9 @@ import { BotAvatar } from "./Avatar";
 import { EventChip, EventLabel, EventLine } from "./EventLine";
 import { ThreadRefText } from "./ThreadRefs";
 
-export function remoteThreadBrief(bots: readonly Bot[], botId: string, threadId: string): { from?: string } | undefined {
-  const parent = bots.find((bot) => bot.id === botId)?.tasks?.find((task) => task.threadId === threadId)?.parent;
-  if (!parent) return undefined;
-  const title = bots.flatMap((bot) => bot.tasks ?? []).find((task) => task.threadId === parent.threadId)?.title;
-  return title ? { from: `#${title}` } : {};
+export function taskTitles(bots: readonly Bot[]): (threadId: string) => string | undefined {
+  const titles = new Map(bots.flatMap((bot) => (bot.tasks ?? []).map((task) => [task.threadId, task.title] as const)));
+  return (threadId) => titles.get(threadId);
 }
 
 export function ThreadMailFold({ mail, bots, children }: { mail: ThreadMail; bots: readonly Bot[]; children: ReactNode }) {

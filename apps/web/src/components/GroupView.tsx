@@ -90,7 +90,7 @@ import { useUnreadDivider } from "@/hooks/use-unread-divider";
 import { unreadMessageIds } from "@/lib/unread-divider";
 import { NewMessagesDivider } from "./NewMessagesDivider";
 import { PeerExchangeLine } from "./PeerExchangeLine";
-import { ThreadMailFold } from "./ThreadMailLine";
+import { ThreadMailFold, taskTitles } from "./ThreadMailLine";
 import { threadMail } from "@/lib/peer-message";
 import { useExchangeRows } from "@/hooks/use-exchange-runs";
 import { useReplyDraft } from "@/lib/drafts";
@@ -369,6 +369,7 @@ export const Transcript = memo(function Transcript({
   const focusedId = focus && !focus.consumed && focus.threadId === group.threadId ? focus.messageId : null;
   const unreadIds = useMemo(() => unreadMessageIds(messages, unreadDividerId), [messages, unreadDividerId]);
   const exchanges = useExchangeRows(messages, items, roomItemRows, showToolCalls ? noneTransparent : hiddenRuns);
+  const mailPlace = useMemo(() => ({ room: true, titleOf: taskTitles(state.bots) }), [state.bots]);
   let dividerPlaced = false;
   const dividerAbove = (rows: readonly Message[]) => {
     if (!unreadIds || dividerPlaced || !rows.some((row) => unreadIds.has(row.id))) return null;
@@ -378,7 +379,7 @@ export const Transcript = memo(function Transcript({
 
   const messageRow = (m: Message, join: BubbleJoin): ReactNode => {
     const user = m.role === "user";
-    const mail = m.kind === "text" ? threadMail(m) : null;
+    const mail = m.kind === "text" ? threadMail(m, mailPlace) : null;
     const routineOwner = m.kind === "routine.run" ? memberOf(m.from?.botId) : undefined;
     const routineExecutionThreadId = m.routineRun?.executionThreadId;
     const routineTarget = routineOwner && hasRoutineExecutionTask(routineOwner.tasks, routineExecutionThreadId)
