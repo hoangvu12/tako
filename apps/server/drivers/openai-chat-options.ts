@@ -51,9 +51,6 @@ export interface RuntimeOptions<Config> {
   imageInput?: (model: string) => boolean;
   /** The name to send for a model, when its server knows it by another. */
   servedModel?: (model: string) => Promise<string>;
-  /** A reply that announces a step without calling a tool gets a nudge, at most three per turn and each only after tool
-   * progress since the last, and one that claims a change no tool made gets one; on unless false. */
-  nudgeAnnouncedAction?: boolean;
   /** A model on this machine or network: read a tool call it wrote as text, stop it repeating itself, and send it back
    * to fix a failed call instead of ending the turn on it. */
   localModel?: boolean;

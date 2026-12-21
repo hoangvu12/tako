@@ -1,33 +1,5 @@
-import { LATER_TIME } from "../announce.ts";
 import { limitResetFromWords } from "./engine-errors.ts";
 import { computeBackoff, RETRY_MAX_ATTEMPTS, type ErrorClassification } from "./retry.ts";
-
-export const NUDGE_ANNOUNCED_ACTION = "[Takodachi: you said what you would do next but called no tool, so nothing happened. Continue now: make the tool call for that step in this reply, and send your final answer only once the work is done. Do only the remaining work. Never repeat an operation that succeeded, was denied, or may already have taken effect; inspect its state instead. Do not retry a destructive operation. If you need something from the person, ask them.]";
-
-
-const STEP_VERB = "execute|send|type|press|launch|open|check|inspect|read|fetch|run|create|write|verify|start|begin|proceed|set up|build|draft|make|put together|prepare|pull|search|look|work|get started|gather|compile|go ahead|go through|dig|find|continue|finish|post|reply|update|list|summari[sz]e|add|save|collect|review";
-const ACK_OPENER = /^(?:on it|one sec(?:ond)?|just a sec(?:ond)?|give me a (?:sec(?:ond)?|moment|minute)|hang on|taking a look|sure(?: thing)?|ok(?:ay)?|alright|all right|got it|will do|absolutely|of course|no problem|right away|certainly|understood|perfect|great)\b[\s,.!:\u2014\u2013-]*/i;
-const ANNOUNCE_START = /^(?:checking|let me(?! know\b)|i'll|i will|i'm going to|i am going to|opening|pulling|looking|searching|navigating|reading|fetching|loading|now (?:i'll|let me|opening|checking|pulling|reading))\b/i;
-const ANNOUNCE_PROGRESSIVE = /^i(?:['\u2019]m| am) (?:now )?(?:setting|putting|pulling|checking|creating|drafting|making|preparing|building|writing|working|getting|looking|searching|starting|adding|saving|scheduling|opening|gathering|compiling|reading|fetching)\b/i;
-const ANNOUNCE_BARE = /^(?:working on it|starting now|setting|putting|creating|drafting|making|preparing|building|writing|getting|adding|saving|scheduling|gathering|compiling)\b/i;
-const ANNOUNCE_TAIL = new RegExp(`^(?:let me|i['\u2019]ll|i will|i(?:['\u2019]m| am) going to)\\s+(?:now\\s+)?(?:${STEP_VERB})\\b`, "i");
-
-/** a reply that only says which step comes next, with no question and no result, from a model that called no tool.
- * Before anything effectful ran in the turn (`acted` false), an ack that only names the work ("On it, setting that
- * up.") counts too. */
-export function announcesAction(text: string, acted = true): boolean {
-  const reply = text.trim();
-  if (!reply || reply.length > 4_000 || reply.includes("?")) return false;
-  if (reply.length > 400) {
-    const tail = reply.split(/\n\s*\n/).at(-1)!.trim();
-    return tail.length <= 400 && ANNOUNCE_TAIL.test(tail) && !LATER_TIME.test(tail);
-  }
-  const opened = reply.replace(ACK_OPENER, "");
-  if (!acted && opened !== reply && (!opened || ANNOUNCE_START.test(opened) || ANNOUNCE_TAIL.test(opened) || ANNOUNCE_PROGRESSIVE.test(opened) || ANNOUNCE_BARE.test(opened))) return true;
-  if (!acted && ANNOUNCE_PROGRESSIVE.test(reply)) return true;
-  return /(?:[:\u2014\u2013]|\.\.\.|\u2026)$/.test(reply) || ANNOUNCE_START.test(reply) ||
-    /^i(?:['\u2019]m| am)\b[^.!?\n]*\band (?:i )?will\s+(?:launch|open|check|pull|look|search|navigate|read|fetch|load|run|inspect)\b/i.test(reply);
-}
 
 const DONE_VERB = "sent|emailed|posted|published|renamed|moved|deleted|removed|cancell?ed|canceled|paused|scheduled|booked|created(?! (?:a |the |this |your )?drafts?\\b)|saved|set up|uploaded|shared|messaged|turned off|turned on";
 const CLAIMED_CHANGE = new RegExp([

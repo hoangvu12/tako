@@ -402,7 +402,6 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
       tools: config.tools,
       computerUse: true,
       imageInput: (model) => imageInputs.get(model) ?? compatSeesImages(model, onThisNetwork(config.url)),
-      nudgeAnnouncedAction: true,
       models: () => catalog,
       refreshModels: fetchModels,
       resolveModel: config.managedModels ? undefined : async (model) => {

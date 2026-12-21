@@ -3,7 +3,17 @@ import { derivedLabel } from "./harness/derived-status.ts";
 import type { RuntimeEvent } from "./contracts.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { DEFAULT_VOICE } from "./character.ts";
-import { CARD_TOOL, ranTool } from "./turn-stop-gates.ts";
+import { BRIDGE_TOOL } from "./drivers/openai-chat-habits.ts";
+
+const CARD_TOOL = /(?:^|_)(?:create_document|update_document|create_page|publish_page|data_export|attach_file|show_html)$/;
+
+function ranTool(name: string, rawArgs?: string): string {
+  if (!BRIDGE_TOOL.test(name) || !rawArgs) return name;
+  try {
+    const args = JSON.parse(rawArgs) as { name?: unknown };
+    return typeof args?.name === "string" ? args.name : name;
+  } catch { return name; }
+}
 
 export type BeatKind = "ack" | "plan" | "milestone";
 
