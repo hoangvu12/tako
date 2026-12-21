@@ -1,30 +1,31 @@
 import type { MarkState } from "../components/mascot-engine.ts";
-import { createAnimator, type Animator, type Gaze, type LookWay, type Poke } from "./animator.ts";
-import { createDirector, markMoves, markState, seedOf, settledFace, type Director } from "./director.ts";
-import { RESTING, takoMarkup, type TakoPaint } from "./draw.ts";
-import { faceLook } from "./faces.ts";
+import { createAnimator, type Animator, type Gaze, type LookWay } from "./animator.ts";
+import { createDirector, markMoves, markState, seedOf, type Director } from "./director.ts";
+import { takoMarkup, type TakoPaint } from "./draw.ts";
+import { faceLook, stateFace } from "./faces.ts";
+import type { MoveName } from "./moves/index.ts";
+import { REST } from "./puppet/rest.ts";
 
 const FRAME_MS = 1000 / 60;
 const LONGEST_STEP_SECONDS = 0.1;
-const IDLE_SETTLE_SECONDS = 1.4;
 const KEPT_AFTER_LAST_HOLD_MS = 250;
 const BEAT_WAIT_MS = 6000;
-const BEAT_IS_A_BLINK = 0.6;
+const BEAT_IS_A_BLINK = 0.45;
+const BEAT_IS_A_JELLY = 0.75;
 const GLANCE_MS = 700;
 const GLANCES: LookWay[] = ["left", "right", "up"];
 const SVG = "http://www.w3.org/2000/svg";
 
 export function stillTakoMarkup(state: string, paint: TakoPaint, id: string, hovered = false): string {
-  const shown = markState(state);
-  const look = faceLook(shown, { face: settledFace(shown, hovered), faceChange: null, lidsShut: 0, degrees: RESTING.degrees });
-  return takoMarkup({ ...RESTING, ...look }, paint, id);
+  return takoMarkup({ key: REST, face: faceLook(stateFace(markState(state), hovered), null, 0), around: null }, paint, id);
 }
 
 export const takoSourceId = (who: string) => `tako-${seedOf(who).toString(36)}`;
 
 export interface TakoHold {
   setState(state: MarkState): void;
-  poke(kind: Poke, turns?: number): void;
+  /** Plays a move once, as a reaction. */
+  play(move: MoveName): void;
   blink(): void;
   setGaze(gaze: Gaze | null): void;
   setHovered(hovered: boolean): void;
@@ -39,10 +40,10 @@ interface Live {
   director: Director;
   paint: TakoPaint;
   states: Map<object, MarkState>;
-  resting: boolean;
-  idleFor: number;
   asleep: boolean;
-  offScreen: boolean;
+  /** The places this tako shows, and which of them are on screen. */
+  surfaces: Set<Element>;
+  seen: Set<Element>;
   drawn: string;
   beating: Set<object>;
   hovering: Set<object>;
@@ -57,21 +58,34 @@ let stage: SVGDefsElement | null = null;
 let raf = 0;
 let lastTick: number | null = null;
 let nextFrameAt = 0;
-let seen: IntersectionObserver | null = null;
+let observer: IntersectionObserver | null = null;
 const watched = new Map<Element, Live>();
+
+const offScreen = (live: Live) => live.surfaces.size > 0 && live.seen.size === 0;
 
 function watch(surface: Element, live: Live) {
   if (typeof IntersectionObserver !== "function") return;
-  seen ??= new IntersectionObserver((entries) => {
+  observer ??= new IntersectionObserver((entries) => {
     for (const entry of entries) {
       const owner = watched.get(entry.target);
       if (!owner) continue;
-      owner.offScreen = !entry.isIntersecting;
-      if (entry.isIntersecting) stir(owner);
+      if (entry.isIntersecting) {
+        owner.seen.add(entry.target);
+        stir(owner);
+      } else owner.seen.delete(entry.target);
     }
   });
   watched.set(surface, live);
-  seen.observe(surface);
+  live.surfaces.add(surface);
+  live.seen.add(surface);
+  observer.observe(surface);
+}
+
+function unwatch(surface: Element, live: Live) {
+  observer?.unobserve(surface);
+  watched.delete(surface);
+  live.surfaces.delete(surface);
+  live.seen.delete(surface);
 }
 
 function stageNode(): SVGDefsElement {
@@ -91,23 +105,28 @@ const stateOf = (live: Live): MarkState => {
   let shown: MarkState = "idle";
   for (const state of live.states.values()) {
     if (markMoves(state)) return state;
-    if (state === "sleeping") shown = state;
+    if (shown === "idle") shown = state;
   }
   return shown;
 };
 
 function draw(live: Live) {
-  const frame = live.animator.frame();
-  const markup = takoMarkup({ ...frame, ...faceLook(live.director.state, frame) }, live.paint, live.node.id);
+  const markup = takoMarkup(live.animator.frame(), live.paint, live.node.id);
   if (markup !== live.drawn) live.node.innerHTML = live.drawn = markup;
 }
 
+function showFace(live: Live) {
+  live.animator.setFace(stateFace(live.director.state, live.hovering.size > 0));
+}
+
 function awaitBeat(live: Live) {
-  if (live.beating.size === 0 || live.beat !== undefined || stateOf(live) === "sleeping") return;
+  if (live.beating.size === 0 || live.beat !== undefined || markMoves(live.director.state) || live.director.state === "sleeping") return;
   live.beat = setTimeout(() => {
     live.beat = undefined;
-    if (!live.resting || !live.asleep) return;
-    if (Math.random() < BEAT_IS_A_BLINK) live.animator.blink();
+    if (!live.asleep) return;
+    const roll = Math.random();
+    if (roll < BEAT_IS_A_BLINK) live.animator.blink();
+    else if (roll < BEAT_IS_A_JELLY) live.director.play("jelly");
     else {
       live.animator.look(GLANCES[Math.floor(Math.random() * GLANCES.length)]!);
       live.glancing = true;
@@ -117,16 +136,11 @@ function awaitBeat(live: Live) {
   }, BEAT_WAIT_MS + Math.round(Math.random() * BEAT_WAIT_MS));
 }
 
-function endBeats(live: Live): boolean {
+function stopBeats(live: Live) {
   clearTimeout(live.beat);
   live.beat = undefined;
-  const wasGlancing = live.glancing;
+  if (!live.glancing) return;
   live.glancing = false;
-  return wasGlancing;
-}
-
-function stopBeats(live: Live) {
-  if (!endBeats(live)) return;
   live.animator.look("center");
   stir(live);
 }
@@ -142,17 +156,14 @@ function tick(now: number) {
   lastTick = now;
   let moving = false;
   for (const live of lives.values()) {
-    if (live.asleep || live.offScreen) continue;
-    if (!live.resting && !markMoves(stateOf(live)) && (live.idleFor += seconds) >= IDLE_SETTLE_SECONDS) {
-      live.resting = true;
-      live.director.setResting(true);
-    }
-    if (!live.resting) live.director.advance(seconds);
+    if (live.asleep || offScreen(live)) continue;
+    live.director.advance(seconds);
+    showFace(live);
     live.animator.advance(seconds);
     draw(live);
-    live.asleep = live.animator.status().settled;
+    live.asleep = live.animator.status().settled && !live.director.pending;
     if (!live.asleep) moving = true;
-    else if (live.resting) awaitBeat(live);
+    else awaitBeat(live);
   }
   if (moving) raf = requestAnimationFrame(tick);
   else lastTick = null;
@@ -166,20 +177,9 @@ function stir(live: Live) {
 function follow(live: Live) {
   const state = stateOf(live);
   live.director.setState(state);
-  if (markMoves(state)) {
-    endBeats(live);
-    live.idleFor = 0;
-    if (live.resting) {
-      live.resting = false;
-      live.director.setResting(false);
-    }
-  } else if (state === "sleeping") stopBeats(live);
+  showFace(live);
+  if (markMoves(state) || state === "sleeping") stopBeats(live);
   stir(live);
-}
-
-function repaint(live: Live, paint: TakoPaint) {
-  live.paint = paint;
-  draw(live);
 }
 
 function lookWhereAsked(live: Live) {
@@ -187,22 +187,27 @@ function lookWhereAsked(live: Live) {
   stir(live);
 }
 
-function born(who: string, state: MarkState, paint: TakoPaint, small: boolean, glideOutOfRest: boolean): Live {
+function born(who: string, state: MarkState, paint: TakoPaint): Live {
   const node = document.createElementNS(SVG, "g");
   node.id = takoSourceId(who);
   stageNode().appendChild(node);
-  const animator = createAnimator(), resting = glideOutOfRest || !markMoves(state);
-  const live: Live = { node, animator, director: createDirector(animator, state, { seed: seedOf(who), small, resting }), paint, states: new Map(), resting, idleFor: 0, asleep: false, offScreen: false, drawn: "", beating: new Set(), hovering: new Set(), gazes: new Map(), glancing: false };
+  const animator = createAnimator();
+  const live: Live = {
+    node, animator, director: createDirector(animator, state), paint, states: new Map(), asleep: false, surfaces: new Set(), seen: new Set(),
+    drawn: "", beating: new Set(), hovering: new Set(), gazes: new Map(), glancing: false,
+  };
   lives.set(who, live);
   draw(live);
   return live;
 }
 
-export function holdTako(who: string, options: { state: MarkState; paint: TakoPaint; small: boolean; glideOutOfRest: boolean; stopWhenOffScreen?: Element }): TakoHold {
-  const live = lives.get(who) ?? born(who, options.state, options.paint, options.small, options.glideOutOfRest);
-  repaint(live, options.paint);
+/** Holds a bot's tako on the page while a mark shows it. `surface` is the mark's own element: the tako stops while every mark showing it is off screen. */
+export function holdTako(who: string, options: { state: MarkState; paint: TakoPaint; surface?: Element }): TakoHold {
+  const live = lives.get(who) ?? born(who, options.state, options.paint);
+  live.paint = options.paint;
+  draw(live);
   clearTimeout(live.leaving);
-  if (options.stopWhenOffScreen) watch(options.stopWhenOffScreen, live);
+  if (options.surface) watch(options.surface, live);
   const mine = {};
   live.states.set(mine, options.state);
   follow(live);
@@ -211,8 +216,8 @@ export function holdTako(who: string, options: { state: MarkState; paint: TakoPa
       live.states.set(mine, state);
       follow(live);
     },
-    poke(kind, turns) {
-      live.animator.poke(kind, turns);
+    play(move) {
+      live.director.play(move);
       stir(live);
     },
     blink() {
@@ -227,28 +232,26 @@ export function holdTako(who: string, options: { state: MarkState; paint: TakoPa
     setHovered(hovered) {
       if (hovered) live.hovering.add(mine);
       else live.hovering.delete(mine);
-      live.director.setHovered(live.hovering.size > 0);
+      showFace(live);
       stir(live);
     },
     setPaint(paint) {
-      repaint(live, paint);
+      live.paint = paint;
+      draw(live);
     },
     setIdleBeats(on) {
       if (on) live.beating.add(mine);
       else live.beating.delete(mine);
       if (live.beating.size === 0) stopBeats(live);
-      else if (live.asleep && live.resting) awaitBeat(live);
+      else if (live.asleep) awaitBeat(live);
     },
     release() {
       live.states.delete(mine);
       live.beating.delete(mine);
       if (live.beating.size === 0) stopBeats(live);
-      if (live.hovering.delete(mine)) live.director.setHovered(live.hovering.size > 0);
+      if (live.hovering.delete(mine)) showFace(live);
       if (live.gazes.delete(mine)) lookWhereAsked(live);
-      if (options.stopWhenOffScreen) {
-        seen?.unobserve(options.stopWhenOffScreen);
-        watched.delete(options.stopWhenOffScreen);
-      }
+      if (options.surface) unwatch(options.surface, live);
       if (live.states.size > 0) {
         follow(live);
         return;

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vite-plus/test";
 import { holdTako, takoSourceId } from "./engine";
+import { loadMove } from "./moves";
 
 let frames: FrameRequestCallback[] = [];
 let displayTime = 0;
@@ -18,10 +19,8 @@ function showFrames(hz: number, count: number, onShown: () => void = () => {}) {
 }
 
 function drawsPerSecond(hz: number): number {
-  const paint = { ink: "#ff8a00" };
-  const hold = holdTako(`pace-${hz}`, { state: "working", paint, small: false, glideOutOfRest: false });
+  const hold = holdTako(`pace-${hz}`, { state: "blocked", paint: { ink: "#ff8a00" } });
   const drawing = document.getElementById(takoSourceId(`pace-${hz}`))!;
-  hold.poke("spin", 20);
   showFrames(hz, hz * 2);
   let draws = 0, last = drawing.innerHTML;
   showFrames(hz, hz * 2, () => {
@@ -34,7 +33,8 @@ function drawsPerSecond(hz: number): number {
 }
 
 describe("frame pacing", () => {
-  it.each([144, 120, 90, 60])("draws a spinning tako 60 times a second on a %i Hz display", (hz) => {
+  it.each([144, 120, 90, 60])("draws a swaying tako 60 times a second on a %i Hz display", async (hz) => {
+    await loadMove("sway");
     const draws = drawsPerSecond(hz);
     expect(draws).toBeGreaterThanOrEqual(59);
     expect(draws).toBeLessThanOrEqual(60.5);

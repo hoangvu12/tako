@@ -1,84 +1,84 @@
 import type { MarkState } from "../components/mascot-engine.ts";
-import { entryFace, type Animator } from "./animator.ts";
-import type { ClipName, FaceName } from "./clips.ts";
+import type { Animator } from "./animator.ts";
+import { loadMove, loadedMove, type MoveName } from "./moves/index.ts";
 
 interface StateRule {
-  clips: readonly ClipName[];
-  smallClips?: readonly ClipName[];
-  face?: FaceName;
+  /** The move the state plays: over and over, or once and then standing. */
+  move?: MoveName;
+  once?: true;
+  /** The state shown instead once this one has lasted holdSeconds. */
   next?: MarkState;
   holdSeconds?: number;
 }
 
-const BUSY: StateRule = { clips: ["work1", "work2", "work3", "work4", "work5", "work6"] };
+const WORK: StateRule = { move: "head-bob" };
+const LOOKING: StateRule = { move: "looks-behind" };
 
+/** Which move each state plays. A state with no move stands still, showing only its face. */
 const RULES: Record<MarkState, StateRule> = {
-  idle: { clips: ["idle2", "idle2", "idle3", "idle2", "idle1"], smallClips: ["idle2"] },
-  listening: { clips: ["idle3"], face: "calm" },
-  thinking: BUSY,
-  streaming: { clips: ["reply1", "reply2", "reply3"] },
-  searching: BUSY,
-  reading: BUSY,
-  working: BUSY,
-  coding: BUSY,
-  running: BUSY,
-  computing: BUSY,
-  controlling: BUSY,
-  waiting: BUSY,
-  blocked: { clips: ["stuck1"], next: "drowsy", holdSeconds: 120 },
-  finished: { clips: ["done2", "done1"], face: "happy", next: "idle" },
-  failed: { clips: ["stuck2"], next: "idle" },
-  sleeping: { clips: ["idle2"], face: "sleepy" },
-  waking: { clips: ["idle2"], face: "surprised", next: "idle", holdSeconds: 1.6 },
-  happy: { clips: ["done1"] },
-  excited: { clips: ["done3"] },
-  laughing: { clips: ["done2"] },
-  proud: { clips: ["show2"] },
-  curious: { clips: ["work2"], face: "inspecting" },
-  playful: { clips: ["sway1"] },
-  shy: { clips: ["idle3"], face: "calm" },
-  surprised: { clips: ["idle2"], face: "surprised" },
-  suspicious: { clips: ["idle3"], face: "squinted" },
-  angry: { clips: ["stuck1"], face: "squinted" },
-  confused: { clips: ["stuck1"] },
-  sad: { clips: ["stuck2"] },
-  drowsy: { clips: ["stuck3"] },
-  bored: { clips: ["idle2"], face: "sleepy" },
-  scared: { clips: ["idle3"], face: "surprised" },
-  celebrate: { clips: ["turn1"], face: "happy" },
-  approving: { clips: ["turn3"], next: "idle" },
-  orbit: BUSY,
-  radar: BUSY,
-  progress: BUSY,
-  spawning: BUSY,
-  loading: BUSY,
-  dictating: BUSY,
-  sending: BUSY,
-  receiving: BUSY,
-  uploading: BUSY,
-  writing: BUSY,
-  alerting: BUSY,
-  bouncing: BUSY,
-  "powering-down": BUSY,
-  humming: { clips: ["idle2"], face: "calm" },
-  notifying: { clips: ["done2"], face: "surprised" },
-  dragging: { clips: ["idle2"], face: "surprised" },
-  logo: { clips: ["mark1", "mark2"] },
-  showcase: { clips: ["show1", "show2", "show3", "show4"] },
-  turntable: { clips: ["turn2"] },
+  idle: {},
+  listening: {},
+  thinking: WORK,
+  streaming: WORK,
+  searching: LOOKING,
+  reading: WORK,
+  working: WORK,
+  coding: WORK,
+  running: WORK,
+  computing: WORK,
+  controlling: WORK,
+  waiting: WORK,
+  blocked: { move: "sway", next: "drowsy", holdSeconds: 120 },
+  finished: { move: "hop", once: true },
+  failed: { move: "flops-over", once: true },
+  sleeping: {},
+  waking: { next: "idle", holdSeconds: 1.6 },
+  happy: { move: "hop", once: true },
+  excited: { move: "jump-flip", once: true },
+  laughing: { move: "hop", once: true },
+  proud: { move: "hop", once: true },
+  curious: LOOKING,
+  playful: { move: "sway" },
+  shy: {},
+  surprised: { move: "fast-bounce", once: true },
+  suspicious: LOOKING,
+  angry: {},
+  confused: {},
+  sad: { move: "flops-over", once: true },
+  drowsy: {},
+  bored: {},
+  scared: { move: "fast-bounce", once: true },
+  celebrate: { move: "jump-flip", once: true },
+  approving: { move: "hop", once: true },
+  orbit: WORK,
+  radar: WORK,
+  progress: WORK,
+  spawning: WORK,
+  loading: WORK,
+  dictating: WORK,
+  sending: WORK,
+  receiving: WORK,
+  uploading: WORK,
+  writing: WORK,
+  alerting: WORK,
+  bouncing: WORK,
+  "powering-down": WORK,
+  humming: { move: "sway" },
+  notifying: { move: "hop", once: true },
+  dragging: {},
+  logo: {},
+  showcase: {},
+  turntable: {},
 };
 
 export function markState(value: string | null | undefined): MarkState {
   return value && Object.hasOwn(RULES, value) ? (value as MarkState) : "idle";
 }
 
-export const markMoves = (state: MarkState): boolean => state !== "idle" && state !== "sleeping";
+/** Whether a state plays a move. */
+export const markMoves = (state: MarkState): boolean => RULES[state].move !== undefined;
 
-export const busyState = (state: MarkState): boolean => RULES[state] === BUSY || state === "streaming";
-
-export function settledFace(state: MarkState, hovered = false): FaceName {
-  return RULES[state].face ?? (hovered ? "surprised" : entryFace(RULES[state].clips[0]!));
-}
+export const busyState = (state: MarkState): boolean => RULES[state] === WORK || RULES[state] === LOOKING;
 
 export function seedOf(text: string): number {
   let hash = 2166136261;
@@ -86,109 +86,64 @@ export function seedOf(text: string): number {
   return hash >>> 0;
 }
 
-function seededRandom(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), state | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 export interface Director {
   readonly state: MarkState;
+  /** Something still has to happen without being asked: a move to finish loading, or a state to pass on to its next. */
+  readonly pending: boolean;
   setState(state: MarkState): void;
-  setResting(resting: boolean): void;
-  setHovered(hovered: boolean): void;
-  setSmall(small: boolean): void;
+  /** Plays a move once, then goes back to what the state plays. */
+  play(move: MoveName): void;
   advance(seconds: number): void;
 }
 
-export function createDirector(animator: Animator, first: MarkState, options: { seed: number; small: boolean; resting: boolean }): Director {
-  const random = seededRandom(options.seed);
-  const bags = new Map<readonly ClipName[], ClipName[]>();
-  let state = first, small = options.small, resting = options.resting, hovered = false;
-  let playing: ClipName | null = null, step = 0, heldFor = 0, loopsSeen = animator.status().loops;
-  let asked = first;
+export function createDirector(animator: Animator, first: MarkState): Director {
+  let state = first, heldFor = 0, played = false;
+  let loading: { move: MoveName; once: boolean } | null = null;
 
-  const rule = () => RULES[state];
-  const clips = () => (small ? rule().smallClips : undefined) ?? rule().clips;
-  const inOrder = () => rule().next !== undefined && rule().holdSeconds === undefined;
-  const holdFace = () => animator.holdFace(rule().face ?? (hovered ? "surprised" : null));
-
-  const drawn = (list: readonly ClipName[]): ClipName => {
-    let bag = bags.get(list);
-    if (!bag?.length) {
-      bag = [...list];
-      for (let k = bag.length - 1; k > 0; k -= 1) {
-        const other = Math.floor(random() * (k + 1));
-        [bag[k], bag[other]] = [bag[other]!, bag[k]!];
-      }
-      const fresh = bag.findIndex((name) => name !== playing);
-      if (fresh > 0) [bag[0], bag[fresh]] = [bag[fresh]!, bag[0]!];
-      bags.set(list, bag);
+  const start = (name: MoveName, once: boolean) => {
+    const move = loadedMove(name);
+    if (move) {
+      loading = null;
+      animator.play(move, once);
+      return;
     }
-    return bag.shift()!;
-  };
-
-  const play = (name: ClipName) => {
-    if (name === playing) return;
-    playing = name;
-    animator.glideTo(name);
-  };
-
-  const begin = () => {
-    step = 0;
-    play(inOrder() ? clips()[0]! : drawn(clips()));
-    loopsSeen = animator.status().loops;
+    const asked = { move: name, once };
+    loading = asked;
+    loadMove(name).catch(() => {
+      if (loading === asked) loading = null;
+    });
   };
 
   const enter = (next: MarkState) => {
     state = next;
     heldFor = 0;
-    holdFace();
-    if (!resting) begin();
+    played = false;
+    const rule = RULES[state];
+    if (rule.move) start(rule.move, rule.once === true);
+    else {
+      loading = null;
+      animator.stand();
+    }
   };
 
-  holdFace();
-  if (!resting) {
-    playing = inOrder() ? clips()[0]! : drawn(clips());
-    animator.jumpTo(playing, inOrder() ? 0 : random());
-  }
+  enter(first);
 
   return {
     get state() { return state; },
+    get pending() { return loading !== null || RULES[state].next !== undefined; },
     setState(next) {
-      if (next === asked) return;
-      asked = next;
       if (next !== state) enter(next);
     },
-    setResting(next) {
-      if (next === resting) return;
-      resting = next;
-      if (resting) {
-        playing = null;
-        animator.rest();
-      } else begin();
+    play(move) {
+      start(move, true);
     },
-    setHovered(next) {
-      hovered = next;
-      holdFace();
-    },
-    setSmall(next) { small = next; },
     advance(seconds) {
-      if (resting) return;
       heldFor += seconds;
-      const { next, holdSeconds } = rule();
-      const loops = animator.status().loops;
-      if (next && holdSeconds !== undefined && heldFor >= holdSeconds) enter(next);
-      else if (loops !== loopsSeen) {
-        loopsSeen = loops;
-        if (!inOrder()) play(drawn(clips()));
-        else if (step + 1 < clips().length) play(clips()[step += 1]!);
-        else enter(next!);
-      }
+      const rule = RULES[state];
+      if (rule.next && rule.holdSeconds !== undefined && heldFor >= rule.holdSeconds) enter(rule.next);
+      else if (loading && loadedMove(loading.move)) start(loading.move, loading.once);
+      else if (rule.move && animator.status().move === null && !(rule.once && played)) start(rule.move, rule.once === true);
+      if (animator.status().move === rule.move) played = true;
     },
   };
 }

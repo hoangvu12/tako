@@ -1,123 +1,62 @@
-import { CLIPS, type ClipName, type Ease, type FaceName, type Key, type TakoClip } from "./clips.ts";
+import type { TakoBodyId } from "../../../../packages/shared/tako-looks.ts";
+import { faceLook, type FaceLook, type TakoFace } from "./faces.ts";
+import type { Move, MoveName } from "./moves/index.ts";
+import type { Point, TakoKey } from "./puppet/key.ts";
+import { blendKeys } from "./puppet/move.ts";
+import { REST } from "./puppet/rest.ts";
 
-export type Shown = ClipName | "rest";
-export type Poke = "spin" | "nod" | "bounce";
-export type LookWay = "left" | "right" | "up" | "down" | "center";
-export type Degrees = [pitch: number, yaw: number, roll: number];
-export type Pair = [x: number, y: number];
+export type LookWay = "left" | "right" | "up" | "center";
 export type Gaze = [right: number, up: number];
 
-export interface TakoFrame {
-  degrees: Degrees;
-  move: Pair;
-  squash: Pair;
-  squashFrom: "floor" | "centre";
-  zoom: number;
-  lidsShut: number;
-  face: FaceName;
-  faceChange: { from: FaceName; progress: number } | null;
-}
-
-export interface AnimatorStatus {
-  clip: Shown;
-  bridgeTo: Shown | null;
-  clipTime: number;
-  playing: boolean;
-  resting: boolean;
-  loops: number;
-  settled: boolean;
-  steadyDegrees: Degrees;
-  steadyMove: Pair;
-  clipLids: number;
-  blink: number | null;
-  gazeHold: number;
-}
-
-export const BRIDGE_SECONDS = 0.35;
-export const REST_ZOOM = 0.6;
-const BRIDGE_EASE: Ease = [0.4, 0, 0.2, 1];
-const PLAIN_EASE: Ease = [0.42, 0, 0.58, 1];
+/** How long the tako takes to blend from the drawing it is in into another move, or into standing. */
+export const BLEND_SECONDS = 0.4;
 const FACE_CHANGE_SECONDS = 0.28;
-const FACE_CHANGE_EASE: Ease = [0.4, 0.06, 0.18, 1];
 const BLINK_SECONDS = 0.26;
 const BLINK_SHUT_SHARE = Math.min(0.28, 2 / 60 / BLINK_SECONDS);
 const BLINK_SHUT_FROM = (1 - BLINK_SHUT_SHARE) * 0.42;
 const BLINK_SHUT_TO = BLINK_SHUT_FROM + BLINK_SHUT_SHARE;
-const LOOK_SECONDS = 0.5;
 const LONGEST_STEP_SECONDS = 0.1;
 const GAZE_KEPT_PER_FRAME = 0.86;
 const GAZE_SNAP = 0.001;
-const GAZE_REACH = { pitch: -14, yaw: 18, x: 0.03, y: 0.024 };
-const LOOP_BACK_OVER = { degrees: 4, move: 0.015, squash: 0.02, zoom: 0.02, lids: 0.05 };
-const POKE_SECONDS: Record<Poke, number> = { spin: 0.9, nod: 0.5, bounce: 0.62 };
-const EXTRA_TURN_SECONDS = 0.4;
-const LIDDED: ReadonlySet<FaceName> = new Set(["neutral", "surprised", "inspecting"]);
+/** How far the face slides toward where the tako looks, in frame pixels. */
+const GAZE_REACH: Point = [5, 4];
+const GLANCES: Record<Exclude<LookWay, "center">, Gaze> = { left: [-1, 0], right: [1, 0], up: [0, 1] };
 
-const LOOKS: Record<LookWay, { degrees: Degrees; move: Pair }> = {
-  left: { degrees: [0, -20, 0], move: [-0.1, 0] },
-  right: { degrees: [0, 20, 0], move: [0.1, 0] },
-  up: { degrees: [-20, 0, 0], move: [0, 0.1] },
-  down: { degrees: [20, 0, 0], move: [0, -0.1] },
-  center: { degrees: [0, 0, 0], move: [0, 0] },
-};
+export interface TakoFrame {
+  key: TakoKey;
+  face: FaceLook;
+  /** What the move draws around the tako, for a body. */
+  around: ((body: TakoBodyId) => string) | null;
+}
 
-const REST: TakoClip = { seconds: 10, degrees: [[0, [0, 0, 0]]] };
-const clipOf = (name: Shown): TakoClip => (name === "rest" ? REST : CLIPS[name]);
+export interface AnimatorStatus {
+  /** The move playing, or waiting for the one playing to end; null when the tako stands. */
+  move: MoveName | null;
+  /** Nothing left to draw: standing, no blink, glance or change of face under way. */
+  settled: boolean;
+}
 
-const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+export interface Animator {
+  /**
+   * Plays a move: once, or over and over. The tako blends into it from the drawing it is in, except during a move played once,
+   * which finishes first (skipping any still span) and then gives way.
+   */
+  play(move: Move, once: boolean): void;
+  /** Ends what plays the same way and stands. */
+  stand(): void;
+  advance(seconds: number): void;
+  frame(): TakoFrame;
+  status(): AnimatorStatus;
+  look(way: LookWay): void;
+  setGaze(gaze: Gaze | null): void;
+  blink(): void;
+  setFace(face: TakoFace): void;
+}
+
+interface Playing { move: Move; from: number; once: boolean }
+type Pose = (now: number) => TakoKey;
+
 const smooth = (x: number) => x * x * (3 - 2 * x);
-const bump = (e: number, from: number, to: number) => (e > from && e < to ? Math.sin((Math.PI * (e - from)) / (to - from)) ** 2 : 0);
-
-const curve = (s: number, a: number, b: number) => 3 * (1 - s) * (1 - s) * s * a + 3 * (1 - s) * s * s * b + s * s * s;
-const slope = (s: number, a: number, b: number) => 3 * (1 - s) * (1 - s) * a + 6 * (1 - s) * s * (b - a) + 3 * s * s * (1 - b);
-
-export function eased([x1, y1, x2, y2]: Ease, progress: number): number {
-  const x = clamp01(progress);
-  let s = x;
-  for (let step = 0; step < 8; step += 1) {
-    const rise = slope(s, x1, x2);
-    if (Math.abs(rise) < 1e-6) break;
-    s = clamp01(s - (curve(s, x1, x2) - x) / rise);
-  }
-  return curve(s, y1, y2);
-}
-
-function sampled(keys: readonly Key[] | undefined, at: number, missing: readonly number[]): number[] {
-  if (!keys?.length) return [...missing];
-  const first = keys[0]!, last = keys[keys.length - 1]!;
-  if (at <= first[0]) return [...first[1]];
-  if (at >= last[0]) return [...last[1]];
-  let i = 0;
-  while (keys[i + 1]![0] <= at) i += 1;
-  const [from, value, ease] = keys[i]!, [to, next] = keys[i + 1]!;
-  const mix = eased(ease ?? PLAIN_EASE, (at - from) / (to - from));
-  return value.map((v, axis) => v + (next[axis]! - v) * mix);
-}
-
-function faceAt(clip: TakoClip, at: number): FaceName {
-  const faces = clip.faces;
-  if (!faces?.length) return "neutral";
-  let found = faces[0]![1];
-  for (const [t, face] of faces) if (t <= at) found = face;
-  return found;
-}
-
-export const entryFace = (name: ClipName): FaceName => faceAt(CLIPS[name], CLIPS[name].enterAt ?? 0);
-
-function entryPose(clip: TakoClip) {
-  const at = clip.enterAt ?? 0;
-  return {
-    degrees: sampled(clip.degrees, at, [0, 0, 0]),
-    move: sampled(clip.move, at, [0, 0]),
-    squash: sampled(clip.squash, at, [1, 1]),
-    zoom: sampled(clip.zoom, at, [REST_ZOOM]),
-    lids: sampled(clip.lids, at, [0]),
-    face: faceAt(clip, at),
-  };
-}
-
-const nearestTurn = (target: number, from: number) => target + 360 * Math.round((from - target) / 360);
-const turnApart = (a: number, b: number) => Math.abs(a - nearestTurn(b, a));
 
 function blinkShut(seconds: number): number {
   const e = seconds / BLINK_SECONDS;
@@ -126,251 +65,114 @@ function blinkShut(seconds: number): number {
   return 1 - smooth((e - BLINK_SHUT_TO) / (1 - BLINK_SHUT_TO));
 }
 
-export interface Animator {
-  glideTo(name: ClipName, landAtPhase?: number): void;
-  jumpTo(name: ClipName, phase: number): void;
-  rest(): void;
-  advance(seconds: number): void;
-  frame(): TakoFrame;
-  status(): AnimatorStatus;
-  poke(kind: Poke, turns?: number): void;
-  look(way: LookWay): void;
-  setGaze(gaze: Gaze | null): void;
-  blink(): void;
-  holdFace(face: FaceName | null): void;
+function moveTime(p: Playing, now: number): number {
+  const t = now - p.from, { move } = p;
+  if (p.once) return Math.min(t, move.seconds);
+  const [a, b] = move.loop ?? [0, move.seconds];
+  return t < b ? t : a + ((t - a) % (b - a));
+}
+
+const poseOf = (p: Playing | null): Pose => (p ? (now) => p.move.keyAt(moveTime(p, now)) : () => REST);
+
+function lookingAt(key: TakoKey, gaze: Gaze, hold: number): TakoKey {
+  const dx = GAZE_REACH[0] * gaze[0] * hold, dy = -GAZE_REACH[1] * gaze[1] * hold, at = (p: Point): Point => [p[0] + dx, p[1] + dy];
+  const F = key.face;
+  return { ...key, face: { ...F, eyes: F.eyes.map(([a, b]): [Point, Point] => [at(a), at(b)]), mouth: at(F.mouth), blush: F.blush.map(at) } };
 }
 
 export function createAnimator(): Animator {
-  let shown: Shown = "rest";
-  let clip = REST;
-  let bridge: { to: Shown; phase: number } | null = null;
-  let time = 0, playing = false, loops = 0;
-  let degrees: Degrees = [0, 0, 0], move: Pair = [0, 0], squash: Pair = [1, 1], zoom = REST_ZOOM, clipLids = 0;
-  let squashFrom: TakoFrame["squashFrom"] = "centre";
+  let now = 0;
+  let playing: Playing | null = null;
+  let next: { move: Move; once: boolean } | null = null;
+  let blend: { from: Pose; start: number } | null = null;
 
-  let face: FaceName = "neutral", heldFace: FaceName | null = null;
-  let faceChange: { from: FaceName; seconds: number } | null = null;
+  let face: TakoFace = "content";
+  let faceChange: { from: TakoFace; seconds: number } | null = null;
   let blinking: number | null = null;
-  let lidsLocked = false;
-  let waitingFace: (() => void) | null = null;
+  let pointer: Gaze | null = null, glance: Gaze | null = null;
+  let gaze: Gaze = [0, 0], gazeHold = 0;
 
-  let looking: { fromDegrees: Degrees; fromMove: Pair; way: LookWay; seconds: number } | null = null;
-  let pokes: { kind: Poke; turns: number; seconds: number; lasts: number }[] = [];
-  let gaze: Gaze = [0, 0], gazeAim: Gaze = [0, 0], gazeHold = 0, gazeHeld = false;
-
-  const lidsNow = () => (lidsLocked ? 0 : clipLids);
-  const shut = () => (blinking === null ? lidsNow() : blinkShut(blinking));
-  const lockLids = () => {
-    if (!LIDDED.has(face) || faceChange) lidsLocked = true;
-    else if (clipLids === 0) lidsLocked = false;
-  };
-  const changeFace = (to: FaceName) => {
-    const run = () => {
-      if (to !== face) {
-        faceChange = { from: face, seconds: 0 };
-        face = to;
-      }
-    };
-    if (shut() > 0) waitingFace = run;
-    else {
-      run();
-      lockLids();
-    }
-  };
-  const clipFace = () => faceAt(bridge ? clipOf(bridge.to) : clip, bridge ? 0 : time);
-
-  const steadyDegrees = (): Degrees => (playing ? degrees : [degrees[0] + (GAZE_REACH.pitch * gaze[1] - degrees[0]) * gazeHold, degrees[1] + (GAZE_REACH.yaw * gaze[0] - degrees[1]) * gazeHold, degrees[2] * (1 - gazeHold)]);
-  const steadyMove = (): Pair => (playing ? move : [move[0] + (GAZE_REACH.x * gaze[0] - move[0]) * gazeHold, move[1] + (GAZE_REACH.y * gaze[1] - move[1]) * gazeHold]);
-
-  const sample = () => {
-    degrees = sampled(clip.degrees, time, [0, 0, 0]) as Degrees;
-    move = sampled(clip.move, time, [0, 0]) as Pair;
-    squash = sampled(clip.squash, time, [1, 1]) as Pair;
-    zoom = sampled(clip.zoom, time, [zoom])[0]!;
-    clipLids = clamp01(sampled(clip.lids, time, [0])[0]!);
+  const pose = (): Pose => {
+    const to = poseOf(playing), b = blend;
+    return b ? (at) => blendKeys(b.from(at), to(at), smooth(Math.min(1, (at - b.start) / BLEND_SECONDS))) : to;
   };
 
-  const fireFaces = (after: number, upTo: number) => {
-    if (heldFace) return;
-    for (const [at, name] of clip.faces ?? []) if (at > after && at <= upTo) changeFace(name);
+  const begin = (to: Playing | null) => {
+    if (playing || blend) blend = { from: pose(), start: now };
+    playing = to;
+    next = null;
   };
 
-  const start = (name: Shown, phase: number) => {
-    looking = null;
-    shown = name;
-    clip = clipOf(name);
-    bridge = null;
-    time = phase * clip.seconds;
-    squashFrom = clip.squashFrom ?? "centre";
-    if (name === "rest") {
-      playing = false;
-      time = 0;
-    } else if (phase > 0) {
-      face = heldFace ?? faceAt(clip, time);
-      faceChange = null;
-    } else fireFaces(-1, 0);
+  const finishingOnce = () => playing !== null && playing.once && now - playing.from < playing.move.seconds;
+
+  const skipStill = () => {
+    const still = playing!.move.still, t = now - playing!.from;
+    if (still && t > still[0] && t < still[1]) playing!.from -= still[1] - t;
   };
 
-  const bridgeTo = (name: Shown, phase: number) => {
-    const target = entryPose(clipOf(name));
-    const from = { degrees: steadyDegrees(), move: steadyMove(), squash, zoom, lids: lidsNow() };
-    looking = null;
-    const pair = (a: readonly number[], b: readonly number[]): Key[] => [[0, a, BRIDGE_EASE], [BRIDGE_SECONDS, b]];
-    clip = {
-      seconds: BRIDGE_SECONDS,
-      degrees: pair(from.degrees, target.degrees.map((angle, axis) => nearestTurn(angle, from.degrees[axis]!))),
-      move: pair(from.move, target.move),
-      squash: pair(from.squash, target.squash),
-      zoom: pair([from.zoom], target.zoom),
-      lids: from.lids || target.lids[0] ? pair([from.lids], target.lids) : undefined,
-    };
-    bridge = { to: name, phase };
-    time = 0;
-    playing = true;
-    if (!heldFace) changeFace(target.face);
-  };
-
-  const loopEnded = () => {
-    loops += 1;
-    const home = entryPose(clip);
-    const strayed = degrees.some((angle, axis) => turnApart(angle, home.degrees[axis]!) > LOOP_BACK_OVER.degrees)
-      || move.some((v, axis) => Math.abs(v - home.move[axis]!) > LOOP_BACK_OVER.move)
-      || squash.some((v, axis) => Math.abs(v - home.squash[axis]!) > LOOP_BACK_OVER.squash)
-      || Math.abs(zoom - home.zoom[0]!) > LOOP_BACK_OVER.zoom
-      || Math.abs(clipLids - home.lids[0]!) > LOOP_BACK_OVER.lids;
-    if (strayed) bridgeTo(shown, 0);
-    else {
-      time -= clip.seconds;
-      fireFaces(-1, time);
-    }
-  };
-
-  const stepClip = (seconds: number) => {
-    const before = time;
-    time += seconds;
-    if (bridge) {
-      if (time >= BRIDGE_SECONDS) start(bridge.to, bridge.phase);
-    } else {
-      fireFaces(before, time);
-      if (time >= clip.seconds) {
-        sample();
-        loopEnded();
-      }
-    }
-    sample();
-  };
-
-  const stepLook = (seconds: number) => {
-    if (!looking) return;
-    looking.seconds += seconds;
-    const mix = eased(PLAIN_EASE, looking.seconds / LOOK_SECONDS), to = LOOKS[looking.way];
-    degrees = looking.fromDegrees.map((v, axis) => v + (to.degrees[axis]! - v) * mix) as Degrees;
-    move = looking.fromMove.map((v, axis) => v + (to.move[axis]! - v) * mix) as Pair;
-    if (looking.seconds >= LOOK_SECONDS) looking = null;
-  };
-
-  const stepGaze = (seconds: number) => {
-    const pull = 1 - GAZE_KEPT_PER_FRAME ** (seconds * 60);
-    const toward = (now: number, aim: number) => (Math.abs(aim - now) < GAZE_SNAP ? aim : now + (aim - now) * pull);
-    gaze = [toward(gaze[0], gazeAim[0]), toward(gaze[1], gazeAim[1])];
-    gazeHold = toward(gazeHold, gazeHeld && !playing ? 1 : 0);
-  };
-
-  const stepFace = (seconds: number) => {
-    if (faceChange) {
-      faceChange.seconds += seconds;
-      if (faceChange.seconds >= FACE_CHANGE_SECONDS) faceChange = null;
-    }
-    if (blinking !== null) {
-      blinking += seconds;
-      if (blinking >= BLINK_SECONDS) blinking = null;
-    }
-    lockLids();
-    if (waitingFace && shut() === 0) {
-      const run = waitingFace;
-      waitingFace = null;
-      run();
-      lockLids();
-    }
-  };
-
-  const gazeSettled = () => gazeHold === (gazeHeld ? 1 : 0) && (!gazeHeld || (gaze[0] === gazeAim[0] && gaze[1] === gazeAim[1]));
+  const aim = (): Gaze | null => pointer ?? glance;
 
   return {
-    glideTo(name, landAtPhase = 0) {
-      if (name !== shown || bridge) bridgeTo(name, landAtPhase);
-      else this.jumpTo(name, landAtPhase);
+    play(move, once) {
+      if (finishingOnce()) {
+        if (playing!.move !== move || !once) {
+          next = { move, once };
+          skipStill();
+        }
+        return;
+      }
+      if (playing?.move === move && !playing.once && !once) return;
+      begin({ move, from: now, once });
     },
-    jumpTo(name, phase) {
-      start(name, phase);
-      playing = true;
-      sample();
-    },
-    rest() {
-      if (shown === "rest" && !bridge && !playing) return;
-      bridgeTo("rest", 0);
+    stand() {
+      if (finishingOnce()) {
+        next = null;
+        skipStill();
+      } else if (playing) begin(null);
     },
     advance(elapsed) {
       const seconds = Math.min(elapsed, LONGEST_STEP_SECONDS);
-      if (playing) stepClip(seconds);
-      stepLook(seconds);
-      for (const poke of pokes) poke.seconds += seconds;
-      pokes = pokes.filter((poke) => poke.seconds < poke.lasts);
-      stepGaze(seconds);
-      stepFace(seconds);
+      now += seconds;
+      if (blend && now - blend.start >= BLEND_SECONDS) blend = null;
+      if (playing?.once && now - playing.from >= playing.move.seconds) {
+        const after = next;
+        playing = after && { move: after.move, from: now, once: after.once };
+        next = null;
+      }
+      const pull = 1 - GAZE_KEPT_PER_FRAME ** (seconds * 60), want = playing || blend ? null : aim();
+      const toward = (v: number, to: number) => (Math.abs(to - v) < GAZE_SNAP ? to : v + (to - v) * pull);
+      if (want) gaze = gazeHold === 0 ? want : [toward(gaze[0], want[0]), toward(gaze[1], want[1])];
+      gazeHold = toward(gazeHold, want ? 1 : 0);
+      if (faceChange && (faceChange.seconds += seconds) >= FACE_CHANGE_SECONDS) faceChange = null;
+      if (blinking !== null && (blinking += seconds) >= BLINK_SECONDS) blinking = null;
     },
     frame() {
-      const [pitch, yaw, roll] = steadyDegrees(), [x, y] = steadyMove();
-      let nod = 0, spin = 0, lift = 0, wide = 1, high = 1;
-      for (const poke of pokes) {
-        const e = clamp01(poke.seconds / poke.lasts);
-        if (poke.kind === "spin") spin += 180 * poke.turns * (1 - Math.cos(Math.PI * e));
-        else if (poke.kind === "nod") nod += 16 * bump(e, 0, 1);
-        else {
-          const land = bump(e, 0, 0.18) + bump(e, 0.82, 1), air = bump(e, 0.18, 0.82);
-          lift += 0.3 * Math.sin(Math.PI * clamp01((e - 0.14) / 0.72));
-          wide *= 1 + 0.08 * land - 0.04 * air;
-          high *= 1 - 0.1 * land + 0.06 * air;
-        }
-      }
+      const key = playing || blend ? pose()(now) : REST;
+      const p = playing;
       return {
-        degrees: [pitch + nod, yaw + spin, roll],
-        move: [x, y + lift],
-        squash: [squash[0] * wide, squash[1] * high],
-        squashFrom,
-        zoom,
-        lidsShut: shut(),
-        face,
-        faceChange: faceChange && { from: faceChange.from, progress: eased(FACE_CHANGE_EASE, faceChange.seconds / FACE_CHANGE_SECONDS) },
+        key: gazeHold > 0 ? lookingAt(key, gaze, gazeHold) : key,
+        face: faceLook(face, faceChange && { from: faceChange.from, progress: smooth(faceChange.seconds / FACE_CHANGE_SECONDS) }, blinking === null ? 0 : blinkShut(blinking)),
+        around: p?.move.around ? (body) => p.move.around!(moveTime(p, now), body) : null,
       };
     },
     status() {
-      const settled = !playing && !pokes.length && !looking && !waitingFace && !faceChange && blinking === null && gazeSettled();
-      return {
-        clip: shown, bridgeTo: bridge?.to ?? null, clipTime: time, playing, resting: !playing && shown === "rest", loops, settled,
-        steadyDegrees: steadyDegrees(), steadyMove: steadyMove(), clipLids: lidsNow(), blink: blinking === null ? null : blinkShut(blinking), gazeHold,
-      };
-    },
-    poke(kind, turns = 1) {
-      pokes.push({ kind, turns, seconds: 0, lasts: POKE_SECONDS[kind] + (kind === "spin" ? EXTRA_TURN_SECONDS * (turns - 1) : 0) });
+      const want = aim();
+      const gazeSettled = want ? gazeHold === 1 && gaze[0] === want[0] && gaze[1] === want[1] : gazeHold === 0;
+      return { move: playing?.move.name ?? null, settled: !playing && !blend && !faceChange && blinking === null && gazeSettled };
     },
     look(way) {
-      looking = { fromDegrees: degrees, fromMove: move, way, seconds: 0 };
+      glance = way === "center" ? null : GLANCES[way];
     },
     setGaze(next) {
-      if (next) {
-        if (gazeHold === 0) gaze = next;
-        gazeAim = next;
-      }
-      gazeHeld = next !== null;
+      pointer = next;
     },
     blink() {
-      if (!faceChange && blinking === null) blinking = 0;
+      if (blinking === null) blinking = 0;
     },
-    holdFace(next) {
-      if (next === heldFace) return;
-      heldFace = next;
-      changeFace(next ?? clipFace());
+    setFace(to) {
+      if (to === face) return;
+      faceChange = { from: face, seconds: 0 };
+      face = to;
     },
   };
 }

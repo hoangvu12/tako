@@ -1,41 +1,20 @@
-import { TAKO_BODY_IDS, takoBodyId, takoLookId, type TakoBodyId } from "../../../../packages/shared/tako-looks.ts";
-import { REST_ZOOM, type TakoFrame } from "./animator.ts";
-import type { FaceLook } from "./faces.ts";
+import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks.ts";
+import type { TakoFrame } from "./animator.ts";
 import { REST } from "./puppet/rest.ts";
-import { FLOOR, INK, onBody } from "./puppet/style.ts";
-import { drawTako } from "./puppet/tako.ts";
-
-export type TakoPose = Pick<TakoFrame, "degrees" | "move" | "squash" | "squashFrom" | "zoom"> & FaceLook;
-export const RESTING: Omit<TakoPose, keyof FaceLook> = { degrees: [0, 0, 0], move: [0, 0], squash: [1, 1], squashFrom: "centre", zoom: REST_ZOOM };
+import { FLOOR, INK } from "./puppet/style.ts";
+import { drawTako, type TakoDress } from "./puppet/tako.ts";
 
 export const TAKO_VIEWBOX = "-42 -82 84 84";
-const VIEW_UNITS_PER_DRAWING_PIXEL = 0.75;
+/** The standing tako in the view box: 0.75 view units to a frame pixel, its floor's middle just above the box's bottom middle. */
+const PLACED = `translate(0 -1.5) scale(0.75) translate(${-FLOOR[0]} ${-FLOOR[1]})`;
 
 export const TAKO_LINE = INK.line;
 export const SMALL_SLOT_PX = 48;
 
-const SIDE_ON_WIDTH = 0.6;
-const LEGS_ABOVE_FLOOR = 1.5;
-
-const fine = (n: number) => Math.round(n * 1000) / 1000;
-const f = (n: number) => Math.round(n * 100) / 100;
 const attributeSafe = (css: string) => css.replace(/["<>&]/g, "");
 
-interface Standing { halfWidth: number; centre: number }
-
-const STANDING = Object.fromEntries(TAKO_BODY_IDS.map((id) => {
-  const key = onBody(REST, id), xs = key.outline.map((p) => p[0]), top = Math.min(...key.outline.map((p) => p[1]));
-  return [id, { halfWidth: ((Math.max(...xs) - Math.min(...xs)) / 2) * VIEW_UNITS_PER_DRAWING_PIXEL, centre: ((top - FLOOR[1]) / 2) * VIEW_UNITS_PER_DRAWING_PIXEL }];
-})) as Record<TakoBodyId, Standing>;
-
-function foreshortened(degrees: number): number {
-  let turn = (((((degrees + 180) % 360) + 360) % 360) - 180) * (Math.PI / 180);
-  if (Math.cos(turn) < 0) turn -= Math.sign(turn) * Math.PI;
-  return 1 - (1 - SIDE_ON_WIDTH) * (1 - Math.cos(turn));
-}
-
 const KEPT_DRAWINGS = 256;
-const drawings = new Map<string, string>();
+const standing = new Map<string, string>();
 
 export interface TakoPaint {
   ink: string;
@@ -48,18 +27,20 @@ export function smallSlotGrowth(body: string | null | undefined): number {
   return takoBodyId(body) === "tiny" ? 1.25 : 1;
 }
 
-export function takoMarkup(p: TakoPose, paint: TakoPaint, id: string): string {
-  const ink = attributeSafe(paint.ink), faceInk = attributeSafe(paint.face ?? TAKO_LINE);
-  const bodyId = takoBodyId(paint.body), look = takoLookId(paint.look), { halfWidth, centre } = STANDING[bodyId];
-  const asked = [bodyId, look, ink, faceInk, p.face, p.eyesOpen, ...p.eyeGrow, id].join(" ");
-  let drawn = drawings.get(asked);
+const dressOf = (paint: TakoPaint): TakoDress => ({ ink: attributeSafe(paint.ink), faceInk: attributeSafe(paint.face ?? TAKO_LINE), body: takoBodyId(paint.body), look: takoLookId(paint.look) });
+
+/** One frame of a bot's tako as SVG markup in TAKO_VIEWBOX. The standing drawing is drawn once per bot and face, and kept. */
+export function takoMarkup({ key, face, around }: TakoFrame, paint: TakoPaint, id: string): string {
+  const dress = dressOf(paint);
+  if (key !== REST) return `<g transform="${PLACED}">${drawTako(key, dress, face, id)}${around?.(dress.body) ?? ""}</g>`;
+  const asked = [dress.body, dress.look, dress.ink, dress.faceInk, face.face, face.eyesOpen, id].join(" ");
+  let drawn = standing.get(asked);
   if (drawn === undefined) {
-    drawn = drawTako(REST, { ink, faceInk, body: bodyId, look }, p, id);
-    if (drawings.size >= KEPT_DRAWINGS) drawings.clear();
-    drawings.set(asked, drawn);
+    drawn = `<g transform="${PLACED}">${drawTako(REST, dress, face, id)}</g>`;
+    if (standing.size >= KEPT_DRAWINGS) standing.clear();
+    standing.set(asked, drawn);
   }
-  const zoom = p.zoom / REST_ZOOM, pivot = p.squashFrom === "floor" ? centre * (1 - zoom) : centre;
-  return `<g transform="translate(0 ${-LEGS_ABOVE_FLOOR}) translate(${f(p.move[0] * halfWidth * zoom)} ${f(-p.move[1] * halfWidth * zoom + pivot)}) scale(${fine(p.squash[0])} ${fine(p.squash[1])}) translate(0 ${f(centre - pivot)}) scale(${fine(zoom)}) rotate(${f(-p.degrees[2])}) scale(${fine(foreshortened(p.degrees[1]))} ${fine(foreshortened(p.degrees[0]))}) translate(0 ${f(-centre)}) scale(${VIEW_UNITS_PER_DRAWING_PIXEL}) translate(${f(-FLOOR[0])} ${f(-FLOOR[1])})">${drawn}</g>`;
+  return drawn;
 }
 
 const DARK_SURFACE_INK: Record<string, string> = { "#604878": "--tako-plum", "#4744e2": "--tako-indigo" };
