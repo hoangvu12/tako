@@ -40,6 +40,7 @@ const assignmentSchema = z.object({
   reply: z.enum(["resume", "poll", "none"]),
   brief: z.string(),
   doneWhen: z.string().optional(),
+  expecting: z.boolean().optional(),
   outputSchema: z.record(z.string(), z.unknown()).optional(),
   output: z.unknown().optional(),
   goalRunId: z.string().optional(),

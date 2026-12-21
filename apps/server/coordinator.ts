@@ -19,6 +19,7 @@ export type CoordinateBotsCall = {
   inMyFolder?: boolean;
   isolation?: "shared" | "worktree";
   doneWhen?: string;
+  expecting?: boolean;
   outputSchema?: OutputSchema;
   title?: string;
   projectId?: string;
@@ -109,6 +110,7 @@ export interface HandoffOptions {
   rework?: boolean;
   requestBatchKey?: string;
   doneWhen?: string;
+  expecting?: boolean;
   outputSchema?: OutputSchema;
 }
 

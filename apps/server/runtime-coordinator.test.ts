@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { BeginTurnRequest, ComposedTurn, CoordinatorHost, HandoffOpener, HandoffOptions, HandoffView, HostTurnResult } from "./coordinator.ts";
 import type { RoomAddress } from "./coordinator.ts";
+import { peerBrief } from "./peer-brief.ts";
 import { needsInputQuestion, RuntimeCoordinator, view } from "./runtime-coordinator.ts";
 import { ENVELOPE_MARK } from "./runtime/envelope.ts";
 import { PARENT_NOT_ACTIVE } from "./runtime/runtime.ts";
@@ -927,9 +928,9 @@ describe("RuntimeCoordinator: modes and openers", () => {
   };
 
   describe("a reply that only acknowledges", () => {
-    const after = async (w: World, ask: { mode?: "consult" }, outcome: { text?: string; evidence?: { toolCalls?: number } }) => {
+    const after = async (w: World, ask: { mode?: "consult"; expecting?: boolean }, outcome: { text?: string; evidence?: { toolCalls?: number } }, brief = "FYI: the mailbox moved.") => {
       w.host.script = (node) => node.botId === "tester" ? { ok: true, text: outcome.text ?? "Noted, thanks.", ...(outcome.evidence ? { evidence: outcome.evidence } : {}) } : undefined;
-      handoff(w, chief, "gen-1", undefined, tester, "FYI: the mailbox moved.", ask);
+      handoff(w, chief, "gen-1", undefined, tester, brief, ask);
       ended(w, "gen-1");
       w.coordinator.tick(); await flush(); w.coordinator.tick(); await flush();
       return { resumed: w.host.runs.some(run => run.node.id === "gen-1"), asked: w.host.statusAsks, askers: w.host.statusAskers };
@@ -969,6 +970,20 @@ describe("RuntimeCoordinator: modes and openers", () => {
         expect(resumed).toBe(true);
         expect(asked).toEqual([]);
       }
+    });
+
+    it("never asks about a reply to a request that said what it needs back, however long its brief", async () => {
+      const brief = peerBrief("X".repeat(12_000), { expecting: "Cargo" });
+      const { resumed, asked } = await after(asking("ACK"), { expecting: true }, { text: "Cargo" }, brief);
+      expect(resumed).toBe(true);
+      expect(asked).toEqual([]);
+    });
+
+    it("still asks about a request whose text only quotes what someone needs back", async () => {
+      const brief = peerBrief("FYI", { context: "Quoted:\n\nWhat I need back: Cargo" });
+      const { resumed, asked } = await after(asking("ACK"), {}, {}, brief);
+      expect(resumed).toBe(false);
+      expect(asked).toHaveLength(1);
     });
 
     it("wakes the requester on a host with no helper", async () => {

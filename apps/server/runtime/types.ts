@@ -94,6 +94,7 @@ export interface Assignment {
   brief: string;
   /** The requester's own completion criterion, if it gave one. */
   doneWhen?: string;
+  expecting?: boolean;
   outputSchema?: OutputSchema;
   output?: unknown;
   /** A root that is one step of a room goal run (the run's id): it neither parks nor continues in
@@ -197,6 +198,7 @@ export interface EnqueueRequest {
   reply?: Reply;
   brief: string;
   doneWhen?: string;
+  expecting?: boolean;
   outputSchema?: OutputSchema;
   rework?: boolean;
   /** The requester's own level and, for a Chief lineage, the Chief
