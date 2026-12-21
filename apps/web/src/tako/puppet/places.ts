@@ -35,13 +35,13 @@ export interface Placements {
    */
   held: string;
   /** As `held`, for a thing held out past the body's sides: behind the body it keeps its size, so it still shows past the outline. */
-  heldWide: string;
+  heldPastTheSides: string;
   /** Draw held parts behind the body (the face is mostly out of sight). */
   heldBehind: boolean;
   /** Half the distance between the eyes' middles, in face units. */
   eyeHalfSpan: number;
   /** Face units per frame pixel. */
-  faceScale: number;
+  faceUnitsPerPixel: number;
   /** A point of the key in face units. */
   toFace: (p: Point) => Point;
 }
@@ -69,5 +69,5 @@ export function placements(key: TakoKey): Placements {
   };
   const cos = Math.cos(F.rad), sin = Math.sin(F.rad);
   const toFace = (p: Point): Point => { const dx = p[0] - F.C[0], dy = p[1] - F.C[1]; return [(dx * cos + dy * sin) / M, (-dx * sin + dy * cos) / M]; };
-  return { face, body, held: heldAt(1 - 0.45 * gone), heldWide: heldAt(1), heldBehind: shown < 0.5, eyeHalfSpan: F.half / M, faceScale: 1 / M, toFace };
+  return { face, body, held: heldAt(1 - 0.45 * gone), heldPastTheSides: heldAt(1), heldBehind: shown < 0.5, eyeHalfSpan: F.half / M, faceUnitsPerPixel: 1 / M, toFace };
 }

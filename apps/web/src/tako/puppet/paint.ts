@@ -120,8 +120,7 @@ function ringMarkup(key: TakoKey) {
 const COVER_LIFT = 17;
 const COVER_LIFT_TAPER = 8;
 
-/** The outline a cover is drawn on: the body's, its hem raised so the legs show under the cover. */
-function coverOutline(wave: HemWave, key: TakoKey): Point[] {
+function outlineWithHemRaised(wave: HemWave, key: TakoKey): Point[] {
   const ul = Math.hypot(...key.up) || 1, up = [key.up[0] / ul, key.up[1] / ul] as const, m = wave.hem.length, outline = wave.outline.slice();
   wave.hem.forEach((i, j) => {
     const lift = COVER_LIFT * wave.show * Math.min(1, Math.min(j, m - 1 - j) / COVER_LIFT_TAPER), p = outline[i]!;
@@ -156,7 +155,7 @@ export function drawKey(key: TakoKey, paint: PuppetPaint, id: string, parts: Pup
   const openArea = openingArea(key);
   const opening = openArea > 4 ? `<path d="${smoothPath(key.inner)}" style="fill:${mixInk(ink, "#1a0a10", 0.3)}" stroke="${INK.line}" stroke-width="${(STROKE * 0.55).toFixed(2)}" stroke-linejoin="round" opacity="${op(openArea / 60).toFixed(2)}"/>` : "";
   const hands = handsMarkup(key, ink);
-  const cover = parts.cover ? coverMarkup(smoothPath(coverOutline(wave, key)), parts.cover, placements(key).face, id) : null;
+  const cover = parts.cover ? coverMarkup(smoothPath(outlineWithHemRaised(wave, key)), parts.cover, placements(key).face, id) : null;
   const inside = (markup: string) => `<g clip-path="url(#${id}c)">${markup}</g>`;
   const onBody = cover
     ? inside(`${linesMarkup(key)}${shine}${opening}`) + cover.over + inside(`${parts.clipped ?? ""}${face && `<g clip-path="url(#${id}o)">${face}</g>${cover.edge}`}`)

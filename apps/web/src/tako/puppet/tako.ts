@@ -5,8 +5,7 @@ import { lookParts } from "./looks.ts";
 import { drawKey, type PuppetPaint } from "./paint.ts";
 import { faceLineScale, onBody } from "./style.ts";
 
-/** Looks whose hands are full or wrapped up: the tako's own hands stay in. */
-const HANDS_IN: ReadonlySet<TakoLookId> = new Set([...TAKO_LOOK_GROUPS.find((g) => g.kind === "holding")!.looks, "blanket", "shark-hood"]);
+const HANDS_FULL_OR_WRAPPED: ReadonlySet<TakoLookId> = new Set([...TAKO_LOOK_GROUPS.find((g) => g.kind === "holding")!.looks, "blanket", "shark-hood"]);
 
 /** What one bot's tako always wears, whatever it is doing. */
 export interface TakoDress {
@@ -24,7 +23,7 @@ export interface TakoDress {
  */
 export function drawTako(key: TakoKey, dress: TakoDress, face: FaceLook, id: string): string {
   const { look } = dress, stretched = onBody(key, dress.body);
-  const onKey = HANDS_IN.has(look) ? { ...stretched, hands: stretched.hands.map((h) => ({ ...h, r: 0 })) } : stretched;
+  const onKey = HANDS_FULL_OR_WRAPPED.has(look) ? { ...stretched, hands: stretched.hands.map((h) => ({ ...h, r: 0 })) } : stretched;
   const paint: PuppetPaint = {
     ink: dress.ink, faceInk: dress.faceInk, face: face.face, eyesOpen: face.eyesOpen, eyeGrow: face.eyeGrow, faceLines: faceLineScale(dress.body),
     ring: look === "halo", wear: look === "shades" || look === "moustache" ? look : undefined,
