@@ -10388,7 +10388,7 @@ async function runClaimedGroupMemberTurn(
   // Requests and results reach the transcript JSON-escaped: compare escaped forms, since a raw string never matches a multi-line result.
   const transcriptCarries = (haystack: string, raw: string) => {
     const needle = escapeNotes(raw);
-    return haystack.includes(needle) || haystack.includes(JSON.stringify(needle).slice(1, -1));
+    return haystack.includes(needle) || haystack.includes(oneLineJson(needle).slice(1, -1));
   };
   const roomContextHasCoordination = addressedRequest && transcriptCarries(roomContext, addressedRequest.text)
     && coordinator.children(addressedRequest.id).every(child => !child.result || transcriptCarries(roomContext, child.result));
