@@ -61,8 +61,8 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   const [held, setHeld] = useState<string | null>(null);
   const shown = markState(held ?? (expression !== undefined ? expressionState(expression) : state));
   const reducedMotion = usePrefersReducedMotion();
-  const [woken, setWoken] = useState(animated);
-  if (animated && !woken) setWoken(true);
+  const [woken, setWoken] = useState(animated || idleBeats);
+  if ((animated || idleBeats) && !woken) setWoken(true);
   const live = woken && !reducedMotion;
   const paint = { ink: surfaceInk(colour), face: eyes || undefined, look: lookId, body: bodyId };
   const own = useId();
