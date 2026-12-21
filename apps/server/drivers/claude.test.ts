@@ -370,6 +370,23 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(JSON.parse(seen.mcpConfig.mcpServers.agents.env.DUSK_GATE_TOOL_SCOPE)).toEqual({ allow: ["native:*", "mcp:agents:list_bots"] });
   });
 
+  it("lets a thread's CLI compact on its own even when this machine's environment turns that off, and never reuses a CLI launched the other way", async () => {
+    const dump = join(scratch, "auto-compact.json"); process.env.FAKE_CLAUDE_DUMP = dump;
+    await create("echo", { DISABLE_AUTO_COMPACT: "1" });
+    const launched = async (nativeAutoCompact: boolean) => {
+      await instance.adapter.sendTurn({ threadId: "auto-compact", text: "Fixture", ...(nativeAutoCompact ? { nativeAutoCompact } : {}) });
+      await recorder.until((event) => event.type === "turn.completed");
+      recorder.events.length = 0;
+      const seen = JSON.parse(readFileSync(dump, "utf8"));
+      return { flag: seen.env.DISABLE_AUTO_COMPACT ?? "unset", pid: seen.pid };
+    };
+    const thread = await launched(true);
+    expect(thread.flag).toBe("unset");
+    const main = await launched(false);
+    expect(main.flag).toBe("1");
+    expect(main.pid).not.toBe(thread.pid);
+  });
+
   it("keeps a bot's tool selection working with the person's own skills", async () => {
     const dump = join(scratch, "scope-user-skills.json"); process.env.FAKE_CLAUDE_DUMP = dump;
     await create();

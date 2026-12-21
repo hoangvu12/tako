@@ -1048,7 +1048,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       }
       const movesCommandsToBackground = !turn.guestConfined && cliVersion !== null && versionAtLeast(cliVersion, CLAUDE_SEND_NOW_FLOOR);
       if (!movesCommandsToBackground) env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS = "1";
-      if (!turn.nativeAutoCompact) env.DISABLE_AUTO_COMPACT = "1";
+      if (turn.nativeAutoCompact) delete env.DISABLE_AUTO_COMPACT;
+      else env.DISABLE_AUTO_COMPACT = "1";
       // Never for a guest: --restricted leaves project settings out, and a hook is a command.
       const userSetupDir = isolated && !turn.guestConfined ? turn.claudeUserSetupDir : undefined;
       const userInstructions = userSetupDir ? userInstructionsFor(userSetupDir) : null;
@@ -1072,7 +1073,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         configDir: env.CLAUDE_CONFIG_DIR ?? null,
         hooks: Boolean(hooks),
         secretRun: Boolean(secretRun), takoCli: Boolean(takoCli),
-        toolSearch,
+        toolSearch, autoCompact: Boolean(turn.nativeAutoCompact),
         botSettings: createHash("sha256").update(JSON.stringify(botSettings)).digest("hex"),
         nativeSkillsOff: turn.nativeSkillsOff ?? [],
         // Rotating an account's key/helper must not reuse the old process.
