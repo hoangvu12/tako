@@ -7444,11 +7444,13 @@ async function acceptDirectSend(
       }
       const checksMs = Date.now() - checksAt;
       if (checksMs >= 250) trail("send.preturn", { ms: checksMs, ...(engines ? { engines } : {}), ...(ownModelRead ? { ownModelRead: true } : {}) });
-      const refBlock = refs?.length && store.projectBotForTask(botId, threadId)?.busy ? await references.turnContext(threadId, [botId], [{ refs }], sender) : ""; let currentAtStart = store.projectBotForTask(botId, threadId);
-      if (!currentAtStart) throw Object.assign(new Error("no such bot"), { status: 404 });
-      if (!store.taskByThread(currentAtStart.id, threadId)) {
-        throw Object.assign(new Error("the target task no longer exists"), { status: 409 });
-      }
+      const refBlock = refs?.length && store.projectBotForTask(botId, threadId)?.busy ? await references.turnContext(threadId, [botId], [{ refs }], sender) : ""; const owner = () => {
+        const bot = store.projectBotForTask(botId, threadId);
+        if (!bot) throw Object.assign(new Error("no such bot"), { status: 404 });
+        if (!store.taskByThread(bot.id, threadId)) throw Object.assign(new Error("the target task no longer exists"), { status: 409 });
+        return bot;
+      };
+      let currentAtStart = owner();
 
       if (guardedStart) return guardedStart(currentAtStart);
 
@@ -7457,7 +7459,7 @@ async function acceptDirectSend(
       const turn = quickReplies.inLine(threadId);
       inLine = turn;
       await turn.ready;
-      currentAtStart = store.projectBotForTask(botId, threadId) ?? currentAtStart;
+      currentAtStart = owner();
       if (!currentAtStart.busy) turn.done();
       if (currentAtStart.busy) {
         const personsOwn = personPresent && !app && (trigger.kind === "user" || trigger.kind === "owner"), queuedPrompt = (app?.context ?? "") + personPrompt(threadId, sender, promptWithReply(promptWithDataContext(text, dataContext), replyTo, userNameFor()));

@@ -28,14 +28,14 @@ function held<T>() {
   return { promise, resolve };
 }
 
-interface Setup { engine?: QuickReplyEngine | null; steered?: SteerOutcome | Promise<SteerOutcome>; writer?: AsideWriter | null; timeoutMs?: number }
+interface Setup { engine?: QuickReplyEngine | null; engineLookup?: () => QuickReplyEngine | null; steered?: SteerOutcome | Promise<SteerOutcome>; writer?: AsideWriter | null; timeoutMs?: number }
 
-function harness({ engine = null, steered = "steered", writer = null, timeoutMs }: Setup) {
+function harness({ engine = null, engineLookup, steered = "steered", writer = null, timeoutMs }: Setup) {
   const shown: Array<{ messageId: string; reply: string }> = [];
   const queued: string[] = [];
   const asides: SteerAside[] = [];
   const replies = createQuickReplies({
-    engine: () => engine,
+    engine: engineLookup ?? (() => engine),
     writer: () => writer,
     botName: () => "Nova",
     transcript: () => [],
@@ -174,6 +174,16 @@ describe("createQuickReplies", () => {
     capability.resolve(true);
     await Promise.all([handled, later]);
     expect(through).toBe(true);
+  });
+
+  it("frees the next send's place in line when finding the engine fails", async () => {
+    const { replies } = harness({ engineLookup: () => { throw new Error("no engine for this chat"); } });
+    const first = replies.inLine("thread");
+    await replies.handle(request, first.done);
+    let ready = false;
+    void replies.inLine("thread").ready.then(() => { ready = true; });
+    await settled();
+    expect(ready).toBe(true);
   });
 
   it("keeps two messages waiting behind a third in the order they were sent", async () => {

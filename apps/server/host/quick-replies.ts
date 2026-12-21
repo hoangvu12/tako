@@ -136,11 +136,12 @@ export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepli
     const timer = setTimeout(() => cancel(request.messageId), deps.timeoutMs ?? ASIDE_TIMEOUT_MS);
     timer.unref?.();
     left.abort.signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
-    const engine = deps.engine(request.threadId);
     const replying = () => pending.get(request.messageId) === left;
     delivering.set(request.messageId, request.threadId);
+    let engine: QuickReplyEngine | null = null;
     let builtIn = false;
     try {
+      engine = deps.engine(request.threadId);
       builtIn = engine ? await engine.builtIn.catch(() => false) : false;
       const sameTurn = !left.turnEnded && runningTurns.get(request.threadId) === left.turnId;
       const outcome = sameTurn && deps.canSteer(request.threadId)
@@ -177,6 +178,7 @@ export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepli
 
     handle(request: R, delivered: () => void): Promise<void> {
       return handle(request, delivered).catch((error: unknown) => {
+        delivered();
         deps.log?.(`quick reply: failed in ${request.threadId} (${why(error)})`);
         cancel(request.messageId);
       });
