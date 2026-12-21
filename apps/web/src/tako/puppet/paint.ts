@@ -1,5 +1,5 @@
 import type { TakoFace } from "../faces.ts";
-import { faceMarkup, type FaceWear } from "./face.ts";
+import { faceMarkup, type FacePaint, type FaceWear } from "./face.ts";
 import { HEM_LINE, centroid, hemWave, openingArea, type HemWave } from "./hem.ts";
 import type { Point, TakoKey } from "./key.ts";
 import { placements } from "./places.ts";
@@ -35,6 +35,12 @@ export interface PuppetParts {
   over?: string;
   cover?: { colour: string; opening: readonly [cx: number, cy: number, rx: number, ry: number] };
 }
+
+/** How the face of a tako painted so is drawn. */
+export const facePaint = (paint: PuppetPaint): FacePaint => ({
+  face: paint.face, wear: paint.wear, line: paint.faceInk, eyesOpen: paint.eyesOpen, eyeGrow: paint.eyeGrow,
+  eyeWidth: EYE_WIDTH * paint.faceLines, blush: { rx: BLUSH.rx * paint.faceLines, ry: BLUSH.ry * paint.faceLines },
+});
 
 const f = (v: number) => v.toFixed(2);
 const op = (v: number) => Math.max(0, Math.min(1, v));
@@ -111,6 +117,19 @@ function ringMarkup(key: TakoKey) {
   return { behind: ring(""), over: front > 0.01 ? ring(front < 0.99 ? ` opacity="${front.toFixed(2)}"` : "") : "" };
 }
 
+const COVER_LIFT = 17;
+const COVER_LIFT_TAPER = 8;
+
+/** The outline a cover is drawn on: the body's, its hem raised so the legs show under the cover. */
+function coverOutline(wave: HemWave, key: TakoKey): Point[] {
+  const ul = Math.hypot(...key.up) || 1, up = [key.up[0] / ul, key.up[1] / ul] as const, m = wave.hem.length, outline = wave.outline.slice();
+  wave.hem.forEach((i, j) => {
+    const lift = COVER_LIFT * wave.show * Math.min(1, Math.min(j, m - 1 - j) / COVER_LIFT_TAPER), p = outline[i]!;
+    outline[i] = [p[0] + up[0] * lift, p[1] + up[1] * lift];
+  });
+  return outline;
+}
+
 function coverMarkup(body: string, cover: NonNullable<PuppetParts["cover"]>, faceFrame: string, id: string) {
   const rim = 2 * (STROKE / 2 + 3), rimLine = rim + 5.2, [cx, cy, rx, ry] = cover.opening, hole = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"`;
   const outline = (fill: string) => `<path d="${body}" fill="${fill}" stroke="${INK.line}" stroke-width="${f(rimLine)}" stroke-linejoin="round"/><path d="${body}" fill="${fill === "none" ? "none" : cover.colour}" stroke="${cover.colour}" stroke-width="${f(rim)}" stroke-linejoin="round"/>`;
@@ -132,15 +151,12 @@ export function drawKey(key: TakoKey, paint: PuppetPaint, id: string, parts: Pup
   const body = smoothPath(wave.outline);
   const ring = paint.ring ? ringMarkup(key) : { behind: "", over: "" };
   const faceShown = key.faceOn > 1e-6;
-  const face = !faceShown ? "" : parts.face ?? faceMarkup(key.face, {
-    face: paint.face, wear: paint.wear, line: paint.faceInk, eyesOpen: paint.eyesOpen, eyeGrow: paint.eyeGrow,
-    eyeWidth: EYE_WIDTH * paint.faceLines, blush: { rx: BLUSH.rx * paint.faceLines, ry: BLUSH.ry * paint.faceLines },
-  });
+  const face = !faceShown ? "" : parts.face ?? faceMarkup(key.face, facePaint(paint));
   const shine = key.shineOn > 0.02 ? `<ellipse cx="${key.shine[0].toFixed(2)}" cy="${key.shine[1].toFixed(2)}" rx="${key.shine[2].toFixed(2)}" ry="${key.shine[3].toFixed(2)}" style="fill:${kInk}" opacity="${op(key.shineOn).toFixed(2)}" transform="rotate(-25 ${key.shine[0].toFixed(2)} ${key.shine[1].toFixed(2)})"/>` : "";
   const openArea = openingArea(key);
   const opening = openArea > 4 ? `<path d="${smoothPath(key.inner)}" style="fill:${mixInk(ink, "#1a0a10", 0.3)}" stroke="${INK.line}" stroke-width="${(STROKE * 0.55).toFixed(2)}" stroke-linejoin="round" opacity="${op(openArea / 60).toFixed(2)}"/>` : "";
   const hands = handsMarkup(key, ink);
-  const cover = parts.cover ? coverMarkup(body, parts.cover, placements(key).face, id) : null;
+  const cover = parts.cover ? coverMarkup(smoothPath(coverOutline(wave, key)), parts.cover, placements(key).face, id) : null;
   const inside = (markup: string) => `<g clip-path="url(#${id}c)">${markup}</g>`;
   const onBody = cover
     ? inside(`${linesMarkup(key)}${shine}${opening}`) + cover.over + inside(`${parts.clipped ?? ""}${face && `<g clip-path="url(#${id}o)">${face}</g>${cover.edge}`}`)

@@ -16,6 +16,8 @@ export interface FacePaint {
   eyesOpen: number;
   /** How much larger each working eye is drawn, left then right. */
   eyeGrow: readonly [number, number];
+  /** Drawn in place of the face's own mouth ("" for none). */
+  mouth?: string;
 }
 
 const f = (v: number) => v.toFixed(2);
@@ -58,7 +60,7 @@ export function faceMarkup(F: FaceMarks, look: FacePaint): string {
     crying: () => at(F.mouth, stroke("M -5.2 2.6 Q -2.6 -0.8 0 2.6 Q 2.6 6 5.2 2.6", 3.4)),
   };
   const [ta, tb] = F.eyes[0]!, tear = kind === "crying" ? at([(ta[0] + tb[0]) / 2, (ta[1] + tb[1]) / 2], `<path d="M 0 2.6 Q 5.6 10.8 0 14 Q -5.6 10.8 0 2.6 Z" fill="${INK.tear}" stroke="${line}" stroke-width="${wide(1.8)}" stroke-linejoin="round"/>`) : "";
-  const drawnMouth = mouths[kind]?.() ?? mouth, down = (units: number, inner: string) => `<g transform="translate(${f(-sin * units * m)} ${f(cos * units * m)})">${inner}</g>`;
+  const drawnMouth = look.mouth ?? mouths[kind]?.() ?? mouth, down = (units: number, inner: string) => `<g transform="translate(${f(-sin * units * m)} ${f(cos * units * m)})">${inner}</g>`;
   const mid = (i: number): Point => { const [a, b] = F.eyes[i]!; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
   if (look.wear === "shades") {
     const lens = `<rect x="-8.2" y="-6" width="16.4" height="11.5" rx="4.5" fill="${line}"/>`, [lc, rc] = [mid(0), mid(1)];
