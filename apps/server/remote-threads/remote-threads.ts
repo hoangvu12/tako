@@ -119,11 +119,14 @@ export function lastOutcome(path: readonly Message[], deliveredThrough?: string)
   const last = after.at(-1);
   if (!last || after.some((message) => message.kind === "activity" && message.tool?.name === PERSON_STOPPED_TURN_NAME)) return null;
   const said = (message: Message) => message.role === "bot" && message.kind === "text" && !message.sideReply && !message.autoSummary && Boolean(message.text?.trim());
-  const report = after.findLast((message) => said(message) && message.turnTerminal) ?? after.findLast(said);
+  const finished = after.filter((message) => said(message) && message.turnTerminal);
+  const replies = finished.length ? finished : after.filter(said).slice(-1);
+  const report = replies.at(-1);
   const reportAt = report ? after.lastIndexOf(report) : -1;
   const failure = after.findLast((message, index) => index > reportAt && message.kind === "activity" && message.tool?.ok === false)?.tool?.name;
-  if (report && !failure && report.turnSucceeded !== false) return { messageId: last.id, ok: true, result: report.text!.trim() };
-  if (report) return { messageId: last.id, ok: false, result: `${failure ?? "The turn failed"} after this reply:\n\n${report.text!.trim()}` };
+  const text = replies.map((reply) => reply.text!.trim()).join("\n\n");
+  if (report && !failure && report.turnSucceeded !== false) return { messageId: last.id, ok: true, result: text };
+  if (report) return { messageId: last.id, ok: false, result: `${failure ?? "The turn failed"} after this reply:\n\n${text}` };
   if (delivered > sent) return null;
   return { messageId: last.id, ok: false, result: failure ?? "The thread ended without a reply." };
 }

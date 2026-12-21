@@ -116,8 +116,7 @@ describe("a bot orchestrates its workers", () => {
 
     const handed = (await lines(desktopD, bot.id, bot.threadId)).filter((line) => line.role === "user" && line.text?.startsWith("#Report job ")).map((line) => line.text);
     expect(handed).toEqual([
-      `#Report job finished [thread id: ${worker}]:\n\nReport: 3 files. Shall I continue?`,
-      `#Report job finished [thread id: ${worker}]:\n\nAlso found 2 more. Shall I continue?`,
+      `#Report job finished [thread id: ${worker}]:\n\nReport: 3 files. Shall I continue?\n\nAlso found 2 more. Shall I continue?`,
     ]);
     expect(turns(desktopD).some((turn) => turn.unplanned)).toBe(false);
   }, 240_000);

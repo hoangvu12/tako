@@ -89,7 +89,7 @@ it("hands a thread's result to its parent once, after the carry-on that checked 
     await expect.poll(async () => (await results()).some((text) => text.includes("Checked it again")), { timeout: 60_000 }).toBe(true);
     await expect.poll(() => evidence().some((turn) => turn.planKey === "BACK"), { timeout: 30_000 }).toBe(true);
     await cli("wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "30");
-    expect(await results()).toHaveLength(1);
+    expect(await results()).toEqual([expect.stringMatching(/ finished \[thread id: [^\]]+\]:\n\nDone, the switch is updated\.\n\nChecked it again: the switch is updated\.$/)]);
     expect(evidence().filter((turn) => turn.planKey === "BACK")).toHaveLength(1);
     expect(evidence().some((turn) => turn.unplanned)).toBe(false);
   } finally {
