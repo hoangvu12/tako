@@ -167,8 +167,7 @@ export interface WireTask extends InboxTask {
   pinned?: boolean;
   /** This thread's own "Compact when idle"; absent follows Settings → General's "Compact idle chats". */
   compactIdle?: boolean;
-  /** When the prompt cache the thread's last model call left expires (epoch ms), measured from the engine's usage. */
-  cacheExpiresAt?: number;
+  /** When the prompt cache the thread's last model call left expires (epoch ms), measured from the engine's usage. */ cacheExpiresAt?: number;
   link?: string;
   linkAuto?: boolean;
   /** Epoch ms of the newest message, or createdAt when the thread has none.

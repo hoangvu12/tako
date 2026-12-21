@@ -91,7 +91,7 @@ export function createIdleCompaction(deps: IdleCompactionDeps) {
     },
 
     settingsChanged(): void {
-      for (const threadId of [...armed.keys()]) if (!armable(threadId)) disarm(threadId);
+      for (const threadId of armed.keys()) if (!armable(threadId)) disarm(threadId);
     },
   };
 }
