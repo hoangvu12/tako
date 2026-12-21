@@ -116,10 +116,28 @@ describe("a bot orchestrates its workers", () => {
 
     const handed = (await lines(desktopD, bot.id, bot.threadId)).filter((line) => line.role === "user" && line.text?.startsWith("#Report job ")).map((line) => line.text);
     expect(handed).toEqual([
-      `#Report job finished [thread id: ${worker}]:\n\nReport: 3 files. Shall I continue?`,
-      `#Report job finished [thread id: ${worker}]:\n\nAlso found 2 more. Shall I continue?`,
+      `#Report job finished [thread id: ${worker}]:\n\nReport: 3 files. Shall I continue?\n\nAlso found 2 more. Shall I continue?`,
     ]);
     expect(turns(desktopD).some((turn) => turn.unplanned)).toBe(false);
+  }, 240_000);
+
+  it("hands a worker on another device back once, with every reply its carry-ons added", async () => {
+    const carryOn = "you ended by naming a next step";
+    script(serverA, bot.id, [
+      { key: "far-report", match: ["Write the far report."], streamTools: true, steps: [{ tool: "list_threads", arguments: {} }], reply: "Report: 3 files. Shall I continue?" },
+      { key: "far-report-more", match: [carryOn], streamTools: true, steps: [{ tool: "list_threads", arguments: {} }], reply: "Also found 2 more. Shall I continue?" },
+      { key: "far-report-nothing", match: [carryOn], streamTools: true, steps: [{ tool: "list_threads", arguments: {} }], reply: "" },
+    ]);
+    const [opened] = await say("FAR REPORT JOB", [start("Far report", "Write the far report.", "server-a")]);
+    const worker = idOf(opened!.text);
+    await expect.poll(() => turnsOf(serverA, "far-report-nothing").length, { timeout: 60_000 }).toBe(1);
+    await settle(serverA, bot.id, worker);
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    await settle(desktopD, bot.id, bot.threadId);
+
+    const handed = (await lines(desktopD, bot.id, bot.threadId)).filter((line) => line.role === "user" && line.text?.startsWith("#Far report ")).map((line) => line.text);
+    expect(handed).toEqual([`#Far report on server-a finished [thread id: ${worker}]:\n\nReport: 3 files. Shall I continue?\n\nAlso found 2 more. Shall I continue?`]);
+    expect(turns(serverA).some((turn) => turn.unplanned)).toBe(false);
   }, 240_000);
 
   it("holds a worker's result while a thread it started still runs, and hands back only its final reply", async () => {
