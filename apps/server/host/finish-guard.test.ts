@@ -45,6 +45,17 @@ describe("finish guard", () => {
     expect(note).toContain("still needs their yes");
   });
 
+  it("asks a chain to check its change once, even when the check runs another change", () => {
+    const h = harness();
+    h.turn("Done, the switch is updated.", { tools: 1, tool: "mcp__agents__run_command" });
+    expect(h.carried.map((carry) => carry.note)).toEqual([continueNote({ kind: "unread", tool: "mcp__agents__run_command" })]);
+    h.turn("Checked it again: the switch is updated.", { tools: 1, tool: "mcp__agents__run_command" });
+    expect(h.carried).toHaveLength(1);
+
+    h.turn("Done, the backup is removed.", { tools: 1, tool: "mcp__agents__run_command" });
+    expect(h.carried).toHaveLength(2);
+  });
+
   it("carries an open plan on while each carry-on closes a step, and stops when one makes no progress", () => {
     const h = harness();
     h.turn("Drafted the reply.", { plan: PLAN });

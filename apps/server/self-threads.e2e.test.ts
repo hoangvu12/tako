@@ -65,3 +65,34 @@ it("opens threads from a hand-off and from a thread it opened, and refuses the f
     await session.close();
   }
 }, 180_000);
+
+it("hands a thread's result to its parent once, after the carry-on that checked its change", async () => {
+  const session = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
+  const cli = (...args: string[]) => runControlDusk(args, { env: { DUSK_URL: session.info.url } }) as Promise<any>;
+  const api = (path: string) => request(path, {}, session.info.url) as Promise<any>;
+  try {
+    const bot = (await cli("new-bot", "--name", "Fixer")).bot;
+    const planPath = join(session.info.dataDir, "room-plan.json");
+    const change = { tool: "update_switch", arguments: {}, anyOutcome: true };
+    writeFileSync(planPath, JSON.stringify({ [bot.id]: { script: [
+      { key: "JOB", match: ["FIX-JOB"], steps: [{ tool: "start_thread", arguments: { title: "Switch fix", message: "FIX-SELF: fix the switch" } }], reply: "Opened a thread for the switch." },
+      { key: "SELF", match: ["FIX-SELF"], streamTools: true, steps: [change], reply: "Done, the switch is updated." },
+      { key: "CHECK", match: ["check it once"], streamTools: true, steps: [change], reply: "Checked it again: the switch is updated." },
+      { key: "BACK", match: ["finished [thread id:"], repeat: true, reply: "Read the thread's result." },
+    ] } }));
+    const evidence = (): any[] => existsSync(`${planPath}.evidence.jsonl`)
+      ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
+    const results = async () => ((await api(`/api/threads/${bot.activeTaskId}/messages?limit=200`)).messages as any[])
+      .filter((line) => String(line.text).includes("#Switch fix finished")).map((line) => String(line.text));
+
+    await cli("send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "FIX-JOB: fix the switch in a thread");
+    await expect.poll(async () => (await results()).some((text) => text.includes("Checked it again")), { timeout: 60_000 }).toBe(true);
+    await expect.poll(() => evidence().some((turn) => turn.planKey === "BACK"), { timeout: 30_000 }).toBe(true);
+    await cli("wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "30");
+    expect(await results()).toHaveLength(1);
+    expect(evidence().filter((turn) => turn.planKey === "BACK")).toHaveLength(1);
+    expect(evidence().some((turn) => turn.unplanned)).toBe(false);
+  } finally {
+    await session.close();
+  }
+}, 120_000);

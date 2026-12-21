@@ -87,20 +87,22 @@ export function createThreadResults(deps: ThreadResultsDeps) {
   }
 
   let settling = false;
-  store.onChange(() => {
+  function settleSoon(): void {
     if (settling || !watched.size) return;
     settling = true;
     setImmediate(() => {
       settling = false;
       settle();
     });
-  });
+  }
+  store.onChange(settleSoon);
   setImmediate(() => {
     replayUndelivered();
     settle();
   });
 
   return {
+    settleSoon,
     opened(botId: string, threadId: string, origin: WorkOrigin): void {
       watched.set(threadId, { botId, origin });
       unsettled.add(threadId);
