@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
 import en from "../../web/src/locales/en.json" with { type: "json" };
-import { TAKO_LOOK_IDS } from "../../../packages/shared/tako-looks.ts";
+import { TAKO_BODY_IDS, TAKO_LOOK_IDS } from "../../../packages/shared/tako-looks.ts";
 import { describeAction } from "./call.ts";
 import { ACTION_CATALOG, BORDERLINE, NOT_ACTIONS, findAction } from "./index.ts";
 
@@ -121,10 +121,13 @@ describe("the Action catalog", () => {
     const look = findAction("bot.set-look")!;
     expect(look.input.safeParse({ id: "b1", look: "top-hat", mascotExpression: "drowsy" }).success).toBe(true);
     expect(look.input.safeParse({ id: "b1", look: "pumpkin" }).success).toBe(false);
+    expect(look.input.safeParse({ id: "b1", takoBody: "tall" }).success).toBe(true);
+    expect(look.input.safeParse({ id: "b1", takoBody: "melty" }).success).toBe(false);
     expect(ACTION_CATALOG.filter((action) => "mascotBody" in action.input.shape).map((action) => action.id)).toEqual([]);
     expect(findAction("bot.set-color")!.input.safeParse({ id: "b1", color: "plaid" }).success).toBe(false);
     expect(describeAction(look)).toContain(`look? = ${TAKO_LOOK_IDS.join("|")}`);
     expect(describeAction(look)).toContain("mascotExpression? = idle|happy");
+    expect(describeAction(look)).toContain(`takoBody? = ${TAKO_BODY_IDS.join("|")}`);
   });
 
   it("asks first to turn a browser or X research on, and turns them off at once", () => {

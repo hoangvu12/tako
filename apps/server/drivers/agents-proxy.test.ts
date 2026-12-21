@@ -1963,11 +1963,17 @@ describe("agents-proxy MCP surface", () => {
     });
   });
 
+  it("propose_profile forwards a body shape and a cleared pinned face", async () => {
+    lastProfileRequestBody = null;
+    await callTool("propose_profile", { takoBody: "tall", mascotExpression: "", reason: "asked" });
+    expect(lastProfileRequestBody).toMatchObject({ changes: { takoBody: "tall", mascotExpression: "" } });
+  });
+
   it("propose_profile refuses an empty change set without calling the harness", async () => {
     lastProfileRequestBody = null;
     const res = await callTool("propose_profile", { reason: "asked" });
     expect(res.result.isError).toBe(true);
-    expect(res.result.content[0].text).toContain("needs at least one of name, title, description, soul, cwd, color, look, replyStyle, voice, notifications, speakReplies, or voiceNotes");
+    expect(res.result.content[0].text).toContain("needs at least one of name, title, description, soul, cwd, color, look, takoBody, mascotExpression, replyStyle, voice, notifications, speakReplies, or voiceNotes");
     expect(lastProfileRequestBody).toBeNull();
   });
 
