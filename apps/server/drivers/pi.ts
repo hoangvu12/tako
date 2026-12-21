@@ -48,7 +48,7 @@ import { createHiddenTurns, HIDDEN_TURN_PREFIX } from "./hidden-turn-text.ts";
 import { allowsTool, parseToolScope } from "../../../packages/shared/tool-scope.ts";
 import { buildMcpServers } from "./pi-mcp-servers.ts";
 
-import { decodePiFrame, PiRpcChunks, piLineReader, piNativeLogMessage, readPiPromptImages } from "./pi-rpc.ts";
+import { decodePiFrame, PiRpcChunks, piLineReader, readPiPromptImages, withoutImageBytes } from "./pi-rpc.ts";
 import { piCatalogFromFrame, piModelId, splitPiModel } from "./pi-catalog.ts";
 import { PiRunUsage, type PiUsage, type TurnUsage } from "./pi-usage.ts";
 import { compactPiSession, piCompactionConfirmed, piCompactionUpdates, type PiCompactionFrame } from "./pi-compaction.ts";
@@ -465,7 +465,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
         });
       child.stdin.on("error", () => rejectWaiters(new Error("pi stdin closed")));
       const send = (obj: Record<string, unknown>) => {
-        appendNative(threadId, { dir: "out", source: "pi.rpc", msg: piNativeLogMessage(obj) });
+        appendNative(threadId, { dir: "out", source: "pi.rpc", msg: withoutImageBytes(obj) });
         child.stdin.write(JSON.stringify(obj) + "\n");
       };
       // Vanilla pi refuses the unknown command; no waiter is keyed for the reply.

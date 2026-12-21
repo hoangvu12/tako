@@ -129,8 +129,7 @@ export function readPiPromptImages(turn: SendTurnInput): PiPromptImage[] {
   }));
 }
 
-/** Native logs go into bug reports: keep the RPC shape and size, never image bytes. */
-export function piNativeLogMessage(message: Record<string, unknown>): Record<string, unknown> {
+export function withoutImageBytes(message: Record<string, unknown>): Record<string, unknown> {
   if (!Array.isArray(message.images)) return message;
   return {
     ...message,

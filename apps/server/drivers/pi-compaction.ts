@@ -1,5 +1,6 @@
 export const PI_COMPACT_TIMEOUT_MS = 10 * 60_000;
 
+/** `result` is pi-coding-agent 1.5.2's CompactionResult. */
 export type PiCompactionFrame = {
   type: string;
   aborted?: unknown;
@@ -17,7 +18,6 @@ export function piCompactionConfirmed(frame: PiCompactionFrame): boolean {
   return frame.type.endsWith("_end") && !frame.aborted && !frame.errorMessage;
 }
 
-/** What a Pi compaction frame (pi-coding-agent 1.5.2's CompactionResult) changes in the chat: an aborted or failed end changes nothing. */
 export function piCompactionUpdates(frame: PiCompactionFrame): PiCompactionUpdate[] {
   if (frame.type.endsWith("_start")) return [{ type: "context.compaction", phase: "started" }];
   if (!piCompactionConfirmed(frame)) return [];
