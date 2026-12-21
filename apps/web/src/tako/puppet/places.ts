@@ -34,10 +34,16 @@ export interface Placements {
    * back) and narrowing as it goes; as the face goes out of sight it reaches the edge and comes back to the middle behind the body.
    */
   held: string;
+  /** As `held`, for a thing held out past the body's sides: behind the body it keeps its size, so it still shows past the outline. */
+  heldPastTheSides: string;
   /** Draw held parts behind the body (the face is mostly out of sight). */
   heldBehind: boolean;
   /** Half the distance between the eyes' middles, in face units. */
   eyeHalfSpan: number;
+  /** Face units per frame pixel. */
+  faceUnitsPerPixel: number;
+  /** A point of the key in face units. */
+  toFace: (p: Point) => Point;
 }
 
 export function placements(key: TakoKey): Placements {
@@ -56,8 +62,12 @@ export function placements(key: TakoKey): Placements {
   const here = within(F.C, box), home = within(REST_FACE.C, REST_BOX), moved = [0, 1].map((i) => Math.max(-1, Math.min(1, here[i]! - home[i]!))) as Point;
   const far = Math.max(Math.abs(moved[0]), Math.abs(moved[1])), edge = far < 0.05 ? [0, 0] : moved.map((q) => q / far), gone = 1 - shown;
   const go = gone <= 0.5 ? moved.map((q, i) => q + (edge[i]! - q) * (gone / 0.5)) : edge.map((q) => q * (1 - (gone - 0.5) / 0.5));
-  const tuck = 1 - 0.45 * gone, sx = (1 - 0.55 * Math.abs(go[0]!)) * tuck, sy = (1 - 0.55 * Math.abs(go[1]!)) * tuck;
-  const squeeze = [v[0] * v[0] * sx + d[0] * d[0] * sy, v[1] * v[0] * sx + d[1] * d[0] * sy, v[0] * v[1] * sx + d[0] * d[1] * sy, v[1] * v[1] * sx + d[1] * d[1] * sy];
-  const held = `translate(${n(v[0] * go[0]! * w + d[0] * go[1]! * h)} ${n(v[1] * go[0]! * w + d[1] * go[1]! * h)}) translate(${n(O[0])} ${n(O[1])}) matrix(${squeeze.map((q) => q.toFixed(4)).join(" ")} 0 0) translate(${n(-O[0])} ${n(-O[1])}) ${body}`;
-  return { face, body, held, heldBehind: shown < 0.5, eyeHalfSpan: F.half / M };
+  const heldAt = (tuck: number) => {
+    const sx = (1 - 0.55 * Math.abs(go[0]!)) * tuck, sy = (1 - 0.55 * Math.abs(go[1]!)) * tuck;
+    const squeeze = [v[0] * v[0] * sx + d[0] * d[0] * sy, v[1] * v[0] * sx + d[1] * d[0] * sy, v[0] * v[1] * sx + d[0] * d[1] * sy, v[1] * v[1] * sx + d[1] * d[1] * sy];
+    return `translate(${n(v[0] * go[0]! * w + d[0] * go[1]! * h)} ${n(v[1] * go[0]! * w + d[1] * go[1]! * h)}) translate(${n(O[0])} ${n(O[1])}) matrix(${squeeze.map((q) => q.toFixed(4)).join(" ")} 0 0) translate(${n(-O[0])} ${n(-O[1])}) ${body}`;
+  };
+  const cos = Math.cos(F.rad), sin = Math.sin(F.rad);
+  const toFace = (p: Point): Point => { const dx = p[0] - F.C[0], dy = p[1] - F.C[1]; return [(dx * cos + dy * sin) / M, (-dx * sin + dy * cos) / M]; };
+  return { face, body, held: heldAt(1 - 0.45 * gone), heldPastTheSides: heldAt(1), heldBehind: shown < 0.5, eyeHalfSpan: F.half / M, faceUnitsPerPixel: 1 / M, toFace };
 }
