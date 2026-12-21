@@ -36,7 +36,7 @@ export const BOTS: readonly Action[] = [
   action("bot.system-prompt", "GET /api/bots/:id/system-prompt", "Preview a bot's system prompt", {}, { risk: "everyday" }),
   action("bot.set-color", "PATCH /api/bots/:id", "Change a bot's colour", { color: z.enum(MAUS_COLOR_NAMES) }, { risk: "everyday" }),
   action("bot.set-avatar", "PATCH /api/bots/:id/profile", "Set or crop a bot's avatar", { avatarUrl: z.string().optional(), avatarCrop: z.unknown().optional() }, { risk: "everyday" }),
-  action("bot.set-look", "PATCH /api/bots/:id", "Change a bot's look: what its mascot wears, body shape or pinned face", { look: z.enum(TAKO_LOOK_IDS).optional(), takoBody: z.enum(TAKO_BODY_IDS).optional(), mascotExpression: z.enum(PINNABLE_TAKO_FACES).nullable().optional() }, { risk: "everyday" }),
+  action("bot.set-look", "PATCH /api/bots/:id", "Change a bot's look: its mascot's eyes, face or mouth, what it holds or wears, body shape or pinned face", { look: z.enum(TAKO_LOOK_IDS).optional(), takoBody: z.enum(TAKO_BODY_IDS).optional(), mascotExpression: z.enum(PINNABLE_TAKO_FACES).nullable().optional() }, { risk: "everyday" }),
   action("bot.avatar-generate", "POST /api/bots/:id/avatar/generate", "Generate a bot avatar with AI", { prompt: z.string().optional() }, { risk: "approval" }),
   action("bot.set-reply-style", "PATCH /api/bots/:id", "Change a bot's reply style", { replyStyle: z.unknown() }, { risk: "everyday" }),
   action("bot.set-voice", "PATCH /api/bots/:id", "Change a bot's voice, spoken replies and voice notes", { voice: z.string().optional(), speakReplies: z.boolean().optional(), voiceNotes: z.boolean().optional() }, { risk: "everyday" }),

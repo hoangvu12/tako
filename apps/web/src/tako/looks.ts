@@ -1,5 +1,3 @@
-import type { TakoLookId } from "../../../../packages/shared/tako-looks.ts";
-
 const P = (d: string, extra = "") => `<path d="${d}"${extra}/>`;
 const S = (d: string, w = 4.5) => `<path d="${d}" fill="none" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const C = (x: number | string, y: number | string, r: number) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
@@ -25,9 +23,7 @@ const petals = Array.from({ length: 5 }, (_, i) => {
 
 interface TakoLook { ink: string; brim?: string }
 
-export type WornLookId = Exclude<TakoLookId, "shades" | "moustache" | "halo" | "bunny-ears">;
-
-export const TAKO_LOOKS: Record<WornLookId, TakoLook> = {
+const WORN = {
   plain: { ink: "" },
   "top-hat": { ink: R(-11.5, -56, 23, 27, 2.5) + R(-19.5, -33.5, 39, 6.5, 3.25), brim: brim(18.5, -24.6) },
   bowler: { ink: P("M -13.5 -31 Q -13.5 -52 0 -52 Q 13.5 -52 13.5 -31 Z") + R(-20.5, -33.5, 41, 6.2, 3.1), brim: brim(19.5, -24.8) },
@@ -74,7 +70,10 @@ export const TAKO_LOOKS: Record<WornLookId, TakoLook> = {
   drop: { ink: P("M 0 -60 Q -11 -45 -8 -39 Q -5 -32 0 -32 Q 5 -32 8 -39 Q 11 -45 0 -60 Z") },
   note: { ink: E(-4, -35.5, 6, 4.4, -20) + S("M 1.2 -37 L 1.2 -57 Q 10 -55 12.5 -47", 3.4) },
   "wind-up-key": { ink: R(-2.2, -44, 4.4, 15, 1.5) + ring(-6.5, -49, 5, 5, 3.4) + ring(6.5, -49, 5, 5, 3.4) },
-};
+} satisfies Record<string, TakoLook>;
+
+export type WornLookId = keyof typeof WORN;
+export const TAKO_LOOKS: Record<WornLookId, TakoLook> = WORN;
 
 const edges = new Map<string, string>();
 

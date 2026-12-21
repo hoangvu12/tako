@@ -45,11 +45,12 @@ describe("BotProfileAvatarCard look picker", () => {
 
     expect(markup).toContain(">Item<");
     expect(markup.match(/aria-label="[^"]+ look" aria-pressed/g)).toHaveLength(TAKO_LOOK_IDS.length);
-    expect(markup).toContain('aria-label="Top hat look"');
+    expect(markup).toContain('aria-label="Shark hood look"');
   });
 
-  it("marks the bot's look pressed, and plain for a bot saved before looks", () => {
-    expect(pressed(renderCard(makeBot({ look: "wind-up-key" })))).toBe("Wind up key");
+  it("marks the bot's look pressed, and plain for a bot saved before looks or wearing a dropped hat", () => {
+    expect(pressed(renderCard(makeBot({ look: "heart-eyes" })))).toBe("Heart eyes");
+    expect(pressed(renderCard(makeBot({ look: "wind-up-key" })))).toBe("Plain");
     expect(pressed(renderCard(makeBot({ mascotBody: "starry" })))).toBe("Plain");
   });
 

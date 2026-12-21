@@ -28,7 +28,7 @@ describe("profileRevision", () => {
     for (const field of ["color", "replyStyle", "voice"] as const) {
       expect(profileRevision({ ...base, [field]: "x" })).not.toBe(profileRevision(base));
     }
-    expect(profileRevision({ ...base, look: "top-hat" })).not.toBe(profileRevision(base));
+    expect(profileRevision({ ...base, look: "shark-hood" })).not.toBe(profileRevision(base));
     expect(profileRevision({ ...base, takoBody: "tall" })).not.toBe(profileRevision(base));
     expect(profileRevision({ ...base, mascotExpression: "proud" })).not.toBe(profileRevision(base));
     expect(profileRevision({ ...base, takoBody: "regular", mascotExpression: null })).toBe(profileRevision(base));

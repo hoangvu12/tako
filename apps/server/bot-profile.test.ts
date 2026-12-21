@@ -133,13 +133,15 @@ describe("mascotBody", () => {
 
 describe("look", () => {
   it("accepts a known tako look from an owner and from a paired device", () => {
-    for (const strict of [true, false]) expect(parseBotProfilePatch({ look: "wizard" }, strict)).toEqual({ ok: true, patch: { look: "wizard" } });
+    for (const strict of [true, false]) expect(parseBotProfilePatch({ look: "shark-hood" }, strict)).toEqual({ ok: true, patch: { look: "shark-hood" } });
   });
 
-  it("refuses a look this version does not know, naming the ones it does", () => {
-    const refused = parseBotProfilePatch({ look: "monocle" } as never, true);
-    expect(refused.ok).toBe(false);
-    expect(!refused.ok && refused.error).toMatch(/^look must be plain, halo, top-hat, .*, or moustache$/);
+  it("refuses a look this version does not know, a dropped hat too, naming the ones it does", () => {
+    for (const look of ["monocle", "top-hat"]) {
+      const refused = parseBotProfilePatch({ look } as never, true);
+      expect(refused.ok).toBe(false);
+      expect(!refused.ok && refused.error).toMatch(/^look must be plain, halo, shades, .*, or shark-hood$/);
+    }
   });
 });
 
