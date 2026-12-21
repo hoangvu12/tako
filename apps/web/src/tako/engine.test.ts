@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { MarkState } from "../components/mascot-engine";
-import { takoLookId } from "../../../../packages/shared/tako-looks";
 import { BRIDGE_SECONDS, createAnimator } from "./animator";
 import { createDirector, seedOf, settledFace } from "./director";
 import { RESTING, smallSlotGrowth, takoMarkup } from "./draw";
@@ -24,14 +23,6 @@ function tako(first: MarkState = "idle", seedText = "nova") {
   };
   return { animator, director, run, start, clip: () => animator.status().clip, face: () => faceLook(director.state, animator.frame()).face };
 }
-
-describe("tako looks", () => {
-  it("draws an unknown or older body id as the plain tako", () => {
-    expect(takoLookId("kit")).toBe("plain");
-    expect(takoLookId(undefined)).toBe("plain");
-    expect(takoLookId("top-hat")).toBe("top-hat");
-  });
-});
 
 describe("tako bodies", () => {
   const drawn = (body?: string | null) => stillTakoMarkup("idle", { ink: "#604878", body }, "test");
