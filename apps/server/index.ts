@@ -7378,6 +7378,7 @@ async function acceptDirectSend(
   const { botId, threadId, text, sendId, replyTo, sender, trigger, via, callId, dataContext, personPresent, app, followUp, mentions, relayed, refs } = input;
   const refused = directSendRefusal(botId, threadId);
   if (refused) throw refused;
+  let inLine: { done: () => void } | undefined;
   return sendSequencer.run(
     sendId ? `bot:${botId}:${threadId}:${sendId}` : undefined,
     sendFingerprint(text, replyTo?.id),
@@ -7443,8 +7444,7 @@ async function acceptDirectSend(
       }
       const checksMs = Date.now() - checksAt;
       if (checksMs >= 250) trail("send.preturn", { ms: checksMs, ...(engines ? { engines } : {}), ...(ownModelRead ? { ownModelRead: true } : {}) });
-      await quickReplies.delivered(threadId);
-      const refBlock = refs?.length && store.projectBotForTask(botId, threadId)?.busy ? await references.turnContext(threadId, [botId], [{ refs }], sender) : ""; const currentAtStart = store.projectBotForTask(botId, threadId);
+      const refBlock = refs?.length && store.projectBotForTask(botId, threadId)?.busy ? await references.turnContext(threadId, [botId], [{ refs }], sender) : ""; let currentAtStart = store.projectBotForTask(botId, threadId);
       if (!currentAtStart) throw Object.assign(new Error("no such bot"), { status: 404 });
       if (!store.taskByThread(currentAtStart.id, threadId)) {
         throw Object.assign(new Error("the target task no longer exists"), { status: 409 });
@@ -7454,6 +7454,11 @@ async function acceptDirectSend(
 
       const typedStop = await stopOnTypedCommand({ botId, threadId, text, trigger, personPresent, fromApp: Boolean(app), busy: currentAtStart.busy === true, row: { replyToId: replyTo?.id, sendId, sender, ...spokenLineFields(via, callId) } });
       if (typedStop) return typedStop;
+      const turn = quickReplies.inLine(threadId);
+      inLine = turn;
+      await turn.ready;
+      currentAtStart = store.projectBotForTask(botId, threadId) ?? currentAtStart;
+      if (!currentAtStart.busy) turn.done();
       if (currentAtStart.busy) {
         const personsOwn = personPresent && !app && (trigger.kind === "user" || trigger.kind === "owner"), queuedPrompt = (app?.context ?? "") + personPrompt(threadId, sender, promptWithReply(promptWithDataContext(text, dataContext), replyTo, userNameFor()));
         const instance = runningTurnInstance(currentAtStart, threadId);
@@ -7470,7 +7475,8 @@ async function acceptDirectSend(
           store.setTaskAskedAt(botId, threadId, message.at);
           askCards.movedOn(threadId);
           if (lineSettlesSignIn(text)) signInSettle.answerInChat(botId, threadId);
-          void quickReplies.handle({ botId, threadId, messageId: message.id, text, prompt: refBlock + queuedPrompt, at: message.at, replyToId: replyTo?.id, dataContext, sender, trigger, mentions });
+          inLine = undefined;
+          void quickReplies.handle({ botId, threadId, messageId: message.id, text, prompt: refBlock + queuedPrompt, at: message.at, replyToId: replyTo?.id, dataContext, sender, trigger, mentions }, turn.done);
           return { ok: true as const, steered: true as const, threadId, message };
         }
         const steerTarget = handoffs.current(threadId);
@@ -7545,7 +7551,7 @@ async function acceptDirectSend(
       }
       return startOrQueueDirectMessage(botId, threadId, text, replyTo, sendId, sender, trigger, via, callId, dataContext, app, mentions, relayed, undefined, refs);
     },
-  );
+  ).finally(() => inLine?.done());
 }
 
 const personReplies = createPersonReplies({

@@ -94,7 +94,8 @@ export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepli
   const pending = new Map<string, Pending>();
   const asides = new Map<string, SideExchange[]>();
   const runningTurns = new Map<string, string>();
-  const delivering = new Map<string, { threadId: string; done: Promise<void> }>();
+  const delivering = new Map<string, string>();
+  const lines = new Map<string, Promise<void>>();
 
   const cancel = (messageId: string) => {
     const left = pending.get(messageId);
@@ -129,7 +130,7 @@ export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepli
     return write(`The conversation so far, oldest first:\n<<<\n${conversation || "(nothing yet)"}\n>>>\n\n${asideQuestion(request.text)}`, { signal, timeoutMs: deps.timeoutMs ?? ASIDE_TIMEOUT_MS, toolFree: true });
   };
 
-  const handle = async (request: R): Promise<void> => {
+  const handle = async (request: R, delivered: () => void): Promise<void> => {
     const left: Pending = { threadId: request.threadId, turnId: runningTurns.get(request.threadId), question: request.text, abort: new AbortController(), owner: "routing", turnEnded: false };
     pending.set(request.messageId, left);
     const timer = setTimeout(() => cancel(request.messageId), deps.timeoutMs ?? ASIDE_TIMEOUT_MS);
@@ -137,8 +138,7 @@ export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepli
     left.abort.signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
     const engine = deps.engine(request.threadId);
     const replying = () => pending.get(request.messageId) === left;
-    let delivered!: () => void;
-    delivering.set(request.messageId, { threadId: request.threadId, done: new Promise<void>((resolve) => { delivered = resolve; }) });
+    delivering.set(request.messageId, request.threadId);
     let builtIn = false;
     try {
       builtIn = engine ? await engine.builtIn.catch(() => false) : false;
@@ -175,8 +175,8 @@ export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepli
       return Boolean(engine || deps.writer(botId, threadId));
     },
 
-    handle(request: R): Promise<void> {
-      return handle(request).catch((error: unknown) => {
+    handle(request: R, delivered: () => void): Promise<void> {
+      return handle(request, delivered).catch((error: unknown) => {
         deps.log?.(`quick reply: failed in ${request.threadId} (${why(error)})`);
         cancel(request.messageId);
       });
@@ -187,11 +187,17 @@ export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepli
     },
 
     routing(threadId: string): string[] {
-      return [...delivering].flatMap(([messageId, way]) => (way.threadId === threadId ? [messageId] : []));
+      return [...delivering].flatMap(([messageId, deliveringIn]) => (deliveringIn === threadId ? [messageId] : []));
     },
 
-    async delivered(threadId: string): Promise<void> {
-      await Promise.all([...delivering.values()].filter((way) => way.threadId === threadId).map((way) => way.done));
+    inLine(threadId: string): { ready: Promise<void>; done: () => void } {
+      const ahead = lines.get(threadId) ?? Promise.resolve();
+      let done!: () => void;
+      const mine = new Promise<void>((resolve) => { done = resolve; });
+      const tail = ahead.then(() => mine);
+      lines.set(threadId, tail);
+      void tail.then(() => { if (lines.get(threadId) === tail) lines.delete(threadId); });
+      return { ready: ahead, done };
     },
 
     stop,

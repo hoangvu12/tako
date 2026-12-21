@@ -69,7 +69,7 @@ const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 describe("createQuickReplies", () => {
   it("shows the engine's own quick reply under the message, whole", async () => {
     const { replies, shown, asides } = harness({ engine: builtIn() });
-    await replies.handle(request);
+    await replies.handle(request, () => {});
     expect(asides[0]).toMatchObject({ id: "message-1", quickReply: true });
     const long = `  ${"Yes, on it. ".repeat(500)}  `;
     asides[0]!.reply(long);
@@ -79,7 +79,7 @@ describe("createQuickReplies", () => {
   it("steers only once the engine has said whether it writes the reply itself", async () => {
     const capability = held<boolean>();
     const { replies, asides } = harness({ engine: { builtIn: capability.promise } });
-    const handled = replies.handle(request);
+    const handled = replies.handle(request, () => {});
     await settled();
     expect(asides).toEqual([]);
     capability.resolve(true);
@@ -90,7 +90,7 @@ describe("createQuickReplies", () => {
   it("still delivers a message whose reply was stopped while the engine was asked, without asking for a reply", async () => {
     const capability = held<boolean>();
     const { replies, shown, asides } = harness({ engine: { builtIn: capability.promise } });
-    const handled = replies.handle(request);
+    const handled = replies.handle(request, () => {});
     await settled();
     replies.stop("thread");
     capability.resolve(true);
@@ -102,7 +102,7 @@ describe("createQuickReplies", () => {
 
   it("shows nothing when the turn reads the message before the reply comes", async () => {
     const { replies, shown, asides } = harness({ engine: builtIn() });
-    await replies.handle(request);
+    await replies.handle(request, () => {});
     asides[0]!.cancel();
     asides[0]!.reply("Yes, on it.");
     expect(shown).toEqual([]);
@@ -111,7 +111,7 @@ describe("createQuickReplies", () => {
   it("shows nothing once the turn the message went into ends", async () => {
     const { replies, shown, asides, turn } = harness({ engine: builtIn() });
     turn("turn.started");
-    await replies.handle(request);
+    await replies.handle(request, () => {});
     turn("turn.completed");
     asides[0]!.reply("Yes, on it.");
     expect(shown).toEqual([]);
@@ -123,7 +123,7 @@ describe("createQuickReplies", () => {
     const ack = held<SteerOutcome>();
     const { replies, shown, turn } = harness({ engine, steered: ack.promise });
     turn("turn.started");
-    const handled = replies.handle(request);
+    const handled = replies.handle(request, () => {});
     await settled();
     turn("turn.completed");
     ack.resolve("steered");
@@ -136,7 +136,7 @@ describe("createQuickReplies", () => {
     const capability = held<boolean>();
     const { replies, queued, asides, turn } = harness({ engine: { builtIn: capability.promise } });
     turn("turn.started", "turn-a");
-    const handled = replies.handle(request);
+    const handled = replies.handle(request, () => {});
     await settled();
     turn("turn.completed", "turn-a");
     turn("turn.started", "turn-b");
@@ -150,7 +150,7 @@ describe("createQuickReplies", () => {
     const capability = held<boolean>();
     const { replies, queued, asides, turn } = harness({ engine: { builtIn: capability.promise } });
     turn("turn.started", "turn-a");
-    const handled = replies.handle(request);
+    const handled = replies.handle(request, () => {});
     await settled();
     replies.stop("thread");
     turn("turn.completed", "turn-a");
@@ -166,19 +166,33 @@ describe("createQuickReplies", () => {
   it("lets a later message through only once an earlier one has reached the turn or the queue", async () => {
     const capability = held<boolean>();
     const { replies, asides } = harness({ engine: { builtIn: capability.promise } });
-    const handled = replies.handle(request);
+    const first = replies.inLine("thread");
+    const handled = replies.handle(request, first.done);
     let through = false;
-    const later = replies.delivered("thread").then(() => { through = asides.length === 1; });
+    const later = replies.inLine("thread").ready.then(() => { through = asides.length === 1; });
     await settled();
     capability.resolve(true);
     await Promise.all([handled, later]);
     expect(through).toBe(true);
   });
 
+  it("keeps two messages waiting behind a third in the order they were sent", async () => {
+    const capability = held<boolean>();
+    const { replies, asides } = harness({ engine: { builtIn: capability.promise } });
+    const a = replies.inLine("thread");
+    const handledA = replies.handle(request, a.done);
+    const b = replies.inLine("thread");
+    const handledB = b.ready.then(() => replies.handle({ ...request, messageId: "message-2" }, b.done));
+    const seenByC = replies.inLine("thread").ready.then(() => asides.map((aside) => aside.id));
+    capability.resolve(true);
+    await Promise.all([handledA, handledB]);
+    expect(await seenByC).toEqual(["message-1", "message-2"]);
+  });
+
   it("keeps a message out of other turns only while its way in is still being decided", async () => {
     const capability = held<boolean>();
     const { replies } = harness({ engine: { builtIn: capability.promise } });
-    const handled = replies.handle(request);
+    const handled = replies.handle(request, () => {});
     await settled();
     expect(replies.routing("thread")).toEqual(["message-1"]);
     capability.resolve(true);
@@ -191,7 +205,7 @@ describe("createQuickReplies", () => {
     const writer: AsideWriter = async () => "It is 1 PM there.";
     const { replies, shown, queued, turn } = harness({ engine: builtIn(false), steered: ack.promise, writer });
     turn("turn.started");
-    const handled = replies.handle(request);
+    const handled = replies.handle(request, () => {});
     await settled();
     turn("turn.completed");
     ack.resolve("refused");
@@ -204,7 +218,7 @@ describe("createQuickReplies", () => {
     const ack = held<SteerOutcome>();
     const engine: QuickReplyEngine = { builtIn: Promise.resolve(false), sideQuestion: async () => "It is 1 PM there." };
     const { replies, shown } = harness({ engine, steered: ack.promise, timeoutMs: 20 });
-    const handled = replies.handle(request);
+    const handled = replies.handle(request, () => {});
     await after(40);
     ack.resolve("steered");
     await handled;
@@ -213,7 +227,7 @@ describe("createQuickReplies", () => {
 
   it("gives up on the engine's own reply when it never comes in time", async () => {
     const { replies, shown, asides } = harness({ engine: builtIn(), timeoutMs: 20 });
-    await replies.handle(request);
+    await replies.handle(request, () => {});
     await after(40);
     asides[0]!.reply("Yes, on it.");
     expect(shown).toEqual([]);
@@ -221,7 +235,7 @@ describe("createQuickReplies", () => {
 
   it("drops a blank reply for good", async () => {
     const { replies, shown, asides } = harness({ engine: builtIn() });
-    await replies.handle(request);
+    await replies.handle(request, () => {});
     asides[0]!.reply("   ");
     asides[0]!.reply("Yes, on it.");
     expect(shown).toEqual([]);
@@ -230,7 +244,7 @@ describe("createQuickReplies", () => {
   it("Stop cancels a reply still being written", async () => {
     const question = heldQuestion();
     const { replies, shown } = harness({ engine: question.engine });
-    const handled = replies.handle(request);
+    const handled = replies.handle(request, () => {});
     await settled();
     replies.stop("thread");
     question.answer("It is 1 PM there.");
@@ -241,7 +255,7 @@ describe("createQuickReplies", () => {
   it("asks the running engine with the aside prompt and shows its answer", async () => {
     const question = heldQuestion();
     const { replies, shown } = harness({ engine: question.engine });
-    const handled = replies.handle(request);
+    const handled = replies.handle(request, () => {});
     await settled();
     question.answer("It is 1 PM there.");
     await handled;
@@ -253,7 +267,7 @@ describe("createQuickReplies", () => {
     const prompts: string[] = [];
     const writer: AsideWriter = async (prompt) => { prompts.push(prompt); return "It is 1 PM there."; };
     const { replies, shown } = harness({ writer });
-    await replies.handle(request);
+    await replies.handle(request, () => {});
     expect(prompts[0]).toContain("<aside_instructions>");
     expect(shown).toEqual([{ messageId: "message-1", reply: "It is 1 PM there." }]);
   });
@@ -263,7 +277,7 @@ describe("createQuickReplies", () => {
     const prompts: string[] = [];
     const writer: AsideWriter = (prompt) => { prompts.push(prompt); return new Promise<string>((resolve) => { answer = resolve; }); };
     const { replies, shown, queued } = harness({ engine: builtIn(), steered: "refused", writer });
-    const handled = replies.handle(request);
+    const handled = replies.handle(request, () => {});
     await settled();
     expect(queued).toEqual(["message-1"]);
     expect(prompts[0]).toContain("<aside_instructions>");

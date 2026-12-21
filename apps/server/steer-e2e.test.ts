@@ -801,6 +801,47 @@ posixOnly("mid-turn steering e2e", () => {
     await waitFor(async () => (await getBot(created.id)).busy === false, "the turn to finish");
   }, 60_000);
 
+  const slowInitTurn = async () => {
+    for (const file of [quickRelease, quickSteers]) rmSync(file, { force: true });
+    const created = (await api("POST", "/api/bots")).body.bot;
+    await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "claudeQuickReplySlowInit", model: "claude-fake" } });
+    const person = await asPairedPerson();
+    expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "find me cheap flights to Goa" })).status).toBe(202);
+    await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.text === QUICK_ACK), "the turn's ack");
+    const steers = () => (existsSync(quickSteers) ? readFileSync(quickSteers, "utf8").trim().split("\n").map((line) => JSON.parse(line) as string) : []);
+    return { created, person, steers };
+  };
+
+  it("two messages sent while an earlier one waits for Claude reach the turn in the order they were sent", async () => {
+    const { created, person, steers } = await slowInitTurn();
+    const sent = ["only direct flights, please", "and a window seat", `and here are my dates: ${"7 to 14 June, ".repeat(300)}`];
+    try {
+      expect((await person("POST", `/api/bots/${created.id}/messages`, { text: sent[0] })).body.steered).toBe(true);
+      const second = person("POST", `/api/bots/${created.id}/messages`, { text: sent[1] });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const third = person("POST", `/api/bots/${created.id}/messages`, { text: sent[2] });
+      expect((await Promise.all([second, third])).map((answer) => answer.status)).toEqual([202, 202]);
+      await waitFor(async () => steers().length === 3, "all three messages to reach the running turn", 15_000);
+      expect(steers().map((text) => sent.findIndex((one) => text.includes(one.slice(0, 20))))).toEqual([0, 1, 2]);
+    } finally {
+      writeFileSync(quickRelease, "release");
+    }
+    await waitFor(async () => (await getBot(created.id)).busy === false, "the turn to finish");
+  }, 60_000);
+
+  it("a typed stop ends the running turn at once, never waiting behind a message still on its way", async () => {
+    const { created, person, steers } = await slowInitTurn();
+    try {
+      expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "only direct flights, please" })).body.steered).toBe(true);
+      expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "stop" })).status).toBe(202);
+      expect(steers()).toEqual([]);
+      await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.kind === "activity" && /stopped/i.test(m.tool?.name ?? "")), "the turn to stop");
+    } finally {
+      writeFileSync(quickRelease, "release");
+    }
+    await waitFor(async () => (await getBot(created.id)).busy === false, "the message sent before the stop to run and finish");
+  }, 60_000);
+
   it("Stop drops a quick reply its writer is still sending", async () => {
     const created = (await api("POST", "/api/bots")).body.bot;
     await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "apiBot", model: "fixture-model" } });
