@@ -22,6 +22,7 @@ import { claudeModelExtras } from "./claude-model-extras.ts";
 import { claudeToolSearchSetting } from "./claude-tool-search.ts"; import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts"; import { unusableBuiltIns } from "./claude-unusable-tools.ts"; import { EMAIL_READ_TOOL_NAMES } from "../../../packages/shared/email.ts";
 import { cliExitCode } from "../../../packages/shared/usage-signals.ts";
 import { claudeElicitations } from "./claude-elicitation.ts";
+import { claudeQuickReplies } from "./claude-quick-replies.ts";
 import { claudeSideQuestions } from "./claude-side-questions.ts";
 import { canUseToolResponse, sessionQuestionsMcp, type PersonAnswer, type PersonAsk } from "./claude-asks.ts";
 import { ownMcpOverHttp } from "./turn-mcp.ts";
@@ -397,7 +398,6 @@ export function sumNativeTurnResults(earlier: NativeTurnResult | null, latest: N
 /** How long after a `result` the CLI may announce, with `init`, the native turn for a steer sent
  * after the last model call (about 60 ms on 2.1.282). */
 export const STEERED_CONTINUATION_GRACE_MS = 2_000;
-const CAPABILITY_WAIT_MS = 5_000;
 
 /** How long a steered continuation may stay silent after its `init` (2.1.282 sends `status` within
  * milliseconds) before the turn closes on the held result. */
@@ -671,11 +671,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       broker?: ReturnType<typeof createAskBroker>;
       elicit: ReturnType<typeof claudeElicitations>;
       side: ReturnType<typeof claudeSideQuestions>;
-      quickReplies: Promise<boolean>;
-      knowQuickReplies: (supported: boolean) => void;
-      initializeId: string;
-      initialize: (() => void) | null;
-      asides: Map<string, SteerAside>;
+      quick: ReturnType<typeof claudeQuickReplies>;
       mcpConfigPath: string | null;
       systemPromptPath: string | null;
       argsKey: string;
@@ -796,9 +792,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
     const writePrompt = (s: Session, threadId: string, effort: string | undefined, message: ClaudeUserMessage): Promise<boolean> => {
       const written = (async () => {
         if (!(await applyEffort(s, threadId, effort)) || !(await writeUser(s, threadId, message))) return false;
-        const initialize = s.initialize;
-        s.initialize = null;
-        initialize?.();
+        s.quick.ask();
         return true;
       })();
       prompting.set(threadId, written);
@@ -1228,7 +1222,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         });
       }
       let markClosed!: () => void;
-      let knowQuickReplies!: (supported: boolean) => void;
       const writeControl = (frame: unknown) => new Promise<boolean>((resolve) => {
         const { stdin } = session.child;
         if (!stdin.writable || stdin.destroyed) return resolve(false);
@@ -1243,16 +1236,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           appendNative(threadId, { dir: "out", source: "claude.session", msg: frame });
           return writeControl(frame);
         }),
-        quickReplies: new Promise<boolean>((resolve) => { knowQuickReplies = resolve; }),
-        knowQuickReplies: (supported) => knowQuickReplies(supported),
-        initializeId: randomUUID(),
-        initialize: () => {
-          const request = { type: "control_request", request_id: session.initializeId, request: { subtype: "initialize" } };
-          appendNative(threadId, { dir: "out", source: "claude.session", msg: request });
-          void writeControl(request).then((written) => { if (!written) session.knowQuickReplies(false); });
-          setTimeout(() => session.knowQuickReplies(false), CAPABILITY_WAIT_MS).unref?.();
-        },
-        asides: new Map(),
+        quick: claudeQuickReplies((frame) => {
+          appendNative(threadId, { dir: "out", source: "claude.session", msg: frame });
+          return writeControl(frame);
+        }),
         mcpConfigPath,
         systemPromptPath,
         argsKey,
@@ -1277,10 +1264,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       };
       sessions.set(threadId, session);
 
-      const dropAsides = () => {
-        for (const aside of session.asides.values()) aside.cancel();
-        session.asides.clear();
-      };
       const settle = (
         ok: boolean,
         stopReason: string | null,
@@ -1300,7 +1283,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         }
         session.broker?.pause();
         session.shells.turnEnded();
-        dropAsides();
+        session.quick.drop();
         // The CLI read the credential-bearing config at start; it must not sit on disk.
         if (session.mcpConfigPath) {
           try {
@@ -1358,11 +1341,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         }
         // A replayed stdin message carries its images again: keep their bytes out of the log.
         appendNative(threadId, { dir: "in", source: "claude.sdk.message", msg: o?.type === "user" && o.isReplay === true && o.message ? diagnosticClaudeUserMessage(o) : o });
-        if (o?.type === "control_response" && o.response?.request_id === session.initializeId) {
-          const capabilities: unknown = o.response.response?.capabilities;
-          session.knowQuickReplies(o.response.subtype === "success" && Array.isArray(capabilities) && capabilities.includes("quick_reply_v1"));
-          return;
-        }
+        if (session.quick.answers(o)) return;
         authRecovery.frame(threadId, o, session.costTotal);
         if (session.elicit.frame(o) || session.side.consumes(o)) return;
         if (o.type === "control_request" && o.request?.subtype === "can_use_tool" && typeof o.request_id === "string") {
@@ -1427,7 +1406,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
             } else if (o.subtype === "compact_boundary") {
               session.volatile = null; // only the system prompt survives a compaction: the next turn re-sends the volatile half
             } else if (o.subtype === "quick_reply" && typeof o.message_uuid === "string" && typeof o.text === "string") {
-              session.asides.get(o.message_uuid)?.reply(o.text);
+              session.quick.asides.get(o.message_uuid)?.reply(o.text);
             } else if (o.subtype === "thinking_tokens") {
               emit({ ...base(threadId, currentTurnId()), type: "item.updated", itemType: "reasoning", tokens: o.estimated_tokens });
             } else if (o.subtype === "task_notification" && subagents.has(o.tool_use_id)) {
@@ -1536,8 +1515,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               if (typeof o.uuid === "string") {
                 session.turn?.pendingSteers.delete(o.uuid);
                 session.shells.read(o.uuid);
-                session.asides.get(o.uuid)?.cancel();
-                session.asides.delete(o.uuid);
+                session.quick.read(o.uuid);
               }
               break;
             }
@@ -1678,8 +1656,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         }
         if (closeFinalized) return;
         closeFinalized = true;
-        session.knowQuickReplies(false);
-        dropAsides();
+        session.quick.close();
         if (session.turn?.stopRequested && !session.turn.settled) {
           settle(false, "interrupted");
         } else if (session.turn?.deferred && !session.turn.settled) {
@@ -1888,10 +1865,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       // Counted before the write: a `result` read while the words are in flight must hold for them.
       const id = aside?.id ?? randomUUID();
       turn.pendingSteers.add(id);
-      if (aside) s.asides.set(id, aside);
+      if (aside) s.quick.asides.set(id, aside);
       if (!(await writeUser(s, threadId, { ...message, uuid: id, ...(aside?.quickReply ? { quick_reply: true } : {}) }))) {
         turn.pendingSteers.delete(id);
-        s.asides.delete(id);
+        s.quick.asides.delete(id);
         return "refused";
       }
       if (!turn.settled && turn.continuationGrace) turn.armGrace?.();
@@ -2062,7 +2039,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         },
         sendTurn: (turn) => authRecovery.send(turn, sendTurn),
         steer,
-        quickReplies: (threadId) => sessions.get(threadId)?.quickReplies ?? Promise.resolve(false),
+        quickReplies: (threadId) => sessions.get(threadId)?.quick.supported ?? Promise.resolve(false),
         sideQuestion,
         interruptTurn: async (threadId) => active.get(threadId)?.stop(),
         backgroundRunning: (threadId) => { const session = sessions.get(threadId); return session !== undefined && sessionBackgroundRunning(session); },
