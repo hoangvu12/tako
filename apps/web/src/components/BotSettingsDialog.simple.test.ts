@@ -448,7 +448,7 @@ describe("the bot panel in Simple mode", () => {
 
 describe("the hero", () => {
   const hero = (bot: Bot, editorOpen = false) =>
-    capture(() => PanelHero({ bot, activeState: "idle", patch, editorOpen, onToggleEditor: vi.fn() }));
+    capture(() => PanelHero({ bot, patch, editorOpen, onToggleEditor: vi.fn() }));
 
   it("names the avatar Edit Bot avatar, tips it Edit Avatar, and shows whether the editor is open", () => {
     const rendered = hero(makeBot(), true);
