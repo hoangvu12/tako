@@ -41,6 +41,18 @@ describe("opensWithCommand", () => {
     expect(opensWithCommand("  /compact")).toBe(true);
     expect(opensWithCommand("see /tmp/notes")).toBe(false);
     expect(opensWithCommand("/ hi")).toBe(false);
+    expect(opensWithCommand("/tmp/notes is empty")).toBe(false);
+  });
+
+  it("covers a plugin's /plugin:command, capitals and underscores", () => {
+    expect(opensWithCommand("/superpowers:brainstorm a launch plan")).toBe(true);
+    expect(opensWithCommand("/Review")).toBe(true);
+    expect(opensWithCommand("/mcp__github__list_prs")).toBe(true);
+  });
+
+  it("still counts punctuation right after the name, as the skill parser does", () => {
+    expect(opensWithCommand("/review, please")).toBe(true);
+    expect(opensWithCommand("/review!")).toBe(true);
   });
 });
 

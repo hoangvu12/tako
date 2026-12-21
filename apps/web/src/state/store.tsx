@@ -134,7 +134,7 @@ export type SecretRequestCardData = Omit<import("../../../../packages/shared/wir
 
 export type ComputerControlState = { held: boolean; helpReason: string | null; help?: import("../../../../packages/shared/wire").ComputerHelpRef | null };
 
-export interface Message extends Pick<import("../../../../packages/shared/wire").WireMessage, "widget" | "ui" | "app" | "fromApp" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "products" | "document" | "sender" | "setupSuggestion" | "offer" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "sentDirectly" | "doneWhen" | "media" | "peerResume" | "autoSummary"> {
+export interface Message extends Pick<import("../../../../packages/shared/wire").WireMessage, "widget" | "ui" | "app" | "fromApp" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "products" | "document" | "sender" | "setupSuggestion" | "offer" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "sentDirectly" | "doneWhen" | "media" | "peerResume" | "autoSummary" | "quickReply"> {
   id: string;
   role: "bot" | "user";
   kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "call" | "widget" | "app" | "ui";

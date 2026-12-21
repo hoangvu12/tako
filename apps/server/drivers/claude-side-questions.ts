@@ -12,7 +12,7 @@ export function claudeSideQuestions(write: (frame: unknown) => Promise<boolean>)
   const pending = new Map<string, Settle>();
   const withdrawn = new Set<string>();
   return {
-    ask(question: string, history: readonly SideExchange[], signal: AbortSignal): Promise<string> {
+    ask(question: string, history: readonly SideExchange[], signal: AbortSignal, messageUuid?: string): Promise<string> {
       const id = randomUUID();
       return new Promise<string>((resolve, reject) => {
         const settle: Settle = (error, answer) => {
@@ -30,7 +30,7 @@ export function claudeSideQuestions(write: (frame: unknown) => Promise<boolean>)
         pending.set(id, settle);
         if (signal.aborted) return onAbort();
         signal.addEventListener("abort", onAbort, { once: true });
-        void write({ type: "control_request", request_id: id, request: { subtype: "side_question", question, history } })
+        void write({ type: "control_request", request_id: id, request: { subtype: "side_question", question, history, ...(messageUuid ? { message_uuid: messageUuid } : {}) } })
           .then((sent) => { if (!sent) settle(new Error("side question not delivered")); });
       });
     },

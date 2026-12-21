@@ -586,6 +586,37 @@ describe("createOpenAIChatRuntime mid-turn steer", () => {
     expect(events.at(-1)).toMatchObject({ type: "turn.completed", ok: true });
   }, 20_000);
 
+  it("drops a pending quick reply as the next request takes its message in", async () => {
+    const answer = (text: string) => new Response(`data: {"choices":[{"index":0,"delta":{"content":"${text}"}}]}\n\n`
+      + 'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n', { status: 200, headers: { "content-type": "text/event-stream" } });
+    const bodies: string[] = [];
+    let release!: (response: Response) => void;
+    const gate = new Promise<Response>((resolve) => { release = resolve; });
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).endsWith("/models")) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      bodies.push(String(init?.body));
+      return bodies.length === 1 ? await gate : answer("booked it.");
+    }));
+    const instance = await OpenAICompatDriver.create({
+      instanceId: "compat", displayName: "Compat", enabled: true,
+      config: OpenAICompatDriver.decodeConfig({ url: "https://api.example.com/v1", apiKeyEnv: "K", model: "m" }),
+      environment: { K: "secret" },
+    });
+    const events: RuntimeEvent[] = [];
+    instance.adapter.onEvent((event) => events.push(event));
+    await instance.adapter.sendTurn({ threadId: "t", text: "hi", approvalMode: "full" });
+    await vi.waitFor(() => expect(bodies).toHaveLength(1), { timeout: 10_000 });
+    const cancelledAfterRequests: number[] = [];
+    const aside = { id: "m2", quickReply: false, cancel: () => cancelledAfterRequests.push(bodies.length), reply: () => {} };
+    await expect(instance.adapter.steer!("t", "book the 9am bus", undefined, aside)).resolves.toBe("steered");
+    expect(cancelledAfterRequests).toEqual([]);
+    release(answer("first answer."));
+    await vi.waitFor(() => expect(events.some((event) => event.type === "turn.completed")).toBe(true), { timeout: 10_000 });
+    await instance.dispose();
+    expect(cancelledAfterRequests).toEqual([1]);
+    expect(JSON.parse(bodies[1]!).messages.at(-1)).toEqual({ role: "user", content: "book the 9am bus" });
+  }, 20_000);
+
   it("tells the person when the turn fails before it reads an accepted aside", async () => {
     let release!: (response: Response) => void;
     const gate = new Promise<Response>((resolve) => { release = resolve; });

@@ -14,6 +14,7 @@ export type FakeProviderReply =
 export interface FakeOpenAIProvider {
   origin: string;
   requests: FakeProviderRequest[];
+  answered: FakeProviderRequest[];
   routeFetch(from: string): typeof fetch;
   close(): Promise<void>;
 }
@@ -27,6 +28,7 @@ export const sseText = (text: string): string[] => [
 /** `models`: the rows its /models lists. */
 export async function startFakeOpenAIProvider(reply: (request: FakeProviderRequest) => FakeProviderReply, models: unknown[] = []): Promise<FakeOpenAIProvider> {
   const requests: FakeProviderRequest[] = [];
+  const answered: FakeProviderRequest[] = [];
   const open = new Set<ServerResponse>();
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
     let raw = "";
@@ -49,7 +51,7 @@ export async function startFakeOpenAIProvider(reply: (request: FakeProviderReque
       res.writeHead(200, { "content-type": "text/event-stream" });
       let at = 0;
       const next = () => {
-        if (at >= answer.stream.length) { res.end(); return; }
+        if (at >= answer.stream.length) { res.end(); answered.push(request); return; }
         res.write(answer.stream[at++]);
         setTimeout(next, answer.delayMs ?? 0);
       };
@@ -62,6 +64,7 @@ export async function startFakeOpenAIProvider(reply: (request: FakeProviderReque
   return {
     origin,
     requests,
+    answered,
     routeFetch: (from) => ((input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       return realFetch(url.startsWith(from) ? origin + new URL(url).pathname : url, init);

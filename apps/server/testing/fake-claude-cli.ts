@@ -23,6 +23,9 @@
 //   FAKE_CLAUDE_CONTROL_LOG  JSON-lines file every control_response and control_request the host writes is appended to
 //   FAKE_CLAUDE_SIDE_QUESTION  answer | refuse | hang: how a side_question control_request (2.1.353's /btw) is met; an answer
 //     quotes the last tool result the session sent. Unset: a bare success with no answer, as a CLI without side questions
+//   FAKE_CLAUDE_QUICK_REPLY  text: `initialize` lists quick_reply_v1, and a message steered in with quick_reply true gets a
+//     system/quick_reply frame with this text after FAKE_CLAUDE_QUICK_REPLY_MS (default 0), as 2.1.353 does;
+//     FAKE_CLAUDE_INITIALIZE_MS holds the `initialize` answer that long
 //   FAKE_CLAUDE_EXIT_AFTER_TURN  1: exit once the turn is answered, so later turns relaunch with --resume
 //   FAKE_CLAUDE_AUTH_AFTER_TURN  1: from the second turn, answer as not-logged-in; FAKE_CLAUDE_AUTH_AFTER_WORK  1: not-logged-in
 //     calls a tool first
@@ -1545,6 +1548,10 @@ process.stdin.on("data", (c) => {
       if (process.env.FAKE_CLAUDE_CONTROL_LOG) appendFileSync(process.env.FAKE_CLAUDE_CONTROL_LOG, `${line}\n`);
       if (request.request?.subtype === "background_tasks") answerBackgroundTasks(request);
       else if (request.request?.subtype === "side_question" && process.env.FAKE_CLAUDE_SIDE_QUESTION) answerSideQuestion(request.request_id);
+      else if (request.request?.subtype === "initialize" && process.env.FAKE_CLAUDE_QUICK_REPLY) {
+        const answer = { type: "control_response", response: { subtype: "success", request_id: request.request_id, response: { capabilities: ["quick_reply_v1"] } } };
+        setTimeout(() => out(answer), Number(process.env.FAKE_CLAUDE_INITIALIZE_MS ?? 0));
+      }
       else out({ type: "control_response", response: { subtype: "success", request_id: request.request_id } });
       continue;
     }
@@ -1559,6 +1566,12 @@ process.stdin.on("data", (c) => {
       continue;
     }
     if (turnRunning || lateTurnWaiting) {
+      const marked = prompt as { quick_reply?: unknown; uuid?: unknown };
+      const quickReply = process.env.FAKE_CLAUDE_QUICK_REPLY;
+      if (quickReply && marked.quick_reply === true && typeof marked.uuid === "string") {
+        const messageUuid = marked.uuid;
+        setTimeout(() => out({ type: "system", subtype: "quick_reply", message_uuid: messageUuid, text: quickReply, session_id: sessionId }), Number(process.env.FAKE_CLAUDE_QUICK_REPLY_MS ?? 0));
+      }
       if (process.env.FAKE_CLAUDE_LATE_STEER_GATE) lateSteers.push(prompt);
       else {
         steered.push(steeredText(prompt));

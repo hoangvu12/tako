@@ -7,7 +7,7 @@ import type {
   SendTurnInput,
   TextGenerationOptions,
 } from "../contracts.ts";
-import { newEventId, newId } from "../contracts.ts";
+import { newEventId, newId, type SteerAside } from "../contracts.ts";
 import { ASK_USER_TOOL, ASK_USER_TOOL_DEFINITION, askQuestionSummary, parseAskQuestions, questionChoices } from "../../../packages/shared/ask-question.ts";
 import { allowsTool, parseToolScope } from "../../../packages/shared/tool-scope.ts";
 import { redactSecretsInText } from "../redact.ts";
@@ -107,7 +107,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
   const active = new Map<string, ActiveChatTurn & {
     approval: ReturnType<typeof createChatToolApproval>;
     /** Mid-turn input parked by adapter.steer, spliced in at the next round, never mid-tool-batch. */
-    asides: string[];
+    asides: Array<{ text: string; aside?: SteerAside }>;
   }>();
   const reasoningReplayRejected = new Set<string>(), routes = createModelRoutes(options.apiUrl);
   const wireOf = toolWiresFor(options.apiUrl);
@@ -487,7 +487,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     });
     let resolveDone!: () => void;
     const done = new Promise<void>((resolve) => { resolveDone = resolve; });
-    const turnEntry = { abort, turnId, done, approval, asides: [] as string[], ending: false, toolAborts: new Map<string, AbortController>() };
+    const turnEntry = { abort, turnId, done, approval, asides: [] as Array<{ text: string; aside?: SteerAside }>, ending: false, toolAborts: new Map<string, AbortController>() };
     active.set(turn.threadId, turnEntry);
     emit({ ...base(turn.threadId, turnId), type: "turn.started" });
     emit({ ...base(turn.threadId, turnId), type: "session.started", sessionId: null, model });
@@ -531,7 +531,9 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         for (let round = 0; round < MAX_CHAT_ROUNDS; round++) {
           abort.signal.throwIfAborted();
             // Between rounds, never inside a tool batch.
-          unread = turnEntry.asides.splice(0);
+          const taken = turnEntry.asides.splice(0);
+          for (const { aside } of taken) aside?.cancel();
+          unread = taken.map(({ text }) => text);
           if (unread.length) messages.push({ role: "user", content: unread.join("\n\n") });
           turnEntry.ending = round === MAX_CHAT_ROUNDS - 1;
           if (round > 0) { retainImages.release(trimBrowserContext(messages)); boundTurnResults(messages, messages.indexOf(request)); }
@@ -924,10 +926,10 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       cancelTool: async (threadId, itemId, turnId) => cancelChatTool(active, threadId, itemId, turnId),
       respondToRequest: async (threadId, requestId, decision) =>
         active.get(threadId)?.approval.answer(requestId, decision.behavior, decision.message, decision.always) ?? "unavailable",
-      steer: async (threadId, text) => {
+      steer: async (threadId, text, _images, aside) => {
         const running = active.get(threadId);
         if (!running || running.ending) return "refused";
-        running.asides.push(text);
+        running.asides.push({ text, ...(aside ? { aside } : {}) });
         return "steered";
       },
       hasSession: (threadId) => active.has(threadId),

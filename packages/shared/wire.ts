@@ -583,10 +583,13 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
    * context folded in mid-turn, never a new request. The text is stored
    * enveloped exactly as injected. */
   aside?: boolean;
-  /** bot text rows: the quick reply to a person's message sent while a
-   * turn worked, written outside that turn (no turnId), so it never takes
-   * the turn's result, receipts or "Worked for" fold. */
+  /** bot text rows saved by earlier versions as their own quick-reply
+   * message: kept out of the model's history. */
   sideReply?: boolean;
+  /** user messages sent while a turn worked: the bot's short answer to it,
+   * shown under the message. It is no row of the conversation: the model
+   * never reads it as a bot turn. */
+  quickReply?: string;
   /** A user-role message that arrived through the server's HTTP API
    * ("api"), or a request a person spoke on a Live call ("call"). */
   via?: "api" | "call";

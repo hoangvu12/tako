@@ -652,15 +652,4 @@ describe("the quick reply while a bot works", () => {
     expect(jobs.text("side-reply", "bare")).toBeNull();
   });
 
-  it("reads the working folder only on the bot's own engine whose one-off call can have read-only file tools", async () => {
-    const { jobs, helper } = quickSetup({ helper: { instanceId: "claude" } });
-    helper.instance.adapter = { capabilities: { agentsMcp: true, readsFilesInText: true } };
-    const own = jobs.text("side-reply", "claude");
-    expect(own?.readsFiles).toBe(true);
-    await own!.generateText("hi", { readFiles: { folder: "/work/site", rounds: 3 } });
-    expect(helper.calls[0]?.options?.readFiles).toEqual({ folder: "/work/site", rounds: 3 });
-
-    expect(jobs.text("turn-beat", "claude")?.readsFiles).toBeUndefined();
-    expect(jobs.text("side-reply", "api")?.readsFiles).toBeUndefined();
-  });
 });

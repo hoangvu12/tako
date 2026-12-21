@@ -3,6 +3,7 @@
 import { newId } from "./contracts.ts";
 import { chatFollowups, saveChatFollowup, settleChatFollowups } from "./message-db.ts";
 import { drainCoalesceHead } from "./admission.ts";
+import { answeredNote } from "./host/quick-replies.ts";
 import { spokenLineFields } from "./live-call-record.ts";
 import { workOriginSchema, type WorkOrigin } from "./peer-provenance.ts";
 import type { BotQueuedMessages, ResolvedSender, SteerQueueReason } from "../../packages/shared/wire.ts";
@@ -59,6 +60,7 @@ export interface HeldSteerQueue {
   botId: string;
   threadId: string;
   items: QueueEntry["items"];
+  order: string[];
 }
 
 /** `owns`: whether the bot owns that chat now. A row for a chat its bot no longer owns, or for a chat already queueing
@@ -208,7 +210,8 @@ export function drainSteeredMessages(
     if (bot.busy || isBlocked?.(entry.botId, threadId, entry.items[0])) continue;
     // isBlocked can re-enter this drain; if a nested drain took this entry, it is stale.
     if (queues.get(threadId) !== entry) continue;
-    const group = drainCoalesceHead(entry.items, coalesceIdentity, (item) => item.queuedAt);
+    const answered = (item: QueueEntry["items"][number]) => item.rowId ? store.messagesFor?.(threadId).find((message) => message.id === item.rowId)?.quickReply : undefined;
+    const group = drainCoalesceHead(entry.items, (item) => (answered(item) ? `answered:${item.messageId}` : coalesceIdentity(item)), (item) => item.queuedAt);
     const ids = group.map((item) => item.messageId);
     settleChatFollowups(ids, "dispatching");
     const rest = entry.items.slice(group.length);
@@ -241,7 +244,7 @@ export function drainSteeredMessages(
     const last = appended.at(-1);
     if (!last) continue;
     // A blank line keeps each message its own Markdown block; otherwise a trailing attachment tag merges into the next and stops being an image.
-    const prompt = group.map((item) => item.prompt).join("\n\n");
+    const prompt = group.map((item) => { const reply = answered(item); return reply ? `${answeredNote(reply)}\n${item.prompt}` : item.prompt; }).join("\n\n");
     const mentions = group.flatMap((item) => item.mentions ?? []);
     const running = run(
       entry.botId,
@@ -297,10 +300,17 @@ export function cancelSteeredMessage(botId: string, messageId: string, expectedT
 /** The entry leaves first, so a racing settle cannot also dispatch these words; the caller must restore or settle it. */
 export function holdSteeredQueue(botId: string, threadId: string, queueId: string): HeldSteerQueue | null {
   const entry = queues.get(threadId);
-  if (!entry || entry.botId !== botId || !entry.items.some((item) => item.messageId === queueId)) return null;
-  queues.delete(threadId);
+  const shown = entry?.items.filter((item) => !item.rowId) ?? [];
+  if (!entry || entry.botId !== botId || !shown.some((item) => item.messageId === queueId)) return null;
+  const recorded = entry.items.filter((item) => item.rowId);
+  if (recorded.length) queues.set(threadId, { botId, items: recorded });
+  else queues.delete(threadId);
   changed();
-  return { botId, threadId, items: entry.items };
+  return { botId, threadId, items: shown, order: entry.items.map((item) => item.messageId) };
+}
+
+export function unreadQueuedRowIds(threadId: string): string[] {
+  return (queues.get(threadId)?.items ?? []).flatMap((item) => (item.rowId ? [item.rowId] : []));
 }
 
 export function restoreHeldSteeredQueue(held: HeldSteerQueue): void {
@@ -308,9 +318,17 @@ export function restoreHeldSteeredQueue(held: HeldSteerQueue): void {
   if (existing && existing.botId !== held.botId) throw new Error("queued task belongs to another bot");
   queues.set(held.threadId, {
     botId: held.botId,
-    items: existing ? [...held.items, ...existing.items] : held.items,
+    items: existing ? inHeldOrder([...held.items, ...existing.items], held.order) : held.items,
   });
   changed();
+}
+
+function inHeldOrder(items: QueueEntry["items"], order: string[]): QueueEntry["items"] {
+  const at = (item: QueueEntry["items"][number]) => {
+    const index = order.indexOf(item.messageId);
+    return index < 0 ? order.length : index;
+  };
+  return [...items].sort((a, b) => at(a) - at(b));
 }
 
 export function settleHeldSteeredQueue(held: HeldSteerQueue): void {

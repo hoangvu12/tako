@@ -22,6 +22,7 @@ import { claudeModelExtras } from "./claude-model-extras.ts";
 import { claudeToolSearchSetting } from "./claude-tool-search.ts"; import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts"; import { unusableBuiltIns } from "./claude-unusable-tools.ts"; import { EMAIL_READ_TOOL_NAMES } from "../../../packages/shared/email.ts";
 import { cliExitCode } from "../../../packages/shared/usage-signals.ts";
 import { claudeElicitations } from "./claude-elicitation.ts";
+import { claudeQuickReplies } from "./claude-quick-replies.ts";
 import { claudeSideQuestions } from "./claude-side-questions.ts";
 import { canUseToolResponse, sessionQuestionsMcp, type PersonAnswer, type PersonAsk } from "./claude-asks.ts";
 import { ownMcpOverHttp } from "./turn-mcp.ts";
@@ -43,6 +44,7 @@ import type {
   RuntimeEventListener,
   SendTurnInput,
   SideExchange,
+  SteerAside,
   SteerOutcome,
   TextGenerationOptions,
 } from "../contracts.ts";
@@ -560,6 +562,7 @@ type ClaudeUserContent =
 type ClaudeUserMessage = {
   type: "user";
   uuid?: string;
+  quick_reply?: true;
   message: { role: "user"; content: string | ClaudeUserContent[] };
 };
 
@@ -668,6 +671,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       broker?: ReturnType<typeof createAskBroker>;
       elicit: ReturnType<typeof claudeElicitations>;
       side: ReturnType<typeof claudeSideQuestions>;
+      quick: ReturnType<typeof claudeQuickReplies>;
       mcpConfigPath: string | null;
       systemPromptPath: string | null;
       argsKey: string;
@@ -786,7 +790,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
     /** A turn's prompt still on its way to the CLI: a steer waits for it, so the words never arrive ahead of the prompt. */
     const prompting = new Map<string, Promise<boolean>>();
     const writePrompt = (s: Session, threadId: string, effort: string | undefined, message: ClaudeUserMessage): Promise<boolean> => {
-      const written = (async () => (await applyEffort(s, threadId, effort)) && (await writeUser(s, threadId, message)))();
+      const written = (async () => {
+        if (!(await applyEffort(s, threadId, effort)) || !(await writeUser(s, threadId, message))) return false;
+        s.quick.ask();
+        return true;
+      })();
       prompting.set(threadId, written);
       void written.finally(() => { if (prompting.get(threadId) === written) prompting.delete(threadId); });
       return written;
@@ -1228,6 +1236,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           appendNative(threadId, { dir: "out", source: "claude.session", msg: frame });
           return writeControl(frame);
         }),
+        quick: claudeQuickReplies((frame) => {
+          appendNative(threadId, { dir: "out", source: "claude.session", msg: frame });
+          return writeControl(frame);
+        }),
         mcpConfigPath,
         systemPromptPath,
         argsKey,
@@ -1271,6 +1283,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         }
         session.broker?.pause();
         session.shells.turnEnded();
+        session.quick.drop();
         // The CLI read the credential-bearing config at start; it must not sit on disk.
         if (session.mcpConfigPath) {
           try {
@@ -1326,9 +1339,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         } catch {
           return;
         }
-        authRecovery.frame(threadId, o, session.costTotal);
         // A replayed stdin message carries its images again: keep their bytes out of the log.
         appendNative(threadId, { dir: "in", source: "claude.sdk.message", msg: o?.type === "user" && o.isReplay === true && o.message ? diagnosticClaudeUserMessage(o) : o });
+        if (session.quick.answers(o)) return;
+        authRecovery.frame(threadId, o, session.costTotal);
         if (session.elicit.frame(o) || session.side.consumes(o)) return;
         if (o.type === "control_request" && o.request?.subtype === "can_use_tool" && typeof o.request_id === "string") {
           const id: string = o.request_id;
@@ -1391,6 +1405,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               retry.rebuilt = false;
             } else if (o.subtype === "compact_boundary") {
               session.volatile = null; // only the system prompt survives a compaction: the next turn re-sends the volatile half
+            } else if (o.subtype === "quick_reply" && typeof o.message_uuid === "string" && typeof o.text === "string") {
+              session.quick.asides.get(o.message_uuid)?.reply(o.text);
             } else if (o.subtype === "thinking_tokens") {
               emit({ ...base(threadId, currentTurnId()), type: "item.updated", itemType: "reasoning", tokens: o.estimated_tokens });
             } else if (o.subtype === "task_notification" && subagents.has(o.tool_use_id)) {
@@ -1499,6 +1515,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               if (typeof o.uuid === "string") {
                 session.turn?.pendingSteers.delete(o.uuid);
                 session.shells.read(o.uuid);
+                session.quick.read(o.uuid);
               }
               break;
             }
@@ -1639,6 +1656,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         }
         if (closeFinalized) return;
         closeFinalized = true;
+        session.quick.close();
         if (session.turn?.stopRequested && !session.turn.settled) {
           settle(false, "interrupted");
         } else if (session.turn?.deferred && !session.turn.settled) {
@@ -1832,7 +1850,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       return { turnId };
     };
 
-    const steer = async (threadId: string, text: string, images?: readonly ClaudeImage[]): Promise<SteerOutcome> => {
+    const steer = async (threadId: string, text: string, images?: readonly ClaudeImage[], aside?: SteerAside): Promise<SteerOutcome> => {
       const prompt = prompting.get(threadId);
       if (prompt) await prompt;
       const s = sessions.get(threadId);
@@ -1845,10 +1863,12 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         return "refused";
       }
       // Counted before the write: a `result` read while the words are in flight must hold for them.
-      const id = randomUUID();
+      const id = aside?.id ?? randomUUID();
       turn.pendingSteers.add(id);
-      if (!(await writeUser(s, threadId, { ...message, uuid: id }))) {
+      if (aside) s.quick.asides.set(id, aside);
+      if (!(await writeUser(s, threadId, { ...message, uuid: id, ...(aside?.quickReply ? { quick_reply: true } : {}) }))) {
         turn.pendingSteers.delete(id);
+        s.quick.asides.delete(id);
         return "refused";
       }
       if (!turn.settled && turn.continuationGrace) turn.armGrace?.();
@@ -1856,10 +1876,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       return "steered";
     };
 
-    const sideQuestion = async (threadId: string, question: string, history: readonly SideExchange[], signal: AbortSignal): Promise<string> => {
+    const sideQuestion = async (threadId: string, question: string, history: readonly SideExchange[], signal: AbortSignal, messageId?: string): Promise<string> => {
       const s = sessions.get(threadId);
       if (!s?.turn || s.turn.settled || s.closing || s.child.exitCode !== null) throw new Error("no running turn");
-      return s.side.ask(question, history, signal);
+      return s.side.ask(question, history, signal, messageId);
     };
 
     const login = new ClaudeLoginController({ cli: config.cli, environment, onAuthenticated: async () => { await refreshModels(); } });
@@ -1880,7 +1900,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       return { state: "available", version, ...auth, ...claudeBilling(env, auth.account), ...(update ? { update } : {}), ...(warning ? { warning } : {}) };
     };
 
-    const generateReview = async (prompt: string, signal?: AbortSignal, onUsage?: TextGenerationOptions["onUsage"], timeoutMs?: number, named?: string, readFiles?: TextGenerationOptions["readFiles"], toolFree?: true): Promise<string> => {
+    const generateReview = async (prompt: string, signal?: AbortSignal, onUsage?: TextGenerationOptions["onUsage"], timeoutMs?: number, named?: string, toolFree?: true): Promise<string> => {
       await ensureCliVersion(environment());
       const renewal = await enterClaudeRenewal(environment(named ?? config.managedModels?.[0] ?? "claude-haiku-5-5"));
       return new Promise((resolve, reject) => {
@@ -1891,14 +1911,14 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         }
         const model = named ?? config.managedModels?.[0] ?? "claude-haiku-5-5";
         const env = environment(model);
-        const args = backgroundCallArgs({ model, outputFormat: onUsage ? "json" : "text", supports: (flag) => cliVersion !== null && claudeCliSupports(cliVersion, flag), isolated: !inheritsUserConfig(env), ...(readFiles ? { readFiles } : {}), ...(toolFree ? { toolFree } : {}) });
+        const args = backgroundCallArgs({ model, outputFormat: onUsage ? "json" : "text", supports: (flag) => cliVersion !== null && claudeCliSupports(cliVersion, flag), isolated: !inheritsUserConfig(env), ...(toolFree ? { toolFree } : {}) });
         if (!args) {
           renewal.release();
-          reject(new Error(readFiles ? "This Claude Code cannot keep file reads inside one folder." : "This Claude Code cannot prove the call has no tools."));
+          reject(new Error("This Claude Code cannot prove the call has no tools."));
           return;
         }
         let spawned: ReturnType<typeof spawnBackgroundCall>;
-        try { spawned = spawnBackgroundCall(config.cli, args, env, readFiles?.folder); } catch (error) { renewal.release(); throw error; }
+        try { spawned = spawnBackgroundCall(config.cli, args, env); } catch (error) { renewal.release(); throw error; }
         const { child, removeCwd } = spawned;
         renewal.track(child);
         let stdout = "";
@@ -2016,10 +2036,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           },
           localComputerMcp: true,
           hooks: true, takoCli: true, askTool: { kind: "mcp", server: "dusk", name: "ask_user" },
-          readsFilesInText: true,
         },
         sendTurn: (turn) => authRecovery.send(turn, sendTurn),
         steer,
+        quickReplies: (threadId) => sessions.get(threadId)?.quick.supported ?? Promise.resolve(false),
         sideQuestion,
         interruptTurn: async (threadId) => active.get(threadId)?.stop(),
         backgroundRunning: (threadId) => { const session = sessions.get(threadId); return session !== undefined && sessionBackgroundRunning(session); },
@@ -2045,7 +2065,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           return () => listeners.delete(listener);
         },
       },
-      generateText: (prompt, options) => generateReview(prompt, options?.signal, options?.onUsage, options?.timeoutMs, options?.model, options?.readFiles, options?.toolFree),
+      generateText: (prompt, options) => generateReview(prompt, options?.signal, options?.onUsage, options?.timeoutMs, options?.model, options?.toolFree),
       reviewPermission: generateReview,
       dispose: async () => {
         try {
