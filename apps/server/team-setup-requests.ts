@@ -5,7 +5,7 @@ import { MAUS_COLOR_NAMES } from "../../packages/shared/wire.ts";
 import { soulDiffLines } from "../../packages/shared/line-diff.ts";
 import { newId, type ModelSelection } from "./contracts.ts";
 import { fitsOnOneLine, parseBotProfilePatch } from "./bot-profile.ts";
-import { profileSnapshot, revisionSnapshot } from "./profile-revision.ts";
+import { profileSnapshot, snapshotMatchingOlderRevisions } from "./profile-revision.ts";
 import { validateBotCwd } from "./bot-cwd.ts";
 import { UNDO_STALE, type DirectApply } from "./direct-apply.ts";
 import { harnessCapabilityLines, type DriverCapabilities } from "./harness-capabilities.ts";
@@ -50,7 +50,7 @@ export class TeamSetupError extends Error {
 export function teamSetupRevision(bot: BotRecord, fields?: TeamSetupFields): string {
   if (fields === undefined) {
     return createHash("sha256").update(JSON.stringify({
-      ...revisionSnapshot(bot), section: section(bot.section), modelSelection: bot.modelSelection,
+      ...snapshotMatchingOlderRevisions(bot), section: section(bot.section), modelSelection: bot.modelSelection,
       hidden: Boolean(bot.hidden), chiefOfStaff: Boolean(bot.chiefOfStaff), peers: bot.peers,
       approvalMode: bot.approvalMode, autoApprove: bot.autoApprove, approvalGrant: bot.approvalGrant,
       receipt: bot.lastTeamSetupReceipt?.requestId,

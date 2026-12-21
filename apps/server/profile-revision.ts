@@ -29,8 +29,7 @@ export function profileSnapshot(
   };
 }
 
-/** profileSnapshot without a regular body or an empty pinned face, so revisions stored on cards before those fields existed still match. */
-export function revisionSnapshot(bot: ProfileBot): ProfileRequestChanges {
+export function snapshotMatchingOlderRevisions(bot: ProfileBot): ProfileRequestChanges {
   const { takoBody, mascotExpression, ...snapshot } = profileSnapshot(bot);
   return { ...snapshot, ...(takoBody === DEFAULT_TAKO_BODY ? {} : { takoBody }), ...(mascotExpression ? { mascotExpression } : {}) };
 }
@@ -40,6 +39,6 @@ export function profileRevision(
 ): string {
   // The private receipt stops an older, interrupted card from applying restored identical text twice.
   return createHash("sha256")
-    .update(JSON.stringify({ ...revisionSnapshot(bot), lastProfileRequestId: bot.lastProfileRequestId ?? "" }), "utf8")
+    .update(JSON.stringify({ ...snapshotMatchingOlderRevisions(bot), lastProfileRequestId: bot.lastProfileRequestId ?? "" }), "utf8")
     .digest("hex");
 }
