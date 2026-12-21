@@ -3,7 +3,7 @@ import { act, createElement, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import "@/testing/quiet-canceled-animations";
-import type { Bot, InstanceInfo, Message } from "@/state/store";
+import type { AppState, Bot, InstanceInfo, Message } from "@/state/store";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
 import type { ApprovalModeSelector } from "./ApprovalModeSelector";
 import type { ModelPicker } from "./ModelPicker";
@@ -15,10 +15,11 @@ import { LINE_BACK_AFTER_REPLY_MS, PHONE_LINE_BACK_AFTER_REPLY_MS } from "@/lib/
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const dispatch = vi.hoisted(() => vi.fn());
+const config = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, useStore: () => ({
-    state: { ...original.initialState, config: null, instances: [{ instanceId: "test", driverKind: "claudeAgent", displayName: "Test", snapshot: { state: "available" }, models: { default: "profile-default", options: [] } } as unknown as InstanceInfo] },
+    state: { ...original.initialState, config: config.current as AppState["config"], instances: [{ instanceId: "test", driverKind: "claudeAgent", displayName: "Test", snapshot: { state: "available" }, models: { default: "profile-default", options: [] } } as unknown as InstanceInfo] },
     dispatch,
   }) };
 });
@@ -424,7 +425,10 @@ describe("the line's people", () => {
   });
 });
 
-describe("a native subagent's view", () => {
+describe("a native subagent's view with steps in threads off", () => {
+  beforeEach(() => { config.current = { features: { threadSteps: false } }; });
+  afterEach(() => { config.current = null; });
+
   const brief: Message = { id: "brief", role: "user", kind: "text", at: started, text: "Map the repo's data model", peerAsk: { botId: "bot", name: "Pepper" } };
   const read: Message = { id: "read", role: "bot", kind: "activity", at: started + 2_000, turnId: "toolu_agent", tool: { name: "Read", itemId: "toolu_read", input: "src/schema.ts" } };
   const subagentView = (status: "running" | "done"): Bot => {

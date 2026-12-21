@@ -89,35 +89,75 @@ describe("a finished turn in a conversation", () => {
   });
 });
 
-describe("a native subagent's view with tool calls shown", () => {
-  const brief: Message = { id: "brief", at, role: "user", kind: "text", text: "Map the repo's data model", peerAsk: { botId: "maus", name: "Dusk" } };
-  const call = (id: string, offset: number, ok?: boolean): Message =>
-    ({ id, at: at + offset, role: "bot", kind: "activity", tool: { name: "Bash", itemId: id, input: `ls ${id}`, ...(ok === undefined ? {} : { ok }) }, turnId: "toolu_agent" });
-  const subagent: Bot = {
-    ...bot, messages: [brief, call("ls-1", 2_000, true), call("ls-2", 4_000)], activeLeafId: undefined,
-    tasks: [{ ...bot.tasks![0]!, parent: { botId: "maus", threadId: "main" }, subagent: { status: "running" } }],
-  };
+const brief: Message = { id: "brief", at, role: "user", kind: "text", text: "Map the repo's data model", peerAsk: { botId: "maus", name: "Dusk" } };
+const call = (id: string, offset: number, ok?: boolean): Message =>
+  ({ id, at: at + offset, role: "bot", kind: "activity", tool: { name: "Bash", itemId: id, input: `ls ${id}`, ...(ok === undefined ? {} : { ok }) }, turnId: "toolu_agent" });
+const working: Bot = { ...bot, messages: [brief, call("ls-1", 2_000, true), call("ls-2", 4_000)], activeLeafId: undefined };
+const subagent: Bot = { ...working, tasks: [{ ...bot.tasks![0]!, parent: { botId: "maus", threadId: "main" }, subagent: { status: "running" } }] };
+const startedThread: Bot = {
+  ...working, busy: true, turnStartedAt: at,
+  tasks: [{ ...bot.tasks![0]!, busy: true, activity: "working", turnStartedAt: at, openedBy: { botId: "maus", name: "Dusk", kind: "work", threadId: "main", at } }],
+};
+const mainChat: Bot = { ...working, busy: true, turnStartedAt: at, tasks: [{ ...bot.tasks![0]!, busy: true, activity: "working", turnStartedAt: at }] };
 
+function mountView(view: Bot, features: Record<string, boolean>) {
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
+  const state: AppState = {
+    ...initialState, connected: true, selectedId: "maus", bots: [view],
+    instances: [{ instanceId: "test", driverKind: "claude", displayName: "Claude", snapshot: { state: "available" } } as InstanceInfo],
+    config: { features } as unknown as AppState["config"],
+  };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const value = { state, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(ChatView, { bot: view }) })));
+  return { container, unmount: () => { root.unmount(); container.remove(); } };
+}
+
+const callState = (container: HTMLElement, id: string) => transcript(container).querySelector(`[data-call-id="${id}"]`)?.getAttribute("data-state");
+const turnHead = (container: HTMLElement) => transcript(container).querySelector<HTMLButtonElement>("[data-advanced-turn] .adv-turn-head");
+
+describe("a native subagent's view with tool calls shown and steps in threads off", () => {
   it("lists its calls open as they run, the newest still running, under a live Working line, though its own thread runs no turn", () => {
-    vi.stubGlobal("fetch", () => new Promise(() => {}));
-    const state: AppState = {
-      ...initialState, connected: true, selectedId: "maus", bots: [subagent],
-      instances: [{ instanceId: "test", driverKind: "claude", displayName: "Claude", snapshot: { state: "available" } } as InstanceInfo],
-      config: { features: { showToolCalls: true, advancedMode: true } } as unknown as AppState["config"],
-    };
-    const container = document.createElement("div");
-    document.body.append(container);
-    const root = createRoot(container);
-    const value = { state, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+    const { container, unmount } = mountView(subagent, { showToolCalls: true, advancedMode: true, threadSteps: false });
     try {
-      flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(ChatView, { bot: subagent }) })));
-      const head = transcript(container).querySelector<HTMLButtonElement>("[data-advanced-turn] .adv-turn-head")!;
+      const head = turnHead(container)!;
       expect(head.getAttribute("aria-expanded")).toBe("true");
       expect(head.textContent).toMatch(/^Working for/);
       expect(rows(container)).toEqual(["brief", "ls-1", "ls-2"]);
-      const state = (id: string) => transcript(container).querySelector(`[data-call-id="${id}"]`)!.getAttribute("data-state");
-      expect(state("ls-1")).toBe("done");
-      expect(state("ls-2"), "the call still running reads as running, not as one that left no result").toBe("running");
-    } finally { root.unmount(); container.remove(); }
+      expect(callState(container, "ls-1")).toBe("done");
+      expect(callState(container, "ls-2"), "the call still running reads as running, not as one that left no result").toBe("running");
+    } finally { unmount(); }
+  });
+});
+
+describe("steps in threads and subagents with tool calls off", () => {
+  it.each([["a running subagent's view", subagent], ["a thread a bot started", startedThread]])("%s lists its calls live under a Working line", (_, view) => {
+    const { container, unmount } = mountView(view, {});
+    try {
+      expect(turnHead(container)?.textContent).toMatch(/^Working for/);
+      expect(rows(container)).toEqual(["brief", "ls-1", "ls-2"]);
+      expect(callState(container, "ls-1")).toBe("done");
+      expect(callState(container, "ls-2")).toBe("running");
+    } finally { unmount(); }
+  });
+
+  it("leaves the bot's main chat without steps", () => {
+    const { container, unmount } = mountView(mainChat, {});
+    try {
+      expect(turnHead(container)).toBeNull();
+      expect(rows(container)).not.toContain("ls-1");
+      expect(callState(container, "ls-2")).toBeUndefined();
+    } finally { unmount(); }
+  });
+
+  it.each([["a running subagent's view", subagent], ["a thread a bot started", startedThread]])("%s shows none once the setting is off", (_, view) => {
+    const { container, unmount } = mountView(view, { threadSteps: false });
+    try {
+      expect(turnHead(container)).toBeNull();
+      expect(rows(container)).not.toContain("ls-1");
+      expect(callState(container, "ls-2")).toBeUndefined();
+    } finally { unmount(); }
   });
 });

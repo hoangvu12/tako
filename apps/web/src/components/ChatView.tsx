@@ -61,6 +61,7 @@ import { BrowserPartLine } from "./BrowserPartLine";
 import { browserPartFor } from "@/lib/browser-part";
 import { advancedFeature, liveCallEnabled, voiceCallsEnabled, showToolCallsEnabled } from "@/lib/feature-flags";
 import { normalizeState } from "@/lib/mascot";
+import { threadParent } from "@/lib/child-threads";
 import { peerLine, peerRequest, threadMail, type PeerLine } from "@/lib/peer-message";
 import { lineBackAfterReplyMs, replyHidesLine, sendNotYetDelivered, showWorkingDots } from "@/lib/turn-tail";
 import { useLandedReply } from "@/hooks/use-landed-reply";
@@ -1042,7 +1043,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
   const messages = stopCut ? shownMessages : hold.rows;
   const lookups = useMemo(() => transcriptLookups(allMessages, messages), [allMessages, messages]);
   const liveTools = useLiveToolIds(messages, { busy, turnStartedAt: bot.turnStartedAt ?? (subagent ? currentTask?.createdAt : undefined) });
-  const showToolCalls = showToolCallsEnabled(state.config);
+  const showToolCalls = showToolCallsEnabled(state.config) || (Boolean(currentTask && threadParent(currentTask)) && advancedFeature(state.config, "threadSteps"));
   const shows = useChatShows(state.config, state.instances);
   const isVisibleRow = useCallback((message: Message) => !hiddenChatRow(message, bot.id, showToolCalls), [bot.id, showToolCalls]);
   const latestVisibleIndex = useMemo(() => messages.findLastIndex(isVisibleRow), [messages, isVisibleRow]);

@@ -9153,6 +9153,8 @@
   "settings.advancedTab.group.developer": "Developer",
   "settings.advancedTab.steps": "Every step",
   "settings.advancedTab.steps.hint": "Each command, file change and search, with its output and time.",
+  "settings.advancedTab.threadSteps": "Steps in threads and subagents",
+  "settings.advancedTab.threadSteps.hint": "Threads and subagents show each step as they work, even when chat hides steps.",
   "settings.advancedTab.model": "Model on replies",
   "settings.advancedTab.model.hint": "The model that wrote each reply.",
   "settings.advancedTab.usage": "Tokens and cost",

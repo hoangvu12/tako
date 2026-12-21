@@ -10,7 +10,7 @@ export const ADVANCED_FEATURE_KEYS = [
   "advancedStopInComposer", "advancedTrace", "advancedTurnTiming",
 ] as const;
 
-export type AdvancedFeatureKey = (typeof ADVANCED_FEATURE_KEYS)[number] | "acpPlanLines";
+export type AdvancedFeatureKey = (typeof ADVANCED_FEATURE_KEYS)[number] | "acpPlanLines" | "threadSteps";
 
 export interface AdvancedFeature {
   key: AdvancedFeatureKey;
@@ -25,6 +25,7 @@ export interface AdvancedFeature {
 
 export const ADVANCED_FEATURES: readonly AdvancedFeature[] = [
   { key: "advancedSteps", group: "see", normal: false, inSet: true },
+  { key: "threadSteps", group: "see", normal: true, inSet: false },
   { key: "advancedModelName", group: "see", normal: false, inSet: true },
   { key: "advancedTurnUsage", group: "see", normal: false, inSet: true },
   { key: "advancedStopStep", group: "controls", normal: false, inSet: true, needs: "advancedSteps" },
