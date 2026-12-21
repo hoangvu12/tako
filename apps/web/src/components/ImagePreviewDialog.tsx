@@ -163,12 +163,14 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
     glide.current = null;
   };
 
+  const zoomFrom = (from: View, next: View) => setChosen((was) => (was === null && next.scale === from.scale ? null : next));
+
   const zoomTo = (scale: number, at: Point = { x: 0, y: 0 }, animated = false) => {
     const { view: from, natural: size, stage: box, fit: floor } = live.current;
     if (!size) return;
     stopGlide();
     setSmooth(animated);
-    setChosen(zoomAbout(from, scale, at, size, box, floor));
+    zoomFrom(from, zoomAbout(from, scale, at, size, box, floor));
   };
 
   const fit = (animated = false) => {
@@ -293,7 +295,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
       if (!size) return;
       stopGlide();
       setSmooth(false);
-      if ("zoom" in gesture) setChosen(zoomAbout(from, from.scale * gesture.zoom, fromStageCentre(event.clientX, event.clientY), size, box, floor));
+      if ("zoom" in gesture) zoomFrom(from, zoomAbout(from, from.scale * gesture.zoom, fromStageCentre(event.clientX, event.clientY), size, box, floor));
       else if (pannable(from, size, box)) setChosen(clampView({ scale: from.scale, centreOffset: { x: from.centreOffset.x + gesture.pan.x, y: from.centreOffset.y + gesture.pan.y } }, size, box));
     };
     element.addEventListener("wheel", wheel, { passive: false });

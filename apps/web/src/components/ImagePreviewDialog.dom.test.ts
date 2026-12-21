@@ -129,6 +129,14 @@ describe("the desktop image viewer", () => {
     expect(zoom()).toBe("4%");
     await act(async () => button("Zoom out").click());
     expect(zoom()).toBe("4%");
+    const wheel = new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true });
+    Object.defineProperty(wheel, "ctrlKey", { value: true });
+    await act(async () => { document.querySelector("[data-viewer-controls]")!.dispatchEvent(wheel); });
+    expect(zoom()).toBe("4%");
+    await act(async () => button("Switch between fit and actual size").click());
+    expect(zoom()).toBe("100%");
+    await act(async () => button("Switch between fit and actual size").click());
+    expect(zoom()).toBe("4%");
     await press("=", { ctrlKey: true });
     expect(zoom()).toBe("10%");
   });
