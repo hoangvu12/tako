@@ -7,10 +7,10 @@ import { friendlyError } from "./plain-error";
 import { compactThread } from "./thread-compaction";
 import { api } from "@/state/store";
 
-export function chatCommandRows(place: "room" | "chat" | "workerThread"): ComposerSlashCommand[] {
+export function chatCommandRows(place: "room" | "chat" | "compactableChat"): ComposerSlashCommand[] {
   if (place === "room") return [{ kind: "command", id: "new", label: "/new", description: t("composer.command.newRoomDesc") }];
   const clear: ComposerSlashCommand = { kind: "command", id: "clear", label: "/clear", description: t("composer.command.clearDesc") };
-  return place === "workerThread" ? [clear, { kind: "command", id: "compact", label: "/compact", description: t("composer.command.compactDesc") }] : [clear];
+  return place === "compactableChat" ? [clear, { kind: "command", id: "compact", label: "/compact", description: t("composer.command.compactDesc") }] : [clear];
 }
 
 type Dispatch = (action: { type: "newGroupTask"; groupId: string } | { type: "error"; message: string }) => void;
@@ -32,8 +32,8 @@ export function startChatOver(target: ChatTarget, threadId: string, dispatch: Di
   else void resetConversation(target.botId!, threadId, dispatch);
 }
 
-export function ranAsChatCommand(input: { text: string; target: ChatTarget; threadId: string; workerThread: boolean; dispatch: Dispatch; clear(): void }): boolean {
-  const compact = input.workerThread && input.target.botId ? parseCompactCommand(input.text) : null;
+export function ranAsChatCommand(input: { text: string; target: ChatTarget; threadId: string; compactable: boolean; dispatch: Dispatch; clear(): void }): boolean {
+  const compact = input.compactable && input.target.botId ? parseCompactCommand(input.text) : null;
   if (compact) {
     input.clear();
     compactThread(input.target.botId!, input.threadId, compact.focus, input.dispatch);

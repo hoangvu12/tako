@@ -5,8 +5,11 @@ import { useStore, type Task } from "@/state/store";
 import { CARD_ACTION, ChatErrorCard } from "./ChatErrorBanner";
 
 export function ComposerResendNotice({ botId, task, busy, draft }: { botId: string; task: Task; busy: boolean; draft: string }) {
-  const { dispatch } = useStore();
-  const notice = useResendNotice(task, busy, draft);
+  const { state, dispatch } = useStore();
+  const bot = state.bots.find((one) => one.id === botId);
+  const instanceId = (task.modelSelection ?? bot?.modelSelection)?.instanceId;
+  const claude = state.instances.find((instance) => instance.instanceId === instanceId)?.driverKind === "claudeAgent";
+  const notice = useResendNotice(task, claude, busy, draft);
   if (!notice) return null;
   return (
     <div className="pointer-events-auto mb-2 w-full" data-resend-notice="">

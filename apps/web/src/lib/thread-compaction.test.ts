@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vite-plus/test";
-import { compactsWhenIdle, openWorkerThread, ownCompactIdleAfterToggle, resendNoticeShows } from "./thread-compaction";
+import { compactsWhenIdle, openCompactableChat, ownCompactIdleAfterToggle, resendNoticeShows } from "./thread-compaction";
 import type { Task } from "@/state/store";
 
 const task = (patch: Partial<Task> = {}): Task => ({ threadId: "worker", title: "Fix the build", createdAt: 1, ...patch });
 
-describe("which conversation is a coding worker", () => {
+describe("which conversation compacts", () => {
   const PARENT = { botId: "bot", threadId: "main" };
   const tasks = [task({ threadId: "main" }), task({ threadId: "worker", parent: PARENT }), task({ threadId: "view", parent: PARENT, subagent: { status: "running" } })];
 
-  it("is the open thread another conversation started", () => {
-    expect(openWorkerThread({ threadId: "worker", mainThreadId: "main", tasks })?.threadId).toBe("worker");
+  it("is the bot's main chat and any thread it opened", () => {
+    expect(openCompactableChat({ threadId: "main", tasks })?.threadId).toBe("main");
+    expect(openCompactableChat({ threadId: "worker", tasks })?.threadId).toBe("worker");
   });
 
-  it("is never the bot's main chat nor an engine subagent's view", () => {
-    expect(openWorkerThread({ threadId: "main", mainThreadId: "main", tasks })).toBeUndefined();
-    expect(openWorkerThread({ threadId: "view", mainThreadId: "main", tasks })).toBeUndefined();
+  it("is never an engine subagent's view", () => {
+    expect(openCompactableChat({ threadId: "view", tasks })).toBeUndefined();
   });
 });
 
@@ -36,15 +36,16 @@ describe("Compact when idle", () => {
 describe("the notice that the next message resends the whole context", () => {
   const usage = (tokens: number): Task["usage"] => ({ input: 0, output: 0, costUsd: null, turns: 1, context: { tokens, window: 1_000_000 } });
   const cold = task({ cacheExpiresAt: 1_000, usage: usage(240_000) });
-  const shows = (patch: Partial<Parameters<typeof resendNoticeShows>[0]> = {}) => resendNoticeShows({ task: cold, busy: false, draft: "", now: 2_000, dismissedFor: undefined, ...patch });
+  const shows = (patch: Partial<Parameters<typeof resendNoticeShows>[0]> = {}) => resendNoticeShows({ task: cold, claude: true, busy: false, draft: "", now: 2_000, dismissedFor: undefined, ...patch });
 
-  it("shows once a large thread's prompt cache has expired", () => {
+  it("shows once a large Claude chat's prompt cache has expired, or when its expiry is not known", () => {
     expect(shows()).toBe(true);
     expect(shows({ now: 999 })).toBe(false);
-    expect(shows({ task: task({ usage: usage(240_000) }) })).toBe(false);
+    expect(shows({ task: task({ usage: usage(240_000) }) })).toBe(true);
   });
 
-  it("stays away from a small thread, a running reply and a command being typed", () => {
+  it("stays away from another engine, a small chat, a running reply and a command being typed", () => {
+    expect(shows({ claude: false })).toBe(false);
     expect(shows({ task: task({ cacheExpiresAt: 1_000, usage: usage(199_999) }) })).toBe(false);
     expect(shows({ busy: true })).toBe(false);
     expect(shows({ draft: "/compact keep the plan" })).toBe(false);
@@ -54,5 +55,6 @@ describe("the notice that the next message resends the whole context", () => {
   it("stays dismissed for the expiry it was dismissed at and returns on a new one", () => {
     expect(shows({ dismissedFor: 1_000 })).toBe(false);
     expect(shows({ task: { ...cold, cacheExpiresAt: 1_500 }, dismissedFor: 1_000 })).toBe(true);
+    expect(shows({ task: task({ usage: usage(240_000) }), dismissedFor: "unknown" })).toBe(false);
   });
 });

@@ -1,12 +1,12 @@
 import { useEffect, useReducer, useState } from "react";
-import { IDLE_COMPACT_MIN_TOKENS, isCodingWorkerThread } from "../../../../packages/shared/compaction";
+import { IDLE_COMPACT_MIN_TOKENS } from "../../../../packages/shared/compaction";
 import { compactIdleChatsEnabled, type FeatureFlagConfig } from "./feature-flags";
 import { friendlyError } from "./plain-error";
 import { api, type Bot, type Task } from "@/state/store";
 
-export function openWorkerThread(bot: Pick<Bot, "threadId" | "mainThreadId" | "tasks"> | null | undefined): Task | undefined {
+export function openCompactableChat(bot: Pick<Bot, "threadId" | "tasks"> | null | undefined): Task | undefined {
   const task = bot?.tasks?.find((one) => one.threadId === bot.threadId);
-  return task && isCodingWorkerThread(task, bot?.mainThreadId) ? task : undefined;
+  return task && !task.subagent ? task : undefined;
 }
 
 export function compactThread(botId: string, threadId: string, focus: string, dispatch: (action: { type: "error"; message: string }) => void): void {
@@ -25,24 +25,26 @@ export function ownCompactIdleAfterToggle(task: Pick<Task, "compactIdle">, confi
 
 export const RESEND_DISMISSED_KEY = "dusk-resend-notice-dismissed";
 
-function dismissedExpiries(): Record<string, number> {
+type ExpiryKey = number | "unknown";
+
+function dismissedExpiries(): Record<string, ExpiryKey> {
   try {
     const kept: unknown = JSON.parse(localStorage.getItem(RESEND_DISMISSED_KEY) ?? "{}");
-    return kept && typeof kept === "object" ? kept as Record<string, number> : {};
+    return kept && typeof kept === "object" ? kept as Record<string, ExpiryKey> : {};
   } catch {
     return {};
   }
 }
 
 export function resendNoticeShows(input: {
-  task: Pick<Task, "cacheExpiresAt" | "usage"> | undefined; busy: boolean; draft: string; now: number; dismissedFor: number | undefined;
+  task: Pick<Task, "cacheExpiresAt" | "usage"> | undefined; claude: boolean; busy: boolean; draft: string; now: number; dismissedFor: ExpiryKey | undefined;
 }): boolean {
   const expiry = input.task?.cacheExpiresAt;
-  if (expiry === undefined || expiry > input.now || input.busy || input.draft.startsWith("/")) return false;
-  return (input.task?.usage?.context?.tokens ?? 0) >= IDLE_COMPACT_MIN_TOKENS && input.dismissedFor !== expiry;
+  if (!input.claude || input.busy || (expiry !== undefined && expiry > input.now) || input.draft.startsWith("/")) return false;
+  return (input.task?.usage?.context?.tokens ?? 0) >= IDLE_COMPACT_MIN_TOKENS && input.dismissedFor !== (expiry ?? "unknown");
 }
 
-export function useResendNotice(task: Task | undefined, busy: boolean, draft: string): { tokens: number; dismiss: () => void } | null {
+export function useResendNotice(task: Task | undefined, claude: boolean, busy: boolean, draft: string): { tokens: number; dismiss: () => void } | null {
   const threadId = task?.threadId;
   const expiry = task?.cacheExpiresAt;
   const [, recheck] = useReducer((count: number) => count + 1, 0);
@@ -52,11 +54,11 @@ export function useResendNotice(task: Task | undefined, busy: boolean, draft: st
     const timer = setTimeout(recheck, expiry - Date.now() + 250);
     return () => clearTimeout(timer);
   }, [expiry]);
-  if (!threadId || expiry === undefined || !resendNoticeShows({ task, busy, draft, now: Date.now(), dismissedFor: dismissed[threadId] })) return null;
+  if (!threadId || !resendNoticeShows({ task, claude, busy, draft, now: Date.now(), dismissedFor: dismissed[threadId] })) return null;
   return {
     tokens: task.usage!.context!.tokens,
     dismiss: () => {
-      const next = { ...dismissedExpiries(), [threadId]: expiry };
+      const next: Record<string, ExpiryKey> = { ...dismissedExpiries(), [threadId]: expiry ?? "unknown" };
       setDismissed(next);
       try { localStorage.setItem(RESEND_DISMISSED_KEY, JSON.stringify(next)); } catch { return; }
     },

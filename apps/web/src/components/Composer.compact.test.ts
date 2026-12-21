@@ -11,7 +11,7 @@ const ENGINE = "claude-3f0c2b1e-9d1a-4c55-8a51-0a3a6f1e2b7c";
 const engine = { instanceId: ENGINE, driverKind: "claudeAgent", displayName: "Claude", capabilities: { agentsMcp: true } } as InstanceInfo;
 const usage = { input: 338_043, output: 4_000, costUsd: null, turns: 12, context: { tokens: 338_043, window: 1_000_000 } };
 const tasks = [
-  { threadId: "main-thread", title: "Main", createdAt: 1 },
+  { threadId: "main-thread", title: "Main", createdAt: 1, usage },
   { threadId: "worker-thread", title: "Fix the build", createdAt: 2, parent: { botId: "atlas", threadId: "main-thread" }, usage },
 ];
 const atlas = (threadId: string): Bot => ({
@@ -69,40 +69,28 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("compacting a thread from the composer", () => {
-  it("asks the server to compact a worker thread on /compact with what to keep, sends no message and empties the field", async () => {
-    const draft = open(atlas("worker-thread"));
+describe("compacting a chat from the composer", () => {
+  it.each([["the bot's main chat", "main-thread"], ["a worker thread", "worker-thread"]])("asks the server to compact %s on /compact with what to keep, sends no message and empties the field", async (_chat, threadId) => {
+    const draft = open(atlas(threadId));
     fill(draft, "/co");
     expect(options().find((option) => option.textContent?.includes("/compact"))?.textContent).toContain("Summarize this chat");
     fill(draft, "/compact keep the failing test names");
     enter();
     await vi.waitFor(() => expect(posts()).toContainEqual({
-      path: "/api/bots/atlas/compact", method: "POST", body: { threadId: "worker-thread", focus: "keep the failing test names" },
+      path: "/api/bots/atlas/compact", method: "POST", body: { threadId, focus: "keep the failing test names" },
     }));
     expect(posts().some((request) => request.path.endsWith("/messages"))).toBe(false);
     expect(input().value).toBe("");
   });
-
-  it("offers no /compact in the bot's main chat, where it goes out as a message", async () => {
-    const draft = open(atlas("main-thread"));
-    fill(draft, "/co");
-    expect(options().some((option) => option.textContent?.includes("/compact"))).toBe(false);
-    fill(draft, "/compact");
-    enter();
-    await vi.waitFor(() => expect(posts().find((request) => request.path === "/api/bots/atlas/messages")?.body).toMatchObject({ threadId: "main-thread", text: "/compact" }));
-    expect(posts().some((request) => request.path.endsWith("/compact"))).toBe(false);
-  });
 });
 
 describe("the context ring", () => {
-  it.each([["a wide screen", false], ["a phone", true]])("shows how full a worker thread is on %s", (_screen, onPhone) => {
+  it.each([
+    ["the bot's main chat on a wide screen", "main-thread", false], ["a worker thread on a wide screen", "worker-thread", false],
+    ["the bot's main chat on a phone", "main-thread", true], ["a worker thread on a phone", "worker-thread", true],
+  ])("shows how full %s is", (_chat, threadId, onPhone) => {
     phone = onPhone;
-    open(atlas("worker-thread"));
+    open(atlas(threadId));
     expect(ring()?.getAttribute("aria-label")).toBe("Context window, 34% full");
-  });
-
-  it("is not in the bot's main chat", () => {
-    open(atlas("main-thread"));
-    expect(ring()).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ import { botConversations, CONVERSATION_SEARCH_FROM, filterConversations, setMai
 import { descendantThreadIds } from "@/lib/child-threads";
 import { resetConversation } from "@/lib/composer-chat-commands";
 import { t } from "@/lib/i18n";
-import { compactsWhenIdle, compactThread, openWorkerThread, ownCompactIdleAfterToggle } from "@/lib/thread-compaction";
+import { compactsWhenIdle, compactThread, openCompactableChat, ownCompactIdleAfterToggle } from "@/lib/thread-compaction";
 import { openBotThread } from "@/state/thread-navigation";
 import { useStore, type Bot } from "@/state/store";
 import { confirmConversationDelete, ConversationRows } from "./ConversationRows";
@@ -45,7 +45,7 @@ export function ConversationSwitcher({ bot, open, onClose, anchor }: {
   const newOnDevice = useNewDeviceThread();
   const menuRef = useRef<HTMLDivElement>(null);
   const canEdit = bot.yourAccess !== "view";
-  const workerTask = openWorkerThread(bot);
+  const compactableTask = openCompactableChat(bot);
   const [query, setQuery] = useState("");
   const all = botConversations(bot);
   const searchable = all.length >= CONVERSATION_SEARCH_FROM;
@@ -123,15 +123,15 @@ export function ConversationSwitcher({ bot, open, onClose, anchor }: {
         {canEdit && (
           <>
             <div role="separator" className={MENU_ITEM_SEPARATOR} />
-            {workerTask && (
+            {compactableTask && (
               <>
                 <button type="button" role="menuitem" data-conversation-compact="" onClick={() => { onClose(false); compactThread(bot.id, bot.threadId, "", dispatch); }} className={NEW_ITEM}>
                   <Shrink size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
                   <span className="truncate">{t("chat.compact.menu")}</span>
                 </button>
-                <button type="button" role="menuitemcheckbox" aria-checked={compactsWhenIdle(workerTask, state.config)} data-conversation-compact-idle=""
-                  onClick={() => dispatch({ type: "setTaskCompactIdle", botId: bot.id, threadId: bot.threadId, compactIdle: ownCompactIdleAfterToggle(workerTask, state.config) })} className={NEW_ITEM}>
-                  <span aria-hidden="true" className="flex size-3.5 shrink-0 items-center justify-center text-ink-secondary">{compactsWhenIdle(workerTask, state.config) && <Check size={14} />}</span>
+                <button type="button" role="menuitemcheckbox" aria-checked={compactsWhenIdle(compactableTask, state.config)} data-conversation-compact-idle=""
+                  onClick={() => dispatch({ type: "setTaskCompactIdle", botId: bot.id, threadId: bot.threadId, compactIdle: ownCompactIdleAfterToggle(compactableTask, state.config) })} className={NEW_ITEM}>
+                  <span aria-hidden="true" className="flex size-3.5 shrink-0 items-center justify-center text-ink-secondary">{compactsWhenIdle(compactableTask, state.config) && <Check size={14} />}</span>
                   <span className="truncate">{t("chat.compactIdle.menu")}</span>
                 </button>
               </>

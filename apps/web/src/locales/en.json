@@ -1588,7 +1588,7 @@
   "chat.reset.confirm": "Reset",
   "chat.compact.menu": "Compact chat",
   "chat.compactIdle.menu": "Compact when idle",
-  "chat.compactIdle.failed": "Couldn't change compact when idle",
+  "chat.compactIdle.failed": "Couldn't change Compact when idle",
   "chat.compacted.running": "Compacting {tokens} tokens…",
   "chat.compacted.runningUnknown": "Compacting…",
   "chat.compacted.done": "Compacted {before} → {after} tokens",
