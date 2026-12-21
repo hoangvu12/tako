@@ -126,8 +126,7 @@ export interface FinishGuardDeps {
   later?: (run: () => void, ms: number) => void;
   /** One second look at a turn that made a deliverable and has nothing else to carry on: the gaps it found, or null. */
   review?: (botId: string, threadId: string, turn: { said: readonly string[]; startedAt: number }) => Promise<string[] | null>;
-  /** A carry-on that was pending for the thread has started or was dropped. */
-  released?: (threadId: string) => void;
+  carryOnSettled?: (threadId: string) => void;
 }
 
 type Carried = { count: number; plans: number; ours: boolean; gated: StopGate[]; planSignature?: string; reviewed?: boolean };
@@ -145,7 +144,7 @@ export function createFinishGuard(deps: FinishGuardDeps) {
     const left = (pending.get(threadId) ?? 1) - 1;
     if (left > 0) pending.set(threadId, left);
     else pending.delete(threadId);
-    deps.released?.(threadId);
+    deps.carryOnSettled?.(threadId);
   }
   function carryOn(botId: string, threadId: string, note: string): void {
     deps.carryOn(botId, threadId, note).catch(() => carried.delete(threadId)).finally(() => release(threadId));
@@ -162,8 +161,7 @@ export function createFinishGuard(deps: FinishGuardDeps) {
   }
 
   return {
-    /** A carry-on is scheduled, being decided on or starting for the thread, so its last reply is not its final one. */
-    pending: (threadId: string): boolean => pending.has(threadId),
+    carryOnPending: (threadId: string): boolean => pending.has(threadId),
     onEvent(event: RuntimeEvent): void {
       const { threadId } = event;
       if (event.type === "turn.started") {
