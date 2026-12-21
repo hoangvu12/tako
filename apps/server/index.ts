@@ -292,7 +292,7 @@ import { createWebhookRoomPost } from "./host/webhook-room-deps.ts";
 import { createRoomJobs, parallelRoomJobsEnabled, type RoomRoundLine } from "./host/room-jobs.ts";
 import { createDelegatedLevel } from "./host/delegated-level.ts";
 import { createLiveApprovalMode } from "./host/live-approval.ts";
-import { escapeNotes, labelledLine, OUTSIDE, peerLineText, peerProvenanceNote, reportNote, requestWorkOrigin, type WorkOrigin } from "./peer-provenance.ts"; import { lineNote, PROVENANCE_PROMPT } from "./provenance-label.ts"; import { openRoomThread } from "./host/room-new-thread.ts"; import { createLineLabels } from "./host/line-labels.ts";
+import { escapeNotes, labelledLine, oneLineJson, OUTSIDE, peerLineText, peerProvenanceNote, reportNote, requestWorkOrigin, type WorkOrigin } from "./peer-provenance.ts"; import { lineNote, PROVENANCE_PROMPT } from "./provenance-label.ts"; import { openRoomThread } from "./host/room-new-thread.ts"; import { createLineLabels } from "./host/line-labels.ts";
 import { decideRoomPost, emptyRoomPostLog, type RoomPostLog } from "./room-post-loop.ts";
 import { messagePages, pageMessage, pageSize, slimMessage } from "./host/message-pages.ts";
 import { createPersonBehind } from "./host/person-behind.ts";  import { createQueuedReason } from "./host/queued-reason.ts";
@@ -7131,7 +7131,7 @@ function directContext(bot: BotRecord, threadId: string, messages: Message[]): C
 
 function peerReplayText(m: Message, name: string, text: string): string {
   if (m.roomRequest?.phase !== "request") return peerLineText(name, text, "report");
-  return `${coordinator.note(m.roomRequest.id) ?? peerProvenanceNote({ botName: name, delivery: "coordinate_bots" })}\n${JSON.stringify(escapeNotes(text))}`;
+  return `${coordinator.note(m.roomRequest.id) ?? peerProvenanceNote({ botName: name, delivery: "coordinate_bots" })}\n${oneLineJson(escapeNotes(text))}`;
 }
 const { lineLabels, personPrompt, routineRunNote } = createLineLabels({ sharedChat: (threadId) => sharedMembership() && !store.groupByThread(threadId) && audienceMember(teamHost.audienceOf(threadId)) === null, userName: userNameFor, teamRole: (key) => (teamOwners.people?.list() ?? []).find((one) => personKey({ id: "", email: one.email }) === key)?.role, routineName: (threadId) => { const run = routines?.runForThread(threadId); return routines?.listRoutines().find((one) => one.id === run?.routineId)?.name; } }); const routineChatGate: RoutineChatGate = { onePerson: onePersonHere, botChat: (botId, threadId) => Boolean(store.taskByThread(botId, threadId)) };
 
@@ -9840,7 +9840,7 @@ function teammateReportContext(requestId: string, readerBotId?: string): string 
   const reader = parent && readerBotId ? { ...parent, botId: readerBotId } : parent;
   if (!node || !reader || handoffProblem(node, reader)) return "[Teammate result withheld or no longer retained]";
   const bot = teammateWho(node.botId)?.name;
-  return `${reportNote(bot ?? "Teammate")}\n${JSON.stringify({ bot, task: escapeNotes(node.text), status: node.status, result: escapeNotes(node.result) })}`;
+  return `${reportNote(bot ?? "Teammate")}\n${oneLineJson({ bot, task: escapeNotes(node.text), status: node.status, result: escapeNotes(node.result) })}`;
 }
 
 const roomTranscript = createRoomTranscript({ store, teammateReportContext });

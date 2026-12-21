@@ -1,7 +1,7 @@
 // Every model- or person-written field passes quoteInNote or escapeEnvelope; the result is also
 // JSON-encoded, so it cannot start a line that reads as the harness or the user.
 import { isoSecond } from "../../../packages/shared/device-link.ts";
-import { escapeNotes, quoteInNote } from "../peer-provenance.ts";
+import { escapeNotes, oneLineJson, quoteInNote } from "../peer-provenance.ts";
 import { AUTHORITY, botWho, fromNote, type Authority } from "../provenance-label.ts";
 import { outputInstructions } from "./output.ts";
 import { personOnly, requesterDecides, withDefault } from "./questions.ts";
@@ -166,7 +166,7 @@ export function composeReport(a: Assignment, names: EnvelopeNames): string {
   }
   if (a.outcome === "expired") lines.push("The wait on the person ran out: nothing was approved and nothing ran.");
   if (a.outcome === "no_output") lines.push("It did not return a result: its turns ended with none accepted against your output_schema.");
-  lines.push(a.result ? `What ${assignee} said: ${JSON.stringify(escapeEnvelope(a.result))}` : `${assignee} sent no text back.`);
+  lines.push(a.result ? `What ${assignee} said: ${oneLineJson(escapeEnvelope(a.result))}` : `${assignee} sent no text back.`);
   return lines.join("\n");
 }
 
@@ -206,7 +206,7 @@ export function composeAddition(id: string, requester: string, text: string, aut
   const who = `@${label(requester, "your requester")}`;
   return [
     fromNote(botWho(label(requester, "your requester")), `addition to assignment ${label(id, "unknown")}, while you work on it`, authority),
-    JSON.stringify(escapeEnvelope(text)),
+    oneLineJson(escapeEnvelope(text)),
     `It is part of ${who}'s brief for this work: take it into what you are doing now. Your one reply when you finish still goes to ${who}.`,
   ].join("\n");
 }
@@ -215,7 +215,7 @@ export function composeRestart(id: string, requester: string, text: string, auth
   const who = `@${label(requester, "your requester")}`;
   return [
     fromNote(botWho(label(requester, "your requester")), `restart of assignment ${label(id, "unknown")}: your last turn on it was stopped`, authority),
-    JSON.stringify(escapeEnvelope(text)),
+    oneLineJson(escapeEnvelope(text)),
     `It is part of ${who}'s brief for this work: carry on from what is already done, with this taken in. Your one reply when you finish still goes to ${who}.`,
   ].join("\n");
 }
