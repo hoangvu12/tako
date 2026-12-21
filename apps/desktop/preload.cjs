@@ -33,6 +33,27 @@ ipcRenderer.on("desktop-notifications:open", (_event, target) => {
   for (const listener of notificationOpenListeners) listener(target);
 });
 
+function unreadBadgePng(count) {
+  if (!Number.isFinite(count) || count < 1 || typeof document === "undefined") return null;
+  const whole = Math.trunc(count);
+  const label = whole > 9 ? "9+" : String(whole);
+  const size = 32;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#f23f43";
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `700 ${label.length > 1 ? 17 : 22}px "Segoe UI Variable Text", "Segoe UI", sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  const ink = ctx.measureText(label);
+  ctx.fillText(label, size / 2, size / 2 + (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2);
+  return canvas.toDataURL("image/png");
+}
+
 const appSettingsListeners = new Set();
 ipcRenderer.on("app:open-settings", () => {
   for (const listener of appSettingsListeners) listener();
@@ -410,7 +431,7 @@ const bridge = {
     }
     return () => chatLinkListeners.delete(cb);
   },
-  setUnreadCount: (count) => ipcRenderer.send("desktop:unread-count", count),
+  setUnreadCount: (count) => ipcRenderer.send("desktop:unread-count", count, process.platform === "win32" ? unreadBadgePng(count) : null),
   desktopViewer: {
     open: (url, title, contextId) => ipcRenderer.invoke("desktop-viewer:open", url, title, contextId),
     close: (contextId) => ipcRenderer.invoke("desktop-viewer:close", contextId),
