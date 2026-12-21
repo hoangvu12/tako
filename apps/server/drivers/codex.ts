@@ -1,5 +1,5 @@
 import { codexToolSurfaceArgs } from "./codex-tool-surface.ts";
-import { chatgptPlanCodexArgs, codexCompactionArgs, managedCodexArgs } from "./codex-launch-args.ts";
+import { chatgptPlanCodexArgs, managedCodexArgs } from "./codex-launch-args.ts";
 import { codexShellDisabled, GUEST_CONFINED_CODEX_ARGS } from "./codex-guest.ts";
 import { TEAM_TOOLS_FAILED, teamToolsFailed } from "./team-tools.ts";
 import { enabledMcpMounts, mcpStartupTracker, supportsMcpStartup } from "./codex-mcp-startup.ts";
@@ -507,7 +507,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const launchedLogin = chatgptTurn ? storedCodexLogin(env) : null;
         if (planToken) env.DUSK_CHATGPT_TOKEN = planToken;
         const appServerArgs = ["app-server", ...(plan ? chatgptPlanCodexArgs() : config.managed ? managedCodexArgs(config.managed) : codexLocalProviderArgs(env, turn.model)), ...codexToolSurfaceArgs(),
-          ...codexCompactionArgs(cliVersionSeen),
           // Native shell snapshots can restore variables the shell policy removed.
           ...(turn.toolScope === undefined ? [] : ["-c", "features.shell_snapshot=false"]),
           // A guest-driven turn: no shell, no file reads (-c wins over config files).
