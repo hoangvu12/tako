@@ -134,7 +134,7 @@ it.each(["direct", "preview", "room"] as const)("keeps a corrupt persisted selec
   }
 }, 60_000);
 
-it("refuses selection changes during direct and room turns and requires a trusted widening path", async () => {
+it("refuses selection changes during direct and room turns, and widens an idle bot while another works", async () => {
   await withFixture("hang", async ({ api, control, dump, url }) => {
     const { bot } = await control(["new-bot", "--name", "Active scope fixture"]);
     const { bot: idle } = await control(["new-bot", "--name", "Idle scope fixture"]);
@@ -144,7 +144,7 @@ it("refuses selection changes during direct and room turns and requires a truste
     await control(["send", "--bot", bot.id, "--text", "Stay active."]); await dump();
     expect((await api("PATCH", `/api/bots/${bot.id}`, { toolScope: { allow: [] } }, { origin: url })).status).toBe(409);
     expect((await api("PATCH", `/api/bots/${bot.id}`, { toolScope: current })).status).toBe(200);
-    expect((await api("PATCH", `/api/bots/${idle.id}`, { toolScope: null })).status).toBe(409);
+    expect((await api("PATCH", `/api/bots/${idle.id}`, { toolScope: null })).status).toBe(200);
     expect((await api("PATCH", `/api/bots/${idle.id}`, { toolScope: { allow: ["native:read"] } }, { origin: url })).status).toBe(200);
     expect((await api("PATCH", `/api/bots/${idle.id}`, { toolScope: { allow: [] } })).status).toBe(200);
     await control(["interrupt", "--bot", bot.id]); await control(["wait", "--bot", bot.id, "--timeout", "30"]);

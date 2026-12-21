@@ -56,6 +56,7 @@ function fixture() {
     broadcast: () => {},
     audienceChanged: () => {},
     assertTeamComputerChangeIdle: () => {},
+    activeGroupTurnForBot: () => null,
     routines: () => null,
     // A member's session may chat with this bot: the level that still can't move it or change what it may do.
     levelOf: () => "chat",
@@ -283,44 +284,16 @@ describe("PATCH /api/bots/:id phoneApps", () => {
     expect(store.bot(bot.id)?.phoneApps).toBeUndefined();
   });
 
-  it("treats a raised phone grant as loosening", async () => {
+  it("raises, clears and switches off a busy bot's phone grants", async () => {
     const { store, bot, patch } = fixture();
     store.patchBot(bot.id, { phoneApps: { calendar: "read" } });
     store.patchBot(bot.id, { busy: true });
 
-    const raised = await patch(bot.id, { phoneApps: { calendar: "write" } });
-    const added = await patch(bot.id, { phoneApps: { calendar: "read", contacts: "read" } });
-
-    expect(raised.status).toBe(409);
-    expect(added.status).toBe(409);
-    expect(store.bot(bot.id)?.phoneApps).toEqual({ calendar: "read" });
-
-    const narrowed = await patch(bot.id, { phoneApps: {} });
-
-    expect(narrowed.status).toBe(200);
-  });
-
-  it("treats clearing a narrower grant as loosening on any bot, since the default is every app", async () => {
-    const { store, bot, patch } = fixture();
-    store.patchBot(bot.id, { phoneApps: { calendar: "read" } });
-    store.patchBot(bot.id, { busy: true });
-
-    const cleared = await patch(bot.id, { phoneApps: null });
-    store.patchBot(bot.id, { chiefOfStaff: true });
-    const clearedOnChief = await patch(bot.id, { phoneApps: null });
-
-    expect(cleared.status).toBe(409);
-    expect(clearedOnChief.status).toBe(409);
-    expect(store.bot(bot.id)?.phoneApps).toEqual({ calendar: "read" });
-  });
-
-  it("treats switching every app off from the default as tightening", async () => {
-    const { store, bot, patch } = fixture();
-    store.patchBot(bot.id, { busy: true });
-
-    const off = await patch(bot.id, { phoneApps: {} });
-
-    expect(off.status).toBe(200);
+    expect((await patch(bot.id, { phoneApps: { calendar: "write", contacts: "read" } })).status).toBe(200);
+    expect(store.bot(bot.id)?.phoneApps).toEqual({ calendar: "write", contacts: "read" });
+    expect((await patch(bot.id, { phoneApps: null })).status).toBe(200);
+    expect(store.bot(bot.id)?.phoneApps).toBeUndefined();
+    expect((await patch(bot.id, { phoneApps: {} })).status).toBe(200);
     expect(store.bot(bot.id)?.phoneApps).toEqual({});
   });
 
@@ -418,7 +391,7 @@ describe("PATCH /api/bots/:id from a local caller with no session while another 
     expect(store.bot(bot.id)?.section).toBe("Helper");
   });
 
-  it("refuses widening its tool selection, MCP servers or always-allowed tools", async () => {
+  it("widens its tool selection, MCP servers and always-allowed tools", async () => {
     const { store, bot, patch } = busyWorkspace();
     store.patchBot(bot.id, { toolScope: { allow: ["native:read"] }, mcpServers: [] });
 
@@ -426,9 +399,9 @@ describe("PATCH /api/bots/:id from a local caller with no session while another 
     const mcpServers = await patch(bot.id, { mcpServers: null });
     const alwaysAllow = await patch(bot.id, { alwaysAllow: ["Bash"] });
 
-    expect([toolScope.status, mcpServers.status, alwaysAllow.status]).toEqual([409, 409, 409]);
-    expect([toolScope.body.code, mcpServers.body.code, alwaysAllow.body.code]).toEqual(["desktop_only", "desktop_only", "desktop_only"]);
-    expect(store.bot(bot.id)).toMatchObject({ toolScope: { allow: ["native:read"] }, mcpServers: [] });
-    expect(store.bot(bot.id)?.alwaysAllow ?? []).toEqual([]);
+    expect([toolScope.status, mcpServers.status, alwaysAllow.status]).toEqual([200, 200, 200]);
+    expect(store.bot(bot.id)?.toolScope).toBeUndefined();
+    expect(store.bot(bot.id)?.mcpServers).toBeUndefined();
+    expect(store.bot(bot.id)?.alwaysAllow).toEqual(["Bash"]);
   });
 });

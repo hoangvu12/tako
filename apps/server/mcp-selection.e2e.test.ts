@@ -132,7 +132,7 @@ it("validates MCP grants, refuses live changes and client sessions, and rechecks
     await dump();
     expect((await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: [] }, { origin: url })).status).toBe(409);
     expect((await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: ["notes"] }, { origin: url })).status).toBe(200);
-    expect((await api("PATCH", `/api/bots/${idle.id}`, { mcpServers: null })).status).toBe(409);
+    expect((await api("PATCH", `/api/bots/${idle.id}`, { mcpServers: null })).status).toBe(200);
     expect((await api("PATCH", `/api/bots/${idle.id}`, { mcpServers: ["notes"] }, { origin: url })).status).toBe(200);
     await control(["interrupt", "--bot", bot.id]);
     // Stopping a deliberately hung provider can report failed; the permission boundary needs the turn idle.
