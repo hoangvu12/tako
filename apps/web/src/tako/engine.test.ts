@@ -12,6 +12,8 @@ import { stateFace } from "./faces";
 import { MOVE_NAMES, loadMove, type Move, type MoveName } from "./moves";
 import type { Point } from "./puppet/key";
 import { REST } from "./puppet/rest";
+import { FLOOR, onBody } from "./puppet/style";
+import { ANY_ROOM, fitFor, shiftInRoom, type Room } from "./room";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -150,6 +152,35 @@ describe("a tako's moves", () => {
         if (to === "idle") expect(outlines.at(-1), `${from} → ${to} after ${after} s`).toEqual(REST.outline);
       }
     }
+  });
+});
+
+describe("room", () => {
+  const drawnEdges = (name: MoveName, body: "regular" | "tall", room: Room) => {
+    const fit = fitFor(moves[name], body, room);
+    return Array.from({ length: Math.round(moves[name].seconds * 60) + 1 }, (_, f) => {
+      const key = moves[name].keyAt(f * FRAME), shift = shiftInRoom(key, body, fit, room), pts = onBody(key, body).outline.map((p) => [0.75 * (p[0] - FLOOR[0]) + shift[0], 0.75 * (p[1] - FLOOR[1]) - 1.5 + shift[1]]);
+      return { top: Math.min(...pts.map((p) => p[1]!)), left: Math.min(...pts.map((p) => p[0]!)) };
+    });
+  };
+
+  it("keeps a hop, a flip and a flop inside a list's edges, and standing where it stands", () => {
+    const room: Room = [20, 12, 20, 12];
+    for (const body of ["regular", "tall"] as const) {
+      for (const name of ["hop", "jump-flip", "flops-over"] as const) {
+        const edges = drawnEdges(name, body, room), standing = drawnEdges(name, body, ANY_ROOM)[0]!;
+        for (const { top, left } of edges) {
+          expect(top, `${body} ${name}`).toBeGreaterThan(Math.min(-82 - 12, standing.top));
+          expect(left, `${body} ${name}`).toBeGreaterThan(-42 - 20);
+        }
+        expect(edges[0], `${body} ${name}`).toEqual(standing);
+      }
+    }
+  });
+
+  it("hops full height when there is room to spare", () => {
+    expect(fitFor(moves.hop, "regular", ANY_ROOM)).toEqual([1, 1]);
+    expect(drawnEdges("hop", "regular", [100, 100, 100, 100])).toEqual(drawnEdges("hop", "regular", ANY_ROOM));
   });
 });
 

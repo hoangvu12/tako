@@ -1,5 +1,6 @@
 import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks.ts";
 import type { TakoFrame } from "./animator.ts";
+import type { Point } from "./puppet/key.ts";
 import { REST } from "./puppet/rest.ts";
 import { FLOOR, INK } from "./puppet/style.ts";
 import { drawTako, type TakoDress } from "./puppet/tako.ts";
@@ -29,10 +30,13 @@ export function smallSlotGrowth(body: string | null | undefined): number {
 
 const dressOf = (paint: TakoPaint): TakoDress => ({ ink: attributeSafe(paint.ink), faceInk: attributeSafe(paint.face ?? TAKO_LINE), body: takoBodyId(paint.body), look: takoLookId(paint.look) });
 
-/** One frame of a bot's tako as SVG markup in TAKO_VIEWBOX. The standing drawing is drawn once per bot and face, and kept. */
-export function takoMarkup({ key, face, around }: TakoFrame, paint: TakoPaint, id: string): string {
+/**
+ * One frame of a bot's tako as SVG markup in TAKO_VIEWBOX, moved by `shift` view units. The standing drawing is drawn once per bot and
+ * face, and kept.
+ */
+export function takoMarkup({ key, face, around }: TakoFrame, paint: TakoPaint, id: string, shift: Point = [0, 0]): string {
   const dress = dressOf(paint);
-  if (key !== REST) return `<g transform="${PLACED}">${drawTako(key, dress, face, id)}${around?.(dress.body) ?? ""}</g>`;
+  if (key !== REST) return `<g transform="translate(${shift[0].toFixed(2)} ${shift[1].toFixed(2)}) ${PLACED}">${drawTako(key, dress, face, id)}${around?.(dress.body) ?? ""}</g>`;
   const asked = [dress.body, dress.look, dress.ink, dress.faceInk, face.face, face.eyesOpen, id].join(" ");
   let drawn = standing.get(asked);
   if (drawn === undefined) {

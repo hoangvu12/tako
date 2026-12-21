@@ -3,13 +3,17 @@ import { createAnimator, type Animator, type Gaze, type LookWay } from "./animat
 import { createDirector, markMoves, markState, seedOf, type Director } from "./director.ts";
 import { takoMarkup, type TakoPaint } from "./draw.ts";
 import { faceLook, stateFace } from "./faces.ts";
-import type { MoveName } from "./moves/index.ts";
+import { takoBodyId } from "../../../../packages/shared/tako-looks.ts";
+import { loadedMove, type MoveName } from "./moves/index.ts";
 import { REST } from "./puppet/rest.ts";
+import { ANY_ROOM, FULL_TRAVEL, fitFor, shiftInRoom, type Fit, type Room } from "./room.ts";
 
 const FRAME_MS = 1000 / 60;
 const LONGEST_STEP_SECONDS = 0.1;
 /** Past this much drawing in one frame, the takos still to draw wait for the next frame, the ones drawn longest ago going first. */
 const DRAW_BUDGET_MS = 6;
+/** The share of the way a tako's fit to its room moves toward a new room each frame. */
+const FIT_PULL = 0.12;
 const KEPT_AFTER_LAST_HOLD_MS = 250;
 const BEAT_WAIT_MS = 6000;
 const BEAT_IS_A_BLINK = 0.45;
@@ -46,6 +50,12 @@ interface Live {
   /** The places this tako shows, and which of them are on screen. */
   surfaces: Set<Element>;
   seen: Set<Element>;
+  /** Each mark's way to measure the room around it, the room the playing move was fitted to, and how much of its travel shows. */
+  rooms: Map<object, () => Room>;
+  room: Room;
+  playing: MoveName | null;
+  aim: Fit;
+  fit: Fit;
   drawn: string;
   /** The tick it was last drawn in, and whether it has moved since. */
   drawnAt: number;
@@ -116,8 +126,30 @@ const stateOf = (live: Live): MarkState => {
   return shown;
 };
 
+function roomOf(live: Live): Room {
+  let room = ANY_ROOM;
+  for (const measure of live.rooms.values()) room = measure().map((side, i) => Math.min(side, room[i]!)) as unknown as Room;
+  return room;
+}
+
+function fitToRoom(live: Live, seconds: number) {
+  const playing = live.animator.status().move;
+  if (playing !== live.playing) {
+    live.playing = playing;
+    const move = playing && loadedMove(playing);
+    if (move) {
+      live.room = roomOf(live);
+      live.aim = fitFor(move, takoBodyId(live.paint.body), live.room);
+    }
+  }
+  const pull = 1 - (1 - FIT_PULL) ** (seconds * 60);
+  live.fit = [live.fit[0] + (live.aim[0] - live.fit[0]) * pull, live.fit[1] + (live.aim[1] - live.fit[1]) * pull];
+}
+
 function draw(live: Live) {
-  const markup = takoMarkup(live.animator.frame(), live.paint, live.node.id);
+  const frame = live.animator.frame();
+  const shift = frame.key === REST || live.room === ANY_ROOM ? undefined : shiftInRoom(frame.key, takoBodyId(live.paint.body), live.fit, live.room);
+  const markup = takoMarkup(frame, live.paint, live.node.id, shift);
   if (markup !== live.drawn) live.node.innerHTML = live.drawn = markup;
   live.drawnAt = ticks;
   live.stale = false;
@@ -169,6 +201,7 @@ function tick(now: number) {
     live.director.advance(seconds);
     showFace(live);
     live.animator.advance(seconds);
+    fitToRoom(live, seconds);
     live.stale = true;
     due.push(live);
   }
@@ -212,7 +245,7 @@ function born(who: string, state: MarkState, paint: TakoPaint): Live {
   stageNode().appendChild(node);
   const animator = createAnimator();
   const live: Live = {
-    node, animator, director: createDirector(animator, state), paint, states: new Map(), asleep: false, surfaces: new Set(), seen: new Set(),
+    node, animator, director: createDirector(animator, state), paint, states: new Map(), asleep: false, surfaces: new Set(), seen: new Set(), rooms: new Map(), room: ANY_ROOM, playing: null, aim: FULL_TRAVEL, fit: FULL_TRAVEL,
     drawn: "", drawnAt: 0, stale: false, beating: new Set(), hovering: new Set(), gazes: new Map(), glancing: false,
   };
   lives.set(who, live);
@@ -220,14 +253,18 @@ function born(who: string, state: MarkState, paint: TakoPaint): Live {
   return live;
 }
 
-/** Holds a bot's tako on the page while a mark shows it. `surface` is the mark's own element: the tako stops while every mark showing it is off screen. */
-export function holdTako(who: string, options: { state: MarkState; paint: TakoPaint; surface?: Element }): TakoHold {
+/**
+ * Holds a bot's tako on the page while a mark shows it. `surface` is the mark's own element: the tako stops while every mark showing it
+ * is off screen. `room` measures the space around the mark: each move is fitted to the smallest room among the tako's marks as it starts.
+ */
+export function holdTako(who: string, options: { state: MarkState; paint: TakoPaint; surface?: Element; room?: () => Room }): TakoHold {
   const live = lives.get(who) ?? born(who, options.state, options.paint);
   live.paint = options.paint;
   draw(live);
   clearTimeout(live.leaving);
   if (options.surface) watch(options.surface, live);
   const mine = {};
+  if (options.room) live.rooms.set(mine, options.room);
   live.states.set(mine, options.state);
   follow(live);
   return {
@@ -271,6 +308,7 @@ export function holdTako(who: string, options: { state: MarkState; paint: TakoPa
       if (live.hovering.delete(mine)) showFace(live);
       if (live.gazes.delete(mine)) lookWhereAsked(live);
       if (options.surface) unwatch(options.surface, live);
+      live.rooms.delete(mine);
       if (live.states.size > 0) {
         follow(live);
         return;
