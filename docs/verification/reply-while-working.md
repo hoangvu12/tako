@@ -10,9 +10,12 @@ Matches Claude Desktop 19.46022 with Claude Code 2.1.353.
   a bot turn.
 - Only for a non-empty message of at most 4,000 characters, sent with plain
   Enter (no explicit Queue or Send now), with no files or images, not opening
-  with a slash command. Never in rooms, for apps, teammates, routines, relayed
-  lines, calls, or a turn waiting on the person.
-- Claude Code that lists `quick_reply_v1` in its `initialize` control response:
+  with a slash command (`/name` or a plugin's `/plugin:command`). Never in
+  rooms, for apps, teammates, routines, relayed lines, calls, or a turn waiting
+  on the person.
+- The route is chosen once the session's `initialize` control response has
+  come (or after 5 s without one, or when the session closes). Claude Code that
+  lists `quick_reply_v1` there:
   the message is steered in with `quick_reply: true` and the CLI's
   `system/quick_reply` frame is the reply. Other Claude Code: a `side_question`
   control request carrying the `<aside_instructions>` prompt
@@ -20,9 +23,11 @@ Matches Claude Desktop 19.46022 with Claude Code 2.1.353.
   replies of the chat. Engines without either: the thread's `side-reply` side
   job writes it, tool-free, from the conversation so far and the same prompt.
 - A reply still pending when the turn reads the message (Claude Code's replayed
-  user frame, the queue's drain, or the end of the turn on engines that never
-  say), on Stop, when the session exits or after 45 s is dropped and shows
-  nothing.
+  user frame, an API bot's next request, the queue's drain, or the end of the
+  turn on engines that never say), when the turn ends or the session closes, on
+  Stop, or 45 s after the message was sent is dropped and shows nothing.
+- A message sent while a routine or an app runs the chat's turn is never
+  steered into it: it waits in the queue and gets its reply there.
 - The message reaches the turn as the engine's plain steer, with no note of
   ours. A message that waited in the queue and already has its reply runs with
   Claude Code's own "you already answered" note (`answeredNote`) and never

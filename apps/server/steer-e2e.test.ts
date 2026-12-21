@@ -11,6 +11,7 @@ import { withoutTurnClock } from "./testing/turn-clock-text.ts";
 import { workerPort } from "./testing/worker-port.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 import { asTeamBot } from "./testing/team-bot.ts";
+import { sseText, startFakeOpenAIProvider, type FakeOpenAIProvider } from "./testing/fake-openai-provider.ts";
 
 /** The fake engine's echo of a turn as the person wrote it: without its clock line, or the reminder a later turn in the same session opens
  * with when its instructions changed (a first turn that used the browser pins the conversation to it). */
@@ -53,6 +54,7 @@ posixOnly("mid-turn steering e2e", () => {
   let sideControl: string;
   let quickRelease: string;
   let quickSteers: string;
+  let provider: FakeOpenAIProvider;
 
   const api = async (method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> => {
     const res = await fetch(`${BASE}${path}`, {
@@ -116,6 +118,9 @@ posixOnly("mid-turn steering e2e", () => {
     sideControl = join(home, "side-control.jsonl");
     quickRelease = join(home, "quick.release");
     quickSteers = join(home, "quick-steers.jsonl");
+    provider = await startFakeOpenAIProvider((request) => JSON.stringify(request.body.messages ?? []).includes("<aside_instructions>")
+      ? { stream: sseText("Yes, comparing fares now."), delayMs: 1_500 }
+      : { hang: true });
     const quickRoutes = join(home, "quick-routes.json");
     writeFileSync(quickRoutes, JSON.stringify({
       "<<<\nok please stop now, I'll book it myself": "Okay, I'll leave the booking to you.",
@@ -173,6 +178,12 @@ posixOnly("mid-turn steering e2e", () => {
             environment: { FAKE_CLAUDE_VERSION: TOOL_FREE_CLAUDE, FAKE_CLAUDE_SCRIPT: QUICK_LATE_SCRIPT, FAKE_CLAUDE_RELEASE: quickRelease, FAKE_CLAUDE_QUICK_REPLY: QUICK_REPLY, FAKE_CLAUDE_QUICK_REPLY_MS: "3000", FAKE_CLAUDE_STEERS: quickSteers },
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
+          claudeQuickReplySlowInit: {
+            driver: "claudeAgent",
+            environment: { FAKE_CLAUDE_VERSION: TOOL_FREE_CLAUDE, FAKE_CLAUDE_SCRIPT: QUICK_SCRIPT, FAKE_CLAUDE_RELEASE: quickRelease, FAKE_CLAUDE_QUICK_REPLY: QUICK_REPLY, FAKE_CLAUDE_INITIALIZE_MS: "2000", FAKE_CLAUDE_STEERS: quickSteers },
+            config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
+          },
+          apiBot: { driver: "openai-compat", config: { url: `${provider.origin}/v1`, key: "fixture-key", model: "fixture-model" } },
           claudeSide: {
             driver: "claudeAgent",
             environment: { FAKE_CLAUDE_VERSION: TOOL_FREE_CLAUDE, FAKE_CLAUDE_SCRIPT: SIDE_SCRIPT, FAKE_CLAUDE_RELEASE: sideRelease, FAKE_CLAUDE_SIDE_QUESTION: "answer", FAKE_CLAUDE_STEERS: sideSteers, FAKE_CLAUDE_CONTROL_LOG: sideControl },
@@ -214,6 +225,7 @@ posixOnly("mid-turn steering e2e", () => {
   }, 30_000);
 
   afterAll(async () => {
+    await provider?.close();
     child?.kill("SIGTERM");
     await new Promise<void>((resolve) => {
       if (!child || child.exitCode !== null) return resolve();
@@ -749,27 +761,46 @@ posixOnly("mid-turn steering e2e", () => {
   }, 60_000);
 
   it("a message the turn reads before its quick reply comes shows no quick reply", async () => {
-    const { created, row, botLines } = await quickTurn("claudeQuickReplyLate");
+    const { created, person, row, botLines } = await quickTurn("claudeQuickReplyLate");
     writeFileSync(quickRelease, "release");
     await waitFor(async () => (await getBot(created.id)).busy === false, "the turn to read the message and finish", 30_000);
+    expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "thanks, and the hotel?" })).status).toBe(202);
+    await waitFor(async () => (await botLines()).filter((text: string) => text === QUICK_ACK).length === 2, "the same Claude's next turn, after the late reply was due");
     expect((await row()).quickReply).toBeUndefined();
-    expect(await botLines()).toEqual(QUICK_LINES);
+    expect((await botLines()).filter((text: string) => !QUICK_LINES.includes(text))).toEqual([]);
+    await waitFor(async () => (await getBot(created.id)).busy === false, "the next turn to finish", 30_000);
   }, 60_000);
 
-  it("Stop drops a quick reply that has not come yet", async () => {
-    const { created, person, row, botLines } = await quickTurn("claudeQuickReplyLate");
+  it("a message sent before Claude has said it writes quick replies itself still gets Claude's own reply", async () => {
+    const { created, row } = await quickTurn("claudeQuickReplySlowInit");
     try {
-      await api("POST", `/api/bots/${created.id}/interrupt`);
-      await waitFor(async () => (await getBot(created.id)).busy === false, "the turn to stop");
-      expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "find me a hotel there too" })).status).toBe(202);
-      await waitFor(async () => (await botLines()).filter((text: string) => text === QUICK_ACK).length === 2, "the next turn's ack");
-      const later = await person("POST", `/api/bots/${created.id}/messages`, { text: "is breakfast included?" });
-      await waitFor(async () => (await getBot(created.id)).messages.find((m: any) => m.id === later.body.message.id)?.quickReply === QUICK_REPLY, "the later message's quick reply", 15_000);
-      expect((await row()).quickReply).toBeUndefined();
-      expect((await botLines()).filter((text: string) => !QUICK_LINES.includes(text))).toEqual([]);
+      await waitFor(async () => (await row())?.quickReply === QUICK_REPLY, "Claude's own quick reply under the message", 15_000);
     } finally {
       writeFileSync(quickRelease, "release");
     }
+    await waitFor(async () => (await getBot(created.id)).busy === false, "the turn to finish");
+  }, 60_000);
+
+  it("Stop drops a quick reply its writer is still sending", async () => {
+    const created = (await api("POST", "/api/bots")).body.bot;
+    await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "apiBot", model: "fixture-model" } });
+    const person = await asPairedPerson();
+    const writing = () => provider.requests.filter((request) => JSON.stringify(request.body.messages ?? []).includes("<aside_instructions>"));
+    expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "find me cheap flights to Goa" })).status).toBe(202);
+    await waitFor(async () => provider.requests.length > writing().length, "the turn's request");
+    const asked = await person("POST", `/api/bots/${created.id}/messages`, { text: "are you doing this yourself?" });
+    expect(asked.body.steered).toBe(true);
+    await waitFor(async () => writing().length === 1, "the quick reply being written");
+    await api("POST", `/api/bots/${created.id}/interrupt`);
+    await waitFor(async () => (await getBot(created.id)).busy === false, "the turn to stop");
+    await waitFor(async () => provider.answered.includes(writing()[0]!), "the writer to finish sending");
+    const turns = provider.requests.length;
+    expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "and a hotel there" })).status).toBe(202);
+    await waitFor(async () => provider.requests.length > turns, "the next turn's request");
+    const messages = (await getBot(created.id)).messages;
+    expect(messages.find((m: any) => m.id === asked.body.message.id)?.quickReply).toBeUndefined();
+    expect(messages.filter((m: any) => m.text === "Yes, comparing fares now.")).toEqual([]);
+    await api("POST", `/api/bots/${created.id}/interrupt`);
   }, 60_000);
 
   it("a message with a file, a slash command or over 4,000 characters gets no quick reply", async () => {

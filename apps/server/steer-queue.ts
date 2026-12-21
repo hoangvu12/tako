@@ -299,10 +299,17 @@ export function cancelSteeredMessage(botId: string, messageId: string, expectedT
 /** The entry leaves first, so a racing settle cannot also dispatch these words; the caller must restore or settle it. */
 export function holdSteeredQueue(botId: string, threadId: string, queueId: string): HeldSteerQueue | null {
   const entry = queues.get(threadId);
-  if (!entry || entry.botId !== botId || !entry.items.some((item) => item.messageId === queueId)) return null;
-  queues.delete(threadId);
+  const shown = entry?.items.filter((item) => !item.rowId) ?? [];
+  if (!entry || entry.botId !== botId || !shown.some((item) => item.messageId === queueId)) return null;
+  const recorded = entry.items.filter((item) => item.rowId);
+  if (recorded.length) queues.set(threadId, { botId, items: recorded });
+  else queues.delete(threadId);
   changed();
-  return { botId, threadId, items: entry.items };
+  return { botId, threadId, items: shown };
+}
+
+export function unreadQueuedRowIds(threadId: string): string[] {
+  return (queues.get(threadId)?.items ?? []).flatMap((item) => (item.rowId ? [item.rowId] : []));
 }
 
 export function restoreHeldSteeredQueue(held: HeldSteerQueue): void {

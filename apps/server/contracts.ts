@@ -331,8 +331,9 @@ export interface ProviderAdapter {
    * - "indeterminate": maybe delivered; the caller must NOT re-queue, or it could run twice.
    * A driver that cannot read an attached image refuses the whole steer. */
   steer?(threadId: ThreadId, text: string, images?: readonly TurnImageInput[], aside?: SteerAside): Promise<SteerOutcome>;
-  /** Whether this thread's live engine writes a quick reply itself to a message steered in with `aside.quickReply`. */
-  quickReplies?(threadId: ThreadId): boolean;
+  /** Whether this thread's live engine writes a quick reply itself to a message steered in with `aside.quickReply`;
+   * settles once the engine has said, or false when it never does. */
+  quickReplies?(threadId: ThreadId): Promise<boolean>;
   /** Ask the running turn's own model a question beside the turn, answered from everything the turn has read, while the
    * turn carries on. `history` is the conversation's earlier side questions; `messageId` names the steered message the
    * question is about, so the engine can withdraw it once the turn reads that message. Rejects when no turn runs, the
@@ -362,12 +363,13 @@ export type CacheWarmPingResult =
 
 export type SteerOutcome = "steered" | "refused" | "indeterminate";
 
-/** A person's message steered with its quick reply in mind. `id` is the message's id on the engine. `read` fires when a
- * model call takes the message in; `reply` brings the quick reply an engine writes itself. */
+/** A person's message steered with its quick reply in mind. `id` is the message's id on the engine. `cancel` fires when
+ * a model call takes the message in, or when the engine can no longer answer it; `reply` brings the quick reply an
+ * engine writes itself. */
 export interface SteerAside {
   id: string;
   quickReply: boolean;
-  read(): void;
+  cancel(): void;
   reply(text: string): void;
 }
 

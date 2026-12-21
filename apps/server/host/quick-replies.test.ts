@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { SteerAside, SteerOutcome } from "../contracts.ts";
+import type { RuntimeEvent, SteerAside, SteerOutcome } from "../contracts.ts";
 import { answeredNote, createQuickReplies, quickReplyFits, type AsideWriter, type QuickReplyEngine, type QuickReplyFacts, type QuickReplyRequest } from "./quick-replies.ts";
 
 const typed: QuickReplyFacts = { text: "are you doing this yourself?", personsOwn: true, files: false, command: false, room: false, oneOnOne: true, waitingOnPerson: false };
@@ -22,7 +22,15 @@ describe("quickReplyFits", () => {
 
 const request: QuickReplyRequest = { botId: "bot", threadId: "thread", messageId: "message-1", text: "what time is it there?", prompt: "what time is it there?" };
 
-function harness(engine: QuickReplyEngine | null, steered: SteerOutcome = "steered", writer: AsideWriter | null = null) {
+function held<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+interface Setup { engine?: QuickReplyEngine | null; steered?: SteerOutcome | Promise<SteerOutcome>; writer?: AsideWriter | null; timeoutMs?: number }
+
+function harness({ engine = null, steered = "steered", writer = null, timeoutMs }: Setup) {
   const shown: Array<{ messageId: string; reply: string }> = [];
   const queued: string[] = [];
   const asides: SteerAside[] = [];
@@ -36,42 +44,138 @@ function harness(engine: QuickReplyEngine | null, steered: SteerOutcome = "steer
     steer: async (_request, aside) => { asides.push(aside); return steered; },
     queue: (queuedRequest) => { queued.push(queuedRequest.messageId); },
     show: (_threadId, messageId, reply) => { shown.push({ messageId, reply }); },
+    ...(timeoutMs === undefined ? {} : { timeoutMs }),
   });
-  return { replies, shown, queued, asides };
+  const turn = (type: "turn.started" | "turn.completed", turnId = "turn-1") =>
+    replies.onEvent({ type, threadId: "thread", turnId, eventId: "e", provider: "claudeAgent", createdAt: "" } as RuntimeEvent);
+  return { replies, shown, queued, asides, turn };
 }
+
+const builtIn = (supported = true): QuickReplyEngine => ({ builtIn: Promise.resolve(supported) });
 
 function heldQuestion() {
   let answer!: (text: string) => void;
   const asked: string[] = [];
   const engine: QuickReplyEngine = {
-    builtIn: false,
+    builtIn: Promise.resolve(false),
     sideQuestion: (question) => { asked.push(question); return new Promise<string>((resolve) => { answer = resolve; }); },
   };
   return { engine, asked, answer: (text: string) => answer(text) };
 }
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("createQuickReplies", () => {
-  it("shows the engine's own quick reply under the message", async () => {
-    const { replies, shown, asides } = harness({ builtIn: true });
+  it("shows the engine's own quick reply under the message, whole", async () => {
+    const { replies, shown, asides } = harness({ engine: builtIn() });
     await replies.handle(request);
     expect(asides[0]).toMatchObject({ id: "message-1", quickReply: true });
-    asides[0]!.reply("  Yes, on it.  ");
-    expect(shown).toEqual([{ messageId: "message-1", reply: "Yes, on it." }]);
+    const long = `  ${"Yes, on it. ".repeat(500)}  `;
+    asides[0]!.reply(long);
+    expect(shown).toEqual([{ messageId: "message-1", reply: long.trim() }]);
+  });
+
+  it("steers only once the engine has said whether it writes the reply itself", async () => {
+    const capability = held<boolean>();
+    const { replies, asides } = harness({ engine: { builtIn: capability.promise } });
+    const handled = replies.handle(request);
+    await settled();
+    expect(asides).toEqual([]);
+    capability.resolve(true);
+    await handled;
+    expect(asides[0]?.quickReply).toBe(true);
+  });
+
+  it("still delivers a message whose reply was stopped while the engine was asked, without asking for a reply", async () => {
+    const capability = held<boolean>();
+    const { replies, shown, asides } = harness({ engine: { builtIn: capability.promise } });
+    const handled = replies.handle(request);
+    await settled();
+    replies.stop("thread");
+    capability.resolve(true);
+    await handled;
+    expect(asides[0]?.quickReply).toBe(false);
+    asides[0]!.reply("Yes, on it.");
+    expect(shown).toEqual([]);
   });
 
   it("shows nothing when the turn reads the message before the reply comes", async () => {
-    const { replies, shown, asides } = harness({ builtIn: true });
+    const { replies, shown, asides } = harness({ engine: builtIn() });
     await replies.handle(request);
-    asides[0]!.read();
+    asides[0]!.cancel();
+    asides[0]!.reply("Yes, on it.");
+    expect(shown).toEqual([]);
+  });
+
+  it("shows nothing once the turn the message went into ends", async () => {
+    const { replies, shown, asides, turn } = harness({ engine: builtIn() });
+    turn("turn.started");
+    await replies.handle(request);
+    turn("turn.completed");
+    asides[0]!.reply("Yes, on it.");
+    expect(shown).toEqual([]);
+  });
+
+  it("asks nothing when the turn ends while the steer is still on its way", async () => {
+    const asked: string[] = [];
+    const engine: QuickReplyEngine = { builtIn: Promise.resolve(false), sideQuestion: async (question) => { asked.push(question); return "It is 1 PM there."; } };
+    const ack = held<SteerOutcome>();
+    const { replies, shown, turn } = harness({ engine, steered: ack.promise });
+    turn("turn.started");
+    const handled = replies.handle(request);
+    await settled();
+    turn("turn.completed");
+    ack.resolve("steered");
+    await handled;
+    expect(asked).toEqual([]);
+    expect(shown).toEqual([]);
+  });
+
+  it("still writes the reply of a message the ending turn refused, which waits in the queue", async () => {
+    const ack = held<SteerOutcome>();
+    const writer: AsideWriter = async () => "It is 1 PM there.";
+    const { replies, shown, queued, turn } = harness({ engine: builtIn(false), steered: ack.promise, writer });
+    turn("turn.started");
+    const handled = replies.handle(request);
+    await settled();
+    turn("turn.completed");
+    ack.resolve("refused");
+    await handled;
+    expect(queued).toEqual(["message-1"]);
+    expect(shown).toEqual([{ messageId: "message-1", reply: "It is 1 PM there." }]);
+  });
+
+  it("gives up its set time after the send, the steer's wait included", async () => {
+    const ack = held<SteerOutcome>();
+    const engine: QuickReplyEngine = { builtIn: Promise.resolve(false), sideQuestion: async () => "It is 1 PM there." };
+    const { replies, shown } = harness({ engine, steered: ack.promise, timeoutMs: 20 });
+    const handled = replies.handle(request);
+    await after(40);
+    ack.resolve("steered");
+    await handled;
+    expect(shown).toEqual([]);
+  });
+
+  it("gives up on the engine's own reply when it never comes in time", async () => {
+    const { replies, shown, asides } = harness({ engine: builtIn(), timeoutMs: 20 });
+    await replies.handle(request);
+    await after(40);
+    asides[0]!.reply("Yes, on it.");
+    expect(shown).toEqual([]);
+  });
+
+  it("drops a blank reply for good", async () => {
+    const { replies, shown, asides } = harness({ engine: builtIn() });
+    await replies.handle(request);
+    asides[0]!.reply("   ");
     asides[0]!.reply("Yes, on it.");
     expect(shown).toEqual([]);
   });
 
   it("Stop cancels a reply still being written", async () => {
     const question = heldQuestion();
-    const { replies, shown } = harness(question.engine);
+    const { replies, shown } = harness({ engine: question.engine });
     const handled = replies.handle(request);
     await settled();
     replies.stop("thread");
@@ -82,7 +186,7 @@ describe("createQuickReplies", () => {
 
   it("asks the running engine with the aside prompt and shows its answer", async () => {
     const question = heldQuestion();
-    const { replies, shown } = harness(question.engine);
+    const { replies, shown } = harness({ engine: question.engine });
     const handled = replies.handle(request);
     await settled();
     question.answer("It is 1 PM there.");
@@ -91,11 +195,20 @@ describe("createQuickReplies", () => {
     expect(shown).toEqual([{ messageId: "message-1", reply: "It is 1 PM there." }]);
   });
 
+  it("writes the reply beside a turn whose engine has no side question", async () => {
+    const prompts: string[] = [];
+    const writer: AsideWriter = async (prompt) => { prompts.push(prompt); return "It is 1 PM there."; };
+    const { replies, shown } = harness({ writer });
+    await replies.handle(request);
+    expect(prompts[0]).toContain("<aside_instructions>");
+    expect(shown).toEqual([{ messageId: "message-1", reply: "It is 1 PM there." }]);
+  });
+
   it("queues a message the turn refuses, writes its reply from the conversation, and the queue taking it first cancels that reply", async () => {
     let answer!: (text: string) => void;
     const prompts: string[] = [];
     const writer: AsideWriter = (prompt) => { prompts.push(prompt); return new Promise<string>((resolve) => { answer = resolve; }); };
-    const { replies, shown, queued } = harness({ builtIn: true }, "refused", writer);
+    const { replies, shown, queued } = harness({ engine: builtIn(), steered: "refused", writer });
     const handled = replies.handle(request);
     await settled();
     expect(queued).toEqual(["message-1"]);

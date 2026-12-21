@@ -57,7 +57,7 @@ export interface QuickReplyRequest {
 }
 
 export interface QuickReplyEngine {
-  builtIn: boolean;
+  builtIn: Promise<boolean>;
   sideQuestion?: (question: string, history: readonly SideExchange[], signal: AbortSignal, messageId: string) => Promise<string>;
 }
 
@@ -77,11 +77,15 @@ export interface QuickRepliesDeps<R extends QuickReplyRequest> {
   log?: (line: string) => void;
 }
 
+type Owner = "routing" | "turn" | "queue";
+
 interface Pending {
   threadId: string;
+  turnId: string | undefined;
   question: string;
   abort: AbortController;
-  endsWithTurn: boolean;
+  owner: Owner;
+  turnEnded: boolean;
 }
 
 const why = (error: unknown) => (error instanceof Error ? redactSecretsInText(error.message).slice(0, 160) : "unknown");
@@ -89,6 +93,7 @@ const why = (error: unknown) => (error instanceof Error ? redactSecretsInText(er
 export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepliesDeps<R>) {
   const pending = new Map<string, Pending>();
   const asides = new Map<string, SideExchange[]>();
+  const runningTurns = new Map<string, string>();
 
   const cancel = (messageId: string) => {
     const left = pending.get(messageId);
@@ -103,16 +108,18 @@ export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepli
 
   const settle = (messageId: string, raw: string) => {
     const left = pending.get(messageId);
-    const reply = raw.trim().slice(0, QUICK_REPLY_MAX_CHARS);
-    if (!left || !reply) return;
+    if (!left) return;
+    const reply = raw.trim();
+    if (!reply) return cancel(messageId);
     pending.delete(messageId);
+    left.abort.abort();
     asides.set(left.threadId, [...(asides.get(left.threadId) ?? []), { question: left.question, response: reply }].slice(-KEPT_ASIDES));
     deps.show(left.threadId, messageId, reply);
   };
 
-  const written = (request: R, engine: QuickReplyEngine | null, turnRuns: boolean, signal: AbortSignal): Promise<string> | null => {
+  const written = (request: R, engine: QuickReplyEngine | null, owner: Owner, signal: AbortSignal): Promise<string> | null => {
     const history = asides.get(request.threadId) ?? [];
-    if (turnRuns && engine?.sideQuestion) return engine.sideQuestion(asideQuestion(request.text), history, signal, request.messageId);
+    if (owner === "turn" && engine?.sideQuestion) return engine.sideQuestion(asideQuestion(request.text), history, signal, request.messageId);
     const write = deps.writer(request.botId, request.threadId);
     if (!write) return null;
     const all = deps.transcript(request.threadId);
@@ -122,36 +129,40 @@ export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepli
   };
 
   const handle = async (request: R): Promise<void> => {
-    const left: Pending = { threadId: request.threadId, question: request.text, abort: new AbortController(), endsWithTurn: false };
+    const left: Pending = { threadId: request.threadId, turnId: runningTurns.get(request.threadId), question: request.text, abort: new AbortController(), owner: "routing", turnEnded: false };
     pending.set(request.messageId, left);
-    const engine = deps.engine(request.threadId);
-    const builtIn = engine?.builtIn === true;
-    const outcome = deps.canSteer(request.threadId)
-      ? await deps.steer(request, { id: request.messageId, quickReply: builtIn, read: () => cancel(request.messageId), reply: (text) => settle(request.messageId, text) })
-        .catch((): SteerOutcome => "indeterminate")
-      : "refused";
-    if (outcome === "refused") deps.queue(request);
-    else if (builtIn) return;
-    else left.endsWithTurn = true;
-    if (pending.get(request.messageId) !== left) return;
     const timer = setTimeout(() => cancel(request.messageId), deps.timeoutMs ?? ASIDE_TIMEOUT_MS);
     timer.unref?.();
+    left.abort.signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+    const engine = deps.engine(request.threadId);
+    const builtIn = engine ? await engine.builtIn.catch(() => false) : false;
+    const replying = () => pending.get(request.messageId) === left;
+    const outcome = deps.canSteer(request.threadId)
+      ? await deps.steer(request, { id: request.messageId, quickReply: builtIn && replying(), cancel: () => cancel(request.messageId), reply: (text) => settle(request.messageId, text) })
+        .catch((): SteerOutcome => "indeterminate")
+      : "refused";
+    if (outcome === "refused") {
+      left.owner = "queue";
+      deps.queue(request);
+    } else {
+      left.owner = "turn";
+      if (left.turnEnded) cancel(request.messageId);
+    }
+    if (!replying() || (left.owner === "turn" && builtIn)) return;
     try {
-      const reply = await written(request, engine, outcome !== "refused", left.abort.signal);
+      const reply = await written(request, engine, left.owner, left.abort.signal);
       if (reply === null) cancel(request.messageId);
       else settle(request.messageId, reply);
     } catch (error) {
       if (!left.abort.signal.aborted) deps.log?.(`quick reply: failed in ${request.threadId} (${why(error)})`);
       cancel(request.messageId);
-    } finally {
-      clearTimeout(timer);
     }
   };
 
   return {
     available(botId: string, threadId: string): boolean {
       const engine = deps.engine(threadId);
-      return Boolean(engine?.builtIn || engine?.sideQuestion || deps.writer(botId, threadId));
+      return Boolean(engine || deps.writer(botId, threadId));
     },
 
     handle(request: R): Promise<void> {
@@ -169,8 +180,14 @@ export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepli
 
     onEvent(event: RuntimeEvent): void {
       if (event.type === "session.exited") stop(event.threadId);
+      else if (event.type === "turn.started" && event.turnId) runningTurns.set(event.threadId, event.turnId);
       else if (event.type === "turn.completed") {
-        for (const [messageId, left] of pending) if (left.threadId === event.threadId && left.endsWithTurn) cancel(messageId);
+        if (runningTurns.get(event.threadId) === event.turnId) runningTurns.delete(event.threadId);
+        for (const [messageId, left] of pending) {
+          if (left.threadId !== event.threadId || left.owner === "queue" || (left.turnId && event.turnId && left.turnId !== event.turnId)) continue;
+          if (left.owner === "turn") cancel(messageId);
+          else left.turnEnded = true;
+        }
       }
     },
   };

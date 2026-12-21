@@ -187,6 +187,21 @@ describe("steer-queue module", () => {
     expect(run.mock.calls[1][2]).toBe("and book the 9am bus");
   });
 
+  it("steering a waiting message now takes only the waiting cards, leaving an answered message in the chat to run on its own", () => {
+    const bot = fakeBot("bot-hold-mixed", "thread-hold-mixed", true);
+    const store = fakeStore([bot]);
+    const shown = store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "is it raining in Lima?", quickReply: "No, it's dry there today." });
+    queueSteeredMessage(bot.id, bot.threadId, shown.text!, { rowId: shown.id });
+    const waiting = queueSteeredMessage(bot.id, bot.threadId, "and book the 9am bus");
+    const held = holdSteeredQueue(bot.id, bot.threadId, waiting.id)!;
+    expect(held.items.map((item) => item.text)).toEqual(["and book the 9am bus"]);
+    settleHeldSteeredQueue(held);
+    bot.busy = false;
+    const run = vi.fn();
+    drainSteeredMessages({ ...store, messagesFor: () => store.messages }, run);
+    expect(run.mock.calls.map((call) => call[2])).toEqual([`${answeredNote("No, it's dry there today.")}\nis it raining in Lima?`]);
+  });
+
   it("keeps where a self-opened thread's work started through persistence and a capacity wait", () => {
     const bot = fakeBot("bot-self-origin", "thread-self-origin", true);
     const store = fakeStore([bot]);

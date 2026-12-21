@@ -256,6 +256,7 @@ import {
   onSteeredQueueChange,
   queuedSteerSnapshot,
   queuedSteeredMessage,
+  unreadQueuedRowIds,
   queuedThreadPosition,
   queueSteeredMessage,
   restoreSteeredMessages,
@@ -7243,9 +7244,9 @@ interface QuickSend extends QuickReplyRequest { at: number; replyToId?: string; 
 const quickReplies = createQuickReplies<QuickSend>({
   engine: (threadId) => {
     const engine = loopingEngine(threadId);
-    if (!engine) return null;
+    if (!engine || (!engine.quickReplies && !engine.sideQuestion)) return null;
     const ask = engine.sideQuestion;
-    return { builtIn: engine.quickReplies?.(threadId) === true, ...(ask ? { sideQuestion: (question, history, signal, messageId) => ask(threadId, question, history, signal, messageId) } : {}) };
+    return { builtIn: engine.quickReplies?.(threadId) ?? Promise.resolve(false), ...(ask ? { sideQuestion: (question, history, signal, messageId) => ask(threadId, question, history, signal, messageId) } : {}) };
   },
   writer: (botId, threadId) => {
     const selection = botForThread(botId, threadId)?.modelSelection, id = runningTurnEngines.get(threadId)?.instanceId ?? selection?.instanceId; const instance = id ? registry.get(id) : undefined;
@@ -7258,7 +7259,7 @@ const quickReplies = createQuickReplies<QuickSend>({
     bytes: (file) => savedOutputBytes({ botId, threadId }, file),
     redactedText: (file) => { const saved = savedOutputText({ botId, threadId }, file); return saved.isError ? null : saved.text; },
   }),
-  canSteer: canSteerThread,
+  canSteer: (threadId) => !automationTurnIn(threadId) && canSteerThread(threadId),
   steer: async (send, aside) => {
     const target = handoffs.current(send.threadId), instanceId = runningTurnEngines.get(send.threadId)?.instanceId;
     const outcome = (await loopingEngine(send.threadId)?.steer?.(send.threadId, send.prompt, undefined, aside)) ?? "refused";
@@ -8109,11 +8110,12 @@ async function beginTurn(
         if ((m.roomRequest.phase === "request" && m.roomRequest.id === opts.coordination.id) ||
           (m.roomRequest.phase === "result" && coordinationChildren?.has(m.roomRequest.id))) skipTranscript.add(m.id);
       }
+      const leftOut = new Set([...skipTranscript, ...unreadQueuedRowIds(threadId)]);
       const context = directContext(bot, threadId, activeMessages);
       let contextOrder = context.map(m => m.id);
-      const replayable = context.filter(m => !skipTranscript.has(m.id));
+      const replayable = context.filter(m => !leftOut.has(m.id));
       let record = latestCompaction(activeMessages);
-      let selection = selectReplay(context, { excludedIds: skipTranscript, compaction: record, tools: replayToolCalls(activeMessages, cfg.context) });
+      let selection = selectReplay(context, { excludedIds: leftOut, compaction: record, tools: replayToolCalls(activeMessages, cfg.context) });
       let transcript = selection.transcript.map(({ role, text }) => ({ role, text }));
       let contextReset = selection.compacted > 0 && record?.id !== task.appliedCompactionId;
       if (contextReset) store.patchTask(bot.id, threadId, { resumeCursors: {} });
@@ -8779,11 +8781,11 @@ async function beginTurn(
         interrupt: () => instance.adapter.interruptTurn(threadId),
         stopped: () => directRequestOwners.get(threadId)?.stopped === true,
         rescue: {
-          fold: () => writeOverflowCheckpoint({ bot, threadId, instance, excludedIds: skipTranscript, current: () => directTurnGenerationByThread.get(threadId) === dispatchClaimId }),
+          fold: () => writeOverflowCheckpoint({ bot, threadId, instance, excludedIds: leftOut, current: () => directTurnGenerationByThread.get(threadId) === dispatchClaimId }),
           resend: async () => {
             const messages = store.activePath(threadId), rebuilt = directContext(bot, threadId, messages);
             record = latestCompaction(messages);
-            selection = selectReplay(rebuilt, { excludedIds: skipTranscript, compaction: record, tools: replayToolCalls(messages, cfg.context) });
+            selection = selectReplay(rebuilt, { excludedIds: leftOut, compaction: record, tools: replayToolCalls(messages, cfg.context) });
             transcript = selection.transcript.map(({ role, text }) => ({ role, text }));
             contextOrder = rebuilt.map((m) => m.id);
             contextReset = true;

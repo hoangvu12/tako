@@ -24,7 +24,8 @@
 //   FAKE_CLAUDE_SIDE_QUESTION  answer | refuse | hang: how a side_question control_request (2.1.353's /btw) is met; an answer
 //     quotes the last tool result the session sent. Unset: a bare success with no answer, as a CLI without side questions
 //   FAKE_CLAUDE_QUICK_REPLY  text: `initialize` lists quick_reply_v1, and a message steered in with quick_reply true gets a
-//     system/quick_reply frame with this text after FAKE_CLAUDE_QUICK_REPLY_MS (default 0), as 2.1.353 does
+//     system/quick_reply frame with this text after FAKE_CLAUDE_QUICK_REPLY_MS (default 0), as 2.1.353 does;
+//     FAKE_CLAUDE_INITIALIZE_MS holds the `initialize` answer that long
 //   FAKE_CLAUDE_EXIT_AFTER_TURN  1: exit once the turn is answered, so later turns relaunch with --resume
 //   FAKE_CLAUDE_AUTH_AFTER_TURN  1: from the second turn, answer as not-logged-in; FAKE_CLAUDE_AUTH_AFTER_WORK  1: not-logged-in
 //     calls a tool first
@@ -1547,7 +1548,10 @@ process.stdin.on("data", (c) => {
       if (process.env.FAKE_CLAUDE_CONTROL_LOG) appendFileSync(process.env.FAKE_CLAUDE_CONTROL_LOG, `${line}\n`);
       if (request.request?.subtype === "background_tasks") answerBackgroundTasks(request);
       else if (request.request?.subtype === "side_question" && process.env.FAKE_CLAUDE_SIDE_QUESTION) answerSideQuestion(request.request_id);
-      else if (request.request?.subtype === "initialize" && process.env.FAKE_CLAUDE_QUICK_REPLY) out({ type: "control_response", response: { subtype: "success", request_id: request.request_id, response: { capabilities: ["quick_reply_v1"] } } });
+      else if (request.request?.subtype === "initialize" && process.env.FAKE_CLAUDE_QUICK_REPLY) {
+        const answer = { type: "control_response", response: { subtype: "success", request_id: request.request_id, response: { capabilities: ["quick_reply_v1"] } } };
+        setTimeout(() => out(answer), Number(process.env.FAKE_CLAUDE_INITIALIZE_MS ?? 0));
+      }
       else out({ type: "control_response", response: { subtype: "success", request_id: request.request_id } });
       continue;
     }
