@@ -43,8 +43,18 @@ export function createCompactionRows(deps: CompactionRowsDeps) {
 
     ended(threadId: string, sizes: { tokensBefore?: number; tokensAfter?: number }): void {
       if (!deps.shown(threadId)) return;
-      if (latest.has(threadId)) patch(threadId, { state: "done", ...sized(sizes) });
+      if (latest.get(threadId)?.row.state === "running") patch(threadId, { state: "done", ...sized(sizes) });
       else append(threadId, { state: "done", ...sized({ tokensBefore: deps.contextTokens(threadId), ...sized(sizes) }) });
+    },
+
+    done(threadId: string, row: { tokensBefore?: number; summary?: string }): void {
+      if (!deps.shown(threadId)) return;
+      append(threadId, { state: "done", ...sized({ tokensBefore: row.tokensBefore }), ...(row.summary ? { summary: row.summary } : {}) });
+    },
+
+    usage(threadId: string, contextTokens: number): void {
+      const open = latest.get(threadId);
+      if (open?.row.state === "done" && open.row.tokensAfter === undefined && contextTokens < (open.row.tokensBefore ?? Infinity)) patch(threadId, { tokensAfter: contextTokens });
     },
 
     summary(threadId: string, summary: string): void {
@@ -53,7 +63,8 @@ export function createCompactionRows(deps: CompactionRowsDeps) {
 
     turnEnded(threadId: string): void {
       if (latest.get(threadId)?.row.state === "running") patch(threadId, { state: "stopped" });
-      latest.delete(threadId);
+      const row = latest.get(threadId)?.row;
+      if (row?.state !== "done" || row.tokensAfter !== undefined) latest.delete(threadId);
     },
   };
 }

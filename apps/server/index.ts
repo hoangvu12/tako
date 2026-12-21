@@ -1502,6 +1502,7 @@ async function asPlaceFailure(
   });
 }
 const directTurnDispatchClaims = new Map<string, DirectTurnDispatchClaim>();
+const checkpointStops = new Map<string, AbortController>();
 const directTurnGenerationByThread = new Map<string, string>();
 // Latest direct request per thread, kept past Stop until completion or failure cleanup; unknown continuations deliberately lose proof.
 const directRequestOwners = new Map<string, {
@@ -1883,6 +1884,7 @@ async function interruptDirectThread(botId: string, threadId: string, cause?: st
   coordinator.stopAwaitingDirect(threadId, cause);
   const owner = botForThread(botId, threadId);
   const generation = directTurnGenerationByThread.get(threadId);
+  checkpointStops.get(threadId)?.abort();
   cancelDirectTurnDispatch(botId, threadId);
   revokeInternalCapabilitiesForThread(threadId);
   // Keep the generation fence so a replacement turn's approvals are never closed here.
@@ -5105,6 +5107,8 @@ const idleCompaction = createIdleCompaction({
     if (bot) void startTurn(bot.id, "", { threadId, compact: { focus: "" } }).catch((error) => console.warn(`idle compaction of ${threadId}: ${(error as Error).message}`));
   },
 });
+store.onChange((change) => { if (change.type === "bot") idleCompaction.settingsChanged(); });
+onConfigSaved(() => { setImmediate(() => idleCompaction.settingsChanged()); });
 bus.subscribe((event: RuntimeEvent) => {
   if (shouldIgnoreProviderEvent(event) || event.subagentId) return;
   try {
@@ -5114,6 +5118,7 @@ bus.subscribe((event: RuntimeEvent) => {
       else compactionRows.summary(event.threadId, event.summary);
     } else if (event.type === "thread.token-usage.updated") {
       idleCompaction.usage(event.threadId, event);
+      if (event.contextTokens !== undefined) compactionRows.usage(event.threadId, event.contextTokens);
     } else if (event.type === "turn.started") {
       idleCompaction.turnStarted(event.threadId);
       if (compactingTurns.has(event.threadId) && event.turnId) compactionTurnIds.add(event.turnId);
@@ -7214,6 +7219,7 @@ const { lineLabels, personPrompt, routineRunNote } = createLineLabels({ sharedCh
 
 async function writeOverflowCheckpoint(input: {
   bot: BotRecord; threadId: string; instance: NonNullable<ReturnType<typeof registry.get>>; excludedIds: ReadonlySet<string>; current: () => boolean;
+  signal?: AbortSignal; focus?: string;
 }): Promise<boolean> {
   const { bot, threadId, instance, excludedIds } = input;
   const task = store.taskByThread(bot.id, threadId);
@@ -7228,7 +7234,7 @@ async function writeOverflowCheckpoint(input: {
   if (!fold || !foldedThroughId) return false;
   const prefix = JSON.stringify(messages);
   const previous = record && !record.fresh && !record.cleared && fold.folded[0]?.id === record.id ? { id: record.id, summary: record.summary } : undefined;
-  const summary = await draftSummary(fold.folded, { signal: new AbortController().signal, generateText, previous, openWork: openWork(messages), today: memoryDate(), archive: supportsWorkspaceFiles(instance.driverKind) ? archiveFoldedTools({ botId: bot.id, threadId, messages, afterId: previous && record?.foldedThroughId, throughId: foldedThroughId, cwd: task.cwd !== undefined ? task.cwd : bot.cwd, boxed: botBox.enabled() }) : undefined });
+  const summary = await draftSummary(fold.folded, { signal: input.signal ?? new AbortController().signal, focus: input.focus, generateText, previous, openWork: openWork(messages), today: memoryDate(), archive: supportsWorkspaceFiles(instance.driverKind) ? archiveFoldedTools({ botId: bot.id, threadId, messages, afterId: previous && record?.foldedThroughId, throughId: foldedThroughId, cwd: task.cwd !== undefined ? task.cwd : bot.cwd, boxed: botBox.enabled() }) : undefined });
   if (!summary || !input.current() || prefix !== JSON.stringify(store.activePath(threadId).slice(0, messages.length))) return false;
   store.appendMessage(threadId, {
     role: "bot", kind: "compaction",
@@ -7249,11 +7255,21 @@ async function compactThread(botId: string, threadId: string, focus: string): Pr
     await startTurn(botId, "", { threadId, compact: { focus } });
     return "native";
   }
-  const before = task.usage?.context?.tokens;
-  if (!await writeOverflowCheckpoint({ bot, threadId, instance, excludedIds: new Set(), current: () => !threadBusy(botId, threadId) })) return "nothing";
-  const summary = latestCompaction(store.activePath(threadId))?.summary;
-  store.appendMessage(threadId, { role: "bot", kind: "compacted", compacted: { state: "done", ...(before !== undefined ? { tokensBefore: before } : {}), ...(summary ? { summary } : {}) } });
-  return "checkpoint";
+  const before = task.usage?.context?.tokens, claimId = newId(), stop = new AbortController();
+  directTurnDispatchClaims.set(threadId, { id: claimId, botId, threadId, phase: "setup" });
+  checkpointStops.set(threadId, stop);
+  compactingTurns.add(threadId);
+  try {
+    const current = () => directTurnClaimExists(botId, claimId, threadId);
+    if (!await writeOverflowCheckpoint({ bot, threadId, instance, excludedIds: new Set(), signal: stop.signal, focus, current }).catch(() => false)) return "nothing";
+    compactionRows.done(threadId, { tokensBefore: before, summary: latestCompaction(store.activePath(threadId))?.summary });
+    return "checkpoint";
+  } finally {
+    compactingTurns.delete(threadId);
+    checkpointStops.delete(threadId);
+    clearDirectTurnDispatch(threadId, claimId);
+    drainQueuedSends();
+  }
 }
 
 function clearConversation(botId: string, threadId: string): "cleared" | "busy" | "room" | "missing" {

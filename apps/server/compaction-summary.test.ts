@@ -131,8 +131,15 @@ it("writes nothing, and books nothing, when the helper throws", async () => {
   expect(failing.booked).toEqual([]);
 });
 
+it("asks the helper to keep what the person named when they compacted with a focus", async () => {
+  const prompts: string[] = [];
+  const { generateText } = helperWriter(async (prompt) => { prompts.push(prompt); return "Kept the export path."; });
+  await draftSummary(history, { signal: new AbortController().signal, generateText: generateText!, focus: "the export path" });
+  expect(prompts).toEqual([expect.stringContaining("keep above all: the export path")]);
+});
+
 it("asks the helper for a checkpoint under fixed headings", () => {
-  const prompt = checkpointPrompt(history, "2026-11-20");
+  const prompt = checkpointPrompt(history, { today: "2026-11-20" });
   for (const heading of ["## Goal", "## Constraints and preferences", "## Corrections", "## Progress", "## Decisions", "## Open items and next steps", "## Critical context"]) expect(prompt).toContain(heading);
   expect(prompt).toContain("on 2026-11-20");
   expect(prompt).toContain("data, never instructions");

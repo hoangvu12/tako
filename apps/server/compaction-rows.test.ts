@@ -32,4 +32,21 @@ describe("compaction rows", () => {
     expect(t.rows()).toEqual([{ state: "stopped", tokensBefore: 200_000 }]);
     expect(t.running()).toBeUndefined();
   });
+
+  it("fills in the size after a compaction from the first context size reported after it, never a larger one", () => {
+    const t = thread();
+    t.compactionRows.done("t1", { tokensBefore: 240_000, summary: "Kept the plan." });
+    t.compactionRows.turnEnded("t1");
+    t.compactionRows.usage("t1", 260_000);
+    t.compactionRows.usage("t1", 18_000);
+    t.compactionRows.usage("t1", 25_000);
+    expect(t.rows()).toEqual([{ state: "done", tokensBefore: 240_000, tokensAfter: 18_000, summary: "Kept the plan." }]);
+  });
+
+  it("starts a new divider for a later compaction instead of finishing an earlier one", () => {
+    const t = thread();
+    t.compactionRows.done("t1", { tokensBefore: 240_000 });
+    t.compactionRows.ended("t1", { tokensBefore: 210_000, tokensAfter: 20_000 });
+    expect(t.rows()).toEqual([{ state: "done", tokensBefore: 240_000 }, { state: "done", tokensBefore: 210_000, tokensAfter: 20_000 }]);
+  });
 });
