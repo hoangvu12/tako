@@ -168,7 +168,7 @@ describe("marks on the shared loop", () => {
   });
 
   it("lets a resting mascot that keeps idle beats blink or glance about within twelve seconds, then rest again", () => {
-    render([{ state: "idle", size: 56, idleBeats: true }]);
+    render([{ state: "idle", size: 56, idleBeats: true, look: "wide-eyes" }]);
     run(500);
     expect(framesOver(5400)).toBe(0);
     expect(framesOver(7000)).toBeGreaterThan(5);

@@ -65,12 +65,11 @@ export function roomAround(mark: Element, unitsPerPixel: number): Room {
   return [units(box.left - left), units(box.top - top), units(right - box.right), units(bottom - box.bottom)];
 }
 
-/** One sample of a move where it draws past its box: on which side of the Room, how far past, and how far it has travelled that way. */
-interface Reach { side: 0 | 1 | 2 | 3; past: number; travelled: number }
+interface ReachPastBox { side: 0 | 1 | 2 | 3; past: number; travelled: number }
 
-const reaches = new Map<string, Reach[]>();
+const reaches = new Map<string, ReachPastBox[]>();
 
-function reachOf(move: Move, body: TakoBodyId): Reach[] {
+function reachOf(move: Move, body: TakoBodyId): ReachPastBox[] {
   const asked = `${move.name} ${body}`;
   let reach = reaches.get(asked);
   if (reach) return reach;
