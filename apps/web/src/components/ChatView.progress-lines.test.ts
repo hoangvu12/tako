@@ -143,6 +143,15 @@ describe("steps in threads and subagents with tool calls off", () => {
     } finally { unmount(); }
   });
 
+  it("leaves a job chosen as the bot's main chat without steps", () => {
+    const { container, unmount } = mountView({ ...startedThread, mainThreadId: startedThread.threadId }, {});
+    try {
+      expect(turnHead(container)).toBeNull();
+      expect(rows(container)).not.toContain("ls-1");
+      expect(callState(container, "ls-2")).toBeUndefined();
+    } finally { unmount(); }
+  });
+
   it("leaves the bot's main chat without steps", () => {
     const { container, unmount } = mountView(mainChat, {});
     try {

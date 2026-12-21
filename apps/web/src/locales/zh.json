@@ -6599,7 +6599,7 @@
   "settings.updates.appVersion": "{app} 应用 {version}",
   "settings.updates.server": "服务器",
   "settings.advancedMode.title": "高级模式",
-  "settings.advancedMode.subtitle": "一次性开启下方所有选项。每一项仍可单独更改。",
+  "settings.advancedMode.subtitle": "开启主要的高级功能。每一项仍可单独更改。",
   "settings.advancedTab.error": "无法保存此设置。",
   "settings.advancedTab.serverBehind": "此处运行的 Takodachi 版本较旧，暂时无法保存此设置。更新后即可支持。",
   "settings.advancedTab.group.see": "显示内容",

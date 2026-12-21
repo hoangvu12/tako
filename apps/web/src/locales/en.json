@@ -9145,7 +9145,7 @@
   "mobile.updates.notNow": "Not now",
   "settings.updates.server": "Server",
   "settings.advancedMode.title": "Advanced mode",
-  "settings.advancedMode.subtitle": "Turns on everything below at once. Each one can still be changed on its own.",
+  "settings.advancedMode.subtitle": "Turns on the main advanced features. Each can still be changed on its own.",
   "settings.advancedTab.error": "Could not save this setting.",
   "settings.advancedTab.serverBehind": "This place runs an older Takodachi that can't keep this yet. It will once it updates.",
   "settings.advancedTab.group.see": "What you see",

@@ -5286,7 +5286,7 @@
   "settings.updates.appVersion": "{app} 應用程式 {version}",
   "settings.updates.server": "伺服器",
   "settings.advancedMode.title": "進階模式",
-  "settings.advancedMode.subtitle": "一次開啟下方所有選項。每一項仍可單獨變更。",
+  "settings.advancedMode.subtitle": "開啟主要的進階功能。每一項仍可單獨變更。",
   "settings.advancedTab.error": "無法儲存此設定。",
   "settings.advancedTab.serverBehind": "此處執行的 Takodachi 版本較舊，暫時無法儲存此設定。更新後即可支援。",
   "settings.advancedTab.group.see": "顯示內容",
