@@ -92,18 +92,58 @@ describe("the desktop image viewer", () => {
     expect(zoom()).toBe("100%");
   });
 
-  it("keeps its zoom keys from also reaching the app's own shortcuts", async () => {
+  it("keeps every key and wheel from reaching the app behind it", async () => {
     const reachedApp: string[] = [];
-    const appShortcut = (event: KeyboardEvent) => reachedApp.push(event.key);
-    window.addEventListener("keydown", appShortcut);
-    restore.push(() => window.removeEventListener("keydown", appShortcut));
+    const appKey = (event: KeyboardEvent) => reachedApp.push(event.key);
+    const appWheel = () => reachedApp.push("wheel");
+    window.addEventListener("keydown", appKey);
+    window.addEventListener("wheel", appWheel);
+    restore.push(() => { window.removeEventListener("keydown", appKey); window.removeEventListener("wheel", appWheel); });
     await open(pictures);
     await load("a.png", 3000, 2000);
     await press("1", { ctrlKey: true });
     await press("=", { ctrlKey: true });
     await press("0", { ctrlKey: true });
+    await press("f", { ctrlKey: true });
+    await press("k", { metaKey: true });
     expect(zoom()).toBe("29%");
+    const wheel = new WheelEvent("wheel", { deltaY: -100, bubbles: true, cancelable: true });
+    Object.defineProperty(wheel, "ctrlKey", { value: true });
+    await act(async () => { document.querySelector("[data-viewer-controls]")!.dispatchEvent(wheel); });
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(zoom()).not.toBe("29%");
     expect(reachedApp).toEqual([]);
+  });
+
+  it("takes focus back when something behind it grabs it", async () => {
+    await open(pictures);
+    await act(async () => opener.focus());
+    expect(document.activeElement).toBe(document.querySelector("[data-media-viewer]"));
+  });
+
+  it("zooms a very wide picture no further out than its fit, and Zoom out there changes nothing", async () => {
+    await open(pictures);
+    await load("a.png", 20000, 1000);
+    expect(zoom()).toBe("4%");
+    await press("-", { ctrlKey: true });
+    expect(zoom()).toBe("4%");
+    await act(async () => button("Zoom out").click());
+    expect(zoom()).toBe("4%");
+    await press("=", { ctrlKey: true });
+    expect(zoom()).toBe("10%");
+  });
+
+  it("drops a drag left over from the previous picture", async () => {
+    await open(pictures);
+    const first = await load("a.png", 3000, 2000);
+    await press("1", { ctrlKey: true });
+    await act(async () => { first.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 7, clientX: 500, clientY: 400 })); });
+    await press("ArrowRight");
+    const second = await load("b.png", 3000, 2000);
+    await act(async () => { second.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 7, clientX: 300, clientY: 300 })); });
+    expect(zoom()).toBe("29%");
+    await act(async () => button("Switch between fit and actual size").click());
+    expect(zoom()).toBe("100%");
   });
 
   it("toggles fit and actual size from the zoom percentage", async () => {
@@ -164,6 +204,30 @@ describe("the desktop image viewer", () => {
     await act(async () => button("Copy image").click());
     await settle();
     expect(copyStatus()).toBe("Couldn't copy the image. Try download instead.");
+  });
+
+  it("drops a copy that finishes after moving to the next picture", async () => {
+    let finish = () => {};
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(new Blob(["png"], { type: "image/png" }))));
+    vi.stubGlobal("ClipboardItem", class { constructor(readonly items: Record<string, Promise<Blob>>) {} });
+    clipboard({ write: () => new Promise<void>((resolve) => { finish = resolve; }) });
+    await open(pictures);
+    await load("a.png", 300, 200);
+    await press("c", { ctrlKey: true });
+    await press("ArrowRight");
+    await act(async () => finish());
+    await settle();
+    expect(copyStatus()).toBe("");
+  });
+
+  it("says so when the path can't be copied", async () => {
+    clipboard({ writeText: async () => { throw new DOMException("denied", "NotAllowedError"); } });
+    await open(pictures);
+    const picture = await load("a.png", 300, 200);
+    await act(async () => { picture.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
+    await act(async () => document.querySelector<HTMLButtonElement>("[role=group] button:last-child")!.click());
+    await settle();
+    expect(copyStatus()).toBe("Couldn't copy the path.");
   });
 
   it("offers Copy image and Copy path on a right click, and Copy path only where the picture has one", async () => {

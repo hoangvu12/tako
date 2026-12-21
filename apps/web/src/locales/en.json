@@ -2260,6 +2260,8 @@
   "attach.copyPath": "Copy path",
   "attach.imageCopied": "Image copied",
   "attach.copyImageFailed": "Couldn't copy the image. Try download instead.",
+  "attach.pathCopied": "Path copied",
+  "attach.copyPathFailed": "Couldn't copy the path.",
   "attach.retryAria": "Retry loading {name}",
   "attach.imageUnavailable": "Image unavailable",
   "attach.imageOutsideWorkspace": "This picture is outside this chat's working folder, so it can't be shown here",

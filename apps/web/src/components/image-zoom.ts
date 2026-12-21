@@ -15,15 +15,15 @@ export function clampView(view: View, natural: Size, stage: Size): View {
   return { scale: view.scale, centreOffset: clampPan(view.centreOffset, panLimit(natural, stage, view.scale)) };
 }
 
-export function zoomAbout(view: View, scale: number, anchorFromCentre: Point, natural: Size, stage: Size): View {
-  const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, scale));
+export function zoomAbout(view: View, scale: number, anchorFromCentre: Point, natural: Size, stage: Size, fit: number): View {
+  const next = Math.min(MAX_ZOOM, Math.max(Math.min(MIN_ZOOM, fit), scale));
   const ratio = next / view.scale;
   return clampView({ scale: next, centreOffset: { x: anchorFromCentre.x - (anchorFromCentre.x - view.centreOffset.x) * ratio, y: anchorFromCentre.y - (anchorFromCentre.y - view.centreOffset.y) * ratio } }, natural, stage);
 }
 
 export function zoomStep(scale: number, direction: -1 | 1): number {
-  if (direction > 0) return ZOOM_STEPS.find((step) => step > scale * 1.001) ?? MAX_ZOOM;
-  return [...ZOOM_STEPS].reverse().find((step) => step < scale / 1.001) ?? MIN_ZOOM;
+  if (direction > 0) return ZOOM_STEPS.find((step) => step > scale * 1.001) ?? scale;
+  return [...ZOOM_STEPS].reverse().find((step) => step < scale / 1.001) ?? scale;
 }
 
 export function pannable(view: View, natural: Size, stage: Size): boolean {

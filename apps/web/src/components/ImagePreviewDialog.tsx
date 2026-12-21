@@ -45,7 +45,9 @@ async function pngBlob(src: string): Promise<Blob> {
     const canvas = document.createElement("canvas");
     canvas.width = picture.naturalWidth;
     canvas.height = picture.naturalHeight;
-    canvas.getContext("2d")?.drawImage(picture, 0, 0);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error(t("attach.copyImageFailed"));
+    context.drawImage(picture, 0, 0);
     return await new Promise((resolve, reject) => canvas.toBlob((png) => png ? resolve(png) : reject(new Error(t("attach.copyImageFailed"))), "image/png"));
   } finally {
     URL.revokeObjectURL(url);
@@ -89,6 +91,9 @@ export function AttachmentPreviewDialog(props: PreviewDialogProps) {
   return phone ? null : <PreviewDialog {...props} />;
 }
 
+type FeedbackKey = "attach.imageCopied" | "attach.copyImageFailed" | "attach.pathCopied" | "attach.copyPathFailed";
+interface Feedback { key: FeedbackKey; failed: boolean }
+
 function ToolbarDivider() {
   return <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-ink/[0.12]" />;
 }
@@ -109,11 +114,12 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
   const [smooth, setSmooth] = useState(false);
   const [resting, setResting] = useState(false);
   const [menu, setMenu] = useState<{ left: number; top: number } | null>(null);
-  const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
   const drag = useRef<{ id: number; x: number; y: number; centreOffset: Point; samples: { at: number; x: number; y: number }[] } | null>(null);
   const glide = useRef<number | null>(null);
   const restTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const copyRun = useRef(0);
 
   const natural = sizes[current.src];
   const loaded = Boolean(natural);
@@ -123,8 +129,8 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
   const view = chosen && natural ? clampView(chosen, natural, stage) : fitted;
   const canPan = natural ? pannable(view, natural, stage) : false;
 
-  const live = useRef({ view, natural, stage });
-  live.current = { view, natural, stage };
+  const live = useRef({ view, natural, stage, fit: fitted.scale });
+  live.current = { view, natural, stage, fit: fitted.scale };
 
   useLayoutEffect(() => {
     const element = stageRef.current;
@@ -146,7 +152,8 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
     wake();
     return () => {
       clearTimeout(restTimer.current);
-      clearTimeout(copiedTimer.current);
+      clearTimeout(feedbackTimer.current);
+      copyRun.current += 1;
       if (glide.current !== null) cancelAnimationFrame(glide.current);
     };
   }, [wake]);
@@ -157,11 +164,11 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
   };
 
   const zoomTo = (scale: number, at: Point = { x: 0, y: 0 }, animated = false) => {
-    const { view: from, natural: size, stage: box } = live.current;
+    const { view: from, natural: size, stage: box, fit: floor } = live.current;
     if (!size) return;
     stopGlide();
     setSmooth(animated);
-    setChosen(zoomAbout(from, scale, at, size, box));
+    setChosen(zoomAbout(from, scale, at, size, box, floor));
   };
 
   const fit = (animated = false) => {
@@ -183,6 +190,10 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
   const go = (next: number) => {
     if (next === index) return;
     stopGlide();
+    drag.current = null;
+    copyRun.current += 1;
+    clearTimeout(feedbackTimer.current);
+    setFeedback(null);
     setIndex(next);
     setFailedSource(null);
     setSmooth(false);
@@ -190,13 +201,17 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
     setMenu(null);
   };
 
-  const copy = async () => {
+  const report = async (copying: Promise<boolean>, done: FeedbackKey, refused: FeedbackKey) => {
     setMenu(null);
-    const ok = await copyImage(current.src);
-    setCopied(ok ? "copied" : "failed");
-    clearTimeout(copiedTimer.current);
-    copiedTimer.current = setTimeout(() => setCopied("idle"), ok ? COPY_FEEDBACK_MS : TOAST_MS);
+    const run = ++copyRun.current;
+    const ok = await copying;
+    if (run !== copyRun.current) return;
+    setFeedback({ key: ok ? done : refused, failed: !ok });
+    clearTimeout(feedbackTimer.current);
+    feedbackTimer.current = setTimeout(() => setFeedback(null), ok ? COPY_FEEDBACK_MS : TOAST_MS);
   };
+  const copy = () => report(copyImage(current.src), "attach.imageCopied", "attach.copyImageFailed");
+  const copyPath = (path: string) => report(copyText(path).then((result) => result === "copied"), "attach.pathCopied", "attach.copyPathFailed");
 
   const onKey = useRef<(event: KeyboardEvent) => void>(() => {});
   onKey.current = (event) => {
@@ -207,8 +222,8 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
       dialogRef.current?.focus();
       return;
     }
-    const action = previewKeyAction(event, index, items.length);
-    if (action === "copy" && window.getSelection()?.toString()) return;
+    const keyed = previewKeyAction(event, index, items.length);
+    const action = keyed === "copy" && window.getSelection()?.toString() ? null : keyed;
     if (action) {
       event.preventDefault();
       event.stopPropagation();
@@ -223,7 +238,11 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
       else void copy();
       return;
     }
-    if (event.key !== "Tab") return;
+    if (event.key !== "Tab") {
+      event.stopPropagation();
+      return;
+    }
+    event.stopPropagation();
     const dialog = dialogRef.current;
     if (!dialog) return;
     const focusable = [...dialog.querySelectorAll<HTMLElement>(
@@ -249,24 +268,32 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialogRef.current?.focus();
     const key = (event: KeyboardEvent) => onKey.current(event);
+    const keepFocus = (event: FocusEvent) => {
+      const dialog = dialogRef.current;
+      if (dialog && !(event.target instanceof Node && dialog.contains(event.target))) dialog.focus();
+    };
     window.addEventListener("keydown", key, true);
+    document.addEventListener("focusin", keepFocus);
     return () => {
       window.removeEventListener("keydown", key, true);
+      document.removeEventListener("focusin", keepFocus);
       previousFocus?.focus();
     };
   }, []);
 
   useEffect(() => {
-    const element = stageRef.current;
+    const element = dialogRef.current;
     if (!element) return;
     const wheel = (event: WheelEvent) => {
+      event.stopPropagation();
+      const gesture = wheelGesture(event);
+      if (!("zoom" in gesture) && event.target instanceof Element && event.target.closest("[data-viewer-strip]")) return;
       event.preventDefault();
-      const { view: from, natural: size, stage: box } = live.current;
+      const { view: from, natural: size, stage: box, fit: floor } = live.current;
       if (!size) return;
       stopGlide();
       setSmooth(false);
-      const gesture = wheelGesture(event);
-      if ("zoom" in gesture) setChosen(zoomAbout(from, from.scale * gesture.zoom, fromStageCentre(event.clientX, event.clientY), size, box));
+      if ("zoom" in gesture) setChosen(zoomAbout(from, from.scale * gesture.zoom, fromStageCentre(event.clientX, event.clientY), size, box, floor));
       else if (pannable(from, size, box)) setChosen(clampView({ scale: from.scale, centreOffset: { x: from.centreOffset.x + gesture.pan.x, y: from.centreOffset.y + gesture.pan.y } }, size, box));
     };
     element.addEventListener("wheel", wheel, { passive: false });
@@ -316,7 +343,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
     else onClose();
   };
   const percent = `${Math.round(view.scale * 100)}%`;
-  const controlsHidden = resting && !menu && copied === "idle";
+  const controlsHidden = resting && !menu && !feedback;
 
   return createPortal(
     <ScrimMotion
@@ -326,7 +353,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
       aria-label={t("attach.previewAria", { name: current.name })}
       tabIndex={-1}
       data-media-viewer
-      className="fixed inset-0 z-[70] bg-black/95 outline-none"
+      className="viewer-scrim fixed inset-0 z-[70] outline-none"
       onMouseDown={closeFromBackdrop}
       onPointerMove={wake}
     >
@@ -337,15 +364,15 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
         onMouseDown={closeFromBackdrop}
       >
         {!loaded && !failed && (
-          <span className="absolute inset-0 flex items-center justify-center text-[rgb(245_245_245/0.54)]" role="status" aria-label={t("attach.loadingImage")}>
+          <span className="absolute inset-0 flex items-center justify-center text-ink-secondary" role="status" aria-label={t("attach.loadingImage")}>
             <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
           </span>
         )}
         {failed ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-[rgb(245_245_245/0.66)]" role="alert">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-ink-secondary" role="alert">
             <ImageOff size={28} />
             <span className="text-[13px]">{t("attach.imageUnavailable")}</span>
-            <button type="button" onClick={retry} className="flex h-7 items-center gap-1.5 rounded-full border border-transparent bg-[rgb(245_245_245/0.06)] px-3 text-[12px] text-[rgb(245_245_245/0.9)] hover:bg-[rgb(245_245_245/0.12)]">
+            <button type="button" onClick={retry} className="flex h-7 items-center gap-1.5 rounded-full border border-transparent bg-ink/[0.06] px-3 text-[12px] text-ink hover:bg-ink/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
               <RotateCcw size={13} /> {t("chat.retry")}
             </button>
           </div>
@@ -390,6 +417,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
               if (!reduced && Math.hypot(velocity.x, velocity.y) >= 0.1) startGlide(velocity);
             }}
             onPointerCancel={() => { drag.current = null; }}
+            onLostPointerCapture={() => { drag.current = null; }}
             style={natural ? {
               width: natural.w,
               height: natural.h,
@@ -405,9 +433,9 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
           />
         )}
       </SheetMotion>
-      {copied === "failed" && (
+      {feedback?.failed && (
         <span aria-hidden="true" style={aboveFoot((strip ? STRIP_BAND : 0) + 64)} className="glass-surface absolute left-1/2 z-[1] -translate-x-1/2 rounded-full px-3.5 py-1.5 text-[13px] leading-5 text-ink">
-          {t("attach.copyImageFailed")}
+          {t(feedback.key)}
         </span>
       )}
       <div
@@ -446,7 +474,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
         </button>
         <ToolbarDivider />
         <button type="button" onClick={() => void copy()} disabled={!loaded} className={TOOLBAR_BUTTON} aria-label={t("attach.copyImage")} title={t("attach.copyImage")}>
-          {copied === "copied" ? <Check size={16} strokeWidth={1.75} /> : <Copy size={16} strokeWidth={1.75} />}
+          {feedback?.key === "attach.imageCopied" ? <Check size={16} strokeWidth={1.75} /> : <Copy size={16} strokeWidth={1.75} />}
         </button>
         {current.downloadUrl && (
           <a
@@ -468,11 +496,11 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
         <button type="button" onClick={onClose} className={TOOLBAR_BUTTON} aria-label={t("attach.close")} title={t("attach.close")}>
           <Icon name="close" size={16} />
         </button>
-        <span role="status" className="sr-only">{copied === "copied" ? t("attach.imageCopied") : copied === "failed" ? t("attach.copyImageFailed") : ""}</span>
+        <span role="status" className="sr-only">{feedback ? t(feedback.key) : ""}</span>
       </div>
       {strip && (
         <div style={aboveFoot(16)} className="absolute inset-x-0 flex justify-center">
-          <div className="flex max-w-[90vw] gap-2 overflow-x-auto [scrollbar-width:none]">
+          <div data-viewer-strip="" className="flex max-w-[90vw] gap-2 overflow-x-auto [scrollbar-width:none]">
             {items.map((item, itemIndex) => (
               <button
                 key={`${itemIndex}:${item.src}`}
@@ -481,8 +509,8 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
                 aria-label={t("attach.viewMedia", { index: itemIndex + 1, count: items.length })}
                 aria-current={itemIndex === index || undefined}
                 className={cn(
-                  "size-12 shrink-0 overflow-hidden rounded-[8px] transition-opacity duration-150 ease-[ease] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
-                  itemIndex === index ? "border-2 border-[rgb(245_245_245)] p-0.5" : "border border-transparent opacity-50 hover:opacity-80",
+                  "size-12 shrink-0 overflow-hidden rounded-[8px] transition-opacity duration-150 ease-[ease] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                  itemIndex === index ? "border-2 border-ink p-0.5" : "border border-transparent opacity-50 hover:opacity-80",
                 )}
               >
                 <img src={item.src} alt="" className={cn("size-full object-cover", itemIndex === index ? "rounded-[4px]" : "rounded-[7.5px]")} />
@@ -497,7 +525,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
             <Copy size={16} />{t("attach.copyImage")}
           </button>
           {current.path && (
-            <button type="button" onClick={() => { setMenu(null); void copyText(current.path!); }} className={MENU_ROW}>
+            <button type="button" onClick={() => void copyPath(current.path!)} className={MENU_ROW}>
               <Link size={16} />{t("attach.copyPath")}
             </button>
           )}
