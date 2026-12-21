@@ -90,6 +90,8 @@ import { useUnreadDivider } from "@/hooks/use-unread-divider";
 import { unreadMessageIds } from "@/lib/unread-divider";
 import { NewMessagesDivider } from "./NewMessagesDivider";
 import { PeerExchangeLine } from "./PeerExchangeLine";
+import { ThreadMailFold, taskTitles } from "./ThreadMailLine";
+import { threadMail } from "@/lib/peer-message";
 import { useExchangeRows } from "@/hooks/use-exchange-runs";
 import { useReplyDraft } from "@/lib/drafts";
 import { withoutCitationMarkers } from "@/lib/citations";
@@ -367,6 +369,7 @@ export const Transcript = memo(function Transcript({
   const focusedId = focus && !focus.consumed && focus.threadId === group.threadId ? focus.messageId : null;
   const unreadIds = useMemo(() => unreadMessageIds(messages, unreadDividerId), [messages, unreadDividerId]);
   const exchanges = useExchangeRows(messages, items, roomItemRows, showToolCalls ? noneTransparent : hiddenRuns);
+  const mailPlace = useMemo(() => ({ room: true, titleOf: taskTitles(state.bots) }), [state.bots]);
   let dividerPlaced = false;
   const dividerAbove = (rows: readonly Message[]) => {
     if (!unreadIds || dividerPlaced || !rows.some((row) => unreadIds.has(row.id))) return null;
@@ -376,6 +379,7 @@ export const Transcript = memo(function Transcript({
 
   const messageRow = (m: Message, join: BubbleJoin): ReactNode => {
     const user = m.role === "user";
+    const mail = m.kind === "text" ? threadMail(m, mailPlace) : null;
     const routineOwner = m.kind === "routine.run" ? memberOf(m.from?.botId) : undefined;
     const routineExecutionThreadId = m.routineRun?.executionThreadId;
     const routineTarget = routineOwner && hasRoutineExecutionTask(routineOwner.tasks, routineExecutionThreadId)
@@ -433,7 +437,11 @@ export const Transcript = memo(function Transcript({
       null
     ) : m.kind === "digest" ? (
       showToolCalls ? <DigestChip message={m} /> : null
-    ) : m.document ? <DocumentCard message={m} threadId={group.threadId} /> : m.kind === "text" && (m.text || m.attachments?.length) ? (
+    ) : m.document ? <DocumentCard message={m} threadId={group.threadId} /> : mail ? (
+      <ThreadMailFold mail={mail} bots={members}>
+        <RoomTextMessage group={group} message={{ ...m, text: mail.body }} members={members} transcript={transcript} emerging={false} eager={false} onReply={onReply} canReact={canReact} />
+      </ThreadMailFold>
+    ) : m.kind === "text" && (m.text || m.attachments?.length) ? (
       !user && isPureLeakedBotText(m.text) && !m.attachments?.length ? null : (
         <RoomTextMessage
           group={group}

@@ -15,8 +15,10 @@ export function EventLine({ children, className, role, ...rest }: { children: Re
   );
 }
 
-export function EventLabel({ children, tone = "secondary" }: { children: ReactNode; tone?: "secondary" | "tertiary" }) {
-  return <span className={cn("shrink-0 whitespace-nowrap", tone === "tertiary" ? "text-ink-tertiary" : "text-ink-secondary")}>{children}</span>;
+const LABEL_TONE = { secondary: "text-ink-secondary", tertiary: "text-ink-tertiary", danger: "text-danger" } as const;
+
+export function EventLabel({ children, tone = "secondary" }: { children: ReactNode; tone?: keyof typeof LABEL_TONE }) {
+  return <span className={cn("shrink-0 whitespace-nowrap", LABEL_TONE[tone])}>{children}</span>;
 }
 
 const CHIP = "inline-flex min-w-0 shrink items-center rounded-full py-1 pr-1.5 pl-1 tracking-[0.015em] text-ink-secondary";

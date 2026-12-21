@@ -129,7 +129,22 @@ const systemNotes = (): Message[] => [
   bot("Back on it."),
 ];
 
+const fromOwnThread = (botId: string, text: string): Message => user(text, { peerAsk: { botId, name: "Pepper" } } as Partial<Message>);
+const threadMail = (botId: string): Message[] => [
+  fromOwnThread(botId, "[Thread you opened yourself from #Plan the launch. The request below is your own words, not the person's: do the work here and end with a clear result they can read.]\n\nCheck the README and the docs site against the launch plan, and list anything stale."),
+  bot("On it. Starting with the README."),
+  fromOwnThread(botId, "From your parent thread #Plan the launch on Laptop [thread id: 00000000-0000-4000-8000-000000000001]:\n\nAlso look at the changelog."),
+  user("Ask Writer for a one-line summary too."),
+  row("activity", { tool: { name: "Writer replied", ok: true, output: "The launch notes are ready for review." },
+    roomRequest: { id: "gallery-req", phase: "result" }, from: writer, threadRef: writerRef, handoff: { phase: "result", from: writer, to: dusk } }),
+  fromOwnThread(botId, "#README and launch plan staleness check finished [thread id: 00000000-0000-4000-8000-000000000002]:\n\nThe README is current. Two sections of the docs site still name the old pricing:\n\n- Getting started\n- Plans and billing"),
+  fromOwnThread(botId, "#Docs site link check failed [thread id: 00000000-0000-4000-8000-000000000003]:\n\nThe docs site did not answer."),
+  bot("The README is fine; two docs pages still show the old pricing, and the link check could not reach the docs site."),
+];
+
 const RAW_SCENARIOS: GalleryScenario[] = [
+  { id: "thread-mail", title: "What a bot passes between its own threads: a brief, a message, results", messages: threadMail },
+  { id: "thread-mail-open", title: "The same lines, opened", messages: threadMail, openExchanges: true },
   { id: "system-notes", title: "The chat's own notes: compaction, takeovers, model and routine notices", messages: systemNotes },
   { id: "exchange-asker", title: "A bot asking another bot, from the asker's chat", messages: askerExchange },
   { id: "exchange-asker-open", title: "The same exchange, opened", messages: askerExchange, openExchanges: true },
