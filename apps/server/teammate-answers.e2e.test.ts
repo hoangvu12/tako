@@ -71,6 +71,20 @@ async function resultFor(requestId: string): Promise<NonNullable<Row["tool"]>> {
   return found!.tool!;
 }
 
+const queued = async (threadId: string) => (((await api(serverB, "GET", "/api/bots?messages=0")).botQueuedMessages ?? {}) as Record<string, unknown[]>)[threadId]?.length ?? 0;
+const queuedOnB = (threadId: string) => vi.waitFor(async () => { if (!await queued(threadId)) throw new Error("server-b has not queued the work"); }, POLL);
+async function busyThread(name: string, tag: string): Promise<{ filer: Bot; threadId: string }> {
+  const filer = await teammate(name);
+  script(serverB, filer, { key: `sort-${tag}`, match: [`Sort the files ${tag}.`], reply: `Files sorted ${tag}.` });
+  const [first] = await handOver(`hand-sort-${tag}`, { to: filer, message: `Sort the files ${tag}.` });
+  await resultFor(first!.requestId);
+  await settled(serverB, filer, first!.threadId);
+  script(serverB, filer, { key: `hold-${tag}`, match: [`Hold on ${tag}.`], gateFile: gate(`hold-${tag}`), reply: `Holding ${tag}.` });
+  await runControlDusk(["send", "--bot", filer.id, "--task", first!.threadId, "--text", `Hold on ${tag}.`, "--url", serverB.url]);
+  await vi.waitFor(async () => { if (!(await rows(serverB, first!.threadId)).some((row) => row.role === "user" && row.text === `Hold on ${tag}.`)) throw new Error("the person's message has not started on server-b"); }, POLL);
+  return { filer, threadId: first!.threadId };
+}
+
 beforeAll(async () => {
   linked = await launchLinkedServers(["server-a", "server-b"], { scripted: true, env: { ...process.env, FAKE_CLAUDE_PLAIN_TEXT: PLAIN } });
   [serverA, serverB] = linked.servers as [LinkedServer, LinkedServer];
@@ -104,22 +118,29 @@ describe("a teammate on another Device", () => {
   }, 240_000);
 
   it("busy in the thread it is sent to runs the work after what is going there, as the receipt says", async () => {
-    const filer = await teammate("Filer");
-    script(serverB, filer, { key: "sort", match: ["Sort the files 2e2e."], reply: "Files sorted 2e2e." });
-    const [first] = await handOver("hand-sort", { to: filer, message: "Sort the files 2e2e." });
-    await resultFor(first!.requestId);
-    await settled(serverB, filer, first!.threadId);
-
-    script(serverB, filer,
-      { key: "hold", match: ["Hold on 2e2e."], gateFile: gate("hold"), reply: "Holding." },
-      { key: "rename", match: ["Rename the files 2e2f."], reply: "Files renamed 2e2f." });
-    await runControlDusk(["send", "--bot", filer.id, "--task", first!.threadId, "--text", "Hold on 2e2e.", "--url", serverB.url]);
-    await vi.waitFor(async () => { if (!(await rows(serverB, first!.threadId)).some((row) => row.role === "user" && row.text === "Hold on 2e2e.")) throw new Error("the person's message has not started on server-b"); }, POLL);
-    const [retry] = await handOver("hand-rename", { to: filer, message: "Rename the files 2e2f.", thread: first!.threadId });
+    const { filer, threadId } = await busyThread("Filer", "2e2e");
+    script(serverB, filer, { key: "rename", match: ["Rename the files 2e2f."], reply: "Files renamed 2e2f." });
+    const [retry] = await handOver("hand-rename", { to: filer, message: "Rename the files 2e2f.", thread: threadId });
     expect(retry!.detail).toContain("after the work still going in that thread");
+    await queuedOnB(threadId);
 
-    writeFileSync(gate("hold"), "");
+    writeFileSync(gate("hold-2e2e"), "");
     expect(await resultFor(retry!.requestId)).toMatchObject({ ok: true, output: "Files renamed 2e2f." });
+  }, 180_000);
+
+  it("busy when the asker stops the work it queued there drops only that work and lets its running turn finish", async () => {
+    const { filer, threadId } = await busyThread("Stacker", "6k6k");
+    script(serverB, filer, { key: "restack", match: ["Restack the files 6k6l."], reply: "Files restacked 6k6l." });
+    await handOver("hand-restack", { to: filer, message: "Restack the files 6k6l.", thread: threadId });
+    await queuedOnB(threadId);
+
+    await plannerSays("stop-restack", [{ tool: "stop_thread", arguments: { all: true } }]);
+    await vi.waitFor(async () => { if (await queued(threadId)) throw new Error("the retry is still queued on server-b"); }, POLL);
+    writeFileSync(gate("hold-6k6k"), "");
+    await vi.waitFor(async () => { if (!(await rows(serverB, threadId)).some((row) => row.role === "bot" && row.text === "Holding 6k6k.")) throw new Error("the running turn has not finished"); }, POLL);
+    await settled(serverB, filer, threadId);
+    await sleep(2_000);
+    expect(turn(serverB, "restack")).toBeUndefined();
   }, 180_000);
 
   it("that ends without a reply reads to the asker as a host error, not a provider error", async () => {

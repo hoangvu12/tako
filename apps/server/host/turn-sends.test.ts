@@ -286,6 +286,17 @@ describe("the resume after a reply that stayed private", () => {
     expect(notes[0]).toContain("If they are owed it and your last send did not say it, send it now with send_message; otherwise send nothing.");
   });
 
+  it("that could not start leaves the next turn's private reply owed its own resume", async () => {
+    vi.useFakeTimers();
+    const { sends } = fixture();
+    sends.resumeOnce(THREAD, { busy: () => false, start: () => Promise.reject(new Error("this thread is already working")) });
+    await vi.runAllTimersAsync();
+    vi.useRealTimers();
+    sends.mark(started);
+    sends.privateText(THREAD, "Fares are up 4% this week.");
+    expect(sends.endedNeedingResume(THREAD, "codex")).toBe(true);
+  });
+
   it("is owed from the moment it is scheduled until its start settles, and not when the thread was busy", async () => {
     vi.useFakeTimers();
     const { sends } = fixture();

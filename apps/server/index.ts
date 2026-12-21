@@ -8862,7 +8862,7 @@ async function beginTurn(
         turnContext.delete(threadId);
       }
       if (e instanceof DirectTurnSetupCancelled) {
-        settleDirectFollowup(dispatchClaimId, { ok: false, text: e.message });
+        settleDirectFollowup(dispatchClaimId, { ok: false, text: e.message, hostError: true });
         opts?.onDispatchError?.(e.message);
         if (ownsLatestGeneration && threadBusy(bot.id, threadId)) {
           store.setTaskActivity(bot.id, threadId, "idle");
@@ -8932,7 +8932,7 @@ async function beginTurn(
         } else if (refusal) console.warn(`automatic recovery skipped in ${threadId}: ${refusal}`); // the row keeps the original cause, so its card matches it
       }
       const introduction = introTurns.has(threadId);
-      settleDirectFollowup(dispatchClaimId, { ok: false, text: message });
+      settleDirectFollowup(dispatchClaimId, { ok: false, text: message, ...(takeoverScope ? {} : { hostError: true }) });
       if (!introduction) store.appendMessage(threadId, {
         role: "bot",
         kind: "activity",
@@ -12102,7 +12102,7 @@ const threadResults = createThreadResults({ store, busy: (botId, threadId) => th
 } });
 const teammates = createTeammates({ dataDir: DATA_DIR, link: deviceLink, rows: deviceBots.botsElsewhere, store,
   answered: (nodeId, answer, deviceId) => { const node = coordinator.node(nodeId); return node?.status === "waiting" && teammateAway(node.botId)?.owner === deviceId && coordinator.answerNode(nodeId, answer); },
-  start: (botId, threadId, text, origin, asker) => startOrQueueOpenedThread(botId, threadId, text, false, origin, () => {}, asker), stop: (botId, threadId) => stopThreadForPerson(botId, threadId),
+  start: (botId, threadId, text, origin, asker, queued) => startOrQueueOpenedThread(botId, threadId, text, false, origin, queued, asker), unqueue: (botId, threadId, queueId) => cancelSteeredMessage(botId, queueId, threadId), stop: (botId, threadId) => stopThreadForPerson(botId, threadId),
   canStart: canAdmitDirectTurn, busy: threadBusy, threadState: workerThreadHost.workers.state, unsettled: (botId, threadId) => threadBusy(botId, threadId) || finishGuard.carryOnPending(threadId) || turnSends.owesResume(threadId) || queuedThreadPosition(botId, threadId) !== null || hasQueuedSteeredMessages(botId, threadId) || coordinator.awaitingAnswer(threadId) || coordinator.awaitingTeammateThreads().has(threadId) || coordinator.outstandingFor(threadId).length > 0 });
 setInterval(() => void retireDuskBotOffHome({ store, self: deviceLink.id, chosenHome: () => home?.home() ?? null, index: deviceBots.index, keepUnder: remoteThreads.keepUnder, moveTo: deviceMoves.moveDuskTo, holdsForHome: () => home?.holdsForHome() ?? true, handOver: vault.handOverBot }), 2_000).unref();
 // `routines` is assigned at boot, so it is read per request.

@@ -181,7 +181,10 @@ export function createTurnSends(deps: TurnSendsDeps) {
           return;
         }
         resuming.add(threadId);
-        resume.start(UNDELIVERED_NOTE).catch((error) => console.warn(`resume turn: ${String(error)}`)).finally(() => owed.delete(threadId));
+        resume.start(UNDELIVERED_NOTE).catch((error) => {
+          resuming.delete(threadId);
+          console.warn(`resume turn: ${String(error)}`);
+        }).finally(() => owed.delete(threadId));
       }, 400).unref?.();
     },
     owesResume: (threadId: string) => owed.has(threadId),
