@@ -88,3 +88,36 @@ describe("a finished turn in a conversation", () => {
     } finally { unmount(); }
   });
 });
+
+describe("a native subagent's view with tool calls shown", () => {
+  const brief: Message = { id: "brief", at, role: "user", kind: "text", text: "Map the repo's data model", peerAsk: { botId: "maus", name: "Dusk" } };
+  const call = (id: string, offset: number, ok?: boolean): Message =>
+    ({ id, at: at + offset, role: "bot", kind: "activity", tool: { name: "Bash", itemId: id, input: `ls ${id}`, ...(ok === undefined ? {} : { ok }) }, turnId: "toolu_agent" });
+  const subagent: Bot = {
+    ...bot, messages: [brief, call("ls-1", 2_000, true), call("ls-2", 4_000)], activeLeafId: undefined,
+    tasks: [{ ...bot.tasks![0]!, parent: { botId: "maus", threadId: "main" }, subagent: { status: "running" } }],
+  };
+
+  it("lists its calls open as they run, the newest still running, under a live Working line, though its own thread runs no turn", () => {
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    const state: AppState = {
+      ...initialState, connected: true, selectedId: "maus", bots: [subagent],
+      instances: [{ instanceId: "test", driverKind: "claude", displayName: "Claude", snapshot: { state: "available" } } as InstanceInfo],
+      config: { features: { showToolCalls: true, advancedMode: true } } as unknown as AppState["config"],
+    };
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const value = { state, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+    try {
+      flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(ChatView, { bot: subagent }) })));
+      const head = transcript(container).querySelector<HTMLButtonElement>("[data-advanced-turn] .adv-turn-head")!;
+      expect(head.getAttribute("aria-expanded")).toBe("true");
+      expect(head.textContent).toMatch(/^Working for/);
+      expect(rows(container)).toEqual(["brief", "ls-1", "ls-2"]);
+      const state = (id: string) => transcript(container).querySelector(`[data-call-id="${id}"]`)!.getAttribute("data-state");
+      expect(state("ls-1")).toBe("done");
+      expect(state("ls-2"), "the call still running reads as running, not as one that left no result").toBe("running");
+    } finally { root.unmount(); container.remove(); }
+  });
+});

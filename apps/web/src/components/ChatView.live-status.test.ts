@@ -424,6 +424,28 @@ describe("the line's people", () => {
   });
 });
 
+describe("a native subagent's view", () => {
+  const brief: Message = { id: "brief", role: "user", kind: "text", at: started, text: "Map the repo's data model", peerAsk: { botId: "bot", name: "Pepper" } };
+  const read: Message = { id: "read", role: "bot", kind: "activity", at: started + 2_000, turnId: "toolu_agent", tool: { name: "Read", itemId: "toolu_read", input: "src/schema.ts" } };
+  const subagentView = (status: "running" | "done"): Bot => {
+    const idle = busyBot([brief, read], false);
+    return { ...idle, tasks: idle.tasks!.map((task) => ({ ...task, parent: { botId: "bot", threadId: "main" }, subagent: { status } })) };
+  };
+
+  it("shows the working line with the mascot while the subagent runs, though its own thread runs no turn, and drops it when it is done", () => {
+    render(subagentView("running"));
+    act(() => void vi.advanceTimersByTime(STATUS_QUIET_MS.max));
+    expect(line()).not.toBeNull();
+    expect(line()!.querySelector("[data-dusk-mark]")).not.toBeNull();
+    expect(statusLine()).toBeTruthy();
+    expect(host.textContent).toContain("The subagent is working. You can watch but not write here.");
+
+    render(subagentView("done"));
+    act(() => void vi.advanceTimersByTime(STATUS_EXIT_MS));
+    expect(line()).toBeNull();
+  });
+});
+
 describe("the mascot and its status line through a long turn", () => {
   it("hides while the bot waits on the person, and the next turn starts clean", () => {
     engine({ type: "turn.progress", activity: "edit", itemId: "toolu_edit", file: "app.ts", bytes: 2048 } as Partial<RuntimeEvent>);
