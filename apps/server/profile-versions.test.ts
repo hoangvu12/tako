@@ -29,12 +29,15 @@ describe("profileRevision", () => {
       expect(profileRevision({ ...base, [field]: "x" })).not.toBe(profileRevision(base));
     }
     expect(profileRevision({ ...base, look: "top-hat" })).not.toBe(profileRevision(base));
+    expect(profileRevision({ ...base, takoBody: "tall" })).not.toBe(profileRevision(base));
+    expect(profileRevision({ ...base, mascotExpression: "proud" })).not.toBe(profileRevision(base));
+    expect(profileRevision({ ...base, takoBody: "regular", mascotExpression: null })).toBe(profileRevision(base));
     for (const field of ["notifications", "speakReplies", "voiceNotes"] as const) {
       expect(profileRevision({ ...base, [field]: !base[field] })).not.toBe(profileRevision(base));
     }
     expect(profileSnapshot({ name: "A", title: "B", description: "C", soul: undefined })).toEqual({
       name: "A", title: "B", description: "C", soul: "", cwd: "", notifications: true, speakReplies: false,
-      color: "", look: "plain", replyStyle: "default", voice: "", voiceNotes: true,
+      color: "", look: "plain", takoBody: "regular", mascotExpression: "", replyStyle: "default", voice: "", voiceNotes: true,
     });
   });
 });
