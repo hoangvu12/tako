@@ -5,7 +5,8 @@ import { EMAIL_CREDENTIAL } from "../../../packages/shared/email.ts";
 import { OPTIONS_CARD_LIMITS, WATCHER_OPTIONS_CARD_BOT_ID } from "../../../packages/shared/options-card.ts";
 import { REPLY_STYLES } from "../../../packages/shared/reply-style.ts";
 import { MAX_CATCH_UP_MINUTES } from "../../../packages/shared/routines.ts";
-import { TAKO_LOOK_IDS } from "../../../packages/shared/tako-looks.ts";
+import { PINNABLE_TAKO_FACES } from "../../../packages/shared/tako-faces.ts";
+import { TAKO_BODY_IDS, TAKO_LOOK_IDS } from "../../../packages/shared/tako-looks.ts";
 import { MAUS_COLOR_NAMES } from "../../../packages/shared/wire.ts";
 import { agentToolAnnotations, OPENER_ONLY_AGENT_TOOL_NAMES } from "../agent-tool-policy.ts";
 import { CHAT_CARD_TOOL_DEFINITIONS } from "./agents-chat-card-tools.ts";
@@ -674,7 +675,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "propose_profile",
     description:
-      "Submit user-requested changes to your own name, title, description, standing instructions (SOUL.md), working folder (cwd), colour, look (what your mascot wears on its head), reply style, voice, or your alert and voice toggles (notifications, speakReplies, voiceNotes). Keep SOUL.md short, who you are and the rules you never break; put step-by-step procedure into a skill instead. Permissions, connected apps, computer, memory on/off and sidebar sections are the person's to change in your settings: say so." + CHIEF_PROFILE_TARGET + APPLIES_OUTCOME,
+      "Submit user-requested changes to your own name, title, description, standing instructions (SOUL.md), working folder (cwd), look (colour, what your mascot wears, body shape, pinned face), reply style, voice, or your alert and voice toggles (notifications, speakReplies, voiceNotes). Keep SOUL.md short, who you are and the rules you never break; put step-by-step procedure into a skill instead. Permissions, connected apps, computer, memory on/off and sidebar sections are the person's to change in your settings: say so." + CHIEF_PROFILE_TARGET + APPLIES_OUTCOME,
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -699,6 +700,8 @@ const TOOL_DEFINITIONS = [
         voiceNotes: { type: "boolean" },
         color: { type: "string", enum: [...MAUS_COLOR_NAMES] },
         look: { type: "string", enum: [...TAKO_LOOK_IDS] },
+        takoBody: { type: "string", enum: [...TAKO_BODY_IDS] },
+        mascotExpression: { type: "string", enum: [...PINNABLE_TAKO_FACES, ""], description: "Pinned face; empty: none." },
         replyStyle: { type: "string", enum: [...REPLY_STYLES] },
         voice: { type: "string", maxLength: 200, description: "Voice id for spoken replies; empty: the app's." },
         reason: { type: "string", minLength: 1, maxLength: 500, description: "One sentence the user will see explaining why." },

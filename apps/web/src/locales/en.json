@@ -823,6 +823,8 @@
   "approval.applied.field.speakReplies": "Spoken replies",
   "approval.applied.field.color": "Colour",
   "approval.applied.field.look": "Look",
+  "approval.applied.field.takoBody": "Body shape",
+  "approval.applied.field.mascotExpression": "Pinned face",
   "approval.applied.field.replyStyle": "Reply style",
   "approval.applied.field.voice": "Voice",
   "approval.applied.field.voiceNotes": "Voice notes",

@@ -3,7 +3,8 @@ import { soulDiffLines } from "../../packages/shared/line-diff.ts";
 import { BOT_PROFILE_LIMITS } from "../../packages/shared/bot-profile.ts";
 import { isMausColor, MAUS_COLOR_NAMES } from "../../packages/shared/wire.ts";
 import { REPLY_STYLES, type ReplyStyle } from "../../packages/shared/reply-style.ts";
-import { takoLookId } from "../../packages/shared/tako-looks.ts";
+import { PINNABLE_TAKO_FACES } from "../../packages/shared/tako-faces.ts";
+import { takoBodyId, takoLookId } from "../../packages/shared/tako-looks.ts";
 import { isProfileRequestToggle, PROFILE_REQUEST_FIELDS, type ProfileRequestCardData, type ProfileRequestChanges } from "../../packages/shared/profile-request.ts";
 import { parseBotProfilePatch, type BotProfilePatchInput } from "./bot-profile.ts";
 import { validateBotCwd } from "./bot-cwd.ts";
@@ -25,6 +26,8 @@ const LABELS: Record<Exclude<(typeof PROFILE_REQUEST_FIELDS)[number], "soul" | "
   speakReplies: "Speak replies",
   color: "Colour",
   look: "Look",
+  takoBody: "Body shape",
+  mascotExpression: "Pinned face",
   replyStyle: "Reply style",
   voice: "Voice",
   voiceNotes: "Voice notes",
@@ -33,6 +36,7 @@ const PRIVATE_WORKSPACE = "its private workspace";
 const CHOOSE_ONE = `Choose at least one of ${PROFILE_REQUEST_FIELDS.join(", ")}`;
 const isReplyStyle = (value: unknown): value is ReplyStyle => (REPLY_STYLES as readonly unknown[]).includes(value);
 const APP_VOICE = "the app's voice";
+const NO_PINNED_FACE = "none";
 const toggleText = (value: boolean | undefined): string => (value ? "on" : "off");
 const TEXT_FIELDS = ["name", "title", "description", "soul"] as const;
 
@@ -64,7 +68,7 @@ export interface ProfileRequestStore {
     },
   ): { id: string };
   patchMessage(threadId: string, messageId: string, patch: { card: OptionCardLike }): { id: string } | null;
-  patchBotProfile(id: string, patch: Partial<Pick<BotRecord, "name" | "title" | "description" | "cwd" | "soul" | "notifications" | "speakReplies" | "color" | "look" | "replyStyle" | "voice" | "voiceNotes" | "lastProfileRequestId">>): BotRecord | null;
+  patchBotProfile(id: string, patch: Partial<Pick<BotRecord, "name" | "title" | "description" | "cwd" | "soul" | "notifications" | "speakReplies" | "color" | "look" | "takoBody" | "mascotExpression" | "replyStyle" | "voice" | "voiceNotes" | "lastProfileRequestId">>): BotRecord | null;
 }
 
 export interface ProfileRequestServiceOptions {
@@ -132,9 +136,12 @@ function parseChanges(input: unknown): ProfileRequestChanges {
   if (keys.length === 0) {
     throw new ProfileRequestError(CHOOSE_ONE);
   }
-  const { cwd: rawCwd, color: rawColor, voiceNotes: rawVoiceNotes, ...profileInput } = input as Record<string, unknown>;
+  const { cwd: rawCwd, color: rawColor, mascotExpression: rawFace, voiceNotes: rawVoiceNotes, ...profileInput } = input as Record<string, unknown>;
   if (rawColor !== undefined && !isMausColor(rawColor)) {
     throw new ProfileRequestError(`color must be one of ${MAUS_COLOR_NAMES.join(", ")}`);
+  }
+  if (rawFace !== undefined && rawFace !== "" && !(PINNABLE_TAKO_FACES as readonly unknown[]).includes(rawFace)) {
+    throw new ProfileRequestError(`mascotExpression must be one of ${PINNABLE_TAKO_FACES.join(", ")}, or "" for none`);
   }
   if (rawVoiceNotes !== undefined && typeof rawVoiceNotes !== "boolean") throw new ProfileRequestError("voiceNotes must be true or false");
   let cwdChange: string | undefined;
@@ -150,15 +157,16 @@ function parseChanges(input: unknown): ProfileRequestChanges {
   const changes: ProfileRequestChanges = {};
   if (cwdChange !== undefined) changes.cwd = cwdChange;
   if (rawColor !== undefined) changes.color = rawColor as string;
+  if (rawFace !== undefined) changes.mascotExpression = rawFace as string;
   if (rawVoiceNotes !== undefined) changes.voiceNotes = rawVoiceNotes;
   for (const field of PROFILE_REQUEST_FIELDS) {
-    if (field === "cwd" || field === "color" || field === "voiceNotes") continue;
+    if (field === "cwd" || field === "color" || field === "mascotExpression" || field === "voiceNotes") continue;
     const value = parsed.patch[field];
     if (isProfileRequestToggle(field)) {
       if (value !== undefined) changes[field] = value as boolean;
       continue;
     }
-    if (field === "replyStyle" || field === "look") {
+    if (field === "replyStyle" || field === "look" || field === "takoBody") {
       if (typeof value === "string") changes[field] = value;
       continue;
     }
@@ -205,6 +213,10 @@ export function profileCardCopy(
     }
     if (field === "voice") {
       lines.push(`${LABELS.voice}: ${before.voice || APP_VOICE} → ${changes.voice || APP_VOICE}`);
+      continue;
+    }
+    if (field === "mascotExpression") {
+      lines.push(`${LABELS.mascotExpression}: ${before.mascotExpression || NO_PINNED_FACE} → ${changes.mascotExpression || NO_PINNED_FACE}`);
       continue;
     }
     lines.push(`${LABELS[field]}: "${before[field] ?? ""}" → "${changes[field]}"`);
@@ -382,7 +394,7 @@ export class ProfileRequestService {
     const patch: Parameters<ProfileRequestStore["patchBotProfile"]>[1] = {};
     for (const field of PROFILE_REQUEST_FIELDS) {
       if (field === "cwd" || payload.changes[field] === undefined) continue;
-      (patch as Record<string, unknown>)[field] = rest[field];
+      (patch as Record<string, unknown>)[field] = field === "mascotExpression" ? rest.mascotExpression || null : rest[field];
     }
     if (payload.changes.cwd !== undefined) {
       const checked = validateBotCwd(cwd || null);
@@ -448,9 +460,11 @@ export class ProfileRequestService {
       }
 
       const { cwd, ...rest } = payload.changes;
-      const { color, look, replyStyle, ...validated }: ProfileRequestChanges = Object.keys(rest).length ? parseChanges(rest) : {};
+      const { color, look, takoBody, mascotExpression, replyStyle, ...validated }: ProfileRequestChanges = Object.keys(rest).length ? parseChanges(rest) : {};
       const patch: Parameters<ProfileRequestStore["patchBotProfile"]>[1] = {
         ...validated, ...(isMausColor(color) ? { color } : {}), ...(look === undefined ? {} : { look: takoLookId(look) }),
+        ...(takoBody === undefined ? {} : { takoBody: takoBodyId(takoBody) }),
+        ...(mascotExpression === undefined ? {} : { mascotExpression: mascotExpression || null }),
         ...(isReplyStyle(replyStyle) ? { replyStyle } : {}), lastProfileRequestId: payload.requestId,
       };
       if (cwd !== undefined) {

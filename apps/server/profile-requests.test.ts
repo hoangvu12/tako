@@ -15,6 +15,7 @@ import {
 } from "./profile-requests.ts";
 import type { BotRecord } from "./store.ts";
 import { appliesNow, type DirectApplyCheck } from "./direct-apply.ts";
+import type { ProfileRequestCardData } from "../../packages/shared/profile-request.ts";
 
 interface StoredMessage {
   id: string;
@@ -241,6 +242,41 @@ describe("ProfileRequestService", () => {
     expect(service.resolve({ botId: bot.id, threadId: bot.threadId, requestId: proposed.requestId, behavior: "allow" }))
       .toMatchObject({ state: "applied", fields: ["look"] });
     expect(store.bot(bot.id)!.look).toBe("top-hat");
+  });
+
+  it("proposes a body shape and a pinned face with before and after, applies them, and undoes back to none", () => {
+    const { store, bot } = harness({ name: "Scout" });
+    const service = new ProfileRequestService({ store, autoApply: () => "full-access" });
+    const attempt = (changes: unknown) => () => service.submit({ botId: bot.id, threadId: bot.threadId, changes, reason: "r" });
+    expect(attempt({ takoBody: "melty" })).toThrow("takoBody must be regular, tall, squat, ball, tiny, or big");
+    expect(attempt({ mascotExpression: "angry" })).toThrow("mascotExpression must be one of idle, happy, curious");
+    expect(attempt({ mascotExpression: "" })).toThrow("Nothing would change");
+
+    const applied = service.submit({ botId: bot.id, threadId: bot.threadId, changes: { takoBody: "tall", mascotExpression: "proud" }, reason: "r" });
+    expect(applied.detail).toContain('Body shape: "regular" → "tall"');
+    expect(applied.detail).toContain("Pinned face: none → proud");
+    expect(applied.result).toMatchObject({ state: "applied", fields: ["takoBody", "mascotExpression"] });
+    expect(store.bot(bot.id)).toMatchObject({ takoBody: "tall", mascotExpression: "proud" });
+    expect(service.undo({ botId: bot.id, threadId: bot.threadId, requestId: applied.requestId })).toMatchObject({ state: "undone" });
+    expect(store.bot(bot.id)).toMatchObject({ takoBody: "regular", mascotExpression: null });
+
+    store.patchBot(bot.id, { mascotExpression: "happy" });
+    const cleared = service.submit({ botId: bot.id, threadId: bot.threadId, changes: { mascotExpression: "" }, reason: "r" });
+    expect(cleared.detail).toContain("Pinned face: happy → none");
+    expect(store.bot(bot.id)!.mascotExpression).toBeNull();
+  });
+
+  it("confirms a card stored before body shapes and pinned faces could be proposed", () => {
+    const { service, store, bot } = harness({ name: "Scout" });
+    const requestId = "stored-before-avatar-fields";
+    const profileRequest: ProfileRequestCardData = {
+      version: 1, requestId, botId: bot.id, threadId: bot.threadId, targetBotId: bot.id, targetName: "Scout", createdAt: 1, reason: "r",
+      changes: { look: "crown" }, before: { look: "plain" },
+      expectedRevision: "3f184b91b56e39ca83d3515bdb941b18ce7c1f9eff33b87c2690a6d9177d9ee2",
+    };
+    store.appendMessage(bot.threadId, { role: "bot", kind: "options", card: { title: "t", subtitle: "s", options: ["Confirm", "Cancel"], requestId, tool: "update_profile", profileRequest } });
+    expect(service.resolve({ botId: bot.id, threadId: bot.threadId, requestId, behavior: "allow" })).toMatchObject({ state: "applied", fields: ["look"] });
+    expect(store.bot(bot.id)!.look).toBe("crown");
   });
 
   it("describes a mixed folder-and-toggle card without the instruction line, and a text-plus-toggle card with it", () => {

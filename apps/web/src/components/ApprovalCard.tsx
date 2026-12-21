@@ -79,6 +79,8 @@ const PROFILE_FIELD_LABEL: Record<ProfileRequestField, LocaleKey> = {
   speakReplies: "approval.applied.field.speakReplies",
   color: "approval.applied.field.color",
   look: "approval.applied.field.look",
+  takoBody: "approval.applied.field.takoBody",
+  mascotExpression: "approval.applied.field.mascotExpression",
   replyStyle: "approval.applied.field.replyStyle",
   voice: "approval.applied.field.voice",
   voiceNotes: "approval.applied.field.voiceNotes",
