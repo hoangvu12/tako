@@ -48,8 +48,11 @@ export function shiftInRoom(key: TakoKey, body: TakoBodyId, fit: Fit, room: Room
   return [along(0), along(1)];
 }
 
-/** The room between a mark's box and the nearest thing that clips it (a scrolling list, or the window), in view units. */
-export function roomAround(mark: Element, unitsPerPixel: number): Room {
+/**
+ * The room between a mark's box and the nearest thing that clips it (a scrolling list, or the window), in view units of a tako drawn
+ * `growth` times its size about the view's origin.
+ */
+export function roomAround(mark: Element, unitsPerPixel: number, growth: number): Room {
   const box = mark.getBoundingClientRect();
   let left = 0, top = 0, right = innerWidth, bottom = innerHeight;
   for (let up = mark.parentElement; up; up = up.parentElement) {
@@ -61,8 +64,9 @@ export function roomAround(mark: Element, unitsPerPixel: number): Room {
     right = Math.min(right, clip.right);
     bottom = Math.min(bottom, clip.bottom);
   }
-  const units = (px: number) => Math.max(0, px * unitsPerPixel);
-  return [units(box.left - left), units(box.top - top), units(right - box.right), units(bottom - box.bottom)];
+  const fromOrigin = [-BOX.low[0], -BOX.low[1], BOX.high[0], BOX.high[1]] as const;
+  const units = (px: number, side: 0 | 1 | 2 | 3) => (fromOrigin[side] + Math.max(0, px * unitsPerPixel)) / growth - fromOrigin[side];
+  return [units(box.left - left, 0), units(box.top - top, 1), units(right - box.right, 2), units(bottom - box.bottom, 3)];
 }
 
 interface ReachPastBox { side: 0 | 1 | 2 | 3; past: number; travelled: number }

@@ -89,6 +89,8 @@ export interface Director {
   setState(state: MarkState): void;
   /** Plays a move once, then goes back to what the state plays. */
   play(move: MoveName): void;
+  /** Drops a move asked for with play() that has not loaded yet. */
+  dropUnloaded(): void;
   advance(seconds: number): void;
 }
 
@@ -138,12 +140,15 @@ export function createDirector(animator: Animator, first: MarkState): Director {
     play(move) {
       start(move, true);
     },
+    dropUnloaded() {
+      if (loading && loading.move !== RULES[state].move) loading = null;
+    },
     advance(seconds) {
       heldFor += seconds;
       const rule = RULES[state];
       if (rule.next && rule.holdSeconds !== undefined && heldFor >= rule.holdSeconds) enter(rule.next);
       else if (loading && loadedMove(loading.move)) start(loading.move, loading.once);
-      else if (rule.move && !failed && animator.status().move === null && !(rule.once && played)) start(rule.move, rule.once === true);
+      else if (rule.move && !loading && !failed && animator.status().move === null && !(rule.once && played)) start(rule.move, rule.once === true);
       if (animator.status().move === rule.move) played = true;
     },
   };

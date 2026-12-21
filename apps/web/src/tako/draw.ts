@@ -1,7 +1,6 @@
 import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks.ts";
 import type { TakoFrame } from "./animator.ts";
 import type { Point } from "./puppet/key.ts";
-import { SHUT_LIMIT } from "./puppet/face.ts";
 import { REST } from "./puppet/rest.ts";
 import { FLOOR, INK } from "./puppet/style.ts";
 import { drawTako, blinkShows, type TakoDress } from "./puppet/tako.ts";
@@ -37,16 +36,17 @@ const dressOf = (paint: TakoPaint): TakoDress => ({ ink: attributeSafe(paint.ink
 
 /**
  * One frame of a bot's tako as SVG markup in TAKO_VIEWBOX, moved by `shift` view units. The standing drawing is drawn once per bot and
- * face, and kept.
+ * face, and kept; a standing frame with eyes part-way shut is drawn each time.
  */
 export function takoMarkup({ key, face, around }: TakoFrame, paint: TakoPaint, id: string, shift: Point = [0, 0]): string {
   const dress = dressOf(paint);
   if (key !== REST) return `<g transform="translate(${shift[0].toFixed(2)} ${shift[1].toFixed(2)}) ${PLACED}">${drawTako(key, dress, face, id)}${around?.(dress.body) ?? ""}</g>`;
-  const lids = !blinkShows(dress.look, face.face) ? "" : face.eyesOpen >= 1 ? "open" : Math.max(SHUT_LIMIT, face.eyesOpen).toFixed(2);
-  const asked = [dress.body, dress.look, dress.ink, dress.faceInk, face.face, lids, id].join(" ");
-  let drawn = standing.get(asked);
+  const steady = face.eyesOpen >= 1 || !blinkShows(dress.look, face.face);
+  const asked = [dress.body, dress.look, dress.ink, dress.faceInk, face.face, id].join(" ");
+  let drawn = steady ? standing.get(asked) : undefined;
   if (drawn === undefined) {
-    drawn = `<g transform="${PLACED}">${drawTako(REST, dress, face, id)}</g>`;
+    drawn = `<g transform="${PLACED}">${drawTako(REST, dress, steady ? { face: face.face, eyesOpen: 1 } : face, id)}</g>`;
+    if (!steady) return drawn;
     if (standing.size >= KEPT_DRAWINGS) standing.clear();
     standing.set(asked, drawn);
   }

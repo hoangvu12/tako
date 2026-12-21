@@ -83,7 +83,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
     const surface = svg.current;
     const made = holdTako(who, {
       state: p.moving, paint: p.paint, surface: surface ?? undefined,
-      room: surface ? () => roomAround(surface, TAKO_VIEW.size / (latest.current.size * latest.current.grown)) : undefined,
+      room: surface ? () => roomAround(surface, TAKO_VIEW.size / latest.current.size, latest.current.grown) : undefined,
     });
     hold.current = made;
     made.setHovered(p.hovered);

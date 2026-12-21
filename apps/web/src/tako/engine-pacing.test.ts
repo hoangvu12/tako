@@ -103,6 +103,29 @@ describe("blinks", () => {
   });
 });
 
+describe("standing drawings", () => {
+  it("are kept for every tako through a sweep of hovers and blinks over thirty takos", () => {
+    const paint = { ink: "#ff8a00", look: "wide-eyes" };
+    const names = Array.from({ length: 30 }, (_, i) => `kept-${i}`);
+    const holds = names.map((who) => holdTako(who, { state: "idle", paint }));
+    showFrames(60, 30);
+    for (const hold of holds) {
+      hold.setHovered(true);
+      showFrames(60, 30);
+      hold.setHovered(false);
+      showFrames(60, 30);
+      hold.blink();
+      showFrames(60, 30);
+    }
+    const formatting = vi.spyOn(Number.prototype, "toFixed"); // test-pattern-allowed: Number is the platform's; a kept drawing shows only as numbers not formatted again
+    for (const who of names) for (const hovered of [false, true]) stillTakoMarkup("idle", paint, takoSourceId(who), hovered);
+    const formatted = formatting.mock.calls.length;
+    formatting.mockRestore();
+    expect(formatted).toBe(0);
+    for (const hold of holds) hold.release();
+  });
+});
+
 describe("takos scrolled out of sight", () => {
   it("end their beat, so the takos still on screen keep theirs, and hold no timer until they come back standing", async () => {
     await loadMove("jelly");
@@ -168,5 +191,25 @@ describe("room", () => {
     expect(shifts.length).toBeGreaterThan(0);
     expect(Math.max(...shifts)).toBeLessThan(0.01);
     for (const hold of holds) hold.release();
+  });
+
+  it("gives a bobbing tako its travel back when its list scrolls it away from the edge", async () => {
+    await loadMove("head-bob");
+    let room: Room = [0, 0, 0, 0];
+    const hold = holdTako("scrolled-while-bobbing", { state: "working", paint: { ink: "#ff8a00" }, surface: document.createElement("span"), room: () => room });
+    const drawing = document.getElementById(takoSourceId("scrolled-while-bobbing"))!;
+    const largestShift = (frames: number) => {
+      let largest = 0;
+      showFrames(60, frames, () => {
+        const shift = /^<g transform="translate\(([^)]*)\) translate/.exec(drawing.innerHTML)?.[1];
+        if (shift) largest = Math.max(largest, ...shift.split(" ").map((v) => Math.abs(Number(v))));
+      });
+      return largest;
+    };
+    expect(largestShift(180)).toBeGreaterThan(1);
+    room = [200, 200, 200, 200];
+    showFrames(60, 120);
+    expect(largestShift(180)).toBeLessThan(0.01);
+    hold.release();
   });
 });
