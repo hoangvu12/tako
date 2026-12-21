@@ -127,7 +127,7 @@ function leaveScreen(live: Live) {
     live.animator.look("center");
   }
   for (let step = 0; step < MOST_STEPS_TO_SETTLE_UNSEEN && !live.animator.status().settled; step += 1) live.animator.advance(LONGEST_STEP_SECONDS);
-  live.stale = true;
+  draw(live);
 }
 
 function stageNode(): SVGDefsElement {

@@ -85,7 +85,7 @@ function reachOf(move: Move, body: TakoBodyId): ReachPastBox[] {
       const travelled = now.middle[axis] - home.middle[axis];
       if (Math.abs(travelled) <= 1e-6) continue;
       const past = travelled < 0 ? BOX.low[axis] - now.low[axis] : now.high[axis] - BOX.high[axis];
-      if (past > 0) reach.push({ side: travelled < 0 ? axis : axis === 0 ? 2 : 3, past, travelled: Math.abs(travelled) });
+      reach.push({ side: travelled < 0 ? axis : axis === 0 ? 2 : 3, past, travelled: Math.abs(travelled) });
     }
   }
   reaches.set(asked, reach);
