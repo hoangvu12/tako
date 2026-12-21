@@ -1,6 +1,7 @@
 import { conversationsDb } from "../message-db.ts";
 import type { WorkOrigin } from "../peer-provenance.ts";
 import { lastOutcome } from "../remote-threads/remote-threads.ts";
+import { NOTHING_DELIVERED } from "../thread-result-log.ts";
 import { hasQueuedSteeredMessages, queuedThreadPosition } from "../steer-queue.ts";
 import type { BotRecord, Store, TaskRecord } from "../store.ts";
 
@@ -26,6 +27,10 @@ function record(botId: string, threadId: string, parentThreadId: string, outcome
     .run(threadId, outcome.messageId, botId, parentThreadId, outcome.ok ? 1 : 0, outcome.result, origin ? JSON.stringify(origin) : null, Date.now());
   return added.changes > 0;
 }
+
+const markOwed = (botId: string, threadId: string, parentThreadId: string, origin: WorkOrigin) =>
+  void db().prepare("INSERT OR IGNORE INTO thread_results (thread_id, message_id, bot_id, parent_thread, ok, result, origin, at, delivered_at) VALUES (?, ?, ?, ?, 1, '', ?, ?, ?)")
+    .run(threadId, NOTHING_DELIVERED, botId, parentThreadId, JSON.stringify(origin), Date.now(), Date.now());
 
 const markDelivered = (threadId: string, messageId: string) =>
   void db().prepare("UPDATE thread_results SET delivered_at = ? WHERE thread_id = ? AND message_id = ? AND delivered_at IS NULL").run(Date.now(), threadId, messageId);
@@ -87,23 +92,27 @@ export function createThreadResults(deps: ThreadResultsDeps) {
   }
 
   let settling = false;
-  store.onChange(() => {
+  function settleSoon(): void {
     if (settling || !watched.size) return;
     settling = true;
     setImmediate(() => {
       settling = false;
       settle();
     });
-  });
+  }
+  store.onChange(settleSoon);
   setImmediate(() => {
     replayUndelivered();
     settle();
   });
 
   return {
+    settleSoon,
     opened(botId: string, threadId: string, origin: WorkOrigin): void {
       watched.set(threadId, { botId, origin });
       unsettled.add(threadId);
+      const parentThreadId = store.taskByThread(botId, threadId)?.openedBy?.threadId;
+      if (parentThreadId) markOwed(botId, threadId, parentThreadId, origin);
     },
     owes(parentThreadId: string): boolean {
       return [...unsettled].some((threadId) => {

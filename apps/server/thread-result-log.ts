@@ -1,5 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 
+export const NOTHING_DELIVERED = "opened";
+
 export function ensureThreadResultLog(db: DatabaseSync): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS thread_results (

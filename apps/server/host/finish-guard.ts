@@ -3,7 +3,7 @@ import { announcesStep } from "../announce.ts";
 import { effectfulCall } from "../drivers/openai-chat-habits.ts";
 import { CUT_OFF_NOTE } from "../drivers/openai-chat-final.ts";
 import { DELIVERABLE_TOOL, deliverableCheckNote } from "./deliverable-check.ts";
-import { automationCall, automationLeftUndone, CARD_TOOL, claimsDone, openChecklist, promisesFollowUp, ranTool, readBackWrite, schedulesCall, schedulesWork, stopGateNote, type AutomationDeed } from "../turn-stop-gates.ts";
+import { automationCall, automationLeftUndone, CARD_TOOL, claimsDone, openChecklist, promisesFollowUp, ranTool, readBackWrite, schedulesCall, schedulesWork, stopGateNote, type AutomationDeed, type StopGate } from "../turn-stop-gates.ts";
 
 export const MAX_CONTINUES = 2;
 export const MAX_PLAN_CONTINUES = 6;
@@ -95,6 +95,8 @@ export function finishReason(turn: { text: string; tools: number; plan: PlanStep
   return null;
 }
 
+const GATE_OF: Partial<Record<FinishReason["kind"], StopGate>> = { promise: "follow_up", automation: "automation", checklist: "checklist", unread: "unconfirmed_write" };
+
 export function continueNote(reason: FinishReason): string {
   if (reason.kind === "promise") return stopGateNote("follow_up");
   if (reason.kind === "automation") return stopGateNote("automation");
@@ -124,7 +126,10 @@ export interface FinishGuardDeps {
   later?: (run: () => void, ms: number) => void;
   /** One second look at a turn that made a deliverable and has nothing else to carry on: the gaps it found, or null. */
   review?: (botId: string, threadId: string, turn: { said: readonly string[]; startedAt: number }) => Promise<string[] | null>;
+  carryOnSettled?: (threadId: string) => void;
 }
+
+type Carried = { count: number; plans: number; ours: boolean; gated: StopGate[]; planSignature?: string; reviewed?: boolean };
 
 interface Turn { text: string; said: string[]; tools: number; toolsAfterText: number; plan: PlanSteps | null; carriable: boolean; scheduled: boolean; effectful: number; unread: string | null; made: boolean; card: boolean; startedAt: number; automations: Set<AutomationDeed> }
 
@@ -132,18 +137,31 @@ export function createFinishGuard(deps: FinishGuardDeps) {
   const later = deps.later ?? ((run: () => void, ms: number) => { setTimeout(run, ms).unref?.(); });
   const turns = new Map<string, Turn>();
   /** Carry-ons since the person last wrote, by thread; the turn started next is ours while `ours` is set. */
-  const carried = new Map<string, { count: number; plans: number; ours: boolean; planSignature?: string; reviewed?: boolean }>();
+  const carried = new Map<string, Carried>();
+  const pending = new Map<string, number>();
+  const hold = (threadId: string) => pending.set(threadId, (pending.get(threadId) ?? 0) + 1);
+  function release(threadId: string): void {
+    const left = (pending.get(threadId) ?? 1) - 1;
+    if (left > 0) pending.set(threadId, left);
+    else pending.delete(threadId);
+    deps.carryOnSettled?.(threadId);
+  }
+  function carryOn(botId: string, threadId: string, note: string): void {
+    new Promise((resolve) => resolve(deps.carryOn(botId, threadId, note))).catch(() => carried.delete(threadId)).finally(() => release(threadId));
+  }
 
-  async function reviewOnce(botId: string, threadId: string, turn: Turn, state: { count: number; plans: number; ours: boolean; planSignature?: string; reviewed?: boolean }): Promise<void> {
+  async function reviewOnce(botId: string, threadId: string, turn: Turn, state: Carried): Promise<void> {
     carried.set(threadId, { ...state, reviewed: true });
+    hold(threadId);
     const gaps = await deps.review!(botId, threadId, { said: turn.said, startedAt: turn.startedAt }).catch(() => null);
     const now = carried.get(threadId);
-    if (!gaps?.length || !now?.reviewed || deps.held(threadId)) return;
+    if (!gaps?.length || !now?.reviewed || deps.held(threadId)) return release(threadId);
     carried.set(threadId, { ...now, ours: true });
-    deps.carryOn(botId, threadId, deliverableCheckNote(gaps)).catch(() => carried.delete(threadId));
+    carryOn(botId, threadId, deliverableCheckNote(gaps));
   }
 
   return {
+    carryOnPending: (threadId: string): boolean => pending.has(threadId),
     onEvent(event: RuntimeEvent): void {
       const { threadId } = event;
       if (event.type === "turn.started") {
@@ -177,9 +195,9 @@ export function createFinishGuard(deps: FinishGuardDeps) {
       } else if (event.type === "turn.completed" || event.type === "session.exited") {
         turns.delete(threadId);
         if (event.type !== "turn.completed" || !event.ok || event.stopReason === "cancelled" || event.stopReason === "interrupted") return;
-        const reason = finishReason({ ...turn, cut: CUT_OFF.test(event.stopReason ?? ""), ...(event.stopGates ? { gated: event.stopGates } : {}) });
+        const state = carried.get(threadId) ?? { count: 0, plans: 0, ours: false, gated: [] };
+        const reason = finishReason({ ...turn, cut: CUT_OFF.test(event.stopReason ?? ""), gated: [...state.gated, ...(event.stopGates ?? [])] });
         const botId = reason && turn.carriable ? deps.botOf(threadId) : null;
-        const state = carried.get(threadId) ?? { count: 0, plans: 0, ours: false };
         if (!reason && (turn.made || (turn.effectful > 0 && claimsDone(turn.text))) && turn.carriable && !state.reviewed && deps.review) {
           const reviewer = deps.botOf(threadId);
           if (reviewer) void reviewOnce(reviewer, threadId, turn, state);
@@ -192,13 +210,15 @@ export function createFinishGuard(deps: FinishGuardDeps) {
         } else if (state.count >= MAX_CONTINUES) return;
         // a carry-on that only announced again, with no tool run, is making no progress
         if (reason.kind === "next" && state.count + state.plans > 0 && turn.tools === 0) return;
+        const gate = GATE_OF[reason.kind];
+        hold(threadId);
         later(() => {
-          if (deps.held(threadId)) return;
+          if (deps.held(threadId)) return release(threadId);
           carried.set(threadId, reason.kind === "plan"
             ? { ...state, plans: state.plans + 1, ours: true, planSignature: signature }
-            : { ...state, count: state.count + 1, ours: true });
+            : { ...state, count: state.count + 1, ours: true, gated: gate ? [...state.gated, gate] : state.gated });
           deps.line(threadId, reason);
-          deps.carryOn(botId, threadId, continueNote(reason)).catch(() => carried.delete(threadId));
+          carryOn(botId, threadId, continueNote(reason));
         }, START_DELAY_MS);
       }
     },
