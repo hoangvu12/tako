@@ -118,6 +118,13 @@ describe("threadMail", () => {
     expect(threadMail({ role: "user", relayed: true, text: pasted })).toBeNull();
   });
 
+  it("never folds a row that carries a person's words, whatever it says", () => {
+    expect(threadMail({ role: "user", peerAsk, relay: { kind: "reply", email: "other@example.org", name: "Other" }, text: pasted })).toBeNull();
+    expect(threadMail({ role: "user", peerAsk, sender: { name: "Alex", member: true }, text: pasted })).toBeNull();
+    expect(threadMail({ role: "user", peerAsk, via: "api", text: pasted })).toBeNull();
+    expect(threadMail({ role: "user", relayed: true, via: "api", text: pasted }, { room: true })).toBeNull();
+  });
+
   it("leaves the person's own lines, bot lines, unframed first lines and teammates' asks alone", () => {
     expect(threadMail({ role: "user", text: pasted })).toBeNull();
     expect(threadMail({ role: "user", text: brief })).toBeNull();

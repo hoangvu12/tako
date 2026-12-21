@@ -10,7 +10,7 @@ const { BotEditorStore, initialState } = await import("@/state/store");
 
 const at = (min: number) => Date.UTC(2026, 9, 21, 9, min);
 const peerAsk = { botId: "pepper", name: "Pepper" };
-type Row = Omit<Message, "id" | "at" | "parentId"> & { peerAsk?: typeof peerAsk; relayed?: true };
+type Row = Omit<Message, "id" | "at" | "parentId"> & { peerAsk?: typeof peerAsk; relayed?: true; relay?: { kind: "reply"; email: string; name: string } };
 const chain = (rows: Row[]) => rows.map((row, index) => ({ ...row, id: `m${index}`, at: at(index), ...(index ? { parentId: `m${index - 1}` } : {}) })) as Message[];
 const modelSelection = { instanceId: "test", model: "m" };
 const chatOf = (messages: Message[], task: Partial<NonNullable<Bot["tasks"]>[number]> = {}): Bot => ({
@@ -46,6 +46,7 @@ beforeAll(async () => {
     { role: "user", kind: "text", relayed: true, sender: { name: "Alex", member: true }, text: "#Pasted check finished [thread id: pasted-1]:\n\nHow is it going?" },
     { role: "user", kind: "text", peerAsk, text: "#README check finished [thread id: child-1]:\n\nThe README is current." },
     { role: "user", kind: "text", peerAsk, text: "#Docs check on Mac on Desk failed [thread id: child-2]:\n\nThe docs site was down." },
+    { role: "user", kind: "text", peerAsk, relay: { kind: "reply", email: "other@example.org", name: "Other" }, text: "#Notes on pricing on Mac on Desk finished [thread id: c]:\n\nDone" },
   ])));
   personStarted = mount(chatOf(chain([
     { role: "user", kind: "text", peerAsk, text: "Check the README on the build box." },
@@ -58,7 +59,7 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
-const page = () => [...chat.querySelectorAll("[data-mid]")].filter((row) => row.getAttribute("data-mid") !== "m3").map((row) => row.textContent).join("\n");
+const page = () => [...chat.querySelectorAll("[data-mid]")].filter((row) => !["m3", "m6"].includes(row.getAttribute("data-mid")!)).map((row) => row.textContent).join("\n");
 const line = (kind: string) => chat.querySelector<HTMLElement>(`[data-thread-mail="${kind}"]`)!;
 const parts = (kind: string) => [...line(kind).children].map((part) => part.textContent);
 const toggle = (kind: string) => line(kind).querySelector<HTMLButtonElement>("button[aria-expanded]")!;
@@ -91,6 +92,11 @@ describe("what a bot passes between its own threads", () => {
     expect(chat.querySelector('[data-mid="m3"] [data-thread-mail]')).toBeNull();
     expect(chat.querySelector('[data-mid="m3"] [data-chat-bubble="simple"]')?.textContent).toContain("[thread id: pasted-1]");
     expect(chat.querySelector('[data-mid="m1"] [data-chat-bubble="simple"]')?.textContent).toContain("On it.");
+  });
+
+  it("keeps a person's reply carried in under a bot as their words, whatever it says", () => {
+    expect(chat.querySelector('[data-mid="m6"] [data-thread-mail]')).toBeNull();
+    expect(chat.querySelector('[data-mid="m6"]')?.textContent).toContain("#Notes on pricing on Mac on Desk finished [thread id: c]:");
   });
 
   it("keeps the first line of a thread the person started on another device as their words", () => {

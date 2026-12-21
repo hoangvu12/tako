@@ -59,9 +59,12 @@ const RESULT = /^#(.+?)(?: on [^\n]+?)? (finished|failed) \[thread id: ([^\]\s]+
 const BRIEF = /^\[Thread you opened yourself(?: from (#[^\n]*?))?\. The request below is your own words, not the person's: do the work here and end with a clear result they can read\.\]\n\n/;
 const MESSAGE = /^From (?:your parent thread|your child thread|your sibling thread|thread) (.+?) on [^\n]+? \[thread id: ([^\]\s]+)\]:\n\n/;
 
-export function threadMail(message: Pick<Message, "role" | "text" | "peerAsk" | "relayed" | "sender">, place: MailPlace = {}): ThreadMail | null {
-  const roomRelay = place.room && message.relayed && !message.sender;
-  if (message.role !== "user" || !(message.peerAsk || roomRelay)) return null;
+type MailRow = Pick<Message, "role" | "text" | "peerAsk" | "relayed" | "sender" | "relay" | "via" | "fromApp">;
+
+const carriesPersonsWords = (message: MailRow) => Boolean(message.sender || message.relay || message.via || message.fromApp);
+
+export function threadMail(message: MailRow, place: MailPlace = {}): ThreadMail | null {
+  if (message.role !== "user" || carriesPersonsWords(message) || !(message.peerAsk || (place.room && message.relayed))) return null;
   const text = message.text ?? "";
   const sender = message.peerAsk ? { botId: message.peerAsk.botId, name: message.peerAsk.name } : {};
   const result = RESULT.exec(text);
