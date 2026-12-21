@@ -3040,7 +3040,7 @@
     },
     {
       "name": "propose_profile",
-      "description": "Submit user-requested changes to your own name, title, description, standing instructions (SOUL.md), working folder (cwd), colour, look (what your mascot wears on its head), reply style, voice, or your alert and voice toggles (notifications, speakReplies, voiceNotes). Keep SOUL.md short, who you are and the rules you never break; put step-by-step procedure into a skill instead. Permissions, connected apps, computer, memory on/off and sidebar sections are the person's to change in your settings: say so. A Chief of Staff may pass for_bot_id (from list_bots) for a requested change to another bot. Its result says whether the change applied, waits on the person's card (end your turn), or failed. It never raises another bot's execution permissions.",
+      "description": "Submit user-requested changes to your own name, title, description, standing instructions (SOUL.md), working folder (cwd), look (colour, what your mascot wears, body shape, pinned face), reply style, voice, or your alert and voice toggles (notifications, speakReplies, voiceNotes). Keep SOUL.md short, who you are and the rules you never break; put step-by-step procedure into a skill instead. Permissions, connected apps, computer, memory on/off and sidebar sections are the person's to change in your settings: say so. A Chief of Staff may pass for_bot_id (from list_bots) for a requested change to another bot. Its result says whether the change applied, waits on the person's card (end your turn), or failed. It never raises another bot's execution permissions.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -3154,6 +3154,34 @@
               "shades",
               "moustache"
             ]
+          },
+          "takoBody": {
+            "type": "string",
+            "enum": [
+              "regular",
+              "tall",
+              "squat",
+              "ball",
+              "tiny",
+              "big"
+            ]
+          },
+          "mascotExpression": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "happy",
+              "curious",
+              "drowsy",
+              "working",
+              "thinking",
+              "listening",
+              "sleeping",
+              "suspicious",
+              "proud",
+              ""
+            ],
+            "description": "Pinned face; empty: none."
           },
           "replyStyle": {
             "type": "string",
