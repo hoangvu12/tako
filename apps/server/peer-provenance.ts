@@ -154,15 +154,18 @@ export function escapeNotes(text: string): string {
   return text.replace(OPENER, (bracket, at: number) => opensNote(text, at + bracket.length) ? "(" : bracket);
 }
 
+/** JSON with U+0085, U+2028 and U+2029 escaped too: JSON.stringify keeps them raw, and a model reads each as a line break. */
+export const oneLineJson = (value: unknown): string => JSON.stringify(value).replace(/[\u0085\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+
 export function withoutDeliveredNote(text: string): string {
   return text.replace(LEADING_NOTE, "").replace(/^\[From [^\]\n]*\]/u, "").trim();
 }
 
 /** The body is JSON-encoded so it cannot start a line of its own that reads like the user's. */
 export function peerLineText(rawName: string, text: string, kind: "report" | "delivered"): string {
-  if (kind === "report") return `${reportNote(rawName)}\n${JSON.stringify(escapeNotes(text))}`;
+  if (kind === "report") return `${reportNote(rawName)}\n${oneLineJson(escapeNotes(text))}`;
   const note = LEADING_NOTE.exec(text)?.[0] ?? "";
-  return `${fromNoteWith(botWho(peerName(rawName)), "message", AUTHORITY.info, "delivered earlier, not your user; an older note it opens with says what it is")}\n${JSON.stringify(note + escapeNotes(text.slice(note.length)))}`;
+  return `${fromNoteWith(botWho(peerName(rawName)), "message", AUTHORITY.info, "delivered earlier, not your user; an older note it opens with says what it is")}\n${oneLineJson(note + escapeNotes(text.slice(note.length)))}`;
 }
 
 /** A person-role line as a bot reads it: the person's own typed line in a one-on-one chat as it is; every other one
@@ -171,7 +174,7 @@ export function peerLineText(rawName: string, text: string, kind: "report" | "de
 export function labelledLine(line: ProvenanceLine, text: string, labels: LineLabels): string {
   const note = lineNote(line, labels);
   if (!note) return text;
-  return `${note}\n${informationOnly(note) ? JSON.stringify(escapeNotes(text)) : escapeNotes(text)}`;
+  return `${note}\n${informationOnly(note) ? oneLineJson(escapeNotes(text)) : escapeNotes(text)}`;
 }
 
 export function peerProvenanceAuthor(text: string): string | null {
