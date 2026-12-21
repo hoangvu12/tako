@@ -34,14 +34,14 @@ export function LookGrid({ color, faceColor, selected, disabled, onPick, onPoint
       role="group"
       aria-label={t("botPanel.avatar.item")}
       data-look-grid=""
-      className="mx-auto flex w-fit flex-col gap-1 py-1.5"
+      className="flex flex-col gap-1 self-stretch py-1.5"
       onPointerLeave={onPointerLeave}
       onBlur={onBlur}
     >
       {TAKO_LOOK_GROUPS.map(({ kind, looks }) => (
         <div key={kind} role="group" aria-labelledby={`${headingId}-${kind}`} data-look-group={kind}>
           <div id={`${headingId}-${kind}`} className="px-1 text-[12px] leading-4 text-ink-secondary">{t(`botPanel.avatar.lookGroup.${kind}`)}</div>
-          <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(7, ${TILE}px)` }}>
+          <div className="grid grid-cols-7 justify-items-center gap-0.5">
             {looks.map((id) => (
               <button
                 key={id}
