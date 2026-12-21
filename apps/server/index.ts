@@ -7560,7 +7560,6 @@ async function startOrQueueOpenedThread(
   const peerAsk = { ...asker, unattended: unattended || undefined };
   const decision = admit("opened-thread", {}, {
     atCapacity: botAtThreadCapacity(botId, threadId),
-    threadBusy: threadBusy(botId, threadId),
     groupTurn: Boolean(activeGroupTurnForBot(botId)),
   });
   if (decision.action === "queue") {
@@ -8874,11 +8873,11 @@ async function beginTurn(
         return;
       }
       if (!ownsLatestGeneration) {
-        settleDirectFollowup(dispatchClaimId, { ok: false, text: e instanceof Error ? e.message : String(e) });
+        settleDirectFollowup(dispatchClaimId, { ok: false, text: e instanceof Error ? e.message : String(e), hostError: true });
         return;
       }
       if (e instanceof ComputerWaitParked) {
-        settleDirectFollowup(dispatchClaimId, { ok: false, text: e.message });
+        settleDirectFollowup(dispatchClaimId, { ok: false, text: e.message, hostError: true });
         if (store.taskByThread(bot.id, threadId)?.activity !== "dead") {
           store.setTaskActivity(bot.id, threadId, "parked.computer");
         }
@@ -12102,8 +12101,8 @@ const threadResults = createThreadResults({ store, busy: (botId, threadId) => th
 } });
 const teammates = createTeammates({ dataDir: DATA_DIR, link: deviceLink, rows: deviceBots.botsElsewhere, store,
   answered: (nodeId, answer, deviceId) => { const node = coordinator.node(nodeId); return node?.status === "waiting" && teammateAway(node.botId)?.owner === deviceId && coordinator.answerNode(nodeId, answer); },
-  start: (botId, threadId, text, origin, asker, queued) => startOrQueueOpenedThread(botId, threadId, text, false, origin, queued, asker), unqueue: (botId, threadId, queueId) => cancelSteeredMessage(botId, queueId, threadId), stop: (botId, threadId) => stopThreadForPerson(botId, threadId),
-  canStart: canAdmitDirectTurn, busy: threadBusy, threadState: workerThreadHost.workers.state, unsettled: (botId, threadId) => threadBusy(botId, threadId) || finishGuard.carryOnPending(threadId) || turnSends.owesResume(threadId) || queuedThreadPosition(botId, threadId) !== null || hasQueuedSteeredMessages(botId, threadId) || coordinator.awaitingAnswer(threadId) || coordinator.awaitingTeammateThreads().has(threadId) || coordinator.outstandingFor(threadId).length > 0 });
+  start: (botId, threadId, text, origin, asker) => startOrQueueOpenedThread(botId, threadId, text, false, origin, () => {}, asker), stop: (botId, threadId) => stopThreadForPerson(botId, threadId),
+  canStart: canAdmitDirectTurn, busy: (botId, threadId) => threadBusy(botId, threadId) || turnSends.owesResume(threadId), threadState: workerThreadHost.workers.state, unsettled: (botId, threadId) => threadBusy(botId, threadId) || finishGuard.carryOnPending(threadId) || turnSends.owesResume(threadId) || queuedThreadPosition(botId, threadId) !== null || hasQueuedSteeredMessages(botId, threadId) || coordinator.awaitingAnswer(threadId) || coordinator.awaitingTeammateThreads().has(threadId) || coordinator.outstandingFor(threadId).length > 0 });
 setInterval(() => void retireDuskBotOffHome({ store, self: deviceLink.id, chosenHome: () => home?.home() ?? null, index: deviceBots.index, keepUnder: remoteThreads.keepUnder, moveTo: deviceMoves.moveDuskTo, holdsForHome: () => home?.holdsForHome() ?? true, handOver: vault.handOverBot }), 2_000).unref();
 // `routines` is assigned at boot, so it is read per request.
 const deviceCommands = serveDeviceCommands(deviceLink, { commandDir: shellIntegrations.commandDir, url: `http://127.0.0.1:${PORT}` }); const references = createReferences({ store, documentsDir: join(DATA_DIR, "bot-documents"), messageFileRoots: messageFileRootsForThread, attachmentsDir: ATTACHMENTS_DIR, readsThread: (auth, id) => visibleTo(viewerFor(auth)).thread(id), filesAllowed: ownerOrAdmin }); ROUTES.push(createBotMessageRoutes({ clearConversation, typedOverHeldCards: (threadId) => { outboundRequests.replied(threadId); xAccountCards.replied(threadId); routines?.personWrote(threadId); },

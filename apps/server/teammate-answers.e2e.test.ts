@@ -71,8 +71,6 @@ async function resultFor(requestId: string): Promise<NonNullable<Row["tool"]>> {
   return found!.tool!;
 }
 
-const queued = async (threadId: string) => (((await api(serverB, "GET", "/api/bots?messages=0")).botQueuedMessages ?? {}) as Record<string, unknown[]>)[threadId]?.length ?? 0;
-const queuedOnB = (threadId: string) => vi.waitFor(async () => { if (!await queued(threadId)) throw new Error("server-b has not queued the work"); }, POLL);
 async function busyThread(name: string, tag: string): Promise<{ filer: Bot; threadId: string }> {
   const filer = await teammate(name);
   script(serverB, filer, { key: `sort-${tag}`, match: [`Sort the files ${tag}.`], reply: `Files sorted ${tag}.` });
@@ -117,30 +115,22 @@ describe("a teammate on another Device", () => {
     }
   }, 240_000);
 
-  it("busy in the thread it is sent to runs the work after what is going there, as the receipt says", async () => {
+  it("busy with other work in the thread it is sent to refuses the ask at once, says why, and never runs it", async () => {
     const { filer, threadId } = await busyThread("Filer", "2e2e");
     script(serverB, filer, { key: "rename", match: ["Rename the files 2e2f."], reply: "Files renamed 2e2f." });
     const [retry] = await handOver("hand-rename", { to: filer, message: "Rename the files 2e2f.", thread: threadId });
-    expect(retry!.detail).toContain("after the work still going in that thread");
-    await queuedOnB(threadId);
+    expect(retry!.detail).toContain("Filer's thread there has work going: if it is still busy when this arrives, this does not start and you hear back why");
+    expect(retry!.detail).not.toContain("after the work still going");
+    expect(await resultFor(retry!.requestId)).toMatchObject({ ok: false });
+    const [status] = said(await plannerSays("rename-status", [{ tool: "assignment_status", arguments: { id: retry!.requestId } }]));
+    expect(status).toMatch(new RegExp(`^Assignment ${retry!.requestId} → @Filer: failed \\(host_error\\)`));
+    expect(status).toContain("Not started: Filer is busy with earlier work in that thread. Send it again once that work has ended.");
 
     writeFileSync(gate("hold-2e2e"), "");
-    expect(await resultFor(retry!.requestId)).toMatchObject({ ok: true, output: "Files renamed 2e2f." });
-  }, 180_000);
-
-  it("busy when the asker stops the work it queued there drops only that work and lets its running turn finish", async () => {
-    const { filer, threadId } = await busyThread("Stacker", "6k6k");
-    script(serverB, filer, { key: "restack", match: ["Restack the files 6k6l."], reply: "Files restacked 6k6l." });
-    await handOver("hand-restack", { to: filer, message: "Restack the files 6k6l.", thread: threadId });
-    await queuedOnB(threadId);
-
-    await plannerSays("stop-restack", [{ tool: "stop_thread", arguments: { all: true } }]);
-    await vi.waitFor(async () => { if (await queued(threadId)) throw new Error("the retry is still queued on server-b"); }, POLL);
-    writeFileSync(gate("hold-6k6k"), "");
-    await vi.waitFor(async () => { if (!(await rows(serverB, threadId)).some((row) => row.role === "bot" && row.text === "Holding 6k6k.")) throw new Error("the running turn has not finished"); }, POLL);
+    await vi.waitFor(async () => { if (!(await rows(serverB, threadId)).some((row) => row.role === "bot" && row.text === "Holding 2e2e.")) throw new Error("the running turn has not finished"); }, POLL);
     await settled(serverB, filer, threadId);
     await sleep(2_000);
-    expect(turn(serverB, "restack")).toBeUndefined();
+    expect(turn(serverB, "rename")).toBeUndefined();
   }, 180_000);
 
   it("that ends without a reply reads to the asker as a host error, not a provider error", async () => {

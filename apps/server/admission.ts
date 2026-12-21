@@ -10,7 +10,7 @@ export type AdmissionSurface =
   | "guarded" // guarded external send: refuse when anything is busy
   | "unattended" // routines/webhooks: busy means a missed run
   | "peer" // delegations and resume drains: slot-aware admission
-  | "opened-thread"
+  | "opened-thread" // a bot's self-opened thread: queue behind a slot
   | "incident"; // a report to the Chief's incidents thread: never refused
 
 export type AdmissionQueueReason = "capacity" | "group-turn";
@@ -147,8 +147,8 @@ export function admit(
       return { action: "start" };
     }
     case "opened-thread": {
-      if (state.atCapacity || state.threadBusy || state.groupTurn) {
-        return { action: "queue", reason: state.atCapacity ? "capacity" : state.groupTurn ? "group-turn" : undefined };
+      if (state.atCapacity || state.groupTurn) {
+        return { action: "queue", reason: state.atCapacity ? "capacity" : "group-turn" };
       }
       return { action: "start" };
     }

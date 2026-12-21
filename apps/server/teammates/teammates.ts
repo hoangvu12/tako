@@ -55,7 +55,7 @@ export const teammateClose = linkRoute("teammate-close", z.object({ nodeId: z.st
 
 const savedRun = z.object({
   nodeId: z.string(), caller: z.string(), botId: z.string(), threadId: z.string(), since: z.string().optional(),
-  at: z.number(), done: outcome.optional(), asked: z.string().optional(), answeredHere: z.boolean().optional(), queued: z.string().optional(),
+  at: z.number(), done: outcome.optional(), asked: z.string().optional(), answeredHere: z.boolean().optional(),
 });
 type Run = z.infer<typeof savedRun>;
 
@@ -80,8 +80,7 @@ export interface TeammatesDeps {
   link: DeviceLink;
   rows(): BotRow[];
   store: Pick<Store, "bots" | "ownBot" | "tasks" | "taskByThread" | "createTask" | "workThread" | "activePath" | "messagesFor" | "patchMessage" | "onChange" | "setTaskClosedBy">;
-  start(botId: string, threadId: string, text: string, origin: WorkOrigin, asker: { botId: string; name: string }, queued: (queueId: string) => void): Promise<Opened>;
-  unqueue(botId: string, threadId: string, queueId: string): boolean;
+  start(botId: string, threadId: string, text: string, origin: WorkOrigin, asker: { botId: string; name: string }): Promise<Opened>;
   unsettled(botId: string, threadId: string): boolean;
   busy(botId: string, threadId: string): boolean;
   threadState(botId: string, threadId: string): Exclude<ThreadState, "closed">;
@@ -91,6 +90,7 @@ export interface TeammatesDeps {
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value : undefined);
+const busyRefusal = (name: string) => `Not started: ${name} is busy with earlier work in that thread. Send it again once that work has ended.`;
 const askerOf = (from: BotRecord, threadId: string): z.input<typeof asker> => ({ botId: from.id, name: from.name, threadId, peers: from.peers, visibility: from.visibility });
 
 export function createTeammates(deps: TeammatesDeps) {
@@ -241,9 +241,14 @@ export function createTeammates(deps: TeammatesDeps) {
     }
     const record: Run = { nodeId: input.nodeId, caller: caller.id, botId: target.id, threadId: input.threadId, since: store.activePath(input.threadId).at(-1)?.id, at: Date.now() };
     runs.set(record.nodeId, record);
+    if (deps.busy(target.id, input.threadId)) {
+      record.done = { ok: false, result: busyRefusal(target.name), hostError: true };
+      save();
+      return {};
+    }
     const asked = input.answer === undefined ? undefined : openQuestion(store.messagesFor(input.threadId));
     if (asked?.card) store.patchMessage(input.threadId, asked.id, { card: { ...asked.card, answered: "answer", answeredText: input.answer, answeredBy: { kind: "bot", name: input.from.name } } });
-    const started = await deps.start(target.id, input.threadId, input.text, input.origin, { botId: input.from.botId, name: input.from.name }, (queueId) => { record.queued = queueId; });
+    const started = await deps.start(target.id, input.threadId, input.text, input.origin, { botId: input.from.botId, name: input.from.name });
     if (started.state === "failed") record.done = { ok: false, result: started.error, hostError: true };
     save();
     return {};
@@ -295,11 +300,7 @@ export function createTeammates(deps: TeammatesDeps) {
 
   link.handle(teammateStop, async ({ nodeId }, caller) => {
     const record = handedBy(nodeId, caller.id);
-    if (record.done) return {};
-    if (record.queued && deps.unqueue(record.botId, record.threadId, record.queued)) {
-      record.done = { ok: false, result: "Stopped before it started." };
-      save();
-    } else if (deps.unsettled(record.botId, record.threadId)) await deps.stop(record.botId, record.threadId);
+    if (!record.done && deps.unsettled(record.botId, record.threadId)) await deps.stop(record.botId, record.threadId);
     return {};
   });
 
