@@ -366,7 +366,6 @@ describe("peer allow-list", () => {
         { peers: [peer.id, other.id], acknowledgePeerScope: true },
         { peers: null, acknowledgePeerScope: true },
         { approvePeerComms: false },
-        { section: "Finance" },
         { alwaysAllow: ["Bash", "Bash:curl"] },
       ];
       for (const body of attempts) {

@@ -104,6 +104,16 @@ describe("tako_action", () => {
     expect((await ownBots(serverA)).some((bot) => bot.id === scout.id)).toBe(false);
   }, 120_000);
 
+  it("moves another bot to a sidebar section in the middle of its own turn", async () => {
+    const porter: { id: string } = (await api(serverA, "POST", "/api/bots", { name: "Porter" })).body.bot;
+    const [moved] = await duskBotTurn("T30-SECTION", [
+      { tool: "tako_action", arguments: { action: "bot.set-section", input: { id: porter.id, section: "Helper" } } },
+    ]);
+    expect(moved).toContain("Move a bot to a sidebar section: done.");
+    expect((await ownBots(serverA)).find((bot) => bot.id === porter.id)).toMatchObject({ section: "Helper" });
+    expect(await openCard()).toBeUndefined();
+  }, 120_000);
+
   it("turns a bot's browser off at once, with no card", async () => {
     const [off] = await duskBotTurn("T30-BROWSER-OFF", [
       { tool: "tako_action", arguments: { action: "bot.set-browser", input: { id: scout.id, browser: false } } },
