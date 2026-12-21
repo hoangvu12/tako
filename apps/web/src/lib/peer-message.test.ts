@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { peerLine, peerRequest } from "./peer-message";
+import { peerLine, peerRequest, threadMail } from "./peer-message";
 
 const NOTE = (opening: string, name: string, rest: string) =>
   `[${opening} @${name}, another bot in this dusk bot workspace${rest}]`;
@@ -76,5 +76,60 @@ describe("peerRequest", () => {
     expect(peerRequest({ role: "bot", text: "hi", roomRequest: request }, "engineer")).toBeNull();
     expect(peerRequest({ role: "user", text: "hi", from, roomRequest: request }, "engineer")).toBeNull();
     expect(peerRequest({ role: "bot", text: "hi", from, roomRequest: request }, "pepper")).toBeNull();
+  });
+});
+
+describe("threadMail", () => {
+  const peerAsk = { botId: "pepper", name: "Pepper" };
+  const brief = "[Thread you opened yourself from #Plan the launch. The request below is your own words, not the person's: do the work here and end with a clear result they can read.]\n\nCheck the README.";
+  const pasted = "#README check finished [thread id: t-1]:\n\nAll good.";
+
+  it("reads a thread's result and drops its thread id from what the person reads", () => {
+    expect(threadMail({ role: "user", peerAsk, text: pasted })).toEqual({
+      kind: "result", botId: "pepper", name: "Pepper", title: "README check", ok: true, threadId: "t-1", body: "#README check finished:\n\nAll good.",
+    });
+  });
+
+  it("drops the device a result came back from, even one with spaces in its name", () => {
+    expect(threadMail({ role: "user", peerAsk, text: "#Build on Laptop failed [thread id: t-2]:\n\nIt broke." })).toMatchObject({ title: "Build", ok: false, body: "#Build failed:\n\nIt broke." });
+    expect(threadMail({ role: "user", peerAsk, text: "#Build on Mac on Desk finished [thread id: t-2]:\n\nDone." })).toMatchObject({ title: "Build", body: "#Build finished:\n\nDone." });
+  });
+
+  it("keeps a local thread's whole title when it has the word on in it", () => {
+    const titleOf = (threadId: string) => (threadId === "t-3" ? "Notes on pricing" : undefined);
+    expect(threadMail({ role: "user", peerAsk, text: "#Notes on pricing finished [thread id: t-3]:\n\nDone." }, { titleOf })).toMatchObject({ title: "Notes on pricing", body: "#Notes on pricing finished:\n\nDone." });
+    expect(threadMail({ role: "user", peerAsk, text: "From your parent thread #Notes on pricing on Mac on Desk [thread id: t-3]:\n\nHi." }, { titleOf })).toMatchObject({ from: "#Notes on pricing" });
+  });
+
+  it("reads a thread's opening brief without the framing written for the bot", () => {
+    expect(threadMail({ role: "user", peerAsk, text: brief })).toEqual({ kind: "brief", botId: "pepper", name: "Pepper", from: "#Plan the launch", body: "Check the README." });
+  });
+
+  it("reads a message from a related thread without its device or thread id", () => {
+    expect(threadMail({ role: "user", peerAsk, text: "From your parent thread #Plan on Laptop [thread id: p-1]:\n\nAlso check the docs." })).toEqual({
+      kind: "message", botId: "pepper", name: "Pepper", from: "#Plan", threadId: "p-1", body: "Also check the docs.",
+    });
+    expect(threadMail({ role: "user", peerAsk, text: "From your child thread #Docs on Mac on Desk [thread id: c-1]:\n\nHalfway." })).toMatchObject({ kind: "message", from: "#Docs", body: "Halfway." });
+  });
+
+  it("folds a relayed line only in a room and only when no person sent it", () => {
+    expect(threadMail({ role: "user", relayed: true, text: pasted }, { room: true })).toMatchObject({ kind: "result", title: "README check" });
+    expect(threadMail({ role: "user", relayed: true, sender: { name: "Alex", member: true }, text: pasted }, { room: true })).toBeNull();
+    expect(threadMail({ role: "user", relayed: true, text: pasted })).toBeNull();
+  });
+
+  it("never folds a row that carries a person's words, whatever it says", () => {
+    expect(threadMail({ role: "user", peerAsk, relay: { kind: "reply", email: "other@example.org", name: "Other" }, text: pasted })).toBeNull();
+    expect(threadMail({ role: "user", peerAsk, sender: { name: "Alex", member: true }, text: pasted })).toBeNull();
+    expect(threadMail({ role: "user", peerAsk, via: "api", text: pasted })).toBeNull();
+    expect(threadMail({ role: "user", relayed: true, via: "api", text: pasted }, { room: true })).toBeNull();
+  });
+
+  it("leaves the person's own lines, bot lines, unframed first lines and teammates' asks alone", () => {
+    expect(threadMail({ role: "user", text: pasted })).toBeNull();
+    expect(threadMail({ role: "user", text: brief })).toBeNull();
+    expect(threadMail({ role: "bot", peerAsk, text: brief })).toBeNull();
+    expect(threadMail({ role: "user", peerAsk, text: "Check the README on the build box." })).toBeNull();
+    expect(threadMail({ role: "user", peerAsk: { botId: "amy", name: "Amy" }, text: "[From @Amy (bot) · message · reply to them]\n\nWhich database?" })).toBeNull();
   });
 });

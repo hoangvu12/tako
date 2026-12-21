@@ -61,7 +61,7 @@ import { BrowserPartLine } from "./BrowserPartLine";
 import { browserPartFor } from "@/lib/browser-part";
 import { advancedFeature, liveCallEnabled, voiceCallsEnabled, showToolCallsEnabled } from "@/lib/feature-flags";
 import { normalizeState } from "@/lib/mascot";
-import { peerLine, peerRequest, type PeerLine } from "@/lib/peer-message";
+import { peerLine, peerRequest, threadMail, type PeerLine } from "@/lib/peer-message";
 import { lineBackAfterReplyMs, replyHidesLine, sendNotYetDelivered, showWorkingDots } from "@/lib/turn-tail";
 import { useLandedReply } from "@/hooks/use-landed-reply";
 import { useNotesWork } from "@/lib/notes-arrival";
@@ -141,6 +141,7 @@ import { tailWindowStart } from "@/lib/transcript-window";
 import { useUnreadDivider } from "@/hooks/use-unread-divider";
 import { NewMessagesDivider } from "./NewMessagesDivider";
 import { PeerExchangeLine } from "./PeerExchangeLine";
+import { ThreadMailFold, taskTitles } from "./ThreadMailLine";
 import { exchangeDrawsNothing } from "@/lib/peer-exchange";
 import { useExchangeRows } from "@/hooks/use-exchange-runs";
 import { unreadMessageIds } from "@/lib/unread-divider";
@@ -839,6 +840,7 @@ const MessagesList = memo(function MessagesList({
   const { botId, threadId, botName, botColor, bots, hasMore, focus, showToolCalls, locale, bubbleStyle, cancelTool, shows } = useChatRows(), busy = use(ChatBusyContext);
   // A finished turn keeps the bot's progress lines and folds only its tool steps under "Worked for", in both modes.
   const items = useMemo(() => groupTranscript(messages, { advanced: showToolCalls }), [messages, locale, showToolCalls]);
+  const mailPlace = useMemo(() => ({ titleOf: taskTitles(bots) }), [bots]);
   const { traces, details } = useMemo(() => turnExtras(messages), [messages]);
   const newestMessageId = messages.at(-1)?.id;
   let newestUserMessageId: string | undefined;
@@ -946,6 +948,8 @@ const MessagesList = memo(function MessagesList({
               return <ScreenFrame threadId={threadId} message={m} />;
             default: {
               if (m.document) return <DocumentCard message={m} threadId={threadId} />;
+              const mail = threadMail(m, mailPlace);
+              if (mail) return <ThreadMailFold mail={mail} bots={bots}><Bubble message={{ ...m, text: mail.body }} editing={false} pinned={m.id === pinnedMessageId} onStartEdit={onStartEdit} onCancelEdit={onCancelEdit} onSubmitEdit={onSubmitEdit} onReply={onReply} underExchangeLine /></ThreadMailFold>;
               return (
                 <Bubble
                   message={m}
