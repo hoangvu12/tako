@@ -7,7 +7,7 @@ const HOUR_TTL_SECONDS = 60 * 60;
 export interface IdleFacts {
   settingOn: boolean;
   threadChoice: boolean | undefined;
-  workerThread: boolean;
+  compactable: boolean;
   claude: boolean;
   archived: boolean;
   contextTokens: number | undefined;
@@ -17,12 +17,12 @@ export interface IdleFacts {
   queued: boolean;
 }
 
-export type IdleSkip = "off" | "not-claude" | "not-a-thread" | "archived" | "small" | "busy" | "question" | "background" | "queued" | "expired";
+export type IdleSkip = "off" | "not-claude" | "subagent" | "archived" | "small" | "busy" | "question" | "background" | "queued" | "expired";
 
 export function idleSkip(facts: IdleFacts, cacheExpired: boolean): IdleSkip | null {
   if (!(facts.threadChoice ?? facts.settingOn)) return "off";
   if (!facts.claude) return "not-claude";
-  if (!facts.workerThread) return "not-a-thread";
+  if (!facts.compactable) return "subagent";
   if (facts.archived) return "archived";
   if ((facts.contextTokens ?? 0) < IDLE_COMPACT_MIN_TOKENS) return "small";
   if (facts.busy) return "busy";
@@ -89,6 +89,8 @@ export function createIdleCompaction(deps: IdleCompactionDeps) {
       if (!compaction && at !== undefined && armable(threadId)) armed.set(threadId, deps.after(Math.max(0, at - deps.now()), () => fire(threadId)));
       return { cacheExpiresAt: expiry };
     },
+
+    compactsWhenIdle: armable,
 
     settingsChanged(): void {
       for (const threadId of armed.keys()) if (!armable(threadId)) disarm(threadId);

@@ -47,6 +47,8 @@ async function open(fixture: Awaited<ReturnType<typeof launchVerificationServer>
   plan(worker);
   await cli("send", "--bot", bot.id, "--task", main, "--text", "MAIN_ASK close the export job.");
   await expect.poll(async () => (await tasks()).find((task) => task.threadId === worker).closedBy, POLL).toBeDefined();
+  const answeredReport = (rows: any[]) => rows.slice(rows.findIndex((m) => m.role === "user" && m.text?.startsWith("#Export job finished")) + 1 || rows.length).some((m) => m.role === "bot" && m.kind === "text");
+  await expect.poll(async () => answeredReport(await messages(main)), POLL).toBe(true);
   await settled();
   const prompts = () => readFileSync(join(scratch, "prompts.jsonl"), "utf8").trim().split("\n").map((line) => JSON.stringify(JSON.parse(line)));
   const launches = () => readdirSync(scratch).filter((name) => name.startsWith("dump-")).map((name) => JSON.parse(readFileSync(join(scratch, name), "utf8")) as { env: Record<string, string>; cwd: string });
@@ -55,14 +57,19 @@ async function open(fixture: Awaited<ReturnType<typeof launchVerificationServer>
   return { bot, main, worker, call, messages, settled, prompts, launches, task, userIds };
 }
 
-it("a worker thread compacts in its engine on /compact and Claude compacts it on its own; the bot's own chat does neither", () => withWorkerThread({}, async (f) => {
-  const launchedIn = (threadId: string) => f.launches().filter((launch) => launch.cwd.includes(threadId)).map((launch) => launch.env.DISABLE_AUTO_COMPACT ?? "unset");
-  expect(launchedIn(f.main)).toEqual(["1"]);
-  expect(launchedIn(f.worker)).toEqual(["unset"]);
+it("the bot's own chat and its worker thread compact in their engine on /compact, and both launch Claude the same way, free to compact on its own", () => withWorkerThread({}, async (f) => {
+  const compactionEnv = (threadId: string) => f.launches().filter((launch) => launch.cwd.includes(threadId))
+    .map((launch) => Object.fromEntries(Object.entries(launch.env).filter(([name]) => /COMPACT/.test(name))));
+  expect(compactionEnv(f.main)).toEqual([{}]);
+  expect(compactionEnv(f.worker)).toEqual(compactionEnv(f.main));
   expect((await f.task(f.worker)).cacheExpiresAt).toBeGreaterThan(Date.now() + 50 * 60_000);
-  expect((await f.task(f.main)).cacheExpiresAt).toBeUndefined();
+  expect((await f.task(f.main)).cacheExpiresAt).toBeGreaterThan(Date.now() + 50 * 60_000);
 
-  expect(await f.call("POST", `/api/bots/${f.bot.id}/compact`, { threadId: f.main })).toMatchObject({ status: 409, body: { code: "not_a_thread" } });
+  expect(await f.call("POST", `/api/bots/${f.bot.id}/compact`, { threadId: f.main })).toEqual({ status: 200, body: { ok: true, threadId: f.main, how: "native" } });
+  await expect.poll(async () => (await f.messages(f.main)).filter((m) => m.kind === "compacted").map((m) => m.compacted.state), POLL).toEqual(["done"]);
+  await f.settled();
+  expect((await f.task(f.main)).usage.context.tokens).toBe(30_000);
+
   expect((await f.call("POST", `/api/bots/${f.bot.id}/read`, { threadId: f.worker })).status).toBe(200);
   const before = await f.task(f.worker), userIdsBefore = await f.userIds(f.worker);
   expect(before.closedBy).toBeDefined();
@@ -78,19 +85,19 @@ it("a worker thread compacts in its engine on /compact and Claude compacts it on
   expect(after.slice(after.findIndex((m) => m.kind === "compacted"))).toHaveLength(1);
   expect(await f.userIds(f.worker)).toEqual(userIdsBefore);
   expect(await f.task(f.worker)).toMatchObject({ unread: false, closedBy: before.closedBy });
-  expect(f.prompts().filter((prompt) => prompt.includes("/compact"))).toEqual([expect.stringContaining('"content":"/compact the export path"')]);
+  expect(f.prompts().filter((prompt) => prompt.includes("/compact"))).toEqual(['"content":"/compact"', '"content":"/compact the export path"'].map((frame) => expect.stringContaining(frame)));
   expect((await f.task(f.worker)).usage.context.tokens).toBe(30_000);
-  expect((await f.messages(f.main)).some((m) => m.kind === "compacted")).toBe(false);
 }), 180_000);
 
-it("an idle worker thread over 200k compacts once before its cache expires, with no message of its own", () => withWorkerThread({ DUSK_IDLE_COMPACT_AFTER_MS: "6000" }, async (f) => {
-  const userIdsBefore = await f.userIds(f.worker);
-  await expect.poll(async () => (await f.messages(f.worker)).filter((m) => m.kind === "compacted").map((m) => m.compacted.state), POLL).toEqual(["done"]);
+it("an idle chat or worker thread over 200k compacts once before its cache expires, with no message of its own", () => withWorkerThread({ DUSK_IDLE_COMPACT_AFTER_MS: "6000" }, async (f) => {
+  const userIdsBefore = { main: await f.userIds(f.main), worker: await f.userIds(f.worker) };
+  for (const threadId of [f.main, f.worker]) {
+    await expect.poll(async () => (await f.messages(threadId)).filter((m) => m.kind === "compacted").map((m) => m.compacted.state), POLL).toEqual(["done"]);
+  }
   await f.settled();
   await new Promise((resolve) => setTimeout(resolve, 4_000));
 
-  expect((await f.messages(f.worker)).filter((m) => m.kind === "compacted")).toHaveLength(1);
-  expect(await f.userIds(f.worker)).toEqual(userIdsBefore);
-  expect(f.prompts().filter((prompt) => prompt.includes('"content":"/compact"'))).toHaveLength(1);
-  expect((await f.messages(f.main)).some((m) => m.kind === "compacted")).toBe(false);
+  for (const threadId of [f.main, f.worker]) expect((await f.messages(threadId)).filter((m) => m.kind === "compacted")).toHaveLength(1);
+  expect({ main: await f.userIds(f.main), worker: await f.userIds(f.worker) }).toEqual(userIdsBefore);
+  expect(f.prompts().filter((prompt) => prompt.includes('"content":"/compact"'))).toHaveLength(2);
 }), 180_000);

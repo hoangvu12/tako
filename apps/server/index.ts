@@ -137,7 +137,6 @@ import { HANDOFF_BRIEF_RULE } from "./handoff-brief.ts"; import { hostTimeZone, 
 import { createMemoryUpkeep, dreamConversations } from "./memory-upkeep.ts";
 import { createCacheKeepWarm, type KeepWarmStatus, type KeepWarmTarget } from "./cache-keepwarm.ts";
 import { createIdleCompaction } from "./idle-compaction.ts"; import { createCompactionRows } from "./compaction-rows.ts";
-import { isCodingWorkerThread } from "../../packages/shared/compaction.ts";
 import { bigWorkflowIn, createSkillReview, turnToolSteps } from "./skill-review.ts"; import { createLearningOrigins } from "./learning-origins.ts";
 import { createSideJobs, helperSelection } from "./side-jobs.ts";
 import { factsMentioning, memoryProjection, notesText, memoryRecall, memoryUpdate, type MemoryTurn } from "./memory-library-tools.ts"; import { importLegacyMemory, importMemoryText } from "./memory-library-import.ts"; import { createMemoryLibraryRoutes } from "./routes/memory-library.ts"; import { dayConversations, digestsOf } from "./memory-digests.ts"; import { botScope, userScope } from "./memory-library.ts";
@@ -5016,7 +5015,7 @@ const cacheKeepWarm = createCacheKeepWarm({
   ineligible: ({ threadId, botId, instanceId }) => {
     if (!store.bot(botId)) return "the bot was deleted";
     if (!store.taskByThread(botId, threadId) && !store.groupByThread(threadId)) return "the thread was deleted";
-    if (isWorkerThread(botId, threadId)) return "a thread compacts when idle instead";
+    if (idleCompaction.compactsWhenIdle(threadId)) return "this chat compacts when idle instead";
     const instance = registry.get(instanceId);
     if (!instance?.adapter.cacheKeepWarm) return "this engine cannot keep its cache warm";
     // A metered API key's cache lives five minutes: pinging it costs more than the re-write it saves.
@@ -5063,13 +5062,13 @@ bus.subscribe((event: RuntimeEvent) => {
 });
 
 const compactingTurns = new Set<string>(), compactionTurnIds = new Set<string>();
-const NOTHING_TO_COMPACT = "This thread has no session to compact yet: send it a message first.";
-function isWorkerThread(botId: string, threadId: string): boolean {
+const NOTHING_TO_COMPACT = "This chat has no session to compact yet: send it a message first.";
+function compactableChat(botId: string, threadId: string): boolean {
   const task = store.taskByThread(botId, threadId);
-  return Boolean(task && isCodingWorkerThread(task, botMainThread(botId)));
+  return Boolean(task && !task.subagent);
 }
 const compactionRows = createCompactionRows({
-  shown: (threadId) => { const bot = store.botByThread(threadId); return Boolean(bot && isWorkerThread(bot.id, threadId)); },
+  shown: (threadId) => { const bot = store.botByThread(threadId); return Boolean(bot && compactableChat(bot.id, threadId)); },
   contextTokens: (threadId) => { const bot = store.botByThread(threadId); return bot ? store.taskByThread(bot.id, threadId)?.usage?.context?.tokens : undefined; },
   append: (threadId, compacted) => store.appendMessage(threadId, { role: "bot", kind: "compacted", compacted })?.id,
   patch: (threadId, id, compacted) => { store.patchMessage(threadId, id, { compacted }); },
@@ -5096,7 +5095,7 @@ const idleCompaction = createIdleCompaction({
     if (!bot || !task) return null;
     const instance = registry.get(botForThread(bot.id, threadId)?.modelSelection.instanceId ?? bot.modelSelection.instanceId);
     return {
-      settingOn: compactIdleChatsEnabled(cfg), threadChoice: task.compactIdle, workerThread: isCodingWorkerThread(task, botMainThread(bot.id)),
+      settingOn: compactIdleChatsEnabled(cfg), threadChoice: task.compactIdle, compactable: !task.subagent,
       claude: instance?.driverKind === "claudeAgent", archived: task.archivedAt !== undefined, contextTokens: task.usage?.context?.tokens,
       busy: threadBusy(bot.id, threadId), awaitingAnswer: openWork(store.activePath(threadId)).questions.length > 0,
       backgroundRunning: Boolean(instance?.adapter.backgroundRunning?.(threadId)), queued: hasQueuedSteeredMessages(bot.id, threadId),
@@ -5127,7 +5126,7 @@ bus.subscribe((event: RuntimeEvent) => {
       compactionRows.turnEnded(event.threadId);
       const { cacheExpiresAt } = idleCompaction.turnEnded(event.threadId, compaction);
       const bot = store.botByThread(event.threadId);
-      if (bot && cacheExpiresAt !== undefined && isWorkerThread(bot.id, event.threadId) && store.taskByThread(bot.id, event.threadId)?.cacheExpiresAt !== cacheExpiresAt) {
+      if (bot && cacheExpiresAt !== undefined && compactableChat(bot.id, event.threadId) && store.taskByThread(bot.id, event.threadId)?.cacheExpiresAt !== cacheExpiresAt) {
         store.patchTask(bot.id, event.threadId, { cacheExpiresAt });
       }
     }
@@ -7246,7 +7245,7 @@ async function writeOverflowCheckpoint(input: {
 async function compactThread(botId: string, threadId: string, focus: string): Promise<CompactOutcome> {
   const task = store.taskByThread(botId, threadId), bot = botForThread(botId, threadId);
   if (!task || !bot) return "missing";
-  if (!isWorkerThread(botId, threadId)) return "not_a_thread";
+  if (task.subagent) return "subagent";
   if (threadBusy(botId, threadId) || hasQueuedSteeredMessages(botId, threadId)) return "busy";
   const instance = registry.get(bot.modelSelection.instanceId);
   if (!instance) return "nothing";
@@ -8889,7 +8888,7 @@ async function beginTurn(
         variant,
         resumeCursor: context.resumeCursor,
         sessionReset: context.sessionReset,
-        ...(opts?.compact ? { compact: opts.compact } : {}), ...(isCodingWorkerThread(task, botMainThread(bot.id)) ? { nativeAutoCompact: true } : {}),
+        ...(opts?.compact ? { compact: opts.compact } : {}),
         ...(context.recoveryText !== undefined ? { recoveryText: withTurnClock(clock, attachmentsForBox(context.recoveryText, cwd) + shareNote.text) } : {}),
         transcript,
         system: prompt.text,

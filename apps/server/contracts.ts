@@ -134,8 +134,6 @@ export interface SendTurnInput {
   /** Drivers with `nativeCompact`: this turn is the engine's own compaction of the resumed session, `focus` what its
    * summary keeps; `text` is ignored. */
   compact?: { focus: string };
-  /** The engine may compact its session on its own when it fills; off, an overflowing turn fails instead. */
-  nativeAutoCompact?: boolean;
   /** Hold the startup ACK until prompt dispatch (Claude: first model activity); a retired transient setup failure or sign-in refusal may reject with TurnNotStartedError. */
   startupRecovery?: boolean;
   /** Given to a driver with `capabilities.engineAdmission`: awaited right before it starts an engine process ("process") or

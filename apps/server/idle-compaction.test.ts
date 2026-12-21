@@ -5,7 +5,7 @@ const HOUR = 60 * 60_000;
 const MINUTE = 60_000;
 
 const idleThread = (over: Partial<IdleFacts> = {}): IdleFacts => ({
-  settingOn: true, threadChoice: undefined, workerThread: true, claude: true, archived: false,
+  settingOn: true, threadChoice: undefined, compactable: true, claude: true, archived: false,
   contextTokens: 250_000, busy: false, awaitingAnswer: false, backgroundRunning: false, queued: false, ...over,
 });
 
@@ -112,8 +112,21 @@ describe("idle compaction", () => {
     expect(h.compacted).toEqual([]);
   });
 
-  it("never compacts a main chat", () => {
-    const h = harness({ workerThread: false });
+  it("says a chat compacts when idle only while it is big enough, switched on and not a subagent's view", () => {
+    const h = harness();
+    h.turn(0);
+    expect(h.idle.compactsWhenIdle("t1")).toBe(true);
+    h.turn(MINUTE, { cacheTtlSeconds: 3600, contextTokens: 120_000 });
+    expect(h.idle.compactsWhenIdle("t1")).toBe(false);
+    h.turn(2 * MINUTE);
+    h.setFacts({ threadChoice: false });
+    expect(h.idle.compactsWhenIdle("t1")).toBe(false);
+    h.setFacts({ compactable: false });
+    expect(h.idle.compactsWhenIdle("t1")).toBe(false);
+  });
+
+  it("never compacts a subagent's view", () => {
+    const h = harness({ compactable: false });
     h.turn(0);
     h.advanceTo(2 * HOUR);
     expect(h.compacted).toEqual([]);

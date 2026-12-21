@@ -83,7 +83,8 @@
 //     processes; a compaction leaves FAKE_CLAUDE_COMPACTED_TOKENS (default 30000)
 //   FAKE_CLAUDE_AUTOCOMPACT_AT  tokens: a turn that starts at or above it compacts first, as Claude Code does at its threshold
 //     (PreCompact, FAKE_CLAUDE_COMPACT_MS of nothing, compact_boundary, then SessionStart "compact"); with
-//     DISABLE_AUTO_COMPACT=1 the API refuses it instead as "Prompt is too long" (HTTP 400), before anything runs
+//     DISABLE_AUTO_COMPACT=1 or `autoCompactEnabled: false` in the --settings file the API refuses it instead as "Prompt is too
+//     long" (HTTP 400), before anything runs
 //   FAKE_CLAUDE_COMPACT_MS  how long that compaction takes
 //   a prompt of `/compact [instructions]` plays 2.1.328's own compaction: status "compacting", PreCompact, compact_boundary
 //     with pre_tokens and post_tokens, SessionStart "compact", then the synthetic user message carrying the summary
@@ -305,6 +306,14 @@ const replyForPrompt = (prompt: JsonValue): string[] | null => {
 };
 
 const argv = process.argv.slice(2);
+const autoCompactOff = process.env.DISABLE_AUTO_COMPACT === "1" || (() => {
+  const i = argv.indexOf("--settings");
+  try {
+    return i !== -1 && JSON.parse(readFileSync(argv[i + 1]!, "utf8"))?.autoCompactEnabled === false;
+  } catch {
+    return false;
+  }
+})();
 const settingsHooks: Record<string, Array<{ hooks?: Array<{ type?: string; command?: string; args?: string[]; timeout?: number }> }>> = (() => {
   if (process.env.FAKE_CLAUDE_HOOKS !== "1") return {};
   const i = argv.indexOf("--settings");
@@ -1327,7 +1336,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
   }
   let sessionTokens = contextGrowth ? readContext(sessionId) : 0;
   const autocompactAt = Number(process.env.FAKE_CLAUDE_AUTOCOMPACT_AT);
-  if (contextGrowth && autocompactAt > 0 && sessionTokens >= autocompactAt && process.env.DISABLE_AUTO_COMPACT === "1") {
+  if (contextGrowth && autocompactAt > 0 && sessionTokens >= autocompactAt && autoCompactOff) {
     const text = "Prompt is too long";
     out({ type: "assistant", message: { model: "<synthetic>", stop_reason: "stop_sequence", content: [{ type: "text", text }] }, error: "invalid_request", is_api_error_message: true });
     out({ type: "result", subtype: "success", is_error: true, stop_reason: "stop_sequence", terminal_reason: "api_error", api_error_status: 400, result: text });

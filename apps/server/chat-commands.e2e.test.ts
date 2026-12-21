@@ -24,7 +24,7 @@ async function setup(env: NodeJS.ProcessEnv) {
   return { session, api, cli, bot, messages, send, turns };
 }
 
-it("a typed /reset, /new or /clear resets nothing until confirmed, and /compact in the bot's own chat goes to the engine as the bare command, with no divider", async () => {
+it("a typed /reset, /new or /clear resets nothing until confirmed, and /compact in the bot's own chat goes to the engine as the bare command, under a divider", async () => {
   const prompts = join(tmpdir(), `dusk-chat-commands-${randomUUID()}.jsonl`);
   const f = await setup({ FAKE_CLAUDE_PROMPTS: prompts });
   try {
@@ -42,7 +42,7 @@ it("a typed /reset, /new or /clear resets nothing until confirmed, and /compact 
     const sent = readFileSync(prompts, "utf8").trim().split("\n").map((line) => JSON.parse(line));
     expect(sent.at(-1)).toMatchObject({ type: "user", message: { role: "user", content: "/compact" } });
     expect((await f.messages(thread)).filter((m) => m.role === "user").map((m) => m.text)).toEqual(["The vendor contact is Tomasz, tomasz@nordlane.io", "/compact"]);
-    expect((await f.messages(thread)).some((m) => m.kind === "compaction" || m.kind === "compacted")).toBe(false);
+    expect((await f.messages(thread)).filter((m) => m.kind === "compaction" || m.kind === "compacted").map((m) => [m.kind, m.compacted?.state])).toEqual([["compacted", "done"]]);
   } finally { await f.session.close(); }
 }, 120_000);
 

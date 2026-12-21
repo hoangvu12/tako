@@ -15,7 +15,7 @@ import { cliVersionReader, describeSpawnFailure, execCli, killCliTree, lentBotFo
 import { claudeAuthStatus, type ClaudeAuthStatus } from "./claude-auth-status.ts";
 import { claudeLoginRenewed, claudeRefusalIsSignOut, enterClaudeRenewal, killClaudeTree } from "./claude-stored-login.ts";
 import { projectMcpServers } from "./claude-project-mcp.ts";
-import { botSettingsFor, userInstructionsFor, userSettingsFor, withBotSettings } from "./claude-bot-settings.ts";
+import { botSettingsFor, compactionSettingsFor, userInstructionsFor, userSettingsFor, withBotSettings } from "./claude-bot-settings.ts";
 import { claudeBilling, claudeCallUsage } from "./claude-billing.ts";
 import { claudeAuthFailure, claudeAuthRecovery } from "./claude-auth-recovery.ts";
 import { claudeModelExtras } from "./claude-model-extras.ts";
@@ -1046,12 +1046,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       }
       const movesCommandsToBackground = !turn.guestConfined && cliVersion !== null && versionAtLeast(cliVersion, CLAUDE_SEND_NOW_FLOOR);
       if (!movesCommandsToBackground) env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS = "1";
-      if (turn.nativeAutoCompact) delete env.DISABLE_AUTO_COMPACT;
-      else env.DISABLE_AUTO_COMPACT = "1";
       // Never for a guest: --restricted leaves project settings out, and a hook is a command.
       const userSetupDir = isolated && !turn.guestConfined ? turn.claudeUserSetupDir : undefined;
       const userInstructions = userSetupDir ? userInstructionsFor(userSetupDir) : null;
-      const botSettings = turn.guestConfined ? {} : withBotSettings(userSetupDir ? userSettingsFor(userSetupDir, env, CLAUDE_ACCOUNT_ENV_KEYS) : {}, botSettingsFor(turn.botSettingsFile, cwd, env));
+      const botSettings = withBotSettings(isolated ? compactionSettingsFor(resolveClaudeConfigDir(undefined, env)) : {},
+        turn.guestConfined ? {} : withBotSettings(userSetupDir ? userSettingsFor(userSetupDir, env, CLAUDE_ACCOUNT_ENV_KEYS) : {}, botSettingsFor(turn.botSettingsFile, cwd, env)));
       const settings = withBotSettings(botSettings, own);
       const authSettingsPath = mcpConfigPath && Object.keys(settings).length
         ? join(dirname(mcpConfigPath), "auth-settings.json") : null;
@@ -1071,7 +1070,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         configDir: env.CLAUDE_CONFIG_DIR ?? null,
         hooks: Boolean(hooks),
         secretRun: Boolean(secretRun), takoCli: Boolean(takoCli),
-        toolSearch, autoCompact: Boolean(turn.nativeAutoCompact),
+        toolSearch,
         botSettings: createHash("sha256").update(JSON.stringify(botSettings)).digest("hex"),
         nativeSkillsOff: turn.nativeSkillsOff ?? [],
         // Rotating an account's key/helper must not reuse the old process.

@@ -11,7 +11,7 @@ import { parseFollowUp } from "../../../packages/shared/follow-up.ts";
 import { isSkillName } from "../../../packages/shared/skill-md.ts";
 import { parseChatCommand } from "../../../packages/shared/chat-commands.ts";
 
-export type CompactOutcome = "native" | "checkpoint" | "busy" | "not_a_thread" | "nothing" | "missing";
+export type CompactOutcome = "native" | "checkpoint" | "busy" | "subagent" | "nothing" | "missing";
 import type { ResolvedSender } from "../../../packages/shared/wire.ts";
 import { admit } from "../admission.ts";
 import { dismissQuestionCard } from "../card-dismissal.ts";
@@ -520,9 +520,9 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const bot = requestedTaskBot(m[1], body?.threadId);
       const outcome = await deps.compactThread(bot.id, bot.threadId, typeof body?.focus === "string" ? body.focus.slice(0, 2_000) : "");
       if (outcome === "missing") return json(res, 404, { error: "no such conversation" });
-      if (outcome === "not_a_thread") return json(res, 409, { error: "Only a thread compacts: a bot's own chat keeps its whole conversation.", code: "not_a_thread" });
+      if (outcome === "subagent") return json(res, 409, { error: "A subagent's view compacts with the chat that started it.", code: "subagent" });
       if (outcome === "busy") return json(res, 409, { error: "this thread is already working: interrupt it first", code: "thread_busy" });
-      if (outcome === "nothing") return json(res, 409, { error: "This thread has nothing to compact yet.", code: "nothing_to_compact" });
+      if (outcome === "nothing") return json(res, 409, { error: "This chat has nothing to compact yet.", code: "nothing_to_compact" });
       return json(res, 200, { ok: true, threadId: bot.threadId, how: outcome });
     }
 
