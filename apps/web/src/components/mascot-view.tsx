@@ -1,9 +1,10 @@
 import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
-import type { Poke } from "@/tako/animator";
 import { markMoves, markState } from "@/tako/director";
-import { SMALL_SLOT_PX, TAKO_LINE, TAKO_VIEWBOX, smallSlotGrowth, surfaceInk } from "@/tako/draw";
+import { SMALL_SLOT_PX, TAKO_LINE, TAKO_VIEW, TAKO_VIEWBOX, smallSlotGrowth, surfaceInk } from "@/tako/draw";
 import { holdTako, stillTakoMarkup, takoSourceId, type TakoHold } from "@/tako/engine";
+import type { MoveName } from "@/tako/moves";
+import { roomAround } from "@/tako/room";
 import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks";
 import { EXPRESSION_STATES, type MarkGaze, type MarkPoke, type MarkReaction } from "./mascot-engine";
 import { usePrefersReducedMotion } from "./mascot-clock";
@@ -13,9 +14,9 @@ const useClientLayoutEffect = typeof document === "undefined" ? useEffect : useL
 
 const WATCH_MS = 1400;
 const COMPOSER_GAZE = { x: 0.15, y: 0.75 };
-const POKES: Poke[] = ["spin", "bounce", "nod"];
-const POKE_OF: Record<Exclude<MarkReaction, "tap">, Poke> = {
-  hop: "bounce", greet: "nod", startle: "bounce", cheer: "spin", nod: "nod", spin: "spin", wiggle: "nod", lookAround: "nod", open: "bounce",
+const POKED: Record<MarkPoke, MoveName> = { spin: "jump-flip", bounce: "fast-bounce", nod: "head-bob" };
+const REACTION: Record<MarkReaction, MoveName> = {
+  hop: "hop", greet: "head-bob", startle: "fast-bounce", cheer: "jump-flip", nod: "head-bob", spin: "jump-flip", wiggle: "jelly", lookAround: "looks-behind", open: "fast-bounce", tap: "fast-bounce",
 };
 
 export interface DuskMarkProps {
@@ -42,7 +43,7 @@ export interface DuskMarkHandle {
   blink: () => void;
   spin: () => void;
   setExpression: (index: number) => void;
-  /** No kind plays a random tap reaction. */
+  /** No kind plays the tap reaction. */
   poke: (kind?: MarkPoke) => void;
   react: (kind: MarkReaction) => void;
 }
@@ -59,19 +60,18 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   const [held, setHeld] = useState<string | null>(null);
   const shown = markState(held ?? (expression !== undefined ? expressionState(expression) : state));
   const reducedMotion = usePrefersReducedMotion();
-  const [woken, setWoken] = useState(animated);
-  if (animated && !woken) setWoken(true);
+  const [woken, setWoken] = useState(animated || idleBeats);
+  if ((animated || idleBeats) && !woken) setWoken(true);
   const live = woken && !reducedMotion;
   const paint = { ink: surfaceInk(colour), face: eyes || undefined, look: lookId, body: bodyId };
   const own = useId();
   const who = botId ? `bot:${botId}` : `own:${own}`;
   const source = takoSourceId(who);
-  const shownStill = useRef(!live);
-  if (!live) shownStill.current = true;
   const moving = animated || !markMoves(shown) ? shown : "idle";
   const watching = useRef(false);
-  const latest = useRef({ moving, paint, gaze, hovered, idleBeats });
-  latest.current = { moving, paint, gaze, hovered, idleBeats };
+  const grown = size <= SMALL_SLOT_PX ? smallSlotGrowth(bodyId) : 1;
+  const latest = useRef({ moving, paint, gaze, hovered, idleBeats, size, grown });
+  latest.current = { moving, paint, gaze, hovered, idleBeats, size, grown };
   const applyGaze = () => {
     const to = watching.current ? COMPOSER_GAZE : latest.current.gaze;
     hold.current?.setGaze(to ? [to.x, -to.y] : null);
@@ -80,8 +80,11 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
   useClientLayoutEffect(() => {
     if (!live) return;
     const p = latest.current;
-    const made = holdTako(who, { state: p.moving, paint: p.paint, small: botId !== undefined || size < SMALL_SLOT_PX, glideOutOfRest: shownStill.current, stopWhenOffScreen: botId ? undefined : svg.current ?? undefined });
-    shownStill.current = false;
+    const surface = svg.current;
+    const made = holdTako(who, {
+      state: p.moving, paint: p.paint, surface: surface ?? undefined,
+      room: surface ? () => roomAround(surface, TAKO_VIEW.size / latest.current.size, latest.current.grown) : undefined,
+    });
     hold.current = made;
     made.setHovered(p.hovered);
     made.setIdleBeats(latest.current.idleBeats);
@@ -112,16 +115,15 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
     return () => { off(); clearTimeout(timer); watching.current = false; applyGaze(); };
   }, [botId]);
 
-  const poke = (kind?: MarkPoke) => hold.current?.poke(kind ?? POKES[Math.floor(Math.random() * POKES.length)]!);
+  const poke = (kind?: MarkPoke) => hold.current?.play(kind ? POKED[kind] : REACTION.tap);
   useImperativeHandle(ref, () => ({
     blink: () => hold.current?.blink(),
-    spin: () => hold.current?.poke("spin"),
+    spin: () => hold.current?.play(POKED.spin),
     setExpression: (index: number) => setHeld(expressionState(index)),
     poke,
-    react: (kind: MarkReaction) => poke(kind === "tap" ? undefined : POKE_OF[kind]),
+    react: (kind: MarkReaction) => hold.current?.play(REACTION[kind]),
   }), []);
 
-  const grown = size <= SMALL_SLOT_PX ? smallSlotGrowth(bodyId) : 1;
   const picture = live ? `<use href="#${source}"/>` : stillTakoMarkup(shown, paint, `tako-still-${own.replace(/[^\w-]/g, "")}`, hovered);
 
   return (

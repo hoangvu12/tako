@@ -24,6 +24,7 @@ describe("turnMarkState", () => {
 
   it("blocks while waiting on the person, then shows a fresh outcome for 8 s", () => {
     expect(turnMarkState({ ...idle, awaiting: true, settled: { at: 0, outcome: "success" } }, 10)).toBe("blocked");
+    expect(turnMarkState({ ...idle, running: true, awaiting: true, activity: "tool" }, 10)).toBe("blocked");
     expect(turnMarkState({ ...idle, settled: { at: 0, outcome: "success" } }, SETTLED_HOLD_MS - 1)).toBe("finished");
     expect(turnMarkState({ ...idle, settled: { at: 0, outcome: "error" } }, 10)).toBe("failed");
     expect(turnMarkState({ ...idle, settled: { at: 0, outcome: "cancelled" } }, 10)).toBe("idle");
@@ -72,6 +73,8 @@ describe("useBotMarkState", () => {
     render({ threadId: "t3", busy: false, messages: [{ kind: "activity", tool: { ok: false } }] });
     expect(seen.at(-1)).toBe("failed");
     render({ threadId: "t3", busy: false, activity: "waiting-on-you", messages: [] });
+    expect(seen.at(-1)).toBe("blocked");
+    render({ threadId: "t3", busy: true, activity: "waiting-on-you", messages: [] });
     expect(seen.at(-1)).toBe("blocked");
   });
 

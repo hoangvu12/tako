@@ -17,9 +17,14 @@ describe("a new bot's first look", () => {
     for (const roll of [0, 0.3, 0.6, 0.999]) expect(["red", "blue"]).not.toContain(freshLook(worn, () => roll).color);
   });
 
-  it("wears a random tako look", () => {
-    expect(freshLook([], () => 0).look).toBe(TAKO_LOOK_IDS[0]);
-    expect(freshLook([], () => 0.999).look).toBe(TAKO_LOOK_IDS.at(-1));
+  it("wears a random one of the looks, any of them and nothing else", () => {
+    expect(TAKO_LOOK_IDS).toEqual([
+      "plain", "halo", "shades", "moustache", "headphones", "smug", "worried", "wide-eyes", "star-eyes", "heart-eyes", "deadpan",
+      "wink", "white-glasses", "glasses", "visor", "face-mask", "gentleman", "fang", "shark-teeth", "buck-teeth", "tongue-out",
+      "cookie", "mic", "lightsticks", "laptop", "book", "mug", "sunflower", "neck-bow", "suit", "cape", "blanket", "shark-hood",
+    ]);
+    const worn = Array.from({ length: 330 }, (_, i) => freshLook([], () => i / 330).look);
+    expect(new Set(worn)).toEqual(new Set(TAKO_LOOK_IDS));
   });
 
   it("stands on a random tako body", () => {

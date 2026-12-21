@@ -1,5 +1,5 @@
-import type { FocusEvent as ReactFocusEvent, PointerEvent as ReactPointerEvent } from "react";
-import { TAKO_BODY_IDS, TAKO_LOOK_IDS, type TakoBodyId, type TakoLookId } from "../../../../packages/shared/tako-looks";
+import { useId, type FocusEvent as ReactFocusEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { TAKO_BODY_IDS, TAKO_LOOK_GROUPS, type TakoBodyId, type TakoLookId } from "../../../../packages/shared/tako-looks";
 import type { MascotFaceColor } from "../../../../packages/shared/bot-avatar";
 import { t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
@@ -28,32 +28,40 @@ export function LookGrid({ color, faceColor, selected, disabled, onPick, onPoint
   onPointerLeave?: () => void;
   onBlur?: () => void;
 }) {
+  const headingId = useId();
   return (
     <div
       role="group"
       aria-label={t("botPanel.avatar.item")}
       data-look-grid=""
-      className="grid grid-cols-7 justify-items-center gap-0.5 self-center py-1.5"
+      className="flex flex-col gap-1 self-stretch py-1.5"
       onPointerLeave={onPointerLeave}
       onBlur={onBlur}
     >
-      {TAKO_LOOK_IDS.map((id) => (
-        <button
-          key={id}
-          type="button"
-          aria-label={t("botPanel.avatar.lookNamed", { name: lookName(id) })}
-          aria-pressed={id === selected}
-          disabled={disabled}
-          onClick={() => onPick(id)}
-          onPointerEnter={onPointerEnter}
-          onFocus={onFocus}
-          className={cn(TILE_CLASS, id === selected && PICKED_CLASS)}
-          style={{ width: TILE, height: TILE }}
-        >
-          <span className="absolute left-1/2 -translate-x-1/2" style={{ top: ROOM_ABOVE }}>
-            <MausAvatar look={id} color={color} faceColor={faceColor} size={MARK} animated={false} trackPointer={false} />
-          </span>
-        </button>
+      {TAKO_LOOK_GROUPS.map(({ kind, looks }) => (
+        <div key={kind} role="group" aria-labelledby={`${headingId}-${kind}`} data-look-group={kind}>
+          <div id={`${headingId}-${kind}`} className="px-1 text-[12px] leading-4 text-ink-secondary">{t(`botPanel.avatar.lookGroup.${kind}`)}</div>
+          <div className="grid grid-cols-7 justify-items-center gap-0.5">
+            {looks.map((id) => (
+              <button
+                key={id}
+                type="button"
+                aria-label={t("botPanel.avatar.lookNamed", { name: lookName(id) })}
+                aria-pressed={id === selected}
+                disabled={disabled}
+                onClick={() => onPick(id)}
+                onPointerEnter={onPointerEnter}
+                onFocus={onFocus}
+                className={cn(TILE_CLASS, id === selected && PICKED_CLASS)}
+                style={{ width: TILE, height: TILE }}
+              >
+                <span className="absolute left-1/2 -translate-x-1/2" style={{ top: ROOM_ABOVE }}>
+                  <MausAvatar look={id} color={color} faceColor={faceColor} size={MARK} animated={false} trackPointer={false} />
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
       ))}
     </div>
   );

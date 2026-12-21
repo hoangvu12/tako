@@ -27,12 +27,13 @@ describe("MausAvatar look", () => {
   });
 
   it("wears the look it is given", () => {
-    expect(lookOf(render({ look: "wizard" }))).toBe("wizard");
+    expect(lookOf(render({ look: "shark-hood" }))).toBe("shark-hood");
     expect(lookOf(renderBot({ look: "shades" }))).toBe("shades");
   });
 
-  it("draws an unknown look, or an older body id, as the plain tako", () => {
+  it("draws an unknown look, a dropped hat, or an older body id, as the plain tako", () => {
     expect(lookOf(render({ look: "hexagram" }))).toBe("plain");
+    expect(lookOf(renderBot({ look: "wizard" }))).toBe("plain");
     expect(lookOf(renderBot({ look: "starry" }))).toBe("plain");
   });
 

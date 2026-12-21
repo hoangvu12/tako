@@ -99,3 +99,15 @@ Copyright (c) 2011 Mark Cavage (MIT License), bcrypt-pbkdf, Copyright 1997
 Niels Provos (BSD 3-Clause License), safer-buffer, Copyright (c) 2018 Nikita
 Skovoroda (MIT License), and tweetnacl (public domain, The Unlicense). Their
 license texts are in third_party/ssh2/.
+
+The tako's standing drawing and its moves are outlines fitted to fan
+animations of the takodachi. No artwork of theirs is bundled. Credit to:
+- chrone_co: the standing drawing, and the head bob, hop, sway, looks behind,
+  flip and flops over moves.
+- Ninomae Ina'nis: her stream loading screen, which the jelly move's worn-item
+  lag follows.
+- The artist of the "Takodachi" emote (name not known): the jelly move.
+- The artist of the "wah" takodachi loop (name not known): the jelly move's
+  long rest.
+- The artist of the "TakoRave" emote (not confirmed; the style is chrone_co's):
+  the fast bounce move.

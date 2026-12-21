@@ -157,9 +157,9 @@ describe("marks on the shared loop", () => {
     expect(drawing()).toBe(resting);
   });
 
-  it("lets an idle mascot settle to no frames, and wakes it for a blink", () => {
+  it("lets an idle mascot settle to no frames, and wakes it for a blink of eyes drawn open", () => {
     const ref = createRef<MausAvatarHandle>();
-    render([{ state: "idle", size: 24, ref }]);
+    render([{ state: "idle", size: 24, look: "wide-eyes", ref }]);
     run(1000);
     expect(framesOver(2000)).toBe(0);
     act(() => ref.current!.blink());
@@ -168,7 +168,7 @@ describe("marks on the shared loop", () => {
   });
 
   it("lets a resting mascot that keeps idle beats blink or glance about within twelve seconds, then rest again", () => {
-    render([{ state: "idle", size: 56, idleBeats: true }]);
+    render([{ state: "idle", size: 56, idleBeats: true, look: "wide-eyes" }]);
     run(500);
     expect(framesOver(5400)).toBe(0);
     expect(framesOver(7000)).toBeGreaterThan(5);
@@ -194,7 +194,7 @@ describe("marks on the shared loop", () => {
     }
   });
 
-  it("keeps a spin going when the tako changes hat in the middle of it", () => {
+  it("keeps a spin going when the tako changes look in the middle of it", () => {
     const ref = createRef<MausAvatarHandle>();
     const drawing = () => document.getElementById(markOf().querySelector("use")!.getAttribute("href")!.slice(1))!.innerHTML;
     const spunInto = (first: string) => {
@@ -202,14 +202,14 @@ describe("marks on the shared loop", () => {
       run(3200);
       act(() => ref.current!.spin());
       run(160);
-      render([{ botId: "quill", look: "crown", ref }]);
+      render([{ botId: "quill", look: "headphones", ref }]);
       run(160);
       const drawn = drawing();
       render([]);
       run(480);
       return drawn;
     };
-    expect(spunInto("plain")).toBe(spunInto("crown"));
+    expect(spunInto("plain")).toBe(spunInto("headphones"));
   });
 
   it("settles soon after a turn ends, then sleeps", () => {
