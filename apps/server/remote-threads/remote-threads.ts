@@ -5,6 +5,7 @@ import { z } from "zod";
 import { approvalModeFor, approvalModeWidens } from "../../../packages/shared/approval-mode.ts";
 import { DEVICE_THREAD_CARD } from "../../../packages/shared/ask-first.ts";
 import { PERSON_STOPPED_TURN_NAME } from "../../../packages/shared/client-cancel.ts";
+import { failedTurnCause } from "../../../packages/shared/failed-turn.ts";
 import type { AskFirstOutcome, AskFirstRequest } from "../ask-first.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import { soulHash } from "../bot-folder.ts";
@@ -112,7 +113,7 @@ const REPORT_CAP = 16_000;
 export const clippedReport = (result: string) => result.length <= REPORT_CAP ? result
   : `${result.slice(0, REPORT_CAP)}\n\n[Cut at ${REPORT_CAP.toLocaleString("en")} characters: read the whole report with read_thread.]`;
 
-export function lastOutcome(path: readonly Message[], deliveredThrough?: string): { messageId: string; ok: boolean; result: string } | null {
+export function lastOutcome(path: readonly Message[], deliveredThrough?: string): { messageId: string; ok: boolean; result: string; hostError?: boolean } | null {
   const sent = path.findLastIndex((message) => message.role === "user");
   const delivered = deliveredThrough === undefined ? -1 : path.findIndex((message) => message.id === deliveredThrough);
   const after = sent < 0 ? [] : path.slice(Math.max(sent, delivered) + 1);
@@ -123,12 +124,12 @@ export function lastOutcome(path: readonly Message[], deliveredThrough?: string)
   const replies = finished.length ? finished : after.filter(said).slice(-1);
   const report = replies.at(-1);
   const reportAt = report ? after.lastIndexOf(report) : -1;
-  const failure = after.findLast((message, index) => index > reportAt && message.kind === "activity" && message.tool?.ok === false)?.tool?.name;
+  const failure = after.findLast((message, index) => index > reportAt && message.kind === "activity" && message.tool?.ok === false && failedTurnCause(message.tool.name) !== null)?.tool?.name;
   const text = replies.map((reply) => reply.text!.trim()).join("\n\n");
   if (report && !failure && report.turnSucceeded !== false) return { messageId: last.id, ok: true, result: text };
   if (report) return { messageId: last.id, ok: false, result: `${failure ?? "The turn failed"} after this reply:\n\n${text}` };
   if (delivered > sent) return null;
-  return { messageId: last.id, ok: false, result: failure ?? "The thread ended without a reply." };
+  return failure ? { messageId: last.id, ok: false, result: failure } : { messageId: last.id, ok: false, result: "The thread ended without a reply.", hostError: true };
 }
 
 const isHolder = (bot: BotRecord) => (bot as { hostsThreads?: unknown }).hostsThreads === true;
