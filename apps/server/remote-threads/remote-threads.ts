@@ -259,14 +259,15 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   }
 
   let settling = false;
-  store.onChange(() => {
+  function settleSoon(): void {
     if (settling || !saved.hosted.length) return;
     settling = true;
     setImmediate(() => {
       settling = false;
       settle();
     });
-  });
+  }
+  store.onChange(settleSoon);
   const redeliver = setInterval(() => {
     for (const record of saved.hosted) void deliver(record);
   }, REDELIVER_MS);
@@ -496,5 +497,5 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   const hosts = (botId: string) => asBots.has(botId);
   const hostedBots = () => [...asBots.values()];
   const hostedDepth = (threadId: string) => saved.hosted.find((record) => record.threadId === threadId)?.depth;
-  return { internalRoutes, personas, routes, slotOwner, toolScope, hostedFor, hostedDepth, hosts, hostedBots, keepUnder };
+  return { internalRoutes, personas, routes, slotOwner, toolScope, hostedFor, hostedDepth, hosts, hostedBots, keepUnder, settleSoon };
 }
