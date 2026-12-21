@@ -34,7 +34,7 @@ const largestStep = (outlines: readonly Point[][]) => {
 const ownStep = (name: MoveName) => largestStep(Array.from({ length: Math.round(moves[name].seconds * 60) + 1 }, (_, f) => moves[name].keyAt(f * FRAME).outline));
 
 function tako(first: MarkState) {
-  const animator = createAnimator(), director = createDirector(animator, first), outlines: Point[][] = [];
+  const animator = createAnimator(stateFace(first)), director = createDirector(animator, first), outlines: Point[][] = [];
   const run = (seconds: number) => {
     for (let left = Math.round(seconds / FRAME); left > 0; left -= 1) {
       director.advance(FRAME);
@@ -103,7 +103,7 @@ describe("a tako's face", () => {
 
   it("never pops its eyes open or swaps faces with them open when a change of face turns back part-way", () => {
     for (const turns of [[0.05], [0.1], [0.15], [0.2], [0.1, 0.05], [0.05, 0.2]]) {
-      const animator = createAnimator(), seen: FaceLook[] = [animator.frame().face];
+      const animator = createAnimator("content"), seen: FaceLook[] = [animator.frame().face];
       const run = (seconds: number) => {
         for (let left = Math.round(seconds / FRAME); left > 0; left -= 1) {
           animator.advance(FRAME);
@@ -169,6 +169,25 @@ describe("a tako's moves", () => {
       const { run, outlines } = tako(state);
       run(12);
       expect(largestStep(outlines), state).toBeLessThanOrEqual(ownStep(move) + 0.1);
+    }
+  });
+
+  it("leaves looks-behind turned away only as the move itself turns, and stays standing once it stands", () => {
+    const behind = moves["looks-behind"], apart = (a: readonly Point[], b: readonly Point[]) => Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i]![0], p[1] - b[i]![1])));
+    for (let change = 0; change <= Math.round(behind.seconds / FRAME); change += 2) {
+      const { animator, director, run } = tako("curious");
+      run(change * FRAME);
+      director.setState("idle");
+      let stood = false;
+      for (let f = change + 1; f <= change + 4 * 60; f += 1) {
+        run(FRAME);
+        const key = animator.frame().key;
+        if (key.faceOn < 0.5) expect(apart(key.outline, behind.keyAt((f * FRAME) % behind.seconds).outline), `changed at frame ${change}, frame ${f}`).toBeLessThan(1e-6);
+        const standing = apart(key.outline, REST.outline) < 1e-9;
+        expect(stood && !standing, `changed at frame ${change}, frame ${f}`).toBe(false);
+        stood ||= standing;
+      }
+      expect(stood, `changed at frame ${change}`).toBe(true);
     }
   });
 

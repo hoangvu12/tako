@@ -8,9 +8,10 @@ import { faceLineScale, onBody } from "./style.ts";
 const HANDS_FULL_OR_WRAPPED: ReadonlySet<TakoLookId> = new Set([...TAKO_LOOK_GROUPS.find((g) => g.kind === "holding")!.looks, "blanket", "shark-hood"]);
 const OWN_CALM_EYES: ReadonlySet<TakoLookId> = new Set(TAKO_LOOK_GROUPS.find((g) => g.kind === "eyes")!.looks);
 const LIDDED_FACES: ReadonlySet<TakoFace> = new Set(["working", "sideEye", "peek"]);
+const EYES_COVERED: ReadonlySet<TakoLookId> = new Set(["shades", "white-glasses", "visor"]);
 
 export function blinkShows(look: TakoLookId, face: TakoFace): boolean {
-  return face === "content" ? OWN_CALM_EYES.has(look) : LIDDED_FACES.has(face) && look !== "shades";
+  return face === "content" ? OWN_CALM_EYES.has(look) : LIDDED_FACES.has(face) && !EYES_COVERED.has(look);
 }
 
 export interface TakoDress {

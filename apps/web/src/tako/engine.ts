@@ -12,6 +12,7 @@ import { ANY_ROOM, FULL_TRAVEL, fitFor, shiftInRoom, type Fit, type Room } from 
 const FRAME_MS = 1000 / 60;
 const DRAW_BUDGET_MS = 6;
 const FIT_PULL = 0.12;
+const MEASURE_EVERY_TICKS = 15;
 const KEPT_AFTER_LAST_HOLD_MS = 250;
 const BEAT_WAIT_MS = 6000;
 const BEAT_IS_A_BLINK = 0.45;
@@ -55,11 +56,13 @@ interface Live {
   roomAim: Room;
   room: Room;
   roomStale: boolean;
+  measuredAt: number;
   playing: MoveName | null;
   aim: Fit;
   fit: Fit;
   drawn: string;
   drawnAt: number;
+  drawnStanding: boolean;
   stale: boolean;
   beating: Set<object>;
   hovering: Set<object>;
@@ -118,6 +121,7 @@ function leaveScreen(live: Live) {
   live.beat = undefined;
   if (!live.inBeat) return;
   live.inBeat = false;
+  live.director.dropUnloaded();
   if (live.glancing) {
     live.glancing = false;
     live.animator.look("center");
@@ -159,16 +163,18 @@ function roomOf(live: Live): Room {
 }
 
 function fitToRoom(live: Live, seconds: number) {
-  const playing = live.animator.status().move;
-  if (playing !== live.playing || live.roomStale) {
-    live.playing = playing;
-    live.roomStale = false;
-    const move = playing && loadedMove(playing);
-    if (move) {
-      live.roomAim = roomOf(live);
-      live.aim = fitFor(move, takoBodyId(live.paint.body), live.roomAim);
+  const playing = live.animator.status().move, move = playing && loadedMove(playing);
+  if (move && (playing !== live.playing || live.roomStale || ticks - live.measuredAt >= MEASURE_EVERY_TICKS)) {
+    live.measuredAt = ticks;
+    live.roomAim = roomOf(live);
+    live.aim = fitFor(move, takoBodyId(live.paint.body), live.roomAim);
+    if (live.drawnStanding) {
+      live.fit = live.aim;
+      live.room = live.roomAim;
     }
   }
+  live.playing = playing;
+  live.roomStale = false;
   const pull = 1 - (1 - FIT_PULL) ** (seconds * 60);
   const toward = (from: number, to: number) => (from === Infinity || to === Infinity ? to : from + (to - from) * pull);
   live.fit = [toward(live.fit[0], live.aim[0]), toward(live.fit[1], live.aim[1])];
@@ -178,7 +184,8 @@ function fitToRoom(live: Live, seconds: number) {
 
 function draw(live: Live) {
   const frame = live.animator.frame();
-  const shift = frame.key.outline === REST.outline ? undefined : shiftInRoom(frame.key, takoBodyId(live.paint.body), live.fit, live.room);
+  live.drawnStanding = frame.key.outline === REST.outline;
+  const shift = live.drawnStanding ? undefined : shiftInRoom(frame.key, takoBodyId(live.paint.body), live.fit, live.room);
   const markup = takoMarkup(frame, live.paint, live.node.id, shift);
   if (markup !== live.drawn) live.node.innerHTML = live.drawn = markup;
   live.drawnAt = ticks;
@@ -191,9 +198,7 @@ function showFace(live: Live) {
   live.animator.setFace(faceOf(live));
 }
 
-function blink(live: Live) {
-  if (blinkShows(takoLookId(live.paint.look), faceOf(live))) live.animator.blink();
-}
+const blinkShowsOn = (live: Live) => blinkShows(takoLookId(live.paint.look), faceOf(live));
 
 function awaitBeat(live: Live) {
   if (live.beating.size === 0 || live.beat !== undefined || offScreen(live) || markMoves(live.director.state) || live.director.state === "sleeping") return;
@@ -204,9 +209,13 @@ function awaitBeat(live: Live) {
       awaitBeat(live);
       return;
     }
-    live.inBeat = true;
     const roll = Math.random();
-    if (roll < BEAT_IS_A_BLINK) blink(live);
+    if (roll < BEAT_IS_A_BLINK && !blinkShowsOn(live)) {
+      awaitBeat(live);
+      return;
+    }
+    live.inBeat = true;
+    if (roll < BEAT_IS_A_BLINK) live.animator.blink();
     else if (roll < BEAT_IS_A_JELLY) live.director.play("jelly");
     else {
       live.animator.look(GLANCES[Math.floor(Math.random() * GLANCES.length)]!);
@@ -297,10 +306,10 @@ function born(who: string, state: MarkState, paint: TakoPaint): Live {
   const node = document.createElementNS(SVG, "g");
   node.id = takoSourceId(who);
   stageNode().appendChild(node);
-  const animator = createAnimator();
+  const animator = createAnimator(stateFace(state));
   const live: Live = {
-    node, animator, director: createDirector(animator, state), paint, states: new Map(), asleep: false, surfaces: new Set(), seen: new Set(), rooms: new Map(), roomAim: ANY_ROOM, room: ANY_ROOM, roomStale: false, playing: null, aim: FULL_TRAVEL, fit: FULL_TRAVEL,
-    drawn: "", drawnAt: 0, stale: false, beating: new Set(), hovering: new Set(), gazes: new Map(), glancing: false, inBeat: false,
+    node, animator, director: createDirector(animator, state), paint, states: new Map(), asleep: false, surfaces: new Set(), seen: new Set(), rooms: new Map(), roomAim: ANY_ROOM, room: ANY_ROOM, roomStale: false, measuredAt: 0, playing: null, aim: FULL_TRAVEL, fit: FULL_TRAVEL,
+    drawn: "", drawnAt: 0, drawnStanding: true, stale: false, beating: new Set(), hovering: new Set(), gazes: new Map(), glancing: false, inBeat: false,
   };
   lives.set(who, live);
   return live;
@@ -332,7 +341,8 @@ export function holdTako(who: string, options: { state: MarkState; paint: TakoPa
       stir(live);
     },
     blink() {
-      blink(live);
+      if (!blinkShowsOn(live)) return;
+      live.animator.blink();
       stir(live);
     },
     setGaze(gaze) {
@@ -348,6 +358,7 @@ export function holdTako(who: string, options: { state: MarkState; paint: TakoPa
     },
     setPaint(paint) {
       if (paint.ink === live.paint.ink && paint.face === live.paint.face && paint.look === live.paint.look && paint.body === live.paint.body) return;
+      live.roomStale ||= paint.body !== live.paint.body;
       live.paint = paint;
       draw(live);
     },

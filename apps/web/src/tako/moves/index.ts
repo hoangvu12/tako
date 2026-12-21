@@ -16,6 +16,8 @@ export interface Move {
   loop?: readonly [from: number, to: number];
   /** A span where the tako lies still, skipped when the move is asked to end early. */
   still?: readonly [from: number, to: number];
+  /** On a move that turns the tako away, the times it stands, held: played over and over, it gives way only at one of these. */
+  standsAt?: readonly number[];
   /** What the move draws around the tako at time t, in the key's frame pixels. */
   around?(t: number, body: TakoBodyId): string;
 }
@@ -51,8 +53,10 @@ export function decodeMove(name: MoveName, data: MoveData): Move {
     keys[key] = rebuild(rest as unknown as Shape, () => { const v = (restSteps[n]! + d[n]!) * step[n]!; n += 1; return v; }) as unknown as TakoKey;
   }
   const stops: MoveStop[] = data.stops.map(([t, key, hold]) => ({ t, key, hold: hold === 1 }));
+  const turnsAway = Object.values(keys).some((key) => key.faceOn < 1);
   return {
     name, seconds: stops.at(-1)!.t, keyAt: moveTimeline(keys, stops, data.loop), loop: data.loop, still: data.still,
+    standsAt: turnsAway ? stops.filter((s) => s.key === REST_NAME && s.hold).map((s) => s.t) : undefined,
     around: data.sparkles && sparklePainter(stops, keys, data.sparkles),
   };
 }
