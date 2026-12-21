@@ -13,7 +13,6 @@ import { localFilePath } from "./ChatMarkdown";
 import { ImageRow } from "./ImageRow";
 import {
   AttachedFileChip,
-  AttachmentPreviewDialog,
   AttachmentThumbnail,
   previewImage,
   requestMessageFile,
@@ -21,6 +20,7 @@ import {
   type MessageAttachmentContext,
   type PreviewImage,
 } from "./AttachmentPreview";
+import { AttachmentPreviewDialog } from "./ImagePreviewDialog";
 import { friendlyError } from "@/lib/plain-error";
 
 export interface GalleryFile extends TranscriptFileAttachment {

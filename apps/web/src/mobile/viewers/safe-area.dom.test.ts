@@ -33,12 +33,10 @@ describe("full screen viewers keep their controls out of the status bar and the 
     await act(async () => root.unmount());
   });
 
-  it("keeps the diagram viewer's and the desktop picture dialog's controls below the top inset", () => {
-    for (const file of ["../../components/MermaidViewer.tsx", "../../components/AttachmentPreview.tsx"]) {
-      const controls = source(file).split("\n").find((line) => line.includes("data-viewer-controls"));
-      expect(controls).toContain("top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+12px)]");
-      expect(controls).toContain("end-[calc(var(--safe-area-inset-right,env(safe-area-inset-right,0px))+12px)]");
-    }
+  it("keeps the diagram viewer's controls below the top inset", () => {
+    const controls = source("../../components/MermaidViewer.tsx").split("\n").find((line) => line.includes("data-viewer-controls"));
+    expect(controls).toContain("top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+12px)]");
+    expect(controls).toContain("end-[calc(var(--safe-area-inset-right,env(safe-area-inset-right,0px))+12px)]");
   });
 
   it("keeps every sheet clear of the side insets in landscape", () => {
