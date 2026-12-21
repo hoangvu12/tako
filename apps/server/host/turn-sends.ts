@@ -8,13 +8,6 @@ import { PASS } from "../routes/table.ts";
 
 export const UNDELIVERED_NOTE = "[Takodachi: your last reply was written outside send_message, so the person never saw it. If they are owed it and your last send did not say it, send it now with send_message; otherwise send nothing.]";
 
-export function resumeOnce(deps: { busy: () => boolean; start: (note: string) => Promise<unknown> }): void {
-  setTimeout(() => {
-    if (deps.busy()) return;
-    deps.start(UNDELIVERED_NOTE).catch((error) => console.warn(`resume turn: ${String(error)}`));
-  }, 400).unref?.();
-}
-
 export type SendOutcome = "posted" | "private" | "repeated" | "stopped" | "capped" | "refused";
 
 export const ROOM_SENDS_PER_TURN = 3;
@@ -69,6 +62,7 @@ const startsModelStep = (event: RuntimeEvent, startedItems: ReadonlySet<string>)
 export function createTurnSends(deps: TurnSendsDeps) {
   const turns = new Map<string, Turn>();
   const resuming = new Set<string>();
+  const owed = new Set<string>();
   const log = deps.log ?? ((line: string) => console.info(line));
   const turnOf = (threadId: string) => turns.get(threadId) ?? turns.set(threadId, fresh(undefined, false)).get(threadId)!;
   const take = (threadId: string, text: string): SendOutcome | undefined => {
@@ -179,9 +173,21 @@ export function createTurnSends(deps: TurnSendsDeps) {
       if (missed) log(`reply delivery: ${engine} ended with its reply private; resuming once`);
       return missed;
     },
-    resuming(threadId: string): void {
-      resuming.add(threadId);
+    resumeOnce(threadId: string, resume: { busy: () => boolean; start: (note: string) => Promise<unknown> }): void {
+      owed.add(threadId);
+      setTimeout(() => {
+        if (resume.busy()) {
+          owed.delete(threadId);
+          return;
+        }
+        resuming.add(threadId);
+        resume.start(UNDELIVERED_NOTE).catch((error) => {
+          resuming.delete(threadId);
+          console.warn(`resume turn: ${String(error)}`);
+        }).finally(() => owed.delete(threadId));
+      }, 400).unref?.();
     },
+    owesResume: (threadId: string) => owed.has(threadId),
     deliver,
     async route(ctx: { method: string; path: string; res: ServerResponse; json: typeof sendJson; threadId: string; readBody: () => Promise<unknown> }): Promise<typeof PASS | void> {
       if (ctx.method !== "POST" || ctx.path !== SEND_MESSAGE_PATH) return PASS;
