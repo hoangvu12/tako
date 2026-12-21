@@ -194,7 +194,7 @@ describe("marks on the shared loop", () => {
     }
   });
 
-  it("keeps a spin going when the tako changes hat in the middle of it", () => {
+  it("keeps a spin going when the tako changes look in the middle of it", () => {
     const ref = createRef<MausAvatarHandle>();
     const drawing = () => document.getElementById(markOf().querySelector("use")!.getAttribute("href")!.slice(1))!.innerHTML;
     const spunInto = (first: string) => {
@@ -202,14 +202,14 @@ describe("marks on the shared loop", () => {
       run(3200);
       act(() => ref.current!.spin());
       run(160);
-      render([{ botId: "quill", look: "crown", ref }]);
+      render([{ botId: "quill", look: "headphones", ref }]);
       run(160);
       const drawn = drawing();
       render([]);
       run(480);
       return drawn;
     };
-    expect(spunInto("plain")).toBe(spunInto("crown"));
+    expect(spunInto("plain")).toBe(spunInto("headphones"));
   });
 
   it("settles soon after a turn ends, then sleeps", () => {

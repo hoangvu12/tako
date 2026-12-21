@@ -675,7 +675,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "propose_profile",
     description:
-      "Submit user-requested changes to your own name, title, description, standing instructions (SOUL.md), working folder (cwd), look (colour, what your mascot wears, body shape, pinned face), reply style, voice, or your alert and voice toggles (notifications, speakReplies, voiceNotes). Keep SOUL.md short, who you are and the rules you never break; put step-by-step procedure into a skill instead. Permissions, connected apps, computer, memory on/off and sidebar sections are the person's to change in your settings: say so." + CHIEF_PROFILE_TARGET + APPLIES_OUTCOME,
+      "Submit user-requested changes to your own name, title, description, standing instructions (SOUL.md), working folder (cwd), look (colour, your mascot's eyes, face or mouth, what it holds or wears, body shape, pinned face), reply style, voice, or your alert and voice toggles (notifications, speakReplies, voiceNotes). Keep SOUL.md short, who you are and the rules you never break; put step-by-step procedure into a skill instead. Permissions, connected apps, computer, memory on/off and sidebar sections are the person's to change in your settings: say so." + CHIEF_PROFILE_TARGET + APPLIES_OUTCOME,
     inputSchema: {
       type: "object",
       additionalProperties: false,

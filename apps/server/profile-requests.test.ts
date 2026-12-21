@@ -234,14 +234,16 @@ describe("ProfileRequestService", () => {
     expect(readHistory(bot.id)[0].summary).toBe('speakReplies: "off" → "on"');
   });
 
-  it("proposes a look the mascot draws, applies it on confirm, and refuses a legacy body shape as a look", () => {
+  it("proposes a look the mascot draws, applies it on confirm, and refuses a legacy body shape or a dropped hat as a look", () => {
     const { service, store, bot } = harness({ name: "Scout" });
-    expect(() => service.propose({ botId: bot.id, threadId: bot.threadId, changes: { look: "pumpkin" }, reason: "r" })).toThrow("look must be plain, halo");
-    const proposed = service.propose({ botId: bot.id, threadId: bot.threadId, changes: { look: "top-hat" }, reason: "r" });
-    expect(store.messagesFor(bot.threadId).at(-1)!.card!.subtitle).toContain('Look: "plain" → "top-hat"');
+    for (const look of ["pumpkin", "top-hat"]) {
+      expect(() => service.propose({ botId: bot.id, threadId: bot.threadId, changes: { look }, reason: "r" })).toThrow("look must be plain, halo");
+    }
+    const proposed = service.propose({ botId: bot.id, threadId: bot.threadId, changes: { look: "shark-hood" }, reason: "r" });
+    expect(store.messagesFor(bot.threadId).at(-1)!.card!.subtitle).toContain('Look: "plain" → "shark-hood"');
     expect(service.resolve({ botId: bot.id, threadId: bot.threadId, requestId: proposed.requestId, behavior: "allow" }))
       .toMatchObject({ state: "applied", fields: ["look"] });
-    expect(store.bot(bot.id)!.look).toBe("top-hat");
+    expect(store.bot(bot.id)!.look).toBe("shark-hood");
   });
 
   it("proposes a body shape and a pinned face with before and after, applies them, and undoes back to none", () => {
@@ -266,7 +268,7 @@ describe("ProfileRequestService", () => {
     expect(store.bot(bot.id)!.mascotExpression).toBeNull();
   });
 
-  it("confirms a card stored before body shapes and pinned faces could be proposed", () => {
+  it("confirms a card stored before the hats were dropped, its hat applying as plain", () => {
     const { service, store, bot } = harness({ name: "Scout" });
     const requestId = "stored-before-avatar-fields";
     const profileRequest: ProfileRequestCardData = {
@@ -276,7 +278,7 @@ describe("ProfileRequestService", () => {
     };
     store.appendMessage(bot.threadId, { role: "bot", kind: "options", card: { title: "t", subtitle: "s", options: ["Confirm", "Cancel"], requestId, tool: "update_profile", profileRequest } });
     expect(service.resolve({ botId: bot.id, threadId: bot.threadId, requestId, behavior: "allow" })).toMatchObject({ state: "applied", fields: ["look"] });
-    expect(store.bot(bot.id)!.look).toBe("crown");
+    expect(store.bot(bot.id)!.look).toBe("plain");
   });
 
   it("describes a mixed folder-and-toggle card without the instruction line, and a text-plus-toggle card with it", () => {

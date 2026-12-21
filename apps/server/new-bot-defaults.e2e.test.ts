@@ -78,9 +78,9 @@ it("applies independent creation templates through the real isolated HTTP routes
     await api("PATCH", "/api/config", { newBotDefaults: { profile: { color: "plum", look: "moustache", takoBody: "tall" } } });
     const keptAfterNewer = (await api("GET", "/api/bot-defaults")).defaults.profile;
     expect({ color: keptAfterNewer.color, look: keptAfterNewer.look, takoBody: keptAfterNewer.takoBody }).toEqual({ color: "plum", look: undefined, takoBody: undefined });
-    await api("PATCH", "/api/config", { newBotDefaults: { profile: { color: "plum", look: "crown", takoBody: "tall" } } });
+    await api("PATCH", "/api/config", { newBotDefaults: { profile: { color: "plum", look: "headphones", takoBody: "tall" } } });
     const keptAfterReleased = (await api("GET", "/api/bot-defaults")).defaults.profile;
-    expect({ color: keptAfterReleased.color, look: keptAfterReleased.look, takoBody: keptAfterReleased.takoBody }).toEqual({ color: "plum", look: "crown", takoBody: undefined });
+    expect({ color: keptAfterReleased.color, look: keptAfterReleased.look, takoBody: keptAfterReleased.takoBody }).toEqual({ color: "plum", look: "headphones", takoBody: undefined });
     const picked = (await api("POST", "/api/bots", { name: "Picked", color: "blue", look: "halo", takoBody: "tiny" }, 201)).bot;
     expect(picked).toMatchObject({ color: "blue", look: "halo", takoBody: "tiny" });
     const pickedInSettings = (await api("POST", "/api/bots", { name: "Picked in settings", look: "halo", takoBody: "regular", settings: { color: "blue" } }, 201)).bot;
