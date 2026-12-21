@@ -1,0 +1,509 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, ImageOff, Link, LoaderCircle, Minus, Plus, RotateCcw } from "../icons";
+import { cn } from "@/lib/cn";
+import { COPY_FEEDBACK_MS, copyText } from "@/lib/copy-text";
+import { canonicalDownloadFilename } from "@/lib/download-filename";
+import { t } from "@/lib/i18n";
+import { phoneBridge } from "@/lib/phone-bridge";
+import type { Point, Size } from "@/mobile/viewers/image-gesture";
+import type { PreviewImage } from "./AttachmentPreview";
+import { Icon } from "./Icon";
+import { clampView, fitScale, pannable, wheelGesture, zoomAbout, zoomStep, type View } from "./image-zoom";
+import { MENU_ITEM, MENU_SHEET } from "./menu-recipe";
+import { ScrimMotion, SheetMotion, useMotionReduced } from "./ui/SheetMotion";
+import { TOAST_MS } from "./ui/Toast";
+
+type PreviewKeyAction = "close" | "previous" | "next" | "zoomIn" | "zoomOut" | "fit" | "actual" | "copy" | null;
+
+function previewKeyAction(event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey">, index: number, count: number): PreviewKeyAction {
+  const { key } = event;
+  if (key === "Escape") return "close";
+  if (event.ctrlKey || event.metaKey) {
+    if (key === "+" || key === "=") return "zoomIn";
+    if (key === "-" || key === "_") return "zoomOut";
+    if (key === "0") return "fit";
+    if (key === "1") return "actual";
+    if (key === "c" || key === "C") return "copy";
+    return null;
+  }
+  if (key === "ArrowLeft" && index > 0) return "previous";
+  if (key === "ArrowRight" && index < count - 1) return "next";
+  return null;
+}
+
+async function pngBlob(src: string): Promise<Blob> {
+  const response = await fetch(src);
+  if (!response.ok) throw new Error(t("attach.imageUnavailable"));
+  const blob = await response.blob();
+  if (blob.type === "image/png") return blob;
+  const url = URL.createObjectURL(blob);
+  try {
+    const picture = new Image();
+    picture.src = url;
+    await picture.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = picture.naturalWidth;
+    canvas.height = picture.naturalHeight;
+    canvas.getContext("2d")?.drawImage(picture, 0, 0);
+    return await new Promise((resolve, reject) => canvas.toBlob((png) => png ? resolve(png) : reject(new Error(t("attach.copyImageFailed"))), "image/png"));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function copyImage(src: string): Promise<boolean> {
+  if (typeof ClipboardItem !== "function" || !navigator.clipboard?.write) return false;
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob(src) })]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const TOOLBAR_BUTTON = "flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors duration-[120ms] ease-out hover:bg-ink/[0.08] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none disabled:opacity-35";
+const MENU_ROW = `${MENU_ITEM} text-ink hover:bg-menu-hover [&>svg]:text-ink-secondary`;
+const CONTROLS_REST_MS = 1600;
+const FIT_MARGIN = 64;
+const STRIP_BAND = 80;
+
+const aboveFoot = (px: number): React.CSSProperties => ({ bottom: `calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + ${px}px)` });
+
+interface PreviewDialogProps {
+  image: PreviewImage;
+  images?: PreviewImage[];
+  initialIndex?: number;
+  onClose: () => void;
+}
+
+export function AttachmentPreviewDialog(props: PreviewDialogProps) {
+  const phone = phoneBridge();
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!phone || opened.current) return;
+    opened.current = true;
+    const items = props.images?.length ? props.images : [props.image];
+    phone.view({ kind: "images", images: items.map(({ src, name, openUrl }) => ({ src, name, openUrl })), index: props.initialIndex ?? 0 }, props.onClose);
+  }, []);
+  return phone ? null : <PreviewDialog {...props} />;
+}
+
+function ToolbarDivider() {
+  return <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-ink/[0.12]" />;
+}
+
+function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDialogProps) {
+  const items = images?.length ? images : [image];
+  const [index, setIndex] = useState(() => Math.min(Math.max(initialIndex, 0), items.length - 1));
+  const current = items[index] ?? image;
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const reduced = useMotionReduced();
+  const [sizes, setSizes] = useState<Record<string, Size>>({});
+  const [failedSource, setFailedSource] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [stage, setStage] = useState<Size>({ w: 0, h: 0 });
+  const [chosen, setChosen] = useState<View | null>(null);
+  const [smooth, setSmooth] = useState(false);
+  const [resting, setResting] = useState(false);
+  const [menu, setMenu] = useState<{ left: number; top: number } | null>(null);
+  const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
+  const drag = useRef<{ id: number; x: number; y: number; centreOffset: Point; samples: { at: number; x: number; y: number }[] } | null>(null);
+  const glide = useRef<number | null>(null);
+  const restTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const natural = sizes[current.src];
+  const loaded = Boolean(natural);
+  const failed = failedSource === current.src;
+  const strip = items.length > 1;
+  const fitted: View = { scale: natural ? fitScale(natural, { w: stage.w - FIT_MARGIN * 2, h: stage.h - FIT_MARGIN * 2 }) : 1, centreOffset: { x: 0, y: 0 } };
+  const view = chosen && natural ? clampView(chosen, natural, stage) : fitted;
+  const canPan = natural ? pannable(view, natural, stage) : false;
+
+  const live = useRef({ view, natural, stage });
+  live.current = { view, natural, stage };
+
+  useLayoutEffect(() => {
+    const element = stageRef.current;
+    if (!element) return;
+    const measure = () => setStage({ w: element.clientWidth, h: element.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [strip]);
+
+  const wake = useCallback(() => {
+    setResting(false);
+    clearTimeout(restTimer.current);
+    restTimer.current = setTimeout(() => setResting(true), CONTROLS_REST_MS);
+  }, []);
+
+  useEffect(() => {
+    wake();
+    return () => {
+      clearTimeout(restTimer.current);
+      clearTimeout(copiedTimer.current);
+      if (glide.current !== null) cancelAnimationFrame(glide.current);
+    };
+  }, [wake]);
+
+  const stopGlide = () => {
+    if (glide.current !== null) cancelAnimationFrame(glide.current);
+    glide.current = null;
+  };
+
+  const zoomTo = (scale: number, at: Point = { x: 0, y: 0 }, animated = false) => {
+    const { view: from, natural: size, stage: box } = live.current;
+    if (!size) return;
+    stopGlide();
+    setSmooth(animated);
+    setChosen(zoomAbout(from, scale, at, size, box));
+  };
+
+  const fit = (animated = false) => {
+    stopGlide();
+    setSmooth(animated);
+    setChosen(null);
+  };
+
+  const toggleActual = (at?: Point) => {
+    if (chosen) fit(true);
+    else zoomTo(1, at, true);
+  };
+
+  const fromStageCentre = (clientX: number, clientY: number): Point => {
+    const box = stageRef.current?.getBoundingClientRect();
+    return box ? { x: clientX - box.left - box.width / 2, y: clientY - box.top - box.height / 2 } : { x: 0, y: 0 };
+  };
+
+  const go = (next: number) => {
+    if (next === index) return;
+    stopGlide();
+    setIndex(next);
+    setFailedSource(null);
+    setSmooth(false);
+    setChosen(null);
+    setMenu(null);
+  };
+
+  const copy = async () => {
+    setMenu(null);
+    const ok = await copyImage(current.src);
+    setCopied(ok ? "copied" : "failed");
+    clearTimeout(copiedTimer.current);
+    copiedTimer.current = setTimeout(() => setCopied("idle"), ok ? COPY_FEEDBACK_MS : TOAST_MS);
+  };
+
+  const onKey = useRef<(event: KeyboardEvent) => void>(() => {});
+  onKey.current = (event) => {
+    if (menu && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      setMenu(null);
+      dialogRef.current?.focus();
+      return;
+    }
+    const action = previewKeyAction(event, index, items.length);
+    if (action === "copy" && window.getSelection()?.toString()) return;
+    if (action) {
+      event.preventDefault();
+      event.stopPropagation();
+      wake();
+      if (action === "close") onClose();
+      else if (action === "previous") go(index - 1);
+      else if (action === "next") go(index + 1);
+      else if (action === "zoomIn") zoomTo(zoomStep(view.scale, 1));
+      else if (action === "zoomOut") zoomTo(zoomStep(view.scale, -1));
+      else if (action === "fit") fit();
+      else if (action === "actual") zoomTo(1);
+      else void copy();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const focusable = [...dialog.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+    )];
+    if (focusable.length === 0) {
+      event.preventDefault();
+      dialog.focus();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === dialog || document.activeElement === first)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialogRef.current?.focus();
+    const key = (event: KeyboardEvent) => onKey.current(event);
+    window.addEventListener("keydown", key, true);
+    return () => {
+      window.removeEventListener("keydown", key, true);
+      previousFocus?.focus();
+    };
+  }, []);
+
+  useEffect(() => {
+    const element = stageRef.current;
+    if (!element) return;
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const { view: from, natural: size, stage: box } = live.current;
+      if (!size) return;
+      stopGlide();
+      setSmooth(false);
+      const gesture = wheelGesture(event);
+      if ("zoom" in gesture) setChosen(zoomAbout(from, from.scale * gesture.zoom, fromStageCentre(event.clientX, event.clientY), size, box));
+      else if (pannable(from, size, box)) setChosen(clampView({ scale: from.scale, centreOffset: { x: from.centreOffset.x + gesture.pan.x, y: from.centreOffset.y + gesture.pan.y } }, size, box));
+    };
+    element.addEventListener("wheel", wheel, { passive: false });
+    return () => element.removeEventListener("wheel", wheel);
+  }, []);
+
+  useEffect(() => {
+    if (!menu) return;
+    menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    const close = (event: Event) => {
+      if (!(event.target instanceof Node && menuRef.current?.contains(event.target))) setMenu(null);
+    };
+    window.addEventListener("pointerdown", close, true);
+    return () => window.removeEventListener("pointerdown", close, true);
+  }, [menu]);
+
+  const startGlide = (velocity: Point) => {
+    let speed = velocity;
+    let last = performance.now();
+    const frame = (now: number) => {
+      const { view: from, natural: size, stage: box } = live.current;
+      const dt = Math.min(32, now - last);
+      last = now;
+      speed = { x: speed.x * 0.95 ** (dt / 16), y: speed.y * 0.95 ** (dt / 16) };
+      if (!size || Math.hypot(speed.x, speed.y) < 0.02) {
+        glide.current = null;
+        return;
+      }
+      setChosen(clampView({ scale: from.scale, centreOffset: { x: from.centreOffset.x + speed.x * dt, y: from.centreOffset.y + speed.y * dt } }, size, box));
+      glide.current = requestAnimationFrame(frame);
+    };
+    glide.current = requestAnimationFrame(frame);
+  };
+
+  const retry = () => {
+    setFailedSource(null);
+    setSizes((known) => {
+      const next = { ...known };
+      delete next[current.src];
+      return next;
+    });
+    setAttempt((value) => value + 1);
+  };
+  const closeFromBackdrop = (event: React.MouseEvent) => {
+    if (event.target !== event.currentTarget) return;
+    if (menu) setMenu(null);
+    else onClose();
+  };
+  const percent = `${Math.round(view.scale * 100)}%`;
+  const controlsHidden = resting && !menu && copied === "idle";
+
+  return createPortal(
+    <ScrimMotion
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("attach.previewAria", { name: current.name })}
+      tabIndex={-1}
+      data-media-viewer
+      className="fixed inset-0 z-[70] bg-black/95 outline-none"
+      onMouseDown={closeFromBackdrop}
+      onPointerMove={wake}
+    >
+      <SheetMotion
+        ref={stageRef}
+        className="absolute inset-x-0 top-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))] overflow-hidden"
+        style={aboveFoot(strip ? STRIP_BAND : 0)}
+        onMouseDown={closeFromBackdrop}
+      >
+        {!loaded && !failed && (
+          <span className="absolute inset-0 flex items-center justify-center text-[rgb(245_245_245/0.54)]" role="status" aria-label={t("attach.loadingImage")}>
+            <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
+          </span>
+        )}
+        {failed ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-[rgb(245_245_245/0.66)]" role="alert">
+            <ImageOff size={28} />
+            <span className="text-[13px]">{t("attach.imageUnavailable")}</span>
+            <button type="button" onClick={retry} className="flex h-7 items-center gap-1.5 rounded-full border border-transparent bg-[rgb(245_245_245/0.06)] px-3 text-[12px] text-[rgb(245_245_245/0.9)] hover:bg-[rgb(245_245_245/0.12)]">
+              <RotateCcw size={13} /> {t("chat.retry")}
+            </button>
+          </div>
+        ) : (
+          <img
+            key={`${current.src}:${attempt}`}
+            src={current.src}
+            alt={current.name}
+            draggable={false}
+            onLoad={(event) => {
+              const { naturalWidth: w, naturalHeight: h } = event.currentTarget;
+              const size = w > 0 && h > 0 ? { w, h } : { w: Math.max(1, stage.w - FIT_MARGIN * 2), h: Math.max(1, stage.h - FIT_MARGIN * 2) };
+              setSizes((known) => ({ ...known, [current.src]: size }));
+            }}
+            onError={() => setFailedSource(current.src)}
+            onDoubleClick={(event) => toggleActual(fromStageCentre(event.clientX, event.clientY))}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              wake();
+              setMenu({ left: Math.max(8, Math.min(event.clientX, window.innerWidth - 208)), top: Math.max(8, Math.min(event.clientY, window.innerHeight - 96)) });
+            }}
+            onPointerDown={(event) => {
+              if (!canPan || event.button !== 0) return;
+              stopGlide();
+              event.currentTarget.setPointerCapture(event.pointerId);
+              drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, centreOffset: view.centreOffset, samples: [{ at: event.timeStamp, x: event.clientX, y: event.clientY }] };
+              setSmooth(false);
+            }}
+            onPointerMove={(event) => {
+              const start = drag.current;
+              if (!start || start.id !== event.pointerId || !natural) return;
+              start.samples = [...start.samples.filter((sample) => event.timeStamp - sample.at < 100), { at: event.timeStamp, x: event.clientX, y: event.clientY }];
+              setChosen(clampView({ scale: view.scale, centreOffset: { x: start.centreOffset.x + event.clientX - start.x, y: start.centreOffset.y + event.clientY - start.y } }, natural, stage));
+            }}
+            onPointerUp={(event) => {
+              const start = drag.current;
+              if (!start || start.id !== event.pointerId) return;
+              drag.current = null;
+              const first = start.samples[0]!;
+              const elapsed = event.timeStamp - first.at;
+              const velocity = elapsed > 0 ? { x: (event.clientX - first.x) / elapsed, y: (event.clientY - first.y) / elapsed } : { x: 0, y: 0 };
+              if (!reduced && Math.hypot(velocity.x, velocity.y) >= 0.1) startGlide(velocity);
+            }}
+            onPointerCancel={() => { drag.current = null; }}
+            style={natural ? {
+              width: natural.w,
+              height: natural.h,
+              transform: `translate(-50%, -50%) translate(${view.centreOffset.x}px, ${view.centreOffset.y}px) scale(${view.scale})`,
+              transition: smooth && !reduced ? "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)" : "none",
+              imageRendering: view.scale > 1 ? "pixelated" : undefined,
+            } : { transform: "translate(-50%, -50%)" }}
+            className={cn(
+              "absolute left-1/2 top-1/2 block max-w-none select-none",
+              canPan ? "cursor-grab active:cursor-grabbing" : view.scale < 1 ? "cursor-zoom-in" : "cursor-default",
+              loaded ? "opacity-100" : "opacity-0",
+            )}
+          />
+        )}
+      </SheetMotion>
+      {copied === "failed" && (
+        <span aria-hidden="true" style={aboveFoot((strip ? STRIP_BAND : 0) + 64)} className="glass-surface absolute left-1/2 z-[1] -translate-x-1/2 rounded-full px-3.5 py-1.5 text-[13px] leading-5 text-ink">
+          {t("attach.copyImageFailed")}
+        </span>
+      )}
+      <div
+        data-viewer-controls=""
+        role="toolbar"
+        aria-label={t("attach.imagePreview")}
+        style={aboveFoot((strip ? STRIP_BAND : 0) + 12)}
+        className={cn(
+          "glass-surface absolute left-1/2 z-[1] flex h-11 max-w-[calc(100vw-24px)] -translate-x-1/2 items-center rounded-full px-1.5 text-ink transition-opacity duration-200 ease-out motion-reduce:transition-none",
+          controlsHidden ? "opacity-0 hover:opacity-100 focus-within:opacity-100" : "opacity-100",
+        )}
+      >
+        <span dir="auto" title={current.name} className="min-w-0 max-w-[16rem] truncate px-2.5 text-[13px] leading-5 [unicode-bidi:isolate]">{current.name}</span>
+        {strip && (
+          <>
+            <ToolbarDivider />
+            <button type="button" onClick={() => go(index - 1)} disabled={index === 0} className={TOOLBAR_BUTTON} aria-label={t("attach.previous")} title={t("attach.previous")}>
+              <ChevronLeft size={16} strokeWidth={1.75} className="rtl:-scale-x-100" />
+            </button>
+            <span className="min-w-12 shrink-0 text-center text-[13px] leading-5 tabular-nums text-ink-secondary">{t("attach.position", { index: index + 1, count: items.length })}</span>
+            <button type="button" onClick={() => go(index + 1)} disabled={index === items.length - 1} className={TOOLBAR_BUTTON} aria-label={t("attach.next")} title={t("attach.next")}>
+              <ChevronRight size={16} strokeWidth={1.75} className="rtl:-scale-x-100" />
+            </button>
+          </>
+        )}
+        <ToolbarDivider />
+        <button type="button" onClick={() => zoomTo(zoomStep(view.scale, -1), undefined, true)} disabled={!loaded} className={TOOLBAR_BUTTON} aria-label={t("attach.zoomOut")} title={t("attach.zoomOut")}>
+          <Minus size={16} strokeWidth={1.75} />
+        </button>
+        <button type="button" onClick={() => toggleActual()} disabled={!loaded} aria-label={t("attach.zoomToggle")} title={t("attach.zoomToggle")}
+          className="h-8 min-w-14 shrink-0 rounded-full px-1.5 text-[13px] leading-5 tabular-nums text-ink transition-colors duration-[120ms] ease-out hover:bg-ink/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-35">
+          {percent}
+        </button>
+        <button type="button" onClick={() => zoomTo(zoomStep(view.scale, 1), undefined, true)} disabled={!loaded} className={TOOLBAR_BUTTON} aria-label={t("attach.zoomIn")} title={t("attach.zoomIn")}>
+          <Plus size={16} strokeWidth={1.75} />
+        </button>
+        <ToolbarDivider />
+        <button type="button" onClick={() => void copy()} disabled={!loaded} className={TOOLBAR_BUTTON} aria-label={t("attach.copyImage")} title={t("attach.copyImage")}>
+          {copied === "copied" ? <Check size={16} strokeWidth={1.75} /> : <Copy size={16} strokeWidth={1.75} />}
+        </button>
+        {current.downloadUrl && (
+          <a
+            href={current.downloadUrl}
+            download={current.downloadName ?? canonicalDownloadFilename({ fallback: current.name, source: current.downloadUrl })}
+            className={TOOLBAR_BUTTON}
+            aria-label={t("attach.downloadAria", { name: current.name })}
+            title={t("attach.download")}
+          >
+            <Download size={16} strokeWidth={1.75} />
+          </a>
+        )}
+        {current.openUrl && (
+          <a href={current.openUrl} target="_blank" rel="noreferrer" className={TOOLBAR_BUTTON}
+            aria-label={t("attach.openOriginalAria", { name: current.name })} title={t("attach.openOriginal")}>
+            <ExternalLink size={16} strokeWidth={1.75} />
+          </a>
+        )}
+        <button type="button" onClick={onClose} className={TOOLBAR_BUTTON} aria-label={t("attach.close")} title={t("attach.close")}>
+          <Icon name="close" size={16} />
+        </button>
+        <span role="status" className="sr-only">{copied === "copied" ? t("attach.imageCopied") : copied === "failed" ? t("attach.copyImageFailed") : ""}</span>
+      </div>
+      {strip && (
+        <div style={aboveFoot(16)} className="absolute inset-x-0 flex justify-center">
+          <div className="flex max-w-[90vw] gap-2 overflow-x-auto [scrollbar-width:none]">
+            {items.map((item, itemIndex) => (
+              <button
+                key={`${itemIndex}:${item.src}`}
+                type="button"
+                onClick={() => go(itemIndex)}
+                aria-label={t("attach.viewMedia", { index: itemIndex + 1, count: items.length })}
+                aria-current={itemIndex === index || undefined}
+                className={cn(
+                  "size-12 shrink-0 overflow-hidden rounded-[8px] transition-opacity duration-150 ease-[ease] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+                  itemIndex === index ? "border-2 border-[rgb(245_245_245)] p-0.5" : "border border-transparent opacity-50 hover:opacity-80",
+                )}
+              >
+                <img src={item.src} alt="" className={cn("size-full object-cover", itemIndex === index ? "rounded-[4px]" : "rounded-[7.5px]")} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {menu && (
+        <div ref={menuRef} role="group" aria-label={current.name} style={menu} className={cn("fixed z-[2] w-[200px]", MENU_SHEET)}>
+          <button type="button" onClick={() => void copy()} className={MENU_ROW}>
+            <Copy size={16} />{t("attach.copyImage")}
+          </button>
+          {current.path && (
+            <button type="button" onClick={() => { setMenu(null); void copyText(current.path!); }} className={MENU_ROW}>
+              <Link size={16} />{t("attach.copyPath")}
+            </button>
+          )}
+        </div>
+      )}
+    </ScrimMotion>,
+    document.body,
+  );
+}

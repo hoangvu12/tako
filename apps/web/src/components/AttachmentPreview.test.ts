@@ -13,27 +13,11 @@ import {
   isExternalImageSource,
   messageImagePreviewUrl,
   previewImage,
-  previewKeyAction,
   safeDownloadFilename,
   saveFailureText,
-  wrappedImageIndex,
 } from "./AttachmentPreview";
 
 describe("attachment image navigation", () => {
-  it("wraps previous and next navigation", () => {
-    expect(wrappedImageIndex(0, -1, 3)).toBe(2);
-    expect(wrappedImageIndex(2, 1, 3)).toBe(0);
-    expect(wrappedImageIndex(0, 1, 0)).toBe(0);
-  });
-
-  it("maps preview keys only when the action is available", () => {
-    expect(previewKeyAction("Escape", 1)).toBe("close");
-    expect(previewKeyAction("ArrowLeft", 3)).toBe("previous");
-    expect(previewKeyAction("ArrowRight", 3)).toBe("next");
-    expect(previewKeyAction("ArrowRight", 1)).toBeNull();
-    expect(previewKeyAction("Enter", 3)).toBeNull();
-  });
-
   it("uses compact responsive grids for one, two, and many images", () => {
     expect(imageGalleryLayout(1)).toContain("grid-cols-1");
     expect(imageGalleryLayout(2)).toContain("grid-cols-2");
