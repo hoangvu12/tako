@@ -400,3 +400,35 @@ describe("PATCH /api/bots/:id visibility with bot sharing off", () => {
     expect((await patch(bot.id, { visibility: "admins" })).status).toBe(200);
   });
 });
+
+describe("PATCH /api/bots/:id from a local caller with no session while another bot is working", () => {
+  function busyWorkspace() {
+    const made = fixture();
+    const worker = made.store.createBot({ name: "Worker" });
+    made.store.patchBot(worker.id, { busy: true });
+    return made;
+  }
+
+  it("moves a bot to another section", async () => {
+    const { store, bot, patch } = busyWorkspace();
+
+    const moved = await patch(bot.id, { section: "Helper" });
+
+    expect(moved.status).toBe(200);
+    expect(store.bot(bot.id)?.section).toBe("Helper");
+  });
+
+  it("refuses widening its tool selection, MCP servers or always-allowed tools", async () => {
+    const { store, bot, patch } = busyWorkspace();
+    store.patchBot(bot.id, { toolScope: { allow: ["native:read"] }, mcpServers: [] });
+
+    const toolScope = await patch(bot.id, { toolScope: null });
+    const mcpServers = await patch(bot.id, { mcpServers: null });
+    const alwaysAllow = await patch(bot.id, { alwaysAllow: ["Bash"] });
+
+    expect([toolScope.status, mcpServers.status, alwaysAllow.status]).toEqual([409, 409, 409]);
+    expect([toolScope.body.code, mcpServers.body.code, alwaysAllow.body.code]).toEqual(["desktop_only", "desktop_only", "desktop_only"]);
+    expect(store.bot(bot.id)).toMatchObject({ toolScope: { allow: ["native:read"] }, mcpServers: [] });
+    expect(store.bot(bot.id)?.alwaysAllow ?? []).toEqual([]);
+  });
+});
