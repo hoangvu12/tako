@@ -5071,7 +5071,16 @@ const compactionRows = createCompactionRows({
   contextTokens: (threadId) => { const bot = store.botByThread(threadId); return bot ? store.taskByThread(bot.id, threadId)?.usage?.context?.tokens : undefined; },
   append: (threadId, compacted) => store.appendMessage(threadId, { role: "bot", kind: "compacted", compacted })?.id,
   patch: (threadId, id, compacted) => { store.patchMessage(threadId, id, { compacted }); },
+  running: (threadId, id) => { const bot = store.botByThread(threadId); if (bot) store.patchTask(bot.id, threadId, { compactingMessageId: id }); },
 });
+for (const bot of store.bots) {
+  for (const task of bot.tasks ?? []) {
+    if (!task.compactingMessageId) continue;
+    const row = store.messagesFor(task.threadId).find((message) => message.id === task.compactingMessageId);
+    if (row?.compacted?.state === "running") store.patchMessage(task.threadId, row.id, { compacted: { ...row.compacted, state: "stopped" } });
+    store.patchTask(bot.id, task.threadId, { compactingMessageId: undefined });
+  }
+}
 const idleCompaction = createIdleCompaction({
   now: () => Date.now(),
   ...(Number(process.env.DUSK_IDLE_COMPACT_AFTER_MS) > 0 ? { fireAfterRequestStartMs: Number(process.env.DUSK_IDLE_COMPACT_AFTER_MS) } : {}),
@@ -5110,7 +5119,7 @@ bus.subscribe((event: RuntimeEvent) => {
       if (compactingTurns.has(event.threadId) && event.turnId) compactionTurnIds.add(event.turnId);
     } else if (event.type === "turn.completed") {
       const compaction = compactingTurns.delete(event.threadId);
-      compactionRows.turnEnded(event.threadId, event.ok);
+      compactionRows.turnEnded(event.threadId);
       const { cacheExpiresAt } = idleCompaction.turnEnded(event.threadId, compaction);
       const bot = store.botByThread(event.threadId);
       if (bot && cacheExpiresAt !== undefined && isWorkerThread(bot.id, event.threadId) && store.taskByThread(bot.id, event.threadId)?.cacheExpiresAt !== cacheExpiresAt) {

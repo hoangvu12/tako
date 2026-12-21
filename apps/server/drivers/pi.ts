@@ -48,9 +48,10 @@ import { createHiddenTurns, HIDDEN_TURN_PREFIX } from "./hidden-turn-text.ts";
 import { allowsTool, parseToolScope } from "../../../packages/shared/tool-scope.ts";
 import { buildMcpServers } from "./pi-mcp-servers.ts";
 
-import { decodePiFrame, PiRpcChunks, piLineReader, readPiPromptImages } from "./pi-rpc.ts";
+import { decodePiFrame, PiRpcChunks, piLineReader, piNativeLogMessage, readPiPromptImages } from "./pi-rpc.ts";
 import { piCatalogFromFrame, piModelId, splitPiModel } from "./pi-catalog.ts";
 import { PiRunUsage, type PiUsage, type TurnUsage } from "./pi-usage.ts";
+import { compactPiSession, piCompactionConfirmed, piCompactionUpdates, type PiCompactionFrame } from "./pi-compaction.ts";
 export { decodePiFrame, PiRpcChunks, piLineReader } from "./pi-rpc.ts";
 
 const DRIVER_KIND = "piAgent";
@@ -69,21 +70,6 @@ const PI_SESSION_SLOW = "Taking longer than usual to start. Press Stop to cancel
 
 /** pi answered success:false: an explicit refusal from a live runtime, not a transport failure. */
 class PiRpcRefusalError extends Error {}
-
-/** Native logs go into bug reports: keep the RPC shape and size, never image bytes. */
-function piNativeLogMessage(message: Record<string, unknown>): Record<string, unknown> {
-  if (!Array.isArray(message.images)) return message;
-  return {
-    ...message,
-    images: message.images.map((image) => {
-      if (!image || typeof image !== "object") return image;
-      const value = image as Record<string, unknown>;
-      return typeof value.data === "string"
-        ? { ...value, data: `[image data: ${value.data.length} base64 chars]` }
-        : value;
-    }),
-  };
-}
 
 export function piThinkingLevel(effort: EffortLevel): (typeof EFFORT_LEVELS)[number] | "off" {
   return effort === "none" ? "off" : effort;
@@ -457,7 +443,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       let assistantText = "";
       let compactionObserved = false;
       let nativeCompacted = false;
-      let compactSummarySent = false;
+      let compactionEnded = false;
       const responseWaiters = new Map<string, { resolve: (data: unknown) => void; reject: (err: Error) => void; timer?: NodeJS.Timeout }>();
       // Steers correlate by a unique id, so concurrent steers never share or overwrite a waiter.
       let steerSeq = 0;
@@ -695,17 +681,8 @@ export const PiDriver: ProviderDriver<PiConfig> = {
               compactionObserved = true;
               deletePromptSplitReceipt("pi", JSON.stringify([threadId, sessionFile]));
             }
-            if (evt.type.endsWith("_end") && !evt.aborted && !evt.errorMessage) nativeCompacted = true;
-            if (evt.type.endsWith("_start")) emit({ ...base(threadId, turnId), type: "context.compaction", phase: "started" });
-            else {
-              const result: { tokensBefore?: unknown; summary?: unknown } = (evt as { result?: object }).result ?? {};
-              const before = result.tokensBefore, summary = result.summary;
-              emit({ ...base(threadId, turnId), type: "context.compaction", phase: "ended", ...(typeof before === "number" ? { tokensBefore: before } : {}) });
-              if (typeof summary === "string" && summary.trim()) {
-                compactSummarySent = true;
-                emit({ ...base(threadId, turnId), type: "context.compaction", phase: "summary", summary: summary.trim() });
-              }
-            }
+            if (piCompactionConfirmed(evt as PiCompactionFrame)) nativeCompacted = compactionEnded = true;
+            for (const update of piCompactionUpdates(evt as PiCompactionFrame)) emit({ ...base(threadId, turnId), ...update });
             return;
           }
           case "message_end":
@@ -852,12 +829,8 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       if (turn.compact) {
         try {
           if (!sessionPath || !sessionReady) throw new Error("this conversation has no Pi session to compact yet");
-          const compacted = awaitResponse("compact", Infinity);
-          send({ type: "compact", ...(turn.compact.focus ? { customInstructions: turn.compact.focus } : {}) });
-          const result = await compacted as { summary?: unknown } | undefined;
-          if (!compactSummarySent && typeof result?.summary === "string" && result.summary.trim()) {
-            emit({ ...base(threadId, turnId), type: "context.compaction", phase: "summary", summary: result.summary.trim() });
-          }
+          const result = await compactPiSession({ send, awaitResponse }, turn.compact.focus);
+          if (!compactionEnded) for (const update of piCompactionUpdates({ type: "compaction_end", result })) emit({ ...base(threadId, turnId), ...update });
           await settle(true);
         } catch (err) {
           if (!settled) {
