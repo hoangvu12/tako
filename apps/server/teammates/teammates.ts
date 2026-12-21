@@ -27,7 +27,7 @@ const asker = z.object({ botId: z.string().min(1), name: z.string(), threadId: z
 /** Devices on earlier versions require it on teammate-run and refuse work past their own hand-off limits; it is sent as zero. */
 const carried = z.object({ depth: z.number().int().min(0), requests: z.number().int().min(0) });
 const NOTHING_CARRIED = { depth: 0, requests: 0 };
-const outcome = z.object({ ok: z.boolean(), result: z.string() });
+const outcome = z.object({ ok: z.boolean(), result: z.string(), hostError: z.boolean().optional() });
 
 const REMOTE_THREAD = ["idle", "busy", "full"] as const;
 export type RemoteThread = typeof REMOTE_THREAD[number];
@@ -140,12 +140,12 @@ export function createTeammates(deps: TeammatesDeps) {
     return `${at ? `${lastSeen(isoSecond(at), Date.now(), "last heard")}; ` : ""}${why}`;
   };
 
-  async function run(to: Teammate, node: { id: string; threadId: string; answer?: string }, from: BotRecord, fromThreadId: string, brief: string, origin: WorkOrigin, signal: AbortSignal): Promise<{ ok: boolean; text: string }> {
+  async function run(to: Teammate, node: { id: string; threadId: string; answer?: string }, from: BotRecord, fromThreadId: string, brief: string, origin: WorkOrigin, signal: AbortSignal): Promise<{ ok: boolean; text: string; hostError?: boolean }> {
     try {
       await link.call(to.owner, teammateRun, { nodeId: node.id, botId: to.id, threadId: node.threadId, from: askerOf(from, fromThreadId), text: brief, ...(node.answer !== undefined ? { answer: node.answer } : {}), origin, carried: NOTHING_CARRIED });
       answered(node.id);
     } catch (error) {
-      return { ok: false, text: failure(to, error).message };
+      return { ok: false, text: failure(to, error).message, hostError: true };
     }
     for (;;) {
       await new Promise<void>((resolve) => {
@@ -159,9 +159,9 @@ export function createTeammates(deps: TeammatesDeps) {
       try {
         const state = await link.call(to.owner, teammateState, { nodeId: node.id }, { timeoutMs: STATE_TIMEOUT_MS });
         answered(node.id);
-        if (state.state === "done") return { ok: state.ok, text: state.result };
+        if (state.state === "done") return { ok: state.ok, text: state.result, ...(state.hostError ? { hostError: true } : {}) };
       } catch (error) {
-        if (error instanceof DeviceLinkError && error.status === 404) return { ok: false, text: `${to.device} no longer has this work: ${error.message}` };
+        if (error instanceof DeviceLinkError && error.status === 404) return { ok: false, text: `${to.device} no longer has this work: ${error.message}`, hostError: true };
       }
     }
   }
@@ -243,7 +243,7 @@ export function createTeammates(deps: TeammatesDeps) {
     const asked = input.answer === undefined ? undefined : openQuestion(store.messagesFor(input.threadId));
     if (asked?.card) store.patchMessage(input.threadId, asked.id, { card: { ...asked.card, answered: "answer", answeredText: input.answer, answeredBy: { kind: "bot", name: input.from.name } } });
     const started = await deps.start(target.id, input.threadId, input.text, input.origin, { botId: input.from.botId, name: input.from.name });
-    if (started.state === "failed") record.done = { ok: false, result: started.error };
+    if (started.state === "failed") record.done = { ok: false, result: started.error, hostError: true };
     save();
     return {};
   });
@@ -277,7 +277,7 @@ export function createTeammates(deps: TeammatesDeps) {
       const ended = lastOutcome(after);
       record.asked = asked?.id;
       record.done = asked?.card ? { ok: true, result: `NEEDS INPUT: ${asked.card.subtitle || asked.card.title}` }
-        : ended ? { ok: ended.ok, result: ended.result } : { ok: false, result: "The thread ended without a reply." };
+        : ended ? { ok: ended.ok, result: ended.result, ...(ended.hostError ? { hostError: true } : {}) } : { ok: false, result: "The thread ended without a reply.", hostError: true };
       record.at = Date.now();
       save();
     }

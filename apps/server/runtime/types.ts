@@ -69,6 +69,7 @@ export type Outcome =
   | "interrupted"      // a restart, reload or sleep cut it and it was not resumed again
   | "budget"
   | "provider_error"
+  | "host_error"       // the host ended it without a result: no reply, a refused start, an unreachable device
   | "denied"           // a permission the level did not cover was refused
   | "expired"          // a wait on the person ran out: not run, not refused
   | "stopped"          // the person stopped it

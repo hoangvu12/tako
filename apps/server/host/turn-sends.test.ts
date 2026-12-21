@@ -1,12 +1,19 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import type { RuntimeEvent } from "../contracts.ts";
-import { createTurnSends, resumeOnce, ROOM_SENDS_PER_TURN } from "./turn-sends.ts";
+import { createTurnSends, ROOM_SENDS_PER_TURN } from "./turn-sends.ts";
 
 const THREAD = "th";
 const at = (fields: Record<string, unknown>) => ({ eventId: "e", provider: "codex", threadId: THREAD, turnId: "t1", createdAt: "2026-12-18T00:00:00.000Z", ...fields }) as unknown as RuntimeEvent;
 const started = at({ type: "turn.started" });
 const call = (itemId: string, input: Record<string, unknown>, done = false) =>
   at({ type: done ? "item.completed" : "item.started", itemType: "tool", itemId, title: "mcp__agents__send_message", input: JSON.stringify(input), ...(done ? { ok: true } : {}) });
+
+function resumed(sends: ReturnType<typeof createTurnSends>, start: (note: string) => Promise<unknown> = async () => {}): void {
+  vi.useFakeTimers();
+  sends.resumeOnce(THREAD, { busy: () => false, start });
+  vi.runAllTimers();
+  vi.useRealTimers();
+}
 
 function fixture(onPublish?: (sends: ReturnType<typeof createTurnSends>, text: string) => void) {
   const published: string[] = [], interrupted: string[] = [], logged: string[] = [];
@@ -29,12 +36,12 @@ describe("a turn whose reply stayed private", () => {
     sends.privateText(THREAD, "Fares are up 4% this week.");
     expect(sends.endedNeedingResume(THREAD, "codex")).toBe(true);
 
-    sends.resuming(THREAD);
+    resumed(sends);
     sends.mark(started);
     sends.privateText(THREAD, "Fares are up 4% this week.");
     expect(sends.endedNeedingResume(THREAD, "codex")).toBe(false);
 
-    sends.resuming(THREAD);
+    resumed(sends);
     sends.mark(started);
     sends.landed(THREAD, { text: "Fares are up 4% this week.", endTurn: true }, "posted");
     expect(sends.endedNeedingResume(THREAD, "codex")).toBe(false);
@@ -273,13 +280,28 @@ describe("a send that ends its turn", () => {
 
 describe("the resume after a reply that stayed private", () => {
   it("tells the engine to send only what it owes and its last send did not say", () => {
-    vi.useFakeTimers();
     const notes: string[] = [];
-    resumeOnce({ busy: () => false, start: async (note) => { notes.push(note); } });
-    vi.runAllTimers();
-    vi.useRealTimers();
+    resumed(fixture().sends, async (note) => { notes.push(note); });
     expect(notes).toHaveLength(1);
     expect(notes[0]).toContain("If they are owed it and your last send did not say it, send it now with send_message; otherwise send nothing.");
+  });
+
+  it("is owed from the moment it is scheduled until its start settles, and not when the thread was busy", async () => {
+    vi.useFakeTimers();
+    const { sends } = fixture();
+    let started!: () => void;
+    sends.resumeOnce(THREAD, { busy: () => false, start: () => new Promise<void>((resolve) => { started = resolve; }) });
+    expect(sends.owesResume(THREAD)).toBe(true);
+    vi.runAllTimers();
+    expect(sends.owesResume(THREAD)).toBe(true);
+    started();
+    await vi.runAllTimersAsync();
+    expect(sends.owesResume(THREAD)).toBe(false);
+
+    sends.resumeOnce(THREAD, { busy: () => true, start: async () => {} });
+    vi.runAllTimers();
+    vi.useRealTimers();
+    expect(sends.owesResume(THREAD)).toBe(false);
   });
 });
 

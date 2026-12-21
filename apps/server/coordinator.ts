@@ -95,6 +95,9 @@ export interface HostTurnResult {
   /** The host's stall watchdog stopped the turn, including a room turn a stall ended during setup, before it had an
    * outcome: it failed as `stalled`, not as a provider error. */
   stalled?: boolean;
+  /** The host, not the engine, ended it without a result (no reply, a refused start, an unreachable device): it failed as
+   * `host_error`, not as a provider error. */
+  hostError?: boolean;
 }
 
 export interface HandoffOpener {
