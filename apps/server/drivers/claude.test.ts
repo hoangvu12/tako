@@ -524,6 +524,16 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(beat).toBeLessThan(types.lastIndexOf("item.completed"));
   });
 
+  it("tells an overflow that follows the CLI's own compaction in the same turn that the session was already compacted", async () => {
+    await create("happy", { FAKE_CLAUDE_SCRIPT: JSON.stringify([
+      { frame: { type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "auto", pre_tokens: 190_000, post_tokens: 40_000 } } },
+      { frame: { type: "assistant", message: { model: "<synthetic>", stop_reason: "stop_sequence", content: [{ type: "text", text: "Prompt is too long" }] }, error: "invalid_request", is_api_error_message: true } },
+    ]) });
+    await instance.adapter.sendTurn({ threadId: "t-overflow-after-compact", text: "keep going" });
+    await recorder.until((e) => e.type === "turn.completed");
+    expect(recorder.events.filter((e) => e.type === "runtime.error")).toEqual([expect.objectContaining({ message: expect.stringContaining("too long"), nativeCompacted: true })]);
+  });
+
   it("keeps a browser or computer tool's screenshot in its tool step, never a picture for the chat", async () => {
     const shot = { type: "image", source: { type: "base64", media_type: "image/png", data: ONE_PIXEL_PNG } };
     await create("happy", { FAKE_CLAUDE_SCRIPT: JSON.stringify([
