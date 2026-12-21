@@ -54,16 +54,8 @@ non-streaming responses, tool errors, and lifecycle edge cases:
 pnpm exec vp test run apps/server/drivers/openai-chat-tools.test.ts apps/server/workspace.test.ts
 ```
 
-OpenAI-compatible and Cerebras turns recover explicit unfinished action
-announcements with at most three nudges per turn. Each nudge must be followed
-by tool progress before another is allowed; otherwise the turn fails as
-incomplete rather than reporting success. The detector also recognizes a clear
-first-person action promise in the last paragraph of an explanation, while
-leaving questions, quoted examples, "let me know" closings and ordinary final
-reports alone. Denials and pending tool failures take precedence over
-announcement recovery. Earlier tool results stay in the conversation, and the
-nudge asks the model not to repeat an operation that may already have taken
-effect; whether a call runs is still decided by the turn's permissions.
+A reply with no tool call ends the turn: the server never reads its words to
+send the model back for more.
 
 One turn stops after 64 model steps, or 200 tool calls in total (each reply
 may carry up to 32). The stop says so in one line with one next action: the
@@ -237,7 +229,7 @@ Across turns the whole conversation after the latest checkpoint is replayed
 
 ```sh
 pnpm exec vp test run apps/server/api-turn-budget.e2e.test.ts
-pnpm exec vp test run apps/server/drivers/chat-turn-budget.test.ts apps/server/context-rebuild.test.ts apps/server/turn-stop-gates.test.ts
+pnpm exec vp test run apps/server/drivers/chat-turn-budget.test.ts apps/server/context-rebuild.test.ts
 ```
 
 `apps/server/api-turn-budget.e2e.test.ts` replays a 40-turn chat on a fake

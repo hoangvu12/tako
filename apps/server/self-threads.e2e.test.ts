@@ -66,7 +66,7 @@ it("opens threads from a hand-off and from a thread it opened, and refuses the f
   }
 }, 180_000);
 
-it("hands a thread's result to its parent once, after the carry-on that checked its change", async () => {
+it("hands a thread's result to its parent once, from the turn that ran a change and said done", async () => {
   const session = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
   const cli = (...args: string[]) => runControlDusk(args, { env: { DUSK_URL: session.info.url } }) as Promise<any>;
   const api = (path: string) => request(path, {}, session.info.url) as Promise<any>;
@@ -77,7 +77,6 @@ it("hands a thread's result to its parent once, after the carry-on that checked 
     writeFileSync(planPath, JSON.stringify({ [bot.id]: { script: [
       { key: "JOB", match: ["FIX-JOB"], steps: [{ tool: "start_thread", arguments: { title: "Switch fix", message: "FIX-SELF: fix the switch" } }], reply: "Opened a thread for the switch." },
       { key: "SELF", match: ["FIX-SELF"], streamTools: true, steps: [change], reply: "Done, the switch is updated." },
-      { key: "CHECK", match: ["check it once"], streamTools: true, steps: [change], reply: "Checked it again: the switch is updated." },
       { key: "BACK", match: ["finished [thread id:"], repeat: true, reply: "Read the thread's result." },
     ] } }));
     const evidence = (): any[] => existsSync(`${planPath}.evidence.jsonl`)
@@ -86,11 +85,12 @@ it("hands a thread's result to its parent once, after the carry-on that checked 
       .filter((line) => String(line.text).includes("#Switch fix finished")).map((line) => String(line.text));
 
     await cli("send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "FIX-JOB: fix the switch in a thread");
-    await expect.poll(async () => (await results()).some((text) => text.includes("Checked it again")), { timeout: 60_000 }).toBe(true);
+    await expect.poll(async () => (await results()).length === 1, { timeout: 60_000 }).toBe(true);
     await expect.poll(() => evidence().some((turn) => turn.planKey === "BACK"), { timeout: 30_000 }).toBe(true);
     await cli("wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "30");
-    expect(await results()).toEqual([expect.stringMatching(/ finished \[thread id: [^\]]+\]:\n\nDone, the switch is updated\.\n\nChecked it again: the switch is updated\.$/)]);
+    expect(await results()).toEqual([expect.stringMatching(/ finished \[thread id: [^\]]+\]:\n\nDone, the switch is updated\.$/)]);
     expect(evidence().filter((turn) => turn.planKey === "BACK")).toHaveLength(1);
+    expect(evidence().filter((turn) => turn.planKey === "SELF")).toHaveLength(1);
     expect(evidence().some((turn) => turn.unplanned)).toBe(false);
   } finally {
     await session.close();

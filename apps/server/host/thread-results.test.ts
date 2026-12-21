@@ -31,11 +31,11 @@ function openedThread() {
   const task = store.createTask(bot.id, "Switch fix", false, undefined, { botId: bot.id, name: bot.name, threadId: bot.threadId, at: Date.now() })!;
   const watching = watch(store);
   watching.watcher.opened(bot.id, task.threadId, { kind: "outside" });
-  const exchange = async (asked: string, replied: string, carryOnPending = false) => {
+  const exchange = async (asked: string, replied: string, stillBusy = false) => {
     watching.busy.now = true;
     store.appendMessage(task.threadId, { role: "user", kind: "text", text: asked });
     await settled();
-    watching.busy.now = carryOnPending;
+    watching.busy.now = stillBusy;
     store.appendMessage(task.threadId, { role: "bot", kind: "text", text: replied, turnTerminal: true });
     await settled();
   };
@@ -52,7 +52,7 @@ async function restoreFromBackup() {
   return new Store(() => sonnet);
 }
 
-it("hands a thread's first result to its parent after a restart that landed while a carry-on was pending", async () => {
+it("hands a thread's first result to its parent after a restart that landed while it was still busy", async () => {
   const { bot, exchange, delivered } = openedThread();
   await exchange("Fix the switch.", "Done, the switch is updated.", true);
   expect(delivered).toEqual([]);

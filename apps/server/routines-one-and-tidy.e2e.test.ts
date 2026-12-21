@@ -1,6 +1,5 @@
 // A bot's automations through the real trigger tools on a scripted engine: a trickle of posts ends as one routine, a
-// change request changes the routine it has, a cleanup deletes at once with no card, and a reply that says it will tidy
-// without the call is carried on until the call is made.
+// change request changes the routine it has, and a cleanup deletes at once with no card.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
@@ -27,10 +26,10 @@ it("keeps one job to one automation and tidies without asking, through the real 
   const plans: Record<string, unknown> = {};
   const plan = (botId: string, script: unknown[]) => { plans[botId] = { script }; writeFileSync(planPath, JSON.stringify(plans)); };
   const turnsOf = (botId: string) => evidence().filter((turn) => turn.botId === botId);
-  const say = async (bot: { id: string; activeTaskId: string }, text: string, turns = 1) => {
+  const say = async (bot: { id: string; activeTaskId: string }, text: string) => {
     const before = turnsOf(bot.id).length;
     await cli("send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", text);
-    await expect.poll(() => turnsOf(bot.id).length, { timeout: 30_000 }).toBeGreaterThanOrEqual(before + turns);
+    await expect.poll(() => turnsOf(bot.id).length, { timeout: 30_000 }).toBeGreaterThanOrEqual(before + 1);
     await cli("wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "30");
     return turnsOf(bot.id).slice(before);
   };
@@ -86,19 +85,6 @@ it("keeps one job to one automation and tidies without asking, through the real 
     expect((await routinesOf(hn.id)).map((one) => one.id)).toEqual([seeded[0].id]);
     const pending = ((await api("GET", `/api/threads/${hn.activeTaskId}/messages?limit=100`)).messages as any[]).filter((message) => message.card && !message.card.answered);
     expect(pending).toEqual([]);
-
-    // says it will tidy, with no call: the finish guard carries the turn on, and the carry-on makes the call
-    const lazy = (await cli("new-bot", "--name", "Lazy")).bot;
-    const { routine: stale } = await api("POST", "/api/routines", { name: "Old metric read", botId: lazy.id, enabled: true,
-      prompt: "Read the views on the cooked video post.", schedule: EVERY_DAY });
-    plan(lazy.id, [
-      { key: "promise", streamTools: true, match: ["tidy my routines"], steps: [], reply: "Your old metric read is stale. I'll delete the old routine now." },
-      { key: "carry", streamTools: true, match: ["Your automations are yours to manage without asking"], steps: [{ tool: "delete_trigger", arguments: { trigger_id: stale.id } }],
-        reply: "Deleted the old metric read." },
-    ]);
-    const lazyTurns = await say(lazy, "tidy my routines", 2);
-    expect(lazyTurns.map((turn) => turn.planKey)).toEqual(["promise", "carry"]);
-    expect(await routinesOf(lazy.id)).toEqual([]);
   } finally {
     await fixture.close();
   }
