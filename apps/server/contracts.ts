@@ -304,8 +304,6 @@ export interface ProviderAdapter {
     askTool?: ToolIdentity;
     /** The person can cancel one in-flight tool of the live turn; the turn keeps running and the model sees the cancel. */
     cancelActiveTool?: true;
-    /** generateText honours `readFiles` with read-only file tools and no others. */
-    readsFilesInText?: true;
   };
   sendTurn(input: SendTurnInput): Promise<TurnStartResult>;
   /** A chat-completions engine's one streamed request, for another chat engine's turn to fall back to. */
@@ -332,11 +330,14 @@ export interface ProviderAdapter {
    * - "refused": provably not delivered; the caller may queue it.
    * - "indeterminate": maybe delivered; the caller must NOT re-queue, or it could run twice.
    * A driver that cannot read an attached image refuses the whole steer. */
-  steer?(threadId: ThreadId, text: string, images?: readonly TurnImageInput[]): Promise<SteerOutcome>;
+  steer?(threadId: ThreadId, text: string, images?: readonly TurnImageInput[], aside?: SteerAside): Promise<SteerOutcome>;
+  /** Whether this thread's live engine writes a quick reply itself to a message steered in with `aside.quickReply`. */
+  quickReplies?(threadId: ThreadId): boolean;
   /** Ask the running turn's own model a question beside the turn, answered from everything the turn has read, while the
-   * turn carries on. `history` is this turn's earlier side questions. Rejects when no turn runs, the engine refuses or
-   * `signal` aborts. */
-  sideQuestion?(threadId: ThreadId, question: string, history: readonly SideExchange[], signal: AbortSignal): Promise<string>;
+   * turn carries on. `history` is the conversation's earlier side questions; `messageId` names the steered message the
+   * question is about, so the engine can withdraw it once the turn reads that message. Rejects when no turn runs, the
+   * engine refuses or `signal` aborts. */
+  sideQuestion?(threadId: ThreadId, question: string, history: readonly SideExchange[], signal: AbortSignal, messageId?: string): Promise<string>;
   hasSession(threadId: ThreadId): boolean;
   /** The local process running this thread's engine, while there is one: a long tool call's own processes are under it. */
   enginePid?(threadId: ThreadId): number | undefined;
@@ -360,6 +361,15 @@ export type CacheWarmPingResult =
   | { ok: false; reason: string; busy?: boolean; limit?: boolean };
 
 export type SteerOutcome = "steered" | "refused" | "indeterminate";
+
+/** A person's message steered with its quick reply in mind. `id` is the message's id on the engine. `read` fires when a
+ * model call takes the message in; `reply` brings the quick reply an engine writes itself. */
+export interface SteerAside {
+  id: string;
+  quickReply: boolean;
+  read(): void;
+  reply(text: string): void;
+}
 
 export interface SideExchange {
   question: string;
@@ -566,9 +576,6 @@ export interface TextGenerationOptions {
   timeoutMs?: number;
   /** For a bot's own engine whose driver picks a small model of its own. */
   fallback?: SmallModelFallback;
-  /** Only where the adapter says `readsFilesInText`: the call may read, list and search this folder and nothing else,
-   * in at most `rounds` rounds of tool calls. */
-  readFiles?: { folder: string; rounds: number };
   /** The call fails rather than run unless the driver can prove it has no tools and no MCP servers. */
   toolFree?: true;
 }

@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
+import { answeredNote } from "./host/quick-replies.ts";
 import { conversationsDb, saveChatFollowup, settleChatFollowups } from "./message-db.ts";
 import { killCliTree } from "./procs.ts";
 import {
@@ -169,6 +170,21 @@ describe("steer-queue module", () => {
     expect(store.messages.find((message) => message.text === "from slack")?.relayed).toBe(true);
     drainSteeredMessages(store, run);
     expect(store.messages.find((message) => message.text === "typed here")?.relayed).toBeUndefined();
+  });
+
+  it("runs a queued message that already has its quick reply on its own, with Claude Code's note quoting the reply", () => {
+    const bot = fakeBot("bot-answered", "thread-answered", true);
+    const store = fakeStore([bot]);
+    const shown = store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "is it raining in Lima?", quickReply: "No, it's dry there today." });
+    const run = vi.fn();
+    queueSteeredMessage(bot.id, bot.threadId, shown.text!, { rowId: shown.id });
+    queueSteeredMessage(bot.id, bot.threadId, "and book the 9am bus");
+    bot.busy = false;
+    drainSteeredMessages({ ...store, messagesFor: () => store.messages }, run);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run.mock.calls[0][2]).toBe(`${answeredNote("No, it's dry there today.")}\nis it raining in Lima?`);
+    drainSteeredMessages({ ...store, messagesFor: () => store.messages }, run);
+    expect(run.mock.calls[1][2]).toBe("and book the 9am bus");
   });
 
   it("keeps where a self-opened thread's work started through persistence and a capacity wait", () => {

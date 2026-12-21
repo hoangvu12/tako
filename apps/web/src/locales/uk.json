@@ -140,7 +140,6 @@
   "server.rooms.finishingElsewhereSpoken": "{bot} завершує іншу розмову",
   "server.rooms.unavailable": "{bot} більше недоступний, тому пропущений у цьому раунді",
   "server.stop.nothingRunning": "Тут нічого не виконувалося, тож зупиняти було нічого.",
-  "server.stop.pausedForPerson": "Пауза, щоб врахувати ваше повідомлення",
   "server.status.searchingFor": "Шукаю {topic}",
   "server.status.searchingWeb": "Шукаю в інтернеті",
   "server.status.checking": "Перевіряю {site}",

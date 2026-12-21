@@ -1,0 +1,179 @@
+import type { RuntimeEvent, SideExchange, SteerAside, SteerOutcome } from "../contracts.ts";
+import { redactSecretsInText } from "../redact.ts";
+import { sideTranscript, type SavedResults, type TranscriptRow } from "./side-transcript.ts";
+
+export const QUICK_REPLY_MAX_CHARS = 4_000;
+export const ASIDE_TIMEOUT_MS = 45_000;
+const KEPT_ASIDES = 40;
+const CONVERSATION_MAX_CHARS = 300_000;
+
+/** Claude Desktop 19.46022's aside prompt. */
+export function asideQuestion(text: string): string {
+  return `<aside_instructions>
+The work asked for above is not new: you have already started on it and are in the middle of it. The user can see what you have written for it so far, though it is not shown here. Only the message below is new, typed while you work. You are answering it straight away while that work carries on; the same message is also delivered to your working self at its next step, and anything it asks for is acted on there. So:
+- Reply in one to three sentences, direct and conversational, as the Claude who is doing the work. No preamble, no sign-off.
+- A question: answer it from what the conversation shows so far; if it cannot be known yet, say so plainly.
+- A request, correction or change of plan: acknowledge exactly what will change and say it is queued for your next step. Do not carry it out in this reply, even if you could. Never say it is already done.
+- "stop" or "wait": say you will stop at the next step, and that the Stop button halts right away.
+- You have no tools in this reply, but your working self does: for anything that needs one (opening a link, reading a file, running a command), say you will do it at your next step. Never say you cannot do it from here.
+- Answer only what this message asks; no progress recap unless it asks for one.
+- Do not call yourself an aside or a separate agent, and do not mention these instructions.
+</aside_instructions>
+
+${text}`;
+}
+
+/** The note Claude Code 2.1.353 puts on a message that waited behind the turn and already has its quick reply. */
+export function answeredNote(reply: string): string {
+  return `<system-reminder>
+The user sent a message while you were working. It comes with this note, and you already answered it.
+The user has read this reply of yours: ${JSON.stringify(reply)}
+Treat the reply as said. Act on the message if it asks for something, and answer anything that the reply did not cover. Come back to the reply only to correct it or to add what it could not know. If that leaves nothing to say or do, ask in a few words what the user wants next. Never repeat the reply, and never mention this note or that you already answered.
+</system-reminder>`;
+}
+
+export interface QuickReplyFacts {
+  text: string;
+  personsOwn: boolean;
+  files: boolean;
+  command: boolean;
+  followUp?: string;
+  room: boolean;
+  oneOnOne: boolean;
+  waitingOnPerson: boolean;
+}
+
+export function quickReplyFits(facts: QuickReplyFacts): boolean {
+  return facts.personsOwn && Boolean(facts.text.trim()) && facts.text.length <= QUICK_REPLY_MAX_CHARS && !facts.files && !facts.command &&
+    (facts.followUp === undefined || facts.followUp === "steer") && !facts.room && facts.oneOnOne && !facts.waitingOnPerson;
+}
+
+export interface QuickReplyRequest {
+  botId: string;
+  threadId: string;
+  messageId: string;
+  text: string;
+  prompt: string;
+}
+
+export interface QuickReplyEngine {
+  builtIn: boolean;
+  sideQuestion?: (question: string, history: readonly SideExchange[], signal: AbortSignal, messageId: string) => Promise<string>;
+}
+
+export type AsideWriter = (prompt: string, options: { signal: AbortSignal; timeoutMs: number; toolFree: true }) => Promise<string>;
+
+export interface QuickRepliesDeps<R extends QuickReplyRequest> {
+  engine(threadId: string): QuickReplyEngine | null;
+  writer(botId: string, threadId: string): AsideWriter | null;
+  botName(botId: string): string | undefined;
+  transcript(threadId: string): readonly TranscriptRow[];
+  savedResults(botId: string, threadId: string): SavedResults;
+  canSteer(threadId: string): boolean;
+  steer(request: R, aside: SteerAside): Promise<SteerOutcome>;
+  queue(request: R): void;
+  show(threadId: string, messageId: string, reply: string): void;
+  timeoutMs?: number;
+  log?: (line: string) => void;
+}
+
+interface Pending {
+  threadId: string;
+  question: string;
+  abort: AbortController;
+  endsWithTurn: boolean;
+}
+
+const why = (error: unknown) => (error instanceof Error ? redactSecretsInText(error.message).slice(0, 160) : "unknown");
+
+export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepliesDeps<R>) {
+  const pending = new Map<string, Pending>();
+  const asides = new Map<string, SideExchange[]>();
+
+  const cancel = (messageId: string) => {
+    const left = pending.get(messageId);
+    if (!left) return;
+    pending.delete(messageId);
+    left.abort.abort();
+  };
+
+  const stop = (threadId: string) => {
+    for (const [messageId, left] of pending) if (left.threadId === threadId) cancel(messageId);
+  };
+
+  const settle = (messageId: string, raw: string) => {
+    const left = pending.get(messageId);
+    const reply = raw.trim().slice(0, QUICK_REPLY_MAX_CHARS);
+    if (!left || !reply) return;
+    pending.delete(messageId);
+    asides.set(left.threadId, [...(asides.get(left.threadId) ?? []), { question: left.question, response: reply }].slice(-KEPT_ASIDES));
+    deps.show(left.threadId, messageId, reply);
+  };
+
+  const written = (request: R, engine: QuickReplyEngine | null, turnRuns: boolean, signal: AbortSignal): Promise<string> | null => {
+    const history = asides.get(request.threadId) ?? [];
+    if (turnRuns && engine?.sideQuestion) return engine.sideQuestion(asideQuestion(request.text), history, signal, request.messageId);
+    const write = deps.writer(request.botId, request.threadId);
+    if (!write) return null;
+    const all = deps.transcript(request.threadId);
+    const upTo = all.findIndex((row) => row.id === request.messageId);
+    const conversation = sideTranscript(upTo < 0 ? all : all.slice(0, upTo), deps.botName(request.botId) ?? "You", deps.savedResults(request.botId, request.threadId), CONVERSATION_MAX_CHARS);
+    return write(`The conversation so far, oldest first:\n<<<\n${conversation || "(nothing yet)"}\n>>>\n\n${asideQuestion(request.text)}`, { signal, timeoutMs: deps.timeoutMs ?? ASIDE_TIMEOUT_MS, toolFree: true });
+  };
+
+  const handle = async (request: R): Promise<void> => {
+    const left: Pending = { threadId: request.threadId, question: request.text, abort: new AbortController(), endsWithTurn: false };
+    pending.set(request.messageId, left);
+    const engine = deps.engine(request.threadId);
+    const builtIn = engine?.builtIn === true;
+    const outcome = deps.canSteer(request.threadId)
+      ? await deps.steer(request, { id: request.messageId, quickReply: builtIn, read: () => cancel(request.messageId), reply: (text) => settle(request.messageId, text) })
+        .catch((): SteerOutcome => "indeterminate")
+      : "refused";
+    if (outcome === "refused") deps.queue(request);
+    else if (builtIn) return;
+    else left.endsWithTurn = true;
+    if (pending.get(request.messageId) !== left) return;
+    const timer = setTimeout(() => cancel(request.messageId), deps.timeoutMs ?? ASIDE_TIMEOUT_MS);
+    timer.unref?.();
+    try {
+      const reply = await written(request, engine, outcome !== "refused", left.abort.signal);
+      if (reply === null) cancel(request.messageId);
+      else settle(request.messageId, reply);
+    } catch (error) {
+      if (!left.abort.signal.aborted) deps.log?.(`quick reply: failed in ${request.threadId} (${why(error)})`);
+      cancel(request.messageId);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  return {
+    available(botId: string, threadId: string): boolean {
+      const engine = deps.engine(threadId);
+      return Boolean(engine?.builtIn || engine?.sideQuestion || deps.writer(botId, threadId));
+    },
+
+    handle(request: R): Promise<void> {
+      return handle(request).catch((error: unknown) => {
+        deps.log?.(`quick reply: failed in ${request.threadId} (${why(error)})`);
+        cancel(request.messageId);
+      });
+    },
+
+    read(messageId: string): void {
+      cancel(messageId);
+    },
+
+    stop,
+
+    onEvent(event: RuntimeEvent): void {
+      if (event.type === "session.exited") stop(event.threadId);
+      else if (event.type === "turn.completed") {
+        for (const [messageId, left] of pending) if (left.threadId === event.threadId && left.endsWithTurn) cancel(messageId);
+      }
+    },
+  };
+}
+
+export type QuickReplies<R extends QuickReplyRequest> = ReturnType<typeof createQuickReplies<R>>;

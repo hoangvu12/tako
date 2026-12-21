@@ -41,7 +41,7 @@ export function helperSelection(cfg: HelperConfig, env: Record<string, string | 
 export type SideJob = "compaction" | "memory" | "skill-review" | "setup-suggestions" | "representative" | "status-reply" | "turn-beat" | "side-reply" | "suggestions" | "new-chat-greeting" | "thread-title" | "import-schedule";
 
 export type SideJobInstance = Pick<ProviderInstance, "instanceId" | "driverKind" | "enabled" | "generateText" | "generateMemoryText" | "models" | "quickModelsUsable"> & {
-  adapter: { capabilities: Pick<ProviderAdapter["capabilities"], "agentsMcp" | "readsFilesInText"> };
+  adapter: { capabilities: Pick<ProviderAdapter["capabilities"], "agentsMcp"> };
 };
 
 export interface SideJobBot {
@@ -54,9 +54,7 @@ export interface SideJobBot {
 
 export interface SideJobText {
   via: "engine" | "helper";
-  generateText: (prompt: string, options?: Pick<TextGenerationOptions, "signal" | "timeoutMs" | "readFiles">) => Promise<string>;
-  /** generateText takes `readFiles`: a side reply on a bot's own engine whose one-off call can have read-only file tools. */
-  readsFiles?: true;
+  generateText: (prompt: string, options?: Pick<TextGenerationOptions, "signal" | "timeoutMs" | "toolFree">) => Promise<string>;
 }
 
 export interface SideJobsDeps {
@@ -191,8 +189,7 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
       if (job === "side-reply") {
         const model = at.conversationModel || (bot.modelSelection.instanceId === own.instanceId ? bot.modelSelection.model : undefined) || own.models.default;
         if (!call || !model || (deps.modelAllowed && !deps.modelAllowed({ instanceId: own.instanceId, model }))) return null;
-        const readsFiles = own.adapter.capabilities.readsFilesInText === true ? { readsFiles: true as const } : {};
-        return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({ model })), ...readsFiles };
+        return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({ model })) };
       }
       if (call) {
         if (job === "compaction") return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({})) };
