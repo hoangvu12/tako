@@ -1,10 +1,9 @@
 import { TAKO_BODY_IDS, takoBodyId, takoLookId, type TakoBodyId } from "../../../../packages/shared/tako-looks.ts";
 import { REST_ZOOM, type TakoFrame } from "./animator.ts";
 import type { FaceLook } from "./faces.ts";
-import type { TakoKey } from "./puppet/key.ts";
-import { drawKey } from "./puppet/paint.ts";
 import { REST } from "./puppet/rest.ts";
-import { FLOOR, INK, faceLineScale, onBody } from "./puppet/style.ts";
+import { FLOOR, INK, onBody } from "./puppet/style.ts";
+import { drawTako } from "./puppet/tako.ts";
 
 export type TakoPose = Pick<TakoFrame, "degrees" | "move" | "squash" | "squashFrom" | "zoom"> & FaceLook;
 export const RESTING: Omit<TakoPose, keyof FaceLook> = { degrees: [0, 0, 0], move: [0, 0], squash: [1, 1], squashFrom: "centre", zoom: REST_ZOOM };
@@ -22,11 +21,11 @@ const fine = (n: number) => Math.round(n * 1000) / 1000;
 const f = (n: number) => Math.round(n * 100) / 100;
 const attributeSafe = (css: string) => css.replace(/["<>&]/g, "");
 
-interface Standing { key: TakoKey; halfWidth: number; centre: number }
+interface Standing { halfWidth: number; centre: number }
 
 const STANDING = Object.fromEntries(TAKO_BODY_IDS.map((id) => {
   const key = onBody(REST, id), xs = key.outline.map((p) => p[0]), top = Math.min(...key.outline.map((p) => p[1]));
-  return [id, { key, halfWidth: ((Math.max(...xs) - Math.min(...xs)) / 2) * VIEW_UNITS_PER_DRAWING_PIXEL, centre: ((top - FLOOR[1]) / 2) * VIEW_UNITS_PER_DRAWING_PIXEL }];
+  return [id, { halfWidth: ((Math.max(...xs) - Math.min(...xs)) / 2) * VIEW_UNITS_PER_DRAWING_PIXEL, centre: ((top - FLOOR[1]) / 2) * VIEW_UNITS_PER_DRAWING_PIXEL }];
 })) as Record<TakoBodyId, Standing>;
 
 function foreshortened(degrees: number): number {
@@ -51,14 +50,11 @@ export function smallSlotGrowth(body: string | null | undefined): number {
 
 export function takoMarkup(p: TakoPose, paint: TakoPaint, id: string): string {
   const ink = attributeSafe(paint.ink), faceInk = attributeSafe(paint.face ?? TAKO_LINE);
-  const bodyId = takoBodyId(paint.body), look = takoLookId(paint.look), { key, halfWidth, centre } = STANDING[bodyId];
+  const bodyId = takoBodyId(paint.body), look = takoLookId(paint.look), { halfWidth, centre } = STANDING[bodyId];
   const asked = [bodyId, look, ink, faceInk, p.face, p.eyesOpen, ...p.eyeGrow, id].join(" ");
   let drawn = drawings.get(asked);
   if (drawn === undefined) {
-    drawn = drawKey(key, {
-      ink, faceInk, face: p.face, eyesOpen: p.eyesOpen, eyeGrow: p.eyeGrow, faceLines: faceLineScale(bodyId),
-      ring: look === "halo", wear: look === "shades" || look === "moustache" ? look : undefined,
-    }, id);
+    drawn = drawTako(REST, { ink, faceInk, body: bodyId, look }, p, id);
     if (drawings.size >= KEPT_DRAWINGS) drawings.clear();
     drawings.set(asked, drawn);
   }
