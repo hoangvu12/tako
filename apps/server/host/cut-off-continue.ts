@@ -17,14 +17,18 @@ export function createCutOffContinue(deps: CutOffContinueDeps) {
   const later = deps.later ?? ((run: () => void, ms: number) => { setTimeout(run, ms).unref?.(); });
   const replied = new Map<string, { text: string; botId: string | null }>();
   const continued = new Map<string, { count: number; ours: boolean }>();
-  const pending = new Set<string>();
-  const release = (threadId: string) => { pending.delete(threadId); deps.carryOnSettled(threadId); };
+  const pending = new Map<string, object>();
+  const release = (threadId: string, cut: object) => {
+    if (pending.get(threadId) === cut) pending.delete(threadId);
+    deps.carryOnSettled(threadId);
+  };
 
   return {
     carryOnPending: (threadId: string): boolean => pending.has(threadId),
     onEvent(event: RuntimeEvent): void {
       const { threadId } = event;
       if (event.type === "turn.started") {
+        pending.delete(threadId);
         const state = continued.get(threadId);
         if (state?.ours) state.ours = false;
         else continued.delete(threadId);
@@ -39,12 +43,14 @@ export function createCutOffContinue(deps: CutOffContinueDeps) {
         if (event.type !== "turn.completed" || !event.ok || !CUT_OFF.test(event.stopReason ?? "") || !turn.text.trim()) return;
         const { botId } = turn;
         const count = continued.get(threadId)?.count ?? 0;
-        if (!botId || count >= MAX_CUT_CONTINUES || pending.has(threadId)) return;
-        pending.add(threadId);
+        if (!botId || count >= MAX_CUT_CONTINUES) return;
+        const cut = {};
+        pending.set(threadId, cut);
         later(() => {
-          if (deps.cannotStartNow(threadId)) return release(threadId);
+          if (pending.get(threadId) !== cut) return;
+          if (deps.cannotStartNow(threadId)) return release(threadId, cut);
           continued.set(threadId, { count: count + 1, ours: true });
-          new Promise((resolve) => resolve(deps.carryOn(botId, threadId, CUT_OFF_NOTE))).catch(() => continued.delete(threadId)).finally(() => release(threadId));
+          new Promise((resolve) => resolve(deps.carryOn(botId, threadId, CUT_OFF_NOTE))).catch(() => continued.delete(threadId)).finally(() => release(threadId, cut));
         }, START_DELAY_MS);
       }
     },
