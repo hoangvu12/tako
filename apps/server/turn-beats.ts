@@ -230,6 +230,7 @@ export function beatPrompt(kind: BeatKind, input: { name: string; soul?: string;
     `${input.name} has been working for about ${input.minutes ?? 3} minutes. Already said:`, said || "- (nothing yet)", "",
     "Steps since then:", steps, "",
     "Write a short progress note: what has been covered so far, taken only from the steps, and what it is on now. 10 to 30 words. Not a status ping: say something concrete.",
+    "- Never restate what was already said. If the steps add nothing they have not already been told, reply exactly SKIP.",
     SHARED_RULES(input.name),
   ].join("\n");
 }
@@ -450,7 +451,7 @@ export function createTurnBeats(deps: TurnBeatsDeps) {
           }
           {
             const step = derivedLabel(event, "en", undefined, STEP_CHARS)?.label;
-            if (step && watch.steps.at(-1) !== step) watch.steps.push(step);
+            if (step && !watch.steps.includes(step)) watch.steps.push(step);
           }
           break;
         case "item.completed":

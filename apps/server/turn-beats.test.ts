@@ -14,6 +14,8 @@ function event(fields: Record<string, unknown>): RuntimeEvent {
 }
 const toolStart = (title: string, input: unknown, id = title) =>
   event({ type: "item.started", itemType: "tool", itemId: id, title, input: JSON.stringify(input), step: toolStep({ title, input: JSON.stringify(input) }) });
+const shell = (command: string, id: string) =>
+  event({ type: "item.started", itemType: "tool", itemId: id, title: "Bash", summary: command, step: toolStep({ title: "Bash", summary: command }) });
 const toolDone = (id: string) => event({ type: "item.completed", itemType: "tool", itemId: id, ok: true });
 const said = (text: string) => event({ type: "item.completed", itemType: "assistant_text", text });
 
@@ -349,6 +351,42 @@ describe("turn beats", () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(prompts.filter((p) => p.kind === "milestone")).toHaveLength(1);
     expect(posts.map((p) => p.kind)).toEqual(["ack", "plan"]);
+  });
+
+  it("sends one milestone for a long stretch of the same kind of shell work, and does not ask the writer again", async () => {
+    const { beats, prompts, posts, send } = setup({ replies: { milestone: "The repo is on the latest draft; now checking the platform sheet." }, writerMs: 1_000 });
+    beats.start({ botId: "b", threadId: THREAD, text: "Pull the repo to the latest draft and check the platform sheet", attachments: 0, unattended: false });
+    send(event({ type: "turn.started" }));
+    send(shell("cd /repo && git pull", "g1"));
+    await vi.advanceTimersByTimeAsync(15_500);
+    expect(posts.map((p) => p.kind)).toEqual(["ack", "plan"]);
+    for (let i = 0; i < 40; i++) {
+      send(shell(i % 2 ? "grep -n v10 flat.csv" : "python3 -c 'print(1)'", `b${i}`));
+      await vi.advanceTimersByTimeAsync(10_000);
+    }
+    expect(posts.map((p) => p.kind)).toEqual(["ack", "plan", "milestone"]);
+    expect(prompts.filter((p) => p.kind === "milestone")).toHaveLength(1);
+  });
+
+  it("keeps sending milestones while the work reaches new things, telling the writer only the new steps", async () => {
+    const { beats, prompts, posts, send } = setup({ replies: { milestone: "Both sheets read; now comparing the platforms between them." }, writerMs: 1_000 });
+    beats.start({ botId: "b", threadId: THREAD, text: "Pull the repo to the latest draft and check the platform sheet", attachments: 0, unattended: false });
+    send(event({ type: "turn.started" }));
+    send(shell("cd /repo && git pull", "g1"));
+    await vi.advanceTimersByTimeAsync(15_500);
+    send(toolStart("Read", { file_path: "/repo/flat.csv" }, "r1"));
+    send(toolStart("Read", { file_path: "/repo/platforms.csv" }, "r2"));
+    await vi.advanceTimersByTimeAsync(MILESTONE_QUIET_MS + 1_500);
+    expect(posts.map((p) => p.kind)).toEqual(["ack", "plan", "milestone"]);
+    send(toolStart("Read", { file_path: "/repo/merged.csv" }, "r3"));
+    send(toolStart("Read", { file_path: "/repo/flat.csv" }, "r4"));
+    send(toolStart("Write", { file_path: "/repo/report.md" }, "w1"));
+    await vi.advanceTimersByTimeAsync(MILESTONE_QUIET_MS + 1_500);
+    expect(posts.map((p) => p.kind)).toEqual(["ack", "plan", "milestone", "milestone"]);
+    const told = prompts.at(-1)!.prompt;
+    expect(told).toContain("- Reading merged.csv");
+    expect(told).toContain("- Writing report.md");
+    expect(told).not.toContain("- Reading flat.csv");
   });
 });
 
