@@ -62,6 +62,10 @@ export function createIdleCompaction(deps: IdleCompactionDeps) {
     const expiry = expiresAt(clock);
     return expiry !== undefined && (clock?.ttlSeconds ?? 0) >= HOUR_TTL_SECONDS ? expiry - COMPACT_LEAD_MS : undefined;
   };
+  const armable = (threadId: string): boolean => {
+    const facts = deps.facts(threadId), clock = clocks.get(threadId);
+    return Boolean(facts) && !idleSkip({ ...facts!, contextTokens: clock?.contextTokens ?? facts!.contextTokens, busy: false, awaitingAnswer: false, backgroundRunning: false, queued: false }, false);
+  };
   const fire = (threadId: string) => {
     armed.delete(threadId);
     const facts = deps.facts(threadId), expiry = expiresAt(clocks.get(threadId));
@@ -82,11 +86,12 @@ export function createIdleCompaction(deps: IdleCompactionDeps) {
 
     turnEnded(threadId: string, compaction: boolean): { cacheExpiresAt: number | undefined } {
       const clock = clocks.get(threadId), expiry = expiresAt(clock), at = fireAt(clock);
-      if (compaction || at === undefined) return { cacheExpiresAt: expiry };
-      const facts = deps.facts(threadId);
-      if (!facts || idleSkip({ ...facts, contextTokens: clock?.contextTokens ?? facts.contextTokens, busy: false, queued: false }, false)) return { cacheExpiresAt: expiry };
-      armed.set(threadId, deps.after(Math.max(0, at - deps.now()), () => fire(threadId)));
+      if (!compaction && at !== undefined && armable(threadId)) armed.set(threadId, deps.after(Math.max(0, at - deps.now()), () => fire(threadId)));
       return { cacheExpiresAt: expiry };
+    },
+
+    settingsChanged(): void {
+      for (const threadId of [...armed.keys()]) if (!armable(threadId)) disarm(threadId);
     },
   };
 }

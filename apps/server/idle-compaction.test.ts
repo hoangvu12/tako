@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { COMPACT_LEAD_MS, createIdleCompaction, type IdleFacts } from "./idle-compaction.ts";
+import { createIdleCompaction, type IdleFacts } from "./idle-compaction.ts";
 
 const HOUR = 60 * 60_000;
+const MINUTE = 60_000;
 
 const idleThread = (over: Partial<IdleFacts> = {}): IdleFacts => ({
   settingOn: true, threadChoice: undefined, workerThread: true, claude: true, archived: false,
@@ -43,12 +44,12 @@ function harness(facts: Partial<IdleFacts> = {}) {
 describe("idle compaction", () => {
   it("compacts a big idle thread once, two minutes before its hour-long cache expires", () => {
     const h = harness();
-    expect(h.turn(1_000)).toBe(1_000 + HOUR);
-    h.advanceTo(1_000 + HOUR - COMPACT_LEAD_MS - 1);
+    expect(h.turn(0)).toBe(HOUR);
+    h.advanceTo(58 * MINUTE - 1);
     expect(h.compacted).toEqual([]);
-    h.advanceTo(1_000 + HOUR - COMPACT_LEAD_MS);
+    h.advanceTo(58 * MINUTE);
     expect(h.compacted).toEqual(["t1"]);
-    h.turn(1_000 + HOUR - COMPACT_LEAD_MS, { cacheTtlSeconds: 3600, contextTokens: undefined }, true);
+    h.turn(58 * MINUTE, { cacheTtlSeconds: 3600, contextTokens: undefined }, true);
     h.advanceTo(10 * HOUR);
     expect(h.compacted).toEqual(["t1"]);
   });
@@ -56,10 +57,10 @@ describe("idle compaction", () => {
   it("restarts the wait when the person sends another message", () => {
     const h = harness();
     h.turn(0);
-    h.turn(30 * 60_000);
-    h.advanceTo(HOUR - COMPACT_LEAD_MS);
+    h.turn(30 * MINUTE);
+    h.advanceTo(58 * MINUTE);
     expect(h.compacted).toEqual([]);
-    h.advanceTo(30 * 60_000 + HOUR - COMPACT_LEAD_MS);
+    h.advanceTo(88 * MINUTE);
     expect(h.compacted).toEqual(["t1"]);
   });
 
@@ -89,6 +90,24 @@ describe("idle compaction", () => {
     const h = harness();
     h.turn(0);
     h.setFacts({ awaitingAnswer: true });
+    h.advanceTo(2 * HOUR);
+    expect(h.compacted).toEqual([]);
+  });
+
+  it("waits out a question or background work that was there when the turn ended, and compacts once it is gone", () => {
+    const h = harness({ awaitingAnswer: true, backgroundRunning: true });
+    h.turn(0);
+    h.setFacts({});
+    h.advanceTo(58 * MINUTE);
+    expect(h.compacted).toEqual(["t1"]);
+  });
+
+  it("forgets a waiting compaction when the thread's setting is turned off, even if it is turned back on", () => {
+    const h = harness();
+    h.turn(0);
+    h.setFacts({ threadChoice: false });
+    h.idle.settingsChanged();
+    h.setFacts({ threadChoice: true });
     h.advanceTo(2 * HOUR);
     expect(h.compacted).toEqual([]);
   });
