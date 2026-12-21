@@ -1,6 +1,7 @@
 import { conversationsDb } from "../message-db.ts";
 import type { WorkOrigin } from "../peer-provenance.ts";
 import { lastOutcome } from "../remote-threads/remote-threads.ts";
+import { NOTHING_DELIVERED } from "../thread-result-log.ts";
 import { hasQueuedSteeredMessages, queuedThreadPosition } from "../steer-queue.ts";
 import type { BotRecord, Store, TaskRecord } from "../store.ts";
 
@@ -24,10 +25,9 @@ const lastRecorded = (threadId: string) =>
 function record(botId: string, threadId: string, parentThreadId: string, outcome: ThreadOutcome, origin?: WorkOrigin): boolean {
   const added = db().prepare("INSERT OR IGNORE INTO thread_results (thread_id, message_id, bot_id, parent_thread, ok, result, origin, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
     .run(threadId, outcome.messageId, botId, parentThreadId, outcome.ok ? 1 : 0, outcome.result, origin ? JSON.stringify(origin) : null, Date.now());
+  if (added.changes) db().prepare("DELETE FROM thread_results WHERE thread_id = ? AND message_id = ?").run(threadId, NOTHING_DELIVERED);
   return added.changes > 0;
 }
-
-const NOTHING_DELIVERED = "opened";
 
 const markOwed = (botId: string, threadId: string, parentThreadId: string, origin: WorkOrigin) =>
   void db().prepare("INSERT OR IGNORE INTO thread_results (thread_id, message_id, bot_id, parent_thread, ok, result, origin, at, delivered_at) VALUES (?, ?, ?, ?, 1, '', ?, ?, ?)")
