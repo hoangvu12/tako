@@ -115,15 +115,17 @@ describe("takos scrolled out of sight", () => {
     const drawings = names.map((who) => document.getElementById(takoSourceId(who))!);
     const scroll = (i: number, isIntersecting: boolean) => scrolled(surfaces[i]!, isIntersecting);
     const step = () => { vi.advanceTimersByTime(1000 / 60); showFrames(60, 1); };
-    let last = drawings.map((drawing) => drawing.innerHTML), gone: number[] = [];
-    for (let f = 0; f < 60 * 120 && gone.length < 2; f += 1) {
+    let last = drawings.map((drawing) => drawing.innerHTML);
+    const gone: number[] = [];
+    for (let f = 0; f < 60 * 60 && gone.length < 2; f += 1) {
       step();
-      const now = drawings.map((drawing) => drawing.innerHTML), moving = now.flatMap((markup, i) => (markup === last[i] ? [] : [i]));
+      const now = drawings.map((drawing) => drawing.innerHTML), moving = now.flatMap((markup, i) => (markup === last[i] || gone.includes(i) ? [] : [i]));
       last = now;
-      if (moving.length === 2) gone = moving;
+      if (moving[0] === undefined) continue;
+      gone.push(moving[0]);
+      scroll(moving[0], false);
     }
     expect(gone).toHaveLength(2);
-    for (const i of gone) scroll(i, false);
     let starts = 0;
     const was = new Set<number>();
     for (let f = 0; f < 60 * 40; f += 1) {
