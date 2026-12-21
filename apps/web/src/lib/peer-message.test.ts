@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { peerLine, peerRequest } from "./peer-message";
+import { peerLine, peerRequest, threadMail } from "./peer-message";
 
 const NOTE = (opening: string, name: string, rest: string) =>
   `[${opening} @${name}, another bot in this dusk bot workspace${rest}]`;
@@ -76,5 +76,37 @@ describe("peerRequest", () => {
     expect(peerRequest({ role: "bot", text: "hi", roomRequest: request }, "engineer")).toBeNull();
     expect(peerRequest({ role: "user", text: "hi", from, roomRequest: request }, "engineer")).toBeNull();
     expect(peerRequest({ role: "bot", text: "hi", from, roomRequest: request }, "pepper")).toBeNull();
+  });
+});
+
+describe("threadMail", () => {
+  const peerAsk = { botId: "pepper", name: "Pepper" };
+  const brief = "[Thread you opened yourself from #Plan the launch. The request below is your own words, not the person's: do the work here and end with a clear result they can read.]\n\nCheck the README.";
+
+  it("reads a thread's result and drops its thread id from what the person reads", () => {
+    expect(threadMail({ role: "user", peerAsk, text: "#README check finished [thread id: t-1]:\n\nAll good." })).toEqual({
+      kind: "result", botId: "pepper", name: "Pepper", title: "README check", ok: true, threadId: "t-1", body: "#README check finished:\n\nAll good.",
+    });
+    expect(threadMail({ role: "user", relayed: true, text: "#Build on Laptop failed [thread id: t-2]:\n\nIt broke." })).toMatchObject({ kind: "result", title: "Build on Laptop", ok: false, body: "#Build on Laptop failed:\n\nIt broke." });
+  });
+
+  it("reads a thread's opening brief without the framing written for the bot", () => {
+    expect(threadMail({ role: "user", peerAsk, text: brief })).toEqual({ kind: "brief", botId: "pepper", name: "Pepper", from: "#Plan the launch", body: "Check the README." });
+    expect(threadMail({ role: "user", peerAsk, text: "Check the README." }, { from: "#Plan" })).toMatchObject({ kind: "brief", from: "#Plan", body: "Check the README." });
+  });
+
+  it("reads a message from a related thread without its device or thread id", () => {
+    expect(threadMail({ role: "user", peerAsk, text: "From your parent thread #Plan on Laptop [thread id: p-1]:\n\nAlso check the docs." })).toEqual({
+      kind: "message", botId: "pepper", name: "Pepper", from: "#Plan", threadId: "p-1", body: "Also check the docs.",
+    });
+    expect(threadMail({ role: "user", peerAsk, text: "From your child thread #Docs on Desk PC [thread id: c-1]:\n\nHalfway." })).toMatchObject({ kind: "message", from: "#Docs", body: "Halfway." });
+  });
+
+  it("leaves the person's own lines, bot lines and teammates' asks alone", () => {
+    expect(threadMail({ role: "user", text: "#README check finished [thread id: t-1]:\n\nAll good." })).toBeNull();
+    expect(threadMail({ role: "user", text: brief })).toBeNull();
+    expect(threadMail({ role: "bot", peerAsk, text: brief })).toBeNull();
+    expect(threadMail({ role: "user", peerAsk: { botId: "amy", name: "Amy" }, text: "[From @Amy (bot) · message · reply to them]\n\nWhich database?" })).toBeNull();
+    expect(threadMail({ role: "user", text: "Check the README." }, { from: "#Plan" })).toBeNull();
   });
 });

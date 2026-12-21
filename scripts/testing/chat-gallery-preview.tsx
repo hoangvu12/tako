@@ -67,7 +67,7 @@ function Gallery() {
   useEffect(() => {
     if (opened || !all.length) return;
     const timer = setTimeout(() => {
-      for (const chip of document.querySelectorAll<HTMLButtonElement>('[data-peer-exchange] button[aria-expanded="false"]')) chip.click();
+      for (const chip of document.querySelectorAll<HTMLButtonElement>('[data-peer-exchange] button[aria-expanded="false"], [data-thread-mail] button[aria-expanded="false"]')) chip.click();
       setOpened(true);
     }, 200);
     return () => clearTimeout(timer);

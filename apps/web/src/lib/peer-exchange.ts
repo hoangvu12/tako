@@ -3,7 +3,7 @@
 import type { Message } from "@/state/store";
 import type { WireMessage } from "../../../../packages/shared/wire";
 import { failedTurnCause } from "../../../../packages/shared/failed-turn";
-import { peerLine, peerRequest } from "@/lib/peer-message";
+import { peerLine, peerRequest, threadMail } from "@/lib/peer-message";
 import { isStatusActivity } from "@/lib/activity-runs";
 import { isCancelledTranscriptRow } from "../../../../packages/shared/client-cancel";
 
@@ -62,7 +62,7 @@ export function exchangeEntries(messages: readonly Message[], threadBotId?: stri
     }
     if (m.role === "user") {
       const peer = peerLine(m);
-      if (!peer || (threadBotId && peer.botId === threadBotId)) {
+      if (!peer || (threadBotId && peer.botId === threadBotId) || threadMail(m)) {
         lastRequest = null;
         continue;
       }
