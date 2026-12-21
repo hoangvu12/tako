@@ -617,6 +617,11 @@ const Bubble = memo(function Bubble({
       </div>
       <time dateTime={new Date(message.at).toISOString()} className="chat-row-ts" aria-label={new Date(message.at).toLocaleTimeString()}>{formatTime(message.at)}</time>
       {!floatReactions && <ReactionChips threadId={threadId} message={message} bots={bots} align={user ? "end" : "start"} canReact={canReact} />}
+      {user && message.quickReply && (
+        <div data-chat-bubble="simple" data-quotable="" className={cn("mt-1 w-fit self-start", SIMPLE_BUBBLE_MAX, SIMPLE_BOT_BUBBLE)}>
+          <ChatMarkdown text={message.quickReply} mentionPeers={mentionPeers} mentionPerson={mentionPerson} message={{ threadId, messageId: message.id }} />
+        </div>
+      )}
     </div>
   );
 });

@@ -320,7 +320,6 @@
   "server.stop.nothingRunning": "Hier lief nichts, es gab also nichts zu stoppen.",
   "server.chatsRepaired.title": "Deine Chats wurden repariert",
   "server.chatsRepaired.body": "Eine beschädigte Chat-Datei wurde beim Start von Takodachi repariert, und eine Kopie der beschädigten Datei liegt in seinem Datenordner.",
-  "server.stop.pausedForPerson": "Pausiert, um deine Nachricht aufzunehmen",
   "server.limitHold.gaveUp": "{engine} ist weiter am Limit, daher wird nicht mehr gewartet. Schick eine Nachricht, um es erneut zu versuchen.",
   "server.limitHold.couldNotResume": "Nach dem Zurücksetzen des Limits ging es nicht weiter. Schick deine Nachricht noch einmal.",
   "server.limitHold.askTitle": "{engine} hat sein Limit erreicht",

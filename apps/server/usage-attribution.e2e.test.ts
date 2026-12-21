@@ -93,7 +93,7 @@ posixOnly("usage attribution e2e", () => {
           },
           claudeSlow: {
             driver: "claudeAgent",
-            environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate, FAKE_CLAUDE_VERSION: "2.1.353" },
+            environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate, FAKE_CLAUDE_VERSION: "2.1.353", FAKE_CLAUDE_QUICK_REPLY: "On it." },
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
           acp: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "hang" }, config: { cli: FAKE_ACP, fullAuto: true } },
@@ -187,7 +187,7 @@ posixOnly("usage attribution e2e", () => {
     let steered: Reply;
     try {
       steered = await asPaired("POST", `/api/bots/${bot.id}/messages`, { text: "and also this" });
-      await waitFor(async () => (await getBot(bot.id)).messages.some((m: any) => m.sideReply), "the quick reply");
+      await waitFor(async () => (await getBot(bot.id)).messages.some((m: any) => m.text === "and also this" && m.quickReply === "On it."), "the quick reply");
     } finally {
       writeFileSync(finishGate, "finish");
     }

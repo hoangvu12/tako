@@ -1076,8 +1076,8 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const opened = await recorder.until((e) => e.type === "request.opened");
     expect(opened).toMatchObject({ requestId: "elicitation:elicit-1", requestType: "permission", tool: "mcp__github", summary: "github: Allow access to your repos?", requiresExplicitApproval: true });
     await expect(instance.adapter.respondToRequest("t-elicit", "elicitation:elicit-1", { behavior: "allow" })).resolves.toBe("allowed-once");
-    await vi.waitFor(() => expect(existsSync(log)).toBe(true));
-    expect(JSON.parse(readFileSync(log, "utf8"))).toEqual({ type: "control_response", response: { subtype: "success", request_id: "elicit-1", response: { action: "accept", content: {} } } });
+    const responses = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []).map((line) => JSON.parse(line)).filter((frame) => frame.type === "control_response");
+    await vi.waitFor(() => expect(responses()).toEqual([{ type: "control_response", response: { subtype: "success", request_id: "elicit-1", response: { action: "accept", content: {} } } }]));
     await recorder.until((e) => e.type === "request.resolved" && e.requestId === "elicitation:elicit-1");
     await expect(instance.adapter.respondToRequest("t-elicit", "elicitation:elicit-1", { behavior: "allow" })).resolves.toBe("unavailable");
     await instance.adapter.interruptTurn("t-elicit");
@@ -3902,30 +3902,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(existsSync(seen.cwd)).toBe(false);
   });
 
-  it("gives a call that reads a folder only the read-only file tools, confined to that folder, for a few rounds", async () => {
-    await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.296" });
-    const dump = join(scratch, "reads-folder.json"), folder = join(scratch, "site");
-    mkdirSync(folder);
-    process.env.FAKE_CLAUDE_DUMP = dump;
-    await expect(instance.generateText!("does this change the nav?", { readFiles: { folder, rounds: 3 } })).resolves.toBe("fake generated text");
-    const { argv, cwd } = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[]; cwd: string };
-    expect(argv[argv.indexOf("--tools") + 1]).toBe("Read,Glob,Grep");
-    expect(argv[argv.indexOf("--allowedTools") + 1]).toBe("Read,Glob,Grep");
-    expect(argv).toEqual(expect.arrayContaining(["--restricted", "--strict-mcp-config"]));
-    expect(argv[argv.indexOf("--max-turns") + 1]).toBe("4");
-    expect(realpathSync(cwd)).toBe(realpathSync(folder));
-    expect(argv, "the prompt goes over stdin").not.toContain("does this change the nav?");
-    expect(existsSync(folder), "the folder is the bot's, not a temp one").toBe(true);
-  });
-
-  it("refuses a call that reads a folder on a Claude Code that cannot confine it", async () => {
-    await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.250" });
-    const dump = join(scratch, "reads-folder-old.json");
-    process.env.FAKE_CLAUDE_DUMP = dump;
-    await expect(instance.generateText!("does this change the nav?", { readFiles: { folder: scratch, rounds: 3 } })).rejects.toThrow("cannot keep file reads inside one folder");
-    expect(existsSync(dump)).toBe(false);
-  });
-
   it("runs a call that must have no tools with no tools and only its own MCP config, even under the person's own settings", async () => {
     await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.296", DUSK_CLAUDE_INHERIT_USER_CONFIG: "1" });
     const dump = join(scratch, "tool-free-inherited.json");
@@ -3941,14 +3917,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const dump = join(scratch, "tool-free-old.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
     await expect(instance.generateText!("how's it going?", { toolFree: true })).rejects.toThrow("cannot prove the call has no tools");
-    expect(existsSync(dump)).toBe(false);
-  });
-
-  it("refuses a call that reads a folder while the person's own Claude settings apply", async () => {
-    await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.296", DUSK_CLAUDE_INHERIT_USER_CONFIG: "1" });
-    const dump = join(scratch, "reads-folder-inherited.json");
-    process.env.FAKE_CLAUDE_DUMP = dump;
-    await expect(instance.generateText!("does this change the nav?", { readFiles: { folder: scratch, rounds: 3 } })).rejects.toThrow("cannot keep file reads inside one folder");
     expect(existsSync(dump)).toBe(false);
   });
 

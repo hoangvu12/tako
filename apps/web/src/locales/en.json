@@ -324,7 +324,6 @@
   "server.stop.nothingRunning": "Nothing was running here, so nothing needed stopping.",
   "server.chatsRepaired.title": "Your chats were repaired",
   "server.chatsRepaired.body": "A damaged chat file was repaired when Takodachi started, and a copy of the damaged file is kept in its data folder.",
-  "server.stop.pausedForPerson": "Paused to take in your message",
   "server.limitHold.gaveUp": "{engine} is still at its limit, so this stopped waiting. Send a message to try again.",
   "server.limitHold.couldNotResume": "Could not continue after the limit reset. Send your message again.",
   "server.limitHold.askTitle": "{engine} reached its limit",

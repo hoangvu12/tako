@@ -256,6 +256,7 @@ import {
   onSteeredQueueChange,
   queuedSteerSnapshot,
   queuedSteeredMessage,
+  unreadQueuedRowIds,
   queuedThreadPosition,
   queueSteeredMessage,
   restoreSteeredMessages,
@@ -610,7 +611,7 @@ import { createToolTimingRoute, createUsageRoutes } from "./routes/usage.ts"; im
 import { createReconnectResume } from "./host/reconnect-resume.ts"; import { createSilenceRestart } from "./host/silence-restart.ts"; import { mcpServerLabel } from "./remote-mcp-label.ts"; import { tokenApp as tokenAppSpec } from "../../packages/shared/app-tokens.ts";
 import { createCutOffContinue } from "./host/cut-off-continue.ts"; import { connectedTools, createToolFirst } from "./tools-before-computer.ts"; import { createTurnWorkers } from "./host/turn-workers.ts"; import { runsCommands } from "./bot-reach.ts"; import { createLimitHold, probeEngine, refusedStartWaits } from "./host/limit-hold.ts"; import { createBatchContinue } from "./host/batch-continue.ts"; import { checklistDir, readChecklist } from "./batch-checklist.ts"; import { createChecklistRoutes } from "./routes/checklist.ts"; import { createDocumentRoutes } from "./routes/bot-documents.ts"; import { BotDocuments } from "./bot-documents.ts"; import { carryIntoNextTurn } from "./drivers/openai-chat-carry.ts";
 import { createBrowserLoops } from "./host/browser-loops.ts"; import { createBotMessageRoutes } from "./routes/bot-messages.ts";
-import { clearInternalTurn, isInternalTurn, markInternalTurn, speaksToPerson } from "./internal-turns.ts"; import { createFirstReplyRescue } from "./first-reply-rescue.ts"; import { createTurnBeats } from "./turn-beats.ts"; import { createSideReplies, repliesWhileWorking, type SideRequest, type SideSendFacts } from "./host/side-replies.ts";
+import { clearInternalTurn, isInternalTurn, markInternalTurn, speaksToPerson } from "./internal-turns.ts"; import { createFirstReplyRescue } from "./first-reply-rescue.ts"; import { createTurnBeats } from "./turn-beats.ts"; import { createQuickReplies, quickReplyFits, type QuickReplyRequest } from "./host/quick-replies.ts"; import { derivedLabel } from "./harness/derived-status.ts";
 import { createReactionRoutes } from "./routes/reactions.ts";
 import { createReactions, withReactionNotes, type Reactor } from "./reactions.ts"; import { createBotReactionRoutes } from "./bot-reactions.ts";
 import { createPersonReplies } from "./person-replies.ts";
@@ -1869,6 +1870,7 @@ function requestedTaskBot(botId: string, rawThreadId: unknown): BotRecord {
 }
 
 async function interruptDirectThread(botId: string, threadId: string, cause?: string): Promise<void> {
+  quickReplies.stop(threadId);
   if (store.taskByThread(botId, threadId)?.activity === "parked.computer") store.setTaskActivity(botId, threadId, "idle");
   const requestOwner = directRequestOwners.get(threadId);
   if (requestOwner) {
@@ -7238,45 +7240,49 @@ const firstReplyRescue = createFirstReplyRescue({ store, botForThread, speaker: 
   engineName: (instanceId) => engineName(instanceId), quiet: (threadId) => isInternalTurn(threadId) || activeRoutineRunForThread(threadId) !== null,
   live: (threadId, turnId) => liveTurns.running(threadId) === turnId, requests: directRequestOwners });
 bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) liveTurns.onEvent(event); }); bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) firstReplyRescue.onEvent(event); }); const turnBeatWriter = (botId: string, threadId: string) => { const id = runningTurnEngines.get(threadId)?.instanceId ?? botForThread(botId, threadId)?.modelSelection.instanceId; const instance = id ? registry.get(id) : undefined; return instance ? sideJobs.text("turn-beat", botId, { instance }) : null; }; const turnBeats = createTurnBeats({ enabled: () => quickUpdatesEnabled(cfg), showsThinking: (threadId) => { const id = runningTurnEngines.get(threadId)?.instanceId; return (id ? registry.get(id) : undefined)?.adapter.capabilities.thinkingSignal !== false; }, writer: (botId, threadId) => turnBeatWriter(botId, threadId)?.generateText ?? null, bot: (botId) => { const bot = store.bot(botId); return bot && { name: bot.name, soul: bot.soul, title: bot.title, description: bot.description, apps: Object.keys(bot.connectorTools ?? {}) }; }, live: (threadId, turnId) => liveTurns.running(threadId) === turnId, log: (line) => console.info(line), post: ({ threadId, turnId, text }) => { const owner = directRequestOwners.get(threadId); store.appendMessage(threadId, { role: "bot", kind: "text", text, turnId, ...(owner?.messageId && !owner.stopped && owner.turnId === turnId ? { requestMessageId: owner.messageId } : {}) }); } }); bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) turnBeats.onEvent(event); });
-interface SideSend extends SideRequest { at: number; replyToId?: string; dataContext?: DataContext; sender?: ResolvedSender; trigger: UsageTrigger; mentions?: string[] }
-const sideQueue = (send: SideSend, prompt: string) => {
-  queueSteeredMessage(send.botId, send.threadId, send.text, { prompt, rowId: send.messageId, first: true, queuedAt: send.at, replyToId: send.replyToId, dataContext: send.dataContext, sender: send.sender, trigger: send.trigger, mentions: send.mentions });
-  queueMicrotask(drainQueuedSends);
-};
-const sideSteer = async (send: SideSend, prompt: string): Promise<SteerOutcome> => {
-  const target = handoffs.current(send.threadId), instanceId = runningTurnEngines.get(send.threadId)?.instanceId;
-  const outcome = await steerThread(send.threadId, prompt).catch((): SteerOutcome => "indeterminate");
-  if (outcome !== "refused") handoffs.steered(send.threadId, target, instanceId, send.messageId);
-  return outcome;
-};
-const sideReplies = createSideReplies<SideSend>({
+interface QuickSend extends QuickReplyRequest { at: number; replyToId?: string; dataContext?: DataContext; sender?: ResolvedSender; trigger: UsageTrigger; mentions?: string[] }
+const quickReplies = createQuickReplies<QuickSend>({
+  engine: (threadId) => {
+    const engine = loopingEngine(threadId);
+    if (!engine || (!engine.quickReplies && !engine.sideQuestion)) return null;
+    const ask = engine.sideQuestion;
+    return { builtIn: engine.quickReplies?.(threadId) ?? Promise.resolve(false), ...(ask ? { sideQuestion: (question, history, signal, messageId) => ask(threadId, question, history, signal, messageId) } : {}) };
+  },
   writer: (botId, threadId) => {
     const selection = botForThread(botId, threadId)?.modelSelection, id = runningTurnEngines.get(threadId)?.instanceId ?? selection?.instanceId; const instance = id ? registry.get(id) : undefined;
     const model = selection?.instanceId === id ? selection?.model : undefined;
-    const text = instance ? sideJobs.text("side-reply", botId, { instance, ...(model ? { conversationModel: model } : {}) }) : null, folder = text?.readsFiles ? store.taskByThread(botId, threadId)?.cwd : undefined;
-    return text ? { write: text.generateText, ...(folder && existsSync(folder) ? { folder } : {}) } : null;
+    return (instance ? sideJobs.text("side-reply", botId, { instance, ...(model ? { conversationModel: model } : {}) })?.generateText : undefined) ?? null;
   },
-  bot: (botId) => store.bot(botId),
+  botName: (botId) => store.bot(botId)?.name,
   transcript: (threadId) => store.activePath(threadId),
   savedResults: (botId, threadId) => ({
     bytes: (file) => savedOutputBytes({ botId, threadId }, file),
     redactedText: (file) => { const saved = savedOutputText({ botId, threadId }, file); return saved.isError ? null : saved.text; },
   }),
-  runningTurnQuestion: (threadId) => { const engine = loopingEngine(threadId); return engine?.sideQuestion ? (question, history, signal) => engine.sideQuestion!(threadId, question, history, signal) : null; },
-  checklist: (botId, threadId) => { const dir = checklistDir(TASK_WORKSPACES_DIR, botId, threadId); return dir ? readChecklist(dir) : null; },
-  threads: (_botId, threadId) => turnWorkers.threads(threadId).flatMap((worker) => { const task = store.taskByThread(worker.botId, worker.threadId); return task && threadBusy(worker.botId, worker.threadId) ? [{ label: task.title, ms: Date.now() - task.createdAt }] : []; }),
-  busy: (botId, threadId) => threadBusy(botId, threadId),
-  canSteer: canSteerThread,
-  steer: sideSteer,
-  queueNext: sideQueue, pause: async (send, prompt) => { sideQueue(send, prompt); if (threadBusy(send.botId, send.threadId)) await stopTurnForPersonsLine(send.threadId, serverLine(threadLanguage(send.threadId), "server.stop.pausedForPerson")); },
-  post: (threadId, text) => void store.appendMessage(threadId, { role: "bot", kind: "text", text, sideReply: true }),
+  canSteer: (threadId) => !automationTurnIn(threadId) && canSteerThread(threadId),
+  steer: async (send, aside) => {
+    const target = handoffs.current(send.threadId), instanceId = runningTurnEngines.get(send.threadId)?.instanceId;
+    const outcome = (await loopingEngine(send.threadId)?.steer?.(send.threadId, send.prompt, undefined, aside)) ?? "refused";
+    if (outcome !== "refused") handoffs.steered(send.threadId, target, instanceId, send.messageId);
+    return outcome;
+  },
+  queue: (send) => {
+    queueSteeredMessage(send.botId, send.threadId, send.text, { prompt: send.prompt, rowId: send.messageId, first: true, queuedAt: send.at, replyToId: send.replyToId, dataContext: send.dataContext, sender: send.sender, trigger: send.trigger, mentions: send.mentions });
+    queueMicrotask(drainQueuedSends);
+  },
+  show: (threadId, messageId, reply) => void store.patchMessage(threadId, messageId, { quickReply: reply }),
   log: (line) => console.info(line),
 });
-bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) sideReplies.onEvent(event); });
-const sideSendFacts = (botId: string, threadId: string, send: Pick<SideSendFacts, "personsOwn" | "spoken" | "images" | "command" | "followUp">): SideSendFacts => ({
-  ...send, room: Boolean(store.groupByThread(threadId)), oneOnOne: oneOnOne(threadId) === botId,
-  waitingOnPerson: watchdog.waiting(threadId) || Boolean(computerSelectionTurns.get(threadId)?.selected),
-  writer: sideReplies.available(botId, threadId),
+bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) quickReplies.onEvent(event); });
+const STEP_LABEL_CHARS = 90;
+const latestSteps = new Map<string, { step: string; at: number }>();
+bus.subscribe((event: RuntimeEvent) => {
+  if (shouldIgnoreProviderEvent(event)) return;
+  if (event.type === "turn.started" || event.type === "turn.completed" || event.type === "session.exited") latestSteps.delete(event.threadId);
+  else if (event.type === "item.started" && event.itemType === "tool") {
+    const step = derivedLabel(event, "en", undefined, STEP_LABEL_CHARS)?.label;
+    if (step) latestSteps.set(event.threadId, { step, at: Date.now() });
+  }
 });
 
 // Registered after the main fold, so busy is already false here; not gated on event.ok, since queued messages are the user's own words.
@@ -7301,6 +7307,7 @@ function drainQueuedSendsNow() {
   automationReports.flush();
   drainSteeredMessages(store, (botId, threadId, prompt, userMessage, excludeIds, unattended, head) =>
     new Promise<void>((resolve, reject) => {
+      for (const id of excludeIds) quickReplies.read(id);
       void startTurn(botId, prompt, {
         threadId, userMessage, excludeMessageIds: excludeIds, unattended, onTurnSettled: resolve, allowRoomTurnElsewhere: !head.peerAsk,
         trigger: queuedTurnTrigger(head), ...(head.origin ? { origin: head.origin } : {}), ...(head.mentions ? { mentions: head.mentions } : {}),
@@ -7371,6 +7378,7 @@ async function acceptDirectSend(
   const { botId, threadId, text, sendId, replyTo, sender, trigger, via, callId, dataContext, personPresent, app, followUp, mentions, relayed, refs } = input;
   const refused = directSendRefusal(botId, threadId);
   if (refused) throw refused;
+  let inLine: { done: () => void } | undefined;
   return sendSequencer.run(
     sendId ? `bot:${botId}:${threadId}:${sendId}` : undefined,
     sendFingerprint(text, replyTo?.id),
@@ -7436,16 +7444,23 @@ async function acceptDirectSend(
       }
       const checksMs = Date.now() - checksAt;
       if (checksMs >= 250) trail("send.preturn", { ms: checksMs, ...(engines ? { engines } : {}), ...(ownModelRead ? { ownModelRead: true } : {}) });
-      const refBlock = refs?.length && store.projectBotForTask(botId, threadId)?.busy ? await references.turnContext(threadId, [botId], [{ refs }], sender) : ""; const currentAtStart = store.projectBotForTask(botId, threadId);
-      if (!currentAtStart) throw Object.assign(new Error("no such bot"), { status: 404 });
-      if (!store.taskByThread(currentAtStart.id, threadId)) {
-        throw Object.assign(new Error("the target task no longer exists"), { status: 409 });
-      }
+      const refBlock = refs?.length && store.projectBotForTask(botId, threadId)?.busy ? await references.turnContext(threadId, [botId], [{ refs }], sender) : ""; const owner = () => {
+        const bot = store.projectBotForTask(botId, threadId);
+        if (!bot) throw Object.assign(new Error("no such bot"), { status: 404 });
+        if (!store.taskByThread(bot.id, threadId)) throw Object.assign(new Error("the target task no longer exists"), { status: 409 });
+        return bot;
+      };
+      let currentAtStart = owner();
 
       if (guardedStart) return guardedStart(currentAtStart);
 
       const typedStop = await stopOnTypedCommand({ botId, threadId, text, trigger, personPresent, fromApp: Boolean(app), busy: currentAtStart.busy === true, row: { replyToId: replyTo?.id, sendId, sender, ...spokenLineFields(via, callId) } });
       if (typedStop) return typedStop;
+      const turn = quickReplies.inLine(threadId);
+      inLine = turn;
+      await turn.ready;
+      currentAtStart = owner();
+      if (!currentAtStart.busy) turn.done();
       if (currentAtStart.busy) {
         const personsOwn = personPresent && !app && (trigger.kind === "user" || trigger.kind === "owner"), queuedPrompt = (app?.context ?? "") + personPrompt(threadId, sender, promptWithReply(promptWithDataContext(text, dataContext), replyTo, userNameFor()));
         const instance = runningTurnInstance(currentAtStart, threadId);
@@ -7453,7 +7468,8 @@ async function acceptDirectSend(
         const steerInput = extractTurnImages(text);
         const carriesImages = steerInput.images.length > 0;
         if (!app && (trigger.kind === "user" || trigger.kind === "owner") && introTurns.has(threadId) && introAllowed(store.messagesFor(threadId))) { const queued = queueSteeredMessage(currentAtStart.id, threadId, text, { replyToId: replyTo?.id, sendId, dataContext, mentions, refs, prompt: queuedPrompt, sender, trigger, via, callId, first: true }); await interruptDirectThread(botId, threadId); return { ok: true as const, queued: true as const, queueId: queued.id, threadId }; }
-        if (repliesWhileWorking(sideSendFacts(botId, threadId, { personsOwn: personsOwn && !relayed, spoken: Boolean(via), images: carriesImages, command: opensWithCommand(text), followUp }))) {
+        if (quickReplyFits({ text, personsOwn: personsOwn && !relayed && !via, files: /<attached-(?:file|image|zip)\b/.test(text) || Boolean(refs?.length), command: opensWithCommand(text), followUp,
+          room: Boolean(store.groupByThread(threadId)), oneOnOne: oneOnOne(threadId) === botId, waitingOnPerson: watchdog.waiting(threadId) || Boolean(computerSelectionTurns.get(threadId)?.selected) }) && quickReplies.available(botId, threadId)) {
           if (personPresent) clearUnattended(threadId);
           const message = store.appendMessage(threadId, {
             role: "user", kind: "text", text, replyToId: replyTo?.id, sendId, ...(dataContext ? { dataContext } : {}), ...(refs?.length ? { refs } : {}), steered: true, sender,
@@ -7461,7 +7477,8 @@ async function acceptDirectSend(
           store.setTaskAskedAt(botId, threadId, message.at);
           askCards.movedOn(threadId);
           if (lineSettlesSignIn(text)) signInSettle.answerInChat(botId, threadId);
-          void sideReplies.handle({ botId, threadId, messageId: message.id, text, prompt: refBlock + queuedPrompt, at: message.at, replyToId: replyTo?.id, dataContext, sender, trigger, mentions });
+          inLine = undefined;
+          void quickReplies.handle({ botId, threadId, messageId: message.id, text, prompt: refBlock + queuedPrompt, at: message.at, replyToId: replyTo?.id, dataContext, sender, trigger, mentions }, turn.done);
           return { ok: true as const, steered: true as const, threadId, message };
         }
         const steerTarget = handoffs.current(threadId);
@@ -7536,7 +7553,7 @@ async function acceptDirectSend(
       }
       return startOrQueueDirectMessage(botId, threadId, text, replyTo, sendId, sender, trigger, via, callId, dataContext, app, mentions, relayed, undefined, refs);
     },
-  );
+  ).finally(() => inLine?.done());
 }
 
 const personReplies = createPersonReplies({
@@ -8102,11 +8119,13 @@ async function beginTurn(
         if ((m.roomRequest.phase === "request" && m.roomRequest.id === opts.coordination.id) ||
           (m.roomRequest.phase === "result" && coordinationChildren?.has(m.roomRequest.id))) skipTranscript.add(m.id);
       }
+      const leftOut = () => new Set([...skipTranscript, ...unreadQueuedRowIds(threadId), ...quickReplies.routing(threadId)]);
+      const leftOutAtStart = leftOut();
       const context = directContext(bot, threadId, activeMessages);
       let contextOrder = context.map(m => m.id);
-      const replayable = context.filter(m => !skipTranscript.has(m.id));
+      const replayable = context.filter(m => !leftOutAtStart.has(m.id));
       let record = latestCompaction(activeMessages);
-      let selection = selectReplay(context, { excludedIds: skipTranscript, compaction: record, tools: replayToolCalls(activeMessages, cfg.context) });
+      let selection = selectReplay(context, { excludedIds: leftOutAtStart, compaction: record, tools: replayToolCalls(activeMessages, cfg.context) });
       let transcript = selection.transcript.map(({ role, text }) => ({ role, text }));
       let contextReset = selection.compacted > 0 && record?.id !== task.appliedCompactionId;
       if (contextReset) store.patchTask(bot.id, threadId, { resumeCursors: {} });
@@ -8772,11 +8791,11 @@ async function beginTurn(
         interrupt: () => instance.adapter.interruptTurn(threadId),
         stopped: () => directRequestOwners.get(threadId)?.stopped === true,
         rescue: {
-          fold: () => writeOverflowCheckpoint({ bot, threadId, instance, excludedIds: skipTranscript, current: () => directTurnGenerationByThread.get(threadId) === dispatchClaimId }),
+          fold: () => writeOverflowCheckpoint({ bot, threadId, instance, excludedIds: leftOut(), current: () => directTurnGenerationByThread.get(threadId) === dispatchClaimId }),
           resend: async () => {
             const messages = store.activePath(threadId), rebuilt = directContext(bot, threadId, messages);
             record = latestCompaction(messages);
-            selection = selectReplay(rebuilt, { excludedIds: skipTranscript, compaction: record, tools: replayToolCalls(messages, cfg.context) });
+            selection = selectReplay(rebuilt, { excludedIds: leftOut(), compaction: record, tools: replayToolCalls(messages, cfg.context) });
             transcript = selection.transcript.map(({ role, text }) => ({ role, text }));
             contextOrder = rebuilt.map((m) => m.id);
             contextReset = true;
@@ -13827,7 +13846,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           ...(EXTERNAL && sent ? { rootId: generation } : {}) } };
       };
       type Row = NonNullable<ReturnType<Coordinator["status"]>>["assignment"];
-      const lastStepOf = async (a: Row) => { const away = a.status === "running" ? teammateAway(a.assignee.botId) : undefined; if (away) return teammates.live(away, a.id); const step = a.status === "running" ? sideReplies.latestStep(a.assignee.destination.threadId) : undefined; return step ? { lastStep: step } : {}; };
+      const lastStepOf = async (a: Row) => { const away = a.status === "running" ? teammateAway(a.assignee.botId) : undefined; if (away) return teammates.live(away, a.id); const step = a.status === "running" ? latestSteps.get(a.assignee.destination.threadId) : undefined; return step ? { lastStep: step } : {}; };
       const queuedWaiting = (id: string) => { const node = coordinator.node(id); return node?.status === "queued" ? { waiting: queuedStatus(node) } : {}; }; const asksThePerson = (a: Row) => { const card = a.status === "running" ? openPersonCard(a.assignee.destination.threadId) : undefined; return card?.kind === "question" ? { asksThePerson: card.label } : {}; };
       const shape = async (a: Row) => ({
         id: a.id, botId: a.assignee.botId, botName: teammateWho(a.assignee.botId)?.name ?? a.assignee.botId, status: a.status,

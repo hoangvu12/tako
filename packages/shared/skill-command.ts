@@ -30,8 +30,11 @@ export function parseSkillCommand(text: string, skills: Iterable<string>): Skill
   return null;
 }
 
+const SLASH_COMMAND = /^\/[A-Za-z0-9][\w:.-]*(?=\s|$)/;
+
 export function opensWithCommand(text: string): boolean {
-  return LEADING_COMMAND.test(text.trimStart());
+  const trimmed = text.trimStart();
+  return LEADING_COMMAND.test(trimmed) || SLASH_COMMAND.test(trimmed);
 }
 
 /** Whether a skill can be offered as `/name` without shadowing a built-in. */
