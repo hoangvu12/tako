@@ -1,6 +1,7 @@
 import { useState } from "react";
 
-import { AttachmentPreviewDialog, AttachmentThumbnail, type MessageAttachmentContext, type PreviewImage } from "@/components/AttachmentPreview";
+import { AttachmentThumbnail, type MessageAttachmentContext, type PreviewImage } from "@/components/AttachmentPreview";
+import { AttachmentPreviewDialog } from "@/components/ImagePreviewDialog";
 import { IMAGE_ROW } from "@/components/ImageRow";
 import { reservedAspect } from "@/lib/image-cache";
 import { t } from "@/lib/i18n";

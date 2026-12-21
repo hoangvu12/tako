@@ -14,7 +14,8 @@ import {
   type FileAttachment,
   type PasteAttachment,
 } from "@/lib/composer-attachments";
-import { AttachmentPreviewDialog, FileGlyph, previewImage, type PreviewImage } from "./AttachmentPreview";
+import { FileGlyph, previewImage, type PreviewImage } from "./AttachmentPreview";
+import { AttachmentPreviewDialog } from "./ImagePreviewDialog";
 import { movesLess } from "./composer-wrap";
 import { rememberImageSize } from "@/lib/image-cache";
 import { t } from "@/lib/i18n";

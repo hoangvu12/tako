@@ -1,14 +1,9 @@
 // Security: model text never turns an arbitrary local path into a browser request; transcript paths resolve through
 // attachmentImageUrl.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { ScrimMotion, SheetMotion } from "./ui/SheetMotion";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
-  ChevronLeft,
-  ChevronRight,
   Download,
-  ExternalLink,
   Eye,
   FileText,
   FolderOpen,
@@ -28,7 +23,7 @@ import { t } from "@/lib/i18n";
 import { FilePreviewButton } from "./FilePreviewButton";
 import { chipNameAction, SaveIconButton, useFilePreview } from "./HtmlFilePreview";
 import { ImageLoading } from "./ImageLoading";
-import { Icon } from "./Icon";
+import { AttachmentPreviewDialog } from "./ImagePreviewDialog";
 import { imageReady, knownImageSize, noteImageLoaded, reservedAspect, type MediaSize } from "@/lib/image-cache";
 import { canonicalDownloadFilename } from "@/lib/download-filename";
 import { friendlyError } from "@/lib/plain-error";
@@ -42,6 +37,7 @@ export interface PreviewImage {
   downloadUrl?: string;
   downloadName?: string;
   openUrl?: string;
+  path?: string;
   /** The picture's own size when known before it loads; its box is reserved from this. */
   size?: MediaSize;
 }
@@ -55,24 +51,11 @@ export function previewImage(path: string, name = attachmentBasename(path), medi
   return {
     src,
     name,
+    path,
     downloadUrl: src,
     downloadName: canonicalDownloadFilename({ fallback: name, source: path }),
     ...(size ? { size } : {}),
   };
-}
-
-export function wrappedImageIndex(index: number, step: -1 | 1, count: number): number {
-  if (count <= 0) return 0;
-  return (index + step + count) % count;
-}
-
-export type PreviewKeyAction = "close" | "previous" | "next" | null;
-
-export function previewKeyAction(key: string, count: number): PreviewKeyAction {
-  if (key === "Escape") return "close";
-  if (count > 1 && key === "ArrowLeft") return "previous";
-  if (count > 1 && key === "ArrowRight") return "next";
-  return null;
 }
 
 export function imageGalleryLayout(count: number): string {
@@ -368,241 +351,6 @@ export function OutsideWorkspaceFile({ filePath }: { filePath: string }) {
       </button>
       {problem && <span role="alert" className="text-danger">{problem}</span>}
     </>
-  );
-}
-
-const VIEWER_BUTTON = "flex size-8 items-center justify-center rounded-full border border-transparent bg-[rgb(245_245_245/0.04)] text-[rgb(245_245_245/0.66)] transition-colors duration-[120ms] ease-out hover:bg-[rgb(245_245_245/0.1)] hover:text-[rgb(245_245_245/0.9)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60";
-const ZOOMED = 2.5;
-
-/** grok's media viewer: the whole window fading in, the image rising into place, a caption and a filmstrip under it. */
-interface PreviewDialogProps {
-  image: PreviewImage;
-  images?: PreviewImage[];
-  initialIndex?: number;
-  onClose: () => void;
-}
-
-/** Full screen pictures: the phone's own viewer in the phone app, this dialog elsewhere. */
-export function AttachmentPreviewDialog(props: PreviewDialogProps) {
-  const phone = phoneBridge();
-  const opened = useRef(false);
-  useEffect(() => {
-    if (!phone || opened.current) return;
-    opened.current = true;
-    const items = props.images?.length ? props.images : [props.image];
-    phone.view({ kind: "images", images: items.map(({ src, name, openUrl }) => ({ src, name, openUrl })), index: props.initialIndex ?? 0 }, props.onClose);
-  }, []);
-  return phone ? null : <PreviewDialog {...props} />;
-}
-
-function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDialogProps) {
-  const items = images?.length ? images : [image];
-  const [index, setIndex] = useState(() => Math.min(Math.max(initialIndex, 0), items.length - 1));
-  const current = items[index] ?? image;
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
-  const [loadedSources, setLoadedSources] = useState<Set<string>>(() => new Set());
-  const [failedSource, setFailedSource] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const [zoom, setZoom] = useState<{ scale: number; x: number; y: number }>({ scale: 1, x: 0, y: 0 });
-  const drag = useRef<{ x: number; y: number; from: { x: number; y: number } } | null>(null);
-  const [dragging, setDragging] = useState(false);
-
-  useLayoutEffect(() => {
-    closeRef.current = onClose;
-  }, [onClose]);
-
-  const navigate = useCallback((step: -1 | 1) => {
-    setIndex((value) => wrappedImageIndex(value, step, items.length));
-    setFailedSource(null);
-    setZoom({ scale: 1, x: 0, y: 0 });
-  }, [items.length]);
-
-  const show = (next: number) => {
-    setIndex(next);
-    setFailedSource(null);
-    setZoom({ scale: 1, x: 0, y: 0 });
-  };
-
-  useEffect(() => {
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialogRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      const action = previewKeyAction(event.key, items.length);
-      if (action) {
-        event.preventDefault();
-        event.stopPropagation();
-        if (action === "close") closeRef.current();
-        else navigate(action === "previous" ? -1 : 1);
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const dialog = dialogRef.current;
-      if (!dialog) return;
-      const focusable = [...dialog.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-      )];
-      if (focusable.length === 0) {
-        event.preventDefault();
-        dialog.focus();
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && (document.activeElement === dialog || document.activeElement === first)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      previousFocus?.focus();
-    };
-  }, [items.length, navigate]);
-
-  const loaded = loadedSources.has(current.src);
-  const failed = failedSource === current.src;
-  const retry = () => {
-    setFailedSource(null);
-    setLoadedSources((sources) => {
-      const next = new Set(sources);
-      next.delete(current.src);
-      return next;
-    });
-    setAttempt((value) => value + 1);
-  };
-  const toggleZoom = (event: React.MouseEvent<HTMLImageElement>) => {
-    if (zoom.scale > 1) return setZoom({ scale: 1, x: 0, y: 0 });
-    const box = event.currentTarget.getBoundingClientRect();
-    const dx = event.clientX - (box.left + box.width / 2);
-    const dy = event.clientY - (box.top + box.height / 2);
-    setZoom({ scale: ZOOMED, x: -dx * (ZOOMED - 1), y: -dy * (ZOOMED - 1) });
-  };
-  const strip = items.length > 1;
-  const caption = strip ? `${current.name} · ${index + 1} / ${items.length}` : current.name;
-
-  return createPortal(
-    <ScrimMotion
-      ref={dialogRef}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("attach.previewAria", { name: current.name })}
-      tabIndex={-1}
-      data-media-viewer
-      className="fixed inset-0 z-[70] bg-black/95 outline-none"
-      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
-    >
-      <div data-viewer-controls="" className="absolute end-[calc(var(--safe-area-inset-right,env(safe-area-inset-right,0px))+12px)] top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+12px)] z-[1] flex items-center gap-2">
-        {current.downloadUrl && (
-          <a
-            href={current.downloadUrl}
-            download={current.downloadName ?? canonicalDownloadFilename({ fallback: current.name, source: current.downloadUrl })}
-            className={VIEWER_BUTTON}
-            aria-label={t("attach.downloadAria", { name: current.name })}
-            title={t("attach.download")}
-          >
-            <Download size={16} strokeWidth={1.75} />
-          </a>
-        )}
-        {current.openUrl && (
-          <a href={current.openUrl} target="_blank" rel="noreferrer" className={VIEWER_BUTTON}
-            aria-label={t("attach.openOriginalAria", { name: current.name })} title={t("attach.openOriginal")}>
-            <ExternalLink size={16} strokeWidth={1.75} />
-          </a>
-        )}
-        <button type="button" onClick={onClose} className={VIEWER_BUTTON} aria-label={t("attach.close")}>
-          <Icon name="close" size={18} />
-        </button>
-      </div>
-      <SheetMotion
-        className={cn("absolute inset-x-0 top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+44px)] flex items-center justify-center overflow-hidden px-[38px] pt-[38px]", strip ? "bottom-[calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))+132px)]" : "bottom-[calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))+68px)]")}
-        onMouseDown={(event) => event.target === event.currentTarget && onClose()}
-      >
-        {!loaded && !failed && (
-          <span className="absolute inset-0 flex items-center justify-center text-[rgb(245_245_245/0.54)]" role="status" aria-label={t("attach.loadingImage")}>
-            <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
-          </span>
-        )}
-        {failed ? (
-          <div className="flex flex-col items-center gap-3 text-[rgb(245_245_245/0.66)]" role="alert">
-            <ImageOff size={28} />
-            <span className="text-[13px]">{t("attach.imageUnavailable")}</span>
-            <button type="button" onClick={retry} className="flex h-7 items-center gap-1.5 rounded-full border border-transparent bg-[rgb(245_245_245/0.06)] px-3 text-[12px] text-[rgb(245_245_245/0.9)] hover:bg-[rgb(245_245_245/0.12)]">
-              <RotateCcw size={13} /> {t("chat.retry")}
-            </button>
-          </div>
-        ) : (
-          <img
-            key={`${current.src}:${attempt}`}
-            src={current.src}
-            alt={current.name}
-            draggable={false}
-            onLoad={() => setLoadedSources((sources) => new Set(sources).add(current.src))}
-            onError={() => setFailedSource(current.src)}
-            onDoubleClick={toggleZoom}
-            onPointerDown={(event) => {
-              if (zoom.scale === 1) return;
-              drag.current = { x: event.clientX, y: event.clientY, from: { x: zoom.x, y: zoom.y } };
-              event.currentTarget.setPointerCapture(event.pointerId);
-              setDragging(true);
-            }}
-            onPointerMove={(event) => {
-              const start = drag.current;
-              if (start) setZoom({ scale: zoom.scale, x: start.from.x + event.clientX - start.x, y: start.from.y + event.clientY - start.y });
-            }}
-            onPointerUp={() => { drag.current = null; setDragging(false); }}
-            style={{
-              transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`,
-              transition: dragging ? "none" : "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
-            }}
-            className={cn(
-              "block max-h-full max-w-full rounded-[8px] object-contain select-none motion-reduce:!transition-none",
-              zoom.scale > 1 ? (dragging ? "cursor-grabbing" : "cursor-grab") : "cursor-zoom-in",
-              loaded ? "opacity-100" : "opacity-0",
-            )}
-          />
-        )}
-      </SheetMotion>
-      {strip && (
-        <>
-          <button type="button" onClick={() => navigate(-1)} className={cn(VIEWER_BUTTON, "absolute start-3 top-1/2 z-[1] size-10 -translate-y-1/2")}
-            aria-label={t("attach.previous")} title={t("attach.previous")} data-viewer-step="previous">
-            <ChevronLeft size={20} strokeWidth={1.75} />
-          </button>
-          <button type="button" onClick={() => navigate(1)} className={cn(VIEWER_BUTTON, "absolute end-3 top-1/2 z-[1] size-10 -translate-y-1/2")}
-            aria-label={t("attach.next")} title={t("attach.next")} data-viewer-step="next">
-            <ChevronRight size={20} strokeWidth={1.75} />
-          </button>
-        </>
-      )}
-      <div className="absolute inset-x-0 bottom-[calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))+20px)] flex flex-col items-center gap-4">
-        <span className="flex h-8 max-w-[80vw] items-center truncate text-[12px] leading-4 text-[rgb(245_245_245/0.54)]">{caption}</span>
-        {strip && (
-          <div className="flex max-w-[90vw] gap-2 overflow-x-auto [scrollbar-width:none]">
-            {items.map((item, itemIndex) => (
-              <button
-                key={`${itemIndex}:${item.src}`}
-                type="button"
-                onClick={() => show(itemIndex)}
-                aria-label={t("attach.viewMedia", { index: itemIndex + 1, count: items.length })}
-                aria-current={itemIndex === index || undefined}
-                className={cn(
-                  "size-12 shrink-0 overflow-hidden rounded-[8px] transition-opacity duration-150 ease-[ease] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
-                  itemIndex === index ? "border-2 border-[rgb(245_245_245)] p-0.5" : "border border-transparent opacity-50 hover:opacity-80",
-                )}
-              >
-                <img src={item.src} alt="" className={cn("size-full object-cover", itemIndex === index ? "rounded-[4px]" : "rounded-[7.5px]")} />
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </ScrimMotion>,
-    document.body,
   );
 }
 
