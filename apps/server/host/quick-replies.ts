@@ -94,6 +94,7 @@ export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepli
   const pending = new Map<string, Pending>();
   const asides = new Map<string, SideExchange[]>();
   const runningTurns = new Map<string, string>();
+  const delivering = new Map<string, { threadId: string; done: Promise<void> }>();
 
   const cancel = (messageId: string) => {
     const left = pending.get(messageId);
@@ -135,19 +136,27 @@ export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepli
     timer.unref?.();
     left.abort.signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
     const engine = deps.engine(request.threadId);
-    const builtIn = engine ? await engine.builtIn.catch(() => false) : false;
     const replying = () => pending.get(request.messageId) === left;
-    const sameTurn = !left.turnEnded && runningTurns.get(request.threadId) === left.turnId;
-    const outcome = sameTurn && deps.canSteer(request.threadId)
-      ? await deps.steer(request, { id: request.messageId, quickReply: builtIn && replying(), cancel: () => cancel(request.messageId), reply: (text) => settle(request.messageId, text) })
-        .catch((): SteerOutcome => "indeterminate")
-      : "refused";
-    if (outcome === "refused") {
-      left.owner = "queue";
-      deps.queue(request);
-    } else {
-      left.owner = "turn";
-      if (left.turnEnded) cancel(request.messageId);
+    let delivered!: () => void;
+    delivering.set(request.messageId, { threadId: request.threadId, done: new Promise<void>((resolve) => { delivered = resolve; }) });
+    let builtIn = false;
+    try {
+      builtIn = engine ? await engine.builtIn.catch(() => false) : false;
+      const sameTurn = !left.turnEnded && runningTurns.get(request.threadId) === left.turnId;
+      const outcome = sameTurn && deps.canSteer(request.threadId)
+        ? await deps.steer(request, { id: request.messageId, quickReply: builtIn && replying(), cancel: () => cancel(request.messageId), reply: (text) => settle(request.messageId, text) })
+          .catch((): SteerOutcome => "indeterminate")
+        : "refused";
+      if (outcome === "refused") {
+        left.owner = "queue";
+        deps.queue(request);
+      } else {
+        left.owner = "turn";
+        if (left.turnEnded) cancel(request.messageId);
+      }
+    } finally {
+      delivering.delete(request.messageId);
+      delivered();
     }
     if (!replying() || (left.owner === "turn" && builtIn)) return;
     try {
@@ -178,7 +187,11 @@ export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepli
     },
 
     routing(threadId: string): string[] {
-      return [...pending].flatMap(([messageId, left]) => (left.threadId === threadId && left.owner === "routing" ? [messageId] : []));
+      return [...delivering].flatMap(([messageId, way]) => (way.threadId === threadId ? [messageId] : []));
+    },
+
+    async delivered(threadId: string): Promise<void> {
+      await Promise.all([...delivering.values()].filter((way) => way.threadId === threadId).map((way) => way.done));
     },
 
     stop,

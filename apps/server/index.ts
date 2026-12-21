@@ -7443,6 +7443,7 @@ async function acceptDirectSend(
       }
       const checksMs = Date.now() - checksAt;
       if (checksMs >= 250) trail("send.preturn", { ms: checksMs, ...(engines ? { engines } : {}), ...(ownModelRead ? { ownModelRead: true } : {}) });
+      await quickReplies.delivered(threadId);
       const refBlock = refs?.length && store.projectBotForTask(botId, threadId)?.busy ? await references.turnContext(threadId, [botId], [{ refs }], sender) : ""; const currentAtStart = store.projectBotForTask(botId, threadId);
       if (!currentAtStart) throw Object.assign(new Error("no such bot"), { status: 404 });
       if (!store.taskByThread(currentAtStart.id, threadId)) {

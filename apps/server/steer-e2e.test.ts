@@ -781,6 +781,26 @@ posixOnly("mid-turn steering e2e", () => {
     await waitFor(async () => (await getBot(created.id)).busy === false, "the turn to finish");
   }, 60_000);
 
+  it("a long message sent right after one waiting for Claude to say it writes quick replies reaches the turn after it, never before", async () => {
+    for (const file of [quickRelease, quickSteers]) rmSync(file, { force: true });
+    const created = (await api("POST", "/api/bots")).body.bot;
+    await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "claudeQuickReplySlowInit", model: "claude-fake" } });
+    const person = await asPairedPerson();
+    expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "find me cheap flights to Goa" })).status).toBe(202);
+    await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.text === QUICK_ACK), "the turn's ack");
+    const first = "only direct flights, please", second = `and here are my dates: ${"7 to 14 June, ".repeat(300)}`;
+    try {
+      expect((await person("POST", `/api/bots/${created.id}/messages`, { text: first })).body.steered).toBe(true);
+      expect((await person("POST", `/api/bots/${created.id}/messages`, { text: second })).status).toBe(202);
+      const steers = () => (existsSync(quickSteers) ? readFileSync(quickSteers, "utf8").trim().split("\n").map((line) => JSON.parse(line) as string) : []);
+      await waitFor(async () => steers().length === 2, "both messages to reach the running turn", 15_000);
+      expect(steers().map((text) => (text.includes(first) ? "first" : "second"))).toEqual(["first", "second"]);
+    } finally {
+      writeFileSync(quickRelease, "release");
+    }
+    await waitFor(async () => (await getBot(created.id)).busy === false, "the turn to finish");
+  }, 60_000);
+
   it("Stop drops a quick reply its writer is still sending", async () => {
     const created = (await api("POST", "/api/bots")).body.bot;
     await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "apiBot", model: "fixture-model" } });

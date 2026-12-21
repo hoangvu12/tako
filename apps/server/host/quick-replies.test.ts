@@ -146,6 +146,35 @@ describe("createQuickReplies", () => {
     expect(queued).toEqual(["message-1"]);
   });
 
+  it("keeps a message stopped while the engine is asked out of the next turn until it is queued, and queues it once", async () => {
+    const capability = held<boolean>();
+    const { replies, queued, asides, turn } = harness({ engine: { builtIn: capability.promise } });
+    turn("turn.started", "turn-a");
+    const handled = replies.handle(request);
+    await settled();
+    replies.stop("thread");
+    turn("turn.completed", "turn-a");
+    turn("turn.started", "turn-b");
+    expect(replies.routing("thread")).toEqual(["message-1"]);
+    capability.resolve(true);
+    await handled;
+    expect(replies.routing("thread")).toEqual([]);
+    expect(asides).toEqual([]);
+    expect(queued).toEqual(["message-1"]);
+  });
+
+  it("lets a later message through only once an earlier one has reached the turn or the queue", async () => {
+    const capability = held<boolean>();
+    const { replies, asides } = harness({ engine: { builtIn: capability.promise } });
+    const handled = replies.handle(request);
+    let through = false;
+    const later = replies.delivered("thread").then(() => { through = asides.length === 1; });
+    await settled();
+    capability.resolve(true);
+    await Promise.all([handled, later]);
+    expect(through).toBe(true);
+  });
+
   it("keeps a message out of other turns only while its way in is still being decided", async () => {
     const capability = held<boolean>();
     const { replies } = harness({ engine: { builtIn: capability.promise } });
