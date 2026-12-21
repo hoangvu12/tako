@@ -136,8 +136,12 @@ describe("takos scrolled out of sight", () => {
     }
     expect(starts).toBeGreaterThan(10);
     for (const i of gone) scroll(i, true);
-    step();
-    for (const i of gone) expect(drawings[i]!.innerHTML).toBe(stillTakoMarkup("idle", paint, takoSourceId(names[i]!)));
+    for (let f = 0; f < 5; f += 1) step();
+    const standing = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    for (const i of gone) {
+      standing.innerHTML = stillTakoMarkup("idle", paint, takoSourceId(names[i]!));
+      expect(drawings[i]!.innerHTML).toBe(standing.innerHTML);
+    }
     names.forEach((_, i) => scroll(i, false));
     expect(vi.getTimerCount()).toBe(0);
     for (const hold of holds) hold.release();
@@ -146,7 +150,7 @@ describe("takos scrolled out of sight", () => {
 });
 
 describe("room", () => {
-  it("fits a hop to the room around the marks on screen, not around one scrolled out of sight", async () => {
+  it("fits a hop to the room around the marks on screen, not around one out of view", async () => {
     await loadMove("hop");
     const paint = { ink: "#ff8a00" }, onScreen = document.createElement("span"), outOfSight = document.createElement("span");
     const plenty = (): Room => [200, 200, 200, 200], none = (): Room => [0, 0, 0, 0];

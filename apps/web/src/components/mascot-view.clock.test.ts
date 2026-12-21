@@ -157,9 +157,9 @@ describe("marks on the shared loop", () => {
     expect(drawing()).toBe(resting);
   });
 
-  it("lets an idle mascot settle to no frames, and wakes it for a blink", () => {
+  it("lets an idle mascot settle to no frames, and wakes it for a blink of eyes drawn open", () => {
     const ref = createRef<MausAvatarHandle>();
-    render([{ state: "idle", size: 24, ref }]);
+    render([{ state: "idle", size: 24, look: "wide-eyes", ref }]);
     run(1000);
     expect(framesOver(2000)).toBe(0);
     act(() => ref.current!.blink());
