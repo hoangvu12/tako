@@ -1,5 +1,5 @@
 import type { MarkState } from "../components/mascot-engine.ts";
-import { createAnimator, type Animator, type Gaze, type LookWay } from "./animator.ts";
+import { LONGEST_STEP_SECONDS, createAnimator, type Animator, type Gaze, type LookWay } from "./animator.ts";
 import { createDirector, markMoves, markState, seedOf, type Director } from "./director.ts";
 import { takoMarkup, type TakoPaint } from "./draw.ts";
 import { faceLook, stateFace } from "./faces.ts";
@@ -9,7 +9,6 @@ import { REST } from "./puppet/rest.ts";
 import { ANY_ROOM, FULL_TRAVEL, fitFor, shiftInRoom, type Fit, type Room } from "./room.ts";
 
 const FRAME_MS = 1000 / 60;
-const LONGEST_STEP_SECONDS = 0.1;
 /** Past this much drawing in one frame, the takos still to draw wait for the next frame, the ones drawn longest ago going first. */
 const DRAW_BUDGET_MS = 6;
 /** The share of the way a tako's fit to its room moves toward a new room each frame. */

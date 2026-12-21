@@ -15,7 +15,7 @@ const BLINK_SECONDS = 0.26;
 const BLINK_SHUT_SHARE = Math.min(0.28, 2 / 60 / BLINK_SECONDS);
 const BLINK_SHUT_FROM = (1 - BLINK_SHUT_SHARE) * 0.42;
 const BLINK_SHUT_TO = BLINK_SHUT_FROM + BLINK_SHUT_SHARE;
-const LONGEST_STEP_SECONDS = 0.1;
+export const LONGEST_STEP_SECONDS = 1 / 30;
 const GAZE_KEPT_PER_FRAME = 0.86;
 const GAZE_SNAP = 0.001;
 /** How far the face slides toward where the tako looks, in frame pixels. */

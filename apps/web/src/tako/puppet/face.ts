@@ -21,7 +21,7 @@ export interface FacePaint {
 }
 
 const f = (v: number) => v.toFixed(2);
-const SHUT_LIMIT = 0.15;
+export const SHUT_LIMIT = 0.15;
 
 /**
  * The face drawn on a key's face marks. The calm face is dash eyes, a cat mouth and blush; the others are drawn about each eye's middle

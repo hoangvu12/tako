@@ -1,5 +1,5 @@
 import type { TakoLookId } from "../../../../../packages/shared/tako-looks.ts";
-import { faceMarkup } from "./face.ts";
+import { SHUT_LIMIT, faceMarkup } from "./face.ts";
 import type { Point, TakoKey } from "./key.ts";
 import { facePaint, type PuppetPaint, type PuppetParts } from "./paint.ts";
 import { placements } from "./places.ts";
@@ -193,7 +193,7 @@ export function lookParts(id: TakoLookId, key: TakoKey, paint: PuppetPaint, uid:
   };
   const { onCalmFaceOnly: calm = {}, onEveryFace: worn = {} } = look.face(spot);
   if (paint.face === "content") {
-    parts.face = on(at.face, calmFace(spot, { eyes: calm.eyes, mouth: worn.mouth ?? calm.mouth, under: (calm.under ?? "") + (worn.under ?? ""), over: worn.over }));
+    parts.face = on(at.face, calmFace(spot, { eyes: calm.eyes && paint.eyesOpen < 1 ? [on(`scale(1 ${Math.max(SHUT_LIMIT, paint.eyesOpen).toFixed(2)})`, calm.eyes.join(""))] : calm.eyes, mouth: worn.mouth ?? calm.mouth, under: (calm.under ?? "") + (worn.under ?? ""), over: worn.over }));
   } else if (worn.mouth !== undefined || worn.under || worn.over) {
     parts.face = on(at.face, worn.under) + faceMarkup(F, { ...facePaint(paint), mouth: worn.mouth === undefined ? undefined : on(at.face, worn.mouth) }) + on(at.face, worn.over);
   }
