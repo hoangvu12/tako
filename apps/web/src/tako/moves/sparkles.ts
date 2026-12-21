@@ -3,9 +3,9 @@ import type { Point, TakoKey } from "../puppet/key.ts";
 import type { MoveStop } from "../puppet/move.ts";
 import { INK, onBody } from "../puppet/style.ts";
 
-interface Tick { startFromTip: Point; endFromTip: Point; width: number; opacity: number }
+type PointInBodyHeights = Point;
+interface Tick { startFromTip: PointInBodyHeights; endFromTip: PointInBodyHeights; width: number; opacity: number }
 interface SparkleSet { side: "left" | "right"; ticks: Tick[] }
-/** The gold ticks of each hop drawing that shows them, as read from the reference: lengths in body heights, from the leading flap's tip. */
 export type SparkleSets = Record<string, SparkleSet>;
 
 const TIP = { left: 64, right: 152 } as const;

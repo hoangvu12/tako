@@ -9,8 +9,7 @@ const HANDS_FULL_OR_WRAPPED: ReadonlySet<TakoLookId> = new Set([...TAKO_LOOK_GRO
 const OWN_CALM_EYES: ReadonlySet<TakoLookId> = new Set(TAKO_LOOK_GROUPS.find((g) => g.kind === "eyes")!.looks);
 const LIDDED_FACES: ReadonlySet<TakoFace> = new Set(["working", "sideEye", "peek"]);
 
-/** Whether a blink shows on this face in this look: its eyes are drawn open, not as dashes, lines or behind shades. */
-export function lidsShow(look: TakoLookId, face: TakoFace): boolean {
+export function blinkShows(look: TakoLookId, face: TakoFace): boolean {
   return face === "content" ? OWN_CALM_EYES.has(look) : LIDDED_FACES.has(face) && look !== "shades";
 }
 

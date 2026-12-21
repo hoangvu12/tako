@@ -23,10 +23,6 @@ export function stateFace(state: MarkState, hovered = false): TakoFace {
   return hovered && face === "content" ? "peek" : face;
 }
 
-/**
- * The face drawn now: a change of face shuts the eyes on `from` until halfway, then opens them on `face`; a blink shuts them by
- * lidsShut. A change from a face to itself starts past halfway, where it only opens the eyes.
- */
 export function faceLook(face: TakoFace, change: { from: TakoFace; progress: number } | null, lidsShut: number): FaceLook {
   const open = 1 - lidsShut;
   if (!change) return { face, eyesOpen: open };

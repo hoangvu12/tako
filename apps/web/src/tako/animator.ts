@@ -60,6 +60,15 @@ type Pose = (now: number) => TakoKey;
 const smooth = (x: number) => x * x * (3 - 2 * x);
 const unsmooth = (y: number) => 0.5 - Math.sin(Math.asin(1 - 2 * y) / 3);
 
+interface FaceChange { from: TakoFace; seconds: number }
+
+function faceChangeFromWhatIsDrawn(underWay: FaceChange | null, face: TakoFace, to: TakoFace): FaceChange {
+  const progress = underWay ? smooth(underWay.seconds / FACE_CHANGE_SECONDS) : 1;
+  const drawnFace = underWay && progress < 0.5 ? underWay.from : face, eyesOpen = Math.abs(1 - 2 * progress);
+  const onlyReopens = to === drawnFace;
+  return { from: drawnFace, seconds: FACE_CHANGE_SECONDS * unsmooth(onlyReopens ? (1 + eyesOpen) / 2 : (1 - eyesOpen) / 2) };
+}
+
 function blinkShut(seconds: number): number {
   const e = seconds / BLINK_SECONDS;
   if (e < BLINK_SHUT_FROM) return smooth(e / BLINK_SHUT_FROM);
@@ -90,7 +99,7 @@ export function createAnimator(): Animator {
   let blend: { from: Pose; start: number } | null = null;
 
   let face: TakoFace = "content";
-  let faceChange: { from: TakoFace; seconds: number } | null = null;
+  let faceChange: FaceChange | null = null;
   let blinking: number | null = null;
   let pointer: Gaze | null = null, glance: Gaze | null = null;
   let gaze: Gaze = [0, 0], gazeHold = 0;
@@ -183,9 +192,7 @@ export function createAnimator(): Animator {
     },
     setFace(to) {
       if (to === face) return;
-      const progress = faceChange ? smooth(faceChange.seconds / FACE_CHANGE_SECONDS) : 1;
-      const shown = faceChange && progress < 0.5 ? faceChange.from : face, open = Math.abs(1 - 2 * progress);
-      faceChange = { from: shown, seconds: FACE_CHANGE_SECONDS * unsmooth(to === shown ? (1 + open) / 2 : (1 - open) / 2) };
+      faceChange = faceChangeFromWhatIsDrawn(faceChange, face, to);
       face = to;
     },
   };

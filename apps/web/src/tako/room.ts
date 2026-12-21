@@ -1,5 +1,5 @@
 import type { TakoBodyId } from "../../../../packages/shared/tako-looks.ts";
-import { TAKO_VIEW, toView } from "./draw.ts";
+import { TAKO_VIEW, framePixelToView } from "./draw.ts";
 import type { Move } from "./moves/index.ts";
 import { centroid } from "./puppet/hem.ts";
 import type { Point, TakoKey } from "./puppet/key.ts";
@@ -9,7 +9,7 @@ import { STROKE, onBody } from "./puppet/style.ts";
 /** How far past its box a tako may draw before something cuts it off, per side, in view units (the box is 84 across). */
 export type Room = readonly [left: number, top: number, right: number, bottom: number];
 /** How much of a move's travel away from standing is kept, across and up and down. */
-export type Fit = readonly [across: number, upDown: number];
+export type Fit = readonly [shareKeptAcross: number, shareKeptUpDown: number];
 
 export const ANY_ROOM: Room = [Infinity, Infinity, Infinity, Infinity];
 export const FULL_TRAVEL: Fit = [1, 1];
@@ -21,7 +21,7 @@ const SAMPLES_PER_SECOND = 30;
 interface Drawn { middle: Point; low: Point; high: Point }
 
 function drawnOf(key: TakoKey, body: TakoBodyId): Drawn {
-  const pts = onBody(key, body).outline.map(toView), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const pts = onBody(key, body).outline.map(framePixelToView), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   return { middle: centroid(pts), low: [Math.min(...xs) - EDGE, Math.min(...ys) - EDGE], high: [Math.max(...xs) + EDGE, Math.max(...ys) + EDGE] };
 }
 
@@ -88,7 +88,6 @@ function reachOf(move: Move, body: TakoBodyId): ReachPastBox[] {
   return reach;
 }
 
-/** How much of a move's travel away from standing keeps it inside the room, across and up and down (1 all of it, 0 none). */
 export function fitFor(move: Move, body: TakoBodyId, room: Room): Fit {
   const kept = [1, 1];
   for (const { side, past, travelled } of reachOf(move, body)) {

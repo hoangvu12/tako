@@ -4,17 +4,15 @@ import type { Point } from "./puppet/key.ts";
 import { SHUT_LIMIT } from "./puppet/face.ts";
 import { REST } from "./puppet/rest.ts";
 import { FLOOR, INK } from "./puppet/style.ts";
-import { drawTako, lidsShow, type TakoDress } from "./puppet/tako.ts";
+import { drawTako, blinkShows, type TakoDress } from "./puppet/tako.ts";
 
-/** The box a tako stands in, in view units. */
 export const TAKO_VIEW = { left: -42, top: -82, size: 84 } as const;
 export const TAKO_VIEWBOX = `${TAKO_VIEW.left} ${TAKO_VIEW.top} ${TAKO_VIEW.size} ${TAKO_VIEW.size}`;
 const VIEW_PER_PIXEL = 0.75;
 const LIFT = 1.5;
 const PLACED = `translate(0 ${-LIFT}) scale(${VIEW_PER_PIXEL}) translate(${-FLOOR[0]} ${-FLOOR[1]})`;
 
-/** Where a point of a key, in its frame pixels, is drawn in TAKO_VIEWBOX before any shift. */
-export const toView = (p: Point): Point => [VIEW_PER_PIXEL * (p[0] - FLOOR[0]), VIEW_PER_PIXEL * (p[1] - FLOOR[1]) - LIFT];
+export const framePixelToView = (framePixel: Point): Point => [VIEW_PER_PIXEL * (framePixel[0] - FLOOR[0]), VIEW_PER_PIXEL * (framePixel[1] - FLOOR[1]) - LIFT];
 
 export const TAKO_LINE = INK.line;
 export const SMALL_SLOT_PX = 48;
@@ -44,7 +42,7 @@ const dressOf = (paint: TakoPaint): TakoDress => ({ ink: attributeSafe(paint.ink
 export function takoMarkup({ key, face, around }: TakoFrame, paint: TakoPaint, id: string, shift: Point = [0, 0]): string {
   const dress = dressOf(paint);
   if (key !== REST) return `<g transform="translate(${shift[0].toFixed(2)} ${shift[1].toFixed(2)}) ${PLACED}">${drawTako(key, dress, face, id)}${around?.(dress.body) ?? ""}</g>`;
-  const lids = !lidsShow(dress.look, face.face) ? "" : face.eyesOpen >= 1 ? "open" : Math.max(SHUT_LIMIT, face.eyesOpen).toFixed(2);
+  const lids = !blinkShows(dress.look, face.face) ? "" : face.eyesOpen >= 1 ? "open" : Math.max(SHUT_LIMIT, face.eyesOpen).toFixed(2);
   const asked = [dress.body, dress.look, dress.ink, dress.faceInk, face.face, lids, id].join(" ");
   let drawn = standing.get(asked);
   if (drawn === undefined) {

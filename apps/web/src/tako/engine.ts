@@ -6,7 +6,7 @@ import { faceLook, stateFace } from "./faces.ts";
 import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks.ts";
 import { loadedMove, type MoveName } from "./moves/index.ts";
 import { REST } from "./puppet/rest.ts";
-import { lidsShow } from "./puppet/tako.ts";
+import { blinkShows } from "./puppet/tako.ts";
 import { ANY_ROOM, FULL_TRAVEL, fitFor, shiftInRoom, type Fit, type Room } from "./room.ts";
 
 const FRAME_MS = 1000 / 60;
@@ -192,7 +192,7 @@ function showFace(live: Live) {
 }
 
 function blink(live: Live) {
-  if (lidsShow(takoLookId(live.paint.look), faceOf(live))) live.animator.blink();
+  if (blinkShows(takoLookId(live.paint.look), faceOf(live))) live.animator.blink();
 }
 
 function awaitBeat(live: Live) {
