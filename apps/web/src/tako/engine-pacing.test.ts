@@ -40,3 +40,34 @@ describe("frame pacing", () => {
     expect(draws).toBeLessThanOrEqual(60.5);
   });
 });
+
+describe("idle beats", () => {
+  it("lets no more than two of thirty idle takos move at once, and none under the pointer", async () => {
+    await loadMove("jelly");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const names = Array.from({ length: 30 }, (_, i) => `idle-${i}`);
+    const holds = names.map((who) => holdTako(who, { state: "idle", paint: { ink: "#ff8a00" } }));
+    for (const hold of holds) hold.setIdleBeats(true);
+    holds[0]!.setHovered(true);
+    const drawings = names.map((who) => document.getElementById(takoSourceId(who))!);
+    const step = () => { vi.advanceTimersByTime(1000 / 60); showFrames(60, 1); };
+    for (let f = 0; f < 60; f += 1) step();
+    let last = drawings.map((drawing) => drawing.innerHTML), most = 0, starts = 0, hoveredMoved = false;
+    const was = new Set<number>();
+    for (let f = 0; f < 60 * 40; f += 1) {
+      step();
+      const now = drawings.map((drawing) => drawing.innerHTML), moving = new Set(now.flatMap((markup, i) => (markup === last[i] ? [] : [i])));
+      most = Math.max(most, moving.size);
+      for (const i of moving) if (!was.has(i)) starts += 1;
+      hoveredMoved ||= moving.has(0);
+      was.clear();
+      for (const i of moving) was.add(i);
+      last = now;
+    }
+    for (const hold of holds) hold.release();
+    vi.useRealTimers();
+    expect(starts).toBeGreaterThan(10);
+    expect(most).toBeLessThanOrEqual(2);
+    expect(hoveredMoved).toBe(false);
+  }, 30_000);
+});

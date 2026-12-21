@@ -20,6 +20,8 @@ const BEAT_IS_A_BLINK = 0.45;
 const BEAT_IS_A_JELLY = 0.75;
 const GLANCE_MS = 700;
 const GLANCES: LookWay[] = ["left", "right", "up"];
+/** However many takos stand idle on the page, no more than this many play an idle beat at a time. */
+const BEATS_AT_ONCE = 2;
 const SVG = "http://www.w3.org/2000/svg";
 
 export function stillTakoMarkup(state: string, paint: TakoPaint, id: string, hovered = false): string {
@@ -27,6 +29,9 @@ export function stillTakoMarkup(state: string, paint: TakoPaint, id: string, hov
 }
 
 export const takoSourceId = (who: string) => `tako-${seedOf(who).toString(36)}`;
+
+/** Whether idle takos in the sidebar's rows and pinned tiles blink, breathe and glance now and then. */
+export const SIDEBAR_IDLE_BEATS = true;
 
 export interface TakoHold {
   setState(state: MarkState): void;
@@ -64,6 +69,7 @@ interface Live {
   hovering: Set<object>;
   gazes: Map<object, Gaze>;
   glancing: boolean;
+  inBeat: boolean;
   beat?: ReturnType<typeof setTimeout>;
   leaving?: ReturnType<typeof setTimeout>;
 }
@@ -164,6 +170,11 @@ function awaitBeat(live: Live) {
   live.beat = setTimeout(() => {
     live.beat = undefined;
     if (!live.asleep) return;
+    if (offScreen(live) || live.hovering.size > 0 || beatsPlaying() >= BEATS_AT_ONCE) {
+      awaitBeat(live);
+      return;
+    }
+    live.inBeat = true;
     const roll = Math.random();
     if (roll < BEAT_IS_A_BLINK) live.animator.blink();
     else if (roll < BEAT_IS_A_JELLY) live.director.play("jelly");
@@ -176,10 +187,19 @@ function awaitBeat(live: Live) {
   }, BEAT_WAIT_MS + Math.round(Math.random() * BEAT_WAIT_MS));
 }
 
+function beatsPlaying() {
+  let playing = 0;
+  for (const live of lives.values()) if (live.inBeat && !markMoves(live.director.state)) playing += 1;
+  return playing;
+}
+
 function stopBeats(live: Live) {
   clearTimeout(live.beat);
   live.beat = undefined;
-  if (!live.glancing) return;
+  if (!live.glancing) {
+    live.inBeat = false;
+    return;
+  }
   live.glancing = false;
   live.animator.look("center");
   stir(live);
@@ -215,7 +235,10 @@ function tick(now: number) {
   for (const live of due) {
     live.asleep = !live.stale && live.animator.status().settled && !live.director.pending;
     if (!live.asleep) moving = true;
-    else awaitBeat(live);
+    else {
+      if (!live.glancing) live.inBeat = false;
+      awaitBeat(live);
+    }
   }
   if (moving) raf = requestAnimationFrame(tick);
   else lastTick = null;
@@ -246,7 +269,7 @@ function born(who: string, state: MarkState, paint: TakoPaint): Live {
   const animator = createAnimator();
   const live: Live = {
     node, animator, director: createDirector(animator, state), paint, states: new Map(), asleep: false, surfaces: new Set(), seen: new Set(), rooms: new Map(), room: ANY_ROOM, playing: null, aim: FULL_TRAVEL, fit: FULL_TRAVEL,
-    drawn: "", drawnAt: 0, stale: false, beating: new Set(), hovering: new Set(), gazes: new Map(), glancing: false,
+    drawn: "", drawnAt: 0, stale: false, beating: new Set(), hovering: new Set(), gazes: new Map(), glancing: false, inBeat: false,
   };
   lives.set(who, live);
   draw(live);
