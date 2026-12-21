@@ -116,6 +116,34 @@ describe("chat commands in the composer", () => {
     await vi.waitFor(() => expect(dialog()).toBeNull());
   });
 
+  const openWorkerThread = () => {
+    bot = { ...bot, mainThreadId: "main-thread", tasks: [
+      { threadId: "main-thread", title: "Main", createdAt: 1 },
+      { threadId: "cmd-thread", title: "Fix the build", createdAt: 2, parent: { botId: "cmd-bot", threadId: "main-thread" } },
+    ] };
+    flushSync(() => root.render(createElement(Composer, { bot })));
+  };
+
+  it("compacts a worker thread on /compact with what to keep, sends nothing and empties the field", async () => {
+    openWorkerThread();
+    fill("/co");
+    expect(options().find((option) => option.textContent?.includes("/compact"))?.textContent).toContain("Summarize this chat");
+    fill("/compact keep the failing test names");
+    enter();
+    await vi.waitFor(() => expect(spies.api).toHaveBeenCalledWith("/api/bots/cmd-bot/compact", { method: "POST", body: JSON.stringify({ threadId: "cmd-thread", focus: "keep the failing test names" }) }));
+    expect(actions().some((action) => action.type === "send")).toBe(false);
+    expect(input().value).toBe("");
+  });
+
+  it("offers no /compact in the bot's main chat, where it is sent as written", () => {
+    fill("/co");
+    expect(options().some((option) => option.textContent?.includes("/compact"))).toBe(false);
+    fill("/compact");
+    enter();
+    expect(spies.api).not.toHaveBeenCalled();
+    expect(actions().find((action) => action.type === "send")).toMatchObject({ text: "/compact" });
+  });
+
   it("sends /new with words after it as an ordinary message", () => {
     fill("/new ideas for the launch");
     enter();

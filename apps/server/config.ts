@@ -232,6 +232,8 @@ const featureConfigSchema = z.object({
   llmThreadTitles: z.boolean().optional(),
   /** While a bot works, a short ack and a "what you'll get" message written for it by its engine's small model. On unless false. */
   quickUpdates: z.boolean().optional(),
+  /** A thread on Claude over 200k tokens compacts two minutes before its hour-long prompt cache expires. On unless false. */
+  compactIdleChats: z.boolean().optional(),
   /** A new bot's setup card offers answers its engine writes for it, when there is something to go on. On unless false. */
   smartSetupChoices: z.boolean().optional(),
   /** One shared skills store that bots read by assignment. Off unless true. */
@@ -474,7 +476,7 @@ export interface AppConfig extends HelperConfig {
   context?: { replayToolHistory?: boolean };
   memory?: { tidyHour?: number };
   localVm?: { mode?: "shared" | "per-bot" | "pool"; maxInstances?: number; idleTimeoutMinutes?: number; preserveInstalledApps?: boolean };
-  features?: { skillAuthoring?: boolean; skillReview?: boolean; skillReviewSteps?: number; showToolCalls?: boolean; advancedMode?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; browser?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; smartSetupChoices?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; parallelRoomJobs?: boolean; acpPlanLines?: boolean; threadSteps?: boolean; agentsToolBridge?: boolean; suggestions?: boolean; suggestionsPerDay?: number; routineWakeAgain?: number };
+  features?: { skillAuthoring?: boolean; skillReview?: boolean; skillReviewSteps?: number; showToolCalls?: boolean; advancedMode?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; browser?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; compactIdleChats?: boolean; smartSetupChoices?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; parallelRoomJobs?: boolean; acpPlanLines?: boolean; threadSteps?: boolean; agentsToolBridge?: boolean; suggestions?: boolean; suggestionsPerDay?: number; routineWakeAgain?: number };
   onboarding?: { completedAt?: string; version?: number; reelSeen?: boolean; hintsSeen?: string[]; firstTurnAt?: string };
   browserProfiles?: BrowserProfile[];
   browserEngine?: BrowserEngineConfig;
@@ -593,6 +595,10 @@ export function roomTurnTimeoutMinutes(cfg: AppConfig): number {
 
 export function mcpCallTimeoutMinutes(cfg: AppConfig): number {
   return cfg.mcp?.callTimeoutMinutes ?? DEFAULT_MCP_CALL_TIMEOUT_MINUTES;
+}
+
+export function compactIdleChatsEnabled(cfg: Pick<AppConfig, "features">): boolean {
+  return cfg.features?.compactIdleChats !== false;
 }
 
 export function cacheKeepWarmSettings(cfg: AppConfig): { enabled: boolean; windowMinutes: number } {

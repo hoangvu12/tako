@@ -10,6 +10,8 @@ import type { WidgetAction } from "../../../packages/shared/widget.ts";
 import { parseFollowUp } from "../../../packages/shared/follow-up.ts";
 import { isSkillName } from "../../../packages/shared/skill-md.ts";
 import { parseChatCommand } from "../../../packages/shared/chat-commands.ts";
+
+export type CompactOutcome = "native" | "checkpoint" | "busy" | "not_a_thread" | "nothing" | "missing";
 import type { ResolvedSender } from "../../../packages/shared/wire.ts";
 import { admit } from "../admission.ts";
 import { dismissQuestionCard } from "../card-dismissal.ts";
@@ -78,6 +80,7 @@ export interface BotMessageRouteDeps {
   DirectSendRefused: abstract new (...args: never[]) => { readonly status: number; readonly body: Record<string, unknown> };
   acceptDirectSend(input: DirectSendInput, guardedStart?: (currentAtStart: BotRecord) => Promise<DirectSendReceipt>): Promise<DirectSendReceipt>;
   clearConversation(botId: string, threadId: string): "cleared" | "busy" | "room" | "missing";
+  compactThread(botId: string, threadId: string, focus: string): Promise<CompactOutcome>;
   directSendRefusal(botId: string, threadId: string): { status: number; body: Record<string, unknown> } | null;
   startTurn(botId: string, text: string, opts?: {
     threadId?: string; replyTo?: Message; sendId?: string; sender?: ResolvedSender; trigger?: UsageTrigger; relayed?: boolean;
@@ -507,6 +510,20 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (outcome === "room") return json(res, 400, { error: "a room's conversation cannot be reset" });
       if (outcome === "busy") return json(res, 409, { error: "this thread is already working: interrupt it first", code: "thread_busy" });
       return json(res, 200, { ok: true, threadId: bot.threadId });
+    }
+
+    m = path.match(/^\/api\/bots\/([\w-]+)\/compact$/);
+    if (m && method === "POST") {
+      const body = await readBody(req);
+      requirePinnedClientThread(m[1], body?.threadId);
+      if (body?.focus !== undefined && typeof body.focus !== "string") return json(res, 400, { error: "focus must be text" });
+      const bot = requestedTaskBot(m[1], body?.threadId);
+      const outcome = await deps.compactThread(bot.id, bot.threadId, typeof body?.focus === "string" ? body.focus.slice(0, 2_000) : "");
+      if (outcome === "missing") return json(res, 404, { error: "no such conversation" });
+      if (outcome === "not_a_thread") return json(res, 409, { error: "Only a thread compacts: a bot's own chat keeps its whole conversation.", code: "not_a_thread" });
+      if (outcome === "busy") return json(res, 409, { error: "this thread is already working: interrupt it first", code: "thread_busy" });
+      if (outcome === "nothing") return json(res, 409, { error: "This thread has nothing to compact yet.", code: "nothing_to_compact" });
+      return json(res, 200, { ok: true, threadId: bot.threadId, how: outcome });
     }
 
     m = path.match(/^\/api\/bots\/([\w-]+)\/ui-input$/);

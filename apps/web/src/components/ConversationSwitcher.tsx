@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import { RotateCcw, SquarePen } from "../icons";
+import { Check, RotateCcw, Shrink, SquarePen } from "../icons";
 
 import { cn } from "@/lib/cn";
 import { botConversations, CONVERSATION_SEARCH_FROM, filterConversations, setMainConversation } from "@/lib/bot-conversations";
 import { descendantThreadIds } from "@/lib/child-threads";
 import { resetConversation } from "@/lib/composer-chat-commands";
 import { t } from "@/lib/i18n";
+import { compactsWhenIdle, compactThread, openWorkerThread, ownCompactIdleAfterToggle } from "@/lib/thread-compaction";
 import { openBotThread } from "@/state/thread-navigation";
 import { useStore, type Bot } from "@/state/store";
 import { confirmConversationDelete, ConversationRows } from "./ConversationRows";
@@ -22,7 +23,7 @@ export function menuKeyDown(event: KeyboardEvent<HTMLDivElement>, onClose: (rest
     return;
   }
   if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Home" && event.key !== "End") return;
-  const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]")];
+  const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role^=menuitem]")];
   if (!items.length) return;
   event.preventDefault();
   const at = items.indexOf(document.activeElement as HTMLElement);
@@ -44,6 +45,7 @@ export function ConversationSwitcher({ bot, open, onClose, anchor }: {
   const newOnDevice = useNewDeviceThread();
   const menuRef = useRef<HTMLDivElement>(null);
   const canEdit = bot.yourAccess !== "view";
+  const workerTask = openWorkerThread(bot);
   const [query, setQuery] = useState("");
   const all = botConversations(bot);
   const searchable = all.length >= CONVERSATION_SEARCH_FROM;
@@ -121,6 +123,19 @@ export function ConversationSwitcher({ bot, open, onClose, anchor }: {
         {canEdit && (
           <>
             <div role="separator" className={MENU_ITEM_SEPARATOR} />
+            {workerTask && (
+              <>
+                <button type="button" role="menuitem" data-conversation-compact="" onClick={() => { onClose(false); compactThread(bot.id, bot.threadId, "", dispatch); }} className={NEW_ITEM}>
+                  <Shrink size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
+                  <span className="truncate">{t("chat.compact.menu")}</span>
+                </button>
+                <button type="button" role="menuitemcheckbox" aria-checked={compactsWhenIdle(workerTask, state.config)} data-conversation-compact-idle=""
+                  onClick={() => dispatch({ type: "setTaskCompactIdle", botId: bot.id, threadId: bot.threadId, compactIdle: ownCompactIdleAfterToggle(workerTask, state.config) })} className={NEW_ITEM}>
+                  <span aria-hidden="true" className="flex size-3.5 shrink-0 items-center justify-center text-ink-secondary">{compactsWhenIdle(workerTask, state.config) && <Check size={14} />}</span>
+                  <span className="truncate">{t("chat.compactIdle.menu")}</span>
+                </button>
+              </>
+            )}
             <button type="button" role="menuitem" data-conversation-reset="" onClick={() => { onClose(false); void resetConversation(bot.id, bot.threadId, dispatch); }} className={NEW_ITEM}>
               <RotateCcw size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
               <span className="truncate">{t("chat.reset.menu")}</span>

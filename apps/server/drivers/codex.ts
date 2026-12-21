@@ -1130,6 +1130,11 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             state.usageBaseline = { input: t.inputTokens ?? 0, output: t.outputTokens ?? 0, cachedInput: t.cachedInputTokens ?? 0 };
             return;
           }
+          if (!codexTurnId && turn.compact && startingNativeTurn && msg.method === "turn/started" && typeof p.turn?.id === "string" && p.turn.id) {
+            // thread/compact/start answers {} and names its turn only in turn/started.
+            codexTurnId = p.turn.id;
+            startingNativeTurn = false;
+          }
           if (!codexTurnId) {
             // Some servers stream before acknowledging turn/start.
             if (startingNativeTurn) {
@@ -1184,6 +1189,10 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
               subagentActivity(item);
               break;
             }
+            if (item.type === "contextCompaction") {
+              emit({ ...base(threadId, turnId), type: "context.compaction", phase: "started" });
+              break;
+            }
             toolStarted(item);
             break;
           }
@@ -1217,6 +1226,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             } else if (item.type === "reasoning") {
               emit({ ...base(threadId, turnId), type: "item.updated", itemType: "reasoning", tokens: null });
             } else if (item.type === "contextCompaction") {
+              emit({ ...base(threadId, turnId), type: "context.compaction", phase: "ended" });
               threadCompacted();
             }
             break;
@@ -1522,6 +1532,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             promptText = rebuild.text;
           }
         }
+        if (turn.compact && !resumedNativeThread) throw new Error("this conversation has no Codex thread to compact yet");
         if (!codexThreadId) {
           const startThread = () => request("thread/start", {
               ...threadConfig(),
@@ -1574,6 +1585,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const startTurn = () => {
           promptSubmitted = true;
           startingNativeTurn = true;
+          if (turn.compact) return request("thread/compact/start", { threadId: codexThreadId });
           return request("turn/start", {
             threadId: codexThreadId,
             input: turnInput,
@@ -1597,7 +1609,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           await startTurn();
         }
         // Only after turn/start accepted the input may the receipt claim delivery.
-        if (commitVolatile) commitVolatile();
+        if (commitVolatile && !turn.compact) commitVolatile();
         releaseSlot();
       } catch (e) {
         const failure = e instanceof Error ? e : { text: String(e) };
@@ -1753,6 +1765,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         sessionModelSwitch: "unsupported",
         guestTurns: "confined",
         queueing: true,
+        nativeCompact: true,
         takoCli: true,
         computerMcp: true,
         localComputerMcp: true,

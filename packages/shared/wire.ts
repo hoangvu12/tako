@@ -165,6 +165,10 @@ export interface WireTask extends InboxTask {
   hostedOn?: string;
   /** Only true is stored; absent means unpinned. */
   pinned?: boolean;
+  /** This thread's own "Compact when idle"; absent follows Settings → General's "Compact idle chats". */
+  compactIdle?: boolean;
+  /** When the prompt cache the thread's last model call left expires (epoch ms), measured from the engine's usage. */
+  cacheExpiresAt?: number;
   link?: string;
   linkAuto?: boolean;
   /** Epoch ms of the newest message, or createdAt when the thread has none.
@@ -481,9 +485,11 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   peerResume?: true; /** The bot's first line in a chat the person opened (/new, New chat): never read back by a later greeting. */ newChatGreeting?: true;
   id: string;
   role: "bot" | "user";
-  kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "call" | "widget" | "app" | "ui";
+  kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "compacted" | "call" | "widget" | "app" | "ui";
   text?: string;
   digest?: TurnDigest;
+  /** The engine compacted its own context here: running until it reports the sizes, stopped when the turn ended first. */
+  compacted?: { state: "running" | "done" | "stopped"; tokensBefore?: number; tokensAfter?: number; summary?: string };
   compaction?: {
     summary: string;
     firstKeptId: string;

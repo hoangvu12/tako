@@ -1,7 +1,7 @@
 type Row = { kind: string; tool?: unknown };
 
 export function isReceipt(message: Row): boolean {
-  return message.kind === "digest" || message.kind === "compaction" || message.kind === "call" || (message.tool as { newSession?: true } | undefined)?.newSession === true;
+  return message.kind === "digest" || message.kind === "compaction" || message.kind === "compacted" || message.kind === "call" || (message.tool as { newSession?: true } | undefined)?.newSession === true;
 }
 
 export function lastNonReceipt<T extends Row>(messages: readonly T[] | undefined): T | undefined {

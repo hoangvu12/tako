@@ -457,6 +457,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       let assistantText = "";
       let compactionObserved = false;
       let nativeCompacted = false;
+      let compactSummarySent = false;
       const responseWaiters = new Map<string, { resolve: (data: unknown) => void; reject: (err: Error) => void; timer?: NodeJS.Timeout }>();
       // Steers correlate by a unique id, so concurrent steers never share or overwrite a waiter.
       let steerSeq = 0;
@@ -695,6 +696,16 @@ export const PiDriver: ProviderDriver<PiConfig> = {
               deletePromptSplitReceipt("pi", JSON.stringify([threadId, sessionFile]));
             }
             if (evt.type.endsWith("_end") && !evt.aborted && !evt.errorMessage) nativeCompacted = true;
+            if (evt.type.endsWith("_start")) emit({ ...base(threadId, turnId), type: "context.compaction", phase: "started" });
+            else {
+              const result: { tokensBefore?: unknown; summary?: unknown } = (evt as { result?: object }).result ?? {};
+              const before = result.tokensBefore, summary = result.summary;
+              emit({ ...base(threadId, turnId), type: "context.compaction", phase: "ended", ...(typeof before === "number" ? { tokensBefore: before } : {}) });
+              if (typeof summary === "string" && summary.trim()) {
+                compactSummarySent = true;
+                emit({ ...base(threadId, turnId), type: "context.compaction", phase: "summary", summary: summary.trim() });
+              }
+            }
             return;
           }
           case "message_end":
@@ -838,6 +849,25 @@ export const PiDriver: ProviderDriver<PiConfig> = {
         }
       }
 
+      if (turn.compact) {
+        try {
+          if (!sessionPath || !sessionReady) throw new Error("this conversation has no Pi session to compact yet");
+          const compacted = awaitResponse("compact", Infinity);
+          send({ type: "compact", ...(turn.compact.focus ? { customInstructions: turn.compact.focus } : {}) });
+          const result = await compacted as { summary?: unknown } | undefined;
+          if (!compactSummarySent && typeof result?.summary === "string" && result.summary.trim()) {
+            emit({ ...base(threadId, turnId), type: "context.compaction", phase: "summary", summary: result.summary.trim() });
+          }
+          await settle(true);
+        } catch (err) {
+          if (!settled) {
+            emit({ ...base(threadId, turnId), type: "runtime.error", message: String((err as Error)?.message ?? err).slice(0, 2_000) });
+            await settle(false);
+          }
+        }
+        return { turnId };
+      }
+
       const halves = promptHalves(turn);
       let message: string;
       let pendingReceipt: { key: string; receipt: PromptSplitReceipt } | null = null;
@@ -936,6 +966,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
         provider: DRIVER_KIND,
         capabilities: {
           sessionModelSwitch: "in-session",
+          nativeCompact: true,
           // pi core has no MCP client of its own.
           agentsMcp: true,
           takoCli: true,

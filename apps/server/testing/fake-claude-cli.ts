@@ -85,6 +85,10 @@
 //     (PreCompact, FAKE_CLAUDE_COMPACT_MS of nothing, compact_boundary, then SessionStart "compact"); with
 //     DISABLE_AUTO_COMPACT=1 the API refuses it instead as "Prompt is too long" (HTTP 400), before anything runs
 //   FAKE_CLAUDE_COMPACT_MS  how long that compaction takes
+//   a prompt of `/compact [instructions]` plays 2.1.328's own compaction: status "compacting", PreCompact, compact_boundary
+//     with pre_tokens and post_tokens, SessionStart "compact", then the synthetic user message carrying the summary
+//     ("This session is being continued…", quoting the instructions) and a result with no reply
+//   FAKE_CLAUDE_CACHE_TTL  1h | 5m: each model call reports writing that prompt cache (usage.cache_creation)
 //   FAKE_CLAUDE_CONTEXT_TOKENS  latest-prompt size reported in a scripted room-plan reply
 //   FAKE_CLAUDE_AUTH  in (default) | out | unsupported | malformed | inherited-api-key: what `auth status` says
 //     | api-key: signed in on the CLI's own API key (authMethod "api_key")
@@ -1096,6 +1100,21 @@ const playTurn = (prompt: JsonValue, late = false) => {
     process.stderr.write(`fake-claude: No conversation found with session ID: ${argAfter("--resume")}\n`);
     process.exit(1);
   }
+  const compactAsked = /^\/compact(?:\s+([\s\S]*))?$/.exec(promptText(prompt));
+  if (compactAsked && !late) {
+    out({ type: "system", subtype: "status", status: "compacting", session_id: sessionId });
+    runHooks("PreCompact", { trigger: "manual" });
+    const before = contextGrowth ? readContext(sessionId) : 250_000, after = compactedTokens();
+    if (contextGrowth) writeContext(sessionId, after);
+    out({ type: "system", subtype: "compact_boundary", session_id: sessionId, compact_metadata: { trigger: "manual", pre_tokens: before, post_tokens: after } });
+    runHooks("SessionStart", { source: "compact" });
+    const kept = compactAsked[1]?.trim();
+    out({ type: "user", isSynthetic: true, session_id: sessionId, message: { role: "user", content: `This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\n\nSummary:\n1. Primary Request: FAKE_COMPACT_SUMMARY${kept ? ` keeping ${kept}` : ""}\n\nIf you need specific details from before compaction (like exact code snippets), read the full transcript.` } });
+    out({ type: "result", subtype: "success", is_error: false, stop_reason: null, total_cost_usd: runningCost.total, usage: { input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 0 }, modelUsage: runningCost.modelUsage, result: "" });
+    turnRunning = false;
+    finishIfDone();
+    return;
+  }
   if (homeFiles && !late) {
     if (argv.includes("--resume") && turnsPlayed === 0 && !existsSync(transcriptFile())) {
       out({
@@ -1198,7 +1217,9 @@ const playTurn = (prompt: JsonValue, late = false) => {
     void runRoomHandoffAgent(argv, process.env.FAKE_CLAUDE_ROOM_PLAN, prompt, undefined, progress, () => steered, toolCall, askPermission).then(text => {
       replaySteered();
       const contextTokens = Number(process.env.FAKE_CLAUDE_CONTEXT_TOKENS);
-      const usage = Number.isSafeInteger(contextTokens) && contextTokens > 0 ? { input_tokens: contextTokens, output_tokens: 5 } : undefined;
+      const cacheRead = configuredCacheRead();
+      const usage = Number.isSafeInteger(contextTokens) && contextTokens > 0 ? { input_tokens: contextTokens, output_tokens: 5 }
+        : cacheRead ? { input_tokens: 10, cache_read_input_tokens: cacheRead, output_tokens: 5, ...cacheCreation() } : undefined;
       out({ type: "assistant", message: { content: [{ type: "text", text }], ...(usage ? { usage } : {}) } });
       out({ type: "result", is_error: false, stop_reason: "end_turn", usage: { input_tokens: 10, output_tokens: 5 } });
     }).catch(error => {
@@ -1323,8 +1344,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
     sessionTokens = compactedTokens();
   }
   if (contextGrowth) writeContext(sessionId, sessionTokens += contextGrowth.perTurn);
-  const cacheRead = Number(process.env.FAKE_CLAUDE_CACHE_READ_TOKENS);
-  const usage = { input_tokens: 10, cache_read_input_tokens: contextGrowth ? Math.max(2, sessionTokens - 10) : Number.isSafeInteger(cacheRead) && cacheRead > 0 ? cacheRead : 2, output_tokens: 5 };
+  const usage = { input_tokens: 10, cache_read_input_tokens: contextGrowth ? Math.max(2, sessionTokens - 10) : configuredCacheRead() ?? 2, output_tokens: 5, ...cacheCreation() };
   const finish = () => {
     replaySteered();
     runHooks("Stop", { stop_hook_active: false });
@@ -1589,3 +1609,13 @@ process.stdin.on("end", () => {
   stdinEnded = true;
   finishIfDone();
 });
+
+function configuredCacheRead(): number | undefined {
+  const tokens = Number(process.env.FAKE_CLAUDE_CACHE_READ_TOKENS);
+  return Number.isSafeInteger(tokens) && tokens > 0 ? tokens : undefined;
+}
+
+function cacheCreation() {
+  const ttl = process.env.FAKE_CLAUDE_CACHE_TTL === "1h" ? "ephemeral_1h_input_tokens" : process.env.FAKE_CLAUDE_CACHE_TTL === "5m" ? "ephemeral_5m_input_tokens" : null;
+  return ttl ? { cache_creation_input_tokens: 0, cache_creation: { [ttl]: 10 } } : {};
+}

@@ -81,7 +81,7 @@ import type { KeepWarmContract } from "./claude-keepwarm.ts"; import { claudeFor
 import { BACKGROUND_CALL_TIMEOUT_MS, backgroundCallArgs, spawnBackgroundCall } from "./claude-background.ts"; import { CLAUDE_SEND_NOW_FLOOR, claudeShellTasks, type ClaudeShellTasks } from "./claude-shell-tasks.ts";
 import { permissionLaunchCwd, shellRequest } from "./permission-command.ts"; import { readToolPaths } from "../own-file-reads.ts";
 import { SPAWNED_PROXIES } from "../proxy-paths.ts"; import { OWN_APPS_SERVER } from "../../../packages/shared/own-apps.ts";
-import { claudeToolDraft } from "./tool-progress.ts"; import { turnTempDir, writeTurnFile } from "../disk-room.ts";
+import { claudeToolDraft } from "./tool-progress.ts"; import { cacheTtlSeconds, compactionSummary, compactPrompt, isCompactSummary, promptTokens } from "./claude-compaction.ts"; import { turnTempDir, writeTurnFile } from "../disk-room.ts";
 import {
   ASK_USER_QUESTION_TOOL,
   ASK_USER_TOOL,
@@ -688,6 +688,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       replaysUserMessages: boolean;
       shells: ClaudeShellTasks;
       subagents: Map<string, { background?: true; said?: string }>;
+      requestStartedAt: number;
+      lastContextTokens: number | null;
+      compactSummaryDue: boolean;
       turn: {
         turnId: string;
         input: SendTurnInput;
@@ -703,6 +706,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         limitReached?: boolean;
         explained?: boolean;
         stopRequested?: boolean;
+        compacted?: boolean;
         /** Steer uuids no model call has taken in yet. Without --replay-user-messages the CLI never
          * says whether a steer was folded in or runs next. */
         pendingSteers: Set<string>;
@@ -772,6 +776,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         try {
           s.child.stdin.write(JSON.stringify(promptMsg) + "\n", (error) => {
             if (error) return resolve(false);
+            s.requestStartedAt = Date.now();
             appendNative(threadId, {
               dir: "out",
               source: "claude.sdk.message",
@@ -847,7 +852,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         throw new Error("local computer control requires the interactive approval broker");
       }
       // Before any broker or process, so a bad attachment leaves nothing live.
-      const promptMsg = claudeUserMessage(turn.text, turn.images);
+      const promptMsg = turn.compact ? claudeUserMessage(compactPrompt(turn.compact.focus), undefined) : claudeUserMessage(turn.text, turn.images);
       const turnId = logicalTurnId ?? newId();
       const retryAbort = new AbortController();
       const retry = retryState.get(threadId) ?? { attempt: 0, cancelled: false };
@@ -858,6 +863,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       retryState.set(threadId, retry);
       const retryScale = Number(process.env.FAKE_CLAUDE_RETRY_SCALE ?? "1");
       const sessionId = !turn.sessionReset && typeof turn.resumeCursor === "string" ? turn.resumeCursor : null;
+      if (turn.compact && !sessionId) throw new Error("this conversation has no Claude session to compact yet");
       const newSessionId = sessionId ? null : newId();
 
       const args = [
@@ -1042,7 +1048,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       }
       const movesCommandsToBackground = !turn.guestConfined && cliVersion !== null && versionAtLeast(cliVersion, CLAUDE_SEND_NOW_FLOOR);
       if (!movesCommandsToBackground) env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS = "1";
-      env.DISABLE_AUTO_COMPACT = "1";
+      if (!turn.nativeAutoCompact) env.DISABLE_AUTO_COMPACT = "1";
       // Never for a guest: --restricted leaves project settings out, and a hook is a command.
       const userSetupDir = isolated && !turn.guestConfined ? turn.claudeUserSetupDir : undefined;
       const userInstructions = userSetupDir ? userInstructionsFor(userSetupDir) : null;
@@ -1089,10 +1095,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         }, turnId, broker: live.broker });
         emit({ ...base(threadId, turnId), type: "turn.started" });
         const volatile = turn.systemVolatile ?? "";
-        const message = !turn.mentionTurn && (volatile === live.volatile || (live.volatile === null && !volatile.trim()))
+        const message = turn.compact || (!turn.mentionTurn && (volatile === live.volatile || (live.volatile === null && !volatile.trim())))
           ? promptMsg
           : claudeUserMessage(withVolatileNote(turn.text, volatile, live.volatile === null), turn.images);
-        live.volatile = volatile;
+        if (!turn.compact) live.volatile = volatile;
         const running = live.turn;
         // A warm process can exit just as the next turn is written; its close resumes this turn.
         if (!(await writePrompt(live, threadId, turn.effort, message)) && !running?.stopRequested) closeSession(threadId, "stdin write failed");
@@ -1244,7 +1250,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         systemPromptPath,
         argsKey,
         preloadedComputer: (mcpServers.computer as { alwaysLoad?: boolean } | undefined)?.alwaysLoad === true,
-        volatile: turn.systemVolatile ?? "",
+        volatile: turn.compact ? null : turn.systemVolatile ?? "",
         ...(effortControl ? { effort: null } : {}),
         sessionId: sessionId ?? newSessionId,
         sawInit: false,
@@ -1256,6 +1262,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           void writeControl(request);
         } : null),
         subagents: new Map(),
+        requestStartedAt: Date.now(),
+        lastContextTokens: null,
+        compactSummaryDue: false,
         turn: { turnId, input: turn, retryAbort, settled: false, sawStreamDelta: false, pendingSteers: new Set(), deferred: null, continuationGrace: null, continuationSilence: null },
         idleTimer: null,
         closing: false,
@@ -1403,8 +1412,20 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               emit({ ...base(threadId, currentTurnId()), type: "session.started", sessionId: o.session_id, model: o.model, ...(retry.rebuilt ? { rebuilt: true } : {}), ...failedCustomMcp(o.mcp_servers, session.turn?.input.integrations?.custom) });
               if (retry.rebuilt) emit({ ...base(threadId, currentTurnId()), type: "runtime.notice", message: rebuiltSessionNotice() });
               retry.rebuilt = false;
+            } else if (o.subtype === "status" && o.status === "compacting") {
+              session.requestStartedAt = Date.now();
+              emit({ ...base(threadId, currentTurnId()), type: "context.compaction", phase: "started", ...(session.lastContextTokens !== null ? { tokensBefore: session.lastContextTokens } : {}) });
             } else if (o.subtype === "compact_boundary") {
               session.volatile = null; // only the system prompt survives a compaction: the next turn re-sends the volatile half
+              const before = o.compact_metadata?.pre_tokens, after = o.compact_metadata?.post_tokens;
+              session.compactSummaryDue = true;
+              if (session.turn) session.turn.compacted = true;
+              emit({ ...base(threadId, currentTurnId()), type: "context.compaction", phase: "ended",
+                ...(typeof before === "number" ? { tokensBefore: before } : {}), ...(typeof after === "number" ? { tokensAfter: after } : {}) });
+              if (typeof after === "number") {
+                session.lastContextTokens = after;
+                emit({ ...base(threadId, currentTurnId()), type: "thread.token-usage.updated", input: 0, output: 0, contextTokens: after });
+              }
             } else if (o.subtype === "quick_reply" && typeof o.message_uuid === "string" && typeof o.text === "string") {
               session.quick.asides.get(o.message_uuid)?.reply(o.text);
             } else if (o.subtype === "thinking_tokens") {
@@ -1495,6 +1516,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               }
             }
             if (msg.usage) {
+              const contextTokens = promptTokens(msg.usage);
+              const ttl = cacheTtlSeconds(msg.usage);
+              if (!subagentFrame) session.lastContextTokens = contextTokens;
               emit({
                 ...base(threadId, currentTurnId()), ...(typeof msg.id === "string" ? { itemId: msg.id } : {}),
                 type: "thread.token-usage.updated",
@@ -1503,8 +1527,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
                 ...(typeof msg.usage.cache_read_input_tokens === "number"
                   ? { cachedInput: msg.usage.cache_read_input_tokens }
                   : {}),
-                // One assistant message is one model call; its prompt is fresh + cache-read + cache-write.
-                contextTokens: (msg.usage.input_tokens || 0) + (msg.usage.cache_read_input_tokens || 0) + (msg.usage.cache_creation_input_tokens || 0),
+                ...(!subagentFrame ? { contextTokens, requestStartedAt: session.requestStartedAt, ...(ttl !== null ? { cacheTtlSeconds: ttl } : {}) } : {}),
               });
             }
             break;
@@ -1519,7 +1542,17 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               }
               break;
             }
-            for (const b of Array.isArray(o.message?.content) ? o.message.content : []) {
+            if (session.compactSummaryDue && !subagentFrame) {
+              const said = firstText(o.message?.content);
+              if (said && isCompactSummary(said, o.isSynthetic === true)) {
+                session.compactSummaryDue = false;
+                emit({ ...base(threadId, currentTurnId()), type: "context.compaction", phase: "summary", summary: compactionSummary(said) });
+                break;
+              }
+            }
+            const contents = Array.isArray(o.message?.content) ? o.message.content : [];
+            if (!subagentFrame && contents.some((b: { type?: string }) => b.type === "tool_result")) session.requestStartedAt = Date.now();
+            for (const b of contents) {
               if (b.type === "tool_result" && !session.shells.inBackground(b.tool_use_id)) {
                 const started = subagentFrame ? undefined : subagents.get(b.tool_use_id);
                 if (started && o.tool_use_result?.status === "async_launched") started.background = true;
@@ -1554,7 +1587,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
                 o.api_error === "usage_limit_reached" || USAGE_LIMIT.test(String(o.result ?? "")))) reachLimit(o, o.result);
             if (o.is_error === true && session.turn && !session.turn.settled && !session.turn.explained && !session.turn.stopRequested) {
               session.turn.explained = true;
-              emit({ ...base(threadId, currentTurnId()), type: "runtime.error", message: claudeResultError(o) });
+              emit({ ...base(threadId, currentTurnId()), type: "runtime.error", message: claudeResultError(o), ...(session.turn.compacted ? { nativeCompacted: true as const } : {}) });
             }
             if (o.is_error !== true) claudeLoginRenewed(environment());
             if (!config.managed) void orgBlocks.refresh();
@@ -1842,7 +1875,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       emit({ ...base(threadId, turnId), type: "turn.started" });
 
       // Prompt over stdin, never argv (ARG_MAX); stdin stays open for steers and the next turn.
-      if (!(await writePrompt(session, threadId, turn.effort, halves.stable !== null && halves.volatile.trim() ? claudeUserMessage(withVolatileNote(turn.text, halves.volatile, true), turn.images) : promptMsg))) {
+      if (!(await writePrompt(session, threadId, turn.effort, !turn.compact && halves.stable !== null && halves.volatile.trim() ? claudeUserMessage(withVolatileNote(turn.text, halves.volatile, true), turn.images) : promptMsg))) {
         if (!session.turn?.stopRequested) settle(false, "stdin_write_failed");
         closeSession(threadId, "stdin write failed");
       }
@@ -2036,6 +2069,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           },
           localComputerMcp: true,
           hooks: true, takoCli: true, askTool: { kind: "mcp", server: "dusk", name: "ask_user" },
+          nativeCompact: true,
         },
         sendTurn: (turn) => authRecovery.send(turn, sendTurn),
         steer,

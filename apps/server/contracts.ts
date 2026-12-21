@@ -131,6 +131,11 @@ export interface SendTurnInput {
   resumeCursor?: unknown;
   /** Start without the previous native context or retained process; wins over resumeCursor. */
   sessionReset?: boolean;
+  /** Drivers with `nativeCompact`: this turn is the engine's own compaction of the resumed session, `focus` what its
+   * summary keeps; `text` is ignored. */
+  compact?: { focus: string };
+  /** The engine may compact its session on its own when it fills; off, an overflowing turn fails instead. */
+  nativeAutoCompact?: boolean;
   /** Hold the startup ACK until prompt dispatch (Claude: first model activity); a retired transient setup failure or sign-in refusal may reject with TurnNotStartedError. */
   startupRecovery?: boolean;
   /** Given to a driver with `capabilities.engineAdmission`: awaited right before it starts an engine process ("process") or
@@ -304,6 +309,8 @@ export interface ProviderAdapter {
     askTool?: ToolIdentity;
     /** The person can cancel one in-flight tool of the live turn; the turn keeps running and the model sees the cancel. */
     cancelActiveTool?: true;
+    /** sendTurn honours `compact` with the engine's own compaction (Claude's /compact, Codex's thread/compact/start, Pi's compact). */
+    nativeCompact?: true;
   };
   sendTurn(input: SendTurnInput): Promise<TurnStartResult>;
   /** A chat-completions engine's one streamed request, for another chat engine's turn to fall back to. */
