@@ -1001,7 +1001,8 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
   const { headRef, identityRef, narrowHead } = useSettledHead(phone);
   const phoneMenu = phone && !remoteClient;
   const simpleHead = !remoteClient;
-  const subagent = bot.tasks?.find((task) => task.threadId === bot.threadId)?.subagent;
+  const currentTask = bot.tasks?.find((task) => task.threadId === bot.threadId), subagent = currentTask?.subagent;
+  const busy = Boolean(bot.busy) || subagent?.status === "running";
   const writable = useCanWriteIn(bot.threadId, bot.yourAccess), canWrite = subagent ? false : writable;
 
   const browserPart = browserPartFor(state.browserPart, bot.id);
@@ -1040,7 +1041,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
   const hold = useTypingHold(`${bot.id}:${bot.threadId ?? ""}`, shownMessages, bot.id, Boolean(bot.busy));
   const messages = stopCut ? shownMessages : hold.rows;
   const lookups = useMemo(() => transcriptLookups(allMessages, messages), [allMessages, messages]);
-  const liveTools = useLiveToolIds(messages, bot);
+  const liveTools = useLiveToolIds(messages, { busy, turnStartedAt: bot.turnStartedAt ?? (subagent ? currentTask?.createdAt : undefined) });
   const showToolCalls = showToolCallsEnabled(state.config);
   const shows = useChatShows(state.config, state.instances);
   const isVisibleRow = useCallback((message: Message) => !hiddenChatRow(message, bot.id, showToolCalls), [bot.id, showToolCalls]);
@@ -1092,7 +1093,6 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
   const tts = state.config?.tts;
   const localVoice = localSystemVoiceActive(tts, bot.voice);
   const locale = activeLocale();
-  const busy = Boolean(bot.busy);
   const openedAt = useThreadOpenedAt(bot.threadId);
   const colorMine = useColorUserBubbles();
   // your bubble takes one flat tone of the bot's colour
@@ -1115,7 +1115,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
     () => ({ botId: bot.id, threadId: bot.threadId, botName: bot.name, botColor: bot.color, voiceId: bot.voice, tts, localVoice, hasMore, bots, mentionPeers, mentionPerson: { profileName: state.config?.profile?.name }, focus, showToolCalls, locale, dispatch, bubbleStyle, conversational: isConversational(bot.replyStyle), canReact: canWrite !== false, openedAt, speakerViewer, cancelTool, shows }),
     [bot.id, bot.threadId, bot.name, bot.color, bot.voice, tts, localVoice, hasMore, bots, mentionPeers, state.config?.profile?.name, focus, showToolCalls, locale, dispatch, bubbleStyle, bot.replyStyle, canWrite, openedAt, speakerViewer, cancelTool, shows],
   );
-  const currentTask = bot.tasks?.find((task) => task.threadId === bot.threadId), place = effectivePlace(bot, currentTask), team = state.config?.team, privateChat = Boolean(team) && currentTask?.private === true, ownHelper = Boolean(team) && !privateChat && Boolean(bot.defaultBot?.person), sharedChat = Boolean(team) && !privateChat && !ownHelper;
+  const place = effectivePlace(bot, currentTask), team = state.config?.team, privateChat = Boolean(team) && currentTask?.private === true, ownHelper = Boolean(team) && !privateChat && Boolean(bot.defaultBot?.person), sharedChat = Boolean(team) && !privateChat && !ownHelper;
 
   const [editingId, setEditingId] = useState<string | null>(null);
   useEffect(() => setEditingId(null), [bot.id, bot.threadId]);
@@ -1149,7 +1149,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
   const sent = useSentTurn(bot.threadId);
   useEffect(() => { if (bot.threadId) followSentTurn(bot.threadId, Boolean(bot.busy)); }, [bot.threadId, bot.busy]);
   const networkWait = waitsForNetwork(messages, useOffline());
-  const turnBusy = Boolean(bot.busy) || sent?.phase === "sending";
+  const turnBusy = busy || sent?.phase === "sending";
   const turnStartedAt = sent?.at ?? bot.turnStartedAt;
   const phoneAppLine = phoneApp();
   const landed = useLandedReply(`${bot.id}:${bot.threadId ?? ""}`, messages, undefined, lineBackAfterReplyMs(phoneAppLine));
