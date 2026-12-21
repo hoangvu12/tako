@@ -49,11 +49,13 @@ const strictBotDefaultsProfileSchema = profilePatchSchema.extend({
   helperModel: z.boolean().optional(),
 }).strict();
 
-export const botDefaultsProfileSchema = z.preprocess((value) => {
+const withoutRetiredTemplateFields = (value: unknown) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const { managedSections: _dropped, ...rest } = value as Record<string, unknown>;
   return typeof rest.look === "string" ? { ...rest, look: takoLookId(rest.look) } : rest;
-}, strictBotDefaultsProfileSchema);
+};
+
+export const botDefaultsProfileSchema = z.preprocess(withoutRetiredTemplateFields, strictBotDefaultsProfileSchema);
 
 const scheduleSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("once"), at: timestamp }).strict(),

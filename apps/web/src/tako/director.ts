@@ -93,7 +93,7 @@ export interface Director {
 }
 
 export function createDirector(animator: Animator, first: MarkState): Director {
-  let state = first, heldFor = 0, played = false;
+  let state = first, heldFor = 0, played = false, failed = false;
   let loading: { move: MoveName; once: boolean } | null = null;
 
   const start = (name: MoveName, once: boolean) => {
@@ -106,7 +106,11 @@ export function createDirector(animator: Animator, first: MarkState): Director {
     const asked = { move: name, once };
     loading = asked;
     loadMove(name).catch(() => {
-      if (loading === asked) loading = null;
+      if (loading !== asked) return;
+      loading = null;
+      if (name !== RULES[state].move) return;
+      failed = true;
+      animator.stand();
     });
   };
 
@@ -114,6 +118,7 @@ export function createDirector(animator: Animator, first: MarkState): Director {
     state = next;
     heldFor = 0;
     played = false;
+    failed = false;
     const rule = RULES[state];
     if (rule.move) start(rule.move, rule.once === true);
     else {
@@ -138,7 +143,7 @@ export function createDirector(animator: Animator, first: MarkState): Director {
       const rule = RULES[state];
       if (rule.next && rule.holdSeconds !== undefined && heldFor >= rule.holdSeconds) enter(rule.next);
       else if (loading && loadedMove(loading.move)) start(loading.move, loading.once);
-      else if (rule.move && animator.status().move === null && !(rule.once && played)) start(rule.move, rule.once === true);
+      else if (rule.move && !failed && animator.status().move === null && !(rule.once && played)) start(rule.move, rule.once === true);
       if (animator.status().move === rule.move) played = true;
     },
   };

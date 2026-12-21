@@ -2,7 +2,6 @@ import type { TakoFace } from "../faces.ts";
 import { faceMarkup, type FacePaint, type FaceWear } from "./face.ts";
 import { HEM_LINE, centroid, hemWave, openingArea, type HemWave } from "./hem.ts";
 import type { Point, TakoKey } from "./key.ts";
-import { placements } from "./places.ts";
 import { BLUSH, EYE_WIDTH, INK, RING_GOLD, RING_LINE, STROKE, mixInk } from "./style.ts";
 
 export interface PuppetPaint {
@@ -15,7 +14,6 @@ export interface PuppetPaint {
   /** How much finer the face's lines are drawn (a small body), 1 as drawn. */
   faceLines: number;
   eyesOpen: number;
-  eyeGrow: readonly [number, number];
 }
 
 /**
@@ -24,18 +22,19 @@ export interface PuppetPaint {
  * - clipped: inside the body's outline, under the face;
  * - face: drawn in place of the face (still clipped to the body and hidden with it);
  * - over: over the body and face;
- * - cover: the body wrapped in another colour, the face showing through an elliptical opening [cx, cy, rx, ry] in face units.
+ * - cover: the body wrapped in another colour, the face showing through an elliptical opening [cx, cy, rx, ry] in face units, carried
+ *   onto the key by `faceFrame` (`placements`' face).
  */
 export interface PuppetParts {
   behind?: string;
   clipped?: string;
   face?: string;
   over?: string;
-  cover?: { colour: string; opening: readonly [cx: number, cy: number, rx: number, ry: number] };
+  cover?: { colour: string; opening: readonly [cx: number, cy: number, rx: number, ry: number]; faceFrame: string };
 }
 
 export const facePaint = (paint: PuppetPaint): FacePaint => ({
-  face: paint.face, wear: paint.wear, line: paint.faceInk, eyesOpen: paint.eyesOpen, eyeGrow: paint.eyeGrow,
+  face: paint.face, wear: paint.wear, line: paint.faceInk, eyesOpen: paint.eyesOpen,
   eyeWidth: EYE_WIDTH * paint.faceLines, blush: { rx: BLUSH.rx * paint.faceLines, ry: BLUSH.ry * paint.faceLines },
 });
 
@@ -126,8 +125,8 @@ function outlineWithHemRaised(wave: HemWave, key: TakoKey): Point[] {
   return outline;
 }
 
-function coverMarkup(body: string, cover: NonNullable<PuppetParts["cover"]>, faceFrame: string, id: string) {
-  const rim = 2 * (STROKE / 2 + 3), rimLine = rim + 5.2, [cx, cy, rx, ry] = cover.opening, hole = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"`;
+function coverMarkup(body: string, cover: NonNullable<PuppetParts["cover"]>, id: string) {
+  const { faceFrame } = cover, rim = 2 * (STROKE / 2 + 3), rimLine = rim + 5.2, [cx, cy, rx, ry] = cover.opening, hole = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"`;
   const outline = (fill: string) => `<path d="${body}" fill="${fill}" stroke="${INK.line}" stroke-width="${f(rimLine)}" stroke-linejoin="round"/><path d="${body}" fill="${fill === "none" ? "none" : cover.colour}" stroke="${cover.colour}" stroke-width="${f(rim)}" stroke-linejoin="round"/>`;
   return {
     behind: outline("none"),
@@ -152,7 +151,7 @@ export function drawKey(key: TakoKey, paint: PuppetPaint, id: string, parts: Pup
   const openArea = openingArea(key);
   const opening = openArea > 4 ? `<path d="${smoothPath(key.inner)}" style="fill:${mixInk(ink, "#1a0a10", 0.3)}" stroke="${INK.line}" stroke-width="${(STROKE * 0.55).toFixed(2)}" stroke-linejoin="round" opacity="${op(openArea / 60).toFixed(2)}"/>` : "";
   const hands = handsMarkup(key, ink);
-  const cover = parts.cover ? coverMarkup(smoothPath(outlineWithHemRaised(wave, key)), parts.cover, placements(key).face, id) : null;
+  const cover = parts.cover ? coverMarkup(smoothPath(outlineWithHemRaised(wave, key)), parts.cover, id) : null;
   const inside = (markup: string) => `<g clip-path="url(#${id}c)">${markup}</g>`;
   const onBody = cover
     ? inside(`${linesMarkup(key)}${shine}${opening}`) + cover.over + inside(`${parts.clipped ?? ""}${face && `<g clip-path="url(#${id}o)">${face}</g>${cover.edge}`}`)

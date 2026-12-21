@@ -7,7 +7,7 @@ import { drawKey, type PuppetPaint } from "./paint";
 import { REST } from "./rest";
 import { BODY_SCALES, onBody } from "./style";
 
-const PAINT: PuppetPaint = { ink: "#8a7a9e", faceInk: "#2a1116", face: "content", ring: false, faceLines: 1, eyesOpen: 1, eyeGrow: [1, 1] };
+const PAINT: PuppetPaint = { ink: "#8a7a9e", faceInk: "#2a1116", face: "content", ring: false, faceLines: 1, eyesOpen: 1 };
 const lowest = (key: TakoKey) => Math.max(...key.outline.map((p) => p[1]));
 const widthOf = (key: TakoKey) => Math.max(...key.outline.map((p) => p[0])) - Math.min(...key.outline.map((p) => p[0]));
 const moved = (key: TakoKey, dx: number, dy: number): TakoKey => {

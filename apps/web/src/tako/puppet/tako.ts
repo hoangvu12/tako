@@ -1,11 +1,18 @@
 import { TAKO_LOOK_GROUPS, type TakoBodyId, type TakoLookId } from "../../../../../packages/shared/tako-looks.ts";
-import type { FaceLook } from "../faces.ts";
+import type { FaceLook, TakoFace } from "../faces.ts";
 import type { TakoKey } from "./key.ts";
 import { lookParts } from "./looks.ts";
 import { drawKey, type PuppetPaint } from "./paint.ts";
 import { faceLineScale, onBody } from "./style.ts";
 
 const HANDS_FULL_OR_WRAPPED: ReadonlySet<TakoLookId> = new Set([...TAKO_LOOK_GROUPS.find((g) => g.kind === "holding")!.looks, "blanket", "shark-hood"]);
+const OWN_CALM_EYES: ReadonlySet<TakoLookId> = new Set(TAKO_LOOK_GROUPS.find((g) => g.kind === "eyes")!.looks);
+const LIDDED_FACES: ReadonlySet<TakoFace> = new Set(["working", "sideEye", "peek"]);
+
+/** Whether a blink shows on this face in this look: its eyes are drawn open, not as dashes, lines or behind shades. */
+export function lidsShow(look: TakoLookId, face: TakoFace): boolean {
+  return face === "content" ? OWN_CALM_EYES.has(look) : LIDDED_FACES.has(face) && look !== "shades";
+}
 
 export interface TakoDress {
   /** The body's colour: any CSS colour. */
@@ -23,7 +30,7 @@ export function drawTako(key: TakoKey, dress: TakoDress, face: FaceLook, id: str
   const { look } = dress, stretched = onBody(key, dress.body);
   const onKey = HANDS_FULL_OR_WRAPPED.has(look) ? { ...stretched, hands: stretched.hands.map((h) => ({ ...h, r: 0 })) } : stretched;
   const paint: PuppetPaint = {
-    ink: dress.ink, faceInk: dress.faceInk, face: face.face, eyesOpen: face.eyesOpen, eyeGrow: face.eyeGrow, faceLines: faceLineScale(dress.body),
+    ink: dress.ink, faceInk: dress.faceInk, face: face.face, eyesOpen: face.eyesOpen, faceLines: faceLineScale(dress.body),
     ring: look === "halo", wear: look === "shades" || look === "moustache" ? look : undefined,
   };
   return drawKey(onKey, paint, id, lookParts(look, onKey, paint, id));

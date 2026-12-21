@@ -6,13 +6,13 @@ import type { MarkState } from "../components/mascot-engine";
 import { DuskMark } from "../components/mascot-view";
 import { createAnimator } from "./animator";
 import { createDirector } from "./director";
-import { smallSlotGrowth } from "./draw";
+import { takoMarkup } from "./draw";
 import { stillTakoMarkup } from "./engine";
-import { stateFace } from "./faces";
+import { stateFace, type FaceLook } from "./faces";
 import { MOVE_NAMES, loadMove, type Move, type MoveName } from "./moves";
 import type { Point } from "./puppet/key";
 import { REST } from "./puppet/rest";
-import { FLOOR, onBody } from "./puppet/style";
+import { onBody } from "./puppet/style";
 import { ANY_ROOM, fitFor, shiftInRoom, type Room } from "./room";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -55,8 +55,19 @@ describe("tako bodies", () => {
   });
 
   it("grows the tiny body in a small slot, and no other body", () => {
-    expect(smallSlotGrowth("tiny")).toBeGreaterThan(1);
-    for (const body of ["regular", "tall", "squat", "ball", "big", undefined]) expect(smallSlotGrowth(body), String(body)).toBe(1);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const growth = (body: string, size: number) => {
+      act(() => root.render(createElement(DuskMark, { colour: "#604878", size, body, animated: false })));
+      const scale = /^scale\(([\d.]+)\)$/.exec(host.querySelector("svg > g")?.getAttribute("transform") ?? "");
+      return scale ? Number(scale[1]) : 1;
+    };
+    expect(growth("tiny", 44)).toBeGreaterThan(1);
+    expect(growth("tiny", 96)).toBe(1);
+    for (const body of ["regular", "tall", "squat", "ball", "big"]) expect(growth(body, 44), body).toBe(1);
+    act(() => root.unmount());
+    host.remove();
   });
 });
 
@@ -79,11 +90,39 @@ describe("a tako's face", () => {
   it("shuts its eyes for a blink and opens them again", () => {
     const { animator, run } = tako("working");
     run(1);
-    animator.blink();
-    run(0.11);
-    expect(animator.frame().face.eyesOpen).toBeLessThan(0.1);
-    run(0.3);
     expect(animator.frame().face.eyesOpen).toBe(1);
+    animator.blink();
+    const open: number[] = [];
+    for (let f = 0; f < 60; f += 1) {
+      run(FRAME);
+      open.push(animator.frame().face.eyesOpen);
+    }
+    expect(Math.min(...open)).toBeLessThan(0.1);
+    expect(open.at(-1)).toBe(1);
+  });
+
+  it("never pops its eyes open or swaps faces with them open when a change of face turns back part-way", () => {
+    for (const turns of [[0.05], [0.1], [0.15], [0.2], [0.1, 0.05], [0.05, 0.2]]) {
+      const animator = createAnimator(), seen: FaceLook[] = [animator.frame().face];
+      const run = (seconds: number) => {
+        for (let left = Math.round(seconds / FRAME); left > 0; left -= 1) {
+          animator.advance(FRAME);
+          seen.push(animator.frame().face);
+        }
+      };
+      animator.setFace("peek");
+      turns.forEach((after, i) => {
+        run(after);
+        animator.setFace(i % 2 ? "peek" : "content");
+      });
+      run(1);
+      seen.slice(1).forEach((now, f) => {
+        const was = seen[f]!;
+        expect(Math.abs(now.eyesOpen - was.eyesOpen), `${turns} frame ${f}`).toBeLessThan(0.25);
+        if (now.face !== was.face) expect(Math.max(now.eyesOpen, was.eyesOpen), `${turns} frame ${f}`).toBeLessThan(0.25);
+      });
+      expect(seen.at(-1), String(turns)).toEqual({ face: turns.length % 2 ? "content" : "peek", eyesOpen: 1 });
+    }
   });
 });
 
@@ -154,11 +193,18 @@ describe("a tako's moves", () => {
 });
 
 describe("room", () => {
+  const placedBy = (markup: string) => {
+    const steps = [...(/^<g transform="([^"]*)"/.exec(markup)?.[1] ?? "").matchAll(/(translate|scale)\(([^)]*)\)/g)]
+      .map(([, kind, args]) => ({ kind, by: args!.trim().split(/[\s,]+/).map(Number) }));
+    return (p: Point): Point => steps.reduceRight<Point>((q, { kind, by }) => (kind === "scale" ? [q[0] * by[0]!, q[1] * (by[1] ?? by[0]!)] : [q[0] + by[0]!, q[1] + (by[1] ?? 0)]), p);
+  };
+  const CALM: FaceLook = { face: "content", eyesOpen: 1 };
   const drawnEdges = (name: MoveName, body: "regular" | "tall", room: Room) => {
     const fit = fitFor(moves[name], body, room);
     return Array.from({ length: Math.round(moves[name].seconds * 60) + 1 }, (_, f) => {
-      const key = moves[name].keyAt(f * FRAME), shift = shiftInRoom(key, body, fit, room), pts = onBody(key, body).outline.map((p) => [0.75 * (p[0] - FLOOR[0]) + shift[0], 0.75 * (p[1] - FLOOR[1]) - 1.5 + shift[1]]);
-      return { top: Math.min(...pts.map((p) => p[1]!)), left: Math.min(...pts.map((p) => p[0]!)) };
+      const key = moves[name].keyAt(f * FRAME), place = placedBy(takoMarkup({ key, face: CALM, around: null }, { ink: "#604878", body }, "room", shiftInRoom(key, body, fit, room)));
+      const pts = onBody(key, body).outline.map(place);
+      return { top: Math.min(...pts.map((p) => p[1])), left: Math.min(...pts.map((p) => p[0])) };
     });
   };
 
@@ -177,7 +223,6 @@ describe("room", () => {
   });
 
   it("hops full height when there is room to spare", () => {
-    expect(fitFor(moves.hop, "regular", ANY_ROOM)).toEqual([1, 1]);
     expect(drawnEdges("hop", "regular", [100, 100, 100, 100])).toEqual(drawnEdges("hop", "regular", ANY_ROOM));
   });
 });

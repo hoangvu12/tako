@@ -33,7 +33,7 @@ interface LookBody {
   frontWhileFaceShows?: string;
   held?: string;
   heldPastTheSides?: string;
-  cover?: PuppetParts["cover"];
+  cover?: Omit<NonNullable<PuppetParts["cover"]>, "faceFrame">;
 }
 
 interface Look {
@@ -184,7 +184,7 @@ export function lookParts(id: TakoLookId, key: TakoKey, paint: PuppetPaint, uid:
     behind: on(at.body, body.behind) + (at.heldBehind ? on(at.body, body.frontWhileFaceShows) + on(at.held, body.held) + on(at.heldPastTheSides, body.heldPastTheSides) : ""),
     clipped: on(at.body, body.clipped),
     over: on(at.body, body.front) + (at.heldBehind ? "" : on(at.body, body.frontWhileFaceShows) + on(at.held, body.held) + on(at.heldPastTheSides, body.heldPastTheSides)),
-    cover: body.cover,
+    cover: body.cover && { ...body.cover, faceFrame: at.face },
   };
   if (!look.face || key.faceOn <= 1e-6) return parts;
   const F = key.face, spot: FaceSpot = {

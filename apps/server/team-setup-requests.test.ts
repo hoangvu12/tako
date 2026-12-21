@@ -111,6 +111,14 @@ describe("reviewed Chief team setup", () => {
     expect(() => h.propose([{ action: "update", botId: h.peer.id, fields: { look: "crown" } }])).toThrow(/only be chosen when creating/);
   });
 
+  it("confirms a card stored before the hats were dropped, its new bot's hat applying as plain", async () => {
+    const h = harness();
+    const request = h.propose([{ ...specialist("Scout", "Work"), fields: { ...specialist("Scout", "Work").fields, look: "cape" } }]);
+    h.messages[0]!.card!.teamSetupRequest!.operations[0]!.fields.look = "wizard";
+    expect((await h.resolve(request.requestId))?.result.state).toBe("applied");
+    expect(h.store.bots.find((bot) => bot.name === "Scout")?.look).toBe("plain");
+  });
+
   it("takes the MCP servers a new bot's role needs, and never changes an existing bot's", () => {
     const h = harness();
     expect(h.propose([{ ...specialist("Scout", "Work"), fields: { ...specialist("Scout", "Work").fields, mcpServers: ["notes", "notes"] } }]).detail).toContain('MCP servers: "notes"\n');

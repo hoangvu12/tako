@@ -16,9 +16,10 @@ const BLINK_SHUT_SHARE = Math.min(0.28, 2 / 60 / BLINK_SECONDS);
 const BLINK_SHUT_FROM = (1 - BLINK_SHUT_SHARE) * 0.42;
 const BLINK_SHUT_TO = BLINK_SHUT_FROM + BLINK_SHUT_SHARE;
 export const LONGEST_STEP_SECONDS = 1 / 30;
+const FACING_US = 0.999;
 const GAZE_KEPT_PER_FRAME = 0.86;
 const GAZE_SNAP = 0.001;
-const GAZE_REACH: Point = [5, 4];
+const GAZE_REACH_PX: Point = [5, 4];
 const GLANCES: Record<Exclude<LookWay, "center">, Gaze> = { left: [-1, 0], right: [1, 0], up: [0, 1] };
 
 export interface TakoFrame {
@@ -38,7 +39,8 @@ export interface AnimatorStatus {
 export interface Animator {
   /**
    * Plays a move: once, or over and over. The tako blends into it from the drawing it is in, except during a move played once,
-   * which finishes first (skipping any still span) and then gives way.
+   * which finishes first (skipping any still span) and then gives way, and while a move over and over has the tako turned away,
+   * which plays on until it faces us again.
    */
   play(move: Move, once: boolean): void;
   /** Ends what plays the same way and stands. */
@@ -56,6 +58,7 @@ interface Playing { move: Move; from: number; once: boolean }
 type Pose = (now: number) => TakoKey;
 
 const smooth = (x: number) => x * x * (3 - 2 * x);
+const unsmooth = (y: number) => 0.5 - Math.sin(Math.asin(1 - 2 * y) / 3);
 
 function blinkShut(seconds: number): number {
   const e = seconds / BLINK_SECONDS;
@@ -74,7 +77,7 @@ function moveTime(p: Playing, now: number): number {
 const poseOf = (p: Playing | null): Pose => (p ? (now) => p.move.keyAt(moveTime(p, now)) : () => REST);
 
 function lookingAt(key: TakoKey, gaze: Gaze, hold: number): TakoKey {
-  const dx = GAZE_REACH[0] * gaze[0] * hold, dy = -GAZE_REACH[1] * gaze[1] * hold, at = (p: Point): Point => [p[0] + dx, p[1] + dy];
+  const dx = GAZE_REACH_PX[0] * gaze[0] * hold, dy = -GAZE_REACH_PX[1] * gaze[1] * hold, at = (p: Point): Point => [p[0] + dx, p[1] + dy];
   const F = key.face;
   return { ...key, face: { ...F, eyes: F.eyes.map(([a, b]): [Point, Point] => [at(a), at(b)]), mouth: at(F.mouth), blush: F.blush.map(at) } };
 }
@@ -83,6 +86,7 @@ export function createAnimator(): Animator {
   let now = 0;
   let playing: Playing | null = null;
   let next: { move: Move; once: boolean } | null = null;
+  let turning: { to: { move: Move; once: boolean } | null } | null = null;
   let blend: { from: Pose; start: number } | null = null;
 
   let face: TakoFace = "content";
@@ -93,14 +97,17 @@ export function createAnimator(): Animator {
 
   const pose = (): Pose => {
     const to = poseOf(playing), b = blend;
-    return b ? (at) => blendKeys(b.from(at), to(at), smooth(Math.min(1, (at - b.start) / BLEND_SECONDS))) : to;
+    return b ? (at) => (at - b.start >= BLEND_SECONDS ? to(at) : blendKeys(b.from(at), to(at), smooth((at - b.start) / BLEND_SECONDS))) : to;
   };
 
   const begin = (to: Playing | null) => {
     if (playing || blend) blend = { from: pose(), start: now };
     playing = to;
     next = null;
+    turning = null;
   };
+
+  const turnedAway = () => playing !== null && !playing.once && playing.move.keyAt(moveTime(playing, now)).faceOn < FACING_US;
 
   const finishingOnce = () => playing !== null && playing.once && now - playing.from < playing.move.seconds;
 
@@ -120,19 +127,25 @@ export function createAnimator(): Animator {
         }
         return;
       }
-      if (playing?.move === move && !playing.once && !once) return;
-      begin({ move, from: now, once });
+      if (playing?.move === move && !playing.once && !once) turning = null;
+      else if (turnedAway()) turning = { to: { move, once } };
+      else begin({ move, from: now, once });
     },
     stand() {
       if (finishingOnce()) {
         next = null;
         skipStill();
-      } else if (playing) begin(null);
+      } else if (turnedAway()) turning = { to: null };
+      else if (playing) begin(null);
     },
     advance(elapsed) {
       const seconds = Math.min(elapsed, LONGEST_STEP_SECONDS);
       now += seconds;
       if (blend && now - blend.start >= BLEND_SECONDS) blend = null;
+      if (turning && !turnedAway()) {
+        const { to } = turning;
+        begin(to && { move: to.move, from: now, once: to.once });
+      }
       if (playing?.once && now - playing.from >= playing.move.seconds) {
         const after = next;
         playing = after && { move: after.move, from: now, once: after.once };
@@ -170,7 +183,9 @@ export function createAnimator(): Animator {
     },
     setFace(to) {
       if (to === face) return;
-      faceChange = { from: face, seconds: 0 };
+      const progress = faceChange ? smooth(faceChange.seconds / FACE_CHANGE_SECONDS) : 1;
+      const shown = faceChange && progress < 0.5 ? faceChange.from : face, open = Math.abs(1 - 2 * progress);
+      faceChange = { from: shown, seconds: FACE_CHANGE_SECONDS * unsmooth(to === shown ? (1 + open) / 2 : (1 - open) / 2) };
       face = to;
     },
   };

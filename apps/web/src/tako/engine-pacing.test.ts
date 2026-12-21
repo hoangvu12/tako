@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vite-plus/test";
-import { holdTako, takoSourceId } from "./engine";
+import { holdTako, stillTakoMarkup, takoSourceId } from "./engine";
 import { loadMove } from "./moves";
 
 let frames: FrameRequestCallback[] = [];
@@ -70,4 +70,75 @@ describe("idle beats", () => {
     expect(most).toBeLessThanOrEqual(2);
     expect(hoveredMoved).toBe(false);
   }, 30_000);
+});
+
+describe("blinks", () => {
+  it("asks for no frames to blink eyes drawn shut, and draws a blink on eyes drawn open", () => {
+    showFrames(60, 60);
+    const shut = holdTako("blink-shut", { state: "idle", paint: { ink: "#ff8a00", look: "plain" } });
+    const open = holdTako("blink-open", { state: "idle", paint: { ink: "#ff8a00", look: "wide-eyes" } });
+    const drawing = (who: string) => document.getElementById(takoSourceId(who))!.innerHTML;
+    showFrames(60, 60);
+    expect(frames).toHaveLength(0);
+    const standing = drawing("blink-open");
+    shut.blink();
+    showFrames(60, 4);
+    expect(frames).toHaveLength(0);
+    open.blink();
+    showFrames(60, 4);
+    expect(drawing("blink-open")).not.toBe(standing);
+    showFrames(60, 60);
+    expect(drawing("blink-open")).toBe(standing);
+    shut.release();
+    open.release();
+  });
+});
+
+describe("takos scrolled out of sight", () => {
+  it("end their beat, so the takos still on screen keep theirs, and hold no timer until they come back standing", async () => {
+    await loadMove("jelly");
+    let report: IntersectionObserverCallback = () => {};
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(callback: IntersectionObserverCallback) { report = callback; }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const paint = { ink: "#ff8a00", look: "wide-eyes" };
+    const names = Array.from({ length: 30 }, (_, i) => `scrolled-${i}`);
+    const surfaces = names.map(() => document.createElement("span"));
+    const holds = names.map((who, i) => holdTako(who, { state: "idle", paint, surface: surfaces[i] }));
+    for (const hold of holds) hold.setIdleBeats(true);
+    const drawings = names.map((who) => document.getElementById(takoSourceId(who))!);
+    const scroll = (i: number, isIntersecting: boolean) => report([{ target: surfaces[i]!, isIntersecting } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
+    const step = () => { vi.advanceTimersByTime(1000 / 60); showFrames(60, 1); };
+    let last = drawings.map((drawing) => drawing.innerHTML), gone: number[] = [];
+    for (let f = 0; f < 60 * 120 && gone.length < 2; f += 1) {
+      step();
+      const now = drawings.map((drawing) => drawing.innerHTML), moving = now.flatMap((markup, i) => (markup === last[i] ? [] : [i]));
+      last = now;
+      if (moving.length === 2) gone = moving;
+    }
+    expect(gone).toHaveLength(2);
+    for (const i of gone) scroll(i, false);
+    let starts = 0;
+    const was = new Set<number>();
+    for (let f = 0; f < 60 * 40; f += 1) {
+      step();
+      const now = drawings.map((drawing) => drawing.innerHTML), moving = new Set(now.flatMap((markup, i) => (markup === last[i] ? [] : [i])));
+      for (const i of moving) if (!was.has(i)) starts += 1;
+      was.clear();
+      for (const i of moving) was.add(i);
+      last = now;
+    }
+    expect(starts).toBeGreaterThan(10);
+    for (const i of gone) scroll(i, true);
+    step();
+    for (const i of gone) expect(drawings[i]!.innerHTML).toBe(stillTakoMarkup("idle", paint, takoSourceId(names[i]!)));
+    names.forEach((_, i) => scroll(i, false));
+    expect(vi.getTimerCount()).toBe(0);
+    for (const hold of holds) hold.release();
+    vi.useRealTimers();
+  }, 60_000);
 });

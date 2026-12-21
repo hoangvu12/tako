@@ -12,8 +12,6 @@ export interface FacePaint {
   blush: { rx: number; ry: number };
   /** How open open eyes are, 0..1 (a blink); eyes drawn as dashes are already shut. */
   eyesOpen: number;
-  /** How much larger each working eye is drawn, left then right. */
-  eyeGrow: readonly [number, number];
   /** Drawn in place of the face's own mouth ("" for none). */
   mouth?: string;
 }
@@ -41,13 +39,13 @@ export function faceMarkup(F: FaceMarks, look: FacePaint): string {
   const opened = (inner: string) => (look.eyesOpen < 1 ? `<g transform="scale(1 ${f(Math.max(SHUT_LIMIT, look.eyesOpen))})">${inner}</g>` : inner);
   const white = (rx: number, ry: number, px: number) => opened(`<ellipse cx="0" cy="-0.3" rx="${rx}" ry="${ry}" fill="#fff" stroke="${line}" stroke-width="${wide(2.4)}"/><circle cx="${px}" cy="0.1" r="3" fill="${line}"/>`);
   const eyeOf = (i: number) => {
-    const [a, b] = F.eyes[i]!, c: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], side = i ? 1 : -1, grow = look.eyeGrow[i ? 1 : 0];
+    const [a, b] = F.eyes[i]!, c: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], side = i ? 1 : -1;
     const own = (p: Point) => [((p[0] - c[0]) * cos + (p[1] - c[1]) * sin) / m, (-(p[0] - c[0]) * sin + (p[1] - c[1]) * cos) / m] as const, [la, lb] = [own(a), own(b)];
     if (kind === "content" || kind === "happy" || (kind === "peek" && i === 0)) return dash([a, b]);
     if (kind === "asleep") return at(c, stroke(`M ${f(la[0])} 1.5 L ${f(lb[0])} 1.5`, 4.2));
     if (kind === "crying") return at(c, stroke(`M ${f(la[0] * 0.8)} ${f(-la[1] * 0.45)} L ${f(lb[0] * 0.8)} ${f(-lb[1] * 0.45)}`, 4.2));
     if (kind === "excited") return at(c, stroke(`M ${side * 3.6} -4 L ${side * -3.4} 0 L ${side * 3.6} 4`, 3.8));
-    if (kind === "working") return at(c, opened(`<ellipse cx="0" cy="0" rx="${3.5 * grow}" ry="${4.7 * grow}" fill="${line}"/>`));
+    if (kind === "working") return at(c, opened(`<ellipse cx="0" cy="0" rx="3.5" ry="4.7" fill="${line}"/>`));
     return at(c, kind === "sideEye" ? white(6.6, 5, 2.6) : white(6.2, 5, -2.2));
   };
   const open = (half: number, deep: number, fang: boolean) => `<path d="M ${-half} 0.2 L ${half} 0.2 Q ${half} ${f(deep + 0.2)} 0 ${f(deep + 0.2)} Q ${-half} ${f(deep + 0.2)} ${-half} 0.2 Z" fill="${INK.mouth}" stroke="${line}" stroke-width="${wide(2.8)}" stroke-linejoin="round"/>`

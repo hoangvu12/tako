@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { botOwner, chiefScope } from "../../packages/shared/bot-owner.ts";
 import { z } from "zod";
 import { MAUS_COLOR_NAMES } from "../../packages/shared/wire.ts";
+import { takoLookId } from "../../packages/shared/tako-looks.ts";
 import { soulDiffLines } from "../../packages/shared/line-diff.ts";
 import { newId, type ModelSelection } from "./contracts.ts";
 import { fitsOnOneLine, parseBotProfilePatch } from "./bot-profile.ts";
@@ -39,6 +40,11 @@ const planSchema = z.object({
     z.object({ action: z.literal("update"), botId: z.string().min(1).max(128), fields: fieldsSchema }).strict(),
   ])).min(1).max(24),
 }).strict();
+
+const withDroppedLooksAsPlain = (request: TeamSetupRequest): TeamSetupRequest => ({
+  ...request,
+  operations: request.operations.map((operation) => (typeof operation.fields.look === "string" ? { ...operation, fields: { ...operation.fields, look: takoLookId(operation.fields.look) } } : operation)),
+});
 
 export class TeamSetupError extends Error {
   readonly status: number;
@@ -334,7 +340,8 @@ export class TeamSetupRequestService {
     return { requestId: request.requestId, messageId: message.id, title, summary: title, detail };
   }
 
-  private async apply(request: TeamSetupRequest, immediate = false, canCommit?: () => boolean): Promise<TeamSetupResult> {
+  private async apply(stored: TeamSetupRequest, immediate = false, canCommit?: () => boolean): Promise<TeamSetupResult> {
+    const request = withDroppedLooksAsPlain(stored);
     const receipt = this.options.store.bot(request.botId)?.lastTeamSetupReceipt;
     if (receipt?.requestId === request.requestId) return receipt.result;
     try {

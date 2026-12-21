@@ -28,6 +28,8 @@ const xs = REST.outline.map((p) => p[0]);
 /** The middle of the standing drawing's floor: bodies stretch about it. */
 export const FLOOR: Point = [(Math.min(...xs) + Math.max(...xs)) / 2, Math.max(...REST.outline.map((p) => p[1]))];
 
+let lastOnBody: { key: TakoKey; body: TakoBodyId; on: TakoKey } | null = null;
+
 /**
  * A key on another body: stretched by the body's width and height scale along the key's own up (so a tipped or lying tall body stays
  * tall along itself), about the middle of the standing drawing's floor, then moved so its lowest point lands where a stretch along the
@@ -36,13 +38,14 @@ export const FLOOR: Point = [(Math.min(...xs) + Math.max(...xs)) / 2, Math.max(.
 export function onBody(key: TakoKey, body: TakoBodyId): TakoKey {
   const [sx, sy] = BODY_SCALES[body];
   if (sx === 1 && sy === 1) return key;
+  if (lastOnBody?.key === key && lastOnBody.body === body) return lastOnBody.on;
   const ul = Math.hypot(...key.up) || 1, u = [key.up[0] / ul, key.up[1] / ul] as const, v = [-u[1], u[0]] as const;
   const L = [sx * v[0] * v[0] + sy * u[0] * u[0], sx * v[0] * v[1] + sy * u[0] * u[1], sx * v[1] * v[0] + sy * u[1] * u[0], sx * v[1] * v[1] + sy * u[1] * u[1]] as const;
   const s = (p: Point): Point => { const x = p[0] - FLOOR[0], y = p[1] - FLOOR[1]; return [FLOOR[0] + L[0] * x + L[1] * y, FLOOR[1] + L[2] * x + L[3] * y]; };
   const low = Math.max(...key.outline.map((p) => p[1])), dy = FLOOR[1] + sy * (low - FLOOR[1]) - Math.max(...key.outline.map((p) => s(p)[1]));
   const m = (p: Point): Point => { const q = s(p); return [q[0], q[1] + dy]; };
   const F = key.face, M = key.ring.M, shine = m([key.shine[0], key.shine[1]]);
-  return {
+  const on: TakoKey = {
     ...key, outline: key.outline.map(m), head: m(key.head), inner: key.inner.map(m),
     up: [L[3] * key.up[0] - L[1] * key.up[1], -L[2] * key.up[0] + L[0] * key.up[1]], shine: [shine[0], shine[1], key.shine[2] * sx, key.shine[3] * sy],
     face: { ...F, eyes: F.eyes.map(([a, b]): [Point, Point] => [m(a), m(b)]), mouth: m(F.mouth), blush: F.blush.map(m), mouthWidth: F.mouthWidth * sx },
@@ -50,6 +53,8 @@ export function onBody(key: TakoKey, body: TakoBodyId): TakoKey {
     hands: key.hands.map((h) => ({ root: m(h.root), tip: m(h.tip), r: h.r * sx })),
     lines: key.lines.map((l) => ({ ...l, points: l.points.map(m) })),
   };
+  lastOnBody = { key, body, on };
+  return on;
 }
 
 /**

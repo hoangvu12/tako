@@ -3,9 +3,9 @@ import type { Point, TakoKey } from "../puppet/key.ts";
 import type { MoveStop } from "../puppet/move.ts";
 import { INK, onBody } from "../puppet/style.ts";
 
-interface Tick { a: Point; b: Point; w: number; o: number }
+interface Tick { startFromTip: Point; endFromTip: Point; width: number; opacity: number }
 interface SparkleSet { side: "left" | "right"; ticks: Tick[] }
-/** The ticks of each hop drawing that shows them, as read from the reference. */
+/** The gold ticks of each hop drawing that shows them, as read from the reference: lengths in body heights, from the leading flap's tip. */
 export type SparkleSets = Record<string, SparkleSet>;
 
 const TIP = { left: 64, right: 152 } as const;
@@ -17,12 +17,15 @@ const HOPS: Hop[] = [
   { off: "#4s", top: "#5s", fall: ["#6s", "#7s"], land: "#8s", mirrored: true },
 ];
 
-const middle = (t: Tick): Point => [(t.a[0] + t.b[0]) / 2, (t.a[1] + t.b[1]) / 2];
-const scaled = (ticks: Tick[], k: number, o: number): Tick[] => ticks.map((t) => {
+const middle = (t: Tick): Point => [(t.startFromTip[0] + t.endFromTip[0]) / 2, (t.startFromTip[1] + t.endFromTip[1]) / 2];
+const scaled = (ticks: Tick[], k: number, opacity: number): Tick[] => ticks.map((t) => {
   const m = middle(t), near = 0.5 + 0.5 * Math.min(1, k), s = (p: Point): Point => [m[0] * k + (p[0] - m[0]) * near, m[1] * k + (p[1] - m[1]) * near];
-  return { a: s(t.a), b: s(t.b), w: t.w * Math.min(1, 0.5 + 0.5 * k), o };
+  return { startFromTip: s(t.startFromTip), endFromTip: s(t.endFromTip), width: t.width * Math.min(1, 0.5 + 0.5 * k), opacity };
 });
-const mirror = (set: SparkleSet): SparkleSet => ({ side: set.side === "left" ? "right" : "left", ticks: set.ticks.map((t) => ({ ...t, a: [-t.a[0], t.a[1]], b: [-t.b[0], t.b[1]] })) });
+const mirror = (set: SparkleSet): SparkleSet => ({
+  side: set.side === "left" ? "right" : "left",
+  ticks: set.ticks.map((t) => ({ ...t, startFromTip: [-t.startFromTip[0], t.startFromTip[1]], endFromTip: [-t.endFromTip[0], t.endFromTip[1]] })),
+});
 
 interface SparkleStop { t: number; top: string; sets: SparkleSet[] }
 
@@ -47,19 +50,25 @@ const f = (v: number) => v.toFixed(2);
 
 /** (t, body) => the gold ticks around the hopping tako at time t, with a thin dark edge so they read at 36 px; empty between hops. */
 export function sparklePainter(stops: readonly MoveStop[], keys: Readonly<Record<string, TakoKey>>, read: SparkleSets): (t: number, body: TakoBodyId) => string {
-  const marks = sparkleStops(stops, read);
+  const marks = sparkleStops(stops, read), tops = new Map<string, TakoKey>();
+  const topOn = (top: string, body: TakoBodyId) => {
+    const asked = `${top} ${body}`;
+    let key = tops.get(asked);
+    if (!key) tops.set(asked, (key = onBody(keys[top]!, body)));
+    return key;
+  };
   return (t, body) => {
     const i = marks.findIndex((s, j) => j < marks.length - 1 && s.t <= t && t < marks[j + 1]!.t && s.sets.length === marks[j + 1]!.sets.length && marks[j + 1]!.t - s.t <= 0.31);
     if (i < 0) return "";
-    const A = marks[i]!, B = marks[i + 1]!, u = (t - A.t) / (B.t - A.t), key = onBody(keys[A.top]!, body);
+    const A = marks[i]!, B = marks[i + 1]!, u = (t - A.t) / (B.t - A.t), key = topOn(A.top, body);
     const ys = key.outline.map((p) => p[1]), H = Math.max(...ys) - Math.min(...ys);
     let svg = "";
     A.sets.forEach((set, si) => {
       const tip = key.outline[TIP[set.side]]!;
       set.ticks.forEach((ta, ti) => {
-        const tb = B.sets[si]!.ticks[ti]!, o = lerp(ta.o, tb.o, u * u * (3 - 2 * u));
+        const tb = B.sets[si]!.ticks[ti]!, o = lerp(ta.opacity, tb.opacity, u * u * (3 - 2 * u));
         if (o < 0.02) return;
-        const p = (v: Point): Point => [tip[0] + v[0] * H, tip[1] + v[1] * H], a = p(lerpPoint(ta.a, tb.a, u)), c = p(lerpPoint(ta.b, tb.b, u)), w = lerp(ta.w, tb.w, u) * H;
+        const p = (v: Point): Point => [tip[0] + v[0] * H, tip[1] + v[1] * H], a = p(lerpPoint(ta.startFromTip, tb.startFromTip, u)), c = p(lerpPoint(ta.endFromTip, tb.endFromTip, u)), w = lerp(ta.width, tb.width, u) * H;
         const line = (stroke: string, width: number) => `<path d="M ${f(a[0])} ${f(a[1])} L ${f(c[0])} ${f(c[1])}" stroke="${stroke}" stroke-width="${f(width)}" stroke-linecap="round" fill="none"/>`;
         svg += `<g opacity="${o.toFixed(2)}">${line(INK.line, w + 1.6)}${line(INK.gold, w)}</g>`;
       });

@@ -6,7 +6,6 @@ export type TakoFace = "content" | "happy" | "excited" | "asleep" | "crying" | "
 export interface FaceLook {
   face: TakoFace;
   eyesOpen: number;
-  eyeGrow: readonly [number, number];
 }
 
 const FACES: Partial<Record<MarkState, TakoFace>> = {
@@ -24,11 +23,12 @@ export function stateFace(state: MarkState, hovered = false): TakoFace {
   return hovered && face === "content" ? "peek" : face;
 }
 
-const AS_DRAWN = [1, 1] as const;
-
-/** The face drawn now: a change of face shuts the eyes on the old one and opens them on the new; a blink shuts them by lidsShut. */
+/**
+ * The face drawn now: a change of face shuts the eyes on `from` until halfway, then opens them on `face`; a blink shuts them by
+ * lidsShut. A change from a face to itself starts past halfway, where it only opens the eyes.
+ */
 export function faceLook(face: TakoFace, change: { from: TakoFace; progress: number } | null, lidsShut: number): FaceLook {
   const open = 1 - lidsShut;
-  if (!change || change.from === face) return { face, eyesOpen: open, eyeGrow: AS_DRAWN };
-  return { face: change.progress < 0.5 ? change.from : face, eyesOpen: open * Math.abs(1 - 2 * change.progress), eyeGrow: AS_DRAWN };
+  if (!change) return { face, eyesOpen: open };
+  return { face: change.progress < 0.5 ? change.from : face, eyesOpen: open * Math.abs(1 - 2 * change.progress) };
 }

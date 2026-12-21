@@ -1,6 +1,6 @@
 import type { TakoBodyId } from "../../../../../packages/shared/tako-looks.ts";
 import type { Hand, InnerLine, TakoKey } from "../puppet/key.ts";
-import { REST_NAME, moveTimeline, type MoveStop } from "../puppet/move.ts";
+import { REST_NAME, flat, moveTimeline, rebuild, type MoveStop, type Shape } from "../puppet/move.ts";
 import { REST } from "../puppet/rest.ts";
 import { sparklePainter, type SparkleSets } from "./sparkles.ts";
 
@@ -37,12 +37,8 @@ export interface MoveData {
 const PIXEL_STEP = 0.05;
 const STEPS: Readonly<Record<string, number>> = { up: 0.0005, faceOn: 0.005, ringFront: 0.005, shineOn: 0.005, on: 0.005, hemPhase: 0.005 };
 
-type Shape = number | readonly Shape[] | { readonly [field: string]: Shape };
-const flat = (v: Shape): number[] => (Array.isArray(v) ? v.flatMap(flat) : typeof v === "number" ? [v] : Object.values(v).flatMap(flat));
 const stepsOf = (v: Shape, step: number): number[] =>
   Array.isArray(v) ? v.flatMap((x) => stepsOf(x, step)) : typeof v === "number" ? [step] : Object.entries(v).flatMap(([k, x]) => stepsOf(x, STEPS[k] ?? PIXEL_STEP));
-const rebuild = (x: Shape, next: () => number): Shape =>
-  Array.isArray(x) ? x.map((y) => rebuild(y, next)) : typeof x === "number" ? next() : Object.fromEntries(Object.entries(x).map(([k, y]) => [k, rebuild(y, next)]));
 
 export function decodeMove(name: MoveName, data: MoveData): Move {
   const rest: TakoKey = { ...REST, hands: data.rest.hands, lines: data.rest.lines, ...(data.rest.hemPhase === undefined ? {} : { hemPhase: data.rest.hemPhase }) };
@@ -56,7 +52,7 @@ export function decodeMove(name: MoveName, data: MoveData): Move {
   }
   const stops: MoveStop[] = data.stops.map(([t, key, hold]) => ({ t, key, hold: hold === 1 }));
   return {
-    name, seconds: stops.at(-1)!.t, keyAt: moveTimeline(keys, stops), loop: data.loop, still: data.still,
+    name, seconds: stops.at(-1)!.t, keyAt: moveTimeline(keys, stops, data.loop), loop: data.loop, still: data.still,
     around: data.sparkles && sparklePainter(stops, keys, data.sparkles),
   };
 }

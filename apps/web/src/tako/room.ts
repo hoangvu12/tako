@@ -1,9 +1,10 @@
 import type { TakoBodyId } from "../../../../packages/shared/tako-looks.ts";
+import { TAKO_VIEW, toView } from "./draw.ts";
 import type { Move } from "./moves/index.ts";
 import { centroid } from "./puppet/hem.ts";
 import type { Point, TakoKey } from "./puppet/key.ts";
 import { REST } from "./puppet/rest.ts";
-import { FLOOR, STROKE, onBody } from "./puppet/style.ts";
+import { STROKE, onBody } from "./puppet/style.ts";
 
 /** How far past its box a tako may draw before something cuts it off, per side, in view units (the box is 84 across). */
 export type Room = readonly [left: number, top: number, right: number, bottom: number];
@@ -13,12 +14,9 @@ export type Fit = readonly [across: number, upDown: number];
 export const ANY_ROOM: Room = [Infinity, Infinity, Infinity, Infinity];
 export const FULL_TRAVEL: Fit = [1, 1];
 
-const VIEW_PER_PIXEL = 0.75;
-const BOX = { left: -42, top: -82, right: 42, bottom: 2 };
+const BOX = { low: [TAKO_VIEW.left, TAKO_VIEW.top], high: [TAKO_VIEW.left + TAKO_VIEW.size, TAKO_VIEW.top + TAKO_VIEW.size] } as const;
 const EDGE = STROKE / 2 + 2;
 const SAMPLES_PER_SECOND = 30;
-
-const toView = (p: Point): Point => [VIEW_PER_PIXEL * (p[0] - FLOOR[0]), VIEW_PER_PIXEL * (p[1] - FLOOR[1]) - 1.5];
 
 interface Drawn { middle: Point; low: Point; high: Point }
 
@@ -39,14 +37,15 @@ const standingOf = (body: TakoBodyId): Drawn => {
  * back in. Nothing is asked of the standing drawing (a tall tako's ears may already pass the box), so standing never moves.
  */
 export function shiftInRoom(key: TakoKey, body: TakoBodyId, fit: Fit, room: Room): Point {
-  const home = standingOf(body), now = drawnOf(key, body), low = [BOX.left - room[0], BOX.top - room[1]], high = [BOX.right + room[2], BOX.bottom + room[3]];
-  return [0, 1].map((axis) => {
-    let shift = (fit[axis]! - 1) * (now.middle[axis]! - home.middle[axis]!);
-    const least = Math.min(low[axis]!, home.low[axis]!), most = Math.max(high[axis]!, home.high[axis]!);
-    if (now.low[axis]! + shift < least) shift = least - now.low[axis]!;
-    else if (now.high[axis]! + shift > most) shift = most - now.high[axis]!;
+  const home = standingOf(body), now = drawnOf(key, body), low = [BOX.low[0] - room[0], BOX.low[1] - room[1]], high = [BOX.high[0] + room[2], BOX.high[1] + room[3]];
+  const along = (axis: 0 | 1) => {
+    let shift = (fit[axis] - 1) * (now.middle[axis] - home.middle[axis]);
+    const least = Math.min(low[axis]!, home.low[axis]), most = Math.max(high[axis]!, home.high[axis]);
+    if (now.low[axis] + shift < least) shift = least - now.low[axis];
+    else if (now.high[axis] + shift > most) shift = most - now.high[axis];
     return shift;
-  }) as Point;
+  };
+  return [along(0), along(1)];
 }
 
 /** The room between a mark's box and the nearest thing that clips it (a scrolling list, or the window), in view units. */
@@ -62,25 +61,40 @@ export function roomAround(mark: Element, unitsPerPixel: number): Room {
     right = Math.min(right, clip.right);
     bottom = Math.min(bottom, clip.bottom);
   }
-  return [box.left - left, box.top - top, right - box.right, bottom - box.bottom].map((px) => Math.max(0, px * unitsPerPixel)) as unknown as Room;
+  const units = (px: number) => Math.max(0, px * unitsPerPixel);
+  return [units(box.left - left), units(box.top - top), units(right - box.right), units(bottom - box.bottom)];
 }
 
-const fits = new Map<string, Fit>();
+/** One sample of a move where it draws past its box: on which side of the Room, how far past, and how far it has travelled that way. */
+interface Reach { side: 0 | 1 | 2 | 3; past: number; travelled: number }
+
+const reaches = new Map<string, Reach[]>();
+
+function reachOf(move: Move, body: TakoBodyId): Reach[] {
+  const asked = `${move.name} ${body}`;
+  let reach = reaches.get(asked);
+  if (reach) return reach;
+  const home = standingOf(body);
+  reach = [];
+  for (let i = 0; i <= move.seconds * SAMPLES_PER_SECOND; i += 1) {
+    const now = drawnOf(move.keyAt(i / SAMPLES_PER_SECOND), body);
+    for (const axis of [0, 1] as const) {
+      const travelled = now.middle[axis] - home.middle[axis];
+      if (Math.abs(travelled) <= 1e-6) continue;
+      const past = travelled < 0 ? BOX.low[axis] - now.low[axis] : now.high[axis] - BOX.high[axis];
+      if (past > 0) reach.push({ side: travelled < 0 ? axis : axis === 0 ? 2 : 3, past, travelled: Math.abs(travelled) });
+    }
+  }
+  reaches.set(asked, reach);
+  return reach;
+}
 
 /** How much of a move's travel away from standing keeps it inside the room, across and up and down (1 all of it, 0 none). */
 export function fitFor(move: Move, body: TakoBodyId, room: Room): Fit {
-  const asked = `${move.name} ${body} ${room.map(Math.round).join(" ")}`;
-  let fit = fits.get(asked);
-  if (fit) return fit;
-  const home = standingOf(body), kept = [1, 1];
-  for (let i = 0; i <= move.seconds * SAMPLES_PER_SECOND; i += 1) {
-    const now = drawnOf(move.keyAt(i / SAMPLES_PER_SECOND), body), low = [BOX.left - room[0], BOX.top - room[1]], high = [BOX.right + room[2], BOX.bottom + room[3]];
-    for (const axis of [0, 1]) {
-      const travelled = now.middle[axis]! - home.middle[axis]!, over = travelled < 0 ? low[axis]! - now.low[axis]! : now.high[axis]! - high[axis]!;
-      if (over > 0 && Math.abs(travelled) > 1e-6) kept[axis] = Math.min(kept[axis]!, Math.max(0, 1 - over / Math.abs(travelled)));
-    }
+  const kept = [1, 1];
+  for (const { side, past, travelled } of reachOf(move, body)) {
+    const over = past - room[side], axis = side % 2;
+    if (over > 0) kept[axis] = Math.min(kept[axis]!, Math.max(0, 1 - over / travelled));
   }
-  fit = [kept[0]!, kept[1]!];
-  fits.set(asked, fit);
-  return fit;
+  return [kept[0]!, kept[1]!];
 }

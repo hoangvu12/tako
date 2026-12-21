@@ -6,8 +6,8 @@ import { REST } from "./rest";
 import { drawTako } from "./tako";
 
 const INK = "#8a7a9e";
-const CALM: FaceLook = { face: "content", eyesOpen: 1, eyeGrow: [1, 1] };
-const WORKING: FaceLook = { face: "working", eyesOpen: 1, eyeGrow: [1, 1] };
+const CALM: FaceLook = { face: "content", eyesOpen: 1 };
+const WORKING: FaceLook = { face: "working", eyesOpen: 1 };
 const drawn = (look: TakoLookId, key: TakoKey = REST, face: FaceLook = CALM, ink = INK) => drawTako(key, { ink, faceInk: "#2a1116", body: "regular", look }, face, "t");
 const BODY_FILL = `style="fill:${INK};stroke:${INK}"`;
 const LAPTOP_GREY = "#dcdae4";
