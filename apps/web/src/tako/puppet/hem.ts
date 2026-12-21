@@ -97,7 +97,7 @@ export function hemWave(key: TakoKey, line: number): HemWave {
   const floor = Math.max(...o.map(along)), raise = Math.max(...fit.map((j) => am + slope * (ss[j]! - sm))) + P.hang * S - floor;
   const base = (s: number) => am + slope * (s - sm) - raise, mid = (ss[0]! + ss[m - 1]!) / 2, phase = key.hemPhase ?? 0;
   const arch = (th: number) => (1 + Math.cos(2 * Math.PI * th)) / 2, K = P.hang * S + P.leg * D;
-  const leg = (th: number) => { const x = (th - Math.round(th)) / P.legWidth; return Math.abs(x) < 1 ? K * Math.sqrt(1 - x * x) : -Infinity; };
+  const leg = (th: number) => K * (1 - ((th - Math.round(th)) / P.legWidth) ** 2);
   const lerp = (p: Point, q: Point, k: number): Point => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k], dir = Math.sign(ss[m - 1]! - ss[0]!) || 1;
   const front: Point[] = [], back: Point[] = [];
   for (let j = 0; j < m; j += 1) {
