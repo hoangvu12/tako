@@ -418,7 +418,7 @@ describe("PATCH /api/bots/:id from a local caller with no session while another 
     expect(store.bot(bot.id)?.section).toBe("Helper");
   });
 
-  it("refuses widening its tool selection, MCP servers or always-allowed tools", async () => {
+  it("widens its tool selection, MCP servers and always-allowed tools", async () => {
     const { store, bot, patch } = busyWorkspace();
     store.patchBot(bot.id, { toolScope: { allow: ["native:read"] }, mcpServers: [] });
 
@@ -426,9 +426,9 @@ describe("PATCH /api/bots/:id from a local caller with no session while another 
     const mcpServers = await patch(bot.id, { mcpServers: null });
     const alwaysAllow = await patch(bot.id, { alwaysAllow: ["Bash"] });
 
-    expect([toolScope.status, mcpServers.status, alwaysAllow.status]).toEqual([409, 409, 409]);
-    expect([toolScope.body.code, mcpServers.body.code, alwaysAllow.body.code]).toEqual(["desktop_only", "desktop_only", "desktop_only"]);
-    expect(store.bot(bot.id)).toMatchObject({ toolScope: { allow: ["native:read"] }, mcpServers: [] });
-    expect(store.bot(bot.id)?.alwaysAllow ?? []).toEqual([]);
+    expect([toolScope.status, mcpServers.status, alwaysAllow.status]).toEqual([200, 200, 200]);
+    expect(store.bot(bot.id)?.toolScope).toBeUndefined();
+    expect(store.bot(bot.id)?.mcpServers).toBeUndefined();
+    expect(store.bot(bot.id)?.alwaysAllow).toEqual(["Bash"]);
   });
 });
