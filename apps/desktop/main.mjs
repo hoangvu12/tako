@@ -151,7 +151,7 @@ let pendingChatLink = chatLinkFromCommandLine(process.argv);
 let mainWindow = null;
 const serverUnavailableWindows = new WeakSet();
 let unreadCount = 0;
-let unreadOverlayIcon = null;
+let unreadBadge = null;
 
 const windowStateFile = createWindowStateFile({ file: () => path.join(app.getPath("userData"), "window-state.json"), log: message => slog(message) });
 
@@ -159,9 +159,8 @@ function applyUnreadBadge(win = mainWindow) {
   const count = normalizeUnreadCount(unreadCount);
   if (process.platform === "win32") {
     if (!win || win.isDestroyed()) return;
-    unreadOverlayIcon ??= nativeImage.createFromPath(APP_ICON).resize({ width: 16, height: 16 });
     win.setOverlayIcon(
-      count > 0 && !unreadOverlayIcon.isEmpty() ? unreadOverlayIcon : null,
+      count > 0 && unreadBadge && !unreadBadge.isEmpty() ? unreadBadge : null,
       count > 0 ? `${count} unread conversation${count === 1 ? "" : "s"}` : "No unread conversations",
     );
     return;
@@ -1019,10 +1018,11 @@ ipcMain.on("screen:preview-intent", localOnlySync("screen:preview-intent", (even
 ipcMain.handle("screen:live-intent", localOnly("screen:live-intent", async (event) =>
   process.platform === "darwin" && displayMediaGuard.begin(event.senderFrame, { live: true })));
 
-ipcMain.on("desktop:unread-count", (event, value) => {
+ipcMain.on("desktop:unread-count", (event, value, badgePng) => {
   const sender = BrowserWindow.fromWebContents(event.sender);
   if (!sender || sender !== mainWindow || sender.isDestroyed()) return;
   unreadCount = normalizeUnreadCount(value);
+  unreadBadge = typeof badgePng === "string" && badgePng.startsWith("data:image/png;base64,") ? nativeImage.createFromDataURL(badgePng) : null;
   applyUnreadBadge(sender);
 });
 
