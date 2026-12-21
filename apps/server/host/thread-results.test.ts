@@ -10,7 +10,7 @@ const settled = () => new Promise((resolve) => setImmediate(resolve));
 it("hands a thread's first result to its parent after a restart that landed while a carry-on was pending", async () => {
   const store = new Store(() => sonnet);
   const bot = store.createBot({ name: "Fixer" });
-  const task = store.createTask(bot.id, "Switch fix", false, undefined, { botId: bot.id, name: bot.name, threadId: bot.threadId })!;
+  const task = store.createTask(bot.id, "Switch fix", false, undefined, { botId: bot.id, name: bot.name, threadId: bot.threadId, at: Date.now() })!;
   const results = (carryOnPending: boolean) => {
     const delivered: Array<{ parentThreadId: string; outcome: ThreadOutcome }> = [];
     const watcher = createThreadResults({ store, busy: () => carryOnPending, awaitsAnswerOrHandOff: () => false, workUnder: () => false,
