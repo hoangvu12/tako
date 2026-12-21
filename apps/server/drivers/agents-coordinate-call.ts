@@ -6,6 +6,7 @@ export interface CoordinateCall {
   canonical: Json;
   ids: string[];
   brief: string;
+  expecting: boolean;
 }
 
 export function coordinateCall(args: Json): CoordinateCall | ToolCallResult {
@@ -36,7 +37,9 @@ export function coordinateCall(args: Json): CoordinateCall | ToolCallResult {
   if (typeof canonical.device === "string" && canonical.device.trim() && canonical.isolation === "worktree") {
     return { text: 'Isolation "worktree" works only for teammates on this computer. Use isolation "shared".', isError: true };
   }
-  const brief = canonical.answers === undefined ? peerBrief(canonical.message as string, canonical) : canonical.message as string;
+  const fresh = canonical.answers === undefined;
+  const brief = fresh ? peerBrief(canonical.message as string, canonical) : canonical.message as string;
   const oversized = oversizedBrief(brief);
-  return oversized ? { text: oversized, isError: true } : { canonical, ids: ids as string[], brief };
+  const expecting = fresh && typeof canonical.expecting === "string" && canonical.expecting.trim() !== "";
+  return oversized ? { text: oversized, isError: true } : { canonical, ids: ids as string[], brief, expecting };
 }
