@@ -56,6 +56,19 @@ describe("finish guard", () => {
     expect(h.carried).toHaveLength(2);
   });
 
+  it("lets a thread settle when starting its carry-on throws", async () => {
+    const settled: string[] = [];
+    const guard = createFinishGuard({ botOf: () => "bot-1", held: () => false, line: () => {}, later: (run) => run(),
+      carryOn: () => { throw new Error("engine gone"); }, carryOnSettled: (threadId) => settled.push(threadId) });
+    const send = (body: Body) => guard.onEvent({ eventId: "e", provider: "fake", threadId: "t1", createdAt: "", ...body } as RuntimeEvent);
+    send({ type: "turn.started" });
+    send({ type: "item.started", itemType: "tool", title: "mcp__agents__run_command" });
+    send({ type: "item.completed", itemType: "assistant_text", text: "Done, the switch is updated." });
+    send({ type: "turn.completed", ok: true });
+    await expect.poll(() => settled).toEqual(["t1"]);
+    expect(guard.carryOnPending("t1")).toBe(false);
+  });
+
   it("carries an open plan on while each carry-on closes a step, and stops when one makes no progress", () => {
     const h = harness();
     h.turn("Drafted the reply.", { plan: PLAN });

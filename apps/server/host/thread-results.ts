@@ -27,6 +27,12 @@ function record(botId: string, threadId: string, parentThreadId: string, outcome
   return added.changes > 0;
 }
 
+const NOTHING_DELIVERED = "opened";
+
+const markOwed = (botId: string, threadId: string, parentThreadId: string, origin: WorkOrigin) =>
+  void db().prepare("INSERT OR IGNORE INTO thread_results (thread_id, message_id, bot_id, parent_thread, ok, result, origin, at, delivered_at) VALUES (?, ?, ?, ?, 1, '', ?, ?, ?)")
+    .run(threadId, NOTHING_DELIVERED, botId, parentThreadId, JSON.stringify(origin), Date.now(), Date.now());
+
 const markDelivered = (threadId: string, messageId: string) =>
   void db().prepare("UPDATE thread_results SET delivered_at = ? WHERE thread_id = ? AND message_id = ? AND delivered_at IS NULL").run(Date.now(), threadId, messageId);
 
@@ -106,6 +112,8 @@ export function createThreadResults(deps: ThreadResultsDeps) {
     opened(botId: string, threadId: string, origin: WorkOrigin): void {
       watched.set(threadId, { botId, origin });
       unsettled.add(threadId);
+      const parentThreadId = store.taskByThread(botId, threadId)?.openedBy?.threadId;
+      if (parentThreadId) markOwed(botId, threadId, parentThreadId, origin);
     },
     owes(parentThreadId: string): boolean {
       return [...unsettled].some((threadId) => {

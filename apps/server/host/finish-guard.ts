@@ -147,7 +147,7 @@ export function createFinishGuard(deps: FinishGuardDeps) {
     deps.carryOnSettled?.(threadId);
   }
   function carryOn(botId: string, threadId: string, note: string): void {
-    deps.carryOn(botId, threadId, note).catch(() => carried.delete(threadId)).finally(() => release(threadId));
+    new Promise((resolve) => resolve(deps.carryOn(botId, threadId, note))).catch(() => carried.delete(threadId)).finally(() => release(threadId));
   }
 
   async function reviewOnce(botId: string, threadId: string, turn: Turn, state: Carried): Promise<void> {
