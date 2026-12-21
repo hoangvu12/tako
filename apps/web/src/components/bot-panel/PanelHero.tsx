@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import type { MausState } from "@/lib/mascot";
 import type { Bot } from "@/state/store";
 import { BOT_PROFILE_LIMITS } from "../../../../../packages/shared/bot-profile";
 import { BotAvatar } from "../Avatar";
+import { useBotMarkState } from "../mascot-presence";
 import { Icon } from "../Icon";
 import type { BotPatch } from "../bot-settings/useBotSettingsDerived";
 
@@ -55,9 +55,8 @@ export function useInlineEdit(save: (value: string) => void) {
   return { draft, setDraft, start, onKeyDown, onBlur, buttonRef };
 }
 
-export function PanelHero({ bot, activeState, patch, editorOpen, onToggleEditor }: {
+export function PanelHero({ bot, patch, editorOpen, onToggleEditor }: {
   bot: Bot;
-  activeState: MausState;
   patch: (patch: BotPatch) => void;
   editorOpen: boolean;
   onToggleEditor: () => void;
@@ -68,6 +67,7 @@ export function PanelHero({ bot, activeState, patch, editorOpen, onToggleEditor 
   });
   // grok's mascot looks at the pointer, so while the avatar is hovered its eyes sit low and centred, clear of the pencil
   const [hovered, setHovered] = useState(false);
+  const markState = useBotMarkState(bot);
 
   return (
     <div className="group/hero flex flex-col items-center text-center">
@@ -85,7 +85,7 @@ export function PanelHero({ bot, activeState, patch, editorOpen, onToggleEditor 
       >
         {/* grok darkens the mascot itself to 30% on hover, its eyes stay open holes, a 14px pencil sits on top */}
         <span className="flex transition-[filter] duration-[140ms] ease-[ease] group-hover:brightness-[0.3] group-focus-visible:brightness-[0.3] group-aria-expanded:brightness-[0.3] motion-reduce:transition-none">
-          <BotAvatar bot={bot} size={64} state={activeState} gaze={hovered ? HOVER_GAZE : undefined} apartFromBot />
+          <BotAvatar bot={bot} size={64} state={markState} gaze={hovered ? HOVER_GAZE : undefined} />
         </span>
         <span
           aria-hidden="true"

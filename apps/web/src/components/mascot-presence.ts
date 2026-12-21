@@ -39,8 +39,8 @@ const STEP_STATES: Record<NonNullable<TurnFacts["activity"]>, MarkState> = {
 };
 
 export function turnMarkState(facts: TurnFacts, now: number): MarkState {
-  if (facts.running) return facts.composing ? "streaming" : facts.activity ? STEP_STATES[facts.activity] : "thinking";
   if (facts.awaiting) return "blocked";
+  if (facts.running) return facts.composing ? "streaming" : facts.activity ? STEP_STATES[facts.activity] : "thinking";
   const settled = facts.settled;
   if (!settled || now >= settled.at + SETTLED_HOLD_MS) return "idle";
   return settled.outcome === "success" ? "finished" : settled.outcome === "error" ? "failed" : "idle";
@@ -71,6 +71,7 @@ export function useBotMarkState(bot: MarkBot): MarkState {
   const composing = useLiveReplyActive(threadId || null);
   const stoppedAt = useStoppedAt(threadId);
   const running = Boolean(bot.busy);
+  const awaiting = bot.activity === "waiting-on-you";
   const last = lastNonReceipt(bot.messages);
   const failed = last?.kind === "activity" && last.tool?.ok === false;
   const [settled, setSettled] = useState<TurnFacts["settled"]>(() => seenTurns.get(threadId)?.settled ?? null);
@@ -98,13 +99,13 @@ export function useBotMarkState(bot: MarkBot): MarkState {
   useRerenderAt(settled ? settled.at + SETTLED_HOLD_MS : -Infinity);
   // a running turn shows the typing dots only while its reply is being written, and the bot's own mascot at work otherwise
   const activity = live.status?.activity;
-  const presence = useHeldPresence(running ? presenceKind({ writing: composing, activity, worked: true }) : null);
+  const presence = useHeldPresence(running && !awaiting ? presenceKind({ writing: composing, activity, worked: true }) : null);
   if (presence) return presence === "typing" ? TYPING_MARK : workingMark(activity);
   return turnMarkState({
     running,
     composing: composing || live.status?.activity === "reply",
     activity: running ? live.status?.activity ?? null : null,
-    awaiting: bot.activity === "waiting-on-you",
+    awaiting,
     settled,
   }, Date.now());
 }

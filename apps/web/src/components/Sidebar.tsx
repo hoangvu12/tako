@@ -16,6 +16,7 @@ import { usePhoneDrawer } from "./SidebarDrawer";
 import { botTooltip } from "./BotModelBadge"; import { SidebarBotRole } from "./BotRole";
 import { useBotMarkState } from "./mascot-presence";
 import { markMoves } from "@/tako/director";
+import { SIDEBAR_IDLE_BEATS } from "@/tako/engine";
 import { cn } from "@/lib/cn";
 import { useHeldMenuMotion, useMenuMotion } from "./MenuMotion";
 import { lastNonReceipt } from "@/lib/receipts";
@@ -344,6 +345,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
           motion={mascotMotion?.kind ?? "none"}
           motionKey={mascotMotion?.nonce ?? 0}
           animated={avatarAnimated}
+          idleBeats={SIDEBAR_IDLE_BEATS}
         />
         {/* Bottom-left, clear of the status dots on the right and of the row's hover actions. */}
         {simpleRow && <AvatarActivityDot activity={rowActivity} />}{bot.deviceOffline && <OfflineAvatarMark />}

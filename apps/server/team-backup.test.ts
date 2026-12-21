@@ -26,7 +26,7 @@ function fixture() {
   });
   const chief = store.createBot({ name: "Mira", section: "Engineering", description: "Full instructions\n".repeat(400) }, { seedMessages: false });
   store.setSoul(chief.id, "  Cite sources.\nRespect the user's current request. 🐭\n");
-  const scout = store.createBot({ name: "Scout", section: "Engineering", mascotBody: "pip", look: "crown", mascotFaceColor: "black" }, { seedMessages: false });
+  const scout = store.createBot({ name: "Scout", section: "Engineering", mascotBody: "pip", look: "shark-hood", mascotFaceColor: "black" }, { seedMessages: false });
   const otherChief = store.createBot({ name: "Ava", section: "Operations" }, { seedMessages: false });
   const archived = store.createBot({ name: "Archived" }, { seedMessages: false });
   store.patchBot(archived.id, { hidden: true });
@@ -88,18 +88,19 @@ describe("additive portable team backups", () => {
     expect(restored.bots.find((bot) => bot.name === "Dusk 2")?.color).toBe("silver");
   });
 
-  it("restores a bot saved before tako bodies with its colour and look and no body, and a tall bot as tall", () => {
+  it("restores a bot saved before tako bodies, wearing a dropped hat, with its colour, as plain and no body, and a tall bot as tall", () => {
     const { store, routines } = fixture();
     const older = store.createBot({ name: "Pebble", color: "plum", look: "crown" }, { seedMessages: false });
-    store.createBot({ name: "Reed", color: "teal", look: "beret", takoBody: "tall" }, { seedMessages: false });
+    store.createBot({ name: "Reed", color: "teal", look: "shark-hood", takoBody: "tall" }, { seedMessages: false });
     const backup = JSON.parse(JSON.stringify(createTeamBackup(store, routines.listRoutines(), "Bodies")));
     expect(backup.bots.find((bot: { key: string }) => bot.key === older.id)).not.toHaveProperty("takoBody");
+    expect(backup.bots.find((bot: { key: string }) => bot.key === older.id)).toHaveProperty("look", "crown");
     const restored = importTeamBackup(store, routines, backup, selection());
     const pebble = restored.bots.find((bot) => bot.name === "Pebble 2")!;
-    expect(pebble).toMatchObject({ color: "plum", look: "crown" });
+    expect(pebble).toMatchObject({ color: "plum", look: "plain" });
     expect(pebble).not.toHaveProperty("takoBody");
     expect(takoBodyId(pebble.takoBody)).toBe("regular");
-    expect(restored.bots.find((bot) => bot.name === "Reed 2")).toMatchObject({ color: "teal", look: "beret", takoBody: "tall" });
+    expect(restored.bots.find((bot) => bot.name === "Reed 2")).toMatchObject({ color: "teal", look: "shark-hood", takoBody: "tall" });
   });
 
   it("reads a body id no version draws as the regular body", () => {
@@ -195,7 +196,7 @@ describe("additive portable team backups", () => {
     expect(store.bot(otherChief.id)?.chiefOfStaff).toBe(true);
     expect(store.bot(archived.id)?.hidden).toBe(true);
     expect(importedScout.mascotBody).toBe(scout.mascotBody);
-    expect(importedScout.look).toBe("crown");
+    expect(importedScout.look).toBe("shark-hood");
     expect(importedScout.mascotFaceColor).toBe("black");
     expect(result.groups[0]).toMatchObject({ name: "Project room 2", section: "Engineering 2", memberIds: [importedChief.id, importedScout.id] });
     expect(result.groups[0].tasks?.map((task) => [task.title, task.createdAt])).toEqual(group.tasks?.map((task) => [task.title, task.createdAt]));

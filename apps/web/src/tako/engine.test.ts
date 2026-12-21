@@ -1,37 +1,49 @@
-import { describe, expect, it } from "vite-plus/test";
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import type { MarkState } from "../components/mascot-engine";
-import { takoLookId } from "../../../../packages/shared/tako-looks";
-import { BRIDGE_SECONDS, createAnimator } from "./animator";
-import { createDirector, seedOf, settledFace } from "./director";
-import { RESTING, smallSlotGrowth, takoMarkup } from "./draw";
+import { DuskMark } from "../components/mascot-view";
+import { createAnimator } from "./animator";
+import { createDirector } from "./director";
+import { takoMarkup } from "./draw";
 import { stillTakoMarkup } from "./engine";
-import { faceLook } from "./faces";
+import { stateFace, type FaceLook } from "./faces";
+import { MOVE_NAMES, loadMove, type Move, type MoveName } from "./moves";
+import type { Point } from "./puppet/key";
+import { REST } from "./puppet/rest";
+import { onBody } from "./puppet/style";
+import { ANY_ROOM, fitFor, shiftInRoom, type Room } from "./room";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const FRAME = 1 / 60;
+const moves = {} as Record<MoveName, Move>;
+beforeAll(async () => {
+  for (const name of MOVE_NAMES) moves[name] = await loadMove(name);
+});
 
-function tako(first: MarkState = "idle", seedText = "nova") {
-  const animator = createAnimator();
-  const director = createDirector(animator, first, { seed: seedOf(seedText), small: true, resting: first === "idle" });
+const largestStep = (outlines: readonly Point[][]) => {
+  let largest = 0;
+  for (let f = 1; f < outlines.length; f += 1) {
+    outlines[f]!.forEach((p, i) => { largest = Math.max(largest, Math.hypot(p[0] - outlines[f - 1]![i]![0], p[1] - outlines[f - 1]![i]![1])); });
+  }
+  return largest;
+};
+
+const ownStep = (name: MoveName) => largestStep(Array.from({ length: Math.round(moves[name].seconds * 60) + 1 }, (_, f) => moves[name].keyAt(f * FRAME).outline));
+
+function tako(first: MarkState) {
+  const animator = createAnimator(stateFace(first)), director = createDirector(animator, first), outlines: Point[][] = [];
   const run = (seconds: number) => {
     for (let left = Math.round(seconds / FRAME); left > 0; left -= 1) {
       director.advance(FRAME);
       animator.advance(FRAME);
+      outlines.push(animator.frame().key.outline);
     }
   };
-  const start = (state: MarkState) => {
-    director.setState(state);
-    director.setResting(false);
-  };
-  return { animator, director, run, start, clip: () => animator.status().clip, face: () => faceLook(director.state, animator.frame()).face };
+  return { animator, director, run, outlines, playing: () => animator.status().move };
 }
-
-describe("tako looks", () => {
-  it("draws an unknown or older body id as the plain tako", () => {
-    expect(takoLookId("kit")).toBe("plain");
-    expect(takoLookId(undefined)).toBe("plain");
-    expect(takoLookId("top-hat")).toBe("top-hat");
-  });
-});
 
 describe("tako bodies", () => {
   const drawn = (body?: string | null) => stillTakoMarkup("idle", { ink: "#604878", body }, "test");
@@ -43,303 +55,212 @@ describe("tako bodies", () => {
   });
 
   it("grows the tiny body in a small slot, and no other body", () => {
-    expect(smallSlotGrowth("tiny")).toBeGreaterThan(1);
-    for (const body of ["regular", "tall", "squat", "ball", "big", undefined]) expect(smallSlotGrowth(body), String(body)).toBe(1);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const growth = (body: string, size: number) => {
+      act(() => root.render(createElement(DuskMark, { colour: "#604878", size, body, animated: false })));
+      const scale = /^scale\(([\d.]+)\)$/.exec(host.querySelector("svg > g")?.getAttribute("transform") ?? "");
+      return scale ? Number(scale[1]) : 1;
+    };
+    expect(growth("tiny", 44)).toBeGreaterThan(1);
+    expect(growth("tiny", 96)).toBe(1);
+    for (const body of ["regular", "tall", "squat", "ball", "big"]) expect(growth(body, 44), body).toBe(1);
+    act(() => root.unmount());
+    host.remove();
   });
 });
 
 describe("a tako's face", () => {
-  const stillFace = (state: MarkState) => faceLook(state, { face: settledFace(state), faceChange: null, lidsShut: 0, degrees: [0, 0, 0] }).face;
-
-  it("rests with closed eyes and opens them only to watch you", () => {
-    expect(stillFace("idle")).toBe("content");
-    expect(stillFace("blocked")).toBe("sideEye");
+  it("shows the face of the bot's state", () => {
+    expect(stateFace("idle")).toBe("content");
+    expect(stateFace("working")).toBe("working");
+    expect(stateFace("blocked")).toBe("sideEye");
+    expect(stateFace("finished")).toBe("happy");
+    expect(stateFace("failed")).toBe("crying");
+    expect(stateFace("sleeping")).toBe("asleep");
+    expect(stateFace("curious")).toBe("peek");
   });
 
-  it("shows what a turn came to", () => {
-    expect(stillFace("finished")).toBe("happy");
-    expect(stillFace("failed")).toBe("crying");
-    expect(stillFace("working")).toBe("working");
-    expect(stillFace("sleeping")).toBe("asleep");
+  it("peeks at the pointer when calm, and keeps a busy face under it", () => {
+    expect(stateFace("idle", true)).toBe("peek");
+    expect(stateFace("working", true)).toBe("working");
   });
 
-  it("keeps a busy tako's eyes open through a calm beat, and closes them for calm at rest", () => {
-    const calm = (state: MarkState) => faceLook(state, { face: "calm", faceChange: null, lidsShut: 0, degrees: [0, 0, 0] });
-    for (const state of ["working", "thinking", "streaming", "searching"] as const) {
-      expect(calm(state).face, state).toBe("working");
-      expect(calm(state).eyesOpen, state).toBeGreaterThan(0.5);
-    }
-    expect(calm("idle").face).toBe("content");
-    expect(calm("listening").face).toBe("content");
-  });
-
-  it("draws a pinned face as the nearest face there is", () => {
-    expect(stillFace("curious")).toBe("peek");
-    expect(stillFace("suspicious")).toBe("sideEye");
-    expect(stillFace("scared")).toBe("sideEye");
-    expect(stillFace("drowsy")).toBe("asleep");
-    expect(stillFace("proud")).toBe("content");
-  });
-
-  it("peeks with one eye when the pointer rests on a resting tako, and shuts it again after", () => {
-    const { animator, director, face } = tako();
-    director.setHovered(true);
-    for (let i = 0; i < 30; i += 1) animator.advance(FRAME);
-    expect(face()).toBe("peek");
-    director.setHovered(false);
-    for (let i = 0; i < 30; i += 1) animator.advance(FRAME);
-    expect(face()).toBe("content");
-    expect(animator.status().settled).toBe(true);
-  });
-
-  it("shuts open eyes to a dash for a blink", () => {
-    const { animator, director, start, run } = tako();
-    start("working");
+  it("shuts its eyes for a blink and opens them again", () => {
+    const { animator, run } = tako("working");
     run(1);
-    const before = faceLook(director.state, animator.frame());
-    expect(before.face).toBe("working");
+    expect(animator.frame().face.eyesOpen).toBe(1);
     animator.blink();
-    run(0.11);
-    expect(faceLook(director.state, animator.frame()).eyesOpen).toBeLessThan(0.1);
-    run(0.3);
-    expect(faceLook(director.state, animator.frame()).eyesOpen).toBe(before.eyesOpen);
+    const open: number[] = [];
+    for (let f = 0; f < 60; f += 1) {
+      run(FRAME);
+      open.push(animator.frame().face.eyesOpen);
+    }
+    expect(Math.min(...open)).toBeLessThan(0.1);
+    expect(open.at(-1)).toBe(1);
+  });
+
+  it("never pops its eyes open or swaps faces with them open when a change of face turns back part-way", () => {
+    for (const turns of [[0.05], [0.1], [0.15], [0.2], [0.1, 0.05], [0.05, 0.2]]) {
+      const animator = createAnimator("content"), seen: FaceLook[] = [animator.frame().face];
+      const run = (seconds: number) => {
+        for (let left = Math.round(seconds / FRAME); left > 0; left -= 1) {
+          animator.advance(FRAME);
+          seen.push(animator.frame().face);
+        }
+      };
+      animator.setFace("peek");
+      turns.forEach((after, i) => {
+        run(after);
+        animator.setFace(i % 2 ? "peek" : "content");
+      });
+      run(1);
+      seen.slice(1).forEach((now, f) => {
+        const was = seen[f]!;
+        expect(Math.abs(now.eyesOpen - was.eyesOpen), `${turns} frame ${f}`).toBeLessThan(0.25);
+        if (now.face !== was.face) expect(Math.max(now.eyesOpen, was.eyesOpen), `${turns} frame ${f}`).toBeLessThan(0.25);
+      });
+      expect(seen.at(-1), String(turns)).toEqual({ face: turns.length % 2 ? "content" : "peek", eyesOpen: 1 });
+    }
   });
 });
 
-describe("a tako's movement", () => {
-  it("glides from rest into a working clip over the bridge, then plays it", () => {
-    const { animator, start, run } = tako();
-    start("working");
-    const aim = animator.status().bridgeTo;
-    expect(aim).toMatch(/^work\d$/);
-    run(BRIDGE_SECONDS + FRAME);
-    expect(animator.status()).toMatchObject({ clip: aim, bridgeTo: null, playing: true });
+describe("a tako's moves", () => {
+  it("starts and ends every move on the standing drawing", () => {
+    for (const name of MOVE_NAMES) {
+      expect(moves[name].keyAt(0).outline, name).toEqual(REST.outline);
+      expect(moves[name].keyAt(moves[name].seconds).outline, name).toEqual(REST.outline);
+    }
   });
 
-  it("gives one bot the same clips every time, in an order of its own", () => {
-    const clipsOf = (seedText: string) => {
-      const { start, run, clip } = tako("idle", seedText);
-      start("working");
-      const seen: string[] = [];
-      for (let i = 0; i < 40; i += 1) {
-        run(1);
-        if (seen.at(-1) !== clip()) seen.push(clip());
+  it("plays the move each state asks for", () => {
+    const plays: [MarkState, MoveName | null][] = [
+      ["idle", null], ["sleeping", null], ["working", "head-bob"], ["thinking", "head-bob"], ["blocked", "sway"], ["finished", "hop"],
+      ["celebrate", "jump-flip"], ["failed", "flops-over"], ["curious", "looks-behind"], ["searching", "looks-behind"],
+    ];
+    for (const [state, move] of plays) {
+      const { run, playing } = tako(state);
+      run(FRAME);
+      expect(playing(), state).toBe(move);
+    }
+  });
+
+  it("plays a finished bot's hop once and then stands, while a working bot keeps bobbing", () => {
+    const done = tako("finished");
+    done.run(moves.hop.seconds + 0.5);
+    expect(done.playing()).toBeNull();
+    expect(done.animator.frame().key.outline).toEqual(REST.outline);
+    const busy = tako("working");
+    busy.run(10);
+    expect(busy.playing()).toBe("head-bob");
+  });
+
+  it("goes back to what its state plays after a reaction", () => {
+    const { director, run, playing } = tako("working");
+    run(1);
+    director.play("fast-bounce");
+    run(moves["head-bob"].seconds + moves["fast-bounce"].seconds);
+    expect(playing()).toBe("head-bob");
+  });
+
+  it("loops with no seam: a long run never steps further than one pass of its move", () => {
+    for (const [state, move] of [["working", "head-bob"], ["blocked", "sway"], ["curious", "looks-behind"]] as const) {
+      const { run, outlines } = tako(state);
+      run(12);
+      expect(largestStep(outlines), state).toBeLessThanOrEqual(ownStep(move) + 0.1);
+    }
+  });
+
+  it("leaves looks-behind turned away only as the move itself turns, and stays standing once it stands", () => {
+    const behind = moves["looks-behind"], apart = (a: readonly Point[], b: readonly Point[]) => Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i]![0], p[1] - b[i]![1])));
+    for (let change = 0; change <= Math.round(behind.seconds / FRAME); change += 2) {
+      const { animator, director, run } = tako("curious");
+      run(change * FRAME);
+      director.setState("idle");
+      let stood = false;
+      for (let f = change + 1; f <= change + 4 * 60; f += 1) {
+        run(FRAME);
+        const key = animator.frame().key;
+        if (key.faceOn < 0.5) expect(apart(key.outline, behind.keyAt((f * FRAME) % behind.seconds).outline), `changed at frame ${change}, frame ${f}`).toBeLessThan(1e-6);
+        const standing = apart(key.outline, REST.outline) < 1e-9;
+        expect(stood && !standing, `changed at frame ${change}, frame ${f}`).toBe(false);
+        stood ||= standing;
       }
-      return seen;
-    };
-    expect(clipsOf("nova")).toEqual(clipsOf("nova"));
-    expect(clipsOf("nova").length).toBeGreaterThan(3);
-    expect(clipsOf("nova")).not.toEqual(clipsOf("quill"));
-  });
-
-  it("moves to the next working clip when the kind of work changes, and never stops the one it is in for the same clip", () => {
-    const { animator, director, start, run, clip } = tako();
-    start("reading");
-    run(1);
-    const first = clip();
-    director.setState("running");
-    expect(animator.status().bridgeTo).toMatch(/^work\d$/);
-    expect(animator.status().bridgeTo).not.toBe(first);
-    run(1);
-    director.setState("surprised");
-    run(1);
-    const before = animator.status();
-    director.setState("bored");
-    expect(animator.status()).toMatchObject({ clip: before.clip, clipTime: before.clipTime, bridgeTo: null });
-  });
-
-  it("starts a fresh glide from where it is when a change interrupts a glide", () => {
-    const { animator, director, start, run } = tako();
-    start("working");
-    run(2);
-    director.setState("streaming");
-    run(0.17);
-    const midway = animator.frame();
-    director.setState("blocked");
-    expect(animator.status()).toMatchObject({ bridgeTo: "stuck1", clipTime: 0 });
-    expect(animator.frame().degrees).toEqual(midway.degrees);
-    expect(animator.frame().move).toEqual(midway.move);
-  });
-
-  it("turns each frame by a few degrees at most through a quick working, idle, working, finished flicker", () => {
-    const { animator, director, start } = tako();
-    start("working");
-    let last = animator.frame().degrees, worst = 0;
-    for (let frame = 1; frame <= 400; frame += 1) {
-      if (frame === 78) director.setState("idle");
-      if (frame === 90) director.setState("working");
-      if (frame === 186) director.setState("finished");
-      director.advance(FRAME);
-      animator.advance(FRAME);
-      const now = animator.frame().degrees;
-      worst = Math.max(worst, ...now.map((angle, axis) => Math.abs(angle - last[axis]!)));
-      last = now;
+      expect(stood, `changed at frame ${change}`).toBe(true);
     }
-    expect(worst).toBeLessThan(6.1);
   });
 
-  it("glides from a glance into work without a jump", () => {
-    const { animator, director, run } = tako();
-    animator.look("left");
-    run(0.25);
-    director.setState("working");
-    director.setResting(false);
-    let last = animator.frame(), worst = 0;
-    for (let frame = 1; frame <= 60; frame += 1) {
-      director.advance(FRAME);
-      animator.advance(FRAME);
-      const now = animator.frame();
-      worst = Math.max(worst, ...now.degrees.map((angle, axis) => Math.abs(angle - last.degrees[axis]!)), ...now.move.map((at, axis) => 40 * Math.abs(at - last.move[axis]!)));
-      last = now;
+  it("never jumps when the state changes in the middle of a move", () => {
+    const changes: [MarkState, MarkState][] = [
+      ["working", "idle"], ["working", "finished"], ["blocked", "working"], ["curious", "idle"], ["failed", "idle"], ["failed", "working"],
+      ["celebrate", "idle"], ["finished", "failed"], ["blocked", "celebrate"],
+    ];
+    const moveOf = (state: MarkState) => tako(state).playing();
+    for (const [from, to] of changes) {
+      for (const after of [0.3, 0.8, 1.4, 2.2]) {
+        const { director, run, outlines } = tako(from);
+        run(after);
+        director.setState(to);
+        run(7);
+        const own = Math.max(...[moveOf(from), moveOf(to)].map((m) => (m ? ownStep(m) : 0)));
+        expect(largestStep(outlines), `${from} → ${to} after ${after} s`).toBeLessThanOrEqual(own + 1);
+        if (to === "idle") expect(outlines.at(-1), `${from} → ${to} after ${after} s`).toEqual(REST.outline);
+      }
     }
-    expect(worst).toBeLessThan(6.1);
-  });
-
-  it("lands at rest from work and then turns to a held gaze without a jump", () => {
-    const { animator, director, run, start } = tako();
-    start("working");
-    animator.setGaze([1, -1]);
-    run(1);
-    director.setState("idle");
-    director.setResting(true);
-    let last = animator.frame().degrees, worst = 0;
-    for (let frame = 1; frame <= 120; frame += 1) {
-      director.advance(FRAME);
-      animator.advance(FRAME);
-      const now = animator.frame().degrees;
-      worst = Math.max(worst, ...now.map((angle, axis) => Math.abs(angle - last[axis]!)));
-      last = now;
-    }
-    expect(last[1]).toBeCloseTo(18, 0);
-    expect(worst).toBeLessThan(6.1);
-  });
-
-  it("celebrates a finished turn with its two clips, smiling, then goes idle by itself", () => {
-    const { director, start, run, clip, face } = tako();
-    start("finished");
-    run(1);
-    expect(clip()).toBe("done2");
-    expect(face()).toBe("happy");
-    run(2);
-    expect(clip()).toBe("done1");
-    run(4);
-    expect(director.state).toBe("idle");
-    expect(face()).toBe("content");
-  });
-
-  it("cries over a failed turn for three seconds, then goes idle", () => {
-    const { director, start, run, face } = tako();
-    start("failed");
-    run(1);
-    expect(face()).toBe("crying");
-    run(3);
-    expect(director.state).toBe("idle");
-  });
-
-  it("grows drowsy after waiting on you for two minutes", () => {
-    const { director, start, run, face } = tako();
-    start("blocked");
-    run(119);
-    expect(director.state).toBe("blocked");
-    expect(face()).toBe("sideEye");
-    run(2);
-    expect(director.state).toBe("drowsy");
-    expect(face()).toBe("asleep");
-  });
-
-  it("cries over a failed turn once, however often it is told the turn failed", () => {
-    const { director, start, run } = tako();
-    start("failed");
-    run(4);
-    director.setState("failed");
-    run(1);
-    expect(director.state).toBe("idle");
-  });
-
-  it("plays a failed turn's cry whole when the turn fails in the frame a working clip ends", () => {
-    const { animator, director, start, run, face } = tako();
-    start("working");
-    run(0.5);
-    const loops = animator.status().loops;
-    while (animator.status().loops === loops) {
-      director.advance(FRAME);
-      animator.advance(FRAME);
-    }
-    director.setState("failed");
-    run(1);
-    expect(director.state).toBe("failed");
-    expect(face()).toBe("crying");
-  });
-
-  it("stays drowsy when told again that its bot waits on you, and leaves when the bot does something else", () => {
-    const { director, start, run } = tako();
-    start("blocked");
-    run(121);
-    director.setState("blocked");
-    run(1);
-    expect(director.state).toBe("drowsy");
-    director.setState("working");
-    director.setState("blocked");
-    expect(director.state).toBe("blocked");
-  });
-
-  it("glides back upright to rest and then has nothing left to draw", () => {
-    const { animator, director, start, run } = tako();
-    start("working");
-    run(1.5);
-    director.setResting(true);
-    expect(animator.status().settled).toBe(false);
-    run(BRIDGE_SECONDS + FRAME);
-    expect(animator.status()).toMatchObject({ resting: true, settled: true });
-    expect(animator.frame()).toMatchObject(RESTING);
-  });
-
-  it("first appears mid-clip when its bot is already busy, with no glide", () => {
-    const { animator } = tako("working");
-    expect(animator.status()).toMatchObject({ bridgeTo: null, playing: true });
-    expect(animator.status().clipTime).toBeGreaterThan(0);
-  });
-
-  it("follows the pointer only while resting", () => {
-    const watched = tako(), unwatched = tako();
-    watched.animator.setGaze([1, 0]);
-    for (let i = 0; i < 120; i += 1) watched.animator.advance(FRAME);
-    expect(watched.animator.frame().degrees[1]).toBeCloseTo(18, 1);
-    for (const one of [watched, unwatched]) {
-      one.start("working");
-      one.run(1);
-    }
-    expect(watched.animator.frame().degrees).toEqual(unwatched.animator.frame().degrees);
-  });
-
-  it("spins once round on a poke and lands where it was", () => {
-    const { animator } = tako();
-    animator.poke("spin");
-    for (let i = 0; i < 27; i += 1) animator.advance(FRAME);
-    expect(animator.frame().degrees[1]).toBeCloseTo(180, 0);
-    for (let i = 0; i < 30; i += 1) animator.advance(FRAME);
-    expect(animator.frame().degrees).toEqual([0, 0, 0]);
-    expect(animator.status().settled).toBe(true);
   });
 });
 
-describe("the tako drawing", () => {
-  const working = { ...RESTING, face: "working" as const, eyesOpen: 1, eyeGrow: [1, 1] as [number, number] };
+describe("room", () => {
+  const placedBy = (markup: string) => {
+    const steps = [...(/^<g transform="([^"]*)"/.exec(markup)?.[1] ?? "").matchAll(/(translate|scale)\(([^)]*)\)/g)]
+      .map(([, kind, args]) => ({ kind, by: args!.trim().split(/[\s,]+/).map(Number) }));
+    return (p: Point): Point => steps.reduceRight<Point>((q, { kind, by }) => (kind === "scale" ? [q[0] * by[0]!, q[1] * (by[1] ?? by[0]!)] : [q[0] + by[0]!, q[1] + (by[1] ?? 0)]), p);
+  };
+  const CALM: FaceLook = { face: "content", eyesOpen: 1 };
+  const drawnEdges = (name: MoveName, body: "regular" | "tall", room: Room) => {
+    const fit = fitFor(moves[name], body, room);
+    return Array.from({ length: Math.round(moves[name].seconds * 60) + 1 }, (_, f) => {
+      const key = moves[name].keyAt(f * FRAME), place = placedBy(takoMarkup({ key, face: CALM, around: null }, { ink: "#604878", body }, "room", shiftInRoom(key, body, fit, room)));
+      const pts = onBody(key, body).outline.map(place);
+      return { top: Math.min(...pts.map((p) => p[1])), left: Math.min(...pts.map((p) => p[0])) };
+    });
+  };
 
-  it("draws a turned, squashed or zoomed pose differently from rest, for every body", () => {
-    for (const body of ["regular", "tall", "squat", "ball", "tiny", "big"]) {
-      const rest = takoMarkup(working, { ink: "#604878", body }, "test");
-      expect(takoMarkup({ ...working, degrees: [0, 30, 0] }, { ink: "#604878", body }, "test"), body).not.toBe(rest);
-      expect(takoMarkup({ ...working, degrees: [20, 0, 0] }, { ink: "#604878", body }, "test"), body).not.toBe(rest);
-      expect(takoMarkup({ ...working, degrees: [0, 0, 15] }, { ink: "#604878", body }, "test"), body).not.toBe(rest);
-      expect(takoMarkup({ ...working, squash: [1.1, 0.9] }, { ink: "#604878", body }, "test"), body).not.toBe(rest);
-      expect(takoMarkup({ ...working, zoom: 0.5 }, { ink: "#604878", body }, "test"), body).not.toBe(rest);
+  it("keeps a hop, a flip and a flop inside a list's edges, and standing where it stands", () => {
+    const room: Room = [20, 12, 20, 12];
+    for (const body of ["regular", "tall"] as const) {
+      for (const name of ["hop", "jump-flip", "flops-over"] as const) {
+        const edges = drawnEdges(name, body, room), standing = drawnEdges(name, body, ANY_ROOM)[0]!;
+        for (const { top, left } of edges) {
+          expect(top, `${body} ${name}`).toBeGreaterThan(Math.min(-82 - 12, standing.top));
+          expect(left, `${body} ${name}`).toBeGreaterThan(-42 - 20);
+        }
+        expect(edges[0], `${body} ${name}`).toEqual(standing);
+      }
     }
   });
 
-  it("draws a full turn round the same as facing front, since a tako never shows its back", () => {
-    const front = takoMarkup(working, { ink: "#604878" }, "test");
-    expect(takoMarkup({ ...working, degrees: [0, 360, 0] }, { ink: "#604878" }, "test")).toBe(front);
-    expect(takoMarkup({ ...working, degrees: [0, 180, 0] }, { ink: "#604878" }, "test")).toBe(front);
+  it("hops full height when there is room to spare", () => {
+    expect(drawnEdges("hop", "regular", [100, 100, 100, 100])).toEqual(drawnEdges("hop", "regular", ANY_ROOM));
+  });
+});
+
+describe("reduced motion", () => {
+  it("draws a busy bot's tako standing, with no frames asked for", () => {
+    document.documentElement.dataset.reducedMotion = "true";
+    const frames = vi.fn();
+    vi.stubGlobal("requestAnimationFrame", frames);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    act(() => root.render(createElement(DuskMark, { colour: "#604878", size: 48, state: "working", animated: true })));
+    expect(host.querySelector("use")).toBeNull();
+    expect(host.querySelector("svg path")).not.toBeNull();
+    expect(frames).not.toHaveBeenCalled();
+    act(() => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+    delete document.documentElement.dataset.reducedMotion;
   });
 });

@@ -37,11 +37,13 @@ function type(value: string) {
   flushSync(() => { setter.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); });
 }
 
-it("is Create New Bot: a name, the colours, the six bodies, the 50 items, and Create only once named", () => {
+it("is Create New Bot: a name, the colours, the six bodies, the 33 looks under six headings, and Create only once named", () => {
   flushSync(() => openCreateBot("GOATS"));
   expect(dialog()!.querySelector("h2")!.textContent).toBe("Create new bot");
   expect(dialog()!.querySelector("input")!.placeholder).toBe("Name your bot");
-  expect(dialog()!.querySelectorAll('button[aria-label$=" look"]')).toHaveLength(50);
+  expect(dialog()!.querySelectorAll('button[aria-label$=" look"]')).toHaveLength(33);
+  expect([...dialog()!.querySelectorAll("[data-look-group]")].map((group) => [group.firstElementChild!.textContent, group.querySelectorAll("button").length]))
+    .toEqual([["Basics", 2], ["Eyes", 7], ["On the face", 7], ["Mouth", 5], ["Holding", 6], ["Wearing", 6]]);
   expect(dialog()!.querySelectorAll('button[aria-label$=" look"][aria-pressed="true"]')).toHaveLength(1);
   expect(dialog()!.querySelectorAll('button[aria-label$=" body"]')).toHaveLength(6);
   expect(dialog()!.querySelectorAll('button[aria-label$=" body"][aria-pressed="true"]')).toHaveLength(1);
@@ -50,11 +52,11 @@ it("is Create New Bot: a name, the colours, the six bodies, the 50 items, and Cr
   type("   ");
   expect(button("Create").disabled, "a blank name is no name").toBe(true);
   type("Rex");
-  flushSync(() => button("Wizard look").click());
+  flushSync(() => button("Mug look").click());
   flushSync(() => button("Blue character color").click());
   flushSync(() => button("Tall body").click());
   flushSync(() => button("Create").click());
-  expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "newBot", section: "GOATS", choices: { name: "Rex", color: "blue", look: "wizard", body: "tall" } }));
+  expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "newBot", section: "GOATS", choices: { name: "Rex", color: "blue", look: "mug", body: "tall" } }));
   expect(dialog(), "it stays until the bot exists").not.toBeNull();
   expect(button("Creating…").disabled).toBe(true);
   flushSync(() => fixture.dispatch.mock.calls[0]![0].onCreated({ id: "rex" }));
@@ -64,13 +66,13 @@ it("is Create New Bot: a name, the colours, the six bodies, the 50 items, and Cr
 it("keeps the name, look and colour and says why when the bot could not be made", () => {
   flushSync(() => openCreateBot());
   type("Rex");
-  flushSync(() => button("Wizard look").click());
+  flushSync(() => button("Mug look").click());
   flushSync(() => button("Create").click());
   flushSync(() => fixture.dispatch.mock.calls[0]![0].onError("couldn't make a new bot: offline"));
   expect(dialog()).not.toBeNull();
   expect(dialog()!.querySelector("[data-create-bot-error]")!.textContent).toBe("couldn't make a new bot: offline");
   expect(dialog()!.querySelector("input")!.value).toBe("Rex");
-  expect(button("Wizard look").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Mug look").getAttribute("aria-pressed")).toBe("true");
   expect(button("Create").disabled, "it can be tried again").toBe(false);
 });
 

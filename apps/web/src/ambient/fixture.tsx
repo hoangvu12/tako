@@ -12,6 +12,7 @@ import { IslandShowcase } from "./IslandShowcase";
 import { BotMark } from "./shared";
 import { ambientLabels } from "./labels";
 import type { AmbientBot, AmbientBridge, AmbientMessage, AmbientSnapshot, AmbientStatus, DockLayout, IslandLayout } from "./types";
+import type { TakoLookId } from "../../../../packages/shared/tako-looks";
 import "@fontsource-variable/geist";
 
 const params = new URLSearchParams(location.search);
@@ -23,7 +24,7 @@ const menuBar = screen.workArea.y;
 const now = Date.now();
 const min = 60_000;
 
-const make = (id: string, name: string, color: AmbientBot["color"], look: string, fields: Partial<AmbientBot> = {}): AmbientBot => ({
+const make = (id: string, name: string, color: AmbientBot["color"], look: TakoLookId, fields: Partial<AmbientBot> = {}): AmbientBot => ({
   id, threadId: `t-${id}`, name, color, look, face: null, avatar: null, status: "idle", detail: "", line: "", at: now - 3 * 60 * min, unread: false, asks: 0,
   approval: null, waits: null, question: null, step: null, chat: CHATS[id] ?? [], ...fields,
 });
@@ -41,14 +42,14 @@ const CHATS: Record<string, AmbientMessage[]> = {
 };
 const base: AmbientBot[] = [
   make("nova", "Nova", "blue", "plain", { line: "Booked the 9:40 to Lisbon and sent the receipt." }),
-  make("quill", "Quill", "purple", "wizard", { line: "Draft of the launch post is in your docs." }),
+  make("quill", "Quill", "purple", "book", { line: "Draft of the launch post is in your docs." }),
   make("rivet", "Rivet", "orange", "headphones", { line: "The footer is fixed and deployed." }),
-  make("tally", "Tally", "green", "sprout", { line: "October spend is 12% under budget." }),
-  make("echo", "Echo", "yellow", "star", { line: "Three new replies to your thread." }),
-  make("juno", "Juno", "pink", "heart", { line: "Your flight checks in tomorrow at 7." }),
-  make("lark", "Lark", "teal", "cloud", { line: "Inbox is sorted." }),
-  make("moss", "Moss", "cyan", "crown"),
-  make("wren", "Wren", "coral", "flower"),
+  make("tally", "Tally", "green", "glasses", { line: "October spend is 12% under budget." }),
+  make("echo", "Echo", "yellow", "star-eyes", { line: "Three new replies to your thread." }),
+  make("juno", "Juno", "pink", "heart-eyes", { line: "Your flight checks in tomorrow at 7." }),
+  make("lark", "Lark", "teal", "mug", { line: "Inbox is sorted." }),
+  make("moss", "Moss", "cyan", "sunflower"),
+  make("wren", "Wren", "coral", "neck-bow"),
 ];
 const set = (id: string, fields: Partial<AmbientBot>) => (bot: AmbientBot) => (bot.id === id ? { ...bot, ...fields } : bot);
 const mood = (status: AmbientStatus, detail = "") => base.map(set("nova", { status, detail, at: now - 20_000, unread: status === "done", waits: status === "needs-you" ? "approval" : null }));

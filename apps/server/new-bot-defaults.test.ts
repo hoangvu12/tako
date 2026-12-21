@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import { newBotDefaultsSchema, resolveBotCreationDefaults } from "./new-bot-defaults.ts";
-import { parseConfigPatch } from "./config.ts";
+import { parseConfigPatch, parseStoredConfig } from "./config.ts";
 
 describe("new-bot templates", () => {
+  it("loads settings saved with a dropped hat as plain, keeping the rest", () => {
+    const saved = { newBotDefaults: { profile: { color: "plum", look: "crown", approvalMode: "full" }, memory: {}, skills: [], routines: [] } };
+    expect(parseStoredConfig(structuredClone(saved)).newBotDefaults?.profile).toEqual({ color: "plum", look: "plain", approvalMode: "full" });
+    expect(resolveBotCreationDefaults(newBotDefaultsSchema.parse(saved.newBotDefaults), {}).profile).toMatchObject({ color: "plum", look: "plain" });
+  });
   it("normalizes legacy paid-desktop defaults to the user's VPS", () => {
     expect(newBotDefaultsSchema.parse({ profile: { cloudBackend: "box", computer: "cloud" } }).profile)
       .toEqual({ cloudBackend: "vps", computer: "cloud" });

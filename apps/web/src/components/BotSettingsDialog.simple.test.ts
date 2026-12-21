@@ -1,4 +1,4 @@
-import { TAKO_LOOK_IDS, type TakoLookId } from "../../../../packages/shared/tako-looks";
+import { TAKO_LOOK_GROUPS, type TakoLookId } from "../../../../packages/shared/tako-looks";
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -448,7 +448,7 @@ describe("the bot panel in Simple mode", () => {
 
 describe("the hero", () => {
   const hero = (bot: Bot, editorOpen = false) =>
-    capture(() => PanelHero({ bot, activeState: "idle", patch, editorOpen, onToggleEditor: vi.fn() }));
+    capture(() => PanelHero({ bot, patch, editorOpen, onToggleEditor: vi.fn() }));
 
   it("names the avatar Edit Bot avatar, tips it Edit Avatar, and shows whether the editor is open", () => {
     const rendered = hero(makeBot(), true);
@@ -506,19 +506,20 @@ describe("the avatar editor", () => {
   const editor = (bot: Bot) => capture(() => AvatarEditorCard({ bot, activeState: "idle", onPatch: patch, onClose }));
   const pickLook = (rendered: Rendered, look: TakoLookId) => (ofType(rendered, LookGrid)!.props.onPick as (id: TakoLookId) => void)(look);
 
-  it("shows every look and the colours by name", () => {
+  it("shows every look under its heading and the colours by name", () => {
     const bot = makeBot();
     const rendered = editor(bot);
     const pressedLook = (html: string) => html.match(/aria-label="([^"]+) look" aria-pressed="true"/)?.[1];
     expect([...rendered.html.matchAll(/aria-label="([^"]+) look" aria-pressed/g)].map((match) => match[1]))
-      .toEqual(TAKO_LOOK_IDS.map(lookName));
+      .toEqual(TAKO_LOOK_GROUPS.flatMap(({ looks }) => looks.map(lookName)));
     expect([...rendered.html.matchAll(/aria-label="([^"]+) character color"/g)].map((match) => match[1]))
       .toEqual(["Blue", "Cyan", "Teal", "Green", "Yellow", "Orange", "Coral", "Red", "Pink", "Purple", "Plum", "Lavender", "Indigo", "Lime", "Tako grey"]);
     expect(pressedLook(rendered.html)).toBe("Plain");
     expect(pressedLook(editor(makeBot({ look: "no-such-look" })).html)).toBe("Plain");
-    expect(pressedLook(editor(makeBot({ look: "wizard" })).html)).toBe("Wizard");
-    pickLook(rendered, "top-hat");
-    expect(patch).toHaveBeenLastCalledWith({ look: "top-hat" });
+    expect(pressedLook(editor(makeBot({ look: "wizard" })).html)).toBe("Plain");
+    expect(pressedLook(editor(makeBot({ look: "star-eyes" })).html)).toBe("Star eyes");
+    pickLook(rendered, "laptop");
+    expect(patch).toHaveBeenLastCalledWith({ look: "laptop" });
     click(find(rendered, "aria-label", "Blue character color"));
     expect(patch).toHaveBeenLastCalledWith({ color: "blue" });
     expect(rendered.html).not.toContain("Silver character color");
@@ -526,8 +527,8 @@ describe("the avatar editor", () => {
 
   it("switches back to the mascot when a look is picked over a picture", () => {
     const bot = makeBot({ avatarUrl: "/api/attachments/cat.webp", avatarCrop: "circle" });
-    pickLook(editor(bot), "crown");
-    expect(patch).toHaveBeenLastCalledWith({ look: "crown", avatarCrop: "mascot" });
+    pickLook(editor(bot), "cape");
+    expect(patch).toHaveBeenLastCalledWith({ look: "cape", avatarCrop: "mascot" });
   });
 
   it("shows only the character shapes and colors: no tabs, generator, upload or reset", () => {

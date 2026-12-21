@@ -119,8 +119,9 @@ describe("the Action catalog", () => {
 
   it("offers a bot only the looks, faces and colours a mascot draws, and names them in the search result", () => {
     const look = findAction("bot.set-look")!;
-    expect(look.input.safeParse({ id: "b1", look: "top-hat", mascotExpression: "drowsy" }).success).toBe(true);
-    expect(look.input.safeParse({ id: "b1", look: "pumpkin" }).success).toBe(false);
+    for (const id of TAKO_LOOK_IDS) expect(look.input.safeParse({ id: "b1", look: id }).success, id).toBe(true);
+    expect(look.input.safeParse({ id: "b1", look: "shark-hood", mascotExpression: "drowsy" }).success).toBe(true);
+    for (const unknown of ["pumpkin", "top-hat"]) expect(look.input.safeParse({ id: "b1", look: unknown }).success, unknown).toBe(false);
     expect(look.input.safeParse({ id: "b1", takoBody: "tall" }).success).toBe(true);
     expect(look.input.safeParse({ id: "b1", takoBody: "melty" }).success).toBe(false);
     expect(ACTION_CATALOG.filter((action) => "mascotBody" in action.input.shape).map((action) => action.id)).toEqual([]);

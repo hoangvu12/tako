@@ -5,7 +5,7 @@ import { isModelVariant } from "./contracts.ts";
 import { normalizeCronSchedule } from "../../packages/shared/routine-schedule.ts";
 import { parseToolScope, type ToolScope } from "../../packages/shared/tool-scope.ts";
 import type { TeamSetupFields } from "../../packages/shared/team-setup.ts";
-import { RELEASED_TAKO_LOOK_IDS } from "../../packages/shared/tako-looks.ts";
+import { RELEASED_TAKO_LOOK_IDS, takoLookId } from "../../packages/shared/tako-looks.ts";
 import type { AppConfig } from "./config.ts";
 
 const strings = (max: number, length: number) => z.array(z.string().max(length)).max(max);
@@ -49,12 +49,13 @@ const strictBotDefaultsProfileSchema = profilePatchSchema.extend({
   helperModel: z.boolean().optional(),
 }).strict();
 
-// a template saved before departments were dropped can still name managedSections: it is ignored, never refused
-export const botDefaultsProfileSchema = z.preprocess((value) => {
-  if (!value || typeof value !== "object" || Array.isArray(value) || !("managedSections" in value)) return value;
+const withoutRetiredTemplateFields = (value: unknown) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const { managedSections: _dropped, ...rest } = value as Record<string, unknown>;
-  return rest;
-}, strictBotDefaultsProfileSchema);
+  return typeof rest.look === "string" ? { ...rest, look: takoLookId(rest.look) } : rest;
+};
+
+export const botDefaultsProfileSchema = z.preprocess(withoutRetiredTemplateFields, strictBotDefaultsProfileSchema);
 
 const scheduleSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("once"), at: timestamp }).strict(),
@@ -115,7 +116,7 @@ export type NewBotDefaults = z.infer<typeof newBotDefaultsSchema>;
 
 export function storedNewBotDefaults(defaults: NewBotDefaults): NewBotDefaults {
   const { takoBody: _picked, look, ...profile } = defaults.profile;
-  const released = look !== undefined && (RELEASED_TAKO_LOOK_IDS as readonly string[]).includes(look);
+  const released = look !== undefined && RELEASED_TAKO_LOOK_IDS.includes(look);
   return { ...defaults, profile: released ? { ...profile, look } : profile };
 }
 

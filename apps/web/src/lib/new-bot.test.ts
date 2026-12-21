@@ -71,14 +71,14 @@ describe("new bot", () => {
 
   it("gives a name typed in the dialog that another bot has, in any case, the next number too", async () => {
     const typed = server();
-    await newBot(typed.request, { choices: { name: "nova", color: "blue", look: "crown", body: "regular" } }, [{ name: "Nova" }] as Bot[]);
+    await newBot(typed.request, { choices: { name: "nova", color: "blue", look: "cape", body: "regular" } }, [{ name: "Nova" }] as Bot[]);
     expect(typed.created()).toMatchObject({ name: "nova 2" });
   });
 
   it("makes the bot in Create New Bot's look, body and colour", async () => {
     const { calls, request, created } = server();
-    await newBot(request, { choices: { name: "Ada", color: "plum", look: "wizard", body: "tall" } });
-    expect(created()).toMatchObject({ name: "Ada", look: "wizard", takoBody: "tall" });
+    await newBot(request, { choices: { name: "Ada", color: "plum", look: "mug", body: "tall" } });
+    expect(created()).toMatchObject({ name: "Ada", look: "mug", takoBody: "tall" });
     expect(calls.find((call) => call.method === "PATCH")!.body).toMatchObject({ color: "plum" });
   });
 

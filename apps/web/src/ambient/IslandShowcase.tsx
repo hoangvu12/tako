@@ -10,6 +10,7 @@ import { islandLayout } from "../../../desktop/ambient-geometry.mjs";
 import { Island } from "./Island";
 import { ambientLabels } from "./labels";
 import type { AmbientAct, AmbientBot, AmbientBridge, AmbientSnapshot, IslandLayout } from "./types";
+import type { TakoLookId } from "../../../../packages/shared/tako-looks";
 import type { AmbientLabels } from "./say";
 import "./ambient.css";
 
@@ -42,14 +43,14 @@ const MIN = 60_000;
 
 /** The made-up team: nobody's real data, in the person's language. */
 export function showcaseBots(now = Date.now()): AmbientBot[] {
-  const bot = (id: string, name: string, color: AmbientBot["color"], look: string, fields: Partial<AmbientBot> = {}): AmbientBot => ({
+  const bot = (id: string, name: string, color: AmbientBot["color"], look: TakoLookId, fields: Partial<AmbientBot> = {}): AmbientBot => ({
     id, threadId: `demo-${id}`, name, color, look, face: null, avatar: null, status: "idle", detail: "", line: "", at: now - 20 * MIN, unread: false, asks: 0,
     approval: null, waits: null, question: null, step: null, ...fields,
   });
   return [
     bot("nova", "Nova", "blue", "plain"),
-    bot("quill", "Quill", "purple", "wizard", { line: t("ambient.demo.replied") }),
-    bot("juno", "Juno", "pink", "heart"),
+    bot("quill", "Quill", "purple", "book", { line: t("ambient.demo.replied") }),
+    bot("juno", "Juno", "pink", "heart-eyes"),
     bot("rivet", "Rivet", "orange", "headphones"),
   ];
 }

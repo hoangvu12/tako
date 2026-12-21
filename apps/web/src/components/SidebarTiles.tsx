@@ -13,6 +13,7 @@ import { liveBadgeFor } from "./LiveCallPill";
 import { pinnedCircleDragClass, pinnedCircleDragHandlers, usePinnedCircleDrag, type PinnedCircleDragProps } from "./PinnedCircleThreads";
 import { useBotMarkState } from "./mascot-presence";
 import { markMoves } from "@/tako/director";
+import { SIDEBAR_IDLE_BEATS } from "@/tako/engine";
 import { RenameTitle } from "./RenameTitle";
 import { openBotContextMenu, type BotRowProps } from "./Sidebar";
 import { sidebarBotStatus } from "./SidebarBotActivity";
@@ -94,6 +95,7 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
           motionKey={mascotMotion?.nonce ?? 0}
           animated={working || noticing || markMoves(markState)}
           hovered={pointerOn}
+          idleBeats={SIDEBAR_IDLE_BEATS}
         />
         {primary && bot.chiefOfStaff && (
           <span data-testid="chief-badge" className={cn("absolute -bottom-px -right-px flex size-4 items-center justify-center rounded-full bg-[#E8993A] text-white", RING)}>
