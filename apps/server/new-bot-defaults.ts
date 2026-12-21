@@ -49,8 +49,6 @@ const strictBotDefaultsProfileSchema = profilePatchSchema.extend({
   helperModel: z.boolean().optional(),
 }).strict();
 
-// a template saved before departments or hats were dropped can still name managedSections or a hat: the first is
-// ignored and the hat reads as plain, never refused
 export const botDefaultsProfileSchema = z.preprocess((value) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const { managedSections: _dropped, ...rest } = value as Record<string, unknown>;

@@ -3,7 +3,6 @@ import type { Point, TakoKey } from "../puppet/key.ts";
 import type { MoveStop } from "../puppet/move.ts";
 import { INK, onBody } from "../puppet/style.ts";
 
-/** One gold tick: its two ends as offsets from the leading flap's tip, and its width, all in body heights; o is its opacity. */
 interface Tick { a: Point; b: Point; w: number; o: number }
 interface SparkleSet { side: "left" | "right"; ticks: Tick[] }
 /** The ticks of each hop drawing that shows them, as read from the reference. */
@@ -27,7 +26,6 @@ const mirror = (set: SparkleSet): SparkleSet => ({ side: set.side === "left" ? "
 
 interface SparkleStop { t: number; top: string; sets: SparkleSet[] }
 
-/** The ticks fade in over each take-off, are full at the top of the hop, fly out through the fall and are gone by the landing. */
 function sparkleStops(stops: readonly MoveStop[], read: SparkleSets): SparkleStop[] {
   const out: SparkleStop[] = [];
   stops.forEach((s, i) => {

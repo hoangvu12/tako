@@ -42,14 +42,11 @@ export function timeline(stops: readonly Stop[]): (t: number) => TakoKey {
 
 /** The hem wave's phase (leg spacings) on each new pose of a move whose keys set none, in turn, so the hem rocks with every new drawing. */
 export const HEM_STEPS = [0, -0.45, 0, 0.45] as const;
-/** The least time the hem wave takes to appear or hide in full (s). */
 export const HEM_FADE = 0.15;
-/** The standing drawing's name in a move's keys. */
 export const REST_NAME = "rest";
 
 export interface MoveStop {
   t: number;
-  /** The name of one of the move's keys. */
   key: string;
   hold?: boolean;
 }

@@ -18,7 +18,6 @@ const BLINK_SHUT_TO = BLINK_SHUT_FROM + BLINK_SHUT_SHARE;
 export const LONGEST_STEP_SECONDS = 1 / 30;
 const GAZE_KEPT_PER_FRAME = 0.86;
 const GAZE_SNAP = 0.001;
-/** How far the face slides toward where the tako looks, in frame pixels. */
 const GAZE_REACH: Point = [5, 4];
 const GLANCES: Record<Exclude<LookWay, "center">, Gaze> = { left: [-1, 0], right: [1, 0], up: [0, 1] };
 

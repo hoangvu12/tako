@@ -3,10 +3,8 @@ import type { Animator } from "./animator.ts";
 import { loadMove, loadedMove, type MoveName } from "./moves/index.ts";
 
 interface StateRule {
-  /** The move the state plays: over and over, or once and then standing. */
   move?: MoveName;
   once?: true;
-  /** The state shown instead once this one has lasted holdSeconds. */
   next?: MarkState;
   holdSeconds?: number;
 }
@@ -14,7 +12,6 @@ interface StateRule {
 const WORK: StateRule = { move: "head-bob" };
 const LOOKING: StateRule = { move: "looks-behind" };
 
-/** Which move each state plays. A state with no move stands still, showing only its face. */
 const RULES: Record<MarkState, StateRule> = {
   idle: {},
   listening: {},
@@ -75,7 +72,6 @@ export function markState(value: string | null | undefined): MarkState {
   return value && Object.hasOwn(RULES, value) ? (value as MarkState) : "idle";
 }
 
-/** Whether a state plays a move. */
 export const markMoves = (state: MarkState): boolean => RULES[state].move !== undefined;
 
 export const busyState = (state: MarkState): boolean => RULES[state] === WORK || RULES[state] === LOOKING;

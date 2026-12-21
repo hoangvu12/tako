@@ -22,7 +22,6 @@ const toView = (p: Point): Point => [VIEW_PER_PIXEL * (p[0] - FLOOR[0]), VIEW_PE
 
 interface Drawn { middle: Point; low: Point; high: Point }
 
-/** Where a key's drawing on a body sits, in view units: its middle, and its box with the outline's stroke. */
 function drawnOf(key: TakoKey, body: TakoBodyId): Drawn {
   const pts = onBody(key, body).outline.map(toView), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   return { middle: centroid(pts), low: [Math.min(...xs) - EDGE, Math.min(...ys) - EDGE], high: [Math.max(...xs) + EDGE, Math.max(...ys) + EDGE] };

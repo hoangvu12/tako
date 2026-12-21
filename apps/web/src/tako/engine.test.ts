@@ -23,7 +23,6 @@ beforeAll(async () => {
   for (const name of MOVE_NAMES) moves[name] = await loadMove(name);
 });
 
-/** The farthest any outline point travels from one 60 fps frame to the next. */
 const largestStep = (outlines: readonly Point[][]) => {
   let largest = 0;
   for (let f = 1; f < outlines.length; f += 1) {
@@ -32,7 +31,6 @@ const largestStep = (outlines: readonly Point[][]) => {
   return largest;
 };
 
-/** A move's own largest step, played alone from start to end. */
 const ownStep = (name: MoveName) => largestStep(Array.from({ length: Math.round(moves[name].seconds * 60) + 1 }, (_, f) => moves[name].keyAt(f * FRAME).outline));
 
 function tako(first: MarkState) {

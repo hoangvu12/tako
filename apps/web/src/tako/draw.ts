@@ -6,7 +6,6 @@ import { FLOOR, INK } from "./puppet/style.ts";
 import { drawTako, type TakoDress } from "./puppet/tako.ts";
 
 export const TAKO_VIEWBOX = "-42 -82 84 84";
-/** The standing tako in the view box: 0.75 view units to a frame pixel, its floor's middle just above the box's bottom middle. */
 const PLACED = `translate(0 -1.5) scale(0.75) translate(${-FLOOR[0]} ${-FLOOR[1]})`;
 
 export const TAKO_LINE = INK.line;

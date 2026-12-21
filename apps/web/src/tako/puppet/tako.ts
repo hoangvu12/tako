@@ -7,11 +7,9 @@ import { faceLineScale, onBody } from "./style.ts";
 
 const HANDS_FULL_OR_WRAPPED: ReadonlySet<TakoLookId> = new Set([...TAKO_LOOK_GROUPS.find((g) => g.kind === "holding")!.looks, "blanket", "shark-hood"]);
 
-/** What one bot's tako always wears, whatever it is doing. */
 export interface TakoDress {
   /** The body's colour: any CSS colour. */
   ink: string;
-  /** The face's line colour. */
   faceInk: string;
   body: TakoBodyId;
   look: TakoLookId;

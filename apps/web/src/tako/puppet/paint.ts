@@ -5,11 +5,9 @@ import type { Point, TakoKey } from "./key.ts";
 import { placements } from "./places.ts";
 import { BLUSH, EYE_WIDTH, INK, RING_GOLD, RING_LINE, STROKE, mixInk } from "./style.ts";
 
-/** How one bot's tako is painted. */
 export interface PuppetPaint {
   /** The body's colour: any CSS colour. */
   ink: string;
-  /** The face's line colour. */
   faceInk: string;
   face: TakoFace;
   ring: boolean;
@@ -36,7 +34,6 @@ export interface PuppetParts {
   cover?: { colour: string; opening: readonly [cx: number, cy: number, rx: number, ry: number] };
 }
 
-/** How the face of a tako painted so is drawn. */
 export const facePaint = (paint: PuppetPaint): FacePaint => ({
   face: paint.face, wear: paint.wear, line: paint.faceInk, eyesOpen: paint.eyesOpen, eyeGrow: paint.eyeGrow,
   eyeWidth: EYE_WIDTH * paint.faceLines, blush: { rx: BLUSH.rx * paint.faceLines, ry: BLUSH.ry * paint.faceLines },

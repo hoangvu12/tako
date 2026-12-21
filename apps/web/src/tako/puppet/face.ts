@@ -2,13 +2,11 @@ import type { TakoFace } from "../faces.ts";
 import type { FaceMarks, Point } from "./key.ts";
 import { INK } from "./style.ts";
 
-/** The two looks worn on the face. */
 export type FaceWear = "shades" | "moustache";
 
 export interface FacePaint {
   face: TakoFace;
   wear?: FaceWear;
-  /** The colour of the face's lines. */
   line: string;
   eyeWidth: number;
   blush: { rx: number; ry: number };

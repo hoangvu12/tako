@@ -9,9 +9,7 @@ import { REST } from "./puppet/rest.ts";
 import { ANY_ROOM, FULL_TRAVEL, fitFor, shiftInRoom, type Fit, type Room } from "./room.ts";
 
 const FRAME_MS = 1000 / 60;
-/** Past this much drawing in one frame, the takos still to draw wait for the next frame, the ones drawn longest ago going first. */
 const DRAW_BUDGET_MS = 6;
-/** The share of the way a tako's fit to its room moves toward a new room each frame. */
 const FIT_PULL = 0.12;
 const KEPT_AFTER_LAST_HOLD_MS = 250;
 const BEAT_WAIT_MS = 6000;
@@ -19,7 +17,6 @@ const BEAT_IS_A_BLINK = 0.45;
 const BEAT_IS_A_JELLY = 0.75;
 const GLANCE_MS = 700;
 const GLANCES: LookWay[] = ["left", "right", "up"];
-/** However many takos stand idle on the page, no more than this many play an idle beat at a time. */
 const BEATS_AT_ONCE = 2;
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -34,7 +31,6 @@ export const SIDEBAR_IDLE_BEATS = true;
 
 export interface TakoHold {
   setState(state: MarkState): void;
-  /** Plays a move once, as a reaction. */
   play(move: MoveName): void;
   blink(): void;
   setGaze(gaze: Gaze | null): void;
@@ -51,17 +47,14 @@ interface Live {
   paint: TakoPaint;
   states: Map<object, MarkState>;
   asleep: boolean;
-  /** The places this tako shows, and which of them are on screen. */
   surfaces: Set<Element>;
   seen: Set<Element>;
-  /** Each mark's way to measure the room around it, the room the playing move was fitted to, and how much of its travel shows. */
   rooms: Map<object, () => Room>;
   room: Room;
   playing: MoveName | null;
   aim: Fit;
   fit: Fit;
   drawn: string;
-  /** The tick it was last drawn in, and whether it has moved since. */
   drawnAt: number;
   stale: boolean;
   beating: Set<object>;
