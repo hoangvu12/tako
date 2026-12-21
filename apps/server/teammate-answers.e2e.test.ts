@@ -62,6 +62,14 @@ async function plannerSays(key: string, steps: unknown[]): Promise<Turn> {
 const handOver = async (key: string, ...hands: Array<{ to: Bot; message: string; thread?: string }>): Promise<Receipt[]> =>
   said(await plannerSays(key, hands.map(({ to, message, thread }) => ({ arguments: { bot_ids: [to.id], message, thread: thread ?? "new", title: message } }))))
     .map((text) => (JSON.parse(text) as { receipts: Receipt[] }).receipts[0]!);
+async function plannerWokenFor(...requestIds: string[]): Promise<void> {
+  await vi.waitFor(() => {
+    const woken = turns(serverA).filter((one) => one.botId === planner.id).map((one) => JSON.stringify(one.prompt));
+    const missing = requestIds.filter((id) => !woken.some((prompt) => prompt.includes(` assignment ${id}. Read it with assignment_status`)));
+    if (missing.length) throw new Error(`the Planner has not been woken for ${missing.join(", ")}`);
+  }, POLL);
+  await settled(serverA, planner);
+}
 async function resultFor(requestId: string): Promise<NonNullable<Row["tool"]>> {
   let found: Row | undefined;
   await vi.waitFor(async () => {
@@ -76,6 +84,7 @@ async function busyThread(name: string, tag: string): Promise<{ filer: Bot; thre
   script(serverB, filer, { key: `sort-${tag}`, match: [`Sort the files ${tag}.`], reply: `Files sorted ${tag}.` });
   const [first] = await handOver(`hand-sort-${tag}`, { to: filer, message: `Sort the files ${tag}.` });
   await resultFor(first!.requestId);
+  await plannerWokenFor(first!.requestId);
   await settled(serverB, filer, first!.threadId);
   script(serverB, filer, { key: `hold-${tag}`, match: [`Hold on ${tag}.`], gateFile: gate(`hold-${tag}`), reply: `Holding ${tag}.` });
   await runControlDusk(["send", "--bot", filer.id, "--task", first!.threadId, "--text", `Hold on ${tag}.`, "--url", serverB.url]);
@@ -113,6 +122,7 @@ describe("a teammate on another Device", () => {
     for (const [index, { requestId }] of receipts.entries()) {
       expect(await resultFor(requestId)).toMatchObject({ ok: true, output: `Ledger ${index} totals 7q7q.` });
     }
+    await plannerWokenFor(...receipts.map(({ requestId }) => requestId));
   }, 240_000);
 
   it("busy with other work in the thread it is sent to refuses the ask at once, says why, and never runs it", async () => {
@@ -122,6 +132,7 @@ describe("a teammate on another Device", () => {
     expect(retry!.detail).toContain("Filer's thread there has work going: if it is still busy when this arrives, this does not start and you hear back why");
     expect(retry!.detail).not.toContain("after the work still going");
     expect(await resultFor(retry!.requestId)).toMatchObject({ ok: false });
+    await plannerWokenFor(retry!.requestId);
     const [status] = said(await plannerSays("rename-status", [{ tool: "assignment_status", arguments: { id: retry!.requestId } }]));
     expect(status).toMatch(new RegExp(`^Assignment ${retry!.requestId} → @Filer: failed \\(host_error\\)`));
     expect(status).toContain("Not started: Filer is busy with earlier work in that thread. Send it again once that work has ended.");
@@ -140,6 +151,7 @@ describe("a teammate on another Device", () => {
       { key: "meters-again", match: [RECOVERY], reply: PLAIN });
     const [{ requestId }] = await handOver("hand-meters", { to: meter, message: "Read the meters 3m3m." }) as [Receipt];
     expect(await resultFor(requestId)).toMatchObject({ ok: false });
+    await plannerWokenFor(requestId);
 
     const [status] = said(await plannerSays("meters-status", [{ tool: "assignment_status", arguments: { id: requestId } }]));
     expect(status!.split("\n")[0]).toMatch(new RegExp(`^Assignment ${requestId} → @Meter: failed \\(host_error\\)`));
