@@ -1566,7 +1566,10 @@ function createWindow({ deferNavigation = false } = {}) {
   startupTrace.mark("window");
   win.webContents.once("did-finish-load", () => startupTrace.mark("loaded"));
   win.once("show", () => startupTrace.finish("shown"));
-  win.on("show", () => desktopTray?.windowShown(win));
+  win.on("show", () => {
+    desktopTray?.windowShown(win);
+    applyUnreadBadge(win);
+  });
   win.on("close", (event) => {
     if (closesToTray() && !desktopShutdownStarted && desktopTray) {
       event.preventDefault();
@@ -1591,7 +1594,6 @@ function createWindow({ deferNavigation = false } = {}) {
     win.once("closed", clearSkinSyncFallback);
   }
   windowStateFile.install(win);
-  applyUnreadBadge(win);
   if (restored.maximized && !startupScreen) win.maximize();
   if (prepared && !startupScreen && !waitsForSkinSync) win.show();
   win.once("closed", () => {

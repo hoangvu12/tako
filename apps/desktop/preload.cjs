@@ -34,8 +34,9 @@ ipcRenderer.on("desktop-notifications:open", (_event, target) => {
 });
 
 function unreadBadgePng(count) {
-  if (!Number.isFinite(count) || count < 1 || typeof document === "undefined") return null;
-  const label = count > 9 ? "9+" : String(Math.trunc(count));
+  const whole = Math.trunc(count);
+  if (!Number.isFinite(whole) || whole < 1 || typeof document === "undefined") return null;
+  const label = whole > 9 ? "9+" : String(whole);
   const size = 32;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
