@@ -62,18 +62,6 @@ function turnOf([pitchDegrees, yawDegrees]: TakoPose["degrees"]): Turn {
   return { yaw, pitch, side: Math.sin(2 * yaw) / 2, down: Math.sin(pitch), width: 1 - (1 - SIDE_ON_WIDTH) * (1 - Math.cos(yaw)) };
 }
 
-type Lens = { w: number; h: number; r: number; drop: number; turn: number };
-const CALM_LENS: Lens = { w: 16.4, h: 11.5, r: 4.5, drop: 0, turn: 0 };
-const LENS: Record<Exclude<TakoFace, "happy">, Lens> = {
-  content: CALM_LENS,
-  working: CALM_LENS,
-  peek: CALM_LENS,
-  crying: { ...CALM_LENS, drop: 1.3, turn: 14 },
-  sideEye: { ...CALM_LENS, drop: 1.3, turn: -14 },
-  asleep: { w: 16.4, h: 5.7, r: 2.85, drop: 1.3, turn: 0 },
-  excited: { w: 15.6, h: 15.6, r: 7.8, drop: 0, turn: 0 },
-};
-
 function face(body: Body, p: TakoPose, turn: Turn, look: TakoLookId, line: string): string {
   const { w, h, ball } = body, kind = p.face;
   const k = body.faceScale ?? clamp(w / 30, 0.78, 1.15);
@@ -127,17 +115,9 @@ function face(body: Body, p: TakoPose, turn: Turn, look: TakoLookId, line: strin
 
   let drawn: string;
   if (look === "shades") {
-    const lensY = y - 0.25 * k;
-    const lens = (side: number) => {
-      const cx = side * x;
-      if (kind === "happy") {
-        return `<path d="M ${f(cx - 8.2 * k)} ${f(lensY + 5.2 * k)} Q ${f(cx)} ${f(lensY - 12.6 * k)} ${f(cx + 8.2 * k)} ${f(lensY + 5.2 * k)} Q ${f(cx)} ${f(lensY - 1.7 * k)} ${f(cx - 8.2 * k)} ${f(lensY + 5.2 * k)} Z" style="fill:${line};stroke:${line}" stroke-width="${f(1.7 * k)}" stroke-linejoin="round"/>`;
-      }
-      const o = LENS[kind], cy = lensY + o.drop * k;
-      return `<rect x="${f(cx - (o.w / 2) * k)}" y="${f(cy - (o.h / 2) * k)}" width="${f(o.w * k)}" height="${f(o.h * k)}" rx="${f(o.r * k)}" style="fill:${line}"${o.turn ? ` transform="rotate(${side * o.turn} ${f(cx)} ${f(cy)})"` : ""}/>`;
-    };
+    const lens = (side: number) => `<rect x="${f(side * x - 8.2 * k)}" y="${f(y - 6 * k)}" width="${f(16.4 * k)}" height="${f(11.5 * k)}" rx="${f(4.5 * k)}" style="fill:${line}"/>`;
     const bridge = `<rect x="${f(-x + 6 * k)}" y="${f(y - 4.5 * k)}" width="${f(2 * x - 12 * k)}" height="${f(3.4 * k)}" style="fill:${line}"/>`;
-    drawn = tear + blink(lensY, each(lens)) + bridge + `<g transform="translate(0 ${f(8.7 * k)})">${mouth[kind]}</g>` + cheeks;
+    drawn = tear + each(lens) + bridge + `<g transform="translate(0 ${f(8.7 * k)})">${mouth[kind]}</g>` + cheeks;
   } else if (look === "moustache") {
     const whiskers = each((side) => `<path d="M 0 ${f(y + 2 * k)} C ${f(side * 4 * k)} ${f(y - 2 * k)} ${f(side * 11 * k)} ${f(y + 0.5 * k)} ${f(side * 13.5 * k)} ${f(y - 2.5 * k)} C ${f(side * 14 * k)} ${f(y + 5 * k)} ${f(side * 6 * k)} ${f(y + 9.5 * k)} 0 ${f(y + 5.5 * k)} Z" style="fill:${line};stroke:${line}" stroke-width="${f(1.6 * k)}" stroke-linejoin="round"/>`);
     drawn = `<g transform="translate(0 ${f(-7 * k)})">${blink(y, each(eye[kind]))}</g><g transform="translate(0 ${f(3 * k)})">${whiskers}</g>` + cheeks + tear;
