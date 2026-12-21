@@ -60,6 +60,7 @@ export interface HeldSteerQueue {
   botId: string;
   threadId: string;
   items: QueueEntry["items"];
+  order: string[];
 }
 
 /** `owns`: whether the bot owns that chat now. A row for a chat its bot no longer owns, or for a chat already queueing
@@ -305,7 +306,7 @@ export function holdSteeredQueue(botId: string, threadId: string, queueId: strin
   if (recorded.length) queues.set(threadId, { botId, items: recorded });
   else queues.delete(threadId);
   changed();
-  return { botId, threadId, items: shown };
+  return { botId, threadId, items: shown, order: entry.items.map((item) => item.messageId) };
 }
 
 export function unreadQueuedRowIds(threadId: string): string[] {
@@ -317,9 +318,17 @@ export function restoreHeldSteeredQueue(held: HeldSteerQueue): void {
   if (existing && existing.botId !== held.botId) throw new Error("queued task belongs to another bot");
   queues.set(held.threadId, {
     botId: held.botId,
-    items: existing ? [...held.items, ...existing.items] : held.items,
+    items: existing ? inHeldOrder([...held.items, ...existing.items], held.order) : held.items,
   });
   changed();
+}
+
+function inHeldOrder(items: QueueEntry["items"], order: string[]): QueueEntry["items"] {
+  const at = (item: QueueEntry["items"][number]) => {
+    const index = order.indexOf(item.messageId);
+    return index < 0 ? order.length : index;
+  };
+  return [...items].sort((a, b) => at(a) - at(b));
 }
 
 export function settleHeldSteeredQueue(held: HeldSteerQueue): void {

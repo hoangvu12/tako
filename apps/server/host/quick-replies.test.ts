@@ -132,6 +132,31 @@ describe("createQuickReplies", () => {
     expect(shown).toEqual([]);
   });
 
+  it("queues a message once, never steering it into the next turn, when its turn ends while the engine is asked", async () => {
+    const capability = held<boolean>();
+    const { replies, queued, asides, turn } = harness({ engine: { builtIn: capability.promise } });
+    turn("turn.started", "turn-a");
+    const handled = replies.handle(request);
+    await settled();
+    turn("turn.completed", "turn-a");
+    turn("turn.started", "turn-b");
+    capability.resolve(true);
+    await handled;
+    expect(asides).toEqual([]);
+    expect(queued).toEqual(["message-1"]);
+  });
+
+  it("keeps a message out of other turns only while its way in is still being decided", async () => {
+    const capability = held<boolean>();
+    const { replies } = harness({ engine: { builtIn: capability.promise } });
+    const handled = replies.handle(request);
+    await settled();
+    expect(replies.routing("thread")).toEqual(["message-1"]);
+    capability.resolve(true);
+    await handled;
+    expect(replies.routing("thread")).toEqual([]);
+  });
+
   it("still writes the reply of a message the ending turn refused, which waits in the queue", async () => {
     const ack = held<SteerOutcome>();
     const writer: AsideWriter = async () => "It is 1 PM there.";

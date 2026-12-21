@@ -137,7 +137,8 @@ export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepli
     const engine = deps.engine(request.threadId);
     const builtIn = engine ? await engine.builtIn.catch(() => false) : false;
     const replying = () => pending.get(request.messageId) === left;
-    const outcome = deps.canSteer(request.threadId)
+    const sameTurn = !left.turnEnded && runningTurns.get(request.threadId) === left.turnId;
+    const outcome = sameTurn && deps.canSteer(request.threadId)
       ? await deps.steer(request, { id: request.messageId, quickReply: builtIn && replying(), cancel: () => cancel(request.messageId), reply: (text) => settle(request.messageId, text) })
         .catch((): SteerOutcome => "indeterminate")
       : "refused";
@@ -174,6 +175,10 @@ export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepli
 
     read(messageId: string): void {
       cancel(messageId);
+    },
+
+    routing(threadId: string): string[] {
+      return [...pending].flatMap(([messageId, left]) => (left.threadId === threadId && left.owner === "routing" ? [messageId] : []));
     },
 
     stop,

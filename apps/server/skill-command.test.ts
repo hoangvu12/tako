@@ -49,6 +49,11 @@ describe("opensWithCommand", () => {
     expect(opensWithCommand("/Review")).toBe(true);
     expect(opensWithCommand("/mcp__github__list_prs")).toBe(true);
   });
+
+  it("still counts punctuation right after the name, as the skill parser does", () => {
+    expect(opensWithCommand("/review, please")).toBe(true);
+    expect(opensWithCommand("/review!")).toBe(true);
+  });
 });
 
 describe("parseSkillCommand", () => {
