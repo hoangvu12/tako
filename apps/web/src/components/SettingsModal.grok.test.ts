@@ -109,13 +109,13 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(open("general")).not.toContain('aria-label="Notification sound"');
   });
 
-  it("opens Advanced on its switches, all off in normal mode, then one titled group of its rarer pages, with no shortcuts to places the sidebar already has", () => {
+  it("opens Advanced on its switches, all off in normal mode but steps in threads, then one titled group of its rarer pages, with no shortcuts to places the sidebar already has", () => {
     const html = open("advanced");
     expect(title(html)).toBe("Advanced");
     expect(groups(html), "the phone app's developer switch is only for a build that hides it").toEqual(["What you see", "Controls", "Developer", "Everything else"]);
     const switches = [...html.matchAll(/aria-checked="(true|false)"[^>]*data-advanced-switch="([^"]+)"|data-advanced-switch="([^"]+)"[^>]*aria-checked="(true|false)"/g)]
       .map((match) => `${match[2] ?? match[3]}:${match[1] ?? match[4]}`);
-    expect(switches).toEqual(["advancedMode:false", "advancedSteps:false",
+    expect(switches).toEqual(["advancedMode:false", "advancedSteps:false", "threadSteps:true",
       "advancedModelName:false", "advancedTurnUsage:false", "advancedStopStep:false", "advancedStopInComposer:false", "advancedTrace:false", "advancedTurnTiming:false", "acpPlanLines:false"]);
     expect([...html.matchAll(/data-settings-open="([^"]+)"/g)].map((match) => match[1])).toEqual([]);
     expect([...html.matchAll(/data-settings-advanced="([^"]+)"/g)].map((match) => match[1]))
