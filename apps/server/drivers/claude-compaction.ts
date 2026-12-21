@@ -2,7 +2,7 @@ export function compactPrompt(focus: string): string {
   return focus.trim() ? `/compact ${focus.trim()}` : "/compact";
 }
 
-export function promptTokens(usage: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number }): number {
+function promptTokens(usage: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number }): number {
   return (usage.input_tokens || 0) + (usage.cache_read_input_tokens || 0) + (usage.cache_creation_input_tokens || 0);
 }
 
@@ -17,7 +17,7 @@ export function cacheTtlSeconds(usage: { cache_creation?: { ephemeral_1h_input_t
 const SUMMARY_LEAD = "This session is being continued from a previous conversation";
 const CLI_CLOSING_WORDS = ["If you need specific details from before compaction", "Continue the conversation from where it left off"];
 
-export function isCompactSummary(text: string, synthetic: boolean): boolean {
+function isCompactSummary(text: string, synthetic: boolean): boolean {
   return synthetic || text.trimStart().startsWith(SUMMARY_LEAD);
 }
 
@@ -30,4 +30,42 @@ export function compactionSummary(text: string): string {
     : withoutReminders;
   const tail = Math.min(...CLI_CLOSING_WORDS.map((words) => body.indexOf(words)).filter((at) => at >= 0));
   return (Number.isFinite(tail) ? body.slice(0, tail) : body).trim();
+}
+
+type Usage = Parameters<typeof promptTokens>[0] & Parameters<typeof cacheTtlSeconds>[0];
+
+export class ClaudeCompaction {
+  private requestStartedAt = Date.now();
+  private lastContextTokens: number | null = null;
+  private summaryDue = false;
+
+  requestSent(): void {
+    this.requestStartedAt = Date.now();
+  }
+
+  started() {
+    this.requestSent();
+    return { type: "context.compaction" as const, phase: "started" as const, ...(this.lastContextTokens !== null ? { tokensBefore: this.lastContextTokens } : {}) };
+  }
+
+  boundary(metadata: { pre_tokens?: unknown; post_tokens?: unknown } | undefined) {
+    this.summaryDue = true;
+    const before = metadata?.pre_tokens, after = metadata?.post_tokens;
+    const ended = { type: "context.compaction" as const, phase: "ended" as const, ...(typeof before === "number" ? { tokensBefore: before } : {}), ...(typeof after === "number" ? { tokensAfter: after } : {}) };
+    if (typeof after !== "number") return [ended];
+    this.lastContextTokens = after;
+    return [ended, { type: "thread.token-usage.updated" as const, input: 0, output: 0, contextTokens: after }];
+  }
+
+  usage(usage: Usage): { contextTokens: number; requestStartedAt: number; cacheTtlSeconds?: number } {
+    const contextTokens = promptTokens(usage), ttl = cacheTtlSeconds(usage);
+    this.lastContextTokens = contextTokens;
+    return { contextTokens, requestStartedAt: this.requestStartedAt, ...(ttl !== null ? { cacheTtlSeconds: ttl } : {}) };
+  }
+
+  summary(text: string, synthetic: boolean): string | null {
+    if (!this.summaryDue || !text || !isCompactSummary(text, synthetic)) return null;
+    this.summaryDue = false;
+    return compactionSummary(text);
+  }
 }

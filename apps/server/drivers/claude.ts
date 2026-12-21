@@ -81,7 +81,7 @@ import type { KeepWarmContract } from "./claude-keepwarm.ts"; import { claudeFor
 import { BACKGROUND_CALL_TIMEOUT_MS, backgroundCallArgs, spawnBackgroundCall } from "./claude-background.ts"; import { CLAUDE_SEND_NOW_FLOOR, claudeShellTasks, type ClaudeShellTasks } from "./claude-shell-tasks.ts";
 import { permissionLaunchCwd, shellRequest } from "./permission-command.ts"; import { readToolPaths } from "../own-file-reads.ts";
 import { SPAWNED_PROXIES } from "../proxy-paths.ts"; import { OWN_APPS_SERVER } from "../../../packages/shared/own-apps.ts";
-import { claudeToolDraft } from "./tool-progress.ts"; import { cacheTtlSeconds, compactionSummary, compactPrompt, isCompactSummary, promptTokens } from "./claude-compaction.ts"; import { turnTempDir, writeTurnFile } from "../disk-room.ts";
+import { claudeToolDraft } from "./tool-progress.ts"; import { ClaudeCompaction, compactPrompt } from "./claude-compaction.ts"; import { turnTempDir, writeTurnFile } from "../disk-room.ts";
 import {
   ASK_USER_QUESTION_TOOL,
   ASK_USER_TOOL,
@@ -688,9 +688,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       replaysUserMessages: boolean;
       shells: ClaudeShellTasks;
       subagents: Map<string, { background?: true; said?: string }>;
-      requestStartedAt: number;
-      lastContextTokens: number | null;
-      compactSummaryDue: boolean;
+      compaction: ClaudeCompaction;
       turn: {
         turnId: string;
         input: SendTurnInput;
@@ -776,7 +774,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         try {
           s.child.stdin.write(JSON.stringify(promptMsg) + "\n", (error) => {
             if (error) return resolve(false);
-            s.requestStartedAt = Date.now();
+            s.compaction.requestSent();
             appendNative(threadId, {
               dir: "out",
               source: "claude.sdk.message",
@@ -1263,9 +1261,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           void writeControl(request);
         } : null),
         subagents: new Map(),
-        requestStartedAt: Date.now(),
-        lastContextTokens: null,
-        compactSummaryDue: false,
+        compaction: new ClaudeCompaction(),
         turn: { turnId, input: turn, retryAbort, settled: false, sawStreamDelta: false, pendingSteers: new Set(), deferred: null, continuationGrace: null, continuationSilence: null },
         idleTimer: null,
         closing: false,
@@ -1414,19 +1410,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               if (retry.rebuilt) emit({ ...base(threadId, currentTurnId()), type: "runtime.notice", message: rebuiltSessionNotice() });
               retry.rebuilt = false;
             } else if (o.subtype === "status" && o.status === "compacting") {
-              session.requestStartedAt = Date.now();
-              emit({ ...base(threadId, currentTurnId()), type: "context.compaction", phase: "started", ...(session.lastContextTokens !== null ? { tokensBefore: session.lastContextTokens } : {}) });
+              emit({ ...base(threadId, currentTurnId()), ...session.compaction.started() });
             } else if (o.subtype === "compact_boundary") {
               session.volatile = null; // only the system prompt survives a compaction: the next turn re-sends the volatile half
-              const before = o.compact_metadata?.pre_tokens, after = o.compact_metadata?.post_tokens;
-              session.compactSummaryDue = true;
               if (session.turn) session.turn.compacted = true;
-              emit({ ...base(threadId, currentTurnId()), type: "context.compaction", phase: "ended",
-                ...(typeof before === "number" ? { tokensBefore: before } : {}), ...(typeof after === "number" ? { tokensAfter: after } : {}) });
-              if (typeof after === "number") {
-                session.lastContextTokens = after;
-                emit({ ...base(threadId, currentTurnId()), type: "thread.token-usage.updated", input: 0, output: 0, contextTokens: after });
-              }
+              for (const update of session.compaction.boundary(o.compact_metadata)) emit({ ...base(threadId, currentTurnId()), ...update });
             } else if (o.subtype === "quick_reply" && typeof o.message_uuid === "string" && typeof o.text === "string") {
               session.quick.asides.get(o.message_uuid)?.reply(o.text);
             } else if (o.subtype === "thinking_tokens") {
@@ -1517,9 +1505,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               }
             }
             if (msg.usage) {
-              const contextTokens = promptTokens(msg.usage);
-              const ttl = cacheTtlSeconds(msg.usage);
-              if (!subagentFrame) session.lastContextTokens = contextTokens;
               emit({
                 ...base(threadId, currentTurnId()), ...(typeof msg.id === "string" ? { itemId: msg.id } : {}),
                 type: "thread.token-usage.updated",
@@ -1528,7 +1513,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
                 ...(typeof msg.usage.cache_read_input_tokens === "number"
                   ? { cachedInput: msg.usage.cache_read_input_tokens }
                   : {}),
-                ...(!subagentFrame ? { contextTokens, requestStartedAt: session.requestStartedAt, ...(ttl !== null ? { cacheTtlSeconds: ttl } : {}) } : {}),
+                ...(!subagentFrame ? session.compaction.usage(msg.usage) : {}),
               });
             }
             break;
@@ -1543,16 +1528,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               }
               break;
             }
-            if (session.compactSummaryDue && !subagentFrame) {
-              const said = firstText(o.message?.content);
-              if (said && isCompactSummary(said, o.isSynthetic === true)) {
-                session.compactSummaryDue = false;
-                emit({ ...base(threadId, currentTurnId()), type: "context.compaction", phase: "summary", summary: compactionSummary(said) });
-                break;
-              }
-            }
+            const compactSummary = subagentFrame ? null : session.compaction.summary(firstText(o.message?.content), o.isSynthetic === true);
+            if (compactSummary !== null) { emit({ ...base(threadId, currentTurnId()), type: "context.compaction", phase: "summary", summary: compactSummary }); break; }
             const contents = Array.isArray(o.message?.content) ? o.message.content : [];
-            if (!subagentFrame && contents.some((b: { type?: string }) => b.type === "tool_result")) session.requestStartedAt = Date.now();
+            if (!subagentFrame && contents.some((b: { type?: string }) => b.type === "tool_result")) session.compaction.requestSent();
             for (const b of contents) {
               if (b.type === "tool_result" && !session.shells.inBackground(b.tool_use_id)) {
                 const started = subagentFrame ? undefined : subagents.get(b.tool_use_id);
