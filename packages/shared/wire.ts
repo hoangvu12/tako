@@ -6,6 +6,7 @@ import type { ApprovalMode } from "./approval-mode.ts";
 import type { ToolScope } from "./tool-scope.ts";
 import type { CommandAllowlistCandidate } from "./command-allowlist.ts";
 import type { TurnDigest } from "./digest.ts";
+import type { CompactedField, TaskCompactionFields } from "./compaction.ts";
 import type { BotAvatarCrop, MascotFaceColor } from "./bot-avatar.ts";
 import type { StoredBodyId } from "./bot-body.ts";
 import type { ReplyStyle } from "./reply-style.ts";
@@ -133,7 +134,7 @@ export interface WireThreadJob { id: string; label: string; startedAt: number; s
 
 /** One task = one conversation with its own context, thread and provider
  * session. */
-export interface WireTask extends InboxTask {
+export interface WireTask extends InboxTask, TaskCompactionFields {
   /** Outstanding handoffs, not an active provider turn. */
   waitingForTeammates?: boolean;
   threadId: string;
@@ -165,9 +166,6 @@ export interface WireTask extends InboxTask {
   hostedOn?: string;
   /** Only true is stored; absent means unpinned. */
   pinned?: boolean;
-  /** This thread's own "Compact when idle"; absent follows Settings → General's "Compact idle chats". */
-  compactIdle?: boolean;
-  /** When the prompt cache the thread's last model call left expires (epoch ms), measured from the engine's usage. */ cacheExpiresAt?: number;
   link?: string;
   linkAuto?: boolean;
   /** Epoch ms of the newest message, or createdAt when the thread has none.
@@ -478,7 +476,7 @@ export const EXCERPT_SUMMARY_HEADER = "Historical excerpts in chronological orde
 export interface MediaSize { w: number; h: number }
 
 /** One transcript line, serialized as stored. */
-export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLineField, ProductsField, OfferField {
+export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLineField, ProductsField, OfferField, CompactedField {
   roomRequest?: { id: string; phase: "request" | "result" }; handoff?: import("./handoff-line.ts").HandoffLine;
   /** The coordinator's "resumed with X's results" row: the chat folds it into the reply line it follows. */
   peerResume?: true; /** The bot's first line in a chat the person opened (/new, New chat): never read back by a later greeting. */ newChatGreeting?: true;
@@ -487,8 +485,6 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "compacted" | "call" | "widget" | "app" | "ui";
   text?: string;
   digest?: TurnDigest;
-  /** The engine compacted its own context here: running until it reports the sizes, stopped when the turn ended first. */
-  compacted?: { state: "running" | "done" | "stopped"; tokensBefore?: number; tokensAfter?: number; summary?: string };
   compaction?: {
     summary: string;
     firstKeptId: string;
