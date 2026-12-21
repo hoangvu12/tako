@@ -8,6 +8,8 @@ import { REST } from "./puppet/rest.ts";
 
 const FRAME_MS = 1000 / 60;
 const LONGEST_STEP_SECONDS = 0.1;
+/** Past this much drawing in one frame, the takos still to draw wait for the next frame, the ones drawn longest ago going first. */
+const DRAW_BUDGET_MS = 6;
 const KEPT_AFTER_LAST_HOLD_MS = 250;
 const BEAT_WAIT_MS = 6000;
 const BEAT_IS_A_BLINK = 0.45;
@@ -45,6 +47,9 @@ interface Live {
   surfaces: Set<Element>;
   seen: Set<Element>;
   drawn: string;
+  /** The tick it was last drawn in, and whether it has moved since. */
+  drawnAt: number;
+  stale: boolean;
   beating: Set<object>;
   hovering: Set<object>;
   gazes: Map<object, Gaze>;
@@ -58,6 +63,7 @@ let stage: SVGDefsElement | null = null;
 let raf = 0;
 let lastTick: number | null = null;
 let nextFrameAt = 0;
+let ticks = 0;
 let observer: IntersectionObserver | null = null;
 const watched = new Map<Element, Live>();
 
@@ -113,6 +119,8 @@ const stateOf = (live: Live): MarkState => {
 function draw(live: Live) {
   const markup = takoMarkup(live.animator.frame(), live.paint, live.node.id);
   if (markup !== live.drawn) live.node.innerHTML = live.drawn = markup;
+  live.drawnAt = ticks;
+  live.stale = false;
 }
 
 function showFace(live: Live) {
@@ -154,14 +162,25 @@ function tick(now: number) {
   nextFrameAt = lastTick === null || now - nextFrameAt > FRAME_MS ? now + FRAME_MS : nextFrameAt + FRAME_MS;
   const seconds = lastTick === null || document.hidden ? 0 : Math.min((now - lastTick) / 1000, LONGEST_STEP_SECONDS);
   lastTick = now;
-  let moving = false;
+  ticks += 1;
+  const due: Live[] = [];
   for (const live of lives.values()) {
     if (live.asleep || offScreen(live)) continue;
     live.director.advance(seconds);
     showFace(live);
     live.animator.advance(seconds);
+    live.stale = true;
+    due.push(live);
+  }
+  due.sort((a, b) => a.drawnAt - b.drawnAt);
+  const started = performance.now();
+  for (const live of due) {
+    if (live !== due[0] && performance.now() - started > DRAW_BUDGET_MS) break;
     draw(live);
-    live.asleep = live.animator.status().settled && !live.director.pending;
+  }
+  let moving = false;
+  for (const live of due) {
+    live.asleep = !live.stale && live.animator.status().settled && !live.director.pending;
     if (!live.asleep) moving = true;
     else awaitBeat(live);
   }
@@ -194,7 +213,7 @@ function born(who: string, state: MarkState, paint: TakoPaint): Live {
   const animator = createAnimator();
   const live: Live = {
     node, animator, director: createDirector(animator, state), paint, states: new Map(), asleep: false, surfaces: new Set(), seen: new Set(),
-    drawn: "", beating: new Set(), hovering: new Set(), gazes: new Map(), glancing: false,
+    drawn: "", drawnAt: 0, stale: false, beating: new Set(), hovering: new Set(), gazes: new Map(), glancing: false,
   };
   lives.set(who, live);
   draw(live);
