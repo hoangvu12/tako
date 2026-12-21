@@ -8039,7 +8039,7 @@ async function beginTurn(
   const turnImages = usesNativeImageInput ? resolvedImages.images : [];
   const commsDepth = opts?.commsDepth ?? 0;
   const coordinated = opts?.coordination && coordinator.node(opts.coordination.id);
-  if (commsDepth > 0) markInternalTurn(threadId, Boolean(coordinated && !coordinated.parentId));
+  if (commsDepth > 0 || opts?.compact) markInternalTurn(threadId, commsDepth > 0 && Boolean(coordinated && !coordinated.parentId));
   else { clearInternalTurn(threadId); doneNotice.personTurnStarted(threadId); }
   if (answer.quiet) quietTurnThreads.add(threadId);
   else quietTurnThreads.delete(threadId);
@@ -8180,7 +8180,7 @@ async function beginTurn(
   store.setTaskActivity(bot.id, threadId, "working");
   // Watch from admission, not dispatch: a turn can wedge in setup long before any provider event exists.
   watchdog.watch(threadId, bot.id);
-  store.setTaskClosedBy(bot.id, threadId, null);
+  if (!opts?.compact) store.setTaskClosedBy(bot.id, threadId, null);
   // Only a person's turn clears unread: the fold never re-marks an internal turn.
   if (commsDepth === 0 && !opts?.compact) store.patchTask(bot.id, threadId, { unread: false });
   turnUsage.delete(threadId);

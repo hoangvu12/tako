@@ -15,6 +15,7 @@ describe("turnShows", () => {
     const digest = { role: "bot", kind: "digest", at: 5, text: "[digest]" };
     const step = { role: "bot", kind: "activity", at: 4, tool: { name: "Bash" } };
     expect(turnShows([ask, step, digest], 2, "")).toBe(false);
+    expect(turnShows([ask, { role: "bot", kind: "compacted", at: 4 }], 2, "")).toBe(false);
     expect(turnShows([ask, bot("Earlier reply", 0.5)], 2, "")).toBe(false);
   });
 

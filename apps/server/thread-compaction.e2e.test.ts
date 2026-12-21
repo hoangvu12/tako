@@ -28,10 +28,13 @@ async function open(fixture: Awaited<ReturnType<typeof launchVerificationServer>
   };
   const cli = (...args: string[]) => runControlDusk([...args, "--url", url]) as Promise<any>;
   const { bot } = await cli("new-bot", "--name", "Builder");
-  writeFileSync(join(dataDir, "room-plan.json"), JSON.stringify({ [bot.id]: { turns: [
+  const plan = (closing: string) => writeFileSync(join(dataDir, "room-plan.json"), JSON.stringify({ [bot.id]: { turns: [
     { steps: [{ tool: "start_thread", arguments: { title: "Export job", message: "WORKER_ASK build the export." } }], reply: "Opened a job." },
+    { reply: "Done." },
+    { steps: [{ tool: "close_thread", arguments: { thread_id: closing } }], reply: "Closed the job." },
     ...Array.from({ length: 6 }, () => ({ reply: "Done." })),
   ] } }));
+  plan("");
   const tasks = async () => (await call("GET", "/api/bots")).body.bots.find((one: any) => one.id === bot.id).tasks as any[];
   const messages = async (threadId: string) => (await call("GET", `/api/threads/${threadId}/messages?limit=200`)).body.messages as any[];
   const settled = () => expect.poll(async () => (await tasks()).some((task) => task.busy), POLL).toBe(false);
@@ -41,10 +44,15 @@ async function open(fixture: Awaited<ReturnType<typeof launchVerificationServer>
   const worker = (await tasks()).find((task) => task.title === "Export job").threadId as string;
   await expect.poll(async () => (await messages(worker)).some((m) => m.role === "bot" && m.kind === "text"), POLL).toBe(true);
   await settled();
+  plan(worker);
+  await cli("send", "--bot", bot.id, "--task", main, "--text", "MAIN_ASK close the export job.");
+  await expect.poll(async () => (await tasks()).find((task) => task.threadId === worker).closedBy, POLL).toBeDefined();
+  await settled();
   const prompts = () => readFileSync(join(scratch, "prompts.jsonl"), "utf8").trim().split("\n").map((line) => JSON.stringify(JSON.parse(line)));
   const launches = () => readdirSync(scratch).filter((name) => name.startsWith("dump-")).map((name) => JSON.parse(readFileSync(join(scratch, name), "utf8")) as { env: Record<string, string>; cwd: string });
   const task = async (threadId: string) => (await tasks()).find((one) => one.threadId === threadId);
-  return { bot, main, worker, call, messages, settled, prompts, launches, task };
+  const userIds = async (threadId: string) => (await messages(threadId)).filter((m) => m.role === "user").map((m) => m.id);
+  return { bot, main, worker, call, messages, settled, prompts, launches, task, userIds };
 }
 
 it("a worker thread compacts in its engine on /compact and Claude compacts it on its own; the bot's own chat does neither", () => withWorkerThread({}, async (f) => {
@@ -55,6 +63,9 @@ it("a worker thread compacts in its engine on /compact and Claude compacts it on
   expect((await f.task(f.main)).cacheExpiresAt).toBeUndefined();
 
   expect(await f.call("POST", `/api/bots/${f.bot.id}/compact`, { threadId: f.main })).toMatchObject({ status: 409, body: { code: "not_a_thread" } });
+  expect((await f.call("POST", `/api/bots/${f.bot.id}/read`, { threadId: f.worker })).status).toBe(200);
+  const before = await f.task(f.worker), userIdsBefore = await f.userIds(f.worker);
+  expect(before.closedBy).toBeDefined();
   expect(await f.call("POST", `/api/bots/${f.bot.id}/compact`, { threadId: f.worker, focus: "the export path" })).toEqual({ status: 200, body: { ok: true, threadId: f.worker, how: "native" } });
   await expect.poll(async () => (await f.messages(f.worker)).filter((m) => m.kind === "compacted").map((m) => m.compacted.state), POLL).toEqual(["done"]);
   await f.settled();
@@ -65,18 +76,21 @@ it("a worker thread compacts in its engine on /compact and Claude compacts it on
   expect(divider.summary).toContain("FAKE_COMPACT_SUMMARY keeping the export path");
   expect(divider.summary).not.toContain("If you need specific details");
   expect(after.slice(after.findIndex((m) => m.kind === "compacted"))).toHaveLength(1);
+  expect(await f.userIds(f.worker)).toEqual(userIdsBefore);
+  expect(await f.task(f.worker)).toMatchObject({ unread: false, closedBy: before.closedBy });
   expect(f.prompts().filter((prompt) => prompt.includes("/compact"))).toEqual([expect.stringContaining('"content":"/compact the export path"')]);
   expect((await f.task(f.worker)).usage.context.tokens).toBe(30_000);
   expect((await f.messages(f.main)).some((m) => m.kind === "compacted")).toBe(false);
 }), 180_000);
 
-it("an idle worker thread over 200k compacts once before its cache expires, with no message of its own", () => withWorkerThread({ DUSK_IDLE_COMPACT_AFTER_MS: "1500" }, async (f) => {
+it("an idle worker thread over 200k compacts once before its cache expires, with no message of its own", () => withWorkerThread({ DUSK_IDLE_COMPACT_AFTER_MS: "6000" }, async (f) => {
+  const userIdsBefore = await f.userIds(f.worker);
   await expect.poll(async () => (await f.messages(f.worker)).filter((m) => m.kind === "compacted").map((m) => m.compacted.state), POLL).toEqual(["done"]);
   await f.settled();
   await new Promise((resolve) => setTimeout(resolve, 4_000));
 
   expect((await f.messages(f.worker)).filter((m) => m.kind === "compacted")).toHaveLength(1);
-  expect((await f.messages(f.worker)).some((m) => m.role === "user" && String(m.text).includes("/compact"))).toBe(false);
+  expect(await f.userIds(f.worker)).toEqual(userIdsBefore);
   expect(f.prompts().filter((prompt) => prompt.includes('"content":"/compact"'))).toHaveLength(1);
   expect((await f.messages(f.main)).some((m) => m.kind === "compacted")).toBe(false);
 }), 180_000);
