@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 
 import type { ProfileRequestChanges } from "../../packages/shared/profile-request.ts";
-import { takoLookId } from "../../packages/shared/tako-looks.ts";
+import { DEFAULT_TAKO_BODY, takoBodyId, takoLookId } from "../../packages/shared/tako-looks.ts";
 
 type ProfileBot = {
   name: string; title: string; description: string; soul?: string; cwd?: string; notifications?: boolean; speakReplies?: boolean;
-  color?: string; look?: string | null; replyStyle?: string; voice?: string; voiceNotes?: boolean;
+  color?: string; look?: string | null; takoBody?: string | null; mascotExpression?: string | null; replyStyle?: string; voice?: string; voiceNotes?: boolean;
 };
 
 export function profileSnapshot(
@@ -21,10 +21,17 @@ export function profileSnapshot(
     speakReplies: bot.speakReplies ?? false,
     color: bot.color ?? "",
     look: takoLookId(bot.look),
+    takoBody: takoBodyId(bot.takoBody),
+    mascotExpression: bot.mascotExpression ?? "",
     replyStyle: bot.replyStyle ?? "default",
     voice: bot.voice ?? "",
     voiceNotes: bot.voiceNotes !== false,
   };
+}
+
+export function snapshotMatchingOlderRevisions(bot: ProfileBot): ProfileRequestChanges {
+  const { takoBody, mascotExpression, ...snapshot } = profileSnapshot(bot);
+  return { ...snapshot, ...(takoBody === DEFAULT_TAKO_BODY ? {} : { takoBody }), ...(mascotExpression ? { mascotExpression } : {}) };
 }
 
 export function profileRevision(
@@ -32,6 +39,6 @@ export function profileRevision(
 ): string {
   // The private receipt stops an older, interrupted card from applying restored identical text twice.
   return createHash("sha256")
-    .update(JSON.stringify({ ...profileSnapshot(bot), lastProfileRequestId: bot.lastProfileRequestId ?? "" }), "utf8")
+    .update(JSON.stringify({ ...snapshotMatchingOlderRevisions(bot), lastProfileRequestId: bot.lastProfileRequestId ?? "" }), "utf8")
     .digest("hex");
 }
