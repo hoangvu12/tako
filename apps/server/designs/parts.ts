@@ -33,7 +33,7 @@ export const valuesOf = ({ changes = {}, ...values }: DesignDifference): Array<[
 export function usesIn(design: Design): (id: string) => ReadonlySet<string> {
   const known = new Map<string, Set<string>>();
   const withInner = (variable: string): string[] => [variable, ...variablesIn(design.variables?.[variable]).flatMap(withInner)];
-  return function uses(id) {
+  return function uses(id): ReadonlySet<string> {
     const listed = known.get(id);
     if (listed) return listed;
     const node = design.nodes[id]!;

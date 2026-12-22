@@ -37,7 +37,7 @@ at the tab bar, which shows that it scrolls. End such a list in the middle of a 
 ## What makes it read as a real app
 
 - **One Screen first.** Finish the Screen people use most, look at it, and settle the look there. The others reuse its
-  functions, so a row, a button and a title are the same everywhere.
+  Shared parts (`shared-parts.md`), so a row, a button and a title are the same everywhere.
 - **Each Screen has one job** and one main action, in the accent colour. Everything else is quieter: outlined, grey or
   plain text.
 - **The top third carries the point**: today's number, the next booking, the balance. Give it a size no other part

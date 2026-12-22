@@ -61,6 +61,8 @@ const pay = Get().find((screen) => screen.name === "Cart").children.find((node) 
 Update(pay.id, { changes: { Label: { text: "Pay 52 euros" }, Icon: null } });
 ```
 
+- The person sees only what is drawn. When they want a button to look different, say whether you changed that one or all
+  of them.
 - To change every placement, update the nodes of the part. To change one placement, update that placement: `changes`
   adds to what it had, and `null` makes a property, or a whole node in it, follow the part again.
 - `Get` returns a placement with its part's name and what is different there. `Get("parts")` has what is inside.

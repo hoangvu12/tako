@@ -127,6 +127,13 @@ describe.skipIf(!enabled).each([
     expect(await call("misplaced", shown.toString("base64"), written.toString("base64"))).toBeLessThan(ALLOWED_DIFFERENCES.fromAWebPage[name] ?? 0.0001);
   });
 
+  it("shows Shared parts and named values as the same nodes written out, also after a value changed", async () => {
+    const chips = await drawn("chips", 1), greenChips = await drawn("greenChips", 1);
+    expect((await drawn("chipsWrittenOut", 1)).equals(chips)).toBe(true);
+    expect((await drawn("greenChipsWrittenOut", 1)).equals(greenChips)).toBe(true);
+    expect(chips.equals(greenChips)).toBe(false);
+  });
+
   it.runIf(isAccelerated)("shows the same with tiles as without once nothing moves", async () => {
     expect(await call("differenceWithTiles")).toEqual(Array.from({ length: 10 }, () => 0));
   }, 120_000);
