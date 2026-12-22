@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, useStore, type ConfigStatus } from "@/state/store";
-import { quickUpdatesEnabled, skillAuthoringEnabled } from "@/lib/feature-flags";
+import { compactIdleChatsEnabled, quickUpdatesEnabled, skillAuthoringEnabled } from "@/lib/feature-flags";
 import { localeChoices } from "@/locales";
 import { activeLocale, t, tOptional, tPreferred } from "@/lib/i18n";
 import { SIMPLE_CARD, SettingRow, Switch } from "./SettingsPrimitives";
@@ -134,6 +134,44 @@ export function QuickUpdatesRow() {
       <Switch
         checked={enabled}
         aria-label={t("settings.quickUpdates.title")}
+        disabled={saving}
+        onClick={() => void save(!enabled)}
+      />
+    </SettingRow>
+  );
+}
+
+export function CompactIdleChatsRow() {
+  const { state, dispatch } = useStore();
+  const enabled = compactIdleChatsEnabled(state.config);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const save = async (next: boolean) => {
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const config: ConfigStatus = await api("/api/config", {
+        method: "PATCH",
+        body: JSON.stringify({ features: { compactIdleChats: next } }),
+      });
+      dispatch({ type: "configStatus", config });
+    } catch (cause) {
+      setError(friendlyError(cause, t("settings.compactIdleChats.error")));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <SettingRow
+      icon="arrows-contract-simple"
+      title={t("settings.compactIdleChats.title")}
+      subtitle={t("settings.compactIdleChats.subtitle")}
+      message={error ? <p role="alert" className="text-danger">{error}</p> : null}
+    >
+      <Switch
+        checked={enabled}
+        aria-label={t("settings.compactIdleChats.title")}
         disabled={saving}
         onClick={() => void save(!enabled)}
       />

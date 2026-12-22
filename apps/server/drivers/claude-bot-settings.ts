@@ -55,8 +55,31 @@ export function botSettingsFor(file: string | undefined, cwd: string, processEnv
 
 const definedOnly = (settings: Settings): Settings => Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== undefined));
 
+const compactWindow = (value: unknown) => typeof value === "number" || value === "auto" ? value : undefined;
+
+const compaction = (parsed: Settings): Settings => definedOnly({
+  autoCompactWindow: compactWindow(parsed.autoCompactWindow),
+  autoCompactEnabled: typeof parsed.autoCompactEnabled === "boolean" ? parsed.autoCompactEnabled : undefined,
+  modelSettings: entriesOf(parsed.modelSettings, (model) => {
+    const autoCompactWindow = isObject(model) ? compactWindow(model.autoCompactWindow) : undefined;
+    return autoCompactWindow === undefined ? undefined : { autoCompactWindow };
+  }),
+});
+
+/** The auto-compact choices in the `settings.json` of the Claude Code config folder `dir`, which `--setting-sources
+ * project` leaves out. */
+export function compactionSettingsFor(dir: string): Settings {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(join(dir, "settings.json"), "utf8"));
+    return isObject(parsed) ? compaction(parsed) : {};
+  } catch {
+    return {};
+  }
+}
+
 function carried(parsed: Settings, processEnv: Record<string, string | undefined>): Settings {
   return definedOnly({
+    ...compaction(parsed),
     hooks: entriesOf(parsed.hooks, (matchers) => Array.isArray(matchers) ? nonEmpty(matchers.filter(isMatcher)) : undefined),
     enabledPlugins: entriesOf(parsed.enabledPlugins, (on) =>
       typeof on === "boolean" || (Array.isArray(on) && on.every((item) => typeof item === "string")) ? on : undefined),

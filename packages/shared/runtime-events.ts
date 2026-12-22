@@ -200,6 +200,9 @@ export type RuntimeEvent = RuntimeEventBase &
          * whole prompt, cache reads included, and the window's size when the
          * driver knows it. The figure that predicts the next message's cost. */
         contextTokens?: number; contextWindow?: number;
+        /** How long the prompt cache this call wrote lives (Claude's `cache_creation`), and when the call was sent (epoch
+         * ms): the cache expires that long after the send. Absent on a call that only read the cache. */
+        cacheTtlSeconds?: number; requestStartedAt?: number;
         /** The part of `output` spent reasoning, where the engine reports it. A per-call report carries the call's own
          * message id in `itemId`, repeated on every frame of that call. */
         reasoning?: number;
@@ -225,6 +228,11 @@ export type RuntimeEvent = RuntimeEventBase &
     /** Something the person should know that did not fail the turn, for
      * example, a saved model the engine no longer offers was replaced. */
     | { type: "runtime.notice"; message: string }
+    /** The engine compacts its own context: `started` with the context it holds, `ended` with what is left, then
+     * `summary` with what it goes on from, when the engine reports one. */
+    | { type: "context.compaction"; phase: "started"; tokensBefore?: number }
+    | { type: "context.compaction"; phase: "ended"; tokensBefore?: number; tokensAfter?: number }
+    | { type: "context.compaction"; phase: "summary"; summary: string }
     /** The engine started a subagent of its own (`subagentId` names it): `title` is what it was asked, in a few words,
      * `prompt` the whole ask when the engine reports it. */
     | { type: "subagent.started"; subagentId: string; title: string; prompt?: string }

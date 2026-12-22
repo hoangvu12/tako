@@ -6,7 +6,8 @@
 //     empty-question | malformed-question | config-profile | config-profile-unsupported | config-read-error |
 //     image | logged-in-stdout | logged-out | unauthorized | late-request | retry-then-complete | signin-refused |
 //     auth-recovery | auth-recovery-once | mcp-401 | legacy-error | key-401 | recovered-403 | recovered-401 | recovering-403 | usage-limit
-//     | compacted (a contextCompaction item mid-turn, then the turn finishes) | compacted-overflow (the same, then contextWindowExceeded)
+//     | compacted (a contextCompaction item and thread/compacted mid-turn, then the turn finishes) | compacted-overflow (the same, then contextWindowExceeded)
+//     | compacted-after-turn (the turn finishes, then the same compaction frames follow turn/completed)
 //     | async-question (an agentMessage with delivery async and questions, as codex 0.160 sends request_user_input_async)
 //     | side-fork
 //   FAKE_CODEX_MISSING_BEARER  the first N launches fail their turn as codex-cli 0.160.1 holding no login does (count in FAKE_CODEX_STATE)
@@ -451,6 +452,12 @@ const finishTurn = () => {
   }
 };
 
+const compact = () => {
+  notify("item/started", { item: { id: "compaction-1", type: "contextCompaction" } });
+  notify("item/completed", { item: { id: "compaction-1", type: "contextCompaction" } });
+  notify("thread/compacted", {});
+};
+
 const FORK_THREAD = "codex-fork-1";
 const playForkTurn = (msg: any) => {
   const forkTurn = { threadId: FORK_THREAD, turnId: "fork-turn-1" };
@@ -650,7 +657,7 @@ process.stdin.on("data", (chunk) => {
           out({ jsonrpc: "2.0", id: msg.id, error: { code: -32602, message: "experimental API required for permissions" } });
         } else if (undefaultedProfile(msg.params)) {
           out({ jsonrpc: "2.0", id: msg.id, error: UNDEFAULTED_PROFILE_ERROR });
-        } else if (mode === "resume" || mode === "review-events" || mode === "helper-events" || mode === "instructions-unsupported" || mode === "config-profile" || mode === "config-profile-unsupported" || mode === "async-question" || mode === "compacted" ||
+        } else if (mode === "resume" || mode === "review-events" || mode === "helper-events" || mode === "instructions-unsupported" || mode === "config-profile" || mode === "config-profile-unsupported" || mode === "async-question" || mode === "compacted" || mode === "compacted-after-turn" ||
             (mode === "resume-then-missing" && !existsSync(process.env.FAKE_CODEX_STATE ?? ""))) {
           threadReply({ jsonrpc: "2.0", id: msg.id, result: { thread: { id: msg.params?.threadId, ...(process.env.FAKE_CODEX_ROLLOUT ? { path: process.env.FAKE_CODEX_ROLLOUT } : {}) }, sandbox: resolvedSandbox(msg.params ?? {}), ...activeProfile(msg.params ?? {}) } });
         } else {
@@ -797,10 +804,15 @@ process.stdin.on("data", (chunk) => {
           out({ jsonrpc: "2.0", id: msg.id, error: { code: -32602, message: "experimental API required for permissions" } });
           break;
         }
+        if (mode === "compacted-after-turn") {
+          out({ jsonrpc: "2.0", id: msg.id, result: { turn: { id: nativeTurnId } } });
+          finishTurn();
+          compact();
+          break;
+        }
         if (mode === "compacted" || mode === "compacted-overflow") {
           out({ jsonrpc: "2.0", id: msg.id, result: { turn: { id: nativeTurnId } } });
-          notify("item/started", { item: { id: "compaction-1", type: "contextCompaction" } });
-          notify("item/completed", { item: { id: "compaction-1", type: "contextCompaction" } });
+          compact();
           if (mode === "compacted") { finishTurn(); break; }
           const error = { message: "Codex ran out of room in the model's context window. Start a new thread or clear earlier history before retrying.", codexErrorInfo: "contextWindowExceeded", additionalDetails: null };
           notify("error", { willRetry: false, error });

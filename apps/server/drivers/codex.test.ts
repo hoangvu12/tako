@@ -761,29 +761,29 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(turnText(fourth)).toContain("fourth");
   });
 
-  it.each([
-    ["codex-cli 0.155.1", []],
-    ["codex-cli 0.156.0", ["model_post_turn_compact_threshold_percent=0"]],
-    ["codex-cli 0.162.1", ["model_post_turn_compact_threshold_percent=0"]],
-    ["codex-cli 0.163.0", ["model_post_turn_compact_threshold_percent=0", "features.async_compaction=false"]],
-  ])("on %s, turns off only the after-reply and background compaction that version knows", async (version, expected) => {
-    process.env.FAKE_CODEX_VERSION = version;
+  it("leaves compaction to the person's own Codex config: no launch option or thread config of its own", async () => {
+    process.env.FAKE_CODEX_VERSION = "codex-cli 0.177.4";
     await create();
     await instance.snapshot();
     process.env.FAKE_CODEX_DUMP = join(scratch, "compaction-args.json");
-    await instance.adapter.sendTurn({ threadId: `t-compaction-args-${version}`, text: "go" });
+    await instance.adapter.sendTurn({ threadId: "t-compaction-args", text: "go" });
     await recorder.until((event) => event.type === "turn.completed");
-    const argv = (JSON.parse(readFileSync(join(scratch, "compaction-args.json"), "utf8")) as { argv: string[] }).argv;
-    expect(argv.filter((arg) => /compact/.test(arg))).toEqual(expected);
+    const seen = JSON.parse(readFileSync(join(scratch, "compaction-args.json"), "utf8")) as { argv: string[]; calls: { method: string; params: unknown }[] };
+    expect(seen.argv.filter((arg) => /compact/i.test(arg))).toEqual([]);
+    expect(JSON.stringify(seen.calls.filter((call) => call.method.startsWith("thread/")))).not.toMatch(/compact/i);
   });
 
-  it("sends its context note again after Codex compacted the thread", async () => {
+  it.each([
+    ["inside the turn", "compacted"],
+    ["right after turn/completed", "compacted-after-turn"],
+  ])("sends its context note again and shows one divider after Codex compacted the thread %s", async (_when, compactedMode) => {
     await create({ mode: "resume" });
+    const threadId = `t-native-${compactedMode}`;
     const send = async (dumpName: string, mode: string, text: string, cursor?: string) => {
       process.env.FAKE_CODEX_MODE = mode;
       process.env.FAKE_CODEX_DUMP = join(scratch, dumpName);
       const { turnId } = await instance.adapter.sendTurn({
-        threadId: "t-native-compaction",
+        threadId,
         text,
         system: "Stable rules.",
         systemStable: "Stable rules.",
@@ -794,14 +794,17 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       const seen = JSON.parse(readFileSync(join(scratch, dumpName), "utf8")) as { calls: Array<{ method: string; params: { input?: Array<{ text?: string }> } }> };
       return { text: seen.calls.find((call) => call.method === "turn/start")?.params.input?.[0]?.text };
     };
+    const dividers = () => recorder.events.flatMap((event) => event.type === "context.compaction" && event.threadId === threadId ? [event.phase] : []);
     const first = await send("c-1.json", "resume", "first");
     expect(first.text).toContain("Memory: likes quiet hours.");
     expect((await send("c-2.json", "resume", "second", "codex-thread-1")).text).toBe("second");
-    expect((await send("c-3.json", "compacted", "third", "codex-thread-1")).text).toBe("third");
+    expect((await send("c-3.json", compactedMode, "third", "codex-thread-1")).text).toBe("third");
+    await expect.poll(dividers, { timeout: 5_000 }).toEqual(["started", "ended"]);
     const fourth = await send("c-4.json", "resume", "fourth", "codex-thread-1");
     expect(fourth.text).toContain("Memory: likes quiet hours.");
     expect(fourth.text).toContain("fourth");
     expect((await send("c-5.json", "resume", "fifth", "codex-thread-1")).text).toBe("fifth");
+    expect(dividers()).toEqual(["started", "ended"]);
   });
 
   it("marks an overflow after Codex compacted the thread in the same turn, so no second summary follows", async () => {

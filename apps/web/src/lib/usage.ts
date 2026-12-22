@@ -96,6 +96,16 @@ export function cachedUsageNote(total: TaskUsage): string | null {
   });
 }
 
+export type ContextTone = "quiet" | "warning" | "danger";
+
+export function contextShare(usage: TaskUsage | undefined): { tokens?: number; window?: number; fraction?: number; tone: ContextTone } {
+  const context = usage?.context;
+  const tokens = context && hasFiniteCost(context.tokens) && context.tokens > 0 ? context.tokens : undefined;
+  const window = context && hasFiniteCost(context.window) && context.window > 0 ? context.window : undefined;
+  const fraction = tokens !== undefined && window !== undefined ? Math.min(1, tokens / window) : undefined;
+  return { tokens, window, fraction, tone: fraction === undefined || fraction < 0.75 ? "quiet" : fraction < 0.9 ? "warning" : "danger" };
+}
+
 export function lastTurnDetail(u: TaskUsage): string | null {
   const last = u.lastTurn;
   if (!last || !hasFiniteCost(last.input)) return null;

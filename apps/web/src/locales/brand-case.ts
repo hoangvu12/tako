@@ -134,7 +134,7 @@ export function sentenceCase(text: string): string {
 }
 
 /** a chat button named inside a sentence ("tap Take over and tick the box") keeps the capital it has on the button */
-export const QUOTED_BUTTONS: readonly string[] = ["Take over", "Take control", "Hand control back", "I'm done", "Skip", "Open", "Try again", "Manage subscription"];
+export const QUOTED_BUTTONS: readonly string[] = ["Take over", "Take control", "Hand control back", "I'm done", "Skip", "Open", "Try again", "Manage subscription", "Compact when idle"];
 const QUOTED_BUTTON = new RegExp(`(?<![\\w'’])(?:${[...QUOTED_BUTTONS].sort((a, b) => b.length - a.length).map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\w'’])`, "g");
 
 export function entryCase(key: string, value: string): string {

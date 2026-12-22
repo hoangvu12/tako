@@ -82,7 +82,7 @@ import "@/styles/composer.css";
 import { ComposerReplyStrip, ComposerSelectionQuote } from "./ReplyQuote";
 import { SelectionAskPill } from "./SelectionAskPill";
 import { setSelectionQuote, useSelectionQuote, withSelectionQuote } from "@/lib/selection-quote";
-import { ComposerVoiceStrip } from "./ComposerVoiceStrip";
+import { ComposerVoiceStrip } from "./ComposerVoiceStrip"; import { ComposerContextRing } from "./ComposerContextRing"; import { ComposerResendNotice } from "./ComposerResendNotice";
 import { useSendHold } from "./use-send-hold";
 import { useSlotHandoff } from "./use-slot-handoff";
 import { VoiceFirstRunSheet } from "./VoiceFirstRunSheet";
@@ -113,6 +113,7 @@ import {
 import { useSlashSkills } from "@/lib/use-slash-skills";
 import { botCommandText } from "@/lib/bot-button";
 import { chatCommandRows, ranAsChatCommand, startChatOver } from "@/lib/composer-chat-commands";
+import { openCompactableChat } from "@/lib/thread-compaction";
 import { randomUuid } from "@/lib/random-uuid";
 import { noteSendLaunch } from "./bubble-entrance";
 
@@ -355,6 +356,7 @@ export const Composer = memo(function Composer({
   // the other AI tools' skills wait behind one More row for each / typed
   const [slashMoreAt, setSlashMoreAt] = useState<number | null>(null);
   const slashMoreOpen = slash !== null && slashMoreAt === slash.start;
+  const compactableTask = group ? undefined : openCompactableChat(bot);
   const builtInCommands = useMemo(() => {
     const available: ComposerSlashCommand[] = [];
     if (!group) available.push({
@@ -377,9 +379,9 @@ export const Composer = memo(function Composer({
       label: "/setup",
       description: t("composer.command.setupDesc"),
     });
-    if (group ? !group.dm : bot) available.push(...chatCommandRows(Boolean(group)));
+    if (group ? !group.dm : bot) available.push(...chatCommandRows(group ? "room" : compactableTask ? "compactableChat" : "chat"));
     return available;
-  }, [group, bot, canLearn, state.instances, locale]);
+  }, [group, bot, compactableTask, canLearn, state.instances, locale]);
   const commandCandidates = useMemo(() => {
     if (!slash || slash.start === dismissedSlashAt) return [];
     // Built-in commands only work at the start of a message; skills can be named anywhere.
@@ -458,7 +460,7 @@ export const Composer = memo(function Composer({
     if (command.kind === "more") { setSlashMoreAt(slash.start); return; } if (command.kind === "command" && (command.id === "new" || command.id === "clear") && !text.slice(slash.end).trim()) { setDismissedSlashAt(slash.start); const target = group ? { groupId: group.id } : bot ? { botId: bot.id } : null; if (target) startChatOver(target, threadId, dispatch, clearField); return; }
     const spaceAfter = /^\s/.test(text.slice(slash.end)) ? "" : " ";
     const replacement = command.kind === "skill" ? `${command.label}${spaceAfter}`
-      : command.id === "goal" ? "/goal " : command.id === "learn" ? "/learn " : command.id === "setup" ? "/setup " : command.label;
+      : command.id === "goal" ? "/goal " : command.id === "learn" ? "/learn " : command.id === "setup" ? "/setup " : command.id === "compact" ? "/compact " : command.label;
     const next = replaceComposerSlashTrigger(text, slash, replacement);
     editText(next.text);
     setCaret(next.caret);
@@ -688,7 +690,7 @@ export const Composer = memo(function Composer({
   const send = (followUp: FollowUp | undefined = followUpFor(false)) => {
     if (locked || attachmentPending || unsentUpload) return;
     const chatTarget = group ? (group.dm ? null : { groupId: group.id }) : bot ? { botId: bot.id } : null;
-    if (chatTarget && !attachments.length && !replyTo && !quote && ranAsChatCommand({ text, target: chatTarget, threadId, dispatch, clear: clearField })) return;
+    if (chatTarget && !attachments.length && !replyTo && !quote && ranAsChatCommand({ text, target: chatTarget, threadId, compactable: Boolean(compactableTask), dispatch, clear: clearField })) return;
     if (
       attachments.some((attachment) => attachment.kind === "image") &&
       !imageTargetsSupport(effectiveText)
@@ -917,6 +919,7 @@ export const Composer = memo(function Composer({
         </div>
       )}
       {pickers.problem && <PickProblemCard pickers={pickers} />}{attachmentNotice && <AttachNoticeCard notice={attachmentNotice} onDismiss={() => setAttachmentNotice(null)} onPick={pickers.files} />}
+      {bot && compactableTask && !locked && <ComposerResendNotice botId={bot.id} task={compactableTask} busy={busy} draft={text} />}
       {dictation.tidying && !speechError && (
         <div role="status" data-voice-tidying="" className="pointer-events-auto mb-2 w-full px-0.5 text-[12px] leading-4 text-ink/56">
           {t("composer.voice.tidying")}
@@ -1128,7 +1131,7 @@ export const Composer = memo(function Composer({
               className={singleRow ? "flex-1 py-1.5" : "mb-px mt-[3px] flex-1"}
             />
           )}
-          <div ref={actionsRef} data-composer-actions className={cn("flex items-center", simpleDock ? "relative gap-2" : cn("gap-1", singleRow && "relative"), !singleRow && !simpleDock && "@max-[30rem]/composer:ml-auto", stacked && "ml-auto")}>{followUpHinted && <FollowUpKeyHint id={followUpHintId} enter={steersNow ? "steer" : "queue"} sendKey={sendKey} />}
+          <div ref={actionsRef} data-composer-actions className={cn("flex items-center", simpleDock ? "relative gap-2" : cn("gap-1", singleRow && "relative"), !singleRow && !simpleDock && "@max-[30rem]/composer:ml-auto", stacked && "ml-auto")}>{followUpHinted && <FollowUpKeyHint id={followUpHintId} enter={steersNow ? "steer" : "queue"} sendKey={sendKey} />}{!locked && compactableTask && <ComposerContextRing usage={compactableTask.usage} />}
         {!locked && recording && (
           <button
             type="button"

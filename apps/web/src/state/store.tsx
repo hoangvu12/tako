@@ -134,10 +134,10 @@ export type SecretRequestCardData = Omit<import("../../../../packages/shared/wir
 
 export type ComputerControlState = { held: boolean; helpReason: string | null; help?: import("../../../../packages/shared/wire").ComputerHelpRef | null };
 
-export interface Message extends Pick<import("../../../../packages/shared/wire").WireMessage, "widget" | "ui" | "app" | "fromApp" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "products" | "document" | "sender" | "setupSuggestion" | "offer" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "sentDirectly" | "doneWhen" | "media" | "peerResume" | "autoSummary" | "quickReply"> {
+export interface Message extends Pick<import("../../../../packages/shared/wire").WireMessage, "widget" | "ui" | "app" | "fromApp" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "products" | "document" | "sender" | "setupSuggestion" | "offer" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "sentDirectly" | "doneWhen" | "media" | "peerResume" | "autoSummary" | "quickReply" | "compacted"> {
   id: string;
   role: "bot" | "user";
-  kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "call" | "widget" | "app" | "ui";
+  kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "compacted" | "call" | "widget" | "app" | "ui";
   text?: string;
   digest?: TurnDigest;
   compaction?: import("../../../../packages/shared/wire").WireMessage["compaction"];
@@ -238,7 +238,7 @@ export interface ModelSelection {
   variant?: string;
 }
 
-export interface Task extends Pick<WireTask, "private" | "setupRequest" | "inbox" | "openAsks" | "backup" | "fallback" | "background" | "parent" | "subagent" | "jobs"> {
+export interface Task extends Pick<WireTask, "private" | "setupRequest" | "inbox" | "openAsks" | "backup" | "fallback" | "background" | "parent" | "subagent" | "jobs" | "compactIdle" | "cacheExpiresAt"> {
   waitingForTeammates?: boolean; waitingOnStarted?: true; sharedChat?: true;
   threadId: string;
   routineRunId?: string;
@@ -742,6 +742,7 @@ export type Action =
   | { type: "switchTaskFailed"; botId: string; threadId: string }
   | { type: "taskSwitched"; bot: Bot }
   | { type: "renameTask"; botId: string; threadId: string; title: string }
+  | { type: "setTaskCompactIdle"; botId: string; threadId: string; compactIdle: boolean | null }
   | { type: "regenerateTaskTitle"; botId: string; threadId: string; onSettled?: (ok: boolean) => void }
   | { type: "deleteTask"; botId: string; threadId: string }
   | { type: "newBot"; section?: string; device?: string; preserveSelection?: boolean; onCreated?: (bot: Bot) => void; onError?: (message: string) => void;
@@ -1731,6 +1732,13 @@ export function reducer(state: AppState, action: Action): AppState {
         ...bot,
         tasks: (bot.tasks ?? []).map((task) =>
           task.threadId === action.threadId ? { ...task, title: action.title } : task,
+        ),
+      }));
+    case "setTaskCompactIdle":
+      return updateBot(state, action.botId, (bot) => ({
+        ...bot,
+        tasks: (bot.tasks ?? []).map((task) =>
+          task.threadId === action.threadId ? { ...task, compactIdle: action.compactIdle ?? undefined } : task,
         ),
       }));
     case "renameGroupTask":
@@ -2831,6 +2839,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             body: JSON.stringify({ title: action.title }),
           }).catch(showSavedState({ botId: action.botId }));
           break;
+        case "setTaskCompactIdle": {
+          const saved = stateRef.current.bots.find((bot) => bot.id === action.botId)?.tasks?.find((task) => task.threadId === action.threadId)?.compactIdle ?? null;
+          api(`/api/bots/${action.botId}/tasks/${action.threadId}`, {
+            method: "PATCH",
+            body: JSON.stringify({ compactIdle: action.compactIdle }),
+          }).catch(() => {
+            rawDispatch({ ...action, compactIdle: saved });
+            rawDispatch({ type: "error", message: t("chat.compactIdle.failed") });
+          });
+          break;
+        }
         case "regenerateTaskTitle":
           api(`/api/bots/${action.botId}/tasks/${action.threadId}/title`, { method: "POST" })
             .then(() => action.onSettled?.(true))
