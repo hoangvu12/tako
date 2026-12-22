@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { POINT_LIMITS } from "../../../packages/shared/app-frame/point.ts";
+import { clipped, POINT_LIMITS, pointNumber } from "../../../packages/shared/app-frame/point.ts";
 import type { Design } from "../../../packages/shared/design/design.ts";
 import { isDesignPick, PICK_NAME_CHARS, pickOf, type DesignPick } from "../../../packages/shared/design/pick.ts";
 import { clean, recordsBlock } from "../records-block.ts";
 import type { Message } from "../store.ts";
+import { nested, revisionThatMade } from "./edit.ts";
 import type { DesignStore } from "./store.ts";
 
 const nodeId = z.string().regex(/^[\w-]{1,40}$/);
@@ -19,39 +20,74 @@ export const designPick = z.object({
   screen: z.object({ id: nodeId, name }).strict(),
 }).strict();
 
+export const SAME_NUMBERS = "The person sees the same numbers on them.";
 const NOTE = "While writing this message the person pointed at parts of a Design of yours. To change them, call draw_design with that Design's id and use these node ids in the block.";
 const DESCRIBING = "describing what the person pointed at";
+const PROPERTY_CHARS = 400;
+const MESSAGE_CHARS = 60;
+
+interface NumberedPick { pick: DesignPick; number: number | null }
+type Line = Pick<Message, "pointed" | "text">;
 
 const called = (id: string, given: string) => (given ? `${JSON.stringify(given)} (${id})` : id);
 
 const described = ({ node, type, name: given, text, screen }: DesignPick): string =>
   `${node === screen.id ? `Screen ${called(node, given)}` : `${type} ${called(node, given)} in the Screen ${called(screen.id, screen.name)}`}; text: ${text || "(none)"}`;
 
-function noteOn(designId: string, design: Design | null, picks: readonly DesignPick[]): string {
-  const now = picks.map(({ node }) => design && pickOf(design, node));
-  const records = (source: string) => recordsBlock(`${source}, ${DESCRIBING}`, picks.map((pick, index) => `${index + 1}. ${described(now[index] ?? pick)}`));
+function propertiesOf(design: Design, id: string): string {
+  const { id: _id, type: _type, name: _name, text: _text, children: _children, ...own } = nested(design, id, 0);
+  return `; properties: ${Object.keys(own).length ? clean(JSON.stringify(own), PROPERTY_CHARS) : "(none)"}`;
+}
+
+function redrawn(design: Design, pick: DesignPick): DesignPick | null {
+  const allIn = (id: string): string[] => [id, ...(design.nodes[id]!.children ?? []).flatMap(allIn)];
+  if (!Object.hasOwn(design.nodes, pick.screen.id)) return null;
+  const [same, ...others] = allIn(pick.screen.id)
+    .filter((id) => design.nodes[id]!.type === pick.type && clipped(design.nodes[id]!.name, PICK_NAME_CHARS) === pick.name)
+    .map((id) => pickOf(design, id)!)
+    .filter(({ text }) => text === pick.text);
+  return same && !others.length && revisionThatMade(same.node) > pick.revision ? same : null;
+}
+
+function noteOnPicks(designId: string, design: Design | null, picks: readonly NumberedPick[]): string {
+  const found = picks.map(({ pick, number }) => {
+    const still = design && pickOf(design, pick.node), again = design && !still ? redrawn(design, pick) : null;
+    return { was: pick, number, now: still || again, again };
+  });
+  const lines = found.map(({ was, number, now }) => `${number ? `${number}. ` : ""}${described(now ?? was)}${now ? propertiesOf(design!, now.node) : ""}`);
+  const records = (source: string) => recordsBlock(`${source}, ${DESCRIBING}`, lines);
   if (!design) return `Design ${designId} was deleted after the person pointed at it. Ask them what they want instead of guessing.\n${records("a deleted Design")}`;
-  const seen = [...new Set(picks.map(({ revision }) => `revision ${revision}`))].join(" and ");
-  const gone = picks.filter((_, index) => !now[index]).map(({ node }) => node);
+  const seen = [...new Set(picks.map(({ pick }) => `revision ${pick.revision}`))].join(" and ");
+  const moved = found.flatMap(({ was, again }) => (again ? [`${was.node} is now ${again.node}`] : []));
+  const gone = found.flatMap(({ was, now }) => (now ? [] : [was.node]));
   return [
     `Design ${designId} (now revision ${design.revision}); the person was looking at ${seen}.`,
+    ...(moved.length ? [`Redrawn under a new id after the person pointed at it: ${moved.join(", ")}.`] : []),
     ...(gone.length ? [`No longer in this Design, deleted after the person pointed at it: ${gone.join(", ")}. Ask them what they mean instead of guessing.`] : []),
     records(`the Design "${clean(design.name, PICK_NAME_CHARS)}"`),
   ].join("\n");
 }
 
 export function createPicks(designs: Pick<DesignStore, "design">) {
+  function noteOnLine(botId: string, { pointed = [] }: Line): string {
+    const picks = pointed.flatMap((pick, index): NumberedPick[] => (isDesignPick(pick) ? [{ pick, number: pointNumber(index, pointed.length) }] : []));
+    const notes = [...new Set(picks.map(({ pick }) => pick.designId))]
+      .map((id) => noteOnPicks(id, designs.design(botId, id), picks.filter(({ pick }) => pick.designId === id)));
+    return notes.length ? [pointed.length > 1 ? `${NOTE} ${SAME_NUMBERS}` : NOTE, ...notes].join("\n") : "";
+  }
+
   return {
     checked(botId: string, pick: DesignPick): DesignPick | null {
       const design = designs.design(botId, pick.designId);
       return design && { ...(pickOf(design, pick.node) ?? pick), revision: pick.revision };
     },
-    /** What the person picked in these rows, as it is now. Security invariant: a Design's words reach the model only through recordsBlock. */
-    note(botId: string, rows: ReadonlyArray<Pick<Message, "pointed">>): string {
-      const picks = rows.flatMap(({ pointed = [] }) => pointed.filter(isDesignPick));
-      const notes = [...new Set(picks.map(({ designId }) => designId))]
-        .map((id) => noteOn(id, designs.design(botId, id), picks.filter(({ designId }) => designId === id)));
-      return notes.length ? `${NOTE}\n${notes.join("\n")}\n\n` : "";
+    /** What the person pointed at with these lines, as it is now. Security invariant: a Design's words reach the model only through recordsBlock. */
+    note(botId: string, lines: readonly Line[]): string {
+      return lines.map((line) => {
+        const note = noteOnLine(botId, line);
+        const which = note && lines.length > 1 ? `With their message ${JSON.stringify(clean(line.text ?? "", MESSAGE_CHARS))}:\n` : "";
+        return note && `${which}${note}\n\n`;
+      }).join("");
     },
   };
 }

@@ -3,11 +3,11 @@
 // records block.
 import { z } from "zod";
 
-import { POINT_LIMITS, pointedLabel } from "../../packages/shared/app-frame/point.ts";
+import { POINT_LIMITS, pointedLabel, pointNumber } from "../../packages/shared/app-frame/point.ts";
 import { isDesignPick, type PointedRef } from "../../packages/shared/design/pick.ts";
 import { appRow } from "./chat-apps.ts";
 import type { AgentCardStore } from "./chat-widgets.ts";
-import { designPick, type DesignPicks } from "./designs/picks.ts";
+import { designPick, SAME_NUMBERS, type DesignPicks } from "./designs/picks.ts";
 import { clean, recordsBlock } from "./records-block.ts";
 
 const part = z.object({
@@ -31,16 +31,16 @@ export function preparePointed(store: Pick<AgentCardStore, "messagesFor">, desig
   if (value === undefined || value === null) return null;
   const parsed = parts.safeParse(value);
   if (!parsed.success) return { ok: false, status: 400, error: BAD };
-  const byPage = new Map<string, Array<z.infer<typeof part>>>();
+  const byPage = new Map<string, Array<{ pick: z.infer<typeof part>; number: number | null }>>();
   const refs: PointedRef[] = [];
-  for (const each of parsed.data) {
+  for (const [index, each] of parsed.data.entries()) {
     if (isDesignPick(each)) {
       const checked = designPicks.checked(botId, each);
       if (!checked) return { ok: false, status: 404, error: "This bot has no such Design. Remove what you pointed at in it." };
       refs.push(checked);
       continue;
     }
-    byPage.set(each.appId, [...(byPage.get(each.appId) ?? []), each]);
+    byPage.set(each.appId, [...(byPage.get(each.appId) ?? []), { pick: each, number: pointNumber(index, parsed.data.length) }]);
     refs.push({ appId: each.appId, label: pointedLabel(each) ?? `<${each.tag}>` });
   }
   const blocks: string[] = [];
@@ -49,13 +49,13 @@ export function preparePointed(store: Pick<AgentCardStore, "messagesFor">, desig
     if (!row || row.app.source !== "html") return { ok: false, status: 404, error: "That page is not in this conversation." };
     const title = clean(row.app.title, 80);
     const current = (row.app.rev ?? 0) + 1;
-    const versions = [...new Set(picks.map((pick) => pick.rev + 1))].map((version) => `version ${version}`).join(" and ");
-    const lines = picks.map((pick, index) =>
-      `${index + 1}. <${pick.tag}>${pick.role ? ` role ${pick.role}` : ""}; text: ${pick.text || "(none)"}; selector: ${pick.selector}; html: ${pick.html}`);
+    const versions = [...new Set(picks.map(({ pick }) => pick.rev + 1))].map((version) => `version ${version}`).join(" and ");
+    const lines = picks.map(({ pick, number }) =>
+      `${number ? `${number}. ` : ""}<${pick.tag}>${pick.role ? ` role ${pick.role}` : ""}; text: ${pick.text || "(none)"}; selector: ${pick.selector}; html: ${pick.html}`);
     blocks.push([
       `Page app_id "${appId}" (now version ${current}); the person was looking at ${versions}.`,
       recordsBlock(`the page "${title}", describing what the person pointed at`, lines),
     ].join("\n"));
   }
-  return { ok: true, pagesNote: blocks.length ? `${NOTE}\n${blocks.join("\n")}\n\n` : "", refs };
+  return { ok: true, pagesNote: blocks.length ? `${NOTE}${refs.length > 1 ? ` ${SAME_NUMBERS}` : ""}\n${blocks.join("\n")}\n\n` : "", refs };
 }

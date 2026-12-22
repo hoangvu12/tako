@@ -18,6 +18,18 @@ export function grown(corners: readonly Point[], by: number): Point[] {
   });
 }
 
+export const topRightOf = (corners: readonly Point[]): Point => corners.reduce((best, corner) => (corner.x - corner.y > best.x - best.y ? corner : best));
+
+export function sideBySide(places: readonly Point[], width: number): Point[] {
+  const placed: Point[] = [];
+  for (const { x, y } of places) {
+    const place = { x, y };
+    while (placed.some((other) => Math.hypot(other.x - place.x, other.y - place.y) < width)) place.x -= width;
+    placed.push(place);
+  }
+  return placed;
+}
+
 function isInside({ x, y }: Point, corners: readonly Point[]): boolean {
   const sides = corners.map((from, i) => {
     const to = corners[(i + 1) % corners.length]!;

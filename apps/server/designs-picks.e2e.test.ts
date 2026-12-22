@@ -81,14 +81,51 @@ it("tells the bot which part the person pointed at, and the bot changes exactly 
 
   const prompt = await turn(bot, [draw({ design: design.id, code: `Update("${button.node}", { background: "#ff0000" });` })], "Make this red", { pointed: [button, home] });
   expect(prompt).toContain(`Design ${design.id} (now revision 1); the person was looking at revision 1.`);
-  expect(prompt).toContain(`1. frame "Buy button" (${button.node}) in the Screen "Home" (${home.node}); text: Buy now`);
-  expect(prompt).toContain(`2. Screen "Home" (${home.node}); text: Shop Buy now`);
+  expect(prompt).toContain(`\n1. frame "Buy button" (${button.node}) in the Screen "Home" (${home.node}); text: Buy now; properties: {"background":"#123456"}\n`);
+  expect(prompt).toContain(`\n2. Screen "Home" (${home.node}); text: Shop Buy now; properties: {"width":390}\n`);
+  expect(prompt).toContain("The person sees the same numbers on them.");
   expect(prompt.indexOf("[end of records]")).toBeLessThan(prompt.indexOf("Make this red"));
 
   const now = await theDesign(bot);
   expect(now.revision).toBe(2);
   expect(now.nodes).toEqual({ ...design.nodes, [button.node]: { ...design.nodes[button.node], background: "#ff0000" } });
   expect((await rowsSaying(bot, "Make this red"))[0].pointed).toEqual([button, home]);
+}, 120_000);
+
+it("counts the picks through the whole message, also over two Designs, and gives one alone no number", async () => {
+  const bot = await newBot("Gus");
+  const shop = await drawn(bot, "Shop app", HOME), poster = await drawn(bot, "Poster", { type: "frame", name: "Front", width: 300, children: [{ type: "text", name: "Slogan", text: "Fresh" }] });
+  const [title, slogan, button] = [shop.pick("Title"), poster.pick("Slogan"), shop.pick("Buy button")];
+
+  const lines = (await turn(bot, [], "1 bigger, 2 in the blue of 3", { pointed: [title, slogan, button] })).split("\n");
+  const numbered = lines.flatMap((line) => /^(\d\. \w+ "[^"]+")/.exec(line)?.[1] ?? []);
+  expect(numbered).toEqual(['1. text "Title"', '3. frame "Buy button"', '2. text "Slogan"']);
+
+  const alone = await turn(bot, [], "Bigger", { pointed: [title] });
+  expect(alone).toContain(`\ntext "Title" (${title.node})`);
+  expect(alone).not.toContain("same numbers");
+}, 120_000);
+
+it("keeps the numbers of two messages that reach the bot together apart", async () => {
+  const bot = await newBot("Hal");
+  const { pick } = await drawn(bot, "Shop app", HOME);
+  await whileWorking(bot, async () => {
+    await say(bot, "Swap 1 and 2", { pointed: [pick("Title"), pick("Buy button")], followUp: "queue" });
+    await say(bot, "Make 1 wider than 2", { pointed: [pick("Buy button"), pick("Home")], followUp: "queue" });
+  });
+  const [, first, second] = readBy(turnsOf(bot).at(-1)).split("With their message ") as [string, string, string];
+  expect(first).toMatch(/^"Swap 1 and 2":\n[^]*\n1\. text "Title" [^]*\n2\. frame "Buy button" /);
+  expect(second).toMatch(/^"Make 1 wider than 2":\n[^]*\n1\. frame "Buy button" [^]*\n2\. Screen "Home" /);
+}, 180_000);
+
+it("cuts what a part looks like at a fixed length", async () => {
+  const bot = await newBot("Ira");
+  const wave = `M0 0${" L10 10 L20 0".repeat(100)}`;
+  const { pick } = await drawn(bot, "Waves", { type: "frame", name: "Sea", width: 300, children: [{ type: "path", name: "Wave", viewBox: "0 0 100 100", d: wave, width: 100, height: 100 }] });
+  const properties = /; properties: (.*)/.exec(await turn(bot, [], "Calmer", { pointed: [pick("Wave")] }))![1]!;
+  expect(properties).toContain('"d":"M 0 0');
+  expect(properties.length).toBeGreaterThan(380);
+  expect(properties.length).toBeLessThanOrEqual(400);
 }, 120_000);
 
 it("hands over what a Design says as data, whatever the app or the Design claims", async () => {
@@ -126,6 +163,28 @@ it("says so when a picked part was deleted before the bot read the message", asy
   });
   expect(readBy(turnsOf(bot).at(-1))).toContain(`Design ${design.id} was deleted after the person pointed at it. Ask them what they want instead of guessing.`);
 }, 180_000);
+
+it("finds a picked part again that was redrawn under a new id, and asks when it can't tell which one it is", async () => {
+  const bot = await newBot("Kim");
+  const card = { type: "frame", name: "Card", children: [{ type: "text", text: "Tea" }] };
+  const { design, pick } = await drawn(bot, "Shop app", { ...HOME, children: [...HOME.children, card, card] });
+  const button = pick("Buy button"), firstCard = pick("Card"), title = pick("Title");
+  const redraw = (id: string, node: object, times = 1) => draw({ design: design.id, code: `Delete("${id}"); for (let n = 0; n < ${times}; n++) Insert("${design.screens[0]}", ${JSON.stringify(node)});` });
+  const redButton = { ...HOME.children[1], background: "#ff0000" };
+
+  await whileWorking(bot, async () => { await say(bot, "Rounder", { pointed: [button, firstCard, title], followUp: "queue" }); },
+    [redraw(button.node, redButton), draw({ design: design.id, code: `Delete("${firstCard.node}");` }), redraw(title.node, { ...HOME.children[0], text: "Store" })]);
+  const prompt = readBy(turnsOf(bot).at(-1));
+  const again = Object.values((await theDesign(bot)).nodes).find(({ name }) => name === "Buy button")!.id;
+  expect(again).not.toBe(button.node);
+  expect(prompt).toContain(`Redrawn under a new id after the person pointed at it: ${button.node} is now ${again}.\n`);
+  expect(prompt).toContain(`\n1. frame "Buy button" (${again}) in the Screen "Home" (${design.screens[0]}); text: Buy now; properties: {"background":"#ff0000"}\n`);
+  expect(prompt).toContain(`No longer in this Design, deleted after the person pointed at it: ${firstCard.node}, ${title.node}. Ask them what they mean instead of guessing.`);
+
+  const drawnAgain = pickOf(await theDesign(bot), again)!;
+  await whileWorking(bot, async () => { await say(bot, "Bluer", { pointed: [drawnAgain], followUp: "queue" }); }, [redraw(again, redButton, 2)]);
+  expect(readBy(turnsOf(bot).at(-1))).toContain(`No longer in this Design, deleted after the person pointed at it: ${again}. Ask them`);
+}, 240_000);
 
 it("takes a pick into the turn that is running", async () => {
   const bot = await newBot("Dora");

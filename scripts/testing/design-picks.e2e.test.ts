@@ -49,6 +49,10 @@ describe.skipIf(!enabled)("picking on the Canvas", () => {
       expect(gap).toBeLessThan(MARK_WITHIN);
     }
   };
+  const numbers = (): Promise<Record<string, string>> => app.evaluate(`Object.fromEntries([...document.querySelectorAll("[data-pick-number]")]
+    .filter((mark) => mark.checkVisibility({ visibilityProperty: true })).map((mark) => [mark.dataset.pickNumber, mark.textContent]))`);
+  const chipBoxes = (): Promise<Array<{ left: number; width: number }>> => app.evaluate(`[...document.querySelectorAll("[data-pointed-chip]")].map((chip) => { const { left, width } = chip.getBoundingClientRect(); return { left, width }; })`);
+  const lastNote = (): Promise<string | undefined> => app.evaluate(`[...document.querySelectorAll("[data-pointed-note]")].at(-1)?.innerText.replace(/\\s+/g, " ")`);
   const isOpen = () => app.evaluate(`Boolean(document.querySelector('${CANVAS}'))`);
 
   it("picks a Screen, then a part of it, lets go of a chip, and shows with the sent message what was picked", async () => {
@@ -59,21 +63,54 @@ describe.skipIf(!enabled)("picking on the Canvas", () => {
 
     await pick("trip", FRIDAY);
     expect(await chips()).toEqual(["“Friday” Trip"]);
+    expect(await numbers()).toEqual({});
+    const [alone] = await chipBoxes();
     await pick("trip", SATURDAY, true);
+    await expect.poll(chips).toEqual(["1 “Friday” Trip", "2 “Saturday” Trip"]);
+    expect((await chipBoxes())[0]).toEqual(alone);
     await pick("packing", FRIDAY, true);
-    expect(await chips()).toEqual(["“Friday” Trip", "“Saturday” Trip", "Packing list"]);
-    expect(await marks()).toHaveLength(3);
+    expect(await chips()).toEqual(["1 “Friday” Trip", "2 “Saturday” Trip", "3 Packing list"]);
+    const [friday, saturday, packing] = await marks() as [string, string, string];
+    expect(await numbers()).toEqual({ [friday]: "1", [saturday]: "2", [packing]: "3" });
 
-    await app.click("[data-pointed-chip=packing] button");
-    expect(await chips()).toEqual(["“Friday” Trip", "“Saturday” Trip"]);
-    expect(await marks()).toHaveLength(2);
+    const list = (await chipBoxes())[2]!;
+    await app.click(`[data-pointed-chip=${saturday}] button`);
+    expect(await chips()).toEqual(["1 “Friday” Trip", "2 Packing list"]);
+    expect(await numbers()).toEqual({ [friday]: "1", [packing]: "2" });
+    expect((await chipBoxes())[1]!.width).toBe(list.width);
 
     await app.type("Bigger, please");
     await app.press("Enter");
-    await app.until(`document.querySelector("[data-pointed-note]")`, "the note under the sent message");
-    expect(await app.evaluate(`document.querySelector("[data-pointed-note]").textContent`)).toBe("Pointed at “Friday” in Trip, “Saturday” in Trip");
+    await expect.poll(lastNote).toBe("1 “Friday” in Trip 2 Packing list");
     expect(await chips()).toEqual([]);
     expect(await marks()).toEqual([]);
+  }, 120_000);
+
+  it("shows no number for one pick, in the composer, on the Canvas or with the sent message", async () => {
+    await open();
+    await pick("trip", FRIDAY);
+    await pick("packing", FRIDAY, true);
+    await app.click("[data-pointed-chip=packing] button");
+    await expect.poll(chips).toEqual(["Trip"]);
+    await expect.poll(numbers).toEqual({});
+    await app.type("Bigger, please");
+    await app.press("Enter");
+    await expect.poll(lastNote).toBe("Pointed at Trip");
+  }, 120_000);
+
+  it("keeps the numbers of picks at one corner apart", async () => {
+    await open();
+    app.design = { ...app.design!, revision: 4, nodes: { ...app.design!.nodes, cover: { id: "cover", type: "frame", name: "Cover", left: 940, top: 900, width: 390, height: 300, children: ["photo"] }, photo: { id: "photo", type: "frame", name: "Photo", width: 390, height: 200, background: "#ff0000", children: [] } }, screens: [...app.design!.screens, "cover"] };
+    await app.change({ revision: 4 });
+    await app.until(`document.querySelector("[data-canvas-screen=cover]")`, "the new Screen");
+    await app.click("[data-canvas-fit]");
+    await app.settled();
+    await pick("packing", { x: 195, y: 1000 });
+    await pick("packing", { x: 195, y: 1000 }, true);
+    await pick("packing", { x: 195, y: 1150 }, true);
+    expect((await marks()).toSorted()).toEqual(["cover", "photo"]);
+    const [photo, cover] = [await app.box("[data-pick-number=photo] circle"), await app.box("[data-pick-number=cover] circle")];
+    expect(Math.abs(photo.x - cover.x)).toBeGreaterThanOrEqual(photo.width);
   }, 120_000);
 
   it("brings the chips and the words back when the send fails", async () => {

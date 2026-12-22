@@ -79,6 +79,8 @@ export function readPointEvent(event: { source: unknown; data: unknown }, frame:
   };
 }
 
+export const pointNumber = (index: number, count: number): number | null => (count > 1 ? index + 1 : null);
+
 /** The chip's words: the part's own text, quoted; null when it has none, so the caller says "a part of the page". */
 export function pointedLabel(part: Pick<PointedPart, "text">): string | null {
   const text = clipped(part.text, POINT_LIMITS.label);

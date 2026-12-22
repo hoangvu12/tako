@@ -46,6 +46,9 @@ function idPrefixFor(revision: number): string {
   return word;
 }
 
+export const revisionThatMade = (id: string): number =>
+  [.../^[a-z]*/.exec(id)![0]].reduce((revision, letter) => revision * 26 + letter.charCodeAt(0) - 96, 0);
+
 interface Problems { found: string[]; places: Set<DesignPlace> }
 interface TextSoFar { chars: number }
 interface Spot { level: number; parent: DesignNodeType | null; words: TextSoFar; where?: string }

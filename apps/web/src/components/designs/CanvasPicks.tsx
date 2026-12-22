@@ -4,7 +4,8 @@ import { COMPOSER_FIELD, composerField } from "@/lib/composer-focus";
 import type { Design } from "../../../../../packages/shared/design/design";
 import { pickOf } from "../../../../../packages/shared/design/pick";
 import type { Point, SeenPart } from "../../../../../packages/shared/design-drawing/parts";
-import { cornersOf, grown, partAt, partWithId, screenAt } from "./hit";
+import { fadesUnless } from "../app/PointedChips";
+import { cornersOf, grown, partAt, partWithId, screenAt, sideBySide, topRightOf } from "./hit";
 import { pick, togglePick, unpickAll, usePicks } from "./picks";
 import type { DesignBox, DesignRenderer, DesignView } from "./renderer";
 import { DRAG_FROM } from "./use-canvas-view";
@@ -20,6 +21,8 @@ interface CanvasPicksProps {
 }
 
 const CLEAR_OF_THE_DRAWING = 3;
+const NUMBER_SIZE = 18;
+const BETWEEN_NUMBERS = 2;
 
 type Place = Pick<MouseEvent, "clientX" | "clientY">;
 
@@ -40,11 +43,14 @@ export function CanvasPicks({ surface, design, renderer, boxes, view, pointAt, t
   }, [design, renderer, boxes]);
   const cornersOn = (node: string, screen: string) => (node === screen ? cornersOf(boxes.get(screen)!) : partWithId(node, partsOf(screen))?.cornersOnCanvas);
 
-  const picked = useMemo(() => picks.flatMap(({ node }) => pickOf(design, node) ?? []), [picks, design]);
+  const picked = useMemo(() => picks.flatMap(({ node, number }) => {
+    const found = pickOf(design, node);
+    return found ? [{ node, number, screen: found.screen.id }] : [];
+  }), [picks, design]);
   const nodeAt = (event: Place): { node: string; screen: string } | null => {
     const point = pointAt(event), screen = point && screenAt(boxes, point);
     if (!screen) return null;
-    const isOpen = picked.some((one) => one.screen.id === screen);
+    const isOpen = picked.some((one) => one.screen === screen);
     return { screen, node: isOpen ? partAt(point, partsOf(screen))?.node.id ?? screen : screen };
   };
 
@@ -87,21 +93,33 @@ export function CanvasPicks({ surface, design, renderer, boxes, view, pointAt, t
 
   const under = pointer && nodeAt(pointer);
   const next = under && !picked.some(({ node }) => node === under.node) ? under : null;
-  const inView = (corners: Point[] = []) => grown(corners.map(({ x, y }) => ({ x: (x - view.x) * view.zoom, y: (y - view.y) * view.zoom })), CLEAR_OF_THE_DRAWING).map(({ x, y }) => `${x},${y}`).join(" ");
+  const outlineOf = (node: string, screen: string) => grown((cornersOn(node, screen) ?? []).map(({ x, y }) => ({ x: (x - view.x) * view.zoom, y: (y - view.y) * view.zoom })), CLEAR_OF_THE_DRAWING);
+  const marks = picked.map(({ node, number, screen }) => ({ node, number, outline: outlineOf(node, screen) })).filter(({ outline }) => outline.length);
+  const numberPlaces = sideBySide(marks.map(({ outline }) => topRightOf(outline)), NUMBER_SIZE + BETWEEN_NUMBERS);
   return (
     <svg data-canvas-picks aria-hidden="true" className="pointer-events-none absolute inset-0 size-full">
-      {next && <Mark points={inView(cornersOn(next.node, next.screen))} node={next.node} />}
-      {picked.map(({ node, screen }) => <Mark key={node} points={inView(cornersOn(node, screen.id))} node={node} isPicked />)}
+      {next && <Mark outline={outlineOf(next.node, next.screen)} node={next.node} />}
+      {marks.map(({ node, outline }) => <Mark key={node} outline={outline} node={node} isPicked />)}
+      {marks.map(({ node, number }, index) => <MarkNumber key={node} number={number} at={numberPlaces[index]!} node={node} />)}
     </svg>
   );
 }
 
-function Mark({ points, node, isPicked = false }: { points: string; node: string; isPicked?: boolean }) {
-  if (!points) return null;
+function Mark({ outline, node, isPicked = false }: { outline: readonly Point[]; node: string; isPicked?: boolean }) {
+  const points = outline.map(({ x, y }) => `${x},${y}`).join(" ");
   return (
     <g {...{ [isPicked ? "data-picked" : "data-pick-next"]: node }} fill="none" strokeLinejoin="round">
       <polygon points={points} className="stroke-white/80" strokeWidth={isPicked ? 4 : 3} />
       <polygon points={points} className={cn("stroke-accent-border", !isPicked && "opacity-70")} strokeWidth={isPicked ? 2 : 1} />
+    </g>
+  );
+}
+
+function MarkNumber({ number, at, node }: { number: number | null; at: Point; node: string }) {
+  return (
+    <g data-pick-number={node} transform={`translate(${at.x} ${at.y})`} className={fadesUnless(number !== null)}>
+      <circle r={NUMBER_SIZE / 2} strokeWidth={1.5} className="fill-accent stroke-white/80" />
+      <text textAnchor="middle" dominantBaseline="central" className="fill-(--color-accent-ink) text-[11px] font-semibold tabular-nums">{number ?? 1}</text>
     </g>
   );
 }
