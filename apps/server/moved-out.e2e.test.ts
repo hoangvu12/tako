@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { runControlDusk } from "../../scripts/control-dusk.ts";
 import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
+import { startFakeTelegram, type FakeTelegram } from "./testing/fake-telegram.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 const POLL = { timeout: 60_000, interval: 250 };
@@ -13,6 +14,9 @@ type Bot = { id: string; threadId: string; name: string };
 type Turn = { planKey?: string; evidence: Array<{ step?: unknown; response?: { result?: { content: Array<{ text: string }>; isError?: boolean } } }> };
 type Entry = { key: string; match: string[]; repeat?: boolean; steps?: unknown[]; reply?: string };
 
+const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+const TELEGRAM_TOKEN = "123456:fake-token-for-the-moved-out-test-0001";
+let telegram: FakeTelegram;
 let linked: LinkedServers;
 let homeC: LinkedServer;
 let deviceA: LinkedServer;
@@ -49,13 +53,18 @@ async function says(server: LinkedServer, bot: Bot, key: string, steps: unknown[
 }
 
 beforeAll(async () => {
-  linked = await launchLinkedServers(["home-c", "device-a", "device-b"], { scripted: true });
+  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+  telegram = await startFakeTelegram({ token: TELEGRAM_TOKEN });
+  linked = await launchLinkedServers(["home-c", "device-a", "device-b"], { scripted: true, env: { DUSK_TELEGRAM_API_URL: telegram.origin, DUSK_TELEGRAM_POLL_SECONDS: "1" } });
   [homeC, deviceA, deviceB] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   expect((await api(homeC, "PUT", "/api/home", { home: homeC.id })).status).toBe(200);
 }, 120_000);
 
 afterAll(async () => {
   await linked?.close();
+  await telegram?.close();
+  if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
+  else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
 describe("a bot that moved to another Device leaves no copy behind", () => {
@@ -93,6 +102,60 @@ describe("a bot that moved to another Device leaves no copy behind", () => {
     await move(plover, deviceB, deviceA);
     expect(((await api(deviceA, "GET", "/api/webhooks")).body.webhooks as Array<{ id: string; enabled: boolean }>).find((one) => one.id === webhook.id)).toMatchObject({ enabled: true });
     expect((await post("after")).status).toBe(202);
+  }, 240_000);
+
+  it("names the bot's chat app before the move, leaves what people write waiting while it is away, and answers it there once it is back", async () => {
+    const stork = await newBot(deviceA, "Stork");
+    const from = { id: 501, first_name: "Ada" };
+    const { status, body: { pairCode } } = await api(deviceA, "PUT", `/api/bots/${stork.id}/messengers/telegram`, { token: TELEGRAM_TOKEN });
+    expect(status).toBe(200);
+    telegram.message({ from, text: `/start ${pairCode}` });
+    const connected = async () => (await api(deviceA, "GET", `/api/bots/${stork.id}/messengers/telegram`, undefined, OWN_ONLY)).body;
+    await vi.waitFor(async () => { const now = await connected(); if (!now.owner) throw new Error(`Ada is not paired yet: ${JSON.stringify(now)}`); }, POLL);
+    expect((await api(deviceA, "GET", `/api/device-moves/${stork.id}/plan?deviceId=${deviceB.id}`)).body.staysBehind).toEqual([{ kind: "messenger", names: ["Telegram"] }]);
+    const heard = async (server: LinkedServer, text: string) => {
+      const bot = await ownBot(server, stork.id);
+      const lines = await Promise.all((bot?.tasks ?? []).map((task: { threadId: string }) => said(server, task.threadId)));
+      return lines.flat().includes(text);
+    };
+
+    await move(stork, deviceA, deviceB);
+    telegram.message({ from, text: "Are you there? 5e2a" });
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    expect(await heard(deviceB, "Are you there? 5e2a")).toBe(false);
+    await move(stork, deviceB, deviceA);
+    await vi.waitFor(async () => { if (!await heard(deviceA, "Are you there? 5e2a")) throw new Error("the message has not reached device-a"); }, POLL);
+  }, 240_000);
+
+  it("answers none of the bot's old keys and addresses on the Device it left, also while a thread of it runs there, and after it is deleted", async () => {
+    const heron = await newBot(deviceA, "Heron");
+    const { key } = (await api(deviceA, "POST", `/api/bots/${heron.id}/bot-api`, { enabled: true })).body;
+    const ask = async () => (await fetch(`${deviceA.hooksUrl}/hooks/api/bots/${heron.id}/messages`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${key}` }, body: JSON.stringify({ message: "Hello?", wait: 0 }) })).status;
+    expect(await ask()).toBe(202);
+    await runControlDusk(["wait", "--bot", heron.id, "--timeout", "60", "--url", deviceA.url]);
+    const { webhook } = (await api(deviceA, "POST", "/api/webhooks", { name: "Parcel feed", prompt: "Note the parcel.", botId: heron.id })).body;
+    const keys = join(deviceA.dataDir, "bot-api.json");
+    const keysBeforeMove = readFileSync(keys, "utf8");
+    await move(heron, deviceA, deviceB);
+    expect(await ask()).toBe(403);
+
+    expect((await api(deviceB, "PATCH", `/api/bots/${heron.id}`, { approvalMode: "full", applyToAllThreads: true })).status).toBe(200);
+    const [started] = await says(deviceB, heron, "Open a thread on device-a 7b3c", [{ tool: "start_thread", arguments: { title: "Shelf count", message: "Count the shelves.", device: "device-a" } }]);
+    expect(started).toMatchObject({ error: false });
+    expect(await ask()).toBe(403);
+    expect((await api(deviceA, "POST", `/api/bots/${heron.id}/bot-api`, { enabled: true }, OWN_ONLY)).status).toBe(409);
+    expect((await api(deviceA, "PATCH", `/api/webhooks/${webhook.id}`, { enabled: true }, OWN_ONLY)).status).toBe(400);
+
+    await deviceA.stop();
+    writeFileSync(keys, keysBeforeMove, { mode: 0o600 });
+    await deviceA.start();
+    expect(await ask(), "a key an earlier version left behind").toBe(403);
+    await deviceA.stop();
+    expect((await api(deviceB, "DELETE", `/api/bots/${heron.id}`)).status).toBe(200);
+    await deviceA.start();
+    await vi.waitFor(() => { if (readFileSync(keys, "utf8").includes(heron.id)) throw new Error("device-a still holds the key"); }, POLL);
+    expect((await api(deviceA, "POST", "/api/bots", { name: "Heron", id: heron.id }, OWN_ONLY)).status).toBe(201);
+    expect(await ask()).toBe(403);
   }, 240_000);
 
   it("turns a copy an earlier version left behind into a moved-out entry when the server starts", async () => {

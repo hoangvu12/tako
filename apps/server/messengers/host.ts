@@ -209,13 +209,19 @@ export function createMessengerHost(deps: MessengerHostDeps) {
   }
 
   const telegramHookUrl = (base: string, botId: string) => `${base}/hooks/telegram/${botId}`;
-  const releasedHooks = new Set<string>();
+  const away = new Set<string>();
 
   function leaveMoved(botId: string): void {
     for (const platform of MESSENGER_PLATFORMS) stopRunner(botId, platform);
-    if (releasedHooks.has(botId) || !link(botId, "telegram")) return;
-    releasedHooks.add(botId);
+    if (away.has(botId)) return;
+    away.add(botId);
+    if (!link(botId, "telegram")) return;
     void releaseTelegramHook(botId).catch(() => log("A moved bot's Telegram webhook could not be removed."));
+  }
+
+  function resumeReturned(botId: string): void {
+    if (!away.delete(botId)) return;
+    for (const platform of MESSENGER_PLATFORMS) if (link(botId, platform)) void start(botId, platform, false).catch(() => {});
   }
 
   async function releaseTelegramHook(botId: string): Promise<void> {
@@ -468,6 +474,7 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     const one = link(botId, "sms");
     const signedUrl = smsHookUrl(botId);
     if (!one?.accountSid || !one.phoneNumber || !signedUrl) { req.resume(); smsHookAnswer(res, 404); return true; }
+    if (deps.bot(botId)?.moved) { req.resume(); smsHookAnswer(res, 503); return true; }
     const raw = await readHookBody(req);
     if (!raw) { smsHookAnswer(res, 413); return true; }
     const params = parseTwilioForm(raw, req.headers["content-type"]);
@@ -693,7 +700,10 @@ export function createMessengerHost(deps: MessengerHostDeps) {
         if (change.type === "bot.deleted" && change.botId) {
           for (const platform of MESSENGER_PLATFORMS) if (secrets.ready() && link(change.botId, platform)) void disconnect(change.botId, platform);
         }
-        if (change.type === "bot" && change.botId && deps.bot(change.botId)?.moved) leaveMoved(change.botId);
+        if (change.type === "bot" && change.botId) {
+          if (deps.bot(change.botId)?.moved) leaveMoved(change.botId);
+          else resumeReturned(change.botId);
+        }
       });
       begin();
     },

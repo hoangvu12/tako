@@ -82,7 +82,7 @@ export function notYetTold(list: readonly StaysBehind[], told: readonly StaysBeh
 
 const SAID: Record<StaysBehindKind, string> = {
   wait: "stops waiting for", otherWait: "other bots stop waiting for it", webhook: "webhooks stay, switched off", room: "leaves the rooms",
-  roomRoutine: "room routines are removed", job: "background jobs stop", messenger: "chats stay with this device and stop", botApi: "its Bot API key is deleted",
+  roomRoutine: "room routines are removed", job: "background jobs stop", messenger: "chats stay with this device and stop", botApi: "its Bot API key is deleted, so turn the API on again there",
   toolServer: "its own tool servers stay, switched off", command: "allowed commands must be allowed again", model: "gets another AI, without", customAccess: "Custom access becomes Ask",
   computer: "its computer on this device stays", macControl: "control of this Mac ends", folder: "its working folder stays", browser: "its browser sign-ins stay",
   phone: "its access to phone apps ends",

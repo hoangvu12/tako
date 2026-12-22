@@ -1309,7 +1309,7 @@
   "moveDevice.stays.roomRoutine": "Room routines are removed",
   "moveDevice.stays.job": "Background jobs stop",
   "moveDevice.stays.messenger": "Stops answering in",
-  "moveDevice.stays.botApi": "Its API key is deleted",
+  "moveDevice.stays.botApi": "Its API key is deleted: turn the API on again there",
   "moveDevice.stays.toolServer": "Its own tool servers are switched off",
   "moveDevice.stays.command": "Asks again before these commands",
   "moveDevice.stays.model": "Can't use these models there",
