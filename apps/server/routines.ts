@@ -203,6 +203,7 @@ export interface RoutineManagerOptions {
   emit?: (payload: Record<string, unknown>) => void;
   botState: (botId: string) => "ready" | "busy" | "missing";
   goalState?: (botId: string) => "ready" | "busy" | "missing";
+  movingSince?: (botId: string) => number | undefined;
   createTask: (botId: string, title: string, run?: RoutineRun) => { threadId: string } | null;
   /** The chat a run works in instead of a conversation of its own; its reports are its turns there. */
   joinConversation?: (run: RoutineRun) => string | null; /** A turn runs, settles or is queued in this chat. */ chatBusy?: (botId: string, threadId: string) => boolean; /** A chat's transcript for the run context of `routine`, or null where its runs may not read it. */ routineChat?: (routine: Routine, threadId: string) => readonly Message[] | null;
@@ -588,9 +589,10 @@ export class RoutineManager {
     if (editNeedsTarget(routine, clean) && this.targetState(clean) === "missing") throw new Error(missingTargetMessage(clean.target));
     const scheduleChanged = JSON.stringify(clean.schedule) !== JSON.stringify(routine.schedule);
     const enabledChanged = clean.enabled !== routine.enabled;
+    const movingSince = this.options.movingSince?.(routine.botId);
     if (enabledChanged && clean.enabled && clean.schedule.type === "once" && clean.schedule.at <= now) throw new RoutineScheduleError("Its time has passed. Edit it to pick a new time.");
     const nextRunAt = !clean.enabled ? null : scheduleChanged || enabledChanged
-      ? initialOccurrence(clean.schedule, now)
+      ? initialOccurrence(clean.schedule, movingSince ?? now)
       : routine.nextRunAt;
     if (clean.schedule.type === "interval" && clean.enabled && nextRunAt === null) {
       throw new Error("This interval has no future runs. Choose a later end date or turn it off.");
@@ -615,7 +617,7 @@ export class RoutineManager {
       if (!clean.checks) for (const key of ["checks", "checkedAt", "checkTrouble", "wakeAt"] as const) delete routine[key];
       if (Object.hasOwn(patch, "timeoutMinutes") && patch.timeoutMinutes == null) delete routine.timeoutMinutes;
       if (clean.catchUpMinutes === undefined) delete routine.catchUpMinutes; dropOwnModels(routine, clean);
-      if (patch.enabled === false) {
+      if (patch.enabled === false && movingSince === undefined) {
         for (const run of this.runs) {
           if (run.routineId !== routine.id || run.status !== "queued") continue;
           run.status = "cancelled";
@@ -790,7 +792,7 @@ export class RoutineManager {
   cancelQueuedWebhook(webhookId: string, message: string): void {
     let changed = false;
     for (const run of this.runs) {
-      if (run.webhookId !== webhookId || run.status !== "queued") continue;
+      if (run.webhookId !== webhookId || run.status !== "queued" || this.options.movingSince?.(run.botId) !== undefined) continue;
       run.status = "cancelled";
       run.attention = undefined;
       run.finishedAt = this.now();

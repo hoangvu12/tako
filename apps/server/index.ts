@@ -9274,6 +9274,7 @@ const runHealth = startRunHealth({ dataDir: DATA_DIR, turns: () => liveTurnByThr
   routineTurn: (threadId) => directRequestOwners.get(threadId)?.automation !== undefined,
   botState: unattendedDispatchState,
   goalState: unattendedDispatchState,
+  movingSince: (botId) => { const moved = store.bot(botId)?.movedTo; return moved?.state === "moving" ? moved.at : undefined; },
   createTask: (botId, title, run) => {
     const task = store.createTask(botId, title, false, undefined, undefined, undefined, undefined, undefined, false, true);
     if (task && run?.triggerSource === "webhook") outsideLineage.mark(task.threadId);

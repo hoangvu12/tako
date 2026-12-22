@@ -111,6 +111,45 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
+describe("a bot held for a move", () => {
+  const NINE = new Date(2026, 7, 17, 9, 0, 0).getTime();
+  function heldBeforeNine() {
+    const h = harness(NINE - 60_000);
+    let movingSince: number | undefined;
+    h.options.movingSince = () => movingSince;
+    const routine = h.manager.create({ name: "Morning note", prompt: "Say good morning.", botId: "maus-1", schedule: { type: "daily", time: "09:00", weekdays: [1] } });
+    return {
+      ...h,
+      hold() { movingSince = h.options.now!(); h.setBot("busy"); h.manager.update(routine.id, { enabled: false }); },
+      release() { h.manager.update(routine.id, { enabled: true }); movingSince = undefined; h.setBot("ready"); },
+    };
+  }
+
+  it("runs what came due meanwhile once it is let go, and only once", async () => {
+    const h = heldBeforeNine();
+    h.hold();
+    h.setNow(NINE + 60_000);
+    await h.manager.tick();
+    expect(h.started).toHaveLength(0);
+    h.release();
+    await h.manager.tick();
+    h.setNow(NINE + 120_000);
+    await h.manager.tick();
+    expect(h.started).toHaveLength(1);
+    expect(h.manager.listRuns()).toMatchObject([{ status: "running", scheduledFor: NINE }]);
+  });
+
+  it("keeps a webhook's waiting run when the webhook is switched off for the move", async () => {
+    const h = heldBeforeNine();
+    h.hold();
+    h.manager.enqueueWebhook({ webhookId: "hook", webhookName: "Hook", prompt: "Incoming", botId: "maus-1", runOn: "maus", deliveryId: "delivery", receivedAt: h.options.now!() });
+    h.manager.cancelQueuedWebhook("hook", "The webhook was paused");
+    h.release();
+    await h.manager.tick();
+    expect(h.manager.listRuns()).toMatchObject([{ webhookId: "hook", status: "running" }]);
+  });
+});
+
 describe("bounded scheduled overlap and run health", () => {
   const start = Date.parse("2026-09-13T08:00:00Z");
   const input = () => ({ name: "Health check", prompt: "Check the fixture", botId: "maus-1",
