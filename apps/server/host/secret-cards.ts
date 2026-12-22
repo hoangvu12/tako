@@ -91,6 +91,8 @@ export interface SecretCardsDeps {
     profileAddress(): string | undefined;
   };
   savedSecrets?: Pick<Vault<VaultOps>, "secretLabels" | "secretFind" | "secretSave" | "secretUsed" | "secretFlag" | "secretRemove" | "secretForgetBot">;
+  /** The bot left for another Device, where it still uses its saved secrets. */
+  movedAway?(botId: string): boolean;
   sealer?: CardSealer;
   /** Website logins typed into a login card: kept for fill_login, in the Vault or for this bot's next fills only. */
   logins?: {
@@ -234,7 +236,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
   setInterval(sweep, SWEEP_MS).unref();
   store.onChange((change) => {
     if (change.type === "thread.deleted" || change.type === "bot.deleted" || change.type === "group.deleted") sweep();
-    if (change.type === "bot.deleted" && savedSecrets) {
+    if (change.type === "bot.deleted" && savedSecrets && !deps.movedAway?.(change.botId)) {
       savedSecrets.secretForgetBot(change.botId).catch((error: unknown) => {
         console.warn(`saved secrets: could not drop a deleted bot's access: ${error instanceof Error ? error.message : String(error)}`);
       });
