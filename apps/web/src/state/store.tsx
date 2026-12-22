@@ -2980,7 +2980,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const held = stateRef.current.notifications.map((entry) => entry.id);
           const { notifications, missingDevices } = await read<{ notifications: NotificationLogEntry[]; missingDevices?: unknown[] }>("/api/notifications");
           if (!Array.isArray(notifications)) return () => {};
-          return () => rawDispatch({ type: "notificationsHydrated", notifications, replaces: missingDevices?.length ? [] : held });
+          return () => rawDispatch({ type: "notificationsHydrated", notifications, idsHeldWhenAsked: missingDevices?.length ? [] : held });
         },
       },
       ...(window.duskDesktop?.remoteClient?.active ? [] : [{

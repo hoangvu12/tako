@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
+import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
 import { appTraffic, type LinkRequest, type LinkWire } from "./testing/link-wire.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { openSse } from "./testing/sse.ts";
@@ -234,4 +235,10 @@ describe("work folders one bot left on two devices", () => {
     expect((await api(home, "DELETE", on(home, `storage/bot-files/${scout.id}/old-chat`))).status).toBe(200);
     expect(await devicesWith(scout.id)).toEqual(["laptop-c"]);
   });
+});
+
+it("a request another device passed on is refused here when its bot is not here, and saves nothing", async () => {
+  const passedOn = await fetch(`${home.url}/api/connectors/gmail/account-choice`, { method: "PUT", headers: { "content-type": "application/json", [OWN_ONLY_HEADER]: "1" }, body: JSON.stringify({ accountId: "stray", botId: scout.id }) });
+  expect({ status: passedOn.status, ...await passedOn.json() as object }).toEqual({ status: 409, error: "This bot is on laptop-c, not on home-a, so nothing was changed." });
+  expect((await api(home, "GET", on(home, "connectors/account-choices"))).bots).toEqual({});
 });

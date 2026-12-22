@@ -4,13 +4,14 @@ import { whyNotOnline } from "../device-link/link.ts";
 import type { RouteContext } from "../routes/table.ts";
 import { bodyOf } from "./answers.ts";
 import type { createRemoteAutomations } from "./automations.ts";
-import type { MergedAnswer, Named, policyFor, Subject } from "./policy.ts";
+import type { MergedAnswer, Named, policyFor } from "./policy.ts";
 
 export type Holders = ReadonlyMap<string, string>;
 export type Place = { device: string } | { answer: MergedAnswer; holders: Holders } | { refused: { status: number; error: string } };
 type Held = { field: Named; id: string; device?: string; notAsked: readonly WireDevice[] };
 
 const NAMED_BODY_BYTES = 8 * 1024 * 1024;
+const AN_ID = /^[\w-]+$/;
 const refused = (status: number, error: string): Place => ({ refused: { status, error } });
 export const isRead = (method: string) => method === "GET" || method === "HEAD";
 
@@ -48,7 +49,8 @@ export function createPlaces(deps: {
     }));
   }
 
-  const unknown = (subject: Subject, notAsked: readonly WireDevice[]): Place => {
+  const unknown = ({ field: { subject }, id, notAsked }: Held): Place => {
+    if (!AN_ID.test(id)) return refused(400, `That is not a ${subject} id, so nothing was changed.`);
     if (notAsked.length) return refused(404, `No device that answered has this ${subject}. ${notAsked.map(whyNotOnline).join(" ")}`);
     return deps.listsUnread() ? refused(503, `Home can't be reached, so dusk can't tell which device has this ${subject}. Nothing was changed.`) : refused(404, `No linked device has this ${subject}, so nothing was changed.`);
   };
@@ -77,7 +79,7 @@ export function createPlaces(deps: {
 
       const named = await namedIn(policy.to === "owner" ? policy.by : policy.names ?? [], ctx, params);
       const nobodys = writtenForNobody(named, ctx.method);
-      if (nobodys) return unknown(nobodys.field.subject, nobodys.notAsked);
+      if (nobodys) return unknown(nobodys);
       const known = named.filter(({ device }) => device);
 
       if (policy.to === "several") {
@@ -90,15 +92,15 @@ export function createPlaces(deps: {
       const owner = known.at(0);
       if (chosen && owner && owner.device !== chosen) return elsewhere(owner, chosen, ctx.method);
       const unasked = !owner && !chosen && named.find(({ notAsked }) => notAsked.length);
-      if (unasked) return unknown(unasked.field.subject, unasked.notAsked);
+      if (unasked) return unknown(unasked);
       const device = owner?.device ?? chosen ?? selfId;
       if (!owner && !chosen) {
-        const guest = !isRead(ctx.method) && named.some(({ field, id }) => field.subject === "bot" && deps.guestHere(id));
-        return guest ? unknown("bot", []) : { device };
+        const guest = !isRead(ctx.method) && named.find(({ field, id }) => field.subject === "bot" && deps.guestHere(id));
+        return guest ? unknown(guest) : { device };
       }
       const next = await namedIn(policy.mustShareHolderWith ?? [], ctx, params);
       const lost = writtenForNobody(next, ctx.method);
-      if (lost) return unknown(lost.field.subject, lost.notAsked);
+      if (lost) return unknown(lost);
       if (!next[0] || next[0].device === device) return { device };
       return refused(409, `This ${policy.by[0]!.subject} is on ${nameOf(device)}, and that ${next[0].field.subject} is on ${nameOf(next[0].device!)}. Make a new one there instead; nothing was changed.`);
     },
@@ -107,7 +109,7 @@ export function createPlaces(deps: {
       const named = await namedIn(((found.policy.to === "owner" ? found.policy.by : found.policy.names) ?? []).filter((field) => field.in === "body" && (field.subject === "bot" || field.subject === "room" || field.subject === "thread")), ctx, found.params);
       const stray = named.some(({ field }) => field.subject === "thread") ? undefined : named.find(({ device }) => device !== selfId);
       if (!stray) return { device: selfId };
-      return stray.device ? elsewhere(stray, selfId, ctx.method) : unknown(stray.field.subject, []);
+      return stray.device ? elsewhere(stray, selfId, ctx.method) : unknown(stray);
     },
   };
 }
