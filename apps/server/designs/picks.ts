@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { clipped, POINT_LIMITS, pointNumber } from "../../../packages/shared/app-frame/point.ts";
 import type { Design } from "../../../packages/shared/design/design.ts";
-import { isDesignPick, PICK_NAME_CHARS, pickOf, type DesignPick } from "../../../packages/shared/design/pick.ts";
+import { isDesignPick, PICK_NAME_CHARS, pickOf, type DesignInView, type DesignPick } from "../../../packages/shared/design/pick.ts";
 import { clean, recordsBlock } from "../records-block.ts";
 import type { Message } from "../store.ts";
 import { nested, revisionThatMade } from "./edit.ts";
@@ -20,14 +20,18 @@ export const designPick = z.object({
   screen: z.object({ id: nodeId, name }).strict(),
 }).strict();
 
+const designInView = z.object({ designId: z.string().max(40), revision: z.number().int().min(0), screens: z.array(nodeId) }).strict();
+
 export const SAME_NUMBERS = "The person sees the same numbers on them.";
 const NOTE = "While writing this message the person pointed at parts of a Design of yours. To change them, call draw_design with that Design's id and use these node ids in the block.";
 const DESCRIBING = "describing what the person pointed at";
+const IN_VIEW_NOTE = "While writing this message the person had a Design of yours open and pointed at nothing in it. This is only where they were looking: the message may be about something else.";
 const PROPERTY_CHARS = 400;
 const MESSAGE_CHARS = 60;
+const MOST_REMEMBERED = 500;
 
 interface NumberedPick { pick: DesignPick; number: number | null }
-type Line = Pick<Message, "pointed" | "text">;
+type Line = Pick<Message, "pointed" | "sendId" | "text">;
 
 const called = (id: string, given: string) => (given ? `${JSON.stringify(given)} (${id})` : id);
 
@@ -68,12 +72,25 @@ function noteOnPicks(designId: string, design: Design | null, picks: readonly Nu
   ].join("\n");
 }
 
+function noteOnView({ designId, revision, screens }: DesignInView, design: Design | null): string {
+  const inView = screens.filter((id) => design?.screens.includes(id));
+  if (!design || !inView.length) return "";
+  const names = inView.map((id) => called(id, clipped(design.nodes[id]!.name, PICK_NAME_CHARS)));
+  return `${IN_VIEW_NOTE}\n${recordsBlock(`the Design "${clean(design.name, PICK_NAME_CHARS)}", describing what was in view`, [
+    `Design ${designId} (now revision ${design.revision}), seen at revision ${revision}; Screens in view, from left to right and the top row first: ${names.join(", ")}`,
+  ])}`;
+}
+
 export function createPicks(designs: Pick<DesignStore, "design">) {
-  function noteOnLine(botId: string, { pointed = [] }: Line): string {
+  const inViewBySend = new Map<string, DesignInView>();
+
+  function noteOnLine(botId: string, { pointed = [], sendId = "" }: Line): string {
     const picks = pointed.flatMap((pick, index): NumberedPick[] => (isDesignPick(pick) ? [{ pick, number: pointNumber(index, pointed.length) }] : []));
     const notes = [...new Set(picks.map(({ pick }) => pick.designId))]
       .map((id) => noteOnPicks(id, designs.design(botId, id), picks.filter(({ pick }) => pick.designId === id)));
-    return notes.length ? [pointed.length > 1 ? `${NOTE} ${SAME_NUMBERS}` : NOTE, ...notes].join("\n") : "";
+    if (notes.length) return [pointed.length > 1 ? `${NOTE} ${SAME_NUMBERS}` : NOTE, ...notes].join("\n");
+    const inView = inViewBySend.get(sendId);
+    return inView ? noteOnView(inView, designs.design(botId, inView.designId)) : "";
   }
 
   return {
@@ -81,7 +98,13 @@ export function createPicks(designs: Pick<DesignStore, "design">) {
       const design = designs.design(botId, pick.designId);
       return design && { ...(pickOf(design, pick.node) ?? pick), revision: pick.revision };
     },
-    /** What the person pointed at with these lines, as it is now. Security invariant: a Design's words reach the model only through recordsBlock. */
+    rememberInView(sendId: string, value: unknown): void {
+      const { data } = designInView.safeParse(value);
+      if (!data) return;
+      inViewBySend.set(sendId, data);
+      if (inViewBySend.size > MOST_REMEMBERED) inViewBySend.delete(inViewBySend.keys().next().value!);
+    },
+    /** What the person pointed at or had in view with these lines, as it is now. Security invariant: a Design's words reach the model only through recordsBlock. */
     note(botId: string, lines: readonly Line[]): string {
       return lines.map((line) => {
         const note = noteOnLine(botId, line);

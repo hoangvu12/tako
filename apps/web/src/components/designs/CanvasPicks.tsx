@@ -5,8 +5,8 @@ import type { Design } from "../../../../../packages/shared/design/design";
 import { pickOf } from "../../../../../packages/shared/design/pick";
 import type { Point, SeenPart } from "../../../../../packages/shared/design-drawing/parts";
 import { fadesUnless } from "../app/PointedChips";
-import { cornersOf, grown, partAt, partWithId, screenAt, sideBySide, topRightOf } from "./hit";
-import { pick, togglePick, unpickAll, usePicks } from "./picks";
+import { cornersOf, grown, partAt, partWithId, screenAt, screensInView, sideBySide, topRightOf } from "./hit";
+import { pick, showCanvasOf, togglePick, unpickAll, usePicks } from "./picks";
 import type { DesignBox, DesignRenderer, DesignView } from "./renderer";
 import { DRAG_FROM } from "./use-canvas-view";
 
@@ -64,6 +64,12 @@ export function CanvasPicks({ surface, design, renderer, boxes, view, pointAt, t
       if (!byTouch) composerField()?.focus({ preventScroll: true });
     };
   });
+
+  useLayoutEffect(() => showCanvasOf(threadId, () => {
+    const { clientWidth: width, clientHeight: height } = surface.current!;
+    const screens = screensInView(boxes, view, { width, height });
+    return screens.length ? { designId: design.id, revision: design.revision, screens } : undefined;
+  }));
 
   useEffect(() => {
     const el = surface.current!;

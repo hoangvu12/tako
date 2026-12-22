@@ -52,6 +52,14 @@ describe.skipIf(!enabled)("picking on the Canvas", () => {
   const numbers = (): Promise<Record<string, string>> => app.evaluate(`Object.fromEntries([...document.querySelectorAll("[data-pick-number]")]
     .filter((mark) => mark.checkVisibility({ visibilityProperty: true })).map((mark) => [mark.dataset.pickNumber, mark.textContent]))`);
   const chipBoxes = (): Promise<Array<{ left: number; width: number }>> => app.evaluate(`[...document.querySelectorAll("[data-pointed-chip]")].map((chip) => { const { left, width } = chip.getBoundingClientRect(); return { left, width }; })`);
+  const watchSends = () => app.evaluate(`{ const send = window.fetch; window.__sends = []; window.fetch = (...args) => { if (/\\/messages$/.test(String(args[0]?.url ?? args[0])) && args[1]?.method === "POST") window.__sends.push(JSON.parse(args[1].body)); return send(...args); }; undefined; }`);
+  const send = async (text: string) => {
+    await app.click(COMPOSER);
+    await app.type(text);
+    await app.press("Enter");
+    await app.until(`window.__sends.some((sent) => sent.text === ${JSON.stringify(text)})`, "the sent message");
+    return app.evaluate(`window.__sends.findLast((sent) => sent.text === ${JSON.stringify(text)})`);
+  };
   const lastNote = (): Promise<string | undefined> => app.evaluate(`[...document.querySelectorAll("[data-pointed-note]")].at(-1)?.innerText.replace(/\\s+/g, " ")`);
   const isOpen = () => app.evaluate(`Boolean(document.querySelector('${CANVAS}'))`);
 
@@ -112,6 +120,31 @@ describe.skipIf(!enabled)("picking on the Canvas", () => {
     const [photo, cover] = [await app.box("[data-pick-number=photo] circle"), await app.box("[data-pick-number=cover] circle")];
     expect(Math.abs(photo.x - cover.x)).toBeGreaterThanOrEqual(photo.width);
   }, 120_000);
+
+  it("sends what the open Canvas shows with a message that points at nothing", async () => {
+    await open();
+    await watchSends();
+    const seen = { designId: app.design!.id, revision: app.design!.revision };
+    const notes = () => app.evaluate(`document.querySelectorAll("[data-pointed-note]").length`), notesBefore = await notes();
+    const whole = await send("Which one is best?");
+    expect(whole.inView).toEqual({ ...seen, screens: ["today", "trip", "packing"] });
+    expect(whole).not.toHaveProperty("pointed");
+    await app.until(`[...document.querySelectorAll("[data-message-row]")].some((row) => row.innerText.includes("Which one is best?"))`, "the sent message in the chat");
+    expect(await notes()).toBe(notesBefore);
+
+    for (let step = 0; step < 3; step++) await app.wheel(await on("trip", FRIDAY), { y: -300 }, true);
+    await app.settled();
+    expect((await send("And this one?")).inView).toEqual({ ...seen, screens: ["trip"] });
+
+    await pick("trip", FRIDAY);
+    const pointing = await send("Bigger");
+    expect(pointing.pointed).toHaveLength(1);
+    expect(pointing).not.toHaveProperty("inView");
+
+    await app.press("Escape");
+    await app.until(`!document.querySelector("[data-canvas-column]")`, "the closed Canvas");
+    expect(await send("Thanks")).not.toHaveProperty("inView");
+  }, 180_000);
 
   it("brings the chips and the words back when the send fails", async () => {
     await open();

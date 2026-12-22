@@ -1,8 +1,15 @@
 import type { Point, SeenPart } from "../../../../../packages/shared/design-drawing/parts";
-import type { DesignBox } from "./renderer";
+import { inCanvasOrder } from "../../../../../packages/shared/design/canvas-order";
+import type { DesignBox, DesignView } from "./renderer";
 
 export const screenAt = (boxes: ReadonlyMap<string, DesignBox>, { x, y }: Point): string | undefined =>
   [...boxes].findLast(([, box]) => x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h)?.[0];
+
+export function screensInView(boxes: ReadonlyMap<string, DesignBox>, { x, y, zoom }: DesignView, surface: { width: number; height: number }): string[] {
+  const right = x + surface.width / zoom, bottom = y + surface.height / zoom;
+  const inView = [...boxes].filter(([, box]) => box.x < right && box.x + box.w > x && box.y < bottom && box.y + box.h > y);
+  return inCanvasOrder(inView.map(([id, box]) => ({ id, ...box }))).map(({ id }) => id);
+}
 
 export const cornersOf = ({ x, y, w, h }: DesignBox): Point[] => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
 

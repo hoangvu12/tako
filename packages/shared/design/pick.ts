@@ -15,6 +15,13 @@ export interface DesignPick {
   screen: { id: string; name: string };
 }
 
+/** The Screens on the open Canvas while the person wrote, as they count them (POST /api/bots/:id/messages `inView`). */
+export interface DesignInView {
+  designId: string;
+  revision: number;
+  screens: string[];
+}
+
 /** What a send carries (POST /api/bots/:id/messages `pointed`). */
 export type Pointed = PointedElement | DesignPick;
 

@@ -40,7 +40,7 @@ import { SlashCommandMenu } from "./SlashCommandMenu";
 import { MentionTextarea } from "./MentionTextarea";
 import { ComposerAttachments, ComposerAttachmentStrip, pathForFile } from "./ComposerAttachments"; import { ComposerFailedSends } from "./ComposerFailedSends"; import { AttachNoticeCard, PickProblemCard, useComposerFilePickers } from "./ComposerFilePickers";
 import { PointedChips } from "./app/PointedChips"; import { SetupRequestChip, setupRequestPlaceholder } from "./SetupOffer";
-import { takePointedChips } from "@/lib/pointed-chips";
+import { takePointedChips } from "@/lib/pointed-chips"; import { canvasInView } from "./designs/picks";
 import { withoutCitationMarkers } from "@/lib/citations";
 import { approvalModeFor } from "../../../../packages/shared/approval-mode";
 import { useOnCall } from "@/lib/call";
@@ -736,11 +736,11 @@ export const Composer = memo(function Composer({
         onError: () => restoreDraft(sentDraft), onSettled,
       });
     } else if (bot) {
-      const points = effectiveChannelMode === "goal" ? null : takePointedChips(threadId);
+      const isGoal = effectiveChannelMode === "goal", points = isGoal ? null : takePointedChips(threadId), inView = isGoal || points ? undefined : canvasInView(threadId);
       noteSendLaunch(sendId);
       dispatch({
         type: "send", botId: bot.id, text: body, sendId: sentDraft.sendId, replyToId: replyTo?.id, threadId, mode: effectiveChannelMode, mentions: sentDraft.mentions, refs: refsForSend(sentDraft.refs),
-        ...(points ? { pointed: points.pointed } : {}), ...(followUp ? { followUp } : {}),
+        ...(points ? { pointed: points.pointed } : {}), ...(inView ? { inView } : {}), ...(followUp ? { followUp } : {}),
         onError: () => { points?.restore(); restoreDraft(sentDraft); }, onSettled,
       });
     }

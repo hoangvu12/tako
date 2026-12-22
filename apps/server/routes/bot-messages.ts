@@ -287,6 +287,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (appSent && !appSent.ok) return json(res, appSent.status, { error: appSent.error });
       const pointed = pointing ? preparePointed(store, deps.designPicks, bot.id, threadId, body.pointed) : null;
       if (pointed && !pointed.ok) return json(res, pointed.status, { error: pointed.error });
+      if (body.inView && sendId) deps.designPicks.rememberInView(sendId, body.inView);
       const text = onCard ? onCard.text : appSent ? appSent.text : typed;
       const target = resolveReplyTarget(threadId, onCard ? onCard.messageId : appSent ? appSent.messageId : body.replyToId);
       if (relayed && target?.role !== "bot") return json(res, 400, { error: "a relayed reaction answers a bot's message" });

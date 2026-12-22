@@ -3,7 +3,7 @@ import { t } from "@/lib/i18n";
 import { addPointedChip, pointedChips, removePointedChips, usePointedChips, type PointedChip } from "@/lib/pointed-chips";
 import { pointedLabel, pointNumber } from "../../../../../packages/shared/app-frame/point";
 import type { Design } from "../../../../../packages/shared/design/design";
-import { isDesignPick, pickOf, type DesignPick } from "../../../../../packages/shared/design/pick";
+import { isDesignPick, pickOf, type DesignInView, type DesignPick } from "../../../../../packages/shared/design/pick";
 
 type PickChip = DesignPick & { id: string };
 
@@ -19,6 +19,15 @@ export function usePicks(threadId: string, designId: string): readonly NumberedP
     return chips.flatMap((chip, index) => (isPick(chip) ? [{ node: chip.node, number: pointNumber(index, chips.length) }] : []));
   }, [chips, designId]);
 }
+
+let openCanvas: { threadId: string; inView(): DesignInView | undefined } | null = null;
+
+export function showCanvasOf(threadId: string, inView: () => DesignInView | undefined): () => void {
+  const shown = openCanvas = { threadId, inView };
+  return () => { if (openCanvas === shown) openCanvas = null; };
+}
+
+export const canvasInView = (threadId: string): DesignInView | undefined => (openCanvas?.threadId === threadId ? openCanvas.inView() : undefined);
 
 export const unpickAll = (threadId: string, designId: string): void => removePointedChips(threadId, isPickIn(designId));
 
