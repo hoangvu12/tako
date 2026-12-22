@@ -1,6 +1,5 @@
 import { EASE, REDUCED } from "@/lib/motion-presets";
 
-/** The docked panel's own column transition (PanelSlot): 260 ms on the standard curve. */
 const SLIDE = { duration: 0.26, ease: EASE.standard };
 
 /** The bot panel lying over the chat when the window is too narrow to dock it: it slides in from the right edge over

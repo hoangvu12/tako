@@ -2,7 +2,8 @@
 import { act, createElement, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { RAIL_MORPH_EASING, RAIL_MORPH_MS, useRailMorph } from "./sidebar-motion";
+import { GLIDE_EASING, GLIDE_MS } from "./glide";
+import { useRailMorph } from "./sidebar-motion";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -64,10 +65,10 @@ describe("the sidebar between names and avatars", () => {
     expect(host.querySelector("[data-separator]"), "the rail is laid out before the first frame").not.toBeNull();
     const main = runs.find((run) => run.el.matches("main"))!;
     expect(main.keyframes).toEqual([{ transform: "translateX(208px)" }, { transform: "none" }]);
-    expect(main.options).toMatchObject({ duration: RAIL_MORPH_MS, easing: RAIL_MORPH_EASING });
+    expect(main.options).toMatchObject({ duration: GLIDE_MS, easing: GLIDE_EASING });
     const flyer = runs.find((run) => run.el instanceof HTMLElement && run.el.dataset.morphFly === "bot:a")!;
     expect(flyer.keyframes[0]).toMatchObject({ transform: `translate(-2px, 40px) scale(${40 / 36})` });
-    expect(flyer.options).toMatchObject({ duration: RAIL_MORPH_MS, easing: RAIL_MORPH_EASING });
+    expect(flyer.options).toMatchObject({ duration: GLIDE_MS, easing: GLIDE_EASING });
     expect((host.querySelector("[data-aside] [data-morph='bot:a']") as HTMLElement).style.visibility, "the real avatar waits under its copy").toBe("hidden");
     expect(runs.some((run) => run.el.matches("[data-separator]") && run.keyframes[0]?.opacity === 0), "what is new fades in").toBe(true);
     const ghost = host.querySelector("[data-aside] > [data-morph-layer] [data-name]");
@@ -94,7 +95,7 @@ describe("the sidebar between names and avatars", () => {
   });
 
   it("rides a curve that starts at rest, never overshoots and is 99% there when it ends", () => {
-    const points = /^linear\((.*)\)$/.exec(RAIL_MORPH_EASING)![1]!.split(", ").map(Number);
+    const points = /^linear\((.*)\)$/.exec(GLIDE_EASING)![1]!.split(", ").map(Number);
     expect(points[0]).toBe(0);
     expect(points.at(-1)).toBe(1);
     expect(points.every((value, index) => index === 0 || value >= points[index - 1]!)).toBe(true);

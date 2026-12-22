@@ -6,6 +6,7 @@ import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-
 import { nested } from "../designs/edit.ts";
 import type { createOtherBots } from "../designs/other-bots.ts";
 import type { DesignStore } from "../designs/store.ts";
+import type { Views } from "../designs/views.ts";
 import type { DesignWriter } from "../designs/writer.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import type { ActionDecision } from "../host/dusk-actions.ts";
@@ -18,6 +19,7 @@ export interface DesignRouteDeps {
   store: DesignStore;
   writer: DesignWriter;
   otherBots: ReturnType<typeof createOtherBots>;
+  views: Views;
   bot(id: string): { name: string } | null;
   otherDeviceOf(botId: string): string | null;
   chat(botId: string, threadId: string): "own" | "room" | null;
@@ -55,13 +57,14 @@ const listLine = ({ id, name, screens, revision, updatedAt }: DesignSummary) =>
 
 const COLUMNS = "(id | name | Screens | revision | changed):";
 
-function readOut(design: Design, node: string | undefined, owner: string | null): { text: string } | { error: string } {
-  if (node && !Object.hasOwn(design.nodes, node)) return { error: `There is no node with the id ${JSON.stringify(node)} in ${JSON.stringify(design.name)}.` };
-  const parts = node ? [node] : design.screens;
-  return { text: `${JSON.stringify(design.name)} (${design.id})${owner ? ` of ${owner}` : ""}, revision ${design.revision}, ${counted(design.screens.length)}\n${parts.map((id) => JSON.stringify(nested(design, id, Infinity))).join("\n")}` };
+const SIZES_KEY = "id, type, name and text, then left,top in its Screen and width x height:";
+
+function nodesIn(design: Design, node: string | undefined): { text: string } | { problem: string } {
+  if (node && !Object.hasOwn(design.nodes, node)) return { problem: `There is no node with the id ${JSON.stringify(node)} in ${JSON.stringify(design.name)}.` };
+  return { text: (node ? [node] : design.screens).map((id) => JSON.stringify(nested(design, id, Infinity))).join("\n") };
 }
 
-export function createDesignRoutes({ store, writer, otherBots, bot, otherDeviceOf, chat, fromOutside, decided }: DesignRouteDeps) {
+export function createDesignRoutes({ store, writer, otherBots, views, bot, otherDeviceOf, chat, fromOutside, decided }: DesignRouteDeps) {
   const internal = async (ctx: DesignInternalContext): Promise<typeof PASS | void> => {
     if (ctx.method !== "POST" || ctx.path !== DESIGNS_INTERNAL) return PASS;
     const refuse = (status: number, error: string) => ctx.json(ctx.res, status, { error });
@@ -84,8 +87,15 @@ export function createDesignRoutes({ store, writer, otherBots, bot, otherDeviceO
       const [meant, ...others] = meantBy(designId, all);
       if (!meant) return refuse(404, `${has} no Design with the id or name ${JSON.stringify(designId)}. Without design, read_design lists ${owner ? "them" : "yours"}.`);
       if (others.length) return refuse(409, `${has} ${others.length + 1} Designs named ${JSON.stringify(meant.name)}. Read the one you mean by its id ${COLUMNS}\n${[meant, ...others].map(listLine).join("\n")}`);
-      const read = readOut(store.design(whose.id, meant.id)!, text(body.node), owner);
-      return "error" in read ? refuse(404, read.error) : ctx.json(ctx.res, 200, read);
+      const about = `${JSON.stringify(meant.name)} (${meant.id})${owner ? ` of ${owner}` : ""}, revision ${meant.revision}, ${counted(meant.screens)}`;
+      const node = text(body.node);
+      if (body.show === "picture") {
+        const seen = await views.pictures(ctx, store.bytes(whose.id, meant.id)!, [node ?? null]);
+        return ctx.json(ctx.res, 200, { text: `${about}\n${seen.text}`, images: seen.images });
+      }
+      const read = body.show === "sizes" ? await views.sizes(store.bytes(whose.id, meant.id)!, node) : nodesIn(store.design(whose.id, meant.id)!, node);
+      if ("problem" in read) return refuse(404, read.problem);
+      return ctx.json(ctx.res, 200, { text: `${about}${body.show === "sizes" ? `; ${SIZES_KEY}` : ""}\n${read.text}` });
     }
 
     if (where === "room") return refuse(409, "Drawing doesn't work in a room. Offer to do it in your own chat with the person.");
@@ -113,7 +123,8 @@ export function createDesignRoutes({ store, writer, otherBots, bot, otherDeviceO
     if (!drawn.ok) return refuse(drawn.status, drawn.error);
     if (drawn.card?.addedHere) ctx.authored(drawn.card.messageId);
     const what = `${JSON.stringify(drawn.name)} (${drawn.id}) ${drawn.card ? "is now at" : "wasn't changed and is still at"} revision ${drawn.revision}.`;
-    return ctx.json(ctx.res, 200, { text: `${what}${drawn.said && `\n${drawn.said}`}${code === written ? "" : MASKED_NOTE}` });
+    const seen = await views.afterBlock(ctx, drawn);
+    return ctx.json(ctx.res, 200, { text: `${what}${drawn.said && `\n${drawn.said}`}${code === written ? "" : MASKED_NOTE}${seen.text}`, images: seen.images });
   };
 
   const routes: RouteHandler = async ({ req, res, path, method, json, readBody }) => {

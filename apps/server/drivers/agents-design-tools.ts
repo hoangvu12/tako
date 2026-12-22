@@ -1,4 +1,4 @@
-import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
+import type { ToolCallContext, ToolCallResult, McpImage } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 
 const ACTIONS: Readonly<Record<string, "draw" | "read" | "delete">> = { draw_design: "draw", read_design: "read", delete_design: "delete" };
@@ -9,7 +9,7 @@ export async function callDesignTool(name: string, args: Json, context: ToolCall
     method: "POST",
     body: JSON.stringify({ ...args, action: ACTIONS[name] }),
   });
-  return ok ? { text: String(body.text) } : { text: String(body.error ?? "The Design could not be reached. Try again shortly."), isError: true };
+  return ok ? { text: String(body.text), images: body.images as McpImage[] | undefined } : { text: String(body.error ?? "The Design could not be reached. Try again shortly."), isError: true };
 }
 
 const DESIGN_ID = { type: "string", pattern: "^dsg_[0-9a-f]{8}$" };
@@ -33,7 +33,7 @@ export const DESIGN_TOOL_DEFINITIONS = [
   },
   {
     name: "read_design",
-    description: "Read-only: your Designs, or another bot's, newest first; with design, everything in it; with node, only that part.",
+    description: "Read-only: your Designs, or another bot's, newest first; with design, everything in it, its sizes or a picture; with node, only that part.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -41,6 +41,7 @@ export const DESIGN_TOOL_DEFINITIONS = [
         bot: { type: "string", description: "Another bot, by name or id." },
         design: { type: "string", description: "A Design's id or name." },
         node: { type: "string", description: "A node's id." },
+        show: { type: "string", enum: ["nodes", "sizes", "picture"], description: "nodes if left out." },
       },
     },
   },
