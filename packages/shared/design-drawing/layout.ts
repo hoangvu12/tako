@@ -1,7 +1,14 @@
-import { AlignItems, FlexDirection, JustifyContent, Style, TaffyTree, type AvailableSpace, type Size, type StylePropertyValues } from "taffy-layout/wasm";
+import {
+  AlignContent, AlignItems, AlignSelf, Display, FlexDirection, FlexWrap, GridAutoFlow, JustifyContent, Overflow, Position, Style, TaffyTree,
+  type AvailableSpace, type Rect, type Size, type StylePropertyValues, type TrackSizingFunction,
+} from "taffy-layout/wasm";
 import type { Design, DesignNode } from "../design/design.ts";
 import type { DesignProperty } from "../design/properties.ts";
-import { sides, type DesignValues } from "./values.ts";
+import { layOutAsBrowsersDo, ratioOf, type LaidOutBox } from "./corrections.ts";
+import { borderIn } from "./css/border.ts";
+import { gridSpanIn, tracksIn } from "./css/grid.ts";
+import { four, lengthsIn, type Length, type LengthOrAuto } from "./css/lengths.ts";
+import type { DesignValues } from "./values.ts";
 
 export interface PlacedNode {
   node: DesignNode;
@@ -12,58 +19,135 @@ export interface PlacedNode {
   children: PlacedNode[];
 }
 
-export type MeasureText = (node: DesignNode, known: Size<number | undefined>, available: Size<AvailableSpace>) => Size<number>;
+export type MeasureText = (design: Design, node: DesignNode, known: Size<number | undefined>, available: Size<AvailableSpace>) => Size<number>;
 
-const DIRECTION = { row: FlexDirection.Row, column: FlexDirection.Column };
-const JUSTIFY = {
+const ALONG = {
   "flex-start": JustifyContent.FlexStart, center: JustifyContent.Center, "flex-end": JustifyContent.FlexEnd,
   "space-between": JustifyContent.SpaceBetween, "space-around": JustifyContent.SpaceAround, "space-evenly": JustifyContent.SpaceEvenly,
 };
-const ALIGN = { stretch: AlignItems.Stretch, "flex-start": AlignItems.FlexStart, center: AlignItems.Center, "flex-end": AlignItems.FlexEnd };
+const LINES = {
+  stretch: AlignContent.Stretch, "flex-start": AlignContent.FlexStart, center: AlignContent.Center, "flex-end": AlignContent.FlexEnd,
+  "space-between": AlignContent.SpaceBetween, "space-around": AlignContent.SpaceAround, "space-evenly": AlignContent.SpaceEvenly,
+};
+const ACROSS = { stretch: AlignItems.Stretch, "flex-start": AlignItems.FlexStart, center: AlignItems.Center, "flex-end": AlignItems.FlexEnd };
+const ITSELF = { stretch: AlignSelf.Stretch, "flex-start": AlignSelf.FlexStart, center: AlignSelf.Center, "flex-end": AlignSelf.FlexEnd };
+const FLOW = { row: GridAutoFlow.Row, column: GridAutoFlow.Column, "row dense": GridAutoFlow.RowDense, "column dense": GridAutoFlow.ColumnDense };
+
+function sides(value: number | string): Rect<LengthOrAuto> {
+  const [top, right, bottom, left] = four(lengthsIn(String(value), 4, { percent: true, auto: true, negative: true })!);
+  return { top, right, bottom, left };
+}
+
+const widthOf = (border: string) => borderIn(border)!.width;
+const autoTracks = (value: string) => tracksIn(value) as TrackSizingFunction[];
 
 const LAYOUT: { [Property in DesignProperty]?: (value: NonNullable<DesignValues[Property]>) => Partial<StylePropertyValues> } = {
   width: (width) => ({ width }),
   height: (height) => ({ height }),
-  flexDirection: (value) => ({ flexDirection: DIRECTION[value] }),
-  justifyContent: (value) => ({ justifyContent: JUSTIFY[value] }),
-  alignItems: (value) => ({ alignItems: ALIGN[value] }),
+  minWidth: (minWidth) => ({ minWidth }),
+  minHeight: (minHeight) => ({ minHeight }),
+  maxWidth: (maxWidth) => ({ maxWidth }),
+  maxHeight: (maxHeight) => ({ maxHeight }),
+  aspectRatio: (ratio) => ({ aspectRatio: ratioOf(ratio) }),
+  margin: (margin) => ({ margin: sides(margin) }),
   flexGrow: (flexGrow) => ({ flexGrow }),
-  gap: (gap) => ({ columnGap: gap, rowGap: gap }),
-  padding: (padding) => ({ padding: sides(padding) }),
+  flexShrink: (flexShrink) => ({ flexShrink }),
+  flexBasis: (flexBasis) => ({ flexBasis }),
+  alignSelf: (value) => ({ alignSelf: ITSELF[value] }),
+  justifySelf: (value) => ({ justifySelf: ITSELF[value] }),
+  gridColumn: (value) => ({ gridColumn: gridSpanIn(String(value))! }),
+  gridRow: (value) => ({ gridRow: gridSpanIn(String(value))! }),
+  display: (value) => ({ display: value === "grid" ? Display.Grid : Display.Flex }),
+  flexDirection: (value) => ({ flexDirection: value === "column" ? FlexDirection.Column : FlexDirection.Row }),
+  flexWrap: (value) => ({ flexWrap: value === "wrap" ? FlexWrap.Wrap : FlexWrap.NoWrap }),
+  justifyContent: (value) => ({ justifyContent: ALONG[value] }),
+  alignItems: (value) => ({ alignItems: ACROSS[value] }),
+  alignContent: (value) => ({ alignContent: LINES[value] }),
+  justifyItems: (value) => ({ justifyItems: ACROSS[value] }),
+  gridTemplateColumns: (value) => ({ gridTemplateColumns: tracksIn(value)! }),
+  gridTemplateRows: (value) => ({ gridTemplateRows: tracksIn(value)! }),
+  gridAutoColumns: (value) => ({ gridAutoColumns: autoTracks(value) }),
+  gridAutoRows: (value) => ({ gridAutoRows: autoTracks(value) }),
+  gridAutoFlow: (value) => ({ gridAutoFlow: FLOW[value] }),
+  gap(value) {
+    const [rowGap, columnGap = rowGap] = lengthsIn(String(value), 2, { percent: true }) as Length[];
+    return { rowGap, columnGap };
+  },
+  padding: (padding) => ({ padding: sides(padding) as Rect<Length> }),
+  border: (border) => ({ border: sides(widthOf(border)) as Rect<Length> }),
+  borderTop: (border) => ({ borderTop: widthOf(border) }),
+  borderRight: (border) => ({ borderRight: widthOf(border) }),
+  borderBottom: (border) => ({ borderBottom: widthOf(border) }),
+  borderLeft: (border) => ({ borderLeft: widthOf(border) }),
 };
 
-function styleOf(node: DesignNode): Style {
+function placeOf({ position, left = "auto", top = "auto", right = "auto", bottom = "auto" }: DesignValues): Partial<StylePropertyValues> {
+  if (!position) return { position: Position.Relative };
+  return { position: position === "absolute" ? Position.Absolute : Position.Relative, inset: { left, top, right, bottom } };
+}
+
+/** taffy-layout 4.1.1 leaves `maxWidth` out of the parent's width when `overflow` is hidden. A smallest size of 0 means the same and keeps it. */
+function cutOff({ overflow, lineClamp, maxWidth }: DesignValues): Partial<StylePropertyValues> {
+  if (overflow !== "hidden" && lineClamp === undefined) return {};
+  return maxWidth === undefined ? { overflow: { x: Overflow.Hidden, y: Overflow.Hidden } } : { minWidth: 0, minHeight: 0 };
+}
+
+function styleOf(node: DesignNode, isScreen: boolean, change: Partial<StylePropertyValues> = {}): Style {
   const setters = LAYOUT as Record<string, ((value: unknown) => Partial<StylePropertyValues>) | undefined>;
-  return new Style(Object.assign({}, ...Object.entries(node).map(([name, value]) => setters[name]?.(value))));
+  return new Style(Object.assign(cutOff(node as DesignValues), placeOf(isScreen ? {} : node as DesignValues), ...Object.entries(node).map(([name, value]) => setters[name]?.(value)), change));
 }
 
 export function layOut(design: Design, screen: string, measureText: MeasureText): PlacedNode {
   const tree = new TaffyTree();
+  const root = design.nodes[screen]!;
   const ids = new Map<DesignNode, bigint>();
-  const childrenOf = (node: DesignNode) => (node.children ?? []).map((id) => design.nodes[id]!);
+  const changes = new Map<DesignNode, Partial<StylePropertyValues>>();
+  const childrenOf = (node: DesignNode) => (node.type === "text" ? [] : node.children ?? []).map((id) => design.nodes[id]!);
 
-  function add(node: DesignNode): bigint {
-    const children = childrenOf(node).map(add);
-    const style = styleOf(node);
-    const id = node.type === "text" ? tree.newLeafWithContext(style, node) : tree.newWithChildren(style, children);
+  function add(node: DesignNode): void {
+    const children = childrenOf(node);
+    children.forEach(add);
+    const style = styleOf(node, node === root);
+    ids.set(node, node.type === "text" ? tree.newLeafWithContext(style, node) : tree.newWithChildren(style, children.map((child) => ids.get(child)!)));
     style.free();
-    ids.set(node, id);
-    return id;
   }
 
-  function place(node: DesignNode, left: number, top: number): PlacedNode {
+  function boxOf(node: DesignNode): LaidOutBox {
     const layout = tree.getLayout(ids.get(node)!);
-    const { x, y, width: w, height: h } = layout;
+    const { x, y, width: w, height: h, borderLeft, borderRight, paddingLeft, paddingRight } = layout;
     layout.free();
+    return { x, y, w, h, borders: borderLeft + borderRight, paddings: paddingLeft + paddingRight };
+  }
+
+  const compute = (node: DesignNode, width: AvailableSpace) => tree.computeLayoutWithMeasure(ids.get(node)!, { width, height: "max-content" }, (known, available, _id, text: DesignNode | undefined, style) => {
+    style.free();
+    return text ? measureText(design, text, known, available) : { width: known.width ?? 0, height: known.height ?? 0 };
+  });
+
+  function place(node: DesignNode, left: number, top: number): PlacedNode {
+    const { x, y, w, h } = boxOf(node);
     return { node, xInScreen: left + x, yInScreen: top + y, w, h, children: childrenOf(node).map((child) => place(child, left + x, top + y)) };
   }
 
   try {
     tree.disableRounding();
-    const root = design.nodes[screen]!;
-    tree.computeLayoutWithMeasure(add(root), { width: "max-content", height: "max-content" }, (known, available, _id, node: DesignNode | undefined, style) => {
-      style.free();
-      return node ? measureText(node, known, available) : { width: known.width ?? 0, height: known.height ?? 0 };
+    add(root);
+    layOutAsBrowsersDo({
+      screen: root,
+      childrenOf,
+      boxOf,
+      gridOf: (node) => tree.detailedLayoutInfo(ids.get(node)!),
+      widthForContent(node, content) {
+        compute(node, content);
+        return boxOf(node).w;
+      },
+      restyle(node, change) {
+        changes.set(node, { ...changes.get(node), ...change });
+        const style = styleOf(node, false, changes.get(node));
+        tree.setStyle(ids.get(node)!, style);
+        style.free();
+      },
+      layOut: () => compute(root, "max-content"),
     });
     return place(root, 0, 0);
   } finally {

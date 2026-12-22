@@ -69,6 +69,7 @@ const cards = async (threadId: string): Promise<Array<{ id: string; text: string
 const designsOf = async (bot: Bot): Promise<DesignSummary[]> => (await api("GET", designsPath(bot.id))).designs;
 const theDesign = async (bot: Bot): Promise<Design> => api("GET", designPath(bot.id, (await designsOf(bot))[0]!.id));
 const pictured = (threadId: string, revision: number) => expect.poll(async () => (await cards(threadId)).at(-1)?.design.picture?.file, { timeout: 15_000 }).toMatch(new RegExp(`-${revision}\\.png$`));
+const ended = (threadId: string) => expect.poll(async () => (await cards(threadId)).map((card) => card.design.state), { timeout: 15_000 }).not.toContain("working");
 
 const pictureStatus = async (bot: Bot, file: string) => (await fetch(server.url + designPicturePath(bot.id, file), { headers: { origin: server.url } })).status;
 
@@ -108,6 +109,7 @@ it("draws a Design with a card in the chat, goes on with it in the same turn, an
     `"Shop app" (${design.id}) is now at revision 2.`,
   ]);
   await pictured(bot.threadId, 2);
+  await ended(bot.threadId);
   const [done, ...more] = await cards(bot.threadId);
   expect(more).toEqual([]);
   expect(done).toMatchObject({ id: working!.id, design: { revision: 2, state: "done" } });
@@ -210,7 +212,8 @@ it("keeps a bot's Designs from other bots, and deletes them with the bot", async
     { tool: "delete_design", arguments: { design: design.id }, expectError: true },
     { tool: "read_design", arguments: {} },
   ]);
-  for (const refusal of said.slice(0, 3)) expect(refusal).toContain(`You have no Design with the id "${design.id}".`);
+  for (const refusal of [said[0], said[2]]) expect(refusal).toContain(`You have no Design with the id "${design.id}".`);
+  expect(said[1]).toContain(`You have no Design with the id or name "${design.id}".`);
   expect(said[3]).toBe("You have no Designs yet.");
   expect(await theDesign(owner)).toEqual(design);
   await api("GET", designPath(other.id, design.id), undefined, 404);
@@ -328,6 +331,7 @@ it("shows a name the person gave a Design in the list, on its cards and to the b
     await open.finish();
   });
   await pictured(bot.threadId, 3);
+  await ended(bot.threadId);
   expect((await cards(bot.threadId)).map(({ design }) => [design.name, design.state])).toEqual([["Corner shop", "done"], ["Corner shop", "done"]]);
   expect((await turn(bot, [{ tool: "read_design", arguments: {} }]))[0]).toContain(`${id} | Corner shop | 3 Screens | revision 4 |`);
 
@@ -363,6 +367,7 @@ it("deletes a Design for the person, also while a block runs, and leaves its car
 it("deletes a Design for the bot once the person allows it", async () => {
   const bot = await newBot("Ned");
   await turn(bot, [draw({ name: "Old", code: HOME })]);
+  await expect.poll(async () => (await designsOf(bot))[0]!.picture?.file, { timeout: 15_000 }).toBeTruthy();
   const { id } = await theDesign(bot);
   await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask", applyToAllThreads: true });
   const answering = async (behavior: "allow" | "deny") => {

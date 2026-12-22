@@ -1,12 +1,11 @@
 import type { DesignCardPayload } from "../../../packages/shared/design/card.ts";
 import type { Message } from "../store.ts";
 import type { BlockChange } from "./block.ts";
+import type { DesignJob } from "./jobs.ts";
 import type { pictureOf } from "./picture.ts";
 import type { DesignStore } from "./store.ts";
 
 const CARD_SIDE_IN_CHAT = 800;
-
-export const jobOf = (threadId: string): string => threadId;
 
 export const designCardText = ({ name, screens }: DesignCardPayload): string =>
   `[Design] ${name}${screens.length ? `: ${screens.map((screen) => screen.name).join(", ")}` : ""}`;
@@ -20,10 +19,10 @@ interface Card {
 
 export interface DesignCardDeps {
   store: Pick<DesignStore, "design" | "savePicture" | "dropPicture">;
+  jobOf(botId: string, threadId: string): DesignJob;
   append(threadId: string, message: Pick<Message, "text" | "design">): string;
   patch(threadId: string, messageId: string, message: Pick<Message, "text" | "design">): void;
   cardsOf(designId: string): ReadonlyArray<{ threadId: string; message: Message }>;
-  busy(botId: string, threadId: string): boolean;
   jobEnded(botId: string, designId: string): void;
   pictureOf: typeof pictureOf;
 }
@@ -32,17 +31,18 @@ const pictureFile = (card: Card) => `${card.messageId}-${card.payload.revision}.
 
 export class DesignCards {
   readonly #deps: DesignCardDeps;
-  readonly #jobs = new Map<string, Map<string, Card>>();
+  readonly #jobs = new Map<DesignJob, Map<string, Card>>();
   readonly #drawing = new Map<string, Card>();
 
   constructor(deps: DesignCardDeps) {
     this.#deps = deps;
   }
 
-  drew(threadId: string, botId: string, design: { id: string; name: string; revision: number } & BlockChange): { messageId: string; added: boolean } {
-    const job = this.#jobs.get(jobOf(threadId)) ?? new Map<string, Card>();
-    this.#jobs.set(jobOf(threadId), job);
-    const known = job.get(design.id);
+  drew(threadId: string, botId: string, design: { id: string; name: string; revision: number } & BlockChange): { messageId: string; addedHere: boolean } {
+    const job = this.#deps.jobOf(botId, threadId);
+    const cards = this.#jobs.get(job) ?? new Map<string, Card>();
+    this.#jobs.set(job, cards);
+    const known = cards.get(design.id);
     const touched = new Set([...known?.touched ?? [], ...design.touched]);
     const payload: DesignCardPayload = {
       v: 1, botId, designId: design.id, name: design.name, revision: design.revision,
@@ -54,34 +54,27 @@ export class DesignCards {
       card.touched = touched;
       this.#patch(card, payload);
     } else {
-      card = { threadId, messageId: this.#deps.append(threadId, { text: designCardText(payload), design: payload }), payload, touched };
-      job.set(design.id, card);
+      card = { threadId: job.chat, messageId: this.#deps.append(job.chat, { text: designCardText(payload), design: payload }), payload, touched };
+      cards.set(design.id, card);
     }
     void this.#draw(card);
-    if (!this.#deps.busy(botId, threadId)) this.end(threadId, "done");
-    return { messageId: card.messageId, added: !known };
+    return { messageId: card.messageId, addedHere: !known && job.chat === threadId };
   }
 
-  end(threadId: string, state: "done" | "stopped"): void {
-    const job = this.#jobs.get(jobOf(threadId));
-    this.#jobs.delete(jobOf(threadId));
-    for (const card of job?.values() ?? []) {
-      this.#patch(card, { ...card.payload, state });
+  end(job: DesignJob): void {
+    const cards = this.#jobs.get(job)!;
+    this.#jobs.delete(job);
+    for (const card of cards.values()) {
+      this.#patch(card, { ...card.payload, state: job.endsAs });
       this.#deps.jobEnded(card.payload.botId, card.payload.designId);
     }
   }
 
   rename(designId: string, name: string): void {
-    const open = [...this.#drawing.values(), ...[...this.#jobs.values()].flatMap((job) => [...job.values()])];
+    const open = [...this.#drawing.values(), ...[...this.#jobs.values()].flatMap((cards) => [...cards.values()])];
     for (const { threadId, message } of this.#deps.cardsOf(designId)) {
       const card = open.find((one) => one.messageId === message.id) ?? { threadId, messageId: message.id, payload: message.design!, touched: new Set() };
       if (card.payload.name !== name) this.#patch(card, { ...card.payload, name });
-    }
-  }
-
-  stopJobsWithoutTurn(botId: string): void {
-    for (const job of this.#jobs.values()) {
-      for (const { threadId, payload } of job.values()) if (payload.botId === botId && !this.#deps.busy(botId, threadId)) this.end(threadId, "stopped");
     }
   }
 

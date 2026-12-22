@@ -1,4 +1,5 @@
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 
 import type { Design, DesignSummary } from "../../packages/shared/design/design.ts";
@@ -20,6 +21,11 @@ async function api(server: LinkedServer, method: string, path: string, body?: un
   expect(response.ok, `${method} ${path}: ${JSON.stringify(answer)}`).toBe(true);
   return answer;
 }
+
+type ScriptedTurn = { botId: string; evidence: Array<{ step?: unknown; response?: { result: { content: Array<{ text: string }> } } }> };
+const toolAnswers = (server: LinkedServer, botId: string): string[] => (existsSync(`${server.planPath}.evidence.jsonl`) ? readFileSync(`${server.planPath}.evidence.jsonl`, "utf8").trim().split("\n") : [])
+  .map((line) => JSON.parse(line) as ScriptedTurn).filter((turn) => turn.botId === botId)
+  .flatMap((turn) => turn.evidence.filter((entry) => entry.step).map((entry) => entry.response!.result.content[0]!.text));
 
 beforeAll(async () => {
   linked = await launchLinkedServers(["home-a", "laptop-c"], { scripted: true });
@@ -67,3 +73,29 @@ it("keeps an app on another Device up with a Design, and lets it rename and dele
     live.close();
   }
 }, 180_000);
+
+it("refuses Designs to a helper on another Device, and starts none there", async () => {
+  const calls = [
+    { tool: "draw_design", arguments: { name: "Lost", code: `Insert("canvas", { type: "frame" });` }, expectError: true },
+    { tool: "read_design", arguments: {}, expectError: true },
+    { tool: "delete_design", arguments: { design: "dsg_00000000" }, expectError: true },
+  ];
+  writeFileSync(home.planPath, JSON.stringify({ [bot.id]: { steps: calls, reply: "Couldn't draw." } }));
+  writeFileSync(laptop.planPath, JSON.stringify({ [bot.id]: { script: [
+    { key: "job", match: ["Draw it over there."], steps: [{ tool: "start_thread", arguments: { title: "Cart", message: "Draw the cart.", device: "home-a" } }], reply: "A helper is on it." },
+    { key: "back", match: ["#Cart"], repeat: true, reply: "It couldn't." },
+  ] } }));
+  await api(laptop, "POST", `/api/bots/${bot.id}/messages`, { text: "Draw it over there.", threadId: bot.threadId });
+  await expect.poll(() => toolAnswers(home, bot.id).length, POLL).toBe(3);
+  for (const refusal of toolAnswers(home, bot.id)) expect(refusal).toContain("This thread runs on another device than Ada's Designs, which are on laptop-c, and can't reach them yet.");
+  expect(existsSync(join(home.dataDir, "designs"))).toBe(false);
+}, 120_000);
+
+it("says so when the bot whose Designs are asked for lives on another Device", async () => {
+  const { bot: reader } = await api(home, "POST", "/api/bots", { name: "Bea" });
+  const steps = [{ tool: "read_design", arguments: { bot: "Ada" }, expectError: true }];
+  writeFileSync(home.planPath, JSON.stringify({ [reader.id]: { script: [{ key: "read", match: ["Read Ada's shop."], steps, reply: "Couldn't." }] } }));
+  await api(home, "POST", `/api/bots/${reader.id}/messages`, { text: "Read Ada's shop.", threadId: reader.threadId });
+  await expect.poll(() => toolAnswers(home, reader.id).length, POLL).toBe(1);
+  expect(toolAnswers(home, reader.id)[0]).toBe("Ada lives on laptop-c, and Designs there can't be read from this device yet. Ask Ada for what you need, with coordinate_bots.");
+}, 120_000);

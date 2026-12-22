@@ -114,6 +114,7 @@ export function createThreadResults(deps: ThreadResultsDeps) {
       const parentThreadId = store.taskByThread(botId, threadId)?.openedBy?.threadId;
       if (parentThreadId) markOwed(botId, threadId, parentThreadId, origin);
     },
+    owed: (threadId: string): boolean => unsettled.has(threadId),
     owes(parentThreadId: string): boolean {
       return [...unsettled].some((threadId) => {
         const job = watched.get(threadId);

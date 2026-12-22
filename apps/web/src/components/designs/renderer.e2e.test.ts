@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { SAMPLES } from "../../../../../packages/shared/design-drawing/testing/samples";
+import { ALLOWED_DIFFERENCES, SAMPLES } from "../../../../../packages/shared/design-drawing/testing/samples";
 import { CHROME_PATH, openHeadlessChrome, type HeadlessPage } from "../../../../../scripts/testing/headless-chrome";
 import { mountPreview, type MountedPreview } from "../../../../../scripts/testing/preview-fixture";
 import { pictureOf } from "../../../../server/designs/picture";
@@ -59,7 +59,7 @@ describe.skipIf(!enabled).each([
     const longest = Math.max(w, h), maxSide = Math.round(longest * ratio);
     const shown = await drawn(name, maxSide / ratio / longest);
     const { bytes } = await pictureOf(SAMPLES[name]!, { screens: SAMPLES[name]!.screens, maxSide });
-    expect(await call("difference", shown.toString("base64"), bytes.toString("base64"))).toBeLessThan(0.002);
+    expect(await call("difference", shown.toString("base64"), bytes.toString("base64"))).toBeLessThan(ALLOWED_DIFFERENCES.betweenDrawings[name] ?? 0.002);
   });
 
   // Chrome rounds an unset line height to the screen's pixels, so its lines sit elsewhere at other ratios
@@ -68,7 +68,7 @@ describe.skipIf(!enabled).each([
     await call("write", name);
     const { w, h } = await call("coverOf", name);
     const written = await chrome.capture({ x: 0, y: 0, width: Math.round(w), height: Math.round(h) });
-    expect(await call("misplaced", shown.toString("base64"), written.toString("base64"))).toBeLessThan(0.0001);
+    expect(await call("misplaced", shown.toString("base64"), written.toString("base64"))).toBeLessThan(ALLOWED_DIFFERENCES.fromAWebPage[name] ?? 0.0001);
   });
 
   it.runIf(isAccelerated)("shows the same with tiles as without once nothing moves", async () => {

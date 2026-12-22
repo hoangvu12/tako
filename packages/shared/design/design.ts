@@ -11,7 +11,7 @@ export type DesignNode = {
   name?: string;
   /** Text nodes only. */
   text?: string;
-  /** Frames only: ids, back to front and in layout order. */
+  /** Ids, back to front and in layout order. A text has them instead of `text` when it is made of texts that look different. */
   children?: string[];
 } & DesignStyle;
 

@@ -4,6 +4,7 @@ import { DUSK_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
 import { redactSecretsInText } from "../../../packages/shared/redact.ts";
 import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
 import { nested } from "../designs/edit.ts";
+import type { createOtherBots } from "../designs/other-bots.ts";
 import type { DesignStore } from "../designs/store.ts";
 import type { DesignWriter } from "../designs/writer.ts";
 import type { json as sendJson } from "../harness/http.ts";
@@ -16,7 +17,9 @@ const MASKED_NOTE = "\nSomething in the block read as a secret and was masked be
 export interface DesignRouteDeps {
   store: DesignStore;
   writer: DesignWriter;
+  otherBots: ReturnType<typeof createOtherBots>;
   bot(id: string): { name: string } | null;
+  otherDeviceOf(botId: string): string | null;
   chat(botId: string, threadId: string): "own" | "room" | null;
   fromOutside(threadId: string): boolean;
   decided(row: ActionDecision): void;
@@ -37,36 +40,51 @@ export interface DesignInternalContext {
 
 const DELETED = { error: "This Design was deleted." };
 const unknownTo = (designId: string | undefined) => `You have no Design with the id ${JSON.stringify(designId)}. Without design, read_design lists yours.`;
+const folded = (name: string) => name.replace(/\s+/g, " ").trim().toLowerCase();
+const meantBy = (wanted: string, designs: DesignSummary[]) => {
+  const byId = designs.filter(({ id }) => id === wanted);
+  return byId.length ? byId : designs.filter(({ name }) => folded(name) === folded(wanted));
+};
+const farFromHome = (name: string, device: string) =>
+  `This thread runs on another device than ${name}'s Designs, which are on ${device}, and can't reach them yet. Put what you have in your result, and leave the drawing to ${name} or a thread on ${device}.`;
 const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim() ? value : undefined);
 const counted = (screens: number) => `${screens} ${screens === 1 ? "Screen" : "Screens"}`;
 
 const listLine = ({ id, name, screens, revision, updatedAt }: DesignSummary) =>
   `${id} | ${name} | ${counted(screens)} | revision ${revision} | changed ${new Date(updatedAt).toISOString()}`;
 
-function readOut(design: Design, node: string | undefined): { text: string } | { error: string } {
+const COLUMNS = "(id | name | Screens | revision | changed):";
+
+function readOut(design: Design, node: string | undefined, owner: string | null): { text: string } | { error: string } {
   if (node && !Object.hasOwn(design.nodes, node)) return { error: `There is no node with the id ${JSON.stringify(node)} in ${JSON.stringify(design.name)}.` };
   const parts = node ? [node] : design.screens;
-  return { text: `${JSON.stringify(design.name)} (${design.id}), revision ${design.revision}, ${counted(design.screens.length)}\n${parts.map((id) => JSON.stringify(nested(design, id, Infinity))).join("\n")}` };
+  return { text: `${JSON.stringify(design.name)} (${design.id})${owner ? ` of ${owner}` : ""}, revision ${design.revision}, ${counted(design.screens.length)}\n${parts.map((id) => JSON.stringify(nested(design, id, Infinity))).join("\n")}` };
 }
 
-export function createDesignRoutes({ store, writer, bot, chat, fromOutside, decided }: DesignRouteDeps) {
+export function createDesignRoutes({ store, writer, otherBots, bot, otherDeviceOf, chat, fromOutside, decided }: DesignRouteDeps) {
   const internal = async (ctx: DesignInternalContext): Promise<typeof PASS | void> => {
     if (ctx.method !== "POST" || ctx.path !== DESIGNS_INTERNAL) return PASS;
     const refuse = (status: number, error: string) => ctx.json(ctx.res, status, { error });
     const body = await ctx.readBody();
+    const device = otherDeviceOf(ctx.botId);
+    if (device) return refuse(409, farFromHome(bot(ctx.botId)!.name, device));
     const where = chat(ctx.botId, ctx.threadId);
     if (!where) return refuse(403, "source conversation does not belong to sender");
     if (fromOutside(ctx.threadId)) return refuse(403, "Designs aren't available for work that came in from outside. Answer in text.");
     const designId = text(body.design);
 
     if (body.action === "read") {
-      if (!designId) {
-        const all = store.list(ctx.botId);
-        return ctx.json(ctx.res, 200, { text: all.length ? `Newest first (id | name | Screens | revision | changed):\n${all.map(listLine).join("\n")}` : "You have no Designs yet." });
-      }
-      const design = store.design(ctx.botId, designId);
-      if (!design) return refuse(404, unknownTo(designId));
-      const read = readOut(design, text(body.node));
+      const asked = text(body.bot);
+      const whose = asked ? await otherBots.readable(ctx.botId, asked) : { id: ctx.botId };
+      if ("error" in whose) return refuse(403, whose.error);
+      const owner = "name" in whose && whose.id !== ctx.botId ? whose.name : null;
+      const has = owner ? `${owner} has` : "You have";
+      const all = store.list(whose.id);
+      if (!designId) return ctx.json(ctx.res, 200, { text: all.length ? `${owner ? `Designs of ${owner}, newest` : "Newest"} first ${COLUMNS}\n${all.map(listLine).join("\n")}` : `${has} no Designs yet.` });
+      const [meant, ...others] = meantBy(designId, all);
+      if (!meant) return refuse(404, `${has} no Design with the id or name ${JSON.stringify(designId)}. Without design, read_design lists ${owner ? "them" : "yours"}.`);
+      if (others.length) return refuse(409, `${has} ${others.length + 1} Designs named ${JSON.stringify(meant.name)}. Read the one you mean by its id ${COLUMNS}\n${[meant, ...others].map(listLine).join("\n")}`);
+      const read = readOut(store.design(whose.id, meant.id)!, text(body.node), owner);
       return "error" in read ? refuse(404, read.error) : ctx.json(ctx.res, 200, read);
     }
 
@@ -87,9 +105,13 @@ export function createDesignRoutes({ store, writer, bot, chat, fromOutside, deci
     if (!written) return refuse(400, "code is the block of JavaScript to run.");
     const code = redactSecretsInText(written);
     const name = text(body.name);
-    const drawn = await writer.draw({ botId: ctx.botId, threadId: ctx.threadId, designId, name: name && redactSecretsInText(name), code, active: ctx.active });
+    const copyId = text(body.copy);
+    if (copyId && designId) return refuse(400, "Give design to go on with one of your Designs, or copy to start a new one from a copy, not both.");
+    const copyOf = copyId ? otherBots.toCopy(ctx.botId, copyId) : undefined;
+    if (copyId && !copyOf) return refuse(404, `There is no Design with the id ${JSON.stringify(copyId)} to copy. read_design lists yours, and with bot another bot's.`);
+    const drawn = await writer.draw({ botId: ctx.botId, threadId: ctx.threadId, designId, copyOf, name: name && redactSecretsInText(name), code, active: ctx.active });
     if (!drawn.ok) return refuse(drawn.status, drawn.error);
-    if (drawn.card?.added) ctx.authored(drawn.card.messageId);
+    if (drawn.card?.addedHere) ctx.authored(drawn.card.messageId);
     const what = `${JSON.stringify(drawn.name)} (${drawn.id}) ${drawn.card ? "is now at" : "wasn't changed and is still at"} revision ${drawn.revision}.`;
     return ctx.json(ctx.res, 200, { text: `${what}${drawn.said && `\n${drawn.said}`}${code === written ? "" : MASKED_NOTE}` });
   };
