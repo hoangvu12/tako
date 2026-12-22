@@ -684,6 +684,7 @@ export function createMessengerHost(deps: MessengerHostDeps) {
       for (const value of secrets.secretValues()) if (value.length >= 12 && out.includes(value)) out = out.replaceAll(value, HELD_SECRET_MASK);
       return out;
     },
+    connected: (botId: string): MessengerPlatform[] => MESSENGER_PLATFORMS.filter((platform) => link(botId, platform)),
     start(): void {
       if (stopWatching) return;
       stopWatching = deps.onStoreChange((change) => {

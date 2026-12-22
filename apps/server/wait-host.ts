@@ -36,11 +36,12 @@ export function cancelWaitFromCard(
   return false;
 }
 
-export function createWaitHost(deps: WaitHostDeps): Pick<WaitManagerOptions, "sourceAlive" | "botBusy" | "post" | "followUp" | "showCard" | "settleCard"> {
+export function createWaitHost(deps: WaitHostDeps): Pick<WaitManagerOptions, "sourceAlive" | "leaving" | "botBusy" | "post" | "followUp" | "showCard" | "settleCard"> {
   const { store } = deps;
   const now = deps.now ?? Date.now;
   return {
     sourceAlive: (botId, threadId) => store.bot(botId) !== null && deps.directChat(botId, threadId),
+    leaving: (botId) => store.bot(botId)?.movedTo !== undefined,
     botBusy: (botId) => {
       const bot = store.bot(botId);
       return bot ? bot.busy === true : undefined;

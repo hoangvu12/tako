@@ -6,7 +6,11 @@ import { isValidSshAlias } from "../vps-config.ts";
 const botId = z.string().regex(/^[\w-]{8,128}$/u);
 const answer = z.object({ status: z.number().int(), body: z.unknown() });
 
-export const moveBegin = linkRoute("bot-move-begin", z.object({ bot: botId }), z.object({}));
+/** `parcels`: that Device takes what the copy leaves out; an older one answers without it. */
+export const moveBegin = linkRoute("bot-move-begin", z.object({ bot: botId }), z.object({ parcels: z.literal(true).optional() }));
+
+/** The upload that holds what the copy leaves out (parcel.ts). */
+export const PARCEL = "parcel";
 
 export const movePart = linkRoute("bot-move-part", z.object({ bot: botId, upload: z.string().regex(/^[\w-]{1,64}$/u), offset: z.number().int().min(0), data: z.string() }),
   z.object({ received: z.number().int() }));

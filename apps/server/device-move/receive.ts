@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
@@ -10,8 +10,9 @@ import type { RoutineManager } from "../routines.ts";
 import type { Store } from "../store.ts";
 import type { WebhookManager } from "../webhooks.ts";
 import { moveInRefusal } from "../team-move-in.ts";
-import { moveAbandon, moveBegin, moveDone, movePart, moveRequest } from "./link-routes.ts";
+import { moveAbandon, moveBegin, moveDone, movePart, moveRequest, PARCEL } from "./link-routes.ts";
 import type { MovedOutEntries } from "./moved-out.ts";
+import type { Parcels } from "./parcel.ts";
 import { openSelfApi, type SelfApi, type SelfSessions } from "./self-api.ts";
 
 export interface ReceiveDeps {
@@ -24,6 +25,7 @@ export interface ReceiveDeps {
   dataDir: string;
   keepAutoChoice(botId: string, choice: AutoChoice): void;
   movedOut: Pick<MovedOutEntries, "get" | "remove">;
+  parcels: Pick<Parcels, "unpack">;
 }
 
 const arrivalSchema = z.object({ from: z.string(), state: z.enum(["arriving", "done"]), at: z.number() });
@@ -92,11 +94,11 @@ export function startReceiving(deps: ReceiveDeps): void {
 
   deps.link.handle(moveBegin, async ({ bot }, caller) => {
     const arrival = arrivals.get(bot);
-    if (arrival?.state === "arriving" && arrival.from === caller.id) return {};
+    if (arrival?.state === "arriving" && arrival.from === caller.id) return { parcels: true as const };
     if (deps.store.ownBot(bot)) throw new DeviceLinkError(409, `${selfName()} already has this bot.`);
     arrivals.set(bot, { from: caller.id, state: "arriving", at: Date.now() });
     save();
-    return {};
+    return { parcels: true as const };
   });
 
   deps.link.handle(movePart, async ({ bot, upload, offset, data }, caller) => {
@@ -137,6 +139,8 @@ export function startReceiving(deps: ReceiveDeps): void {
       arrivals.set(bot, { from: caller.id, state: "done", at: Date.now() });
       save();
     }
+    const parcel = staged(bot, PARCEL);
+    if (existsSync(parcel)) deps.parcels.unpack(bot, readFileSync(parcel, "utf8"));
     let switched = 0;
     const routines = deps.routines();
     for (const key of on) {
@@ -152,6 +156,7 @@ export function startReceiving(deps: ReceiveDeps): void {
     if (computer?.auto) deps.keepAutoChoice(bot, computer.auto);
     const machineLeftBehind = computer?.computer === "local" || computer?.computer === "vm";
     deps.store.patchBot(bot, { movedTo: undefined, computer: machineLeftBehind ? undefined : computer?.computer, vpsAlias: computer?.vpsAlias });
+    rmSync(parcel, { force: true });
     closeApi(bot);
     return { switched };
   });
