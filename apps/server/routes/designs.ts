@@ -6,7 +6,7 @@ import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-
 import { readChatFile, type ChatFiles } from "../designs/block-media.ts";
 import type { createOtherBots } from "../designs/other-bots.ts";
 import { nested, withNode } from "../designs/parts.ts";
-import { refused, type createPassedOn, type DesignAnswer, type DesignCall } from "../designs/passed-on.ts";
+import { NOT_FOR_OUTSIDE, refused, type createPassedOn, type DesignAnswer, type DesignCall } from "../designs/passed-on.ts";
 import type { DesignStore } from "../designs/store.ts";
 import type { Views } from "../designs/views.ts";
 import type { DesignWriter } from "../designs/writer.ts";
@@ -137,7 +137,7 @@ export function createDesignRoutes({ store, writer, otherBots, views, passOn, bo
       const call = { botId, threadId, body: await ctx.readBody(), readFile: (path: string) => readChatFile(path, ctx), active, authored, ask };
       const where = chat(botId, threadId);
       if (!where) return refused(403, "source conversation does not belong to sender");
-      if (fromOutside(threadId)) return refused(403, "Designs aren't available for work that came in from outside. Answer in text.");
+      if (fromOutside(threadId)) return refused(403, NOT_FOR_OUTSIDE);
       const holder = otherDeviceOf(botId);
       return holder ? passOn(call, holder) : act({ ...call, where });
     };

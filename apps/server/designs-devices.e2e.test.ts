@@ -227,6 +227,23 @@ it("shows what a helper of a helper draws, two Devices away, and keeps the card 
   }
 }, 180_000);
 
+it("refuses a helper on another Device whose work came in from outside", async () => {
+  const bot = await newBot(laptop, "Gil");
+  script(laptop, bot, [
+    { key: "lead", match: ["Draw the lead."], steps: [start("Lead", home)], reply: "A helper is on it." },
+    { key: "back", match: ["#Lead"], reply: "It couldn't." },
+  ]);
+  script(home, bot, [{ key: "helper", match: ["Do Lead."], steps: [{ tool: "read_design", arguments: {}, expectError: true }, draw({ name: "Lead", code: `Insert("canvas", { type: "frame" });` }, { expectError: true })], reply: "Couldn't draw." }]);
+  const { credential } = await api(laptop, "POST", "/api/webhooks", { name: "Leads", prompt: "Draw the lead.", botId: bot.id });
+  const sent = await fetch(laptop.hooksUrl + new URL(credential.url).pathname, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lead: "Ada" }) });
+  expect(sent.status).toBe(202);
+  await turnOf(home, bot, "helper");
+  const answers = toolAnswers(home, bot.id);
+  expect(answers).toHaveLength(2);
+  for (const answer of answers) expect(answer).toContain("aren't available for work that came in from outside");
+  expect(await listed(laptop, bot)).toEqual([]);
+}, 180_000);
+
 it("asks the person in the helper's own chat before it deletes a Design on another Device", async () => {
   const bot = await newBot(laptop, "Dee");
   await api(laptop, "PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask", applyToAllThreads: true });

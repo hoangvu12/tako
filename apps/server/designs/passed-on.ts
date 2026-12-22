@@ -51,6 +51,7 @@ export interface PassedOnDeps extends Pick<ViewsDeps, "fileUnlessSeen"> {
   link(): Pick<DeviceLink, "devices" | "call" | "handle">;
   helpers: Pick<HelpersElsewhere, "started" | "hostedAbove">;
   chat(botId: string, threadId: string): DesignCall["where"] | null;
+  fromOutside(threadId: string): boolean;
   store: Pick<Store, "ownBot">;
   movedOut: Pick<MovedOutEntries, "get">;
   during<T>(botId: string, work: () => Promise<T>): Promise<T>;
@@ -58,8 +59,9 @@ export interface PassedOnDeps extends Pick<ViewsDeps, "fileUnlessSeen"> {
 }
 
 export const refused = (status: number, error: string): DesignAnswer => ({ status, body: { error } });
+export const NOT_FOR_OUTSIDE = "Designs aren't available for work that came in from outside. Answer in text.";
 
-export function createPassedOn({ link, helpers, store, movedOut, chat, during, act, fileUnlessSeen }: PassedOnDeps) {
+export function createPassedOn({ link, helpers, store, movedOut, chat, fromOutside, during, act, fileUnlessSeen }: PassedOnDeps) {
   const underWay = new Map<string, { to: string; readFile: ReadFile }>();
   const device = (id: string) => link().devices().find((one) => one.id === id);
 
@@ -131,6 +133,7 @@ export function createPassedOn({ link, helpers, store, movedOut, chat, during, a
         const started = helpers.started(helper);
         if (started?.deviceId !== caller.id) throw new DeviceLinkError(403, "This thread wasn't started from there.");
         const { parent } = started;
+        if (fromOutside(parent.threadId)) return refused(403, NOT_FOR_OUTSIDE);
         const readFile: ReadFile = (path) => readThere(caller.id, callId, path);
         const next = helpers.hostedAbove(parent.threadId);
         const elsewhere = whyNotHere(botId);
