@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -74,43 +73,15 @@ export function checkAssets(version: string, names: readonly string[]): Check {
 
 export const sha256File = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex");
 
-/** versionName and versionCode out of `aapt2 dump badging` */
-export function parseBadging(text: string): { version: string; code: number } | null {
-  const m = /^package: name='[^']+' versionCode='(\d+)' versionName='([^']+)'/m.exec(text);
-  return m ? { version: m[2]!, code: Number(m[1]) } : null;
-}
-
-function aapt2(): string | null {
-  const roots = [process.env.ANDROID_HOME, process.env.ANDROID_SDK_ROOT, join(homedir(), "Library", "Android", "sdk"), join(homedir(), "android-sdk")].filter(Boolean) as string[];
-  for (const sdk of roots) {
-    const tools = join(sdk, "build-tools");
-    if (!existsSync(tools)) continue;
-    const newest = readdirSync(tools).filter(d => existsSync(join(tools, d, "aapt2"))).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).pop();
-    if (newest) return join(tools, newest, "aapt2");
-  }
-  return null;
-}
-
-export function apkVersion(file: string, given?: { version?: string; code?: number }): { version: string; code: number } {
-  if (given?.version && given.code) return { version: given.version, code: given.code };
-  const tool = aapt2();
-  if (!tool) throw new Error("no aapt2 to read the APK's version: install Android build-tools or pass --apk-version and --apk-code");
-  const info = parseBadging(execFileSync(tool, ["dump", "badging", file], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
-  if (!info) throw new Error(`${file} does not read as an APK`);
-  return info;
-}
-
 export interface Extras {
-  android?: { version: string; code: number; url: string; sha256: string };
   cli?: { version: string; url: string; sha256: string };
   docker: string;
 }
 /** the fields latest.json carries beside its signature (docs/releasing.md, "What latest.json says"): each sha256 is that
  * file's line in SHA256SUMS, whose own hash the signature vouches for */
-export function releaseExtras(dir: string, version: string, apk?: { version: string; code: number }): Extras {
+export function releaseExtras(dir: string, version: string): Extras {
   const url = (name: string) => `https://github.com/${DOWNLOADS_REPO}/releases/download/v${version}/${name}`;
   const out: Extras = { docker: `${SERVER_IMAGE}:v${version}` };
-  if (apk && existsSync(join(dir, "Takodachi.apk"))) out.android = { ...apk, url: url("Takodachi.apk"), sha256: sha256File(join(dir, "Takodachi.apk")) };
   const cli = `duskbot-${version}.tgz`;
   if (existsSync(join(dir, cli))) out.cli = { version, url: url(cli), sha256: sha256File(join(dir, cli)) };
   return out;
@@ -144,25 +115,20 @@ function table(version: string, check: Check, sizes: Map<string, number>, log: (
 
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-    dir: { type: "string" }, "pack-cli": { type: "boolean" }, apk: { type: "string" },
-    "apk-version": { type: "string" }, "apk-code": { type: "string" }, "dry-run": { type: "boolean" }, json: { type: "boolean" } } });
+    dir: { type: "string" }, "pack-cli": { type: "boolean" }, "dry-run": { type: "boolean" }, json: { type: "boolean" } } });
   const version = positionals[0];
   if (!version || !/^\d+\.\d+\.\d+$/.test(version) || !values.dir) {
-    console.error("usage: release-assets.ts <x.y.z> --dir DIR [--pack-cli] [--apk FILE] [--apk-version V --apk-code N] [--dry-run] [--json]");
+    console.error("usage: release-assets.ts <x.y.z> --dir DIR [--pack-cli] [--dry-run] [--json]");
     process.exit(2);
   }
   const dir = values.dir, dryRun = values["dry-run"] === true, log = values.json ? (line: string) => console.error(line) : (line: string) => console.log(line);
   mkdirSync(dir, { recursive: true });
   if (values["pack-cli"]) log(`packed ${packCli(dir, version)}`);
-  if (values.apk) copyFileSync(values.apk, join(dir, "Takodachi.apk"));
-  const apk = existsSync(join(dir, "Takodachi.apk"))
-    ? apkVersion(join(dir, "Takodachi.apk"), { version: values["apk-version"], code: values["apk-code"] ? Number(values["apk-code"]) : undefined })
-    : undefined;
   for (const name of await writeBlockMaps(dir, version)) log(`wrote ${name}`);
   const { sha256sums, releaseManifest } = await import("./release-manifest.ts");
   const sums = sha256sums(dir);
   writeFileSync(join(dir, "SHA256SUMS"), sums);
-  const extras = releaseExtras(dir, version, apk);
+  const extras = releaseExtras(dir, version);
   const key = process.env.DUSK_RELEASE_SIGNING_KEY;
   const manifest = key ? releaseManifest(sums, version, key, Date.now(), extras)
     : { v: 1, version, sha256sums: createHash("sha256").update(sums).digest("hex"), signature: "(dry run: DUSK_RELEASE_SIGNING_KEY is not set)", ...extras };
@@ -172,7 +138,6 @@ async function main() {
   const check = checkAssets(version, names);
   log(`dusk bot ${version}: ${check.present.length} of ${releaseAssets(version).length} release files in ${dir}${dryRun ? " (dry run, nothing uploaded)" : ""}`);
   table(version, check, sizes, log);
-  if (apk) log(`  android ${apk.version} (code ${apk.code})`);
   if (!key) log("  latest.json is unsigned: DUSK_RELEASE_SIGNING_KEY is not set");
   if (values.json) console.log(JSON.stringify({ version, dir, present: check.present.map(a => a.name), missing: check.missing.map(a => a.name), extra: check.extra, extras }, null, 2));
   process.exit(check.missing.length ? 1 : 0);

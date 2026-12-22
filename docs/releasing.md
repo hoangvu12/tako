@@ -44,11 +44,11 @@ copy `duskbot.tgz` (the npm package `scripts/build-npm-package.mjs` assembles; `
 lacks one. For a release assembled by hand:
 
 ```sh
-node scripts/release-assets.ts 0.2.32 --dir release/gh --pack-cli --apk ~/Desktop/dusk-android/dusk-bot-1.2.13.apk
+node scripts/release-assets.ts 0.2.32 --dir release/gh --pack-cli
 gh release upload v0.2.32 release/gh/* --repo DuskBotAI/duskbot --clobber
 ```
 
-It reads the APK's version with aapt2 (Android build-tools), writes `SHA256SUMS` and `latest.json` (signed with
+It writes `SHA256SUMS` and `latest.json` (signed with
 `DUSK_RELEASE_SIGNING_KEY`, else marked unsigned) and prints every file as ok or MISSING.
 
 ### What latest.json says
@@ -152,7 +152,7 @@ bound to its install path).
 
 Anything that fails on the way, and every build that is not Developer ID signed (`codesign -dv` names no
 `Developer ID Application` authority and team), falls back to the old behaviour: one notification per version that
-opens dusk.bot/download (`apps/desktop/update-notice.mjs`). A Windows install and an AppImage install their own updates
+opens that version's release on https://github.com/hoangvu12/takodachi/releases (`apps/desktop/update-notice.mjs`). A Windows install and an AppImage install their own updates
 the same way (`apps/desktop/app-update-windows.mjs`, `apps/desktop/app-update-linux.mjs`); a .deb keeps that notification.
 Every self-installing platform fetches its update as a delta when it can (see "Block maps and delta updates").
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { applyEntry, areaOf, buildEntry, curatedFor, draftLine, inRange, releaseBody, settleRefs, type Gathered } from "./release-notes.ts";
-import { checkAssets, parseBadging, releaseAssets } from "./release-assets.ts";
+import { checkAssets, releaseAssets } from "./release-assets.ts";
 
 const commit = (subject: string, files: string[]) => ({ sha: "x", subject, files });
 
@@ -69,11 +69,6 @@ describe("release assets", () => {
     const check = checkAssets("0.2.32", names.filter(n => !n.startsWith("duskbot")).concat("stray.txt"));
     expect(check.missing.map(a => a.name)).toEqual(["duskbot.tgz", "duskbot-0.2.32.tgz"]);
     expect(check.extra).toEqual(["stray.txt"]);
-  });
-
-  it("reads an APK's version from aapt2's badging", () => {
-    expect(parseBadging("package: name='bot.dusk.mobile' versionCode='13' versionName='1.2.12' platformBuildVersionName='16'\n")).toEqual({ version: "1.2.12", code: 13 });
-    expect(parseBadging("nothing")).toBeNull();
   });
 });
 

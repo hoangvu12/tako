@@ -23,8 +23,13 @@ state_of() {
   local json state=0
   json=$(release_json) || state=$?
   if [ "$state" = 0 ]; then
-    jq -e --arg name "$1" 'any(.assets[]; .name == $name)' <<< "$json" > /dev/null || state=$?
-    [ "$state" != 1 ] || state=$MISSING
+    local found=0
+    jq -e --arg name "$1" 'any(.assets[]; .name == $name)' <<< "$json" > /dev/null || found=$?
+    case $found in
+      0) ;;
+      1) state=$MISSING ;;
+      *) state=1 ;;
+    esac
   fi
   [ "$state" = 0 ] || [ "$state" = $MISSING ] || { echo "::error::could not read the $tag release" >&2; return 1; }
   echo "$state"
