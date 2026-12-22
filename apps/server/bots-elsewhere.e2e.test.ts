@@ -25,6 +25,15 @@ const botOf = async (server: LinkedServer, id: string) => (await api(server, "GE
 const idle = async (server: LinkedServer, bot: Bot) => (await botOf(server, bot.id))?.busy === false;
 const on = (server: LinkedServer, path: string) => `${path}${path.includes("?") ? "&" : "?"}onDevice=${server.id}`;
 
+async function whileOffline(server: LinkedServer, check: () => Promise<void>): Promise<void> {
+  await server.stop();
+  try {
+    await check();
+  } finally {
+    await server.start();
+  }
+}
+
 beforeAll(async () => {
   gates = mkdtempSync(join(tmpdir(), "dusk-bots-elsewhere-"));
   gate = join(gates, "finish");
@@ -144,35 +153,35 @@ describe("while the other device is offline", () => {
   it("refuses what the laptop's bot would have to answer, by name, and changes nothing", async () => {
     const { routine } = await api(laptop, "POST", "routines", { name: "Later", prompt: "Hi", botId: laptopBot.id, schedule: { type: "once", at: Date.now() + 3_600_000 } });
     await expect.poll(async () => (await api(home, "GET", "routines")).routines.some((one: { id: string }) => one.id === routine.id), POLL).toBe(true);
-    await laptop.stop();
-    const message = { threadId: laptopBot.threadId, messageId: "m1" };
-    const changes: Array<[string, string, unknown]> = [
-      ["PUT", "connectors/gmail/account-choice", { accountId: "lost-mail", botId: laptopBot.id }],
-      ["POST", "sidebar-sections", { name: "Half", botIds: [homeBot.id, laptopBot.id] }],
-      ["PUT", "usage/caps", { kind: "bot", id: laptopBot.id, usd: 1 }],
-      ["POST", "limit-resets/after-reset", { routineId: routine.id, engine: "claude" }],
-      ["POST", "browser-sites/sign-out", { bot: laptopBot.id }],
-      ["POST", "proactive/stop", message],
-      ["POST", "offers/answer", { ...message, offerId: "o1", answer: "do" }],
-      ["POST", "helpers/suggestion/not-now", message],
-      ["POST", "watch/suggestion", { ...message, answer: "on" }],
-      ["DELETE", `storage/bot-files/${laptopBot.id}/${laptopBot.threadId}`, undefined],
-      ["POST", `device-moves/${laptopBot.id}`, { deviceId: home.id }],
-    ];
-    const answers = await Promise.all(changes.map(async ([method, path, body]) => ({ path, ...await api(home, method, path, body) })));
-    expect(answers).toEqual(changes.map(([, path]) => ({ path, status: 503, error: expect.stringMatching(recentlyOfflineError("laptop-c", ", so nothing was changed.")) })));
-    expect((await botOf(home, homeBot.id)).section).toBeUndefined();
-    expect((await api(home, "GET", "sidebar-sections")).sections).not.toContain("Half");
-    const missing = [{ id: laptop.id, name: "laptop-c" }];
-    for (const path of ["search?q=walrus", "usage", "usage/traces"]) expect(await api(home, "GET", path), path).toMatchObject({ status: 200, missingDevices: missing });
-    await laptop.start();
+    await whileOffline(laptop, async () => {
+      const message = { threadId: laptopBot.threadId, messageId: "m1" };
+      const changes: Array<[string, string, unknown]> = [
+        ["PUT", "connectors/gmail/account-choice", { accountId: "lost-mail", botId: laptopBot.id }],
+        ["POST", "sidebar-sections", { name: "Half", botIds: [homeBot.id, laptopBot.id] }],
+        ["PUT", "usage/caps", { kind: "bot", id: laptopBot.id, usd: 1 }],
+        ["POST", "limit-resets/after-reset", { routineId: routine.id, engine: "claude" }],
+        ["POST", "browser-sites/sign-out", { bot: laptopBot.id }],
+        ["POST", "proactive/stop", message],
+        ["POST", "offers/answer", { ...message, offerId: "o1", answer: "do" }],
+        ["POST", "helpers/suggestion/not-now", message],
+        ["POST", "watch/suggestion", { ...message, answer: "on" }],
+        ["DELETE", `storage/bot-files/${laptopBot.id}/${laptopBot.threadId}`, undefined],
+        ["POST", `device-moves/${laptopBot.id}`, { deviceId: home.id }],
+      ];
+      const answers = await Promise.all(changes.map(async ([method, path, body]) => ({ path, ...await api(home, method, path, body) })));
+      expect(answers).toEqual(changes.map(([, path]) => ({ path, status: 503, error: expect.stringMatching(recentlyOfflineError("laptop-c", ", so nothing was changed.")) })));
+      expect((await botOf(home, homeBot.id)).section).toBeUndefined();
+      expect((await api(home, "GET", "sidebar-sections")).sections).not.toContain("Half");
+      const missing = [{ id: laptop.id, name: "laptop-c" }];
+      for (const path of ["search?q=walrus", "usage", "usage/traces"]) expect(await api(home, "GET", path), path).toMatchObject({ status: 200, missingDevices: missing });
+    });
     expect((await api(laptop, "GET", on(laptop, "connectors/account-choices"))).bots).toEqual({});
   }, 90_000);
 
   it("says Home is away when a secret is saved from the laptop", async () => {
-    await home.stop();
-    expect(await api(laptop, "POST", "saved-secrets", { label: "Key", bots: [homeBot.id], value: "fixture" })).toMatchObject({ status: 503, error: expect.stringMatching(/^home-a is offline .*It is Home/) });
-    await home.start();
+    await whileOffline(home, async () => {
+      expect(await api(laptop, "POST", "saved-secrets", { label: "Key", bots: [homeBot.id], value: "fixture" })).toMatchObject({ status: 503, error: expect.stringMatching(/^home-a is offline .*It is Home/) });
+    });
   }, 90_000);
 });
 
