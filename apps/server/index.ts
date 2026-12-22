@@ -4320,6 +4320,7 @@ store.onChange((change) => {
       broadcast({ kind: "thread", threadId: change.threadId, activeLeafId: change.activeLeafId });
       break;
     case "thread.deleted":
+      for (const { adapter } of registry.instances()) adapter.forceStop?.(change.threadId);
       deleteThreadToolOutputs(change.threadId);
       directRequestOwners.delete(change.threadId);
       stoppedTurns.delete(change.threadId);
@@ -4346,6 +4347,9 @@ store.onChange((change) => {
       break;
     case "bot.left":
       sentThreads.delete(change.botId);
+      try { commandAllowlist.clear(change.botId); }
+      catch { console.error("[command-allowlist] Could not remove the saved rules of a bot that left."); }
+      mcpServersHost.botLeft(change.botId);
       broadcast({ kind: "bot.left", botId: change.botId });
       break;
     case "bot.deleted":

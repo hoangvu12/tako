@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
@@ -106,18 +106,24 @@ describe.skipIf(process.platform === "win32")("what a bot may use, while it move
     writeFileSync(path, JSON.stringify(change(JSON.parse(readFileSync(path, "utf8")))));
   };
 
-  it("finishes arriving when the device it came to stopped right after accepting it", async () => {
+  it("finishes arriving on the next try when the device it came back to could not save all of it at first", async () => {
     const bot = await botWithSecret(laptopC, "Dunlin");
-    await moveHalfway(bot, laptopC, home);
-    await Promise.all([laptopC.stop(), home.stop()]);
-    rewrite(home, "device-moves-in.json", (moves) => ({ ...moves, [bot.id]: { ...moves[bot.id], state: "done" } }));
-    rewrite(laptopC, "device-moves-out.json", (moves) => ({ ...moves, [bot.id]: { ...moves[bot.id], phase: "switch" } }));
-    await home.start();
-    await laptopC.start();
-    await expect.poll(() => livesOn(home, bot), POLL).toBe(true);
-    await expect.poll(() => hasCopy(laptopC, bot), POLL).toBe(false);
+    expect((await api(laptopC, "PUT", "/api/connectors/gmail/account-choice", { accountId: "ca_work", botId: bot.id })).status).toBe(200);
+    await move(bot, laptopC, home);
+    const choices = join(laptopC.dataDir, "connector-accounts.json");
+    rmSync(choices, { force: true });
+    mkdirSync(choices);
+    expect((await api(home, "POST", `/api/device-moves/${bot.id}`, { deviceId: laptopC.id })).status).toBe(202);
+    await expect.poll(() => JSON.parse(readFileSync(join(laptopC.dataDir, "device-moves-in.json"), "utf8"))[bot.id]?.state, POLL).toBe("done");
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    expect(await livesOn(laptopC, bot)).toBe(false);
+    rmSync(choices, { recursive: true });
+    await expect.poll(async () => (await api(home, "GET", `/api/device-moves/${bot.id}`)).body.move?.state, POLL).toBe("moved");
+    expect(await livesOn(laptopC, bot)).toBe(true);
+    expect((await api(laptopC, "GET", "/api/connectors/account-choices", undefined, OWN_ONLY)).body.bots[bot.id]).toEqual({ gmail: "ca_work" });
     expect(await grants(bot.label)).toEqual([[bot.id]]);
-    await deletedForReal(home, bot);
+    await deletedForReal(laptopC, bot);
+    expect((await api(laptopC, "POST", `/api/bots/${bot.id}/messages`, { text: "Still there?" }, OWN_ONLY)).status).toBe(404);
   }, 240_000);
 
   it("keeps its saved secret when the server clears a copy an earlier version left behind", async () => {

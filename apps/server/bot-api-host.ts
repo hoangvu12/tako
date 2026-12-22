@@ -111,7 +111,7 @@ export function createBotApiHost(deps: BotApiHostDeps) {
   const waitMs = deps.waitMs ?? BOT_API_DEFAULT_WAIT_MS;
   /** Turns the API started that have not settled, per bot: the pending cap counts these. */
   const running = new Map<string, Set<string>>();
-  deps.store.onChange((change) => { if (change.type === "bot.deleted") manager.removeForBot(change.botId); });
+  deps.store.onChange((change) => { if (change.type === "bot.deleted" || change.type === "bot.left") manager.removeForBot(change.botId); });
 
   const included = () => deps.included?.() !== false;
   const pendingFor = (botId: string) => {

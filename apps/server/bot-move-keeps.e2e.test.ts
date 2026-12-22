@@ -1,12 +1,14 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { DeviceMovePlan } from "../../packages/shared/device-move.ts";
 import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
+const FAKE_MCP = fileURLToPath(new URL("./testing/fake-mcp-server.ts", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "dusk-move-keeps-"));
 const OWN_ONLY = { [OWN_ONLY_HEADER]: "1" };
 const POLL = { timeout: 60_000, interval: 250 };
@@ -145,6 +147,40 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     } finally {
       await desktopF.start();
     }
+  }, 240_000);
+
+  it.runIf(process.platform === "linux")("what stays stops working on the device it left, and is not back in force when the bot returns", async () => {
+    const bot = await made("Heron");
+    const engines = () => readdirSync("/proc").filter((pid) => {
+      try { return /^\d+$/u.test(pid) && readlinkSync(`/proc/${pid}/cwd`).includes(bot.id); } catch { return false; }
+    });
+    await says(laptopC, bot, "Hello.", []);
+    await expect.poll(async () => JSON.stringify((await ok(laptopC, "GET", `/api/threads/${bot.threadId}/messages?limit=100`)).messages), POLL).toContain("Done.");
+    await idle(laptopC, bot);
+    expect(engines()).not.toEqual([]);
+    const { key } = await ok(laptopC, "POST", `/api/bots/${bot.id}/bot-api`, { enabled: true });
+    const callApi = async () => (await fetch(`${laptopC.hooksUrl}/hooks/api/bots/${bot.id}/messages?thread=none`, { headers: { authorization: `Bearer ${key}` } })).status;
+    expect(await callApi()).toBe(404);
+    await ok(laptopC, "POST", "/api/mcp/servers", { name: "herons", command: process.execPath, args: ["--experimental-strip-types", "--no-warnings", FAKE_MCP], bot: bot.id });
+    await ok(laptopC, "PATCH", "/api/mcp/servers/herons", { enabled: true });
+    const toolServerOn = async () => ((await ok(laptopC, "GET", "/api/mcp/servers")).servers as any[]).find((server) => server.name === "herons")?.enabled;
+    expect(await toolServerOn()).toBe(true);
+    const commands = async () => ((await ok(laptopC, "GET", `/api/bots/${bot.id}/command-allowlist`)).rules as any[]).map((rule) => rule.command);
+    await ok(laptopC, "POST", `/api/bots/${bot.id}/command-allowlist`, { command: "make deploy", cwd: scratch, providerInstanceId: "claude" });
+    expect(await commands()).toEqual(["make deploy"]);
+
+    const plan = await ok(laptopC, "GET", `/api/device-moves/${bot.id}/plan?deviceId=${desktopF.id}`);
+    expect(plan.staysBehind).toEqual([{ kind: "botApi", names: [] }, { kind: "toolServer", names: ["herons"] }, { kind: "command", names: ["make deploy"] }]);
+    await moved(bot, laptopC, desktopF, plan.confirm);
+    expect(await callApi()).toBe(403);
+    expect(await toolServerOn()).toBe(false);
+    await expect.poll(engines, { timeout: 10_000, interval: 250 }).toEqual([]);
+
+    await moved(bot, desktopF, laptopC);
+    expect(await callApi()).toBe(403);
+    expect(await ok(laptopC, "GET", `/api/bots/${bot.id}/bot-api`)).toMatchObject({ enabled: false });
+    expect(await toolServerOn()).toBe(false);
+    expect(await commands()).toEqual([]);
   }, 240_000);
 
   it("a bot with full access cannot confirm what stays behind: the person sees the list and answers", async () => {

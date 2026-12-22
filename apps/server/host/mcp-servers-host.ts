@@ -10,7 +10,7 @@ import { withoutComposioConnect } from "../composio-connect.ts";
 import { customMcpServers } from "../config.ts";
 import { readAccountChoices } from "../connector-account-choice.ts";
 import type { McpServerSpec, RemoteMcpSpec, StdioMcpSpec } from "../contracts.ts";
-import { addBotMcpServer, claimBotMcpServers, keepForBot, withoutBotMcpServers, type BotKept, type BotMcpServerAdd, type McpAudience } from "../mcp-bot-servers.ts";
+import { addBotMcpServer, claimBotMcpServers, keepForBot, withBotMcpServersOff, withoutBotMcpServers, type BotKept, type BotMcpServerAdd, type McpAudience } from "../mcp-bot-servers.ts";
 import { withChosenAppAccounts } from "../mcp-app-accounts.ts";
 import { MCP_RESTART_ENV } from "../mcp-app-catalog.ts";
 import { createMcpHealth, nameList, toolLabel, type McpHealthDeps } from "../mcp-health.ts";
@@ -149,6 +149,10 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
     botKeep: (server: StoredStdioMcpServer, botId: string): BotKept => keepForBot(server, botId, deps.dataDir, deps.boxed()),
     botDeleted(botId: string): void {
       const next = withoutBotMcpServers(deps.cfg().mcpServers, botId);
+      if (next) deps.persist(next);
+    },
+    botLeft(botId: string): void {
+      const next = withBotMcpServersOff(deps.cfg().mcpServers, botId);
       if (next) deps.persist(next);
     },
     /** At start: the first time bots run boxed here, servers in one existing bot's folders become its own (said once);
