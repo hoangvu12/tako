@@ -84,6 +84,10 @@ describe("commands", () => {
     [{ borderTopLeftRadius: 8, borderTopRightRadius: "50%" }, { borderRadius: "8px 50% 0px 0px" }],
     [{ background: "linear-gradient(to right, rgba(0, 0, 0, .5), transparent)", backgroundColor: "white" }, { background: "linear-gradient(90deg, #00000080, #00000000), #ffffff" }],
     [{ boxShadow: "rgb(0 0 0 / 10%) 0 10px 15px -3px, inset 0 1px #fff" }, { boxShadow: "0px 10px 15px -3px #0000001a, inset 0px 1px 0px #ffffff" }],
+    [{ background: "oklch(0.637 0.237 25.331)", borderTop: "1px solid oklab(62.8% 0.2249 0.1258 / 50%)" }, { background: "#fb2c36", borderTop: "1px solid #ff000080" }],
+    [{ background: "lab(54.29 80.81 69.89)", borderTop: "1px solid lch(54.29 106.84 40.85deg)" }, { background: "#ff0000", borderTop: "1px solid #ff0000" }],
+    [{ background: "color(srgb 0.2 0.4 0.6 / 0.5)", borderTop: "1px solid hsla(210, 50%, 40%, .5)" }, { background: "#33669980", borderTop: "1px solid #33669980" }],
+    [{ type: "text", text: "Hi", fontFamily: "'Inter Variable', Georgia, serif" }, { text: "Hi", fontFamily: "Inter" }],
     [{ transform: "translateX(-50%) rotate(.5turn) scale(1.1)" }, { transform: "translate(-50%, 0px) rotate(180deg) scale(1.1, 1.1)" }],
     [{ display: "grid", placeItems: "start center", gridTemplateColumns: "repeat(2, minmax(0, 1fr)) 80px" }, { display: "grid", alignItems: "flex-start", justifyItems: "center", gridTemplateColumns: "repeat(2, minmax(0px, 1fr)) 80px" }],
     [{ maxWidth: "none", border: 0, boxShadow: "none", filter: "none", transform: "none", background: "none" }, {}],
@@ -183,6 +187,8 @@ describe("refusals", () => {
     ["five lengths", `{ type: "frame", padding: "1 2 3 4 5" }`, `It takes one to four numbers of pixels or percentages, such as "12px 24px".`],
     ["an unknown colour", `{ type: "text", text: "Hi", color: "brand" }`, `has color: "brand". It takes a CSS colour, such as "#1f2937".`],
     ["a font there isn't", `{ type: "text", text: "Hi", fontFamily: "Popins" }`, `It takes the name of a web font, such as "Playfair Display". Close to it: "Poppins".`],
+    ["a list that starts with a font there isn't", `{ type: "text", text: "Hi", fontFamily: "Zzyzx Grotesque, Lora, serif" }`, `Close to it: "Lora"`],
+    ["the letters of the device", `{ type: "text", text: "Hi", fontFamily: "system-ui, Roboto, sans-serif" }`, `Close to it: "Inter".`],
     ["a font that isn't open", `{ type: "text", text: "Hi", fontFamily: "Helvetica Neue, sans-serif" }`, `Close to it: "Arimo".`],
     ["a book in one text", `{ type: "text", text: "word ".repeat(3000) }`, `has a text of 15000 characters. It takes at most 10000: split it into several texts.`],
     ["a style object", `{ type: "frame", style: { gap: 4 } }`, `There is no style object: each property goes on the node itself.`],
@@ -246,7 +252,7 @@ describe("refusals", () => {
   });
 
   it("names the line of the block's own mistakes", async () => {
-    expect(await refused(`const home = undefined;\n\nhome.id;\n\nreturn home;`)).toBe("Line 3: TypeError: cannot read property 'id' of undefined");
+    expect(await refused(`const home = undefined;\n\nhome.id;\n\nreturn home;`)).toBe("Line 3: TypeError: cannot read property 'id' of undefined\nThat line: home.id;");
     expect(await refused(`const a = 1;\nconst b = ;\nreturn a;`)).toMatch(/^Line 2: SyntaxError: /);
     expect(await refused(`throw { why: "tired" };`)).toBe('the block threw {"why":"tired"}');
   });
@@ -273,7 +279,7 @@ describe("the sandbox", () => {
   }, 30_000);
 
   it("stops a Design from growing without end", async () => {
-    expect(await refused(`for (;;) Insert("canvas", { type: "frame", name: "x".repeat(10000) });`)).toBe("Line 1: Insert: the Design gets too big. It holds at most 4 MB.");
+    expect(await refused(`for (;;) Insert("canvas", { type: "frame", name: "x".repeat(10000) });`)).toMatch(/^Line 1: Insert: the Design gets too big. It holds at most 4 MB./);
   });
 
   it("gives back what the block logged and returned, up to a limit, and a failure the block caught", async () => {

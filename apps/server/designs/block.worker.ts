@@ -8,6 +8,7 @@ import { isKept, keptFilesOf, keptSheet } from "./kept-files.ts";
 import { isKeptFont } from "./web-fonts.ts";
 
 const FILE = "block.js";
+const SHOWN_LINE_CHARS = 120;
 const NO_PROMISES = "Commands answer at once and nothing runs later. Write the block without await, async and promises.";
 const TOO_BIG = `the Design gets too big. It holds at most ${BLOCK_LIMITS.designBytes / 1024 / 1024} MB.`;
 
@@ -70,7 +71,8 @@ function failure(thrown: unknown, code: string): string {
   const stopped = name === "InternalError" ? { interrupted: TOO_LONG, "out of memory": TOO_MUCH }[message ?? ""] : undefined;
   if (stopped) return `${stopped}${lastRecordedLine ? `, at line ${lastRecordedLine} or after it` : ""}.`;
   const what = message === undefined ? `the block threw ${JSON.stringify(thrown)}` : `${name && name !== "Error" ? `${name}: ` : ""}${message}`;
-  return `${lastRecordedLine ? `Line ${lastRecordedLine}: ` : ""}${what}${name === "SyntaxError" && /\bawait\b/.test(code) ? `\n${NO_PROMISES}` : ""}`;
+  const line = lastRecordedLine ? code.split("\n")[lastRecordedLine - 1]!.trim().slice(0, SHOWN_LINE_CHARS) : "";
+  return `${lastRecordedLine ? `Line ${lastRecordedLine}: ` : ""}${what}${line && `\nThat line: ${line}`}${name === "SyntaxError" && /\bawait\b/.test(code) ? `\n${NO_PROMISES}` : ""}`;
 }
 
 const isPromise = (context: QuickJSContext, value: QuickJSHandle) => {

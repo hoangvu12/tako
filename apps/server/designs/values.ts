@@ -9,7 +9,7 @@ import { transformIn, transformText } from "../../../packages/shared/design-draw
 import { layerOf } from "../../../packages/shared/design-drawing/files.ts";
 import { iconNamed } from "./icons.ts";
 import { withNumbersApart } from "./svg-path.ts";
-import { firstKnownFamily } from "./web-fonts.ts";
+import { familyIn } from "./web-fonts.ts";
 
 export type Stored = string | number;
 
@@ -98,7 +98,7 @@ const READERS: Record<keyof typeof DESIGN_VALUE_KINDS, Reader> = {
   transform: orNone(written(transformIn, transformText)),
   lineHeight: words({ normal: UNSET }, lineHeight),
   spacing: words({ normal: 0 }, letterSpacing),
-  font: firstKnownFamily,
+  font: familyIn,
   image: (text) => (text && !URL_CALL.test(text) ? text : null),
   imageLayer,
   spot: written(positionIn, (at) => at.map(lengthText).join(" ")),

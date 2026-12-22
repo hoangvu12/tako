@@ -316,11 +316,12 @@ it("ends the card as stopped when the Device a helper draws on goes away", async
   }
 }, 180_000);
 
+const hashOf = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 const filesOf = (server: LinkedServer, bot: Bot): Record<string, string> => {
   const folder = join(server.dataDir, "designs", bot.id);
   if (!existsSync(folder)) return {};
   const files = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile() && !entry.name.endsWith(".summary.json")).map((entry) => join(entry.parentPath, entry.name));
-  return Object.fromEntries(files.map((file) => [relative(folder, file), createHash("sha256").update(readFileSync(file)).digest("hex")]));
+  return Object.fromEntries(files.map((file) => [relative(folder, file), hashOf(readFileSync(file))]));
 };
 async function startMove(bot: Bot, from: LinkedServer, to: LinkedServer): Promise<void> {
   const asked = await ask(from, "POST", `/api/device-moves/${bot.id}`, { deviceId: to.id });
@@ -330,14 +331,16 @@ const moveState = async (server: LinkedServer, bot: Bot) => (await api(server, "
 
 it("moves every Design, image and card picture with its bot, loses nothing when a move is interrupted, and goes on drawing there", async () => {
   const bot = await newBot(laptop, "Gil");
-  const photo = photoIn(laptop, bot);
-  script(laptop, bot, [{ key: "job", match: ["Draw both."], steps: [newDesign("Shop app"), drawsPhoto(photo.path), newDesign("Poster")], reply: "Both are drawn." }]);
+  const logo = join(laptop.dataDir, "workspaces", bot.id, "logo.svg");
+  mkdirSync(dirname(logo), { recursive: true });
+  writeFileSync(logo, `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><path fill="#16302b" d="M0 0h40v20H0z"/></svg>`);
+  script(laptop, bot, [{ key: "job", match: ["Draw both."], steps: [newDesign("Shop app"), drawsPhoto(logo), newDesign("Poster")], reply: "Both are drawn." }]);
   await say(bot, "Draw both.");
   await expect.poll(() => states(bot), POLL).toEqual([["Shop app", 2, "done"], ["Poster", 1, "done"]]);
   await pictured(bot);
   writeFileSync(join(laptop.dataDir, "designs", bot.id, "files", "letters.woff2"), "a font");
   const before = { files: filesOf(laptop, bot), list: await listed(home, bot), cards: await cards(home, bot.threadId) };
-  expect(Object.keys(before.files).map((file) => file.split("/")[0]).sort()).toEqual([...before.list.map(({ id }) => `${id}.json`), "files", "files", "pictures", "pictures", "pictures", "pictures"].sort());
+  expect(Object.keys(before.files).map((file) => file.split("/")[0]).sort()).toEqual([...before.list.map(({ id }) => `${id}.json`), "files", "files", "files", "pictures", "pictures", "pictures", "pictures"].sort());
 
   const toDesktop = linked.wires[2]!;
   const release = toDesktop.hold(({ route }) => route === "bot-move-done");
@@ -366,13 +369,12 @@ it("moves every Design, image and card picture with its bot, loses nothing when 
   const after = await cards(home, bot.threadId);
   expect(after.map(({ design }) => design)).toEqual(before.cards.map(({ design }) => design));
   for (const { design } of after) {
-    const picture = await bytesAt(home, designPicturePath(bot.id, design.picture!.file));
-    expect(createHash("sha256").update(picture).digest("hex")).toBe(before.files[join("pictures", design.picture!.file)]);
+    expect(hashOf(await bytesAt(home, designPicturePath(bot.id, design.picture!.file)))).toBe(before.files[join("pictures", design.picture!.file)]);
   }
   const shop = before.list.find(({ name }) => name === "Shop app")!;
   const { nodes }: Design = await api(laptop, "GET", designPath(bot.id, shop.id));
   const [image] = Object.values(nodes).filter(({ type }) => type === "image");
-  expect(await bytesAt(laptop, designFilePath(bot.id, String(image!.src)))).toEqual(photo.bytes);
+  expect(hashOf(await bytesAt(laptop, designFilePath(bot.id, String(image!.src))))).toBe(before.files[join("files", String(image!.src))]);
 
   script(desktop, bot, [{ key: "more", match: ["Add a title."], steps: [draw({ design: shop.id, code: `Insert(Get()[0].id, { type: "text", text: "Shop" });` })], reply: "Added." }]);
   await say(bot, "Add a title.");
