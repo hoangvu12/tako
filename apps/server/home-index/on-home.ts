@@ -59,18 +59,17 @@ export function serveIndexOnHome(deps: { dataDir: string; link: DeviceLink; isHo
     bump();
   };
 
-  const view = (): IndexView => {
-    const newestFirst = Object.values(saved.owned).sort((a, b) => b.at - a.at);
-    return withoutOwners({
-      version,
-      devices: Object.values(saved.devices),
-      bots: firstById(newestFirst.flatMap((one) => one.bots)),
-      groups: firstById(newestFirst.flatMap((one) => one.groups)),
-      threads: firstById(newestFirst.flatMap((one) => one.threads)),
-      order: saved.order ?? [],
-      sections: store.sections,
-    }, link.hasLeft);
-  };
+  const newestFirst = () => Object.values(saved.owned).sort((a, b) => b.at - a.at);
+  const everyBot = () => firstById(newestFirst().flatMap((one) => one.bots));
+  const view = (): IndexView => withoutOwners({
+    version,
+    devices: Object.values(saved.devices),
+    bots: everyBot(),
+    groups: firstById(newestFirst().flatMap((one) => one.groups)),
+    threads: firstById(newestFirst().flatMap((one) => one.threads)),
+    order: saved.order ?? [],
+    sections: store.sections,
+  }, link.hasLeft);
 
   store.onChange((change) => { if (change.type === "sections" && deps.isHome()) bump(); });
   link.onLeftChanged(() => { if (deps.isHome()) bump(); });
@@ -106,7 +105,7 @@ export function serveIndexOnHome(deps: { dataDir: string; link: DeviceLink; isHo
     const listed = view().bots;
     const unknown = botIds.find((id) => !listed.some((bot) => bot.id === id));
     if (unknown) throw new DeviceLinkError(400, `unknown bot: ${unknown}`);
-    const ranked = reorderStable(listed, saved.order ?? []);
+    const ranked = reorderStable(everyBot(), saved.order ?? []);
     saved.order = reorderStable(ranked, botIds).map((bot) => bot.id);
     bump();
     return { order: saved.order };

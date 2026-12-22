@@ -12,6 +12,7 @@ let home: LinkedServer;
 let laptop: LinkedServer;
 let desk: LinkedServer;
 let writer: Bot;
+let clerk: Bot;
 let scout: Bot;
 let room: { id: string };
 let routine: { id: string };
@@ -28,6 +29,7 @@ const shows = async (server: LinkedServer) => {
 };
 const OFFLINE = { scout: true, room: true };
 const GONE = { scout: undefined, room: false };
+const later = { name: "Later", prompt: "Hi", schedule: { type: "once", at: Date.now() + 3_600_000 } };
 const goAway = async (server: LinkedServer) => {
   await server.stop();
   server.inTailnet(false);
@@ -38,13 +40,14 @@ beforeAll(async () => {
   [home, laptop, desk] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   await api(home, "PUT", "home", { home: home.id });
   writer = (await api(home, "POST", "bots", { name: "Writer" })).bot;
+  clerk = (await api(home, "POST", "bots", { name: "Clerk" })).bot;
   scout = (await api(laptop, "POST", "bots", { name: "Scout" })).bot;
   room = (await api(laptop, "POST", "groups", { name: "Field room", memberIds: [scout.id] })).group;
   await api(laptop, "POST", "sidebar-sections", { name: "Field", botIds: [scout.id] });
-  routine = (await api(laptop, "POST", "routines", { name: "Later", prompt: "Hi", botId: scout.id, schedule: { type: "once", at: Date.now() + 3_600_000 } })).routine;
+  routine = (await api(laptop, "POST", "routines", { ...later, botId: scout.id })).routine;
   for (const server of [home, desk]) await vi.waitFor(async () => expect(await shows(server)).toEqual({ scout: false, room: true }), POLL);
   for (const server of [home, desk]) await vi.waitFor(async () => expect((await api(server, "GET", "routines")).routines).toHaveLength(1), POLL);
-  await api(home, "PUT", "bots/order", { botIds: [scout.id, writer.id] });
+  await api(home, "PUT", "bots/order", { botIds: [writer.id, scout.id, clerk.id] });
 }, 120_000);
 
 afterAll(async () => { await linked?.close(); }, 60_000);
@@ -95,13 +98,51 @@ describe("a device missing from the tailnet", () => {
     for (const server of [home, desk]) expect(await shows(server)).toEqual(GONE);
   }, 90_000);
 
-  it("brings everything back when it returns", async () => {
+  it("leaves no way to save something here for its bots, room or routine", async () => {
+    const own = (await api(home, "POST", "routines", { ...later, botId: writer.id })).routine;
+    const message = { threadId: scout.threadId, messageId: "m1" };
+    const attempts: Array<[string, string, unknown?]> = [
+      ["PUT", "connectors/gmail/account-choice", { accountId: "lost-mail", botId: scout.id }],
+      ["POST", "saved-secrets", { label: "Key", bots: [scout.id], value: "fixture" }],
+      ["POST", "logins", { site: "example.test", username: "ada", password: "fixture", bots: [scout.id] }],
+      ["PATCH", `bots/${scout.id}`, { name: "Taken over" }],
+      ["POST", `bots/${scout.id}/messages`, { text: "Hi", threadId: scout.threadId }],
+      ["PATCH", `groups/${room.id}`, { name: "Taken over" }],
+      ["POST", "routines", { ...later, botId: scout.id }],
+      ["POST", "routines", { ...later, groupId: room.id }],
+      ["PATCH", `routines/${own.id}`, { botId: scout.id }],
+      ["PATCH", `routines/${routine.id}`, { enabled: false }],
+      ["POST", "webhooks", { name: "Hook", prompt: "Hi", botId: scout.id }],
+      ["PUT", "usage/caps", { kind: "bot", id: scout.id, usd: 1 }],
+      ["PUT", "usage/caps", { kind: "routine", id: routine.id, usd: 1 }],
+      ["POST", "limit-resets/continue", { botId: scout.id, threadId: scout.threadId }],
+      ["POST", "limit-resets/after-reset", { routineId: routine.id, engine: "claude" }],
+      ["POST", "browser-sites/sign-out", { bot: scout.id }],
+      ["POST", "proactive/stop", message],
+      ["POST", "offers/answer", { ...message, offerId: "o1", answer: "do" }],
+      ["POST", "helpers/suggestion/not-now", message],
+      ["POST", "watch/suggestion", { ...message, answer: "on" }],
+      ["POST", "sidebar-sections", { name: "Half", botIds: [writer.id, scout.id] }],
+      ["POST", "teams/export", { botIds: [scout.id] }],
+      ["POST", `device-moves/${scout.id}`, { deviceId: home.id }],
+    ];
+    for (const [method, path, body] of attempts) for (const asked of [path, `${path}?onDevice=${home.id}`]) {
+      expect(await api(home, method, asked, body), `${method} ${asked}`).toMatchObject({ status: expect.toSatisfy((status: number) => status === 400 || status === 404), error: expect.any(String) });
+    }
+    expect((await api(home, "GET", "connectors/account-choices")).bots).toEqual({});
+    expect((await api(home, "GET", "routines")).routines).toEqual([expect.objectContaining({ id: own.id, botId: writer.id })]);
+    expect((await api(home, "GET", "sidebar-sections")).sections).not.toContain("Half");
+    await api(home, "DELETE", `routines/${own.id}`);
+  }, 60_000);
+
+  it("brings everything back when it returns, its bots in their old places among bots reordered meanwhile", async () => {
+    expect((await api(home, "PUT", "bots/order", { botIds: [clerk.id, writer.id] })).status).toBe(200);
     await laptop.start();
     for (const server of [home, desk]) {
       await expect.poll(() => shows(server), POLL).toEqual({ scout: false, room: true });
       const { bots } = await chat(server);
       expect(bots.find((bot) => bot.id === scout.id)?.section).toBe("Field");
-      expect(bots.map((bot) => bot.id).filter((id) => id === scout.id || id === writer.id)).toEqual([scout.id, writer.id]);
+      expect(bots.filter((bot) => [writer.id, scout.id, clerk.id].includes(bot.id)).map((bot) => bot.name)).toEqual(["Clerk", "Scout", "Writer"]);
       await expect.poll(async () => (await api(server, "GET", "routines")).routines, POLL).toEqual([expect.objectContaining({ id: routine.id, enabled: true })]);
     }
   }, 60_000);

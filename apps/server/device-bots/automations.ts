@@ -112,7 +112,6 @@ export function createRemoteAutomations(deps: {
         return together;
       };
     },
-    knownHolderOf: (kind: AutomationKind, id: string): string | undefined => (deps.here.has(kind, id) ? deps.selfId : holder(kind, id)),
     forgetUnlinked(): string[] {
       const kept = new Set([...linked(known), ...linked(queues)].map(([deviceId]) => deviceId));
       const gone = [...new Set([...known.keys(), ...queues.keys()])].filter((deviceId) => !kept.has(deviceId));
