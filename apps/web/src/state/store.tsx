@@ -1093,7 +1093,7 @@ export function reducer(state: AppState, action: Action): AppState {
     }
     case "groupDeleted": {
       const groups = state.groups.filter((g) => g.id !== action.groupId);
-      const selectedId = state.selectedId === action.groupId ? (state.bots[0]?.id ?? "") : state.selectedId;
+      const selectedId = state.selectedId === action.groupId ? ((state.bots.find((b) => !b.hidden) ?? state.bots[0])?.id ?? "") : state.selectedId;
       return { ...state, groups, selectedId };
     }
     case "instances":
@@ -1204,7 +1204,7 @@ export function reducer(state: AppState, action: Action): AppState {
       if (!before) {
         const added = {
           ...state,
-          bots: [{ ...action.bot, messages: action.bot.messages ?? [] }, ...state.bots],
+          bots: [{ ...action.bot, messages: action.bot.messages ?? [], ...(action.bot.device && !action.bot.messages ? { transcriptLoaded: false } : {}) }, ...state.bots],
         };
         return reconcileSnapshotQueues(added, [action.bot]);
       }
@@ -2085,7 +2085,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const shelfScope = useContext(TranscriptShelfScope);
   const [[preread, transcriptCache]] = useState(() => { const read = takeSavedStart(shelfScope); return [read, createTranscriptCache(read?.shelf ?? indexedDbShelf(globalThis.indexedDB, shelfScope), { opensOn: (saved) => savedSelection(saved, readLastConversation()), started: read?.started })] as const; });
   const [state, rawDispatch] = useReducer(reducer, initialState, (first) => withSavedStart(withLastBotSection(first), preread?.value, reducer));
-  const stateRef = useRef(state), selectionRevision = useRef(0);
+  const stateRef = useRef(state), selectionRevision = useRef(0), groupsDeletedHere = useRef(new Set<string>());
   stateRef.current = state; const hostTts = state.config?.tts; useEffect(() => noteHostVoice(hostTts), [hostTts]); const sharedVoiceInput = state.config?.voiceInput; useEffect(() => noteServerVoiceInput(sharedVoiceInput), [sharedVoiceInput]);
   const invalidateTranscripts = useSelectedTranscript(state, rawDispatch, MESSAGE_PAGE_SIZE, transcriptCache);
   useTranscriptCache(state, rawDispatch, transcriptCache);
@@ -2712,7 +2712,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }).catch(showSavedState({ groupId: action.groupId }));
           break;
         case "deleteGroup":
-          api(`/api/groups/${action.groupId}`, { method: "DELETE" }).catch(showError);
+          groupsDeletedHere.current.add(action.groupId);
+          api(`/api/groups/${action.groupId}`, { method: "DELETE" }).catch((error) => { groupsDeletedHere.current.delete(action.groupId); showError(error); });
           break;
         case "setModel":
           if (action.threadId) {
@@ -2919,6 +2920,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     const lifecycle = new AbortController();
+    const sayOpenChatIsGone = (row: Bot | Group | undefined) => {
+      if (row?.device && row.id === stateRef.current.selectedId) dispatch({ type: "notice", notice: { kind: "note", botName: null, text: t("otherDevice.gone", { name: row.name, device: row.device.name }) } });
+    };
     const readSnapshot = <T,>(path: string, signal = lifecycle.signal) => api<T>(path, { signal, timeoutMs: 30_000 });
     type PeripheralKey = "instances" | "config" | "routines" | "webhooks" | "notifications";
     type PartSource = { since: number; read: <T>(path: string) => Promise<T> };
@@ -3212,6 +3216,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           withdrawNotifications(frame.ids);
           break;
         case "group.deleted":
+          if (!groupsDeletedHere.current.delete(frame.groupId)) sayOpenChatIsGone(stateRef.current.groups.find((group) => group.id === frame.groupId));
           rawDispatch({ type: "groupDeleted", groupId: frame.groupId });
           break;
         case "lists.stale":
@@ -3275,6 +3280,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         case "bot.deleted":
           botPatchQueue.cancel(frame.botId);
+          if (!stateRef.current.deletingBots[frame.botId]) sayOpenChatIsGone(stateRef.current.bots.find((bot) => bot.id === frame.botId));
           rawDispatch({ type: "deleteBot", botId: frame.botId });
           break;
         case "live.call": {

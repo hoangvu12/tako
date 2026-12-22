@@ -3708,6 +3708,7 @@
   "otherDevice.offline.chat": "{device} is offline. You can write to {name} once it's back.",
   "otherDevice.offline.settings": "{device} is offline. You can change {name} once it's back.",
   "otherDevice.offline.row": "{device} is offline",
+  "otherDevice.gone": "{name} on {device} is no longer available, so its chat was closed.",
   "otherDevice.missing": "{devices} can't be reached, so this may be incomplete.",
   "usage.devices.total": "Total",
   "otherDevice.unreachable": "{name} lives on {device}, which can't be reached right now.",

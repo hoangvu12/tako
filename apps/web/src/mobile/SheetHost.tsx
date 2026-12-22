@@ -88,6 +88,10 @@ export function SheetHost({ sheet, open, onClose, onOpenSheet, onOpenChat }: {
   onOpenSheet: OpenSheet;
   onOpenChat: (id: string) => void;
 }) {
+  const { state } = useStore();
+  const ownerId = sheet?.kind === "profile" ? sheet.id : sheet && "botId" in sheet ? sheet.botId : undefined;
+  const ownerGone = Boolean(ownerId) && state.hydrated && ![...state.bots, ...state.groups].some((owner) => owner.id === ownerId);
+  useEffect(() => { if (open && ownerGone) onClose(); }, [open, ownerGone, onClose]);
   if (!sheet) return null;
   if (sheet.kind === "profile" || sheet.kind === "computer") return <PanelSheet sheet={sheet} open={open} onClose={onClose} />;
   const Page = SHEET_PAGES[sheet.kind];
