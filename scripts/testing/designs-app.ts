@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { DesignCardPayload } from "../../packages/shared/design/card.ts";
 import type { Design } from "../../packages/shared/design/design.ts";
@@ -39,6 +39,7 @@ export interface DesignsApp {
   unreadable: boolean;
   readonly botId: string;
   readonly dataDir: string;
+  readonly files: Map<string, Promise<Uint8Array>>;
   readonly request: GalleryTab["request"];
   evaluate(expression: string): Promise<any>;
   until(expression: string, what: string): Promise<void>;
@@ -97,6 +98,11 @@ export async function openDesignsApp(): Promise<DesignsApp> {
           res.statusCode = app.unreadable ? 500 : app.design ? 200 : 404;
           res.setHeader("content-type", "application/json");
           res.end(JSON.stringify(res.statusCode === 200 ? app.design : { error: "no Design" }));
+        } },
+        { path: new RegExp(`^/api/bots/${pepper.id}/designs/files/`), method: "GET", handler: async (req, res) => {
+          const bytes = await app.files.get(basename(req.url!));
+          res.statusCode = bytes ? 200 : 404;
+          res.end(bytes);
         } },
       ],
     });
@@ -162,6 +168,7 @@ export async function openDesignsApp(): Promise<DesignsApp> {
       unreadable: false,
       botId: pepper.id,
       dataDir,
+      files: new Map(),
       request, evaluate, until, box, reload, frame, errors, close,
       asked: (address) => requests.some((one) => address.test(one)),
       async load({ width = 1440, height = 900, skin = "grok", sidebar = "comfortable", reducedMotion = false, phone = false } = {}) {

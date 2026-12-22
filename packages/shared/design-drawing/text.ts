@@ -1,6 +1,7 @@
 import type { Canvas, CanvasKit, Paragraph, StrutStyle, TextStyle } from "canvaskit-wasm";
 import type { Design, DesignNode } from "../design/design.ts";
-import { EMOJI_FONT, fontStack } from "./fonts.ts";
+import type { DrawingFiles } from "./files.ts";
+import { EMOJI_FONT, fontFiles, INTER } from "./fonts.ts";
 import type { MeasureText, PlacedNode } from "./layout.ts";
 import { lettersOf, runsOf, type Letters, type Run } from "./letters.ts";
 import type { Reach } from "./reach.ts";
@@ -27,6 +28,7 @@ interface SetText {
 }
 
 export interface Texts {
+  files: DrawingFiles;
   measure: MeasureText;
   draw(canvas: Canvas, design: Design, placed: PlacedNode): void;
   reach(design: Design, placed: PlacedNode): Reach;
@@ -43,20 +45,20 @@ function cutAfter(runs: readonly Run[], chars: number): Run[] {
   });
 }
 
-export function createTexts(CK: CanvasKit, files: ReadonlyMap<string, Uint8Array>): Texts {
-  const provider = CK.TypefaceFontProvider.Make();
+export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
   const collection = CK.FontCollection.Make();
-  for (const [file, bytes] of files) provider.registerFont(bytes, file);
-  collection.setDefaultFontManager(provider);
+  collection.setDefaultFontManager(files.fonts);
   const ALIGN = { left: CK.TextAlign.Left, center: CK.TextAlign.Center, right: CK.TextAlign.Right };
   const DECORATION = { none: CK.NoDecoration, underline: CK.UnderlineDecoration, "line-through": CK.LineThroughDecoration };
   const SLANT = { normal: CK.FontSlant.Upright, italic: CK.FontSlant.Italic };
   const live = new Map<DesignNode, SetText>();
   const made: Paragraph[] = [];
 
+  const stackOf = ({ fonts }: Letters) => [...new Set([...fontFiles(fonts), INTER])].filter(files.has);
+
   /** `line-height: normal`, rounded as Chrome and Safari do. */
   function normalLineHeight(file: string, fontSize: number): number {
-    const typeface = provider.matchFamilyStyle(file, { weight: CK.FontWeight.Normal });
+    const typeface = files.fonts.matchFamilyStyle(file, { weight: CK.FontWeight.Normal });
     const font = new CK.Font(typeface, fontSize);
     const { ascent, descent, leading } = font.getMetrics();
     font.delete();
@@ -71,9 +73,9 @@ export function createTexts(CK: CanvasKit, files: ReadonlyMap<string, Uint8Array
     const runs = runsOf(design, node).map((run) => (wraps ? run : { ...run, text: run.text.replace(/\s+/g, " ") }));
     const linesAlike = runs.every(({ letters }) => letters.fontSize === outer.fontSize && letters.fontFamily === outer.fontFamily);
 
-    function lineHeightOf({ fontFamily, fontSize }: Letters): number {
-      if (asked === undefined) return normalLineHeight(fontStack(fontFamily)[0]!, fontSize);
-      return typeof asked === "string" ? parseFloat(asked) : Math.floor(asked * fontSize * UNITS) / UNITS;
+    function lineHeightOf(letters: Letters): number {
+      if (asked === undefined) return normalLineHeight(stackOf(letters)[0]!, letters.fontSize);
+      return typeof asked === "string" ? parseFloat(asked) : Math.floor(asked * letters.fontSize * UNITS) / UNITS;
     }
     const lineOf = (letters: Letters) =>
       ({ fontSize: letters.fontSize * UNITS, heightMultiplier: lineHeightOf(letters) / letters.fontSize, halfLeading: true }) satisfies TextStyle & StrutStyle;
@@ -86,7 +88,7 @@ export function createTexts(CK: CanvasKit, files: ReadonlyMap<string, Uint8Array
     const styleOf = (letters: Letters): TextStyle => ({
       ...lineOf(letters),
       color: faded(letters.color),
-      fontFamilies: fontStack(letters.fontFamily),
+      fontFamilies: stackOf(letters),
       fontStyle: { slant: SLANT[letters.fontStyle] },
       fontVariations: [{ axis: "wght", value: letters.fontWeight }],
       letterSpacing: letters.letterSpacing * UNITS,
@@ -99,12 +101,12 @@ export function createTexts(CK: CanvasKit, files: ReadonlyMap<string, Uint8Array
         applyRoundingHack: false,
         textAlign: ALIGN[textAlign],
         textStyle: styleOf(outer),
-        strutStyle: { ...lineOf(outer), strutEnabled: true, forceStrutHeight: linesAlike, fontFamilies: [fontStack(outer.fontFamily)[0]!] },
+        strutStyle: { ...lineOf(outer), strutEnabled: true, forceStrutHeight: linesAlike, fontFamilies: [stackOf(outer)[0]!] },
       }), collection);
       for (const { text, letters } of parts) {
         const style = styleOf(letters);
         for (const [i, part] of text.split(AS_EMOJI).entries()) {
-          builder.pushStyle(new CK.TextStyle(i % 2 ? { ...style, fontFamilies: [EMOJI_FONT, ...style.fontFamilies!] } : style));
+          builder.pushStyle(new CK.TextStyle(i % 2 ? { ...style, fontFamilies: [EMOJI_FONT, ...style.fontFamilies!].filter(files.has) } : style));
           builder.addText(part);
           builder.pop();
         }
@@ -161,6 +163,7 @@ export function createTexts(CK: CanvasKit, files: ReadonlyMap<string, Uint8Array
   }
 
   return {
+    files,
     measure(design, node, known, available) {
       const text = textOf(design, node);
       const { widest, narrowest } = text;
@@ -187,7 +190,7 @@ export function createTexts(CK: CanvasKit, files: ReadonlyMap<string, Uint8Array
     close() {
       freeParagraphs();
       collection.delete();
-      provider.delete();
+      files.close();
     },
   };
 }

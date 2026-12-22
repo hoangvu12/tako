@@ -1,6 +1,6 @@
 import type { DesignProperty } from "./properties.ts";
 
-export type DesignNodeType = "frame" | "text";
+export type DesignNodeType = "frame" | "text" | "image" | "icon" | "path";
 
 export type DesignStyle = Partial<Record<DesignProperty, string | number>>;
 
@@ -13,6 +13,12 @@ export type DesignNode = {
   text?: string;
   /** Ids, back to front and in layout order. A text has them instead of `text` when it is made of texts that look different. */
   children?: string[];
+  /** Text nodes only, set by the server: what its letters are looked up in, in this order. A font the apps carry goes by name,
+   * such as `emoji`, and one the server keeps as `roboto_5.3.1_wght-normal:latin,latin-ext`: family, version, weight and style,
+   * and the files with parts of its alphabet. Absent when Inter alone has all its letters. */
+  fonts?: string;
+  /** Icon nodes only, set by the server: what the icon draws, as an SVG path. */
+  outline?: string;
 } & DesignStyle;
 
 /** A Design as stored and sent: every node by id, so a change is the nodes it touched. */

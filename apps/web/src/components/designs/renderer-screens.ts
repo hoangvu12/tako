@@ -2,6 +2,7 @@ import type { Canvas, CanvasKit, Image, SkPicture, Surface } from "canvaskit-was
 import type { Design, DesignNode } from "../../../../../packages/shared/design/design";
 import { blurIn } from "../../../../../packages/shared/design-drawing/css/filter";
 import { drawScreen } from "../../../../../packages/shared/design-drawing/drawing";
+import { filesOf } from "../../../../../packages/shared/design-drawing/files";
 import { layOut } from "../../../../../packages/shared/design-drawing/layout";
 import { fadedAfter } from "../../../../../packages/shared/design-drawing/reach";
 import { nodesOf, sameNode } from "../../../../../packages/shared/design-drawing/screens";
@@ -25,8 +26,8 @@ interface Look {
 interface Screen { id: string; nodes: DesignNode[]; box: DesignBox; look: Look; behind: boolean }
 
 function hasFixedSize(root: DesignNode): boolean {
-  const { width, height, aspectRatio } = root as DesignValues;
-  return typeof width === "number" && typeof height === "number" && aspectRatio === undefined;
+  const { width, height } = root as DesignValues;
+  return typeof width === "number" && typeof height === "number";
 }
 
 function glassReachOf(nodes: DesignNode[]): number {
@@ -42,6 +43,7 @@ export function createScreens(CK: CanvasKit, texts: Texts) {
   let screens = new Map<string, Screen>();
   let last: Design | undefined;
   let changed: DesignBox[] = [];
+  let boxesChanged = false;
 
   function lookOf(design: Design, id: string): Look {
     const recorder = new CK.PictureRecorder();
@@ -62,6 +64,13 @@ export function createScreens(CK: CanvasKit, texts: Texts) {
   function free({ picture, small }: Look): void {
     picture.delete();
     small?.image?.delete();
+  }
+
+  function catchUp(screen: Screen): void {
+    const { x, y, w, h } = screen.box;
+    replace(screen, lookOf(last!, screen.id));
+    const { box } = screen;
+    boxesChanged ||= box.x !== x || box.y !== y || box.w !== w || box.h !== h;
   }
 
   function replace(screen: Screen, look: Look): void {
@@ -178,12 +187,20 @@ export function createScreens(CK: CanvasKit, texts: Texts) {
       if ([...before.keys()].filter((id) => screens.has(id)).some((id, i) => id !== stayed[i])) for (const { look } of screens.values()) changed.push(look.box);
       last = design;
     },
+    drawAgainWith(files: ReadonlySet<string>): void {
+      for (const screen of screens.values()) screen.behind ||= screen.nodes.some((node) => filesOf(node).some((file) => files.has(file)));
+    },
+    takeBoxesChanged(): boolean {
+      const taken = boxesChanged;
+      boxesChanged = false;
+      return taken;
+    },
     boxes: (): Map<string, DesignBox> => new Map([...screens].map(([id, { box }]) => [id, box])),
     areDone: (mostPixels: number, area?: DesignBox): boolean => !nextOf(mostPixels, area),
     drawNext(surface: Surface, mostPixels: number, area?: DesignBox): void {
       const next = nextOf(mostPixels, area);
       if (!next) return;
-      if (next.behind) replace(next, lookOf(last!, next.id));
+      if (next.behind) catchUp(next);
       else changed.push(next.look.box);
       next.look.small?.image?.delete();
       next.look.small = smallPictureOf(next.look, surface, mostPixels);

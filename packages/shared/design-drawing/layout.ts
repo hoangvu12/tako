@@ -4,10 +4,11 @@ import {
 } from "taffy-layout/wasm";
 import type { Design, DesignNode } from "../design/design.ts";
 import type { DesignProperty } from "../design/properties.ts";
-import { layOutAsBrowsersDo, ratioOf, type LaidOutBox } from "./corrections.ts";
+import { layOutAsBrowsersDo, type LaidOutBox } from "./corrections.ts";
 import { borderIn } from "./css/border.ts";
 import { gridSpanIn, tracksIn } from "./css/grid.ts";
-import { four, lengthsIn, type Length, type LengthOrAuto } from "./css/lengths.ts";
+import { four, lengthsIn, ratioIn, type Length, type LengthOrAuto } from "./css/lengths.ts";
+import { measureMedia, mediaStyle } from "./media-size.ts";
 import type { DesignValues } from "./values.ts";
 
 export interface PlacedNode {
@@ -48,7 +49,7 @@ const LAYOUT: { [Property in DesignProperty]?: (value: NonNullable<DesignValues[
   minHeight: (minHeight) => ({ minHeight }),
   maxWidth: (maxWidth) => ({ maxWidth }),
   maxHeight: (maxHeight) => ({ maxHeight }),
-  aspectRatio: (ratio) => ({ aspectRatio: ratioOf(ratio) }),
+  aspectRatio: (ratio) => ({ aspectRatio: ratioIn(String(ratio)) }),
   margin: (margin) => ({ margin: sides(margin) }),
   flexGrow: (flexGrow) => ({ flexGrow }),
   flexShrink: (flexShrink) => ({ flexShrink }),
@@ -92,23 +93,40 @@ function cutOff({ overflow, lineClamp, maxWidth }: DesignValues): Partial<StyleP
   return maxWidth === undefined ? { overflow: { x: Overflow.Hidden, y: Overflow.Hidden } } : { minWidth: 0, minHeight: 0 };
 }
 
-function styleOf(node: DesignNode, isScreen: boolean, change: Partial<StylePropertyValues> = {}): Style {
+function styleOf(node: DesignNode, parent: DesignNode | undefined, change: Partial<StylePropertyValues> = {}): Style {
   const setters = LAYOUT as Record<string, ((value: unknown) => Partial<StylePropertyValues>) | undefined>;
-  return new Style(Object.assign(cutOff(node as DesignValues), placeOf(isScreen ? {} : node as DesignValues), ...Object.entries(node).map(([name, value]) => setters[name]?.(value)), change));
+  return new Style(Object.assign(
+    cutOff(node as DesignValues),
+    placeOf(parent ? node as DesignValues : {}),
+    ...Object.entries(node).map(([name, value]) => setters[name]?.(value)),
+    mediaStyle(node, (parent ?? {}) as DesignValues),
+    change,
+  ));
+}
+
+/** taffy-layout 4.1.1 makes a box without children at least as high as its `aspectRatio` asks, whatever its own height. One that takes no room is enough. */
+function childForARatio(tree: TaffyTree): bigint {
+  const style = new Style({ position: Position.Absolute });
+  const child = tree.newLeaf(style);
+  style.free();
+  return child;
 }
 
 export function layOut(design: Design, screen: string, measureText: MeasureText): PlacedNode {
   const tree = new TaffyTree();
   const root = design.nodes[screen]!;
   const ids = new Map<DesignNode, bigint>();
+  const parents = new Map<DesignNode, DesignNode>();
   const changes = new Map<DesignNode, Partial<StylePropertyValues>>();
   const childrenOf = (node: DesignNode) => (node.type === "text" ? [] : node.children ?? []).map((id) => design.nodes[id]!);
 
-  function add(node: DesignNode): void {
+  function add(node: DesignNode, parent?: DesignNode): void {
     const children = childrenOf(node);
-    children.forEach(add);
-    const style = styleOf(node, node === root);
-    ids.set(node, node.type === "text" ? tree.newLeafWithContext(style, node) : tree.newWithChildren(style, children.map((child) => ids.get(child)!)));
+    for (const child of children) add(child, node);
+    const style = styleOf(node, parent);
+    if (parent) parents.set(node, parent);
+    const inside = children.length || !("aspectRatio" in node) ? children.map((child) => ids.get(child)!) : [childForARatio(tree)];
+    ids.set(node, node.type === "frame" ? tree.newWithChildren(style, inside) : tree.newLeafWithContext(style, node));
     style.free();
   }
 
@@ -119,9 +137,10 @@ export function layOut(design: Design, screen: string, measureText: MeasureText)
     return { x, y, w, h, borders: borderLeft + borderRight, paddings: paddingLeft + paddingRight };
   }
 
-  const compute = (node: DesignNode, width: AvailableSpace) => tree.computeLayoutWithMeasure(ids.get(node)!, { width, height: "max-content" }, (known, available, _id, text: DesignNode | undefined, style) => {
+  const compute = (node: DesignNode, width: AvailableSpace) => tree.computeLayoutWithMeasure(ids.get(node)!, { width, height: "max-content" }, (known, available, _id, node: DesignNode | undefined, style) => {
     style.free();
-    return text ? measureText(design, text, known, available) : { width: known.width ?? 0, height: known.height ?? 0 };
+    if (!node) return { width: known.width ?? 0, height: known.height ?? 0 };
+    return node.type === "text" ? measureText(design, node, known, available) : measureMedia(node, parents.get(node) as DesignValues, known, available);
   });
 
   function place(node: DesignNode, left: number, top: number): PlacedNode {
@@ -143,7 +162,7 @@ export function layOut(design: Design, screen: string, measureText: MeasureText)
       },
       restyle(node, change) {
         changes.set(node, { ...changes.get(node), ...change });
-        const style = styleOf(node, false, changes.get(node));
+        const style = styleOf(node, parents.get(node), changes.get(node));
         tree.setStyle(ids.get(node)!, style);
         style.free();
       },

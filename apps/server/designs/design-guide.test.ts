@@ -8,9 +8,13 @@ import { runBlock } from "./block.ts";
 import { isProperty } from "./check.ts";
 import { SHORTHANDS } from "./shorthands.ts";
 
-const guide = readFileSync(join(import.meta.dirname, "..", "..", "..", "skills", "design", "commands.md"), "utf8");
+const page = (name: string) => readFileSync(join(import.meta.dirname, "..", "..", "..", "skills", "design", name), "utf8");
+const guide = page("commands.md"), mediaGuide = page("images-and-fonts.md"), both = `${guide}\n${mediaGuide}`;
+const NO_FILES = { folder: "", copies: {} };
 const ON = new Map([
-  ["screen frame text", "all"], ["frame text", "all but Screens"], ["screen frame", "frames"], ["frame", "frames but Screens"], ["text", "texts"], ["text innerText", "texts and inner texts"],
+  ["screen frame text image icon path", "all"], ["frame text image icon path", "all but Screens"], ["screen frame", "frames"], ["frame", "frames but Screens"],
+  ["screen frame image", "frames, images"], ["frame image", "frames but Screens, images"], ["text", "texts"], ["text innerText", "texts, inner texts"],
+  ["text innerText icon", "texts, inner texts, icons"], ["image", "images"], ["icon", "icons"], ["path", "paths"], ["icon path", "icons, paths"],
 ]);
 
 it("the command guide's examples run, one after another, on one Design", async () => {
@@ -18,23 +22,30 @@ it("the command guide's examples run, one after another, on one Design", async (
   const examples = [...guide.slice(guide.indexOf("## Examples")).matchAll(/```js\n([\s\S]*?)```/g)].map((match) => match[1]!);
   expect(examples).toHaveLength(3);
   for (const code of examples) {
-    const result = await runBlock({ design: Buffer.from(JSON.stringify(design)), code, now: 2 });
+    const result = await runBlock({ design: Buffer.from(JSON.stringify(design)), code, now: 2, ...NO_FILES });
     if (!result.ok) throw new Error(`${result.error}\n${code}`);
     design = JSON.parse(Buffer.from(result.change!.design).toString()) as Design;
   }
   expect(design.screens.map((id) => design.nodes[id]!.name)).toEqual(["Today", "Habit", "Progress"]);
   expect(design.nodes[design.screens[0]!]!.children!.map((id) => design.nodes[id]!.text ?? design.nodes[id]!.name)).toEqual(["Good morning", "Piano", "Read 20 pages"]);
   for (const [, node] of guide.slice(0, guide.indexOf("## Examples")).matchAll(/```js\n([\s\S]*?)```/g)) {
-    expect(await runBlock({ design: Buffer.from(JSON.stringify(design)), code: `Insert(Get()[0].id, ${node!.trim()});`, now: 3 }), node).toMatchObject({ ok: true });
+    expect(await runBlock({ design: Buffer.from(JSON.stringify(design)), code: `Insert(Get()[0].id, ${node!.trim()});`, now: 3, ...NO_FILES }), node).toMatchObject({ ok: true });
   }
 });
 
-it("the command guide has the check's own list: every property, what it accepts and which nodes take it", () => {
-  const documented = [...guide.matchAll(/^\| `(\w+)` \| (.+?) \| ([\w ]+) \|/gm)].map((row) => row.slice(1));
+it("the icon and the path in the guide to images and fonts can be drawn", async () => {
+  const nodes = [...mediaGuide.matchAll(/```js\n\((\{ type: "(?:icon|path)"[\s\S]*?\})\)\n```/g)].map((match) => match[1]!);
+  expect(nodes).toHaveLength(2);
+  const design: Design = { v: 1, id: "dsg_00000001", botId: "ada", name: "Shapes", revision: 0, createdAt: 1, updatedAt: 1, screens: [], nodes: {} };
+  expect(await runBlock({ design: Buffer.from(JSON.stringify(design)), code: `Insert("canvas", { type: "frame", children: [${nodes.join()}] });`, now: 2, ...NO_FILES })).toMatchObject({ ok: true });
+});
+
+it("the guides have the check's own list: every property, what it accepts and which nodes take it", () => {
+  const documented = [...both.matchAll(/^\| `(\w+)` \| (.+?) \| ([\w, ]+) \|/gm)].map((row) => row.slice(1));
   const accepts = (kind: DesignValueKind) => (typeof kind === "string" ? kind : kind.map((word) => `\`${word}\``).join(", "));
   const taken = (property: DesignProperty) => ON.get(DESIGN_PROPERTY_PLACES[property].join(" "));
   expect(documented).toEqual((Object.keys(DESIGN_PROPERTIES) as DesignProperty[]).map((property) => [property, accepts(DESIGN_PROPERTIES[property]), taken(property)]));
-  const kinds = [...guide.matchAll(/^- \*\*(\w+)\*\*: (.+)$/gm)].map((row) => row.slice(1));
+  const kinds = [...both.matchAll(/^- \*\*(\w+)\*\*: (.+)$/gm)].map((row) => row.slice(1));
   expect(Object.fromEntries(kinds)).toEqual(DESIGN_VALUE_KINDS);
 });
 

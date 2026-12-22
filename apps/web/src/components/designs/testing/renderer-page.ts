@@ -1,7 +1,10 @@
 import type { Design } from "../../../../../../packages/shared/design/design";
+import { designFilePath } from "../../../../../../packages/shared/design/routes";
+import { isBundled } from "../../../../../../packages/shared/design-drawing/fonts";
 import { htmlOf } from "../../../../../../packages/shared/design-drawing/testing/html";
 import { designOf, SAMPLES as DRAWN_SAMPLES, type SampleNode } from "../../../../../../packages/shared/design-drawing/testing/samples";
 import { openRenderer, openTunedRenderer, type DesignBox, type DesignRenderer, type DesignView } from "../renderer";
+import { lateDesign } from "./late-files";
 import { bigDesign, withNewText } from "./renderer-big-design";
 
 document.body.style.cssText = "margin: 0; background: #ffffff;";
@@ -13,6 +16,7 @@ const STRIPES = Array.from({ length: 40 }, (_, i): SampleNode => ({ position: "a
 const LARGE = { width: 900, height: 900 };
 const SAMPLES: Record<string, Design> = {
   ...DRAWN_SAMPLES,
+  late: lateDesign,
   glass: designOf({ width: 800, height: 600, background: "#ffffff", children: [
     ...STRIPES, { position: "absolute", left: 100, top: 200, width: 600, height: 260, borderRadius: 40, background: "#ffffff40", backdropFilter: "blur(12px)" },
   ] }),
@@ -26,6 +30,7 @@ let canvas: HTMLCanvasElement;
 let renderer: DesignRenderer;
 let view: DesignView;
 let graphicsLost: Promise<Event>;
+let timesTold = 0;
 
 const askedFrames = new Set<number>();
 const askForFrame = window.requestAnimationFrame.bind(window), cancelFrame = window.cancelAnimationFrame.bind(window);
@@ -42,15 +47,25 @@ window.cancelAnimationFrame = (id) => {
   cancelFrame(id);
 };
 
+const comingFiles = new Set<Promise<unknown>>();
+const fetchFile = window.fetch.bind(window);
+window.fetch = (...request) => {
+  const answer = fetchFile(...request);
+  const read = answer.then((response) => response.clone().arrayBuffer()).catch(() => undefined).finally(() => comingFiles.delete(read));
+  comingFiles.add(read);
+  return answer;
+};
+
 const nextFrame = () => new Promise(askForFrame);
 const shown = () => nextFrame().then(nextFrame);
 
 async function settled(lookAtEach: () => void = () => undefined): Promise<void> {
-  while (askedFrames.size) {
+  while (askedFrames.size || comingFiles.size) {
     await nextFrame();
     lookAtEach();
   }
   await shown();
+  if (askedFrames.size || comingFiles.size) await settled(lookAtEach);
 }
 
 function addCanvas(width: number, height: number): HTMLCanvasElement {
@@ -76,10 +91,18 @@ const BIG = bigDesign(60);
 const NEAR: DesignView = { x: 130.7, y: 20, zoom: 0.83 };
 const BIG_VIEWS: DesignView[] = [{ x: -200, y: -200, zoom: 0.06 }, { x: 300, y: 300, zoom: 0.21 }, { x: 40, y: 1200, zoom: 0.43 }, NEAR, { x: 1900.3, y: 60, zoom: 2.7 }];
 
-function coverOf(name: string): DesignBox {
+async function coverOf(name: string): Promise<DesignBox> {
+  renderer.draw(SAMPLES[name]!, { x: 0, y: 0, zoom: 1 });
+  await settled();
   const boxes = [...renderer.screens(SAMPLES[name]!).values()];
   const x = Math.min(...boxes.map((box) => box.x)), y = Math.min(...boxes.map((box) => box.y));
   return { x, y, w: Math.max(...boxes.map((box) => box.x + box.w)) - x, h: Math.max(...boxes.map((box) => box.y + box.h)) - y };
+}
+
+async function resize(width: number, height: number): Promise<void> {
+  document.body.replaceChildren(canvas);
+  Object.assign(canvas.style, { width: `${width}px`, height: `${height}px` });
+  await shown();
 }
 
 async function pixelsOnWhite(png: string): Promise<ImageData> {
@@ -97,17 +120,15 @@ const page = {
   boxesOf: (name: string): DesignBox[] => [...renderer.screens(SAMPLES[name]!).values()],
 
   async open(withTiles = false): Promise<void> {
-    canvas = document.createElement("canvas");
-    canvas.style.display = "block";
-    document.body.replaceChildren(canvas);
-    renderer = withTiles ? await openTunedRenderer(canvas, { tiled: () => true }) : await openRenderer(canvas);
+    document.body.replaceChildren();
+    canvas = addCanvas(300, 150);
+    const options = { onBoxesChanged: () => { timesTold += 1; } };
+    renderer = withTiles ? await openTunedRenderer(canvas, { tiled: () => true }, options) : await openRenderer(canvas, options);
   },
 
   async draw(name: string, width: number, height: number, zoom: number): Promise<void> {
-    document.body.replaceChildren(canvas);
-    Object.assign(canvas.style, { width: `${width}px`, height: `${height}px` });
-    await shown();
-    const { x, y } = coverOf(name);
+    await resize(width, height);
+    const { x, y } = await coverOf(name);
     view = { x, y, zoom };
     renderer.draw(SAMPLES[name]!, view);
     await settled();
@@ -129,6 +150,23 @@ const page = {
     await settled();
     renderer.draw(SAMPLES[name]!, view);
     return partDiffering(still, pixelsOf(canvas), EDGE_SMOOTHING);
+  },
+
+  async drawWhileFilesCome(name: string, width: number, height: number): Promise<void> {
+    await resize(width, height);
+    view = { x: 0, y: 0, zoom: 1 };
+    renderer.draw(SAMPLES[name]!, view);
+    while (askedFrames.size) await nextFrame();
+  },
+
+  settled: (): Promise<void> => settled(),
+
+  timesTold: (): number => timesTold,
+
+  async changeOnlyTheRevision(name: string): Promise<void> {
+    SAMPLES[name] = { ...SAMPLES[name]!, revision: SAMPLES[name]!.revision + 1 };
+    renderer.draw(SAMPLES[name], view);
+    await settled();
   },
 
   close(): void { renderer.close(); },
@@ -207,9 +245,10 @@ const page = {
   },
 
   async write(name: string): Promise<void> {
-    const { x, y } = coverOf(name);
-    document.body.innerHTML = `<div style="position: absolute; left: ${-x}px; top: ${-y}px;">${htmlOf(SAMPLES[name]!, (file) => `/node_modules/${file}`)}</div>`;
+    const { x, y } = await coverOf(name);
+    document.body.innerHTML = `<div style="position: absolute; left: ${-x}px; top: ${-y}px;">${htmlOf(SAMPLES[name]!, (file) => (isBundled(file) ? `/node_modules/${file}` : designFilePath("pepper", file)))}</div>`;
     await document.fonts.ready;
+    await Promise.all([...document.images].map((image) => image.decode()));
     await shown();
   },
 

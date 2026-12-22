@@ -1,10 +1,11 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import type { Design, DesignNode } from "../../../packages/shared/design/design.ts";
-import { DESIGN_PROPERTIES, type DesignProperty } from "../../../packages/shared/design/properties.ts";
-import { DESIGN_FONTS, type DesignFont } from "../../../packages/shared/design-drawing/fonts.ts";
-import { designOf, SAMPLES, type SampleNode } from "../../../packages/shared/design-drawing/testing/samples.ts";
+import { DESIGN_PROPERTIES, NEEDED, type DesignProperty } from "../../../packages/shared/design/properties.ts";
+import { writeSampleFiles } from "../../../packages/shared/design-drawing/testing/sample-files.ts";
+import { DESIGN_FONTS, designOf, SAMPLES, withFonts, type SampleNode } from "../../../packages/shared/design-drawing/testing/samples.ts";
 import type { DesignValues } from "../../../packages/shared/design-drawing/values.ts";
 import { decodePng, type DecodedPng } from "../../../scripts/testing/png.ts";
 import { runBlock } from "./block.ts";
@@ -14,8 +15,12 @@ import { pictureOf } from "./picture.ts";
 const APPROVED = join(import.meta.dirname, "../../../packages/shared/design-drawing/testing/approved");
 const RED = "#ff0000", BLUE = "#0000ff", GREEN = "#00ff00";
 
+let folder: string;
+beforeAll(() => { folder = mkdtempSync(join(tmpdir(), "designs-pictures-")); writeSampleFiles(folder); });
+afterAll(() => rmSync(folder, { recursive: true, force: true }));
+
 async function pictured(design: Design, maxSide: number): Promise<DecodedPng> {
-  const { bytes, mime, w, h } = await pictureOf(design, { screens: design.screens, maxSide });
+  const { bytes, mime, w, h } = await pictureOf(design, { screens: design.screens, maxSide, folder });
   const picture = decodePng(bytes);
   expect({ mime, w, h }).toEqual({ mime: "image/png", w: picture.width, h: picture.height });
   return picture;
@@ -40,7 +45,7 @@ const withoutValue = (node: DesignNode, property: DesignProperty) => Object.from
 
 async function drawnByABot(design: Design): Promise<Design> {
   const screens = design.screens.map((id) => JSON.stringify(nested(design, id, Infinity), (key, value) => (key === "id" ? undefined : value)));
-  const result = await runBlock({ design: Buffer.from(JSON.stringify({ ...design, screens: [], nodes: {} })), code: screens.map((screen) => `Insert("canvas", ${screen});`).join("\n"), now: 1 });
+  const result = await runBlock({ design: Buffer.from(JSON.stringify({ ...design, screens: [], nodes: {} })), code: screens.map((screen) => `Insert("canvas", ${screen});`).join("\n"), now: 1, folder, copies: {} });
   if (!result.ok) throw new Error(result.error);
   return JSON.parse(Buffer.from(result.change!.design).toString()) as Design;
 }
@@ -91,17 +96,18 @@ describe("pictureOf", () => {
     it.each(names)("pictures %s as approved, and also when a bot draws it", async (name) => {
       const design = SAMPLES[name]!;
       const approved = join(APPROVED, `${name}.png`);
-      if (process.env.APPROVE_PICTURES) writeFileSync(approved, (await pictureOf(design, { screens: design.screens, maxSide: SIDE })).bytes);
+      if (process.env.APPROVE_PICTURES) writeFileSync(approved, (await pictureOf(design, { screens: design.screens, maxSide: SIDE, folder })).bytes);
       const picture = decodePng(readFileSync(approved));
       expect(same(await pictured(design, SIDE), picture), "Run this with APPROVE_PICTURES=1 and look at what changed in the picture").toBe(true);
       expect(same(await pictured(await drawnByABot(design), SIDE), picture)).toBe(true);
     });
 
-    it.each(Object.keys(DESIGN_PROPERTIES) as DesignProperty[])("looks different without %s", async (property) => {
+    const needed = Object.values(NEEDED).flat();
+    it.each((Object.keys(DESIGN_PROPERTIES) as DesignProperty[]).filter((property) => !needed.includes(property)))("looks different without %s", async (property) => {
       let differs = false;
       for (const name of names.filter((each) => nodesOf(each).some((node) => node[property] !== undefined))) {
         const design = SAMPLES[name]!;
-        const without = { ...design, nodes: Object.fromEntries(Object.entries(design.nodes).map(([id, node]) => [id, withoutValue(node, property)])) };
+        const without = withFonts({ ...design, nodes: Object.fromEntries(Object.entries(design.nodes).map(([id, node]) => [id, withoutValue(node, property)])) });
         differs = !same(await pictured(without, SIDE), await pictured(design, SIDE));
         if (differs) break;
       }
@@ -126,7 +132,7 @@ describe("pictureOf", () => {
     expect(await heightOf("one\ntwo", 400)).toBe(53.2);
   });
 
-  const written = (text: string, fontFamily: DesignFont) => pictured(designOf({ width: 60, height: 40, background: "#ffffff", children: [{ text, fontFamily, fontSize: 24 }] }), 60);
+  const written = (text: string, fontFamily: string) => pictured(designOf({ width: 60, height: 40, background: "#ffffff", children: [{ text, fontFamily, fontSize: 24 }] }), 60);
   it.each(DESIGN_FONTS)("has every letter in %s, from another font when its own lacks it", async (font) => {
     const missing = await written("\u{F0000}", font);
     for (const letter of "ếữđặ₫ЖΩ→✓★≥") expect(same(await written(letter, font), missing), letter).toBe(false);

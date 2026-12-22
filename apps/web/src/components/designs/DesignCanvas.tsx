@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useElapsed } from "@/lib/app-loading";
 import { cn } from "@/lib/cn";
 import { leaveCaretInComposer } from "@/lib/composer-focus";
@@ -55,10 +55,11 @@ function latestRevision(messages: Message[] | undefined, { designId, revision }:
 function Surface({ design, target, name, picksGoTo }: { design: Design | null; target: CanvasTarget; name: string; picksGoTo: string | null }) {
   const surface = useRef<HTMLDivElement>(null);
   const drawing = useRef<HTMLCanvasElement>(null);
-  const { renderer, failed, retry } = useRenderer(drawing);
+  const [boxesRead, readBoxesAgain] = useReducer((times: number) => times + 1, 0);
+  const { renderer, failed, retry } = useRenderer(drawing, readBoxesAgain);
   const canvas = useCanvasView(surface);
   const { view } = canvas;
-  const boxes = useMemo(() => new Map(design && renderer ? renderer.screens(design) : []), [design, renderer]);
+  const boxes = useMemo(() => new Map(design && renderer ? renderer.screens(design) : []), [design, renderer, boxesRead]);
   const lookedAt = useRef<CanvasTarget | null>(null);
 
   useLayoutEffect(() => {
@@ -137,14 +138,14 @@ function Surface({ design, target, name, picksGoTo }: { design: Design | null; t
   );
 }
 
-function useRenderer(drawing: RefObject<HTMLCanvasElement | null>): { renderer: DesignRenderer | null; failed: boolean; retry: () => void } {
+function useRenderer(drawing: RefObject<HTMLCanvasElement | null>, onBoxesChanged: () => void): { renderer: DesignRenderer | null; failed: boolean; retry: () => void } {
   const [renderer, setRenderer] = useState<DesignRenderer | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let wanted = true;
     let opened: DesignRenderer | null = null;
-    openRenderer(drawing.current!).then((next) => {
+    openRenderer(drawing.current!, { onBoxesChanged }).then((next) => {
       if (!wanted) { next.close(); return; }
       opened = next;
       setRenderer(next);
@@ -154,7 +155,7 @@ function useRenderer(drawing: RefObject<HTMLCanvasElement | null>): { renderer: 
       opened?.close();
       setRenderer(null);
     };
-  }, [drawing, attempt]);
+  }, [drawing, attempt, onBoxesChanged]);
   return { renderer, failed, retry: () => { setFailed(false); setAttempt((count) => count + 1); } };
 }
 

@@ -37,7 +37,7 @@ export function CanvasPicks({ surface, design, renderer, boxes, view, pointAt, t
       known.set(screen, parts);
       return parts;
     };
-  }, [design, renderer]);
+  }, [design, renderer, boxes]);
   const cornersOn = (node: string, screen: string) => (node === screen ? cornersOf(boxes.get(screen)!) : partWithId(node, partsOf(screen))?.cornersOnCanvas);
 
   const picked = useMemo(() => picks.flatMap(({ node }) => pickOf(design, node) ?? []), [picks, design]);

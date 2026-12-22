@@ -1,10 +1,16 @@
-import { describe, expect, it } from "vite-plus/test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import type { Design } from "../../../packages/shared/design/design.ts";
+import { PHOTO } from "../../../packages/shared/design-drawing/testing/media-samples.ts";
+import { writeSampleFiles } from "../../../packages/shared/design-drawing/testing/sample-files.ts";
 import { designOf, type SampleNode } from "../../../packages/shared/design-drawing/testing/samples.ts";
 import { decodePng, type DecodedPng } from "../../../scripts/testing/png.ts";
+import { filesFolder } from "./kept-files.ts";
 import { createViews } from "./views.ts";
 
-const views = createViews({ fileUnlessSeen: () => null });
+const views = createViews({ dir: "", fileUnlessSeen: () => null });
 const CALLER = { botId: "ada", threadId: "t1" };
 const stored = (design: Design) => Buffer.from(JSON.stringify(design));
 
@@ -150,6 +156,21 @@ describe("pictures for a bot", () => {
     expect(pixelsOf(RED, [bar!])).toBe(40 * 200);
     const words = designOf({ width: 300, height: 100, children: [{ type: "text", children: [{ text: "Save " }, { text: "it" }] }] });
     expect((await picturesOf(words, "n4")).text).toMatch(/^Picture 1: text "Save it" \(n2\), /);
+  });
+
+  it("shows the images of the bot whose Design it is", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "designs-views-"));
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+    const withPhoto = designOf({ width: 200, height: 100, background: WHITE, children: [{ src: PHOTO }] });
+    writeSampleFiles(filesFolder(dir, withPhoto.botId));
+    const { images } = await createViews({ dir, fileUnlessSeen: () => null }).pictures(CALLER, stored(withPhoto), ["n2"]);
+    expect(decodePng(Buffer.from(images[0]!.data, "base64")).pixel(20, 20)).toEqual([228, 40, 40]);
+  });
+
+  it("writes an emoji in a Screen's name over the Screen", async () => {
+    const named = (name: string) => designOf({ name, width: 100, height: 100 }, { left: 200, width: 100, height: 100 });
+    const labels = await Promise.all(["🎉", "🍋"].map(async (name) => (await views.pictures(CALLER, stored(named(name)), [null])).images[0]!.data));
+    expect(labels[0]).not.toBe(labels[1]);
   });
 
   it("takes at most four pictures, and says what it could not take", async () => {

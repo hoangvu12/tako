@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
+import { BUNDLED_FONTS } from "../../packages/shared/design-drawing/fonts.ts";
 import { CANVAS, CARD, COMPOSER, openDesignsApp, SURFACE, type DesignsApp } from "./designs-app.ts";
 
 const enabled = process.env.DUSK_UI_E2E === "1";
@@ -181,6 +184,26 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await app.change({ revision: design.revision + 1, state: "working" });
     await app.until(`document.querySelector("[data-canvas-screen=map]")`, "the new Screen");
     expect(await view()).toEqual(looked);
+  }, 120_000);
+
+  it("keeps the view where it is when a font comes late, and then fits the Screen it made wider", async () => {
+    await app.load();
+    const design = app.design!;
+    app.design = { ...design, screens: [...design.screens, "sign"], nodes: { ...design.nodes,
+      sign: { id: "sign", type: "frame", name: "Sign", left: 1410, top: 0, background: "#dfeee0", children: ["words"] },
+      words: { id: "words", type: "text", text: "Friday to Sunday, two nights at the lake with friends", fontSize: 40, fontFamily: "Late Mono", fonts: "late-mono_1.0.0_wght-normal:latin" },
+    } };
+    let come!: (font: Uint8Array) => void;
+    app.files.set("late-mono_1.0.0_wght-normal_latin.woff2", new Promise((resolve) => { come = resolve; }));
+    await open();
+    const roomForName = () => app.evaluate(`document.querySelector("[data-canvas-screen=sign]").style.maxWidth`);
+    const first = await view(), room = await roomForName();
+
+    come(readFileSync(join(import.meta.dirname, "../../node_modules", BUNDLED_FONTS["geist-mono-latin"]!)));
+    await expect.poll(roomForName).not.toBe(room);
+    expect(await view()).toEqual(first);
+    await app.click("[data-canvas-fit]");
+    await expect.poll(zoom).toBeLessThan(first.zoom * 0.95);
   }, 120_000);
 
   it("says that a Design is gone, and offers another try when it can't be read", async () => {

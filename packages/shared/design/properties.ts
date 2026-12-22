@@ -26,6 +26,15 @@ export const DESIGN_VALUE_KINDS = {
   transform: '"rotate()", "translate()", "scale()" and "skew()", such as "rotate(-4deg)"',
   lineHeight: 'a number of times the font size below 10, such as 1.4, or pixels such as "24px"',
   spacing: 'a number of pixels, or a share of the font size such as "-0.02em"',
+  font: 'the name of a web font, such as "Playfair Display"',
+  image: 'a link, a file in your folder, a file attached to the chat, or a "data:" address',
+  imageLayer: 'one image, such as url("https://example.com/sky.jpg")',
+  spot: 'one or two of "left", "center", "right", "top", "bottom", pixels and percentages, such as "center" or "50% 0%"',
+  coverage: '"cover", "contain", or a width with or without a height, such as "40px" or "100% auto"',
+  icon: 'the name of a Lucide or Phosphor icon, such as "lucide:arrow-right" or "phosphor:heart-fill"',
+  outline: 'an SVG path, such as "M4 12h16"',
+  viewBox: 'four numbers, such as "0 0 24 24"',
+  paint: 'a CSS colour, or "none"',
 } as const;
 
 export type DesignValueKind = keyof typeof DESIGN_VALUE_KINDS | readonly string[];
@@ -84,7 +93,7 @@ export const DESIGN_PROPERTIES = {
   filter: "blur",
   transform: "transform",
   color: "color",
-  fontFamily: ["Inter", "Geist", "Geist Mono"],
+  fontFamily: "font",
   fontSize: "length",
   fontWeight: "weight",
   fontStyle: ["normal", "italic"],
@@ -96,24 +105,52 @@ export const DESIGN_PROPERTIES = {
   textAlign: ["left", "center", "right"],
   whiteSpace: ["pre-wrap", "nowrap"],
   lineClamp: "count",
+  src: "image",
+  objectFit: ["fill", "contain", "cover", "none", "scale-down"],
+  objectPosition: "spot",
+  backgroundImage: "imageLayer",
+  backgroundSize: "coverage",
+  backgroundPosition: "spot",
+  backgroundRepeat: ["repeat", "repeat-x", "repeat-y", "no-repeat"],
+  icon: "icon",
+  d: "outline",
+  viewBox: "viewBox",
+  fill: "paint",
+  fillRule: ["nonzero", "evenodd"],
+  stroke: "paint",
+  strokeWidth: "number",
+  strokeLinecap: ["butt", "round", "square"],
+  strokeLinejoin: ["miter", "round", "bevel"],
 } as const satisfies Record<string, DesignValueKind>;
 
 export type DesignProperty = keyof typeof DESIGN_PROPERTIES;
 
-/** Where a node is: a Screen lies on the Canvas, a frame and a text inside a Screen, an inner text inside another text. */
-export type DesignPlace = "screen" | "frame" | "text" | "innerText";
+/** Where a node is: a Screen lies on the Canvas, an inner text inside another text, and everything else inside a Screen. */
+export type DesignPlace = "screen" | "frame" | "text" | "innerText" | "image" | "icon" | "path";
 
 const places = <Property extends DesignProperty>(on: readonly DesignPlace[], ...properties: Property[]) =>
   Object.fromEntries(properties.map((property) => [property, on])) as Record<Property, readonly DesignPlace[]>;
 
+const IN_A_FRAME = ["frame", "text", "image", "icon", "path"] as const;
+
 /** The places a property counts in, as CSS has it. Anywhere else it is an error. */
 export const DESIGN_PROPERTY_PLACES: Record<DesignProperty, readonly DesignPlace[]> = {
-  ...places(["screen", "frame", "text"], "left", "top", "width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight", "position", "opacity"),
-  ...places(["frame", "text"], "right", "bottom", "zIndex", "margin", "flexGrow", "flexShrink", "flexBasis", "alignSelf", "justifySelf", "gridColumn", "gridRow", "filter", "transform"),
+  ...places(["screen", ...IN_A_FRAME], "left", "top", "width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight", "position", "opacity"),
+  ...places(IN_A_FRAME, "right", "bottom", "zIndex", "margin", "flexGrow", "flexShrink", "flexBasis", "alignSelf", "justifySelf", "gridColumn", "gridRow", "filter", "transform"),
   ...places(["screen", "frame"], "display", "flexDirection", "flexWrap", "justifyContent", "alignItems", "alignContent", "justifyItems",
-    "gridTemplateColumns", "gridTemplateRows", "gridAutoColumns", "gridAutoRows", "gridAutoFlow", "gap", "padding", "overflow", "aspectRatio",
-    "background", "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius"),
-  ...places(["frame"], "boxShadow", "backdropFilter"),
+    "gridTemplateColumns", "gridTemplateRows", "gridAutoColumns", "gridAutoRows", "gridAutoFlow", "gap", "padding", "overflow",
+    "background", "backgroundImage", "backgroundSize", "backgroundPosition", "backgroundRepeat"),
+  ...places(["screen", "frame", "image"], "aspectRatio", "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius"),
+  ...places(["frame", "image"], "boxShadow"),
+  ...places(["frame"], "backdropFilter"),
   ...places(["text"], "textShadow", "lineHeight", "textAlign", "whiteSpace", "lineClamp"),
-  ...places(["text", "innerText"], "color", "fontFamily", "fontSize", "fontWeight", "fontStyle", "letterSpacing", "textTransform", "textDecoration"),
+  ...places(["text", "innerText"], "fontFamily", "fontSize", "fontWeight", "fontStyle", "letterSpacing", "textTransform", "textDecoration"),
+  ...places(["text", "innerText", "icon"], "color"),
+  ...places(["image"], "src", "objectFit", "objectPosition"),
+  ...places(["icon"], "icon"),
+  ...places(["path"], "d", "viewBox", "fill", "fillRule", "stroke", "strokeLinecap", "strokeLinejoin"),
+  ...places(["icon", "path"], "strokeWidth"),
 };
+
+/** What a node can't be drawn without. */
+export const NEEDED: Partial<Record<DesignPlace, readonly DesignProperty[]>> = { image: ["src"], icon: ["icon"], path: ["d", "viewBox"] };
