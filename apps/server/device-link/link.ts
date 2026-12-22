@@ -18,7 +18,8 @@ const PROBE_MS = 2_000;
 export const OFFLINE_WITHIN_MS = REFRESH_MS + PROBE_MS;
 const OWNER_CHECK_MS = 60_000;
 const SEEN_SAVE_MS = 60_000;
-const GONE_AFTER_READS = 3;
+const GONE_AFTER_MS = 60 * 60_000;
+const UNWATCHED_MS = 5 * 60_000;
 const CALLER_HEADER = "x-dusk-device";
 
 const identity = linkRoute("identity", z.object({}), deviceIdentity);
@@ -26,7 +27,7 @@ const settings = linkRoute("device-settings", deviceSettings, deviceIdentity);
 
 const savedSchema = z.object({
   self: z.object({ name: z.string().optional(), alwaysOn: z.boolean().optional() }).default({}),
-  peers: z.record(z.string(), z.object({ name: z.string(), alwaysOn: z.boolean(), address: z.string(), platform: z.string().optional(), lastSeenAt: z.string().optional() })).default({}),
+  peers: z.record(z.string(), z.object({ name: z.string(), alwaysOn: z.boolean(), address: z.string(), platform: z.string().optional(), lastSeenAt: z.string().optional(), left: z.boolean().optional() })).default({}),
 });
 
 type Handler = (input: unknown, caller: LinkCaller) => Promise<unknown>;
@@ -37,6 +38,8 @@ export interface DeviceLink {
   readonly id: string;
   readonly name: string;
   devices(): WireDevice[];
+  hasLeft(deviceId: string): boolean;
+  onLeftChanged(listener: () => void): void;
   call<In extends z.ZodType, Out extends z.ZodType>(deviceId: string, route: LinkRoute<In, Out>, input: z.input<In>, options?: { timeoutMs?: number }): Promise<z.output<Out>>;
   handle<In extends z.ZodType, Out extends z.ZodType>(route: LinkRoute<In, Out>, handler: (input: z.output<In>, caller: LinkCaller) => Promise<z.input<Out>>): void;
   rawRequest(deviceId: string, name: string, request: { headers: OutgoingHttpHeaders; body?: Readable }): Promise<IncomingMessage>;
@@ -79,7 +82,7 @@ function errorText(body: unknown): string | null {
   return typeof error === "string" ? error : null;
 }
 
-export function startDeviceLink(deps: { dataDir: string; id: string; headless: boolean; onTailnetAddress: (address: string) => void }): DeviceLink {
+export function startDeviceLink(deps: { dataDir: string; id: string; headless: boolean; home(): string | null; onTailnetAddress: (address: string) => void }): DeviceLink {
   const { id } = deps;
   const cli = tailscaleCli(deps.dataDir);
   const port = linkPort();
@@ -92,7 +95,10 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   let online = new Set<string>();
   let unreachable = new Set<string>();
   const seenAt = new Map<string, string>();
-  const readsWithout = new Map<string, number>();
+  const missingSince = new Map<string, number>();
+  const leftListeners = new Set<() => void>();
+  const missingClock = () => Date.now();
+  let watchedAt = missingClock();
   const seenNow = (peerId: string) => seenAt.set(peerId, isoSecond(Date.now()));
 
   const listener = tailnetListener("device link", port, (req, res) => void serve(req, res));
@@ -104,9 +110,14 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     return selfIdentity();
   };
 
+  const hasLeft = (deviceId: string) => saved.peers[deviceId]?.left === true && deviceId !== deps.home();
+  const everyoneLeft = () => Object.keys(saved.peers).filter(hasLeft).join();
+  let announcedLeft = everyoneLeft();
+
   const devices = (): WireDevice[] => [
     { ...selfIdentity(), online: true, self: true },
     ...Object.entries(saved.peers)
+      .filter(([peerId]) => !hasLeft(peerId))
       .map(([peerId, peer]) => ({
         id: peerId, name: peer.name, alwaysOn: peer.alwaysOn, ...(peer.platform ? { platform: peer.platform } : {}), online: online.has(peerId),
         lastSeenAt: seenAt.get(peerId) ?? peer.lastSeenAt,
@@ -165,9 +176,10 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
 
   function reach(deviceId: string): { address: string; name: string } {
     const peer = saved.peers[deviceId];
-    if (deviceId !== id && !peer) throw new DeviceLinkError(404, "No such device.");
+    if (deviceId !== id && (!peer || hasLeft(deviceId))) throw new DeviceLinkError(404, "No such device.");
     const address = deviceId === id ? tailnet?.self.address : peer?.address;
     if (!tailnet || !address) throw new DeviceLinkError(503, "Tailscale is not running on this device.");
+    if (tailnet.peers.some((node) => node.address === address && node.userId !== tailnet!.self.userId)) throw new DeviceLinkError(503, `${peer!.name} is signed in to another Tailscale account.`);
     return { address, name: peer?.name ?? selfIdentity().name };
   }
 
@@ -213,16 +225,25 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     return { answered: them.data.id };
   }
 
-  function unlinkPeersThatLeft({ self, peers }: Tailnet): void {
+  function noticeWhoLeft({ self, peers }: Tailnet): void {
+    const at = missingClock();
+    if (at - watchedAt > UNWATCHED_MS) missingSince.clear();
+    watchedAt = at;
     for (const [peerId, peer] of Object.entries(saved.peers)) {
       const node = peers.find((one) => one.address === peer.address);
-      const reads = node ? 0 : (readsWithout.get(peerId) ?? 0) + 1;
-      readsWithout.set(peerId, reads);
-      if (node ? node.userId === self.userId : reads < GONE_AFTER_READS) continue;
-      delete saved.peers[peerId];
-      for (const known of [seenAt, readsWithout]) known.delete(peerId);
+      if (node) missingSince.delete(peerId);
+      else if (!missingSince.has(peerId)) missingSince.set(peerId, at);
+      if (node ? node.userId === self.userId : at - missingSince.get(peerId)! < GONE_AFTER_MS) continue;
+      peer.left = true;
       ownerUntil.delete(peer.address);
     }
+  }
+
+  function announceLeft(): void {
+    const left = everyoneLeft();
+    if (left === announcedLeft) return;
+    announcedLeft = left;
+    for (const listener of leftListeners) listener();
   }
 
   async function refresh(): Promise<void> {
@@ -231,9 +252,10 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     if (!next) {
       online = new Set();
       unreachable = new Set();
+      missingSince.clear();
       return;
     }
-    unlinkPeersThatLeft(next);
+    noticeWhoLeft(next);
     listener.follow(next.self.address);
     deps.onTailnetAddress(next.self.address);
     const mine = next.peers.filter((peer) => peer.userId === next.self.userId && peer.online);
@@ -245,6 +267,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
       if (peer && (!online.has(peerId) || !peer.lastSeenAt || Date.parse(at) - Date.parse(peer.lastSeenAt) >= SEEN_SAVE_MS)) peer.lastSeenAt = at;
     }
     save();
+    announceLeft();
   }
 
   const loop = async () => {
@@ -256,6 +279,8 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     id,
     get name() { return selfIdentity().name; },
     devices,
+    hasLeft,
+    onLeftChanged(listener) { leftListeners.add(listener); },
     call,
     handle(route, handler) {
       handlers.set(route.name, { input: route.input, handler: handler as Handler });

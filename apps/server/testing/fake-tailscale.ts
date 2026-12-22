@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export interface FakeNode { ip: string; user: number; host: string; online?: boolean; dataDirRoot?: string; peersReachItAt?: string }
+export interface FakeNode { ip: string; user: number; host: string; online?: boolean; dataDirRoot?: string; peersReachItAt?: string; missing?: boolean }
 
 const [command, ...rest] = process.argv.slice(2);
 const nodes = (JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "tailnet.json"), "utf8")) as { nodes: FakeNode[] }).nodes;
@@ -16,7 +16,7 @@ if (command === "status" && rest.includes("--json")) {
     console.log(JSON.stringify({ BackendState: "NeedsLogin" }));
     process.exit(0);
   }
-  const peers = nodes.filter((node) => node !== self);
+  const peers = nodes.filter((node) => node !== self && !node.missing);
   console.log(JSON.stringify({ BackendState: "Running", Self: view(self), Peer: Object.fromEntries(peers.map((node) => [`nodekey:${node.ip}`, view(node, node.peersReachItAt)])) }));
   process.exit(0);
 }
