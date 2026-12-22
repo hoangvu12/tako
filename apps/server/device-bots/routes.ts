@@ -38,6 +38,7 @@ const POLL_WAIT_MS = 15_000;
 const RETRY_MS = 2_000;
 const REWRITE_MS = 30_000;
 const KNOWN_NOTIFICATIONS = 2_000;
+const KEPT_NEW = 500;
 const INDEXED_CHANGES = new Set<StoreChange["type"]>(["bot", "bot.deleted", "group", "group.deleted", "thread.deleted"]);
 const ATTACHED = /<attached-(?:image|file) path="([^"]+)" name="([^"]*)"/g;
 
@@ -68,6 +69,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   const inboxLines = new Map<string, string>();
   const notificationOwners = new Map<string, string>();
   const holders = new Map<string, string>();
+  const madeThere = new Map<string, string>();
   const hostedRows = new Map<string, ThreadRow>();
   const hostedTasks = new Map<string, Task[]>();
 
@@ -122,6 +124,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       hostedRows.set(row.id, row);
       if (row.owner !== link.id) owners.threads.set(row.id, row.owner);
     }
+    for (const listed of Object.values(owners)) for (const id of listed.keys()) madeThere.delete(id);
   };
 
   const shown = ({ owner, ...row }: ListedRow): Wire => ({ ...elsewhere(row, owner), chiefOfStaff: undefined, deviceOffline: !isOnline(owner), fromIndex: true });
@@ -273,7 +276,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       broadcast({ kind: "bot.queued", queues: automations.queued(), [RELAYED_FIELD]: deviceId });
     }
     const linked = new Set(link.devices().map((device) => device.id));
-    for (const remembered of [inboxLines, notificationOwners, holders]) for (const [id, deviceId] of remembered) if (!linked.has(deviceId)) remembered.delete(id);
+    for (const remembered of [inboxLines, notificationOwners, holders, madeThere]) for (const [id, deviceId] of remembered) if (!linked.has(deviceId)) remembered.delete(id);
     const nowOnline = onlineOthers();
     for (const deviceId of new Set([...nowOnline, ...shownOnline])) if (nowOnline.has(deviceId) !== shownOnline.has(deviceId)) {
       announce(deviceId);
@@ -322,6 +325,13 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
 
   const nameOf = (deviceId: string) => link.devices().find((device) => device.id === deviceId)?.name ?? "That device";
 
+  function rememberMade(deviceId: string, body: string): void {
+    const { bot, bots = [], group, groups = [], routine, webhook, run, task } = JSON.parse(body) as { bot?: Wire; bots?: Wire[]; group?: Wire; groups?: Wire[]; routine?: Wire; webhook?: Wire; run?: Wire; task?: { threadId: string } };
+    const made = [bot, ...bots, group, ...groups].flatMap((one) => (one && !places.holderNow("bot", one.id) && !places.holderNow("room", one.id) ? [one.id, ...threadIds(one)] : []));
+    for (const id of [...made, routine?.id, webhook?.id, run?.id, task?.threadId]) if (id) madeThere.set(id, deviceId);
+    while (madeThere.size > KEPT_NEW) madeThere.delete(madeThere.keys().next().value!);
+  }
+
   async function whyNotThere(deviceId: string, { feature, olderOnes }: NeededThere): Promise<{ status: number; error: string } | null> {
     try {
       if ((await link.call(deviceId, appFeatures, {}, { timeoutMs: READ_MS })).features.includes(feature)) return null;
@@ -352,6 +362,11 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
         if (!lost) return void res.writeHead(502, { "content-type": answer.headers["content-type"] ?? "application/json" }).end(bytes);
         const name = nameOf(deviceId);
         return void res.writeHead(503, { "content-type": "application/json" }).end(JSON.stringify({ error: hasBody ? mayHaveGoneThrough(name) : `${name} is on, but dusk there did not answer.` }));
+      }
+      if (method === "POST" && answer.statusCode === 201 && String(answer.headers["content-type"]).startsWith("application/json")) {
+        const chunks: Buffer[] = [];
+        answer.on("data", (chunk: Buffer) => chunks.push(chunk));
+        answer.once("end", () => rememberMade(deviceId, Buffer.concat(chunks).toString("utf8")));
       }
       relayAnswer(answer, res);
     } catch (error) {
@@ -553,7 +568,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   }
 
   const places = createPlaces({
-    selfId: link.id, devices: link.devices, home: deps.home, listsUnread: () => listGap() !== null, automations, guestHere: hostedHere.hosts,
+    selfId: link.id, devices: link.devices, home: deps.home, listsUnread: () => listGap() !== null, automations, guestHere: hostedHere.hosts, madeThere: (id) => madeThere.get(id),
     lastHolder(subject, id) {
       if (subject === "room") return store.group(id) ? link.id : owners.groups.get(id);
       if (subject === "thread") return hostedHere.botOf(id) || here(threadBots.get(id) ?? id) ? link.id : owners.threads.get(id);

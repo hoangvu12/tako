@@ -21,15 +21,18 @@ const SEEN_SAVE_MS = 60_000;
 const GONE_AFTER_MS = 60 * 60_000;
 const UNWATCHED_MS = 5 * 60_000;
 const CALLER_HEADER = "x-dusk-device";
+const RECIPIENT_HEADER = "x-dusk-for-device";
+const NOT_THE_RECIPIENT = 421;
 
 const identity = linkRoute("identity", z.object({}), deviceIdentity);
 const settings = linkRoute("device-settings", deviceSettings, deviceIdentity);
 
 const savedSchema = z.object({
   self: z.object({ name: z.string().optional(), alwaysOn: z.boolean().optional() }).default({}),
-  peers: z.record(z.string(), z.object({ name: z.string(), alwaysOn: z.boolean(), address: z.string(), platform: z.string().optional(), lastSeenAt: z.string().optional(), left: z.boolean().optional() })).default({}),
+  peers: z.record(z.string(), z.object({ name: z.string(), alwaysOn: z.boolean(), address: z.string().optional(), platform: z.string().optional(), lastSeenAt: z.string().optional(), left: z.boolean().optional() })).default({}),
 });
 
+interface Recipient { address: string; name: string; id?: string }
 type Handler = (input: unknown, caller: LinkCaller) => Promise<unknown>;
 export type RawHandler = (req: IncomingMessage, res: ServerResponse, caller: LinkCaller) => void;
 const STREAM_IDLE_MS = 30_000;
@@ -129,11 +132,12 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   async function serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const address = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
     if (!await gate.mayCall(address)) return json(res, 403, { error: "Only the owner's own devices may call this device." });
-    res.once("close", gate.incoming(address, () => req.socket.destroy()));
+    const caller = req.headers[CALLER_HEADER];
+    res.once("close", gate.incoming(address, typeof caller === "string" ? caller : undefined, () => req.socket.destroy()));
+    if (req.headers[RECIPIENT_HEADER] !== undefined && req.headers[RECIPIENT_HEADER] !== id) return json(res, NOT_THE_RECIPIENT, { error: "This request is for another device." });
     const name = /^\/link\/([\w-]+)$/.exec(new URL(req.url ?? "/", "http://link").pathname)?.[1];
     const entry = name && req.method === "POST" ? handlers.get(name) ?? rawHandlers.get(name) : undefined;
     if (!entry) return json(res, 404, { error: "No such device link route." });
-    const caller = req.headers[CALLER_HEADER];
     if (typeof caller !== "string" || !caller) return json(res, 400, { error: `Send the calling device's id in ${CALLER_HEADER}.` });
     if (typeof entry === "function") return entry(req, res, { id: caller, address });
     try {
@@ -146,15 +150,15 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     }
   }
 
-  function openRequest(to: { address: string; name: string }, route: string, options: { headers: OutgoingHttpHeaders; signal?: AbortSignal }): ClientRequest {
+  function openRequest(to: Recipient, route: string, options: { headers: OutgoingHttpHeaders; signal?: AbortSignal }): ClientRequest {
     const standing = gate.listed(to.address);
     if (standing !== "owner") throw new DeviceLinkError(503, `${to.name} is ${standing === "unknown" ? "not in this device's Tailscale list" : "signed in to another Tailscale account"}.`);
-    const req = request({ host: to.address, port, path: `/link/${route}`, method: "POST", localAddress: tailnet?.self.address, ...options, headers: { ...options.headers, [CALLER_HEADER]: id } });
-    req.once("close", gate.outgoing(to.address, () => req.destroy()));
+    const req = request({ host: to.address, port, path: `/link/${route}`, method: "POST", localAddress: tailnet?.self.address, ...options, headers: { ...options.headers, [CALLER_HEADER]: id, ...(to.id ? { [RECIPIENT_HEADER]: to.id } : {}) } });
+    req.once("close", gate.outgoing(to.address, to.id, () => req.destroy()));
     return req;
   }
 
-  async function send(to: { address: string; name: string }, route: string, input: unknown, timeoutMs: number): Promise<{ status: number; body: unknown }> {
+  async function send(to: Recipient, route: string, input: unknown, timeoutMs: number): Promise<{ status: number; body: unknown }> {
     const data = JSON.stringify(input);
     const req = openRequest(to, route, { signal: AbortSignal.timeout(timeoutMs), headers: { "content-type": "application/json", "content-length": Buffer.byteLength(data) } });
     return new Promise((resolve, reject) => {
@@ -173,19 +177,53 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     });
   }
 
-  function reach(deviceId: string): { address: string; name: string } {
+  async function whoAnswers(to: { address: string; name: string }): Promise<z.infer<typeof deviceIdentity> | null> {
+    const answer = await send(to, identity.name, {}, PROBE_MS);
+    const them = deviceIdentity.safeParse(answer.body);
+    if (answer.status !== 200 || !them.success) return null;
+    gate.answered(to.address, them.data);
+    for (const [peerId, peer] of Object.entries(saved.peers)) {
+      if (peerId === them.data.id || peer.address !== to.address) continue;
+      delete peer.address;
+      online.delete(peerId);
+    }
+    return them.data;
+  }
+
+  async function sureItIs(to: Required<Recipient>): Promise<void> {
+    if ((to.id === id && to.address === tailnet?.self.address) || gate.surelyReaches(to.address, to.id)) return;
+    const them = await whoAnswers({ address: to.address, name: to.name }).catch((error: unknown) => {
+      throw error instanceof DeviceLinkError ? error : new DeviceLinkError(503, noAnswerFrom(to));
+    });
+    if (them?.id !== to.id) throw notThere(to);
+  }
+  const noAnswerFrom = ({ id: deviceId, name }: Recipient) => {
+    const device = devices().find((one) => one.id === deviceId);
+    return device && !device.online ? whyNotOnline(device) : `${name} did not answer.`;
+  };
+  const notThere = (to: Recipient) => new DeviceLinkError(503, noAnswerFrom(to));
+
+  function reach(deviceId: string): Required<Recipient> {
     const peer = saved.peers[deviceId];
     if (deviceId !== id && (!peer || hasLeft(deviceId))) throw new DeviceLinkError(404, "No such device.");
     const address = deviceId === id ? tailnet?.self.address : peer?.address;
-    if (!tailnet || !address) throw new DeviceLinkError(503, "Tailscale is not running on this device.");
-    return { address, name: peer?.name ?? selfIdentity().name };
+    const name = peer?.name ?? selfIdentity().name;
+    if (!tailnet) throw new DeviceLinkError(503, "Tailscale is not running on this device.");
+    if (!address) throw notThere({ address: "", name, id: deviceId });
+    return { address, name, id: deviceId };
   }
 
   async function rawRequest(deviceId: string, route: string, out: { headers: OutgoingHttpHeaders; body?: Readable }): Promise<IncomingMessage> {
     const to = reach(deviceId);
+    await sureItIs(to);
     const req = openRequest(to, route, { headers: out.headers });
     return new Promise((resolve, reject) => {
-      req.on("response", resolve);
+      req.on("response", (res) => {
+        if (res.statusCode !== NOT_THE_RECIPIENT) return resolve(res);
+        gate.doubt(to.address);
+        res.resume();
+        reject(notThere(to));
+      });
       req.setTimeout(STREAM_IDLE_MS, () => req.destroy());
       req.on("error", (error: NodeJS.ErrnoException) => reject(new DeviceLinkError(error.syscall === "connect" ? 503 : 504, `${to.name} did not answer.`)));
       if (out.body) pipeline(out.body, req, () => {});
@@ -196,13 +234,17 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   async function call<In extends z.ZodType, Out extends z.ZodType>(deviceId: string, route: LinkRoute<In, Out>, input: z.input<In>, options: { timeoutMs?: number } = {}): Promise<z.output<Out>> {
     const to = reach(deviceId);
     const { name } = to;
+    await sureItIs(to);
     let answer: { status: number; body: unknown };
     try {
       answer = await send(to, route.name, input, options.timeoutMs ?? 30_000);
     } catch (error) {
       if (error instanceof DeviceLinkError) throw error;
-      const device = devices().find((one) => one.id === deviceId);
-      throw new DeviceLinkError(504, device && !device.online ? whyNotOnline(device) : `${name} did not answer.`);
+      throw new DeviceLinkError(504, noAnswerFrom(to));
+    }
+    if (answer.status === NOT_THE_RECIPIENT) {
+      gate.doubt(to.address);
+      throw notThere(to);
     }
     if (answer.status !== 200) throw new DeviceLinkError(answer.status, errorText(answer.body) ?? `${name} answered ${answer.status}.`);
     const output = route.output.safeParse(answer.body);
@@ -211,19 +253,18 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   }
 
   async function probe(peer: TailnetNode): Promise<{ answered: string } | { unreachable: string[] } | null> {
-    let answer: { status: number; body: unknown };
+    let them: Awaited<ReturnType<typeof whoAnswers>>;
     try {
-      answer = await send({ address: peer.address, name: peer.hostName }, identity.name, {}, PROBE_MS);
+      them = await whoAnswers({ address: peer.address, name: peer.hostName });
     } catch {
       return { unreachable: Object.keys(saved.peers).filter((peerId) => saved.peers[peerId]!.address === peer.address) };
     }
-    const them = deviceIdentity.safeParse(answer.body);
-    if (answer.status !== 200 || !them.success || them.data.id === id) return null;
-    const { name, alwaysOn, platform } = them.data;
-    const { lastSeenAt } = saved.peers[them.data.id] ?? {};
-    saved.peers[them.data.id] = { name, alwaysOn, address: peer.address, ...(platform ? { platform } : {}), ...(lastSeenAt ? { lastSeenAt } : {}) };
-    seenNow(them.data.id);
-    return { answered: them.data.id };
+    if (!them || them.id === id) return null;
+    const { name, alwaysOn, platform } = them;
+    const { lastSeenAt } = saved.peers[them.id] ?? {};
+    saved.peers[them.id] = { name, alwaysOn, address: peer.address, ...(platform ? { platform } : {}), ...(lastSeenAt ? { lastSeenAt } : {}) };
+    seenNow(them.id);
+    return { answered: them.id };
   }
 
   function noticeWhoLeft({ self, peers }: Tailnet): void {
@@ -313,7 +354,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
       return json(res, 200, devices().find((device) => device.id === deviceId));
     },
   };
-  link.handle(identity, async () => selfIdentity());
+  link.handle(identity, async () => ({ ...selfIdentity(), checksRecipient: true }));
   link.handle(settings, async (change) => applySelf(change));
   void loop();
   return link;

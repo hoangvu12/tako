@@ -36,6 +36,7 @@ export interface LinkedServer extends RestartableServer {
   unlink(): Promise<void>;
   inTailnet(present: boolean): void;
   signInToTailscale(user: number): void;
+  takeAddressOf(wire: LinkWire): void;
 }
 
 export interface LinkedServers {
@@ -111,6 +112,11 @@ export async function launchLinkedServers(hosts: string[], options: { readyMs?: 
           stopKeepingTailscaleOnline: stop,
           inTailnet: (present: boolean) => { nodes[index]!.missing = !present; writeTailnet(); },
           signInToTailscale: (user: number) => { nodes[index]!.user = user; writeTailnet(); },
+          takeAddressOf: (wire: LinkWire) => {
+            wire.leadTo(addresses[index]!);
+            Object.assign(nodes[index]!, { peersReachItAt: wire.address, missing: false });
+            writeTailnet();
+          },
           unlink: async () => {
             linked.signInToTailscale(STRANGER_USER);
             const lists = (view: DevicesView) => view.devices.some((device) => device.id === id);

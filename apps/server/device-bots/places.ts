@@ -21,6 +21,7 @@ export function createPlaces(deps: {
   home(): string | null;
   listsUnread(): boolean;
   guestHere(botId: string): boolean;
+  madeThere(id: string): string | undefined;
   lastHolder(subject: "bot" | "room" | "thread", id: string): string | undefined;
   automations: Pick<ReturnType<typeof createRemoteAutomations>, "holderOf">;
 }) {
@@ -28,16 +29,18 @@ export function createPlaces(deps: {
   const deviceOf = (deviceId: string) => devices().find((device) => device.id === deviceId);
   const nameOf = (deviceId: string) => deviceOf(deviceId)?.name ?? "That device";
 
+  const linked = (deviceId: string | undefined) => (deviceId !== undefined && deviceOf(deviceId) ? deviceId : undefined);
+
   function holderNow(subject: "bot" | "room" | "thread", id: string): string | undefined {
-    const device = deps.lastHolder(subject, id);
-    return device !== undefined && deviceOf(device) ? device : undefined;
+    return linked(deps.lastHolder(subject, id) ?? deps.madeThere(id));
   }
 
   async function held(field: Named, id: string): Promise<Held> {
     const { subject } = field;
     if (subject === "bot" || subject === "room" || subject === "thread") return { field, id, device: holderNow(subject, id), notAsked: [] };
     const found = await deps.automations.holderOf(subject, id);
-    return typeof found === "string" ? { field, id, device: found, notAsked: [] } : { field, id, notAsked: devices().filter((device) => found.notAsked.some((one) => one.id === device.id)) };
+    const device = typeof found === "string" ? found : linked(deps.madeThere(id));
+    return typeof found === "string" || device ? { field, id, device, notAsked: [] } : { field, id, notAsked: devices().filter((device) => found.notAsked.some((one) => one.id === device.id)) };
   }
 
   async function namedIn(fields: readonly Named[], ctx: RouteContext, params: Record<string, string>): Promise<Held[]> {

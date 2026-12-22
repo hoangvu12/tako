@@ -3,8 +3,9 @@ import type { Tailnet } from "./tailnet.ts";
 export type Standing = "owner" | "someone-else" | "unknown";
 
 export function createOwnerGate(deps: { userOf(address: string): Promise<number | null> }) {
-  const open = new Set<{ address: string; stillAllowed(address: string): boolean | Promise<boolean>; end(): void }>();
+  const open = new Set<{ address: string; deviceId?: string; stillAllowed(address: string): boolean | Promise<boolean>; end(): void }>();
   const approvedSinceRead = new Set<string>();
+  const checksRecipientAt = new Map<string, string>();
   let tailnet: Tailnet | null = null;
 
   function listed(address: string): Standing {
@@ -22,6 +23,8 @@ export function createOwnerGate(deps: { userOf(address: string): Promise<number 
     const asked = tailnet;
     if (!asked) return false;
     const user = await deps.userOf(address);
+    const now = listed(address);
+    if (now !== "unknown") return now === "owner";
     if (user !== tailnet?.self.userId) return false;
     if (asked === tailnet) approvedSinceRead.add(address);
     return true;
@@ -29,8 +32,8 @@ export function createOwnerGate(deps: { userOf(address: string): Promise<number 
 
   const mayBeCalled = (address: string) => listed(address) === "owner";
 
-  const whileAllowed = (stillAllowed: (address: string) => boolean | Promise<boolean>) => (address: string, end: () => void): (() => void) => {
-    const exchange = { address, stillAllowed, end };
+  const whileAllowed = (stillAllowed: (address: string) => boolean | Promise<boolean>) => (address: string, deviceId: string | undefined, end: () => void): (() => void) => {
+    const exchange = { address, deviceId, stillAllowed, end };
     open.add(exchange);
     return () => { open.delete(exchange); };
   };
@@ -40,9 +43,17 @@ export function createOwnerGate(deps: { userOf(address: string): Promise<number 
     mayCall,
     incoming: whileAllowed(mayCall),
     outgoing: whileAllowed(mayBeCalled),
+    surelyReaches: (address: string, deviceId: string) => checksRecipientAt.get(address) === deviceId,
+    doubt(address: string): void { checksRecipientAt.delete(address); },
+    answered(address: string, { id, checksRecipient }: { id: string; checksRecipient?: boolean }): void {
+      if (checksRecipient) checksRecipientAt.set(address, id);
+      else checksRecipientAt.delete(address);
+      for (const exchange of open) if (exchange.address === address && exchange.deviceId !== undefined && exchange.deviceId !== id) exchange.end();
+    },
     async read(next: Tailnet | null): Promise<void> {
       tailnet = next;
       approvedSinceRead.clear();
+      checksRecipientAt.clear();
       await Promise.all([...open].map(async ({ address, stillAllowed, end }) => { if (!await stillAllowed(address)) end(); }));
     },
   };
