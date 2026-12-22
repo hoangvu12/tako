@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
@@ -26,7 +27,7 @@ it("a turn carries one line of the design skill whatever it is about, and its pa
       const main = await read({ name: "design" });
       expect(main.content![0]!.text).toMatch(/^---\nname: design\n[\s\S]*Open the ones this job needs[\s\S]*read one with read_skill and file\): app-screens\.md, checking\.md, commands\.md, /);
       const commands = await read({ name: "design", file: "commands.md" });
-      expect(commands.content![0]!.text).toMatch(/^# Commands and properties\n[\s\S]*Delete\(walk\.id\);\n```\n$/);
+      expect(commands.content![0]!.text).toBe(readFileSync(join(import.meta.dirname, "../../skills/design/commands.md"), "utf8"));
     } finally {
       await agents.close();
     }
