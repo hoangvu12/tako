@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { MESSAGE_ROW } from "./MessageActions";
@@ -156,13 +156,12 @@ function useRowWidth(ref: React.RefObject<HTMLDivElement | null>): number {
 }
 
 /** The transcript's image row: the person's own images sit at the end with a hairline, a bot's at the start. */
-export function ImageRow({ images, align = "start", eager = false, onOpen, className }: {
+export function ImageRow({ images, align = "start", eager = false, className, ...open }: {
   images: PreviewImage[];
   align?: "start" | "end";
   eager?: boolean;
-  onOpen: (index: number) => void;
   className?: string;
-}) {
+} & ({ onOpen: (index: number) => void } | { tile: (index: number, label: string) => ReactNode })) {
   const ref = useRef<HTMLDivElement>(null);
   const rowWidth = useRowWidth(ref);
   const known = useReservedSizes(images);
@@ -177,13 +176,15 @@ export function ImageRow({ images, align = "start", eager = false, onOpen, class
             const at = index++;
             const image = images[at]!;
             const last = plan.folded > 0 && at === tiles - 1;
+            const label = last ? t("attach.openRemaining", { count: plan.folded }) : t("attach.openFullScreen");
             return (
               <div key={`${at}:${image.src}`} title={image.name} data-image-tile style={{ width, height: row.height }}
-                className={cn("relative shrink-0 overflow-hidden rounded-[12px]", align === "end" && "shadow-none")}>
-                <AttachmentThumbnail image={image} eager={eager} onPreview={() => onOpen(at)}
-                  onSize={(size) => rememberImageSize(image.src, size)} fit={known[at] ? "cover" : "contain"}
-                  label={last ? t("attach.openRemaining", { count: plan.folded }) : t("attach.openFullScreen")}
-                  className="size-full rounded-none border-0 bg-transparent" />
+                className={cn("relative min-w-0 overflow-hidden rounded-[12px]", align === "end" && "shadow-none")}>
+                {"tile" in open ? open.tile(at, label) : (
+                  <AttachmentThumbnail image={image} eager={eager} onPreview={() => open.onOpen(at)}
+                    onSize={(size) => rememberImageSize(image.src, size)} fit={known[at] ? "cover" : "contain"}
+                    label={label} className="size-full rounded-none border-0 bg-transparent" />
+                )}
                 {last && (
                   <span data-overflow aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50 text-[22px] font-semibold tracking-[0.01em] text-white/96 tabular-nums">
                     +{plan.folded}
@@ -194,6 +195,9 @@ export function ImageRow({ images, align = "start", eager = false, onOpen, class
           })}
         </div>
       ))}
+      {"tile" in open && images.length > tiles && (
+        <div hidden>{images.slice(tiles).map((image, rest) => <div key={`${tiles + rest}:${image.src}`}>{open.tile(tiles + rest, "")}</div>)}</div>
+      )}
     </div>
   );
 }

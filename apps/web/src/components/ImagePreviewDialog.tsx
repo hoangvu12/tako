@@ -69,6 +69,10 @@ const MENU_ROW = `${MENU_ITEM} text-ink hover:bg-menu-hover [&>svg]:text-ink-sec
 const CONTROLS_REST_MS = 1600;
 const FIT_MARGIN = 64;
 const STRIP_BAND = 80;
+const SWIPE_SLOP = 8;
+const SWIPE_COMMIT = 0.2;
+const SWIPE_FLICK = 0.5;
+const SWIPE_EDGE = 0.2;
 
 const aboveFoot = (px: number): React.CSSProperties => ({ bottom: `calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + ${px}px)` });
 
@@ -117,6 +121,8 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const drag = useRef<{ id: number; x: number; y: number; centreOffset: Point; samples: { at: number; x: number; y: number }[] } | null>(null);
   const glide = useRef<number | null>(null);
+  const swipe = useRef<{ id: number; x: number; y: number; from: number; horizontal: boolean | null; samples: { at: number; x: number }[] } | null>(null);
+  const snapBack = useRef<Animation | null>(null);
   const restTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const feedbackTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const copyRun = useRef(0);
@@ -201,6 +207,66 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
     setSmooth(false);
     setChosen(null);
     setMenu(null);
+  };
+
+  const swipeOffset = (event: React.PointerEvent<HTMLImageElement>) => {
+    const start = swipe.current!;
+    const offset = start.from + event.clientX - start.x;
+    const blocked = offset > 0 ? index === 0 : index === items.length - 1;
+    return { offset: blocked ? offset * SWIPE_EDGE : offset, blocked };
+  };
+
+  const settle = (picture: HTMLImageElement, from: number) => {
+    picture.style.translate = "";
+    if (reduced || from === 0) return;
+    snapBack.current = picture.animate([{ translate: `${from}px` }, { translate: "0px" }], { duration: 200, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+  };
+
+  const startSwipe = (event: React.PointerEvent<HTMLImageElement>) => {
+    const picture = event.currentTarget;
+    const from = Number.parseFloat(getComputedStyle(picture).translate) || 0;
+    snapBack.current?.cancel();
+    picture.style.translate = `${from}px`;
+    picture.setPointerCapture(event.pointerId);
+    swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY, from, horizontal: null, samples: [{ at: event.timeStamp, x: event.clientX }] };
+  };
+
+  const moveSwipe = (event: React.PointerEvent<HTMLImageElement>) => {
+    const start = swipe.current!;
+    if (start.id !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (start.horizontal === null) {
+      if (Math.hypot(dx, dy) < SWIPE_SLOP) return;
+      start.horizontal = Math.abs(dx) > Math.abs(dy);
+    }
+    if (!start.horizontal) return;
+    start.samples = [...start.samples.filter((sample) => event.timeStamp - sample.at < 100), { at: event.timeStamp, x: event.clientX }];
+    event.currentTarget.style.translate = `${swipeOffset(event).offset}px`;
+  };
+
+  const endSwipe = (event: React.PointerEvent<HTMLImageElement>) => {
+    const start = swipe.current!;
+    if (start.id !== event.pointerId) return;
+    const { offset, blocked } = start.horizontal ? swipeOffset(event) : { offset: start.from, blocked: true };
+    swipe.current = null;
+    const first = start.samples[0]!;
+    const elapsed = event.timeStamp - first.at;
+    const velocity = elapsed > 0 ? (event.clientX - first.x) / elapsed : 0;
+    const flung = Math.abs(velocity) >= SWIPE_FLICK && Math.sign(velocity) === Math.sign(offset);
+    if (!blocked && (Math.abs(offset) >= stage.w * SWIPE_COMMIT || flung)) {
+      event.currentTarget.style.translate = "";
+      go(offset < 0 ? index + 1 : index - 1);
+      return;
+    }
+    settle(event.currentTarget, offset);
+  };
+
+  const cancelSwipe = (picture: HTMLImageElement) => {
+    const start = swipe.current;
+    if (!start) return;
+    swipe.current = null;
+    settle(picture, Number.parseFloat(picture.style.translate) || 0);
   };
 
   const report = async (copying: Promise<boolean>, done: FeedbackKey, refused: FeedbackKey) => {
@@ -397,6 +463,10 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
               setMenu({ left: Math.max(8, Math.min(event.clientX, window.innerWidth - 208)), top: Math.max(8, Math.min(event.clientY, window.innerHeight - 96)) });
             }}
             onPointerDown={(event) => {
+              if (strip && !canPan && event.pointerType !== "mouse") {
+                startSwipe(event);
+                return;
+              }
               if (!canPan || event.button !== 0) return;
               stopGlide();
               event.currentTarget.setPointerCapture(event.pointerId);
@@ -404,12 +474,20 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
               setSmooth(false);
             }}
             onPointerMove={(event) => {
+              if (swipe.current) {
+                moveSwipe(event);
+                return;
+              }
               const start = drag.current;
               if (!start || start.id !== event.pointerId || !natural) return;
               start.samples = [...start.samples.filter((sample) => event.timeStamp - sample.at < 100), { at: event.timeStamp, x: event.clientX, y: event.clientY }];
               setChosen(clampView({ scale: view.scale, centreOffset: { x: start.centreOffset.x + event.clientX - start.x, y: start.centreOffset.y + event.clientY - start.y } }, natural, stage));
             }}
             onPointerUp={(event) => {
+              if (swipe.current) {
+                endSwipe(event);
+                return;
+              }
               const start = drag.current;
               if (!start || start.id !== event.pointerId) return;
               drag.current = null;
@@ -418,9 +496,10 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
               const velocity = elapsed > 0 ? { x: (event.clientX - first.x) / elapsed, y: (event.clientY - first.y) / elapsed } : { x: 0, y: 0 };
               if (!reduced && Math.hypot(velocity.x, velocity.y) >= 0.1) startGlide(velocity);
             }}
-            onPointerCancel={() => { drag.current = null; }}
-            onLostPointerCapture={() => { drag.current = null; }}
+            onPointerCancel={(event) => { drag.current = null; cancelSwipe(event.currentTarget); }}
+            onLostPointerCapture={(event) => { drag.current = null; cancelSwipe(event.currentTarget); }}
             style={natural ? {
+              touchAction: strip && !canPan ? "pan-y pinch-zoom" : undefined,
               width: natural.w,
               height: natural.h,
               transform: `translate(-50%, -50%) translate(${view.centreOffset.x}px, ${view.centreOffset.y}px) scale(${view.scale})`,
