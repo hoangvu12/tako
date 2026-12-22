@@ -22,14 +22,14 @@ column, buttons as wide as the column.
 ## A page
 
 ```js
-const ink = "#1b1a17", soft = "#6b665c", paper = "#f6f1e7", accent = "#b4532a";
+const ink = "#000000", soft = "#666666", paper = "#ffffff";
 const text = (words, fontSize, fontWeight = 400, color = ink, more = {}) => ({ type: "text", text: words, fontSize, fontWeight, color, ...more });
 const section = (name, background, children) => ({ type: "frame", name, flexDirection: "column", alignItems: "center", padding: "112px 0", background,
   children: [{ type: "frame", name: `${name} column`, flexDirection: "column", gap: 48, width: 1160, children }] });
 const page = Insert("canvas", { type: "frame", name: "Home", left: 0, top: 0, width: 1440, flexDirection: "column", background: paper });
 Insert(page, section("Opening", paper, [
-  text("A fresh cut,\nbooked in a minute", 72, 700, ink, { lineHeight: 1.05, letterSpacing: "-0.02em" }),
-  text("Pick a barber and a time. We keep the chair free for you.", 20, 400, soft, { lineHeight: 1.5, maxWidth: 560 }),
+  text("The headline,\non two lines", 72, 700, ink, { lineHeight: 1.05, letterSpacing: "-0.02em" }),
+  text("A sentence below it that may run on to a second line when it is long.", 20, 400, soft, { lineHeight: 1.5, maxWidth: 560 }),
 ]));
 return page;
 ```

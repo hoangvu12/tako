@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import type { Design, DesignSummary } from "../../../packages/shared/design/design.ts";
 import type { DesignFrame } from "../../../packages/shared/design/live.ts";
 import type { BlockMedia, ImageSources, Uncopied } from "./block-media.ts";
@@ -46,10 +47,10 @@ const tidied = (name: string) => name.replace(/\s+/g, " ").trim();
 export function createDesignWriter({ store, cards, files, media, broadcast }: DesignWriterDeps) {
   const inTurn = oneAtATimePerDesign();
 
-  async function run(call: DrawCall, copies: Record<string, string>, id: string, design: Uint8Array, name?: string): Promise<DrawResult | { uncopied: Uncopied }> {
+  async function run(call: DrawCall, copies: Record<string, string>, seed: number, id: string, design: Uint8Array, name?: string): Promise<DrawResult | { uncopied: Uncopied }> {
     const { botId, threadId } = call;
     const now = Date.now();
-    const result = await runBlock({ design, copied: Boolean(call.copyOf), name, code: call.code, now, folder: files.folder(botId), copies });
+    const result = await runBlock({ design, copied: Boolean(call.copyOf), name, code: call.code, now, folder: files.folder(botId), copies, seed });
     if (!result.ok && result.uncopied) return { uncopied: result.uncopied };
     if (!result.ok) return refused(400, `Nothing was changed. ${result.error}`);
     if (!call.active()) return refused(401, "Nothing was changed: the turn this block came from is over.");
@@ -75,10 +76,10 @@ export function createDesignWriter({ store, cards, files, media, broadcast }: De
     const id = designId ?? newDesignId();
     const started: Design = { v: 1, revision: 0, screens: [], nodes: {}, ...copyOf, id, botId, name: name ?? copyOf?.name ?? "", createdAt: at, updatedAt: at };
     if (copyOf) await files.copyFilesOf(copyOf, botId);
-    const copies: Record<string, string> = {};
+    const copies: Record<string, string> = {}, seed = randomInt(2 ** 32);
     const runOnce = () => inTurn(id, async () => {
       const design = designId ? store.bytes(botId, designId) : Buffer.from(JSON.stringify(started));
-      return design ? run(call, copies, id, design, name)
+      return design ? run(call, copies, seed, id, design, name)
         : refused(404, `You have no Design with the id ${JSON.stringify(designId)}. read_design lists yours; without design, a block starts a new one.`);
     });
     for (let runs = 0; runs < MOST_RUNS; runs++) {
@@ -91,7 +92,7 @@ export function createDesignWriter({ store, cards, files, media, broadcast }: De
         return refused(400, `Nothing was changed. ${error.message}`);
       }
     }
-    return refused(400, "Nothing was changed. The block asked for other images each time it ran. Give the same ones each time.");
+    return refused(400, "Nothing was changed. The block asked for other images or fonts each time it ran. Give the same ones each time.");
   }
 
   async function rename(botId: string, designId: string, to: string): Promise<RenameResult> {

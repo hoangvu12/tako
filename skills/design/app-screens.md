@@ -1,7 +1,7 @@
 # App screens
 
-A Screen is what the app shows at one moment, so it has a fixed size. Draw the app in use: a Tuesday at 9:41 with
-three of five habits done says more than an empty first day.
+A Screen is what the app shows at one moment, so it has a fixed size. An app in the middle of someone's day says more
+than an empty first day.
 
 ## Sizes
 
@@ -17,17 +17,17 @@ stay free.
 ## A phone Screen
 
 ```js
-const ink = "#1c1b19", soft = "#6f6b62", accent = "#2f6f4f";
+const ink = "#000000", soft = "#666666", accent = "#0000ff";
 const text = (words, fontSize, fontWeight = 400, color = ink) => ({ type: "text", text: words, fontSize, fontWeight, color });
 const icon = (name, color = ink, size = 24) => ({ type: "icon", icon: `lucide:${name}`, width: size, height: size, color });
 const tab = (name, label, on) => ({ type: "frame", name: label, flexDirection: "column", alignItems: "center", gap: 4, flexGrow: 1, flexBasis: 0,
   children: [icon(name, on ? accent : soft), text(label, 11, 600, on ? accent : soft)] });
-return Insert("canvas", { type: "frame", name: "Today", left: 0, top: 0, width: 390, height: 844, flexDirection: "column", background: "#f7f5f0", children: [
+return Insert("canvas", { type: "frame", name: "First", left: 0, top: 0, width: 390, height: 844, flexDirection: "column", background: "#ffffff", children: [
   { type: "frame", name: "Status bar", height: 54, flexShrink: 0, padding: "0 28px 10px", justifyContent: "space-between", alignItems: "flex-end",
-    children: [text("9:41", 16, 600), { type: "frame", gap: 6, children: [icon("signal", ink, 16), icon("wifi", ink, 16), icon("battery-full", ink, 18)] }] },
+    children: [text("00:00", 16, 600), { type: "frame", gap: 6, children: [icon("signal", ink, 16), icon("wifi", ink, 16), icon("battery-full", ink, 18)] }] },
   { type: "frame", name: "Content", flexDirection: "column", gap: 24, padding: "12px 20px 0", flexGrow: 1, flexBasis: 0, overflow: "hidden", children: [] },
-  { type: "frame", name: "Tab bar", height: 83, flexShrink: 0, padding: "10px 8px 34px", background: "#ffffff", borderTop: "1px solid #e7e3da",
-    children: [tab("circle-check", "Today", true), tab("chart-column", "Progress", false), tab("user", "You", false)] },
+  { type: "frame", name: "Tab bar", height: 83, flexShrink: 0, padding: "10px 8px 34px", background: "#ffffff", borderTop: "1px solid #dddddd",
+    children: [tab("square", "Tab one", true), tab("circle", "Tab two", false), tab("triangle", "Tab three", false)] },
 ] });
 ```
 
