@@ -92,6 +92,18 @@ The browser desktop viewer bundles the unmodified noVNC 1.7.0 library,
 Copyright the noVNC authors, under MPL-2.0 and its accompanying licenses.
 Attribution, license terms and the corresponding source location are in
 public/novnc-NOTICE.txt (novnc-NOTICE.txt in the built UI).
+
+Designs are drawn with CanvasKit, Skia compiled to WebAssembly, Copyright (c)
+2011 Google Inc., used under the BSD 3-Clause License, and laid out with Taffy
+through taffy-layout, Copyright (c) 2018 Visly Inc., the Taffy authors and
+ByteLand Technology Limited, used under the MIT License. Their text is set in
+Inter, Geist and Geist Mono, used under the SIL Open Font License 1.1, and
+their emoji are Twemoji, Copyright 2020 Twitter, Inc and other contributors,
+used under CC-BY 4.0. The full license texts, with those of the libraries
+inside the two WebAssembly files, are in third_party/canvaskit,
+third_party/taffy and third_party/design-fonts (server/designs/licenses in a
+package).
+
 The iOS companion app bundles a prebuilt WebRTC library for Live calls
 (stasel/WebRTC), built from the WebRTC project, Copyright (c) 2011, The WebRTC
 project authors, used under the BSD 3-Clause License. WebRTC includes

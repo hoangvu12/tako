@@ -196,6 +196,21 @@ try {
   pdfReport.unicode = JSON.parse(unicode.stdout).text;
 } catch (error) { pdfReport = { error: String(error) }; }
 
+const pictureProbe = join(staging, "server", "probe-picture-worker.mjs");
+writeFileSync(pictureProbe, [
+  'import { Worker } from "node:worker_threads";',
+  'const design = { screens: ["s"], nodes: { s: { id: "s", type: "frame", width: 200, padding: 20, background: "#ffffff", children: ["t"] }, t: { id: "t", type: "text", text: "Tiếng Việt 🎉", fontFamily: "Geist" } } };',
+  'const worker = new Worker(new URL("./designs/picture.worker.js", import.meta.url), { execArgv: [], env: {} });',
+  'const timer = setTimeout(() => { void worker.terminate(); process.exitCode = 1; }, 30000);',
+  'worker.on("message", (reply) => { if (reply.ready) return worker.postMessage({ design, maxSide: 200 }); console.log(JSON.stringify({ w: reply.w, h: reply.h, png: Buffer.from(reply.bytes).toString("latin1", 1, 4) })); clearTimeout(timer); void worker.terminate(); });',
+  'worker.once("error", (error) => { clearTimeout(timer); console.error(error.message); process.exitCode = 1; });',
+].join("\n"));
+let pictureReport = null;
+try {
+  const { stdout } = await promisify(execFile)(pdfRuntime, [pictureProbe], { cwd: staging, env: pdfEnv, timeout: 40_000 });
+  pictureReport = JSON.parse(stdout);
+} catch (error) { pictureReport = { error: String(error) }; }
+
 // The public MCP process is a second packaged entry point. Closing stdin right
 // after a request proves shutdown lets the final JSON-RPC frame drain.
 let mcpReport = null;
@@ -429,6 +444,11 @@ if (!process.env.DUSK_SMOKE_DIST && versionReport !== repoVersion) {
 
 if (searchReport?.status !== 200 || !Array.isArray(searchReport.body?.hits)) {
   console.error("The packaged read-only search worker did not respond:", searchReport);
+  process.exit(1);
+}
+
+if (pictureReport?.w !== 200 || pictureReport.png !== "PNG") {
+  console.error("The packaged picture worker drew nothing without node_modules:", pictureReport);
   process.exit(1);
 }
 
