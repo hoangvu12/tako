@@ -1,7 +1,7 @@
 // The person's inbox as the sidebar's row, its panel and a team's card in the chat show it. One copy of the server's list,
 // read again whenever what it depends on changes, and the panel's own place (open, the line read). A server older than this
 // page has none off a team: it answers 404, and the sidebar falls back to what it showed before.
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { InboxRow, InboxView } from "../../../../packages/shared/inbox";
 import { api } from "./api";
 import { randomUuid } from "../lib/random-uuid";
@@ -81,13 +81,21 @@ export function useInboxLoader(version: string): void {
   }, []);
 }
 
-const patchRow = (id: string, patch: Partial<InboxRow>) => {
+const swapRow = (from: InboxRow | undefined, to: InboxRow) => {
   const view = list.get();
-  if (view) list.set({ ...view, rows: view.rows.map((row) => (row.id === id ? { ...row, ...patch } : row)) });
+  if (view && from) list.set({ ...view, rows: view.rows.map((row) => (row === from ? to : row)) });
 };
 
-async function mark(id: string, what: "read" | "done"): Promise<void> {
-  const view = await api<InboxView>(`/api/inbox/${id}/${what}`, { method: "POST", background: true }).catch(() => null);
+function patchRow(id: string, patch: Partial<InboxRow>): () => void {
+  const before = list.get()?.rows.find((row) => row.id === id);
+  if (!before) return () => {};
+  const patched = { ...before, ...patch };
+  swapRow(before, patched);
+  return () => swapRow(patched, before);
+}
+
+async function mark(id: string, what: "read" | "done", failed?: () => void): Promise<void> {
+  const view = await api<InboxView>(`/api/inbox/${id}/${what}`, { method: "POST", background: true }).catch(() => { failed?.(); return null; });
   if (view && Array.isArray(view.rows)) list.set(view);
   else void refreshInbox();
 }
@@ -100,17 +108,30 @@ export function readInboxRow(row: Pick<InboxRow, "id" | "unread">): void {
 }
 
 /** An ask the person just answered here: it leaves the list at once, before the server's next read says so. */
-export const settleInboxRow = (row: Pick<InboxRow, "id">): void => patchRow(row.id, { tab: "done", unread: false });
+export const settleInboxRow = (row: Pick<InboxRow, "id">) => patchRow(row.id, { tab: "done", unread: false });
 
 /** The person is done with a line of news: it moves to Done. */
 export function doneInboxRow(row: Pick<InboxRow, "id">): void {
-  patchRow(row.id, { tab: "done", unread: false });
-  void mark(row.id, "done");
+  void mark(row.id, "done", patchRow(row.id, { tab: "done", unread: false }));
 }
 
 const unsent = new Map<string, string>();
-export const unsentWords = (id: string): string => unsent.get(id) ?? "";
-export const keepUnsentWords = (id: string, words: string): void => { if (words) unsent.set(id, words); else unsent.delete(id); };
+const boxes = new Set<(id: string, words: string) => void>();
+export function keepUnsentWords(id: string, words: string): void {
+  if (!words) { unsent.delete(id); return; }
+  unsent.set(id, words);
+  for (const box of boxes) box(id, words);
+}
+
+export function useAnswerWords(id: string) {
+  const [words, setWords] = useState(() => unsent.get(id) ?? "");
+  useEffect(() => {
+    const box = (failedId: string, failedWords: string) => { if (failedId === id) setWords((typed) => typed || failedWords); };
+    boxes.add(box);
+    return () => { boxes.delete(box); };
+  }, [id]);
+  return [words, setWords] as const;
+}
 
 /** A reply to a line of news that waits on one: it goes back where the line came from, as a Reply in the chat does. */
 export async function replyToInboxRow(view: Pick<InboxView, "botId" | "threadId">, row: Pick<InboxRow, "id" | "origin">, text: string): Promise<void> {

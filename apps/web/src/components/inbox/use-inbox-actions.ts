@@ -13,21 +13,21 @@ export function useInboxActions(view: InboxView | null) {
   const { state, dispatch } = useStore();
   const answerFailed = useAnswerFailed();
 
-  /** False when the line has no card to answer through, so nothing was sent. */
-  const answer = useCallback((row: InboxRow, response: CardResponse, { note = "", showInCard }: { note?: string; showInCard?: () => void } = {}): boolean => {
+  const answer = useCallback((row: InboxRow, response: CardResponse, { note = "", showInCard }: { note?: string; showInCard?: () => void } = {}): void => {
     const threadId = answerThread(view, row);
-    if (!threadId || !row.card?.requestId) return false;
+    if (!threadId || !row.card?.requestId) return;
     readInboxRow(row);
     keepUnsentWords(row.id, "");
+    const reopen = showInCard ? undefined : settleInboxRow(row);
     dispatch({ type: "decideRequest", threadId, requestId: row.card.requestId, behavior: response.behavior, ...(response.message ? { message: response.message } : {}),
       onError: () => {
         keepUnsentWords(row.id, note);
+        reopen?.();
         const request = { botId: row.from.botId, name: row.from.name, threadId, messageId: row.id };
         if (showInCard) answerFailed(request, showInCard);
         else reportFailedAnswer({ ...request, inInbox: true });
         void refreshInbox();
       } });
-    return true;
   }, [view, dispatch, answerFailed]);
 
   const openInChat = useCallback((row: InboxRow) => {
@@ -40,8 +40,8 @@ export function useInboxActions(view: InboxView | null) {
   }, [view, state, dispatch]);
 
   const run = useCallback((row: InboxRow, action: QuickAction) => {
-    if (action === "allow" || action === "deny") { if (answer(row, { behavior: action })) settleInboxRow(row); }
-    else if (action === "close") { if (answer(row, closeResponse(row))) settleInboxRow(row); }
+    if (action === "allow" || action === "deny") answer(row, { behavior: action });
+    else if (action === "close") answer(row, closeResponse(row));
     else if (action === "done") doneInboxRow(row);
     else if (action === "open") openInChat(row);
     else { readInboxRow(row); openInbox({ reading: row.id }); }

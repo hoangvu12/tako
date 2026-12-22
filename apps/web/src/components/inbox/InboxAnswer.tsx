@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { AnswersInInbox, useAnswerFailed } from "@/lib/use-answer-failed";
-import { keepUnsentWords, replyToInboxRow, settleInboxRow, unsentWords } from "@/state/inbox";
+import { keepUnsentWords, replyToInboxRow, useAnswerWords } from "@/state/inbox";
 import { ASK_CARD_RING, ASK_QUIET_ANSWER, AskError, AskReply } from "../AskCard";
 import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel } from "../PendingApproval";
 import { ConnectorCard } from "../ConnectorCard";
@@ -26,7 +26,7 @@ function QuestionAnswer({ view, row, threadId, asker }: AnswerProps) {
   if (!threadId) return null;
   if (!question) return <QuestionCard threadId={threadId} asker={asker} message={asMessage(row)} />;
   return <InboxQuestionAnswer row={row} question={question} asker={asker}
-    onAnswer={(response, note) => { if (answer(row, response, { note })) settleInboxRow(row); }} />;
+    onAnswer={(response, note) => answer(row, response, { note })} />;
 }
 
 function ApprovalAnswer({ row, threadId, asker }: AnswerProps) {
@@ -73,7 +73,7 @@ function DoneButton({ view, row }: AnswerProps) {
 function ReplyAnswer(props: AnswerProps) {
   const { view, row, threadId, asker } = props;
   const answerFailed = useAnswerFailed();
-  const [reply, setReply] = useState(() => unsentWords(row.id));
+  const [reply, setReply] = useAnswerWords(row.id);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const send = async (text: string) => {

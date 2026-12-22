@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
-import { closeInbox, currentInboxPanel, openInbox, setInboxView } from "@/state/inbox";
+import { closeInbox, currentInbox, currentInboxPanel, openInbox, refreshInbox, setInboxView } from "@/state/inbox";
 import { StoreProvider, useStore, type Action, type AppState, type BotAnnouncement, type Message } from "@/state/store";
 import type { InboxRow } from "../../../../packages/shared/inbox";
 import { ConnectorCard } from "./ConnectorCard";
@@ -79,6 +79,7 @@ let state!: AppState;
 let dispatch!: Dispatch<Action>;
 let rows: InboxRow[];
 let held: { path: string; fail(): void }[];
+let inboxDown: boolean;
 
 function Chat({ of, ask }: { of: string; ask: Ask }) {
   const shown = state.bots.find((one) => one.id === of)!;
@@ -121,6 +122,7 @@ const saidOnce = () => expect([...document.querySelectorAll("[data-screen] [role
 beforeEach(async () => {
   setLocale("en");
   held = [];
+  inboxDown = false;
   rows = [];
   vi.stubGlobal("EventSource", SilentEventSource);
   vi.stubGlobal("open", () => null);
@@ -130,6 +132,7 @@ beforeEach(async () => {
       return new Promise<Response>((resolve) => held.push({ path, fail: () => resolve(Response.json({ error: "Not delivered" }, { status: 503 })) }));
     }
     if (path.startsWith("/api/bots?")) return Response.json({ bots: [bot("atlas", "Atlas"), bot("juniper", "Juniper")], groups: [] });
+    if (inboxDown && path.startsWith("/api/inbox")) return Response.json({ error: "Server error" }, { status: 503 });
     if (path === "/api/inbox") return Response.json({ rows, botId: null, threadId: null, anchor: null });
     return Response.json({ devices: [], instances: [], routines: [], runs: [], webhooks: [], attempts: [], messages: [], site: "shop.test" });
   });
@@ -247,6 +250,82 @@ describe("words the person wrote", () => {
     expect(told()).toBe("Atlas didn't get your answer.");
     await press("Answer again");
     expect(field().value).toBe(TYPED);
+  });
+});
+
+describe("a line that left the list before its answer arrived", () => {
+  const listed = () => [...document.querySelectorAll<HTMLElement>("[data-inbox-row]")].map((each) => each.dataset.inboxRow);
+  const tabs = () => currentInbox()!.rows.map((each) => [each.id, each.tab]);
+  const answerWithNote = async () => {
+    await inbox({ card: choice } as never);
+    await type(TYPED);
+    await submit();
+    await sent(/respond$/);
+    expect(tabs()).toEqual([["atlas-ask", "done"], ["juniper-ask", "needs-you"]]);
+  };
+
+  it("is open again when the send fails, though the inbox can't be read", async () => {
+    await answerWithNote();
+    inboxDown = true;
+    await fails();
+    await press("Answer again");
+    expect(field().value).toBe(TYPED);
+    await press("Back to the list");
+    expect(listed()).toEqual(["atlas-ask", "juniper-ask"]);
+  });
+
+  it("stays closed when the server closed it meanwhile", async () => {
+    await answerWithNote();
+    rows = rows.map((each) => (each.id === "atlas-ask" ? { ...each, tab: "done" } : each));
+    await act(() => refreshInbox());
+    inboxDown = true;
+    await fails();
+    expect(tabs()).toEqual([["atlas-ask", "done"], ["juniper-ask", "needs-you"]]);
+  });
+
+  it.each([["an approval allowed", { card: approval }, "allow"], ["a question closed", { card: choice }, "close"]])("%s from the list comes back too", async (_, ask, action) => {
+    await inbox(ask as never);
+    await press("Back to the list");
+    await act(async () => { document.querySelector<HTMLElement>(`[data-inbox-row="atlas-ask"] [data-inbox-action=${action}]`)!.click(); });
+    await sent(/respond$/);
+    expect(listed()).toEqual(["juniper-ask"]);
+    inboxDown = true;
+    await fails();
+    expect(listed()).toEqual(["atlas-ask", "juniper-ask"]);
+  });
+
+  it("news marked done comes back when the server didn't take it", async () => {
+    await inbox({ kind: "message", tab: "info" });
+    inboxDown = true;
+    await press("Done");
+    await settle();
+    await press("Back to the list");
+    expect(listed()).toEqual(["atlas-ask", "juniper-ask"]);
+  });
+});
+
+describe("words that fail to go out while the person is back on their line", () => {
+  const replyThenReturn = async () => {
+    await inbox({ kind: "message", tab: "info", replies: true });
+    await type(TYPED);
+    await submit();
+    await sent(/atlas\/messages$/);
+    await press("Next");
+    await press("Previous");
+    expect(field().value).toBe("");
+  };
+
+  it("return to the empty box as the failure arrives", async () => {
+    await replyThenReturn();
+    await fails();
+    expect(field().value).toBe(TYPED);
+  });
+
+  it("never replace what was typed since", async () => {
+    await replyThenReturn();
+    await type("newer words");
+    await fails();
+    expect(field().value).toBe("newer words");
   });
 });
 
