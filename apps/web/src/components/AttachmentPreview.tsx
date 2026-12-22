@@ -363,6 +363,7 @@ export function AttachmentThumbnail({
   explainRefusal = false,
   label,
   onSize,
+  onLoaded,
   fit,
   style,
 }: {
@@ -373,6 +374,7 @@ export function AttachmentThumbnail({
   explainRefusal?: boolean;
   label?: string;
   onSize?: (size: { width: number; height: number }) => void;
+  onLoaded?: (loaded: boolean) => void;
   /** A caller that sized the box itself says how the picture fills it; otherwise unknown sizes letterbox. */
   fit?: "cover" | "contain";
   /** A box the caller reserved itself (it wins over the thumbnail's own). */
@@ -456,9 +458,11 @@ export function AttachmentThumbnail({
               if (naturalWidth > 0 && naturalHeight > 0) onSize?.({ width: naturalWidth, height: naturalHeight });
               noteImageLoaded(image.src, event.currentTarget);
               setState("ready");
+              onLoaded?.(true);
             }}
             onError={() => {
               setState("failed");
+              onLoaded?.(false);
               if (explainRefusal) void messageImageOutsideWorkspace(image.src).then(setOutsideWorkspace);
             }}
             className={cn(
@@ -632,7 +636,7 @@ export function MarkdownImagePreview({
           <ImageOff size={17} /> {t("attach.oldImage")}
         </span>
       ) : visibleSource && image ? (
-        <AttachmentThumbnail key={visibleSource} image={{ ...image, src: visibleSource }} onPreview={viewer.open} style={frame}
+        <AttachmentThumbnail key={visibleSource} image={{ ...image, src: visibleSource }} onPreview={viewer.open} onLoaded={viewer.onLoaded} style={frame}
           fit={fillsTile ? "cover" : "contain"} className={fillsTile ? "size-full rounded-none border-0 bg-transparent" : "w-full"} label={label} eager explainRefusal={localMessageImage} />
       ) : (
         <ImageLoading name={name} style={frame} className="w-full rounded-xl border border-transparent bg-inset" />

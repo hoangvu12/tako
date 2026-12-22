@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { followPicture } from "@/lib/follow-picture";
+import { ViewerStrip } from "@/components/ViewerStrip";
+import { placeInMessage } from "@/lib/place-in-message";
 import { animate, motion, useMotionValue, useTransform, type AnimationPlaybackControls, type MotionValue } from "motion/react";
 import { ImageOff, LoaderCircle, RotateCcw, Share, X } from "../../icons";
 import { cn } from "@/lib/cn";
@@ -58,14 +59,11 @@ function Slide({ image, index, width, scale, panX, panY, current, neighbours, on
   );
 }
 
-/** Pictures full screen, as Photos shows them: pinch or double tap to zoom, drag a zoomed picture around, swipe sideways
- * between a message's pictures, and pull one up or down to put it back, the page fading in behind as it follows the
- * finger. A tap hides and shows the controls. */
-export function ImageViewer({ images, initialIndex, bridge, onClose }: { images: PhoneImage[]; initialIndex: number; bridge: PhoneBridge; onClose: () => void }) {
-  const [place, setPlace] = useState(() => ({ list: images, index: Math.max(0, Math.min(images.length - 1, initialIndex)) }));
-  const index = place.list === images ? place.index : followPicture(place.list, place.index, images);
-  if (place.list !== images) setPlace({ list: images, index });
-  const setIndex = (next: number) => setPlace({ list: images, index: next });
+export function ImageViewer({ images, initialIndex, onShow, bridge, onClose }: { images: PhoneImage[]; initialIndex: number; onShow?: (id: string) => void; bridge: PhoneBridge; onClose: () => void }) {
+  const [picked, setPicked] = useState(images[initialIndex]!);
+  const index = Math.max(0, images.indexOf(picked));
+  const shownId = images[index]?.id;
+  useEffect(() => { if (shownId) onShow?.(shownId); }, [shownId, onShow]);
   const [chrome, setChrome] = useState(true);
   const [note, setNote] = useState<{ text: string; failed: boolean } | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -92,11 +90,9 @@ export function ImageViewer({ images, initialIndex, bridge, onClose }: { images:
   const neighbours = useTransform(dragY, (y) => Math.max(0, 1 - Math.abs(y) / 24));
   const runs = useRef<AnimationPlaybackControls[]>([]);
   const stopAll = () => { for (const run of runs.current) run.stop(); runs.current = []; };
-  const to = (value: MotionValue<number>, target: number, options: Parameters<typeof animate>[2] = SPRING) => {
-    const run = animate(value, target, reduced ? { duration: dur.fast, ease: ease.out } : options as never);
-    runs.current.push(run);
-    return run;
-  };
+  const spring = (value: MotionValue<number>, target: number, options: Parameters<typeof animate>[2] = SPRING) =>
+    animate(value, target, reduced ? { duration: dur.fast, ease: ease.out } : options as never);
+  const to = (...run: Parameters<typeof spring>) => { runs.current.push(spring(...run)); };
 
   const closing = useRef(false);
   const close = useCallback((velocity = 0) => {
@@ -118,7 +114,7 @@ export function ImageViewer({ images, initialIndex, bridge, onClose }: { images:
     window.addEventListener("resize", onResize);
     return () => { back(); window.removeEventListener("resize", onResize); };
   }, []);
-  useLayoutEffect(() => { track.set(-index * stage.w); }, [stage.w, images]);
+  useLayoutEffect(() => { track.jump(-index * stage.w); }, [stage.w, images]);
 
   const picture = () => fitted(naturals.current.get(images[index]!.src) ?? stage, stage);
   const resetZoom = () => { to(scale, 1); to(panX, 0); to(panY, 0); };
@@ -126,8 +122,18 @@ export function ImageViewer({ images, initialIndex, bridge, onClose }: { images:
     const next = Math.max(0, Math.min(images.length - 1, index + step));
     if (next !== index) { haptic("pick"); scale.set(1); panX.set(0); panY.set(0); }
     to(track, -next * stage.w, { type: "spring", stiffness: 380, damping: 40, velocity });
-    if (next !== index) setIndex(next);
-  }, [index, images.length, stage.w]);
+    if (next !== index) setPicked(images[next]!);
+  }, [index, images, stage.w]);
+  const pick = useCallback((next: number) => {
+    if (next === index) return;
+    haptic("pick");
+    stopAll();
+    scale.set(1);
+    panX.set(0);
+    panY.set(0);
+    track.set(-next * stage.w);
+    setPicked(images[next]!);
+  }, [index, images, stage.w]);
 
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<Gesture | null>(null);
@@ -189,8 +195,8 @@ export function ImageViewer({ images, initialIndex, bridge, onClose }: { images:
       const edge = (index === 0 && dx > 0) || (index === images.length - 1 && dx < 0);
       track.set(-index * stage.w + (edge ? rubber(dx) : dx));
     } else {
-      dragX.set(dx * 0.6);
-      dragY.set(dy);
+      dragX.jump(dx * 0.6);
+      dragY.jump(dy);
     }
   };
 
@@ -222,8 +228,8 @@ export function ImageViewer({ images, initialIndex, bridge, onClose }: { images:
       close(velocity.y);
     } else {
       setChrome(true);
-      to(dragX, 0);
-      to(dragY, 0, { ...SPRING, velocity: velocity.y });
+      spring(dragX, 0);
+      spring(dragY, 0, { ...SPRING, velocity: velocity.y });
     }
   };
 
@@ -283,7 +289,8 @@ export function ImageViewer({ images, initialIndex, bridge, onClose }: { images:
   };
   shareRef.current = share;
   const canShare = Boolean(bridge.shareFile || (current.openUrl && bridge.share));
-  const countText = images.length > 1 ? t("mobile.image.count", { index: index + 1, count: images.length }) : null;
+  const inMessage = placeInMessage(images, index);
+  const countText = inMessage.count > 1 ? t("mobile.image.count", inMessage) : null;
 
   useEffect(() => {
     if (!glass?.viewer) return;
@@ -336,7 +343,7 @@ export function ImageViewer({ images, initialIndex, bridge, onClose }: { images:
         <motion.div className="absolute inset-0" style={{ transform: lift, opacity: reduced ? shown : undefined }}>
           <motion.div className="absolute inset-y-0 start-0" style={{ transform: trackTransform, width: stage.w * images.length }}>
             {images.map((image, i) => Math.abs(i - index) <= 1 && (
-              <Slide key={`${i}:${image.src}`} image={image} index={i} width={stage.w} current={i === index} scale={scale} panX={panX} panY={panY} neighbours={neighbours}
+              <Slide key={`${image.id ?? i}:${image.src}`} image={image} index={i} width={stage.w} current={i === index} scale={scale} panX={panX} panY={panY} neighbours={neighbours}
                 onNatural={(size) => { naturals.current.set(image.src, size); }} />
             ))}
           </motion.div>
@@ -352,9 +359,7 @@ export function ImageViewer({ images, initialIndex, bridge, onClose }: { images:
         </button> : <span className="size-11" />}
       </div>
       <div className={cn("viewer-chrome pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 ps-[calc(var(--m-safe-left)+24px)] pe-[calc(var(--m-safe-right)+24px)] pb-[calc(var(--m-safe-bottom)+16px)]", chrome ? "opacity-100" : "opacity-0")}>
-        {images.length > 1 && <div className="flex gap-1.5" aria-hidden="true">
-          {images.map((_, i) => <span key={i} className={cn("size-1.5 rounded-full transition-colors duration-150", i === index ? "bg-[rgb(245_245_245)]" : "bg-[rgb(245_245_245/0.35)]")} />)}
-        </div>}
+        {images.length > 1 && <div inert={!chrome} className="pointer-events-auto max-w-full text-[rgb(245_245_245)]"><ViewerStrip images={images} index={index} onPick={pick} /></div>}
         {!STORED_NAME.test(current.name) && <span className="max-w-full truncate text-[13px] text-[rgb(245_245_245/0.66)]">{current.name}</span>}
       </div>
       <ViewerNote show={Boolean(note)} text={note?.text ?? ""} failed={note?.failed} dark />

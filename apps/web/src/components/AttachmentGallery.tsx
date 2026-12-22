@@ -515,7 +515,7 @@ export function AttachmentGallery({ images = [], files = [], message, media, eag
 
 function ViewerThumbnail({ image, ...rest }: Omit<ComponentProps<typeof AttachmentThumbnail>, "onPreview">) {
   const viewer = useViewerImage<HTMLSpanElement>(image);
-  return <span ref={viewer.ref} className="contents"><AttachmentThumbnail image={image} onPreview={viewer.open} onSize={(size) => rememberImageSize(image.src, size)} {...rest} /></span>;
+  return <span ref={viewer.ref} className="contents"><AttachmentThumbnail image={image} onPreview={viewer.open} onLoaded={viewer.onLoaded} onSize={(size) => rememberImageSize(image.src, size)} {...rest} /></span>;
 }
 
 function SingleImage({ image, eager }: { image: PreviewImage; eager: boolean }) {
