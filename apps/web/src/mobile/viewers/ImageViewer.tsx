@@ -62,12 +62,10 @@ function Slide({ image, index, width, scale, panX, panY, current, neighbours, on
  * between a message's pictures, and pull one up or down to put it back, the page fading in behind as it follows the
  * finger. A tap hides and shows the controls. */
 export function ImageViewer({ images, initialIndex, bridge, onClose }: { images: PhoneImage[]; initialIndex: number; bridge: PhoneBridge; onClose: () => void }) {
-  const [index, setIndex] = useState(() => Math.max(0, Math.min(images.length - 1, initialIndex)));
-  const [list, setList] = useState(images);
-  if (list !== images) {
-    setList(images);
-    setIndex(followPicture(list, index, images));
-  }
+  const [place, setPlace] = useState(() => ({ list: images, index: Math.max(0, Math.min(images.length - 1, initialIndex)) }));
+  const index = place.list === images ? place.index : followPicture(place.list, place.index, images);
+  if (place.list !== images) setPlace({ list: images, index });
+  const setIndex = (next: number) => setPlace({ list: images, index: next });
   const [chrome, setChrome] = useState(true);
   const [note, setNote] = useState<{ text: string; failed: boolean } | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -120,7 +118,7 @@ export function ImageViewer({ images, initialIndex, bridge, onClose }: { images:
     window.addEventListener("resize", onResize);
     return () => { back(); window.removeEventListener("resize", onResize); };
   }, []);
-  useLayoutEffect(() => { track.set(-index * stage.w); }, [stage.w, list]);
+  useLayoutEffect(() => { track.set(-index * stage.w); }, [stage.w, images]);
 
   const picture = () => fitted(naturals.current.get(images[index]!.src) ?? stage, stage);
   const resetZoom = () => { to(scale, 1); to(panX, 0); to(panY, 0); };

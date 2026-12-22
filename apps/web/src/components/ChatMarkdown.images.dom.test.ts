@@ -6,6 +6,7 @@ import { AttachmentGallery } from "./AttachmentGallery";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { AttachmentPreviewDialog } from "./ImagePreviewDialog";
 import { splitReplyBlocks } from "@/lib/formatted-reply";
+import { splitConversationalReply } from "../../../../packages/shared/reply-style";
 import { messageImageTargetAt } from "../../../server/message-file";
 import { MessageImageViewer } from "./MessageImages";
 import { PlatformContext, type MobilePlatform } from "@/mobile/platform";
@@ -167,6 +168,15 @@ describe("one viewer for a whole message", () => {
     expect(asked.map((ref) => messageImageTargetAt(text, Number(ref)))).toEqual(["/workspace/first.png", "/workspace/second.png"]);
   });
 
+  it("draws a conversational reply's run of pictures as one album, each asked for by its place in the message", async () => {
+    const text = `Here they are:\n\n${pictures(4)}\n\nWhich one?`;
+    await show(createElement(MessageImageViewer, null, ...splitConversationalReply(text).map((part) =>
+      createElement(ChatMarkdown, { key: part.start, text: part.text, sourceStart: part.start, message }))));
+    expect(tiles()).toEqual(["Preview pic 1", "Preview pic 2", "Preview pic 3", "Preview pic 4"]);
+    const asked = [...host.querySelectorAll("img")].map((picture) => new URL(picture.src, "http://app.test").searchParams.get("ref"));
+    expect(asked.map((ref) => messageImageTargetAt(text, Number(ref)))).toEqual([1, 2, 3, 4].map((index) => `/workspace/pic-${index}.png`));
+  });
+
   it("takes in pictures that stream in while it is open and lets go of ones an edit removes", async () => {
     await reply(pictures(2));
     await click("Preview pic 1");
@@ -239,6 +249,31 @@ describe("the phone's full screen viewer", () => {
     await phone("![pic 2](/workspace/pic-2.png)\n\n![pic 3](/workspace/pic-3.png)");
     expect(phoneCounter()).toBe("1 of 2");
     expect(shown()).toContain("pic 2");
+  });
+});
+
+describe("the phone's full screen viewer after an edit", () => {
+  const platform = { openExternal: async () => {} } as unknown as MobilePlatform;
+  const phoneCounter = () => [...document.querySelectorAll("[data-image-viewer] *")].map((node) => node.textContent).find((text) => /^\d+ of \d+$/.test(text ?? ""));
+  const phone = (text: string) => show(createElement(PlatformContext.Provider, { value: platform },
+    createElement(ViewerHost, { rootRef: createRef<HTMLElement>() }),
+    createElement(ChatMarkdown, { text, message })));
+
+  it("moves to a picture still there when the edit removes the one it shows", async () => {
+    await phone(pictures(3));
+    await click("Preview pic 3");
+    expect(phoneCounter()).toBe("3 of 3");
+    await phone(pictures(1));
+    expect(shown()).toContain("pic 1");
+    expect(phoneCounter()).toBeUndefined();
+  });
+
+  it("goes away when the edit takes every picture out of the message", async () => {
+    await phone(pictures(2));
+    await click("Preview pic 2");
+    expect(viewers()).toHaveLength(1);
+    await phone("Only words now.");
+    expect(viewers()).toHaveLength(0);
   });
 });
 

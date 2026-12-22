@@ -41,6 +41,17 @@ describe("splitConversationalReply", () => {
     ]);
   });
 
+  it("keeps a run of pictures together, each at its place in the reply", () => {
+    const text = "Here they are:\n\n![a](/workspace/a.png)\n\n![b](/workspace/b.png)\n\n\n![c](/workspace/c.png)\n![d](/workspace/d.png)\n\nWhich one?";
+    const parts = splitConversationalReply(text);
+    expect(parts.map((part) => part.text)).toEqual([
+      "Here they are:",
+      "![a](/workspace/a.png)\n\n![b](/workspace/b.png)\n\n\n![c](/workspace/c.png)\n![d](/workspace/d.png)",
+      "Which one?",
+    ]);
+    for (const part of parts) expect(text.slice(part.start, part.start + part.text.length)).toBe(part.text);
+  });
+
   it("keeps the indentation of an indented code block", () => {
     expect(texts("Run this:\n\n    npm test\n\nDone?")).toEqual(["Run this:", "    npm test", "Done?"]);
   });

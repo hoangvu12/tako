@@ -95,6 +95,7 @@ export function AttachmentPreviewDialog(props: PreviewDialogProps) {
   useEffect(() => {
     phone?.view({ kind: "images", images: items.map(({ src, name, openUrl }) => ({ src, name, openUrl })), index: firstIndex }, closePhone);
   }, [phone, items, firstIndex, closePhone]);
+  useEffect(() => () => phone?.dismiss?.(closePhone), [phone, closePhone]);
   return phone ? null : <PreviewDialog {...props} />;
 }
 

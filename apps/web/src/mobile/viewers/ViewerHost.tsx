@@ -64,7 +64,14 @@ export function ViewerHost({ rootRef }: { rootRef: RefObject<HTMLElement | null>
     });
     setOpen(true);
   };
-  const bridge = useMemo(() => bridgeFor(platform, (view, onClose) => openView.current(view, onClose)), [platform]);
+  const showing = useRef(shown);
+  showing.current = shown;
+  const dismiss = (onClose: () => void) => {
+    if (showing.current?.onClose !== onClose) return;
+    setShown(null);
+    setOpen(false);
+  };
+  const bridge = useMemo(() => ({ ...bridgeFor(platform, (view, onClose) => openView.current(view, onClose)), dismiss }), [platform]);
   useLayoutEffect(() => setPhoneBridge(bridge), [bridge]);
 
   useEffect(() => {

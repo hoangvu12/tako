@@ -31,6 +31,8 @@ export interface PhoneBridge {
   /** opens `view` full screen; `onClose` runs once it is gone. Called again with the same `onClose` while that view is
    * open, it updates the open view in place. */
   view(view: PhoneView, onClose?: () => void): void;
+  /** takes away the view opened with this `onClose`, if it is still shown; `onClose` does not run */
+  dismiss?(onClose: () => void): void;
 }
 
 let bridge: PhoneBridge | null = null;
