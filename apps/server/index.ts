@@ -239,7 +239,7 @@ import { createGoalCards } from "./host/goal-cards.ts";
 import { createOneOnOneGoals } from "./host/one-on-one-goals.ts";
 
 import { BUILT_IN_DRIVERS } from "./drivers/builtIn.ts";
-import { openCardRows, readMessageText, recentMessages, closeMessageSearch, closeMessageDb, chatFollowups, cancelledChatFollowup, settleChatFollowups, threadsReferencing, logNotification, recentNotificationLog, lastRowAt, threadsWithCardsSince, optionCardsForTools } from "./message-db.ts"; import { createPastChats } from "./host/past-chats-host.ts"; import { searchOwnMessages } from "./own-message-search.ts";
+import { openCardRows, readMessageText, recentMessages, closeMessageSearch, closeMessageDb, chatFollowups, cancelledChatFollowup, settleChatFollowups, threadsReferencing, logNotification, recentNotificationLog, lastRowAt, threadsWithCardsSince, optionCardsForTools, runningCompactionMessages } from "./message-db.ts"; import { createPastChats } from "./host/past-chats-host.ts"; import { searchOwnMessages } from "./own-message-search.ts";
 import { claimRecallCrossings, recallCrossingLabel } from "./recall-disclosure.ts";
 import { parseSince, parseUntil } from "./recent-work.ts";
 import { createFailureNotices } from "./host/failure-notices.ts";
@@ -5073,7 +5073,7 @@ const compactionRows = createCompactionRows({
   append: (threadId, compacted) => store.appendMessage(threadId, { role: "bot", kind: "compacted", compacted })?.id,
   patch: (threadId, id, compacted) => { store.patchMessage(threadId, id, { compacted }); },
 });
-store.stopCompactionsLeftRunning();
+compactionRows.stopLeftRunning(runningCompactionMessages());
 const idleCompaction = createIdleCompaction({
   now: () => Date.now(),
   ...(Number(process.env.DUSK_IDLE_COMPACT_AFTER_MS) > 0 ? { fireAfterRequestStartMs: Number(process.env.DUSK_IDLE_COMPACT_AFTER_MS) } : {}),

@@ -57,6 +57,10 @@ export function createCompactionRows(deps: CompactionRowsDeps) {
       if (latest.has(threadId) && deps.shown(threadId)) patch(threadId, { summary });
     },
 
+    stopLeftRunning(rows: Array<{ threadId: string; message: { id: string; compacted?: Compacted } }>): void {
+      for (const { threadId, message } of rows) deps.patch(threadId, message.id, { ...message.compacted!, state: "stopped" });
+    },
+
     turnEnded(threadId: string): void {
       if (latest.get(threadId)?.row.state === "running") patch(threadId, { state: "stopped" });
       const row = latest.get(threadId)?.row;

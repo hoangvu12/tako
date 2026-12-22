@@ -886,12 +886,6 @@ export class Store {
     return true;
   }
 
-  stopCompactionsLeftRunning(): void {
-    for (const { threadId, message } of mdb.runningCompactionMessages()) {
-      this.patchMessage(threadId, message.id, { compacted: { ...message.compacted!, state: "stopped" } });
-    }
-  }
-
   reconcileInterruptedGroupGoals(
     resolve?: (
       runId: string,
