@@ -80,14 +80,17 @@ it("hands an old main bot's routines, waits and memory to the main bot on Home o
   await expect.poll(async () => (await waits(serverA)).length, POLL).toBe(2);
   await expect.poll(async () => (await mainBots(serverA))[0].busy, POLL).toBe(false);
 
-  const { staysBehind, moves } = await ok(home, "GET", `/api/home/plan?home=${home.id}`);
+  const { staysBehind, moves, confirm } = await ok(home, "GET", `/api/home/plan?home=${home.id}`);
   expect(moves).toBeNull();
   expect(staysBehind).toEqual([{ kind: "webhook", names: ["Garden sensor"] }, { kind: "wait", names: ["the export"] }, { kind: "instructions", names: [] }]);
   const before = { routines: await routines(serverA), waits: await waits(serverA), memory: await memory(serverA, old.id) };
   expect(before.routines).toEqual({ "Seeds on": { bot: old.id, on: true }, "Seeds off": { bot: old.id, on: false } });
 
   const letThrough = linked.wires[0]!.answerInstead(({ route }) => route === "bot-move-part", { status: 503, error: "Gone." });
-  await ok(home, "PUT", "/api/home", { home: home.id });
+  const refused = await fetch(`${home.url}/api/home`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ home: home.id }) });
+  expect({ status: refused.status, body: await refused.json() }).toMatchObject({ status: 409, body: { staysBehind, moves: null, confirm } });
+  expect((await ok(home, "GET", "/api/home")).home).toBeNull();
+  await ok(home, "PUT", "/api/home", { home: home.id, confirm });
   await expect.poll(moveState, POLL).toBe("failed");
   expect({ routines: await routines(serverA), waits: await waits(serverA), memory: await memory(serverA, old.id) }).toEqual(before);
   expect((await mainBots(serverA))[0]).toMatchObject({ id: old.id });

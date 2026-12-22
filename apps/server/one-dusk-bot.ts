@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 
 import { defaultBotPerson } from "../../packages/shared/default-bot.ts";
+import type { StaysBehind } from "../../packages/shared/device-move.ts";
+import type { ApprovedLists } from "./home/home.ts";
 import type { HomeIndex } from "./home-index/device.ts";
 import type { HostedBot } from "./remote-threads/persona.ts";
 import type { BotRecord, Store } from "./store.ts";
@@ -13,7 +15,8 @@ export function retireDuskBotOffHome(deps: {
   self: string;
   chosenHome(): string | null;
   index: Pick<HomeIndex, "lastRead" | "gap">;
-  moveTo(botId: string, deviceId: string, into?: string): void;
+  moveTo(botId: string, deviceId: string, approved: { at: number; list: readonly StaysBehind[] }, into?: string): void;
+  approval(): { at: number; lists: ApprovedLists };
   holdsForHome(): boolean;
 }): void {
   const home = deps.chosenHome();
@@ -24,7 +27,8 @@ export function retireDuskBotOffHome(deps: {
   if (!view || deps.index.gap() || !view.devices.some((device) => device.id === home)) return;
   const homeDusk = view.bots.find((row) => row.owner === home && row.defaultBot && !defaultBotPerson(row));
   if (homeDusk && deps.holdsForHome()) return;
-  deps.moveTo(found.id, home, homeDusk?.id);
+  const { at, lists } = deps.approval();
+  deps.moveTo(found.id, home, { at, list: lists[deps.self] ?? [] }, homeDusk?.id);
 }
 
 export async function leaveToHomesMainBot(deps: {

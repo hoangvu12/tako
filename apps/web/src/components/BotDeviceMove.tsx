@@ -5,6 +5,7 @@ import { activeLocale, t } from "@/lib/i18n";
 import { api, type Bot } from "@/state/store";
 import { ApiError } from "@/state/api";
 import type { DevicesView, WireDevice } from "../../../../packages/shared/device-link";
+import type { HomeView } from "../../../../packages/shared/home";
 import { SET_UP_AGAIN, STOPS_WORKING, type DeviceMovePlan, type HomePlan, type StaysBehind, type StaysBehindKind } from "../../../../packages/shared/device-move";
 
 export function useMoveTargets(bot: Pick<Bot, "deviceId" | "deviceOffline"> | undefined): WireDevice[] {
@@ -23,8 +24,8 @@ export function useMoveTargets(bot: Pick<Bot, "deviceId" | "deviceOffline"> | un
   return devices.filter((device) => (bot.deviceOffline === undefined ? !device.self : device.id !== bot.deviceId));
 }
 
-const planIn = (error: unknown): DeviceMovePlan | null =>
-  error instanceof ApiError && error.status === 409 && Array.isArray(error.body?.staysBehind) ? error.body as unknown as DeviceMovePlan : null;
+const planIn = <Plan extends DeviceMovePlan | HomePlan>(error: unknown): Plan | null =>
+  error instanceof ApiError && error.status === 409 && Array.isArray(error.body?.staysBehind) ? error.body as unknown as Plan : null;
 
 function StaysBehindGroup({ heading, kinds, items }: { heading: string; kinds: readonly StaysBehindKind[]; items: StaysBehind[] }) {
   const shown = items.filter((item) => kinds.includes(item.kind));
@@ -61,13 +62,22 @@ function confirmStaysBehind(items: StaysBehind[], device: string, words: Pick<Co
   });
 }
 
-export async function confirmNewHome(home: Pick<WireDevice, "id" | "name">): Promise<boolean> {
-  const { staysBehind, moves } = await api<HomePlan>(`/api/home/plan?home=${home.id}`);
-  return !staysBehind.length || confirmStaysBehind(staysBehind, home.name, {
-    title: t("moveDevice.mainBot.title", { device: home.name }),
-    body: moves ? t("moveDevice.mainBot.body", { bot: moves }) : t("moveDevice.mainBot.joins"),
-    confirmLabel: t("moveDevice.mainBot.confirm"),
-  });
+export async function changeHome(home: Pick<WireDevice, "id" | "name">): Promise<HomeView | null> {
+  let confirm: string | undefined;
+  for (;;) {
+    try {
+      return await api<HomeView>("/api/home", { method: "PUT", body: JSON.stringify({ home: home.id, confirm }) });
+    } catch (error) {
+      const plan = planIn<HomePlan>(error);
+      if (!plan) throw error;
+      if (!await confirmStaysBehind(plan.staysBehind, home.name, {
+        title: t("moveDevice.mainBot.title", { device: home.name }),
+        body: plan.moves ? t("moveDevice.mainBot.body", { bot: plan.moves }) : t("moveDevice.mainBot.joins"),
+        confirmLabel: t("moveDevice.mainBot.confirm"),
+      })) return null;
+      confirm = plan.confirm;
+    }
+  }
 }
 
 export async function moveBotToDevice(bot: Pick<Bot, "id" | "name">, device: WireDevice): Promise<void> {
@@ -77,7 +87,7 @@ export async function moveBotToDevice(bot: Pick<Bot, "id" | "name">, device: Wir
       await api(`/api/device-moves/${bot.id}`, { method: "POST", body: JSON.stringify({ deviceId: device.id, confirm }) });
       return;
     } catch (error) {
-      const plan = planIn(error);
+      const plan = planIn<DeviceMovePlan>(error);
       if (!plan) throw error;
       if (!await confirmStaysBehind(plan.staysBehind, device.name, {
         title: t("moveDevice.title", { bot: bot.name, device: device.name }),

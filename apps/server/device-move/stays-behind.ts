@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
+import { z } from "zod";
 
 import { SET_UP_AGAIN, STOPS_WORKING, type DeviceMovePlan, type StaysBehind, type StaysBehindKind } from "../../../packages/shared/device-move.ts";
 import type { MessengerPlatform } from "../../../packages/shared/messengers.ts";
@@ -83,6 +84,8 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
   whole("customAccess", bot.approvalMode === "custom");
   return out.sort((a, b) => SHOWN_IN_ORDER.indexOf(a.kind) - SHOWN_IN_ORDER.indexOf(b.kind));
 }
+
+export const staysBehindSchema = z.array(z.object({ kind: z.enum([...STOPS_WORKING, ...SET_UP_AGAIN]), names: z.array(z.string()) }));
 
 export const movePlan = (list: StaysBehind[]): DeviceMovePlan =>
   ({ staysBehind: list, confirm: createHash("sha256").update(JSON.stringify(list)).digest("hex").slice(0, 32) });

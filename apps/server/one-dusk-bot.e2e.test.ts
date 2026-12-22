@@ -136,7 +136,8 @@ describe("one dusk bot, on Home", () => {
     await laptopC.start();
     await expect.poll(async () => (await devices(home)).find((device) => device.id === laptopC.id)?.online, POLL).toBe(true);
 
-    expect((await api(home, "PUT", "/api/home", { home: laptopC.id })).status).toBe(200);
+    const { confirm } = (await api(serverA, "GET", `/api/home/plan?home=${laptopC.id}`)).body;
+    expect((await api(home, "PUT", "/api/home", { home: laptopC.id, confirm })).status).toBe(200);
     await expect.poll(async () => (await api(home, "GET", `/api/device-moves/${homeDusk}`)).body.move, { ...POLL, timeout: 60_000 }).toMatchObject({ state: "failed" });
     await new Promise((resolve) => setTimeout(resolve, 8_000));
     expect(failedMoves(home)).toHaveLength(1);

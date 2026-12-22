@@ -139,6 +139,7 @@
   "server.moves.stayedBehind": "{bot} ist auf {here} umgezogen, das neue Home-Gerät. Einiges ist nicht mitgekommen.\n{list}",
   "server.moves.joined": "{bot} hat die Routinen, Erinnerungen und das Gedächtnis des Haupt-Bots auf {device} übernommen.",
   "server.moves.joinedFiles": "Seine Dateien liegen im Ordner „{folder}“.",
+  "server.moves.asksAgain": "{bot} ist noch nicht auf {device} umgezogen. Einiges kann nicht mitkommen, und dem wurde noch nicht zugestimmt. Die Liste steht in den Einstellungen unter Home.\n{list}",
   "server.moves.joinedWithout": "Einiges ist nicht mitgekommen.\n{list}",
   "server.moves.stops": "Funktioniert nicht mehr",
   "server.moves.setUpAgain": "Neu einrichten",

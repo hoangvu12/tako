@@ -3,7 +3,7 @@ import { act } from "react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import type { DeviceMovePlan } from "../../../../packages/shared/device-move";
-import { confirmNewHome, moveBotToDevice } from "./BotDeviceMove";
+import { changeHome, moveBotToDevice } from "./BotDeviceMove";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -76,22 +76,32 @@ it("puts what stops working before what is set up again on the new device, and c
   await moving;
 });
 
-it("shows what stays behind before Home changes, says who moves or who takes over, and passes on the person's answer", async () => {
-  for (const [label, answer, moves, said] of [["Cancel", false, "Tako", "Tako moves there too."], ["Change home", true, null, "The main bot there takes over"]] as const) {
-    const sent = server([200, { moves, staysBehind: [{ kind: "webhook", names: ["Sales form"] }] }]);
-    const asked = confirmNewHome(DESK);
-    await settle();
-    expect(dialog()!.textContent).toContain("Make desktop-f the home device?");
-    expect(dialog()!.textContent).toContain(said);
-    expect(dialog()!.textContent).toContain("Sales form");
-    await press(label);
-    expect(await asked).toBe(answer);
-    expect(sent).toEqual(["/api/home/plan?home=desk"]);
-  }
+it("changes Home only with a yes to the list on screen, asks again when that changed, and says who moves or who takes over", async () => {
+  const home = { home: "desk", reachable: true, devices: [] };
+  const sent = server([409, { error: "x", moves: "Tako", ...plan("one", ["Sales form"]) }], [409, { error: "x", moves: null, ...plan("two", ["Sales form", "Orders"]) }], [200, home]);
+  const changing = changeHome(DESK);
+  await settle();
+  expect(dialog()!.textContent).toContain("Make desktop-f the home device?");
+  expect(dialog()!.textContent).toContain("Tako moves there too.");
+  expect(dialog()!.textContent).toContain("Sales form");
+  await press("Change home");
+  expect(dialog()!.textContent).toContain("The main bot there takes over");
+  expect(dialog()!.textContent).toContain("Orders");
+  await press("Change home");
+  expect(await changing).toEqual(home);
+  expect(sent).toEqual([{ home: "desk" }, { home: "desk", confirm: "one" }, { home: "desk", confirm: "two" }]);
 });
 
-it("lets Home change without asking when nothing stays behind", async () => {
-  server([200, { moves: "Tako", staysBehind: [] }]);
-  expect(await confirmNewHome(DESK)).toBe(true);
+it("leaves Home as it is when the person says no, and changes it without asking when nothing stays behind", async () => {
+  const sent = server([409, { error: "x", moves: "Tako", ...plan("one", ["Sales form"]) }]);
+  const changing = changeHome(DESK);
+  await settle();
+  await press("Cancel");
+  expect(await changing).toBeNull();
+  expect(sent).toHaveLength(1);
+
+  const home = { home: "desk", reachable: true, devices: [] };
+  server([200, home]);
+  expect(await changeHome(DESK)).toEqual(home);
   expect(dialog()).toBeUndefined();
 });
