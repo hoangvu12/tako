@@ -68,6 +68,7 @@
 //     {"endTurn": true} prints the turn's result there and plays on, as a background subagent runs past its turn;
 //     {"untilRelease": true} waits until FAKE_CLAUDE_RELEASE exists; {"notificationTurn": true} plays the turn 2.1.353
 //     starts for a task_notification that arrives after its turn
+//   FAKE_CLAUDE_CONTEXT_WINDOW  the contextWindow each result reports for the model in modelUsage
 //   FAKE_CLAUDE_STREAM_CADENCE  "chars:ms" (happy mode): stream each scripted reply as
 //     text_delta chunks of `chars` chars every `ms` ms before its assistant message, after FAKE_CLAUDE_TOOL_CALLS_FILE's calls
 //   FAKE_CLAUDE_USES_CLOUD_COMPUTER  1: claim the mounted computer's control gate before continuing
@@ -609,7 +610,7 @@ const replaySteered = () => {
 const lateSteers: JsonValue[] = [];
 let lateContinuation = false;
 let lateTurnWaiting = false;
-type FakeModelUsage = { inputTokens: number; outputTokens: number; cacheReadInputTokens: number; cacheCreationInputTokens: number; costUSD: number };
+type FakeModelUsage = { inputTokens: number; outputTokens: number; cacheReadInputTokens: number; cacheCreationInputTokens: number; costUSD: number; contextWindow?: number };
 const costStateFile = process.env.FAKE_CLAUDE_COST_STATE ? join(process.env.FAKE_CLAUDE_COST_STATE, `${sessionId}.json`) : null;
 const runningCost: { total: number; modelUsage: Record<string, FakeModelUsage> } = (() => {
   if (costStateFile && argv.includes("--resume")) {
@@ -1371,6 +1372,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
     counted.cacheReadInputTokens += 2;
     counted.outputTokens += 5;
     counted.costUSD = Number((counted.costUSD + 0.01).toFixed(2));
+    if (process.env.FAKE_CLAUDE_CONTEXT_WINDOW) counted.contextWindow = Number(process.env.FAKE_CLAUDE_CONTEXT_WINDOW);
     if (costStateFile) writeFileSync(costStateFile, JSON.stringify(runningCost));
     const queued = process.env.FAKE_CLAUDE_QUEUED_TURN_COUNT;
     out({

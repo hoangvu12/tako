@@ -66,6 +66,12 @@ export function claudeCostSnapshot(total: unknown, modelUsage: unknown): ClaudeC
   return { total, models };
 }
 
+export function claudeReportedWindow(model: string | null | undefined, modelUsage: unknown): number | undefined {
+  if (!model?.startsWith("claude-")) return undefined;
+  const reported = (modelUsage as Record<string, { contextWindow?: unknown } | undefined> | undefined)?.[model]?.contextWindow;
+  return typeof reported === "number" && reported > 0 ? reported : undefined;
+}
+
 /** The running total a resumed session carried before this process's first turn. On --resume the
  * CLI (2.1.282) restores cost from an earlier state, not always the latest one seen. */
 export function restoredCostBase(
