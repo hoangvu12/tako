@@ -174,7 +174,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     return new Promise((resolve, reject) => {
       const req = request({ host: address, port, path: `/link/${route}`, method: "POST", localAddress: tailnet?.self.address, headers: { ...out.headers, [CALLER_HEADER]: id } }, resolve);
       req.setTimeout(STREAM_IDLE_MS, () => req.destroy());
-      req.on("error", () => reject(new DeviceLinkError(504, `${name} did not answer.`)));
+      req.on("error", (error: NodeJS.ErrnoException) => reject(new DeviceLinkError(error.syscall === "connect" ? 503 : 504, `${name} did not answer.`)));
       if (out.body) pipeline(out.body, req, () => {});
       else req.end();
     });
