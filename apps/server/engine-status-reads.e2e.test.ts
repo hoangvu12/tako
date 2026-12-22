@@ -111,6 +111,11 @@ it("lists a model an updated Claude Code adds once the engine's models are refre
   expect(ids.filter((id) => id.startsWith("claude-sonnet-5-5"))).toEqual(["claude-sonnet-5-5"]);
   expect(ids).not.toContain("sonnet");
   expect(claudeIds(await server.call("GET", "/api/instances"))).toContain("claude-opus-9");
+
+  cliLists([]);
+  const failed = await server.call("POST", "/api/instances/refresh-models", { instanceIds: ["claude"] });
+  expect(failed.failed).toEqual(["claude"]);
+  expect(claudeIds(failed)).toContain("claude-opus-9");
 }, 60_000);
 
 it("probes again after a sign-out, a model refresh, a saved key and a Claude update, and reuses the last read otherwise", async () => {

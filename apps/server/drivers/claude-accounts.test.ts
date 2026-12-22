@@ -114,7 +114,7 @@ describe("Claude account configuration", () => {
       recorder.stop();
       expect(await provider.reviewPermission?.("review fixture only")).toBe(`${name}@example.test`);
       const recorded = calls(dirs[index]!);
-      expect(recorded).toHaveLength(5);
+      expect(recorded).toHaveLength(4);
       for (const call of recorded) {
         expect(call.configDir).toBe(dirs[index]);
         expect(call.home).toBe(process.env.HOME);

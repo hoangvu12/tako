@@ -93,3 +93,10 @@ export function withListedClaudeModels(catalog: ModelCatalog, listed: readonly C
   }
   return { ...catalog, options };
 }
+
+const OFFICIAL_CLAUDE_ID = /^claude-[a-z0-9.-]+$/;
+
+export function listedClaudeModelsOf(catalog: ModelCatalog): ClaudeListedModel[] {
+  return catalog.options.filter((option) => OFFICIAL_CLAUDE_ID.test(option.id))
+    .map((option) => ({ value: option.id, resolvedModel: option.id, displayName: option.label }));
+}

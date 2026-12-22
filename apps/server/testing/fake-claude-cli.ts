@@ -26,7 +26,8 @@
 //   FAKE_CLAUDE_QUICK_REPLY  text: `initialize` lists quick_reply_v1, and a message steered in with quick_reply true gets a
 //     system/quick_reply frame with this text after FAKE_CLAUDE_QUICK_REPLY_MS (default 0), as 2.1.353 does;
 //     FAKE_CLAUDE_INITIALIZE_MS holds the `initialize` answer that long
-//   FAKE_CLAUDE_MODELS_FILE  path of the JSON `models` array `initialize` answers with (2.1.322's shape), read on each answer
+//   FAKE_CLAUDE_MODELS_FILE  path of the JSON `models` array `initialize` answers with (2.1.322's shape), read on each answer;
+//     unset: it lists only claude-sonnet-5 as the default
 //   FAKE_CLAUDE_EXIT_AFTER_TURN  1: exit once the turn is answered, so later turns relaunch with --resume
 //   FAKE_CLAUDE_AUTH_AFTER_TURN  1: from the second turn, answer as not-logged-in; FAKE_CLAUDE_AUTH_AFTER_WORK  1: not-logged-in
 //     calls a tool first
@@ -124,7 +125,6 @@
 //     environment); FAKE_CLAUDE_SHELL_LOG  path: each such call appends {command, output}
 // total_cost_usd and modelUsage are running totals (0.01 per result), as the real CLI reports them.
 import { splitLaunchNote } from "./launch-note.ts";
-import { CLAUDE_MODEL_PROBE_ARGS } from "../drivers/claude-model-probe-args.ts";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { appendFileSync, closeSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
@@ -869,7 +869,7 @@ const relayAsk = async (ask: TestAsk): Promise<TestAnswer> => {
   return { behavior: "allow", updatedInput: response.updatedInput, ...(response.updatedPermissions ? { always: true } : {}) };
 };
 
-const modelProbe = argv.join(" ") === CLAUDE_MODEL_PROBE_ARGS.join(" ");
+const modelProbe = argv.join(" ") === '--print --input-format stream-json --output-format stream-json --verbose --strict-mcp-config --settings {"disableAllHooks":true}';
 const askSocket = argAfter("--input-format") === "stream-json" && !modelProbe ? (() => {
   const name = `fake-claude-ask-${process.pid}-${Math.random().toString(36).slice(2, 10)}`;
   const shared = process.env.FAKE_CLAUDE_DUMP ? dirname(process.env.FAKE_CLAUDE_DUMP) : process.env.FAKE_CLAUDE_DUMP_DIR ?? tmpdir();
@@ -1589,9 +1589,11 @@ process.stdin.on("data", (c) => {
         const answer = { type: "control_response", response: { subtype: "success", request_id: request.request_id, response: { capabilities: ["quick_reply_v1"] } } };
         setTimeout(() => out(answer), Number(process.env.FAKE_CLAUDE_INITIALIZE_MS ?? 0));
       }
-      else if (request.request?.subtype === "initialize" && process.env.FAKE_CLAUDE_MODELS_FILE && existsSync(process.env.FAKE_CLAUDE_MODELS_FILE)) {
-        const models = JSON.parse(readFileSync(process.env.FAKE_CLAUDE_MODELS_FILE, "utf8"));
-        out({ type: "control_response", response: { subtype: "success", request_id: request.request_id, response: { models } } });
+      else if (request.request?.subtype === "initialize") {
+        const file = process.env.FAKE_CLAUDE_MODELS_FILE;
+        const models = file ? JSON.parse(readFileSync(file, "utf8")) : [{ value: "default", resolvedModel: "claude-sonnet-5", displayName: "Default (recommended)" }];
+        const answer = { type: "control_response", response: { subtype: "success", request_id: request.request_id, response: { models } } };
+        setTimeout(() => out(answer), Number(process.env.FAKE_CLAUDE_INITIALIZE_MS ?? 0));
       }
       else out({ type: "control_response", response: { subtype: "success", request_id: request.request_id } });
       continue;
