@@ -1,9 +1,10 @@
 // Packs the bots' browser (agent-browser + Chromium headless shell) as a part the Mac installer leaves out: signs
 // every Mach-O with the release's Developer ID (hardened runtime, the app's entitlements), zips it for the release, and
 // writes the parts.json the app ships, which pins the zip's size and SHA-256. The app verifies both before using it.
-//   node scripts/pack-browser-part.mjs [--target darwin-arm64] [--version 0.2.13]
+//   node scripts/pack-browser-part.mjs [--target darwin-arm64] [--reuse]
+// --reuse pins the ad hoc signed zip already in release/ (the one the browser-parts release serves) instead of packing.
 // env: DUSK_PARTS_SIGN_IDENTITY (else MAC_SIGN_IDENTITY, else CSC_NAME, else ad hoc), DUSK_PARTS_KEYCHAIN
-// (else MAC_KEYCHAIN, else CSC_KEYCHAIN), DUSK_PARTS_BASE_URL (default: the public downloads release).
+// (else MAC_KEYCHAIN, else CSC_KEYCHAIN), DUSK_PARTS_BASE_URL (default: the browser-parts release).
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -14,9 +15,7 @@ import { browserBundleSpec } from "../apps/server/browser-bundle-release.ts";
 import { verifyBrowserBundle } from "./prepare-browser.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-export const DOWNLOADS_BASE = "https://github.com/DuskBotAI/duskbot-releases/releases/download";
-
-export const partFileName = (version, target) => `DuskBot-${version}-browser-${target}.zip`;
+export const DOWNLOADS_BASE = "https://github.com/hoangvu12/takodachi/releases/download/browser-parts";
 
 /** Same vendor builds, same id: a later app version reuses the browser it already has. */
 export function browserPartId(target) {
@@ -24,8 +23,10 @@ export function browserPartId(target) {
   return `agent-browser-${spec.engine.version}_chrome-${spec.chrome.version}_${target}`;
 }
 
-export function partUrl(version, target, base = process.env.DUSK_PARTS_BASE_URL || DOWNLOADS_BASE) {
-  return base === DOWNLOADS_BASE ? `${base}/v${version}/${partFileName(version, target)}` : `${base.replace(/\/$/, "")}/${version}/${partFileName(version, target)}`;
+export const partFileName = (target) => `${browserPartId(target)}.zip`;
+
+export function partUrl(target, base = process.env.DUSK_PARTS_BASE_URL || DOWNLOADS_BASE) {
+  return `${base.replace(/\/$/, "")}/${partFileName(target)}`;
 }
 
 export function signingIdentity(env = process.env) {
@@ -65,7 +66,24 @@ function teamOf(file) {
 
 const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
 
-export function packBrowserPart({ target, version, out = join(root, "release"), stagedRoot = join(root, "dist-native", "browser"), env = process.env }) {
+function pinBrowserPart(zip, target, teamId) {
+  const part = { name: "browser", id: browserPartId(target), target, url: partUrl(target), bytes: statSync(zip).size, sha256: sha256(zip), teamId };
+  const manifestDir = join(root, "dist-native", "parts", target);
+  mkdirSync(manifestDir, { recursive: true });
+  writeFileSync(join(manifestDir, "parts.json"), `${JSON.stringify({ v: 1, parts: [part] }, null, 2)}\n`);
+  return part;
+}
+
+export function reuseBrowserPart({ target, out = join(root, "release"), env = process.env }) {
+  if (signingIdentity(env).identity !== "-") throw new Error("only an ad hoc build reuses a published browser part; a Developer ID build packs its own");
+  const zip = join(out, partFileName(target));
+  if (!existsSync(zip)) throw new Error(`no browser part to reuse at ${zip}`);
+  const part = pinBrowserPart(zip, target, null);
+  console.log(`browser part: reused ${zip} (${Math.round(part.bytes / 1024 / 1024)} MB, ad hoc)`);
+  return { zip, part };
+}
+
+export function packBrowserPart({ target, out = join(root, "release"), stagedRoot = join(root, "dist-native", "browser"), env = process.env }) {
   if (!target.startsWith("darwin-")) throw new Error(`the browser is a downloaded part only on the Mac, not ${target}`);
   const staged = join(stagedRoot, target);
   verifyBrowserBundle(staged, target);
@@ -80,13 +98,10 @@ export function packBrowserPart({ target, version, out = join(root, "release"), 
     const teamId = signer.identity === "-" ? null : teamOf(join(bundle, browserBundleSpec(target).engine.executable));
     if (signer.identity !== "-" && !teamId) throw new Error("the signed browser names no Developer ID team");
     mkdirSync(out, { recursive: true });
-    const zip = join(out, partFileName(version, target));
+    const zip = join(out, partFileName(target));
     rmSync(zip, { force: true });
     execFileSync("ditto", ["-c", "-k", "--sequesterRsrc", bundle, zip]);
-    const part = { name: "browser", id: browserPartId(target), target, url: partUrl(version, target), bytes: statSync(zip).size, sha256: sha256(zip), teamId };
-    const manifestDir = join(root, "dist-native", "parts", target);
-    mkdirSync(manifestDir, { recursive: true });
-    writeFileSync(join(manifestDir, "parts.json"), `${JSON.stringify({ v: 1, parts: [part] }, null, 2)}\n`);
+    const part = pinBrowserPart(zip, target, teamId);
     console.log(`browser part: ${zip} (${Math.round(part.bytes / 1024 / 1024)} MB, ${files.length} Mach-O signed ${teamId ? `by ${teamId}` : "ad hoc"})`);
     return { zip, part };
   } finally {
@@ -95,10 +110,9 @@ export function packBrowserPart({ target, version, out = join(root, "release"), 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const { values } = parseArgs({ options: { target: { type: "string", multiple: true }, version: { type: "string" } } });
-  const version = values.version ?? JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
+  const { values } = parseArgs({ options: { target: { type: "string", multiple: true }, reuse: { type: "boolean" } } });
   const stagedRoot = join(root, "dist-native", "browser");
   const targets = values.target ?? (existsSync(stagedRoot) ? readdirSync(stagedRoot).filter((name) => name.startsWith("darwin-")) : []);
   if (targets.length === 0) throw new Error("no staged Mac browser in dist-native/browser; run pnpm build:browser first");
-  for (const target of targets) packBrowserPart({ target, version });
+  for (const target of targets) (values.reuse ? reuseBrowserPart : packBrowserPart)({ target });
 }

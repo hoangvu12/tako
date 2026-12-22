@@ -126,7 +126,7 @@ async function thinMacPlatformTools(resources, arch) {
 export default async function afterPack(context) {
   const resources = context.packager?.getResourcesDir?.(context.appOutDir) ?? (
     context.electronPlatformName === "darwin"
-      ? path.join(context.appOutDir, "Dusk Bot.app", "Contents", "Resources")
+      ? path.join(context.appOutDir, "Takodachi.app", "Contents", "Resources")
       : path.join(context.appOutDir, "resources")
   );
   if (context.electronPlatformName === "win32") await trimWindowsPackage(resources, Boolean(context.packager));
