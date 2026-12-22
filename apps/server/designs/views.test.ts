@@ -130,8 +130,24 @@ describe("pictures for a bot", () => {
       expect(width * height).toBeLessThanOrEqual(1_200_000);
     }
     for (const color of COLORS) expect(pixelsOf(color, pictures)).toBeGreaterThan(0.95 * (0.4 * 390) * (0.4 * 844));
-    expect(text).toMatch(/^Picture 1: Screens 1 to 15 of 30, at 0\.4\d times their size\.\nPicture 2: Screens 16 to 30 of 30, .+\nEach Screen is under its id and name, side by side and not in its place on the Canvas\.$/);
+    expect(text).toMatch(/^Picture 1: Screens 1 to 15 of 30, at 0\.4\d times their size\.\nPicture 2: Screens 16 to 30 of 30, .+\nEach Screen is under its id and name\. They are in the order they have on the Canvas, row by row and from left to right, not in their places there\.$/);
   }, 60_000);
+
+  it("shows and lists the Screens in the order they lie in on the Canvas, however long their content makes them", async () => {
+    const colors = [[200, 30, 30], [30, 160, 30], [30, 30, 200], [200, 160, 30]] as const;
+    const at = (nth: number, left: number, top: number, more: SampleNode): SampleNode => ({ name: `Nr ${nth}`, left, top, width: 390, background: hex(colors[nth - 1]!), ...more });
+    const design = designOf(at(4, 0, 900, { height: 844 }), at(3, 980, 500, { height: 60 }), at(2, 490, 0, { height: 844 }), at(1, 0, 0, { children: [{ height: 800 }] }));
+    const { pictures: [picture] } = await picturesOf(design, null);
+    const middleOf = (color: readonly number[]) => {
+      const seen: Array<[x: number, y: number]> = [];
+      for (let y = 0; y < picture!.height; y += 2) for (let x = 0; x < picture!.width; x += 2) if (picture!.pixel(x, y).join() === color.join()) seen.push([x, y]);
+      return seen[Math.floor(seen.length / 2)]![0];
+    };
+    const middles = colors.map(middleOf);
+    expect(middles).toEqual(middles.toSorted((a, b) => a - b));
+    const { text } = await views.sizes(stored(design)) as { text: string };
+    expect(text.match(/Screen "Nr \d"/g)).toEqual(["Nr 1", "Nr 2", "Nr 3", "Nr 4"].map((name) => `Screen "${name}"`));
+  });
 
   const RED = [255, 0, 0] as const;
   const design = designOf(
@@ -179,7 +195,7 @@ describe("pictures for a bot", () => {
     expect(text.split("\n").filter((line) => !line.startsWith("Picture"))).toEqual([
       'No picture: There is no node with the id "n9" in "Sample".',
       "No picture: frame n2 is 0 x 2000, so there is nothing to see.",
-      "Each Screen is under its id and name, side by side and not in its place on the Canvas.",
+      "Each Screen is under its id and name. They are in the order they have on the Canvas, row by row and from left to right, not in their places there.",
       "For small text, take a picture of one part of it.",
       "At most 4 pictures come with one answer, so 2 more weren't taken.",
     ]);

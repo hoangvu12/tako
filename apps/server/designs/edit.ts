@@ -1,5 +1,6 @@
 import type { Design, DesignNode, DesignNodeType, DesignStyle } from "../../../packages/shared/design/design.ts";
 import type { DesignChange } from "../../../packages/shared/design/live.ts";
+import { inWrittenOrder } from "../../../packages/shared/design/canvas-order.ts";
 import { NEEDED, type DesignPlace } from "../../../packages/shared/design/properties.ts";
 import { chooseFonts, type SheetOf } from "../../../packages/shared/design-drawing/font-choice.ts";
 import type { BlockImages } from "./block-images.ts";
@@ -176,7 +177,7 @@ export class DesignEdit {
 
   get(id: unknown, depth: unknown): NestedNode | NestedNode[] {
     if (depth !== null && (typeof depth !== "number" || !Number.isInteger(depth) || depth < 0)) throw new NotAllowed(`the depth is ${short(depth)}. It takes a whole number, 0 or more.`);
-    if (id === null || id === CANVAS) return this.design.screens.map((screen) => nested(this.design, screen, depth ?? Infinity));
+    if (id === null || id === CANVAS) return inWrittenOrder(this.design).map((screen) => nested(this.design, screen, depth ?? Infinity));
     return nested(this.design, this.#node(id).id, depth ?? Infinity);
   }
 

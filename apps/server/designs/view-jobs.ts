@@ -1,4 +1,5 @@
 import type { CanvasKit } from "canvaskit-wasm";
+import { inCanvasOrder } from "../../../packages/shared/design/canvas-order.ts";
 import type { Design } from "../../../packages/shared/design/design.ts";
 import type { PlacedNode } from "../../../packages/shared/design-drawing/layout.ts";
 import type { createScreens } from "../../../packages/shared/design-drawing/screens.ts";
@@ -47,8 +48,10 @@ export function createViews(CK: CanvasKit, screens: ReturnType<typeof createScre
     return left > 0 ? [...warnings.slice(0, MOST_WARNINGS), `And ${left} more like these.`] : warnings;
   }
 
-  const sizesOf = (design: Design, screenId: string, id: string) => whilePlaced(design, screenId, (screen) =>
-    withAllIn(pathTo(design, id, screen).at(-1)!).map(({ part, level }) => `${"  ".repeat(level)}${sizeLine(design, part)}`));
+  const sizesOf = (design: Design, screenId: string, id: string) => whilePlaced(design, screenId, (screen) => ({
+    ...placeOnCanvas(screen.node), h: screen.h,
+    lines: withAllIn(pathTo(design, id, screen).at(-1)!).map(({ part, level }) => `${"  ".repeat(level)}${sizeLine(design, part)}`),
+  }));
 
   return ({ view, stored, dir }) => {
     const design = JSON.parse(new TextDecoder().decode(stored)) as Design;
@@ -58,11 +61,11 @@ export function createViews(CK: CanvasKit, screens: ReturnType<typeof createScre
     if (!design.screens.length) return { problem: `${JSON.stringify(design.name)} has no Screens yet.` };
     if (view.node === undefined && design.screens.length > 1) {
       if (view.kind === "picture") return overviewOf(design, load);
-      return { sizes: design.screens.flatMap((id) => sizesOf(design, id, id)).join("\n"), warnings: warningsFor(design, design.screens) };
+      return { sizes: inCanvasOrder(design.screens.map((id) => sizesOf(design, id, id))).flatMap(({ lines }) => lines).join("\n"), warnings: warningsFor(design, design.screens) };
     }
     const id = view.node ?? design.screens[0]!, screenId = screenWith(design, id);
     if (!screenId) return { problem: `There is no node with the id ${JSON.stringify(id)} in ${JSON.stringify(design.name)}.` };
     if (view.kind === "picture") return partOf(design, screenId, id);
-    return { sizes: sizesOf(design, screenId, id).join("\n"), warnings: warningsFor(design, [id]) };
+    return { sizes: sizesOf(design, screenId, id).lines.join("\n"), warnings: warningsFor(design, [id]) };
   };
 }

@@ -1,6 +1,7 @@
 import type { ServerResponse } from "node:http";
 import type { Design, DesignSummary } from "../../../packages/shared/design/design.ts";
 import { DUSK_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
+import { inWrittenOrder } from "../../../packages/shared/design/canvas-order.ts";
 import { redactSecretsInText } from "../../../packages/shared/redact.ts";
 import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
 import type { ImageSources } from "../designs/block-media.ts";
@@ -62,7 +63,7 @@ const SIZES_KEY = "id, type, name and text, then left,top in its Screen and widt
 
 function nodesIn(design: Design, node: string | undefined): { text: string } | { problem: string } {
   if (node && !Object.hasOwn(design.nodes, node)) return { problem: `There is no node with the id ${JSON.stringify(node)} in ${JSON.stringify(design.name)}.` };
-  return { text: (node ? [node] : design.screens).map((id) => JSON.stringify(nested(design, id, Infinity))).join("\n") };
+  return { text: (node ? [node] : inWrittenOrder(design)).map((id) => JSON.stringify(nested(design, id, Infinity))).join("\n") };
 }
 
 export function createDesignRoutes({ store, writer, otherBots, views, bot, otherDeviceOf, chat, fromOutside, decided }: DesignRouteDeps) {
