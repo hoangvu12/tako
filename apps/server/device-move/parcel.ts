@@ -107,11 +107,11 @@ export function createParcels(deps: ParcelDeps) {
       keepRoutineLimits(parcel.routines);
       deps.skillCurator.keepClocks(botId, parcel.skillClocks as Record<string, Clock>);
       replaceMemoryRows(botId, parcel.memory);
-      keepNotices(parcel.notices);
       if (parcel.ledger && !mergeBotLedger(botId, parcel.ledger)) throw new Error("The bot's tasks could not be read.");
       return parcel;
     },
     startWaiting(botId: string, parcel: Parcel): void {
+      keepNotices(parcel.notices);
       for (const [threadId, steps] of Object.entries(parcel.reviewSteps)) deps.skillReview.noteTurn(botId, threadId, steps);
       deps.waits()?.adoptArrived(parcel.waits as WaitRecord[]);
       for (const wait of parcel.waitsLeft as WaitRecord[]) deps.waits()?.closeCardAsCancelled(wait);

@@ -62,6 +62,7 @@ afterAll(async () => {
 it("a bot whose new device disappears as it arrives lives on where it was, and the copy that did arrive never wakes and is discarded later without its access", async () => {
   const bot = await botWithItsThings("Kestrel");
   await expect.poll(async () => (await api(laptopC, "POST", "saved-secrets", { label: "Shop key", bots: [bot.id], value: "fake-shop-key" })).status, POLL).toBe(200);
+  expect(await heard(laptopC, bot.id)).toEqual(["Done."]);
   const answers = wireTo(desktopF).replaceAnswer(({ route }) => route === "bot-move-done", { status: 504, error: "Too slow." });
   lettingThrough.push(answers);
   const back = gone(desktopF, ["bot-move-abandon"]);
@@ -76,7 +77,7 @@ it("a bot whose new device disappears as it arrives lives on where it was, and t
   expect((await botOn(desktopF, bot.id)).movedTo).toMatchObject({ state: "moving" });
   expect(await routineOn(desktopF, bot.id)).toEqual([false]);
   expect(await waitsOn(desktopF, bot.id)).toEqual([]);
-  await expect.poll(() => heard(desktopF, bot.id), POLL).toContain("Kestrel is on desktop-f but not active yet. It waits for laptop-c to finish the move.");
+  await expect.poll(() => heard(desktopF, bot.id), POLL).toEqual(["Kestrel is on desktop-f but not active yet. It waits for laptop-c to finish the move."]);
   await desktopF.stop();
   await desktopF.start();
   expect((await botOn(desktopF, bot.id)).movedTo).toMatchObject({ state: "moving" });
@@ -90,6 +91,7 @@ it("a bot whose new device disappears as it arrives lives on where it was, and t
   await startMove(bot);
   await expect.poll(() => moveState(bot.id), POLL).toBe("moved");
   expect(await botOn(desktopF, bot.id)).toMatchObject({ name: "Kes" });
+  expect(await heard(desktopF, bot.id)).toContain("Done.");
 }, 240_000);
 
 it("a restart of the old device before the bot is handed over leaves the bot there, working", async () => {
