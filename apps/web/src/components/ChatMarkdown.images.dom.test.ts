@@ -55,8 +55,8 @@ const visible = (element: Element) => !element.closest("[hidden], [inert]");
 const buttons = () => [...host.querySelectorAll<HTMLElement>("[role=button], button")].filter(visible);
 const tiles = () => buttons().map((button) => button.getAttribute("aria-label") ?? button.textContent);
 
-async function click(name: string) {
-  const target = buttons().find((button) => (button.getAttribute("aria-label") ?? button.textContent) === name);
+async function click(name: string, messageId?: string) {
+  const target = buttons().find((button) => (!messageId || button.closest(`[data-mid=${messageId}]`)) && (button.getAttribute("aria-label") ?? button.textContent) === name);
   if (!target) throw new Error(`no button "${name}" among ${JSON.stringify(tiles())}`);
   await act(async () => target.click());
 }
@@ -136,6 +136,13 @@ describe("pictures in a reply", () => {
     expect(counter()).toBe("4 of 4");
   });
 
+  it("open from +N at the first picture past the third that loaded", async () => {
+    await reply(pictures(5));
+    await act(async () => { host.querySelector("img[alt='pic 4']")!.dispatchEvent(new Event("error")); });
+    await click("Open the remaining 2 images full screen");
+    expect(shown()).toContain("pic 5");
+  });
+
   it("say a picture is unavailable inside the album when its address is refused", async () => {
     await reply(pictures(3, (index) => (index === 2 ? "ftp://example.com/two.png" : `/workspace/pic-${index}.png`)));
     expect(alerts()).toEqual(["Image unavailable"]);
@@ -177,43 +184,6 @@ describe("one viewer for a whole message", () => {
     expect(asked.map((ref) => messageImageTargetAt(text, Number(ref)))).toEqual([1, 2, 3, 4].map((index) => `/workspace/pic-${index}.png`));
   });
 
-  it("takes in pictures that stream in while it is open and lets go of ones an edit removes", async () => {
-    await reply(pictures(2));
-    await click("Preview pic 1");
-    expect(counter()).toBe("1 of 2");
-    await reply(pictures(3));
-    expect(counter()).toBe("1 of 3");
-    expect(shown()).toContain("pic 1");
-    await press("ArrowRight");
-    await reply("![pic 2](/workspace/pic-2.png)\n\n![pic 3](/workspace/pic-3.png)");
-    expect(counter()).toBe("1 of 2");
-    expect(shown()).toContain("pic 2");
-    await reply("![pic 2](/workspace/pic-2.png)");
-    expect(viewers()).toHaveLength(1);
-    expect(counter()).toBeUndefined();
-    expect(shown()).toContain("pic 2");
-  });
-
-  it("stays on the picture it shows by its file when two share a name and another arrives before them", async () => {
-    const shot = (path: string) => ({ path, name: "shot", private: true });
-    const gallery = (images: Array<ReturnType<typeof shot>>) => show(createElement(AttachmentGallery, { images, message }));
-    await gallery([shot("/workspace/first.png"), shot("/workspace/second.png")]);
-    await click("Preview shot");
-    await press("ArrowRight");
-    expect(counter()).toBe("2 of 2");
-    await gallery([shot("/workspace/new.png"), shot("/workspace/first.png"), shot("/workspace/second.png")]);
-    expect(counter()).toBe("3 of 3");
-  });
-
-  it("stays shut when pictures come back after an edit took every one away", async () => {
-    await reply(pictures(2));
-    await click("Preview pic 1");
-    await reply("No pictures after all.");
-    expect(viewers()).toHaveLength(0);
-    await reply(pictures(2));
-    expect(viewers()).toHaveLength(0);
-  });
-
   it("keeps the first picture in place when a second one streams in", async () => {
     await reply("![pic 1](/workspace/pic-1.png)");
     buttons()[0]!.focus();
@@ -226,7 +196,8 @@ describe("one viewer for the whole conversation", () => {
   const picture = (name: string) => `![${name}](/workspace/${name}.png)`;
   const conversation = (messages: Record<string, string>, id = "chat-1", loaded = Object.keys(messages)) => createElement(ConversationImageViewer, { conversation: id, messages: loaded.map((messageId) => ({ id: messageId })), children: Object.entries(messages).map(([messageId, text]) =>
     createElement("div", { key: messageId, "data-mid": messageId }, createElement(MessageImageViewer, null, createElement(ChatMarkdown, { text, message: { threadId: "thread-1", messageId } })))) });
-  const thumbs = () => document.querySelectorAll("[role=dialog] button[aria-label^='View media']").length;
+  const strip = () => [...document.querySelectorAll<HTMLImageElement>("[role=dialog] button[aria-label^='View media'] img")].map((image) => /messages\/(\w+)\//.exec(image.src)?.[1]);
+  const thumbs = () => strip().length;
 
   it("moves across messages in chat order and counts within the message on screen", async () => {
     await show(conversation({ one: picture("a"), two: `${picture("b")}\n\n${picture("c")}`, three: picture("d") }));
@@ -250,22 +221,6 @@ describe("one viewer for the whole conversation", () => {
     expect([...document.querySelectorAll("img")].some((image) => image.src === waiting)).toBe(false);
     await press("ArrowRight");
     expect(shown()).toBe("Preview b");
-  });
-
-  it("stays on its picture when same-named ones arrive and its message leaves the drawn rows", async () => {
-    const shot = (path: string) => `![shot](/workspace/${path}.png)`;
-    await show(conversation({ one: shot("first"), two: shot("second") }));
-    await act(async () => buttons()[0]!.click());
-    const shownMessage = () => /messages\/(\w+)\//.exec(viewers()[0]!.querySelector("img")!.src)?.[1];
-    expect(shownMessage()).toBe("one");
-    const edited = `Edited: ${shot("first")}`;
-    await show(conversation({ zero: shot("older"), one: edited, two: shot("second"), three: shot("third") }));
-    expect(shownMessage()).toBe("one");
-    await show(conversation({ two: shot("second"), three: shot("third") }));
-    expect(shownMessage()).toBe("one");
-    await show(conversation({ one: edited, two: shot("second"), three: shot("third") }));
-    expect(shownMessage()).toBe("one");
-    expect(thumbs()).toBe(3);
   });
 
   it("leaves out another message's picture that failed until a retry loads it", async () => {
@@ -300,17 +255,71 @@ describe("one viewer for the whole conversation", () => {
     }
   });
 
-  it("keeps the order of messages that are loaded but no longer drawn", async () => {
+  it("keeps the pictures it opened with, in their order, while other messages are drawn, sent or streamed", async () => {
+    const chat = { one: picture("a"), two: picture("b"), three: picture("c"), four: picture("d") };
+    const all = Object.keys(chat);
+    await show(conversation({ three: chat.three, four: chat.four }, "chat-1", all));
+    await click("Open image full screen", "three");
+    await show(conversation({ ...chat, four: `${chat.four}\n\n${picture("e")}`, five: picture("f") }));
+    expect(shown()).toBe("Preview c");
+    expect(strip()).toEqual(["three", "four"]);
+    await press("ArrowLeft");
+    expect(shown()).toBe("Preview c");
+    await press("ArrowRight");
+    expect(shown()).toBe("Preview d");
+    await press("ArrowRight");
+    expect(shown()).toBe("Preview d");
+    await press("Escape");
+    await click("Open image full screen", "three");
+    expect(strip()).toEqual(["one", "two", "three", "four", "four", "five"]);
+  });
+
+  it("keeps pictures of loaded messages whose rows leave the screen", async () => {
     const chat = { one: picture("a"), two: picture("b"), three: picture("c") };
     await show(conversation(chat));
-    await act(async () => buttons()[2]!.click());
-    await show(conversation({ three: chat.three, four: picture("d") }, "chat-1", ["one", "two", "three", "four"]));
-    expect(thumbs()).toBe(4);
+    await click("Open image full screen", "three");
+    await show(conversation({ three: chat.three }, "chat-1", Object.keys(chat)));
     await press("ArrowLeft");
     expect(shown()).toBe("Preview b");
-    await press("ArrowLeft");
-    expect(shown()).toBe("Preview a");
-    expect(thumbs()).toBe(4);
+    expect(strip()).toEqual(["one", "two", "three"]);
+  });
+
+  it.each([["was revealed", `~~${picture("b")}~~`], ["was plain", picture("b")]])("drops a picture that %s once its row is drawn again as a spoiler, for good", async (_, first) => {
+    const chat = { one: picture("a"), two: first, three: picture("c") };
+    const all = Object.keys(chat);
+    const withoutTwo = { one: chat.one, three: chat.three };
+    await show(conversation(chat));
+    if (first.startsWith("~~")) await click("Reveal spoiler", "two");
+    await click("Open image full screen", "one");
+    await show(conversation(withoutTwo, "chat-1", all));
+    expect(strip()).toEqual(all);
+    await show(conversation({ ...chat, two: `~~${picture("b")}~~` }));
+    expect(strip()).toEqual(["one", "three"]);
+    await show(conversation(withoutTwo, "chat-1", all));
+    expect(strip()).toEqual(["one", "three"]);
+    await press("ArrowRight");
+    expect(shown()).toBe("Preview c");
+  });
+
+  it("drops the picture on screen that failed once the person moves off it, though its row is no longer drawn", async () => {
+    const chat = { one: picture("a"), two: picture("b"), three: picture("c") };
+    await show(conversation(chat));
+    await click("Open image full screen", "two");
+    await act(async () => { host.querySelector("[data-mid=two] img")!.dispatchEvent(new Event("error")); });
+    await show(conversation({ three: chat.three }, "chat-1", Object.keys(chat)));
+    expect(shown()).toBe("Preview b");
+    expect(strip()).toEqual(["one", "two", "three"]);
+    await press("ArrowRight");
+    expect(shown()).toBe("Preview c");
+    expect(strip()).toEqual(["one", "three"]);
+  });
+
+  it("stays on its picture when the message before it is deleted", async () => {
+    await show(conversation({ one: picture("a"), two: picture("b"), three: picture("c") }));
+    await click("Open image full screen", "two");
+    await show(conversation({ two: picture("b"), three: picture("c") }));
+    expect(shown()).toBe("Preview b");
+    expect(strip()).toEqual(["two", "three"]);
   });
 
   it("closes when another conversation opens", async () => {
@@ -338,13 +347,16 @@ describe("one viewer for the whole conversation", () => {
     const platform = { openExternal: async () => {} } as unknown as MobilePlatform;
     const phone = (messages: Record<string, string>) => show(createElement(PlatformContext.Provider, { value: platform },
       createElement(ViewerHost, { rootRef: createRef<HTMLElement>() }), conversation(messages)));
-    await phone({ one: picture("a"), two: picture("b"), three: picture("c") });
+    await phone({ one: picture("a"), two: picture("b"), three: picture("c"), four: picture("d") });
     await act(async () => host.querySelector<HTMLElement>("[data-mid=two] [role=button]")!.click());
-    await phone({ one: picture("a"), three: picture("c") });
+    await phone({ one: picture("a"), three: picture("c"), four: picture("d") });
     expect(shown()).toBe("Preview b");
     await press("ArrowRight");
     expect(shown()).toBe("Preview c");
-    expect(thumbs()).toBe(2);
+    expect(strip()).toEqual(["one", "three", "four"]);
+    await phone({ three: picture("c"), four: picture("d") });
+    expect(shown()).toBe("Preview c");
+    expect(strip()).toEqual(["three", "four"]);
   });
 
   it("settles the next picture in the phone's viewer when a thumbnail is tapped as a pulled one springs back", async () => {
@@ -387,50 +399,6 @@ describe("attached pictures under a reply's text", () => {
     expect(host.textContent).toContain("+6");
     await click("Open the remaining 7 images full screen");
     expect(counter()).toBe("4 of 10");
-  });
-});
-
-describe("the phone's full screen viewer", () => {
-  const platform = { openExternal: async () => {} } as unknown as MobilePlatform;
-  const phoneCounter = () => [...document.querySelectorAll("[data-image-viewer] *")].map((node) => node.textContent).find((text) => /^\d+ of \d+$/.test(text ?? ""));
-  const phone = (text: string) => show(createElement(PlatformContext.Provider, { value: platform },
-    createElement(ViewerHost, { rootRef: createRef<HTMLElement>() }),
-    createElement(ChatMarkdown, { text, message })));
-
-  it("takes in pictures that stream in and lets go of removed ones while it is open, staying on the one shown", async () => {
-    await phone(pictures(2));
-    await click("Preview pic 2");
-    expect(phoneCounter()).toBe("2 of 2");
-    await phone(pictures(3));
-    expect(phoneCounter()).toBe("2 of 3");
-    await phone("![pic 2](/workspace/pic-2.png)\n\n![pic 3](/workspace/pic-3.png)");
-    expect(phoneCounter()).toBe("1 of 2");
-    expect(shown()).toContain("pic 2");
-  });
-});
-
-describe("the phone's full screen viewer after an edit", () => {
-  const platform = { openExternal: async () => {} } as unknown as MobilePlatform;
-  const phoneCounter = () => [...document.querySelectorAll("[data-image-viewer] *")].map((node) => node.textContent).find((text) => /^\d+ of \d+$/.test(text ?? ""));
-  const phone = (text: string) => show(createElement(PlatformContext.Provider, { value: platform },
-    createElement(ViewerHost, { rootRef: createRef<HTMLElement>() }),
-    createElement(ChatMarkdown, { text, message })));
-
-  it("moves to a picture still there when the edit removes the one it shows", async () => {
-    await phone(pictures(3));
-    await click("Preview pic 3");
-    expect(phoneCounter()).toBe("3 of 3");
-    await phone(pictures(1));
-    expect(shown()).toContain("pic 1");
-    expect(phoneCounter()).toBeUndefined();
-  });
-
-  it("goes away when the edit takes every picture out of the message", async () => {
-    await phone(pictures(2));
-    await click("Preview pic 2");
-    expect(viewers()).toHaveLength(1);
-    await phone("Only words now.");
-    expect(viewers()).toHaveLength(0);
   });
 });
 

@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { COPY_FEEDBACK_MS, copyText } from "@/lib/copy-text";
 import { canonicalDownloadFilename } from "@/lib/download-filename";
 import { t } from "@/lib/i18n";
-import { followPicture, placeInMessage } from "@/lib/follow-picture";
+import { placeInMessage } from "@/lib/place-in-message";
 import { phoneBridge } from "@/lib/phone-bridge";
 import type { Point, Size } from "@/mobile/viewers/image-gesture";
 import { Icon } from "./Icon";
@@ -95,7 +95,7 @@ export function AttachmentPreviewDialog(props: PreviewDialogProps) {
   const [closePhone] = useState(() => () => onClose.current());
   const [firstIndex] = useState(initialIndex);
   useEffect(() => {
-    phone?.view({ kind: "images", images: items.map(({ id, src, name, messageId, openUrl }) => ({ id, src, name, messageId, openUrl })), index: firstIndex, onShow }, closePhone);
+    phone?.view({ kind: "images", images: items, index: firstIndex, onShow }, closePhone);
   }, [phone, items, firstIndex, onShow, closePhone]);
   useEffect(() => () => phone?.dismiss?.(closePhone), [phone, closePhone]);
   return phone ? null : <PreviewDialog {...props} />;
@@ -110,11 +110,9 @@ function ToolbarDivider() {
 
 function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: PreviewDialogProps) {
   const items = useMemo(() => (images?.length ? images : [image]), [images, image]);
-  const [place, setPlace] = useState(() => ({ items, index: Math.min(Math.max(initialIndex, 0), items.length - 1) }));
-  if (place.items !== items) setPlace({ items, index: followPicture(place.items, place.index, items) });
-  const index = Math.min(place.index, items.length - 1);
-  const setIndex = (next: number) => setPlace({ items, index: next });
-  const current = items[index] ?? image;
+  const [picked, setPicked] = useState(items[initialIndex]!);
+  const index = Math.max(0, items.indexOf(picked));
+  const current = items[index]!;
   useEffect(() => { if (current.id) onShow?.(current.id); }, [current.id, onShow]);
   const dialogRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -214,7 +212,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
     copyRun.current += 1;
     clearTimeout(feedbackTimer.current);
     setFeedback(null);
-    setIndex(next);
+    setPicked(items[next]!);
     setFailedSource(null);
     setSmooth(false);
     setChosen(null);

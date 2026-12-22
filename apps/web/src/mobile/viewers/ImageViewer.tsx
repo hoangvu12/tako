@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ViewerStrip } from "@/components/ViewerStrip";
-import { followPicture, placeInMessage } from "@/lib/follow-picture";
+import { placeInMessage } from "@/lib/place-in-message";
 import { animate, motion, useMotionValue, useTransform, type AnimationPlaybackControls, type MotionValue } from "motion/react";
 import { ImageOff, LoaderCircle, RotateCcw, Share, X } from "../../icons";
 import { cn } from "@/lib/cn";
@@ -60,10 +60,8 @@ function Slide({ image, index, width, scale, panX, panY, current, neighbours, on
 }
 
 export function ImageViewer({ images, initialIndex, onShow, bridge, onClose }: { images: PhoneImage[]; initialIndex: number; onShow?: (id: string) => void; bridge: PhoneBridge; onClose: () => void }) {
-  const [place, setPlace] = useState(() => ({ list: images, index: Math.max(0, Math.min(images.length - 1, initialIndex)) }));
-  const index = place.list === images ? place.index : followPicture(place.list, place.index, images);
-  if (place.list !== images) setPlace({ list: images, index });
-  const setIndex = (next: number) => setPlace({ list: images, index: next });
+  const [picked, setPicked] = useState(images[initialIndex]!);
+  const index = Math.max(0, images.indexOf(picked));
   const shownId = images[index]?.id;
   useEffect(() => { if (shownId) onShow?.(shownId); }, [shownId, onShow]);
   const [chrome, setChrome] = useState(true);
@@ -124,8 +122,8 @@ export function ImageViewer({ images, initialIndex, onShow, bridge, onClose }: {
     const next = Math.max(0, Math.min(images.length - 1, index + step));
     if (next !== index) { haptic("pick"); scale.set(1); panX.set(0); panY.set(0); }
     to(track, -next * stage.w, { type: "spring", stiffness: 380, damping: 40, velocity });
-    if (next !== index) setIndex(next);
-  }, [index, images.length, stage.w]);
+    if (next !== index) setPicked(images[next]!);
+  }, [index, images, stage.w]);
   const pick = useCallback((next: number) => {
     if (next === index) return;
     haptic("pick");
@@ -134,7 +132,7 @@ export function ImageViewer({ images, initialIndex, onShow, bridge, onClose }: {
     panX.set(0);
     panY.set(0);
     track.set(-next * stage.w);
-    setIndex(next);
+    setPicked(images[next]!);
   }, [index, images, stage.w]);
 
   const pointers = useRef(new Map<number, Point>());

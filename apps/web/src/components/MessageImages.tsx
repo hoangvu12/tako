@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { PreviewImage } from "./AttachmentPreview";
 import { AttachmentPreviewDialog } from "./ImagePreviewDialog";
 
@@ -7,15 +7,19 @@ export interface ViewerImage extends PreviewImage {
   messageId?: string;
 }
 
-interface Entry {
-  element: HTMLElement;
-  row: HTMLElement | null;
-  image: ViewerImage;
+interface Tile {
+  image: PreviewImage;
   failed: boolean;
 }
 
+interface Viewing {
+  conversation?: string;
+  images: ViewerImage[];
+  onScreen: string;
+}
+
 interface ImageSet {
-  show: (element: HTMLElement, image: ViewerImage, failed: boolean) => () => void;
+  show: (element: HTMLElement, image: PreviewImage, failed: boolean) => () => void;
   open: (element: HTMLElement) => void;
   openFirst: (within: (element: HTMLElement) => boolean) => void;
 }
@@ -23,6 +27,8 @@ interface ImageSet {
 const ImageSetContext = createContext<ImageSet | null>(null);
 
 const before = (a: HTMLElement, b: HTMLElement) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+const messageOf = (element: HTMLElement) => element.closest<HTMLElement>("[data-mid]")?.dataset.mid;
+const isDrawn = (messageId: string) => document.querySelector(`[data-mid="${CSS.escape(messageId)}"]`) !== null;
 
 export function MessageImageViewer({ children }: { children: ReactNode }) {
   const outer = useContext(ImageSetContext);
@@ -33,74 +39,60 @@ export function WithheldImages({ children }: { children: ReactNode }) {
   return <ImageSetContext.Provider value={null}>{children}</ImageSetContext.Provider>;
 }
 
-function keepPlaces(listed: readonly Entry[], mounted: readonly Entry[], stays: (entry: Entry) => boolean): Entry[] {
-  const next = [...mounted];
-  const place = (element: HTMLElement) => next.findIndex((entry) => entry.element === element);
-  let at = Math.max(0, next.findIndex(({ element }) => listed.some((entry) => entry.element === element)));
-  for (const entry of listed) {
-    const found = place(entry.element);
-    if (found >= 0) at = found + 1;
-    else if (stays(entry)) next.splice(at++, 0, entry);
-  }
-  return next;
-}
-
 export function ConversationImageViewer({ conversation, messages, children }: {
   conversation?: string;
   messages?: readonly { id: string }[];
   children: ReactNode;
 }) {
-  const shown = useRef(new Map<HTMLElement, Entry>());
-  const listed = useRef<Entry[]>([]);
-  const [opened, setOpened] = useState<{ element: HTMLElement; conversation?: string } | null>(null);
-  const [onScreen, setOnScreen] = useState<string>();
-  const [version, setVersion] = useState(0);
+  const tiles = useRef(new Map<HTMLElement, Tile>());
+  const lost = useRef(new WeakSet<ViewerImage>());
+  const [viewing, setViewing] = useState<Viewing | null>(null);
+  const [, tilesChanged] = useReducer((count: number) => count + 1, 0);
   const set = useMemo<ImageSet>(() => {
+    const showable = () => [...tiles.current.keys()].filter((element) => !tiles.current.get(element)!.failed).sort(before);
     const open = (element: HTMLElement) => {
-      const entry = shown.current.get(element);
-      if (!entry) return;
-      setOpened({ element, conversation });
-      setOnScreen(entry.image.id);
+      const elements = showable();
+      const at = elements.indexOf(element);
+      if (at < 0) return;
+      const images = elements.map((tile, index) => ({ ...tiles.current.get(tile)!.image, id: String(index), messageId: messageOf(tile) }));
+      setViewing({ conversation, images, onScreen: images[at]!.id });
     };
     return {
       show(element, image, failed) {
-        const row = element.closest<HTMLElement>("[data-mid]");
-        const entry = { element, row, image: { ...image, messageId: row?.dataset.mid }, failed };
-        shown.current.set(element, entry);
-        setVersion((value) => value + 1);
+        const tile = { image, failed };
+        tiles.current.set(element, tile);
+        tilesChanged();
         return () => {
-          if (shown.current.get(element) !== entry) return;
-          shown.current.delete(element);
-          setVersion((value) => value + 1);
+          if (tiles.current.get(element) !== tile) return;
+          tiles.current.delete(element);
+          tilesChanged();
         };
       },
       open,
       openFirst(within) {
-        const first = [...shown.current.values()].filter(({ element, failed }) => !failed && within(element)).map(({ element }) => element).sort(before)[0];
+        const first = showable().find(within);
         if (first) open(first);
       },
     };
   }, [conversation]);
-  const entries = useMemo(() => {
-    if (!opened) return listed.current = [];
-    const mounted = [...shown.current.values()]
-      .filter(({ failed, image }) => !failed || image.id === onScreen)
-      .sort((a, b) => before(a.element, b.element));
-    const mountedMessages = new Set(mounted.map(({ image }) => image.messageId));
-    const loadedMessages = new Set<string | undefined>(messages?.map(({ id }) => id));
-    const next = keepPlaces(listed.current, mounted, ({ row, image }) =>
-      Boolean(row && !row.isConnected) && !mountedMessages.has(image.messageId) && (loadedMessages.has(image.messageId) || image.id === onScreen));
-    const unchanged = next.length === listed.current.length && next.every((entry, index) => entry === listed.current[index]);
-    return unchanged ? listed.current : listed.current = next;
-  }, [opened, onScreen, messages, version]);
-  const images = useMemo(() => entries.map(({ image }) => image), [entries]);
-  if (opened && (!images.length || opened.conversation !== conversation)) setOpened(null);
-  const close = () => setOpened(null);
+  useEffect(() => {
+    if (!viewing) return;
+    const mayShow = ({ src, messageId }: ViewerImage) => {
+      const drawn = [...tiles.current].filter(([element, tile]) => tile.image.src === src && messageOf(element) === messageId);
+      if (drawn.length) return drawn.some(([, tile]) => !tile.failed);
+      return messageId !== undefined && Boolean(messages?.some(({ id }) => id === messageId)) && !isDrawn(messageId);
+    };
+    for (const image of viewing.images) if (!mayShow(image)) lost.current.add(image);
+    const images = viewing.images.filter((image) => image.id === viewing.onScreen || !lost.current.has(image));
+    if (images.length < viewing.images.length) setViewing({ ...viewing, images });
+  });
+  if (viewing && viewing.conversation !== conversation) setViewing(null);
+  const onShow = useCallback((onScreen: string) => setViewing((now) => now && { ...now, onScreen }), []);
   return (
     <ImageSetContext.Provider value={set}>
       {children}
-      {images.length > 0 && (
-        <AttachmentPreviewDialog image={images[0]!} images={images} initialIndex={Math.max(0, entries.findIndex(({ element }) => element === opened?.element))} onShow={setOnScreen} onClose={close} />
+      {viewing && (
+        <AttachmentPreviewDialog image={viewing.images[0]!} images={viewing.images} initialIndex={viewing.images.findIndex(({ id }) => id === viewing.onScreen)} onShow={onShow} onClose={() => setViewing(null)} />
       )}
     </ImageSetContext.Provider>
   );
@@ -109,13 +101,12 @@ export function ConversationImageViewer({ conversation, messages, children }: {
 export function useViewerImage<T extends HTMLElement>(image: PreviewImage | null): { ref: RefObject<T | null>; open: () => void; onLoaded: (loaded: boolean) => void } {
   const set = useContext(ImageSetContext);
   const ref = useRef<T>(null);
-  const id = useId();
   const [failedSource, setFailedSource] = useState<string | null>(null);
   const failed = failedSource !== null && failedSource === image?.src;
   useEffect(() => {
     if (!set || !image || !ref.current) return;
-    return set.show(ref.current, { ...image, id }, failed);
-  }, [set, image, id, failed]);
+    return set.show(ref.current, image, failed);
+  }, [set, image, failed]);
   return {
     ref,
     open: () => { if (ref.current) set?.open(ref.current); },
