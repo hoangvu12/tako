@@ -83,7 +83,7 @@ export function mergeSearch(all: Array<From<{ hits: Array<{ messageId: string; a
 export function mergeBotFiles([own, ...others]: Array<From<BotFilesReport>>) {
   return {
     ...own!.answer,
-    bots: [...own!.answer.bots, ...others.flatMap(({ device, answer }) => answer.bots.map((bot) => ({ ...bot, device })))],
+    bots: [own!, ...others].flatMap(({ device, answer }) => answer.bots.map((bot) => ({ ...bot, device }))),
     measuring: [own!, ...others].some(({ answer }) => answer.measuring),
   };
 }

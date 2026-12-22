@@ -18,6 +18,7 @@ const PROBE_MS = 2_000;
 export const OFFLINE_WITHIN_MS = REFRESH_MS + PROBE_MS;
 const OWNER_CHECK_MS = 60_000;
 const SEEN_SAVE_MS = 60_000;
+const GONE_AFTER_READS = 3;
 const CALLER_HEADER = "x-dusk-device";
 
 const identity = linkRoute("identity", z.object({}), deviceIdentity);
@@ -91,6 +92,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   let online = new Set<string>();
   let unreachable = new Set<string>();
   const seenAt = new Map<string, string>();
+  const readsWithout = new Map<string, number>();
   const seenNow = (peerId: string) => seenAt.set(peerId, isoSecond(Date.now()));
 
   const listener = tailnetListener("device link", port, (req, res) => void serve(req, res));
@@ -211,6 +213,18 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     return { answered: them.data.id };
   }
 
+  function unlinkPeersThatLeft({ self, peers }: Tailnet): void {
+    for (const [peerId, peer] of Object.entries(saved.peers)) {
+      const node = peers.find((one) => one.address === peer.address);
+      const reads = node ? 0 : (readsWithout.get(peerId) ?? 0) + 1;
+      readsWithout.set(peerId, reads);
+      if (node ? node.userId === self.userId : reads < GONE_AFTER_READS) continue;
+      delete saved.peers[peerId];
+      for (const known of [seenAt, readsWithout]) known.delete(peerId);
+      ownerUntil.delete(peer.address);
+    }
+  }
+
   async function refresh(): Promise<void> {
     const next = cli ? await readTailnet(cli) : null;
     tailnet = next;
@@ -219,6 +233,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
       unreachable = new Set();
       return;
     }
+    unlinkPeersThatLeft(next);
     listener.follow(next.self.address);
     deps.onTailnetAddress(next.self.address);
     const mine = next.peers.filter((peer) => peer.userId === next.self.userId && peer.online);

@@ -1,5 +1,6 @@
 import { ServerResponse, type IncomingMessage } from "node:http";
 import type { BootRefusal, BootReply } from "../../../packages/shared/boot.ts";
+import { AT_ONCE_HEADER } from "../device-bots/reads.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 type RequestHandler = (req: IncomingMessage, res: ServerResponse) => unknown;
@@ -22,6 +23,7 @@ async function readPart(req: IncomingMessage, path: string, handle: RequestHandl
     const sub: IncomingMessage = Object.create(req);
     sub.url = path;
     sub.method = "GET";
+    sub.headers = { ...req.headers, [AT_ONCE_HEADER]: "1" };
     const res = new ServerResponse(sub);
     let body: string | undefined;
     res.end = ((chunk?: string | Uint8Array) => {

@@ -21,7 +21,11 @@ export const appEvents = linkRoute("app-events",
   z.object({ stream: z.string().nullable(), after: z.number().int(), waitMs: z.number().int().min(0).max(20_000) }),
   z.object({ stream: z.string(), reset: z.boolean(), last: z.number().int(), frames: z.array(frame) }));
 
+export const EXPORTS_CHOSEN_BOTS = "exports-chosen-bots";
+export const appFeatures = linkRoute("app-features", z.object({}), z.object({ features: z.array(z.string()) }));
+
 export const APP_STREAM = "app-stream";
+export const APP_DID_NOT_ANSWER = "This device's app did not answer.";
 const METHOD_HEADER = "x-dusk-method";
 const PATH_HEADER = "x-dusk-path";
 const PERSON_HEADER = "x-dusk-person";
@@ -70,7 +74,7 @@ function ownStream(own: Loopback): RawHandler {
     out.on("error", () => {
       if (res.headersSent) return res.destroy();
       res.writeHead(502, { "content-type": "application/json" });
-      res.end(JSON.stringify({ error: "This device's app did not answer." }));
+      res.end(JSON.stringify({ error: APP_DID_NOT_ANSWER }));
     });
     pipeline(req, out, () => {});
   };
@@ -156,6 +160,7 @@ function ownFrames(own: Loopback, ownQueues: () => BotQueuedMessages) {
 
 export function serveOwnApp(link: DeviceLink, own: Loopback, ownQueues: () => BotQueuedMessages): void {
   link.handle(appRequest, (input) => ownRequest(own, input));
+  link.handle(appFeatures, async () => ({ features: [EXPORTS_CHOSEN_BOTS] }));
   link.handle(appEvents, ownFrames(own, ownQueues));
   link.handleRawRequest(APP_STREAM, ownStream(own));
 }
