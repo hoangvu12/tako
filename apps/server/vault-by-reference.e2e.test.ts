@@ -103,6 +103,19 @@ describe.skipIf(process.platform === "win32")("The Vault by reference", () => {
     expect(transcript).not.toContain(PASSWORD);
   }, 90_000);
 
+  it("gives a login to a bot on another Device, from either Device, and refuses a bot that exists nowhere", async () => {
+    const onHome = (await api(home, "/api/bots", { method: "POST", body: { name: "Home bot" } })).body.bot.id;
+    const onLaptop = (await api(laptopC, "/api/bots", { method: "POST", body: { name: "Laptop bot" } })).body.bot.id;
+    const { login } = (await api(home, "/api/logins", { method: "POST", body: { site: "shop.example.net", username: USERNAME, password: PASSWORD, bots: "all" } })).body;
+    const give = (server: LinkedServer, bot: string) => api(server, `/api/logins/${login.id}`, { method: "PATCH", body: { bots: [bot] } });
+
+    await expect.poll(async () => (await give(laptopC, onHome)).body.login?.bots, { timeout: 20_000 }).toEqual([onHome]);
+    await expect.poll(async () => (await give(home, onLaptop)).body.login?.bots, { timeout: 20_000 }).toEqual([onLaptop]);
+    expect((await give(laptopC, "nobody")).status).toBe(400);
+    const saved = (await api(home, "/api/logins")).body.logins.find((one: any) => one.id === login.id);
+    expect(saved.bots).toEqual([onLaptop]);
+  }, 60_000);
+
   it("reads no login or secret on another Device while Home is stopped", async () => {
     await home.stop();
     await expect.poll(async () => (await api<HomeView>(laptopC, "/api/home")).body.reachable, { timeout: 20_000 }).toBe(false);
