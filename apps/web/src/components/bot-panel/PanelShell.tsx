@@ -29,7 +29,7 @@ export const PanelAdvancedTab = lazyScreen("BotPanelAdvanced", async () => (awai
 export const PanelAvatarEditor = lazyScreen("BotPanelAvatar", async () => (await import("./AvatarEditorCard")).AvatarEditorCard);
 export const PanelPageBody = lazyScreen("BotPanelPages", async () => (await import("./pages")).PageBody);
 export const PanelComputerTab = lazyScreen("BotPanelComputer", async () => (await import("./ComputerTab")).ComputerTab);
-const PanelDesignsTab = lazyScreen("BotPanelDesigns", async () => (await import("../designs/DesignsTab")).DesignsTab);
+export const PanelDesignsTab = lazyScreen("BotPanelDesigns", async () => (await import("../designs/DesignsTab")).DesignsTab);
 
 function initialTarget(section: BotSettingsSection | null, link: PanelLink | null): PanelTarget {
   return section ? resolveTarget(linkTarget(section, link)) : { tab: "details" };

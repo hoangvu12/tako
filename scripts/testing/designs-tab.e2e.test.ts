@@ -139,20 +139,20 @@ describe.skipIf(!enabled)("the Designs tab", () => {
   it("renames a Design in the tab and on the Canvas", async () => {
     threeDesigns();
     await openTab();
-    await choose(TRIPS, "Rename");
-    await app.until(`document.activeElement?.value === "Weekend trips"`, "the field with the name");
-    await app.type("  Trips   for two ");
+    await choose(PITCH, "Rename");
+    await app.until(`document.activeElement?.value === "Pitch for gyms"`, "the field with the name");
+    await app.type("  Pitch   for two ");
     await app.press("Enter");
-    await expect.poll(names).toEqual(["Trips for two", "Opening night poster", "Pitch for gyms"]);
+    await expect.poll(names).toEqual(["Weekend trips", "Opening night poster", "Pitch for two"]);
     await app.until(`!document.querySelector("[role=dialog] form")`, "the closed form");
     const { designs } = await app.evaluate(`fetch("/api/bots/${app.botId}/designs").then((answer) => answer.json())`);
-    expect(designs[0]).toMatchObject({ id: designId(TRIPS), name: "Trips for two" });
+    expect(designs[2]).toMatchObject({ id: designId(PITCH), name: "Pitch for two" });
 
-    await app.click(`${tile(TRIPS)} > button`);
+    await app.click(`${tile(PITCH)} > button`);
     await onCanvas();
-    expect(await text(NAME)).toBe("Trips for two");
-    await app.evaluate(`fetch("/api/bots/${app.botId}/designs/${designId(TRIPS)}", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Trips for three" }) })`);
-    await expect.poll(() => text(NAME)).toBe("Trips for three");
+    expect(await text(NAME)).toBe("Pitch for two");
+    await app.evaluate(`fetch("/api/bots/${app.botId}/designs/${designId(PITCH)}", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Pitch for three" }) })`);
+    await expect.poll(() => text(NAME)).toBe("Pitch for three");
   }, 120_000);
 
   it("keeps the name being typed when it can't be saved", async () => {
@@ -271,7 +271,7 @@ describe.skipIf(!enabled)("the Designs tab", () => {
     kept.keep({ number: TRIPS, name, updatedAt: now });
     kept.keep({ number: POSTER, name: "Poster", updatedAt: now - MINUTE });
     await openTab();
-    const [long, short] = [await app.box(tile(TRIPS)), await app.box(tile(POSTER))];
+    const [long, short] = [await app.box(`${tile(TRIPS)} > button`), await app.box(`${tile(POSTER)} > button`)];
     expect([long.width, long.height, long.y]).toEqual([short.width, short.height, short.y]);
     expect(await app.evaluate(`(() => { const view = document.querySelector("[data-designs]").closest(".overflow-y-auto"); return view.scrollWidth - view.clientWidth; })()`)).toBe(0);
     await choose(TRIPS, "Delete");

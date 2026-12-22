@@ -38,8 +38,8 @@ vi.mock("./pages", () => ({
   pageSurfaceCls: "",
 }));
 
-const { BotPanel, PanelPageBody, PanelDetailsTab, PanelAdvancedTab, PanelComputerTab, PanelAvatarEditor } = await import("./PanelShell");
-await Promise.all([PanelPageBody.preload(), PanelDetailsTab.preload(), PanelAdvancedTab.preload(), PanelComputerTab.preload(), PanelAvatarEditor.preload()]);
+const { BotPanel, PanelPageBody, PanelDetailsTab, PanelAdvancedTab, PanelComputerTab, PanelDesignsTab, PanelAvatarEditor } = await import("./PanelShell");
+await Promise.all([PanelPageBody.preload(), PanelDetailsTab.preload(), PanelAdvancedTab.preload(), PanelComputerTab.preload(), PanelDesignsTab.preload(), PanelAvatarEditor.preload()]);
 const { openBotSettings } = await import("./panel-link");
 const { pendingPanelModal, takePanelModalRequest } = await import("./modals/panel-modal");
 /** The dialog a link asked the Advanced tab to open, cleared as it is read. */
