@@ -22,8 +22,9 @@ export function withFonts(design: Design): Design {
 
 export function designOf(...screens: SampleNode[]): Design {
   const nodes: Record<string, DesignNode> = {};
+  let made = 0;
   const add = ({ children, ...node }: SampleNode): string => {
-    const id = `n${Object.keys(nodes).length + 1}`;
+    const id = `n${++made}`;
     nodes[id] = { id, type: typeOf(node), ...node } as DesignNode;
     if (children) nodes[id]!.children = children.map(add);
     return id;
