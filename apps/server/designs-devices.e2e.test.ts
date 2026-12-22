@@ -1,4 +1,5 @@
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 
 import type { Design, DesignSummary } from "../../packages/shared/design/design.ts";
@@ -67,3 +68,24 @@ it("keeps an app on another Device up with a Design, and lets it rename and dele
     live.close();
   }
 }, 180_000);
+
+it("refuses Designs to a helper on another Device, and starts none there", async () => {
+  const calls = [
+    { tool: "draw_design", arguments: { name: "Lost", code: `Insert("canvas", { type: "frame" });` }, expectError: true },
+    { tool: "read_design", arguments: {}, expectError: true },
+    { tool: "delete_design", arguments: { design: "dsg_00000000" }, expectError: true },
+  ];
+  writeFileSync(home.planPath, JSON.stringify({ [bot.id]: { steps: calls, reply: "Couldn't draw." } }));
+  writeFileSync(laptop.planPath, JSON.stringify({ [bot.id]: { script: [
+    { key: "job", match: ["Draw it over there."], steps: [{ tool: "start_thread", arguments: { title: "Cart", message: "Draw the cart.", device: "home-a" } }], reply: "A helper is on it." },
+    { key: "back", match: ["#Cart"], repeat: true, reply: "It couldn't." },
+  ] } }));
+  await api(laptop, "POST", `/api/bots/${bot.id}/messages`, { text: "Draw it over there.", threadId: bot.threadId });
+  const evidence = `${home.planPath}.evidence.jsonl`;
+  await expect.poll(() => existsSync(evidence), POLL).toBe(true);
+  const turn = JSON.parse(readFileSync(evidence, "utf8").split("\n")[0]!) as { evidence: Array<{ step?: unknown; response?: { result: { content: Array<{ text: string }> } } }> };
+  const said = turn.evidence.filter((entry) => entry.step).map((entry) => entry.response!.result.content[0]!.text);
+  expect(said).toHaveLength(3);
+  for (const refusal of said) expect(refusal).toContain("This thread runs on another device than Ada's Designs, which are on laptop-c, and can't reach them yet.");
+  expect(existsSync(join(home.dataDir, "designs"))).toBe(false);
+}, 120_000);

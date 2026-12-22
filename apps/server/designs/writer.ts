@@ -20,7 +20,7 @@ export interface DrawCall {
 type Refused = { ok: false; status: 400 | 401 | 404; error: string };
 export type DrawResult =
   | Refused
-  | { ok: true; id: string; name: string; revision: number; said: string; card: { messageId: string; added: boolean } | null };
+  | { ok: true; id: string; name: string; revision: number; said: string; card: { messageId: string; addedHere: boolean } | null };
 export type RenameResult = Refused | { ok: true; design: DesignSummary };
 
 export interface DesignWriterDeps {

@@ -17,6 +17,7 @@ export interface DesignRouteDeps {
   store: DesignStore;
   writer: DesignWriter;
   bot(id: string): { name: string } | null;
+  otherDeviceOf(botId: string): string | null;
   chat(botId: string, threadId: string): "own" | "room" | null;
   fromOutside(threadId: string): boolean;
   decided(row: ActionDecision): void;
@@ -37,6 +38,8 @@ export interface DesignInternalContext {
 
 const DELETED = { error: "This Design was deleted." };
 const unknownTo = (designId: string | undefined) => `You have no Design with the id ${JSON.stringify(designId)}. Without design, read_design lists yours.`;
+const farFromHome = (name: string, device: string) =>
+  `This thread runs on another device than ${name}'s Designs, which are on ${device}, and can't reach them yet. Put what you have in your result, and leave the drawing to ${name} or a thread on ${device}.`;
 const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim() ? value : undefined);
 const counted = (screens: number) => `${screens} ${screens === 1 ? "Screen" : "Screens"}`;
 
@@ -49,11 +52,13 @@ function readOut(design: Design, node: string | undefined): { text: string } | {
   return { text: `${JSON.stringify(design.name)} (${design.id}), revision ${design.revision}, ${counted(design.screens.length)}\n${parts.map((id) => JSON.stringify(nested(design, id, Infinity))).join("\n")}` };
 }
 
-export function createDesignRoutes({ store, writer, bot, chat, fromOutside, decided }: DesignRouteDeps) {
+export function createDesignRoutes({ store, writer, bot, otherDeviceOf, chat, fromOutside, decided }: DesignRouteDeps) {
   const internal = async (ctx: DesignInternalContext): Promise<typeof PASS | void> => {
     if (ctx.method !== "POST" || ctx.path !== DESIGNS_INTERNAL) return PASS;
     const refuse = (status: number, error: string) => ctx.json(ctx.res, status, { error });
     const body = await ctx.readBody();
+    const device = otherDeviceOf(ctx.botId);
+    if (device) return refuse(409, farFromHome(bot(ctx.botId)!.name, device));
     const where = chat(ctx.botId, ctx.threadId);
     if (!where) return refuse(403, "source conversation does not belong to sender");
     if (fromOutside(ctx.threadId)) return refuse(403, "Designs aren't available for work that came in from outside. Answer in text.");
@@ -89,7 +94,7 @@ export function createDesignRoutes({ store, writer, bot, chat, fromOutside, deci
     const name = text(body.name);
     const drawn = await writer.draw({ botId: ctx.botId, threadId: ctx.threadId, designId, name: name && redactSecretsInText(name), code, active: ctx.active });
     if (!drawn.ok) return refuse(drawn.status, drawn.error);
-    if (drawn.card?.added) ctx.authored(drawn.card.messageId);
+    if (drawn.card?.addedHere) ctx.authored(drawn.card.messageId);
     const what = `${JSON.stringify(drawn.name)} (${drawn.id}) ${drawn.card ? "is now at" : "wasn't changed and is still at"} revision ${drawn.revision}.`;
     return ctx.json(ctx.res, 200, { text: `${what}${drawn.said && `\n${drawn.said}`}${code === written ? "" : MASKED_NOTE}` });
   };

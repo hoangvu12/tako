@@ -37,6 +37,19 @@ Ask first only when you can't tell what they want drawn. Everything they left op
 
 For a change, read the part they mean, change only that, then look at the whole again.
 
+## Sharing the work
+
+Threads you open with `start_thread` can draw in your Designs, at the same time as you and as each other. What they
+draw shows on the card of the job. When a job has many Screens:
+
+1. Place all the Screens yourself, then finish one of them, so the look is settled.
+2. Start a thread for each group of Screens that belong together. Its message has the Design's id, the names and ids of
+   its Screens with the real content of each, the look, and the id of the finished Screen to go by. It changes no other
+   Screen.
+3. End your turn. Their results wake you. Look at the whole then, and fix where the parts differ.
+
+Start them without `device`: a thread on another device can't reach your Designs yet.
+
 ## Guides
 
 Open the ones this job needs, with `read_skill`, name `design` and the file.
