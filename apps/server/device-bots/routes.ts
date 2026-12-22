@@ -293,14 +293,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   setInterval(() => index.writeOwnRowsSoon(), REWRITE_MS).unref();
   tick();
 
-  async function sendStream(deviceId: string, method: string, path: string, headers: IncomingMessage["headers"], body?: Readable, person = false) {
-    try {
-      return await link.rawRequest(deviceId, APP_STREAM, { headers: appStreamRequest(method, path, headers, person), body });
-    } catch (error) {
-      body?.destroy();
-      throw error;
-    }
-  }
+  const sendStream = (deviceId: string, method: string, path: string, headers: IncomingMessage["headers"], body?: Readable, person = false) =>
+    link.rawRequest(deviceId, APP_STREAM, { headers: appStreamRequest(method, path, headers, person), body });
 
   async function handOver(deviceId: string, local: string, name: string): Promise<string> {
     if (dirname(local) !== ATTACHMENTS_DIR || !/^[\w-]+\.\w+$/.test(basename(local)) || !existsSync(local)) return local;
@@ -310,7 +304,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     const mime = image ?? Object.keys(FILE_MIMES).find((one) => FILE_MIMES[one] === extname(local)) ?? "text/plain";
     const uploadId = randomUUID();
     const path = image ? `/api/attachments?uploadId=${uploadId}` : `/api/files?name=${encodeURIComponent(name)}&uploadId=${uploadId}`;
-    const answer = await sendStream(deviceId, "POST", path, { "content-type": mime, "content-length": String(size) }, createReadStream(local));
+    const content = createReadStream(local);
+    const answer = await sendStream(deviceId, "POST", path, { "content-type": mime, "content-length": String(size) }, content).finally(() => content.destroy());
     const reply = JSON.parse(await text(answer)) as { path?: string; error?: string };
     if (answer.statusCode !== 201 || !reply.path) throw Object.assign(new Error(reply.error ?? `${name} could not be sent to the other device`), { status: answer.statusCode });
     return reply.path;

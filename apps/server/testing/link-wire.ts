@@ -7,6 +7,8 @@ type Matches = (sent: LinkRequest) => boolean;
 interface Rule { matches: Matches; apply: "hold" | { answerInstead: Answer } | { answerAfterwards: Answer }; released: Promise<void> }
 
 export interface LinkWire {
+  passed: LinkRequest[];
+  open(): number;
   hold(matches: Matches): () => void;
   answerInstead(matches: Matches, answer: Answer): () => void;
   replaceAnswer(matches: Matches, answer: Answer): () => void;
@@ -22,6 +24,8 @@ function sentBy(req: IncomingMessage, body: Buffer): LinkRequest {
 
 export async function startLinkWire(options: { listenOn: string; server: string; port: number }): Promise<LinkWire & { close(): Promise<void> }> {
   const rules = new Set<Rule>();
+  const passed: LinkRequest[] = [];
+  let open = 0;
   const add = (matches: Matches, apply: Rule["apply"]) => {
     let release = () => {};
     const rule: Rule = { matches, apply, released: new Promise<void>((resolve) => { release = resolve; }) };
@@ -38,6 +42,9 @@ export async function startLinkWire(options: { listenOn: string; server: string;
   const proxy = createServer(async (req, res) => {
     const body = await buffer(req);
     const sent = sentBy(req, body);
+    passed.push(sent);
+    open++;
+    res.once("close", () => { open--; });
     const rule = [...rules].find((one) => one.matches(sent));
     if (rule?.apply === "hold") await rule.released;
     if (rule && typeof rule.apply === "object" && "answerInstead" in rule.apply) return reply(res, sent, rule.apply.answerInstead);
@@ -54,6 +61,8 @@ export async function startLinkWire(options: { listenOn: string; server: string;
   });
   await new Promise<void>((resolve, reject) => proxy.once("error", reject).listen(options.port, options.listenOn, resolve));
   return {
+    passed,
+    open: () => open,
     hold: (matches) => add(matches, "hold"),
     answerInstead: (matches, answer) => add(matches, { answerInstead: answer }),
     replaceAnswer: (matches, answer) => add(matches, { answerAfterwards: answer }),
