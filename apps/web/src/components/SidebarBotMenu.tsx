@@ -20,7 +20,7 @@ import { attachSubmenuAim, submenuBridgeBox, submenuIntent, type Point, type Sub
 import { openBotSettingsPage } from "./bot-panel/panel-link";
 import type { MenuState } from "./Sidebar";
 import { departmentNames, moveBotsToSection, useMayMoveBots } from "./bot-sections";
-import { moveBotToDevice, useOtherOnlineDevices } from "./BotDeviceMove";
+import { moveBotToDevice, useMoveTargets } from "./BotDeviceMove";
 import { friendlyError } from "../lib/plain-error";
 
 type Flyout = "more" | "move" | "device";
@@ -79,9 +79,9 @@ export function BotContextMenu({
   const admin = useOwnerOrAdmin();
   const member = admin === false;
   const mayMove = useMayMoveBots();
-  const devices = useOtherOnlineDevices(Boolean(menu) && mayMove);
   const remoteClient = window.duskDesktop?.remoteClient?.active === true;
   const bot = shown ? state.bots.find((b) => b.id === shown.botId) : undefined;
+  const devices = useMoveTargets(menu && mayMove ? bot : undefined);
   const latestMenu = useRef(menu);
   useLayoutEffect(() => { latestMenu.current = menu; }, [menu]);
   const readInFlight = useRef(false);
@@ -256,9 +256,9 @@ export function BotContextMenu({
     ? flyoutButton("move", moveRef, "folder", t("sidebar.grok.moveTo"))
     : onNewSection ? grokItem("folder-plus", t("sidebar.grok.moveToNewSection"), () => onNewSection(bot.id)) : null;
   const deviceItems = devices.map((device) => grokItem("device-desktop", device.name, () => {
-    void moveBotToDevice(bot.id, device.id).then(onClose, (error: unknown) => setReadError({ botId: bot.id, message: friendlyError(error) }));
+    void moveBotToDevice(bot, device).then(onClose, (error: unknown) => setReadError({ botId: bot.id, message: friendlyError(error) }));
   }, { keepOpen: true }));
-  const moveToDevice = mayMove && deviceItems.length && !bot.movedTo && !bot.defaultBot && bot.deviceOffline === undefined ? flyoutButton("device", deviceRef, "device-desktop", t("sidebar.grok.moveToDevice")) : null;
+  const moveToDevice = mayMove && deviceItems.length && !bot.movedTo && !bot.defaultBot ? flyoutButton("device", deviceRef, "device-desktop", t("sidebar.grok.moveToDevice")) : null;
   const rename = onRename && grokItem("pencil-square", t("sidebar.grok.renameBot"), () => onRename(bot.id));
   const copyId = grokItem("copy", t("sidebar.copyConversationId"), () => { void copyText(bot.threadId); });
   const settings = grokItem("gear", t("sidebar.grok.botSettings"), () => openBotSettingsPage(dispatch, bot.id));

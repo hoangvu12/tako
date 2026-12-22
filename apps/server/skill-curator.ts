@@ -17,7 +17,7 @@ export const RARELY_USED_UNDER = 5;
 /** Any bot-made skill idle this long, however often it was read before. */
 export const IDLE_ARCHIVE_MS = 90 * DAY_MS;
 
-interface Clock {
+export interface Clock {
   /** When the curator first saw the skill, or a bot last wrote it. */
   seenAt: number;
   usedAt?: number;
@@ -81,6 +81,8 @@ export interface SkillCurator {
   restore(botId: string, name: string): void;
   /** Moves the clocks forward and says which skills to switch off; the caller switches them off. */
   curate(botId: string, skills: readonly CuratedSkill[], keepClocksOf?: readonly string[]): CuratePlan;
+  clocksOf(botId: string): Record<string, Clock>;
+  keepClocks(botId: string, clocks: Record<string, Clock>): void;
   dropBot(botId: string): void;
 }
 
@@ -208,6 +210,12 @@ export function createSkillCurator(options: { statePath: string; now?: () => num
       if (!Object.keys(own).length) delete state()[botId];
       if (changed) save();
       return plan;
+    },
+    clocksOf: (botId) => state()[botId] ?? {},
+    keepClocks(botId, carried) {
+      if (!Object.keys(carried).length) return;
+      state()[botId] = carried;
+      save();
     },
     dropBot(botId) {
       if (!state()[botId]) return;

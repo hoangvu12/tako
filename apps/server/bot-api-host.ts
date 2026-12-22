@@ -44,7 +44,7 @@ export interface BotApiTurnOptions {
 }
 
 export interface BotApiHostDeps {
-  store: Pick<Store, "bot" | "taskByThread" | "createTask" | "patchTask" | "appendMessage" | "messagesFor" | "onChange">;
+  store: Pick<Store, "ownBot" | "taskByThread" | "createTask" | "patchTask" | "appendMessage" | "messagesFor" | "onChange">;
   startTurn(botId: string, text: string, opts: BotApiTurnOptions): Promise<unknown>;
   threadBusy(botId: string, threadId: string): boolean;
   /** Whether a new turn would start now, before anything is written. */
@@ -111,7 +111,7 @@ export function createBotApiHost(deps: BotApiHostDeps) {
   const waitMs = deps.waitMs ?? BOT_API_DEFAULT_WAIT_MS;
   /** Turns the API started that have not settled, per bot: the pending cap counts these. */
   const running = new Map<string, Set<string>>();
-  deps.store.onChange((change) => { if (change.type === "bot.deleted") manager.removeForBot(change.botId); });
+  deps.store.onChange((change) => { if (change.type === "bot.deleted" || change.type === "bot.left") manager.removeForBot(change.botId); });
 
   const included = () => deps.included?.() !== false;
   const pendingFor = (botId: string) => {
@@ -206,8 +206,8 @@ export function createBotApiHost(deps: BotApiHostDeps) {
     // A call can wait minutes for its reply: the claim that holds off maintenance ends once the turn has started.
     const release = () => { claim?.(); claim = undefined; };
     try {
-      if (!manager.enabled(botId) || !deps.store.bot(botId)) {
-        if (deps.store.bot(botId)) manager.recordRefused(botId, 403, "The Bot API is off for this bot");
+      if (!manager.enabled(botId) || !deps.store.ownBot(botId)) {
+        if (deps.store.ownBot(botId)) manager.recordRefused(botId, 403, "The Bot API is off for this bot");
         json(res, 403, { error: "The Bot API is off for this bot" });
         return true;
       }
@@ -284,7 +284,7 @@ export function createBotApiHost(deps: BotApiHostDeps) {
     const match = APP_PATH.exec(path);
     if (!match) return PASS;
     const botId = match[1]!;
-    const bot = deps.store.bot(botId);
+    const bot = deps.store.ownBot(botId);
     if (!bot) return answer(res, 404, { error: "no such bot" });
     if (method === "GET" && !match[2]) return answer(res, 200, view(botId, auth));
     if (method !== "POST") return PASS;

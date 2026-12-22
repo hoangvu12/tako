@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import type { BotQueuedMessages } from "../../../packages/shared/wire.ts";
 import type { DeviceLink, RawHandler } from "../device-link/link.ts";
-import { linkRoute } from "../device-link/route.ts";
+import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
 import { LINK_PERSON_HEADER } from "../request-auth.ts";
 
 export const OWN_ONLY_HEADER = "x-dusk-own-only";
@@ -22,7 +22,17 @@ export const appEvents = linkRoute("app-events",
   z.object({ stream: z.string(), reset: z.boolean(), last: z.number().int(), frames: z.array(frame) }));
 
 export const EXPORTS_CHOSEN_BOTS = "exports-chosen-bots";
-export const appFeatures = linkRoute("app-features", z.object({}), z.object({ features: z.array(z.string()) }));
+export const MOVES_WHOLE_BOTS = "moves-all-places-of-bots";
+const appFeatures = linkRoute("app-features", z.object({}), z.object({ features: z.array(z.string()) }));
+
+export async function deviceSupports(link: Pick<DeviceLink, "call">, deviceId: string, feature: string, timeoutMs: number): Promise<boolean> {
+  try {
+    return (await link.call(deviceId, appFeatures, {}, { timeoutMs })).features.includes(feature);
+  } catch (error) {
+    if (error instanceof DeviceLinkError && error.status === 404) return false;
+    throw error;
+  }
+}
 
 export const APP_STREAM = "app-stream";
 export const APP_DID_NOT_ANSWER = "This device's app did not answer.";
@@ -160,7 +170,7 @@ function ownFrames(own: Loopback, ownQueues: () => BotQueuedMessages) {
 
 export function serveOwnApp(link: DeviceLink, own: Loopback, ownQueues: () => BotQueuedMessages): void {
   link.handle(appRequest, (input) => ownRequest(own, input));
-  link.handle(appFeatures, async () => ({ features: [EXPORTS_CHOSEN_BOTS] }));
+  link.handle(appFeatures, async () => ({ features: [EXPORTS_CHOSEN_BOTS, MOVES_WHOLE_BOTS] }));
   link.handle(appEvents, ownFrames(own, ownQueues));
   link.handleRawRequest(APP_STREAM, ownStream(own));
 }

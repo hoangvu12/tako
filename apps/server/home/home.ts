@@ -6,15 +6,24 @@ import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
+import { staysBehindSchema, staysBehindText } from "../device-move/stays-behind.ts";
+import type { PlannedHome } from "../routes/home-plan.ts";
 import type { AgreedVersions, SharedDoc } from "./docs.ts";
 import { createSealer } from "./seal.ts";
 import type { HomeState } from "./vault.ts";
 
 export const SYNC_MS = 2_000;
 
-const choice = z.object({ home: z.string().nullable(), at: z.number() });
+const approvedLists = z.record(z.string(), staysBehindSchema);
+/** What the person agreed each device's main bot leaves behind when it goes to this Home, by device id. */
+export type ApprovedLists = z.infer<typeof approvedLists>;
+const approvalSchema = z.object({ at: z.number(), lists: approvedLists });
+type Approval = z.infer<typeof approvalSchema>;
+const NOTHING_APPROVED: Approval = { at: 0, lists: {} };
+
+const choice = z.object({ home: z.string().nullable(), at: z.number(), approval: approvalSchema.optional() });
 const homeWhich = linkRoute("home-which", z.object({}), choice);
-const homeSet = linkRoute("home-set", z.object({ home: z.string().min(1), at: z.number() }), choice);
+const homeSet = linkRoute("home-set", choice.extend({ home: z.string().min(1) }), choice);
 export const homePull = linkRoute("home-pull", z.object({ key: z.string(), versions: z.record(z.string(), z.number()) }),
   choice.extend({ key: z.string(), docs: z.record(z.string(), z.object({ version: z.number(), sealed: z.string() })) }));
 const seenSchema = z.record(z.string(), z.string());
@@ -30,6 +39,7 @@ const stateSchema = z.object({
   seen: z.record(z.string(), seenSchema).default({}),
   pending: z.record(z.string(), z.object({ stamp: z.string() })).default({}),
   joinedHome: z.array(z.string()).default([]),
+  approval: approvalSchema.default(NOTHING_APPROVED),
 });
 type State = z.infer<typeof stateSchema>;
 
@@ -39,7 +49,7 @@ export const savedHome = (dataDir: string): string | null => load(join(dataDir, 
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-export function startHome(deps: { dataDir: string; link: DeviceLink; docs: SharedDoc[]; tookOver?(previousHome: string): Promise<void>; now?(): number }): { routes: RouteHandler; state(): HomeState; home(): string | null; chosenAt(): number; holdsForHome(): boolean } {
+export function startHome(deps: { dataDir: string; link: DeviceLink; docs: SharedDoc[]; planFor(home: string): Promise<PlannedHome>; tookOver?(previousHome: string): Promise<void>; now?(): number }): { routes: RouteHandler; state(): HomeState; home(): string | null; chosenAt(): number; approval(): Approval; holdsForHome(): boolean } {
   const { link, docs } = deps;
   const now = deps.now ?? Date.now;
   const file = join(deps.dataDir, "home.json");
@@ -67,7 +77,7 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
 
   function adopt(home: string | null, at: number): boolean {
     if (at <= state.at || home === state.home) return false;
-    Object.assign(state, { home, at, versions: {}, agreed: {}, seen: {}, pending: {}, joinedHome: [] });
+    Object.assign(state, { home, at, versions: {}, agreed: {}, seen: {}, pending: {}, joinedHome: [], approval: NOTHING_APPROVED });
     reachable = false;
     save();
     return true;
@@ -93,17 +103,21 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
     save();
   }
 
-  async function choose(home: string, at: number): Promise<void> {
+  async function choose(home: string, at: number, approval = NOTHING_APPROVED): Promise<void> {
     const previous = state.home;
-    if (adopt(home, at) && home === link.id) await become(previous);
+    const adopted = adopt(home, at);
+    if (state.home === home && approval.at > state.approval.at) {
+      state.approval = approval;
+      save();
+    }
+    if (adopted && home === link.id) await become(previous);
   }
 
   async function askPeers(): Promise<void> {
     const peers = link.devices().filter((peer) => !peer.self && peer.online);
     const answers = await Promise.all(peers.map((peer) => link.call(peer.id, homeWhich, {}, { timeoutMs: 2_000 }).catch(() => null)));
-    const newest = answers.reduce<{ home: string; at: number } | null>((best, answer) =>
-      (answer?.home && answer.at > (best?.at ?? state.at) ? { home: answer.home, at: answer.at } : best), null);
-    if (newest) await choose(newest.home, newest.at);
+    const newestFirst = answers.flatMap((answer) => (answer?.home ? [{ ...answer, home: answer.home }] : [])).sort((a, b) => b.at - a.at);
+    for (const { home, at, approval } of newestFirst) await choose(home, at, approval);
   }
 
   async function sync(home: string): Promise<void> {
@@ -111,7 +125,8 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
     const answer = await link.call(home, homePull, { key: sealer.publicKey, versions }, { timeoutMs: 10_000 }).catch(() => null);
     reachable = answer !== null;
     if (!answer || state.home !== home) return;
-    if (answer.home !== home) return void (answer.home && await choose(answer.home, answer.at));
+    if (answer.home) await choose(answer.home, answer.at, answer.approval);
+    if (answer.home !== home) return;
     notice();
     for (const doc of docs) {
       const sent = answer.docs[doc.name];
@@ -168,9 +183,9 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
     } else if (state.home) await sync(state.home);
   }
 
-  link.handle(homeWhich, async () => ({ home: state.home, at: state.at }));
-  link.handle(homeSet, async ({ home, at }) => {
-    await choose(home, at);
+  link.handle(homeWhich, async () => ({ home: state.home, at: state.at, approval: state.approval }));
+  link.handle(homeSet, async ({ home, at, approval }) => {
+    await choose(home, at, approval);
     return { home: state.home, at: state.at };
   });
   link.handle(homePull, async ({ key, versions }) => {
@@ -184,7 +199,7 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
         if (own) out[doc.name] = { version, sealed: sealer.seal(own.value, key) };
       }
     }
-    return { home: state.home, at: state.at, key: sealer.publicKey, docs: out };
+    return { home: state.home, at: state.at, approval: state.approval, key: sealer.publicKey, docs: out };
   });
   link.handle(homePush, async ({ key, docs: sent }) => {
     if (!isHome()) throw new DeviceLinkError(409, "This device is not Home.");
@@ -231,27 +246,33 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
     state: () => ({ home: state.home, isHome: isHome() }),
     home: () => state.home,
     chosenAt: () => state.at,
+    approval: () => state.approval,
     holdsForHome: () => docs.some((doc) => doc.handToHome?.heldHere()),
     routes: async ({ req, res, path, method, json, readBody }) => {
       if (path !== "/api/home") return PASS;
       if (method === "GET") return json(res, 200, view());
       if (method !== "PUT") return json(res, 405, { error: "method not allowed" });
-      const body = z.object({ home: z.string().min(1) }).safeParse(await readBody(req, 4_096));
+      const body = z.object({ home: z.string().min(1), confirm: z.string().max(64).optional() }).safeParse(await readBody(req, 4_096));
       if (!body.success) return json(res, 400, { error: "send {home}" });
       const target = link.devices().find((one) => one.id === body.data.home);
       if (!target) return json(res, 404, { error: "No such device." });
-      if (target.id === state.home) return json(res, 200, view());
-      const at = Math.max(now(), state.at + 1);
+      const planned = await deps.planFor(target.id);
+      if ("error" in planned) return json(res, planned.status, { error: planned.error });
+      const { plan, lists } = planned;
+      if (plan.confirm && body.data.confirm !== plan.confirm) return json(res, 409, { error: `Some things can't move along: ${staysBehindText(plan.staysBehind)}`, ...plan });
+      if (target.id === state.home && !plan.confirm) return json(res, 200, view());
+      const at = target.id === state.home ? state.at : Math.max(now(), state.at + 1);
+      const approval = { at: Math.max(now(), state.approval.at + 1), lists };
       if (!target.self) {
         try {
-          await link.call(target.id, homeSet, { home: target.id, at });
+          await link.call(target.id, homeSet, { home: target.id, at, approval });
         } catch {
           return json(res, 502, { error: `${target.name} did not answer, so Home did not change.` });
         }
       }
-      await choose(target.id, at);
+      await choose(target.id, at, approval);
       const others = link.devices().filter((one) => !one.self && one.online && one.id !== target.id);
-      await Promise.allSettled(others.map((one) => link.call(one.id, homeSet, { home: target.id, at }, { timeoutMs: 10_000 })));
+      await Promise.allSettled(others.map((one) => link.call(one.id, homeSet, { home: target.id, at, approval }, { timeoutMs: 10_000 })));
       return json(res, 200, view());
     },
   };

@@ -85,6 +85,7 @@ export const BOTS: readonly Action[] = [
   action("bot.bot-api", "GET /api/bots/:id/bot-api", "See a bot's API status", {}, { risk: "everyday" }),
   action("bot.bot-api-set", "POST /api/bots/:id/bot-api", "Switch a bot's API on or off", { enabled: z.boolean() }, { risk: "approval" }),
   action("bot.bot-api-new-key", "POST /api/bots/:id/bot-api/new-key", "Mint a new key for a bot's API", {}, { risk: "approval" }),
+  action("device-move.plan", "GET /api/device-moves/:botId/plan", "See what a bot would leave behind if it moved to another device", { deviceId: z.string() }, { risk: "everyday", otherDevice: true }),
   action("device-move.start", "POST /api/device-moves/:botId", "Move a bot to another device", { deviceId: z.string() }, { risk: "approval", otherDevice: true }),
   action("skill.list", "GET /api/bots/:id/skills", "List a bot's skills", {}, { risk: "everyday" }),
   action("skill.read", "GET /api/bots/:id/skills/:name", "Read one of a bot's skills", {}, { risk: "everyday" }),

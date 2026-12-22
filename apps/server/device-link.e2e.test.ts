@@ -66,6 +66,14 @@ describe("device link", () => {
     expect((await linkCall(serverA.address, desktopD.address, "/api/bots", "GET")).status).toBe(404);
   });
 
+  it("keeps its Tailscale name when it starts again while Tailscale is signed out", async () => {
+    await serverA.stop();
+    await serverA.startSignedOutOfTailscale();
+    expect(await self(serverA)).toMatchObject({ id: serverA.id, name: "server-a" });
+    await serverA.stop();
+    await serverA.start();
+  }, 90_000);
+
   it("shows a rename and an Always on change, made on either Device, on both", async () => {
     const serverAId = serverA.id, desktopDId = desktopD.id;
     const changed = await patch(desktopD, serverAId, { name: "Server A", alwaysOn: false });

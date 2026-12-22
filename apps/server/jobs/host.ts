@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import type { Notification } from "../../../packages/shared/notification.ts";
 import { mergeEventBlock } from "../app-events.ts";
+import { botMoveRefusal } from "../bot-moves.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { buildNotification } from "../notify.ts";
 import type { RoutineManager } from "../routines.ts";
@@ -353,8 +354,11 @@ export function createJobsHost(deps: JobsHostDeps) {
     if (req.method !== "POST") return void json(res, 405, { error: "POST" });
     const header = req.headers.authorization ?? "";
     const token = header.startsWith(`Bearer ${JOB_TOKEN_PREFIX}`) ? header.slice(7) : "";
-    if (!token || !supervisor.byToken(token)) return void json(res, 401, { error: "This job's notify token is not valid: it ended or was restarted." });
+    const job = token ? supervisor.byToken(token) : null;
+    if (!job) return void json(res, 401, { error: "This job's notify token is not valid: it ended or was restarted." });
     const body = await readBody().catch(() => null) as { text?: unknown; tell?: unknown } | null;
+    const moving = botMoveRefusal(deps.store.bot(job.botId));
+    if (moving) return void json(res, 409, { error: moving });
     if (!body || typeof body.text !== "string") return void json(res, 400, { error: "Send { \"text\": \"…\" }." });
     try {
       const answer = supervisor.notify(token, { text: body.text, tell: body.tell === true });
@@ -373,6 +377,7 @@ export function createJobsHost(deps: JobsHostDeps) {
     start: () => { closeStaleCards(); void supervisor.restore(); },
     /** A Cloud stays awake while a job should be running. */
     busy: () => supervisor.running() > 0,
+    tellsWaiting: (botId: string) => pendingTells.some(({ job }) => job.botId === botId),
     removeForBot: (botId: string) => supervisor.removeForBot(botId),
     forThread: (threadId: string) => threadJobs(supervisor.list(), threadId),
     stop: () => { stopTellTimer(); supervisor.shutdown(); },

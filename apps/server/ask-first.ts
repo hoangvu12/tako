@@ -17,6 +17,7 @@ export interface AskFirstRequest {
   tool: AskFirstCard;
   subject: string;
   change: string;
+  evenWithFullAccess?: true;
 }
 
 interface Pending {

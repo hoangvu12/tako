@@ -179,6 +179,7 @@ export function createLimitHold(deps: LimitHoldDeps) {
   const turns = new Map<string, HeldTurn>();
   const timers = new Map<string, { cancel(): void }>();
   let started = false;
+  let loaded = false;
 
   const say = (threadId: string, key: Parameters<typeof serverLine>[1], params?: Record<string, string | number>) =>
     deps.line(threadId, serverLine(deps.language?.(threadId), key, params));
@@ -293,6 +294,17 @@ export function createLimitHold(deps: LimitHoldDeps) {
     }
   };
 
+  const load = (): void => {
+    if (loaded || !deps.file) return;
+    loaded = true;
+    let saved: unknown;
+    try { saved = JSON.parse(readFileSync(deps.file, "utf8")); } catch { saved = []; }
+    for (const row of Array.isArray(saved) ? saved : []) {
+      const turn = savedTurn(row);
+      if (turn && !turns.has(turn.threadId) && now() - turn.since <= MAX_HOLD_MS) turns.set(turn.threadId, turn);
+    }
+  };
+
   return {
     /** The turn in this conversation waits for its AI's limit to reset. A resumed turn refused again backs off; past
      * MAX_RESUMES it stops waiting. Null when it does not wait. */
@@ -370,6 +382,29 @@ export function createLimitHold(deps: LimitHoldDeps) {
       return turn && !turn.resuming ? { ...turn } : undefined;
     },
 
+    waitingOf(botId: string): HeldTurn[] {
+      load();
+      return [...turns.values()].filter((turn) => turn.botId === botId && !turn.resuming).map((turn) => ({ ...turn }));
+    },
+
+    adopt(rows: readonly unknown[], endedElsewhere: readonly string[]): void {
+      load();
+      for (const threadId of endedElsewhere) deps.waitEnded?.(threadId);
+      for (const row of rows) {
+        const turn = savedTurn(row);
+        if (!turn) continue;
+        turn.wakeAt = Math.max(turn.wakeAt, now() + AFTER_START_MS);
+        turns.set(turn.threadId, turn);
+        arm(turn);
+      }
+      save();
+    },
+
+    forgetBot(botId: string): void {
+      load();
+      for (const turn of turns.values()) if (turn.botId === botId) drop(turn.threadId);
+    },
+
     list(): HeldTurn[] {
       return [...turns.values()].map((turn) => ({ ...turn }));
     },
@@ -387,14 +422,7 @@ export function createLimitHold(deps: LimitHoldDeps) {
     start(): void {
       if (started) return;
       started = true;
-      if (deps.file) {
-        let saved: unknown;
-        try { saved = JSON.parse(readFileSync(deps.file, "utf8")); } catch { saved = []; }
-        for (const row of Array.isArray(saved) ? saved : []) {
-          const turn = savedTurn(row);
-          if (turn && !turns.has(turn.threadId) && now() - turn.since <= MAX_HOLD_MS) turns.set(turn.threadId, turn);
-        }
-      }
+      load();
       for (const turn of turns.values()) {
         turn.wakeAt = Math.max(turn.wakeAt, now() + AFTER_START_MS);
         arm(turn);

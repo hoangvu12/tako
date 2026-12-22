@@ -33,7 +33,9 @@ export interface LinkedServer extends RestartableServer {
   /** The Device id other servers list it by. */
   id: string;
   stopKeepingTailscaleOnline(): Promise<void>;
+  startSignedOutOfTailscale(): Promise<void>;
   unlink(): Promise<void>;
+  relink(): void;
   inTailnet(present: boolean): void;
   signInToTailscale(user: number): void;
   takeAddressOf(wire: LinkWire): void;
@@ -110,6 +112,11 @@ export async function launchLinkedServers(hosts: string[], options: { readyMs?: 
             await stop();
           },
           stopKeepingTailscaleOnline: stop,
+          startSignedOutOfTailscale: async () => {
+            nodes[index]!.signedOut = true;
+            writeTailnet();
+            await start();
+          },
           inTailnet: (present: boolean) => { nodes[index]!.missing = !present; writeTailnet(); },
           signInToTailscale: (user: number) => { nodes[index]!.user = user; writeTailnet(); },
           takeAddressOf: (wire: LinkWire) => {
@@ -118,7 +125,7 @@ export async function launchLinkedServers(hosts: string[], options: { readyMs?: 
             writeTailnet();
           },
           unlink: async () => {
-            linked.signInToTailscale(STRANGER_USER);
+            linked.signInToTailscale(STRANGER_USER + 1 + index);
             const lists = (view: DevicesView) => view.devices.some((device) => device.id === id);
             for (const until = Date.now() + 20_000; ;) {
               const views = await Promise.all(launched.map(devices));
@@ -127,8 +134,12 @@ export async function launchLinkedServers(hosts: string[], options: { readyMs?: 
               await new Promise((resolve) => setTimeout(resolve, 200));
             }
           },
+          relink: () => {
+            nodes[index]!.user = OWNER_USER;
+            writeTailnet();
+          },
           start: async () => {
-            nodes[index]!.missing = false;
+            Object.assign(nodes[index]!, { missing: false, signedOut: false });
             tailscaleOnline(true);
             await start();
             await listedOnlineByRunningPeers(linked, servers.filter((other) => other !== linked), options.readyMs ?? 15_000);
