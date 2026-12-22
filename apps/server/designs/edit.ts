@@ -1,7 +1,7 @@
 import type { Design, DesignNode, DesignNodeType, DesignStyle } from "../../../packages/shared/design/design.ts";
 import type { DesignChange } from "../../../packages/shared/design/live.ts";
-import type { DesignProperty } from "../../../packages/shared/design/properties.ts";
-import { allowedFor, checkedValue, fits, isProperty, nameProblem, placeOf, type NodePlace } from "./check.ts";
+import type { DesignPlace } from "../../../packages/shared/design/properties.ts";
+import { allowedFor, changesOf, fits, idleProblem, isProperty, nameProblem, placeOf } from "./check.ts";
 
 export class NotAllowed extends Error {}
 
@@ -12,9 +12,13 @@ const SHOWN_PROBLEMS = 5;
 const SHOWN_CHARS = 60;
 const MAX_LEVELS = 50;
 const MAX_TEXT_CHARS = 10_000;
+const tooLong = (chars: number) => `has a text of ${chars} characters. It takes at most ${MAX_TEXT_CHARS}: split it into several texts.`;
 const TOO_DEEP = `is more than ${MAX_LEVELS} levels deep. Use fewer frames inside frames.`;
 const MADE_BY_SERVER = /^[a-z]+\d+$/;
 
+const NOT_IN_A_TEXT = "can't go in a text: only texts can.";
+
+const isNothing = (value: unknown) => value === undefined || value === null;
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const short = (value: unknown) => {
   const text = JSON.stringify(value) ?? String(value);
@@ -25,6 +29,9 @@ const called = (type: DesignNodeType, name: unknown, text: unknown) => {
   return words === undefined ? `a ${type} without a name` : `${type} ${short(words)}`;
 };
 
+const charsIn = (design: Design, { text = "", children = [] }: DesignNode): number =>
+  children.reduce((chars, id) => chars + charsIn(design, design.nodes[id]!), text.length);
+
 function idPrefixFor(revision: number): string {
   let left = revision, word = "";
   while (left > 0) {
@@ -34,7 +41,9 @@ function idPrefixFor(revision: number): string {
   return word;
 }
 
-interface Problems { found: string[]; places: Set<NodePlace> }
+interface Problems { found: string[]; places: Set<DesignPlace> }
+interface TextSoFar { chars: number }
+interface Spot { level: number; parent: DesignNodeType | null; words: TextSoFar; where?: string }
 
 export class DesignEdit {
   readonly design: Design;
@@ -68,7 +77,7 @@ export class DesignEdit {
     const at = this.#index(index, siblings.length);
     const problems: Problems = { found: [], places: new Set() };
     const nodes: DesignNode[] = [];
-    const id = this.#read(input, { level: this.#level(parent) + 1, where: "the node" }, nodes, problems);
+    const id = this.#read(input, { level: this.#level(parent) + 1, parent: parent?.type ?? null, words: this.#wordsAround(parent) }, nodes, problems);
     this.#refuse(problems);
     this.#drew(parent?.id);
     for (const node of nodes) {
@@ -85,16 +94,20 @@ export class DesignEdit {
   update(id: unknown, changes: unknown): void {
     const node = this.#node(id);
     if (!isRecord(changes)) throw new NotAllowed(`the changes are ${short(changes)}. Give an object, such as { gap: 12 }.`);
-    const place = placeOf(node.type, !this.#parents.has(node.id));
     const label = this.#label(node);
     const problems: Problems = { found: [], places: new Set() };
     const next: Record<string, unknown> = { ...node };
-    for (const [key, value] of Object.entries(changes)) {
-      if (key === "type") problems.found.push(`${label} can't change its type. Delete it and insert another.`);
-      else if (key === "children") problems.found.push(`${label} gets and loses children with Insert, Move and Delete.`);
-      else if (key === "text" && value === null) problems.found.push(`${label} needs a text. Delete the node to remove it.`);
-      else this.#set(next, key, value, place, label, problems);
-    }
+    const values = Object.entries(changes).filter(([key, value]) => {
+      const refused = key === "type" ? "can't change its type. Delete it and insert another."
+        : key === "children" ? "gets and loses children with Insert, Move and Delete."
+        : key === "text" && value === null ? "needs a text. Delete the node to remove it."
+        : key === "text" && node.type === "text" && node.children ? "says what the texts in it say. Change those."
+        : null;
+      if (refused) problems.found.push(`${label} ${refused}`);
+      return !refused;
+    });
+    const words = this.#wordsAround(node);
+    this.#set(next, values, { place: this.#place(node), label, words: { chars: words.chars - (node.text?.length ?? 0) } }, problems);
     this.#refuse(problems);
     if (Object.keys({ ...next, ...node }).every((key) => next[key] === (node as Record<string, unknown>)[key])) return;
     this.design.nodes[node.id] = next as DesignNode;
@@ -106,22 +119,28 @@ export class DesignEdit {
     const node = this.#node(id);
     const parent = this.#parent(parentId);
     if (!parent && node.type === "text") throw new NotAllowed(`${this.#label(node)} can't lie on the Canvas. Put it in a frame there, a Screen.`);
+    if (parent?.type === "text" && node.type !== "text") throw new NotAllowed(`${this.#label(node)} ${NOT_IN_A_TEXT}`);
     for (let above: string | undefined = parent?.id; above; above = this.#parents.get(above)) {
       if (above === node.id) throw new NotAllowed(`${this.#label(node)} can't go inside itself.`);
     }
     if (this.#level(parent) + this.#levelsOf(node) > MAX_LEVELS) throw new NotAllowed(`${this.#label(node)} ${TOO_DEEP}`);
+    if (parent?.type === "text" && this.#outermostText(parent) !== this.#outermostText(node)) {
+      const chars = this.#wordsAround(parent).chars + charsIn(this.design, node);
+      if (chars > MAX_TEXT_CHARS) throw new NotAllowed(`${this.#label(parent)} ${tooLong(chars)}`);
+    }
     const from = this.#siblings(node.id);
     const to = parent ? parent.children! : this.design.screens;
     const at = this.#index(index, from === to ? to.length - 1 : to.length);
+    const before = this.#place(node), after = placeOf(node.type, parent?.type ?? null);
     this.#touch(node.id);
     this.#drew(this.#parents.get(node.id), parent?.id, node.id);
     from.splice(from.indexOf(node.id), 1);
     to.splice(at, 0, node.id);
     if (parent) {
       this.#parents.set(node.id, parent.id);
-      for (const key of Object.keys(node)) if (isProperty(key) && !fits(key, placeOf(node.type, false))) delete node[key];
       this.touched.delete(node.id);
     } else this.#parents.delete(node.id);
+    if (before !== after) for (const key of Object.keys(node)) if (isProperty(key) && (!fits(key, after) || key === "left" || key === "top")) delete node[key];
     this.#touch(node.id);
   }
 
@@ -173,6 +192,20 @@ export class DesignEdit {
     return parent ? this.design.nodes[parent]!.children! : this.design.screens;
   }
 
+  #place(node: DesignNode): DesignPlace {
+    const parent = this.#parents.get(node.id);
+    return placeOf(node.type, parent ? this.design.nodes[parent]!.type : null);
+  }
+
+  #outermostText(text: DesignNode): DesignNode {
+    const parent = this.design.nodes[this.#parents.get(text.id) ?? ""];
+    return parent?.type === "text" ? this.#outermostText(parent) : text;
+  }
+
+  #wordsAround(node: DesignNode | null): TextSoFar {
+    return { chars: node?.type === "text" ? charsIn(this.design, this.#outermostText(node)) : 0 };
+  }
+
   #label(node: DesignNode): string {
     return `${called(node.type, node.name, node.text)} (${node.id})`;
   }
@@ -186,7 +219,7 @@ export class DesignEdit {
   #parent(id: unknown): DesignNode | null {
     if (id === CANVAS) return null;
     const parent = this.#node(id);
-    if (parent.type !== "frame") throw new NotAllowed(`${this.#label(parent)} can't hold other nodes. The parent is a frame's id, or "canvas" for a Screen.`);
+    if (!parent.children) throw new NotAllowed(`${this.#label(parent)} can't hold other nodes. The parent is a frame's id, a text made of texts, or "canvas" for a Screen.`);
     return parent;
   }
 
@@ -202,7 +235,7 @@ export class DesignEdit {
     throw new NotAllowed([...found.slice(0, SHOWN_PROBLEMS), ...more, ...[...places].map(allowedFor)].join("\n"));
   }
 
-  #read(input: unknown, { level, where }: { level: number; where: string }, nodes: DesignNode[], problems: Problems): string | null {
+  #read(input: unknown, { level, parent, words, where = "the node" }: Spot, nodes: DesignNode[], problems: Problems): string | null {
     if (!isRecord(input)) {
       problems.found.push(`${where} is ${short(input)}, not a node such as { type: "text", text: "Hello" }.`);
       return null;
@@ -212,55 +245,60 @@ export class DesignEdit {
       problems.found.push(`${where} has ${type === undefined ? "no type" : `type: ${short(type)}`}. It takes "frame" or "text".`);
       return null;
     }
-    const onCanvas = level === 1;
     const name = called(type, input.name, input.text);
-    const label = onCanvas || where === "the node" ? name : `${name} (${where})`;
+    const label = !parent || where === "the node" ? name : `${name} (${where})`;
     if (level > MAX_LEVELS) {
       problems.found.push(`${label} ${TOO_DEEP}`);
       return null;
     }
-    if (onCanvas && type === "text") problems.found.push(`${label} can't lie on the Canvas. Put it in a frame there, a Screen.`);
-    if (type === "text" && (input.text === undefined || input.text === null)) problems.found.push(`${label} has no text. A text node needs one, as a string.`);
-    if (type === "text" && children !== undefined) problems.found.push(`${label} has children. Only a frame holds other nodes.`);
-    const place = placeOf(type, onCanvas);
+    const parts = type === "text" && isNothing(children) ? undefined : children ?? [];
+    const problem = (what: string) => problems.found.push(`${label} ${what}`);
+    if (!parent && type === "text") problem("can't lie on the Canvas. Put it in a frame there, a Screen.");
+    if (parent === "text" && type !== "text") problem(NOT_IN_A_TEXT);
+    if (type === "text" && isNothing(input.text) && !(Array.isArray(parts) && parts.length)) problem("has no text. A text node needs one, as a string, or texts as its children.");
+    if (type === "text" && !isNothing(input.text) && parts) problem("has a text and children. Put all its words in the children, each a text.");
+    if (parts && !Array.isArray(parts)) problem(`has children: ${short(parts)}. It takes a list of nodes.`);
+
     const id = `${this.#idPrefix}${++this.#made}`;
     const node: Record<string, unknown> = { id, type };
     nodes.push(node as unknown as DesignNode);
     const madeUpId = typeof given === "string" && !MADE_BY_SERVER.test(given);
-    if (madeUpId) this.#set(node, "id", given, place, label, problems);
-    for (const [key, value] of Object.entries(rest)) if (value !== null) this.#set(node, key, value, place, label, problems);
-    if (type === "text") return id;
-    if (children !== undefined && !Array.isArray(children)) problems.found.push(`${label} has children: ${short(children)}. It takes a list of nodes.`);
-    node.children = (Array.isArray(children) ? children : [])
-      .map((child, index) => this.#read(child, { level: level + 1, where: `children[${index}] of ${name}` }, nodes, problems));
+    const values = Object.entries({ ...(madeUpId ? { id: given } : {}), ...rest }).filter(([, value]) => value !== null);
+    this.#set(node, values, { place: placeOf(type, parent), label, words }, problems);
+    if (parts) node.children = (Array.isArray(parts) ? parts : []).map((child, index) =>
+      this.#read(child, { level: level + 1, parent: type, words: type === "text" ? words : { chars: 0 }, where: `children[${index}] of ${name}` }, nodes, problems));
     return id;
   }
 
-  #set(node: Record<string, unknown>, key: string, value: unknown, place: NodePlace, label: string, problems: Problems): void {
-    if (key === "name" || (key === "text" && place === "text")) {
-      if (value === null) delete node[key];
-      else if (key === "text" && String(value).length > MAX_TEXT_CHARS) problems.found.push(`${label} has a text of ${String(value).length} characters. It takes at most ${MAX_TEXT_CHARS}: split it into several texts.`);
-      else if (typeof value === "string" || typeof value === "number") node[key] = String(value);
-      else problems.found.push(`${label} has ${key}: ${short(value)}. It takes a string.`);
-      return;
+  #set(node: Record<string, unknown>, values: Array<[key: string, value: unknown]>, { place, label, words }: { place: DesignPlace; label: string; words: TextSoFar }, problems: Problems): void {
+    const problem = (what: string) => problems.found.push(`${label} ${what}`);
+    const holdsWords = place === "text" || place === "innerText";
+    for (const [key, value] of values) {
+      if (key === "text" && !holdsWords) problem("has a text of its own. Put it in a text node among its children.");
+      else if (key === "name" || key === "text") {
+        if (value === null) delete node[key];
+        else if (typeof value !== "string" && typeof value !== "number") problem(`has ${key}: ${short(value)}. It takes a string.`);
+        else node[key] = String(value);
+        if (key !== "text") continue;
+        words.chars += String(value).length;
+        if (words.chars > MAX_TEXT_CHARS) problem(tooLong(words.chars));
+      } else {
+        const wrongName = nameProblem(key, place);
+        const changed = wrongName ?? changesOf(key, value, node, place);
+        if (wrongName?.listAllowed) problems.places.add(place);
+        if ("problem" in changed) problem(changed.problem);
+        else for (const [property, next] of Object.entries(changed.changes)) {
+          if (next === undefined) delete node[property];
+          else node[property] = next;
+        }
+      }
     }
-    if (key === "text") {
-      problems.found.push(`${label} has a text of its own. Put it in a text node among its children.`);
-      return;
+    const idle = new Map<string, string[]>();
+    for (const property of Object.keys(node).filter(isProperty)) {
+      const why = idleProblem(property, node, place);
+      if (why) idle.set(why, [...idle.get(why) ?? [], JSON.stringify(property)]);
     }
-    const wrongName = nameProblem(key, place);
-    if (wrongName) {
-      problems.found.push(`${label} ${wrongName}`);
-      problems.places.add(place);
-      return;
-    }
-    if (value === null) {
-      delete node[key];
-      return;
-    }
-    const checked = checkedValue(key as DesignProperty, value);
-    if ("problem" in checked) problems.found.push(`${label} ${checked.problem}`);
-    else node[key] = checked.value;
+    for (const [why, properties] of idle) problem(`${why} ${properties.join(", ")}.`);
   }
 }
 
