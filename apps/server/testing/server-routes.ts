@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
+import ts from "typescript";
 
 const SERVER = new URL("..", import.meta.url).pathname;
 
@@ -19,10 +20,12 @@ export interface SourceRoute { shown: string; matches: RegExp; methods: readonly
 
 const NAMES_ROUTE = /["'`](?:(?:GET|POST|PUT|PATCH|DELETE) )?\/api\/|\\\/api\\\//;
 const LINES_AFTER = 40;
-const methodsIn = (text: string) => [
-  ...[...text.matchAll(/method\)?\s*[!=]==\s*"([A-Z]+)"|method: "([A-Z]+)"|["'`](GET|POST|PUT|PATCH|DELETE) \/api\//g)].map((m) => m[1] ?? m[2] ?? m[3]!),
-  ...[...text.matchAll(/methods: \[([^\]]*)\]/g)].flatMap((m) => m[1]!.match(/[A-Z]+/g) ?? []),
-].filter((method): method is Method => METHODS.includes(method as Method));
+const COMPARED = /method\)?\s*[!=]==?\s*(?:["'`][A-Z]+["'`]|\([^)]*\))|["'`][A-Z]+["'`]\s*[!=]==?\s*\(?[\w.]*method\b/;
+const LISTED = /methods: \[[^\]]*\]|\[[^\]]*\]\.includes\([\w.]*method\b/;
+const NAMED = /method: ["'`][A-Z]+["'`]|["'`](?:GET|POST|PUT|PATCH|DELETE) \/api\/|\bcase ["'`][A-Z]+["'`]/;
+const METHOD_CHECKS = new RegExp([COMPARED, LISTED, NAMED].map((form) => form.source).join("|"), "g");
+const methodsIn = (text: string) => [...text.matchAll(METHOD_CHECKS)].flatMap(([check]) => check.match(/\b[A-Z]+\b/g) ?? [])
+  .filter((method): method is Method => METHODS.includes(method as Method));
 
 function methodsAt(lines: readonly string[], at: number, followConstant = true): Method[] {
   const constant = /^\s*(?:export )?const (\w+) = /.exec(lines[at]!)?.[1];
@@ -39,10 +42,12 @@ function methodsAt(lines: readonly string[], at: number, followConstant = true):
 
 const orEveryMethod = (seen: ReadonlySet<Method>): readonly Method[] => (seen.size ? [...seen] : METHODS);
 
-export function serverRoutes(): SourceRoute[] {
+export interface Source { file: string; text: string }
+export const serverSources = (): Source[] => sourceFiles(SERVER).map((file) => ({ file: relative(SERVER, file), text: readFileSync(file, "utf8") }));
+
+export function routesIn(sources: readonly Source[]): SourceRoute[] {
   const found = new Map<string, { matches: RegExp; methods: Set<Method> }>();
-  for (const file of sourceFiles(SERVER)) {
-    const text = readFileSync(file, "utf8");
+  for (const { text } of sources) {
     const lines = text.split("\n");
     const add = (shown: string, matches: RegExp, index: number) => {
       const methods = found.get(shown)?.methods ?? new Set<Method>();
@@ -67,6 +72,72 @@ export function serverRoutes(): SourceRoute[] {
     }
   }
   return [...found].map(([shown, { matches, methods }]) => ({ shown, matches, methods: orEveryMethod(methods) }));
+}
+
+const ONLY_ALLOW_OR_REFUSE = new Set(["host/bot-access-gate.ts", "move-freeze.ts", "request-auth.ts", "team-move-in.ts"]);
+const TAKES_NO_ROUTE_DECISION = new Set(["String", "setHeader", "test", "failure", "agentRpc"]);
+const DECIDES_BY_ITS_OWN_ROUTES = new Set(["mcpSignInCards.route"]);
+const METHOD_LISTS = /^(?:METHODS|methods|APP_RPC_METHODS)$/;
+const WHERE = /\b(?:req|path|pathname|route)\b/;
+const A_METHOD = /^["'`](?:GET|POST|PUT|PATCH|DELETE)["'`]$/;
+
+function strippedOf(node: ts.Expression): ts.Expression {
+  return ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node) ? strippedOf(node.expression) : node;
+}
+const isMethod = (node: ts.Node): boolean => (ts.isIdentifier(node) && node.text === "method") || (ts.isPropertyAccessExpression(node) && node.name.text === "method");
+function namesMethods(node: ts.Expression): boolean {
+  const value = strippedOf(node);
+  if (ts.isConditionalExpression(value)) return namesMethods(value.whenTrue) && namesMethods(value.whenFalse);
+  return ts.isStringLiteralLike(value) || isMethod(value);
+}
+const COMPARISONS = new Set([ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken, ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken]);
+
+function readable(use: ts.Expression): boolean {
+  const { parent } = use;
+  if (ts.isParenthesizedExpression(parent) || ts.isAsExpression(parent) || ts.isNonNullExpression(parent)) return readable(parent);
+  if (ts.isBinaryExpression(parent)) {
+    const other = parent.left === use ? parent.right : parent.left;
+    if (COMPARISONS.has(parent.operatorToken.kind)) return namesMethods(other);
+    if (parent.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken) return readable(parent);
+    return parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && (parent.left === use || isMethod(parent.left));
+  }
+  if (ts.isPropertyAccessExpression(parent)) return parent.name.text === "toUpperCase" && ts.isCallExpression(parent.parent) && readable(parent.parent);
+  if (ts.isVariableDeclaration(parent)) return parent.name.getText() === "method";
+  if (ts.isPropertyAssignment(parent)) return parent.name.getText() === "method" || ts.isComputedPropertyName(parent.name);
+  if (ts.isCallExpression(parent)) {
+    const { expression: callee, arguments: given } = parent;
+    if (ts.isPropertyAccessExpression(callee) && ["includes", "has"].includes(callee.name.text)) {
+      const list = strippedOf(callee.expression);
+      return ts.isArrayLiteralExpression(list) ? list.elements.every(namesMethods) : METHOD_LISTS.test((ts.isPropertyAccessExpression(list) ? list.name : list).getText());
+    }
+    const name = ts.isPropertyAccessExpression(callee) ? callee.name.text : callee.getText();
+    if (TAKES_NO_ROUTE_DECISION.has(name) || DECIDES_BY_ITS_OWN_ROUTES.has(callee.getText())) return true;
+    return given.some((one) => WHERE.test(one.getText())) && !given.some((one) => A_METHOD.test(one.getText()));
+  }
+  return ts.isTemplateSpan(parent) || ts.isPrefixUnaryExpression(parent) || ts.isTypeOfExpression(parent) || ts.isSwitchStatement(parent);
+}
+
+export function unreadableMethodChecks(sources: readonly Source[]): string[] {
+  return sources.filter(({ file, text }) => NAMES_ROUTE.test(text) && !ONLY_ALLOW_OR_REFUSE.has(file)).flatMap(({ file, text }) => {
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    const lines: string[] = [];
+    const visit = (node: ts.Node) => {
+      const isUse = isMethod(node) && !(ts.isIdentifier(node) && ts.isPropertyAccessExpression(node.parent) && node.parent.name === node);
+      const isName = "name" in node.parent && node.parent.name === node || ts.isBindingElement(node.parent) || ts.isShorthandPropertyAssignment(node.parent);
+      if (isUse && !isName && !readable(node as ts.Expression)) lines.push(`${file}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1} ${node.parent.getText().split("\n")[0]!.slice(0, 120)}`);
+      ts.forEachChild(node, visit);
+    };
+    ts.forEachChild(source, visit);
+    return lines;
+  });
+}
+
+export const serverRoutes = (): SourceRoute[] => routesIn(serverSources());
+
+export function prefixesWithoutRoutes(sources: readonly Source[]): string[] {
+  const routes = routesIn(sources);
+  return sources.flatMap(({ file, text }) => [...text.matchAll(/startsWith\(["'`](\/api\/[^"'`]+)["'`]\)/g)]
+    .filter(([, prefix]) => !routes.some(({ shown }) => shown.startsWith(prefix!))).map(([, prefix]) => `${file} ${prefix}`));
 }
 
 const SAMPLES: Record<string, string> = {
