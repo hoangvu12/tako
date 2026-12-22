@@ -34,13 +34,13 @@ export function createDesigns(deps: DesignHostDeps) {
   const dir = join(deps.dataDir, "designs");
   const designs = new DesignStore(dir), files = new KeptFiles(dir);
   const media = createBlockMedia({ files, imageLook });
-  const tidying = createTidying({ store: designs, files });
+  const { during } = deps;
+  const tidying = createTidying({ store: designs, files, during });
   const pictureOf: typeof drawPicture = (design, options) => drawPicture(design, { ...options, folder: files.folder(design.botId) });
   const broadcast: DesignHostDeps["broadcast"] = (frame) => {
     tidying.plan(frame.botId);
     deps.broadcast(frame);
   };
-  const { during } = deps;
   const helpers = createHelpersElsewhere(deps);
   const jobs = new DesignJobs({ store: deps.store, helpers, busy: deps.busy, hasWorkLeft: deps.hasWorkLeft, during, ended: (job) => cards.end(job) });
   const cards = new DesignCards({

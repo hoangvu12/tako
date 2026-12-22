@@ -3,7 +3,7 @@
 A web page is one Screen, 1440 wide, that grows with its content. Other pages of the site are Screens beside it. When
 most visitors come by phone (a shop, a restaurant, a booking), also draw the main page 390 wide, as its own Screen.
 
-## Sizes at 1440
+## Usual sizes at 1440
 
 | Part | Size |
 |---|---|
@@ -37,23 +37,9 @@ return page;
 Place the Screen with a `height` when it is still empty, and set that to `null` in the block that adds its first
 section. Draw one section per block. A picture of a whole page is small, so take the picture of the section.
 
-## What makes it read as a real site
+## Worth knowing
 
-- **The first view says what this is and what to do**: within the top 800 pixels a headline about this business in
-  its own words, one main button, and a picture of the real thing. The top bar has the name, three to five links and
-  the same main button.
-- **Every section looks different from the one before it.** Change the layout, not only the words: text beside a
-  picture, a wide picture with a few words on it, a list of prices with lines between the rows, one large quote, a
-  map beside the opening hours, a row of faces. Three equal cards in a row may appear once on a page.
-- **Uneven columns.** Split a row 5 to 7 or 4 to 8, let a picture run to the edge of the page, start text at the left
-  of the column. Text in the middle is for a short closing call, not for every section.
-- **Pictures carry it.** A place, a meal, a product, a person: show a photo of it, large. See
-  `images-and-fonts.md`. A page with only text and icons reads as a template. An image keeps its own size in a row
-  and pushes the rest out, so give it a `width` and a `height` in pixels that you worked out from the row.
-- **Change the background between sections** two or three times down the page: paper, a darker tone, one section in
-  the accent or in ink with light letters. The same white from top to bottom reads as one long list.
-- **Write as the business would.** Names of real services with prices and times, a street and opening hours, a
-  sentence a customer said. Leave out lines that fit any business.
-- **End the page**: a last call with the main button, then a footer with address, hours, contact and the small links.
-- **A flow gets its steps as Screens.** For booking or buying, draw the page and then the steps after the button,
-  each with real choices filled in.
+- An image keeps its own size in a row and pushes the rest out, so give it a `width` and a `height` in pixels that you
+  worked out from the row. See `images-and-fonts.md` for photos.
+- For booking or buying, draw the page and then the steps after the button, as Screens with real choices filled in.
+- Write as this business would: its services, prices, street and hours. A line that fits any business says nothing.

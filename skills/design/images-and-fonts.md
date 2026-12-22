@@ -47,8 +47,6 @@ Icons come by name from two sets, 24 by 24 pixels without a size. A wrong name i
 - `phosphor:` has six weights, five of them here: `phosphor:heart`, `phosphor:heart-thin`, `phosphor:heart-light`,
   `phosphor:heart-bold` and `phosphor:heart-fill`. It also has logos, such as `phosphor:github-logo`.
 
-One set for the whole Design looks best.
-
 ## Paths
 
 ```js

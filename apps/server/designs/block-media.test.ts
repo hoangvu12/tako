@@ -54,9 +54,11 @@ afterEach(async () => {
 
 const pictureOf: typeof drawPicture = (design, options) => drawPicture(design, { ...options, folder: files.folder(design.botId) });
 
+const during = <T>(_botId: string, work: () => Promise<T>) => work();
+
 function writerWith(deps: Partial<BlockMediaDeps> = { web: { allow: () => true }, fontsFrom: `${link}/npm/` }) {
-  const jobOf = (botId: string, threadId: string): DesignJob => ({ botId, chat: threadId, askedIn: undefined, drawing: new Set(), endsAs: "done" });
-  const cards = new DesignCards({ store, pictureOf, jobOf, cardsOf: () => [], jobEnded: () => undefined, during: (_botId, work) => work(), append: () => "m1", patch: () => undefined });
+  const jobOf = (botId: string, threadId: string): DesignJob => ({ botId, chat: threadId, askedIn: undefined, openedAt: 0, drawing: new Set(), endsAs: "done", over: () => undefined });
+  const cards = new DesignCards({ store, pictureOf, jobOf, cardsOf: () => [], jobEnded: () => undefined, during, append: () => "m1", patch: () => undefined });
   return createDesignWriter({ store, cards, files, media: createBlockMedia({ files, imageLook, ...deps }), broadcast: () => undefined });
 }
 
@@ -221,7 +223,7 @@ it("keeps the images and fonts of a Design that another bot copied, after the or
 
 it("removes copies that no Design has any more, and only those", async () => {
   const [HOUR, now] = [60 * 60, Date.now() / 1000];
-  const { tidy } = createTidying({ store, files });
+  const { tidy } = createTidying({ store, files, during });
   const sources = [image(1, 1, RED), image(2, 2, RED), image(3, 3, RED), image(4, 4, RED)];
   sources.forEach((body, i) => { answers[`/${i + 1}.png`] = { body }; });
   offerFont("/lobster-two", { latin: "U+0-FF" });

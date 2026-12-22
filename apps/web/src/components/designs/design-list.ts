@@ -58,7 +58,10 @@ function readAgainWhatIsShown(): void {
 }
 
 listenLiveFrames({
-  onFrame: (frame) => { if (frame.kind === "design.changed" || frame.kind === "design.deleted") take(frame); },
+  onFrame(frame) {
+    if (frame.kind === "design.changed" || frame.kind === "design.deleted") take(frame);
+    else if (frame.kind === "lists.stale") readAgainWhatIsShown();
+  },
   onMissedFrames: readAgainWhatIsShown,
 });
 

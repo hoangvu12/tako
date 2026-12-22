@@ -10,7 +10,15 @@ import "../../apps/web/src/styles/motion.css";
 const params = new URLSearchParams(location.search);
 setEmailGateDone("skipped");
 applySkin(SKINS.find((one) => one.id === params.get("skin"))?.id ?? "grok");
+pretendGraphicsAre(params.has("graphics") ? "fast" : "slow");
 if (params.has("phone")) document.documentElement.dataset.mobileApp = "ios";
+
+function pretendGraphicsAre(speed: "fast" | "slow"): void {
+  const { getContext } = OffscreenCanvas.prototype;
+  OffscreenCanvas.prototype.getContext = function (this: OffscreenCanvas, kind: OffscreenRenderingContextId, options?: WebGLContextAttributes) {
+    return options?.failIfMajorPerformanceCaveat ? (speed === "fast" ? { getExtension: () => null } : null) : getContext.call(this, kind, options);
+  } as typeof getContext;
+}
 
 let live: EventSource | null = null;
 window.EventSource = new Proxy(EventSource, {

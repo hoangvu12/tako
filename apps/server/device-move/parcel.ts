@@ -11,6 +11,7 @@ import { carriedCapSchema, type Spend } from "../spend.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { exportBotLedger, mergeBotLedger } from "../tracked-task-move.ts";
 import { waitRecordSchema, type WaitManager, type WaitRecord } from "../waits.ts";
+import { keepNotices, noticesIn, noticesSchema } from "./notices.ts";
 import { memoryRowsOf, memoryRowsSchema, replaceMemoryRows } from "./memory-rows.ts";
 
 type Where = "parcel" | "cloud-send part" | "own step" | "named beforehand" | "this device only" | "worked out again";
@@ -46,6 +47,7 @@ export const parcelSchema = z.object({
   reviewSteps: z.record(z.string(), z.number()),
   skillClocks: z.record(z.string(), z.unknown()),
   memory: memoryRowsSchema,
+  notices: noticesSchema,
 });
 export type Parcel = z.infer<typeof parcelSchema>;
 
@@ -93,6 +95,7 @@ export function createParcels(deps: ParcelDeps) {
         reviewSteps: Object.fromEntries((bot.tasks ?? []).map(({ threadId }) => [threadId, deps.skillReview.status(botId, threadId).steps])),
         skillClocks: deps.skillCurator.clocksOf(botId),
         memory: memoryRowsOf(botId),
+        notices: noticesIn((bot.tasks ?? []).map(({ threadId }) => threadId)),
       });
     },
     unpack(botId: string, raw: string): Parcel {
@@ -108,6 +111,7 @@ export function createParcels(deps: ParcelDeps) {
       return parcel;
     },
     startWaiting(botId: string, parcel: Parcel): void {
+      keepNotices(parcel.notices);
       for (const [threadId, steps] of Object.entries(parcel.reviewSteps)) deps.skillReview.noteTurn(botId, threadId, steps);
       deps.waits()?.adoptArrived(parcel.waits as WaitRecord[]);
       for (const wait of parcel.waitsLeft as WaitRecord[]) deps.waits()?.closeCardAsCancelled(wait);
