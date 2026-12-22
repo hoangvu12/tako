@@ -11,6 +11,7 @@ import { Icon } from "../Icon";
 import { roundButtonCls } from "../ListRows";
 import { WorkingDots } from "../WorkingIndicator";
 import { useDesign } from "./design-data";
+import { DesignSwitcher } from "./DesignSwitcher";
 import { closeCanvas, type CanvasTarget } from "./open-canvas";
 import { openRenderer, type DesignRenderer } from "./renderer";
 import { useCanvasView } from "./use-canvas-view";
@@ -35,7 +36,7 @@ export function DesignCanvas({ target }: { target: CanvasTarget }) {
         <button type="button" onClick={closeCanvas} aria-label={t("design.canvas.close")} title={t("design.canvas.close")} className={cn(roundButtonCls, "pointer-events-auto")}>
           <Icon name="close" size={16} />
         </button>
-        <span data-canvas-name dir="auto" title={name} className={cn("pointer-events-auto h-9 min-w-0 truncate rounded-full px-4 text-[14px] font-medium leading-9", ELEVATED_FLOAT)}>{name}</span>
+        <DesignSwitcher target={target} name={name} />
       </div>
       <Surface design={problem === "gone" ? null : design} target={target} name={name} />
       {problem === "gone" && <Says title={t("design.canvas.gone")}>{t("design.canvas.goneHint")}</Says>}
