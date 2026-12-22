@@ -66,6 +66,7 @@ import { SecretRequestCard } from "./SecretRequestCard";
 import { SignInRequestCard } from "./SignInRequestCard";
 import { hasRoutineExecutionTask, RoutineRunCard } from "./RoutineRunCard";
 import { GoalRunCard } from "./GoalRunCard";
+import { ConversationImageViewer } from "./MessageImages";
 import { AttachmentGallery, MessageAttachmentGallery, replyAttachmentGroup } from "./AttachmentGallery";
 import { VoiceNoteBubble, type VoiceNoteAttachment } from "./VoiceNoteBubble";
 import { OptionCard } from "./OptionCard";
@@ -910,7 +911,7 @@ export function GroupView({ group: room }: { group: Group }) {
           ) : hiddenCount > 0 || group.hasMore ? (
             <div ref={topSentinelRef} className="h-2 w-full pointer-events-none" aria-hidden="true" />
           ) : null}
-          <FoldedNoticesContext value={folded}><Transcript
+          <FoldedNoticesContext value={folded}><ConversationImageViewer conversation={transcriptKey} messages={group.messages} transcript={scrollRef}><Transcript
             group={group}
             members={members}
             locale={activeLocale()}
@@ -919,7 +920,7 @@ export function GroupView({ group: room }: { group: Group }) {
             unreadDividerId={unreadDivider.messageId}
             unreadDividerFading={unreadDivider.fading}
             onReply={selectReply}
-          /></FoldedNoticesContext>
+          /></ConversationImageViewer></FoldedNoticesContext>
           {laterCount > 0 && (
             <div className="flex justify-center">
               <button

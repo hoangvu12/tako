@@ -25,7 +25,7 @@ import { useThreadLinkMenu } from "@/components/ThreadLinkMenu";
 import { looksLikeThreadRefUrl, parseThreadRefUrl, resolveThreadRefAddress, remarkThreadRefs } from "../lib/thread-refs";
 import { knownImageSize, rememberRenderedSize, renderedSize } from "@/lib/image-cache";
 import { ImageAlbum } from "./ImageAlbum";
-import { MessageImageViewer } from "./MessageImages";
+import { MessageImageViewer, WithheldImages } from "./MessageImages";
 import { LoadExternalButton, MarkdownImagePreview, MessageFolderFiles, needsExternalApproval, useExternalApproval, OutsideWorkspaceFile, saveFailureText, useLocalFileSave, type MessageAttachmentContext } from "./AttachmentPreview";
 import { ThreadLink, ThreadRefsContext, threadLinkFromProps, type ThreadRefsValue } from "./ThreadRefs";
 import { MarkdownTable } from "./MarkdownTable";
@@ -410,7 +410,7 @@ function Spoiler({ children }: { children?: ReactNode }) {
           aria-hidden="true"
           className="pointer-events-none select-none bg-raised text-transparent [&_*]:!text-transparent [&_a]:!no-underline"
         >
-          {children}
+          <WithheldImages>{children}</WithheldImages>
         </span>
         <button
           type="button"
