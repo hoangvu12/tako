@@ -6,7 +6,7 @@ export interface Named { subject: Subject; in: "path" | "query" | "body"; field:
 export type RoutePolicy =
   | { to: "owner"; by: readonly Named[]; mustShareHolderWith?: readonly Named[]; otherwise?: AnswerName }
   | { to: "several"; answer: AnswerName | RoutesAnswer }
-  | { to: "home" };
+  | { to: "home-for-bots-elsewhere" };
 type RoutesAnswer = "automations" | "seen-all" | "chat" | "transcripts" | "inbox" | "inbox-line" | "notifications" | "notification" | "read-all" | "needs-you" | "order" | "attachment";
 
 const named = (where: Named["in"]) => (subject: Subject, field: string, onlyWhenBody?: Named["onlyWhenBody"]): Named => ({ subject, in: where, field, ...(onlyWhenBody ? { onlyWhenBody } : {}) });
@@ -85,12 +85,10 @@ export const FIRST_MATCHING_POLICY: ReadonlyArray<readonly [route: string, polic
   ["GET /api/storage/bot-files", several("bot-files")],
   ["DELETE /api/storage/bot-files/:bot/:thread", owner(path("thread", "thread"), path("bot", "bot"))],
 
-  ["POST /api/saved-secrets", { to: "home" }],
-  ["DELETE /api/saved-secrets/:id", { to: "home" }],
-  ["POST /api/logins", { to: "home" }],
-  ["PATCH /api/logins/:id", { to: "home" }],
-  ["DELETE /api/logins/:id", { to: "home" }],
-  ["PATCH /api/logins/1password/vaults/:vaultId", { to: "home" }],
+  ["POST /api/saved-secrets", { to: "home-for-bots-elsewhere" }],
+  ["POST /api/logins", { to: "home-for-bots-elsewhere" }],
+  ["PATCH /api/logins/:id", { to: "home-for-bots-elsewhere" }],
+  ["PATCH /api/logins/1password/vaults/:vaultId", { to: "home-for-bots-elsewhere" }],
 ];
 
 export const HERE_ONLY: readonly ({ route: string; because: string; whyNamedIdsStayHere?: string } | { prefix: string; because: string; whyNamedIdsStayHere?: string })[] = [
@@ -128,6 +126,7 @@ export const HERE_ONLY: readonly ({ route: string; because: string; whyNamedIdsS
   { route: "/api/home", because: "which device is Home" },
   { prefix: "/api/places/", because: "other places this app is linked to" },
   { prefix: "/api/logins", because: "read from Home by the vault" },
+  { prefix: "/api/saved-secrets", because: "read from Home by the vault" },
   { prefix: "/api/vault/", because: "read from Home by the vault" },
   { route: "/api/vault-copy/export", because: "a copy sealed for another place", whyNamedIdsStayHere: "it copies the vault's items, not a bot" },
   { route: "/api/seal-key", because: "the key this device opens" },

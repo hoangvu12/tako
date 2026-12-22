@@ -1,3 +1,5 @@
+import type { IncomingMessage } from "node:http";
+
 import type { WireDevice } from "../../../packages/shared/device-link.ts";
 import { whyNotOnline } from "../device-link/link.ts";
 import { onJsonBody, peekBody } from "../harness/http.ts";
@@ -15,9 +17,9 @@ const names = (devices: readonly DeviceName[]) => devices.map(({ id, name }) => 
 const parsed = (answer: DeviceAnswer): Json => JSON.parse(answer.bytes.toString("utf8")) as Json;
 const ids = (value: unknown): string[] => (Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : []);
 
-async function bodyOf(ctx: RouteContext, limit?: number): Promise<Json> {
+export async function bodyOf(req: IncomingMessage, limit?: number): Promise<Json> {
   try {
-    return Object(JSON.parse((await peekBody(ctx.req, limit)).toString("utf8"))) as Json;
+    return Object(JSON.parse((await peekBody(req, limit)).toString("utf8"))) as Json;
   } catch (error) {
     if (error instanceof SyntaxError) return {};
     throw error;
@@ -89,7 +91,7 @@ export function createAnswers(deps: {
     "account-choices": accountChoices,
 
     "account-choice": async (ctx) => {
-      const { botId } = await bodyOf(ctx);
+      const { botId } = await bodyOf(ctx.req);
       const holder = typeof botId === "string" ? holderOrSelf(botId) : deps.self().id;
       if (holder === deps.self().id) return accountChoicesAfter(ctx);
       const device = deps.others().find((one) => one.id === holder);
@@ -143,14 +145,14 @@ export function createAnswers(deps: {
     },
 
     presence: async (ctx) => {
-      const { threadId } = await bodyOf(ctx);
+      const { threadId } = await bodyOf(ctx.req);
       const holder = typeof threadId === "string" ? deps.threadHolder(threadId) : undefined;
       if (holder) void deps.ask(holder, ctx.method, ctx.path, await peekBody(ctx.req)).catch(() => {});
       return PASS;
     },
 
     "team-export": async (ctx) => {
-      const body = await bodyOf(ctx, EXPORT_BYTES);
+      const body = await bodyOf(ctx.req, EXPORT_BYTES);
       if (body.kind === "library") return PASS;
       const holders = [...new Set(ids(body.botIds).map(holderOrSelf))];
       if (holders.length > 1) return ctx.json(ctx.res, 409, { error: "Those bots live on different devices. Export each device's bots on their own." });
@@ -161,7 +163,7 @@ export function createAnswers(deps: {
     },
 
     sections: async (ctx) => {
-      const body = await bodyOf(ctx);
+      const body = await bodyOf(ctx.req);
       const fields = ctx.method === "POST" ? ["botIds"] : ["addBotIds", "removeBotIds"];
       const holders = new Set(fields.flatMap((field) => ids(body[field])).map(holderOrSelf));
       const self = deps.self().id;

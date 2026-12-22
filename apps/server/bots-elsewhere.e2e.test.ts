@@ -181,6 +181,7 @@ describe("while the other device is offline", () => {
   it("says Home is away when a secret is saved from the laptop", async () => {
     await whileOffline(home, async () => {
       expect(await api(laptop, "POST", "saved-secrets", { label: "Key", bots: [homeBot.id], value: "fixture" })).toMatchObject({ status: 503, error: expect.stringMatching(/^home-a is offline .*It is Home/) });
+      expect(await api(laptop, "POST", "logins", { site: "example.com", username: "owner", password: "fixture", bots: "all" })).toEqual({ status: 503, error: expect.stringMatching(/^Home is offline/) });
     });
   }, 90_000);
 });

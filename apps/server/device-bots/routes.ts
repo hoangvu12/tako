@@ -22,7 +22,7 @@ import type { NotificationLogEntry } from "../../../packages/shared/notification
 import { startHomeIndex, type HomeIndex } from "../home-index/device.ts";
 import { botRow, groupRow, type BotRow, type IndexView, type ListedRow, type OwnRows, type ThreadRow } from "../home-index/rows.ts";
 import type { BotRecord, Store, StoreChange } from "../store.ts";
-import { createAnswers } from "./answers.ts";
+import { bodyOf, createAnswers } from "./answers.ts";
 import { createRemoteAutomations, type AutomationsHere } from "./automations.ts";
 import { policyFor, type Named, type RoutePolicy } from "./policy.ts";
 import { APP_STREAM, appEvents, appRequest, appStreamRequest, ownRequest, OWN_ONLY_HEADER, RELAYED_FIELD, relayAnswer, THREAD_ROUTED_HEADER, type Loopback } from "./serve.ts";
@@ -504,7 +504,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   async function namedIn(fields: readonly Named[], ctx: RouteContext, params: Record<string, string>): Promise<Array<{ field: Named; id: string }>> {
     let body: Record<string, unknown> = {};
     if (fields.some((field) => field.in === "body") && String(ctx.req.headers["content-type"]).startsWith("application/json")) {
-      try { body = Object(JSON.parse((await peekBody(ctx.req)).toString("utf8"))) as Record<string, unknown>; } catch (error) { if (!(error instanceof SyntaxError)) throw error; }
+      body = await bodyOf(ctx.req);
     }
     return fields.flatMap((field) => {
       const id = field.in === "path" ? decodeURIComponent(params[field.field]!) : field.in === "query" ? ctx.url.searchParams.get(field.field) : body[field.field];
@@ -547,7 +547,9 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     return PASS;
   }
 
-  function homeAway({ res, json }: RouteContext): typeof PASS | void {
+  async function homeAway({ req, res, json }: RouteContext): Promise<typeof PASS | void> {
+    const { bots } = await bodyOf(req);
+    if (!Array.isArray(bots) || bots.every((id) => here(String(id)))) return PASS;
     const home = link.devices().find((device) => device.id === deps.home());
     if (!home || home.self || (home.online && !listGap())) return PASS;
     return json(res, 503, { error: `${home.online ? `${home.name} is not answering` : whyNotOnline(home).slice(0, -1)}. It is Home and keeps this, so nothing was changed.` });
@@ -638,7 +640,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     const chosen = ctx.url.searchParams.get(ON_DEVICE_PARAM);
     if (chosen) return chosen === link.id ? PASS : forward(chosen, ctx);
     if (!found) return PASS;
-    return found.policy.to === "home" ? homeAway(ctx) : several(found.policy.answer, ctx);
+    return found.policy.to === "home-for-bots-elsewhere" ? homeAway(ctx) : several(found.policy.answer, ctx);
   };
   return { routes, index, shapeFrame, botsElsewhere: () => (listGap() ? [] : remoteBots(index.lastRead())) };
 }
