@@ -11,8 +11,8 @@ three of five habits done says more than an empty first day.
 | Tablet | 820 x 1180 | 32 | as the phone |
 | Desktop or web app | 1440 x 900 | side bar 240 to 264, top bar 64, 32 around the content | page title 24 to 28, body 14, table and label 12 or 13 |
 
-Anything to tap is at least 44 high. A main button on a phone is 52 to 56 high and as wide as the content. Space
-between groups is two or three times the space inside one.
+These are what people are used to, not a rule, except that anything to tap is at least 44 high and the bars of the phone
+stay free.
 
 ## A phone Screen
 
@@ -34,24 +34,12 @@ return Insert("canvas", { type: "frame", name: "Today", left: 0, top: 0, width: 
 The bars keep their height and Content takes the rest. With `overflow: "hidden"` a list longer than the Screen is cut
 at the tab bar, which shows that it scrolls. End such a list in the middle of a row, never in a gap.
 
-## What makes it read as a real app
+## Worth knowing
 
-- **One Screen first.** Finish the Screen people use most, look at it, and settle the look there. The others reuse its
-  functions, so a row, a button and a title are the same everywhere.
-- **Each Screen has one job** and one main action, in the accent colour. Everything else is quieter: outlined, grey or
-  plain text.
-- **The top third carries the point**: today's number, the next booking, the balance. Give it a size no other part
-  has. A Screen that is a stack of equal white cards has no point.
-- **Vary how content is held.** Rows with a thin line between them, a grid, a chart, one wide picture, a large number
-  on the plain background. Keep cards for things that are separate objects.
-- **Fill the height on purpose.** When the content ends halfway, the Screen needs what the real app would have there
-  (the rest of the week, recent ones, a tip that belongs to this person's data), or its main button at the bottom with
-  `margin: "auto 0 0"`.
-- **The same bars on every Screen**, with the current tab marked. A Screen reached by going deeper has a back arrow
-  and a title where the others have their large title, and may leave the tab bar out.
-- **Order on the Canvas is the order of use**, left to right: the Screen someone opens first, then what a tap leads to.
-- **Charts are drawn**: bars are frames with heights from the numbers, a line is a `path`, a ring is a `path` with a
-  `stroke`. Label the axis or the bars with the real values.
-- **A desktop Screen is denser**: a side bar with the sections and the current one marked, a row of three or four key
-  numbers with their change since last week, one large chart or map, and a table with real rows. Numbers line up on
-  the right in a column of their own. A table runs on to the bottom of its panel, or says how many rows it leaves out.
+- What comes back on every Screen, such as bars, rows and buttons, is one function you reuse, so it is the same
+  everywhere. The current tab is marked. A Screen reached by going deeper has a way back.
+- Order on the Canvas is the order of use, left to right: the Screen someone opens first, then what a tap leads to.
+- When the content ends halfway, the rest of the height is empty on purpose or is a mistake. Decide which.
+- Charts are drawn: bars are frames with heights from the numbers, a line is a `path`, a ring is a `path` with a
+  `stroke`. The numbers beside them are the ones drawn.
+- A table runs on to the bottom of its panel, or says how many rows it leaves out. Numbers line up on the right.
