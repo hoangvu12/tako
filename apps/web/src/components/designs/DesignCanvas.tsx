@@ -17,6 +17,7 @@ import { screenAt } from "./hit";
 import { closeCanvas, type CanvasTarget } from "./open-canvas";
 import { openRenderer, type DesignRenderer } from "./renderer";
 import { useCanvasView } from "./use-canvas-view";
+import { whyUnread } from "./why-unread";
 
 const ZOOM_BUTTON = "flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-full px-1.5 text-[13px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:h-9 touch:min-w-9";
 
@@ -24,7 +25,7 @@ export function DesignCanvas({ target }: { target: CanvasTarget }) {
   const { state } = useStore();
   const { noDragStyle } = useCaptionChrome();
   const chat = state.bots.find((bot) => bot.id === target.openedFromChatId);
-  const { design, problem, retry } = useDesign(target.botId, target.designId, latestRevision(chat?.messages, target));
+  const { design, problem, reason, retry } = useDesign(target.botId, target.designId, latestRevision(chat?.messages, target));
   const name = design?.name ?? target.name;
   return (
     <section
@@ -42,7 +43,7 @@ export function DesignCanvas({ target }: { target: CanvasTarget }) {
       </div>
       <Surface design={problem === "gone" ? null : design} target={target} name={name} picksGoTo={chat?.id === target.botId ? chat.threadId : null} />
       {problem === "gone" && <Says title={t("design.canvas.gone")}>{t("design.canvas.goneHint")}</Says>}
-      {problem === "unread" && !design && <Says title={t("design.canvas.unread", { name })} onRetry={retry} />}
+      {problem === "unread" && !design && <Says title={t("design.canvas.unread", { name })} onRetry={retry}>{whyUnread(state.bots.find((bot) => bot.id === target.botId), reason)}</Says>}
       {!problem && !design && <Opening name={name} />}
     </section>
   );

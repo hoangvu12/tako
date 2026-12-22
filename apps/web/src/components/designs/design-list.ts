@@ -1,11 +1,12 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { listenLiveFrames } from "@/lib/live-events";
+import { friendlyError } from "@/lib/plain-error";
 import { api, ApiError } from "@/state/store";
 import type { DesignSummary } from "../../../../../packages/shared/design/design";
 import type { DesignFrame } from "../../../../../packages/shared/design/live";
 import { designPath, designsPath } from "../../../../../packages/shared/design/routes";
 
-type Read = DesignSummary[] | "failed";
+type Read = DesignSummary[] | { failedBecause: string };
 
 const lists = new Map<string, Read>();
 const framesSinceAsked = new Map<string, DesignFrame[]>();
@@ -39,7 +40,10 @@ export function readDesigns(botId: string): void {
   };
   void api<{ designs: DesignSummary[] }>(designsPath(botId)).then(
     ({ designs }) => answer(arrived.reduce(afterFrame, designs)),
-    () => answer(lists.get(botId) ?? "failed"),
+    (error: unknown) => {
+      const known = lists.get(botId);
+      answer(Array.isArray(known) ? known : { failedBecause: friendlyError(error, "") });
+    },
   );
 }
 
