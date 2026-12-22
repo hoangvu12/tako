@@ -1,4 +1,6 @@
 import { pullSyncedPrefs } from "@/lib/synced-prefs";
+import { refreshInbox } from "./inbox";
+import { refreshNeedsYou } from "./team-people";
 import { aiSendAllowed } from "@/lib/ai-consent-gate";
 import { trailAction } from "@/lib/trail-actions";
 import { cloudAsleep, onCloudPower } from "../lib/cloud-power";
@@ -2975,8 +2977,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       {
         key: "notifications",
         request: async ({ read }) => {
-          const { notifications } = await read<{ notifications: NotificationLogEntry[] }>("/api/notifications");
-          return () => rawDispatch({ type: "notificationsHydrated", notifications: Array.isArray(notifications) ? notifications : [] });
+          const held = stateRef.current.notifications.map((entry) => entry.id);
+          const { notifications, missingDevices } = await read<{ notifications: NotificationLogEntry[]; missingDevices?: unknown[] }>("/api/notifications");
+          if (!Array.isArray(notifications)) return () => {};
+          return () => rawDispatch({ type: "notificationsHydrated", notifications, idsHeldWhenAsked: missingDevices?.length ? [] : held });
         },
       },
       ...(window.duskDesktop?.remoteClient?.active ? [] : [{
@@ -3222,6 +3226,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         case "group.deleted":
           rawDispatch({ type: "groupDeleted", groupId: frame.groupId });
+          break;
+        case "lists.stale":
+          for (const part of peripheralParts) if (part.key === "notifications") void loadPeripheral(part, true).catch((error) => schedulePeripheralRetry(part, error));
+          void refreshInbox();
+          refreshNeedsYou();
+          break;
+        case "automations.stale":
+          for (const part of peripheralParts) if (part.key === "routines" || part.key === "webhooks") void loadPeripheral(part, true).catch((error) => schedulePeripheralRetry(part, error));
           break;
         case "routine":
           rawDispatch({ type: "routinePatched", routine: frame.routine });

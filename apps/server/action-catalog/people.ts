@@ -24,7 +24,7 @@ export const PEOPLE: readonly Action[] = [
   action("team.scout-directory", "GET /api/teams/scout/directory", "List a project folder for team suggestions", { cwd: z.string() }, { risk: "everyday" }),
   action("team.import-project", "POST /api/teams/import", "Create the suggested project team", { mode: z.literal("project"), cwd: z.string(), room: z.string().optional(), team: z.unknown() }, { risk: "approval", query: ["mode", "cwd", "room"] }),
   action("team.export", "POST /api/teams/export", "Export the team as a template", { format: z.enum(["manifest", "package"]).optional(), botIds: z.array(z.string()).optional() }, { risk: "everyday" }),
-  action("team.export-backup", "POST /api/teams/export", "Export a team backup with chats", { format: z.literal("backup"), botIds: z.array(z.string()).optional() }, { risk: "approval" }),
+  action("team.export-backup", "POST /api/teams/export", "Export a team backup with chats", { format: z.literal("backup") }, { risk: "approval" }),
   action("team.share-setup", "POST /api/teams/export", "Share my new-bot setup to the library", { format: z.literal("package"), version: z.number(), kind: z.literal("library"), dryRun: z.boolean().optional() }, { risk: "approval" }),
   action("thread.share-skill", "POST /api/threads/:id/share-skill", "Share a skill a bot learned with the team", { requestId: z.string() }, { risk: "approval" }),
   action("skill.share", "POST /api/bots/:id/skills/:name/share", "Share a bot's skill", {}, { risk: "approval" }),

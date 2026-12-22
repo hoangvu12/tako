@@ -3037,7 +3037,7 @@ describe("notifications feed", () => {
   });
 
   it("hydrates, then grows on each push without duplicating a replayed id", () => {
-    let state = reducer(initialState, { type: "notificationsHydrated", notifications: [entry("n1", 1)] });
+    let state = reducer(initialState, { type: "notificationsHydrated", notifications: [entry("n1", 1)], idsHeldWhenAsked: [] });
     expect(state.notifications.map((n) => n.id)).toEqual(["n1"]);
     state = reducer(state, { type: "notificationReceived", entry: entry("n2", 2) });
     expect(state.notifications.map((n) => n.id)).toEqual(["n2", "n1"]);
@@ -3048,14 +3048,19 @@ describe("notifications feed", () => {
 
   it("hydration keeps a live entry that arrived while the request was in flight, newest first", () => {
     let state = reducer(initialState, { type: "notificationReceived", entry: entry("live", 5) });
-    state = reducer(state, { type: "notificationsHydrated", notifications: [entry("n2", 2), entry("n1", 1)] });
+    state = reducer(state, { type: "notificationsHydrated", notifications: [entry("n2", 2), entry("n1", 1)], idsHeldWhenAsked: [] });
     expect(state.notifications.map((n) => n.id)).toEqual(["live", "n2", "n1"]);
   });
 
+  it("a reread drops the entries it no longer has, and keeps one that arrived since it was asked for", () => {
+    const state = reducer(initialState, { type: "notificationsHydrated", notifications: [entry("n1", 1), entry("live", 5)], idsHeldWhenAsked: [] });
+    expect(reducer(state, { type: "notificationsHydrated", notifications: [], idsHeldWhenAsked: ["n1"] }).notifications.map((n) => n.id)).toEqual(["live"]);
+  });
+
   it("hydration takes the server's copy for an id both sides have (a failed mark-read resyncs to unread)", () => {
-    let state = reducer(initialState, { type: "notificationsHydrated", notifications: [entry("n1", 1)] });
+    let state = reducer(initialState, { type: "notificationsHydrated", notifications: [entry("n1", 1)], idsHeldWhenAsked: [] });
     state = reducer(state, { type: "notificationRead", id: "n1" });
-    state = reducer(state, { type: "notificationsHydrated", notifications: [entry("n1", 1)] });
+    state = reducer(state, { type: "notificationsHydrated", notifications: [entry("n1", 1)], idsHeldWhenAsked: [] });
     expect(state.notifications[0].read).toBe(false);
   });
 
@@ -3063,6 +3068,7 @@ describe("notifications feed", () => {
     let state = reducer(initialState, {
       type: "notificationsHydrated",
       notifications: [entry("n1", 1), entry("n2", 2)],
+      idsHeldWhenAsked: [],
     });
     state = reducer(state, { type: "notificationRead", id: "n1" });
     expect(state.notifications.find((n) => n.id === "n1")?.read).toBe(true);
@@ -3075,6 +3081,7 @@ describe("notifications feed", () => {
     let state = reducer(initialState, {
       type: "notificationsHydrated",
       notifications: [entry("n1", 1), entry("n2", 2), entry("n3", 3)],
+      idsHeldWhenAsked: [],
     });
     state = reducer(state, { type: "notificationsRead", ids: ["n1", "n3", "gone"] });
     expect(state.notifications.filter((n) => n.read).map((n) => n.id)).toEqual(["n3", "n1"]);

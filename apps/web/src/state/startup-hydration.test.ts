@@ -277,3 +277,24 @@ it("phone: a room opened from the saved copy is marked read, with its New line, 
   expect(app.state.groups[0]!.unread).toBe(false);
   expect(app.state.unreadDivider).toEqual({ threadId: room.threadId, messageId: "r2" });
 });
+
+it("a reread of the notifications drops those of a device that is gone, but not while a device is missing from the answer", async () => {
+  const entry = (id: string, at: number) => ({ id, at, kind: "done", botId: "fixture", botName: "Fixture", threadId: "fixture-thread", title: id, body: "", read: false });
+  let answer: object = { notifications: [], missingDevices: [{ id: "laptop", name: "laptop-c" }] };
+  const { app, render } = await mount(async (path) =>
+    path.startsWith("/api/boot?") ? bootReply({ notifications: { notifications: [entry("theirs", 1)] } }) : json(path === "/api/notifications" ? answer : {}));
+  await render();
+  const shown = () => app.state.notifications.map(({ id }) => id);
+  await vi.waitFor(() => expect(shown()).toEqual(["theirs"]));
+  const rereads = () => app.paths().filter((path) => path === "/api/notifications").length;
+  const listsStale = () => act(async () => { FixtureEventSource.opened[0]!.send({ kind: "lists.stale", relayedFrom: "laptop" }, `fixture:${rereads() + 2}`); });
+
+  await listsStale();
+  await vi.waitFor(() => expect(rereads()).toBe(1));
+  await vi.waitFor(() => expect(backgroundSyncing(app.state)).toBe(false));
+  expect(shown()).toEqual(["theirs"]);
+
+  answer = { notifications: [], missingDevices: [] };
+  await listsStale();
+  await vi.waitFor(() => expect(shown()).toEqual([]));
+});
