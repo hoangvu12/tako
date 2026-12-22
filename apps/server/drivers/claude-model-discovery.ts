@@ -1,10 +1,11 @@
 import { homedir } from "node:os";
 import type { ModelCatalog } from "../contracts.ts";
 import { spawnCli } from "../procs.ts";
+import { mergeLocalInject } from "./local-inject.ts";
 import { enterClaudeRenewal, killClaudeTree } from "./claude-stored-login.ts";
 import { CLAUDE_MODEL_PROBE_ARGS } from "./claude-model-probe-args.ts";
 
-export interface ClaudeListedModel {
+interface ClaudeListedModel {
   value?: unknown;
   resolvedModel?: unknown;
   displayName?: unknown;
@@ -17,7 +18,7 @@ const FAMILIES = ["fable", "opus", "sonnet", "haiku"];
 
 /** The models the installed Claude Code lists in its stream-json `initialize` answer (the Agent SDK's
  * `supportedModels()`), or null when it gave none. No user message is written, so no model is called. */
-export async function probeClaudeModels(cli: string, env: NodeJS.ProcessEnv): Promise<ClaudeListedModel[] | null> {
+async function probeClaudeModels(cli: string, env: NodeJS.ProcessEnv): Promise<ClaudeListedModel[] | null> {
   const probeEnv = { ...env, CLAUDE_CODE_AUTO_CONNECT_IDE: "0", CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL: "1" };
   const renewal = await enterClaudeRenewal(probeEnv);
   let child: ReturnType<typeof spawnCli>;
@@ -74,7 +75,7 @@ function insertBeforeFamily(options: ModelCatalog["options"], row: ModelCatalog[
   options.splice(firstOfFamily === -1 ? options.length : firstOfFamily, 0, row);
 }
 
-export function withListedClaudeModels(catalog: ModelCatalog, listed: readonly ClaudeListedModel[]): ModelCatalog {
+function withListedClaudeModels(catalog: ModelCatalog, listed: readonly ClaudeListedModel[]): ModelCatalog {
   const labelsByConcreteId = new Map<string, string>();
   for (const entry of listed) {
     const value = text(entry.value), label = text(entry.displayName), resolved = text(entry.resolvedModel);
@@ -96,7 +97,24 @@ export function withListedClaudeModels(catalog: ModelCatalog, listed: readonly C
 
 const OFFICIAL_CLAUDE_ID = /^claude-[a-z0-9.-]+$/;
 
-export function listedClaudeModelsOf(catalog: ModelCatalog): ClaudeListedModel[] {
-  return catalog.options.filter((option) => OFFICIAL_CLAUDE_ID.test(option.id))
-    .map((option) => ({ value: option.id, resolvedModel: option.id, displayName: option.label }));
+const listedClaudeModelsOf = (catalog: ModelCatalog): ClaudeListedModel[] => catalog.options
+  .filter((option) => OFFICIAL_CLAUDE_ID.test(option.id))
+  .map((option) => ({ value: option.id, resolvedModel: option.id, displayName: option.label }));
+
+export function claudeModelList(cli: string, env: NodeJS.ProcessEnv, configured: () => ModelCatalog) {
+  let lastListed: ClaudeListedModel[] | null = null;
+  const read = async (): Promise<ModelCatalog | null> => {
+    const catalog = configured();
+    const resolved = await mergeLocalInject(lastListed ? withListedClaudeModels(catalog, lastListed) : catalog, env).catch(() => null);
+    return resolved?.options.length ? resolved : null;
+  };
+  return {
+    read,
+    remember(catalog: ModelCatalog): void { lastListed ??= listedClaudeModelsOf(catalog); },
+    async probe(): Promise<{ catalog: ModelCatalog | null; listed: boolean }> {
+      const listed = await probeClaudeModels(cli, env);
+      if (listed) lastListed = listed;
+      return { catalog: await read(), listed: listed !== null };
+    },
+  };
 }

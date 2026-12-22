@@ -19,7 +19,7 @@ import { botSettingsFor, compactionSettingsFor, userInstructionsFor, userSetting
 import { claudeBilling, claudeCallUsage } from "./claude-billing.ts";
 import { claudeAuthFailure, claudeAuthRecovery } from "./claude-auth-recovery.ts";
 import { claudeModelExtras } from "./claude-model-extras.ts";
-import { listedClaudeModelsOf, probeClaudeModels, withListedClaudeModels, type ClaudeListedModel } from "./claude-model-discovery.ts";
+import { claudeModelList } from "./claude-model-discovery.ts";
 import { claudeToolSearchSetting } from "./claude-tool-search.ts"; import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts"; import { unusableBuiltIns } from "./claude-unusable-tools.ts"; import { EMAIL_READ_TOOL_NAMES } from "../../../packages/shared/email.ts";
 import { cliExitCode } from "../../../packages/shared/usage-signals.ts";
 import { claudeElicitations } from "./claude-elicitation.ts";
@@ -73,7 +73,6 @@ export { CLAUDE_FLAG_FLOORS, claudeCliSupports, parseClaudeCliVersion, type Clau
 import {
   applyClaudeInject,
   decodeInjectId,
-  mergeLocalInject,
   probeLocalInjects,
   resolveInjectId,
 } from "./local-inject.ts";
@@ -634,32 +633,23 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
     }
     let models = config.managedModels ? { default: config.managedModels[0], options: config.managedModels.map(id => ({ id, label: id })) } : STATIC_CLAUDE_MODELS;
     const orgBlocks = createOrgModelBlocks(() => engineHomes.everyHome(catalogEnv), (blocked) => { models = withOrgBlocks(models, blocked); });
-    let lastListed: ClaudeListedModel[] | null = null;
-    const readModels = async (): Promise<boolean> => {
-      if (config.managed) return false;
-      try {
-        const configured = readClaudeModelCatalog(catalogEnv);
-        const resolved = await mergeLocalInject(lastListed ? withListedClaudeModels(configured, lastListed) : configured, catalogEnv);
-        if (!resolved.options.length) return false;
-        models = resolved;
-        await orgBlocks.refresh(true);
-        return true;
-      } catch {
-        return false;
-      }
+    const modelList = claudeModelList(config.cli, catalogEnv, () => readClaudeModelCatalog(catalogEnv));
+    const useModels = async (catalog: ModelCatalog | null): Promise<boolean> => {
+      if (!catalog) return false;
+      models = catalog;
+      return orgBlocks.refresh(true).then(() => true, () => false);
     };
+    const readModels = async () => !config.managed && useModels(await modelList.read());
     const refreshModels = async () => {
       if (config.managed) return;
-      const listed = await probeClaudeModels(config.cli, catalogEnv);
-      if (listed) lastListed = listed;
-      const confirmed = await readModels() && listed !== null;
-      if (!confirmed) unconfirmedModelCatalog(models);
+      const { catalog, listed } = await modelList.probe();
+      if (!(await useModels(catalog)) || !listed) unconfirmedModelCatalog(models);
       try { writeStartupModelCache(instanceId, models); } catch {}
       if (!listed) throw new Error("Claude Code listed no models; its last list is kept.");
     };
     const startupModelRefresh = config.managed ? null : (await openStartupModelCatalog({
       instanceId,
-      use: (catalog) => { models = catalog; lastListed ??= listedClaudeModelsOf(catalog); },
+      use: (catalog) => { models = catalog; modelList.remember(catalog); },
       current: () => models,
       refresh: async () => { await readModels(); unconfirmedModelCatalog(models); },
     }))?.pending ?? null;
