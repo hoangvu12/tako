@@ -9,6 +9,7 @@ import { z } from "zod";
 import { HELD_SECRET_MASK } from "../../packages/shared/redact.ts";
 import { LOGIN_FIELD_MAX, LOGIN_HOSTS_MAX, loginMatchesHost, loginSite, loginUsableBy, type LoginBots, type LoginPlace, type LoginSummary } from "../../packages/shared/logins.ts";
 import { writeFileAtomic } from "./atomic.ts";
+import { grantedBy, grantTimes, grantTimesSchema, type GrantTimes } from "./bot-grants.ts";
 import { decryptBrowserState, encryptBrowserState } from "./browser-sites.ts";
 import type { TotpKey } from "./totp.ts";
 
@@ -37,6 +38,7 @@ const diskLoginSchema = z.object({
   totp: totpSchema.optional(),
   source: z.enum(["card", "settings"]),
   bots: botsSchema,
+  grantedAt: grantTimesSchema.optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
   lastUsedAt: z.number().optional(),
@@ -50,6 +52,7 @@ const fileSchema = z.object({
   onePassword: z.object({ token: z.string().min(1), connectedAt: z.number() }).optional(),
   /** Vault id → the bots that may use its logins; a vault not named here is for every bot. Kept across reconnects. */
   onePasswordGrants: z.record(z.string(), botsSchema).optional(),
+  onePasswordGrantedAt: z.record(z.string(), grantTimesSchema).optional(),
 });
 
 type DiskLogin = z.infer<typeof diskLoginSchema>;
@@ -74,6 +77,8 @@ export interface LoginPatch {
   bots?: LoginBots;
   exactHost?: boolean;
 }
+
+const named = (bots: LoginBots): string[] => (bots === "all" ? [] : bots);
 
 const EMPTY: StoreFile = { version: 1, logins: [] };
 
@@ -202,7 +207,7 @@ export class LoginStore {
       if ((replaced || widens) && !options.mayReplace) return { login: summarizeLogin(same), saved: "refused", keptTotp: false };
       const bots: LoginBots = same.bots === "all" || input.bots === "all" ? "all" : [...new Set([...same.bots, ...input.bots])];
       const { needsCheck: _checked, ...rest } = same;
-      const updated: StoredLogin = { ...rest, username: input.username, password: input.password, bots, updatedAt: at,
+      const updated: StoredLogin = { ...rest, username: input.username, password: input.password, bots, grantedAt: grantTimes(named(bots), same.grantedAt, named(input.bots), at), updatedAt: at,
         hosts: [...new Set([...same.hosts, ...input.hosts])].slice(0, LOGIN_HOSTS_MAX), exactHost: same.exactHost || input.exactHost,
         ...(input.totp ? { totp: input.totp } : {}) };
       this.write({ ...data, logins: data.logins.map((login) => login.id === same.id ? updated : login) });
@@ -212,7 +217,7 @@ export class LoginStore {
       id: randomUUID(), site: input.site, hosts: input.hosts.slice(0, LOGIN_HOSTS_MAX), exactHost: input.exactHost,
       username: input.username, password: input.password,
       ...(input.totp ? { totp: input.totp } : {}),
-      source: input.source, bots: input.bots, createdAt: at, updatedAt: at,
+      source: input.source, bots: input.bots, grantedAt: grantTimes(named(input.bots), undefined, named(input.bots), at), createdAt: at, updatedAt: at,
     };
     this.write({ ...data, logins: [...data.logins, login] });
     return { login: summarizeLogin(login), saved: "added", keptTotp: false };
@@ -222,13 +227,14 @@ export class LoginStore {
     const data = this.read();
     const current = data.logins.find((login) => login.id === id);
     if (!current) return null;
+    const at = this.now();
     const next: StoredLogin = {
       ...current,
       ...(patch.username === undefined ? {} : { username: patch.username }),
       ...(patch.password === undefined ? {} : { password: patch.password }),
-      ...(patch.bots === undefined ? {} : { bots: patch.bots }),
+      ...(patch.bots === undefined ? {} : { bots: patch.bots, grantedAt: grantTimes(named(patch.bots), current.grantedAt, named(patch.bots).filter((bot) => !named(current.bots).includes(bot)), at) }),
       ...(patch.exactHost === undefined ? {} : { exactHost: patch.exactHost }),
-      updatedAt: this.now(),
+      updatedAt: at,
     };
     if (patch.totp === null) delete next.totp;
     else if (patch.totp) next.totp = patch.totp;
@@ -291,30 +297,44 @@ export class LoginStore {
     const data = this.read();
     const { [vaultId]: _previous, ...others } = data.onePasswordGrants ?? {};
     const grants = bots === "all" ? others : { ...others, [vaultId]: bots };
-    const { onePasswordGrants: _grants, ...rest } = data;
-    this.write(Object.keys(grants).length ? { ...rest, onePasswordGrants: grants } : rest);
+    const { onePasswordGrants: _grants, onePasswordGrantedAt, ...rest } = data;
+    const newlyNamed = named(bots).filter((bot) => !named(data.onePasswordGrants?.[vaultId] ?? "all").includes(bot));
+    const times = { ...onePasswordGrantedAt, [vaultId]: grantTimes(named(bots), onePasswordGrantedAt?.[vaultId], newlyNamed, this.now()) };
+    this.write(Object.keys(grants).length ? { ...rest, onePasswordGrants: grants, onePasswordGrantedAt: times } : rest);
   }
 
   handOver(from: string, to: string): void {
-    this.replaceBot(from, [to]);
+    this.replaceBot(from, [to], () => true);
   }
 
-  revokeBot(botId: string): void {
-    this.replaceBot(botId, []);
+  revokeBot(botId: string, deletedAt: number): void {
+    this.replaceBot(botId, [], (times, unknownSince) => grantedBy(times, botId, deletedAt, unknownSince));
   }
 
-  private replaceBot(from: string, by: string[]): void {
+  private replaceBot(from: string, by: string[], applies: (times: GrantTimes | undefined, unknownSince: number) => boolean): void {
     const data = this.read();
-    const holds = (bots: LoginBots): bots is string[] => bots !== "all" && bots.includes(from);
-    const moved = (bots: LoginBots) => holds(bots) ? [...new Set(bots.flatMap((bot) => bot === from ? by : bot))] : bots;
-    const grants = data.onePasswordGrants;
-    if (!data.logins.some((login) => holds(login.bots)) && !Object.values(grants ?? {}).some(holds)) return;
     const at = this.now();
-    this.write({
-      ...data,
-      logins: data.logins.map((login) => holds(login.bots) ? { ...login, bots: moved(login.bots), updatedAt: at } : login),
-      ...(grants ? { onePasswordGrants: Object.fromEntries(Object.entries(grants).map(([vault, bots]) => [vault, moved(bots)])) } : {}),
+    const replaced = (bots: LoginBots, times: GrantTimes | undefined, unknownSince: number) => {
+      if (!named(bots).includes(from) || !applies(times, unknownSince)) return null;
+      const next = [...new Set(named(bots).flatMap((bot) => bot === from ? by : bot))];
+      return { bots: next, grantedAt: grantTimes(next, times, by, at) };
+    };
+    let changed = false;
+    const logins = data.logins.map((login) => {
+      const next = replaced(login.bots, login.grantedAt, login.createdAt);
+      changed ||= next !== null;
+      return next ? { ...login, ...next, updatedAt: at } : login;
     });
+    const onePasswordGrants = { ...data.onePasswordGrants };
+    const onePasswordGrantedAt = { ...data.onePasswordGrantedAt };
+    for (const [vault, bots] of Object.entries(onePasswordGrants)) {
+      const next = replaced(bots, onePasswordGrantedAt[vault], 0);
+      if (!next) continue;
+      changed = true;
+      onePasswordGrants[vault] = next.bots;
+      onePasswordGrantedAt[vault] = next.grantedAt;
+    }
+    if (changed) this.write({ ...data, logins, ...(data.onePasswordGrants ? { onePasswordGrants, onePasswordGrantedAt } : {}) });
   }
 
   secretValues(): string[] {

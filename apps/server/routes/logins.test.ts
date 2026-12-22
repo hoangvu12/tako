@@ -95,6 +95,18 @@ describe("Settings → Logins routes", () => {
     expect((await call("DELETE", `/api/logins/${id}`)).status).toBe(404);
   });
 
+  it("refuses a bot that does not exist for a login or a vault every bot may use", async () => {
+    const { store, call } = await serve();
+    const { id } = store.create({ site: "example.com", hosts: ["example.com"], exactHost: false, username: "a", password: PASSWORD, totp: null, source: "settings", bots: "all" });
+    await call("POST", "/api/logins/1password", { token: TOKEN });
+    for (const path of [`/api/logins/${id}`, "/api/logins/1password/vaults/v1"]) for (const bots of [["al"], ["a"], ["pepper", "ll"]]) {
+      expect(await call("PATCH", path, { bots })).toMatchObject({ status: 400, body: { error: LOGIN_ERRORS.bots } });
+    }
+    const { logins, onePassword } = (await call("GET", "/api/logins")).body;
+    expect([logins.map((login: { bots: unknown }) => login.bots), onePassword.vaults[0].bots]).toEqual([["all", "all"], "all"]);
+    expect((await call("PATCH", `/api/logins/${id}`, { bots: ["pepper"] })).body.login.bots).toEqual(["pepper"]);
+  });
+
   it("saves a login and a vault that still name a bot no device lists, keeps that bot, and lets it be taken off, but never added", async () => {
     const { store, call } = await serve();
     const { id } = store.create({ site: "example.com", hosts: ["example.com"], exactHost: false, username: "a", password: PASSWORD, totp: null, source: "settings", bots: ["pepper", "ghost"] });

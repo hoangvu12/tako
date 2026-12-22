@@ -64,10 +64,11 @@ export function parseLoginFields(body: Record<string, unknown>, options: { passw
   return { ok: true, value: { ...(username === undefined ? {} : { username: username.trim() }), ...(password === undefined ? {} : { password }) } };
 }
 
-function parseBots(value: unknown, exists: (id: string) => boolean, saved: LoginBots = []): Parsed<LoginBots | undefined> {
+function parseBots(value: unknown, exists: (id: string) => boolean, saved: LoginBots = "all"): Parsed<LoginBots | undefined> {
   if (value === undefined) return { ok: true, value: undefined };
   if (value === "all") return { ok: true, value: "all" };
-  if (!Array.isArray(value) || value.length > 500 || !value.every((id) => typeof id === "string" && ID.test(id) && (exists(id) || saved.includes(id)))) {
+  const alreadyNamed = saved === "all" ? [] : saved;
+  if (!Array.isArray(value) || value.length > 500 || !value.every((id) => typeof id === "string" && ID.test(id) && (exists(id) || alreadyNamed.includes(id)))) {
     return { ok: false, error: LOGIN_ERRORS.bots };
   }
   return { ok: true, value: [...new Set(value as string[])] };
