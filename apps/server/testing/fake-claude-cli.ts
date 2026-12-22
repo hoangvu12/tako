@@ -124,6 +124,7 @@
 //     environment); FAKE_CLAUDE_SHELL_LOG  path: each such call appends {command, output}
 // total_cost_usd and modelUsage are running totals (0.01 per result), as the real CLI reports them.
 import { splitLaunchNote } from "./launch-note.ts";
+import { CLAUDE_MODEL_PROBE_ARGS } from "../drivers/claude-model-probe-args.ts";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { appendFileSync, closeSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
@@ -868,7 +869,8 @@ const relayAsk = async (ask: TestAsk): Promise<TestAnswer> => {
   return { behavior: "allow", updatedInput: response.updatedInput, ...(response.updatedPermissions ? { always: true } : {}) };
 };
 
-const askSocket = argAfter("--input-format") === "stream-json" ? (() => {
+const modelProbe = argv.join(" ") === CLAUDE_MODEL_PROBE_ARGS.join(" ");
+const askSocket = argAfter("--input-format") === "stream-json" && !modelProbe ? (() => {
   const name = `fake-claude-ask-${process.pid}-${Math.random().toString(36).slice(2, 10)}`;
   const shared = process.env.FAKE_CLAUDE_DUMP ? dirname(process.env.FAKE_CLAUDE_DUMP) : process.env.FAKE_CLAUDE_DUMP_DIR ?? tmpdir();
   const beside = join(shared, `${name}.sock`);
