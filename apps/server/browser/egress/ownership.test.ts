@@ -1,6 +1,10 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
+import { jobsFixture } from "../../jobs/testing.ts";
 import { botEngineSessions, killCliTree, spawnCli } from "../../procs.ts";
 import { ListenerOwnership, parseProcNetTcp, procLocalAddress, sessionOfStat, type ProcFiles } from "./ownership.ts";
 
@@ -79,7 +83,7 @@ describe("whose listener a port is", () => {
     "4242": { "0": "/dev/null", "3": "socket:[6001]", "4": "socket:[6002]" },
     "5151": { "9": "socket:[5004]" },
   };
-  const sessions = { live: new Set([BOT_ENGINE]), ended: new Set([ENDED_ENGINE]) };
+  const sessions = { live: new Set([BOT_ENGINE]), ended: new Set([ENDED_ENGINE]), mark: "DUSK_BOT_WORK=this-server" };
 
   it("is a bot's when every listener on it belongs to a bot engine's session", async () => {
     const proc = fakeProc(files(), fds);
@@ -90,6 +94,13 @@ describe("whose listener a port is", () => {
     // No readable owner.
     expect(await ownership.botOwned(22)).toBe(false);
     expect(await ownership.botOwned(4444)).toBe(false);
+  });
+
+  it("is a bot's when its process carries this server's mark, not another's", async () => {
+    const owned = async (environ: string) => new ListenerOwnership({ sessions: () => sessions, proc: fakeProc(files({ "/proc/77/environ": environ }), fds), platform: "linux" }).botOwned(8765);
+    expect(await owned("PATH=/bin\0DUSK_BOT_WORK=this-server\0HOME=/root\0")).toBe(true);
+    expect(await owned("PATH=/bin\0DUSK_BOT_WORK=another-server\0")).toBe(false);
+    expect(await owned("NOTE=DUSK_BOT_WORK=this-server\0")).toBe(false);
   });
 
   it("keeps an ended engine's session only while its pid is not reused", async () => {
@@ -146,4 +157,45 @@ describe("whose listener a port is", () => {
       await new Promise<void>((resolve) => own.close(() => resolve()));
     }
   });
+
+  it.skipIf(process.platform !== "linux")("finds the servers a bot's shell and background job left running in sessions of their own, also right after a restart", async () => {
+    const root = mkdtempSync(join(tmpdir(), "dusk-own-pages-"));
+    const script = join(root, "serve.cjs");
+    writeFileSync(script, "const [, , out, port] = process.argv; require('node:net').createServer().listen(Number(port ?? 0), '127.0.0.1', function () { require('node:fs').writeFileSync(out, JSON.stringify({ pid: process.pid, port: this.address().port })); });");
+    const pids: number[] = [];
+    const served = async (name: string) => {
+      const out = join(root, name);
+      await expect.poll(() => { try { return JSON.parse(readFileSync(out, "utf8")) as unknown; } catch { return null; } }, { timeout: 15_000 }).not.toBeNull();
+      const server = JSON.parse(readFileSync(out, "utf8")) as { pid: number; port: number };
+      pids.push(server.pid);
+      return server;
+    };
+    const command = (name: string, port = "") => `"${process.execPath}" "${script}" "${join(root, name)}" ${port}`;
+    const shell = (name: string, owner: "bot" | "duskbot", port?: string) =>
+      spawnCli("sh", ["-c", `setsid ${command(name, port)} >/dev/null 2>&1 &`], { stdio: ["pipe", "pipe", "pipe"] }, owner);
+    const jobs = await jobsFixture({ root });
+    let now = 0;
+    const ownership = new ListenerOwnership({ sessions: botEngineSessions, now: () => now });
+    try {
+      shell("bot", "bot");
+      shell("other", "duskbot");
+      const made = await jobs.call({ action: "start", label: "Preview", command: command("job") });
+      expect(made.status, JSON.stringify(made.body)).toBe(201);
+      const [bot, other, job] = await Promise.all([served("bot"), served("other"), served("job")]);
+      expect(await ownership.botOwned(bot.port)).toBe(true);
+      expect(await ownership.botOwned(job.port)).toBe(true);
+      expect(await ownership.botOwned(other.port)).toBe(false);
+
+      process.kill(bot.pid, "SIGKILL");
+      await expect.poll(() => { try { process.kill(bot.pid, 0); return true; } catch { return false; } }).toBe(false);
+      shell("again", "bot", String(bot.port));
+      expect((await served("again")).port).toBe(bot.port);
+      now = 1_500;
+      expect(await ownership.botOwned(bot.port)).toBe(true);
+    } finally {
+      for (const pid of pids) try { process.kill(pid, "SIGKILL"); } catch {}
+      await jobs.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
 });
