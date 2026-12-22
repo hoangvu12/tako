@@ -1,12 +1,17 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import type { Design } from "../../../packages/shared/design/design.ts";
+import type { Design, DesignNode } from "../../../packages/shared/design/design.ts";
 import { DESIGN_PROPERTIES, type DesignProperty } from "../../../packages/shared/design/properties.ts";
 import { DESIGN_FONTS, type DesignFont } from "../../../packages/shared/design-drawing/fonts.ts";
-import { designOf, type SampleNode } from "../../../packages/shared/design-drawing/testing/samples.ts";
+import { designOf, SAMPLES, type SampleNode } from "../../../packages/shared/design-drawing/testing/samples.ts";
 import type { DesignValues } from "../../../packages/shared/design-drawing/values.ts";
 import { decodePng, type DecodedPng } from "../../../scripts/testing/png.ts";
+import { runBlock } from "./block.ts";
+import { nested } from "./edit.ts";
 import { pictureOf } from "./picture.ts";
 
+const APPROVED = join(import.meta.dirname, "../../../packages/shared/design-drawing/testing/approved");
 const RED = "#ff0000", BLUE = "#0000ff", GREEN = "#00ff00";
 
 async function pictured(design: Design, maxSide: number): Promise<DecodedPng> {
@@ -30,6 +35,15 @@ const same = (a: DecodedPng, b: DecodedPng): boolean => {
   for (let y = 0; y < a.height; y++) for (let x = 0; x < a.width; x++) if (a.pixel(x, y).join() !== b.pixel(x, y).join()) return false;
   return true;
 };
+
+const withoutValue = (node: DesignNode, property: DesignProperty) => Object.fromEntries(Object.entries(node).filter(([name]) => name !== property)) as unknown as DesignNode;
+
+async function drawnByABot(design: Design): Promise<Design> {
+  const screens = design.screens.map((id) => JSON.stringify(nested(design, id, Infinity), (key, value) => (key === "id" ? undefined : value)));
+  const result = await runBlock({ design: Buffer.from(JSON.stringify({ ...design, screens: [], nodes: {} })), code: screens.map((screen) => `Insert("canvas", ${screen});`).join("\n"), now: 1 });
+  if (!result.ok) throw new Error(result.error);
+  return JSON.parse(Buffer.from(result.change!.design).toString()) as Design;
+}
 
 describe("pictureOf", () => {
   it.each([
@@ -69,19 +83,36 @@ describe("pictureOf", () => {
     expect([picture.width, picture.height, picture.pixel(25, 25), picture.pixel(75, 75)]).toEqual([100, 100, [0, 255, 0], [0, 0, 255]]);
   });
 
-  const CHANGED: { [Property in DesignProperty]: NonNullable<DesignValues[Property]> } = {
-    left: 30, top: 30, width: 90, height: 70, flexDirection: "column", justifyContent: "center", alignItems: "center", flexGrow: 1, gap: 20, padding: 12,
-    background: GREEN, borderRadius: 10, color: RED, fontFamily: "Geist Mono", fontSize: 22, fontWeight: 800, lineHeight: 2, textAlign: "right",
-  };
-  it.each(Object.keys(DESIGN_PROPERTIES) as DesignProperty[])("follows %s", async (property) => {
-    const [ofScreen, ofText] = [["left", "top"], ["color", "fontFamily", "fontSize", "fontWeight", "lineHeight", "textAlign"]].map((some) => some.includes(property));
-    const change = { [property]: CHANGED[property] };
-    const screen = (more: DesignValues, inFrame: DesignValues, inText: DesignValues) => pictured(designOf({ width: 200, height: 200, background: "#ffffff" }, {
-      left: 220, width: 200, height: 200, background: "#ffffff", alignItems: "flex-start", ...more,
-      children: [{ width: 150, height: 120, background: BLUE, ...inFrame, children: [{ text: "Two\nlines here", ...inText }, { width: 10, height: 10, background: RED }] }],
-    }), 420);
-    const changed = await screen(ofScreen ? change : {}, ofScreen || ofText ? {} : change, ofText ? change : {});
-    expect(same(changed, await screen({}, {}, {}))).toBe(false);
+  describe("a set of Designs with every property", () => {
+    const SIDE = 640;
+    const names = Object.keys(SAMPLES);
+    const nodesOf = (name: string) => Object.values(SAMPLES[name]!.nodes) as DesignValues[];
+
+    it.each(names)("pictures %s as approved, and also when a bot draws it", async (name) => {
+      const design = SAMPLES[name]!;
+      const approved = join(APPROVED, `${name}.png`);
+      if (process.env.APPROVE_PICTURES) writeFileSync(approved, (await pictureOf(design, { screens: design.screens, maxSide: SIDE })).bytes);
+      const picture = decodePng(readFileSync(approved));
+      expect(same(await pictured(design, SIDE), picture), "Run this with APPROVE_PICTURES=1 and look at what changed in the picture").toBe(true);
+      expect(same(await pictured(await drawnByABot(design), SIDE), picture)).toBe(true);
+    });
+
+    it.each(Object.keys(DESIGN_PROPERTIES) as DesignProperty[])("looks different without %s", async (property) => {
+      let differs = false;
+      for (const name of names.filter((each) => nodesOf(each).some((node) => node[property] !== undefined))) {
+        const design = SAMPLES[name]!;
+        const without = { ...design, nodes: Object.fromEntries(Object.entries(design.nodes).map(([id, node]) => [id, withoutValue(node, property)])) };
+        differs = !same(await pictured(without, SIDE), await pictured(design, SIDE));
+        if (differs) break;
+      }
+      expect(differs).toBe(true);
+    });
+
+    it("has every word a property takes", () => {
+      const used = new Set(names.flatMap(nodesOf).flatMap((node) => Object.entries(node).map(([property, value]) => `${property}: ${value}`)));
+      const words = Object.entries(DESIGN_PROPERTIES).flatMap(([property, kind]) => (typeof kind === "string" ? [] : kind.map((word) => `${property}: ${word}`)));
+      expect(words.filter((word) => !used.has(word))).toEqual([]);
+    });
   });
 
   it("breaks lines at the width they have, each as high as lineHeight says", async () => {
