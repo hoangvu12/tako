@@ -15,12 +15,11 @@ export const wholeFolderSchema = z.object({
 });
 export type WholeFolder = z.infer<typeof wholeFolderSchema>;
 
+const OF_THE_DEVICE = /^(?:bots\/[^/]+\/data-tmp|skill-state\/[^/]+\/(?:managed-links\.json|task-links|link-removal))(?:\/|$)/u;
 const MADE_BY_THE_APP = /^[^/]+\/[^/]+\/(?:[^/]+\/)?\.(?:claude|agents|grok)\//u;
 const REAL_NAMES = "Real names";
 const MOST_AT_ONCE = 5_000;
 const LONGEST_NAME_BYTES = 255;
-
-export const foldersOf = (botId: string) => [`workspaces/${botId}`, `task-workspaces/${botId}`];
 
 type Found = { path: string; full: string } & ({ is: "file" } | { is: "link"; to: string | null });
 
@@ -30,6 +29,7 @@ async function* everythingIn(dataDir: string, folder: string): AsyncGenerator<Fo
   for (const entry of (await readdir(root, { recursive: true, withFileTypes: true })).sort((a, b) => (join(a.parentPath, a.name) < join(b.parentPath, b.name) ? -1 : 1))) {
     const full = join(entry.parentPath, entry.name);
     const path = `${folder}/${relative(root, full).split(sep).join("/")}`;
+    if (OF_THE_DEVICE.test(path)) continue;
     if (entry.isFile()) yield { path, full, is: "file" };
     else if (entry.isSymbolicLink() && !MADE_BY_THE_APP.test(path)) {
       const target = relative(root, resolve(dirname(full), readlinkSync(full)));
@@ -39,17 +39,21 @@ async function* everythingIn(dataDir: string, folder: string): AsyncGenerator<Fo
   }
 }
 
-export async function wholeFolder(dataDir: string, folders: readonly string[]): Promise<WholeFolder> {
+export async function wholeFolder(dataDir: string, folders: readonly string[], besides: readonly string[] = []): Promise<WholeFolder> {
   const files: WholeFolder["files"] = [];
+  const add = async (path: string, full: string) => {
+    const { size, mtimeMs, mode } = await lstat(full);
+    files.push({ path, size, sha256: await fileSha256(full, size, mtimeMs), ...(mode & 0o100 ? { runs: true as const } : {}) });
+  };
   const links: WholeFolder["links"] = [];
   for (const folder of folders) {
     for await (const found of everythingIn(dataDir, folder)) {
       if (inSecretFolder(found.path)) continue;
       if (found.is === "link") { if (found.to) links.push({ path: found.path, to: found.to }); continue; }
-      const { size, mtimeMs, mode } = await lstat(found.full);
-      files.push({ path: found.path, size, sha256: await fileSha256(found.full, size, mtimeMs), ...(mode & 0o100 ? { runs: true as const } : {}) });
+      await add(found.path, found.full);
     }
   }
+  for (const path of besides) await add(path, join(dataDir, path));
   return { files, links };
 }
 
@@ -139,21 +143,24 @@ export interface Destination {
   dataDir: string;
   arriving: string;
   folders: ReadonlyMap<string, string>;
+  files: readonly string[];
+  sharedFolder: string;
   realNamesIn: string;
 }
 
-function placed({ arriving, folders }: Destination, { files, links }: WholeFolder): Map<string, string> {
-  const paths = [...files.map(({ path }) => path), ...links.flatMap(({ path, to }) => [path, to])];
+function placed({ arriving, folders: own, files: single, sharedFolder }: Destination, { files, links }: WholeFolder): Map<string, string> {
+  const folders = new Map([...own, [sharedFolder, sharedFolder]]);
+  const paths = [...files.map(({ path }) => path).filter((path) => !single.includes(path)), ...links.flatMap(({ path, to }) => [path, to])];
   const insideOf = (path: string) => {
     const from = [...folders.keys()].find((folder) => path.startsWith(`${folder}/`));
     if (!from) throw new Error("This move only reaches its own bot.");
     return { from, inside: path.slice(from.length + 1) };
   };
   const rules = namingRules(dirname(arriving));
-  const there = new Map<string, string>();
+  const there = new Map(single.filter((path) => files.some((file) => file.path === path)).map((path) => [path, path]));
   for (const [from, to] of folders) {
-    const own = paths.map(insideOf).filter((one) => one.from === from).map(({ inside }) => inside);
-    for (const [inside, name] of namesThere(own, rules)) there.set(`${from}/${inside}`, `${to}/${name}`);
+    const inThis = paths.map(insideOf).filter((one) => one.from === from).map(({ inside }) => inside);
+    for (const [inside, name] of namesThere(inThis, rules)) there.set(`${from}/${inside}`, `${to}/${name}`);
   }
   return there;
 }
@@ -166,11 +173,11 @@ async function extras(to: Destination, folder: WholeFolder): Promise<string[]> {
     for (let at = posix.dirname(path); at !== "."; at = posix.dirname(at)) holds.add(at);
   };
   for (const path of placed(to, folder).values()) keep(path);
-  const found: Array<{ path: string; folder: boolean }> = [];
+  const found = to.files.filter((path) => existsSync(join(to.dataDir, path))).map((path) => ({ path, folder: false }));
   for (const root of to.folders.values()) {
     for (const entry of await readdir(join(to.dataDir, root), { recursive: true, withFileTypes: true }).catch(() => [])) {
       const path = `${root}/${relative(join(to.dataDir, root), join(entry.parentPath, entry.name)).split(sep).join("/")}`;
-      if (entry.isSymbolicLink() && MADE_BY_THE_APP.test(path)) keep(path);
+      if (OF_THE_DEVICE.test(path) || (entry.isSymbolicLink() && MADE_BY_THE_APP.test(path))) keep(path);
       else found.push({ path, folder: entry.isDirectory() });
     }
   }
@@ -224,7 +231,8 @@ export async function finishFolder(to: Destination, folder: WholeFolder): Promis
     }
   }
   for (const [path, at] of there) {
-    const [from, into] = [...to.folders].find(([one]) => path.startsWith(`${one}/`))!;
+    const [from, into] = [...to.folders].find(([one]) => path.startsWith(`${one}/`)) ?? [];
+    if (!from) continue;
     const real = path.slice(from.length + 1);
     if (at !== `${into}/${real}`) listed[posix.relative(to.realNamesIn, at)] = real;
   }

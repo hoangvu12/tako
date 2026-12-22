@@ -8,7 +8,8 @@ import { browserProfileDirectory } from "../browser-engine.ts";
 import { readAccountChoices } from "../connector-account-choice.ts";
 import type { HeldTurn } from "../host/limit-hold.ts";
 import { folderElsewhere } from "./chats.ts";
-import { foldersOf, notCopied } from "./whole-folder.ts";
+import { foldersOf, hasRecordedSteps, hasSavedData } from "./places.ts";
+import { notCopied } from "./whole-folder.ts";
 import { serverLine, type ServerLineKey } from "../server-lines.ts";
 import type { BotRecord, GroupRecord } from "../store.ts";
 import type { WaitRecord } from "../waits.ts";
@@ -58,13 +59,39 @@ const shownRequest = ({ request, engineName }: Pick<HeldTurn, "request" | "engin
   return text.length > LONGEST_REQUEST_SHOWN ? `${text.slice(0, LONGEST_REQUEST_SHOWN - 1).trimEnd()}…` : text;
 };
 
-type Settings = ReadonlyArray<keyof BotRecord>;
-const ON_UNLESS_FALSE = ["notifications", "suggestions", "readsOtherChats", "memoryEnabled", "memoryUpkeep", "voiceNotes", "composio", "helperModel"] as const satisfies Settings;
-const OFF_UNLESS_FILLED = ["title", "description", "avatarUrl", "modelChosen", "alwaysAllow", "projects", "speakReplies", "xResearch", "parkDirectMessages", "approvePeerComms", "recordBrowserSteps", "autoStartVps"] as const satisfies Settings;
-const EMPTY_MEANS_NONE = ["connectorTools", "connectorScopes", "toolScope", "mcpServers", "fallback", "peers", "outbound", "limitMode", "replyStyle", "voice", "browser", "cacheKeepWarm", "look", "takoBody", "mascotExpression", "mascotBody", "mascotFaceColor"] as const satisfies Settings;
+type OwnSetting = "on unless turned off" | "off or empty at first" | "unset at first" | "there from the start" | "named by itself" | "not a setting";
+const OWN_SETTINGS: Record<keyof BotRecord, OwnSetting> = {
+  notifications: "on unless turned off", suggestions: "on unless turned off", readsOtherChats: "on unless turned off", memoryEnabled: "on unless turned off", memoryUpkeep: "on unless turned off", voiceNotes: "on unless turned off",
+  composio: "on unless turned off", helperModel: "on unless turned off",
+  title: "off or empty at first", description: "off or empty at first", avatarUrl: "off or empty at first", modelChosen: "off or empty at first", alwaysAllow: "off or empty at first", projects: "off or empty at first",
+  speakReplies: "off or empty at first", xResearch: "off or empty at first", parkDirectMessages: "off or empty at first", approvePeerComms: "off or empty at first", recordBrowserSteps: "off or empty at first", autoStartVps: "off or empty at first",
+  section: "off or empty at first", pinned: "off or empty at first", sidebarHidden: "off or empty at first", onlyPeopleAdded: "off or empty at first",
+  connectorTools: "unset at first", connectorScopes: "unset at first", toolScope: "unset at first", mcpServers: "unset at first", fallback: "unset at first", peers: "unset at first",
+  outbound: "unset at first", limitMode: "unset at first", replyStyle: "unset at first", voice: "unset at first", browser: "unset at first", cacheKeepWarm: "unset at first",
+  look: "unset at first", takoBody: "unset at first", mascotExpression: "unset at first", mascotBody: "unset at first", mascotFaceColor: "unset at first", approvalMode: "unset at first",
+  access: "unset at first", reportsTo: "unset at first",
+  name: "there from the start", color: "there from the start", modelSelection: "there from the start", cloudBackend: "there from the start", visibility: "there from the start", createdBy: "there from the start",
+  createdAt: "there from the start",
+  soul: "named by itself", assignedSkills: "named by itself", playbooks: "named by itself", cwd: "named by itself", computer: "named by itself", phoneApps: "named by itself",
+  macControl: "named by itself", browserProfile: "named by itself",
+  avatarCrop: "not a setting", avatarFocusX: "not a setting", avatarFocusY: "not a setting", avatarZoom: "not a setting", autoApprove: "not a setting", vpsAlias: "not a setting",
+  id: "not a setting", threadId: "not a setting", tasks: "not a setting", movedTo: "not a setting", busy: "not a setting", activity: "not a setting",
+  unread: "not a setting", rewound: "not a setting", pinnedMessageId: "not a setting", resumeCursors: "not a setting", approvalGrant: "not a setting", lastProfileRequestId: "not a setting",
+  lastTeamSetupReceipt: "not a setting", soulHash: "not a setting", soulDrift: "not a setting", waitingForTeammates: "not a setting", mainThreadChoice: "not a setting", mainThreadId: "not a setting",
+  yourAccess: "not a setting", hidden: "not a setting", welcomed: "not a setting", chiefOfStaff: "not a setting", defaultBot: "not a setting", teamBot: "not a setting",
+  teamCopyOf: "not a setting", installedPackage: "not a setting", packageBase: "not a setting",
+};
 const isFilled = (value: unknown) => (value !== null && typeof value === "object" ? Object.keys(value).length > 0 : Boolean(value));
+function isOwnSetting(setting: OwnSetting, value: unknown): boolean {
+  switch (setting) {
+    case "on unless turned off": return value === false;
+    case "off or empty at first": return isFilled(value);
+    case "unset at first": return value != null;
+    default: return false;
+  }
+}
 export const hasOwnSettings = (bot: BotRecord, spendingCap: number | null, appAccounts: Record<string, string>) =>
-  spendingCap !== null || isFilled(appAccounts) || ON_UNLESS_FALSE.some((name) => bot[name] === false) || OFF_UNLESS_FILLED.some((name) => isFilled(bot[name])) || EMPTY_MEANS_NONE.some((name) => bot[name] != null);
+  spendingCap !== null || isFilled(appAccounts) || Object.entries(OWN_SETTINGS).some(([name, setting]) => isOwnSetting(setting, bot[name as keyof BotRecord]));
 
 export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceId: string, joinsMainBot = false): Promise<StaysBehind[]> {
   const out: StaysBehind[] = [];
@@ -85,19 +112,21 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
   const ready = await deps.enginesReady(deviceId);
   named("limitTurn", deps.heldTurns(bot.id).filter(({ engine }) => joinsMainBot || !ready.has(engine)).map(shownRequest));
   named("laterRun", deps.laterRuns(bot.id));
-  const { signIns, links } = await notCopied(deps.dataDir, joinsMainBot ? foldersOf(bot.id).slice(0, 1) : foldersOf(bot.id));
+  const { signIns, links } = await notCopied(deps.dataDir, joinsMainBot ? [`workspaces/${bot.id}`] : foldersOf(bot.id));
   named("signInFile", signIns);
   named("link", links);
   if (joinsMainBot) {
     whole("instructions", Boolean(bot.soul?.trim()));
     named("skill", deps.skills(bot));
     whole("task", deps.hasTasks(bot.id));
+    whole("savedData", hasSavedData(deps.dataDir, bot.id));
     whole("ownSettings", hasOwnSettings(bot, deps.spendingCap(bot.id), readAccountChoices(deps.dataDir).bots[bot.id] ?? {}));
   } else {
     named("model", [...new Map([bot, ...chats].flatMap((one) => [...(one.modelSelection ? [one.modelSelection] : []), ...(one.fallback ?? [])]).map((model) => [`${model.instanceId} ${model.model}`, model])).values()].filter(({ instanceId }) => !ready.has(instanceId)).map(({ model }) => model));
   }
   whole("botApi", deps.botApi(bot.id));
   whole("browser", existsSync(browserProfileDirectory(deps.browserSession(bot), deps.dataDir)));
+  whole("browserSteps", chats.some(({ threadId }) => hasRecordedSteps(deps.dataDir, threadId)));
   whole("phone", Object.keys(bot.phoneApps ?? {}).length > 0);
   named("folder", [...new Set([...(bot.cwd ? [bot.cwd] : []), ...chats.flatMap(({ cwd }) => (cwd && folderElsewhere(cwd, deps.dataDir) ? [cwd] : []))])]);
   whole("computer", bot.computer === "local" || bot.computer === "vm" || chats.some(({ surface, surfaceSource }) => surfaceSource !== "auto" && (surface === "local" || surface === "vm")));
@@ -145,6 +174,8 @@ const LINE: Record<StaysBehindKind, ServerLineKey> = {
   instructions: "server.moves.stays.instructions",
   skill: "server.moves.stays.skill",
   task: "server.moves.stays.task",
+  savedData: "server.moves.stays.savedData",
+  browserSteps: "server.moves.stays.browserSteps",
   ownSettings: "server.moves.stays.ownSettings",
   unreadList: "server.moves.stays.unreadList",
 };

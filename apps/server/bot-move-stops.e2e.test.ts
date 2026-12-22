@@ -29,7 +29,7 @@ const moveState = async (id: string) => (await ok(laptopC, "GET", `device-moves/
 const routineOn = async (server: LinkedServer, bot: string) => ((await ok(server, "GET", "routines")).routines as any[]).filter((one) => one.botId === bot).map((one) => one.enabled);
 const waitsOn = async (server: LinkedServer, bot: string) => ((await ok(server, "GET", "waits")).waits as any[]).filter((wait) => wait.botId === bot).map((wait) => wait.label);
 const heard = async (server: LinkedServer, bot: string) => ((await ok(server, "GET", "notifications")).notifications as any[]).filter((one) => one.botId === bot).map((one) => one.body as string);
-const asideOn = (server: LinkedServer) => { const folder = join(server.dataDir, "set-aside-bots"); return existsSync(folder) ? readdirSync(folder).map((name) => join(folder, name)) : []; };
+const asideOn = (server: LinkedServer, name: string) => { const folder = join(server.dataDir, "set-aside-bots"); return existsSync(folder) ? readdirSync(folder).filter((one) => one.startsWith(`${name} `)).map((one) => join(folder, one)) : []; };
 const wireTo = (server: LinkedServer) => linked.wires[linked.servers.indexOf(server)]!;
 const gone = (server: LinkedServer, routes: string[]) => { const back = wireTo(server).answerInstead(({ route }) => routes.includes(route), GONE); lettingThrough.push(back); return back; };
 
@@ -195,8 +195,8 @@ it("once handed over the bot lives nowhere twice: the old copy is set aside, thr
   expect(await waitsOn(laptopC, bot.id)).toEqual([]);
   expect(await routineOn(desktopF, bot.id)).toEqual([false]);
 
-  await expect.poll(() => asideOn(laptopC).length, POLL).toBe(1);
-  const [folder] = asideOn(laptopC) as [string];
+  await expect.poll(() => asideOn(laptopC, "Wren").length, POLL).toBe(1);
+  const [folder] = asideOn(laptopC, "Wren") as [string];
   expect(folder).toContain("Wren");
   expect(readFileSync(join(folder, "workspaces", bot.id, "plan.txt"), "utf8")).toBe("dig");
   const chats = JSON.parse(readFileSync(join(folder, "chats.json"), "utf8")) as Array<{ messages: any[] }>;
@@ -206,8 +206,15 @@ it("once handed over the bot lives nowhere twice: the old copy is set aside, thr
 
   back();
   await expect.poll(() => livesOn(bot.id), POLL).toEqual(["desktop-f"]);
-  await expect.poll(() => asideOn(laptopC), POLL).toEqual([]);
-  expect(await heard(laptopC, bot.id)).toContain("Wren started on desktop-f. The old copy on laptop-c is gone.");
+  await expect.poll(() => heard(laptopC, bot.id), POLL).toContain("Wren started on desktop-f.");
+  const confirmed = join(folder, "not-needed-since.json");
+  const daysAgo = (days: number) => writeFileSync(confirmed, String(Date.now() - days * 86_400_000));
+  expect(Date.now() - Number(readFileSync(confirmed, "utf8"))).toBeLessThan(POLL.timeout);
+  daysAgo(29);
+  await new Promise((resolve) => setTimeout(resolve, 8_000));
+  expect(readFileSync(join(folder, "workspaces", bot.id, "plan.txt"), "utf8")).toBe("dig");
+  daysAgo(31);
+  await expect.poll(() => asideOn(laptopC, "Wren"), POLL).toEqual([]);
   expect(await routineOn(desktopF, bot.id)).toEqual([true]);
   expect(await waitsOn(desktopF, bot.id)).toEqual(["lunch"]);
   expect(readFileSync(join(desktopF.dataDir, "workspaces", bot.id, "plan.txt"), "utf8")).toBe("dig");
@@ -223,11 +230,12 @@ it("keeps the set-aside copy and says where it is when the new device lost the b
   await desktopF.start();
   back();
   await expect.poll(() => moveState(bot.id), POLL).toBe("failed");
-  const [folder] = asideOn(laptopC) as [string];
+  const [folder] = asideOn(laptopC, "Finch") as [string];
   expect((await heard(laptopC, bot.id)).filter((body) => body.startsWith("Finch was handed over to desktop-f, but isn't there any more.") && body.includes(folder))).toHaveLength(1);
   await laptopC.stop();
   await laptopC.start();
   expect(await botOn(laptopC, bot.id)).toBeUndefined();
   expect((await api(laptopC, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id })).status).toBe(404);
-  expect(asideOn(laptopC)).toEqual([folder]);
+  expect(asideOn(laptopC, "Finch")).toEqual([folder]);
+  expect(existsSync(join(folder, "not-needed-since.json"))).toBe(false);
 }, 240_000);

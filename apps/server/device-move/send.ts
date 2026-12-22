@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
@@ -7,27 +8,27 @@ import type { StaysBehind } from "../../../packages/shared/device-move.ts";
 import { createCloudSend, type CloudSendSession } from "../../desktop/cloud-send.mjs";
 import { botMoveRefusal, createBotMoves, type BotMovesDeps } from "../bot-moves.ts";
 import { CHAT_ATTACHMENT } from "../cloud-send-chats.ts";
-import { libraryRows } from "../cloud-send-memory.ts";
 import { ATTACHMENTS_DIR } from "../attachments.ts";
 import type { AutoChoice } from "../computers/auto-computer.ts";
 import type { MovingBot } from "../device-bots/moving-bots.ts";
 import { deviceSupports, MOVES_WHOLE_BOTS } from "../device-bots/serve.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
-import { botScope } from "../memory-library.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
 import { moveAbandon, moveBegin, moveChats, moveDone, moveFiles, moveJoin, moveLive, movePart, moveRequest, nameHere, PARCEL_UPLOAD, UNANSWERED_MS, updateFirst } from "./link-routes.ts";
-import { chatsToCarry } from "./chats.ts";
+import { chatsToCarry, pagesShown } from "./chats.ts";
 import { stageMainBot } from "./main-bot-parcel.ts";
+import { memoryRowsOf } from "./memory-rows.ts";
 import type { Parcels } from "./parcel.ts";
 import { leaveForGood, type LeaveDeps, type MovedOutEntries } from "./moved-out.ts";
 import { openSelfApi, type SelfApi, type SelfSessions } from "./self-api.ts";
 import { movePlan, staysBehindText, notYetTold } from "./stays-behind.ts";
 import { savedById } from "./saved-by-id.ts";
-import { asideFolder, removeAside, setFoldersAside, writeAside } from "./set-aside.ts";
-import { bytesOf, foldersOf, wholeFolder } from "./whole-folder.ts";
+import { asideFolder, asideName, asideNotNeeded, removeOldAsides, setFoldersAside, writeAside } from "./set-aside.ts";
+import { bytesOf, wholeFolder } from "./whole-folder.ts";
+import { documentsFolder, foldersBesideChats, foldersOf, hasSavedData, savedDataFolder, singleFilesOf } from "./places.ts";
 
 export interface SendDeps extends Omit<BotMovesDeps, "now" | "store" | "waits"> {
   store: BotMovesDeps["store"] & LeaveDeps["store"] & Pick<Store, "messagesFor" | "activeLeaf">;
@@ -39,6 +40,8 @@ export interface SendDeps extends Omit<BotMovesDeps, "now" | "store" | "waits"> 
   autoChoice(botId: string): AutoChoice | undefined;
   parcels: Pick<Parcels, "pack">;
   staysBehind(bot: BotRecord, deviceId: string, joinsMainBot?: boolean): Promise<StaysBehind[]>;
+  closeFiles(botId: string): Promise<void>;
+  stopUsing(botId: string): Promise<void>;
   joined(botId: string, main: { ownerDeviceId: string; botId: string }): Promise<void>;
   tell(botId: string, text: string): void;
   notify(bot: { id: string; name: string; threadId: string }, text: string): void;
@@ -62,7 +65,6 @@ const journalSchema = z.discriminatedUnion("phase", [
   z.object({ ...going, phase: z.literal("left"), at: z.number(), bot: z.object({ id: z.string(), name: z.string(), threadId: z.string() }), things: z.array(z.string()), aside: z.string(), told: z.literal(true).optional() }),
   z.object({ ...going, phase: z.literal("abandon"), bot: z.string() }),
 ]);
-const foldersMoved = (bot: string, into?: string) => (into ? foldersOf(bot).slice(0, 1) : foldersOf(bot));
 const abandonKey = (bot: string, to: string) => `${bot}@${to}`;
 const moveSchema = z.object({ deviceId: z.string().min(1).max(128), confirm: z.string().max(64).optional() });
 export type MoveView = { state: "moving" | "moved" | "failed"; device: { id: string; name: string }; error?: string };
@@ -192,12 +194,12 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       : whileThere(move.to, moveDone, { bot, folder, on, computer, stayedBehind }, { timeoutMs: REQUEST_MS })));
     const { id, name, threadId } = record;
     const routines = (deps.routines()?.listRoutines() ?? []).filter((routine) => routine.botId === bot);
-    const aside = `${name.replace(/[^\p{L}\p{N} _-]/gu, "-").slice(0, 60)} ${randomUUID().slice(0, 8)}`;
+    const aside = asideName(name);
     writeAside(deps.dataDir, aside, {
       bot: record,
       chats: (record.tasks ?? []).map((chat) => ({ threadId: chat.threadId, title: chat.title, messages: deps.store.messagesFor(chat.threadId) })),
       routines,
-      memory: libraryRows(botScope(bot)),
+      memory: memoryRowsOf(bot),
       rest: parcel,
     });
     journal.set(bot, { ...move, phase: "left", at: Date.now(), bot: { id, name, threadId }, things: [...(record.tasks ?? []).map((chat) => chat.threadId), ...[...parcel.waits, ...routines].map((one) => one.id)], aside });
@@ -208,12 +210,13 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     const move = journal.get(bot);
     if (move?.phase !== "left") return;
     const team = { id: move.to, name: move.name };
-    const say = (line: "server.moves.leftUnanswered" | "server.moves.leftConfirmed" | "server.moves.leftLost") => deps.notify(move.bot, serverLine(conversationLanguage(move.bot.threadId), line, { bot: move.bot.name, device: move.name, here: nameHere(deps.link), folder: asideFolder(deps.dataDir, move.aside) }));
+    const say = (line: "server.moves.leftUnanswered" | "server.moves.leftConfirmed" | "server.moves.leftLost" | "server.moves.dataStays") => deps.notify(move.bot, serverLine(conversationLanguage(move.bot.threadId), line, { bot: move.bot.name, device: move.name, here: nameHere(deps.link), folder: asideFolder(deps.dataDir, move.aside) }));
     const settle = (view: MoveView) => { journal.delete(bot); save(); outcomes.set(bot, view); };
     try {
       const record = deps.store.bot(bot);
       if (record?.movedTo?.team.id === move.to) {
-        setFoldersAside(deps.dataDir, move.aside, foldersMoved(bot, move.into));
+        await deps.stopUsing(bot);
+        setFoldersAside(deps.dataDir, move.aside, [...(move.into ? foldersBesideChats(bot) : foldersOf(bot)), ...singleFilesOf(bot)]);
         if (move.into) await deps.joined(bot, { ownerDeviceId: move.to, botId: move.into }).catch((error: unknown) => { throw new Error(sentence(error)); });
         else leaveForGood(deps, record, move.to, Date.now());
       }
@@ -228,9 +231,11 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       journal.set(bot, { ...move, told: true });
       return save();
     }
+    const onlyCopyOfItsData = move.into && hasSavedData(asideFolder(deps.dataDir, move.aside), bot);
+    if (!onlyCopyOfItsData) asideNotNeeded(deps.dataDir, move.aside);
     settle({ state: "moved", device: team });
-    if (move.told) say("server.moves.leftConfirmed");
-    removeAside(deps.dataDir, move.aside);
+    if (onlyCopyOfItsData) say("server.moves.dataStays");
+    else if (move.told) say("server.moves.leftConfirmed");
   }
 
   type Team = { id: string; name: string };
@@ -245,13 +250,13 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     if (news.length) throw new Error(`Something new would not move along. Start the move again to see the whole list. ${staysBehindText(news)}`);
   }
 
-  async function sendFolder(bot: string, team: Team, link: MoveSession, into?: string): Promise<string> {
-    const list = await wholeFolder(deps.dataDir, foldersMoved(bot, into));
+  async function sendFolder(bot: string, team: Team, link: MoveSession, folders: readonly string[], besides: readonly string[] = []): Promise<string> {
+    const list = await wholeFolder(deps.dataDir, folders, besides);
     const folder = randomUUID();
     await link.stage(folder, Buffer.from(JSON.stringify(list)));
     const arrivedOnce = new Set<number>();
     for (let sent: { upload: string; files: number[] } | undefined; ;) {
-      const { missing } = await whileThere(team.id, moveFiles, { bot, into, folder, sent }, { timeoutMs: FILES_MS });
+      const { missing } = await whileThere(team.id, moveFiles, { bot, folder, sent }, { timeoutMs: FILES_MS });
       if (!missing.length) return folder;
       if (missing.some((index) => arrivedOnce.has(index))) throw new Error(`Some of the bot's files did not reach ${team.name}.`);
       for (const index of missing) arrivedOnce.add(index);
@@ -294,7 +299,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     await engine.send({ reason: "move" });
     const gone = link.lost();
     if (gone) throw gone;
-    await sendFolder(bot, team, link).catch((error: unknown) => {
+    await sendFolder(bot, team, link, foldersOf(bot).filter((folder) => folder !== savedDataFolder(bot))).catch((error: unknown) => {
       if (error instanceof DeviceLinkError) throw error;
       console.warn(`device move: ${bot}'s files changed while they were copied: ${sentence(error)}`);
     });
@@ -308,14 +313,17 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     }
     if (!report.ok) throw new Error(`Some of the bot did not reach ${team.name}.`);
     await sendChats(bot, team, link);
-    return { parcel: await deps.parcels.pack(bot, team.id), folder: await sendFolder(bot, team, link) };
+    const parcel = await deps.parcels.pack(bot, team.id);
+    await deps.closeFiles(bot);
+    const singleFiles = singleFilesOf(bot).filter((path) => existsSync(join(deps.dataDir, path)));
+    return { parcel, folder: await sendFolder(bot, team, link, foldersOf(bot), [...singleFiles, ...pagesShown(deps.store, deps.store.bot(bot)!, deps.dataDir)]) };
   }
 
-  async function joinedParcel(bot: string, team: Team, into: string, link: MoveSession, self: SelfApi, told: readonly StaysBehind[]) {
+  async function joinedParcel(bot: string, team: Team, link: MoveSession, self: SelfApi, told: readonly StaysBehind[]) {
     await hold(bot, team);
     await refuseNews(bot, team, told, true);
     const routines = (deps.routines()?.listRoutines() ?? []).filter((routine) => routine.botId === bot && routine.target === "bot");
-    const folder = await sendFolder(bot, team, link, into);
+    const folder = await sendFolder(bot, team, link, [`workspaces/${bot}`, documentsFolder(bot)]);
     const parcel = await stageMainBot({ bot: deps.store.bot(bot)!, to: team.id, dataDir: deps.dataDir, routines, parcels: deps.parcels, self, stage: link.stage });
     return { parcel, folder };
   }
@@ -326,9 +334,9 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     const self = openSelfApi(deps.loopbackUrl, deps.sessions);
     try {
       await refuseOlder(team);
-      await whileThere(move.to, moveBegin, { bot, sendsParcel: true }, { timeoutMs: REQUEST_MS });
+      await whileThere(move.to, moveBegin, { bot, into: move.into, sendsAllPlaces: true }, { timeoutMs: REQUEST_MS });
       const link = failFastSession(move.to, bot);
-      const { parcel, folder } = move.into ? await joinedParcel(bot, team, move.into, link, self, told) : await copiedParcel(bot, team, link, self, told);
+      const { parcel, folder } = move.into ? await joinedParcel(bot, team, link, self, told) : await copiedParcel(bot, team, link, self, told);
       await link.stage(PARCEL_UPLOAD, Buffer.from(JSON.stringify(parcel)));
       await handOver(bot, folder, parcel);
     } catch (error) {
@@ -352,6 +360,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     for (const [bot, { deviceId }] of duskStopped) if (!deps.link.devices().some((device) => device.id === deviceId && device.online)) duskStopped.delete(bot);
   }, DEVICE_SEEN_MS).unref();
   setInterval(() => {
+    removeOldAsides(deps.dataDir);
     for (const [key, move] of journal) {
       if (move.phase === "abandon") go(key, () => abandon(key, move.bot, move.to));
       else if (move.phase === "left") go(key, () => leave(key));

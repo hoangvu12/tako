@@ -48,7 +48,7 @@ it.skipIf(process.platform === "win32")("sends only what is missing, says so whi
   expect(folder.files.map(({ path }) => path)).toEqual(["workspaces/old/a.txt", "workspaces/old/deep/b.txt", "workspaces/old/empty"]);
   expect(folder.links).toEqual([{ path: "workspaces/old/again", to: "workspaces/old/deep" }]);
 
-  const there = { dataDir: to, arriving: join(to, "placing"), folders: new Map([["workspaces/old", "workspaces/new/From laptop/Files"]]), realNamesIn: "workspaces/new/From laptop" };
+  const there = { dataDir: to, arriving: join(to, "placing"), folders: new Map([["workspaces/old", "workspaces/new/From laptop/Files"]]), files: [], sharedFolder: "app-docs", realNamesIn: "workspaces/new/From laptop" };
   mkdirSync(join(to, "workspaces/new/From laptop/Files"), { recursive: true });
   writeFileSync(join(to, "workspaces/new/From laptop/Files/a.txt"), "one");
   const missing = await missingFiles(there, folder);
@@ -77,7 +77,7 @@ it.skipIf(process.platform === "win32")("leaves exactly the listed files in the 
   put(from, "workspaces/old/was-a-folder", "a file now");
   put(from, "workspaces/old/was-a-file/inside.txt", "a folder now");
   const folder = await wholeFolder(from, ["workspaces/old"]);
-  const there = { dataDir: to, arriving: join(to, "placing"), folders: new Map([["workspaces/old", "staged/Files"]]), realNamesIn: "staged" };
+  const there = { dataDir: to, arriving: join(to, "placing"), folders: new Map([["workspaces/old", "staged/Files"]]), files: [], sharedFolder: "app-docs", realNamesIn: "staged" };
   put(to, "staged/Files/kept.txt", "kept");
   put(to, "staged/Files/deleted/later.txt", "gone since");
   put(to, "staged/Files/was-a-folder/inside.txt", "old");

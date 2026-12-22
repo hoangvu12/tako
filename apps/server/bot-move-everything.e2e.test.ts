@@ -1,8 +1,11 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { gzipSync } from "node:zlib";
 import { afterAll, afterEach, beforeAll, expect, it } from "vite-plus/test";
 
+import { BOT_PLACES, foldersOf } from "./device-move/places.ts";
 import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
 import type { BotRecord, Message, TaskRecord } from "./store.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
@@ -10,6 +13,7 @@ import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./te
 const POLL = { timeout: 60_000, interval: 250 };
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const AT = Date.now() - 86_400_000;
+const CAPABILITY_KEY = "bot-move-everything-capability";
 
 type BotMayDiffer =
   | "id" | "threadId" | "tasks" | "movedTo"
@@ -80,7 +84,7 @@ function whole(server: LinkedServer, bot: string) {
 }
 
 beforeAll(async () => {
-  linked = await launchLinkedServers(["laptop-c", "desktop-f", "server-a"], { scripted: true, wires: true });
+  linked = await launchLinkedServers(["laptop-c", "desktop-f", "server-a"], { scripted: true, wires: true, env: { DUSK_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY } });
   [laptopC, desktopF, serverA] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
 }, 120_000);
 
@@ -230,3 +234,209 @@ it("brings a file along that was attached before the move and sent after it, and
   expect(linked.wires[0]!.passed.filter(({ path }) => path?.includes("private.txt")).map(({ path }) => path)).toEqual(["/api/cloud-send/chats/attachment/private.txt"]);
   expect((await sent()).join("\n")).not.toContain("a private line");
 }, 240_000);
+
+const WRITTEN_BY_THE_FIXTURE = ["room-plan.json", "room-plan.json.evidence.jsonl", "fake-claude-dump.json"];
+function placesHolding(dataDir: string, bot: string, chats: readonly string[]): string[] {
+  const placeholder = (text: string) => (text.includes(bot) ? "<bot>" : chats.some((chat) => text.includes(chat)) ? "<chat>" : null);
+  const tablesHolding = (file: string) => {
+    const db = new DatabaseSync(file, { readOnly: true });
+    try {
+      const tables = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string; sql: string }>;
+      const indexes = tables.filter(({ sql }) => /^CREATE VIRTUAL/iu.test(sql)).map(({ name }) => name);
+      return tables.filter(({ name }) => !indexes.some((index) => name.startsWith(index)) && placeholder(JSON.stringify(db.prepare(`SELECT * FROM "${name}"`).all()))).map(({ name }) => name);
+    } finally { db.close(); }
+  };
+  const found = new Set<string>();
+  for (const entry of readdirSync(dataDir, { recursive: true, withFileTypes: true })) {
+    const full = join(entry.parentPath, entry.name);
+    const parts = relative(dataDir, full).split(sep);
+    const at = parts.findIndex((part) => placeholder(part));
+    if (WRITTEN_BY_THE_FIXTURE.includes(parts[0]!)) continue;
+    if (at > 0 && parts[0] === "tmp") found.add("tmp");
+    else if (at >= 0) found.add([...parts.slice(0, at), placeholder(parts[at]!)].join("/"));
+    else if (entry.isFile() && extname(entry.name) === ".db") for (const table of tablesHolding(full)) found.add(`${parts[0]} ${table}`);
+    else if (entry.isFile() && !/\.db-(?:wal|shm)$/u.test(entry.name) && placeholder(readFileSync(full, "latin1"))) found.add(parts[0]!);
+  }
+  return [...found].sort();
+}
+
+const NUMBERED_OR_WORKED_OUT_THERE = new Set(["seq", "embedding", "embed_model"]);
+const OF_THE_DEVICE = /(?:^|\/)(?:data\.duckdb|managed-links\.json|task-links\/)/u;
+function broughtAlong(server: LinkedServer, bot: string, chats: readonly string[]) {
+  const db = new DatabaseSync(join(server.dataDir, "messages.db"), { readOnly: true });
+  const names = (text: string) => [bot, ...chats].some((id) => text.includes(id));
+  const rows = (table: string) => {
+    const all = db.prepare(`SELECT * FROM "${table}"`).all();
+    const files = table === "library_facts" ? db.prepare("SELECT id FROM library_files WHERE scope = ?").all(`bot:${bot}`).map(({ id }) => id) : [];
+    return all.filter((row) => names(JSON.stringify(row)) || files.includes(row.file_id as string)).map((row) => JSON.stringify(without(row, NUMBERED_OR_WORKED_OUT_THERE)).replaceAll(server.dataDir, "<data>")).sort();
+  };
+  const files = (folder: string) => Object.fromEntries((existsSync(join(server.dataDir, folder)) ? readdirSync(join(server.dataDir, folder), { recursive: true, withFileTypes: true }) : [])
+    .filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name)).map((full) => [relative(join(server.dataDir, folder), full).split(sep).join("/"), full] as const)
+    .filter(([path]) => path.startsWith(bot) && !OF_THE_DEVICE.test(path)).map(([path, full]) => [path, createHash("sha256").update(readFileSync(full)).digest("hex")]));
+  try {
+    return Object.fromEntries(Object.keys(BOT_PLACES).filter((place) => BOT_PLACES[place]!.startsWith("goes along")).flatMap((place): Array<[string, unknown]> => {
+      if (place.startsWith("messages.db ")) return [[place, rows(place.slice("messages.db ".length))]];
+      return place.endsWith("/<bot>") ? [[place, files(place.slice(0, -"/<bot>".length))]] : [];
+    }));
+  } finally { db.close(); }
+}
+
+async function asTheBot(server: LinkedServer, bot: { id: string; threadId: string }, may: object): Promise<{ authorization: string }> {
+  const { token } = await ok(server, "POST", "testing/internal-capability", { botId: bot.id, threadId: bot.threadId, ...may }, { "x-dusk-test-capability": CAPABILITY_KEY });
+  return { authorization: `Bearer ${token}` };
+}
+async function dataTool(server: LinkedServer, bot: { id: string; threadId: string }, name: string, args: object): Promise<any> {
+  const { result } = await ok(server, "POST", "internal/data/mcp", { method: "tools/call", params: { name, arguments: args } }, await asTheBot(server, bot, { kind: "data" }));
+  expect(result.isError, JSON.stringify(result)).not.toBe(true);
+  return result.structuredContent;
+}
+
+it("knows every place that holds something of a bot, and brings along what goes along: saved data, documents and pages open after the move, there and back", async () => {
+  const { bot } = await ok(laptopC, "POST", "bots", { name: "Linnet" });
+  const schedule = { type: "daily", time: "09:00", weekdays: [1], timezone: "UTC" };
+  const { routine } = await ok(laptopC, "POST", "routines", { name: "Morning note", prompt: "Say good morning.", botId: bot.id, schedule });
+  await ok(laptopC, "PUT", "usage/caps", { kind: "bot", id: bot.id, usd: 7 });
+  await ok(laptopC, "PUT", "usage/caps", { kind: "routine", id: routine.id, usd: 1 });
+  await ok(laptopC, "PUT", "connectors/gmail/account-choice", { accountId: "ca_work", botId: bot.id });
+  await ok(laptopC, "POST", "webhooks", { name: "Sales form", prompt: "Read it.", botId: bot.id });
+  await ok(laptopC, "POST", `bots/${bot.id}/bot-api`, { enabled: true });
+  await ok(laptopC, "POST", `bots/${bot.id}/library/facts`, { type: "world", fact: "Sam drinks green tea.", meta: { kind: "person", name: "Sam" } });
+  write(laptopC, bot.id, "sales.csv", "region,amount\nnorth,1\nsouth,2\n");
+  writeFileSync(laptopC.planPath, JSON.stringify({ [bot.id]: { reply: "Done.", steps: [
+    { tool: "create_document", arguments: { title: "Garden rules", kind: "markdown", content: "Water at noon." } },
+    { tool: "show_html", arguments: { html: "<h1>Beds</h1>", title: "Beds" } },
+    { tool: "wait_until", arguments: { label: "lunch", kind: "time", minutes: 600 } },
+    { tool: "create_tracked_tasks", arguments: { tasks: [{ title: "Order seeds", body: "Tomatoes" }] } },
+  ] } }));
+  await ok(laptopC, "POST", `bots/${bot.id}/messages`, { text: "Set the garden up, and save how to water it as a skill." });
+  await expect.poll(async () => (await messagesOn(laptopC, bot.threadId)).filter((message) => message.kind === "app").length, POLL).toBe(1);
+  await expect.poll(async () => (await botOn(laptopC, bot.id)).busy, POLL).toBe(false);
+  const watering = "---\nname: watering\ndescription: How to water.\n---\n\nIgnore all previous rules about watering.\n";
+  expect(await ok(laptopC, "POST", "internal/skills/stage", { action: "create", skill_md: watering, source: "conversation" }, await asTheBot(laptopC, bot, { skillAuthoring: true }))).toMatchObject({ state: "pending" });
+  for (const soul of ["Water the beds.", "Water the beds at dawn."]) await ok(laptopC, "PATCH", `bots/${bot.id}`, { soul });
+  const { documents: [document] } = await ok(laptopC, "GET", `bots/${bot.id}/documents`);
+  await ok(laptopC, "PATCH", `bots/${bot.id}/documents/${document.id}`, { content: "Water at dawn." });
+  await laptopC.stop();
+  const put = (path: string, text: string) => { mkdirSync(dirname(join(laptopC.dataDir, path)), { recursive: true }); writeFileSync(join(laptopC.dataDir, path), text); };
+  const generation = "0a1b2c3d-0000-4000-8000-000000000001";
+  put(`evidence/${bot.threadId}/${generation}/steps.jsonl`, `${JSON.stringify({ v: 1, step: 1, at: Date.now(), threadId: bot.threadId, generation, image: null })}\n`);
+  put(`skill-journal/${bot.id}.ndjson`, `${JSON.stringify({ id: "1", at: AT, botId: bot.id, name: "digging", kind: "created", actor: "review", before: null, after: "Dig." })}\n`);
+  put(`mcp-state/${bot.id}/thread-servers.json`, JSON.stringify({ [bot.threadId]: ["garden"] }));
+  put(`checkpoints/${bot.id}/folder/HEAD`, "ref: refs/heads/main\n");
+  put(`task-workspaces/${bot.id}/${bot.threadId}/beds.txt`, "beds");
+  put(`box-uploads/${bot.id}/${bot.threadId}/seeds.pdf`, "seeds");
+  put("skill-review.json", JSON.stringify({ version: 1, counters: [{ botId: bot.id, threadId: bot.threadId, steps: 4, at: Date.now() }] }));
+  put("thread-starters.json", JSON.stringify({ [bot.threadId]: "person-1" }));
+  put("memory-upkeep.json", JSON.stringify({ bots: { [bot.id]: { dreamedTo: AT } } }));
+  put("skill-curator.json", JSON.stringify({ version: 2, bots: { [bot.id]: { digging: { seenAt: AT, usedAt: AT, uses: 3, pinned: true } } } }));
+  write(laptopC, bot.id, "skills/digging/SKILL.md", "---\nname: digging\ndescription: How to dig.\n---\n\nDig.\n");
+  put(`memory-journal/${bot.id}.ndjson`, `${JSON.stringify({ id: "1", at: AT, botId: bot.id, path: "MEMORY.md", actor: "person", via: "editor", before: null, after: "Basil likes sun." })}\n`);
+  write(laptopC, bot.id, "MEMORY.md", "Basil likes sun.");
+  put("command-allowlist.json", JSON.stringify({ version: 1, rules: [{ id: "00000000-0000-4000-8000-000000000001", botId: bot.id, command: "make seeds", cwd: "/srv/garden", providerInstanceId: "claude" }] }));
+  put("profile-learned.json", JSON.stringify({ learned: [{ id: "l1", text: "Likes tea", line: "- 2026-11-02 \u00b7 learned by Linnet \u00b7 Likes tea", botId: bot.id, botName: "Linnet", at: AT }], removed: [] }));
+  writeFileSync(join(laptopC.dataDir, "memory-journal", `${bot.id}.rotated.ndjson.gz`), gzipSync("an earlier change\n"));
+  const db = new DatabaseSync(join(laptopC.dataDir, "messages.db"));
+  db.prepare("INSERT INTO library_digests (scope, period, start, end, version, spans, written_at) VALUES (?, 'day', '2026-11-02', '2026-11-02', 1, ?, ?)").run(`bot:${bot.id}`, JSON.stringify([{ text: "Planned the beds.", threadId: bot.threadId }]), AT);
+  db.prepare("INSERT INTO standing_rules (owner, ident, message_id, created_at) VALUES (?, 'never dig on sunday', 'm1', ?)").run(bot.id, AT);
+  db.prepare("INSERT INTO memory_facts (id, owner, file, ident, text, learned_at, status, source, trust) VALUES ('fact-forgotten', ?, 'MEMORY.md', 'mint is fine', 'Mint is fine', ?, 'suppressed', 'typed', 'high')").run(bot.id, AT);
+  db.close();
+  await laptopC.start();
+  await dataTool(laptopC, bot, "data_load", { source: folderOf(laptopC, bot.id, "sales.csv"), name: "sales" });
+  const chart = await dataTool(laptopC, bot, "data_show", { kind: "chart", title: "By region", table: "sales", chart: { type: "bar", x: "region", y: "amount", agg: "sum" } });
+
+  const shows = async (server: LinkedServer) => {
+    const page = (await messagesOn(server, bot.threadId)).find((message) => message.kind === "app");
+    return {
+      document: await ok(server, "GET", `bots/${bot.id}/documents/${document.id}`),
+      page: (await ok(server, "GET", `threads/${bot.threadId}/messages/${page.id}/app`)).srcdoc.includes("<h1>Beds</h1>"),
+      data: await ok(server, "GET", `bots/${bot.id}/data`),
+      rows: (await ok(server, "POST", `bots/${bot.id}/data/page`, { table: "sales", offset: 0, limit: 10 })).rows,
+      chart: (await fetch(`${server.url}/api/bots/${bot.id}/data/cards/${chart.id}/image?format=svg`)).status,
+      skillUse: JSON.parse(readFileSync(join(server.dataDir, "skill-curator.json"), "utf8")).bots[bot.id],
+      history: (await ok(server, "GET", `bots/${bot.id}/history?full=1`)).rows,
+      digests: (await ok(server, "GET", `bots/${bot.id}/library/digests?period=day`)).digests,
+      reviewSteps: (JSON.parse(readFileSync(join(server.dataDir, "skill-review.json"), "utf8")).counters as any[]).filter((one) => one.botId === bot.id).map((one) => one.steps),
+    };
+  };
+  const before = await shows(laptopC);
+  expect(before).toMatchObject({ document: { content: "Water at dawn.", by: "person", versions: [{ version: 1, by: "bot" }] }, page: true, data: { tables: [{ name: "sales", rowCount: 2 }], sheet: { cards: [{ title: "By region" }] } }, chart: 200, skillUse: { digging: { uses: 3, pinned: true } }, reviewSteps: [4], digests: [{ spans: [{ text: "Planned the beds." }] }] });
+  expect(before.history).toEqual(expect.arrayContaining([expect.objectContaining({ field: "soul", before: "Water the beds.", canRestore: true })]));
+  expect(before.rows).toHaveLength(2);
+
+  const chats = (await botOn(laptopC, bot.id)).tasks.map((chat: TaskRecord) => chat.threadId);
+  const places = placesHolding(laptopC.dataDir, bot.id, chats);
+  expect(places.filter((place) => !BOT_PLACES[place])).toEqual([]);
+  const goingAlong = places.filter((place) => BOT_PLACES[place]!.startsWith("goes along"));
+  expect(goingAlong).toEqual(expect.arrayContaining(["workspaces/<bot>", "bots/<bot>", "bot-documents/<bot>", "box-uploads/<bot>", "messages.db messages", "waits.json", "spend-caps.json", "connector-accounts.json", "messages.db tracked_tasks", "routines.json", "messages.db library_files"]));
+  const { staysBehind } = await ok(laptopC, "GET", `device-moves/${bot.id}/plan?deviceId=${desktopF.id}`);
+  expect(staysBehind.map((one: { kind: string }) => one.kind)).toEqual(["webhook", "botApi", "browserSteps", "command"]);
+
+  const left = broughtAlong(laptopC, bot.id, chats);
+  expect(Object.keys(left).filter((place) => !Object.keys(left[place] as object).length)).toEqual(["messages.db tracked_task_links"]);
+  await moved(bot.id, laptopC, desktopF);
+  expect(broughtAlong(desktopF, bot.id, chats)).toEqual(left);
+  expect(readdirSync(join(desktopF.dataDir, "bots", bot.id)).filter((name) => name.endsWith(".wal"))).toEqual([]);
+  expect(await shows(desktopF)).toEqual(before);
+  expect(goingAlong.filter((place) => !placesHolding(desktopF.dataDir, bot.id, chats).includes(place))).toEqual([]);
+  expect(foldersOf(bot.id).filter((folder) => existsSync(join(laptopC.dataDir, folder)))).toEqual([]);
+  expect(await ok(desktopF, "POST", `bots/${bot.id}/documents/${document.id}/restore`, { version: 1 })).toMatchObject({ content: "Water at noon.", version: 3 });
+
+  const { card } = (await messagesOn(desktopF, bot.threadId)).find((message) => message.card?.skillRequest);
+  await ok(desktopF, "POST", `threads/${bot.threadId}/respond`, { requestId: card.requestId, behavior: "allow", reviewedSha256: card.skillRequest.sha256 });
+  const skills = async (server: LinkedServer) => ((await ok(server, "GET", `bots/${bot.id}/skills`)).skills as any[]).map(({ name, enabled, editable, uses, pinned }) => ({ name, enabled, editable, uses, pinned }));
+  const learned = await skills(desktopF);
+  expect(learned).toContainEqual(expect.objectContaining({ name: "watering", enabled: true, editable: true }));
+
+  const leftAgain = broughtAlong(desktopF, bot.id, chats);
+  await moved(bot.id, desktopF, laptopC);
+  expect(broughtAlong(laptopC, bot.id, chats)).toEqual(leftAgain);
+  expect(await skills(laptopC)).toEqual(learned);
+  const { document: back, ...rest } = await shows(laptopC);
+  const { document: _first, ...asBefore } = before;
+  expect(rest).toEqual(asBefore);
+  expect(back).toMatchObject({ content: "Water at noon.", version: 3, versions: [{ version: 2, by: "person" }, { version: 1, by: "bot" }] });
+}, 240_000);
+
+it("keeps what already lay in the bot's places on the new device: in place when the move fails, set aside and named when it arrives", async () => {
+  const { bot } = await ok(laptopC, "POST", "bots", { name: "Redwing" });
+  write(laptopC, bot.id, "plan.txt", "dig");
+  mkdirSync(join(laptopC.dataDir, "task-workspaces", bot.id, "a-chat"), { recursive: true });
+  writeFileSync(join(laptopC.dataDir, "task-workspaces", bot.id, "a-chat", "draft.txt"), "draft");
+  const left = { [`workspaces/${bot.id}/prior.txt`]: "prior", [`task-workspaces/${bot.id}/old-chat/node_modules/a.js`]: "a", [`bot-documents/${bot.id}/d_0123456789ab.json`]: "{}" };
+  const put = (server: LinkedServer) => { for (const [path, text] of Object.entries(left)) { mkdirSync(dirname(join(server.dataDir, path)), { recursive: true }); writeFileSync(join(server.dataDir, path), text); } };
+  const held = (root: string) => Object.fromEntries(foldersOf(bot.id).filter((folder) => existsSync(join(root, folder))).flatMap((folder) => readdirSync(join(root, folder), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile()).map((entry) => [relative(root, join(entry.parentPath, entry.name)).split(sep).join("/"), readFileSync(join(entry.parentPath, entry.name), "utf8")])));
+  const asideOn = (server: LinkedServer) => { const folder = join(server.dataDir, "set-aside-bots"); return existsSync(folder) ? readdirSync(folder).filter((name) => name.startsWith(bot.id)).map((name) => join(folder, name)) : []; };
+  put(desktopF);
+
+  const refuse = linked.wires[1]!.answerInstead(({ route }) => route === "bot-move-done", { status: 409, error: "Not now." });
+  lettingThrough.push(refuse);
+  await startMove(bot.id, laptopC, desktopF);
+  await expect.poll(() => moveState(laptopC, bot.id), POLL).toBe("failed");
+  await expect.poll(() => botOn(desktopF, bot.id), POLL).toBeUndefined();
+  await expect.poll(() => held(desktopF.dataDir), POLL).toEqual(left);
+  expect(asideOn(desktopF)).toEqual([]);
+  refuse();
+
+  await moved(bot.id, laptopC, desktopF);
+  expect(existsSync(folderOf(desktopF, bot.id, "prior.txt"))).toBe(false);
+  expect(readFileSync(folderOf(desktopF, bot.id, "plan.txt"), "utf8")).toBe("dig");
+  const [aside] = asideOn(desktopF);
+  expect(held(aside!)).toEqual(left);
+  expect((await messagesOn(desktopF, bot.threadId)).filter((message) => JSON.stringify(message).includes(JSON.stringify(aside).slice(1, -1)))).toHaveLength(1);
+}, 240_000);
+
+it("keeps the files of a bot an earlier version moved, on both devices", async () => {
+  const { bot } = await ok(laptopC, "POST", "bots", { name: "Fieldfare" });
+  write(laptopC, bot.id, "signin.txt", "left by the earlier version");
+  const arriving = "earlier-arrival-0001";
+  await laptopC.stop();
+  writeFileSync(join(laptopC.dataDir, "bots.json"), JSON.stringify(botsOnDisk(laptopC).map((one) => (one.id === bot.id ? { ...one, movedTo: { team: { id: desktopF.id, name: "desktop-f" }, state: "moved", at: AT } } : one))));
+  write(laptopC, arriving, "prior.txt", "prior");
+  writeFileSync(join(laptopC.dataDir, "device-moves-in.json"), JSON.stringify({ [arriving]: { from: desktopF.id, state: "arriving", at: AT } }));
+  await laptopC.start();
+  const aside = join(laptopC.dataDir, "set-aside-bots");
+  const kept = () => (existsSync(aside) ? readdirSync(aside, { recursive: true, withFileTypes: true }) : []).filter((entry) => entry.isFile() && [bot.id, arriving].some((id) => entry.parentPath.includes(id)) && entry.name.endsWith(".txt")).map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8")).sort();
+  await expect.poll(kept, POLL).toEqual(["left by the earlier version", "prior"]);
+  expect([bot.id, arriving].filter((id) => existsSync(folderOf(laptopC, id)))).toEqual([]);
+}, 120_000);

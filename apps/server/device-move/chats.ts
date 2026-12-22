@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { canonicalJson } from "../../../packages/shared/package-format.ts";
+import { AppDocs } from "../app-docs.ts";
+import { PAGES_FOLDER } from "./places.ts";
 import { ATTACHMENTS_DIR } from "../attachments.ts";
 import { ATTACHMENT_NAME, attachmentNames } from "../cloud-chat-merge.ts";
 import { taskCountsAsBotUnread, type BotRecord, type Message, type Store, type TaskRecord } from "../store.ts";
@@ -64,6 +66,12 @@ export async function chatsToCarry(store: Pick<Store, "messagesFor" | "activeLea
     if (info?.isFile()) attachments.push({ name, size: info.size });
   }
   return JSON.parse(JSON.stringify({ dataDir, selected: bot.threadId, chats: bot.tasks!.map((chat) => carriedChat(chat, dataDir)), transcripts, attachments })) as CarriedChats;
+}
+
+export function pagesShown(store: Pick<Store, "messagesFor">, bot: BotRecord, dataDir: string): string[] {
+  const docs = new AppDocs(join(dataDir, PAGES_FOLDER));
+  const shown = bot.tasks!.flatMap(({ threadId }) => store.messagesFor(threadId)).flatMap(({ app }) => (app ? [...app.history ?? [], app.doc] : []));
+  return [...new Set(shown.flatMap((doc) => docs.filesOf(doc)))].map((path) => `${PAGES_FOLDER}/${path}`);
 }
 
 type ArrivingStore = Pick<Store, "messagesFor" | "activeLeaf" | "replaceTranscript" | "ownBot" | "botByThread" | "groupByThread" | "patchBot" | "deleteTasks">;

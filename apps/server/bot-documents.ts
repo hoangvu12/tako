@@ -159,6 +159,10 @@ export class BotDocuments {
     return this.update(botId, id, { content: earlier.content }, by);
   }
 
+  takeIn(botId: string, folder: string): void {
+    for (const name of readdirSync(folder)) this.write({ ...JSON.parse(readFileSync(join(folder, name), "utf8")) as StoredDocument, botId });
+  }
+
   remove(botId: string, id: string): boolean {
     const folder = this.folder(botId);
     if (!folder || !this.read(botId, id)) return false;

@@ -756,6 +756,10 @@ class Engine implements DataEngine {
     return db;
   }
 
+  async closeBot(botId: string): Promise<void> {
+    await this.databases.get(botId)?.close();
+  }
+
   async deleteBot(botId: string): Promise<void> {
     const db = this.databases.get(botId);
     this.databases.delete(botId);

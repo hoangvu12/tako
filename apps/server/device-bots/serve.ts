@@ -22,7 +22,7 @@ export const appEvents = linkRoute("app-events",
   z.object({ stream: z.string(), reset: z.boolean(), last: z.number().int(), frames: z.array(frame) }));
 
 export const EXPORTS_CHOSEN_BOTS = "exports-chosen-bots";
-export const MOVES_WHOLE_BOTS = "moves-whole-bots";
+export const MOVES_WHOLE_BOTS = "moves-all-places-of-bots";
 const appFeatures = linkRoute("app-features", z.object({}), z.object({ features: z.array(z.string()) }));
 
 export async function deviceSupports(link: Pick<DeviceLink, "call">, deviceId: string, feature: string, timeoutMs: number): Promise<boolean> {

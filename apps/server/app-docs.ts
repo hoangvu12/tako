@@ -2,7 +2,7 @@
 // (a folder page's other files), and doc/<sha256>.json, the manifest an AppPayload.doc names. A file written in the last ten minutes is never
 // swept, so a document stored a moment before its row is appended cannot be lost to a sweep in between.
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { AppNetwork, AppSource, AppToolDefinition, AppToolResult } from "../../packages/shared/app.ts";
@@ -183,6 +183,14 @@ export class AppDocs {
       }
     }
     return removed;
+  }
+
+  filesOf(doc: string): string[] {
+    const html = new Set<string>(), data = new Set<string>(), file = new Set<string>();
+    if (ID.test(doc)) this.keepBlobsOf(doc, html, data, file);
+    return Object.entries({ doc: [doc], html, data, file })
+      .flatMap(([kind, ids]) => [...ids].map((id) => `${kind}/${id}${KINDS[kind as Kind]}`))
+      .filter((path) => existsSync(join(this.dir, path)));
   }
 
   private keepBlobsOf(doc: string, html: Set<string>, data: Set<string>, files: Set<string>): void {

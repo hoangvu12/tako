@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
@@ -52,6 +52,11 @@ afterAll(async () => {
   else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
+const GARDEN_RULES = {
+  id: "d_0123456789ab", title: "Garden rules", kind: "markdown", words: 3, bytes: 14, createdAt: 1, updatedAt: 2, version: 2, by: "person", manual: true, content: "Water at dawn.",
+  history: [{ version: 1, at: 1, by: "bot", content: "Water at noon." }],
+};
+
 const seedsOn = async (server: LinkedServer) => ((await ok(server, "GET", "/api/routines")).routines as any[]).find((one) => one.name === "Seeds on");
 
 it("hands an old main bot's routines, waits and memory to the main bot on Home once, and keeps the old bot as it was until Home has all of it", async () => {
@@ -60,7 +65,12 @@ it("hands an old main bot's routines, waits and memory to the main bot on Home o
   await ok(serverA, "POST", "/api/routines", { name: "Seeds off", prompt: "Rest.", botId: old.id, schedule, enabled: false });
   const { id: seeds } = await seedsOn(serverA);
   await ok(serverA, "PUT", "/api/usage/caps", { kind: "routine", id: seeds, usd: 0.02 });
+  const { id: gardenRules } = GARDEN_RULES;
   await serverA.stop();
+  for (const [path, text] of [[`bot-documents/${old.id}/${gardenRules}.json`, JSON.stringify({ ...GARDEN_RULES, botId: old.id })], [`bots/${old.id}/data.duckdb`, "seed prices"]] as const) {
+    mkdirSync(dirname(join(serverA.dataDir, path)), { recursive: true });
+    writeFileSync(join(serverA.dataDir, path), text);
+  }
   await appendUsage(serverA.dataDir, { botId: old.id, botName: "Old main bot", threadId: old.threadId, instanceId: "claude", driverKind: "claude", model: "m", input: 1, output: 1, costUsd: 0.02, trigger: { kind: "routine", routineId: seeds, runId: "earlier" } });
   await serverA.start();
   await ok(serverA, "POST", "/api/webhooks", { name: "Garden sensor", prompt: "Read it.", botId: old.id });
@@ -82,7 +92,7 @@ it("hands an old main bot's routines, waits and memory to the main bot on Home o
 
   const { staysBehind, moves, confirm } = await ok(home, "GET", `/api/home/plan?home=${home.id}`);
   expect(moves).toBeNull();
-  expect(staysBehind).toEqual([{ kind: "webhook", names: ["Garden sensor"] }, { kind: "wait", names: ["the export"] }, { kind: "instructions", names: [] }]);
+  expect(staysBehind).toEqual([{ kind: "webhook", names: ["Garden sensor"] }, { kind: "wait", names: ["the export"] }, { kind: "instructions", names: [] }, { kind: "savedData", names: [] }]);
   const before = { routines: await routines(serverA), waits: await waits(serverA), memory: await memory(serverA, old.id) };
   expect(before.routines).toEqual({ "Seeds on": { bot: old.id, on: true }, "Seeds off": { bot: old.id, on: false } });
 
@@ -139,6 +149,12 @@ it("hands an old main bot's routines, waits and memory to the main bot on Home o
     },
     facts: expect.arrayContaining(["Sam drinks green tea."]),
   });
+  expect(await ok(home, "GET", `/api/bots/${main.id}/documents/${gardenRules}`)).toMatchObject({ botId: main.id, title: "Garden rules", content: "Water at dawn.", by: "person", manual: true, versions: [{ version: 1, by: "bot" }] });
+  await expect.poll(moveState, POLL).toBe("moved");
+  const [aside] = readdirSync(join(serverA.dataDir, "set-aside-bots")).map((name) => join(serverA.dataDir, "set-aside-bots", name));
+  expect(readFileSync(join(aside!, "bots", old.id, "data.duckdb"), "utf8")).toBe("seed prices");
+  expect(existsSync(join(aside!, "not-needed-since.json"))).toBe(false);
+  expect(((await ok(serverA, "GET", "/api/notifications")).notifications as any[]).filter((one) => one.body.includes("saved data")).map((one) => one.body)).toEqual([expect.stringMatching(new RegExp(`saved data couldn't be combined with the main bot's on home.*${aside}`))]);
   expect(await told()).toEqual([expect.stringContaining("Webhooks (Garden sensor)")]);
 
   await ok(home, "PATCH", `/api/routines/${seeds}`, { schedule: { type: "once", at: Date.now() + 2_000 } });

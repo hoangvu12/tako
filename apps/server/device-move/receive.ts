@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { join } from "node:path";
 import { z } from "zod";
 
+import { BotDocuments } from "../bot-documents.ts";
 import { switchRoutineOn } from "../bot-moves.ts";
 import type { AutoChoice } from "../computers/auto-computer.ts";
 import type { DeviceLink } from "../device-link/link.ts";
@@ -20,7 +21,9 @@ import { mainBotParcelSchema } from "./main-bot-parcel.ts";
 import { parcelSchema, type Parcels } from "./parcel.ts";
 import { openSelfApi, type SelfApi, type SelfSessions } from "./self-api.ts";
 import { savedById } from "./saved-by-id.ts";
-import { finishFolder, foldersOf, isExactly, missingFiles, placeFiles, removeExtras, wholeFolderSchema, type Destination, type WholeFolder } from "./whole-folder.ts";
+import { documentsFolder, foldersOf, PAGES_FOLDER, singleFilesOf } from "./places.ts";
+import { asideFolder, asideName, putFoldersBack, setFoldersAside } from "./set-aside.ts";
+import { finishFolder, isExactly, missingFiles, placeFiles, removeExtras, wholeFolderSchema, type Destination, type WholeFolder } from "./whole-folder.ts";
 
 export interface ReceiveDeps {
   link: Pick<DeviceLink, "id" | "devices" | "handle">;
@@ -33,6 +36,8 @@ export interface ReceiveDeps {
   keepAutoChoice(botId: string, choice: AutoChoice): void;
   movedOut: Pick<MovedOutEntries, "get" | "remove">;
   parcels: Pick<Parcels, "unpack" | "startWaiting" | "takeOver">;
+  closeFiles(botId: string): Promise<void>;
+  stopUsing(botId: string): Promise<void>;
   tell(botId: string, text: string): void;
   notify(bot: { id: string; name: string; threadId: string }, text: string): void;
 }
@@ -44,6 +49,8 @@ const arrivalSchema = z.object({
   joins: z.object({ into: z.string(), folder: z.string().optional(), notes: z.array(z.string()).optional(), done: z.array(z.string()) }).optional(),
   goes: z.object({ on: z.array(z.string()), computer: carriedComputer, stayedBehind: z.string() }).optional(),
   told: z.literal(true).optional(),
+  placesCleared: z.literal(true).optional(),
+  aside: z.string().optional(),
 });
 type Arrival = z.infer<typeof arrivalSchema>;
 const REPEATED_DONE_ANSWERED_MS = 7 * 24 * 60 * 60 * 1000;
@@ -88,12 +95,36 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
     return movedTo?.state === "moving" && movedTo.team.id === deps.link.id;
   };
 
-  function remove(bot: string): void {
-    if (stillArriving(bot)) deps.store.deleteBot(bot, { livesElsewhere: true });
+  const placesOf = (bot: string) => [...foldersOf(bot), ...singleFilesOf(bot)];
+  const deletePlaces = (bot: string) => { for (const place of placesOf(bot)) rmSync(join(deps.dataDir, place), { recursive: true, force: true }); };
+  const asideHere = (bot: string) => asideName(deps.store.ownBot(bot)?.name ?? deps.movedOut.get(bot)?.name ?? bot);
+  const holdsFiles = (place: string) => {
+    const info = statSync(join(deps.dataDir, place), { throwIfNoEntry: false });
+    return info?.isFile() || (info?.isDirectory() && readdirSync(join(deps.dataDir, place), { recursive: true, withFileTypes: true }).some((entry) => !entry.isDirectory()));
+  };
+
+  function clearPlaces(bot: string): void {
+    const held = placesOf(bot).filter(holdsFiles);
+    const aside = held.length ? asideHere(bot) : undefined;
+    if (aside) setFoldersAside(deps.dataDir, aside, held);
+    deletePlaces(bot);
+    keep(bot, { placesCleared: true, aside });
+  }
+
+  const remove = (bot: string) => once(`remove ${bot}`, async () => {
+    const { joins, placesCleared, aside } = arrivals.get(bot)!;
+    if (!joins && (stillArriving(bot) || !deps.store.ownBot(bot))) {
+      await deps.stopUsing(bot);
+      if (!placesCleared) setFoldersAside(deps.dataDir, asideHere(bot), placesOf(bot).filter(holdsFiles));
+      if (stillArriving(bot)) deps.store.deleteBot(bot, { livesElsewhere: true });
+      if (placesCleared) deletePlaces(bot);
+      keep(bot, { placesCleared: undefined });
+      if (aside) putFoldersBack(deps.dataDir, aside, placesOf(bot));
+    }
     arrivals.delete(bot);
     save();
     cleanUp(bot);
-  }
+  });
 
   function cleanUp(bot: string): void {
     closeApi(bot);
@@ -102,7 +133,7 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
 
   function discardUnfinishedArrivals(): void {
     for (const [bot, arrival] of arrivals) {
-      if (arrival.state === "arriving") remove(bot);
+      if (arrival.state === "arriving") void remove(bot).catch((error: unknown) => console.warn(`device move: what arrived of ${bot} could not be removed: ${String(error)}`));
       else if (arrival.state === "done" && Date.now() - arrival.at > REPEATED_DONE_ANSWERED_MS) { arrivals.delete(bot); save(); }
     }
   }
@@ -111,13 +142,15 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
 
   const nameOf = (deviceId: string) => deps.link.devices().find((device) => device.id === deviceId)?.name ?? deviceId;
 
-  deps.link.handle(moveBegin, async ({ bot, sendsParcel }, caller) => {
-    if (!sendsParcel) throw new DeviceLinkError(409, updateFirst(nameOf(caller.id)));
+  deps.link.handle(moveBegin, async ({ bot, into, sendsAllPlaces }, caller) => {
+    if (!sendsAllPlaces) throw new DeviceLinkError(409, updateFirst(nameOf(caller.id)));
     await underWay.get(`arrive ${bot}`)?.catch(() => {});
-    if (arrivals.has(bot) && arrivals.get(bot)!.state !== "done") remove(bot);
+    if (arrivals.has(bot) && arrivals.get(bot)!.state !== "done") await remove(bot);
     if (deps.store.ownBot(bot)) throw new DeviceLinkError(409, `${nameHere(deps.link)} already has this bot.`);
-    arrivals.set(bot, { from: caller.id, state: "arriving", at: Date.now() });
+    if (into) mainBotHere(into);
+    arrivals.set(bot, { from: caller.id, state: "arriving", at: Date.now(), ...(into && { joins: { into, done: [] } }) });
     save();
+    if (!into) clearPlaces(bot);
     return {};
   });
 
@@ -168,24 +201,24 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
   const listed = (bot: string, upload: string): WholeFolder => wholeFolderSchema.parse(JSON.parse(readFileSync(staged(bot, upload), "utf8")));
 
   const besideMainBot = (bot: string) => `tmp/device-move/${bot}-joins`;
+  const documentsBeside = (bot: string) => `tmp/device-move/${bot}-documents`;
 
   const destination = (bot: string): Destination => {
-    const [workspace, chats] = foldersOf(bot) as [string, string];
+    const workspace = `workspaces/${bot}`;
     const from = arrivals.get(bot)!.joins && besideMainBot(bot);
     return {
       dataDir: deps.dataDir,
       arriving: staged(bot, "placing"),
-      folders: from ? new Map([[workspace, `${from}/${OWN_FILES}`]]) : new Map([[workspace, workspace], [chats, chats]]),
+      folders: from ? new Map([[workspace, `${from}/${OWN_FILES}`], [documentsFolder(bot), documentsBeside(bot)]]) : new Map(foldersOf(bot).map((folder) => [folder, folder])),
+      files: from ? [] : singleFilesOf(bot),
+      sharedFolder: PAGES_FOLDER,
       realNamesIn: from ?? workspace,
     };
   };
 
-  deps.link.handle(moveFiles, async ({ bot, into, folder, sent }, caller) => {
+  deps.link.handle(moveFiles, async ({ bot, folder, sent }, caller) => {
     arriving(bot, caller.id);
-    if (into && !arrivals.get(bot)!.joins) {
-      mainBotHere(into);
-      keep(bot, { joins: { into, done: [] } });
-    }
+    await deps.closeFiles(bot);
     const list = listed(bot, folder);
     await removeExtras(destination(bot), list);
     if (sent) {
@@ -197,6 +230,7 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
 
   const arrivedFolder = async (bot: string, folder: string) => {
     const list = listed(bot, folder);
+    await deps.closeFiles(bot);
     if (!await isExactly(destination(bot), list)) throw new DeviceLinkError(409, "The bot's files are not the same on both devices.");
     await finishFolder(destination(bot), list);
   };
@@ -244,7 +278,8 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
     for (const { id, botId: owner } of deps.routines()?.listRoutines() ?? []) if (owner === botId && on.includes(`routine:${id}`)) switchRoutineOn(deps.routines(), id);
   };
 
-  function wake(bot: string, { on, computer, stayedBehind }: NonNullable<Arrival["goes"]>): void {
+  function wake(bot: string, { goes, aside }: Arrival): void {
+    const { on, computer, stayedBehind } = goes!;
     if (!deps.store.ownBot(bot)) throw new DeviceLinkError(409, "This bot is no longer here.");
     if (!stillArriving(bot)) return;
     deps.parcels.startWaiting(bot, parcelSchema.parse(JSON.parse(readFileSync(staged(bot, PARCEL_UPLOAD), "utf8"))));
@@ -257,10 +292,10 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
     if (computer.auto) deps.keepAutoChoice(bot, computer.auto);
     const machineLeftBehind = computer.computer === "local" || computer.computer === "vm";
     deps.store.patchBot(bot, { movedTo: undefined, computer: machineLeftBehind ? undefined : computer.computer, vpsAlias: computer.vpsAlias });
-    if (stayedBehind) {
-      const { name, threadId } = deps.store.ownBot(bot)!;
-      deps.tell(bot, serverLine(conversationLanguage(threadId), "server.moves.stayedBehind", { bot: name, here: nameHere(deps.link), list: stayedBehind }));
-    }
+    const { name, threadId } = deps.store.ownBot(bot)!;
+    const language = conversationLanguage(threadId);
+    if (stayedBehind) deps.tell(bot, serverLine(language, "server.moves.stayedBehind", { bot: name, here: nameHere(deps.link), list: stayedBehind }));
+    if (aside) deps.tell(bot, serverLine(language, "server.moves.wasHere", { bot: name, here: nameHere(deps.link), folder: asideFolder(deps.dataDir, aside) }));
   }
 
   async function wakeInMainBot(bot: string, { from, joins, goes }: Arrival): Promise<void> {
@@ -276,6 +311,8 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
     const folder = joins!.folder ??= unusedFolder(into, nameOf(from));
     save();
     await once("files", () => takeInFiles(deps.dataDir, { from: besideMainBot(bot), to: `workspaces/${into}/${folder}`, parcel, staged: (upload) => staged(bot, upload) }));
+    const documents = join(deps.dataDir, documentsBeside(bot));
+    await once("documents", () => { if (existsSync(documents)) new BotDocuments(join(deps.dataDir, "bot-documents")).takeIn(into, documents); });
     for (const automation of parcel.automations) await once(`routine:${automation.id}`, () => takeInRoutine({ routines, self: api(bot) }, { bot, into, folder, parcel }, automation));
     await once("memory", async () => { joins!.notes = await joinMemory(into, folder, parcel.memory); });
     await once("waits", () => deps.parcels.takeOver(main, parcel));
@@ -298,7 +335,7 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
     if (arrival?.from !== caller.id || arrival.state === "arriving") throw new DeviceLinkError(409, "This bot is not here.");
     if (arrival.state === "done") return {};
     if (arrival.joins) await wakeInMainBot(bot, arrival);
-    else wake(bot, arrival.goes!);
+    else wake(bot, arrival);
     keep(bot, { state: "done", at: Date.now(), goes: undefined });
     cleanUp(bot);
     return {};
@@ -317,7 +354,7 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
     await underWay.get(`arrive ${bot}`)?.catch(() => {});
     const arrival = arrivals.get(bot);
     if (arrival?.from === caller.id && arrival.state === "done") throw new DeviceLinkError(409, "This bot already lives here.");
-    if (arrival?.from === caller.id) remove(bot);
+    if (arrival?.from === caller.id) await remove(bot);
     return {};
   });
   return { start: discardUnfinishedArrivals };
