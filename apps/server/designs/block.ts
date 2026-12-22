@@ -3,6 +3,7 @@ import { Worker } from "node:worker_threads";
 import type { DesignCardPayload } from "../../../packages/shared/design/card.ts";
 import type { DesignChange } from "../../../packages/shared/design/live.ts";
 import type { Uncopied } from "./block-media.ts";
+import "./wasm-crash-fix.ts";
 
 export const BLOCK_LIMITS = {
   ms: 3_000,
