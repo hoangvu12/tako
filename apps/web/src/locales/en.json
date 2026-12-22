@@ -3721,6 +3721,7 @@
   "room.members.oneDevice": "A group chat can only have bots from one device.",
   "failedReply.signedOutDevice": "{engine} isn't signed in on {device}. Sign in to keep going.",
   "model.picker.keptTheirs": "Kept their model, because their device is offline or doesn't have this one: {names}.",
+  "model.picker.notChanged": "Not changed: {names}.",
   "computer.problem.deviceAiCannot": "This bot's AI can't use {device}. Pick another AI for it in the bot's settings.",
   "computer.screenThere": "This screen shows only on {device}.",
   "botPanel.closePanel": "Close panel",

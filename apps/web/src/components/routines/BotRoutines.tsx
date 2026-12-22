@@ -28,6 +28,7 @@ import { MissingDevicesLine } from "../MissingDevicesLine";
 import { RoutineForm } from "./RoutineForm";
 import { SpendCap } from "../usage/SpendCap";
 import { GrokDialog } from "../ui/GrokDialog";
+import { StaysOff } from "../OfflineDevice";
 
 const termCls = "text-[12px] leading-4 tracking-[0.01em] text-ink-secondary";
 const valueCls = "mt-0.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink";
@@ -106,6 +107,7 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
           onClose={() => setEditing(null)}
           title={t("automations.edit")}
           pageId="routine-edit"
+          ownOff
         >
           <div {...botAccentScope(bot.color)} className="px-4 pb-8 pt-2">
             <RoutineForm bot={bot} routine={shown.routine} onDone={() => setEditing(null)} {...routineFormMore(shown.automation, shown.routine, actions)} />
@@ -254,10 +256,10 @@ function AutomationRow({ bot, automation, routine, open, editing, phone, onOpen,
       {!phone && (
         <>
           <AnimatePresence>{open && !(editing && automation.kind !== "schedule") && (
-            <GrokDialog key="routine" data-panel-modal="routine" title={name} onClose={() => { setBackFromForm(false); onClose(); }}>
+            <GrokDialog key="routine" data-panel-modal="routine" title={name} ownOff onClose={() => { setBackFromForm(false); onClose(); }}>
               {editing && routine
                 ? <RoutineForm bot={bot} routine={routine} onDone={() => { setBackFromForm(true); onEdit(false); }} {...routineFormMore(automation, routine, actions)} />
-                : <AutomationDetail id={detailId} bot={bot} automation={automation} routine={routine} actions={actions} focusEdit={backFromForm} onEdit={() => onEdit(true)} onDuplicated={(copy) => { setBackFromForm(false); onDuplicated(copy); }} />}
+                : <StaysOff><AutomationDetail id={detailId} bot={bot} automation={automation} routine={routine} actions={actions} focusEdit={backFromForm} onEdit={() => onEdit(true)} onDuplicated={(copy) => { setBackFromForm(false); onDuplicated(copy); }} /></StaysOff>}
             </GrokDialog>
           )}</AnimatePresence>
           {editing && automation.kind !== "schedule" && <ForeignEditor automation={automation} onClose={() => onEdit(false)} />}

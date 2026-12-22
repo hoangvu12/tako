@@ -101,7 +101,9 @@ export function useDialogKeys(sheet: RefObject<HTMLElement | null>, onClose: () 
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      if (!opener?.isConnected) return;
+      opener.focus({ preventScroll: true });
+      if (document.activeElement !== opener) opener.closest<HTMLElement>('[aria-modal="true"]')?.focus({ preventScroll: true });
     };
   }, [sheet, opener]);
 
@@ -128,7 +130,11 @@ interface DialogProps {
   art?: ReactNode;
   width?: number;
   onClose: () => void;
+  /** The footer's way out (Cancel, Done), before `footer`: it works while the bot's device is offline. */
+  leave?: ReactNode;
   footer?: ReactNode;
+  /** The children turn their own changes off while the bot's device is offline, and keep their way out working. */
+  ownOff?: boolean;
   /** Native iOS navigation bar primary action (Save / Done) when presented as a pushed iOS sheet page. */
   nativeAction?: { label: string; role?: "done" | "confirm"; disabled?: boolean; onPress: () => void };
   children: ReactNode;
@@ -145,7 +151,7 @@ const titleCls = "m-0 min-w-0 truncate pl-2 text-[17px] font-medium leading-6 tr
 
 /** The same dialog as one pane of a railed sheet: Settings' header and scrolling body, the footer right under its content.
  * Grok's panes carry a title and nothing under it, so a description is left to the dialog on its own. */
-function PaneView({ title, description: _description, art: _art, footer, children, onClose: _onClose, width: _width, animated: _animated, notice: _notice, ...rest }: DialogProps) {
+function PaneView({ title, description: _description, art: _art, leave, footer, ownOff: _ownOff, children, onClose: _onClose, width: _width, animated: _animated, notice: _notice, ...rest }: DialogProps) {
   const titleId = useId();
   return (
     <section {...rest} aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
@@ -154,15 +160,16 @@ function PaneView({ title, description: _description, art: _art, footer, childre
       </header>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-8 pb-7 pt-[22px] [scrollbar-width:none]">
         {children}
-        {footer && <div className="mt-3 flex shrink-0 items-center justify-end gap-2">{footer}</div>}
+        {(leave || footer) && <div className="mt-3 flex shrink-0 items-center justify-end gap-2">{leave}{footer}</div>}
       </div>
     </section>
   );
 }
 
-function NativeSheetView({ title, description, art, onClose, footer, nativeAction, children, ...rest }: DialogProps) {
+function NativeSheetView({ title, description, art, onClose, leave, footer, ownOff = false, nativeAction, children, ...rest }: DialogProps) {
   const [isPresent, safeToRemove] = usePresence();
   const off = useOff();
+  const nativeOff = nativeAction?.disabled || (off && nativeAction?.role !== "done");
   const inSystemSheet = useRef(sheetsUp.system);
   const plainTitle = plainDialogText(title)?.trim() || undefined;
   const pageId = rest["data-panel-modal"] ?? "dialog";
@@ -181,10 +188,8 @@ function NativeSheetView({ title, description, art, onClose, footer, nativeActio
       {!plainTitle && <h2 className="m-0 text-[18px] font-semibold leading-6 text-ink">{title}</h2>}
       {description && <p className="m-0 text-[15px] leading-5 text-ink-secondary text-pretty">{description}</p>}
       <OffReason />
-      <StaysOff>
-        <div className="flex flex-col gap-3">{children}</div>
-        {footer && !nativeAction && <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{footer}</div>}
-      </StaysOff>
+      <div className="flex flex-col gap-3">{ownOff ? children : <StaysOff>{children}</StaysOff>}</div>
+      {(leave || footer) && !nativeAction && <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{leave}<StaysOff>{footer}</StaysOff></div>}
     </div>
   );
 
@@ -195,7 +200,8 @@ function NativeSheetView({ title, description, art, onClose, footer, nativeActio
         onClose={() => closeRef.current()}
         title={plainTitle}
         pageId={pageId}
-        primaryAction={nativeAction}
+        primaryAction={nativeAction && { ...nativeAction, disabled: nativeOff }}
+        ownOff
       >
         {body}
       </SheetPush>
@@ -211,7 +217,7 @@ function NativeSheetView({ title, description, art, onClose, footer, nativeActio
         label: nativeAction.label,
         title: nativeAction.label,
         role: nativeAction.role ?? "confirm",
-        disabled: nativeAction.disabled || off,
+        disabled: nativeOff,
         onPress: nativeAction.onPress,
       }] : undefined}
       full
@@ -221,7 +227,7 @@ function NativeSheetView({ title, description, art, onClose, footer, nativeActio
   );
 }
 
-function SheetView({ title, description, art, width = 440, onClose, footer, children, animated = true, notice = false, ...rest }: DialogProps) {
+function SheetView({ title, description, art, width = 440, onClose, leave, footer, ownOff = false, children, animated = true, notice = false, ...rest }: DialogProps) {
   const sheet = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -284,12 +290,12 @@ function SheetView({ title, description, art, width = 440, onClose, footer, chil
             <Icon name="close" size={16} />
           </button>
         </header>
-        <div className={cn(formBodyCls, "flex flex-col", notice && "pt-0", !footer && "pb-4")}>
+        <div className={cn(formBodyCls, "flex flex-col", notice && "pt-0", !leave && !footer && "pb-4")}>
           {description && <p id={descriptionId} className={cn(rowHintCls, "m-0 mb-3 px-2.5 text-pretty")}>{description}</p>}
           <OffReason />
-          <StaysOff>{children}</StaysOff>
+          {ownOff ? children : <StaysOff>{children}</StaysOff>}
         </div>
-        {footer && <div className={formFooterCls}><StaysOff>{footer}</StaysOff></div>}
+        {(leave || footer) && <div className={formFooterCls}>{leave}<StaysOff>{footer}</StaysOff></div>}
       </SheetMotion>
     </div>,
     portalRoot,

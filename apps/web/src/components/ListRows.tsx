@@ -620,12 +620,10 @@ export function FormDialog({ title, description, saveLabel, cancelLabel, canSave
           disabled: Boolean(onSave) && (!canSave || busy),
           onPress: runSave,
         }}
-        footer={(
-          <>
-            {onSave && <button type="button" className={rowButtonCls} onClick={onClose}>{cancelLabel ?? t("common.cancel")}</button>}
-            <button type="submit" form={formId} disabled={Boolean(onSave) && (!canSave || busy)} className={rowPrimaryCls}>{onSave ? saveLabel ?? t("common.save") : t("common.done")}</button>
-          </>
-        )}
+        leave={onSave
+          ? <button type="button" className={rowButtonCls} onClick={onClose}>{cancelLabel ?? t("common.cancel")}</button>
+          : <button type="submit" form={formId} className={rowPrimaryCls}>{t("common.done")}</button>}
+        footer={onSave && <button type="submit" form={formId} disabled={!canSave || busy} className={rowPrimaryCls}>{saveLabel ?? t("common.save")}</button>}
       >
         <form id={formId} onSubmit={submit} className="flex flex-col gap-3">
           {children}

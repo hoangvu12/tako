@@ -1,4 +1,5 @@
 import { ModalLayer } from "../ui/ModalLayer";
+import { OffReason, StaysOff } from "../OfflineDevice";
 import "../../styles/settings.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Art } from "../ui/Art";
@@ -175,7 +176,8 @@ export function ConnectAiDialog({ tested, directory = false, onClose, start, onC
           </h2>
         </div>
         <div data-art-hover="" className="settings-scroll p-4 pt-2">
-          <StageSwap stage={more ? "directory" : "grid"}>
+          <OffReason />
+          <StaysOff><StageSwap stage={more ? "directory" : "grid"}>
             {more
               ? <div data-connect-ai-directory=""><ModelDirectory /></div>
               : <>
@@ -183,7 +185,7 @@ export function ConnectAiDialog({ tested, directory = false, onClose, start, onC
                   <ConnectAi tested={tested} onMore={device ? undefined : () => setMore(true)} onConnected={onConnected} />
                   {device && <p className="mt-3 text-center text-[13px] leading-[18px] text-ink-secondary">{t("connectAi.restThere", { device: device.name })}</p>}
                 </>}
-          </StageSwap>
+          </StageSwap></StaysOff>
         </div>
       </div>
     </div></ModalLayer>

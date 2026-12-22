@@ -12,7 +12,7 @@ export function useModalDialog(dialogRef: RefObject<HTMLElement | null>, onClose
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (!dialog.contains(document.activeElement)) dialog.focus();
     const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE))
-      .filter((element) => element.getAttribute("tabindex") !== "-1" && !element.closest("[hidden], [inert]"));
+      .filter((element) => element.getAttribute("tabindex") !== "-1" && !element.closest("[hidden], [inert], fieldset:disabled"));
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       if (event.key === "Escape") {

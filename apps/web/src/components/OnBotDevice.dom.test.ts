@@ -103,11 +103,18 @@ describe("a model for all bots", () => {
   const away: Bot = { ...atlas, id: "moss", threadId: "moss-thread", name: "Moss", device: { id: "server-a", name: "server-a" }, deviceOffline: true };
   const near: Bot = { ...atlas, id: "juniper", threadId: "thread", name: "Juniper", device: laptop, deviceOffline: false };
   const shared = engine("shared", "Shared AI", "old-model");
-  shared.models.options.push({ id: "new-model", label: "new-model" });
+  shared.models.options.push({ id: "new-model", label: "new-model" }, { id: "newer-model", label: "newer-model" });
 
-  it("changes the bots of every device that answers, each on its own device and also when one lists its models late, and names the ones that kept theirs", async () => {
-    const writes: string[] = [];
-    let laptopAnswers = () => {};
+  const seen: { store?: ReturnType<typeof useStore> } = {};
+  const models = () => Object.fromEntries(seen.store!.state.bots.map((bot) => [bot.name, (bot.tasks?.find((task) => task.threadId === bot.threadId)?.modelSelection ?? bot.modelSelection).model]));
+  const hydrate = (bots: Bot[]) => act(async () => { seen.store!.dispatch({ type: "hydrate", bots, groups: [], computerControl: {} }); });
+  const row = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("[data-model-picker-content] button")].find((one) => one.textContent?.trim() === name);
+  const press = async (name: string) => { await act(async () => row(name)!.click()); await settle(); };
+  let laptopAnswers = () => {};
+  let writes: string[];
+
+  async function pickForAll(bots: Bot[], lists: Record<string, Response> = {}) {
+    writes = [];
     const laptopReads = new Promise<void>((resolve) => { laptopAnswers = resolve; });
     vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
       const path = String(input);
@@ -115,11 +122,11 @@ describe("a model for all bots", () => {
       if (path === "/api/auth/session") return new Response('{"kind":"loopback"}');
       if (path === "/api/devices") return new Response('{"devices":[]}');
       if (path === "/api/instances?onDevice=laptop-c") await laptopReads;
+      if (path in lists) return lists[path]!.clone();
       if (path.startsWith("/api/instances")) return new Response(JSON.stringify({ instances: [shared] }));
       if (init?.method === "PATCH") return new Response("{}");
       return path.startsWith("/api/bots") || path.startsWith("/api/boot") ? new Promise<Response>(() => {}) : new Response("{}");
     }));
-    const seen: { store?: ReturnType<typeof useStore> } = {};
     function Picker() {
       seen.store = useStore();
       const bot = seen.store.state.bots.find((one) => one.id === atlas.id);
@@ -127,27 +134,52 @@ describe("a model for all bots", () => {
     }
     root = createRoot(document.body.appendChild(document.createElement("div")));
     await act(async () => root!.render(createElement(StoreProvider, null, createElement(Picker))));
-    await act(async () => { seen.store!.dispatch({ type: "instances", instances: [shared] }); seen.store!.dispatch({ type: "hydrate", bots: [atlas, near, away], groups: [], computerControl: {} }); });
+    await act(async () => { seen.store!.dispatch({ type: "instances", instances: [shared] }); });
+    await hydrate(bots);
     await settle();
     await act(async () => document.querySelector<HTMLButtonElement>("[data-tour=model]")!.click());
     await settle();
-    const press = async (name: string) => {
-      const button = [...document.querySelectorAll<HTMLButtonElement>("[data-model-picker-content] button")].find((one) => one.textContent?.trim() === name);
-      await act(async () => button!.click());
-      await settle();
-    };
     await press("All bots");
     await press("new-model");
-    expect(document.body.textContent).not.toContain("Kept their model");
+  }
+
+  it("changes the bots of every device that answers, each on its own device, and names the ones that kept theirs", async () => {
+    await pickForAll([atlas, near, away]);
     laptopAnswers();
     await vi.waitFor(async () => { await settle(); expect(document.body.textContent).toContain("Kept their model"); });
 
     expect(document.body.textContent).toMatch(/All 2 bots now use .*new-model: Atlas, Juniper\./);
     expect(document.body.textContent).toMatch(/Kept their model, because their device is offline or doesn't have this one: Moss\./);
-    const model = seen.store!.state.bots.map((bot) => [bot.name, (bot.tasks?.find((task) => task.threadId === bot.threadId)?.modelSelection ?? bot.modelSelection).model]);
-    expect(Object.fromEntries(model)).toEqual({ Atlas: "new-model", Juniper: "new-model", Moss: "old-model" });
+    expect(models()).toEqual({ Atlas: "new-model", Juniper: "new-model", Moss: "old-model" });
     expect(writes.filter((write) => write.startsWith("/api/config")).map((write) => write.split(" ")[0]).sort()).toEqual(["/api/config", "/api/config?onDevice=laptop-c"]);
     expect(writes.some((write) => write.includes("moss") || write.includes("server-a"))).toBe(false);
+  });
+
+  it("shows the pressed model as busy until a slow device answers, and takes no second pick meanwhile", async () => {
+    await pickForAll([atlas, near]);
+    expect(row("new-model")!.getAttribute("aria-busy")).toBe("true");
+    await press("newer-model");
+    expect(models()).toEqual({ Atlas: "old-model", Juniper: "old-model" });
+    laptopAnswers();
+    await vi.waitFor(async () => { await settle(); expect(models()).toEqual({ Atlas: "new-model", Juniper: "new-model" }); });
+    await vi.waitFor(async () => { await settle(); expect(row("new-model")).toBeUndefined(); });
+  });
+
+  const server = { id: "server-b", name: "server-b" };
+  it("asks the device a bot moved to, or was added on, while it waited", async () => {
+    await pickForAll([atlas, near]);
+    await hydrate([atlas, { ...near, device: server }, { ...near, id: "sage", threadId: "sage-thread", name: "Sage", device: server }]);
+    laptopAnswers();
+    await vi.waitFor(async () => { await settle(); expect(models()).toEqual({ Atlas: "new-model", Juniper: "new-model", Sage: "new-model" }); });
+    await vi.waitFor(async () => { await settle(); expect(document.body.textContent).toMatch(/All 3 bots now use .*new-model/); });
+    expect(document.body.textContent).not.toContain("Kept their model");
+  });
+
+  it("says only that a bot wasn't changed when its device didn't answer", async () => {
+    await pickForAll([atlas, { ...near, device: server }], { "/api/instances?onDevice=server-b": new Response('{"error":"not now"}', { status: 503 }) });
+    await vi.waitFor(async () => { await settle(); expect(document.body.textContent).toContain("Not changed: Juniper."); });
+    expect(document.body.textContent).not.toContain("Kept their model");
+    expect(models()).toEqual({ Atlas: "new-model", Juniper: "old-model" });
   });
 });
 

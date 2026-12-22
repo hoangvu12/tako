@@ -11,7 +11,7 @@ import { dropNativePage, popNativePage, pushNativePage, type PushedPage } from "
 import type { MobileChrome } from "./platform";
 import { BackGlyph, RoundButton } from "./RoundButton";
 import { closesOnBack, type SheetAction } from "./Sheet";
-import { StaysOff, useOff } from "@/components/OfflineDevice";
+import { StaysOff } from "@/components/OfflineDevice";
 
 /** Matches UIKit UINavigationController's 30% horizontal parallax on the receding view controller. */
 const UNDER_SHIFT = 0.3;
@@ -100,10 +100,13 @@ export interface SheetPushProps {
   swipeBack?: boolean;
   onBack?: () => void;
   contentRef?: (el: HTMLDivElement | null) => void;
+  /** The page turns its own changes off while the bot's device is offline, and keeps its way out working. */
+  ownOff?: boolean;
 }
 
-export function SheetPush(props: SheetPushProps) {
+export function SheetPush({ ownOff = false, children, ...rest }: SheetPushProps) {
   const chrome = useChrome();
+  const props = { ...rest, children: ownOff ? children : <StaysOff>{children}</StaysOff> };
   if (chrome?.beginPush && chrome.commitPush && chrome.popPage) {
     return <NativeSheetPush chrome={chrome} {...props} />;
   }
@@ -127,7 +130,6 @@ function NativeSheetPush({
   onBack,
   contentRef,
 }: SheetPushProps & { chrome: MobileChrome }) {
-  const off = useOff();
   const parentDepth = useSheetPushDepth();
   const nextDepth = parentDepth + 1;
   const [shown, setShown] = useState(false);
@@ -226,7 +228,7 @@ function NativeSheetPush({
     leading: [{ id: leadingId, symbol: "chevron.backward", label: t("mobile.sheet.back") }],
     trailing: [
       ...(actions ?? []).map((action) => ({ id: `action:${action.key}`, symbol: action.symbol, label: action.label, disabled: action.disabled })),
-      ...(primaryAction ? [{ id: "primary", title: primaryAction.label, label: primaryAction.label, role: primaryAction.role ?? ("confirm" as const), disabled: primaryAction.disabled || off }] : []),
+      ...(primaryAction ? [{ id: "primary", title: primaryAction.label, label: primaryAction.label, role: primaryAction.role ?? ("confirm" as const), disabled: primaryAction.disabled }] : []),
     ],
   } : null, {
     back: handleBack,
@@ -256,17 +258,17 @@ function NativeSheetPush({
           className="fixed inset-0 flex flex-col bg-(--m-sheet-page) outline-none"
         >
           {bare ? (
-            <StaysOff>{children}</StaysOff>
+            children
           ) : (
             <>
               <div aria-hidden className={cn("mobile-edge mobile-sheet-edge pointer-events-none absolute inset-x-0 top-0 z-50 h-[calc(var(--m-safe-top)+20px)] transition-opacity duration-150", scrolled ? "opacity-100" : "opacity-0")} />
               {flush ? (
                 <div className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden pb-[var(--m-safe-bottom)] pt-[max(var(--m-safe-top),16px)]", bodyClassName)}>
-                  <StaysOff>{children}</StaysOff>
+                  {children}
                 </div>
               ) : (
                 <div className={cn("mobile-sheet-body relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(var(--m-safe-bottom),16px)] pt-[max(var(--m-safe-top),16px)]", bodyClassName)}>
-                  <StaysOff>{children}</StaysOff>
+                  {children}
                 </div>
               )}
             </>
@@ -548,7 +550,7 @@ function WebSheetPush({
           className="fixed inset-0 flex flex-col bg-(--m-sheet-page) shadow-[-12px_0_32px_rgb(10_10_12/0.14)] outline-none"
         >
           {bare ? (
-            <StaysOff>{children}</StaysOff>
+            children
           ) : (
             <>
               {systemBar && (
@@ -562,11 +564,11 @@ function WebSheetPush({
               )}
               {flush ? (
                 <div className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden pb-[var(--m-safe-bottom)]", systemBar && "pt-[max(var(--m-safe-top),16px)]", bodyClassName)}>
-                  <StaysOff>{children}</StaysOff>
+                  {children}
                 </div>
               ) : (
                 <div className={cn("mobile-sheet-body relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(var(--m-safe-bottom),16px)]", systemBar && "pt-[max(var(--m-safe-top),16px)]", bodyClassName)}>
-                  <StaysOff>{children}</StaysOff>
+                  {children}
                 </div>
               )}
             </>

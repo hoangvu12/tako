@@ -17,6 +17,7 @@ import { OnBotDevice } from "./OnBotDevice";
 import { NewRoomPanel } from "./SidebarNewRoomPanel";
 import { FolderPathDialog } from "./bot-panel/modals/FolderModal";
 import { useBotApps } from "./bot-settings/useBotApps";
+import { WebhookEditor } from "./WebhookTrigger";
 import { BotRoutines } from "./routines/BotRoutines";
 import { StoragePane } from "./storage/StoragePane";
 import { SelectPill } from "./ui/SelectPill";
@@ -94,17 +95,21 @@ describe("what was open in a bot's screen when its device went offline", () => {
   const inScreen = (bot: Bot, children: ReactNode) => createElement(OnBotDevice, { of: bot, children: createElement(OffWhileOffline, null, children) });
 
   it("a dialog keeps what was typed, says why it can't save, and saves once the device is back", async () => {
-    const onSave = vi.fn(async () => null);
-    const dialog = createElement(FolderPathDialog, { title: "Working folder", initial: "/old", saving: false, error: null, onSave, onClose() {} });
+    const onSave = vi.fn(async () => null), onClose = vi.fn();
+    const dialog = createElement(FolderPathDialog, { title: "Working folder", initial: "/old", saving: false, error: null, onSave, onClose });
     await show(inScreen(juniper, dialog));
     const field = document.querySelector<HTMLInputElement>("input")!;
     await type(field, "/changed");
+    field.focus();
     await show(inScreen(away, dialog));
+    expect(document.activeElement?.getAttribute("role")).toBe("dialog");
     await press("Save");
     expect(onSave).not.toHaveBeenCalled();
     expect(usable(field)).toBe(false);
-    expect(usable(button("Close"))).toBe(true);
     expect(text()).toContain("laptop-c is offline");
+    await press("Close");
+    await press("Cancel");
+    expect(onClose).toHaveBeenCalledTimes(2);
 
     await show(inScreen(juniper, dialog));
     await press("Save");
@@ -112,11 +117,44 @@ describe("what was open in a bot's screen when its device went offline", () => {
     expect(text()).not.toContain("laptop-c is offline");
   });
 
+  it("a routine being edited can be left but not saved", async () => {
+    const list = (bot: Bot) => inScreen(bot, createElement(BotRoutines, { bot }));
+    answers["GET /api/routines"] = { routines: [routine], runs: [] };
+    await show(list(juniper), { routines: [routine] });
+    await click(document.querySelector<HTMLElement>("[aria-haspopup=dialog]")!);
+    await press("Edit");
+    expect(usable(button("Save"))).toBe(true);
+    await show(list(away), { routines: [routine], bots: [atlas, away] });
+    expect([...document.querySelectorAll("form input, form textarea"), button("Save"), button("Test")].some(usable)).toBe(false);
+    await press("Cancel");
+    expect(document.querySelector("form")).toBeNull();
+  });
+
+  it("a group's members can be left but not saved", async () => {
+    const room = { id: "desk", threadId: "desk-thread", name: "Desk", memberIds: [juniper.id], messages: [], device: LAPTOP } as unknown as Group;
+    const onClose = vi.fn();
+    await show(inScreen(away, createElement(ManageMembersPanel, { group: room, onClose })), { bots: [away] });
+    expect(usable(button("Save"))).toBe(false);
+    await press("Cancel");
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("an automation's editor can be left but not saved", async () => {
+    const onClose = vi.fn();
+    await show(inScreen(away, createElement(WebhookEditor, { bots: [away], onClose, onCredential() {} })), { bots: [away] });
+    expect(usable(document.querySelector("textarea")!)).toBe(false);
+    expect(text()).toContain("laptop-c is offline");
+    const ways = [...document.querySelectorAll<HTMLButtonElement>("button")].filter((one) => (one.getAttribute("aria-label") ?? one.textContent) === "Cancel");
+    for (const way of ways) await click(way);
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
   it("a question can be left but not confirmed", async () => {
     const onConfirm = vi.fn(), onCancel = vi.fn();
-    const question = createElement(ConfirmDialog, { open: true, title: "Delete it?", confirmLabel: "Delete", onConfirm, onCancel });
+    const question = createElement(ConfirmDialog, { open: true, tone: "neutral", title: "Delete it?", confirmLabel: "Delete", onConfirm, onCancel });
     await show(inScreen(juniper, question));
     await show(inScreen(away, question));
+    expect(usable(document.activeElement!)).toBe(true);
     await press("Delete");
     expect(onConfirm).not.toHaveBeenCalled();
     await press("Cancel");

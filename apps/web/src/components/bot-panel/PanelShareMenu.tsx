@@ -269,6 +269,7 @@ function ShareMenu({ bot }: { bot: Bot }) {
             onClose={() => setSharing(false)}
             title={t("botAccess.title", { bot: bot.name })}
             pageId="share-bot"
+            ownOff
           >
             <ShareBotDialog embedded bot={bot} teamName={team} onClose={() => setSharing(false)} onChanged={setChange} />
           </SheetPush>

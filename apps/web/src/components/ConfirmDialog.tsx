@@ -102,6 +102,7 @@ function ConfirmDialogInner(props: ConfirmDialogProps) {
   const { open, onCancel, returnFocusRef } = props;
   const dialogRef = useRef<HTMLDivElement>(null);
   const opensOn = useRef<HTMLButtonElement>(null);
+  const off = useOff();
   const opensOnCancel = (props.tone ?? "danger") === "danger";
   const cancelAction = useRef(onCancel);
   cancelAction.current = onCancel;
@@ -142,9 +143,9 @@ function ConfirmDialogInner(props: ConfirmDialogProps) {
   // Capture the opener above before moving focus on open or pending changes.
   useEffect(() => {
     if (!open) return;
-    if (props.pending) dialogRef.current?.focus();
+    if (props.pending || off) dialogRef.current?.focus();
     else opensOn.current?.focus();
-  }, [open, props.pending]);
+  }, [open, props.pending, off]);
 
   const reduced = useMotionReduced();
   const phone = phoneApp();

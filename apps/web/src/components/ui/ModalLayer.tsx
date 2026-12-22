@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { phoneApp } from "@/lib/store-app";
-import { StaysOff } from "../OfflineDevice";
 
 /** A full-window overlay (a scrim and its dialog) drawn at the top of the page, in <body> (or .dusk-mobile on phones), so
  * no stacking context it was opened from (the chat's composer dock, a card, Settings) can hold its scrim under the
@@ -9,5 +8,5 @@ import { StaysOff } from "../OfflineDevice";
 export function ModalLayer({ children }: { children: ReactNode }) {
   if (typeof document === "undefined" || !document.body) return <>{children}</>;
   const root = phoneApp() ? (document.querySelector(".dusk-mobile") ?? document.body) : document.body;
-  return createPortal(<StaysOff>{children}</StaysOff>, root);
+  return createPortal(children, root);
 }

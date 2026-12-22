@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -27,11 +27,23 @@ export const asksPerson = (message: Pick<Message, "kind" | "offer" | "setupSugge
 const Off = createContext<boolean | null>(null);
 export const useOff = () => useContext(Off) === true;
 
+/** Chrome drops the focus of a control that is turned off, and Escape would then go to the screen under the dialog. */
+function useFocusStaysInDialog(off: boolean) {
+  const controls = useRef<HTMLFieldSetElement>(null);
+  useLayoutEffect(() => {
+    const focused = document.activeElement;
+    if (!off || (focused !== document.body && !controls.current?.contains(focused))) return;
+    controls.current?.closest<HTMLElement>('[aria-modal="true"]')?.focus({ preventScroll: true });
+  }, [off]);
+  return controls;
+}
+
 export function OffWhen({ off, className, children }: { off: boolean | undefined; className?: string; children: ReactNode }) {
   const around = useOff();
+  const controls = useFocusStaysInDialog(off === true);
   return (
     <Off value={around || off === true}>
-      <fieldset disabled={off} className={off ? cn("m-0 min-w-0 border-0 p-0 has-[button,input,textarea,select]:opacity-50", className) : "contents"}>{children}</fieldset>
+      <fieldset ref={controls} disabled={off} className={off ? cn("m-0 min-w-0 border-0 p-0 has-[button,input,textarea,select]:opacity-50", className) : "contents"}>{children}</fieldset>
     </Off>
   );
 }
@@ -39,7 +51,8 @@ export function OffWhen({ off, className, children }: { off: boolean | undefined
 /** A disabled fieldset does not reach what React draws in a portal, so a dialog opened from inside `OffWhen` wraps its controls in this. */
 export function StaysOff({ children }: { children: ReactNode }) {
   const off = useContext(Off);
-  return off === null ? children : <fieldset disabled={off} className="contents">{children}</fieldset>;
+  const controls = useFocusStaysInDialog(off === true);
+  return off === null ? children : <fieldset ref={controls} disabled={off} className="contents">{children}</fieldset>;
 }
 
 export function useOffReason(): string | null {

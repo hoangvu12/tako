@@ -3,6 +3,7 @@ import { useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } f
 import { isDone, plainWhen } from "@/lib/automations";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
+import { StaysOff, useOff } from "../OfflineDevice";
 import { upperFirst } from "@/lib/lower-first";
 import { probeLine } from "@/lib/routine-display";
 import type { Routine, RoutineInput, RoutineProbe, RoutineRunOn } from "@/lib/routines";
@@ -119,6 +120,7 @@ export function RoutineForm({ bot, routine, defaultRunOn, onDone, more, footerSt
   const [backups, setBackups] = useState(routine?.fallback);
   const ownsModels = (routine?.target ?? "bot") === "bot";
   const [saving, setSaving] = useState(false);
+  const off = useOff();
   const [error, setError] = useState("");
   const patchWhen = (next: Partial<WhenDraft>) => setWhen((current) => ({ ...current, ...next }));
 
@@ -162,11 +164,12 @@ export function RoutineForm({ bot, routine, defaultRunOn, onDone, more, footerSt
   };
   const keys = (event: KeyboardEvent) => {
     if (event.key === "Escape") { event.stopPropagation(); onDone(); }
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !imeComposing(event.nativeEvent)) void save();
+    if (!off && event.key === "Enter" && (event.metaKey || event.ctrlKey) && !imeComposing(event.nativeEvent)) void save();
   };
 
   return (
     <form data-routine-form={routine?.id ?? "new"} onSubmit={(event) => void save(event)} onKeyDown={keys} className="flex flex-col gap-3 px-2 pb-2 pt-1.5">
+      <StaysOff>
       <div>
         <label htmlFor={`${id}-name`} className={labelCls}>{upperFirst(t("routines.inline.name"))}</label>
         <input
@@ -302,10 +305,11 @@ export function RoutineForm({ bot, routine, defaultRunOn, onDone, more, footerSt
       )}
       {more}
       {error && <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{error}</p>}
+      </StaysOff>
       <div className="flex justify-end gap-1.5">
-        {footerStart && <div className="me-auto flex gap-1.5">{footerStart}</div>}
+        {footerStart && <div className="me-auto flex gap-1.5"><StaysOff>{footerStart}</StaysOff></div>}
         <button type="button" onClick={() => onDone()} className={buttonCls}>{upperFirst(t("common.cancel"))}</button>
-        <button type="submit" disabled={saving || !prompt.trim()} className={primaryCls}>{upperFirst(t("common.save"))}</button>
+        <StaysOff><button type="submit" disabled={saving || !prompt.trim()} className={primaryCls}>{upperFirst(t("common.save"))}</button></StaysOff>
       </div>
     </form>
   );
