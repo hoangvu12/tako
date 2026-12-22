@@ -44,14 +44,24 @@ Get the newest build from the [releases page](https://github.com/hoangvu12/takod
   tako pair    # prints a code to link your desktop app
   ```
 
-- **Mac or Linux desktop.** There are no builds yet, so run it from source:
+- **Mac with Apple silicon.** Open `Takodachi-<version>-arm64.dmg` and drag Takodachi to Applications. The app is not signed, so the first time, right-click it and choose **Open**. If macOS says it is damaged, run:
 
   ```sh
-  git clone https://github.com/hoangvu12/takodachi.git
-  cd takodachi && pnpm install && pnpm dev:app
+  xattr -dr com.apple.quarantine /Applications/Takodachi.app
   ```
 
-  You need Node 24 or newer, pnpm 10 and one AI tool signed in, such as [Claude Code](https://claude.com/claude-code) or [Codex](https://github.com/openai/codex).
+- **Linux desktop (x64).** On Ubuntu or Debian, install the `.deb`:
+
+  ```sh
+  sudo apt install ./Takodachi-<version>-amd64.deb
+  ```
+
+  Or run the AppImage without installing. If it closes right away on Ubuntu 24.04, add `--no-sandbox`:
+
+  ```sh
+  chmod +x Takodachi-<version>-x86_64.AppImage
+  ./Takodachi-<version>-x86_64.AppImage
+  ```
 
 ## About this fork
 

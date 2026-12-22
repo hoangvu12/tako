@@ -11,7 +11,7 @@ dist-server
 .DS_Store
 *.tsbuildinfo
 apps/desktop/resources/speech-helper
-apps/desktop/resources/Dusk Bot Speech.app
+apps/desktop/resources/Takodachi Speech.app
 # stale helper from the removed Teach a skill recorder
 apps/desktop/resources/Dusk Bot Recorder.app
 release
