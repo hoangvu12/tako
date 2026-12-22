@@ -11,20 +11,21 @@ const pick = <Item>(items: readonly Item[], i: number): Item => items[i % items.
 const words = (from: number, count: number) => Array.from({ length: count }, (_, i) => pick(WORDS, from + i * 7)).join(" ");
 
 function appScreen(i: number): SampleNode {
-  const color = pick(INKS, i), tint = pick(TINTS, i);
-  const row = (at: number): SampleNode => ({ alignItems: "center", gap: 12, padding: "12px 14px", background: "#ffffffcc", borderRadius: 16, children: [
+  const color = pick(INKS, i), tint = pick(TINTS, i), hasEffects = i % 3 === 0;
+  const row = (at: number): SampleNode => ({ ...(hasEffects && { boxShadow: "0px 1px 2px #0000001a, 0px 8px 20px #0000001f" }), alignItems: "center", gap: 12, padding: "12px 14px", background: "#ffffffcc", borderRadius: 16, children: [
     { width: 40, height: 40, borderRadius: 20, background: pick(TINTS, i + at), alignItems: "center", justifyContent: "center", children: [{ text: String(at + 1), color: "#ffffff", fontWeight: 600 }] },
     { flexDirection: "column", flexGrow: 1, gap: 2, children: [{ text: words(i + at, 2), fontSize: 16, fontWeight: 600, color }, { text: words(i * at, 4), fontSize: 13, color: "#6f6b62" }] },
     { text: `${(i * 7 + at * 13) % 60} min`, fontSize: 13, color: tint, fontFamily: "Geist Mono" },
   ] });
   return { name: `App ${i}`, width: 390, height: 844, flexDirection: "column", justifyContent: "space-between", background: pick(PAPERS, i), borderRadius: 40, children: [
+    ...(hasEffects ? [{ position: "absolute", left: 190, top: -60, width: 260, height: 260, borderRadius: "50%", background: tint, opacity: 0.4, filter: "blur(40px)" } as const] : []),
     { flexDirection: "column", gap: 12, padding: "60px 20px 0px", children: [
       { text: words(i, 2), fontSize: 32, fontWeight: 700, color },
       { text: words(i + 3, 14), fontSize: 15, lineHeight: 1.45, color },
       { gap: 8, children: [0, 1, 2].map((at): SampleNode => ({ flexGrow: 1, flexDirection: "column", gap: 4, padding: 12, borderRadius: 14, background: `${pick(TINTS, i + at)}22`, children: [{ text: String((i + 1) * (at + 3)), fontSize: 22, fontWeight: 700, color }, { text: pick(WORDS, i + at), fontSize: 12, color }] })) },
-      ...[0, 1, 2, 3, 4].map(row),
+      ...Array.from({ length: hasEffects ? 7 : 5 }, (_, at) => row(at)),
     ] },
-    { justifyContent: "space-around", padding: "14px 20px 30px", background: "#ffffff", children: ["Today", "Plan", "Friends", "You"].map((text, at): SampleNode => ({ flexDirection: "column", alignItems: "center", gap: 4, children: [{ width: 22, height: 22, borderRadius: 7, background: at ? "#d9d4c7" : tint }, { text, fontSize: 11, color }] })) },
+    { justifyContent: "space-around", padding: "14px 20px 30px", ...(hasEffects ? { position: "absolute", left: 0, right: 0, bottom: 0, background: "#ffffff99", backdropFilter: "blur(16px)" } : { background: "#ffffff" }), children: ["Today", "Plan", "Friends", "You"].map((text, at): SampleNode => ({ flexDirection: "column", alignItems: "center", gap: 4, children: [{ width: 22, height: 22, borderRadius: 7, background: at ? "#d9d4c7" : tint }, { text, fontSize: 11, color }] })) },
   ] };
 }
 

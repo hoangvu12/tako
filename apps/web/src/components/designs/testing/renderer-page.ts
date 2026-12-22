@@ -1,5 +1,6 @@
+import type { Design } from "../../../../../../packages/shared/design/design";
 import { htmlOf } from "../../../../../../packages/shared/design-drawing/testing/html";
-import { SAMPLES } from "../../../../../../packages/shared/design-drawing/testing/samples";
+import { designOf, SAMPLES as DRAWN_SAMPLES, type SampleNode } from "../../../../../../packages/shared/design-drawing/testing/samples";
 import { openRenderer, openTunedRenderer, type DesignBox, type DesignRenderer, type DesignView } from "../renderer";
 import { bigDesign, withNewText } from "./renderer-big-design";
 
@@ -7,6 +8,19 @@ document.body.style.cssText = "margin: 0; background: #ffffff;";
 
 const EDGE_SMOOTHING = 16;
 const TEXT_SMOOTHING = 32;
+
+const STRIPES = Array.from({ length: 40 }, (_, i): SampleNode => ({ position: "absolute", left: i * 20, top: 0, width: 10, height: 600, background: "#1c1b19" }));
+const LARGE = { width: 900, height: 900 };
+const SAMPLES: Record<string, Design> = {
+  ...DRAWN_SAMPLES,
+  glass: designOf({ width: 800, height: 600, background: "#ffffff", children: [
+    ...STRIPES, { position: "absolute", left: 100, top: 200, width: 600, height: 260, borderRadius: 40, background: "#ffffff40", backdropFilter: "blur(12px)" },
+  ] }),
+  limits: designOf(...([
+    { width: 200, height: 100, minHeight: 160 }, { width: 200, height: 300, maxHeight: 120 }, { width: 200, height: 100, aspectRatio: 1 }, { width: 200, height: 100, padding: 80 },
+    { width: 200, minHeight: 100 }, { width: 200, maxHeight: 120 }, { width: 200, aspectRatio: 2 },
+  ] satisfies SampleNode[]).map((size, i): SampleNode => ({ ...size, left: i * 300, top: 0, background: "#f7f5f0", children: [LARGE] }))),
+};
 
 let canvas: HTMLCanvasElement;
 let renderer: DesignRenderer;
@@ -80,11 +94,13 @@ async function pixelsOnWhite(png: string): Promise<ImageData> {
 const page = {
   coverOf,
 
-  async open(): Promise<void> {
+  boxesOf: (name: string): DesignBox[] => [...renderer.screens(SAMPLES[name]!).values()],
+
+  async open(withTiles = false): Promise<void> {
     canvas = document.createElement("canvas");
     canvas.style.display = "block";
     document.body.replaceChildren(canvas);
-    renderer = await openRenderer(canvas);
+    renderer = withTiles ? await openTunedRenderer(canvas, { tiled: () => true }) : await openRenderer(canvas);
   },
 
   async draw(name: string, width: number, height: number, zoom: number): Promise<void> {
@@ -108,10 +124,11 @@ const page = {
   },
 
   async differenceWhileMoving(name: string): Promise<number> {
+    const still = pixelsOf(canvas);
     renderer.draw(SAMPLES[name]!, { ...view, x: view.x + 20 / view.zoom });
-    const moving = pixelsOf(canvas);
     await settled();
-    return partDiffering(moving, pixelsOf(canvas), EDGE_SMOOTHING);
+    renderer.draw(SAMPLES[name]!, view);
+    return partDiffering(still, pixelsOf(canvas), EDGE_SMOOTHING);
   },
 
   close(): void { renderer.close(); },

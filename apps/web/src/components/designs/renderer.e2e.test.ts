@@ -99,13 +99,40 @@ describe.skipIf(!enabled).each([
     await expect.poll(async () => call("difference", (await drawn("nested", 1)).toString("base64"), before.toString("base64")), { timeout: 10_000 }).toBeLessThan(0.002);
   }, 30_000);
 
-  it.runIf(isAccelerated)("moves a Design whole after the graphics process is gone", async () => {
-    await drawn("texts", 2);
-    await call("watchGraphics");
-    await chrome.send("Browser.crashGpuProcess");
-    await call("settledWithNewGraphics");
-    expect(await call("differenceWhileMoving", "texts")).toBeLessThan(0.002);
-  }, 30_000);
+  it("gives a Screen the box it has once it is filled in from the start", async () => {
+    const boxes = await call("boxesOf", "limits");
+    await call("draw", "limits", 1000, 500, 0.4);
+    expect(await call("boxesOf", "limits")).toEqual(boxes);
+  });
+
+  describe.runIf(isAccelerated)("in tiles", () => {
+    beforeAll(async () => {
+      await call("close");
+      await call("open", true);
+    });
+    afterAll(async () => {
+      await call("close");
+      await call("open");
+    });
+
+    it.each(names)("shows %s the same while moving as at rest", async (name) => {
+      await drawn(name, 1);
+      expect(await call("differenceWhileMoving", name)).toBeLessThan(0.0005);
+    });
+
+    it("shows glass the same while moving as at rest, across tiles and past the edge of the view", async () => {
+      await call("draw", "glass", 500, 400, 1);
+      expect(await call("differenceWhileMoving", "glass")).toBeLessThan(0.0005);
+    });
+
+    it("moves a Design whole after the graphics process is gone", async () => {
+      await drawn("texts", 1);
+      await call("watchGraphics");
+      await chrome.send("Browser.crashGpuProcess");
+      await call("settledWithNewGraphics");
+      expect(await call("differenceWhileMoving", "texts")).toBeLessThan(0.0005);
+    }, 30_000);
+  });
 
   it("holds no more memory after 20 more renderers were opened and closed", async () => {
     async function wasmBytes(): Promise<number> {
