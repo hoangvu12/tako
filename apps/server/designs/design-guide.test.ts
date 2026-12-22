@@ -11,7 +11,7 @@ import { createViews } from "./views.ts";
 
 const page = (name: string) => readFileSync(join(import.meta.dirname, "..", "..", "..", "skills", "design", name), "utf8");
 const guide = page("commands.md"), mediaGuide = page("images-and-fonts.md"), both = `${guide}\n${mediaGuide}`;
-const NO_FILES = { folder: "", copies: {} };
+const NO_FILES = { folder: "", copies: {}, seed: 1 };
 const views = createViews({ dir: "", fileUnlessSeen: () => null });
 const ON = new Map([
   ["screen frame text image icon path", "all"], ["frame text image icon path", "all but Screens"], ["screen frame", "frames"], ["frame", "frames but Screens"],
@@ -20,7 +20,7 @@ const ON = new Map([
 ]);
 
 it("the command guide's examples run, one after another, on one Design", async () => {
-  let design: Design = { v: 1, id: "dsg_00000001", botId: "ada", name: "Habits", revision: 0, createdAt: 1, updatedAt: 1, screens: [], nodes: {} };
+  let design: Design = { v: 1, id: "dsg_00000001", botId: "ada", name: "Example", revision: 0, createdAt: 1, updatedAt: 1, screens: [], nodes: {} };
   const examples = [...guide.slice(guide.indexOf("## Examples")).matchAll(/```js\n([\s\S]*?)```/g)].map((match) => match[1]!);
   expect(examples).toHaveLength(3);
   for (const code of examples) {
@@ -28,8 +28,8 @@ it("the command guide's examples run, one after another, on one Design", async (
     if (!result.ok) throw new Error(`${result.error}\n${code}`);
     design = JSON.parse(Buffer.from(result.change!.design).toString()) as Design;
   }
-  expect(design.screens.map((id) => design.nodes[id]!.name)).toEqual(["Today", "Habit", "Progress"]);
-  expect(design.nodes[design.screens[0]!]!.children!.map((id) => design.nodes[id]!.text ?? design.nodes[id]!.name)).toEqual(["Good morning", "Piano", "Read 20 pages"]);
+  expect(design.screens.map((id) => design.nodes[id]!.name)).toEqual(["First", "Second", "Third"]);
+  expect(design.nodes[design.screens[0]!]!.children!.map((id) => design.nodes[id]!.text ?? design.nodes[id]!.name)).toEqual(["New title", "Row three", "Row one"]);
   for (const [, node] of guide.slice(0, guide.indexOf("## Examples")).matchAll(/```js\n([\s\S]*?)```/g)) {
     expect(await runBlock({ design: Buffer.from(JSON.stringify(design)), code: `Insert(Get()[0].id, ${node!.trim()});`, now: 3, ...NO_FILES }), node).toMatchObject({ ok: true });
   }
@@ -68,8 +68,8 @@ it("the examples for Shared parts and named values run, one after another, on on
   }
   const { screens, nodes } = plainDesign(design);
   const buttons = nodes[screens[0]!]!.children!.map((id) => nodes[id]!);
-  expect(buttons.map(({ background, borderRadius }) => [background, borderRadius])).toEqual([["#15803d", 24], ["#15803d", 24], ["#ffffff", 24]]);
-  expect(buttons.map(({ children }) => children!.map((id) => nodes[id]!.text ?? nodes[id]!.icon))).toEqual([["lucide:plus", "Add"], ["lucide:plus", "Pay 52 euros"], ["Cancel"]]);
+  expect(buttons.map(({ background, borderRadius }) => [background, borderRadius])).toEqual([["#008000", 16], ["#008000", 16], ["#ffffff", 16]]);
+  expect(buttons.map(({ children }) => children!.map((id) => nodes[id]!.text ?? nodes[id]!.icon))).toEqual([["lucide:square", "Label"], ["lucide:square", "New words"], ["No icon"]]);
 });
 
 it.each(["app-screens.md", "websites.md", "slides.md", "posters-and-banners.md"])("the example in %s draws one Screen with content and no warnings", async (name) => {

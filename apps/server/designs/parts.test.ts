@@ -6,7 +6,7 @@ import { plainDesign } from "../../../packages/shared/design/plain.ts";
 import { runBlock } from "./block.ts";
 
 const EMPTY: Design = { v: 1, id: "dsg_00000001", botId: "ada", name: "Shop", revision: 0, createdAt: 1, updatedAt: 1, screens: [], nodes: {} };
-const FILES = { folder: "", copies: { "sky.jpg": "img_0123456789abcdef_80x60.png" } };
+const FILES = { folder: "", copies: { "sky.jpg": "img_0123456789abcdef_80x60.png" }, seed: 1 };
 
 interface Drawn { design: Design; returned: unknown; touched: string[]; live: DesignChange | undefined }
 

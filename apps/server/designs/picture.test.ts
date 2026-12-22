@@ -44,7 +44,7 @@ const same = (a: DecodedPng, b: DecodedPng): boolean => {
 const withoutValue = (node: DesignNode, property: DesignProperty) => Object.fromEntries(Object.entries(node).filter(([name]) => name !== property)) as unknown as DesignNode;
 
 async function drawnBy(code: string, design = designOf()): Promise<Design> {
-  const result = await runBlock({ design: Buffer.from(JSON.stringify(design)), code, now: 1, folder, copies: {} });
+  const result = await runBlock({ design: Buffer.from(JSON.stringify(design)), code, now: 1, folder, copies: {}, seed: 1 });
   if (!result.ok) throw new Error(result.error);
   return JSON.parse(Buffer.from(result.change!.design).toString()) as Design;
 }

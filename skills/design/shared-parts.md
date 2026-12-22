@@ -8,7 +8,7 @@ either.
 ## Named values
 
 ```js
-SetVariables({ "--accent": "#e4572e", "--ink": "#1c1b19", "--line": "1px solid #e5e7eb", "--space": 12 });
+SetVariables({ "--accent": "#0000ff", "--ink": "#000000", "--line": "1px solid #dddddd", "--space": 12 });
 ```
 
 A name starts with `--`. A property uses it as `"var(--accent)"`, also as a piece of its value, such as
@@ -24,10 +24,10 @@ Define one by inserting it in `"parts"`. It needs a name of its own. It lies now
 ```js
 Insert("parts", {
   type: "frame", name: "Button", alignItems: "center", justifyContent: "center", gap: 8,
-  padding: "var(--space) 20px", background: "var(--accent)", borderRadius: 12,
+  padding: "var(--space) 20px", background: "var(--accent)", borderRadius: 8,
   children: [
-    { type: "icon", name: "Icon", icon: "lucide:plus", width: 18, height: 18, color: "#ffffff" },
-    { type: "text", name: "Label", text: "Add", fontWeight: 600, color: "#ffffff" },
+    { type: "icon", name: "Icon", icon: "lucide:square", width: 18, height: 18, color: "#ffffff" },
+    { type: "text", name: "Label", text: "Label", fontWeight: 600, color: "#ffffff" },
   ],
 });
 ```
@@ -36,12 +36,12 @@ A placement goes wherever a node goes, any number of times, with what is differe
 
 ```js
 Insert("canvas", {
-  type: "frame", name: "Cart", width: 390, height: 844, flexDirection: "column", alignItems: "flex-start", gap: 12,
+  type: "frame", name: "First", width: 390, height: 844, flexDirection: "column", alignItems: "flex-start", gap: 12,
   padding: 24, background: "#ffffff",
   children: [
     { type: "part", part: "Button" },
-    { type: "part", part: "Button", name: "Pay", width: "100%", changes: { Label: { text: "Pay 49 euros" }, Icon: { icon: "lucide:check" } } },
-    { type: "part", part: "Button", background: "#ffffff", border: "var(--line)", changes: { Icon: { display: "none" }, Label: { text: "Cancel", color: "var(--ink)" } } },
+    { type: "part", part: "Button", name: "Wide", width: "100%", changes: { Label: { text: "Other words" }, Icon: { icon: "lucide:circle" } } },
+    { type: "part", part: "Button", background: "#ffffff", border: "var(--line)", changes: { Icon: { display: "none" }, Label: { text: "No icon", color: "var(--ink)" } } },
   ],
 });
 ```
@@ -55,11 +55,11 @@ Insert("canvas", {
 ## Changing them
 
 ```js
-SetVariables({ "--accent": "#15803d" });
+SetVariables({ "--accent": "#008000" });
 const button = Get("parts").find((part) => part.name === "Button");
-Update(button.id, { borderRadius: 24 });
-const pay = Get().find((screen) => screen.name === "Cart").children.find((node) => node.name === "Pay");
-Update(pay.id, { changes: { Label: { text: "Pay 52 euros" }, Icon: null } });
+Update(button.id, { borderRadius: 16 });
+const wide = Get().find((screen) => screen.name === "First").children.find((node) => node.name === "Wide");
+Update(wide.id, { changes: { Label: { text: "New words" }, Icon: null } });
 ```
 
 - An update of the part's nodes changes every placement. An update of a placement changes that one: `changes` adds to

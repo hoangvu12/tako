@@ -10,6 +10,7 @@ first.
 
 - Is everything there that they asked for?
 - Does it look like this subject, or would it fit any other with the words swapped? Would someone remember it?
+- What do you see first on each Screen, and is that what the Screen is for?
 - Do the Screens belong together, and does the same part look the same everywhere?
 - Is any part empty that you didn't mean to leave empty?
 
@@ -20,7 +21,7 @@ word in the picture.
 
 | You see | It means | Do |
 |---|---|---|
-| Text you have to search for or can't read | Too little contrast or size | More of either, or a layer between a picture and its letters |
+| Text you have to search for or can't read | Too little size, or a contrast with what is behind it below 4.5 to 1 (3 to 1 from 24 pixels up); you can work it out from the two colours | More of either, or a layer between a picture and its letters |
 | Edges that nearly line up | Parts placed by eye | Put them in one column or grid with one `gap` and one `padding` |
 | A sentence that could stand on any site, or words such as "seamless", "elevate", "unlock" | Filler | Write the fact: a name, a number, a time, a price |
 | A headline that breaks at other places than you wrote, or a line that wraps by one word | The box is narrower than the words | A smaller size or a wider box, until the lines are the ones you meant |

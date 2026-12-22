@@ -5,7 +5,7 @@ import { runBlock } from "./block.ts";
 
 const EMPTY: Design = { v: 1, id: "dsg_00000001", botId: "ada", name: "Shop", revision: 0, createdAt: 1, updatedAt: 1, screens: [], nodes: {} };
 const SKY = "img_0123456789abcdef_80x60.png";
-const FILES = { folder: "", copies: { "sky.jpg": SKY } };
+const FILES = { folder: "", copies: { "sky.jpg": SKY }, seed: 1 };
 
 async function drawn(...blocks: string[]): Promise<{ design: Design; said: string; touched: string[] }> {
   let design = EMPTY, said = "", touched: string[] = [];

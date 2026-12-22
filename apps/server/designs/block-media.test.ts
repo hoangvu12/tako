@@ -145,6 +145,13 @@ describe("images", () => {
     expect(await draw(screen(`{ type: "image", src: "missing.png" }`))).toMatchObject({ ok: false, error: expect.stringContaining("there is no such file") });
   });
 
+  it("rolls the same random numbers when a block runs again for its image, and others in the next block", async () => {
+    const square = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='10'><rect width='20' height='10' fill='#ff0000' id='${Math.random()}'/></svg>";
+    expect(await pixelOf(await drawn(screen(`{ type: "image", src: \`${square}\` }`)), 5, 5)).toEqual(RED);
+    const rolls = [await drawn(screen(`{ type: "text", text: String(Math.random()) }`)), await drawn(screen(`{ type: "text", text: String(Math.random()) }`))];
+    expect(only(rolls[0]!, "text").text).not.toBe(only(rolls[1]!, "text").text);
+  });
+
   it("lets others draw on the same Design while an image is on its way", async () => {
     let arrive!: () => void;
     answers["/slow.png"] = { body: image(40, 20, RED), after: new Promise<void>((done) => { arrive = done; }) };

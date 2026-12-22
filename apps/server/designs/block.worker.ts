@@ -23,7 +23,7 @@ const COMMANDS = {
   TakeScreenshot: (edit: DesignEdit, [id]: unknown[], pictures: Set<NodeOrWholeDesign>) => void pictures.add(edit.toPicture(id ?? null)),
 };
 
-const PRELUDE = `(call, log, names) => {
+const PRELUDE = `(call, log, names, seed) => {
   const { stringify, parse } = JSON, { isFinite } = Number, text = String, Failed = Error;
   const plain = (key, value) => typeof value === "function" || (typeof value === "number" && !isFinite(value)) ? text(value) : value;
   for (const name of parse(names)) globalThis[name] = (...args) => {
@@ -37,6 +37,14 @@ const PRELUDE = `(call, log, names) => {
   };
   const say = (...values) => { log(values.map(shown).join(" ")); };
   globalThis.console = { log: say, info: say, debug: say, warn: say, error: say };
+  const { imul } = Math;
+  let state = seed;
+  Math.random = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = imul(state ^ (state >>> 15), state | 1);
+    mixed ^= mixed + imul(mixed ^ (mixed >>> 7), mixed | 61);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
+  };
   return shown;
 }`;
 
@@ -70,7 +78,7 @@ const isPromise = (context: QuickJSContext, value: QuickJSHandle) => {
   return state.type !== "fulfilled" || !state.notAPromise;
 };
 
-async function run({ design: stored, copied, name, code, now, folder, copies }: BlockJob): Promise<BlockResult> {
+async function run({ design: stored, copied, name, code, now, folder, copies, seed }: BlockJob): Promise<BlockResult> {
   const design = JSON.parse(new TextDecoder().decode(stored)) as Design;
   const edit = new DesignEdit(design, { folder, copies, uncopied: new Set() });
   const said = new Said();
@@ -96,7 +104,7 @@ async function run({ design: stored, copied, name, code, now, folder, copies }: 
   });
   const log = context.newFunction("log", (line) => said.add(context.getString(line)));
   const prelude = context.unwrapResult(context.evalCode(PRELUDE, "commands.js"));
-  const shown = context.unwrapResult(context.callFunction(prelude, context.undefined, call, log, context.newString(JSON.stringify(Object.keys(COMMANDS)))));
+  const shown = context.unwrapResult(context.callFunction(prelude, context.undefined, call, log, context.newString(JSON.stringify(Object.keys(COMMANDS))), context.newNumber(seed)));
 
   parentPort!.postMessage({ ready: true } satisfies BlockReply);
   const deadline = Date.now() + BLOCK_LIMITS.ms;
