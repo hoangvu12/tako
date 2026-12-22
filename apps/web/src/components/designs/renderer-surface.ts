@@ -2,7 +2,7 @@ import type { CanvasKit, Surface } from "canvaskit-wasm";
 import type { PixelSize } from "./renderer-place";
 
 export interface BackBuffer {
-  paint(size: PixelSize, mostGraphicsBytes: number, draw: (surface: Surface) => boolean): ImageBitmap | null;
+  paint(size: PixelSize, bytesForSkia: number, draw: (surface: Surface) => boolean): ImageBitmap | null;
   close(): void;
 }
 
@@ -11,7 +11,7 @@ interface Graphics { surfaceOf(size: PixelSize): Surface | null; limitTo(bytes: 
 function openBackBuffer(page: OffscreenCanvas, graphics: Graphics): BackBuffer {
   let surface: Surface | null = null;
   return {
-    paint(size, mostGraphicsBytes, draw) {
+    paint(size, bytesForSkia, draw) {
       if (graphics.isLost()) return null;
       if (!surface || page.width !== size.width || page.height !== size.height) {
         surface?.dispose();
@@ -19,7 +19,7 @@ function openBackBuffer(page: OffscreenCanvas, graphics: Graphics): BackBuffer {
         surface = graphics.surfaceOf(size);
       }
       if (!surface) return null;
-      graphics.limitTo(mostGraphicsBytes);
+      graphics.limitTo(bytesForSkia);
       const isNew = draw(surface);
       if (isNew || surface.reportBackendTypeIsGPU()) surface.flush();
       return isNew ? page.transferToImageBitmap() : null;

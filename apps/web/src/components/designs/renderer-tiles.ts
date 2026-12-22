@@ -13,7 +13,7 @@ export interface Cell { name: string; scale: number; column: number; row: number
 
 export const mostBytesToCover = ({ width, height }: PixelSize): number => (Math.ceil(width / SIDE) + 1) * (Math.ceil(height / SIDE) + 1) * TILE_BYTES;
 
-export function createTiles(CK: CanvasKit, drawCanvas: (target: Canvas, area: DesignBox, place: Place) => void) {
+export function createTiles(CK: CanvasKit, pictureOf: (surface: Surface, place: Place, size: PixelSize) => Image) {
   const tiles = new Map<string, Tile>();
   const replacing = new CK.Paint();
   replacing.setBlendMode(CK.BlendMode.Src);
@@ -46,15 +46,11 @@ export function createTiles(CK: CanvasKit, drawCanvas: (target: Canvas, area: De
       const fromMiddle = ({ column, row }: Cell) => Math.hypot(place.x + (column + 0.5) * side - width / 2, place.y + (row + 0.5) * side - height / 2);
       return { cells: cells.sort((a, b) => fromMiddle(a) - fromMiddle(b)), area: { x: left * sideOnCanvas, y: top * sideOnCanvas, w: columns * sideOnCanvas, h: rows * sideOnCanvas } };
     },
+    bytes: (): number => tiles.size * TILE_BYTES,
     has: ({ name }: Cell): boolean => tiles.has(name),
     draw(surface: Surface, { name, scale, column, row, area }: Cell): void {
-      const paper = surface.makeSurface({ ...surface.imageInfo(), width: SIDE, height: SIDE });
-      const canvas = paper.getCanvas();
-      canvas.clear(CK.TRANSPARENT);
-      drawCanvas(canvas, area, { x: -column * SIDE, y: -row * SIDE, scale });
-      paper.flush();
-      tiles.set(name, { scale, area, image: paper.makeImageSnapshot(), lastFrame: frame });
-      paper.delete();
+      const image = pictureOf(surface, { x: -column * SIDE, y: -row * SIDE, scale }, { width: SIDE, height: SIDE });
+      tiles.set(name, { scale, area, image, lastFrame: frame });
     },
     show(target: Canvas, place: Place, cells: Cell[]): void {
       frame += 1;

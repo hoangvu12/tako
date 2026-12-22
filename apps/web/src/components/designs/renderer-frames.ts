@@ -55,7 +55,7 @@ interface Frame { design: Design; view: DesignView }
 export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElement, tuning: Tuning): DesignRenderer {
   const shown = canvas.getContext("bitmaprenderer")!;
   const screens = createScreens(CK, texts);
-  const tiles = createTiles(CK, screens.show);
+  const tiles = createTiles(CK, screens.pictureOf);
   let graphics = openGraphics(CK, replaceGraphics);
   let size = pixelsOf(canvas);
   let frame: Frame | undefined;
@@ -109,9 +109,9 @@ export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElemen
     if (isNew) {
       const target = surface.getCanvas();
       target.clear(CK.TRANSPARENT);
-      if (!showsTiles) screens.show(target, area, place);
+      if (!showsTiles) screens.show(surface, place, size);
       else {
-        if (!cells.every(tiles.has)) screens.show(target, area, place, true);
+        if (!cells.every(tiles.has)) screens.showRoughly(target, place, size);
         tiles.show(target, place, cells);
       }
     }
@@ -126,7 +126,8 @@ export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElemen
     const now = frame;
     screens.use(now.design);
     let progress = { isNew: false, isDone: true };
-    const image = graphics.paint(size, tuning.mostGraphicsBytes(size), (surface) => (progress = work(surface, now)).isNew);
+    const bytesForSkia = tuning.mostGraphicsBytes(size) - tiles.bytes() - screens.smallPictureBytes();
+    const image = graphics.paint(size, bytesForSkia, (surface) => (progress = work(surface, now)).isNew);
     if (image) {
       isAsked = false;
       if (canvas.width !== size.width || canvas.height !== size.height) Object.assign(canvas, size);

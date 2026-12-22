@@ -1,21 +1,23 @@
 import type { Canvas, CanvasKit, Image, SkPicture, Surface } from "canvaskit-wasm";
 import type { Design, DesignNode } from "../../../../../packages/shared/design/design";
+import { blurIn } from "../../../../../packages/shared/design-drawing/css/filter";
 import { drawScreen } from "../../../../../packages/shared/design-drawing/drawing";
 import { layOut } from "../../../../../packages/shared/design-drawing/layout";
+import { fadedAfter } from "../../../../../packages/shared/design-drawing/reach";
 import { nodesOf, sameNode } from "../../../../../packages/shared/design-drawing/screens";
 import type { Texts } from "../../../../../packages/shared/design-drawing/text";
 import type { DesignValues } from "../../../../../packages/shared/design-drawing/values";
 import type { DesignBox } from "./renderer";
-import { LARGEST_SMALL_PICTURE_SCALE, touch, type Place } from "./renderer-place";
+import { areaShown, LARGEST_SMALL_PICTURE_SCALE, touch, type PixelSize, type Place } from "./renderer-place";
 
-const ROOM_FOR_SHADOWS = 1000;
+const LARGEST_MARGIN = 512;
 
 interface SmallPicture { image: Image | null; scale: number; mostPixels: number }
 
 interface Look {
   box: DesignBox;
-  drawnArea: DesignBox;
   picture: SkPicture;
+  glassReach: number;
   isComplete: boolean;
   small?: SmallPicture;
 }
@@ -23,8 +25,15 @@ interface Look {
 interface Screen { id: string; nodes: DesignNode[]; box: DesignBox; look: Look; behind: boolean }
 
 function hasFixedSize(root: DesignNode): boolean {
-  const { width, height } = root as DesignValues;
-  return typeof width === "number" && typeof height === "number";
+  const { width, height, aspectRatio } = root as DesignValues;
+  return typeof width === "number" && typeof height === "number" && aspectRatio === undefined;
+}
+
+function glassReachOf(nodes: DesignNode[]): number {
+  return Math.max(0, ...nodes.map((node) => {
+    const { backdropFilter } = node as DesignValues;
+    return backdropFilter ? fadedAfter(blurIn(backdropFilter)!) : 0;
+  }));
 }
 
 export function createScreens(CK: CanvasKit, texts: Texts) {
@@ -38,12 +47,9 @@ export function createScreens(CK: CanvasKit, texts: Texts) {
     const recorder = new CK.PictureRecorder();
     try {
       const placed = layOut(design, id, texts.measure);
-      const { left: x = 0, top: y = 0 } = placed.node as DesignValues;
-      const room = CK.LTRBRect(-ROOM_FOR_SHADOWS, -ROOM_FOR_SHADOWS, placed.w + ROOM_FOR_SHADOWS, placed.h + ROOM_FOR_SHADOWS);
-      drawScreen(CK, recorder.beginRecording(room, true), placed, texts);
-      const picture = recorder.finishRecordingAsPicture();
-      const [left, top, right, bottom] = picture.cullRect() as unknown as [number, number, number, number];
-      return { box: { x, y, w: placed.w, h: placed.h }, drawnArea: { x: x + left, y: y + top, w: right - left, h: bottom - top }, picture, isComplete: true };
+      const { left: x = 0, top: y = 0 } = placed.node as { left?: number; top?: number };
+      drawScreen(CK, recorder.beginRecording(CK.XYWHRect(0, 0, placed.w, placed.h), true), design, placed, texts);
+      return { box: { x, y, w: placed.w, h: placed.h }, picture: recorder.finishRecordingAsPicture(), glassReach: glassReachOf(nodesOf(design, id)), isComplete: true };
     } finally {
       recorder.delete();
       texts.freeParagraphs();
@@ -59,14 +65,14 @@ export function createScreens(CK: CanvasKit, texts: Texts) {
   }
 
   function replace(screen: Screen, look: Look): void {
-    changed.push(screen.look.drawnArea, look.drawnArea);
+    changed.push(screen.look.box, look.box);
     free(screen.look);
     Object.assign(screen, { look, box: look.box, behind: !look.isComplete });
   }
 
   function add(design: Design, id: string, nodes: DesignNode[]): Screen {
     const look = hasFixedSize(design.nodes[id]!) ? backgroundOf(design, id) : lookOf(design, id);
-    changed.push(look.drawnArea);
+    changed.push(look.box);
     return { id, nodes, box: look.box, look, behind: !look.isComplete };
   }
 
@@ -87,23 +93,21 @@ export function createScreens(CK: CanvasKit, texts: Texts) {
 
   function clear(): void {
     for (const { look } of screens.values()) {
-      changed.push(look.drawnArea);
+      changed.push(look.box);
       free(look);
     }
     screens = new Map();
   }
 
-  function smallPictureOf({ picture, drawnArea }: Look, surface: Surface, mostPixels: number): SmallPicture {
-    const area = drawnArea.w * drawnArea.h;
+  function smallPictureOf({ picture, box }: Look, surface: Surface, mostPixels: number): SmallPicture {
+    const area = box.w * box.h;
     if (!area || !mostPixels) return { image: null, scale: 0, mostPixels };
     const scale = Math.min(LARGEST_SMALL_PICTURE_SCALE, Math.sqrt(mostPixels / area));
-    const width = Math.ceil(drawnArea.w * scale), height = Math.ceil(drawnArea.h * scale);
+    const width = Math.ceil(box.w * scale), height = Math.ceil(box.h * scale);
     const paper = surface.makeSurface({ ...surface.imageInfo(), width, height });
     const canvas = paper.getCanvas();
-    const [left, top] = picture.cullRect() as unknown as [number, number];
     canvas.clear(CK.TRANSPARENT);
-    canvas.scale(width / drawnArea.w, height / drawnArea.h);
-    canvas.translate(-left, -top);
+    canvas.scale(width / box.w, height / box.h);
     canvas.drawPicture(picture);
     const image = paper.makeImageSnapshot();
     paper.delete();
@@ -114,9 +118,45 @@ export function createScreens(CK: CanvasKit, texts: Texts) {
     for (const screen of screens.values()) {
       const { behind, look, box } = screen;
       const isDone = !behind && look.small?.mostPixels === mostPixels;
-      if (!isDone && (!area || touch(look.drawnArea, area) || touch(box, area))) return screen;
+      if (!isDone && (!area || touch(look.box, area) || touch(box, area))) return screen;
     }
     return undefined;
+  }
+
+  const isSmallEnough = ({ small }: Look, scale: number): boolean => Boolean(small?.image && scale <= small.scale);
+
+  function drawOn(canvas: Canvas, place: Place, size: PixelSize, roughly = false): void {
+    const { x, y, scale } = place, area = areaShown(place, size);
+    for (const { look } of screens.values()) {
+      const { box, picture, small } = look;
+      if (!touch(box, area)) continue;
+      if (small?.image && (roughly || isSmallEnough(look, scale))) {
+        const { image } = small;
+        canvas.drawImageRectOptions(image, CK.XYWHRect(0, 0, image.width(), image.height()), CK.XYWHRect(x + box.x * scale, y + box.y * scale, box.w * scale, box.h * scale), CK.FilterMode.Linear, CK.MipmapMode.Linear, smooth);
+        continue;
+      }
+      canvas.save();
+      canvas.concat([scale, 0, x + box.x * scale, 0, scale, y + box.y * scale, 0, 0, 1]);
+      canvas.drawPicture(picture);
+      canvas.restore();
+    }
+  }
+
+  const glassReachIn = (area: DesignBox, scale: number): number =>
+    Math.max(0, ...[...screens.values()].map(({ look }) => (touch(look.box, area) && !isSmallEnough(look, scale) ? look.glassReach : 0)));
+
+  function pictureOf(surface: Surface, place: Place, size: PixelSize): Image {
+    const { x, y, scale } = place;
+    const margin = Math.min(LARGEST_MARGIN, Math.ceil(glassReachIn(areaShown(place, size), scale) * scale));
+    const width = size.width + 2 * margin, height = size.height + 2 * margin;
+    const paper = surface.makeSurface({ ...surface.imageInfo(), width, height });
+    const canvas = paper.getCanvas();
+    canvas.clear(CK.TRANSPARENT);
+    drawOn(canvas, { x: x + margin, y: y + margin, scale }, { width, height });
+    paper.flush();
+    const picture = paper.makeImageSnapshot([margin, margin, margin + size.width, margin + size.height]);
+    paper.delete();
+    return picture;
   }
 
   return {
@@ -131,11 +171,11 @@ export function createScreens(CK: CanvasKit, texts: Texts) {
         return [id, known ? update(design, known, nodes) : add(design, id, nodes)];
       }));
       for (const [id, { look }] of before) if (!screens.has(id)) {
-        changed.push(look.drawnArea);
+        changed.push(look.box);
         free(look);
       }
       const stayed = [...screens.keys()].filter((id) => before.has(id));
-      if ([...before.keys()].filter((id) => screens.has(id)).some((id, i) => id !== stayed[i])) for (const { look } of screens.values()) changed.push(look.drawnArea);
+      if ([...before.keys()].filter((id) => screens.has(id)).some((id, i) => id !== stayed[i])) for (const { look } of screens.values()) changed.push(look.box);
       last = design;
     },
     boxes: (): Map<string, DesignBox> => new Map([...screens].map(([id, { box }]) => [id, box])),
@@ -144,7 +184,7 @@ export function createScreens(CK: CanvasKit, texts: Texts) {
       const next = nextOf(mostPixels, area);
       if (!next) return;
       if (next.behind) replace(next, lookOf(last!, next.id));
-      else changed.push(next.look.drawnArea);
+      else changed.push(next.look.box);
       next.look.small?.image?.delete();
       next.look.small = smallPictureOf(next.look, surface, mostPixels);
     },
@@ -153,20 +193,15 @@ export function createScreens(CK: CanvasKit, texts: Texts) {
       changed = [];
       return taken;
     },
-    show(target: Canvas, area: DesignBox, { x, y, scale }: Place, roughly = false): void {
-      for (const { look: { box, drawnArea, picture, small } } of screens.values()) {
-        if (!touch(drawnArea, area)) continue;
-        if (small?.image && (roughly || scale <= small.scale)) {
-          const { image } = small;
-          target.drawImageRectOptions(image, CK.XYWHRect(0, 0, image.width(), image.height()), CK.XYWHRect(x + drawnArea.x * scale, y + drawnArea.y * scale, drawnArea.w * scale, drawnArea.h * scale), CK.FilterMode.Linear, CK.MipmapMode.Linear, smooth);
-          continue;
-        }
-        target.save();
-        target.concat([scale, 0, x + box.x * scale, 0, scale, y + box.y * scale, 0, 0, 1]);
-        target.drawPicture(picture);
-        target.restore();
-      }
+    pictureOf,
+    show(surface: Surface, place: Place, size: PixelSize): void {
+      if (!glassReachIn(areaShown(place, size), place.scale)) return drawOn(surface.getCanvas(), place, size);
+      const picture = pictureOf(surface, place, size);
+      surface.getCanvas().drawImage(picture, 0, 0);
+      picture.delete();
     },
+    showRoughly: (canvas: Canvas, place: Place, size: PixelSize): void => drawOn(canvas, place, size, true),
+    smallPictureBytes: (): number => [...screens.values()].reduce((sum, { look: { small } }) => sum + (small?.image ? small.image.width() * small.image.height() * 4 : 0), 0),
     forgetSmallPictures(): void {
       for (const { look } of screens.values()) {
         look.small?.image?.delete();
