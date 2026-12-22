@@ -7,6 +7,7 @@ import { MotionDiv, MotionSpan } from "../ui/SheetMotion";
 import { t } from "@/lib/i18n";
 import type { Bot, BotSettingsSection } from "@/state/store";
 import { Icon } from "../Icon";
+import { OfflineLine, OffWhileOffline } from "../OfflineDevice";
 import { useCaptionChrome } from "../DesktopCapabilities";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { TabBoundary } from "./TabBoundary";
@@ -147,23 +148,26 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   }
 
   const tabContent = (
-    <>
+    <OffWhileOffline>
       {tab === "details" && <PanelDetailsTab bot={bot} derived={derived} onOpen={openPage} />}
       {tab === "computer" && screenViewAllowed() && <TabBoundary name={bot.name}><PanelComputerTab bot={bot} derived={derived} /></TabBoundary>}
       {tab === "advanced" && <PanelAdvancedTab bot={bot} derived={derived} onOpen={openPage} />}
-    </>
+    </OffWhileOffline>
   );
 
   const tabsView = (
     <>
       <div data-panel-head className="contents">
         <div className="relative pb-3 pt-2" ref={editorRef}>
-          <PanelHero
-            bot={bot}
-            patch={derived.patch}
-            editorOpen={editorOpen}
-            onToggleEditor={() => { wakeSystemControls(); setEditorOpen((open) => !open); }}
-          />
+          <OffWhileOffline>
+            <PanelHero
+              bot={bot}
+              patch={derived.patch}
+              editorOpen={editorOpen}
+              onToggleEditor={() => { wakeSystemControls(); setEditorOpen((open) => !open); }}
+            />
+          </OffWhileOffline>
+          <OfflineLine name={bot.name} />
           {reduced ? (
             editorOpen && (
               <>
@@ -244,16 +248,19 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   const pageView = page === null ? null : (
     <div data-panel-page-view={page} className="pt-1">
       {PAGES[page].intro && <p className="mx-3 mb-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">{t(PAGES[page].intro, { name: bot.name })}</p>}
-      <div className="flex flex-col gap-3">
-        <PanelPageBody
-          page={page}
-          bot={bot}
-          derived={derived}
-          onOpen={openPage}
-          editingInstructions={editingInstructions}
-          onEditInstructions={setEditingInstructions}
-        />
-      </div>
+      <OfflineLine name={bot.name} />
+      <OffWhileOffline>
+        <div className="flex flex-col gap-3">
+          <PanelPageBody
+            page={page}
+            bot={bot}
+            derived={derived}
+            onOpen={openPage}
+            editingInstructions={editingInstructions}
+            onEditInstructions={setEditingInstructions}
+          />
+        </div>
+      </OffWhileOffline>
     </div>
   );
 
@@ -379,16 +386,19 @@ function PhonePanelStack({ stack, index, bot, derived, onOpen, onPopTo, editingI
       <div {...botAccentScope(bot.color)} className="contents">
         <div data-panel-page-view={shown} className="px-4 pb-8 pt-2">
           {PAGES[shown].intro && <p className="mx-3 mb-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">{t(PAGES[shown].intro, { name: bot.name })}</p>}
-          <div className="flex flex-col gap-3">
-            <PanelPageBody
-              page={shown}
-              bot={bot}
-              derived={derived}
-              onOpen={onOpen}
-              editingInstructions={editingInstructions}
-              onEditInstructions={onEditInstructions}
-            />
-          </div>
+          <OfflineLine name={bot.name} />
+          <OffWhileOffline>
+            <div className="flex flex-col gap-3">
+              <PanelPageBody
+                page={shown}
+                bot={bot}
+                derived={derived}
+                onOpen={onOpen}
+                editingInstructions={editingInstructions}
+                onEditInstructions={onEditInstructions}
+              />
+            </div>
+          </OffWhileOffline>
         </div>
       </div>
       <PhonePanelStack

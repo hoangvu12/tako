@@ -20,7 +20,7 @@ export const botRow = owned.extend({
   avatarUrl: shown, avatarCrop: shown, avatarZoom: shown, avatarFocusX: shown, avatarFocusY: shown,
   defaultBot: z.object({ person: z.string().optional() }).passthrough().optional(),
   movedTo: z.object({ state: z.enum(["moving", "moved"]) }).passthrough().optional(),
-  sidebarHidden: z.boolean().optional(), hidden: shown, pinned: shown, section: shown, visibility: shown, createdAt: shown, modelSelection: shown,
+  teamBot: shown, teamCopyOf: shown, sidebarHidden: z.boolean().optional(), hidden: shown, pinned: shown, section: shown, visibility: shown, createdAt: shown, modelSelection: shown,
   threadId: shown, mainThreadId: shown, unread: shown, busy: shown, activity: shown, turnStartedAt: shown,
   tasks: z.array(taskRow).optional(),
 });

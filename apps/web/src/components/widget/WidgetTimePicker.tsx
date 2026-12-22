@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import { useCloseWhenOff } from "../OfflineDevice";
 import { Check, ChevronDown, Clock, X } from "../../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -89,6 +90,7 @@ export function WidgetTimePicker({ node, bare }: { node: WidgetNode; bare: boole
   useEffect(() => {
     if (field.disabled) setOpen(false);
   }, [field.disabled]);
+  useCloseWhenOff(open, () => setOpen(false));
 
   const show = (at?: number) => {
     if (field.disabled || !slots.length) return;

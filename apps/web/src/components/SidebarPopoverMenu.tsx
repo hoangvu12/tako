@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { ChevronRight } from "../icons";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "./MenuMotion";
+import { useCloseWhenOff } from "./OfflineDevice";
 import { popoverClosesOnKey, usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { attachSubmenuAim, submenuBridgeBox, submenuIntent, type Point, type SubmenuIntent } from "@/lib/submenu-intent";
 import { GROK_LABEL, GROK_ROW_FILL, MENU_HEADING, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
@@ -296,6 +297,7 @@ export function SidebarPopoverMenu({
       [rootRef.current, menuRef.current, subRef.current].some((node) => node?.contains(target as Node)),
   });
   usePopoverDismiss(open, insideRef, () => close(anchored));
+  useCloseWhenOff(open, close);
 
   useLayoutEffect(() => {
     if (!motion.shown) return;
@@ -420,7 +422,7 @@ export function SidebarPopoverMenu({
           if (item.submenu) rowsByKey.current.set(item.key, row);
           intent.enterRow(item.key, Boolean(item.submenu), point);
         }}
-        onRowLeave={(item) => intent.leaveRow(item.key)}
+        onRowLeave={(item) => intent.closePanelAndSelectNext(item.key)}
       />
     </div>
   );

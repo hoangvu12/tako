@@ -6,6 +6,7 @@ import { systemMenu } from "@/lib/system-menu";
 import { Icon } from "./Icon";
 import { useMenuMotion } from "./MenuMotion";
 import { Segmented } from "./ui/Segmented";
+import { useCloseWhenOff } from "./OfflineDevice";
 
 export type SettingsSelectOption = { value: string; label: ReactNode; disabled?: boolean; preview?: ReactNode };
 
@@ -95,6 +96,7 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
     setOpen(false);
     if (refocus) trigger.current?.focus();
   };
+  useCloseWhenOff(open, close);
   const choose = (index: number) => {
     const option = options[index];
     if (!option || option.disabled) return;

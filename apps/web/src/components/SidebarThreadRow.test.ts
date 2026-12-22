@@ -32,6 +32,7 @@ vi.mock("react", async (importOriginal) => {
     ...actual,
     useState: rowHooks.useState as unknown as typeof actual.useState,
     useRef: ((initial: unknown) => ({ current: initial })) as unknown as typeof actual.useRef,
+    useContext: ((context: Parameters<typeof actual.useContext>[0]) => { try { return actual.useContext(context); } catch { return null; } }) as typeof actual.useContext,
     useEffect: (() => undefined) as unknown as typeof actual.useEffect,
     useLayoutEffect: (() => undefined) as unknown as typeof actual.useLayoutEffect,
   };

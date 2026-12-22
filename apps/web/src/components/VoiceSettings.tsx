@@ -16,6 +16,8 @@ import {
   type RemoteVoiceProvider,
 } from "@/lib/local-voice";
 import { t } from "@/lib/i18n";
+import { useOwnConfigSaver } from "@/lib/config-saver";
+import { useOtherDevice } from "@/lib/other-device";
 import { cn } from "@/lib/cn";
 import { voiceKeyDraftValue, type VoiceKeyDraft } from "@/lib/voice-key-draft";
 import { VoicePicker, type PickerVoice } from "./VoicePicker";
@@ -53,6 +55,8 @@ export function VoiceSettings({
   workspaceConfigurationLocked?: boolean;
 }) {
   const { state, dispatch } = useStore();
+  const { save: saveConfig, saveKey: saveConfigKey } = useOwnConfigSaver(dispatch);
+  const other = useOtherDevice();
   const tts = state.config?.tts;
 
   const [keyDraft, setKeyDraft] = useState<VoiceKeyDraft>({ provider: null, value: "" });
@@ -234,8 +238,7 @@ export function VoiceSettings({
     setSwitching(true);
     setKeyDraft({ provider: null, value: "" });
     setError(null);
-    api("/api/config", { method: "PUT", body: JSON.stringify({ tts: { provider: next } }) })
-      .then((status: ConfigStatus) => dispatch({ type: "configStatus", config: status }))
+    saveConfig({ tts: { provider: next } })
       .catch((e: unknown) => setError(friendlyError(e)))
       .finally(() => setSwitching(false));
   };
@@ -245,17 +248,8 @@ export function VoiceSettings({
     if (!nextKey || !cloudProvider || keyDraft.provider !== cloudProvider.id) return Promise.resolve();
     setSaving(true);
     setError(null);
-    const request = window.duskDesktop?.setCredential
-      ? window.duskDesktop.setCredential(cloudProvider.credential, nextKey)
-      : api("/api/config", {
-          method: "PUT",
-          body: JSON.stringify({ tts: { [cloudProvider.configField]: nextKey } }),
-        });
-    return request
-      .then((status: ConfigStatus) => {
-        dispatch({ type: "configStatus", config: status });
-        setKeyDraft({ provider: null, value: "" });
-      })
+    return saveConfigKey(cloudProvider.credential, nextKey, { tts: { [cloudProvider.configField]: nextKey } })
+      .then(() => setKeyDraft({ provider: null, value: "" }))
       .catch((e: unknown) => setError(friendlyError(e)))
       .finally(() => setSaving(false));
   };
@@ -269,8 +263,7 @@ export function VoiceSettings({
     }
     setSavingServer(true);
     setError(null);
-    return api("/api/config", { method: "PUT", body: JSON.stringify({ tts: { baseUrl: next, model: model.trim() } }) })
-      .then((status: ConfigStatus) => dispatch({ type: "configStatus", config: status }))
+    return saveConfig({ tts: { baseUrl: next, model: model.trim() } })
       .catch((e: unknown) => setError(friendlyError(e)))
       .finally(() => setSavingServer(false));
   };
@@ -279,8 +272,7 @@ export function VoiceSettings({
     if (next === tts?.fishModel || savingFishModel) return;
     setSavingFishModel(true);
     setError(null);
-    api("/api/config", { method: "PUT", body: JSON.stringify({ tts: { fishModel: next } }) })
-      .then((status: ConfigStatus) => dispatch({ type: "configStatus", config: status }))
+    saveConfig({ tts: { fishModel: next } })
       .catch((e: unknown) => setError(friendlyError(e)))
       .finally(() => setSavingFishModel(false));
   };
@@ -334,13 +326,16 @@ export function VoiceSettings({
           {!workspaceConfigurationLocked && cloudProvider && (
               <SettingRow
                 title={t("voice.providerKey", { provider: cloudProvider.name })}
-                subtitle={configured
-                  ? t("voice.connected")
-                  : (
-                    <a href={cloudProvider.keyUrl} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
-                      {t("voice.getKey", { provider: cloudProvider.name })}
-                    </a>
-                  )}
+                subtitle={<>
+                  {configured
+                    ? t("voice.connected")
+                    : (
+                      <a href={cloudProvider.keyUrl} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+                        {t("voice.getKey", { provider: cloudProvider.name })}
+                      </a>
+                    )}
+                  {other && <span className="block">{t("voice.keyKeptHere", { device: other.name })}</span>}
+                </>}
               >
                 <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void saveKey(); }}>
                   <input
@@ -434,8 +429,7 @@ export function VoiceSettings({
                   { value: "gemini-3.8-flash-tts", label: "Gemini 3.8 Flash TTS" },
                 ]}
                 onChange={(event) => {
-                  void api("/api/config", { method: "PUT", body: JSON.stringify({ tts: { model: event.target.value } }) })
-                    .then((status: ConfigStatus) => dispatch({ type: "configStatus", config: status }))
+                  void saveConfig({ tts: { model: event.target.value } })
                     .catch((error: unknown) => setError(friendlyError(error)));
                 }}
               />

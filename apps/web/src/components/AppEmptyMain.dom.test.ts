@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { LOAD_GIVE_UP_MS, loadingLine, useLoadGaveUp } from "@/lib/app-loading";
 
 const retryLoad = vi.fn();
-vi.mock("@/state/store", () => ({ retryLoad: () => retryLoad() }));
+vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), retryLoad: () => retryLoad() }));
 const { AppEmptyMain } = await import("./AppEmptyMain");
 
 let root: Root | null = null;

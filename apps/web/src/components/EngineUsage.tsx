@@ -8,6 +8,7 @@ import {
   type EngineLimit, type UsageTone,
 } from "@/lib/limit-resets";
 import { useUsageDisplay } from "@/lib/usage-display";
+import { useOtherDevice } from "@/lib/other-device";
 import type { Routine } from "@/lib/routines";
 import { api, useStore } from "@/state/store";
 import { openBotSettings } from "./bot-panel/panel-link";
@@ -18,7 +19,8 @@ import { friendlyError } from "@/lib/plain-error";
 export function useLimitResetContinue(botId: string | undefined, threadId: string | undefined, resetsAt: number | undefined) {
   const { dispatch } = useStore();
   const [state, setState] = useState<"idle" | "working" | "set">("idle");
-  if (!botId || !threadId || !resetsAt || resetsAt <= Date.now() || state === "set") return undefined;
+  const offline = useOtherDevice()?.offline;
+  if (offline || !botId || !threadId || !resetsAt || resetsAt <= Date.now() || state === "set") return undefined;
   return {
     label: t("chat.limit.continueAt", { time: resetTime(resetsAt) }),
     onClick: () => {
@@ -71,6 +73,7 @@ export function UsageGlyph({ limit, className }: { limit: EngineLimit; className
 /** Each window's share used or left, its reset and a thin bar; at the limit, how it clears and a fresh check. */
 export function UsageRows({ limit }: { limit: EngineLimit }) {
   const [checking, setChecking] = useState(false);
+  const deviceId = useOtherDevice()?.id;
   const display = useUsageDisplay();
   const now = Date.now();
   return (
@@ -96,7 +99,7 @@ export function UsageRows({ limit }: { limit: EngineLimit }) {
         <p className="text-[12px] leading-4 text-ink-tertiary">
           {t("limits.clearsOnReply", { engine: limit.name })}{" "}
           <button type="button" data-usage-check disabled={checking} aria-busy={checking}
-            onClick={() => { setChecking(true); void loadLimits(true).finally(() => setChecking(false)); }}
+            onClick={() => { setChecking(true); void loadLimits(true, deviceId).finally(() => setChecking(false)); }}
             className="font-medium text-accent-text hover:underline disabled:cursor-wait disabled:opacity-60">
             {t("common.checkAgain")}
           </button>

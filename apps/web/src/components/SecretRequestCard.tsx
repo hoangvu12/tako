@@ -4,9 +4,11 @@ import { ExternalLink, Loader2, LockKeyhole, RefreshCw } from "../icons";
 import { CUSTOM_SECRET_TARGET, credentialConfigPatch, credentialResumeOutcome, desktopCredentialSlot, isConfigCredentialTarget, isCredentialTargetId } from "../../../../packages/shared/credential-request";
 import { cn } from "@/lib/cn";
 import { connectOnePassword } from "@/lib/logins";
-import { putConfig } from "@/lib/sealed-send";
+import { useBotDeviceConfigSaver } from "@/lib/config-saver";
+import { useDeviceApi } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
-import { api, ApiError, useStore, type Bot, type ConfigStatus, type Message } from "@/state/store";
+import { useAnswerFailed } from "@/lib/use-answer-failed";
+import { api, ApiError, useStore, type Bot, type Message } from "@/state/store";
 import { friendlyError, plainErrorLine } from "@/lib/plain-error";
 import { ASK_QUIET_BUTTON, AskCard, CARD_FIELD, CardSettledRow, cardPrimary, returnFocusToComposer } from "./AskCard";
 import { EmailServerInputs } from "./EmailCard";
@@ -73,12 +75,14 @@ export function SecretRequestCard(props: SecretRequestCardProps) {
   return <div ref={fold} className="w-full max-w-[560px]"><SecretRequestCardBody {...props} /></div>;
 }
 
-export function SecretRequestCardBody({
+function SecretRequestCardBody({
   botId,
   threadId,
   message,
 }: SecretRequestCardProps) {
-  const { dispatch } = useStore();
+  const { saveKey } = useBotDeviceConfigSaver(useStore().dispatch);
+  const request = useDeviceApi();
+  const answerFailed = useAnswerFailed();
   const secret = message.secret!;
   const [value, setValue] = useState("");
   const [saving, setSaving] = useState(false);
@@ -118,6 +122,8 @@ export function SecretRequestCardBody({
       : custom && secret.reason ? secret.reason : secret.description;
   if (!custom && !isCredentialTargetId(secret.target)) return <SecretSettledRow label={secret.label} tone="off" status="This credential request is no longer supported." />;
 
+  const notSent = (error: unknown) => answerFailed({ botId, threadId, messageId: message.id }, () => setLocalError(secretErrorLine(error)));
+
   const notifyProvided = async () => {
     await api(`${endpoint}/provided`, {
       method: "POST",
@@ -135,7 +141,7 @@ export function SecretRequestCardBody({
         body: JSON.stringify({ threadId }),
       });
     } catch (error) {
-      setLocalError(secretErrorLine(error));
+      notSent(error);
     } finally {
       setSaving(false);
     }
@@ -170,7 +176,7 @@ export function SecretRequestCardBody({
     } catch (error) {
       if ((error as { body?: { needsServer?: unknown } }).body?.needsServer === true) setNeedsServer(true);
       // what was typed stays in the fields, so trying again is one press
-      setLocalError(secretErrorLine(error));
+      notSent(error);
     } finally {
       setSaving(false);
     }
@@ -186,21 +192,15 @@ export function SecretRequestCardBody({
       if (!savedLocally && secret.target !== CUSTOM_SECRET_TARGET) {
         const next = value.trim();
         const target = secret.target;
-        // The 1Password token goes to this server's Logins, which checks it with 1Password first, never the settings file.
-        const slot = desktopCredentialSlot(target);
-        if (isConfigCredentialTarget(target)) {
-          const status: ConfigStatus = slot && window.duskDesktop?.setCredential
-            ? await window.duskDesktop.setCredential(slot, next)
-            : await putConfig(credentialConfigPatch(target, next) as Record<string, unknown>);
-          dispatch({ type: "configStatus", config: status });
-        } else await connectOnePassword(next);
+        if (isConfigCredentialTarget(target)) await saveKey(desktopCredentialSlot(target), next, credentialConfigPatch(target, next) as Record<string, unknown>);
+        else await connectOnePassword(next, request);
         setValue("");
         setSavedLocally(true);
       }
       await notifyProvided();
       returnFocusToComposer();
     } catch (error) {
-      setLocalError(secretErrorLine(error));
+      notSent(error);
     } finally {
       setSaving(false);
     }
@@ -210,7 +210,7 @@ export function SecretRequestCardBody({
     void api(`${endpoint}/dismiss`, {
       method: "POST",
       body: JSON.stringify({ threadId }),
-    }).catch(() => {});
+    }).catch(notSent);
   };
 
   if (superseded) {

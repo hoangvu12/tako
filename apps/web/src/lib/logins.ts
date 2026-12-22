@@ -17,9 +17,9 @@ export async function listLogins(): Promise<{ logins: LoginSummary[]; onePasswor
 
 /** The server checks the token reaches 1Password before keeping it, and never sends it back. A password, a 2FA key or
  * the token leaves this app only sealed for the server (apps/web/src/lib/sealed-send.ts). */
-export async function connectOnePassword(token: string): Promise<OnePasswordStatus> {
+export async function connectOnePassword(token: string, request: typeof api = api): Promise<OnePasswordStatus> {
   return (await sendSealed("onepassword.connect", [], { token: token.trim() }, (sealed) =>
-    api<{ onePassword: OnePasswordStatus }>("/api/logins/1password", { method: "POST", body: JSON.stringify(sealed ? { sealed } : { token }) }))).onePassword;
+    request<{ onePassword: OnePasswordStatus }>("/api/logins/1password", { method: "POST", body: JSON.stringify(sealed ? { sealed } : { token }) }), request)).onePassword;
 }
 
 export async function refreshOnePassword(): Promise<OnePasswordStatus> {
@@ -76,9 +76,9 @@ export async function cardSaveTarget(ref: CardRef): Promise<{ site: string; sign
   return await api<{ site: string; signInHost?: string }>(`${cardSavePath(ref)}?threadId=${encodeURIComponent(ref.threadId)}`);
 }
 
-export async function saveLoginFromCard(ref: CardRef, fields: LoginFieldsInput, signInHost?: string): Promise<void> {
+export async function saveLoginFromCard(ref: CardRef, fields: LoginFieldsInput, signInHost: string | undefined, botDevice: typeof api): Promise<void> {
   await sendSealed("login.card", [ref.botId, ref.threadId, ref.messageId], loginSecrets(fields.password, fields.totp), (sealed) => api(cardSavePath(ref), {
     method: "POST",
     body: JSON.stringify({ threadId: ref.threadId, username: fields.username, ...(sealed ? { sealed } : {}), ...(signInHost ? { signInHost } : {}) }),
-  }));
+  }), botDevice);
 }

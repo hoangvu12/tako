@@ -10,6 +10,7 @@ import { wakeSystemControls } from "@/lib/system-control";
 import { rowPrimaryCls, fieldLabelCls, footnoteCls, formBodyCls, formCloseCls, formHeaderCls, formSheetCls, formTitleCls, listCardCls, rowHintCls, textAreaCls, textFieldCls } from "./ui/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
 import { RevealedText } from "./RevealedText";
+import { StaysOff } from "./OfflineDevice";
 
 // Electron collects -webkit-app-region from layout boxes and ignores z-index, so the chat header's drag strip swallows
 // clicks on top of it.
@@ -157,6 +158,7 @@ export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
             className={formCloseCls}><X size={16} className="pointer-events-none" /></button>
         </header>
         <div className={cn(formBodyCls, "flex flex-col gap-3 pb-4")}>
+          <StaysOff>
           <p id={scopeId} className={cn(rowHintCls, "m-0 px-2.5 text-pretty")}>{t("commandAllowlist.forBot", { name: botName })}. {t("commandAllowlist.scope")}</p>
           {loading && <p role="status" className={cn(rowHintCls, "m-0 flex items-center gap-2")}>
             <Loader2 size={14} className="animate-spin" aria-hidden="true" />{t("commandAllowlist.loading")}
@@ -199,6 +201,7 @@ export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
               </div>
             </form> : <p className={cn(footnoteCls, "pl-0")}>{t("commandAllowlist.unsupported")}</p>}
           </>}
+          </StaysOff>
         </div>
       </div>
     </div>

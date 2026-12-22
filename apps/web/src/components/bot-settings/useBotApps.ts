@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 
 import { botAppScope } from "@/lib/bot-app-access";
 import { t } from "@/lib/i18n";
-import { api, type Bot } from "@/state/store";
+import { apiOf, THIS_DEVICE } from "@/lib/device-facts";
+import type { Bot } from "@/state/store";
 import type { ConnectorScope } from "../../../../../packages/shared/connector-scopes";
 import { EMAIL_SLUG, type EmailStatus } from "../../../../../packages/shared/email";
-import { preloadConnectedApps, type ConnectorInventory } from "@/lib/connected-apps";
+import { connectedAppsOn, type ConnectorInventory } from "@/lib/connected-apps";
 import type { ToolkitCard } from "../ServiceIcon";
 
 export interface BotApp {
@@ -22,15 +23,18 @@ export interface BotApps {
   connectedSlugs: string[];
 }
 
-let cardsRequest: Promise<Map<string, ToolkitCard>> | null = null;
-export function loadAppCards(): Promise<Map<string, ToolkitCard>> {
-  cardsRequest ??= api("/api/connectors/catalog")
+const cardsRequests = new Map<string, Promise<Map<string, ToolkitCard>>>();
+export function loadAppCards(deviceId = THIS_DEVICE): Promise<Map<string, ToolkitCard>> {
+  const asked = cardsRequests.get(deviceId);
+  if (asked) return asked;
+  const request = apiOf(deviceId)("/api/connectors/catalog")
     .then((response: { cards?: ToolkitCard[] }) => new Map((response.cards ?? []).map((card) => [card.slug, card])))
     .catch(() => {
-      cardsRequest = null;
+      cardsRequests.delete(deviceId);
       return new Map<string, ToolkitCard>();
     });
-  return cardsRequest;
+  cardsRequests.set(deviceId, request);
+  return request;
 }
 
 function slugLabel(slug: string): string {
@@ -73,24 +77,24 @@ export function botAppsFrom(
   return { phase: "ready", apps, connectedSlugs };
 }
 
-export function useBotApps(bot: Bot): BotApps {
-  const [inventory, setInventory] = useState<ConnectorInventory | null>(null);
-  const [cards, setCards] = useState<ReadonlyMap<string, ToolkitCard>>(() => new Map());
-  const [email, setEmail] = useState<EmailStatus | null>(null);
+interface AppsRead { inventory: ConnectorInventory | null; cards: ReadonlyMap<string, ToolkitCard>; email: EmailStatus | null }
+interface DeviceApps extends AppsRead { deviceId: string }
+const NOTHING_READ: AppsRead = { inventory: null, cards: new Map(), email: null };
 
+export function useBotApps(bot: Bot): BotApps {
+  const deviceId = bot.device?.id ?? THIS_DEVICE;
+  const [read, setRead] = useState<DeviceApps>({ deviceId, ...NOTHING_READ });
   useEffect(() => {
     let cancelled = false;
-    void preloadConnectedApps().then((result) => {
-      if (!cancelled) setInventory(result);
-    });
-    void loadAppCards().then((result) => {
-      if (!cancelled) setCards(result);
-    });
-    void api("/api/email").then((result: EmailStatus) => { if (!cancelled) setEmail(result); }).catch(() => {});
+    const note = (part: Partial<DeviceApps>) => { if (!cancelled) setRead((last) => ({ ...(last.deviceId === deviceId ? last : { deviceId, ...NOTHING_READ }), ...part })); };
+    void connectedAppsOn(deviceId).then((inventory) => note({ inventory }));
+    void loadAppCards(deviceId).then((cards) => note({ cards }));
+    void apiOf(deviceId)("/api/email").then((email: EmailStatus) => note({ email })).catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [deviceId]);
 
+  const { inventory, cards, email } = read.deviceId === deviceId ? read : NOTHING_READ;
   return botAppsFrom(bot, inventory, cards, email);
 }

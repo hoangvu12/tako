@@ -200,12 +200,12 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
     const list: ContextAction[] = [];
     if (entry.kind === "bot") {
       const bot = entry.bot;
-      if (bot.id !== alwaysFirstTileId) list.push({ key: "pin", label: bot.pinned ? t("sidebar.bot.unpin") : t("sidebar.bot.pin"), icon: bot.pinned ? <PinOff size={18} /> : <Pin size={18} />, onSelect: () => dispatch({ type: "updateBot", botId: bot.id, patch: { pinned: !bot.pinned } }) });
+      if (bot.id !== alwaysFirstTileId) list.push({ key: "pin", label: bot.pinned ? t("sidebar.bot.unpin") : t("sidebar.bot.pin"), icon: bot.pinned ? <PinOff size={18} /> : <Pin size={18} />, disabled: bot.deviceOffline, onSelect: () => dispatch({ type: "updateBot", botId: bot.id, patch: { pinned: !bot.pinned } }) });
       list.push(botUnreadThreadIds(bot).length > 0
-        ? { key: "read", label: t("sidebar.grok.markRead"), icon: <Check size={18} />, onSelect: () => { void markBotRead(bot, api, (updated) => dispatch({ type: "botPatched", bot: updated })).catch(() => {}); } }
-        : { key: "unread", label: t("sidebar.grok.markUnread"), icon: <BellDot size={18} />, onSelect: () => dispatch({ type: "markUnread", botId: bot.id }) });
+        ? { key: "read", label: t("sidebar.grok.markRead"), icon: <Check size={18} />, disabled: bot.deviceOffline, onSelect: () => { void markBotRead(bot, api, (updated) => dispatch({ type: "botPatched", bot: updated })).catch(() => {}); } }
+        : { key: "unread", label: t("sidebar.grok.markUnread"), icon: <BellDot size={18} />, disabled: bot.deviceOffline, onSelect: () => dispatch({ type: "markUnread", botId: bot.id }) });
     }
-    if (entry.kind === "bot" && mayMove) { const bot = entry.bot; list.push({ key: "move", label: t("sidebar.grok.moveTo"), icon: <FolderInput size={18} />, onSelect: () => setMoving(bot) }); }
+    if (entry.kind === "bot" && mayMove) { const bot = entry.bot; list.push({ key: "move", label: t("sidebar.grok.moveTo"), icon: <FolderInput size={18} />, disabled: bot.deviceOffline, onSelect: () => setMoving(bot) }); }
     list.push({ key: "reorder", label: t("mobile.home.reorder"), icon: <GripVertical size={18} />, onSelect: () => setReordering(true) });
     list.push({ key: "profile", label: t("mobile.home.openProfile"), icon: <UserRound size={18} />, onSelect: () => onOpenSheet({ kind: "profile", id: entry.id }) });
     if (platform.share) {
@@ -425,7 +425,7 @@ function PinnedTileFace({ bot }: { bot: Bot }) {
     <span className="flex w-[84px] flex-col items-center gap-1.5 py-1">
       <span className="relative [--row:var(--color-app)]">
         <BotAvatar bot={bot} size={76} state={bot.busy ? "working" : "idle"} animated={bot.busy} label="" />
-        {bot.deviceOffline && <OfflineAvatarMark />}
+        {bot.deviceOffline && <OfflineAvatarMark device={bot.device} />}
         {bot.chiefOfStaff && (
           <span aria-hidden className="absolute -bottom-0.5 -right-0.5 flex size-6 items-center justify-center rounded-full bg-[var(--identity-orange)] text-white ring-[3px] ring-app">
             <Star size={12} fill="currentColor" strokeWidth={0} />
@@ -473,13 +473,13 @@ const HomeRow = memo(function HomeRow({ entry, onOpen, onMenu, native, reorderin
 function RowFace({ entry }: { entry: Entry }) {
   const name = entry.kind === "bot" ? entry.bot.name : entry.group.name;
   const working = entry.kind === "bot" ? Boolean(entry.bot.busy) : Boolean(entry.group.working);
-  const offline = entry.kind === "bot" ? entry.bot.deviceOffline : entry.group.deviceOffline;
+  const { deviceOffline: offline, device } = entry.kind === "bot" ? entry.bot : entry.group;
   const avatar: ReactNode = entry.kind === "bot"
     ? <BotAvatar bot={entry.bot} size={48} state={working ? "working" : stateForBot(entry.bot) === "failed" ? "failed" : "idle"} animated={working} label="" />
     : <GroupAvatar members={entry.members} size={48} />;
   return (
     <span className="flex min-h-[80px] items-center gap-3.5 px-3 py-3">
-      <span className="relative shrink-0 [--row:var(--color-app)]">{avatar}{offline && <OfflineAvatarMark />}</span>
+      <span className="relative shrink-0 [--row:var(--color-app)]">{avatar}{offline && <OfflineAvatarMark device={device} />}</span>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
           <span className={cn("min-w-0 flex-1 truncate text-[17px] leading-[22px] text-ink", entry.unread ? "font-semibold" : "font-normal")}>{name}</span>
@@ -488,7 +488,7 @@ function RowFace({ entry }: { entry: Entry }) {
         </span>
         <span className="mt-0.5 flex items-center gap-2">
           <span className={cn("min-w-0 flex-1 truncate text-[15px] leading-5", entry.unread ? "text-ink" : "text-ink-secondary")}>
-            {offline ? t("sidebar.bot.offline") : entry.kind === "bot" && working && !entry.bot.waitingForTeammates && entry.bot.activity !== "waiting-on-you"
+            {offline ? t("otherDevice.offline.row", { device: device?.name ?? "" }) : entry.kind === "bot" && working && !entry.bot.waitingForTeammates && entry.bot.activity !== "waiting-on-you"
               ? <SidebarWorkingWord bot={entry.bot} last={lastPreviewable(sidebarPreviewMessages(entry.bot))} />
               : entry.preview || " "}
           </span>

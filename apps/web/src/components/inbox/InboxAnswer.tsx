@@ -4,10 +4,12 @@ import type { InboxRow, InboxView } from "../../../../../packages/shared/inbox";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
-import { replyToInboxRow, settleInboxRow } from "@/state/inbox";
-import { ASK_CARD_RING, ASK_QUIET_ANSWER, AskReply } from "../AskCard";
+import { AnswersInInbox, useAnswerFailed } from "@/lib/use-answer-failed";
+import { keepUnsentWords, replyToInboxRow, useAnswerWords } from "@/state/inbox";
+import { ASK_CARD_RING, ASK_QUIET_ANSWER, AskError, AskReply } from "../AskCard";
 import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel } from "../PendingApproval";
 import { ConnectorCard } from "../ConnectorCard";
+import { OnBotDevice } from "../OnBotDevice";
 import { QuestionCard } from "../QuestionCard";
 import { SecretRequestCard } from "../SecretRequestCard";
 import { SignInRequestCard } from "../SignInRequestCard";
@@ -24,7 +26,7 @@ function QuestionAnswer({ view, row, threadId, asker }: AnswerProps) {
   if (!threadId) return null;
   if (!question) return <QuestionCard threadId={threadId} asker={asker} message={asMessage(row)} />;
   return <InboxQuestionAnswer row={row} question={question} asker={asker}
-    onAnswer={(response, failed) => { if (answer(row, response, failed)) settleInboxRow(row); }} />;
+    onAnswer={(response, note) => answer(row, response, { note })} />;
 }
 
 function ApprovalAnswer({ row, threadId, asker }: AnswerProps) {
@@ -49,8 +51,7 @@ function ReviewAnswer({ view, row }: AnswerProps) {
 }
 
 function PasswordAnswer({ row, threadId, asker }: AnswerProps) {
-  const botId = row.from.botId;
-  return botId && threadId ? <SecretRequestCard botId={botId} color={asker?.color} threadId={threadId} message={asMessage(row)} /> : null;
+  return asker && threadId ? <SecretRequestCard botId={asker.id} color={asker.color} threadId={threadId} message={asMessage(row)} /> : null;
 }
 
 function ConnectAnswer({ row, threadId, asker }: AnswerProps) {
@@ -70,15 +71,22 @@ function DoneButton({ view, row }: AnswerProps) {
 }
 
 function ReplyAnswer(props: AnswerProps) {
-  const { view, row, asker } = props;
-  const [reply, setReply] = useState("");
+  const { view, row, threadId, asker } = props;
+  const answerFailed = useAnswerFailed();
+  const [reply, setReply] = useAnswerWords(row.id);
   const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
   const send = async (text: string) => {
     if (sending) return;
     setSending(true);
+    setFailed(false);
+    keepUnsentWords(row.id, "");
     try {
       await replyToInboxRow(view, row, text);
       setReply("");
+    } catch {
+      keepUnsentWords(row.id, text);
+      answerFailed({ botId: row.from.botId, name: row.from.name, threadId, messageId: row.id }, () => setFailed(true));
     } finally {
       setSending(false);
     }
@@ -87,6 +95,7 @@ function ReplyAnswer(props: AnswerProps) {
     <div className="space-y-2">
       <AskReply label={t("inbox.reply.placeholder")} placeholder={t("inbox.reply.placeholder")} color={asker?.color} value={reply} onChange={setReply}
         onSend={(text) => void send(text)} sending={sending} multiline />
+      {failed && <AskError>{t("ask.error")}</AskError>}
       <DoneButton {...props} />
     </div>
   );
@@ -105,5 +114,10 @@ const ANSWERS: Record<InboxAnswerKind, (props: AnswerProps) => ReactNode> = {
 
 export function InboxAnswer({ kind, view, row, asker }: { kind: InboxAnswerKind; view: InboxView; row: InboxRow; asker?: Bot }) {
   const Answer = ANSWERS[kind];
-  return <div data-inbox-answer-kind={kind}><Answer view={view} row={row} threadId={answerThread(view, row)} asker={asker} /></div>;
+  const content = <Answer view={view} row={row} threadId={answerThread(view, row)} asker={asker} />;
+  return (
+    <AnswersInInbox value>
+      <div data-inbox-answer-kind={kind}>{asker ? <OnBotDevice of={asker}>{content}</OnBotDevice> : content}</div>
+    </AnswersInInbox>
+  );
 }

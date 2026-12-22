@@ -11,6 +11,7 @@ import { dropNativePage, popNativePage, pushNativePage, type PushedPage } from "
 import type { MobileChrome } from "./platform";
 import { BackGlyph, RoundButton } from "./RoundButton";
 import { closesOnBack, type SheetAction } from "./Sheet";
+import { StaysOff } from "@/components/OfflineDevice";
 
 /** Matches UIKit UINavigationController's 30% horizontal parallax on the receding view controller. */
 const UNDER_SHIFT = 0.3;
@@ -99,10 +100,12 @@ export interface SheetPushProps {
   swipeBack?: boolean;
   onBack?: () => void;
   contentRef?: (el: HTMLDivElement | null) => void;
+  childrenHandleOffline?: boolean;
 }
 
-export function SheetPush(props: SheetPushProps) {
+export function SheetPush({ childrenHandleOffline = false, children, ...rest }: SheetPushProps) {
   const chrome = useChrome();
+  const props = { ...rest, children: childrenHandleOffline ? children : <StaysOff>{children}</StaysOff> };
   if (chrome?.beginPush && chrome.commitPush && chrome.popPage) {
     return <NativeSheetPush chrome={chrome} {...props} />;
   }

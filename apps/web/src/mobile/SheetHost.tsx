@@ -81,13 +81,18 @@ function PanelSheet({ sheet, open, onClose }: { sheet: Extract<MobileSheet, { ki
   );
 }
 
-export function SheetHost({ sheet, open, onClose, onOpenSheet, onOpenChat }: {
+export function SheetHost({ sheet, open, onClose, onOwnerGone, onOpenSheet, onOpenChat }: {
   sheet: MobileSheet | null;
   open: boolean;
   onClose: () => void;
+  onOwnerGone: (ownerId: string) => void;
   onOpenSheet: OpenSheet;
   onOpenChat: (id: string) => void;
 }) {
+  const { state } = useStore();
+  const ownerId = sheet?.kind === "profile" ? sheet.id : sheet && "botId" in sheet ? sheet.botId : undefined;
+  const goneOwner = state.hydrated && ![...state.bots, ...state.groups].some((owner) => owner.id === ownerId) ? ownerId : undefined;
+  useEffect(() => { if (open && goneOwner) { onClose(); onOwnerGone(goneOwner); } }, [open, goneOwner, onClose, onOwnerGone]);
   if (!sheet) return null;
   if (sheet.kind === "profile" || sheet.kind === "computer") return <PanelSheet sheet={sheet} open={open} onClose={onClose} />;
   const Page = SHEET_PAGES[sheet.kind];

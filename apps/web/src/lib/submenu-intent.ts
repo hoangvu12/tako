@@ -45,7 +45,7 @@ export function submenuBridgeBox(menu: Box, row: Box, submenu: Box): BridgeRect 
 
 export interface SubmenuIntent {
   enterRow(key: string, hasSubmenu: boolean, point: Point): void;
-  leaveRow(key: string): void;
+  closePanelAndSelectNext(key: string): void;
   move(point: Point, onOpenRow: boolean): void;
   leaveMenu(point?: Point): void;
   enterSubmenu(): void;
@@ -157,7 +157,7 @@ export function submenuIntent({ open, close, submenuBox, onAimingChange, timers 
         dwell = entry;
       }
     },
-    leaveRow(key) {
+    closePanelAndSelectNext(key) {
       if (dwell?.key === key) cancelDwell();
     },
     move(point, onOpenRow) {

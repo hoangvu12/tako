@@ -1,5 +1,5 @@
 import { useNewDeviceThread } from "./DeviceMenu";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api, useStore, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
@@ -10,6 +10,7 @@ import { copyText } from "@/lib/copy-text";
 import { BotDeleteMenuItem } from "./BotMenuDelete";
 import { HideDefaultBotItem } from "./DefaultBotControls";
 import { navigateThreadMenu } from "./BotProjects";
+import { OfflineInMenu, OffWhen } from "./OfflineDevice";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { botUnreadThreadIds, markBotRead } from "@/lib/folder-read";
 import { GROK_DANGER, GROK_DANGER_ICON, GROK_LABEL, GROK_MENU_ITEM, GROK_ROW_FILL, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
@@ -121,7 +122,7 @@ export function BotContextMenu({
   useEffect(() => {
     if (!menu) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    menuRef.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus();
+    menuRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
     return () => { if (opener?.isConnected) opener.focus(); };
   }, [menu]);
   useEffect(() => {
@@ -192,7 +193,7 @@ export function BotContextMenu({
 
   const showFlyout = (key: Flyout, focus: boolean, point?: Point) => {
     more.openNow(key, point);
-    if (focus) requestAnimationFrame(() => flyoutRef.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus());
+    if (focus) requestAnimationFrame(() => flyoutRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus());
   };
   const grokItem = (icon: IconName, label: string, onClick?: () => void, opts?: { danger?: boolean; disabled?: boolean; hint?: string; keepOpen?: boolean; checked?: boolean }) => (
     <button
@@ -268,12 +269,17 @@ export function BotContextMenu({
     ? <HideDefaultBotItem key="hide" bot={bot} onDone={onClose} className={cn(GROK_MENU_ITEM, GROK_ROW_FILL, "hover:bg-transparent")} labelClassName={GROK_LABEL} icon={<GrokMenuIcon name="eye-slash" />} />
     : member ? null : grokItem("eye-slash", t("sidebar.grok.hide"), () => onArchive(bot), { disabled: archiveBlocked, hint: archiveHint });
   const remove = member ? null : <BotDeleteMenuItem key="delete" deleting={deleting} className={cn(GROK_MENU_ITEM, GROK_ROW_FILL, "text-ink hover:bg-transparent")} labelClassName={cn(GROK_LABEL, GROK_DANGER)} icon={deleting ? undefined : <GrokMenuIcon name="trash" danger />} label={t("sidebar.grok.delete")} onClick={() => { onClose(); onDelete(bot); }} />;
+  const whileOnline = (key: string, items: ReactNode[]) => {
+    const shownItems = items.filter(Boolean);
+    return shownItems.length > 0 ? [<OffWhen key={key} off={bot.deviceOffline}>{shownItems}</OffWhen>] : [];
+  };
   const groups = [
-    [remoteClient ? null : grokItem(bot.pinned ? "pin-slash" : "pin", bot.pinned ? t("sidebar.bot.unpin") : t("sidebar.bot.pin"), () => dispatch({ type: "updateBot", botId: bot.id, patch: { pinned: !bot.pinned } })), moveTo, moveToDevice, readState],
-    [rename, newOnDevice && !member ? grokItem("pencil-square", t("deviceMenu.newThread"), () => newOnDevice(bot.id)) : null],
+    [bot.deviceOffline && <OfflineInMenu key="offline" of={bot} />],
+    whileOnline("place", [remoteClient ? null : grokItem(bot.pinned ? "pin-slash" : "pin", bot.pinned ? t("sidebar.bot.unpin") : t("sidebar.bot.pin"), () => dispatch({ type: "updateBot", botId: bot.id, patch: { pinned: !bot.pinned } })), moveTo, moveToDevice, readState]),
+    whileOnline("name", [rename, newOnDevice && !member ? grokItem("pencil-square", t("deviceMenu.newThread"), () => newOnDevice(bot.id)) : null]),
     [copyId],
     [settings],
-    [hide, remove],
+    whileOnline("remove", [hide, remove]),
   ].map((group) => group.filter(Boolean)).filter((group) => group.length > 0);
   return <>{createPortal(
     <div
@@ -287,7 +293,7 @@ export function BotContextMenu({
         const row = event.target instanceof Element ? event.target.closest('[role^="menuitem"]') : null;
         if (row === hoveredRow.current) return;
         const left = rowFlyout(hoveredRow.current);
-        if (left) more.leaveRow(left);
+        if (left) more.closePanelAndSelectNext(left);
         hoveredRow.current = row;
         if (!row) return;
         const key = rowFlyout(row);
@@ -296,7 +302,7 @@ export function BotContextMenu({
       onPointerMove={(event) => more.move({ x: event.clientX, y: event.clientY }, flyoutRow(flyout)?.contains(event.target as Node) === true)}
       onPointerLeave={(event) => {
         const left = rowFlyout(hoveredRow.current);
-        if (left) more.leaveRow(left);
+        if (left) more.closePanelAndSelectNext(left);
         hoveredRow.current = null;
         const to = event.relatedTarget;
         if (to instanceof Node && (flyoutRef.current?.contains(to) || bridgeRef.current?.contains(to))) return;
@@ -309,7 +315,7 @@ export function BotContextMenu({
       {readError?.botId === bot.id && <p role="alert" className="px-2 py-1.5 text-[12px] text-danger">{readError.message}</p>}
     </div>,
     document.body,
-  )}{(flyout === "move" || flyout === "device") && createPortal(
+  )}{!bot.deviceOffline && (flyout === "move" || flyout === "device") && createPortal(
     <>
       <div
         ref={bridgeRef}

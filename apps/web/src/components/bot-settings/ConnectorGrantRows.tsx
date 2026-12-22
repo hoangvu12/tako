@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { classifyConnectorTool, connectorServiceAccess, withServiceGrant, type ConnectorVerb } from "@/lib/connector-grants";
+import { THIS_DEVICE } from "@/lib/device-facts";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { Card, CheckRow, NavRow, NoteRow, SwitchRow, useSubPage } from "../ListRows";
@@ -45,6 +46,7 @@ export function ConnectorGrantRows({ bot, patch, slugs }: { bot: Bot; patch: Pat
 
 /** One app's tools: all of them with one switch, or each tool checked on its own, with a row per kind to add them all. */
 export function ConnectorGrantPage({ bot, patch, slug, slugs }: { bot: Bot; patch: Patch; slug: string; slugs: string[] }) {
+  const deviceId = bot.device?.id ?? THIS_DEVICE;
   const [tools, setTools] = useState<Record<string, ToolListing[]> | null>(null);
   const [toolsError, setToolsError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -53,11 +55,11 @@ export function ConnectorGrantPage({ bot, patch, slug, slugs }: { bot: Bot; patc
   useEffect(() => {
     if (tools || toolsError) return;
     let cancelled = false;
-    preloadConnectorTools()
+    preloadConnectorTools(deviceId)
       .then((services) => { if (!cancelled) setTools(services); })
       .catch((error: unknown) => { if (!cancelled) setToolsError(friendlyError(error)); });
     return () => { cancelled = true; };
-  }, [tools, toolsError]);
+  }, [deviceId, tools, toolsError]);
 
   const record = bot.connectorTools;
   const access = connectorServiceAccess(record, slug);
@@ -105,7 +107,7 @@ export function ConnectorGrantPage({ bot, patch, slug, slugs }: { bot: Bot; patc
           <NavRow drill={false} title={t("botAccess.grants.retry")} onClick={() => {
             setToolsError(null);
             setTools(null);
-            void preloadConnectorTools(true).catch(() => undefined);
+            void preloadConnectorTools(deviceId, true).catch(() => undefined);
           }} />
         </Card>
       ) : tools === null ? (
