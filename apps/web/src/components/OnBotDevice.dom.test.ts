@@ -122,6 +122,7 @@ it("leaves an offline device's chat unread without an error, and reads it once t
   const away = { ...juniper, deviceOffline: true, transcriptLoaded: false } as Bot;
   await act(async () => seen.store!.dispatch({ type: "hydrate", bots: [away], groups: [], computerControl: {} }));
   await act(async () => seen.store!.dispatch({ type: "select", id: away.id }));
+  await act(async () => seen.store!.dispatch({ type: "botPatched", bot: away }));
   await settle();
   expect(reads).toEqual([]);
   await act(async () => seen.store!.dispatch({ type: "botPatched", bot: { ...away, deviceOffline: false } }));
