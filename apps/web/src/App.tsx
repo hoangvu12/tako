@@ -43,7 +43,6 @@ import { HomeLine } from "@/components/HomeLine";
 import { useTeamChats } from "@/state/team-chats";
 import { needsYouVersion, useTeamPeopleLoader } from "@/state/team-people";
 import { inboxVersion, useInboxLoader, useInboxPanel, useInboxReady, useInboxSupport } from "@/state/inbox";
-import { InboxColumn } from "@/components/inbox/InboxColumn";
 import { DesktopCapabilitiesProvider, useCaptionChrome, narrowPastLights, useDesktopCapabilities, windowFramed } from "@/components/DesktopCapabilities";
 import { WindowCaptionButtons } from "@/components/WindowCaptionButtons";
 import { WindowFrameBar } from "@/components/WindowFrameBar";
@@ -53,7 +52,9 @@ import { ComputerLingerHost } from "@/components/bot-panel/computer-linger";
 import { CommandPalette } from "@/components/CommandPalette";
 import { CreateBotDialog, openCreateBot } from "@/components/CreateBotDialog";
 import { NewDeviceThreadDialog } from "@/components/DeviceMenu";
-import { PANEL_DOCKS_AT, PanelSlot } from "@/components/PanelSlot";
+import { PANEL_DOCKS_AT, SideColumn } from "@/components/SideColumn";
+import { CanvasStage } from "@/components/designs/CanvasStage";
+import { closeCanvas, useOpenCanvas } from "@/components/designs/open-canvas";
 import { PanelPlaceholder } from "@/components/bot-panel/PanelPlaceholder";
 import { TitleTooltips } from "@/components/TitleTooltips";
 import { botCycleStep, shouldOpenKeyboardShortcuts } from "@/lib/keyboard-shortcuts";
@@ -149,10 +150,14 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useOwnerRecord("bot", bot);
   const macFrom = useMacEmpty();
   const [macPrompt, dismissMacPrompt] = useMacEmptyPrompt(macFrom);
-  useBrowserPanelReveal({ bot, active: state.activeView === "chat", panel: state.settingsOpen ? state.botSettingsSection ?? null : null, dispatch });
-  useComputerPanelActivity({ bot, active: state.activeView === "chat", settingsOpen: state.settingsOpen, targetKey: `${bot?.vpsAlias}:${bot?.section}:${state.config?.vps?.sshAlias}:${state.config?.vps?.mode}:${state.config?.vps?.independentScreens}`, dispatch });
+  const canvasOpen = useOpenCanvas()?.phase === "open";
+  const panelMayShow = state.activeView === "chat" && !canvasOpen;
+  useBrowserPanelReveal({ bot, active: panelMayShow, panel: state.settingsOpen ? state.botSettingsSection ?? null : null, dispatch });
+  useComputerPanelActivity({ bot, active: panelMayShow, settingsOpen: state.settingsOpen, targetKey: `${bot?.vpsAlias}:${bot?.section}:${state.config?.vps?.sshAlias}:${state.config?.vps?.mode}:${state.config?.vps?.independentScreens}`, dispatch });
   const roomPanelOpen = useRoomPanelShown({ group, state, simple: !remoteClient });
-  // The sidebar only folds when the person folds it: a side panel opening beside it never collapses it, as in Grok Bot.
+  useEffect(() => {
+    if (state.settingsOpen || roomPanelOpen || inboxShown) queueMicrotask(closeCanvas);
+  }, [state.settingsOpen, roomPanelOpen, inboxShown]);
   const phoneLayout = useMediaQuery(PHONE_LAYOUT, false);
   useEdgeSwipeOpen(phoneLayout && !drawerOpen, () => setDrawerOpen(true));
   usePhoneViewport(phoneLayout);
@@ -301,26 +306,28 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
           menuButtonRef.current?.focus();
         }}
       />
-      {noEngines ? (
-        <NoEngines />
-      ) : group ? (
-        <FromOwner key={group.id} group={group}><GroupView group={group} /></FromOwner>
-      ) : bot ? (
-        <ChatView bot={bot} />
-      ) : (
-        <AppEmptyMain loading={loading} notice={state.notice} say={wakingLine && t(wakingLine)} />
-      )}
+      <CanvasStage chatId={group?.id ?? bot?.id}>
+        {noEngines ? (
+          <NoEngines />
+        ) : group ? (
+          <FromOwner key={group.id} group={group}><GroupView group={group} /></FromOwner>
+        ) : bot ? (
+          <ChatView bot={bot} />
+        ) : (
+          <AppEmptyMain loading={loading} notice={state.notice} say={wakingLine && t(wakingLine)} />
+        )}
+      </CanvasStage>
       <AnimatePresence>{macPrompt && macFrom && !noEngines && <MacEmptyMain key="mac-empty-main" from={macFrom} onClose={dismissMacPrompt} />}</AnimatePresence>
       {/* Sibling panels need distinct keys: two keyed `bot.id` collide in React's keyed reconciliation. */}
       {state.settingsOpen && bot && remoteClient && <RemoteAgentSettingsPanel bot={bot} />}
       <AnimatePresence custom={Boolean(overlayBot)}>
         {overlayBot && <BotSettingsDialog key={`settings:${overlayBot.id}`} bot={overlayBot} overlay slideIn={overlaySlidesIn} />}
       </AnimatePresence>
-      <PanelSlot open={sidePanelOpen}>
+      <SideColumn open={sidePanelOpen} coveredByCanvas={canvasOpen} data-panel-slot={sidePanelOpen ? "open" : "closing"} className="w-[var(--side-panel-w,320px)] md:[&>aside]:animate-none!">
         {bot ? <BotSettingsDialog key={`settings:${bot.id}`} bot={bot} /> : group ? <RoomPanel key={`room:${group.id}`} group={group} />
           : panelLoading ? <PanelPlaceholder onClose={() => dispatch({ type: "toggleSettings", open: false })} /> : null}
-      </PanelSlot>
-      <AnimatePresence initial={false}>{inboxShown && <InboxColumn key="inbox"><InboxPanel /></InboxColumn>}</AnimatePresence>
+      </SideColumn>
+      <SideColumn open={inboxShown} coveredByCanvas={canvasOpen}><InboxPanel /></SideColumn>
       </div>
       </div>
       <AnimatePresence>{state.appSettingsOpen && <SettingsModal key="settings" />}</AnimatePresence>

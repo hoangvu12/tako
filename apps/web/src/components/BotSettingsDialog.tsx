@@ -47,6 +47,7 @@ export function BotSettingsDialog({ bot, overlay = false, slideIn = true }: {
     if (!inherited) dialog?.focus();
 
     const onKey = (event: KeyboardEvent) => {
+      if (dialog?.closest("[inert]")) return;
       const nested = dialog?.querySelector<HTMLElement>('[role="dialog"], [role="alertdialog"]');
       if (nested && nested.getClientRects().length > 0) return;
       // focus outside the panel: a dialog portalled to document.body, a field or a menu keeps the key; an Escape on the

@@ -1,6 +1,5 @@
 import { createContext, memo, startTransition, use, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type RefObject } from "react";
 import { usePhoneLayout } from "@/lib/use-media-query";
-import { HEAD_LAYOUT, useSettledHead } from "@/hooks/use-settled-head";
 import { phoneApp } from "@/lib/store-app";
 import { ThreadLinkContext } from "@/components/ThreadLinkMenu";
 import { ChevronRight, Monitor, RefreshCw, Square, Webhook } from "../icons";
@@ -114,7 +113,7 @@ import { ScreenFrame } from "./ScreenFrame";
 import { noteMediaSizes } from "@/lib/image-cache";
 import { WeeklyLimitLine } from "./usage/WeeklyLimitLine";
 import { ChatHeadRole, chiefOfStaffBadge } from "./BotRole";
-import { ChatHeadPill } from "./ChatHeadPill"; import { useStoreRef } from "@/state/store-ref"; import { ParentThread, SubagentReadOnly } from "./ChildThreads";
+import { ChatHeadPill, HEAD_COLUMNS } from "./ChatHeadPill"; import { useBotPanel } from "@/hooks/use-bot-panel"; import { useStoreRef } from "@/state/store-ref"; import { ParentThread, SubagentReadOnly } from "./ChildThreads";
 import { ELEVATED_FLOAT, ELEVATED_HOVER } from "./elevated";
 import { ModelPicker } from "./ModelPicker";
 import { ChatHeaderMenu, ChatMoreMenu } from "./ChatMoreMenu"; import { TeamOwnHelperHeader, TeamPrivateFirstLine, TeamPrivateHeader, TeamSharedHeader } from "./TeamPrivateChatsLine";
@@ -794,6 +793,7 @@ function hiddenChatRow(message: Message, botId: string, showToolCalls: boolean):
       return Boolean(message.ui?.deleted);
     case "widget":
     case "app":
+    case "design":
     case "routine.run":
       return false;
     default:
@@ -930,6 +930,7 @@ const MessagesList = memo(function MessagesList({
             case "widget":
             case "app":
             case "ui":
+            case "design":
               return <RichMessageRow botId={botId} botName={botName} threadId={threadId} message={m} />;
             case "routine.run":
               return <RoutineRunRow message={m} botId={botId} />;
@@ -1008,9 +1009,9 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
   const composerDockRef = useRef<HTMLDivElement>(null);
   const composerDock = useComposerDockPad(composerDockRef, () => scrollRef.current);
   const phone = usePhoneLayout();
-  const { headRef, identityRef, narrowHead } = useSettledHead(phone);
   const phoneMenu = phone && !remoteClient;
   const simpleHead = !remoteClient;
+  const botPanel = useBotPanel();
   const currentTask = bot.tasks?.find((task) => task.threadId === bot.threadId), subagent = currentTask?.subagent;
   const busy = Boolean(bot.busy) || subagent?.status === "running";
   const writable = useCanWriteIn(bot.threadId, bot.yourAccess), canWrite = subagent ? false : writable;
@@ -1263,7 +1264,6 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
       {/* z-[25]: above the room set-up card (z-20), below the CallOverlay (z-30). */}
       <GlassBar edge="top" fade={!remoteClient} className="z-[25]">
       <div
-        ref={headRef}
         {...headerDragProps}
         className={cn(
           // A container query never matches the container itself, so the row that wraps is the child below.
@@ -1271,22 +1271,22 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
           simpleHead ? "px-5 pt-2.5 pb-2.5 max-md:pl-[var(--narrow-lead,3.5rem)] max-md:pr-3" : "px-5 py-3 pl-11 md:pl-5 max-md:pl-[var(--narrow-lead,3.5rem)] max-md:pr-3",
         )}
       >
-        <div data-chathead-row className={cn("flex items-center justify-between", phone ? "gap-2" : HEAD_LAYOUT[narrowHead ? "narrow" : "wide"].row)}>
-        <div ref={identityRef} data-chathead-identity className={cn("flex min-w-0 items-center gap-2", phone ? "flex-1" : HEAD_LAYOUT[narrowHead ? "narrow" : "wide"].identity, simpleHead && phone && "justify-center")} style={headerNoDragStyle}>
+        <div data-chathead-row className={cn("items-center justify-between", phone ? "flex gap-2" : cn(HEAD_COLUMNS, !simpleHead && "@max-[30rem]/chathead:flex @max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:gap-y-1"))}>
+        <div data-chathead-identity className={cn("flex min-w-0 items-center gap-2", phone ? "flex-1" : "col-start-2 justify-self-center", !phone && !simpleHead && "@max-[30rem]/chathead:basis-full", simpleHead && phone && "justify-center")} style={headerNoDragStyle}>
           {simpleHead ? (
             <ChatHeadPill
               bot={bot}
               // grok's header mark is a still image
               avatar={{ state: "idle", motion: mascotMotion?.kind ?? "none", motionKey: mascotMotion?.nonce ?? 0, animated: false }}
               privacy={privateChat ? { kind: "private" } : ownHelper ? { kind: "ownHelper" } : sharedChat && team ? { kind: "shared", team: team.name, onlyPeopleAdded: bot.onlyPeopleAdded } : null}
-              onToggle={() => dispatch({ type: "toggleSettings", open: !state.settingsOpen })}
+              onToggle={botPanel.toggle}
             />
           ) : (
             <button
               type="button"
               data-chathead-pill data-tour="bot-pill"
-              aria-expanded={state.settingsOpen} aria-controls={state.settingsOpen ? "bot-panel" : undefined}
-              onClick={() => dispatch({ type: "toggleSettings" })}
+              aria-expanded={botPanel.shown} aria-controls={botPanel.shown ? "bot-panel" : undefined}
+              onClick={botPanel.toggle}
               title={t("chat.openProfile")}
               aria-label={t("chat.openProfileAria", { name: bot.name })}
               className={cn("group flex h-9 min-w-0 items-center gap-2.5 rounded-full py-0.5 pl-2 pr-3.5 text-ink", ELEVATED_FLOAT, ELEVATED_HOVER)}
@@ -1313,7 +1313,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
         </div>
         <div
           data-chathead-controls
-          className={cn("flex shrink-0 items-center gap-2", !phone && HEAD_LAYOUT[narrowHead ? "narrow" : "wide"].controls)}
+          className={cn("flex shrink-0 items-center gap-2", !phone && "col-start-3 justify-self-end", !phone && !simpleHead && "@max-[30rem]/chathead:ml-auto @max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:justify-end")}
         >
           {!simpleHead && (bot.busy || (bot.waitingForTeammates && !bot.waitingOnStarted)) && !stopCut && (
             <button

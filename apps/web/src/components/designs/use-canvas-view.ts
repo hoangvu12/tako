@@ -1,0 +1,143 @@
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
+import { motionReduced } from "@/lib/ghost-exit";
+import { between, fit, pan, resized, zoomAt } from "./canvas-view";
+import type { DesignBox, DesignView } from "./renderer";
+
+const GLIDE_MS = 300;
+const DRAG_FROM = 4;
+const ARROW_STEP = 64;
+const ZOOM_STEP = 1.35;
+const SCREEN_ZOOM = 1.5;
+
+const easeOutQuart = (t: number) => 1 - (1 - t) ** 4;
+
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+
+export function useCanvasView(surface: RefObject<HTMLElement | null>) {
+  const [view, setView] = useState<DesignView | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const live = useRef<DesignView | null>(null);
+  const size = useRef({ width: 0, height: 0 });
+  const frame = useRef(0);
+  const heading = useRef<DesignView | null>(null);
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const pressed = useRef<{ x: number; y: number } | null>(null);
+
+  const show = (next: DesignView) => {
+    live.current = next;
+    setView(next);
+  };
+  const stop = () => {
+    cancelAnimationFrame(frame.current);
+    heading.current = null;
+  };
+  const move = (change: (view: DesignView) => DesignView) => {
+    stop();
+    if (live.current) show(change(live.current));
+  };
+  const glideTo = (target: DesignView) => {
+    stop();
+    const from = live.current;
+    if (!from || motionReduced()) { show(target); return; }
+    heading.current = target;
+    const began = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - began) / GLIDE_MS));
+      show(t < 1 ? between(from, target, easeOutQuart(t)) : target);
+      if (t < 1) frame.current = requestAnimationFrame(step);
+      else heading.current = null;
+    };
+    frame.current = requestAnimationFrame(step);
+  };
+  const zoomBy = (factor: number) => {
+    const from = heading.current ?? live.current;
+    if (from) glideTo(zoomAt(from, { x: size.current.width / 2, y: size.current.height / 2 }, factor));
+  };
+  const at = (event: { clientX: number; clientY: number }) => {
+    const box = surface.current!.getBoundingClientRect();
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
+  };
+
+  useEffect(() => stop, []);
+  useLayoutEffect(() => {
+    const el = surface.current!;
+    size.current = { width: el.clientWidth, height: el.clientHeight };
+    const watch = new ResizeObserver(() => {
+      const next = { width: el.clientWidth, height: el.clientHeight };
+      if (next.width === size.current.width && next.height === size.current.height) return;
+      const from = size.current;
+      size.current = next;
+      move((now) => resized(now, from, next));
+    });
+    watch.observe(el);
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const pixels = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+      const dx = event.deltaX * pixels, dy = event.deltaY * pixels;
+      // a trackpad's pinch arrives as a wheel with ctrl held, in steps of a few pixels
+      if (event.ctrlKey || event.metaKey) move((now) => zoomAt(now, at(event), Math.exp(-dy * (Math.abs(dy) < 40 ? 0.01 : 0.0022))));
+      else move((now) => (event.shiftKey && !dx ? pan(now, -dy, 0) : pan(now, -dx, -dy)));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      watch.disconnect();
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, [surface]);
+
+  const release = (event: PointerEvent<HTMLElement>) => {
+    fingers.current.delete(event.pointerId);
+    pressed.current = null;
+    setDragging(false);
+  };
+
+  return {
+    view,
+    dragging,
+    showAtOnce: (boxes: DesignBox[]) => { stop(); show(fit(boxes, size.current)); },
+    fitAll: (boxes: DesignBox[]) => glideTo(fit(boxes, size.current)),
+    goTo: (box: DesignBox) => glideTo(fit([box], size.current, SCREEN_ZOOM)),
+    zoomIn: () => zoomBy(ZOOM_STEP),
+    zoomOut: () => zoomBy(1 / ZOOM_STEP),
+    pointAt: (event: { clientX: number; clientY: number }) => {
+      const now = live.current, point = at(event);
+      return now && { x: now.x + point.x / now.zoom, y: now.y + point.y / now.zoom };
+    },
+    panByArrowKey: (event: KeyboardEvent<HTMLElement>): boolean => {
+      const arrow = ARROWS[event.key];
+      if (!arrow || event.metaKey || event.ctrlKey || event.altKey) return false;
+      const step = event.shiftKey ? ARROW_STEP * 4 : ARROW_STEP;
+      move((now) => pan(now, arrow[0] * step, arrow[1] * step));
+      return true;
+    },
+    drag: {
+      onPointerDown: (event: PointerEvent<HTMLElement>) => {
+        if (event.button > 1) return;
+        stop();
+        const point = { x: event.clientX, y: event.clientY };
+        fingers.current.set(event.pointerId, point);
+        pressed.current = point;
+      },
+      onPointerMove: (event: PointerEvent<HTMLElement>) => {
+        const was = fingers.current.get(event.pointerId);
+        if (!was) return;
+        const now = { x: event.clientX, y: event.clientY };
+        const from = pressed.current;
+        const other = [...fingers.current].find(([id]) => id !== event.pointerId)?.[1];
+        if (from && !other && Math.hypot(now.x - from.x, now.y - from.y) < DRAG_FROM) return;
+        // taken only once it is a drag, so a press on a Screen's name still clicks it
+        event.currentTarget.setPointerCapture(event.pointerId);
+        pressed.current = null;
+        setDragging(true);
+        fingers.current.set(event.pointerId, now);
+        if (!other) { move((view) => pan(view, now.x - was.x, now.y - was.y)); return; }
+        const centre = (a: typeof now) => ({ clientX: (a.x + other.x) / 2, clientY: (a.y + other.y) / 2 });
+        const before = centre(was), after = centre(now);
+        const spread = Math.hypot(now.x - other.x, now.y - other.y) / Math.max(1, Math.hypot(was.x - other.x, was.y - other.y));
+        move((view) => zoomAt(pan(view, after.clientX - before.clientX, after.clientY - before.clientY), at(after), spread));
+      },
+      onPointerUp: release,
+      onPointerCancel: release,
+    },
+  };
+}

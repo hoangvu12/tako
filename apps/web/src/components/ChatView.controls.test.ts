@@ -508,21 +508,6 @@ describe("thread control placement", () => {
     expect(markup).not.toMatch(/class="[^"]*chat-text[^"\n]*bg-bubble-user/);
   });
 
-  it("wraps the header into a name line and a chip line when the column is narrow", async () => {
-    const { HEAD_LAYOUT } = await import("@/hooks/use-settled-head");
-    const markup = asRemote(() => renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, busy: false } })));
-    // the layout is picked for the width the chat settles at, so a static render draws the wide one
-    const row = /data-chathead-row="[^"]*" class="([^"]*)"/.exec(markup)!;
-    expect(row[1]).toContain(HEAD_LAYOUT.wide.row);
-    const identity = /data-chathead-identity="[^"]*" class="([^"]*)"/.exec(markup)!;
-    expect(identity[1].split(" ")).toContain("min-w-0");
-    const controls = /data-chathead-controls="[^"]*" class="([^"]*)"/.exec(markup)!;
-    expect(controls[1].split(" ")).toContain("shrink-0");
-    expect(HEAD_LAYOUT.narrow.row.split(" ")).toContain("flex-wrap");
-    expect(HEAD_LAYOUT.narrow.identity.split(" ")).toContain("basis-full");
-    expect(HEAD_LAYOUT.narrow.controls.split(" ")).toEqual(expect.arrayContaining(["ml-auto", "flex-wrap"]));
-  });
-
   it("keeps the Chief of Staff badge on one line instead of stacking a word per line", () => {
     const markup = asRemote(() => renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, busy: false, chiefOfStaff: true } })));
     const badge = /<span title="Chief of staff" class="([^"]*)"><svg[^>]*gi-crown[^]*?<\/svg> <span class="([^"]*)">Chief of staff<\/span>/.exec(markup)!;
