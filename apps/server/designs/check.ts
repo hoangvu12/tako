@@ -1,16 +1,27 @@
 import type { DesignNodeType, DesignStyle } from "../../../packages/shared/design/design.ts";
-import { DESIGN_PROPERTIES, DESIGN_PROPERTY_PLACES, DESIGN_VALUE_KINDS, type DesignPlace, type DesignProperty, type DesignValueKind } from "../../../packages/shared/design/properties.ts";
+import { DESIGN_PROPERTIES, DESIGN_PROPERTY_PLACES, DESIGN_VALUE_KINDS, NEEDED, type DesignPlace, type DesignProperty, type DesignValueKind } from "../../../packages/shared/design/properties.ts";
 import { closeNames } from "../close-names.ts";
+import { withCopies, type BlockImages } from "./block-images.ts";
+import { iconsLike } from "./icons.ts";
 import { SHORTHANDS, type Changes } from "./shorthands.ts";
 import { stored } from "./values.ts";
+import { familiesLike } from "./web-fonts.ts";
 
-const A_NODE: Record<DesignPlace, string> = { screen: "A Screen", frame: "A frame", text: "A text", innerText: "A text inside a text" };
+const WHOSE: Record<DesignPlace, string> = {
+  screen: "a Screen", frame: "a frame", text: "a text", innerText: "a text inside a text", image: "an image", icon: "an icon", path: "a path",
+};
+const NODE_TYPES = ["frame", "text", "image", "icon", "path"] as const satisfies readonly DesignNodeType[];
+const SHOWN_CHARS = 100;
 const PROPERTIES = Object.keys(DESIGN_PROPERTIES) as DesignProperty[];
 
 export function placeOf(type: DesignNodeType, parentType: DesignNodeType | null): DesignPlace {
   if (type === "text") return parentType === "text" ? "innerText" : "text";
-  return parentType ? "frame" : "screen";
+  return type === "frame" && !parentType ? "screen" : type;
 }
+
+export const isNodeType = (type: unknown): type is DesignNodeType => (NODE_TYPES as readonly unknown[]).includes(type);
+
+export const oneOf = (type: DesignNodeType): string => WHOSE[type];
 
 export const fits = (property: DesignProperty, place: DesignPlace): boolean => DESIGN_PROPERTY_PLACES[property].includes(place);
 
@@ -23,11 +34,13 @@ const placesOf = (name: string): readonly DesignPlace[] | null => {
 const namesFor = (place: DesignPlace): string[] => [...PROPERTIES, ...SHORTHANDS.keys()].filter((name) => placesOf(name)!.includes(place));
 
 export function allowedFor(place: DesignPlace): string {
-  return `${A_NODE[place]} takes ${PROPERTIES.filter((property) => fits(property, place)).join(", ")}.`;
+  return `${WHOSE[place][0]!.toUpperCase()}${WHOSE[place].slice(1)} takes ${PROPERTIES.filter((property) => fits(property, place)).join(", ")}.`;
 }
 
 const list = (words: readonly string[], join: string) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} ${join} ${words.at(-1)}`);
 const quoted = (words: readonly string[]) => words.map((word) => JSON.stringify(word));
+
+export const TYPES_OF_NODES = list(quoted(NODE_TYPES), "or");
 
 function meant(wanted: string, names: readonly string[]): string {
   const [closest] = wanted.length > 2 ? closeNames(wanted, names, 1) : [];
@@ -37,7 +50,7 @@ function meant(wanted: string, names: readonly string[]): string {
 function ownersOf(places: readonly DesignPlace[], asked: DesignPlace): string {
   if (asked === "innerText" && places.includes("text")) return "the text around it";
   const frames = places.includes("frame") ? [places.includes("screen") ? "a frame" : "a frame inside a Screen"] : places.includes("screen") ? ["a Screen"] : [];
-  return list([...frames, ...(places.includes("text") ? ["a text"] : [])], "or");
+  return list([...frames, ...NODE_TYPES.filter((type) => type !== "frame" && places.includes(type)).map(oneOf)], "or");
 }
 
 const WHAT_WORKS_INSTEAD: ReadonlyArray<[names: RegExp, instead: string]> = [
@@ -51,17 +64,18 @@ const WHAT_WORKS_INSTEAD: ReadonlyArray<[names: RegExp, instead: string]> = [
   [/^outline/, 'Use border, or boxShadow: "0 0 0 2px #2563eb" for a line around it.'],
   [/^(textOverflow|WebkitLineClamp|WebkitBoxOrient|wordBreak|overflowWrap)$/, "A text breaks between words by itself; lineClamp ends it with … after that many lines."],
   [/^(overflowX|overflowY)$/, 'Use overflow: "hidden".'],
-  [/^(objectFit|objectPosition)$/, "It is for images."],
   [/^(backgroundClip|WebkitBackgroundClip|WebkitTextFillColor)$/, "Letters have one colour: use color."],
   [/^float$/, 'Use a frame with flexDirection: "row".'],
   [/^visibility$/, "Delete what isn't shown, or use opacity."],
   [/^boxSizing$/, "Leave it out: a size always includes padding and border."],
 ];
 
+const HAS_NO_FRAME_AROUND_IT = new Set<DesignPlace>(["screen", "innerText"]);
+
 export function nameProblem(name: string, place: DesignPlace): { problem: string; listAllowed: boolean } | null {
   const places = placesOf(name);
   if (places?.includes(place)) return null;
-  if (places) return { listAllowed: false, problem: `has "${name}", which only ${ownersOf(places, place)} takes.${place === "text" ? " Put the text in a frame that has it." : ""}` };
+  if (places) return { listAllowed: false, problem: `has "${name}", which only ${ownersOf(places, place)} takes.${HAS_NO_FRAME_AROUND_IT.has(place) || !places.includes("frame") ? "" : ` Put the ${place} in a frame that has it.`}` };
   const instead = WHAT_WORKS_INSTEAD.find(([names]) => names.test(name))?.[1];
   return { listAllowed: !instead, problem: `has "${name}", which isn't supported.${instead ? ` ${instead}` : meant(name, namesFor(place))}` };
 }
@@ -77,24 +91,36 @@ const SHARES_OF_THE_PARENT = new Set<DesignProperty>(["left", "top", "width", "h
 export const isShareOfNothing = (property: DesignProperty, value: unknown, place: DesignPlace): boolean =>
   place === "screen" && SHARES_OF_THE_PARENT.has(property) && String(value).includes("%");
 
-export function changesOf(name: string, value: unknown, node: DesignStyle, place: DesignPlace): { changes: Changes } | { problem: string } {
+const orNames = (names: readonly string[]) => (names.length ? ` Close to it: ${quoted(names).join(", ")}.` : "");
+
+function hintFor(name: string, value: unknown): string {
+  if (typeof value !== "string" || !isProperty(name)) return "";
+  if (name === "icon") return orNames(iconsLike(value));
+  if (name === "fontFamily") return orNames(familiesLike(value));
+  if (name === "backgroundImage" && value.includes("url(") && value.includes("gradient(")) return " For a gradient over an image, lay a frame with the gradient on it.";
+  if (name === "background" && value.includes("url(")) return " An image goes in backgroundImage.";
+  const kind: DesignValueKind = DESIGN_PROPERTIES[name];
+  return typeof kind === "string" ? "" : VALUE_HINTS[name]?.get(value) ?? meant(value, kind);
+}
+
+function shown(value: unknown): string {
+  const text = JSON.stringify(value) ?? String(value);
+  return text.length > SHOWN_CHARS ? `${text.slice(0, SHOWN_CHARS)}...` : text;
+}
+
+export function changesOf(name: string, value: unknown, node: DesignStyle, place: DesignPlace, images: BlockImages): { changes: Changes } | { problem: string } {
   const shorthand = SHORTHANDS.get(name);
-  const property = name as DesignProperty;
-  const refuse = (takes: string, hint = "") => ({ problem: `has ${name}: ${JSON.stringify(value) ?? String(value)}. It takes ${takes}.${hint}` });
-  const taken = (changes: Changes) => {
-    const share = Object.entries(changes).some(([name, next]) => isShareOfNothing(name as DesignProperty, next, place));
-    return share ? refuse("pixels on a Screen, which lies in nothing it could take a share of") : { changes };
-  };
-  if (shorthand) {
-    const changes = shorthand.changes(value, node);
-    return changes ? taken(changes) : refuse(shorthand.takes);
-  }
-  if (value === null) return { changes: { [property]: undefined } };
-  const next = stored(property, value), kind: DesignValueKind = DESIGN_PROPERTIES[property];
+  const property = name as DesignProperty, kind: DesignValueKind = DESIGN_PROPERTIES[property];
+  const takes = shorthand?.takes ?? (typeof kind === "string" ? DESIGN_VALUE_KINDS[kind] : list(quoted(kind), "or"));
+  const refuse = (what: string, hint = "") => ({ problem: `has ${name}: ${shown(value)}. It takes ${what}.${hint}` });
+  const next = shorthand || value === null ? undefined : stored(property, value);
+  const changes = shorthand ? shorthand.changes(value, node) : next === null ? null : { [property]: next };
+  if (!changes) return refuse(takes, hintFor(name, value));
+  if (value === null && NEEDED[place]?.includes(property)) return { problem: `needs its ${name}. Delete the node to remove it.` };
   if (place === "screen" && (property === "left" || property === "top") && next === "auto") return refuse("a number of pixels: its place on the Canvas");
-  if (next !== null) return taken({ [property]: next });
-  if (typeof kind === "string") return refuse(DESIGN_VALUE_KINDS[kind]);
-  return refuse(list(quoted(kind), "or"), typeof value === "string" ? VALUE_HINTS[property]?.get(value) ?? meant(value, kind) : "");
+  if (Object.entries(changes).some(([changed, to]) => isShareOfNothing(changed as DesignProperty, to, place))) return refuse("pixels on a Screen, which lies in nothing it could take a share of");
+  const copied = withCopies(changes, images);
+  return copied ? { changes: copied } : refuse(takes, " The server has no image with that name.");
 }
 
 const IN_A_GRID = new Set<DesignProperty>(["gridTemplateColumns", "gridTemplateRows", "gridAutoColumns", "gridAutoRows", "gridAutoFlow", "justifyItems"]);

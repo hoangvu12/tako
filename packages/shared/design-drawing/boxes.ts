@@ -15,10 +15,13 @@ export interface Box {
 
 const SIGMA_PER_BLUR = 0.5;
 
+export function sidesOf({ border, borderTop, borderRight, borderBottom, borderLeft }: DesignValues): Box["sides"] {
+  return [borderTop, borderRight, borderBottom, borderLeft].map((side = border) => (side === undefined ? null : borderIn(side))) as Box["sides"];
+}
+
 export function boxOf({ node, xInScreen: x, yInScreen: y, w, h }: PlacedNode): Box {
-  const { border, borderTop, borderRight, borderBottom, borderLeft, borderRadius = 0 } = node as DesignValues;
-  const sides = [borderTop, borderRight, borderBottom, borderLeft].map((side = border) => (side === undefined ? null : borderIn(side))) as Box["sides"];
-  const outer = { x, y, w, h, corners: cornersOf(borderRadius, w, h) };
+  const sides = sidesOf(node as DesignValues);
+  const outer = { x, y, w, h, corners: cornersOf((node as DesignValues).borderRadius ?? 0, w, h) };
   return { outer, inner: shrunk(outer, sides.map((side) => side?.width ?? 0) as Four), sides };
 }
 
@@ -50,9 +53,15 @@ export function drawInsetShadows(pen: Pen, { inner }: Box, shadows: readonly Sha
   });
 }
 
-export function drawBackground({ CK, canvas, isOpaque, withPaint, soften }: Pen, { outer, inner, sides }: Box, { gradients, color }: Background, { opacity = 1, blur = 0 } = {}): void {
+/** Under a solid border it ends halfway, so its colour doesn't show around the edge. */
+export function backgroundShape({ isOpaque }: Pen, { outer, sides }: Box): Shape {
   const underBorder = sides.every((side) => side?.style === "solid" && isOpaque(side.color));
-  const shape = rounded(underBorder ? shrunk(outer, sides.map((side) => side!.width / 2) as Four) : outer);
+  return underBorder ? shrunk(outer, sides.map((side) => side!.width / 2) as Four) : outer;
+}
+
+export function drawBackground(pen: Pen, box: Box, { gradients, color }: Background, { opacity = 1, blur = 0 } = {}): void {
+  const { CK, canvas, withPaint, soften } = pen;
+  const shape = rounded(backgroundShape(pen, box));
   const fill = (look: (paint: Paint) => void) => withPaint((paint) => {
     look(paint);
     soften(paint, blur);
@@ -63,7 +72,7 @@ export function drawBackground({ CK, canvas, isOpaque, withPaint, soften }: Pen,
     paint.setColorComponents(red!, green!, blue!, alpha! * opacity);
   });
   for (const gradient of gradients.toReversed()) fill((paint) => {
-    const shader = shaderOf(CK, gradient, inner);
+    const shader = shaderOf(CK, gradient, box.inner);
     paint.setShader(shader);
     paint.setAlphaf(opacity);
     shader.delete();

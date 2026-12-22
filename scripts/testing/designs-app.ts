@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { DesignCardPayload } from "../../packages/shared/design/card.ts";
 import type { Design } from "../../packages/shared/design/design.ts";
@@ -39,6 +39,7 @@ export interface DesignsApp {
   unreadable: boolean;
   readonly botId: string;
   readonly dataDir: string;
+  readonly files: Map<string, Promise<Uint8Array>>;
   readonly request: GalleryTab["request"];
   evaluate(expression: string): Promise<any>;
   until(expression: string, what: string): Promise<void>;
@@ -88,8 +89,6 @@ export async function openDesignsApp(): Promise<DesignsApp> {
     for (const name of ["Writer", "Travel", "Recipes"]) await api("PATCH", `/api/bots/${named(name).id}`, { pinned: true });
     await api("POST", "/api/sidebar-sections", { name: "Work", botIds: [named("Research").id, named("Notes").id] });
     const pepper = named("Pepper");
-    const designs = join(dataDir, "designs", pepper.id);
-    mkdirSync(designs, { recursive: true });
 
     preview = await mountPreview(fixture, {
       entry: "/scripts/testing/designs-preview.tsx", route: "/__designs.html", title: "Designs", logLevel: "warn", hmr: false,
@@ -99,6 +98,11 @@ export async function openDesignsApp(): Promise<DesignsApp> {
           res.statusCode = app.unreadable ? 500 : app.design ? 200 : 404;
           res.setHeader("content-type", "application/json");
           res.end(JSON.stringify(res.statusCode === 200 ? app.design : { error: "no Design" }));
+        } },
+        { path: new RegExp(`^/api/bots/${pepper.id}/designs/files/`), method: "GET", handler: async (req, res) => {
+          const bytes = await app.files.get(basename(req.url!));
+          res.statusCode = bytes ? 200 : 404;
+          res.end(bytes);
         } },
       ],
     });
@@ -164,12 +168,12 @@ export async function openDesignsApp(): Promise<DesignsApp> {
       unreadable: false,
       botId: pepper.id,
       dataDir,
+      files: new Map(),
       request, evaluate, until, box, reload, frame, errors, close,
       asked: (address) => requests.some((one) => address.test(one)),
       async load({ width = 1440, height = 900, skin = "grok", sidebar = "comfortable", reducedMotion = false, phone = false } = {}) {
         reduced = reducedMotion;
         app.design = tripsDesign(pepper.id);
-        writeFileSync(join(designs, `${DESIGN_ID}.json`), JSON.stringify(app.design));
         await request("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" }] });
         await app.resize(WIDTH_WITH_BOT_LIST, height);
         await request("Page.navigate", { url: `${preview!.previewUrl}?skin=${skin}${phone ? "&phone=1" : ""}` });

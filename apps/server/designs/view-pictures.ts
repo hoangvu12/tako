@@ -1,5 +1,6 @@
 import type { CanvasKit } from "canvaskit-wasm";
 import type { Design, DesignNode } from "../../../packages/shared/design/design.ts";
+import { chooseFonts } from "../../../packages/shared/design-drawing/font-choice.ts";
 import type { createScreens } from "../../../packages/shared/design-drawing/screens.ts";
 import type { PlacedNode } from "../../../packages/shared/design-drawing/layout.ts";
 import { turnOf } from "../../../packages/shared/design-drawing/turns.ts";
@@ -27,7 +28,9 @@ function withLabelScreens(design: Design, screens: readonly string[], sheets: re
       { id: words, type: "text", text: `${id} ${design.nodes[id]!.name ?? ""}`, color: LABEL_COLOR, fontSize: 12, fontWeight: 600, lineHeight: LABEL_HEIGHT / 12 },
     ];
   });
-  return { ...design, screens: [...screens, ...screens.map(labelOf)], nodes: { ...design.nodes, ...Object.fromEntries(labels.map((node) => [node.id, node])) } };
+  const labelled: Design = { ...design, nodes: Object.fromEntries(labels.map((node) => [node.id, node])) };
+  chooseFonts(labelled, () => undefined);
+  return { ...design, screens: [...screens, ...screens.map(labelOf)], nodes: { ...design.nodes, ...labelled.nodes } };
 }
 
 export function createPictures(CK: CanvasKit, screens: ReturnType<typeof createScreens>, whilePlaced: WhilePlaced) {
@@ -68,11 +71,13 @@ export function createPictures(CK: CanvasKit, screens: ReturnType<typeof createS
     };
   }
 
-  function overviewOf(design: Design): ViewReply<"picture"> {
+  function overviewOf(design: Design, load: (design: Design) => void): ViewReply<"picture"> {
     const ids = design.screens.slice(0, MOST_SHEETS * MOST_ON_SHEET);
     const boxes = screens.of({ ...design, screens: ids });
     const sheets = fewestReadableSheets(ids.map((id) => boxes.get(id)!.boxOnCanvas));
-    const drawn = screens.of(withLabelScreens(design, ids, sheets));
+    const labelled = withLabelScreens(design, ids, sheets);
+    load(labelled);
+    const drawn = screens.of(labelled);
     let before = 0;
     const pictures = sheets.map((sheet) => {
       const its = ids.slice(before, before += sheet.labelPlaces.length);

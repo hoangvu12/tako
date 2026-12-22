@@ -1,11 +1,15 @@
 import { DESIGN_PROPERTIES, type DESIGN_VALUE_KINDS, type DesignProperty, type DesignValueKind } from "../../../packages/shared/design/properties.ts";
-import { backgroundIn, backgroundText } from "../../../packages/shared/design-drawing/css/background.ts";
+import { backgroundIn, backgroundText, positionIn } from "../../../packages/shared/design-drawing/css/background.ts";
 import { borderIn, borderText, shadowsIn, shadowsText } from "../../../packages/shared/design-drawing/css/border.ts";
 import { cssColor } from "../../../packages/shared/design-drawing/css/color.ts";
 import { blurIn } from "../../../packages/shared/design-drawing/css/filter.ts";
 import { gridSpanIn, gridSpanText, tracksIn, tracksText } from "../../../packages/shared/design-drawing/css/grid.ts";
 import { all, lengthIn, lengthsIn, lengthsText, lengthText, numberIn, pixelsIn, split, type LengthRules } from "../../../packages/shared/design-drawing/css/lengths.ts";
 import { transformIn, transformText } from "../../../packages/shared/design-drawing/css/transform.ts";
+import { layerOf } from "../../../packages/shared/design-drawing/files.ts";
+import { iconNamed } from "./icons.ts";
+import { withNumbersApart } from "./svg-path.ts";
+import { firstKnownFamily } from "./web-fonts.ts";
 
 export type Stored = string | number;
 
@@ -49,6 +53,24 @@ function ratio(text: string): Stored | null {
   return parts.length === 2 ? parts.join(" / ") : parts[0]!;
 }
 
+const URL_CALL = /^url\(\s*(?:"([^"]+)"|'([^']+)'|([^"'()\s]+))\s*\)$/s;
+
+function imageLayer(text: string): Stored | null {
+  const [, ...addresses] = URL_CALL.exec(text) ?? [];
+  const address = addresses.find(Boolean);
+  return address ? layerOf(address) : null;
+}
+
+function coverage(text: string): Stored | null {
+  const [across, down = "auto"] = lengthsIn(text, 2, { percent: true, auto: true }) ?? [];
+  return across === undefined ? null : [across, down].map(lengthText).join(" ");
+}
+
+function viewBox(text: string): Stored | null {
+  const numbers = all(text.split(/[\s,]+/).map(numberIn));
+  return numbers?.length === 4 && numbers[2]! > 0 && numbers[3]! > 0 ? numbers.join(" ") : null;
+}
+
 const READERS: Record<keyof typeof DESIGN_VALUE_KINDS, Reader> = {
   size: (text) => lengthIn(text, { percent: true, auto: true }),
   limit: orNone((text) => lengthIn(text, { percent: true })),
@@ -76,6 +98,15 @@ const READERS: Record<keyof typeof DESIGN_VALUE_KINDS, Reader> = {
   transform: orNone(written(transformIn, transformText)),
   lineHeight: words({ normal: UNSET }, lineHeight),
   spacing: words({ normal: 0 }, letterSpacing),
+  font: firstKnownFamily,
+  image: (text) => (text && !URL_CALL.test(text) ? text : null),
+  imageLayer,
+  spot: written(positionIn, (at) => at.map(lengthText).join(" ")),
+  coverage: words({ cover: "cover", contain: "contain" }, coverage),
+  icon: (text) => iconNamed(text)?.name ?? null,
+  outline: withNumbersApart,
+  viewBox,
+  paint: words({ none: "none" }, cssColor),
 };
 
 const SAME_WORDS = new Map([["start", ["flex-start", "left"]], ["end", ["flex-end", "right"]], ["dense", ["row dense"]]]);

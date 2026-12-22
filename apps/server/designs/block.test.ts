@@ -4,11 +4,13 @@ import type { Design } from "../../../packages/shared/design/design.ts";
 import { runBlock } from "./block.ts";
 
 const EMPTY: Design = { v: 1, id: "dsg_00000001", botId: "ada", name: "Shop", revision: 0, createdAt: 1, updatedAt: 1, screens: [], nodes: {} };
+const SKY = "img_0123456789abcdef_80x60.png";
+const FILES = { folder: "", copies: { "sky.jpg": SKY } };
 
 async function drawn(...blocks: string[]): Promise<{ design: Design; said: string; touched: string[] }> {
   let design = EMPTY, said = "", touched: string[] = [];
   for (const code of blocks) {
-    const result = await runBlock({ design: Buffer.from(JSON.stringify(design)), code, now: 2 });
+    const result = await runBlock({ design: Buffer.from(JSON.stringify(design)), code, now: 2, ...FILES });
     if (!result.ok) throw new Error(result.error);
     if (result.change) design = JSON.parse(Buffer.from(result.change.design).toString()) as Design;
     said = result.said;
@@ -18,7 +20,7 @@ async function drawn(...blocks: string[]): Promise<{ design: Design; said: strin
 }
 
 async function refused(code: string): Promise<string> {
-  const result = await runBlock({ design: Buffer.from(JSON.stringify(EMPTY)), code, now: 2 });
+  const result = await runBlock({ design: Buffer.from(JSON.stringify(EMPTY)), code, now: 2, ...FILES });
   expect(result.ok, JSON.stringify(result)).toBe(false);
   return result.ok ? "" : result.error;
 }
@@ -86,6 +88,11 @@ describe("commands", () => {
     [{ display: "grid", placeItems: "start center", gridTemplateColumns: "repeat(2, minmax(0, 1fr)) 80px" }, { display: "grid", alignItems: "flex-start", justifyItems: "center", gridTemplateColumns: "repeat(2, minmax(0px, 1fr)) 80px" }],
     [{ maxWidth: "none", border: 0, boxShadow: "none", filter: "none", transform: "none", background: "none" }, {}],
     [{ type: "text", text: "Hi", fontWeight: "bold", letterSpacing: "-0.02em", lineHeight: "140%", textAlign: "start" }, { text: "Hi", fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.4, textAlign: "left" }],
+    [{ backgroundImage: "url(sky.jpg)", backgroundPosition: "top", backgroundSize: "40px" }, { backgroundImage: `url("${SKY}")`, backgroundPosition: "50% 0%", backgroundSize: "40px auto" }],
+    [{ backgroundImage: "url('sky.jpg')", background: "linear-gradient(red, blue)" }, { backgroundImage: `url("${SKY}")`, background: "linear-gradient(180deg, #ff0000, #0000ff)" }],
+    [{ backgroundColor: "white", backgroundImage: "linear-gradient(red, blue)" }, { background: "linear-gradient(180deg, #ff0000, #0000ff), #ffffff" }],
+    [{ type: "image", src: "sky.jpg", objectPosition: "right 10px", border: "1px solid red", borderTopLeftRadius: 8, flex: 1 }, { src: SKY, objectPosition: "100% 10px", border: "1px solid #ff0000", borderRadius: "8px 0px 0px", flexGrow: 1, flexShrink: 1, flexBasis: "0%" }],
+    [{ type: "path", d: "M5.5.5a1 1 0 011-1zm-1e1 2", viewBox: "0,0 10,10", fill: "none", stroke: "red", opacity: 0.5 }, { d: "M 5.5 0.5 a 1 1 0 0 1 1 -1 z m -10 2", viewBox: "0 0 10 10", fill: "none", stroke: "#ff0000", opacity: 0.5 }],
     [{ type: "text", text: "Hi", lineHeight: "24px", textShadow: "0 1px 2px rgba(0,0,0,.4)" }, { text: "Hi", lineHeight: "24px", textShadow: "0px 1px 2px #00000066" }],
   ])("keeps %j in one form", async (written, kept) => {
     const { design } = await drawn(`Insert("canvas", { type: "frame", children: [${JSON.stringify({ type: "frame", ...written })}] });`);
@@ -120,6 +127,29 @@ describe("commands", () => {
     expect(design.nodes[design.screens[0]!]!.children).toHaveLength(1);
   });
 
+  it("keeps an icon under its set's name, whichever way it was asked for", async () => {
+    const icons = ["lucide:arrow-right", "ArrowRight", "ph:house_bold", "github-logo"].map((icon) => `{ type: "icon", icon: "${icon}" }`);
+    const { said } = await drawn(`const id = Insert("canvas", { type: "frame", children: [${icons.join()}] }); return Get(id).children.map(({ id, ...icon }) => icon);`);
+    expect(JSON.parse(said.replace("Returned: ", ""))).toEqual(["lucide:arrow-right", "lucide:arrow-right", "phosphor:house-bold", "phosphor:github-logo"].map((icon) => ({ type: "icon", icon })));
+  });
+
+  it("draws another icon once its name is changed", async () => {
+    const { design } = await drawn(`const id = Insert("canvas", { type: "frame", children: [{ type: "icon", icon: "lucide:x" }, { type: "icon", icon: "lucide:menu" }] }); Update(Get(id).children[0].id, { icon: "lucide:menu" });`);
+    const [changed, menu] = Object.values(design.nodes).filter(({ type }) => type === "icon");
+    expect(changed!.outline).toBe(menu!.outline);
+  });
+
+  it("puts a gradient in the place of an image, and takes an image away with nothing in its place", async () => {
+    const { said } = await drawn(`
+      const id = Insert("canvas", { type: "frame", background: "white", backgroundImage: "url(sky.jpg)" });
+      Update(id, { backgroundImage: "linear-gradient(red, blue)" });
+      const { backgroundImage, background } = Get(id);
+      Update(id, { backgroundImage: "url(sky.jpg)" });
+      Update(id, { backgroundImage: null });
+      return [backgroundImage ?? null, background, Get(id)];`);
+    expect(JSON.parse(said.slice("Returned: ".length))).toEqual([null, "linear-gradient(180deg, #ff0000, #0000ff), #ffffff", { id: "a1", type: "frame", background: "#ffffff", children: [] }]);
+  });
+
   it("drops a Screen's place on the Canvas when it goes into a frame", async () => {
     const { design } = await drawn(TWO_SCREENS, `${FIND} Move(cart.id, home.id);`);
     expect(Object.values(design.nodes).find((node) => node.name === "Cart")).not.toHaveProperty("left");
@@ -152,10 +182,11 @@ describe("refusals", () => {
     ["a number that isn't one", `{ type: "frame", gap: 0 / 0 }`, `has gap: "NaN". It takes a number of pixels, or two for rows and columns`],
     ["five lengths", `{ type: "frame", padding: "1 2 3 4 5" }`, `It takes one to four numbers of pixels or percentages, such as "12px 24px".`],
     ["an unknown colour", `{ type: "text", text: "Hi", color: "brand" }`, `has color: "brand". It takes a CSS colour, such as "#1f2937".`],
-    ["a font there isn't", `{ type: "text", text: "Hi", fontFamily: "Inter, sans-serif" }`, `It takes "Inter", "Geist" or "Geist Mono". Did you mean "Inter"?`],
+    ["a font there isn't", `{ type: "text", text: "Hi", fontFamily: "Popins" }`, `It takes the name of a web font, such as "Playfair Display". Close to it: "Poppins".`],
+    ["a font that isn't open", `{ type: "text", text: "Hi", fontFamily: "Helvetica Neue, sans-serif" }`, `Close to it: "Arimo".`],
     ["a book in one text", `{ type: "text", text: "word ".repeat(3000) }`, `has a text of 15000 characters. It takes at most 10000: split it into several texts.`],
     ["a style object", `{ type: "frame", style: { gap: 4 } }`, `There is no style object: each property goes on the node itself.`],
-    ["text looks on a frame", `{ type: "frame", color: "red" }`, `has "color", which only a text takes.`],
+    ["text looks on a frame", `{ type: "frame", color: "red" }`, `has "color", which only a text or an icon takes.`],
     ["looks of a frame on a text", `{ type: "text", text: "Hi", padding: 4 }`, `has "padding", which only a frame takes. Put the text in a frame that has it.`],
     ["a place in a row", `{ type: "frame", left: 4, top: 4 }`, `needs position: "absolute" for "left", "top".`],
     ["columns without a grid", `{ type: "frame", gridTemplateColumns: "1fr 1fr" }`, `needs display: "grid" for "gridTemplateColumns".`],
@@ -175,7 +206,15 @@ describe("refusals", () => {
     ["a text without words", `{ type: "text" }`, `has no text.`],
     ["a text with words and parts", `{ type: "text", text: "Hi", children: [] }`, `has a text and children. Put all its words in the children, each a text.`],
     ["a child that is no node", `"Buy"`, `children[0] of frame "Home" is "Buy", not a node`],
-    ["an unknown type", `{ type: "button" }`, `has type: "button". It takes "frame" or "text".`],
+    ["an unknown type", `{ type: "button" }`, `has type: "button". It takes "frame", "text", "image", "icon" or "path".`],
+    ["an icon there isn't", `{ type: "icon", icon: "lucide:shoping-bag" }`, `Close to it: "lucide:shopping-bag"`],
+    ["an icon without a name", `{ type: "icon" }`, `an icon without a name (children[0] of frame "Home") has no icon. It needs one.`],
+    ["an image that holds a text", `{ type: "image", src: "sky.jpg", children: [{ type: "text", text: "Hi" }] }`, `has children. Only a frame and a text hold other nodes.`],
+    ["looks of a frame on an icon", `{ type: "icon", icon: "lucide:x", background: "red" }`, `has "background", which only a frame takes. Put the icon in a frame that has it.`],
+    ["a path that breaks off", `{ type: "path", d: "M0 0 L", viewBox: "0 0 1 1" }`, `has d: "M0 0 L". It takes an SVG path`],
+    ["an image in background", `{ type: "frame", background: "url(sky.jpg)" }`, `An image goes in backgroundImage.`],
+    ["a gradient over an image", `{ type: "frame", backgroundImage: "linear-gradient(red, blue), url(sky.jpg)" }`, `For a gradient over an image, lay a frame with the gradient on it.`],
+    ["an image the server never had", `{ type: "image", src: "img_0123456789abcdef_8x8.png" }`, `The server has no image with that name.`],
     ["an id of its own", `{ type: "frame", id: "header" }`, `The server gives each node its id`],
   ])("%s", async (_what, node, error) => {
     const said = await refused(`Insert("canvas", { type: "frame", name: "Before" });\nInsert("canvas", { type: "frame", name: "Home", children: [\n  ${node}] });`);
@@ -185,9 +224,11 @@ describe("refusals", () => {
 
   it.each([
     ["a text on the Canvas", `Insert("canvas", { type: "text", text: "Hi" });`, `can't lie on the Canvas`],
+    ["an icon that moves to the Canvas", `const id = Insert("canvas", { type: "frame", children: [{ type: "icon", icon: "lucide:x" }] }); Move(Get(id).children[0].id, "canvas");`, `can't lie on the Canvas`],
+    ["an image without its image", `const id = Insert("canvas", { type: "frame", children: [{ type: "image", src: "sky.jpg" }] }); Update(Get(id).children[0].id, { src: null });`, `needs its src. Delete the node to remove it.`],
     ["a Screen that is nowhere on the Canvas", `Insert("canvas", { type: "frame", left: "50%" });`, `has left: "50%". It takes pixels on a Screen`],
     ["a share on a Screen", `Insert("canvas", { type: "frame", width: "100%", paddingTop: "5%" });`, `has width: "100%". It takes pixels on a Screen, which lies in nothing it could take a share of.\na frame without a name has paddingTop: "5%".`],
-    ["a Screen in a row", `Insert("canvas", { type: "frame", margin: 4 });`, `has "margin", which only a frame inside a Screen or a text takes.`],
+    ["a Screen in a row", `Insert("canvas", { type: "frame", margin: 4 });`, `has "margin", which only a frame inside a Screen, a text, an image, an icon or a path takes.`],
     ["a frame that moves into a text", `const id = Insert("canvas", { type: "frame", children: [{ type: "text", children: [{ type: "text", text: "Hi" }] }, { type: "frame" }] }); const [text, frame] = Get(id).children; Move(frame.id, text.id);`, `can't go in a text: only texts can.`],
     ["a move that makes one text too long", `const id = Insert("canvas", { type: "frame", children: [{ type: "text", name: "Story", children: [{ type: "text", text: "x".repeat(6000) }] }, { type: "text", text: "x".repeat(6000) }] }); const [story, more] = Get(id).children; Move(more.id, story.id);`, `text "Story" (a2) has a text of 12000 characters.`],
     ["words for a text made of texts", `const id = Insert("canvas", { type: "frame", children: [{ type: "text", children: [{ type: "text", text: "Hi" }] }] }); Update(Get(id).children[0].id, { text: "Bye" });`, `says what the texts in it say. Change those.`],

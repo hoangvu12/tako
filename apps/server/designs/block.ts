@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { Worker } from "node:worker_threads";
 import type { DesignCardPayload } from "../../../packages/shared/design/card.ts";
 import type { DesignChange } from "../../../packages/shared/design/live.ts";
+import type { Uncopied } from "./block-media.ts";
 
 export const BLOCK_LIMITS = {
   ms: 3_000,
@@ -24,6 +25,8 @@ export interface BlockJob {
   name?: string;
   code: string;
   now: number;
+  folder: string;
+  copies: Readonly<Record<string, string>>;
 }
 
 export interface BlockChange {
@@ -31,11 +34,14 @@ export interface BlockChange {
   screens: DesignCardPayload["screens"];
   touched: string[];
   live: DesignChange | undefined;
+  keptFiles: string[];
 }
 
 export type NodeOrWholeDesign = string | null;
 
-export type BlockResult = { ok: false; error: string } | { ok: true; said: string; name: string; revision: number; pictures: NodeOrWholeDesign[]; change: BlockChange | null };
+export type BlockResult =
+  | { ok: false; error: string; uncopied?: Uncopied }
+  | { ok: true; said: string; name: string; revision: number; pictures: NodeOrWholeDesign[]; change: BlockChange | null };
 export type BlockReply = { ready: true } | BlockResult;
 
 let running = 0;

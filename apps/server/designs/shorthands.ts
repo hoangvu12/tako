@@ -103,6 +103,22 @@ const oneOfTheBackgrounds = (takes: string, change: (before: Background, value: 
   },
 });
 
+const gradients = oneOfTheBackgrounds("", (before, value) => {
+  const image = value === "none" ? { gradients: [] } : backgroundIn(value);
+  return image && !image.color ? { ...before, gradients: image.gradients } : null;
+});
+
+const backgroundImage: Shorthand = {
+  storedAs: ["backgroundImage", "background"],
+  takes: 'one image such as url("https://example.com/sky.jpg"), or gradients such as "linear-gradient(135deg, #f97316, #db2777)"',
+  changes(value, node) {
+    const image = isNothing(value) ? null : stored("backgroundImage", value);
+    if (image) return { backgroundImage: image };
+    const changes = gradients.changes(value, node);
+    return changes && { ...changes, backgroundImage: undefined };
+  },
+};
+
 const CORNER = 'a number of pixels, or a percentage such as "50%"', SIDE = CORNER;
 
 export const SHORTHANDS: ReadonlyMap<string, Shorthand> = new Map(Object.entries({
@@ -120,8 +136,5 @@ export const SHORTHANDS: ReadonlyMap<string, Shorthand> = new Map(Object.entries
     const color = value === "none" ? undefined : cssColor(value);
     return color === null ? null : { gradients: before.gradients, ...(color ? { color } : {}) };
   }),
-  backgroundImage: oneOfTheBackgrounds('gradients such as "linear-gradient(135deg, #f97316, #db2777)"', (before, value) => {
-    const image = value === "none" ? { gradients: [] } : backgroundIn(value);
-    return image && !image.color ? { ...before, gradients: image.gradients } : null;
-  }),
+  backgroundImage,
 }));

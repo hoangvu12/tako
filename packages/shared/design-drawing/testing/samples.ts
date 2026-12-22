@@ -1,18 +1,34 @@
 import type { Design, DesignNode } from "../../design/design.ts";
-import { DESIGN_FONTS } from "../fonts.ts";
+import { chooseFonts, type FontSheet } from "../font-choice.ts";
 import type { DesignValues } from "../values.ts";
+import { MEDIA_SAMPLES } from "./media-samples.ts";
 
-export type SampleNode = DesignValues & { type?: "frame" | "text"; name?: string; text?: string; children?: SampleNode[] };
+export const DESIGN_FONTS = ["Inter", "Geist", "Geist Mono"];
+
+export type SampleNode = DesignValues & { type?: DesignNode["type"]; name?: string; text?: string; outline?: string; children?: SampleNode[] };
+
+export const INSTALLED_WEB_FONTS: Record<string, FontSheet> = {
+  "Noto Sans Symbols": { version: "5.3.1", weights: "variable", styles: ["normal"], slices: { symbols: "U+20,U+2600-26FF,U+2700-27BF" } },
+};
+
+const typeOf = (node: SampleNode): DesignNode["type"] =>
+  node.text !== undefined ? "text" : node.src ? "image" : node.icon ? "icon" : node.d ? "path" : "frame";
+
+export function withFonts(design: Design): Design {
+  const copy = { ...design, nodes: { ...design.nodes } };
+  chooseFonts(copy, (family) => INSTALLED_WEB_FONTS[family]);
+  return copy;
+}
 
 export function designOf(...screens: SampleNode[]): Design {
   const nodes: Record<string, DesignNode> = {};
   const add = ({ children, ...node }: SampleNode): string => {
     const id = `n${Object.keys(nodes).length + 1}`;
-    nodes[id] = { id, type: node.text === undefined ? "frame" : "text", ...node } as DesignNode;
+    nodes[id] = { id, type: typeOf(node), ...node } as DesignNode;
     if (children) nodes[id]!.children = children.map(add);
     return id;
   };
-  return { v: 1, id: "sample", botId: "pepper", name: "Sample", revision: 1, createdAt: 0, updatedAt: 0, screens: screens.map(add), nodes };
+  return withFonts({ v: 1, id: "sample", botId: "pepper", name: "Sample", revision: 1, createdAt: 0, updatedAt: 0, screens: screens.map(add), nodes });
 }
 
 const INK = "#1c1b19", PAPER = "#f7f5f0", LINE = "#d9d4c7";
@@ -64,6 +80,8 @@ export const SAMPLES: Record<string, Design> = {
     { text: "Party 🎉 at 7 👍🏽 with the family 👨‍👩‍👧 in 🇻🇳 ❤️ and more ✅", fontSize: 18 },
     { text: "Русский, Ελληνικά, → ← ↗ ✓ ★ ≥ ≤ ● ■ ⌘ €", fontSize: 18, fontFamily: "Geist" },
     { text: "Two\nlines", fontSize: 18, fontWeight: 300 },
+    ...["Inter", "Geist"].map((fontFamily): SampleNode => ({ text: "Close ✕ menu ☰ more ⋮ ⋯ search ⌕ home ⌂ again ⟳", fontFamily, fontSize: 18, lineHeight: 1.4 })),
+    { text: "☼ ☽ ♄ ✎", fontFamily: "Noto Sans Symbols", fontWeight: 700, fontSize: 24, lineHeight: 1.5 },
   ] }),
   weights: designOf({ width: 360, flexDirection: "column", padding: 20, background: "#ffffff", children: [100, 300, 400, 500, 600, 700, 900].flatMap((fontWeight) =>
     DESIGN_FONTS.map((fontFamily): SampleNode => ({ text: `${fontFamily} ${fontWeight}`, fontFamily, fontWeight, fontSize: 17 }))) }),
@@ -83,6 +101,13 @@ export const SAMPLES: Record<string, Design> = {
     { height: 30, background: LINE, children: [{ flexGrow: 1, aspectRatio: 4, background: TINTS[3], children: [label("In a low row", { color: "#ffffff" })] }] },
     { width: 160, maxWidth: "50%", background: LINE, children: [label(LONG.slice(0, 60), { margin: "4px 8px", maxWidth: 120 })] },
   ] }),
+  ratios: designOf(
+    { width: 420, flexDirection: "column", gap: 12, padding: 16, background: PAPER, children: [
+      { height: 70, gap: 8, alignItems: "flex-start", background: LINE, children: [{ width: 80, height: 30, aspectRatio: 1, background: TINTS[0] }, { width: 80, height: "50%", aspectRatio: 1, background: TINTS[1] }, { width: 80, height: 30, aspectRatio: 1, background: TINTS[3], children: [{ width: 10, height: 10 }] }] },
+      { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, background: LINE, children: [{ width: 80, height: 30, aspectRatio: 1, background: TINTS[0] }, { width: 60, aspectRatio: 2, background: TINTS[1] }, { height: 40, aspectRatio: 2, background: TINTS[2] }] },
+    ] },
+    { left: 440, width: 80, height: 30, aspectRatio: 1, background: TINTS[4] },
+  ),
   asWideAsWords: designOf({ width: 360, flexDirection: "column", gap: 10, padding: 16, background: PAPER, children: [
     { flexDirection: "column", alignItems: "flex-start", gap: 6, children: [
       { padding: "8px 12px", borderRadius: 16, background: "#ffffff", children: [label(LONG)] },
@@ -165,6 +190,11 @@ export const SAMPLES: Record<string, Design> = {
     { padding: 12, background: TINTS[3], children: [label("Over a picture", { fontSize: 24, color: "#ffffff", textShadow: "0px 2px 4px #00000099" })] },
     { width: 200, background: PAPER, children: [label(LONG, { lineHeight: "24px", textAlign: "right" })] },
   ] }),
+  italics: designOf({ width: 460, flexDirection: "column", gap: 8, padding: 20, background: "#ffffff", children: [
+    ...DESIGN_FONTS.flatMap((fontFamily) => [400, 700].map((fontWeight): SampleNode => ({ text: `${fontFamily} leaning affably, ${fontWeight}`, fontFamily, fontWeight, fontStyle: "italic", fontSize: 20 }))),
+    { text: "Tiếng Việt: Bữa sáng đã xong → 50.000₫", fontStyle: "italic", fontSize: 18 },
+    { text: "☼ ☽ ♄ ✎", fontFamily: "Noto Sans Symbols", fontStyle: "italic", fontSize: 24, lineHeight: 1.5 },
+  ] }),
   spans: designOf({ width: 460, flexDirection: "column", gap: 12, padding: 20, background: "#ffffff", children: [
     { type: "text", fontSize: 24, color: INK, children: [{ text: "Good morning, " }, { text: "Ada", color: TINTS[0], fontWeight: 700 }, { text: "!" }] },
     { type: "text", fontSize: 15, lineHeight: 1.5, color: "#44403c", children: [{ text: "You kept " }, { text: "three habits", fontWeight: 700, color: INK }, { text: " going this week, and " }, { text: "one of them", fontStyle: "italic" }, { text: " for the " }, { text: "31st day in a row", textDecoration: "underline", color: TINTS[1] }, { text: ". Keep the pace and you pass your record on Friday." }] },
@@ -183,11 +213,16 @@ export const SAMPLES: Record<string, Design> = {
     { left: 60, width: 160, height: 120, background: "#29335c80" },
     { left: 180, top: 80, width: 80, height: 80, background: TINTS[4], borderRadius: 40 },
   ),
+  ...Object.fromEntries(Object.entries(MEDIA_SAMPLES).map(([name, screen]) => [name, designOf(screen)])),
 };
 
 export const ALLOWED_DIFFERENCES: Record<"betweenDrawings" | "fromAWebPage", Record<string, number>> = {
   /** Thin lines between two pixels: WebGL shades them a little differently. */
   betweenDrawings: { borders: 0.003, dashes: 0.004 },
-  /** Underlines: up to a pixel lower than a browser's, softer, and through the tails of letters. */
-  fromAWebPage: { lettering: 0.001, spans: 0.001 },
+  /**
+   * Underlines: up to a pixel lower than a browser's, softer, and through the tails of letters.
+   * Images and borders that end between two pixels: a browser moves their edges to whole ones.
+   * Thin slanted lines of small letters: a browser smooths them a little more.
+   */
+  fromAWebPage: { lettering: 0.001, spans: 0.001, placedMedia: 0.001, italics: 0.0002 },
 };

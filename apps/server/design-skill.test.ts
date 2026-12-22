@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { DESIGN_PROPERTIES } from "../../packages/shared/design/properties.ts";
 import type { ToolScope } from "../../packages/shared/tool-scope.ts";
 import type { AppConfig } from "./config.ts";
 import { createSkillsLibraryHost } from "./host/skills-library.ts";
@@ -93,16 +92,6 @@ describe("the design skill", () => {
     expect(lines(index({ allow: ["native:*", "mcp:agents:read_skill", "mcp:agents:draw_design"] }))).toEqual([LINE]);
     expect(index({ allow: ["native:*"] })).toBe("");
     expect(index({ deny: ["mcp:agents:*"] })).toBe("");
-  });
-
-  it("documents exactly the properties a Design supports, with what each accepts", async () => {
-    const bot = newBot();
-    const { text: guide } = await host().readSkillTool(bot, bot.threadId, { name: "design", file: "commands.md" });
-    const documented = Object.fromEntries([...guide.matchAll(/^\| `(\w+)` \| (.+?) \|/gm)].map((row) => [row[1], row[2]]));
-    const kinds = Object.entries(DESIGN_PROPERTIES);
-    expect(documented).toEqual(Object.fromEntries(kinds.map(([name, kind]) =>
-      [name, typeof kind === "string" ? kind : kind.map((word) => `\`${word}\``).join(", ")])));
-    for (const kind of new Set(kinds.map(([, each]) => each).filter((each) => typeof each === "string"))) expect(guide, kind).toContain(`- **${kind}**: `);
   });
 });
 

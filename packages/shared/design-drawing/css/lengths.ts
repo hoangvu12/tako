@@ -67,3 +67,8 @@ export function lengthsText(lengths: readonly LengthOrAuto[]): number | string {
   if (lengths.length > 1 && last === opposite) return lengthsText(lengths.slice(0, -1));
   return lengths.length === 1 && typeof last === "number" ? last : lengths.map(lengthText).join(" ");
 }
+
+export function ratioIn(text: string): number {
+  const [across, down = 1] = split(text, "/").map(Number);
+  return across! / down;
+}

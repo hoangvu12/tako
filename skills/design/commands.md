@@ -48,7 +48,8 @@ goes on past the edge, put it in a frame with `overflow: "hidden"`.
 ] })
 ```
 
-- `type` is `"frame"`, a box that holds other nodes, or `"text"`.
+- `type` is `"frame"`, a box that holds other nodes, or `"text"`. There are also `"image"`, `"icon"` and `"path"`: read
+  `images-and-fonts.md` for them.
 - `name` says what the part is. The person sees the names of Screens, and names help you find a part again.
 - `text` is what a text node says. `children` are the nodes in a frame, in order, or the parts of a text.
 - Every other key is a property from the table below, on the node itself. There is no `style` object.
@@ -63,8 +64,8 @@ has its content.
 
 ## Properties
 
-These are all of them, with their CSS names, values and meanings. Any other property or value is an error, and so is one
-on a node it isn't for: a text with a background is a text in a frame that has it.
+These are all of them, except those for images, icons and paths alone, with their CSS names, values and meanings. Any other
+property or value is an error, and so is one on a node it isn't for: a text with a background is a text in a frame that has it.
 
 What a property accepts:
 
@@ -94,6 +95,7 @@ What a property accepts:
 - **transform**: "rotate()", "translate()", "scale()" and "skew()", such as "rotate(-4deg)"
 - **lineHeight**: a number of times the font size below 10, such as 1.4, or pixels such as "24px"
 - **spacing**: a number of pixels, or a share of the font size such as "-0.02em"
+- **font**: the name of a web font, such as "Playfair Display"
 - otherwise, one of the words listed
 
 Pixels are written as `12` or `"12px"`, and `rem` is 16 of them. There is no `calc()`, `vw`, `vh` or `var()`: work a
@@ -113,7 +115,7 @@ number out in the block. Colours are hex, `rgb()`, `hsl()` or a CSS name.
 | `minHeight` | limit | all | |
 | `maxWidth` | limit | all | |
 | `maxHeight` | limit | all | |
-| `aspectRatio` | ratio | frames | Width over height |
+| `aspectRatio` | ratio | frames, images | Width over height. An image has its own without one |
 | `margin` | margins | all but Screens | `"auto"` takes the free space |
 | `flexGrow` | number | all but Screens | The share of the free space it takes |
 | `flexShrink` | number | all but Screens | 1 without one. 0 keeps its size when there is too little room |
@@ -138,25 +140,25 @@ number out in the block. Colours are hex, `rgb()`, `hsl()` or a CSS name.
 | `padding` | lengths | frames | Space inside its edges |
 | `overflow` | `visible`, `hidden` | frames | `hidden` cuts off what sticks out, also at round corners. A Screen always does |
 | `background` | background | frames | The first one lies on top, a colour comes last |
-| `border` | border | frames | All four sides. `null` on one side leaves that one out |
-| `borderTop` | border | frames | |
-| `borderRight` | border | frames | |
-| `borderBottom` | border | frames | |
-| `borderLeft` | border | frames | |
-| `borderRadius` | corners | frames | `"50%"` makes a circle of a square |
-| `boxShadow` | shadows | frames but Screens | |
+| `border` | border | frames, images | All four sides. `null` on one side leaves that one out |
+| `borderTop` | border | frames, images | |
+| `borderRight` | border | frames, images | |
+| `borderBottom` | border | frames, images | |
+| `borderLeft` | border | frames, images | |
+| `borderRadius` | corners | frames, images | `"50%"` makes a circle of a square |
+| `boxShadow` | shadows | frames but Screens, images | |
 | `backdropFilter` | blur | frames but Screens | Blurs what lies under it, for glass |
 | `opacity` | share | all | |
 | `filter` | blur | all but Screens | Blurs the node with everything in it |
 | `transform` | transform | all but Screens | Around its middle, after the layout: nothing else moves |
-| `color` | color | texts and inner texts | |
-| `fontFamily` | `Inter`, `Geist`, `Geist Mono` | texts and inner texts | `Inter` without one |
-| `fontSize` | length | texts and inner texts | 16 without one |
-| `fontWeight` | weight | texts and inner texts | 400 is regular, 700 is bold |
-| `fontStyle` | `normal`, `italic` | texts and inner texts | |
-| `letterSpacing` | spacing | texts and inner texts | |
-| `textTransform` | `none`, `uppercase`, `lowercase`, `capitalize` | texts and inner texts | |
-| `textDecoration` | `none`, `underline`, `line-through` | texts and inner texts | |
+| `color` | color | texts, inner texts, icons | |
+| `fontFamily` | font | texts, inner texts | `Inter` without one. `images-and-fonts.md` says which there are |
+| `fontSize` | length | texts, inner texts | 16 without one |
+| `fontWeight` | weight | texts, inner texts | 400 is regular, 700 is bold |
+| `fontStyle` | `normal`, `italic` | texts, inner texts | |
+| `letterSpacing` | spacing | texts, inner texts | |
+| `textTransform` | `none`, `uppercase`, `lowercase`, `capitalize` | texts, inner texts | |
+| `textDecoration` | `none`, `underline`, `line-through` | texts, inner texts | |
 | `textShadow` | textShadows | texts | |
 | `lineHeight` | lineHeight | texts | |
 | `textAlign` | `left`, `center`, `right` | texts | |
@@ -168,8 +170,8 @@ padding are pixels, not percentages.
 
 These CSS names work as well, and `Get` returns them under the names above: `flex`, `inset`, `placeItems`, `rowGap`,
 `columnGap`, `paddingTop`, `paddingRight`, `paddingBottom`, `paddingLeft`, `marginTop`, `marginRight`, `marginBottom`,
-`marginLeft`, `borderTopLeftRadius`, `borderTopRightRadius`, `borderBottomRightRadius`, `borderBottomLeftRadius`,
-`backgroundColor` and `backgroundImage`.
+`marginLeft`, `borderTopLeftRadius`, `borderTopRightRadius`, `borderBottomRightRadius`, `borderBottomLeftRadius` and
+`backgroundColor`.
 
 A Design is a still picture. It has no animations, transitions, media queries or pseudo-classes such as `:hover`: draw
 each state and each screen size as its own Screen or frame.

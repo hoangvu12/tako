@@ -1,7 +1,7 @@
 import type { CanvasKit, Surface } from "canvaskit-wasm";
 import type { Design } from "../../../../../packages/shared/design/design";
 import type { Texts } from "../../../../../packages/shared/design-drawing/text";
-import type { DesignRenderer, DesignView } from "./renderer";
+import type { DesignRenderer, DesignView, RendererOptions } from "./renderer";
 import { areaShown, touch, type PixelSize, type Place } from "./renderer-place";
 import { createScreens } from "./renderer-screens";
 import { openGraphics } from "./renderer-surface";
@@ -52,7 +52,11 @@ const powerOfTwoBelow = (value: number): number => 2 ** Math.floor(Math.log2(val
 
 interface Frame { design: Design; view: DesignView }
 
-export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElement, tuning: Tuning): DesignRenderer {
+export interface Frames extends DesignRenderer {
+  drawAgainWith(files: ReadonlySet<string>): void;
+}
+
+export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElement, tuning: Tuning, onBoxesChanged?: RendererOptions["onBoxesChanged"]): Frames {
   const shown = canvas.getContext("bitmaprenderer")!;
   const screens = createScreens(CK, texts);
   const tiles = createTiles(CK, screens.pictureOf);
@@ -134,6 +138,7 @@ export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElemen
       shown.transferFromImageBitmap(image);
     }
     if (!progress.isDone) next = requestAnimationFrame(goOn);
+    if (screens.takeBoxesChanged()) onBoxesChanged?.();
   }
 
   function goOn(frameStart: number): void {
@@ -162,6 +167,10 @@ export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElemen
       frame = { design, view };
       drawnAt = now;
       isAsked = true;
+      paint();
+    },
+    drawAgainWith(files) {
+      screens.drawAgainWith(files);
       paint();
     },
     close() {

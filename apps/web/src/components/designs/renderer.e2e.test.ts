@@ -1,23 +1,56 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { BUNDLED_FONTS } from "../../../../../packages/shared/design-drawing/fonts";
+import { PHOTO } from "../../../../../packages/shared/design-drawing/testing/media-samples";
+import { sampleFile, writeSampleFiles } from "../../../../../packages/shared/design-drawing/testing/sample-files";
 import { ALLOWED_DIFFERENCES, SAMPLES } from "../../../../../packages/shared/design-drawing/testing/samples";
 import { CHROME_PATH, openHeadlessChrome, type HeadlessPage } from "../../../../../scripts/testing/headless-chrome";
-import { mountPreview, type MountedPreview } from "../../../../../scripts/testing/preview-fixture";
+import { decodePng } from "../../../../../scripts/testing/png";
+import { mountPreview, type MountedPreview, type PreviewRoute } from "../../../../../scripts/testing/preview-fixture";
 import { pictureOf } from "../../../../server/designs/picture";
+import { LATE_FONT, LATE_PHOTO, PLACE_OF_LATE_PHOTO } from "./testing/late-files";
 import type { RendererPage } from "./testing/renderer-page";
 
 const enabled = process.env.DUSK_UI_E2E === "1" || existsSync(CHROME_PATH);
 if (!enabled) console.info("skipping the design renderer e2e: no Chrome at DUSK_CDP_CHROME");
 const names = Object.keys(SAMPLES);
+/** A graphics card smooths their edges in its own way. */
+const CURVES = new Set(["icons", "paths", "placedMedia", "dressedMedia"]);
 const NO_SERVER = "http://127.0.0.1:1";
+const GEIST_MONO = join(import.meta.dirname, "../../../../../node_modules", BUNDLED_FONTS["geist-mono-latin"]!);
+const missing = new Set<string>();
+let held: Promise<void> | undefined;
+
+function holdFiles(): () => void {
+  let letCome!: () => void;
+  held = new Promise((resolve) => { letCome = resolve; });
+  return letCome;
+}
+
+function fileNamed(name: string): Buffer | null {
+  if (missing.has(name)) return null;
+  if (name === LATE_FONT) return readFileSync(GEIST_MONO);
+  return sampleFile(name === LATE_PHOTO ? PHOTO : name);
+}
+
+const SAMPLE_ROUTE: PreviewRoute = {
+  path: /^\/api\/bots\/pepper\/designs\/files\/[^/]+$/, method: "GET",
+  handler: async (req, res) => {
+    await held;
+    const file = fileNamed(decodeURIComponent(basename(req.url!)));
+    res.statusCode = file ? 200 : 404;
+    res.end(file);
+  },
+};
 
 describe.skipIf(!enabled).each([
   { drawing: "with WebGL", ratio: 1.5, isAccelerated: true, flags: ["--enable-unsafe-swiftshader"] },
   { drawing: "without WebGL", ratio: 1, isAccelerated: false, flags: [] },
 ])("designs drawn in a browser $drawing at $ratio pixels per CSS pixel", ({ ratio, isAccelerated, flags }) => {
   const profile = mkdtempSync(join(tmpdir(), "dusk-design-renderer-chrome-"));
+  const folder = join(profile, "sample-files");
   let preview: MountedPreview;
   let chrome: HeadlessPage;
   let loadedBefore: number;
@@ -35,7 +68,8 @@ describe.skipIf(!enabled).each([
   }
 
   beforeAll(async () => {
-    preview = await mountPreview({ info: { url: NO_SERVER } }, { entry: "/apps/web/src/components/designs/testing/renderer-page.ts", route: "/__design-renderer.html", title: "Designs", logLevel: "silent", hmr: false });
+    preview = await mountPreview({ info: { url: NO_SERVER } }, { entry: "/apps/web/src/components/designs/testing/renderer-page.ts", route: "/__design-renderer.html", title: "Designs", logLevel: "silent", hmr: false, extraRoutes: [SAMPLE_ROUTE] });
+    writeSampleFiles(folder);
     chrome = await openHeadlessChrome(profile, [`--force-device-scale-factor=${ratio}`, "--window-size=1400,1400", ...flags]);
     await chrome.send("Page.enable");
     await chrome.send("Page.navigate", { url: preview.previewUrl });
@@ -54,12 +88,34 @@ describe.skipIf(!enabled).each([
     expect(await loadedFiles()).toBeGreaterThan(0);
   });
 
+  it("draws without a font and an image until they come, tells which boxes changed, and tries a failed one again after a change", async () => {
+    const letCome = holdFiles(), told = await call("timesTold");
+    const photoPixel = async () => decodePng(await chrome.capture({ x: 0, y: 0, width: 600, height: 300 })).pixel(PLACE_OF_LATE_PHOTO.x * ratio, PLACE_OF_LATE_PHOTO.y * ratio);
+    missing.add(LATE_PHOTO);
+    await call("drawWhileFilesCome", "late", 600, 300);
+    const [text, photo] = await call("boxesOf", "late");
+    letCome();
+    await call("settled");
+    const [textAfter, photoAfter] = await call("boxesOf", "late");
+    expect(textAfter!.h).toBeGreaterThan(text!.h);
+    expect(photoAfter).toEqual(photo);
+    expect(await call("timesTold")).toBe(told + 1);
+    expect(await photoPixel()).toEqual([255, 255, 255]);
+
+    missing.clear();
+    await call("changeOnlyTheRevision", "late");
+    expect(await photoPixel()).toEqual([228, 40, 40]);
+    expect(await call("timesTold")).toBe(told + 1);
+  });
+
   it.each(names)("shows %s as the server pictures it", async (name) => {
     const { w, h } = await call("coverOf", name);
     const longest = Math.max(w, h), maxSide = Math.round(longest * ratio);
     const shown = await drawn(name, maxSide / ratio / longest);
-    const { bytes } = await pictureOf(SAMPLES[name]!, { screens: SAMPLES[name]!.screens, maxSide });
-    expect(await call("difference", shown.toString("base64"), bytes.toString("base64"))).toBeLessThan(ALLOWED_DIFFERENCES.betweenDrawings[name] ?? 0.002);
+    const { bytes } = await pictureOf(SAMPLES[name]!, { screens: SAMPLES[name]!.screens, maxSide, folder });
+    const pictures = [shown.toString("base64"), bytes.toString("base64")] as const;
+    if (CURVES.has(name)) expect(await call("misplaced", ...pictures)).toBeLessThan(0.0001);
+    else expect(await call("difference", ...pictures)).toBeLessThan(ALLOWED_DIFFERENCES.betweenDrawings[name] ?? 0.002);
   });
 
   // Chrome rounds an unset line height to the screen's pixels, so its lines sit elsewhere at other ratios
@@ -123,6 +179,16 @@ describe.skipIf(!enabled).each([
     it("shows glass the same while moving as at rest, across tiles and past the edge of the view", async () => {
       await call("draw", "glass", 500, 400, 1);
       expect(await call("differenceWhileMoving", "glass")).toBeLessThan(0.0005);
+    });
+
+    it("keeps no tile from before an image came", async () => {
+      await call("close");
+      await call("open", true);
+      const letCome = holdFiles();
+      await call("drawWhileFilesCome", "backgrounds", 460, 400);
+      letCome();
+      await call("settled");
+      expect(await call("differenceWhileMoving", "backgrounds")).toBeLessThan(0.0005);
     });
 
     it("moves a Design whole after the graphics process is gone", async () => {
