@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { ChevronDown, ChevronRight } from "../../icons";
-import { botBytes, cleanChatFolder, formatSize, useBotFiles, type BotFiles, type BotFilesChat, type BotFilesRefusal } from "@/lib/bot-files";
+import { botBytes, cleanChatFolder, filesKey, formatSize, useBotFiles, type BotFiles, type BotFilesChat, type BotFilesRefusal } from "@/lib/bot-files";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { MASCOT_INK } from "@/lib/mascot";
@@ -28,7 +28,6 @@ const nestedRowCls = cn("flex", rowShapeCls, "pe-2.5 ps-10");
 
 type Target = { bot: BotFiles; chat: BotFilesChat };
 type RowKey = string;
-const filesKey = ({ botId, device }: BotFiles) => `${device?.id ?? ""}/${botId}`;
 const rowKey = (bot: BotFiles, chatId: string): RowKey => `${filesKey(bot)}/${chatId}`;
 
 function revealBridge(): ((path: string) => void) | undefined {

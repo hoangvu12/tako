@@ -41,9 +41,9 @@ export interface BotFilesChat {
   room?: true;
 }
 export interface BotFiles {
-  /** the Device that holds these files, when it is another one */
-  device?: DeviceName;
   botId: string;
+  /** the Device these folders are on, on a list of several Devices; the same bot can have folders on more than one */
+  device?: DeviceName;
   /** absent when the bot was removed and its folders remain */
   name?: string;
   /** the bot's own folder (memory, skills, notes), which no route here deletes; `bytes` absent until measured */

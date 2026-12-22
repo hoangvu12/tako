@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import type { DevicesView } from "../../../packages/shared/device-link.ts";
 import type { FakeNode } from "./fake-tailscale.ts";
 import { removeTempDir } from "./cleanup.ts";
+import { startLinkWire, type LinkWire } from "./link-wire.ts";
 import { freePortBlock } from "./ports.ts";
 import { launchRestartableServer, type RestartableServer } from "./restartable-server.ts";
 
@@ -32,11 +33,13 @@ export interface LinkedServer extends RestartableServer {
   /** The Device id other servers list it by. */
   id: string;
   stopKeepingTailscaleOnline(): Promise<void>;
+  unlink(): Promise<void>;
 }
 
 export interface LinkedServers {
   servers: LinkedServer[];
   linkPort: number;
+  wires: LinkWire[];
   close(): Promise<void>;
 }
 
@@ -55,12 +58,13 @@ async function listedOnlineByRunningPeers(server: LinkedServer, peers: LinkedSer
 }
 
 /** One server per host name, owner's user, at 127.0.0.2, .3, …; resolves once every server lists every other online. */
-export async function launchLinkedServers(hosts: string[], options: { readyMs?: number; pathFirst?: string; scripted?: boolean; env?: NodeJS.ProcessEnv; instances?: Record<string, unknown> } = {}): Promise<LinkedServers> {
+export async function launchLinkedServers(hosts: string[], options: { readyMs?: number; pathFirst?: string; scripted?: boolean; env?: NodeJS.ProcessEnv; instances?: Record<string, unknown>; wires?: boolean } = {}): Promise<LinkedServers> {
   const root = mkdtempSync(join(tmpdir(), "dusk-linked-"));
   const roots = hosts.map((host) => mkdtempSync(join(root, `${host.replace(/\W/g, "")}-`)));
   const addresses = hosts.map((_, index) => `127.0.0.${index + 2}`);
+  const wireAddresses = hosts.map((_, index) => `127.0.0.${index + 102}`);
   const nodes: FakeNode[] = [
-    ...hosts.map((host, index) => ({ ip: addresses[index]!, user: OWNER_USER, host, dataDirRoot: roots[index] })),
+    ...hosts.map((host, index) => ({ ip: addresses[index]!, user: OWNER_USER, host, dataDirRoot: roots[index], ...(options.wires ? { peersReachItAt: wireAddresses[index] } : {}) })),
     { ip: STRANGER_ADDRESS, user: STRANGER_USER, host: "strangers-laptop" },
   ];
   const writeTailnet = () => writeFileSync(join(root, "tailnet.json"), JSON.stringify({ nodes }));
@@ -68,12 +72,14 @@ export async function launchLinkedServers(hosts: string[], options: { readyMs?: 
   const cli = join(root, "tailscale.ts");
   copyFileSync(FAKE, cli);
   const linkPort = await freePortBlock([0]);
+  const wires = options.wires ? await Promise.all(hosts.map((_, index) => startLinkWire({ listenOn: wireAddresses[index]!, server: addresses[index]!, port: linkPort }))) : [];
   const before = ENV_KEYS.map((key) => process.env[key]);
   process.env.DUSK_TAILSCALE_CLI = cli;
   process.env.DUSK_LINK_PORT = String(linkPort);
   const started = await Promise.allSettled(roots.map((dataDirRoot) => launchRestartableServer({ dataDirRoot, pathFirst: options.pathFirst, scripted: options.scripted, env: options.env, instances: options.instances })));
   const close = async () => {
     await Promise.all(started.map((outcome) => (outcome.status === "fulfilled" ? outcome.value.close() : undefined)));
+    await Promise.all(wires.map((wire) => wire.close()));
     ENV_KEYS.forEach((key, index) => { if (before[index] === undefined) delete process.env[key]; else process.env[key] = before[index]; });
     await removeTempDir(root);
   };
@@ -101,6 +107,17 @@ export async function launchLinkedServers(hosts: string[], options: { readyMs?: 
             await stop();
           },
           stopKeepingTailscaleOnline: stop,
+          unlink: async () => {
+            nodes[index]!.user = STRANGER_USER;
+            writeTailnet();
+            const lists = (view: DevicesView) => view.devices.some((device) => device.id === id);
+            for (const until = Date.now() + 20_000; ;) {
+              const views = await Promise.all(launched.map(devices));
+              if (views.every((view, at) => (at === index ? view.devices.length === 1 : !lists(view)))) return;
+              if (Date.now() > until) throw new Error(`${hosts[index]} is still linked: ${JSON.stringify(views)}`);
+              await new Promise((resolve) => setTimeout(resolve, 200));
+            }
+          },
           start: async () => {
             tailscaleOnline(true);
             await start();
@@ -109,7 +126,7 @@ export async function launchLinkedServers(hosts: string[], options: { readyMs?: 
         });
         return linked;
       });
-      return { servers, linkPort, close };
+      return { servers, linkPort, wires, close };
     }
     if (Date.now() > deadline) {
       await close();

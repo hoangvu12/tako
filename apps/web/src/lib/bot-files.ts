@@ -19,6 +19,8 @@ export function formatSize(bytes: number): string {
 
 export const botBytes = (bot: BotFiles) => bot.chats.reduce((sum, chat) => sum + (chat.contents?.bytes ?? 0), 0) + (bot.ownFolder?.bytes ?? 0);
 
+export const filesKey = ({ botId, device }: BotFiles) => (device ? `${device.id}/${botId}` : botId);
+
 export const cleanChatFolder = ({ botId, device }: BotFiles, chatId: string) =>
   apiOf(device?.id ?? THIS_DEVICE)<BotFilesCleaned>(`/api/storage/bot-files/${encodeURIComponent(botId)}/${encodeURIComponent(chatId)}`, { method: "DELETE" });
 

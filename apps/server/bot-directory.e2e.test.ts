@@ -89,7 +89,7 @@ describe("list_bots and get_bot read each bot from the Device it runs on", () =>
     expect(created).toMatchObject({ error: false, text: expect.stringContaining(`on device-b. It applied at once; the person sees it in Courier's chat "@Lead · work"`) });
     expect(created!.text).toMatch(/Read back at \S+: "Parcel check" is stored, on; next run \d{4}-\d\d-\d\dT/);
     const id = created!.text.match(/trigger id ([\w-]+)/)![1]!;
-    const routinesOn = async (server: LinkedServer) => (await api(server, "GET", "/api/routines")).body.routines as Array<{ id: string; botId: string; enabled: boolean }>;
+    const routinesOn = async (server: LinkedServer) => (await api(server, "GET", `/api/routines?onDevice=${server.id}`)).body.routines as Array<{ id: string; botId: string; enabled: boolean }>;
     expect((await routinesOn(deviceB)).find((one) => one.id === id)).toMatchObject({ botId: courier.id, enabled: true });
     expect((await routinesOn(deviceA)).some((one) => one.id === id)).toBe(false);
 

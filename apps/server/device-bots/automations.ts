@@ -1,5 +1,6 @@
 import type { BotQueuedMessages } from "../../../packages/shared/wire.ts";
 import type { WireDevice } from "../../../packages/shared/device-link.ts";
+import type { DeviceReads } from "./reads.ts";
 import { routineRunsFor } from "../routine-run-window.ts";
 import type { RoutineRun } from "../routines.ts";
 
@@ -25,10 +26,17 @@ export function createRemoteAutomations(deps: {
   here: AutomationsHere;
   devices(): WireDevice[];
   read<T>(deviceId: string, path: string): Promise<T>;
+  reads: DeviceReads;
   hasBots(deviceId: string): boolean;
 }) {
   const known = new Map<string, Known>();
   const queues = new Map<string, BotQueuedMessages>();
+  const changedByFrame = new Map<string, Map<string, number>>();
+  let clock = 0;
+  const linked = <T>(kept: Map<string, T>): Array<[string, T]> => {
+    const ids = new Set(deps.devices().map((device) => device.id));
+    return [...kept].filter(([deviceId]) => ids.has(deviceId));
+  };
   const rowsOf = (deviceId: string): Known => {
     let rows = known.get(deviceId);
     if (!rows) known.set(deviceId, rows = { routine: new Map(), run: new Map(), wait: new Map(), webhook: new Map(), attempt: new Map() });
@@ -39,18 +47,29 @@ export function createRemoteAutomations(deps: {
     rows.set(row.id, row);
     if (rows.size > KEPT_ROWS) rows.delete(rows.keys().next().value!);
   };
-  const learn = (deviceId: string, lists: Lists) => {
-    for (const kind of KINDS) {
-      const list = lists[FIELDS[kind]];
-      if (!list) continue;
-      const rows = rowsOf(deviceId)[kind];
-      if (kind !== "run") rows.clear();
-      for (const row of list.toReversed()) keep(rows, row);
-    }
+  const noteChange = (deviceId: string, kind: RowKind, id: string) => {
+    let changes = changedByFrame.get(deviceId);
+    if (!changes) changedByFrame.set(deviceId, changes = new Map());
+    changes.delete(`${kind} ${id}`);
+    changes.set(`${kind} ${id}`, ++clock);
+    if (changes.size > KEPT_ROWS) changes.delete(changes.keys().next().value!);
   };
-  const holder = (kind: AutomationKind, id: string) => [...known].find(([, rows]) => rows[kind].has(id))?.[0];
+  const learnFrom = (deviceId: string) => {
+    const askedAt = clock;
+    return (lists: Lists) => {
+      const newerByFrame = (kind: RowKind, id: string) => (changedByFrame.get(deviceId)?.get(`${kind} ${id}`) ?? 0) > askedAt;
+      for (const kind of KINDS) {
+        const list = lists[FIELDS[kind]];
+        if (!list) continue;
+        const rows = rowsOf(deviceId)[kind];
+        if (kind !== "run") for (const id of rows.keys()) if (!newerByFrame(kind, id)) rows.delete(id);
+        for (const row of list.toReversed()) if (!newerByFrame(kind, row.id)) keep(rows, row);
+      }
+    };
+  };
+  const holder = (kind: AutomationKind, id: string) => linked(known).find(([, rows]) => rows[kind].has(id))?.[0];
 
-  const lastKnown = (deviceId: string, path: string, query: URLSearchParams): Lists => {
+  const lastKnownOf = (deviceId: string, path: string, query: URLSearchParams): Lists => {
     const rows = rowsOf(deviceId);
     const list = (kind: RowKind) => [...rows[kind].values()].toReversed();
     if (path === LIST_OF.wait) return { waits: list("wait") };
@@ -63,28 +82,23 @@ export function createRemoteAutomations(deps: {
   const holdsAny = (deviceId: string) => deps.hasBots(deviceId) || Object.values(rowsOf(deviceId)).some((rows) => rows.size > 0);
   const onlineOrHolding = () => deps.devices().filter((device) => device.online || holdsAny(device.id));
 
-  async function readAll(path: string, query = new URLSearchParams()): Promise<{ lists: Lists[]; missing: WireDevice[] }> {
+  async function readAll(path: string, query: URLSearchParams, atOnce: boolean): Promise<{ lists: Lists[]; missing: WireDevice[] }> {
     const search = query.size ? `?${query}` : "";
-    const missing: WireDevice[] = [];
-    const lists = await Promise.all(onlineOrHolding().map(async (device) => {
-      const answer = device.online ? await deps.read<Lists>(device.id, `${path}${search}`).catch(() => null) : null;
-      if (answer) {
-        learn(device.id, answer);
-        return answer;
-      }
-      missing.push(device);
-      return lastKnown(device.id, path, query);
+    const read = await Promise.all(onlineOrHolding().map(async (device) => {
+      const lastKnown = () => lastKnownOf(device.id, path, query);
+      const { missing } = await deps.reads.soon<Lists>(device, `${path}${search}`, { atOnce, learn: learnFrom(device.id), lastKnown });
+      return { device, missing, lists: lastKnown() };
     }));
-    return { lists, missing };
+    return { lists: read.map(({ lists }) => lists), missing: read.filter(({ missing }) => missing).map(({ device }) => device) };
   }
 
-  const queued = (): BotQueuedMessages => Object.assign({}, ...queues.values(), deps.here.queues());
+  const queued = (): BotQueuedMessages => Object.assign({}, ...linked(queues).map(([, queued]) => queued), deps.here.queues());
 
   return {
     queued,
     onlineOrHolding,
-    async merged(path: string, query: URLSearchParams): Promise<(body: unknown) => unknown> {
-      const { lists, missing } = await readAll(path, query);
+    async merged(path: string, query: URLSearchParams, atOnce: boolean): Promise<(body: unknown) => unknown> {
+      const { lists, missing } = await readAll(path, query, atOnce);
       return (body) => {
         const own = body as Lists;
         const together: Record<string, unknown> = { ...own, missingDevices: missing.map(({ id, name }) => ({ id, name })) };
@@ -98,28 +112,38 @@ export function createRemoteAutomations(deps: {
         return together;
       };
     },
+    knownHolderOf: (kind: AutomationKind, id: string): string | undefined => (deps.here.has(kind, id) ? deps.selfId : holder(kind, id)),
+    forgetUnlinked(): string[] {
+      const kept = new Set([...linked(known), ...linked(queues)].map(([deviceId]) => deviceId));
+      const gone = [...new Set([...known.keys(), ...queues.keys()])].filter((deviceId) => !kept.has(deviceId));
+      for (const deviceId of gone) for (const remembered of [known, queues, changedByFrame]) remembered.delete(deviceId);
+      return gone;
+    },
     async holderOf(kind: AutomationKind, id: string): Promise<string | { notAsked: WireDevice[] }> {
       if (deps.here.has(kind, id)) return deps.selfId;
       const found = holder(kind, id);
       if (found) return found;
-      const { missing } = await readAll(LIST_OF[kind]);
-      return holder(kind, id) ?? { notAsked: missing };
+      const asked = await Promise.all(onlineOrHolding().map(async (device) => ({ device, answer: await deps.reads.now<Lists>(device, LIST_OF[kind], learnFrom(device.id)) })));
+      return holder(kind, id) ?? { notAsked: asked.filter(({ answer }) => !answer).map(({ device }) => device) };
     },
     async sync(deviceId: string): Promise<void> {
+      const learn = learnFrom(deviceId);
       const part = (path: string) => deps.read<Lists & { botQueuedMessages?: BotQueuedMessages }>(deviceId, path).catch(() => ({} as Lists & { botQueuedMessages?: BotQueuedMessages }));
       const [chat, ...lists] = await Promise.all([part("/api/bots?messages=0"), part(`/api/routines?since=${Date.now() - RUNS_WINDOW_MS}`), part("/api/waits"), part("/api/webhooks")]);
       if (chat!.botQueuedMessages) queues.set(deviceId, chat!.botQueuedMessages);
-      for (const list of lists) learn(deviceId, list);
+      for (const list of lists) learn(list);
     },
     relayed(deviceId: string, payload: Record<string, unknown>): Record<string, unknown> | "drop" | "not-an-automation" {
       const rows = rowsOf(deviceId);
       const changed = (kind: RowKind, field: string) => {
         const row = payload[field] as Row;
         if (kind !== "attempt" && deps.here.has(kind, row.id)) return "drop";
+        noteChange(deviceId, kind, row.id);
         keep(rows[kind], row);
         return payload;
       };
       const gone = (kind: AutomationKind, id: unknown) => {
+        noteChange(deviceId, kind, String(id));
         rows[kind].delete(String(id));
         return deps.here.has(kind, String(id)) || holder(kind, String(id)) ? "drop" : payload;
       };
