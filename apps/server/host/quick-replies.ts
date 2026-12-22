@@ -43,9 +43,17 @@ export interface QuickReplyFacts {
   waitingOnPerson: boolean;
 }
 
-export function quickReplyFits(facts: QuickReplyFacts): boolean {
-  return facts.personsOwn && Boolean(facts.text.trim()) && facts.text.length <= QUICK_REPLY_MAX_CHARS && !facts.files && !facts.command &&
-    (facts.followUp === undefined || facts.followUp === "steer") && !facts.room && facts.oneOnOne && !facts.waitingOnPerson;
+export function whyNoQuickReply(facts: QuickReplyFacts): string | null {
+  if (!facts.personsOwn) return "not the person's own typed message";
+  if (!facts.text.trim()) return "a blank message";
+  if (facts.text.length > QUICK_REPLY_MAX_CHARS) return `over ${QUICK_REPLY_MAX_CHARS} characters`;
+  if (facts.files) return "it carries files";
+  if (facts.command) return "it opens with a command";
+  if (facts.followUp !== undefined && facts.followUp !== "steer") return `sent to ${facts.followUp}`;
+  if (facts.room) return "a room";
+  if (!facts.oneOnOne) return "not a one-to-one chat";
+  if (facts.waitingOnPerson) return "the turn waits on the person";
+  return null;
 }
 
 export interface QuickReplyRequest {

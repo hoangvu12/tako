@@ -1,22 +1,22 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { RuntimeEvent, SteerAside, SteerOutcome } from "../contracts.ts";
-import { answeredNote, createQuickReplies, quickReplyFits, type AsideWriter, type QuickReplyEngine, type QuickReplyFacts, type QuickReplyRequest } from "./quick-replies.ts";
+import { answeredNote, createQuickReplies, whyNoQuickReply, type AsideWriter, type QuickReplyEngine, type QuickReplyFacts, type QuickReplyRequest } from "./quick-replies.ts";
 
 const typed: QuickReplyFacts = { text: "are you doing this yourself?", personsOwn: true, files: false, command: false, room: false, oneOnOne: true, waitingOnPerson: false };
 
-describe("quickReplyFits", () => {
+describe("whyNoQuickReply", () => {
   it("takes a person's own typed message while the turn runs", () => {
-    expect(quickReplyFits(typed)).toBe(true);
-    expect(quickReplyFits({ ...typed, text: "x".repeat(4_000) })).toBe(true);
+    expect(whyNoQuickReply(typed)).toBeNull();
+    expect(whyNoQuickReply({ ...typed, text: "x".repeat(4_000) })).toBeNull();
   });
 
-  it("gives none to a message with files, a slash command, one over 4000 characters, a blank one or one sent at another priority", () => {
-    expect(quickReplyFits({ ...typed, files: true })).toBe(false);
-    expect(quickReplyFits({ ...typed, command: true })).toBe(false);
-    expect(quickReplyFits({ ...typed, text: "x".repeat(4_001) })).toBe(false);
-    expect(quickReplyFits({ ...typed, text: "   " })).toBe(false);
-    expect(quickReplyFits({ ...typed, followUp: "queue" })).toBe(false);
-    expect(quickReplyFits({ ...typed, personsOwn: false })).toBe(false);
+  it("names why a message with files, a slash command, one over 4000 characters, a blank one, one sent at another priority or not the person's own gets none", () => {
+    expect(whyNoQuickReply({ ...typed, files: true })).toBe("it carries files");
+    expect(whyNoQuickReply({ ...typed, command: true })).toBe("it opens with a command");
+    expect(whyNoQuickReply({ ...typed, text: "x".repeat(4_001) })).toBe("over 4000 characters");
+    expect(whyNoQuickReply({ ...typed, text: "   " })).toBe("a blank message");
+    expect(whyNoQuickReply({ ...typed, followUp: "queue" })).toBe("sent to queue");
+    expect(whyNoQuickReply({ ...typed, personsOwn: false })).toBe("not the person's own typed message");
   });
 });
 

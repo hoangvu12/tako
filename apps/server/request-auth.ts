@@ -20,8 +20,17 @@ export type RequestAuth =
     kind: "loopback"; scopes: readonly Scope[]; trust?: "service";
     /** Set only on the verified companion-token path: the sidecar's id for the phone that authenticated. */
     companionDevice?: string;
+    relayedPerson?: true;
   }
   | { kind: "session"; session: SessionRecord; via: "bearer" | "cookie" | "ticket"; scopes: readonly Scope[] };
+
+export const LINK_PERSON_HEADER = "x-dusk-link-person";
+
+/** A bot's shell is a loopback caller too on a headless server, so only a paired session, the desktop app, or the person on
+ * another of their devices proves a person. */
+export function madeByPerson(auth: RequestAuth, desktopManaged: boolean): boolean {
+  return auth.kind === "session" || desktopManaged || (auth.kind === "loopback" && auth.relayedPerson === true);
+}
 
 export interface RequestAuthResult {
   auth: RequestAuth | null;
@@ -549,6 +558,8 @@ export interface ResolveOptions {
   loopbackTrust?: LoopbackTrust;
   /** Under `service`: a per-launch secret from `tako serve` over stdin (never env, which other children read); it opens only pairing codes. */
   cliOwnerToken?: string;
+  /** A per-launch secret that never leaves this process: the device link's relay sends it for a request the person made on another of their devices. */
+  linkPersonToken?: string;
   /** resolveLoopbackTrust's `localBrowsers`: a development server lets this machine's browsers use loopback trust. */
   trustLocalBrowser?: boolean;
   /** Why a session made for one task may not make this request (a Team Cloud's sign-in that moves one bot in), else null. */
@@ -633,6 +644,25 @@ export function noteDesktopWindowRefusal(req: IncomingMessage, path: string, err
   return line;
 }
 
+/** On a shared server "local" includes every bot's shell: default deny outside SERVICE_ALLOW, and no request is ever the person's. */
+function sharedServerLoopback(req: IncomingMessage, method: string, path: string, options: ResolveOptions): RequestAuthResult {
+  if (
+    options.cliOwnerToken && CLI_OWNER_ROUTE.test(path) && ["GET", "POST"].includes(method.toUpperCase()) &&
+    secureTokenMatch(headerValue(req.headers[CLI_OWNER_HEADER]), options.cliOwnerToken)
+  ) {
+    return { auth: { kind: "loopback", scopes: LOOPBACK_SCOPES }, status: 401, error: "" };
+  }
+  if (!serviceAllowed(method, path)) {
+    return { auth: null, status: 403, error: "forbidden: on this shared server a local request without a session may only use the service routes; sign in to change settings, people or access" };
+  }
+  return { auth: { kind: "loopback", scopes: SERVICE_SCOPES, trust: "service" }, status: 401, error: "" };
+}
+
+function ownerLoopback(req: IncomingMessage, options: ResolveOptions): RequestAuthResult {
+  const relayedPerson = options.linkPersonToken !== undefined && secureTokenMatch(headerValue(req.headers[LINK_PERSON_HEADER]), options.linkPersonToken);
+  return { auth: { kind: "loopback", scopes: LOOPBACK_SCOPES, ...(relayedPerson ? { relayedPerson: true as const } : {}) }, status: 401, error: "" };
+}
+
 export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions): RequestAuthResult {
   const method = req.method ?? "GET";
   const path = options.url.pathname;
@@ -702,20 +732,8 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
     if (options.loopbackMutationToken !== undefined && mutatingPublicRoute(method, path) && !desktopOwner) {
       return deny(403, "forbidden: this change must come from the desktop app or a paired device");
     }
-    if (options.loopbackMutationToken === undefined && options.loopbackTrust === "service") {
-      if (
-        options.cliOwnerToken && CLI_OWNER_ROUTE.test(path) && ["GET", "POST"].includes(method.toUpperCase()) &&
-        secureTokenMatch(headerValue(req.headers[CLI_OWNER_HEADER]), options.cliOwnerToken)
-      ) {
-        return { auth: { kind: "loopback", scopes: LOOPBACK_SCOPES }, status: 401, error: "" };
-      }
-      // On a shared server "local" includes every bot's shell: default deny outside SERVICE_ALLOW.
-      if (!serviceAllowed(method, path)) {
-        return deny(403, "forbidden: on this shared server a local request without a session may only use the service routes; sign in to change settings, people or access");
-      }
-      return { auth: { kind: "loopback", scopes: SERVICE_SCOPES, trust: "service" }, status: 401, error: "" };
-    }
-    return { auth: { kind: "loopback", scopes: LOOPBACK_SCOPES }, status: 401, error: "" };
+    const sharedServer = options.loopbackMutationToken === undefined && options.loopbackTrust === "service";
+    return sharedServer ? sharedServerLoopback(req, method, path, options) : ownerLoopback(req, options);
   }
 
   if (proxied) {
