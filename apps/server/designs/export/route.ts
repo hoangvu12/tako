@@ -51,6 +51,8 @@ export function createExportRoute({ designOf, downloads }: ExportRouteDeps): Rou
       "content-type": TYPES[extname(shown.file)]!, "content-length": String(isOne ? only!.size : zipLength(files)),
       "content-disposition": messageFileDisposition(shown.file), "cache-control": "private, no-store", "x-content-type-options": "nosniff",
     });
+    download.beingSent += 1;
     await pipeline(isOne ? createReadStream(only!.path) : Readable.from(zipOf(files)), res).catch(() => res.destroy());
+    download.beingSent -= 1;
   };
 }

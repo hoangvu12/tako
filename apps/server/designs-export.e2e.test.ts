@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
@@ -112,6 +112,17 @@ it("gives one Screen as one picture, and web pages as a zip with all they need",
 
   const alone = await unzipped(design, await ready(design, { format: "html", screen: screens[0] }));
   expect(readFileSync(join(alone.folder, "index.html"), "utf8")).toContain("Front page");
+}, 120_000);
+
+it("leaves nothing behind of an export that a stop of the server broke off", async () => {
+  const { design } = await drawn(bot, "Long deck", DECK);
+  const exports = join(server.dataDir, "tmp", "design-exports");
+  const { id } = await start(design, { format: "png", scale: 3 });
+  await expect.poll(async () => (await state(design, { id } as DesignExport)).done, POLL).toBeGreaterThan(0);
+  await server.stop("SIGKILL");
+  expect(readdirSync(join(exports, id))).not.toEqual([]);
+  await server.start();
+  await expect.poll(() => existsSync(join(exports, id)), POLL).toBe(false);
 }, 120_000);
 
 it("says why an export can't be made", async () => {

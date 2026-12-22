@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readdir, rm, stat } from "node:fs/promises";
 import { join, relative } from "node:path";
 import type { Design } from "../../../../packages/shared/design/design.ts";
 import type { DesignExport } from "../../../../packages/shared/design/export.ts";
@@ -10,7 +9,7 @@ import type { ZipEntry } from "./zip-stream.ts";
 
 const KEPT_AFTER_THE_END_MS = 15 * 60_000;
 
-interface Download { designId: string; shown: DesignExport; files: ZipEntry[]; cancelled: boolean }
+interface Download { designId: string; shown: DesignExport; files: ZipEntry[]; cancelled: boolean; beingSent: number }
 
 async function allFilesIn(folder: string): Promise<ZipEntry[]> {
   const entries = await readdir(folder, { recursive: true, withFileTypes: true });
@@ -20,17 +19,23 @@ async function allFilesIn(folder: string): Promise<ZipEntry[]> {
   }));
 }
 
-export function createDownloads(exporter: Exporter) {
+const remove = (folder: string) => rm(folder, { recursive: true, force: true }).catch((error: Error) => console.warn(`designs: ${folder} wasn't removed: ${error.message}`));
+
+export function createDownloads(exporter: Exporter, dir: string) {
   const downloads = new Map<string, Download>();
+  const leftoversGone = remove(dir);
 
   async function make(download: Download, design: Design, order: ExportOrder): Promise<void> {
     const { id, of } = download.shown;
-    const folder = await mkdtemp(join(tmpdir(), "design-export-"));
+    const folder = join(dir, id);
     const forget = () => {
       downloads.delete(id);
-      void rm(folder, { recursive: true, force: true });
+      void remove(folder);
     };
+    const forgetLater = () => void setTimeout(() => (download.beingSent ? forgetLater() : forget()), KEPT_AFTER_THE_END_MS).unref();
     try {
+      await leftoversGone;
+      await mkdir(folder, { recursive: true, mode: 0o700 });
       const made = await exporter.export(design, order, { into: folder, wanted: () => !download.cancelled, finished: (done) => { download.shown = { ...download.shown, done }; } });
       if ("cancelled" in made || download.cancelled) return forget();
       if ("problem" in made) throw new Error(made.problem);
@@ -39,13 +44,13 @@ export function createDownloads(exporter: Exporter) {
     } catch (error) {
       download.shown = { ...download.shown, state: "failed", error: (error as Error).message };
     }
-    setTimeout(forget, KEPT_AFTER_THE_END_MS).unref();
+    forgetLater();
   }
 
   return {
     start(design: Design, order: ExportOrder): DesignExport {
       const id = randomUUID();
-      const download: Download = { designId: design.id, shown: { id, done: 0, of: order.node ? 1 : design.screens.length, state: "working" }, files: [], cancelled: false };
+      const download: Download = { designId: design.id, shown: { id, done: 0, of: order.node ? 1 : design.screens.length, state: "working" }, files: [], cancelled: false, beingSent: 0 };
       downloads.set(id, download);
       void make(download, design, order);
       return download.shown;

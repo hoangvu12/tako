@@ -63,7 +63,7 @@ export function createDesigns(deps: DesignHostDeps) {
     store: designs, writer, bot, exportFor: createBotExports(exporter), otherBots: createOtherBots({ ...deps, designs }), views: createViews({ dir, fileUnlessSeen: deps.fileUnlessSeen }), otherDeviceOf: deps.otherDeviceOf, chat: deps.chat, fromOutside: deps.fromOutside, decided: deps.decided,
   });
   const filesRoute = createFilesRoute({ files, bot });
-  const exportRoute = createExportRoute({ designOf: (botId, designId) => (bot(botId) ? designs.design(botId, designId) : null), downloads: createDownloads(exporter) });
+  const exportRoute = createExportRoute({ designOf: (botId, designId) => (bot(botId) ? designs.design(botId, designId) : null), downloads: createDownloads(exporter, join(deps.dataDir, "tmp", "design-exports")) });
   return {
     picks: createPicks(designs),
     internal,
