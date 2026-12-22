@@ -8,13 +8,11 @@ export const partsIn = (design: Design): DesignNode[] => (design.parts ?? []).ma
 
 export const isPlacement = (node: DesignNode): node is DesignNode & { part: string } => node.type === "part";
 
-/** The node of a Shared part that a placement draws outermost: a part can itself be a placement of another one. */
 export const drawnFor = (design: Design, node: DesignNode): DesignNode & { type: DrawnNodeType } =>
   (isPlacement(node) ? drawnFor(design, design.nodes[node.part]!) : node as DesignNode & { type: DrawnNodeType });
 
 export interface InsideNode { node: DesignNode; parentType: DesignNodeType }
 
-/** What a placement of `part` can change by name or id: everything in the part under its outermost node. */
 export function insideOf(design: Design, part: DesignNode): InsideNode[] {
   const under = ({ type, children = [] }: DesignNode): InsideNode[] => children.flatMap((id) => {
     const node = design.nodes[id]!;
@@ -25,11 +23,9 @@ export function insideOf(design: Design, part: DesignNode): InsideNode[] {
 
 export const isNameOfOne = (inside: readonly InsideNode[], name: string | undefined): boolean => inside.filter(({ node }) => node.name === name).length === 1;
 
-/** Every value of a node and of what it says about the inside of its part. */
 export const valuesOf = ({ changes = {}, ...values }: DesignDifference): Array<[name: string, value: unknown]> =>
   [...Object.entries(values), ...Object.values(changes).flatMap(valuesOf)];
 
-/** Which Shared parts and named values are in what a node shows, also through other parts and other named values. */
 export function usesIn(design: Design): (id: string) => ReadonlySet<string> {
   const known = new Map<string, Set<string>>();
   const withInner = (variable: string): string[] => [variable, ...variablesIn(design.variables?.[variable]).flatMap(withInner)];
@@ -52,7 +48,6 @@ export function withoutDifferencesFor(gone: ReadonlySet<string>, changes: Design
     [id, { ...values, ...(inner && { changes: withoutDifferencesFor(gone, inner) }) }]));
 }
 
-/** How many nodes there are to draw and to look through, with a Shared part counted each time it is placed. */
 export function writtenOutNodeCount(design: Design): number {
   const known = new Map<string, number>();
   const count = (id: string): number => {
@@ -64,7 +59,6 @@ export function writtenOutNodeCount(design: Design): number {
   return [...design.screens, ...design.parts ?? []].reduce((sum, id) => sum + count(id), 0);
 }
 
-/** The Design with the node `id` among its nodes, also when it is one inside a placement, such as `b3-a6`. */
 export function withNode(design: Design, id: string): Design | null {
   if (Object.hasOwn(design.nodes, id)) return design;
   const outer = id.split("-")[0]!, placement = Object.hasOwn(design.nodes, outer) ? design.nodes[outer]! : null;

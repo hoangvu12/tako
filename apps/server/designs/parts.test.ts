@@ -23,10 +23,9 @@ async function drawnOn(design: Design, code: string): Promise<Drawn> {
   };
 }
 
-/** What the last block did, after one with all those before it. */
 async function drawn(...blocks: string[]): Promise<Drawn> {
-  const before = blocks.length > 1 ? (await drawnOn(EMPTY, together(blocks.slice(0, -1)))).design : EMPTY;
-  return drawnOn(before, blocks.at(-1)!);
+  const lastBlock = blocks.at(-1)!, setup = blocks.slice(0, -1);
+  return drawnOn(setup.length ? (await drawnOn(EMPTY, together(setup))).design : EMPTY, lastBlock);
 }
 
 async function refused(...blocks: string[]): Promise<string> {
@@ -258,15 +257,16 @@ describe("a change that reaches an open app", () => {
   it("makes the same Design as the server has, with the nodes of other Screens untouched", async () => {
     let { design } = await drawn(BUTTON, THREE_PLACES);
     const about = plainDesign(design).nodes[design.screens[2]!];
-    for (const code of [`SetVariables({ "--accent": "red" });`, `Update(Get("parts")[0].id, { background: "var(--accent)" });`, `Insert("parts", { type: "text", name: "Price", text: "9 euros" });`, `Delete(Get("parts")[1].id);`]) {
+    for (const code of [`SetVariables({ "--accent": "red" });`, `Update(Get("parts")[0].id, { background: "var(--accent)" });`, `Insert("parts", { type: "text", name: "Price", text: "9 euros" });`, `Delete(Get("parts")[1].id);`, `SetVariables({ "--accent": "blue" });`]) {
       const { design: now, live } = await drawnOn(design, code);
       const after = designAfter(design, { kind: "design.changed", botId: "ada", design: { id: now.id, name: now.name, revision: now.revision, updatedAt: now.updatedAt, screens: now.screens.length }, change: live })!;
       expect(after).toEqual(now);
+      expect(plainDesign(after)).toEqual(plainDesign(now));
       expect(Object.keys(live!.nodes).length).toBeLessThan(3);
       design = after;
     }
     expect(plainDesign(design).nodes[design.screens[2]!]).toBe(about);
-    expect(placed(design)[0]).toMatchObject({ background: "#ff0000" });
+    expect(placed(design)[0]).toMatchObject({ background: "#0000ff" });
   });
 
   it("keeps the nodes a Shared part's change leaves as they are", async () => {

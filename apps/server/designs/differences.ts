@@ -13,7 +13,6 @@ const WITHOUT: Partial<Record<string, Stored>> = { flexGrow: 0, flexShrink: 1, f
 
 interface Spot { place: DesignPlace; label: string; isInside: boolean }
 
-/** Checks and joins what placements say about their Shared parts. `null` takes a difference back. */
 export function createDifferences(design: Design, known: Known, problems: Problems) {
   const labelOf = (node: DesignNode) => `${called(node.type, node.name ?? (isPlacement(node) ? design.nodes[node.part]!.name : undefined), node.text)} (${node.id})`;
 
@@ -65,9 +64,8 @@ export function createDifferences(design: Design, known: Known, problems: Proble
     return next;
   }
 
-  /** `shown` is what the placement draws outermost without its own differences. */
-  function onPlacement(part: DesignNode, shown: DesignNode, { changes: ownInside = {}, ...own }: DesignDifference, { changes: given, ...values }: Record<string, unknown>, spot: Spot): DesignDifference {
-    const { changes: under = {}, ...node } = shown;
+  function onPlacement(part: DesignNode, withoutOwn: DesignNode, { changes: ownInside = {}, ...own }: DesignDifference, { changes: given, ...values }: Record<string, unknown>, spot: Spot): DesignDifference {
+    const { changes: under = {}, ...node } = withoutOwn;
     if (!isNothing(values.text) && node.type !== "text") {
       const text = insideOf(design, part).find((one) => one.node.type === "text")?.node;
       problems.found.push(`${spot.label} has a text of its own, and ${JSON.stringify(part.name)} is ${node.type === "icon" || node.type === "image" ? "an" : "a"} ${node.type}.${text ? ` Change the text inside by its name or id: changes: { ${JSON.stringify(text.name ?? text.id)}: { text: ${short(values.text)} } }.` : ""}`);

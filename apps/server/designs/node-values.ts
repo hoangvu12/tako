@@ -22,7 +22,6 @@ export const called = (type: DesignNodeType, name: unknown, text: unknown) => {
 };
 export const tooLong = (chars: number) => `has a text of ${chars} characters. It takes at most ${MAX_TEXT_CHARS}: split it into several texts.`;
 
-/** Sets the values on `node`, and returns what that changed, in the form a Design keeps. `undefined` is a property that isn't set any more. */
 export function setValues(node: Record<string, unknown>, values: ReadonlyArray<[key: string, value: unknown]>, { place, label, words }: SetWhere, known: Known, problems: Problems): Record<string, unknown> {
   const changed: Record<string, unknown> = {};
   const problem = (what: string) => problems.found.push(`${label} ${what}`);

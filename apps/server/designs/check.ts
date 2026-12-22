@@ -17,7 +17,6 @@ const NODE_TYPES: readonly DesignNodeType[] = [...DRAWN_TYPES, "part"];
 const SHOWN_CHARS = 100;
 const PROPERTIES = Object.keys(DESIGN_PROPERTIES) as DesignProperty[];
 
-/** What a value is checked against: the images the server has for this block, and the named values of the Design. */
 export interface Known { images: BlockImages; variables: DesignVariables }
 
 export function placeOf(type: DrawnNodeType, parentType: DesignNodeType | null): DesignPlace {

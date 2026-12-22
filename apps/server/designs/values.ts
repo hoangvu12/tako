@@ -39,7 +39,6 @@ function stored(property: DesignProperty, value: unknown): Stored | undefined | 
 
 export type StoredValue = typeof stored;
 
-/** Named values stay in a value by name, once it is clear that they fit. */
 export const storedWith = (variables: DesignVariables): StoredValue => (property, value) => {
   if (!usesVariables(value)) return stored(property, value);
   if (property === "fontFamily") {

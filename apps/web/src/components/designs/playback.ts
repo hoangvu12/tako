@@ -48,7 +48,6 @@ export function changedNodes(before: Design, after: Design): string[] {
   return changed;
 }
 
-/** What a block changed on the Screens, in the order it drew. A new placement of a Shared part comes as one, and a change in a part as one in each placement. */
 export function nodesToPlay(before: Design, after: Design, drawn: readonly string[]): string[] {
   const isNew = (id: string) => Boolean(after.nodes[id] && !before.nodes[id]);
   const isInNewPlacement = (id: string) => id.split("-").slice(0, -1).some((_, end, path) => isNew(path.slice(0, end + 1).join("-")));

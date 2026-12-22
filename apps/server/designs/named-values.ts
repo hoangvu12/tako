@@ -19,7 +19,6 @@ function loopFrom(name: string, variables: DesignVariables, path: readonly strin
   return undefined;
 }
 
-/** The named values of a Design after a change, and what in the Design doesn't fit them. */
 export function variablesAfter(design: Design, given: unknown, images: Known["images"], labelOf: (id: string) => string): NewVariables {
   const before = design.variables ?? {}, variables = { ...before }, problems: string[] = [];
   if (!isRecord(given)) return { variables, changed: [], problems: [`the values are ${short(given)}. Give an object, such as { "--accent": "#e4572e", "--space": 12 }.`] };

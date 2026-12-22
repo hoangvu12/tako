@@ -230,7 +230,8 @@ it("removes copies that no Design has any more, and only those", async () => {
   const shop = await drawn(screen(`{ type: "image", src: "${link}/1.png" }`, `{ type: "image", src: "${link}/2.png" }`, `{ type: "text", text: "Hi", fontFamily: "Lobster Two" }`));
   const other = await drawn(screen(`{ type: "image", src: "${link}/1.png" }`, `{ type: "image", src: "${link}/3.png" }`));
   await drawn(`const [home] = Get(); Delete(home.children[1].id);
-    Insert("parts", { type: "image", name: "Logo", src: "${link}/5.png" }); Insert(home.id, { type: "part", part: "Logo", src: "${link}/6.png" });`, shop.id);
+    Insert("parts", { type: "frame", name: "Card", children: [{ type: "image", name: "Logo", src: "${link}/5.png" }] });
+    Insert(home.id, { type: "part", part: "Card", changes: { Logo: { src: "${link}/6.png" } } });`, shop.id);
   store.remove("ada", other.id);
   for (const name of keptNames()) utimesSync(join(files.folder("ada"), name), now, now - 2 * HOUR);
   await drawn(screen(`{ type: "image", src: "${link}/4.png" }`));

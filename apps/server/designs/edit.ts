@@ -95,7 +95,7 @@ export class DesignEdit {
     const problems: Problems = { found: [], places: new Set() };
     const nodes: DesignNode[] = [];
     if (isPart && isRecord(input)) problems.found.push(...this.#partNameProblems(input.name));
-    const spot = { level: this.#level(parent) + 1, parent: isPart ? "frame" as const : parent?.type ?? null, insidePart: parent ? this.#partAround(parent.id) : undefined, words: this.#wordsAround(parent) };
+    const spot = { level: this.#deepestLevel(parent) + 1, parent: isPart ? "frame" as const : parent?.type ?? null, insidePart: parent ? this.#partAround(parent.id) : undefined, words: this.#wordsAround(parent) };
     const id = this.#read(input, spot, nodes, problems);
     this.#refuse(problems);
     this.#drew(parent?.id);
@@ -111,7 +111,7 @@ export class DesignEdit {
   }
 
   update(id: unknown, changes: unknown): void {
-    const [placement, ...inside] = this.#pathInside(id);
+    const [placement, ...inside] = this.#placementAndIdsInside(id);
     if (placement) return this.update(placement, { changes: inside.reduceRight<unknown>((given, inner, at) => ({ [inner]: at === inside.length - 1 ? given : { changes: given } }), changes) });
     const node = this.#node(id);
     if (!isRecord(changes)) throw new NotAllowed(`the changes are ${short(changes)}. Give an object, such as { gap: 12 }.`);
@@ -151,7 +151,7 @@ export class DesignEdit {
     }
     const insidePart = parent ? this.#partAround(parent.id) : undefined, leavesPart = this.#partAround(node.id) !== insidePart;
     if (insidePart && usesIn(this.design)(node.id).has(insidePart)) throw new NotAllowed(`${this.#label(node)} ${this.#insideItself(insidePart)}`);
-    if (this.#level(parent) + this.#levelsOf(node) > MAX_LEVELS) throw new NotAllowed(`${this.#label(node)} ${TOO_DEEP}`);
+    if (this.#deepestLevel(parent) + this.#levelsOf(node) > MAX_LEVELS) throw new NotAllowed(`${this.#label(node)} ${TOO_DEEP}`);
     if (parent?.type === "text" && this.#outermostText(parent) !== this.#outermostText(node)) {
       const chars = this.#wordsAround(parent).chars + charsIn(this.design, node);
       if (chars > MAX_TEXT_CHARS) throw new NotAllowed(`${this.#label(parent)} ${tooLong(chars)}`);
@@ -200,13 +200,13 @@ export class DesignEdit {
     if (id === null || id === CANVAS) return all(this.design.screens);
     if (id === PARTS) return all(this.design.parts ?? []);
     if (id === VARIABLES) return this.design.variables ?? {};
-    const inside = typeof id === "string" && this.#pathInside(id).length ? withNode(this.design, id) : null;
+    const inside = typeof id === "string" && this.#placementAndIdsInside(id).length ? withNode(this.design, id) : null;
     return inside ? nested(inside, id as string, depth ?? Infinity) : nested(this.design, this.#node(id).id, depth ?? Infinity);
   }
 
   toPicture(id: unknown): string | null {
     if (id === null || id === CANVAS) return null;
-    if (typeof id === "string" && this.#pathInside(id).length && withNode(this.design, id)) return id;
+    if (typeof id === "string" && this.#placementAndIdsInside(id).length && withNode(this.design, id)) return id;
     const node = this.#node(id), part = this.#partAround(node.id);
     if (part) throw new NotAllowed(`${this.#label(node)} is in a Shared part, which lies nowhere on the Canvas. Take a picture of a placement of it.`);
     return node.id;
@@ -253,8 +253,7 @@ export class DesignEdit {
     return drawnFor(this.design, node).type;
   }
 
-  /** The placement and the ids inside its Shared part, for an id such as `b3-a6`. */
-  #pathInside(id: unknown): string[] {
+  #placementAndIdsInside(id: unknown): string[] {
     const path = typeof id === "string" ? id.split("-") : [], outer = this.design.nodes[path[0]!];
     return path.length > 1 && outer && isPlacement(outer) ? path : [];
   }
@@ -283,12 +282,11 @@ export class DesignEdit {
     }
   }
 
-  /** In a Shared part, the deepest it is on a Screen. */
-  #level(node: DesignNode | null): number {
+  #deepestLevel(node: DesignNode | null): number {
     if (!node) return 0;
     const parent = this.#parents.get(node.id);
-    if (parent) return this.#level(this.design.nodes[parent]!) + 1;
-    return Math.max(1, ...this.#placementsOf(node.id).map((placement) => this.#level(placement)));
+    if (parent) return this.#deepestLevel(this.design.nodes[parent]!) + 1;
+    return Math.max(1, ...this.#placementsOf(node.id).map((placement) => this.#deepestLevel(placement)));
   }
 
   #levelsOf({ part, children = [] }: DesignNode): number {
@@ -322,7 +320,7 @@ export class DesignEdit {
 
   #node(id: unknown): DesignNode {
     if (typeof id === "string" && Object.hasOwn(this.design.nodes, id)) return this.design.nodes[id]!;
-    const [placement, ...inside] = this.#pathInside(id);
+    const [placement, ...inside] = this.#placementAndIdsInside(id);
     if (placement) throw new NotAllowed(`${id} is inside ${this.#label(this.design.nodes[placement]!)}, a placement. Insert, Move and Delete work on the Shared part, where it is ${inside.at(-1)}. Update changes how it looks in this placement, and display: "none" leaves it out here.`);
     const named = Object.values(this.design.nodes).find((node) => node.name === id);
     throw new NotAllowed(`there is no node with the id ${short(id)}.${named ? ` The ${named.type} with that name has the id ${JSON.stringify(named.id)}.` : " Get() returns the Screens with every node's id."}`);

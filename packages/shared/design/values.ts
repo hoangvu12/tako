@@ -54,7 +54,6 @@ function coverage(text: string): Stored | null {
   return across === undefined ? null : [across, down].map(lengthText).join(" ");
 }
 
-/** Without the kinds that name a thing instead of a look: images, icons and outlines. */
 const READERS: Partial<Record<keyof typeof DESIGN_VALUE_KINDS, Reader>> = {
   size: (text) => lengthIn(text, { percent: true, auto: true }),
   limit: orNone((text) => lengthIn(text, { percent: true })),
@@ -99,6 +98,5 @@ export function cssValue(property: DesignProperty, value: unknown): Stored | und
   return read === UNSET ? undefined : read;
 }
 
-/** "none" and "normal", where they say that a property isn't set. */
 export const meansUnset = (property: DesignProperty, value: unknown): boolean =>
   (value === "none" || value === "normal") && (cssValue(property, value) ?? undefined) === undefined;

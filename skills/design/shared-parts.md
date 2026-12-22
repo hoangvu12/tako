@@ -64,7 +64,7 @@ Update(pay.id, { changes: { Label: { text: "Pay 52 euros" }, Icon: null } });
 
 - An update of the part's nodes changes every placement. An update of a placement changes that one: `changes` adds to
   what it had, and `null` makes a property, or a whole node in it, follow the part again.
-- The person sees the placements, not the part. A button they point at can change alone or everywhere.
+- The person can't see that a part is shared. After a change, say whether it changed in one place or everywhere.
 - `Get` returns a placement with its part's name and what is different there. `Get("parts")` has what is inside.
 - A node inside a placement has an id made of two: `b3-a6` is the part's `a6` in the placement `b3`. You see such ids in
   sizes and warnings. `Get`, `Update` and `TakeScreenshot` take them, and `Update("b3-a6", ...)` changes that placement
