@@ -9,23 +9,18 @@ import { markdownImageBox, MarkdownImagePreview } from "./AttachmentPreview";
 const wide = "77777777-7777-4777-8777-777777777777.png";
 const tall = "88888888-8888-4888-8888-888888888888.png";
 const path = (name: string) => `/data/attachments/${name}`;
-const tiles = (html: string) => [...html.matchAll(/data-image-tile="true" style="width:(\d+)px;height:(\d+)px"/g)].map((m) => [Number(m[1]), Number(m[2])]);
 
 afterEach(() => __resetImageCacheForTests());
 
 describe("pictures get their box before any byte loads", () => {
-  it("plans a row from the message's stored sizes, not the 4:3 default", () => {
-    const media = { [wide]: { w: 1600, h: 900 }, [tall]: { w: 600, h: 900 } };
-    const html = renderToStaticMarkup(createElement(AttachmentGallery, { images: [path(wide), path(tall)], media, message: { threadId: "t", messageId: "m" } }));
-    expect(tiles(html)).toEqual([[341, 192], [128, 192]]);
-    expect(html).toContain("object-cover");
-    expect(html).not.toContain("object-contain");
+  it("reserves a lone picture its own shape from the message's stored size, not the 4:3 default", () => {
+    const html = renderToStaticMarkup(createElement(AttachmentGallery, { images: [path(wide)], media: { [wide]: { w: 1600, h: 900 } }, message: { threadId: "t", messageId: "m" } }));
+    expect(html).toContain("width:min(100%, 341px)");
   });
 
-  it("keeps an unknown picture in the fixed default tile and letterboxes it", () => {
+  it("keeps an unknown lone picture in the default 4:3 box", () => {
     const html = renderToStaticMarkup(createElement(AttachmentGallery, { images: [path(wide)], message: { threadId: "t", messageId: "m" } }));
-    expect(tiles(html)).toEqual([[256, 192]]);
-    expect(html).toContain("object-contain");
+    expect(html).toContain("width:min(100%, 256px)");
   });
 
   it("sizes a single inline image like grok: as wide as the picture up to 560px and at most 200px tall", () => {

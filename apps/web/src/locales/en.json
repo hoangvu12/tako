@@ -2464,6 +2464,7 @@
   "model.rail.apiKeys": "API keys",
   "model.rail.local": "Local",
   "attach.loadImage": "Load image",
+  "attach.loadImages": "Load images",
   "attach.oldImage": "This older image reference is no longer available",
   "attach.legacyFile": "{name} (unavailable legacy attachment)",
   "attach.unavailable": "Unavailable",

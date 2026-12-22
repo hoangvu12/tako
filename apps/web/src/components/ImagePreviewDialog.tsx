@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, ImageOff, Link, LoaderCircle, Minus, Plus, RotateCcw } from "../icons";
 import { cn } from "@/lib/cn";
@@ -102,9 +102,19 @@ function ToolbarDivider() {
   return <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-ink/[0.12]" />;
 }
 
+function followPicture(place: { items: PreviewImage[]; index: number }, items: PreviewImage[]): { items: PreviewImage[]; index: number } {
+  const shown = place.items[place.index];
+  const same = shown ? items.indexOf(shown) : -1;
+  const found = same >= 0 ? same : items.findIndex((item) => item.src === shown?.src);
+  return { items, index: found >= 0 ? found : Math.min(place.index, items.length - 1) };
+}
+
 function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDialogProps) {
-  const items = images?.length ? images : [image];
-  const [index, setIndex] = useState(() => Math.min(Math.max(initialIndex, 0), items.length - 1));
+  const items = useMemo(() => (images?.length ? images : [image]), [images, image]);
+  const [place, setPlace] = useState(() => ({ items, index: Math.min(Math.max(initialIndex, 0), items.length - 1) }));
+  if (place.items !== items) setPlace(followPicture(place, items));
+  const index = Math.min(place.index, items.length - 1);
+  const setIndex = (next: number) => setPlace({ items, index: next });
   const current = items[index] ?? image;
   const dialogRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);

@@ -1,6 +1,6 @@
 // Security: model text never turns an arbitrary local path into a browser request; transcript paths resolve through
 // attachmentImageUrl.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Check,
   Download,
@@ -24,6 +24,7 @@ import { FilePreviewButton } from "./FilePreviewButton";
 import { chipNameAction, SaveIconButton, useFilePreview } from "./HtmlFilePreview";
 import { ImageLoading } from "./ImageLoading";
 import { AttachmentPreviewDialog } from "./ImagePreviewDialog";
+import { useViewerImage } from "./MessageImages";
 import { imageReady, knownImageSize, noteImageLoaded, reservedAspect, type MediaSize } from "@/lib/image-cache";
 import { canonicalDownloadFilename } from "@/lib/download-filename";
 import { friendlyError } from "@/lib/plain-error";
@@ -519,35 +520,34 @@ export function markdownImageBox(size: MediaSize | undefined): { width: string; 
   return { width: `min(100%, ${width}px)`, aspectRatio: String(ratio), maxHeight: MARKDOWN_IMAGE.maxHeight, known };
 }
 
-interface ImageSet {
-  show: (order: number, image: PreviewImage) => () => void;
-  open: (order: number) => void;
+export function LoadExternalButton({ sources, label }: { sources: readonly string[]; label: string }) {
+  return (
+    <button type="button" className="rounded-md border border-transparent bg-panel px-2.5 py-1 text-[12px] text-ink hover:bg-raised"
+      onClick={(event) => { event.preventDefault(); event.stopPropagation(); approveExternalImages(sources); }}>
+      {label}
+    </button>
+  );
 }
 
-const ImageSetContext = createContext<ImageSet | null>(null);
+const approvedExternal = new Set<string>();
+const approvalListeners = new Set<() => void>();
 
-export function MessageImageViewer({ children }: { children: ReactNode }) {
-  const shown = useRef(new Map<number, PreviewImage>());
-  const [viewing, setViewing] = useState<{ images: PreviewImage[]; index: number } | null>(null);
-  const set = useMemo<ImageSet>(() => ({
-    show(order, image) {
-      shown.current.set(order, image);
-      return () => {
-        if (shown.current.get(order) === image) shown.current.delete(order);
-      };
-    },
-    open(order) {
-      const entries = [...shown.current].sort(([a], [b]) => a - b);
-      const index = entries.findIndex(([at]) => at === order);
-      if (index >= 0) setViewing({ images: entries.map(([, image]) => image), index });
-    },
-  }), []);
-  return (
-    <ImageSetContext.Provider value={set}>
-      {children}
-      {viewing && <AttachmentPreviewDialog image={viewing.images[viewing.index]!} images={viewing.images} initialIndex={viewing.index} onClose={() => setViewing(null)} />}
-    </ImageSetContext.Provider>
-  );
+export function approveExternalImages(sources: readonly string[]): void {
+  for (const source of sources) approvedExternal.add(source);
+  for (const listener of approvalListeners) listener();
+}
+
+export function useExternalApproval(): (source: string) => boolean {
+  const size = () => approvedExternal.size;
+  useSyncExternalStore((changed) => {
+    approvalListeners.add(changed);
+    return () => approvalListeners.delete(changed);
+  }, size, size);
+  return (source) => approvedExternal.has(source);
+}
+
+export function needsExternalApproval(src: string, filePath: string | undefined, approved: (source: string) => boolean): boolean {
+  return !filePath && isExternalImageSource(src) && !approved(src);
 }
 
 export function MarkdownImagePreview({
@@ -571,10 +571,8 @@ export function MarkdownImagePreview({
   fillsTile?: boolean;
   label?: string;
 }) {
-  const set = useContext(ImageSetContext);
   const [box] = useState(() => markdownImageBox(size ?? knownImageSize(filePath ?? src)));
   const frame = fillsTile ? { height: "100%" } : { aspectRatio: box.aspectRatio, maxHeight: box.maxHeight };
-  const containerRef = useRef<HTMLSpanElement>(null);
   const threadId = message?.threadId;
   const messageId = message?.messageId;
   const localSourceOffset = typeof sourceOffset === "number" && Number.isSafeInteger(sourceOffset) && sourceOffset >= 0
@@ -585,12 +583,27 @@ export function MarkdownImagePreview({
   );
   const localImageKey = localMessageImage ? `${threadId}\u0000${messageId}\u0000${localSourceOffset}` : null;
   const [visibleLocalImageKey, setVisibleLocalImageKey] = useState<string | null>(null);
-  const external = !filePath && isExternalImageSource(src);
-  const [approvedExternalSource, setApprovedExternalSource] = useState<string | null>(null);
+  const approved = useExternalApproval();
+  const hidden = needsExternalApproval(src, filePath, approved);
+  const externalAllowed = !hidden;
+  const viewableSource = hidden ? null
+    : !localMessageImage ? (filePath ? null : src)
+    : messageImagePreviewUrl({ threadId: threadId!, messageId: messageId! }, localSourceOffset!);
+  const image = useMemo<PreviewImage | null>(() => viewableSource ? {
+    src: viewableSource,
+    name,
+    openUrl,
+    downloadUrl: localMessageImage ? viewableSource : undefined,
+    downloadName: localMessageImage
+      ? canonicalDownloadFilename({ fallback: name, source: filePath })
+      : undefined,
+    ...(size ? { size } : {}),
+  } : null, [viewableSource, name, openUrl, localMessageImage, filePath, size]);
+  const viewer = useViewerImage<HTMLSpanElement>(image);
 
   useEffect(() => {
     if (!localImageKey) return;
-    const element = containerRef.current;
+    const element = viewer.ref.current;
     if (!element || typeof IntersectionObserver === "undefined") {
       setVisibleLocalImageKey(localImageKey);
       return;
@@ -605,40 +618,21 @@ export function MarkdownImagePreview({
     return () => observer.disconnect();
   }, [localImageKey]);
 
-  const externalAllowed = !external || approvedExternalSource === src;
-  const viewableSource = !externalAllowed ? null
-    : !localMessageImage ? (filePath ? null : src)
-    : messageImagePreviewUrl({ threadId: threadId!, messageId: messageId! }, localSourceOffset!);
   const visibleSource = localMessageImage && visibleLocalImageKey !== localImageKey ? null : viewableSource;
-  const image = useMemo<PreviewImage>(() => ({
-    src: viewableSource ?? "",
-    name,
-    openUrl,
-    downloadUrl: localMessageImage ? viewableSource ?? undefined : undefined,
-    downloadName: localMessageImage
-      ? canonicalDownloadFilename({ fallback: name, source: filePath })
-      : undefined,
-    ...(size ? { size } : {}),
-  }), [viewableSource, name, openUrl, localMessageImage, filePath, size]);
-  const order = sourceOffset ?? -1;
-  useEffect(() => {
-    if (!set || !image.src) return;
-    return set.show(order, image);
-  }, [set, order, image]);
   return (
-    <span ref={containerRef} data-markdown-image={box.known ? "size" : "default"} className={fillsTile ? "block size-full" : "my-2 block max-w-full"} style={fillsTile ? undefined : { width: box.width }}>
-      {external && !externalAllowed ? (
+    <span ref={viewer.ref} data-markdown-image={box.known ? "size" : "default"} className={fillsTile ? "block size-full" : "my-2 block max-w-full"} style={fillsTile ? undefined : { width: box.width }}>
+      {!externalAllowed ? (
         <span style={frame} className="flex flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-transparent bg-inset px-4 text-center text-[12px] text-ink-secondary">
           <ImageOff size={20} />
           <span>{t("attach.externalHidden")}</span>
-          <button type="button" className="rounded-md border border-transparent bg-panel px-2.5 py-1 text-ink hover:bg-raised" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setApprovedExternalSource(src); }}>{t("attach.loadImage")}</button>
+          {!fillsTile && <LoadExternalButton sources={[src]} label={t("attach.loadImage")} />}
         </span>
       ) : filePath && !localMessageImage ? (
         <span style={frame} className="flex items-center justify-center gap-2 rounded-xl border border-transparent bg-inset text-[12px] text-ink-secondary" role="alert">
           <ImageOff size={17} /> {t("attach.oldImage")}
         </span>
-      ) : visibleSource ? (
-        <AttachmentThumbnail key={visibleSource} image={{ ...image, src: visibleSource }} onPreview={() => set?.open(order)} style={frame}
+      ) : visibleSource && image ? (
+        <AttachmentThumbnail key={visibleSource} image={{ ...image, src: visibleSource }} onPreview={viewer.open} style={frame}
           fit={fillsTile ? "cover" : "contain"} className={fillsTile ? "size-full rounded-none border-0 bg-transparent" : "w-full"} label={label} eager explainRefusal={localMessageImage} />
       ) : (
         <ImageLoading name={name} style={frame} className="w-full rounded-xl border border-transparent bg-inset" />

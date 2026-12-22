@@ -6,6 +6,7 @@ import remarkMath from "remark-math";
 import { fromMarkdown, type Options as MarkdownParseOptions } from "mdast-util-from-markdown";
 import { Check, Download, Eye, LoaderCircle, RotateCcw, WrapText } from "../icons";
 import { useCopyFeedback } from "@/lib/copy-text";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { remarkMentions, sameMentionPerson, type MentionPeer, type MentionPerson } from "@/lib/mentions";
 import { createMarkdownRenderCache } from "@/lib/markdown-render-cache";
@@ -23,8 +24,9 @@ import { GITHUB_REF_ICONS, LinkHoverCard } from "@/components/LinkHoverCard";
 import { useThreadLinkMenu } from "@/components/ThreadLinkMenu";
 import { looksLikeThreadRefUrl, parseThreadRefUrl, resolveThreadRefAddress, remarkThreadRefs } from "../lib/thread-refs";
 import { knownImageSize, rememberRenderedSize, renderedSize } from "@/lib/image-cache";
-import { ImageRow } from "./ImageRow";
-import { MarkdownImagePreview, MessageImageViewer, MessageFolderFiles, OutsideWorkspaceFile, saveFailureText, useLocalFileSave, type MessageAttachmentContext } from "./AttachmentPreview";
+import { ImageAlbum } from "./ImageAlbum";
+import { MessageImageViewer } from "./MessageImages";
+import { LoadExternalButton, MarkdownImagePreview, MessageFolderFiles, needsExternalApproval, useExternalApproval, OutsideWorkspaceFile, saveFailureText, useLocalFileSave, type MessageAttachmentContext } from "./AttachmentPreview";
 import { ThreadLink, ThreadRefsContext, threadLinkFromProps, type ThreadRefsValue } from "./ThreadRefs";
 import { MarkdownTable } from "./MarkdownTable";
 import { MentionChip } from "./MentionText";
@@ -142,7 +144,7 @@ const IMAGE_RUN = "data-image-run";
 
 function imagesAlone(node: { type?: string; children?: any[] }): any[] | null {
   if (node.type !== "paragraph" || !node.children) return null;
-  const images = node.children.filter((child) => (child.type === "image" && child.url) || child.type === "imageReference");
+  const images = node.children.filter((child) => child.type === "image" || child.type === "imageReference");
   const alone = images.length > 0 && node.children.every((child) => images.includes(child) || child.type === "break" || (child.type === "text" && !child.value.trim()));
   return alone ? images : null;
 }
@@ -152,17 +154,15 @@ function remarkImageRuns() {
     const visit = (node: { children?: any[] }) => {
       if (!node.children) return;
       const out: any[] = [];
-      let run: { paragraphs: any[]; images: any[] } = { paragraphs: [], images: [] };
+      let run: any[] = [];
       const close = () => {
-        if (run.images.length > 1) out.push({ type: "paragraph", children: run.images, data: { hName: "div", hProperties: { [IMAGE_RUN]: "true" } } });
-        else out.push(...run.paragraphs);
-        run = { paragraphs: [], images: [] };
+        if (run.length) out.push({ type: "paragraph", children: run, data: { hName: "div", hProperties: { [IMAGE_RUN]: "true" } } });
+        run = [];
       };
       for (const child of node.children) {
         const images = imagesAlone(child);
         if (images) {
-          run.paragraphs.push(child);
-          run.images.push(...images);
+          run.push(...images);
           continue;
         }
         close();
@@ -644,13 +644,30 @@ function MarkdownImage(props: ComponentProps<"img"> & ExtraProps) {
   return <MarkdownImagePreview {...markdownImageProps(scope, props.src, props.alt, (props as Record<string, unknown>)["data-open-url"], props.node?.position?.start.offset)} />;
 }
 
+function ImageUnavailable({ fills }: { fills: boolean }) {
+  return <span role="alert" className={cn("text-[12px] text-danger", fills && "flex size-full items-center justify-center bg-inset px-3 text-center")}>{t("attach.imageUnavailable")}</span>;
+}
+
 function MarkdownImageRun({ node }: ExtraProps) {
   const scope = useContext(MessageScopeContext);
-  const pictures = (node?.children ?? []).flatMap((child) => child.type === "element" && typeof child.properties.src === "string" && child.properties.src
-    ? [markdownImageProps(scope, child.properties.src, child.properties.alt, child.properties["data-open-url"],child.position?.start.offset)]
-    : []);
-  const tiles = pictures.map((picture) => ({ src: picture.filePath ?? picture.src, name: picture.name, ...(picture.size ? { size: picture.size } : {}) }));
-  return <ImageRow images={tiles} className="my-2" tile={(index, label) => <MarkdownImagePreview {...pictures[index]!} fillsTile label={label} />} />;
+  const approved = useExternalApproval();
+  const pictures = (node?.children ?? []).flatMap((child) => child.type !== "element" ? [] : [{
+    name: typeof child.properties.alt === "string" ? child.properties.alt : "",
+    preview: typeof child.properties.src === "string" && child.properties.src
+      ? markdownImageProps(scope, child.properties.src, child.properties.alt, child.properties["data-open-url"], child.position?.start.offset)
+      : null,
+  }]);
+  const hidden = pictures.flatMap(({ preview }) => preview && needsExternalApproval(preview.src, preview.filePath, approved) ? [preview.src] : []);
+  const album = pictures.length > 1;
+  return (
+    <div className={album ? "my-2 flex flex-col items-start gap-2" : undefined}>
+      <ImageAlbum names={pictures.map(({ name, preview }) => preview?.name ?? name)} tile={(index, slot) => {
+        const { preview } = pictures[index]!;
+        return preview ? <MarkdownImagePreview {...preview} fillsTile={slot.fills} label={slot.label} /> : <ImageUnavailable fills={slot.fills} />;
+      }} />
+      {album && hidden.length > 0 && <LoadExternalButton sources={hidden} label={t("attach.loadImages")} />}
+    </div>
+  );
 }
 
 /** A bare address reads as grok shows it: host and path, without the scheme, query or a trailing slash. */
