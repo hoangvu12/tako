@@ -339,6 +339,7 @@ export function createSetupSuggestions(deps: SetupSuggestionsDeps) {
   });
 
   return {
+    writing: (botId: string) => jobs.has(botId),
     /** Marks the card as waiting before it returns, so the new bot's first transcript carries the mark. */
     personalise(botId: string): void {
       try {

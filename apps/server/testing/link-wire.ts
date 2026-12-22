@@ -5,7 +5,7 @@ export interface LinkRequest { route: string; method?: string; path?: string; en
 export interface Answer { status: number; error: string }
 type Matches = (sent: LinkRequest) => boolean;
 type Rewrites = (input: any) => object;
-interface Rule { matches: Matches; apply: "hold" | { answerInstead: Answer } | { answerAfterwards: Answer } | { sendInstead: Rewrites }; released: Promise<void> }
+interface Rule { matches: Matches; apply: "hold" | { slowMs: number } | { answerInstead: Answer } | { answerAfterwards: Answer } | { sendInstead: Rewrites }; released: Promise<void> }
 
 export interface LinkWire {
   address: string;
@@ -14,6 +14,7 @@ export interface LinkWire {
   passed: LinkRequest[];
   open(): number;
   hold(matches: Matches): () => void;
+  slowDown(matches: Matches, ms: number): () => void;
   answerInstead(matches: Matches, answer: Answer): () => void;
   replaceAnswer(matches: Matches, answer: Answer): () => void;
   replaceInput(matches: Matches, rewrites: Rewrites): () => void;
@@ -54,6 +55,8 @@ export async function startLinkWire(options: { listenOn: string; server: string;
     res.once("close", () => { open--; sent.ended = true; });
     const rule = [...rules].find((one) => one.matches(sent));
     if (rule?.apply === "hold") await rule.released;
+    const slow = rule && typeof rule.apply === "object" && "slowMs" in rule.apply ? rule.apply.slowMs : 0;
+    if (slow) await new Promise((resolve) => setTimeout(resolve, slow));
     if (rule && typeof rule.apply === "object" && "answerInstead" in rule.apply) return reply(res, sent, rule.apply.answerInstead);
     if (res.destroyed) return;
     const instead = rule && typeof rule.apply === "object" && "answerAfterwards" in rule.apply ? rule.apply.answerAfterwards : null;
@@ -81,6 +84,7 @@ export async function startLinkWire(options: { listenOn: string; server: string;
     passed,
     open: () => open,
     hold: (matches) => add(matches, "hold"),
+    slowDown: (matches, ms) => add(matches, { slowMs: ms }),
     answerInstead: (matches, answer) => add(matches, { answerInstead: answer }),
     replaceAnswer: (matches, answer) => add(matches, { answerAfterwards: answer }),
     replaceInput: (matches, rewrites) => add(matches, { sendInstead: rewrites }),

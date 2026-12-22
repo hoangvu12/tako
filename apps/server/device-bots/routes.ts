@@ -40,6 +40,7 @@ const REWRITE_MS = 30_000;
 const KNOWN_NOTIFICATIONS = 2_000;
 const KEPT_NEW = 500;
 const INDEXED_CHANGES = new Set<StoreChange["type"]>(["bot", "bot.deleted", "bot.left", "group", "group.deleted", "thread.deleted"]);
+const GONE_FROM_A_LIST = new Set(["routine.deleted", "webhook.deleted", "waits"]);
 const ATTACHED = /<attached-(?:image|file) path="([^"]+)" name="([^"]*)"/g;
 
 type Task = { threadId?: unknown; hostedOn?: unknown };
@@ -181,7 +182,10 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   }
 
   const index = startHomeIndex({ link, home: deps.home, ownRows, changed: indexChanged });
-  store.onChange((change) => { if (INDEXED_CHANGES.has(change.type)) index.writeOwnRowsSoon(); });
+  store.onChange((change) => {
+    if (INDEXED_CHANGES.has(change.type)) index.writeOwnRowsSoon();
+    if (change.type === "bot.left") mayBeOnAnotherDevice(link.id);
+  });
 
   const announce = (deviceId: string) => {
     if (listGap()) return;
@@ -213,8 +217,13 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     if (pushesHere) notifyPhones(notification, { adminOnly: true, relayedPushedTo: Array.isArray(pushedTo) ? pushedTo : [] });
   }
 
+  function mayBeOnAnotherDevice(goneFrom: string): void {
+    for (const { id } of link.devices()) if (id !== goneFrom && id !== link.id) reads.changedThere(id);
+  }
+
   function relay(deviceId: string, payload: Record<string, unknown>): void {
     const kind = String(payload.kind);
+    if (GONE_FROM_A_LIST.has(kind)) mayBeOnAnotherDevice(deviceId);
     const automation = automations.relayed(deviceId, payload);
     if (automation === "drop") return;
     if (automation !== "not-an-automation") return broadcast({ ...automation, [RELAYED_FIELD]: deviceId });

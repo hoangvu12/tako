@@ -11,7 +11,7 @@ type Known = Record<RowKind, Map<string, Row>>;
 type Lists = Partial<Record<"routines" | "runs" | "waits" | "webhooks" | "attempts", Row[]>>;
 
 export interface AutomationsHere {
-  has(kind: AutomationKind, id: string): boolean;
+  ids(kind: AutomationKind): string[];
   queues(): BotQueuedMessages;
 }
 
@@ -20,6 +20,7 @@ const RUNS_WINDOW_MS = 7 * 24 * 60 * 60_000;
 const LIST_OF = { routine: "/api/routines", run: "/api/routines", wait: "/api/waits", webhook: "/api/webhooks" } as const;
 const FIELDS = { routine: "routines", run: "runs", wait: "waits", webhook: "webhooks", attempt: "attempts" } as const;
 const KINDS = Object.keys(FIELDS) as RowKind[];
+const LISTED_WHOLE = ["routine", "wait", "webhook"] as const;
 
 export function createRemoteAutomations(deps: {
   selfId: string;
@@ -30,6 +31,7 @@ export function createRemoteAutomations(deps: {
   hasBots(deviceId: string): boolean;
 }) {
   const known = new Map<string, Known>();
+  const isHere = (kind: AutomationKind, id: string) => deps.here.ids(kind).includes(id);
   const queues = new Map<string, BotQueuedMessages>();
   const changedByFrame = new Map<string, Map<string, number>>();
   let clock = 0;
@@ -84,12 +86,19 @@ export function createRemoteAutomations(deps: {
 
   async function readAll(path: string, query: URLSearchParams, atOnce: boolean): Promise<{ lists: Lists[]; missing: WireDevice[] }> {
     const search = query.size ? `?${query}` : "";
-    const read = await Promise.all(onlineOrHolding().map(async (device) => {
-      const lastKnown = () => lastKnownOf(device.id, path, query);
-      const { missing } = await deps.reads.soon<Lists>(device, `${path}${search}`, { atOnce, learn: learnFrom(device.id), lastKnown });
-      return { device, missing, lists: lastKnown() };
+    const devices = onlineOrHolding();
+    const kinds = LISTED_WHOLE.filter((kind) => LIST_OF[kind] === path);
+    const before = kinds.map((kind) => ({ kind, ids: [...deps.here.ids(kind), ...linked(known).flatMap(([, rows]) => [...rows[kind].keys()])] }));
+    const read = await Promise.all(devices.map(async (device) => {
+      const { missing } = await deps.reads.soon<Lists>(device, `${path}${search}`, { atOnce, learn: learnFrom(device.id), lastKnown: () => lastKnownOf(device.id, path, query) });
+      return { device, missing };
     }));
-    return { lists: read.map(({ lists }) => lists), missing: read.filter(({ missing }) => missing).map(({ device }) => device) };
+    const mayHaveMoved = before.some(({ kind, ids }) => ids.some((id) => !isHere(kind, id) && !holder(kind, id)));
+    if (mayHaveMoved) await Promise.all(read.filter(({ missing }) => !missing).map(({ device }) => {
+      deps.reads.changedThere(device.id);
+      return deps.reads.now<Lists>(device, `${path}${search}`, learnFrom(device.id));
+    }));
+    return { lists: devices.map((device) => lastKnownOf(device.id, path, query)), missing: read.filter(({ missing }) => missing).map(({ device }) => device) };
   }
 
   const queued = (): BotQueuedMessages => Object.assign({}, ...linked(queues).map(([, queued]) => queued), deps.here.queues());
@@ -119,7 +128,7 @@ export function createRemoteAutomations(deps: {
       return gone;
     },
     async holderOf(kind: AutomationKind, id: string): Promise<string | { notAsked: WireDevice[] }> {
-      if (deps.here.has(kind, id)) return deps.selfId;
+      if (isHere(kind, id)) return deps.selfId;
       const found = holder(kind, id);
       if (found) return found;
       const asked = await Promise.all(onlineOrHolding().map(async (device) => ({ device, answer: await deps.reads.now<Lists>(device, LIST_OF[kind], learnFrom(device.id)) })));
@@ -136,7 +145,7 @@ export function createRemoteAutomations(deps: {
       const rows = rowsOf(deviceId);
       const changed = (kind: RowKind, field: string) => {
         const row = payload[field] as Row;
-        if (kind !== "attempt" && deps.here.has(kind, row.id)) return "drop";
+        if (kind !== "attempt" && isHere(kind, row.id)) return "drop";
         noteChange(deviceId, kind, row.id);
         keep(rows[kind], row);
         return payload;
@@ -144,7 +153,7 @@ export function createRemoteAutomations(deps: {
       const gone = (kind: AutomationKind, id: unknown) => {
         noteChange(deviceId, kind, String(id));
         rows[kind].delete(String(id));
-        return deps.here.has(kind, String(id)) || holder(kind, String(id)) ? "drop" : payload;
+        return isHere(kind, String(id)) || holder(kind, String(id)) ? "drop" : payload;
       };
       switch (payload.kind) {
         case "waits": return payload;

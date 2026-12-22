@@ -86,6 +86,7 @@ describe.skipIf(process.platform === "win32")("what a bot may use, while it move
     writeFileSync(TURNS_END_ONCE_THIS_EXISTS, "");
     await expect.poll(() => hasCopy(to(), bot), POLL).toBe(false);
     await expect.poll(() => livesOn(from(), bot), POLL).toBe(true);
+    await expect.poll(async () => (await api(from(), "GET", `/api/device-moves/${bot.id}`)).body.move?.state, POLL).toBe("failed");
     await new Promise((resolve) => setTimeout(resolve, 2_000));
     expect(await grants(bot.label)).toEqual([[bot.id]]);
     await deletedForReal(from(), bot);

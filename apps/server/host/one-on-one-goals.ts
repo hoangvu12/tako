@@ -207,7 +207,9 @@ export function createOneOnOneGoals(deps: OneOnOneGoalDeps) {
     return Boolean(goal && !goal.cancelled && goal.run.runId === runId);
   }
 
-  return { start, stop, isLive };
+  const runs = (botId: string): boolean => [...live.values()].some((goal) => goal.botId === botId);
+
+  return { start, stop, isLive, runs };
 }
 
 export type OneOnOneGoals = ReturnType<typeof createOneOnOneGoals>;

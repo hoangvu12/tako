@@ -28,7 +28,7 @@ const listed = async (server: LinkedServer, list: (typeof LISTS)[number], botId:
 const listedEverywhere = (botId: string) => Promise.all(linked.servers.flatMap((server) => LISTS.map(async (list) => `${server.host} ${list}: ${(await listed(server, list, botId)).join(", ")}`)));
 
 beforeAll(async () => {
-  linked = await launchLinkedServers(["desk-a", "laptop-c", "desktop-f"], { scripted: true });
+  linked = await launchLinkedServers(["desk-a", "laptop-c", "desktop-f"], { scripted: true, wires: true });
   [deskA, laptopC, desktopF] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   await ok(deskA, "PUT", "home", { home: deskA.id });
 }, 120_000);
@@ -46,6 +46,7 @@ describe.skipIf(process.platform === "win32")("moving a bot from a device it is 
     await expect.poll(() => listedEverywhere(bot.id), POLL).toEqual(once);
 
     const moved = async (to: LinkedServer, confirm?: string) => {
+      const atFullSpeed = linked.wires[linked.servers.indexOf(to)]!.slowDown(({ path }) => LISTS.some((list) => path === `/api/${list}`), 600);
       const start = await api(deskA, "POST", `device-moves/${bot.id}`, { deviceId: to.id, confirm });
       expect(start, JSON.stringify(start.body)).toMatchObject({ status: 202, body: { move: { state: "moving", device: { id: to.id } } } });
       const seen: string[][] = [];
@@ -56,6 +57,7 @@ describe.skipIf(process.platform === "win32")("moving a bot from a device it is 
       expect((await ok(deskA, "GET", `device-moves/${bot.id}`)).move).toEqual({ state: "moved", device: { id: to.id, name: to.host } });
       for (let more = 0; more < 5; more++) seen.push(await listedEverywhere(bot.id));
       for (const lists of seen) expect(lists).toEqual(once);
+      atFullSpeed();
       const { bots } = await ok(to, "GET", "bots?messages=0", undefined, OWN_ONLY);
       expect((bots as any[]).some((one) => one.id === bot.id)).toBe(true);
       await expect.poll(async () => ((await ok(deskA, "GET", "bots?messages=0")).bots as any[]).find((one) => one.id === bot.id)?.deviceId, POLL).toBe(to.id);
