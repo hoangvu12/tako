@@ -18,7 +18,7 @@ import { cancelledChatFollowup } from "../message-db.ts";
 import { messageTextRefusal } from "../message-text.ts";
 import type { PhoneSecretSubmissionRegistry } from "../phone-secret.ts";
 import { promptWithReply, type PersonName } from "../replies.ts";
-import { clientGroupPatchViolation, requestSource, type RequestAuth } from "../request-auth.ts";
+import { clientGroupPatchViolation, type RequestAuth } from "../request-auth.ts";
 import { parseConversationTurnTimeout } from "../room-turn-timeout.ts";
 import { acceptedSendMatch, parseSendId, sendFingerprint, type SendSequencer } from "../send-idempotency.ts";
 import type { SkillReview } from "../skill-review.ts";
@@ -43,8 +43,6 @@ export interface ChannelRouteDeps {
     | "createGroupTask" | "appendMessage">;
   /** What people's lines are called in this conversation (replies.ts PersonName). */
   userName(threadId: string): PersonName;
-  /** The desktop app owns this server, so a loopback caller is its owner. */
-  desktopManaged: boolean;
   broadcast(payload: Record<string, unknown>): void;
   actorKey(auth: RequestAuth & { kind: "session" }): string;
   threadStarters: Pick<ThreadStarters, "set">;
@@ -80,7 +78,7 @@ export interface ChannelRouteDeps {
     replyTo: Message | undefined,
     sendId: string | undefined,
     queueId: undefined,
-    options: { via?: "api"; sender?: ResolvedSender; trigger?: UsageTrigger; threadId?: string; mentions?: string[]; refs?: MessageRef[] },
+    options: { sender?: ResolvedSender; trigger?: UsageTrigger; threadId?: string; mentions?: string[]; refs?: MessageRef[] },
   ): Message;
   /** What a message sent in `threadId` may point at with @, as `auth` may read it. */
   referenceSources?(auth: RequestAuth, threadId: string, documentOwners: readonly string[]): ReferenceSources;
@@ -109,7 +107,6 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
     drainQueuedChannelSends, clearTurnDigestState, closeOpenApprovals, stopRoomWorkers, revokeInternalCapabilitiesForThread,
     stagedSkillCleanupsForThread, rejectDeletedThreadSkillStages,
   } = deps;
-  const DESKTOP_MANAGED = deps.desktopManaged;
   const deleteRefusal = (groupId: string, threadId: string): { status: 404 | 409; error: string } | null => {
     if (phoneSecretSubmissions.hasThread(threadId)) {
       return { status: 409, error: "this task is securely saving a credential: try again when it finishes" };
@@ -337,14 +334,7 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
       const refs = referred?.ok ? referred.refs : undefined;
       const sendId = parseSendId(body.sendId);
       const replyTo = resolveReplyTarget(threadId, body.replyToId);
-      // A bot's shell is a loopback caller too: with no paired session and no browser origin the message
-      // is stamped, not trusted as typed (readers, posting budget and transcript see the stamp), and logged.
       const browserOrigin = typeof req.headers.origin === "string" && req.headers.origin.trim() !== "";
-      const via: "api" | undefined =
-        auth.kind === "loopback" && !DESKTOP_MANAGED && !browserOrigin ? "api" : undefined;
-      if (via) {
-        console.warn(`room message from ${requestSource(req)} through the local API (no session, no browser origin) into "${group.name}"`);
-      }
       const receipt = await sendSequencer.run(
         sendId ? `group:${group.id}:${threadId}:${sendId}` : undefined,
         sendFingerprint(text, replyTo?.id),
@@ -392,7 +382,6 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
             const queued = queueChannelMessage(current.id, threadId, text, {
               replyToId: replyTo?.id,
               sendId,
-              via,
               sender: messageSender(auth),
               trigger,
               mentions,
@@ -400,7 +389,7 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
             });
             return { ok: true as const, queued: true as const, queueId: queued.id, threadId };
           }
-          const message = startGroupTurn(current.id, text, replyTo, sendId, undefined, { via, sender: messageSender(auth), trigger, threadId, mentions, refs });
+          const message = startGroupTurn(current.id, text, replyTo, sendId, undefined, { sender: messageSender(auth), trigger, threadId, mentions, refs });
           return { ok: true as const, threadId, message };
         },
       );
@@ -512,7 +501,6 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
           replyToId: item.replyToId,
           sendId: item.sendId,
           queueId: item.id,
-          via: item.via,
           steered: true,
           sender: item.sender,
         }));

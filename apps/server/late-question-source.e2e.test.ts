@@ -21,8 +21,8 @@ it("does not retarget a deleted room asker's late answer to the current speaker"
     const asker = (await cli("new-bot", "--name", "Original asker")).bot;
     expect((await api("PATCH", `/api/bots/${asker.id}`, { approvalMode: "ask" })).status).toBe(200);
     const speakerSource = (await cli("new-bot", "--name", "Current speaker")).bot;
-    const room = (await cli("new-channel", "--name", "Question source", "--members", `${asker.id},${speakerSource.id}`)).channel;
-    const [original, current] = room.memberIds.map((id: string) => ({ id }));
+    const room = (await cli("new-channel", "--name", "Question source", "--members", asker.id)).channel;
+    const original = { id: room.memberIds[0] as string };
     const threadId = room.activeTaskId;
     const messages = async () => (await api("GET", `/api/threads/${threadId}/messages`)).body.messages as any[];
     const speaker = async () => (await api("GET", "/api/bots?messages=0")).body.groups
@@ -57,6 +57,9 @@ it("does not retarget a deleted room asker's late answer to the current speaker"
     expect((await api("POST", `/api/groups/${room.id}/interrupt`, {})).status).toBe(200);
     await expect.poll(working, { timeout: 5_000 }).toBe(false);
     expect((await messages()).find(message => message.id === question.id)?.card.answered).toBeUndefined();
+    const joined = await api("PATCH", `/api/groups/${room.id}`, { memberIds: [asker.id, speakerSource.id] });
+    expect(joined.body.group.memberIds[0]).toBe(original.id);
+    const current = { id: joined.body.group.memberIds[1] as string };
     expect((await api("DELETE", `/api/bots/${original.id}`)).status).toBe(200);
 
     expect((await api("POST", `/api/groups/${room.id}/messages`, {

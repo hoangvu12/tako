@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import { request } from "../../scripts/mcp-server.ts";
+import { memberRunThreadId } from "./room-member-runs.ts";
 
 
 it("opens threads from a hand-off and from a thread it opened, and refuses the fourth level below the room", async () => {
@@ -54,7 +55,7 @@ it("opens threads from a hand-off and from a thread it opened, and refuses the f
     expect(result("NEST-4").isError).toBe(true);
     expect(text("NEST-4")).toContain("This thread is 3 levels below a top-level conversation, as deep as threads go: it can't open threads of its own.");
     const levelA = await titled("Ledger A"), levelA1 = await titled("Ledger A.1"), levelA11 = await titled("Ledger A.1.1");
-    expect(levelA).toMatchObject({ openedBy: { botId: books.id, threadId: room.activeTaskId } });
+    expect(levelA).toMatchObject({ openedBy: { botId: books.id, threadId: memberRunThreadId(room.activeTaskId, books.id) } });
     expect(levelA1).toMatchObject({ openedBy: { threadId: levelA.threadId } });
     expect(levelA11).toMatchObject({ openedBy: { threadId: levelA1.threadId } });
     expect(await titled("Ledger A.1.1.1")).toBeUndefined();

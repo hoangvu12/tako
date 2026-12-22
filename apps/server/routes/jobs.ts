@@ -5,6 +5,7 @@ import type { Viewer, VisibleSet } from "../bot-visibility.ts";
 import { queuedChannelSends } from "../channel-queue.ts";
 import type { Coordinator } from "../coordinator.ts";
 import { jobView, type ConversationState, type JobScope, type JobView } from "../job-view.ts";
+import { memberRunThreadId } from "../room-member-runs.ts";
 import { hasQueuedSteeredMessages } from "../steer-queue.ts";
 import type { Store } from "../store.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -47,7 +48,10 @@ export function createJobRoutes(deps: JobRouteDeps): RouteHandler {
     const conversation = conversationOf(threadId);
     if (!conversation) return null;
     const owner = store.botByThread(threadId);
-    const { scopes, rows } = coordinator.job(threadId, since, owner?.id);
+    const runs = [threadId, ...(store.groupByThread(threadId)?.memberIds ?? []).map((botId) => memberRunThreadId(threadId, botId))];
+    const found = runs.map((run) => coordinator.job(run, since, owner?.id));
+    const scopes = found.flatMap((job) => job.scopes);
+    const rows = [...new Map(found.flatMap((job) => job.rows).map((row) => [row.id, row])).values()].sort((a, b) => a.createdAt - b.createdAt);
     return jobView({
       threadId, scope, since, now: now(), scopes, rows, conversation, full,
       activityOf: (row) => row.assignee.destination.groupId

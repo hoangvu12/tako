@@ -89,7 +89,7 @@ it("shows a round of @mentioned members waiting on the one replying", async () =
     const planPath = join(session.info.dataDir, "room-plan.json");
     const gate = join(session.info.dataDir, "first.gate");
     writeFileSync(planPath, JSON.stringify({ [first.id]: { reply: "First here", gateFile: gate }, [second.id]: { reply: "Second here" } }));
-    await cli("send-channel", "--channel", room.id, "--text", "@First @Second say hello");
+    await cli("send-channel", "--channel", room.id, "--text", "@First say hello, then @Second say hello");
     const frame = await events.until(f => f.kind === "group" && f.group?.id === room.id &&
       (f.group.queue ?? []).some((e: any) => e.botId === first.id && e.state === "running"), 20_000);
     expect(frame.group.queue.map((e: any) => [e.botId, e.state, e.position, e.of, e.waitingForBotId ?? null]))

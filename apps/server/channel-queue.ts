@@ -13,7 +13,6 @@ export interface ChannelQueueItem {
   text: string;
   replyToId?: string;
   sendId?: string;
-  via?: "api";
   sender?: ResolvedSender;
   trigger?: UsageTrigger;
   reaction?: string;
@@ -42,11 +41,8 @@ export function restoreChannelMessages(owns: (groupId: string, threadId: string)
       console.warn(`[channel-queue] skipped queued row ${row.id.slice(0, 8)}: its room does not own that chat now`);
       continue;
     }
-    // a channel line is only ever stamped "api"; "call" belongs to 1:1 rows
-    const { via, ...payload } = row.payload;
     entry.items.push({
-      ...payload,
-      ...(via === "api" ? { via } : {}),
+      ...row.payload,
       id: row.id,
       queuedAt: row.payload.queuedAt ?? Date.now(),
     });
@@ -65,7 +61,6 @@ export function queueChannelMessage(
   options: {
     replyToId?: string;
     sendId?: string;
-    via?: "api";
     sender?: ResolvedSender;
     trigger?: UsageTrigger;
     reaction?: string;
@@ -80,7 +75,6 @@ export function queueChannelMessage(
     text,
     replyToId: options.replyToId,
     sendId: options.sendId,
-    via: options.via,
     sender: options.sender,
     trigger: options.trigger,
     ...(options.reaction ? { reaction: options.reaction } : {}),
@@ -199,9 +193,7 @@ export function headChannelGroup(items: readonly ChannelQueueItem[]): ChannelQue
   return drainCoalesceHead(items, coalesceIdentity, (item) => item.queuedAt, DRAIN_COALESCE_MAX_ITEMS);
 }
 
-/** An API send has no person behind it and never merges; unattributed local sends are one identity. */
 function coalesceIdentity(item: ChannelQueueItem): string {
-  if (item.via === "api") return `api:${item.id}`;
   if (item.sender) return `person:${item.sender.id ?? item.sender.name}`;
   return "person:local";
 }
