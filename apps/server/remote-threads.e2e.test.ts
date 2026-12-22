@@ -226,3 +226,15 @@ describe("threads on another device", () => {
     expect(refused).toMatch(recentlyOfflineError("server-a", ". Online now: desktop-d (this device)."));
   }, 120_000);
 });
+
+it("a bot whose thread ran here cannot be changed here once its own device is unlinked", async () => {
+  const record = async () => (await serverARecords()).find((bot) => bot.id === desktopDBot);
+  await serverA.start();
+  await vi.waitFor(async () => expect((await bots(serverA)).some((bot) => bot.id === desktopDBot)).toBe(true), { timeout: 20_000 });
+  const before = await record();
+  await desktopD.unlink();
+  await expect.poll(async () => ((await (await fetch(`${serverA.url}/api/devices`)).json()) as DevicesView).devices.length, { timeout: 20_000 }).toBe(1);
+  const refused = await fetch(`${serverA.url}/api/bots/${desktopDBot}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Taken over" }) });
+  expect({ status: refused.status, ...await refused.json() as object }).toEqual({ status: 404, error: "No linked device has this bot, so nothing was changed." });
+  expect((await record())?.name).toBe(before?.name);
+}, 60_000);

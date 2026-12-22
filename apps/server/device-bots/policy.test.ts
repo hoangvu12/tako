@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { ACTION_CATALOG } from "../action-catalog/index.ts";
-import { samplePath, serverRoutes } from "../testing/server-routes.ts";
+import { prefixesWithoutRoutes, routesIn, samplePath, serverSources, unreadableMethodChecks } from "../testing/server-routes.ts";
 import { ANSWERED_WHERE_ASKED } from "./answered-where-asked.ts";
 import { FIRST_MATCHING_POLICY, policyFor } from "./policy.ts";
 
@@ -13,7 +13,8 @@ const samples = [...new Set([...policyRoutes.map(([, path]) => samplePath(path).
 const stayers = new Map(ANSWERED_WHERE_ASKED.flatMap((entry) => entry.routes.map((route) => [route, entry] as const)));
 
 describe("which Device answers a route", () => {
-  const routes = serverRoutes().filter(({ shown }) => !BOT_TOOLS_OR_TESTS.test(shown));
+  const sources = serverSources();
+  const routes = routesIn(sources).filter(({ shown }) => !BOT_TOOLS_OR_TESTS.test(shown));
   const hasPolicy = (method: string, { shown, matches }: (typeof routes)[number]) =>
     policyRoutes.some(([policyMethod, path]) => (policyMethod === method || policyMethod === "*") && path.endsWith("/*") && shown.startsWith(below(path)))
     || samples.some((path) => matches.test(path) && policyFor(method, path));
@@ -29,6 +30,10 @@ describe("which Device answers a route", () => {
       .filter((action) => !policyFor(action.method, samplePath(action.path)) && !staysOnPurpose(action.method, samplePath(action.path)))
       .map((action) => `${action.method} ${action.path}`);
     expect(local, "this route takes an id that may belong to another device. Give it a policy in FIRST_MATCHING_POLICY (apps/server/device-bots/policy.ts) that says which field names the owner, or say in its ANSWERED_WHERE_ASKED entry's `whyNamedIdsStayHere` why it needs none").toEqual([]);
+  });
+
+  it("is read from source the scan understands in full", () => {
+    expect([...unreadableMethodChecks(sources), ...prefixesWithoutRoutes(sources)], "the scan in apps/server/testing/server-routes.ts cannot tell which method or path this answers, so a route could go without a policy. Compare `method` with a literal and the path with a literal or a pattern").toEqual([]);
   });
 
   it("names only routes the server has", () => {

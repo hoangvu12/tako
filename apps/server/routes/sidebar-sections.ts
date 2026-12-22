@@ -3,14 +3,14 @@ import { z } from "zod";
 import type { WireBot } from "../../../packages/shared/wire.ts";
 import { HOME_AWAY, type SidebarOnHome } from "../home/sidebar-on-home.ts";
 import { HomeOffline } from "../home/vault.ts";
-import type { BotRecord, Store } from "../store.ts";
+import { sectionKey, type BotRecord, type Store } from "../store.ts";
 import type { TeamComputers } from "../team-computers.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface SidebarSectionRouteDeps {
   store: Store;
   teamComputers: TeamComputers;
-  onHome: Pick<SidebarOnHome, "sections" | "addSection" | "changeSection">;
+  onHome: Pick<SidebarOnHome, "sections" | "addSection" | "changeSection" | "dropEmptySection">;
   maxBots: number;
   assertTeamComputerChangeIdle(before: BotRecord, after: BotRecord): void | Promise<void>;
   wireBot(bot: BotRecord): WireBot;
@@ -22,6 +22,8 @@ export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): Route
   const createSidebarSectionSchema = z.object({
     name: z.string(),
     botIds: z.array(z.string().regex(/^[\w-]+$/)).max(MAX_WORKSPACE_BOTS).default([]),
+    onlyFrom: z.string().optional(),
+    checkOnly: z.literal(true).optional(),
   }).strict();
 
   const route: RouteHandler = async ({ req, res, url, path, method, json, readBody }) => {
@@ -38,7 +40,7 @@ export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): Route
         if (!parsed.success) return json(res, 400, { error: "Section name must be 1 to 60 characters" });
         nextName = parsed.data.name;
       }
-      const { sections, refused } = await onHome.changeSection(section, nextName);
+      const { sections, refused } = await (method === "DELETE" && url.searchParams.has("onlyEmpty") ? onHome.dropEmptySection(section) : onHome.changeSection(section, nextName));
       if (refused) return json(res, refused.status, { error: refused.error });
       return json(res, 200, { sections });
     }
@@ -46,7 +48,7 @@ export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): Route
       const section = url.searchParams.get("section")?.trim();
       if (!section || !(await onHome.sections()).includes(section)) return json(res, 404, { error: "No such section" });
       const ids = z.array(z.string().regex(/^[\w-]+$/)).max(MAX_WORKSPACE_BOTS);
-      const parsed = z.object({ addBotIds: ids, removeBotIds: ids }).strict().safeParse(await readBody(req));
+      const parsed = z.object({ addBotIds: ids, removeBotIds: ids, checkOnly: z.literal(true).optional() }).strict().safeParse(await readBody(req));
       if (!parsed.success) return json(res, 400, { error: "Provide addBotIds and removeBotIds" });
       const checked = store.updateTeamMembers(section, parsed.data.addBotIds, parsed.data.removeBotIds, true);
       if (!checked.ok) return json(res, checked.reason === "unavailable" ? 404 : 409, { error:
@@ -59,6 +61,7 @@ export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): Route
           if (bot) await assertTeamComputerChangeIdle(bot, { ...bot, section: destination });
         }
       }
+      if (parsed.data.checkOnly) return json(res, 200, { checked: true });
       const result = store.updateTeamMembers(section, parsed.data.addBotIds, parsed.data.removeBotIds);
       if (!result.ok) return json(res, result.reason === "unavailable" ? 404 : 409, { error:
         result.reason === "chief-conflict" ? "There can be only one Chief of Staff. Change the Chief before moving this bot."
@@ -75,16 +78,22 @@ export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): Route
       if (name.length > 60) {
         return json(res, 400, { error: "name must be at most 60 characters" });
       }
-      const botIds = [...new Set(parsed.data.botIds)];
-      if (!name && !botIds.length) return json(res, 400, { error: "Section name is required" });
+      const { onlyFrom, checkOnly } = parsed.data;
+      const asked = [...new Set(parsed.data.botIds)];
+      const kept = () => asked.map((id) => ({ id, section: sectionKey(store.bot(id)?.section) })).filter((bot) => onlyFrom !== undefined && bot.section !== onlyFrom);
+      const moving = () => asked.filter((id) => !kept().some((bot) => bot.id === id));
+      const botIds = moving();
+      if (!name && !asked.length) return json(res, 400, { error: "Section name is required" });
       const checked = store.setBotsSection(botIds, name, true);
       if (!checked.ok) return json(res, checked.reason === "unavailable" ? 404 : 409, { error: checked.reason === "chief-conflict" ? "There can be only one Chief of Staff. Choose one Chief first." : "one or more bots are unavailable" });
-      if (name) await onHome.addSection(name);
       for (const botId of botIds) {
         const bot = store.bot(botId);
         if (bot) await assertTeamComputerChangeIdle(bot, { ...bot, section: name || undefined });
       }
-      const result = store.setBotsSection(botIds, name);
+      if (checkOnly) return json(res, 200, { checked: true });
+      if (name && onlyFrom === undefined) await onHome.addSection(name);
+      const left = kept();
+      const result = store.setBotsSection(moving(), name);
       if (!result.ok) {
         if (result.reason === "chief-conflict") {
           return json(res, 409, {
@@ -93,7 +102,7 @@ export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): Route
         }
         return json(res, 404, { error: "one or more bots are unavailable" });
       }
-      return json(res, 200, { section: name, sections: store.sections, bots: result.bots.map(wireBot) });
+      return json(res, 200, { section: name, sections: store.sections, bots: result.bots.map(wireBot), ...(onlyFrom === undefined ? {} : { kept: left }) });
     }
     return PASS;
   };

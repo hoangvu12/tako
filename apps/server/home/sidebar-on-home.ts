@@ -26,6 +26,7 @@ export interface SidebarOnHome {
   sections(): Promise<string[]>;
   addSection(name: string): Promise<void>;
   changeSection(name: string, nextName: string | null): Promise<Changed>;
+  dropEmptySection(name: string): Promise<Changed>;
   heldOnHome(): readonly string[];
   order(): Promise<Prefs>;
   placeOrder(name: string, value: string | null, at: number): Promise<{ ok: boolean; at: number }>;
@@ -35,7 +36,7 @@ export function startSidebarOnHome(deps: {
   link: DeviceLink;
   home: HomeVault;
   state(): HomeState;
-  store: Pick<Store, "sections" | "keepSectionsIn" | "rememberSections" | "renameSection" | "deleteSection" | "followSection">;
+  store: Pick<Store, "sections" | "keepSectionsIn" | "rememberSections" | "renameSection" | "deleteSection" | "changeEmptySection" | "followSection">;
   teamComputers: TeamComputers;
   settings: Pick<SettingsSync, "ui" | "setUi" | "touch">;
   indexedSections(): string[] | null;
@@ -46,9 +47,12 @@ export function startSidebarOnHome(deps: {
     return !home || isHome;
   };
 
+  const outcomeOf = (error: string | undefined): Changed =>
+    ({ sections: store.sections, ...(error ? { refused: { status: error === "No such section" ? 404 : 409, error } } : {}) });
+
   async function changeHere(section: string, nextName: string | null): Promise<Changed> {
     const error = nextName === null ? store.deleteSection(section) : store.renameSection(section, nextName, deps.teamComputers);
-    if (error) return { sections: store.sections, refused: { status: error === "No such section" ? 404 : 409, error } };
+    if (error) return outcomeOf(error);
     if (deps.state().isHome) {
       const others = link.devices().filter((device) => !device.self && device.online);
       await Promise.allSettled(others.map((device) => link.call(device.id, sectionsFollow, { name: section, nextName }, { timeoutMs: FOLLOW_MS })));
@@ -63,6 +67,7 @@ export function startSidebarOnHome(deps: {
       return store.sections;
     },
     sectionChange: (section: string, nextName: string | null) => changeHere(name.parse(section), name.nullable().parse(nextName)),
+    sectionDropEmpty: (section: string) => outcomeOf(store.changeEmptySection(name.parse(section), null)),
     sidebarOrder(): Prefs {
       const ui = deps.settings.ui();
       return Object.fromEntries(SIDEBAR_PREFS.map((one) => [one, ui[one] ?? { value: null, at: 0 }]));
@@ -139,6 +144,11 @@ export function startSidebarOnHome(deps: {
     },
     async changeSection(section, nextName) {
       const outcome = await onHome.sectionChange(section, nextName);
+      took(outcome.sections);
+      return outcome;
+    },
+    async dropEmptySection(section) {
+      const outcome = await onHome.sectionDropEmpty(section);
       took(outcome.sections);
       return outcome;
     },

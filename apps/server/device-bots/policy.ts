@@ -1,11 +1,15 @@
 import type { AnswerName } from "./answers.ts";
+import { EXPORTS_CHOSEN_BOTS } from "./serve.ts";
 
 export type Subject = "bot" | "room" | "thread" | "routine" | "run" | "wait" | "webhook";
 export interface Named { subject: Subject; in: "path" | "query" | "body"; field: string; onlyWhenBody?: { field: string; is: string } }
 
+export type MergedAnswer = AnswerName | RoutesAnswer;
+export interface NeededThere { feature: string; whenBodyHas: string; olderOnes: string }
+
 export type RoutePolicy =
   | { to: "owner"; by: readonly Named[]; mustShareHolderWith?: readonly Named[]; otherwise?: AnswerName; onDeviceDecides?: true }
-  | { to: "several"; answer: AnswerName | RoutesAnswer; names?: readonly Named[] }
+  | { to: "several"; answer: MergedAnswer; names?: readonly Named[]; needs?: NeededThere }
   | { to: "home-for-bots-elsewhere" };
 type RoutesAnswer = "automations" | "seen-all" | "chat" | "transcripts" | "inbox" | "inbox-line" | "notifications" | "notification" | "read-all" | "needs-you" | "order" | "attachment";
 
@@ -13,7 +17,7 @@ const named = (where: Named["in"]) => (subject: Subject, field: string, onlyWhen
 const path = named("path");
 const body = named("body");
 const query = named("query");
-const several = (answer: Extract<RoutePolicy, { to: "several" }>["answer"], ...names: Named[]): RoutePolicy => ({ to: "several", answer, names });
+const several = (answer: MergedAnswer, ...names: Named[]): RoutePolicy => ({ to: "several", answer, names });
 const owner = (...by: Named[]): RoutePolicy => ({ to: "owner", by });
 const routine = path("routine", "id");
 const webhook = path("webhook", "id");
@@ -75,7 +79,7 @@ export const FIRST_MATCHING_POLICY: ReadonlyArray<readonly [route: string, polic
   ["POST /api/device-moves/:botId", several("device-move", path("bot", "botId"))],
   ["POST /api/sidebar-sections", several("sections", body("bot", "botIds"))],
   ["PUT /api/sidebar-sections", several("sections", body("bot", "addBotIds"), body("bot", "removeBotIds"))],
-  ["POST /api/teams/export", several("team-export", body("bot", "botIds"))],
+  ["POST /api/teams/export", { to: "several", answer: "team-export", names: [body("bot", "botIds")], needs: { feature: EXPORTS_CHOSEN_BOTS, whenBodyHas: "botIds", olderOnes: "can only export all of its bots. Update it, then export again." } }],
 
   ["GET /api/usage", several("usage")],
   ["GET /api/usage.csv", several("usage-csv")],

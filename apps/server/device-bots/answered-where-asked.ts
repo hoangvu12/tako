@@ -49,7 +49,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "POST /api/auth/logout", "POST /api/auth/pair", "POST /api/auth/pairing", "GET /api/auth/pairing", "DELETE /api/auth/pairing/([\\w-]+)", "GET /api/auth/session",
       "GET /api/auth/sessions", "DELETE /api/auth/sessions/([\\w-]+)", "DELETE /api/auth/sessions/[\\w-]+",
       "DELETE /api/auth/sessions/${encodeURIComponent(options.revoke)}", "POST /api/auth/stream-ticket", "POST /api/pair", "GET /api/session", "POST /api/session",
-      "PUT /api/session", "PATCH /api/session", "DELETE /api/session",
     ],
   },
   {
@@ -85,8 +84,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "POST /api/instances/([\\w.-]+)/(refresh-models|install|check|auth/start|auth/complete|auth/cancel|auth/sign-out)", "GET /api/instances/([\\w.-]+)/auth/status",
       "POST /api/instances/([\\w.-]+)/claude-update", "PATCH /api/instances/([\\w.-]+)/icon", "GET /api/instances/([\\w.-]+)/install",
       "GET /api/instances/([\\w.-]+)/leftover-files(/remove)?", "POST /api/instances/([\\w.-]+)/leftover-files(/remove)?",
-      "PUT /api/instances/([\\w.-]+)/leftover-files(/remove)?", "PATCH /api/instances/([\\w.-]+)/leftover-files(/remove)?",
-      "DELETE /api/instances/([\\w.-]+)/leftover-files(/remove)?", "GET /api/instances/${encodeURIComponent(instanceId)}/install",
+      "GET /api/instances/${encodeURIComponent(instanceId)}/install",
       "POST /api/instances/${encodeURIComponent(instanceId)}/install", "PUT /api/instances/${encodeURIComponent(instanceId)}/install",
       "PATCH /api/instances/${encodeURIComponent(instanceId)}/install", "DELETE /api/instances/${encodeURIComponent(instanceId)}/install",
       "GET /api/instances/antigravity-accounts", "POST /api/instances/antigravity-accounts", "POST /api/instances/chatgpt-accounts",
@@ -98,8 +96,8 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     because: "a dusk cloud's own jobs, and moving to one",
     whyNamedIdsStayHere: "the bot is being sent from this device",
     routes: [
-      "GET /api/cloud-connections", "GET /api/cloud-connections/connected-apps", "POST /api/cloud-connections/connected-apps",
-      "PUT /api/cloud-connections/connected-apps", "PATCH /api/cloud-connections/connected-apps", "DELETE /api/cloud-connections/connected-apps",
+      "GET /api/cloud-connections", "POST /api/cloud-connections/connected-apps",
+      "PUT /api/cloud-connections/connected-apps",
       "GET /api/cloud-connections/email", "POST /api/cloud-connections/email", "PUT /api/cloud-connections/email", "PATCH /api/cloud-connections/email",
       "DELETE /api/cloud-connections/email", "GET /api/cloud-connections/mcp/([a-z][a-z0-9_-]{0,31})/sign-in",
       "POST /api/cloud-connections/mcp/([a-z][a-z0-9_-]{0,31})/sign-in", "PUT /api/cloud-connections/mcp/([a-z][a-z0-9_-]{0,31})/sign-in",
@@ -168,6 +166,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     routes: [
       "GET /api/desktop-viewer/(?:local/(?:shared|bot-[a-f0-9]{64}|pool-\\d+)|vps/[\\w-]+)/websockify",
       "GET /api/desktop-viewer/(local/(?:shared|bot-[a-f0-9]{64}|pool-\\d+)|vps/[\\w-]+)(/websockify|/direct)?", "GET /api/desktop-viewer/transport",
+      "POST /api/desktop-viewer/(local/(?:shared|bot-[a-f0-9]{64}|pool-\\d+)|vps/[\\w-]+)(/websockify|/direct)?", "POST /api/desktop-viewer/transport",
     ],
   },
   {
@@ -262,6 +261,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     because: "tool servers run on their own device",
     routes: [
       "GET /api/mcp/servers", "POST /api/mcp/servers", "DELETE /api/mcp/servers/([a-z][a-z0-9_-]{0,31})", "PATCH /api/mcp/servers/([a-z][a-z0-9_-]{0,31})",
+      "PUT /api/mcp/servers/([a-z][a-z0-9_-]{0,31})",
       "POST /api/mcp/servers/([a-z][a-z0-9_-]{0,31})/(sign-in|sign-out)(?:/([0-9a-f-]{36}))?",
       "GET /api/mcp/servers/([a-z][a-z0-9_-]{0,31})/(sign-in|sign-out)(?:/([0-9a-f-]{36}))?",
       "DELETE /api/mcp/servers/([a-z][a-z0-9_-]{0,31})/(sign-in|sign-out)(?:/([0-9a-f-]{36}))?", "POST /api/mcp/servers/([a-z][a-z0-9_-]{0,31})/test",
