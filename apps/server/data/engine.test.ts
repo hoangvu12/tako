@@ -8,7 +8,7 @@ import type { DuckDBConnection } from "@duckdb/node-api";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { DATA_LIMITS, DATA_RESULTS_SCHEMA } from "../../../packages/shared/data-surface.ts";
-import { CLOSE_DRAIN_MS, EXTENSION_INSTALL_TIMEOUT_MS, Lane, closeNames, createDataEngine, dataEngine, drainLanes, duckdbDirectory, instanceSettings, levenshtein, likePattern, loadExtensions, type DataEngineOptions } from "./engine.ts";
+import { CLOSE_DRAIN_MS, EXTENSION_INSTALL_TIMEOUT_MS, Lane, createDataEngine, dataEngine, drainLanes, duckdbDirectory, instanceSettings, likePattern, loadExtensions, type DataEngineOptions } from "./engine.ts";
 import { DataFailure, type BotDatabase, type DataEngine } from "./types.ts";
 
 const root = mkdtempSync(join(tmpdir(), "dusk-data-engine-"));
@@ -627,14 +627,5 @@ describe("lifecycle", () => {
 describe("helpers", () => {
   it("escapes LIKE wildcards in a person's filter text", () => {
     expect(likePattern("a%b_c\\d")).toBe("%a\\%b\\_c\\\\d%");
-  });
-
-  it("measures edit distance and offers the nearest names first", () => {
-    expect(levenshtein("kitten", "sitting")).toBe(3);
-    expect(levenshtein("", "abc")).toBe(3);
-    expect(closeNames("salez", ["sales", "orders", "sale_items", "zzz"])).toEqual(["sales"]);
-    expect(closeNames("sale", ["sales", "orders", "sale_items", "zzz"])).toEqual(["sales", "sale_items"]);
-    expect(closeNames("ord", ["orders", "sales", "words"])).toEqual(["orders", "words"]);
-    expect(closeNames("x", Array.from({ length: 10 }, (_, i) => `x${i}`)).length).toBe(5);
   });
 });

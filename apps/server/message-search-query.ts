@@ -68,6 +68,8 @@ export const afterLatestReset = (alias: string) =>
   `${alias}.at > COALESCE((SELECT MAX(reset.at) FROM messages reset WHERE reset.thread_id = ${alias}.thread_id AND reset.kind = 'compaction' ` +
   "AND json_extract(reset.json, '$.compaction.cleared') = 1), -1)";
 
+const NOT_IN_TRIGRAM_INDEX = "kind = 'design'";
+
 export function searchMessagesInDatabase(database: DatabaseSync, query: string, limit = 40, threadId?: string): SearchHit[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return [];
@@ -75,10 +77,10 @@ export function searchMessagesInDatabase(database: DatabaseSync, query: string, 
   // One conversation's rows are few and indexed by thread already; asking the trigram index first only adds its work.
   const trigrams = threadId ? null : trigramMatchQuery(needle);
   const scope = threadId ? "thread_id = ? AND " : "";
-  const candidates = trigrams ? "rowid IN (SELECT rowid FROM messages_search WHERE messages_search MATCH ?) AND " : "";
+  const candidates = trigrams ? `(rowid IN (SELECT rowid FROM messages_search WHERE messages_search MATCH ?) OR ${NOT_IN_TRIGRAM_INDEX}) AND ` : "";
   const statement = database.prepare(
     "SELECT thread_id, id, at, role, kind, text, json_extract(json, '$.tool.name') AS tool_name, json_extract(json, '$.from.name') AS from_name FROM messages m " +
-      `WHERE ${scope}${candidates}${afterLatestReset("m")} AND ((kind = 'text' AND text IS NOT NULL AND ${holdsNeedle("text")}) ` +
+      `WHERE ${scope}${candidates}${afterLatestReset("m")} AND ((kind IN ('text', 'design') AND text IS NOT NULL AND ${holdsNeedle("text")}) ` +
       `   OR (kind = 'activity' AND tool_name IS NOT NULL AND tool_name NOT LIKE 'recovery:%' AND ${holdsNeedle("tool_name")})) ` +
       "ORDER BY at DESC LIMIT ?",
   );

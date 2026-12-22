@@ -511,6 +511,56 @@
       }
     },
     {
+      "name": "draw_design",
+      "description": "Draw app screens, websites, slides, posters or banners on a canvas the person watches: runs a block of JavaScript on one of your Designs, or on a new one. The skill named design has the commands: read it first.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "design": {
+            "type": "string",
+            "pattern": "^dsg_[0-9a-f]{8}$",
+            "description": "The Design to go on with; without it, a new one."
+          },
+          "name": {
+            "type": "string",
+            "description": "Needed for a new Design; for one you have, its new name."
+          },
+          "code": {
+            "type": "string",
+            "description": "The block. When it fails, nothing changes."
+          }
+        },
+        "required": [
+          "code"
+        ]
+      }
+    },
+    {
+      "name": "read_design",
+      "description": "Read-only: your Designs, newest first; with design, everything in it; with node, only that part.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "design": {
+            "type": "string",
+            "pattern": "^dsg_[0-9a-f]{8}$"
+          },
+          "node": {
+            "type": "string",
+            "description": "A node's id."
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "list_rooms",
       "description": "List the shared rooms (team channels) you belong to, with the other members of each. Call this before post_to_room. One-to-one bot channels are never listed; discover individual teammates with list_bots. A room you are in but cannot post into is named without an id, together with the reason, so you can tell the user why.",
       "inputSchema": {

@@ -1,0 +1,115 @@
+import { parentPort, workerData } from "node:worker_threads";
+import variant from "@jitl/quickjs-singlefile-mjs-release-sync";
+import { newQuickJSWASMModuleFromVariant, type QuickJSContext, type QuickJSHandle } from "quickjs-emscripten-core";
+import type { Design } from "../../../packages/shared/design/design.ts";
+import { BLOCK_LIMITS, TOO_LONG, TOO_MUCH, type BlockJob, type BlockReply, type BlockResult } from "./block.ts";
+import { DesignEdit, NotAllowed } from "./edit.ts";
+
+const FILE = "block.js";
+const NO_PROMISES = "Commands answer at once and nothing runs later. Write the block without await, async and promises.";
+const TOO_BIG = `the Design gets too big. It holds at most ${BLOCK_LIMITS.designBytes / 1024 / 1024} MB.`;
+
+const COMMANDS = {
+  Insert: (edit: DesignEdit, [parent, node, index]: unknown[]) => edit.insert(parent, node, index ?? null),
+  Update: (edit: DesignEdit, [id, changes]: unknown[]) => edit.update(id, changes),
+  Move: (edit: DesignEdit, [id, parent, index]: unknown[]) => edit.move(id, parent, index ?? null),
+  Delete: (edit: DesignEdit, [id]: unknown[]) => edit.delete(id),
+  Get: (edit: DesignEdit, [id, depth]: unknown[]) => edit.get(id ?? null, depth ?? null),
+};
+
+const PRELUDE = `(call, log, names) => {
+  const { stringify, parse } = JSON, { isFinite } = Number, text = String, Failed = Error;
+  const plain = (key, value) => typeof value === "function" || (typeof value === "number" && !isFinite(value)) ? text(value) : value;
+  for (const name of parse(names)) globalThis[name] = (...args) => {
+    const { error, value } = parse(call(name, stringify(args, plain)));
+    if (error) throw new Failed(error);
+    return value;
+  };
+  const shown = (value) => {
+    if (typeof value === "string") return value;
+    try { return stringify(value, plain) ?? text(value); } catch { return text(value); }
+  };
+  const say = (...values) => { log(values.map(shown).join(" ")); };
+  globalThis.console = { log: say, info: say, debug: say, warn: say, error: say };
+  return shown;
+}`;
+
+class Said {
+  #text = "";
+  #cut = false;
+
+  add(line: string): void {
+    const left = BLOCK_LIMITS.outputChars - this.#text.length;
+    this.#cut ||= line.length > left;
+    if (left > 0) this.#text += `${line.slice(0, left)}\n`;
+  }
+
+  toString(): string {
+    return `${this.#text}${this.#cut ? `(cut off after ${BLOCK_LIMITS.outputChars} characters)` : ""}`.trimEnd();
+  }
+}
+
+function failure(thrown: unknown, code: string): string {
+  const { name, message, stack } = (typeof thrown === "object" && thrown ? thrown : {}) as { name?: string; message?: string; stack?: string };
+  const found = /block\.js:(\d+)/.exec(stack ?? "")?.[1];
+  const lastRecordedLine = found && Math.min(Number(found), code.split("\n").length);
+  const stopped = name === "InternalError" ? { interrupted: TOO_LONG, "out of memory": TOO_MUCH }[message ?? ""] : undefined;
+  if (stopped) return `${stopped}${lastRecordedLine ? `, at line ${lastRecordedLine} or after it` : ""}.`;
+  const what = message === undefined ? `the block threw ${JSON.stringify(thrown)}` : `${name && name !== "Error" ? `${name}: ` : ""}${message}`;
+  return `${lastRecordedLine ? `Line ${lastRecordedLine}: ` : ""}${what}${name === "SyntaxError" && /\bawait\b/.test(code) ? `\n${NO_PROMISES}` : ""}`;
+}
+
+const isPromise = (context: QuickJSContext, value: QuickJSHandle) => {
+  const state = context.getPromiseState(value);
+  return state.type !== "fulfilled" || !state.notAPromise;
+};
+
+async function run({ design: stored, name, code, now }: BlockJob): Promise<BlockResult> {
+  const design = JSON.parse(new TextDecoder().decode(stored)) as Design;
+  const edit = new DesignEdit(design);
+  const said = new Said();
+  const sandbox = await newQuickJSWASMModuleFromVariant(variant);
+  const runtime = sandbox.newRuntime({ memoryLimitBytes: BLOCK_LIMITS.memoryMb * 1024 * 1024 });
+  const context = runtime.newContext();
+
+  let given = 0;
+  let survived: string | undefined;
+  const call = context.newFunction("call", (nameHandle, argsHandle) => {
+    const command = context.getString(nameHandle) as keyof typeof COMMANDS;
+    const args = context.getString(argsHandle);
+    try {
+      given += args.length;
+      if (given > BLOCK_LIMITS.designBytes) throw new NotAllowed(TOO_BIG);
+      return context.newString(JSON.stringify({ value: COMMANDS[command](edit, JSON.parse(args) as unknown[]) }));
+    } catch (error) {
+      if (!(error instanceof NotAllowed)) throw error;
+      survived = `${command}: ${error.message}`;
+      return context.newString(JSON.stringify({ error: survived }));
+    }
+  });
+  const log = context.newFunction("log", (line) => said.add(context.getString(line)));
+  const prelude = context.unwrapResult(context.evalCode(PRELUDE, "commands.js"));
+  const shown = context.unwrapResult(context.callFunction(prelude, context.undefined, call, log, context.newString(JSON.stringify(Object.keys(COMMANDS)))));
+
+  parentPort!.postMessage({ ready: true } satisfies BlockReply);
+  const deadline = Date.now() + BLOCK_LIMITS.ms;
+  runtime.setInterruptHandler(() => Date.now() > deadline);
+  const result = context.evalCode(`(function () {${code}\n})()`, FILE);
+  if (result.error) return { ok: false, error: failure(context.dump(result.error), code) };
+  if (runtime.hasPendingJob() || isPromise(context, result.value)) return { ok: false, error: NO_PROMISES };
+  if (context.typeof(result.value) !== "undefined") {
+    const returned = context.callFunction(shown, context.undefined, result.value);
+    if (returned.error) return { ok: false, error: failure(context.dump(returned.error), code) };
+    said.add(`Returned: ${context.getString(returned.value)}`);
+  }
+  if (survived) said.add(`A command failed and the block went on: ${survived}`);
+  if (!edit.changed && (name ?? design.name) === design.name) return { ok: true, said: String(said), name: design.name, revision: design.revision, change: null };
+
+  Object.assign(design, { name: name ?? design.name, revision: design.revision + 1, updatedAt: now });
+  const bytes = new TextEncoder().encode(JSON.stringify(design));
+  if (bytes.length > BLOCK_LIMITS.designBytes) return { ok: false, error: `With this block ${TOO_BIG}` };
+  const screens = design.screens.map((id, index) => ({ id, name: design.nodes[id]!.name ?? `Screen ${index + 1}` }));
+  return { ok: true, said: String(said), name: design.name, revision: design.revision, change: { design: bytes, screens, touched: [...edit.touched] } };
+}
+
+parentPort!.postMessage(await run(workerData as BlockJob) satisfies BlockReply);

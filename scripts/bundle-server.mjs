@@ -37,6 +37,7 @@ const ENTRY_POINTS = [
   "pair-cli.ts",
   "workspace-backup.worker.ts",
   "pdf-text.worker.ts",
+  "designs/block.worker.ts",
   // the container image's entry point
   "server-launcher.ts",
   "proxy-paths.ts",
