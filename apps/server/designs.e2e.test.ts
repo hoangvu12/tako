@@ -275,12 +275,14 @@ it("refuses to draw and to delete in a room and for work that came in from outsi
 it("sends one live event for each block that landed, with what it drew in order, and none for one that failed or changed nothing", async () => {
   const bot = await newBot("Ida");
   await whileLive(bot, async ({ blocks }) => {
-    await turn(bot, [
+    const [, , , read] = await turn(bot, [
       draw({ name: "Shop app", code: `${CART} ${HOME}` }, KEEP_ID),
       draw({ design: "{{design}}", code: `${CART} throw new Error("no");` }, { expectError: true }),
       draw({ design: "{{design}}", code: `return Get();` }),
-      draw({ design: "{{design}}", code: `const [cart, home] = Get(); Update(home.children[0].id, { text: "Corner shop" }); Delete(cart.id);` }),
+      { tool: "read_design", arguments: { design: "{{design}}" } },
+      draw({ design: "{{design}}", code: `const [home, cart] = Get(); Update(home.children[0].id, { text: "Corner shop" }); Delete(cart.id);` }),
     ]);
+    expect(read!.split("\n").slice(1).map((line) => (JSON.parse(line) as { name: string }).name)).toEqual(["Home", "Cart"]);
     const design = await theDesign(bot);
     await expect.poll(() => blocks().map((frame) => frame.design.revision)).toEqual([1, 2]);
     const [first, second] = blocks() as [DesignChangedFrame, DesignChangedFrame];
@@ -302,8 +304,8 @@ it("lets an app that has the Design keep up with a long job, and tells it when i
     const said = await withTools(async (drawNow) => {
       const answers: string[] = [];
       for (const args of [
-        { code: `const [cart, home] = Get(); for (let row = 0; row < 40; row++) Insert(cart.id, { type: "frame", name: "Row " + row, padding: 8, children: [{ type: "text", text: "Item " + row }, { type: "text", text: row + " euro" }] }); Update(home.id, { background: "#fafafa" });` },
-        { code: `const [cart, home] = Get(); Move(cart.children[3].id, home.id, 0); Move(home.id, "canvas", 0); Move(cart.children[5].children[1].id, cart.children[6].id, 0);` },
+        { code: `const [home, cart] = Get(); for (let row = 0; row < 40; row++) Insert(cart.id, { type: "frame", name: "Row " + row, padding: 8, children: [{ type: "text", text: "Item " + row }, { type: "text", text: row + " euro" }] }); Update(home.id, { background: "#fafafa" });` },
+        { code: `const [home, cart] = Get(); Move(cart.children[3].id, home.id, 0); Move(home.id, "canvas", 0); Move(cart.children[5].children[1].id, cart.children[6].id, 0);` },
         { code: `const [home, cart] = Get(); for (const row of cart.children.slice(10, 20)) Delete(row.id); Delete(Insert(home.id, { type: "text", text: "Soon" })); Update(home.children[1].id, { text: "Corner shop", color: "red" });` },
         { code: `Insert(Get()[0].id, { type: "text", text: "Lost" }); Update("nothing", {});` },
         { code: `return 1;`, name: "Corner shop" },

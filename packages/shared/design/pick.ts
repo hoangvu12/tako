@@ -14,9 +14,17 @@ export interface DesignPick {
   name: string;
   text: string;
   screen: { id: string; name: string };
+  number?: number;
 }
 
-/** What a send carries (POST /api/bots/:id/messages `pointed`). */
+/** The Screens on the open Canvas while the person wrote, as they count them (POST /api/bots/:id/messages `inView`). */
+export interface DesignInView {
+  designId: string;
+  revision: number;
+  screens: string[];
+}
+
+/** What a send carries (POST /api/bots/:id/messages `pointed`). `number` is there when it isn't the pick's place in the list. */
 export type Pointed = PointedElement | DesignPick;
 
 /** What the person's row keeps. */

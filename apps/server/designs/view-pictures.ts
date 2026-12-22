@@ -1,4 +1,5 @@
 import type { CanvasKit } from "canvaskit-wasm";
+import { inCanvasOrder } from "../../../packages/shared/design/canvas-order.ts";
 import type { Design, DesignNode } from "../../../packages/shared/design/design.ts";
 import { chooseFonts } from "../../../packages/shared/design-drawing/font-choice.ts";
 import type { createScreens } from "../../../packages/shared/design-drawing/screens.ts";
@@ -72,8 +73,8 @@ export function createPictures(CK: CanvasKit, screens: ReturnType<typeof createS
   }
 
   function overviewOf(design: Design, load: (design: Design) => void): ViewReply<"picture"> {
-    const ids = design.screens.slice(0, MOST_SHEETS * MOST_ON_SHEET);
-    const boxes = screens.of({ ...design, screens: ids });
+    const boxes = screens.of(design);
+    const ids = inCanvasOrder([...boxes].map(([id, { boxOnCanvas }]) => ({ id, ...boxOnCanvas }))).map(({ id }) => id).slice(0, MOST_SHEETS * MOST_ON_SHEET);
     const sheets = fewestReadableSheets(ids.map((id) => boxes.get(id)!.boxOnCanvas));
     const labelled = withLabelScreens(design, ids, sheets);
     load(labelled);
@@ -96,7 +97,7 @@ export function createPictures(CK: CanvasKit, screens: ReturnType<typeof createS
       return { png, shows: `Screens ${before - its.length + 1} to ${before} of ${design.screens.length}, at ${sheet.scale.toFixed(2)} times their size.` };
     });
     const left = design.screens.length - ids.length;
-    return { pictures, note: `Each Screen is under its id and name, side by side and not in its place on the Canvas.${left ? ` The last ${left} are in no picture: take each by its id.` : ""}` };
+    return { pictures, note: `Each Screen is under its id and name. They are in the order they have on the Canvas, row by row and from left to right, not in their places there.${left ? ` The last ${left} are in no picture: take each by its id.` : ""}` };
   }
 
   return { partOf, overviewOf };

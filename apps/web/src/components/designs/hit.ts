@@ -1,8 +1,15 @@
 import type { Point, SeenPart } from "../../../../../packages/shared/design-drawing/parts";
-import type { DesignBox } from "./renderer";
+import { inCanvasOrder } from "../../../../../packages/shared/design/canvas-order";
+import type { DesignBox, DesignView } from "./renderer";
 
 export const screenAt = (boxes: ReadonlyMap<string, DesignBox>, { x, y }: Point): string | undefined =>
   [...boxes].findLast(([, box]) => x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h)?.[0];
+
+export function screensInView(boxes: ReadonlyMap<string, DesignBox>, { x, y, zoom }: DesignView, surface: { width: number; height: number }): string[] {
+  const right = x + surface.width / zoom, bottom = y + surface.height / zoom;
+  const inView = [...boxes].filter(([, box]) => box.x < right && box.x + box.w > x && box.y < bottom && box.y + box.h > y);
+  return inCanvasOrder(inView.map(([id, box]) => ({ id, ...box }))).map(({ id }) => id);
+}
 
 export const cornersOf = ({ x, y, w, h }: DesignBox): Point[] => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
 
@@ -16,6 +23,18 @@ export function grown(corners: readonly Point[], by: number): Point[] {
     }
     return pushed;
   });
+}
+
+export const topRightOf = (corners: readonly Point[]): Point => corners.reduce((best, corner) => (corner.x - corner.y > best.x - best.y ? corner : best));
+
+export function sideBySide(places: readonly Point[], width: number): Point[] {
+  const placed: Point[] = [];
+  for (const { x, y } of places) {
+    const place = { x, y };
+    while (placed.some((other) => Math.hypot(other.x - place.x, other.y - place.y) < width)) place.x -= width;
+    placed.push(place);
+  }
+  return placed;
 }
 
 function isInside({ x, y }: Point, corners: readonly Point[]): boolean {

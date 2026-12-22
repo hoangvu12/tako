@@ -1,6 +1,7 @@
 import type { ServerResponse } from "node:http";
 import type { Design, DesignSummary } from "../../../packages/shared/design/design.ts";
 import { DUSK_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
+import { inWrittenOrder } from "../../../packages/shared/design/canvas-order.ts";
 import { redactSecretsInText } from "../../../packages/shared/redact.ts";
 import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
 import { readChatFile, type ChatFiles } from "../designs/block-media.ts";
@@ -66,11 +67,11 @@ function nodesIn(design: Design, node: string | undefined): { text: string } | {
   if (!found) return { problem: `There is no node with the id ${JSON.stringify(node)} in ${JSON.stringify(design.name)}.` };
   const lines = (ids: readonly string[]) => ids.map((id) => JSON.stringify(nested(found, id, Infinity)));
   if (node) return { text: lines([node]).join("\n") };
-  const { variables = {}, parts = [], screens } = design;
+  const { variables = {}, parts = [] } = design;
   return { text: [
     ...(Object.keys(variables).length ? [`variables: ${JSON.stringify(variables)}`] : []),
     ...(parts.length ? ["parts:", ...lines(parts), "canvas:"] : []),
-    ...lines(screens),
+    ...lines(inWrittenOrder(design)),
   ].join("\n") };
 }
 

@@ -1,6 +1,7 @@
 import { AppWindow, Crosshair } from "../icons";
 import type { Message } from "@/state/store";
 import { t } from "@/lib/i18n";
+import { numbersOf } from "../../../../packages/shared/app-frame/point";
 import { isDesignPick } from "../../../../packages/shared/design/pick";
 import { AppMessage } from "./app/AppMessage";
 import { GoalRunRow } from "./GoalRunCard";
@@ -52,11 +53,21 @@ export function RichMessageRow({ botId, botName, threadId, message, isArriving =
 
 export function UserLineNote({ message }: { message: Message }) {
   if (message.pointed?.length) {
-    const label = t("chat.preview.pointedAt", { parts: message.pointed.map((part) => (isDesignPick(part) ? pickInWords(part) : part.label)).join(", ") });
+    const parts = message.pointed.map((part) => (isDesignPick(part) ? pickInWords(part) : part.label));
+    const label = t("chat.preview.pointedAt", { parts: parts.join(", ") }), numbers = numbersOf(message.pointed);
     return (
-      <span data-pointed-note className="mt-1 flex min-w-0 items-center gap-1 text-[11px] text-ink-tertiary" title={label}>
-        <Crosshair aria-hidden="true" size={11} className="shrink-0" />
-        <bdi dir="auto" className="min-w-0 truncate">{label}</bdi>
+      <span data-pointed-note className="mt-1 flex min-w-0 flex-col gap-1 text-[11px] text-ink-tertiary" title={label}>
+        {(numbers[0] ? parts : [label]).map((words, index) => {
+          const number = numbers[index];
+          return (
+            <span key={index} className="flex min-w-0 items-center gap-1">
+              {number
+                ? <span className="grid size-3.5 shrink-0 place-items-center rounded-full bg-inset text-[10px] font-semibold leading-none tabular-nums">{number}</span>
+                : <Crosshair aria-hidden="true" size={11} className="shrink-0" />}
+              <bdi dir="auto" className="min-w-0 truncate">{words}</bdi>
+            </span>
+          );
+        })}
       </span>
     );
   }

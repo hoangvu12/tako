@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import type { DesignNode } from "../../packages/shared/design/design.ts";
@@ -10,6 +10,7 @@ if (!enabled) console.log("skipping picks on the Canvas: set DUSK_UI_E2E=1 to ru
 const [TODAY_TO_TRIP, SCREEN_W, SCREEN_H] = [470, 390, 844];
 const SCREEN_LEFT = { today: 0, trip: TODAY_TO_TRIP, packing: 2 * TODAY_TO_TRIP };
 const FRIDAY = { x: 125, y: 440 }, SATURDAY = { x: 130, y: 506 };
+const PHOTO = { x: 195, y: 250 }, TILE = { x: 60, y: 440 };
 const MARK_WITHIN = 5;
 const NEAR_THE_BOTTOM = { x: 195, y: 800 };
 
@@ -49,6 +50,19 @@ describe.skipIf(!enabled)("picking on the Canvas", () => {
       expect(gap).toBeLessThan(MARK_WITHIN);
     }
   };
+  const numbers = (): Promise<Record<string, string>> => app.evaluate(`Object.fromEntries([...document.querySelectorAll("[data-pick-number]")]
+    .filter((mark) => mark.checkVisibility({ visibilityProperty: true })).map((mark) => [mark.dataset.pickNumber, mark.textContent]))`);
+  const chipBoxes = (): Promise<Array<{ left: number; width: number }>> => app.evaluate(`[...document.querySelectorAll("[data-pointed-chip]")].map((chip) => { const { left, width } = chip.getBoundingClientRect(); return { left, width }; })`);
+  const watchSends = () => app.evaluate(`{ const send = window.fetch; window.__sends = []; window.fetch = (...args) => { if (/\\/messages$/.test(String(args[0]?.url ?? args[0])) && args[1]?.method === "POST") window.__sends.push(JSON.parse(args[1].body)); return send(...args); }; undefined; }`);
+  const send = async (text: string) => {
+    await app.click(COMPOSER);
+    await app.type(text);
+    await app.press("Enter");
+    await app.until(`window.__sends.some((sent) => sent.text === ${JSON.stringify(text)})`, "the sent message");
+    return app.evaluate(`window.__sends.findLast((sent) => sent.text === ${JSON.stringify(text)})`);
+  };
+  const lastNote = (): Promise<string | undefined> => app.evaluate(`[...document.querySelectorAll("[data-pointed-note]")].at(-1)?.innerText.replace(/\\s+/g, " ")`);
+  const readByTheBot = (): string => JSON.stringify(JSON.parse(readFileSync(join(app.dataDir, "fake-claude-dump.json"), "utf8")).prompt).replaceAll('\\"', '"').replaceAll("\\n", "\n");
   const isOpen = () => app.evaluate(`Boolean(document.querySelector('${CANVAS}'))`);
 
   it("picks a Screen, then a part of it, lets go of a chip, and shows with the sent message what was picked", async () => {
@@ -59,22 +73,96 @@ describe.skipIf(!enabled)("picking on the Canvas", () => {
 
     await pick("trip", FRIDAY);
     expect(await chips()).toEqual(["“Friday” Trip"]);
+    expect(await numbers()).toEqual({});
+    const [alone] = await chipBoxes();
     await pick("trip", SATURDAY, true);
+    await expect.poll(chips).toEqual(["1 “Friday” Trip", "2 “Saturday” Trip"]);
+    expect((await chipBoxes())[0]).toEqual(alone);
+    await pick("today", PHOTO, true);
+    await pick("today", PHOTO, true);
     await pick("packing", FRIDAY, true);
-    expect(await chips()).toEqual(["“Friday” Trip", "“Saturday” Trip", "Packing list"]);
-    expect(await marks()).toHaveLength(3);
+    await pick("today", TILE, true);
+    expect(await chips()).toEqual(["1 “Friday” Trip", "2 “Saturday” Trip", "3 A part of the design Today", "4 Packing list", "5 A part of the design Today"]);
+    const [friday, saturday, photo, packing, tile] = await marks() as [string, string, string, string, string];
+    expect(await numbers()).toEqual({ [friday]: "1", [saturday]: "2", [photo]: "3", [packing]: "4", [tile]: "5" });
 
-    await app.click("[data-pointed-chip=packing] button");
-    expect(await chips()).toEqual(["“Friday” Trip", "“Saturday” Trip"]);
-    expect(await marks()).toHaveLength(2);
+    const widths = (await chipBoxes()).map(({ width }) => width);
+    await app.click(`[data-pointed-chip=${photo}] button`);
+    expect(await chips()).toEqual(["1 “Friday” Trip", "2 “Saturday” Trip", "4 Packing list", "5 A part of the design Today"]);
+    expect(await numbers()).toEqual({ [friday]: "1", [saturday]: "2", [packing]: "4", [tile]: "5" });
+    expect((await chipBoxes()).map(({ width }) => width)).toEqual(widths.toSpliced(2, 1));
 
-    await app.type("Bigger, please");
+    await app.type("1 bigger, 2 in the blue of 4");
     await app.press("Enter");
-    await app.until(`document.querySelector("[data-pointed-note]")`, "the note under the sent message");
-    expect(await app.evaluate(`document.querySelector("[data-pointed-note]").textContent`)).toBe("Pointed at “Friday” in Trip, “Saturday” in Trip");
+    await expect.poll(lastNote).toBe("1 “Friday” in Trip 2 “Saturday” in Trip 4 Packing list 5 A part of the design in Today");
+    await expect.poll(readByTheBot).toContain("1 bigger, 2 in the blue of 4");
+    expect(readByTheBot().split("\n").flatMap((line) => /^\d\. [^;]*/.exec(line)?.[0] ?? [])).toEqual([
+      `1. text ${friday} in the Screen "Trip" (trip)`, `2. text ${saturday} in the Screen "Trip" (trip)`, '4. Screen "Packing list" (packing)', `5. frame ${tile} in the Screen "Today" (today)`,
+    ]);
     expect(await chips()).toEqual([]);
     expect(await marks()).toEqual([]);
   }, 120_000);
+
+  it("shows no number for one pick, in the composer, on the Canvas or with the sent message, unless it kept a higher one", async () => {
+    await open();
+    await pick("trip", FRIDAY);
+    await pick("packing", FRIDAY, true);
+    await app.click("[data-pointed-chip=packing] button");
+    await expect.poll(chips).toEqual(["Trip"]);
+    await expect.poll(numbers).toEqual({});
+    await app.type("Bigger, please");
+    await app.press("Enter");
+    await expect.poll(lastNote).toBe("Pointed at Trip");
+
+    await pick("trip", FRIDAY);
+    await pick("packing", FRIDAY, true);
+    await app.click("[data-pointed-chip=trip] button");
+    await expect.poll(chips).toEqual(["2 Packing list"]);
+    expect(await numbers()).toEqual({ packing: "2" });
+    await app.type("Smaller, please");
+    await app.press("Enter");
+    await expect.poll(lastNote).toBe("2 Packing list");
+  }, 120_000);
+
+  it("keeps the numbers of picks at one corner apart", async () => {
+    await open();
+    app.design = { ...app.design!, revision: 4, nodes: { ...app.design!.nodes, cover: { id: "cover", type: "frame", name: "Cover", left: 940, top: 900, width: 390, height: 300, children: ["photo"] }, photo: { id: "photo", type: "frame", name: "Photo", width: 390, height: 200, background: "#ff0000", children: [] } }, screens: [...app.design!.screens, "cover"] };
+    await app.change({ revision: 4 });
+    await app.until(`document.querySelector("[data-canvas-screen=cover]")`, "the new Screen");
+    await app.click("[data-canvas-fit]");
+    await app.settled();
+    await pick("packing", { x: 195, y: 1000 });
+    await pick("packing", { x: 195, y: 1000 }, true);
+    await pick("packing", { x: 195, y: 1150 }, true);
+    expect((await marks()).toSorted()).toEqual(["cover", "photo"]);
+    const [photo, cover] = [await app.box("[data-pick-number=photo] circle"), await app.box("[data-pick-number=cover] circle")];
+    expect(Math.abs(photo.x - cover.x)).toBeGreaterThanOrEqual(photo.width);
+  }, 120_000);
+
+  it("sends what the open Canvas shows with a message that points at nothing", async () => {
+    await open();
+    await watchSends();
+    const seen = { designId: app.design!.id, revision: app.design!.revision };
+    const notes = () => app.evaluate(`document.querySelectorAll("[data-pointed-note]").length`), notesBefore = await notes();
+    const whole = await send("Which one is best?");
+    expect(whole.inView).toEqual({ ...seen, screens: ["today", "trip", "packing"] });
+    expect(whole).not.toHaveProperty("pointed");
+    await app.until(`[...document.querySelectorAll("[data-message-row]")].some((row) => row.innerText.includes("Which one is best?"))`, "the sent message in the chat");
+    expect(await notes()).toBe(notesBefore);
+
+    for (let step = 0; step < 3; step++) await app.wheel(await on("trip", FRIDAY), { y: -300 }, true);
+    await app.settled();
+    expect((await send("And this one?")).inView).toEqual({ ...seen, screens: ["trip"] });
+
+    await pick("trip", FRIDAY);
+    const pointing = await send("Bigger");
+    expect(pointing.pointed).toHaveLength(1);
+    expect(pointing).not.toHaveProperty("inView");
+
+    await app.press("Escape");
+    await app.until(`!document.querySelector("[data-canvas-column]")`, "the closed Canvas");
+    expect(await send("Thanks")).not.toHaveProperty("inView");
+  }, 180_000);
 
   it("brings the chips and the words back when the send fails", async () => {
     await open();

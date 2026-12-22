@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { Design, DesignNode, DesignNodeType } from "../../../packages/shared/design/design.ts";
 import type { DesignChange } from "../../../packages/shared/design/live.ts";
+import { inWrittenOrder } from "../../../packages/shared/design/canvas-order.ts";
 import { isProperty, NEEDED, type DesignPlace } from "../../../packages/shared/design/properties.ts";
 import type { SheetOf } from "../../../packages/shared/design-drawing/font-choice.ts";
 import type { BlockImages } from "./block-images.ts";
@@ -33,6 +34,9 @@ function idPrefixFor(revision: number): string {
   }
   return word;
 }
+
+export const revisionThatMade = (id: string): number => Math.max(...id.split("-").map((made) =>
+  [.../^[a-z]*/.exec(made)![0]].reduce((revision, letter) => revision * 26 + letter.charCodeAt(0) - 96, 0)));
 
 interface Spot { level: number; parent: DesignNodeType | null; insidePart?: string; words: TextSoFar; where?: string }
 
@@ -197,7 +201,7 @@ export class DesignEdit {
   get(id: unknown, depth: unknown): NestedNode | NestedNode[] | Design["variables"] {
     if (depth !== null && (typeof depth !== "number" || !Number.isInteger(depth) || depth < 0)) throw new NotAllowed(`the depth is ${short(depth)}. It takes a whole number, 0 or more.`);
     const all = (ids: readonly string[]) => ids.map((each) => nested(this.design, each, depth ?? Infinity));
-    if (id === null || id === CANVAS) return all(this.design.screens);
+    if (id === null || id === CANVAS) return all(inWrittenOrder(this.design));
     if (id === PARTS) return all(this.design.parts ?? []);
     if (id === VARIABLES) return this.design.variables ?? {};
     const inside = typeof id === "string" && this.#placementAndIdsInside(id).length ? withNode(this.design, id) : null;

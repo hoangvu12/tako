@@ -66,12 +66,23 @@ describe("commands", () => {
   });
 
   it("puts nodes at the index given, among the others", async () => {
-    const { said } = await drawn(TWO_SCREENS, `${FIND}
+    const { said, design } = await drawn(TWO_SCREENS, `${FIND}
       Insert(home.id, { type: "text", text: "First" }, 0);
       Move(footer.id, home.id, 1);
       Move(cart.id, "canvas", 0);
-      return [Get().map((screen) => screen.name), Get(home.id).children.map((node) => node.text ?? node.name)];`);
-    expect(said).toBe('Returned: [["Cart","Home"],["First","Open until nine","Header"]]');
+      return Get(home.id).children.map((node) => node.text ?? node.name);`);
+    expect(said).toBe('Returned: ["First","Open until nine","Header"]');
+    expect(design.screens.map((id) => design.nodes[id]!.name)).toEqual(["Cart", "Home"]);
+  });
+
+  it("lists the Screens row by row and from the left, however they were added", async () => {
+    const at = (name: string, left: number | string, top: number, more = "") => `Insert("canvas", { type: "frame", name: "${name}", left: ${left}, top: ${top}, width: 390, ${more} });`;
+    const { said, design } = await drawn(`SetVariables({ "--far": 980 });
+      ${at("Fifth", 490, 950, "height: 844")} ${at("Third", '"var(--far)"', 0, "height: 844")} ${at("Fourth", -100, 800)}
+      ${at("Second", 490, 60)} ${at("First", 0, 0, "height: 700")}
+      return Get().map((screen) => screen.name);`);
+    expect(said).toBe('Returned: ["First","Second","Third","Fourth","Fifth"]');
+    expect(design.screens.map((id) => design.nodes[id]!.name)).toEqual(["Fifth", "Third", "Fourth", "Second", "First"]);
   });
 
   it.each([
