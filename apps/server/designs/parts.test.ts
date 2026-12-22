@@ -251,7 +251,7 @@ describe("a named value", () => {
     ["removing one still in use", `SetVariables({ "--accent": null });`, `--line is "1px solid var(--accent)", and there is no --accent.`],
     ["values that go round", `SetVariables({ "--accent": "var(--line)" });`, `would be made from itself: --accent uses --line uses --accent.`],
     ["values that double at every step", `SetVariables(Object.fromEntries(Array.from({ length: 60 }, (_, n) => ["--v" + n, n ? \`var(--v\${n - 1}) var(--v\${n - 1})\` : "0 0 1px red"])));`, `--v7 is longer than 2000 characters with the named values it uses filled in.`],
-    ["a value with a long one in it many times", `Insert("canvas", { type: "frame", boxShadow: "var(--line) ".repeat(60) });`, `is longer than 2000 characters with the named values it uses filled in.`],
+    ["a value with a long one in it many times", `Insert(Get()[0].id, { type: "frame", boxShadow: "var(--line) ".repeat(60) });`, `, which is longer than 2000 characters with the named values it uses filled in.`],
     ["a name without dashes", `SetVariables({ accent: "red" });`, `"accent" can't be a name. One starts with two dashes, such as "--accent".`],
     ["a value that is a list", `SetVariables({ "--accent": ["red"] });`, `--accent is ["red"]. It takes a number or a string.`],
     ["values that aren't an object", `SetVariables("--accent", "red");`, `the values are "--accent". Give an object`],
