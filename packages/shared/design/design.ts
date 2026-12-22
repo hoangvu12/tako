@@ -1,6 +1,9 @@
 import type { DesignProperty } from "./properties.ts";
 
-export type DesignNodeType = "frame" | "text" | "image" | "icon" | "path";
+export type DrawnNodeType = "frame" | "text" | "image" | "icon" | "path";
+
+/** A `part` is one place of a Shared part. */
+export type DesignNodeType = DrawnNodeType | "part";
 
 export type DesignStyle = Partial<Record<DesignProperty, string | number>>;
 
@@ -19,7 +22,20 @@ export type DesignNode = {
   fonts?: string;
   /** Icon nodes only, set by the server: what the icon draws, as an SVG path. */
   outline?: string;
+  /** Nodes of type `part` only: the id of the Shared part's outermost node. What the placement says itself goes on top of that node. */
+  part?: string;
+  /** Nodes of type `part` only: what looks different inside this one. */
+  changes?: DesignDifferences;
 } & DesignStyle;
+
+/** What one placement of a Shared part shows differently in one node. `display: "none"` leaves the node out. */
+export type DesignDifference = Partial<Omit<DesignNode, "id" | "type" | "children" | "part">>;
+
+/** By the id the node has in the Shared part. */
+export type DesignDifferences = Record<string, DesignDifference>;
+
+/** Named values, such as `{ "--accent": "#e4572e", "--space": 12 }`. A property uses one as `var(--accent)`, and so can another named value. */
+export type DesignVariables = Record<string, string | number>;
 
 /** A Design as stored and sent: every node by id, so a change is the nodes it touched. */
 export interface Design {
@@ -34,6 +50,10 @@ export interface Design {
   updatedAt: number;
   /** Ids of the top-level frames, back to front. Their `left` and `top` place them on the Canvas. */
   screens: string[];
+  /** Ids of the outermost nodes of the Shared parts. Their names are unique, and they lie nowhere on the Canvas. */
+  parts?: string[];
+  variables?: DesignVariables;
+  /** The nodes of Screens and of Shared parts. `plainDesign` turns placements and named values into nodes that can be drawn. */
   nodes: Record<string, DesignNode>;
 }
 

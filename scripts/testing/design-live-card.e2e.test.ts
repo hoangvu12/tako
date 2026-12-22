@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/
 import { DesignStore, summaryOf } from "../../apps/server/designs/store.ts";
 import { DESIGN_ID, tripsCard } from "./chat-gallery/design-samples.ts";
 import { startJob } from "./design-job-player.ts";
-import { changeJob, ferryJob, stepsOf } from "./design-jobs.ts";
+import { changeJob, ferryJob, sharedPartsJob, stepsOf } from "./design-jobs.ts";
 import { CANVAS, CARD, openDesignsApp, SURFACE, type DesignsApp, type Frame } from "./designs-app.ts";
 import { designId } from "./kept-designs.ts";
 
@@ -82,6 +82,21 @@ describe.skipIf(!enabled)("the card of a Design a bot works on", () => {
     expect(await picture()).toBe(first);
     expect(await app.evaluate(`document.querySelectorAll('${CARD}')[1].querySelector("img").src`)).not.toBe(first);
   }, 180_000);
+
+  it("shows a change of a Shared part, names a Screen that has one, and ends on its picture", async () => {
+    await app.load({ graphics: true, talk: "asked" });
+    const job = startJob(app, sharedPartsJob(DESIGN_ID, app.botId), "shared-parts");
+    await job.next();
+    await isLive();
+    await job.next();
+    await app.until(`document.querySelector('${CARD}').innerText.includes("Thinking")`, "a pause");
+    await countLooks();
+    await job.next();
+    await app.until(`/Fixing (Today|Tickets)/.test(document.querySelector('${CARD}').innerText)`, "the word for the change");
+    expect(await app.evaluate("window.__looks")).toBeGreaterThan(0);
+    await job.playAll(5);
+    await isAtRest();
+  }, 120_000);
 
   it("draws on one surface, however many cards there are, and on none out of sight", async () => {
     await app.load({ graphics: true, talk: "asked", height: 640 });

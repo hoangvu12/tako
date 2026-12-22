@@ -111,7 +111,7 @@ export function pageOf(design: Design, screen: PlacedNode, { reachOf, urlOf, pix
         const className = classFor(node, looksOf(node));
         return svgOf(node, { color: "currentColor", attributes: `${className && `class="${className}" `}aria-hidden="true"` });
       }
-      case "frame": return boxOf(placed, children.length && !lookOf(node).display ? [["display", "flex"]] : [], isPlainButton(placed) ? "button" : LANDMARKS.get(node.name?.trim().toLowerCase() ?? "") ?? "div");
+      default: return boxOf(placed, children.length && !lookOf(node).display ? [["display", "flex"]] : [], isPlainButton(placed) ? "button" : LANDMARKS.get(node.name?.trim().toLowerCase() ?? "") ?? "div");
     }
   }
 

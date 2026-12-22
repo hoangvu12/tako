@@ -48,6 +48,12 @@ export function changedNodes(before: Design, after: Design): string[] {
   return changed;
 }
 
+export function nodesToPlay(before: Design, after: Design, drawn: readonly string[]): string[] {
+  const isNew = (id: string) => Boolean(after.nodes[id] && !before.nodes[id]);
+  const isInNewPlacement = (id: string) => id.split("-").slice(0, -1).some((_, end, path) => isNew(path.slice(0, end + 1).join("-")));
+  return [...new Set([...drawn, ...changedNodes(before, after)])].filter((id) => !isInNewPlacement(id));
+}
+
 export function designWithout(design: Design, changes: ReadonlyArray<{ nodes: Readonly<Record<string, DesignNode | null>>; screens?: readonly string[] }>): Design {
   const drawn = new Set(changes.flatMap(({ nodes }) => Object.keys(nodes)));
   const added = [

@@ -28,7 +28,7 @@ export function htmlOf(design: Design, urlOf: UrlOf): string {
       case "text": return `<div ${start(`${TEXT} ${families(node)}`)}>${words(node)}</div>`;
       case "image": return `<img src="${urlOf((node as DesignValues).src!)}" ${start(NODE)}>`;
       case "icon": case "path": return `<img src="${imageOf(node)}" ${start(NODE)}>`;
-      case "frame": return `<div ${start(FRAME)}>${(node.children ?? []).map((child) => element(child)).join("")}</div>`;
+      default: return `<div ${start(FRAME)}>${(node.children ?? []).map((child) => element(child)).join("")}</div>`;
     }
   };
   const fonts = new Set([INTER, ...Object.values(design.nodes).flatMap(filesOf).filter((file) => file.endsWith(".woff2"))]);
