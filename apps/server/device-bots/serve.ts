@@ -10,6 +10,7 @@ import { LINK_PERSON_HEADER } from "../request-auth.ts";
 
 export const OWN_ONLY_HEADER = "x-dusk-own-only";
 export const THREAD_ROUTED_HEADER = "x-dusk-thread-routed";
+export const LIVES_ON_HEADER = "x-dusk-lives-on";
 export const RELAYED_FIELD = "relayedFrom";
 
 export const appRequest = linkRoute("app-request",

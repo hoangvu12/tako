@@ -322,7 +322,10 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const call = coordinateCall(args);
     if ("text" in call) return call;
     const { canonical, ids, brief, expecting } = call;
-    if (typeof canonical.device === "string" && canonical.device.trim()) return coordinateRemoteBots(canonical.device, ids, canonical, brief, context);
+    if (typeof canonical.device === "string" && canonical.device.trim()) {
+      const remote = await coordinateRemoteBots(canonical.device, ids, canonical, brief, context);
+      if (!("here" in remote)) return remote;
+    }
     const r = await api("/api/internal/coordinate-bots", { method: "POST", body: JSON.stringify({
       groupId: canonical.group_id, botIds: ids, message: brief, expecting: expecting || undefined,
       reason: typeof canonical.reason === "string" && canonical.reason.trim() ? canonical.reason.trim() : undefined,

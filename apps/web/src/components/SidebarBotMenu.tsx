@@ -20,6 +20,7 @@ import { attachSubmenuAim, submenuBridgeBox, submenuIntent, type Point, type Sub
 import { openBotSettingsPage } from "./bot-panel/panel-link";
 import type { MenuState } from "./Sidebar";
 import { departmentNames, moveBotsToSection, useMayMoveBots } from "./bot-sections";
+import { useAskDialog } from "./AskConfirm";
 import { moveBotToDevice, useMoveTargets } from "./BotDeviceMove";
 import { friendlyError } from "../lib/plain-error";
 
@@ -82,6 +83,8 @@ export function BotContextMenu({
   const remoteClient = window.duskDesktop?.remoteClient?.active === true;
   const bot = shown ? state.bots.find((b) => b.id === shown.botId) : undefined;
   const devices = useMoveTargets(menu && mayMove ? bot : undefined);
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const [askMove, moveDialog] = useAskDialog(state.bots.find((one) => one.id === movingId));
   const latestMenu = useRef(menu);
   useLayoutEffect(() => { latestMenu.current = menu; }, [menu]);
   const readInFlight = useRef(false);
@@ -180,7 +183,7 @@ export function BotContextMenu({
     };
   });
 
-  if (!motion.shown || !bot || !shown) return null;
+  if (!motion.shown || !bot || !shown) return moveDialog;
   const deleting = state.deletingBots[bot.id] === true;
   const visibleBotCount = state.bots.filter((candidate) => !candidate.hidden).length;
   const archiveBlocked = Boolean(bot.chiefOfStaff) || visibleBotCount <= 1;
@@ -256,7 +259,8 @@ export function BotContextMenu({
     ? flyoutButton("move", moveRef, "folder", t("sidebar.grok.moveTo"))
     : onNewSection ? grokItem("folder-plus", t("sidebar.grok.moveToNewSection"), () => onNewSection(bot.id)) : null;
   const deviceItems = devices.map((device) => grokItem("device-desktop", device.name, () => {
-    void moveBotToDevice(bot, device).then(onClose, (error: unknown) => setReadError({ botId: bot.id, message: friendlyError(error) }));
+    setMovingId(bot.id);
+    void moveBotToDevice(bot, device, askMove).then(onClose, (error: unknown) => setReadError({ botId: bot.id, message: friendlyError(error) }));
   }, { keepOpen: true }));
   const moveToDevice = mayMove && deviceItems.length && !bot.movedTo && !bot.defaultBot ? flyoutButton("device", deviceRef, "device-desktop", t("sidebar.grok.moveToDevice")) : null;
   const rename = onRename && grokItem("pencil-square", t("sidebar.grok.renameBot"), () => onRename(bot.id));
@@ -281,7 +285,7 @@ export function BotContextMenu({
     [settings],
     whileOnline("remove", [hide, remove]),
   ].map((group) => group.filter(Boolean)).filter((group) => group.length > 0);
-  return <>{createPortal(
+  return <>{moveDialog}{createPortal(
     <div
       ref={menuRef}
       data-bot-menu

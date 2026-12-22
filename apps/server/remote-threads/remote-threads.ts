@@ -371,6 +371,8 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     const device = onlineDevice(link, wanted);
     if (device instanceof DeviceLinkError) return { status: device.status, body: { error: device.message } };
     if (device.self) return { status: 200, body: { here: true, device: device.name } };
+    if (body.mode === "wait") return { status: 400, body: { error: 'mode "wait" does not reach another device. Send it again without mode; its result resumes you here.' } };
+    if (body.isolation === "worktree") return { status: 400, body: { error: 'isolation "worktree" works only for teammates on this computer. Use isolation "shared".' } };
     const worker = body.teammate === undefined ? from : store.bots.find((bot) => bot.id === body.teammate && canReach(from, bot));
     if (!worker) return { status: 403, body: { error: "That teammate is not available to you." } };
     const asked = await ask?.({ tool: DEVICE_THREAD_CARD, subject: device.name, change: `${worker === from ? "" : `@${worker.name}: `}#${title}\n\n${message}` });

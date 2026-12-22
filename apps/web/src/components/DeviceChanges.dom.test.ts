@@ -66,6 +66,7 @@ beforeEach(() => {
     const ask = `${init?.method ?? "GET"} ${String(input)}`;
     asked.push(ask);
     const answer = answers[ask] ?? answers[ask.split("?")[0]!];
+    if (answer instanceof Response) return answer.clone();
     return answer === "down" ? new Response('{"error":"not now"}', { status: 503 }) : new Response(JSON.stringify(answer ?? {}));
   }));
 });
@@ -303,6 +304,20 @@ describe("what was open in a bot's screen when its device went offline", () => {
     expect(works()).toEqual(names);
     await show(menu, { bots: [atlas, away] });
     expect(works()).toEqual(["Copy conversation ID", "Bot settings"]);
+    expect(text()).toContain("laptop-c is offline");
+  });
+
+  it("a bot's move can't be confirmed, even after its menu closed", async () => {
+    answers["GET /api/devices"] = { devices: [{ ...SERVER, online: true, self: false }] };
+    answers["POST /api/device-moves/juniper"] = new Response(JSON.stringify({ error: "x", confirm: "one", staysBehind: [{ kind: "webhook", names: ["Sales form"] }] }), { status: 409 });
+    const menu = (open: boolean) => createElement(BotContextMenu, { menu: open ? { botId: juniper.id, x: 0, y: 0 } as Parameters<typeof BotContextMenu>[0]["menu"] : null, onClose() {}, onArchive() {}, onDelete() {} });
+    await show(menu(true));
+    await press("Move to device");
+    await press("server-a");
+    await show(menu(false));
+    expect(usable(button("Move bot"))).toBe(true);
+    await show(menu(false), { bots: [atlas, away] });
+    expect(usable(button("Move bot"))).toBe(false);
     expect(text()).toContain("laptop-c is offline");
   });
 
