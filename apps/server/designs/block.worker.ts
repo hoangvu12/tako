@@ -5,11 +5,13 @@ import type { Design } from "../../../packages/shared/design/design.ts";
 import { BLOCK_LIMITS, MAX_LIVE_CHANGE_CHARS, TOO_LONG, TOO_MUCH, type BlockJob, type BlockReply, type BlockResult, type NodeOrWholeDesign } from "./block.ts";
 import { DesignEdit, NotAllowed } from "./edit.ts";
 import { isKept, keptFilesOf, keptSheet } from "./kept-files.ts";
+import { writtenOutNodeCount } from "./parts.ts";
 import { isKeptFont } from "./web-fonts.ts";
 
 const FILE = "block.js";
 const SHOWN_LINE_CHARS = 120;
 const NO_PROMISES = "Commands answer at once and nothing runs later. Write the block without await, async and promises.";
+const MOST_NODES = 100_000;
 const TOO_BIG = `the Design gets too big. It holds at most ${BLOCK_LIMITS.designBytes / 1024 / 1024} MB.`;
 
 const COMMANDS = {
@@ -17,11 +19,9 @@ const COMMANDS = {
   Update: (edit: DesignEdit, [id, changes]: unknown[]) => edit.update(id, changes),
   Move: (edit: DesignEdit, [id, parent, index]: unknown[]) => edit.move(id, parent, index ?? null),
   Delete: (edit: DesignEdit, [id]: unknown[]) => edit.delete(id),
+  SetVariables: (edit: DesignEdit, [values]: unknown[]) => edit.setVariables(values),
   Get: (edit: DesignEdit, [id, depth]: unknown[]) => edit.get(id ?? null, depth ?? null),
-  TakeScreenshot(edit: DesignEdit, [id]: unknown[], pictures: Set<NodeOrWholeDesign>) {
-    const seen = edit.get(id ?? null, 0);
-    pictures.add(Array.isArray(seen) ? null : seen.id);
-  },
+  TakeScreenshot: (edit: DesignEdit, [id]: unknown[], pictures: Set<NodeOrWholeDesign>) => void pictures.add(edit.toPicture(id ?? null)),
 };
 
 const PRELUDE = `(call, log, names, seed) => {
@@ -122,6 +122,9 @@ async function run({ design: stored, copied, name, code, now, folder, copies, se
   if (survived) said.add(`A command failed and the block went on: ${survived}`);
   if (!copied && !edit.changed && (name ?? design.name) === design.name) return { ok: true, said: String(said), name: design.name, revision: design.revision, pictures: [...pictures], change: null };
 
+  const nodes = writtenOutNodeCount(design);
+  if (nodes > MOST_NODES) return { ok: false, error: `With this block the Design has ${nodes} nodes, counting a Shared part each time it is placed. It holds at most ${MOST_NODES}.` };
+
   const { unread } = edit.chooseFonts((family) => keptSheet(folder, family));
   const needed = [...keptFilesOf(design)];
   const uncopied = { images: [...edit.images.uncopied], fontFamilies: unread, fontFiles: needed.filter((file) => isKeptFont(file) && !isKept(folder, file)) };
@@ -131,12 +134,12 @@ async function run({ design: stored, copied, name, code, now, folder, copies, se
   const bytes = new TextEncoder().encode(JSON.stringify(design));
   if (bytes.length > BLOCK_LIMITS.designBytes) return { ok: false, error: `With this block ${TOO_BIG}` };
   const screens = design.screens.map((id, index) => ({ id, name: design.nodes[id]!.name ?? `Screen ${index + 1}` }));
-  const live = copied ? { nodes: design.nodes, screens: design.screens } : edit.change();
+  const live = copied ? { nodes: design.nodes, screens: design.screens, parts: design.parts, variables: design.variables } : edit.change();
   const fits = JSON.stringify(live).length <= MAX_LIVE_CHANGE_CHARS;
   const change = {
     design: bytes,
     screens,
-    touched: copied ? design.screens : [...edit.touched],
+    touched: copied ? design.screens : edit.touchedScreens(),
     live: fits ? live : undefined,
     keptFiles: needed.filter((file) => isKept(folder, file)),
   };

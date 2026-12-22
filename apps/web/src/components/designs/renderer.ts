@@ -1,6 +1,7 @@
 import type { CanvasKit } from "canvaskit-wasm";
 import canvaskitWasm from "canvaskit-wasm/bin/canvaskit.wasm?url";
 import type { Design } from "../../../../../packages/shared/design/design";
+import { plainDesign } from "../../../../../packages/shared/design/plain";
 import { designFilePath } from "../../../../../packages/shared/design/routes";
 import { INTER, isBundled } from "../../../../../packages/shared/design-drawing/fonts";
 import type { partsOf, SeenPart } from "../../../../../packages/shared/design-drawing/parts";
@@ -89,14 +90,16 @@ export async function openTunedRenderer(canvas: HTMLCanvasElement, tuning: Parti
   const files = bringFiles(texts.files, readFile, frames.drawAgainWith);
   return {
     screens(design) {
-      files.bringFor(design);
-      return frames.screens(design);
+      const plain = plainDesign(design);
+      files.bringFor(plain);
+      return frames.screens(plain);
     },
     draw(design, view) {
-      files.bringFor(design);
-      frames.draw(design, view);
+      const plain = plainDesign(design);
+      files.bringFor(plain);
+      frames.draw(plain, view);
     },
-    parts: (design, screen) => partsOf(CK, texts, design, screen),
+    parts: (design, screen) => partsOf(CK, texts, plainDesign(design), screen),
     close() {
       files.close();
       frames.close();

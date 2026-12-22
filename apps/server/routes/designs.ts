@@ -4,8 +4,8 @@ import { DUSK_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
 import { redactSecretsInText } from "../../../packages/shared/redact.ts";
 import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
 import type { ImageSources } from "../designs/block-media.ts";
-import { nested } from "../designs/edit.ts";
 import type { createOtherBots } from "../designs/other-bots.ts";
+import { nested, withNode } from "../designs/parts.ts";
 import type { DesignStore } from "../designs/store.ts";
 import type { Views } from "../designs/views.ts";
 import type { DesignWriter } from "../designs/writer.ts";
@@ -61,8 +61,16 @@ const COLUMNS = "(id | name | Screens | revision | changed):";
 const SIZES_KEY = "id, type, name and text, then left,top in its Screen and width x height:";
 
 function nodesIn(design: Design, node: string | undefined): { text: string } | { problem: string } {
-  if (node && !Object.hasOwn(design.nodes, node)) return { problem: `There is no node with the id ${JSON.stringify(node)} in ${JSON.stringify(design.name)}.` };
-  return { text: (node ? [node] : design.screens).map((id) => JSON.stringify(nested(design, id, Infinity))).join("\n") };
+  const found = node ? withNode(design, node) : design;
+  if (!found) return { problem: `There is no node with the id ${JSON.stringify(node)} in ${JSON.stringify(design.name)}.` };
+  const lines = (ids: readonly string[]) => ids.map((id) => JSON.stringify(nested(found, id, Infinity)));
+  if (node) return { text: lines([node]).join("\n") };
+  const { variables = {}, parts = [], screens } = design;
+  return { text: [
+    ...(Object.keys(variables).length ? [`variables: ${JSON.stringify(variables)}`] : []),
+    ...(parts.length ? ["parts:", ...lines(parts), "canvas:"] : []),
+    ...lines(screens),
+  ].join("\n") };
 }
 
 export function createDesignRoutes({ store, writer, otherBots, views, bot, otherDeviceOf, chat, fromOutside, decided }: DesignRouteDeps) {

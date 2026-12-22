@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
 import { summaryOf } from "../../../../../apps/server/designs/store";
 import type { Design } from "../../../../../packages/shared/design/design";
-import { ferryJob, stepsOf, type LandedBlock } from "../../../../../scripts/testing/design-jobs";
+import { ferryJob, sharedPartsJob, stepsOf, type LandedBlock } from "../../../../../scripts/testing/design-jobs";
 
 class FixtureEventSource {
   static opened: FixtureEventSource[] = [];
@@ -103,6 +103,18 @@ it("ends on the server's Design after the connection was gone for the rest of th
   onServer = blocks.at(-1)!.design;
   await send({ kind: "hello", resumed: false, cursor: `run:${cursor}` });
   await vi.waitFor(() => { expect(shown.play!.design).toEqual(blocks.at(-1)!.design); });
+});
+
+it("shows a change of a Shared part and of a named value in every placement", async () => {
+  const [placed, taller, recolored] = stepsOf(sharedPartsJob("ferry", "bot")).flatMap(({ block }) => block ?? []).slice(1) as [LandedBlock, LandedBlock, LandedBlock];
+  const buttons = () => Object.values(shown.play!.design.nodes).filter(({ name }) => name === "Button").map(({ height, background }) => [height, background]);
+  onServer = stepsOf(sharedPartsJob("ferry", "bot"))[0]!.block!.design;
+  await send({ kind: "hello", resumed: false, cursor: `run:${cursor}` });
+  await land(placed);
+  expect(buttons()).toEqual([[54, "#0b6e8f"], [54, "#0b6e8f"]]);
+  await land(taller);
+  await land(recolored);
+  expect(buttons()).toEqual([[72, "#f26a4b"], [72, "#f26a4b"]]);
 });
 
 it("says that a Design was deleted", async () => {

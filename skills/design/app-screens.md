@@ -40,8 +40,8 @@ at the tab bar, which shows that it scrolls. End such a list in the middle of a 
 - On an iPhone the home bar is a line of 139 x 5, 8 from the bottom, over everything else.
 - A field someone is typing in has the keyboard under it: the lower 336 of 844, home bar included. What they need next
   lies above it.
-- What comes back on every Screen, such as bars, rows and buttons, is one function you reuse, so it is the same
-  everywhere. The current tab is marked. A Screen reached by going deeper has a way back.
+- What comes back on every Screen, such as bars, rows and buttons, is one function you reuse or a Shared part, so
+  it is the same everywhere. The current tab is marked. A Screen reached by going deeper has a way back.
 - Order on the Canvas is the order of use, left to right: the Screen someone opens first, then what a tap leads to.
 - When the content ends halfway, the rest of the height is empty on purpose or is a mistake. Decide which.
 - Charts are drawn: bars are frames with heights from the numbers, a line is a `path`, a ring is a `path` with a

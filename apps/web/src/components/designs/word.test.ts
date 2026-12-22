@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { ferryJob, teamJob, type DesignJob } from "../../../../../scripts/testing/design-jobs";
+import { ferryJob, sharedPartsJob, teamJob, type DesignJob } from "../../../../../scripts/testing/design-jobs";
 import { momentsOf } from "./testing/played-job";
 import { nextWord, wantedWord, type HeldWord } from "./word";
 
@@ -28,6 +28,11 @@ describe("the card's word", () => {
   it("says what one bot is doing and where", () => {
     const said = wordsOver(ferryJob("design", "bot")).map(({ word }) => word);
     expect(said).toEqual(expect.arrayContaining(["drawing Today", "drawing Timetable", "fixing Today", "drawing Ticket", "checking", "thinking"]));
+  });
+
+  it("names a Screen with a placement while a Shared part changes", () => {
+    const said = wordsOver(sharedPartsJob("design", "bot")).map(({ word }) => word);
+    expect(new Set(said.filter((word) => word.startsWith("fixing ")))).toEqual(new Set(["fixing Today", "fixing Tickets"]));
   });
 
   it("counts the workers when helpers draw along", () => {

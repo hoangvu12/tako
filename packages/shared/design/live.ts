@@ -1,10 +1,14 @@
-import type { Design, DesignNode, DesignSummary } from "./design.ts";
+import type { Design, DesignNode, DesignSummary, DesignVariables } from "./design.ts";
 
 export interface DesignChange {
   /** Every new or changed node, whole, by id, and `null` for a deleted one. The keys are in the order the block drew them. */
   nodes: Record<string, DesignNode | null>;
   /** All Screens in their new order, when one was added, deleted or moved in it. */
   screens?: string[];
+  /** All Shared parts, when one was added or deleted. A change in one is among the nodes. */
+  parts?: string[];
+  /** All named values, when one changed. */
+  variables?: DesignVariables;
 }
 
 /** Live event: sent once for each new revision, and again without a `change` when the picture for the list is ready. */
@@ -32,5 +36,6 @@ export function designAfter(design: Design, { design: now, change }: DesignChang
     if (node) nodes[id] = node;
     else delete nodes[id];
   }
-  return { ...design, name: now.name, revision: now.revision, updatedAt: now.updatedAt, screens: change.screens ?? design.screens, nodes };
+  const { screens = design.screens, parts = design.parts, variables = design.variables } = change;
+  return { ...design, name: now.name, revision: now.revision, updatedAt: now.updatedAt, screens, ...(parts && { parts }), ...(variables && { variables }), nodes };
 }

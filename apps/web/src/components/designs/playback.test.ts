@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { changeJob, ferryJob, stepsOf, teamJob } from "../../../../../scripts/testing/design-jobs";
+import { changeJob, ferryJob, sharedPartsJob, stepsOf, teamJob } from "../../../../../scripts/testing/design-jobs";
 import type { Design, DesignNode } from "../../../../../packages/shared/design/design";
 import { changedNodes, designWithout, isPlaying, PART_MS, playIn, shownAt, type Play } from "./playback";
 import { momentsOf } from "./testing/played-job";
@@ -81,8 +81,26 @@ describe("playing a block in", () => {
     expect(shownAt(land(still(empty), after, 500, true), 500)).toBe(after);
   });
 
+  it("plays a new placement of a Shared part as one part, and a change of the part or of a named value in every placement", () => {
+    const moments = [...momentsOf(sharedPartsJob("design", "bot"), 40)];
+    const [, placed, taller, recolored] = stepsOf(sharedPartsJob("design", "bot")).map(({ at }) => at) as [number, number, number, number];
+    const playedFrom = (from: number) => {
+      const { play } = moments.find(({ now }) => now >= from + 40)!, { nodes } = play.design;
+      return play.parts.filter((part) => part.at >= from).map(({ screen, isNew, id }) => [nodes[screen]!.name, isNew, nodes[id]!.name]);
+    };
+    const buttonsAt = (from: number) => {
+      const { play, now } = moments.find((moment) => moment.now >= from)!;
+      return Object.values(shownAt(play, now).nodes).filter(({ name }) => name === "Button").map(({ height, background, borderRadius }) => [height, background, borderRadius]);
+    };
+    expect(playedFrom(placed)).toEqual([["Today", true, "Button"], ["Tickets", true, "Button"]]);
+    expect(playedFrom(taller)).toEqual([["Today", false, "Button"], ["Tickets", false, "Button"]]);
+    expect(buttonsAt(taller)).toEqual([[54, "#0b6e8f", 27], [54, "#0b6e8f", 12]]);
+    expect(buttonsAt(recolored)).toEqual([[72, "#0b6e8f", 27], [72, "#0b6e8f", 12]]);
+    expect(buttonsAt(recolored + 1000)).toEqual([[72, "#f26a4b", 27], [72, "#f26a4b", 12]]);
+  });
+
   const ferry = ferryJob("design", "bot");
-  it.each([ferry, teamJob("design", "bot"), changeJob(stepsOf(ferry).findLast(({ block }) => block)!.block!.design)])("always has every part in one place, and ends on the server's Design: $name", (job) => {
+  it.each([ferry, teamJob("design", "bot"), sharedPartsJob("design", "bot"), changeJob(stepsOf(ferry).findLast(({ block }) => block)!.block!.design)])("always has every part in one place, and ends on the server's Design: $name", (job) => {
     let last: { shown: Design; server: Design } | undefined;
     for (const { now, play } of momentsOf(job, 40)) {
       const shown = shownAt(play, now), seen: string[] = [];
