@@ -33,7 +33,6 @@ it("settings read in sentence case: the sidebar, page titles, section headers, r
   expect(english["settings.ambient.display.built-in"]).toBe("Built-in display");
   expect(english["settings.simple.account.add"]).toBe("Add");
   expect(english["settings.ambient.island.subtitle"]).toMatch(/^Your bots at the top of the screen/);
-  expect(english["runsOn.getCloud"]).toBe("Get dusk cloud");
   expect(english["runsOn.status.asleep"]).toBe("Asleep");
 });
 

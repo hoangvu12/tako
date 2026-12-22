@@ -33,10 +33,6 @@ export const DESKTOP_APP_COMMANDS = {
   workspaceRemove: { method: "POST", path: "/api/desktop-app/workspaces/remove", fields: { id: z.string().min(1).max(200) } },
   workspaceColor: { method: "PUT", path: "/api/desktop-app/workspaces/color", fields: { swatch: z.enum(CLOUD_SWATCHES).nullable() } },
   localControl: { method: "PUT", path: "/api/desktop-app/local-control", fields: { on: z.boolean() } },
-  cloudMac: {
-    method: "PUT", path: "/api/desktop-app/cloud-mac",
-    fields: { enabled: z.boolean().optional(), mode: z.enum(["auto", "ask", "never"]).optional(), limitFolders: z.boolean().optional(), screen: z.boolean().optional() },
-  },
 } as const satisfies Record<string, DesktopAppCommand>;
 
 export interface ParentPort {

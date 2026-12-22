@@ -110,7 +110,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "POST /api/cloud-send/chats/owner", "GET /api/cloud-send/chats/rows", "POST /api/cloud-send/chats/settings", "POST /api/cloud-send/chats/verify",
       "GET /api/cloud-send/files", "POST /api/cloud-send/files", "POST /api/cloud-send/home", "GET /api/cloud-send/kind", "PUT /api/cloud-send/kind",
       "POST /api/cloud-send/kind", "GET /api/cloud-send/manifest", "GET /api/cloud-send/memory", "POST /api/cloud-send/memory", "POST /api/cloud-send/vault/file",
-      "POST /api/cloud-send/vault/secret", "POST /api/cloud-send/verify-secrets", "GET /api/cloud/team/admin",
+      "POST /api/cloud-send/vault/secret", "POST /api/cloud-send/verify-secrets",
     ],
   },
   {
@@ -154,7 +154,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     routes: [
       "GET /api/desktop-app/${string}", "POST /api/desktop-app/${string}", "PUT /api/desktop-app/${string}", "PATCH /api/desktop-app/${string}",
       "DELETE /api/desktop-app/${string}", "PUT /api/desktop-app/app-menu-entry", "POST /api/desktop-app/app-update/download", "POST /api/desktop-app/app-update/restart",
-      "PUT /api/desktop-app/cloud-mac", "POST /api/desktop-app/firewall/check", "POST /api/desktop-app/firewall/fix", "PUT /api/desktop-app/island-and-dock",
+      "POST /api/desktop-app/firewall/check", "POST /api/desktop-app/firewall/fix", "PUT /api/desktop-app/island-and-dock",
       "PUT /api/desktop-app/keep-awake", "PUT /api/desktop-app/local-control", "PUT /api/desktop-app/open-at-login", "POST /api/desktop-app/shared-files/deletes",
       "PUT /api/desktop-app/shared-files/outputs", "PUT /api/desktop-app/talk-shortcut", "PUT /api/desktop-app/workspaces/color", "POST /api/desktop-app/workspaces/open",
       "POST /api/desktop-app/workspaces/remove", "POST /api/updates/apply", "POST /api/updates/automatic", "GET /api/updates/busy", "POST /api/updates/busy",

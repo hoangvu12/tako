@@ -83,7 +83,6 @@ export const NOT_ACTIONS: readonly ({ route: string; reason: string } | { prefix
   { prefix: "/api/internal/", reason: "a bot tool's own route" },
   { prefix: "/api/vault/contacts", reason: "personal contact details the person keeps in Settings → Vault; a bot reads one field through vault_contact" },
   { prefix: "/api/testing/", reason: "exists only in tests" },
-  { prefix: "/api/cloud/", reason: "the Admin's signed calls to a Cloud" },
   { prefix: "/api/cloud-send/", reason: "the desktop app moving a computer to My Cloud" },
   { route: "/api/move/forget", reason: "the desktop app cleaning up after a move" },
   { route: "/api/team-move-in", reason: "a bot arriving on a Team Cloud" },

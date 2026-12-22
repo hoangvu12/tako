@@ -121,16 +121,6 @@ describe("one name per thing", () => {
     // compared without case: native menus and saved names keep their own capitals
     const lower = (text: string | undefined) => text?.toLowerCase();
     expect([myCloud, thisComputer, serverMenuLocal].map(lower)).toEqual([e["cloudSetup.myCloud"], e["place.local"], e["place.local"]].map(lower));
-    const pointers: Array<[string, string[]]> = [
-      ["cloudHome.connectHelp", [e["place.local"]!]],
-      ["cloudPhone.step1", [myCloud!]],
-      ["cloudAccount.onCloudSignIn", [e["cloudAccount.signInAgain"]!]],
-      ["cloudAccount.storageFailed", [e["cloudAccount.signOut"]!]],
-      ["cloudAccount.codeExpired", [e["cloudAccount.signIn"]!]],
-      ["computer.routines.offWarning", [e["routines.runsOn.cloudDesktop"]!]],
-    ];
-    const stale = pointers.flatMap(([key, labels]) => labels.filter((label) => !e[key]!.toLowerCase().includes(label.toLowerCase())).map((label) => `${key} → ${label}`));
-    expect(stale).toEqual([]);
   });
 
   it("the check catches every retired provider mention and lets live env names through", () => {

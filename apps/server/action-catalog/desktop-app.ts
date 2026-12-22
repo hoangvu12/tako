@@ -22,5 +22,4 @@ export const DESKTOP_APP: readonly Action[] = [
   entry("desktop.remove-workspace", C.workspaceRemove, "Remove a server or Cloud from the desktop app's workspaces", "approval"),
   entry("desktop.set-workspace-color", C.workspaceColor, "Set the colour of the workspace the desktop app shows", "everyday"),
   entry("desktop.set-local-control", C.localControl, "Turn Linux local control on or off", "approval"),
-  entry("desktop.set-cloud-mac", C.cloudMac, "Let my cloud bots use this Mac: on or off, when to ask, folders, screen", "approval"),
 ];

@@ -156,30 +156,6 @@ What came in from outside (a webhook, an app's event) is confined, and the conve
 - **Its problems reach a person.** A confined run that fails or needs someone notifies a person; it starts no turn on a Chief at the Chief's own level. None of what it says lands in a person's inbox thread, by naming them or as a copy of its question or report: the person gets the notification and opens the conversation.
 - **A person's own line there runs confined too.** The engine reads the outside words as context, whoever typed last, so the bot works without its shell and says so once. A new conversation with the same bot runs at the bot's own level; it doesn't read that conversation on its own (recall and the recent-work brief leave it out), and a person can paste what they want into it.
 
-## Team admin: the Admin's signed read
-
-The Admin's Team admin pages (dusk-cloud docs/team-cloud.md "Team admin") show a team's Super admin and Admins what
-this server shares with every bot. It exists only on a Team Cloud.
-
-- `GET /api/cloud/team/admin`, signed like `/api/cloud/health` → `{ v: 1, apps: { available, services: [{ slug, status,
-  accounts: [{ id, alias, status }] }] }, mcp: [{ name, transport, host, enabled, signedIn, secrets }], keys: [{ id:
-  "treg" | "voice", configured, included? }], ai: { keys: [{ id: "anthropic" | "openai" | "openrouter", configured }],
-  engines: [{ id, name, authenticated, account: { email, organization, method } | null }] } }` (`cloud-team-admin.ts`).
-  Names, states and the identities the providers report: never a key, a token, a header or environment value (`secrets`
-  are their names), nor any part of an MCP address but its host.
-- Changes are never signed calls of their own. The Admin pairs as the admin making the change (the usual signed pairing
-  with their `member` claim: an `owner` or `admin` gets the admin scope) and uses that session with the routes the app
-  uses: `PATCH /api/config` for a key, `/api/mcp/servers` to add, test, sign in to and remove a server,
-  `/api/connectors/:slug/authorize` and `DELETE /api/connectors/:slug/accounts/:id` for apps. Every check, side effect
-  and record is the app's own, and each change is that member's. A User's session is refused there as anywhere.
-- A Team Cloud always keeps its admin activity (`/api/admin-activity`), even with no User signed in: it is shared by
-  definition. Beside what any shared workspace records, a team bot's name, title, description, instructions and colour
-  changes are recorded too. The Admin's Team admin → Activity reads it with the same session, beside the team's own record there; Usage
-  reads `/api/usage` (by person, bot and model) and `/api/usage/traces` (the runs) the same way. A member's private chat
-  shows there as metadata only: its usage counts and cost by person and bot, an activity row's when, bot, tool and
-  outcome; never its runs' titles or a decision's words.
-- For a business sign-in (Claude or ChatGPT on this server), the Admin opens this server's own pages signed in as that
-  admin (a browser sign-in with the member's claim) at `/?connect=ai` (or `apps`, `mcp`, `keys`).
 
 ## Connections: the team's or each person's
 
