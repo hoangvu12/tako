@@ -6,6 +6,7 @@ import remarkMath from "remark-math";
 import { fromMarkdown, type Options as MarkdownParseOptions } from "mdast-util-from-markdown";
 import { Check, Download, Eye, LoaderCircle, RotateCcw, WrapText } from "../icons";
 import { useCopyFeedback } from "@/lib/copy-text";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { remarkMentions, sameMentionPerson, type MentionPeer, type MentionPerson } from "@/lib/mentions";
 import { createMarkdownRenderCache } from "@/lib/markdown-render-cache";
@@ -23,7 +24,9 @@ import { GITHUB_REF_ICONS, LinkHoverCard } from "@/components/LinkHoverCard";
 import { useThreadLinkMenu } from "@/components/ThreadLinkMenu";
 import { looksLikeThreadRefUrl, parseThreadRefUrl, resolveThreadRefAddress, remarkThreadRefs } from "../lib/thread-refs";
 import { knownImageSize, rememberRenderedSize, renderedSize } from "@/lib/image-cache";
-import { MarkdownImagePreview, MessageFolderFiles, OutsideWorkspaceFile, saveFailureText, useLocalFileSave, type MessageAttachmentContext } from "./AttachmentPreview";
+import { ImageAlbum } from "./ImageAlbum";
+import { MessageImageViewer } from "./MessageImages";
+import { LoadExternalButton, MarkdownImagePreview, MessageFolderFiles, needsExternalApproval, useExternalApproval, OutsideWorkspaceFile, saveFailureText, useLocalFileSave, type MessageAttachmentContext } from "./AttachmentPreview";
 import { ThreadLink, ThreadRefsContext, threadLinkFromProps, type ThreadRefsValue } from "./ThreadRefs";
 import { MarkdownTable } from "./MarkdownTable";
 import { MentionChip } from "./MentionText";
@@ -132,6 +135,42 @@ function unwrapLinkedImages() {
         visit(child);
         return child;
       });
+    };
+    visit(tree);
+  };
+}
+
+const IMAGE_RUN = "data-image-run";
+
+function imagesAlone(node: { type?: string; children?: any[] }): any[] | null {
+  if (node.type !== "paragraph" || !node.children) return null;
+  const images = node.children.filter((child) => child.type === "image" || child.type === "imageReference");
+  const alone = images.length > 0 && node.children.every((child) => images.includes(child) || child.type === "break" || (child.type === "text" && !child.value.trim()));
+  return alone ? images : null;
+}
+
+function remarkImageRuns() {
+  return (tree: { children?: any[] }) => {
+    const visit = (node: { children?: any[] }) => {
+      if (!node.children) return;
+      const out: any[] = [];
+      let run: any[] = [];
+      const close = () => {
+        if (run.length) out.push({ type: "paragraph", children: run, data: { hName: "div", hProperties: { [IMAGE_RUN]: "true" } } });
+        run = [];
+      };
+      for (const child of node.children) {
+        const images = imagesAlone(child);
+        if (images) {
+          run.push(...images);
+          continue;
+        }
+        close();
+        visit(child);
+        out.push(child);
+      }
+      close();
+      node.children = out;
     };
     visit(tree);
   };
@@ -557,6 +596,7 @@ export function messageNeedsKatex(text: string): boolean {
  */
 interface MessageScope {
   message?: MessageAttachmentContext;
+  sourceStart: number;
   imageOffsets?: Map<number, number>;
   threads: ThreadRefsValue["threads"];
   currentBotId?: string;
@@ -568,7 +608,7 @@ export type DeliveredFiles = Readonly<Record<string, string>>;
 
 const fileName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
 
-const MessageScopeContext = createContext<MessageScope>({ threads: [] });
+const MessageScopeContext = createContext<MessageScope>({ sourceStart: 0, threads: [] });
 
 function MarkdownCode({ node, children }: BlockProps) {
   const child: any = Array.isArray(children) ? children[0] : children;
@@ -583,25 +623,51 @@ function MarkdownCode({ node, children }: BlockProps) {
   return <CodeBlock code={code} lang={lang} initialWrap={wrap} />;
 }
 
+function markdownImageProps({ message, sourceStart, imageOffsets, delivered }: MessageScope, src: string, alt: unknown, openUrl: unknown, offset: number | undefined): ComponentProps<typeof MarkdownImagePreview> {
+  const filePath = localFilePath(src) ?? undefined;
+  const copy = filePath && delivered && Object.hasOwn(delivered, fileName(filePath)) ? delivered[fileName(filePath)] : undefined;
+  return {
+    size: knownImageSize(copy ?? filePath ?? src),
+    src,
+    name: markdownImageName(src, typeof alt === "string" ? alt : undefined),
+    openUrl: markdownImageOpenUrl(typeof openUrl === "string" ? openUrl : src),
+    filePath,
+    message: filePath ? message : undefined,
+    sourceOffset: offset === undefined ? undefined : sourceStart + (imageOffsets?.get(offset) ?? offset),
+  };
+}
+
 function MarkdownImage(props: ComponentProps<"img"> & ExtraProps) {
-  const { message, imageOffsets, delivered } = useContext(MessageScopeContext);
-  const { src, alt } = props;
-  if (!src) {
+  const scope = useContext(MessageScopeContext);
+  if (!props.src) {
     return <span className="text-[12px] text-danger" role="alert">{t("attach.imageUnavailable")}</span>;
   }
-  const filePath = localFilePath(src) ?? undefined;
-  const sourceOffset = props.node?.position?.start.offset;
-  const copy = filePath && delivered && Object.hasOwn(delivered, fileName(filePath)) ? delivered[fileName(filePath)] : undefined;
+  return <MarkdownImagePreview {...markdownImageProps(scope, props.src, props.alt, (props as Record<string, unknown>)["data-open-url"], props.node?.position?.start.offset)} />;
+}
+
+function ImageUnavailable({ fills }: { fills: boolean }) {
+  return <span role="alert" className={cn("text-[12px] text-danger", fills && "flex size-full items-center justify-center bg-inset px-3 text-center")}>{t("attach.imageUnavailable")}</span>;
+}
+
+function MarkdownImageRun({ node }: ExtraProps) {
+  const scope = useContext(MessageScopeContext);
+  const approved = useExternalApproval();
+  const pictures = (node?.children ?? []).flatMap((child) => child.type !== "element" ? [] : [{
+    name: typeof child.properties.alt === "string" ? child.properties.alt : "",
+    preview: typeof child.properties.src === "string" && child.properties.src
+      ? markdownImageProps(scope, child.properties.src, child.properties.alt, child.properties["data-open-url"], child.position?.start.offset)
+      : null,
+  }]);
+  const hidden = pictures.flatMap(({ preview }) => preview && needsExternalApproval(preview.src, preview.filePath, approved) ? [preview.src] : []);
+  const album = pictures.length > 1;
   return (
-    <MarkdownImagePreview
-      size={knownImageSize(copy ?? filePath ?? src)}
-      src={src}
-      name={markdownImageName(src, alt)}
-      openUrl={markdownImageOpenUrl(typeof (props as Record<string, unknown>)["data-open-url"] === "string" ? String((props as Record<string, unknown>)["data-open-url"]) : src)}
-      filePath={filePath}
-      message={filePath ? message : undefined}
-      sourceOffset={sourceOffset === undefined ? undefined : imageOffsets?.get(sourceOffset) ?? sourceOffset}
-    />
+    <div className={album ? "my-2 flex flex-col items-start gap-2" : undefined}>
+      <ImageAlbum names={pictures.map(({ name, preview }) => preview?.name ?? name)} tile={(index, slot) => {
+        const { preview } = pictures[index]!;
+        return preview ? <MarkdownImagePreview {...preview} fillsTile={slot.fills} label={slot.label} /> : <ImageUnavailable fills={slot.fills} />;
+      }} />
+      {album && hidden.length > 0 && <LoadExternalButton sources={hidden} label={t("attach.loadImages")} />}
+    </div>
   );
 }
 
@@ -668,6 +734,11 @@ function MarkdownMention({ name, children }: { name: string; children: ReactNode
 const MARKDOWN_COMPONENTS: Components = {
   pre: MarkdownCode,
   img: MarkdownImage,
+  div(props) {
+    if ((props as Record<string, unknown>)[IMAGE_RUN]) return <MarkdownImageRun node={props.node} />;
+    const { node: _node, ...rest } = props;
+    return <div {...rest} />;
+  },
   code({ children }: { children?: ReactNode }) {
     return (
       <code dir="ltr" className="ui-code-chip break-words [unicode-bidi:isolate]">{children}</code>
@@ -740,7 +811,7 @@ const NO_THREAD_REFS: ThreadRefsValue = { threads: [] };
 
 // One plugin list for everything every message shares; a message adds mentions only when it has an "@" and thread
 // links only when it may name one, so most messages render the same way whatever the bot list holds.
-const BASE_REMARK_PLUGINS: NonNullable<MarkdownOptions["remarkPlugins"]> = [[remarkGfm, GFM_OPTIONS], remarkMath, remarkWindowsPathDestinations, unwrapLinkedImages, remarkSoftBreaks, remarkGithubRefs];
+const BASE_REMARK_PLUGINS: NonNullable<MarkdownOptions["remarkPlugins"]> = [[remarkGfm, GFM_OPTIONS], remarkMath, remarkWindowsPathDestinations, unwrapLinkedImages, remarkSoftBreaks, remarkImageRuns, remarkGithubRefs];
 const NO_REHYPE_PLUGINS: NonNullable<MarkdownOptions["rehypePlugins"]> = [];
 let katexPlugins: { plugin: KatexPlugin; list: NonNullable<MarkdownOptions["rehypePlugins"]> } | null = null;
 const rehypePluginsFor = (math: KatexPlugin | null) => {
@@ -780,8 +851,9 @@ export function clearChatMarkdownCache(): void {
   markdownCache.clear();
 }
 
-function ChatMarkdownComponent({ text, message, mentionPeers = NO_MENTION_PEERS, everyone = false, mentionPerson, delivered, reveal }: {
+function ChatMarkdownComponent({ text, sourceStart = 0, message, mentionPeers = NO_MENTION_PEERS, everyone = false, mentionPerson, delivered, reveal }: {
   text: string; message?: MessageAttachmentContext;
+  sourceStart?: number;
   mentionPeers?: readonly MentionPeer[]; everyone?: boolean; mentionPerson?: MentionPerson;
   delivered?: DeliveredFiles;
   /** Words from this index on fade in (`.md-rv`), a step apart. */
@@ -820,8 +892,10 @@ function ChatMarkdownComponent({ text, message, mentionPeers = NO_MENTION_PEERS,
   };
   const markdown = reveal ? draw() : markdownCache.render(text, variant, draw);
   return (
-    <MessageScopeContext.Provider value={{ message, imageOffsets, threads, currentBotId, delivered, mentionPeers }}>
-      <div className="chat-md min-w-0 [&>:where(:not(:first-child))]:mt-2" data-revealing={reveal ? "" : undefined} style={reveal ? { "--rv-step": `${reveal.step}ms` } as CSSProperties : undefined}>{markdown}</div>
+    <MessageScopeContext.Provider value={{ message, sourceStart, imageOffsets, threads, currentBotId, delivered, mentionPeers }}>
+      <MessageImageViewer>
+        <div className="chat-md min-w-0 [&>:where(:not(:first-child))]:mt-2" data-revealing={reveal ? "" : undefined} style={reveal ? { "--rv-step": `${reveal.step}ms` } as CSSProperties : undefined}>{markdown}</div>
+      </MessageImageViewer>
     </MessageScopeContext.Provider>
   );
 }
@@ -836,7 +910,7 @@ export function samePeers(previous: readonly MentionPeer[], next: readonly Menti
 }
 
 export const ChatMarkdown = memo(ChatMarkdownComponent, (previous, next) => (
-  previous.text === next.text
+  previous.text === next.text && previous.sourceStart === next.sourceStart
   && previous.reveal?.from === next.reveal?.from && previous.reveal?.step === next.reveal?.step
   && samePeers(previous.mentionPeers ?? NO_MENTION_PEERS, next.mentionPeers ?? NO_MENTION_PEERS)
   && previous.everyone === next.everyone && sameMentionPerson(previous.mentionPerson, next.mentionPerson)

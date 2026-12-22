@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { followPicture } from "@/lib/follow-picture";
 import { animate, motion, useMotionValue, useTransform, type AnimationPlaybackControls, type MotionValue } from "motion/react";
 import { ImageOff, LoaderCircle, RotateCcw, Share, X } from "../../icons";
 import { cn } from "@/lib/cn";
@@ -61,14 +62,17 @@ function Slide({ image, index, width, scale, panX, panY, current, neighbours, on
  * between a message's pictures, and pull one up or down to put it back, the page fading in behind as it follows the
  * finger. A tap hides and shows the controls. */
 export function ImageViewer({ images, initialIndex, bridge, onClose }: { images: PhoneImage[]; initialIndex: number; bridge: PhoneBridge; onClose: () => void }) {
-  const [index, setIndex] = useState(() => Math.max(0, Math.min(images.length - 1, initialIndex)));
+  const [place, setPlace] = useState(() => ({ list: images, index: Math.max(0, Math.min(images.length - 1, initialIndex)) }));
+  const index = place.list === images ? place.index : followPicture(place.list, place.index, images);
+  if (place.list !== images) setPlace({ list: images, index });
+  const setIndex = (next: number) => setPlace({ list: images, index: next });
   const [chrome, setChrome] = useState(true);
   const [note, setNote] = useState<{ text: string; failed: boolean } | null>(null);
   const [sharing, setSharing] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<Size>(() => ({ w: window.innerWidth, h: window.innerHeight }));
-  const naturals = useRef(new Map<number, Size>());
+  const naturals = useRef(new Map<string, Size>());
   const reduced = prefersReducedMotion();
 
   const track = useMotionValue(-index * stage.w);
@@ -114,9 +118,9 @@ export function ImageViewer({ images, initialIndex, bridge, onClose }: { images:
     window.addEventListener("resize", onResize);
     return () => { back(); window.removeEventListener("resize", onResize); };
   }, []);
-  useLayoutEffect(() => { track.set(-index * stage.w); }, [stage.w]);
+  useLayoutEffect(() => { track.set(-index * stage.w); }, [stage.w, images]);
 
-  const picture = () => fitted(naturals.current.get(index) ?? stage, stage);
+  const picture = () => fitted(naturals.current.get(images[index]!.src) ?? stage, stage);
   const resetZoom = () => { to(scale, 1); to(panX, 0); to(panY, 0); };
   const go = useCallback((step: -1 | 0 | 1, velocity = 0) => {
     const next = Math.max(0, Math.min(images.length - 1, index + step));
@@ -333,7 +337,7 @@ export function ImageViewer({ images, initialIndex, bridge, onClose }: { images:
           <motion.div className="absolute inset-y-0 start-0" style={{ transform: trackTransform, width: stage.w * images.length }}>
             {images.map((image, i) => Math.abs(i - index) <= 1 && (
               <Slide key={`${i}:${image.src}`} image={image} index={i} width={stage.w} current={i === index} scale={scale} panX={panX} panY={panY} neighbours={neighbours}
-                onNatural={(size) => { naturals.current.set(i, size); }} />
+                onNatural={(size) => { naturals.current.set(image.src, size); }} />
             ))}
           </motion.div>
         </motion.div>

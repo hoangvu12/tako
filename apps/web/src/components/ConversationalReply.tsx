@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { splitConversationalReply } from "../../../../packages/shared/reply-style";
+import { splitConversationalReply, type ReplyPart } from "../../../../packages/shared/reply-style";
 import { joinedCorners, SIMPLE_BOT_BUBBLE, type BubbleJoin } from "./chat-bubble";
 
 export { isConversational } from "../../../../packages/shared/reply-style";
 
 /** A reply that arrives while its thread is open plays its parts in; parts already shown never replay. */
-export function useReplySegments(show: boolean, text: string): { segments: string[]; firstNew: number } {
+export function useReplySegments(show: boolean, text: string): { segments: ReplyPart[]; firstNew: number } {
   const segments = useMemo(() => (show ? splitConversationalReply(text) : []), [show, text]);
   // a message that arrives whole rises as one row; only parts added to it later rise on their own
   const shown = useRef(segments.length);
@@ -25,9 +25,9 @@ export function useThreadOpenedAt(threadId: string): number {
 }
 
 export function ConversationalReply({ segments, firstNew, renderSegment, join }: {
-  segments: readonly string[];
+  segments: readonly ReplyPart[];
   firstNew: number;
-  renderSegment: (segment: string) => ReactNode;
+  renderSegment: (segment: ReplyPart) => ReactNode;
   /** Each part is a full bot bubble, joined to its neighbours as one group: whether the reply's first and last parts meet the bubbles around the message. */
   join?: BubbleJoin;
 }) {

@@ -45,22 +45,38 @@ function TextViewer({ text, open, onClose }: { text: string; open: boolean; onCl
   );
 }
 
+interface Shown {
+  view: PhoneView;
+  onClose?: () => void;
+  key: number;
+  open: boolean;
+}
+
 /** Registers the phone's answers to shared chat components and draws what they open full screen: code,
  * pictures, a message's text to select, and any other page a component hands over. Web links tapped anywhere in the
  * app open in the in-app browser. */
 export function ViewerHost({ rootRef }: { rootRef: RefObject<HTMLElement | null> }) {
   const platform = usePlatform();
-  const [shown, setShown] = useState<{ view: PhoneView; onClose?: () => void; key: number } | null>(null);
-  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState<Shown | null>(null);
+  const latest = useRef<Shown | null>(null);
+  const show = (next: Shown | null) => {
+    latest.current = next;
+    setShown(next);
+  };
   const exit = useRef(0);
 
   const openView = useRef<PhoneBridge["view"]>(() => {});
   openView.current = (view, onClose) => {
     window.clearTimeout(exit.current);
-    setShown((before) => { before?.onClose?.(); return { view, onClose, key: (before?.key ?? 0) + 1 }; });
-    setOpen(true);
+    const before = latest.current;
+    const same = Boolean(before && onClose && before.onClose === onClose);
+    show({ view, onClose, key: same ? before!.key : (before?.key ?? 0) + 1, open: true });
+    if (!same) before?.onClose?.();
   };
-  const bridge = useMemo(() => bridgeFor(platform, (view, onClose) => openView.current(view, onClose)), [platform]);
+  const dismiss = (onClose: () => void) => {
+    if (latest.current?.onClose === onClose) show(null);
+  };
+  const bridge = useMemo(() => ({ ...bridgeFor(platform, (view, onClose) => openView.current(view, onClose)), dismiss }), [platform]);
   useLayoutEffect(() => setPhoneBridge(bridge), [bridge]);
 
   useEffect(() => {
@@ -80,15 +96,19 @@ export function ViewerHost({ rootRef }: { rootRef: RefObject<HTMLElement | null>
   }, [rootRef, platform]);
 
   const close = () => {
-    setOpen(false);
     const done = shown;
+    const closing = () => latest.current !== null && latest.current.key === done?.key;
+    if (closing()) show({ ...latest.current!, open: false });
     window.clearTimeout(exit.current);
-    exit.current = window.setTimeout(() => { setShown((now) => now === done ? null : now); done?.onClose?.(); }, done?.view.kind === "images" ? 0 : SHEET_EXIT_MS);
+    exit.current = window.setTimeout(() => {
+      if (closing() && !latest.current!.open) show(null);
+      done?.onClose?.();
+    }, done?.view.kind === "images" ? 0 : SHEET_EXIT_MS);
   };
   useEffect(() => () => window.clearTimeout(exit.current), []);
 
   if (!shown) return null;
-  const { view, key } = shown;
+  const { view, key, open } = shown;
   if (view.kind === "images") return <ImageViewer key={key} images={view.images} initialIndex={view.index} bridge={bridge} onClose={close} />;
   if (view.kind === "code") return <CodeViewer key={key} code={view.code} lang={view.lang} open={open} onClose={close} />;
   if (view.kind === "table") return <TableViewer key={key} columns={view.columns} rows={view.rows} name={view.name} direction={view.direction} open={open} onClose={close} />;

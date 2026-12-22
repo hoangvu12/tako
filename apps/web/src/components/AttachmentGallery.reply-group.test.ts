@@ -54,10 +54,4 @@ describe("the group beneath a reply", () => {
   it("keeps a right to left file name in its own direction", () => {
     expect(html).toContain('dir="auto" class="min-w-0 truncate text-ink [unicode-bidi:isolate]">أخبار الذكاء الاصطناعي 9 أكتوبر.md');
   });
-
-  it("draws images as small thumbnails", () => {
-    const markup = renderToStaticMarkup(createElement(AttachmentGallery, { images: ["/store/123e4567-e89b-42d3-a456-426614174000.png"], message, beneath: true }));
-    expect(markup).toContain("h-24");
-    expect(markup).not.toContain("max-h-72");
-  });
 });
