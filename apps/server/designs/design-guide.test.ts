@@ -7,10 +7,12 @@ import { DESIGN_PROPERTIES, DESIGN_PROPERTY_PLACES, DESIGN_VALUE_KINDS, type Des
 import { runBlock } from "./block.ts";
 import { isProperty } from "./check.ts";
 import { SHORTHANDS } from "./shorthands.ts";
+import { createViews } from "./views.ts";
 
 const page = (name: string) => readFileSync(join(import.meta.dirname, "..", "..", "..", "skills", "design", name), "utf8");
 const guide = page("commands.md"), mediaGuide = page("images-and-fonts.md"), both = `${guide}\n${mediaGuide}`;
 const NO_FILES = { folder: "", copies: {} };
+const views = createViews({ dir: "", fileUnlessSeen: () => null });
 const ON = new Map([
   ["screen frame text image icon path", "all"], ["frame text image icon path", "all but Screens"], ["screen frame", "frames"], ["frame", "frames but Screens"],
   ["screen frame image", "frames, images"], ["frame image", "frames but Screens, images"], ["text", "texts"], ["text innerText", "texts, inner texts"],
@@ -53,4 +55,16 @@ it("the command guide names every other CSS name that is taken", () => {
   const others = /These CSS names work as well, and `Get` returns them under the names above: ([\s\S]*?)\./.exec(guide)![1]!;
   const named = [...others.matchAll(/`(\w+)`/g)].map(([, name]) => name!);
   expect(named.sort()).toEqual([...SHORTHANDS.keys()].filter((name) => !isProperty(name)).sort());
+});
+
+it.each(["app-screens.md", "websites.md", "slides.md", "posters-and-banners.md"])("the example in %s draws one Screen with content and no warnings", async (name) => {
+  const examples = [...page(name).matchAll(/```js\n([\s\S]*?)```/g)].map((match) => match[1]!);
+  expect(examples).toHaveLength(1);
+  const empty: Design = { v: 1, id: "dsg_00000001", botId: "ada", name: "Example", revision: 0, createdAt: 1, updatedAt: 1, screens: [], nodes: {} };
+  const result = await runBlock({ design: Buffer.from(JSON.stringify(empty)), code: examples[0]!, now: 2, ...NO_FILES });
+  if (!result.ok) throw new Error(result.error);
+  const stored = Buffer.from(result.change!.design), design = JSON.parse(stored.toString()) as Design;
+  expect(design.screens).toHaveLength(1);
+  expect(design.nodes[design.screens[0]!]!.children).not.toEqual([]);
+  expect(await views.afterBlock({ botId: "ada", threadId: "t1" }, { stored, touched: design.screens, pictures: [] })).toEqual({ text: "", images: [] });
 });
