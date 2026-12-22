@@ -6,6 +6,7 @@ import { signInOutcome } from "../../../../packages/shared/sign-in-request";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { cardSaveTarget, saveLoginFromCard } from "@/lib/logins";
+import { useDeviceApi } from "@/lib/other-device";
 import { answerSignIn, signInHostIsHere } from "@/lib/sign-in";
 import { useStore, type Bot, type Message } from "@/state/store";
 import { ASK_QUIET_BUTTON, AskCard, CardSettledRow, cardPrimary, cardSecondary, cardTertiary, returnFocusToComposer } from "./AskCard";
@@ -77,6 +78,7 @@ function useSettleMotion(settled: boolean) {
 
 export function SignInRequestCard({ botId, botName, threadId, message }: CardProps) {
   const { dispatch } = useStore();
+  const botDevice = useDeviceApi();
   const card = message.signIn!;
   const [pending, setPending] = useState<"done" | "cancel" | null>(null);
   const [explained, setExplained] = useState(false);
@@ -219,7 +221,7 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
           <p className="mb-2 text-[13px] leading-snug text-ink-secondary">{t("signIn.save.note", { name: botName, site: target?.site ?? pageHost })}</p>
           <LoginForm submitLabel={t("signIn.save.submit")} autoFocus onCancel={() => setSaving(false)}
             onSubmit={async (fields) => {
-              await saveLoginFromCard({ botId, threadId, messageId: message.id }, fields, alsoThere ? target?.signInHost : undefined);
+              await saveLoginFromCard({ botId, threadId, messageId: message.id }, fields, alsoThere ? target?.signInHost : undefined, botDevice);
               setSaving(false);
               returnFocusToComposer();
             }}>

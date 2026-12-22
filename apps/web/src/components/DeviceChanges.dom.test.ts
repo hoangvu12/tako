@@ -21,6 +21,7 @@ import { OffWhileOffline } from "./OfflineDevice";
 import { OnBotDevice } from "./OnBotDevice";
 import { AvatarImageGenerator } from "./AvatarImageGenerator";
 import { SecretRequestCard } from "./SecretRequestCard";
+import { SignInRequestCard } from "./SignInRequestCard";
 import { BotContextMenu } from "./SidebarBotMenu";
 import { NewRoomPanel } from "./SidebarNewRoomPanel";
 import { SidebarPopoverMenu } from "./SidebarPopoverMenu";
@@ -434,11 +435,13 @@ describe("a key a bot asks for in chat", () => {
   const targets = Object.keys(CREDENTIAL_TARGETS) as CredentialTargetId[];
   let kept: Record<Place | "desktop", string[][]>;
   let provided: string[];
+  let logins: string[];
   let refuses: Place | undefined;
 
   beforeEach(() => {
     kept = { here: [], "laptop-c": [], desktop: [] };
     provided = [];
+    logins = [];
     refuses = undefined;
     vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
       const url = new URL(String(input), "http://dusk.test");
@@ -450,6 +453,11 @@ describe("a key a bot asks for in chat", () => {
         if (place === refuses) return new Response('{"error":"The settings file is locked"}', { status: 503 });
         kept[place].push([`sealed for ${body.sealed.keyId}`, url.pathname, ...(body.sealedPaths ?? [])]);
         return new Response('{"onePassword":{}}');
+      }
+      if (url.pathname.endsWith("/save-login") && init?.method === "POST") {
+        const owner = url.pathname.includes(juniper.id) ? "laptop-c" : "here";
+        logins.push(`${owner}: sealed for ${body.sealed.keyId}`);
+        return body.sealed.keyId === owner ? new Response("{}") : new Response(JSON.stringify({ error: "Save again", sealKey: await sealKeys[owner] }), { status: 409 });
       }
       return new Response(url.pathname === "/api/auth/session" ? '{"kind":"loopback"}' : url.pathname === "/api/devices" ? '{"devices":[]}' : "{}");
     }));
@@ -484,6 +492,25 @@ describe("a key a bot asks for in chat", () => {
       });
     }
   }
+
+  it.each(["chat", "inbox"])("a login saved from a sign-in card in the %s is sealed for the bot's device at the first try, there and then here", async (place) => {
+    const signIn = { site: "shop.test", url: "https://shop.test", place: "browser" };
+    for (const bot of [juniper, atlas, juniper]) {
+      const id = `sign-in-${bot.id}`;
+      const row = { id, kind: "ask", tab: "needs-you", unread: true, at: 1, text: "", signIn, from: { name: bot.name, botId: bot.id }, origin: { botId: bot.id, threadId: bot.threadId, title: "", messageId: id } } as unknown as InboxRow;
+      const message = { id, role: "bot", kind: "signin", at: 1, text: "", signIn } as unknown as Message;
+      await show(place === "chat"
+        ? createElement(OnBotDevice, { key: id, of: bot, children: createElement(SignInRequestCard, { botId: bot.id, botName: bot.name, threadId: bot.threadId, message }) })
+        : createElement(InboxAnswer, { key: id, kind: "sign-in", view: { botId: null, threadId: null, rows: [row], anchor: null }, row, asker: bot }));
+      await press("Save a login");
+      await type(document.querySelector<HTMLInputElement>("input[name=password]")!, "fake-password");
+      const before = logins.length;
+      await press("Save and continue");
+      await vi.waitFor(async () => { await settle(); expect(logins.length).toBeGreaterThan(before); });
+      await settle(5);
+    }
+    expect(logins).toEqual(["laptop-c: sealed for laptop-c", "here: sealed for here", "laptop-c: sealed for laptop-c"]);
+  });
 
   it("goes to that device from the inbox too", async () => {
     withDesktop();

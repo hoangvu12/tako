@@ -76,9 +76,9 @@ export async function cardSaveTarget(ref: CardRef): Promise<{ site: string; sign
   return await api<{ site: string; signInHost?: string }>(`${cardSavePath(ref)}?threadId=${encodeURIComponent(ref.threadId)}`);
 }
 
-export async function saveLoginFromCard(ref: CardRef, fields: LoginFieldsInput, signInHost?: string): Promise<void> {
+export async function saveLoginFromCard(ref: CardRef, fields: LoginFieldsInput, signInHost: string | undefined, botDevice: typeof api): Promise<void> {
   await sendSealed("login.card", [ref.botId, ref.threadId, ref.messageId], loginSecrets(fields.password, fields.totp), (sealed) => api(cardSavePath(ref), {
     method: "POST",
     body: JSON.stringify({ threadId: ref.threadId, username: fields.username, ...(sealed ? { sealed } : {}), ...(signInHost ? { signInHost } : {}) }),
-  }));
+  }), botDevice);
 }
