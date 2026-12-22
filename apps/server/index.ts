@@ -11710,7 +11710,8 @@ function claimPhoneSecretBotDeletion(botId: string): (() => void) | null {
 
 const secretCards = createSecretCards({ savedSecrets: vault, sealer, store, cfg, botLogins, phoneSecrets, phoneSecretSubmissions, connectorThread, answerCardNode, followCard: (threadId, from, to) => coordinator.followCard(threadId, from, to), threadLanguage, email: { connect: (request) => emailService.connect(request), refusal: () => emailService.status().reason, connected: (address) => { const one = emailService.store.get(address); return Boolean(one && !one.problem); }, profileAddress: () => cfg.profile?.email?.trim() || undefined }, dataDir: DATA_DIR, layerFolder: (botId, threadId) => workspaceDir(teamHost.layer(botId, threadId)), turnVm: (threadId) => localVmThreadTargets.get(threadId)?.key,
   logins: botLogins.cardLogins() });
-ROUTES.push(createSavedSecretRoutes({ vault }), createVaultCopyRoutes({ logins, secrets: savedSecrets, keep: (secret) => vault.secretAdopt(secret), sealer, botExists: (id) => Boolean(store.bot(id)) || deviceBots.botsElsewhere().some((row) => row.id === id), owners: (auth) => ownHome.owner(auth) }));
+const botOnAnyDevice = (id: string) => Boolean(store.bot(id)) || deviceBots.botsElsewhere().some((row) => row.id === id);
+ROUTES.push(createSavedSecretRoutes({ vault }), createVaultCopyRoutes({ logins, secrets: savedSecrets, keep: (secret) => vault.secretAdopt(secret), sealer, botExists: botOnAnyDevice, owners: (auth) => ownHome.owner(auth) }));
 ROUTES.push(createSecretCardRoutes({ cards: secretCards, phoneSecretSubmissions, threadVisible: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), answerContext: (auth, threadId) => ({ shared: sharedMembership(), owner: threadStarters.get(threadId) ?? null, person: auth.kind === "session" ? personKey(auth.session) : null }) }));
 
 // By design dusk bot never receives a website password: the person signs in where the bot works, and the bot uses that session.
@@ -12425,7 +12426,7 @@ ROUTES.push(createBrowserSiteRoutes({
   signOut: (target, site) => signOutOfSites(target, site),
 }));
 ROUTES.push(createBrowserEvidenceRoutes({ evidence: browserEvidence.attach({ onChange: (listener) => store.onChange(listener), threadExists: (id) => Boolean(threadOwner(id)) }), threadExists: (id) => Boolean(threadOwner(id)) }));
-ROUTES.push(createLoginRoutes(botLogins.routes((id) => Boolean(store.bot(id))), sealer), createSealKeyRoutes(sealer));
+ROUTES.push(createLoginRoutes(botLogins.routes(botOnAnyDevice), sealer), createSealKeyRoutes(sealer));
 ROUTES.push(createVaultContactRoutes(vaultContacts, () => aboutOwner()));
 ROUTES.push(createUsageRoutes({
   dataDir: DATA_DIR, prices: () => null,
