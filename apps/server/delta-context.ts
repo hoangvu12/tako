@@ -28,9 +28,13 @@ export function contextText(m: Pick<Message, "text" | "attachments" | "peerPost"
   return spoken.length ? [m.text?.trim(), ...spoken].filter(Boolean).join("\n\n") : m.text ?? "";
 }
 
+const KINDS_WITH_WORDS: ReadonlySet<Message["kind"]> = new Set(["text", "widget", "app", "ui", "design"]);
+
+export const saysText = (m: Pick<Message, "kind">): boolean => KINDS_WITH_WORDS.has(m.kind);
+
 /** A Live call's row (kind "call") is a record for people, never context. */
 export function isContextMessage(m: Pick<Message, "kind" | "text" | "digest" | "roomRequest" | "attachments" | "peerPost" | "webhookPost">): boolean {
-  return Boolean(((m.kind === "text" || m.kind === "widget" || m.kind === "app" || m.kind === "ui") && contextText(m)) || (m.kind === "digest" && m.digest) || m.kind === "compaction" || m.roomRequest?.phase === "result");
+  return Boolean((saysText(m) && contextText(m)) || (m.kind === "digest" && m.digest) || m.kind === "compaction" || m.roomRequest?.phase === "result");
 }
 
 export interface HandedState {

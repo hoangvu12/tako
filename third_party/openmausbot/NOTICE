@@ -44,6 +44,11 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 The secure phone credential transport uses @hpke/core and @hpke/common from
 hpke-js, Copyright 2023-2024 Ajitomi Daisuke, used under the MIT License.
 
+The sandbox for design blocks bundles quickjs-emscripten, Copyright (c)
+2019-2024 Jake Teton-Landis, and the QuickJS engine inside it, Copyright (c)
+2017-2021 Fabrice Bellard and Charlie Gordon, both used under the MIT License
+(third_party/quickjs-emscripten/).
+
 The Android companion app bundles a prebuilt WebRTC library for Live calls
 (io.github.webrtc-sdk:android), built from the WebRTC project, Copyright (c)
 2011, The WebRTC project authors, used under the BSD 3-Clause License. WebRTC

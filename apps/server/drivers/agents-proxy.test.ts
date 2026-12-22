@@ -665,6 +665,8 @@ describe("agents-proxy MCP surface", () => {
       "create_document",
       "update_document",
       "list_documents",
+      "draw_design",
+      "read_design",
       "list_rooms",
       "select_computer",
       "list_threads",
@@ -807,7 +809,7 @@ describe("agents-proxy MCP surface", () => {
     const list = await rpc("tools/list");
     const readNames = [
       "set_status", "send_message", "read_file", "list_room_targets",
-      "submit_output", "assignment_status", "list_bots", "get_bot", "usage_limits", "list_documents", "list_rooms", "list_threads", "read_thread", "list_engines", "list_models",
+      "submit_output", "assignment_status", "list_bots", "get_bot", "usage_limits", "list_documents", "read_design", "list_rooms", "list_threads", "read_thread", "list_engines", "list_models",
       "list_team_setup", "list_team_library", "decide", "extract", "list_devices",
       "session_search", "trigger_info", "list_waits", "skills_list",
     ];
