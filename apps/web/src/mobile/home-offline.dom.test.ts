@@ -33,10 +33,10 @@ function mountHome(bots: Bot[]) {
   };
 }
 
-it("marks a bot whose device is offline the way the sidebar does, and says Offline in place of its newest line", () => {
-  const home = mountHome([bot("here", "Atlas"), bot("away", "Juniper", { deviceOffline: true, fromIndex: true })]);
+it("marks a bot whose device is offline the way the sidebar does, and names the device in place of its newest line", () => {
+  const home = mountHome([bot("here", "Atlas"), bot("away", "Juniper", { device: { id: "laptop-c", name: "laptop-c" }, deviceOffline: true, fromIndex: true })]);
   expect(home.row("Juniper")?.querySelector("[data-testid=offline-mark]")).not.toBeNull();
-  expect(home.row("Juniper")?.textContent).toContain("Offline");
+  expect(home.row("Juniper")?.textContent).toContain("laptop-c is offline");
   expect(home.row("Atlas")?.querySelector("[data-testid=offline-mark]")).toBeNull();
 });
 

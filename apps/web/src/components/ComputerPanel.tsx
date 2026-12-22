@@ -17,7 +17,8 @@ import { MausAvatar } from "./Avatar";
 import { AsleepMascot, COMPUTER_FRAME_CLASS, COMPUTER_SCREEN_ASPECT, COMPUTER_WAKE_BUTTON_CLASS, ComputerWaking } from "./bot-panel/ComputerScreenMascot";
 import { takeQueuedComputerWake } from "./bot-panel/computer-wake-queue";
 import { startComputerWake, useComputerWake } from "./bot-panel/computer-wake";
-import { effectivePlace, isComputerPlace, personPin, placeLabelKey, placeOffered } from "@/lib/place";
+import { useDeviceApi, useOtherDevice, usePlaceName } from "@/lib/other-device";
+import { effectivePlace, isComputerPlace, personPin, placeOffered } from "@/lib/place";
 import type { CloudBackend } from "../../../../packages/shared/wire";
 
 import { cn } from "@/lib/cn";
@@ -168,10 +169,13 @@ export function ComputerPanel({
     `/api/bots/${profileBot.id}/${suffix}?threadId=${encodeURIComponent(profileBot.threadId)}`,
   [profileBot.id, profileBot.threadId]);
   const { capabilities, ready: capabilitiesReady } = useDesktopCapabilities();
-  const isLinux = capabilities.host.platform === "linux";
+  const device = useOtherDevice();
+  const request = useDeviceApi();
+  const placeName = usePlaceName();
+  const pictureless = device !== null || capabilities.host.platform === "linux";
   const providerSupportsLocal = instanceSupportsLocalComputer(state.instances, bot);
   const localSelectable = placeOffered("local", state.config) && localComputerSelectable({ capabilities, providerSupportsLocal });
-  const localDisabledReason = localComputerDisabledReason({ capabilities, providerSupportsLocal, winuse: state.config?.thisComputerWinuse });
+  const localDisabledReason = localComputerDisabledReason({ capabilities, providerSupportsLocal, winuse: state.config?.thisComputerWinuse, device });
   const placeSeat = usePlaceSeat(state.config, capabilities.host.platform);
   const canManageCloud = placeSeat.role === "admin" && (livePlace === "cloud" || livePlace === "auto");
   const canManageVm = placeSeat.role === "admin" && profileBot.computer === "vm" && livePlace === "vm";
@@ -446,7 +450,7 @@ export function ComputerPanel({
     }
     if (bot.computer === "local") {
       if (!providerSupportsLocal) {
-        setError(new LocalizedPanelError("computer.err.localEngine"));
+        setError(device ? t("computer.problem.deviceAiCannot", { device: device.name }) : new LocalizedPanelError("computer.err.localEngine"));
       }
       setPhase(capabilitiesReady && localDisabledReason === null ? "local" : "local-unavailable");
       setResolvedComputerSelection({ botId: bot.id, threadId: bot.threadId, computer: bot.computer, cloudBackend });
@@ -598,7 +602,7 @@ export function ComputerPanel({
     capabilitiesReady,
     localSelectable,
     localDisabledReason,
-    isLinux,
+    pictureless,
     providerSupportsLocal,
     selectedInstance?.driverKind,
     state.hydrated,
@@ -664,7 +668,7 @@ export function ComputerPanel({
   const liveHere = takeover.here && Boolean(liveTarget) && viewerLoads;
   const liveDown = Boolean(liveTarget) && !desktopDecoded && (!viewerLoads || liveDownKey === viewerConnectionKey);
 
-  const liveLocal = useLiveScreen((Boolean(fullscreen) || inline) && phase === "local" && !isLinux && computerStatusCurrent && pageVisible, inline && !takeover.expanded ? LIVE_FPS.preview : LIVE_FPS.full);
+  const liveLocal = useLiveScreen((Boolean(fullscreen) || inline) && phase === "local" && !pictureless && computerStatusCurrent && pageVisible, inline && !takeover.expanded ? LIVE_FPS.preview : LIVE_FPS.full);
   const localStreaming = (Boolean(fullscreen) || inline) && (liveLocal.status === "live" || liveLocal.status === "starting");
   const lastLiveAt = useRef(0);
   const previewBusy = useRef(bot.busy);
@@ -782,7 +786,7 @@ export function ComputerPanel({
   // 15+), so repeated empty frames mean denied.
   const [localMisses, setLocalMisses] = useState(0);
   useEffect(() => {
-    if (panelView !== "computer" || phase !== "local" || !computerStatusCurrent || !window.duskDesktop || isLinux || !pageVisible || localStreaming) return;
+    if (panelView !== "computer" || phase !== "local" || !computerStatusCurrent || !window.duskDesktop || pictureless || !pageVisible || localStreaming) return;
     let alive = true;
     setLocalMisses(0);
     const shoot = async () => {
@@ -800,12 +804,12 @@ export function ComputerPanel({
       alive = false;
       clearInterval(timer);
     };
-  }, [panelView, phase, computerStatusCurrent, isLinux, pageVisible, bot.busy, bot.id, bot.threadId, localStreaming, fullscreen]);
+  }, [panelView, phase, computerStatusCurrent, pictureless, pageVisible, bot.busy, bot.id, bot.threadId, localStreaming, fullscreen]);
 
   const frameSrc = !computerStatusCurrent ? null :
     phase === "vm"
       ? vmFrame
-      : phase === "local" && !isLinux
+      : phase === "local" && !pictureless
       ? localFrame
       : cloudPreviewReady || (bot.computer === "cloud" && phase === "starting")
         ? polledFrame && `data:${polledFrame.mime};base64,${polledFrame.png}`
@@ -1056,7 +1060,7 @@ export function ComputerPanel({
     setError(null);
     try {
       if (!builtInBrowserEnabled(state.config)) {
-        const config: ConfigStatus = await api("/api/config", {
+        const config: ConfigStatus = await request("/api/config", {
           method: "PATCH",
           body: JSON.stringify({ features: { browser: true } }),
         });
@@ -1108,7 +1112,7 @@ export function ComputerPanel({
     .filter((mode) => mode === null || mode === "off" || (placeOffered(mode, state.config) && !(mode === "local" && capabilities.localComputer.reasonCode === "remote-server")))
     .map((mode) => ({
       mode,
-      simpleLabel: worksOnSimpleLabel(mode ?? undefined, capabilities.host.platform),
+      simpleLabel: worksOnSimpleLabel(mode ?? undefined, capabilities.host.platform, device),
       selected: mode === null ? !profileBot.computer : profileBot.computer === mode,
       view: mode === null ? autoView : mode === "cloud" ? cloudView : viewOf(mode),
     }));
@@ -1163,8 +1167,8 @@ export function ComputerPanel({
     : phase === "vm"
       ? t("computer.capturingVm")
     : phase === "local"
-      ? isLinux
-        ? t("computer.linuxReady")
+      ? pictureless
+        ? device ? t("computer.screenThere", { device: device.name }) : t("computer.linuxReady")
         : localMisses >= 3
         ? t("computer.needsScreenPerm")
         : t("computer.capturingLocal")
@@ -1227,7 +1231,7 @@ export function ComputerPanel({
   ) : null;
 
   if (inline) {
-    const localPicture = phase === "local" && !isLinux && Boolean(liveLocal.stream || localFrame);
+    const localPicture = phase === "local" && !pictureless && Boolean(liveLocal.stream || localFrame);
     const wakeQueued = queuedWake === wakeKey;
     // still checking looks and acts asleep: a click queues the wake instead of waiting out the status
     const checking = phase === "checking" && pending === null;
@@ -1298,7 +1302,7 @@ export function ComputerPanel({
   if (fullscreen) {
     const held = liveHere || control.held;
     const waking = pending === "provision" || pending === "vm-start" || phase === "checking" || phase === "starting";
-    const localScreen = phase === "local" && !isLinux;
+    const localScreen = phase === "local" && !pictureless;
     const screenControl: ScreenControl = held
       ? { held: true, onDone: () => void handBack(), asked: Boolean(control.helpReason), busy: controlPending || takeover.handingBack }
       : { held: false, onTake: liveTarget || cloudPreviewReady || localScreen ? () => void takeControl() : undefined, busy: controlPending || pending === "join" || Boolean(liveTarget && !desktopDecoded), pending: controlPending };
@@ -1324,7 +1328,7 @@ export function ComputerPanel({
             mark={<MausAvatar color={bot.color} look={bot.look} body={bot.takoBody} gradient={[FULLSCREEN_MARK, FULLSCREEN_MARK, FULLSCREEN_MARK]} size={56} state={busy ? "thinking" : "idle"} label={bot.name} />}
           >
             {!busy && placeActionButton(nextStep, fullscreenActionCls)}
-            {phase === "local" && !isLinux && localMisses >= 3 && (
+            {phase === "local" && !pictureless && localMisses >= 3 && (
               <button type="button" onClick={() => window.duskDesktop?.permOpenSettings?.("screen")} className={fullscreenActionCls}>{t("computer.openSettings")}</button>
             )}
           </ComputerFullscreenNote>
@@ -1417,7 +1421,7 @@ export function ComputerPanel({
           <div className="mb-1.5 mt-2 flex items-center justify-between text-[13px] text-ink-secondary">
             <span>{t("computer.screenOf", { name: bot.name })}</span>
             {currentTeamComputer && <span className="text-[11px]">{autoView.short}</span>}
-            {phase === "local" && <span className="text-[11px]">{t("computer.badge.local")}</span>}
+            {phase === "local" && <span className="text-[11px]">{device?.name ?? t("computer.badge.local")}</span>}
             {liveHere && <span className="flex items-center gap-1.5 text-[11px] font-medium text-ink"><span className="size-1.5 rounded-full bg-success" />{t("computer.inControl")}</span>}
             {phase === "vm" && !liveHere && <span className="text-[11px]">{t("vm.dest.vm")}</span>}
             {computerStatusCurrent && bot.computer === "cloud" && (phase === "ready" || phase === "starting") && !liveHere && <span className="text-[11px]">{t("computer.badge.vps")}</span>}
@@ -1476,7 +1480,7 @@ export function ComputerPanel({
             />
           ) : (
             <div className="flex flex-col items-center gap-2 px-6 text-center text-ink-secondary">
-              {phase === "checking" || phase === "starting" || phase === "vm" || (phase === "local" && !isLinux) ? (
+              {phase === "checking" || phase === "starting" || phase === "vm" || (phase === "local" && !pictureless) ? (
                 <Loader2 size={18} className="animate-spin" />
               ) : phase === "off" ? (
                 <Power size={22} />
@@ -1486,7 +1490,7 @@ export function ComputerPanel({
               <span className="text-[12px]">{screenLine}</span>
               {currentTeamComputer && placeActionButton(autoView)}
               {bot.computer === "cloud" && phase === "error" && placeActionButton(cloudView)}
-              {phase === "local" && !isLinux && localMisses >= 3 && (
+              {phase === "local" && !pictureless && localMisses >= 3 && (
                 <button
                   onClick={() => window.duskDesktop?.permOpenSettings?.("screen")}
                   className="mt-1 rounded-lg bg-control px-3 py-1.5 text-[12px] text-ink hover:bg-raised-hover"
@@ -1639,7 +1643,7 @@ export function ComputerPanel({
           <div className="mt-3 flex items-center gap-2 px-1">
             <p className="min-w-0 flex-1 text-[12px] leading-5 text-ink-secondary" data-testid="place-pinned-note">
               {t("place.pinnedNoteSimple", {
-                place: placeOptions.find(({ mode }) => mode === heldPin)?.simpleLabel ?? t(placeLabelKey(heldPin)),
+                place: placeOptions.find(({ mode }) => mode === heldPin)?.simpleLabel ?? placeName(heldPin),
               })}
             </p>
             <button
@@ -1651,7 +1655,7 @@ export function ComputerPanel({
               data-testid="place-unpin"
             >
               {t("place.unpinSimple", {
-                place: lowerFirst(placeOptions.find(({ selected }) => selected)?.simpleLabel ?? t(placeLabelKey(profileBot.computer ?? "auto"))),
+                place: device && profileBot.computer === "local" ? device.name : lowerFirst(placeOptions.find(({ selected }) => selected)?.simpleLabel ?? placeName(profileBot.computer ?? "auto")),
               })}
             </button>
           </div>

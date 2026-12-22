@@ -3,7 +3,9 @@ import type { Bot } from "@/state/store";
 import { teamBotName, useTeamPeople } from "@/state/team-people";
 import { BotAvatar } from "./Avatar";
 import { CheckRow } from "./ListRows";
+import { rowHintCls } from "./ui/GrokDialog";
 import { cn } from "@/lib/cn";
+import { t } from "@/lib/i18n";
 
 /** Bots to pick as rows: the face, the name and Grok's small check on the chosen ones. A long list scrolls without a bar,
  * fading out at the edge that has more. */
@@ -13,12 +15,15 @@ export function BotPickerList({
   onToggle,
   emptyHint,
   inline = false,
+  device,
 }: {
   bots: Bot[];
   picked: Set<string>;
   onToggle: (id: string) => void;
   emptyHint: string;
   inline?: boolean;
+  /** the device the room runs on; undefined is this one. Every bot in a room lives on the room's device. */
+  device?: Bot["device"];
 }) {
   const team = useTeamPeople();
   const list = useRef<HTMLDivElement>(null);
@@ -41,14 +46,18 @@ export function BotPickerList({
           aria-label={teamBotName(b, team)}
           leading={<BotAvatar bot={b} size={20} animated={false} />}
           title={<span className="block truncate">{teamBotName(b, team)}</span>}
+          hint={b.device?.id === device?.id ? undefined : b.device ? t("room.members.onDevice", { device: b.device.name }) : t("room.members.onThisDevice")}
+          disabled={b.device?.id !== device?.id && !picked.has(b.id)}
           checked={picked.has(b.id)}
           onClick={() => onToggle(b.id)}
         />
       ))}
     </>
   );
-  if (inline) return rows;
+  const note = bots.some((b) => b.device?.id !== device?.id) && <p className={`px-2 pt-1.5 ${rowHintCls}`}>{t("room.members.oneDevice")}</p>;
+  if (inline) return <>{rows}{note}</>;
   return (
+    <>
     <div
       ref={list}
       onScroll={measure}
@@ -61,5 +70,7 @@ export function BotPickerList({
     >
       {rows}
     </div>
+    {note}
+    </>
   );
 }

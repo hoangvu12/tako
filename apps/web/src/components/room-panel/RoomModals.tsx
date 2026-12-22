@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AnimatePresence } from "motion/react";
 
 import { t } from "@/lib/i18n";
+import { useOtherDevice } from "@/lib/other-device";
 import { shortPath } from "@/lib/short-path";
 import { api, useStore, type Group } from "@/state/store";
 import { FolderPathDialog } from "../bot-panel/modals/FolderModal";
@@ -59,7 +60,8 @@ export function RoomInstructionsModal({ group }: { group: Group; onClose: () => 
 export function RoomFolderModal({ group }: { group: Group; onClose: () => void }) {
   const { capabilities } = useDesktopCapabilities();
   const home = capabilities.host?.homeDir;
-  const canPick = typeof window !== "undefined" && Boolean(window.duskDesktop?.pickFolder);
+  const elsewhere = useOtherDevice() !== null;
+  const canPick = !elsewhere && typeof window !== "undefined" && Boolean(window.duskDesktop?.pickFolder);
   const cwd = group.cwd;
   const keepsOther = chatKeepsOtherFolder(group);
   const [typing, setTyping] = useState(false);

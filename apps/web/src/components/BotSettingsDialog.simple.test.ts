@@ -181,7 +181,10 @@ const onClose = vi.fn();
 const derived = () => fixture.derived as never;
 const panel = (bot: Bot, linkedSection: BotSettingsSection | null = null) =>
   capture(() => BotPanel({ bot, derived: derived(), linkedSection, onClose }));
-const dialog = (bot: Bot) => capture(() => BotSettingsDialog({ bot }));
+const dialog = (bot: Bot) => capture(() => {
+  const panel = BotSettingsDialog({ bot }).props.children as ReactElement<{ bot: Bot }>;
+  return (panel.type as (props: { bot: Bot }) => ReactNode)(panel.props);
+});
 const botTab = (bot: Bot) => capture(() => DetailsTab({ bot, derived: derived(), onOpen }));
 const settingsPage = (bot: Bot) =>
   capture(() => SettingsPage({ bot, derived: derived(), onOpen }));

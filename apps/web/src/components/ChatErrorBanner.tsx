@@ -5,7 +5,8 @@ import { plainCauseReason } from "../../../../packages/shared/failure-plan";
 import type { FailedReplyReason } from "../../../../packages/shared/failed-turn";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { errorWaitsForFix } from "@/state/chat-error";
-import { api, useStore, type AppState } from "@/state/store";
+import { useDeviceApi } from "@/lib/other-device";
+import { useStore, type AppState } from "@/state/store";
 import { ErrorDetailsCopy } from "./ErrorDetailsCopy";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
 import { Icon, type IconName } from "./Icon";
@@ -47,6 +48,7 @@ function ConnectAiButton() {
 /** Turns on an AI the person's send found waiting, then clears the note; they send again. */
 function UseFoundAi({ found }: { found: { instanceId: string; name: string } }) {
   const { dispatch, refreshInstances } = useStore();
+  const api = useDeviceApi();
   const [busy, setBusy] = useState(false);
   const use = () => {
     setBusy(true);

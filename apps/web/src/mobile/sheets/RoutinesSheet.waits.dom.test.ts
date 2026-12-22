@@ -1,0 +1,53 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vite-plus/test";
+
+import { setLocale } from "@/lib/i18n";
+import { BotEditorStore, initialState, type Bot } from "@/state/store";
+import { RoutinesSheet } from "./RoutinesSheet";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let root: Root | undefined;
+afterEach(() => { act(() => root?.unmount()); root = undefined; vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+
+const bot = (id: string, name: string): Bot => ({ id, threadId: `thread-${id}`, name, title: "", description: "", color: "green",
+  modelSelection: { instanceId: "fake", model: "fake" }, notifications: true, unread: false, messages: [] });
+
+async function open(botId?: string) {
+  setLocale("en");
+  const at = new Date();
+  at.setHours(23, 59, 0, 0);
+  let waits = [
+    { id: "w1", botId: "scout", label: "Send the summary", at: at.getTime(), until: at.getTime() },
+    { id: "w2", botId: "atlas", label: "Check the build", until: at.getTime() },
+  ];
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (path, init) => {
+    const cancelled = init?.method === "POST" && /^\/api\/waits\/(\w+)\/cancel$/.exec(String(path));
+    if (cancelled) waits = waits.filter((wait) => wait.id !== cancelled[1]);
+    return new Response(JSON.stringify(path === "/api/waits" ? { waits } : {}));
+  }));
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  const value = { state: { ...initialState, connected: true, bots: [bot("scout", "Scout"), bot("atlas", "Atlas")], routinesLoadState: "ready" as const },
+    dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  await act(async () => root!.render(createElement(BotEditorStore, { value, children: createElement(RoutinesSheet, {
+    sheet: { kind: "routines", ...(botId ? { botId } : {}) }, open: true, onClose() {}, onOpenChat() {}, onOpenSheet() {} } as unknown as Parameters<typeof RoutinesSheet>[0]) })));
+  await settle();
+}
+const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+it("lists what a bot set for later beside its routines on the phone, and cancels it", async () => {
+  await open("scout");
+  expect(document.body.textContent).toContain("Send the summary");
+  expect(document.body.textContent).toContain("11:59");
+  expect(document.body.textContent).not.toContain("Check the build");
+  await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Cancel Send the summary"]')!.click());
+  await settle();
+  expect(document.body.textContent).not.toContain("Send the summary");
+});
+
+it("lists every bot's from the page for all bots", async () => {
+  await open();
+  expect(document.body.textContent).toContain("Send the summary");
+  expect(document.body.textContent).toContain("Check the build");
+});

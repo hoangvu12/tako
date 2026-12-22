@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useOwnerRecord } from "@/lib/owner-record";
 import { OwnerRecordNotice } from "../FromOwner";
+import { OfflineLine, OffWhileOffline } from "../OfflineDevice";
+import { OnBotDevice } from "../OnBotDevice";
 import { emptyComposerField, underPanel } from "@/lib/composer-focus";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
@@ -95,7 +97,13 @@ function RoomHero({ group, members }: { group: Group; members: Bot[] }) {
   );
 }
 
-export function RoomPanel({ group, overlay = false, initialTab = "details" }: { group: Group; overlay?: boolean; initialTab?: PanelTab }) {
+interface RoomPanelProps { group: Group; overlay?: boolean; initialTab?: PanelTab }
+
+export function RoomPanel(props: RoomPanelProps) {
+  return <OnBotDevice of={props.group}><RoomPanelBody {...props} /></OnBotDevice>;
+}
+
+function RoomPanelBody({ group, overlay = false, initialTab = "details" }: RoomPanelProps) {
   const { state, dispatch } = useStore();
   const record = useOwnerRecord("group", group);
   const { dragProps } = useCaptionChrome();
@@ -198,18 +206,19 @@ export function RoomPanel({ group, overlay = false, initialTab = "details" }: { 
   const shownRoomDialog = dialog ?? lastRoomDialog.current;
 
   const rowProps = { group, members, onOpen: open, onMembers: openMembers, membersRef: membersRowRef };
-  const tabContent = record !== "here" ? <OwnerRecordNotice record={record} name={group.name} /> : (
-    <>
+  const tabContent = record !== "here" ? <OwnerRecordNotice record={record} of={group} /> : (
+    <OffWhileOffline>
       {tab === "details" && <RoomDetailsTab {...rowProps} />}
       {tab === "computer" && screenViewAllowed() && <TabBoundary name={group.name}><RoomComputerTab members={members} /></TabBoundary>}
       {tab === "advanced" && <RoomAdvancedTab {...rowProps} />}
-    </>
+    </OffWhileOffline>
   );
   const tabsView = (
     <>
       <div data-panel-head className="contents">
         <div className="relative pb-3 pt-2">
-          <RoomHero group={group} members={members} />
+          <OffWhileOffline><RoomHero group={group} members={members} /></OffWhileOffline>
+          {record === "here" && <OfflineLine name={group.name} />}
         </div>
         <div
           data-panel-tabs
@@ -255,7 +264,7 @@ export function RoomPanel({ group, overlay = false, initialTab = "details" }: { 
   const pageView = page === null || record !== "here" ? null : (
     <div data-panel-page-view={page} className="pt-1">
       <div className={pageSurfaceCls}>
-        <PerBotModels members={members} />
+        <OffWhileOffline><PerBotModels members={members} /></OffWhileOffline>
       </div>
     </div>
   );

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BotAvatar } from "@/components/Avatar";
 import { WorkingDots } from "@/components/WorkingIndicator";
+import { followUpWhen, useBotFollowUps, type FollowUp } from "@/lib/bot-follow-ups";
 import { t } from "@/lib/i18n";
 import { systemDialogs } from "@/lib/system-dialog";
+import { friendlyError } from "@/lib/plain-error";
 import { routineDateTime, routineNextLabel, routineRunLabel, routineRunTime } from "@/lib/routine-display";
 import { upperFirst } from "@/lib/lower-first";
 import { scheduleLabel } from "@/lib/schedule-label";
@@ -31,6 +33,16 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
   const selected = state.routines.find((routine) => routine.id === selectedId);
   const bot = state.bots.find((entry) => entry.id === sheet.botId);
   const routines = state.routines.filter((routine) => !sheet.botId || routine.botId === sheet.botId);
+  const { followUps, cancel } = useBotFollowUps(sheet.botId, state.routineRuns);
+  const cancelFollowUp = async (item: FollowUp) => {
+    if (pending.current.has(item.id)) return;
+    pending.current.add(item.id);
+    setBusy([...pending.current]);
+    setError(null);
+    try { await cancel(item); }
+    catch (cause) { setError(friendlyError(cause)); haptic("error"); }
+    finally { pending.current.delete(item.id); setBusy([...pending.current]); }
+  };
   const load = useCallback(async () => {
     const version = ++requestVersion.current;
     setLoading(true);
@@ -107,7 +119,7 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
       <div className="px-4 pt-2">
         {error && !selected && (!loadFailed || routines.length > 0) && <p role="alert" className="px-3 py-3 text-[15px] text-danger">{error}</p>}
         {loadFailed && routines.length === 0 && !loading && <EmptyState tone="error" art="clock" title={t("mobile.routines.loadErrorTitle")} body={t("mobile.routines.loadErrorBody")} action={{ label: t("mobile.routines.retry"), onClick: () => void load() }} className="pt-16" />}
-        {(loading || state.routinesLoadState === "loading" && !error) && !routines.length ? <div role="status" aria-label={t("mobile.routines.loading")}>{[0, 1, 2].map((key) => <div key={key} aria-hidden className="flex min-h-[84px] items-center gap-3 px-3 py-3"><span className="size-9 shrink-0 rounded-full bg-ink/[0.06]" /><span className="flex-1 space-y-2"><span className="block h-4 w-2/5 rounded-full bg-ink/[0.06]" /><span className="block h-3 w-3/5 rounded-full bg-ink/[0.05]" /></span></div>)}</div> : routines.length ? (
+        {(loading || state.routinesLoadState === "loading" && !error) && !routines.length && !followUps.length ? <div role="status" aria-label={t("mobile.routines.loading")}>{[0, 1, 2].map((key) => <div key={key} aria-hidden className="flex min-h-[84px] items-center gap-3 px-3 py-3"><span className="size-9 shrink-0 rounded-full bg-ink/[0.06]" /><span className="flex-1 space-y-2"><span className="block h-4 w-2/5 rounded-full bg-ink/[0.06]" /><span className="block h-3 w-3/5 rounded-full bg-ink/[0.05]" /></span></div>)}</div> : routines.length || followUps.length ? (
           <ul data-settings-card="" className="flex flex-col gap-[2px] overflow-hidden rounded-[16px] [&>*]:bg-menu [&_.mobile-row]:rounded-none">{routines.map((routine) => {
             const owner = state.bots.find((entry) => entry.id === routine.botId);
             return <li key={routine.id} aria-busy={busy.includes(routine.id)}>
@@ -120,6 +132,13 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
                   <div className="w-[68px] shrink-0 [&_button>span:first-child]:sr-only [&_button]:justify-center [&_button]:gap-0 [&_button]:px-2"><SettingsSwitch label={t("mobile.routines.enable", { name: routine.name })} checked={routine.enabled} onChange={() => { if (!pending.current.has(routine.id)) { haptic("toggle"); void work(routine, "toggle"); } }} /></div>
                 </div>
               </SwipeRow>
+            </li>;
+          })}{followUps.map((item) => {
+            const owner = state.bots.find((entry) => entry.id === item.botId);
+            return <li key={item.id} aria-busy={busy.includes(item.id)} className="flex min-h-[84px] items-center gap-3 px-3 py-3">
+              {owner && <BotAvatar bot={owner} size={36} animated={false} label="" />}
+              <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-semibold text-ink">{item.name}</span><span className="mt-0.5 block text-[14px] text-ink-secondary">{followUpWhen(item)}</span></span>
+              <button type="button" disabled={busy.includes(item.id)} aria-label={t("botPanel.followUp.cancel", { name: item.name })} onClick={() => void cancelFollowUp(item)} className="mobile-press h-11 shrink-0 rounded-full bg-ink/[0.05] px-4 text-[15px] font-medium text-ink disabled:opacity-40">{t("common.cancel")}</button>
             </li>;
           })}</ul>
         ) : !error && state.routinesLoadState === "ready" ? <EmptyState art="clock" title={t("mobile.routines.empty")} body={t("mobile.routines.emptyHint")} action={askBot ? { label: t("mobile.routines.ask", { name: askBot.name }), onClick: () => { onClose(); onOpenChat(askBot.id); } } : undefined} className="pt-16" /> : null}

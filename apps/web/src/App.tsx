@@ -1,6 +1,7 @@
 import { useNoteConnectedAis } from "@/lib/ai-connected-before";
 import { useOwnerRecord } from "@/lib/owner-record";
 import { FromOwner } from "@/components/FromOwner";
+import { OnBotDevice } from "@/components/OnBotDevice";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, Menu } from "./icons";
 import { AnimatePresence } from "motion/react";
@@ -306,7 +307,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       ) : group ? (
         <FromOwner key={group.id} group={group}><GroupView group={group} /></FromOwner>
       ) : bot ? (
-        <ChatView bot={bot} />
+        <OnBotDevice of={bot}><ChatView bot={bot} /></OnBotDevice>
       ) : (
         <AppEmptyMain loading={loading} notice={state.notice} say={wakingLine && t(wakingLine)} />
       )}

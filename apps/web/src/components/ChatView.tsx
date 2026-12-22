@@ -44,7 +44,7 @@ import { resetTime } from "@/lib/limit-resets";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { providerName } from "@/lib/simple-model-menu";
 import { lowerFirst } from "@/lib/lower-first";
-import { openPlaceAction, placeRowViewFor, usePlaceSeat, worksOnSimpleLabel } from "@/lib/place-view";
+import { openPlaceAction, placeRowViewFor, usePlaceSeat, useWorksOnInline } from "@/lib/place-view";
 import type { PlaceRow } from "../../../../packages/shared/place-view";
 import { PartlyDoneRow } from "./PartlyDoneRow";
 import { botTextForDisplay, isPureLeakedBotText } from "../../../../packages/shared/system-message-guard.ts";
@@ -295,7 +295,7 @@ function PlaceFailedRow({ place, botId, threadId, onRetry }: {
   const { capabilities } = useDesktopCapabilities();
   const seat = usePlaceSeat(state.config, capabilities.host.platform);
   const bot = state.bots.find((candidate) => candidate.id === botId);
-  const view = placeRowViewFor(place, seat, lowerFirst(worksOnSimpleLabel(bot?.computer, capabilities.host.platform)));
+  const view = placeRowViewFor(place, seat, useWorksOnInline(bot?.computer));
   const id = view.action?.id;
   const onClick = !id ? undefined
     : id === "try-again" ? onRetry
@@ -1501,7 +1501,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
         <div className="pointer-events-auto">{!trailing?.failures.length && <ScreenAccessNotice bot={bot} />}</div>
       </ComposerNoticeSlot>
       {liveCallEnabled() && <LiveCallBar bot={bot} />}
-      {subagent ? <SubagentReadOnly subagent={subagent} /> : bot.deviceOffline ? <DeviceOfflineInstead name={bot.name} /> : canWrite === false ? (
+      {subagent ? <SubagentReadOnly subagent={subagent} /> : bot.deviceOffline ? <DeviceOfflineInstead of={bot} /> : canWrite === false ? (
         <NewConversationInstead bot={bot} onNew={() => dispatch({ type: "newTask", botId: bot.id })} />
       ) : (
       <Composer

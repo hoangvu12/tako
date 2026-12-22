@@ -20,7 +20,7 @@ import { withOneChief } from "../../../../packages/shared/bot-owner";
 import { DATA_ROUTES, type DataSheet, type DataTable } from "../../../../packages/shared/data-surface";
 import type { NotificationLogEntry } from "../../../../packages/shared/notification";
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
-import { clearableSettings } from "./index-row";
+import { clearableSettings, fromDevice } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
 import { bumpThreadUpdatedAt, mergeTaskStamps, previewOtherThread, rewindThreadUpdatedAt, withTaskSettings } from "./thread-stamps";
 import { botOpensTo, openBot } from "./thread-navigation";
 import { patchGroupTask } from "./thread-edits";
@@ -63,7 +63,7 @@ import {
 } from "../../../../packages/shared/skill-request";
 import type { Routine, RoutineInput, RoutineRun } from "@/lib/routines";
 import type { WebhookAttempt, WebhookIngressStatus, WebhookTrigger } from "@/lib/webhooks";
-import { duplicateBotProfile, duplicateCreateRequest } from "@/lib/bot-duplicate";
+import { duplicateBot } from "@/lib/bot-duplicate";
 import { botShowsUnread } from "@/lib/bot-unread";
 import { firstUnreadMessageId, threadOpensUnread, threadReadCursor } from "@/lib/unread-divider";
 import { botDividerPending, openedBot, reopensBot } from "./open-bot";
@@ -195,7 +195,7 @@ export interface Group extends Pick<WireGroup, "queue" | "speakers" | "busyBotId
   bulletin: string;
   description?: string;
   unread: boolean;
-  deviceOffline?: boolean; fromIndex?: true;
+  device?: { id: string; name: string }; deviceOffline?: boolean; fromIndex?: true;
   lastReadMessageId?: string;
   createdAt: number;
   dm?: boolean;
@@ -319,7 +319,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" |
   avatarFocusX?: number;
   avatarFocusY?: number;
   unread: boolean;
-  deviceOffline?: boolean; fromIndex?: true;
+  device?: { id: string; name: string }; deviceOffline?: boolean; fromIndex?: true;
   busy?: boolean;
   activity?: "working" | "waiting-on-you" | "idle" | "no-signal" | "dead" | "parked.computer";
   turnStartedAt?: number | null;
@@ -2613,21 +2613,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         case "duplicateBot": {
           const source = stateRef.current.bots.find((b) => b.id === action.botId);
           if (!source) break;
-          const duplicateProfile = duplicateBotProfile(source);
-          // A copy of a restricted bot is restricted from its first moment.
-          api("/api/bots", {
-            method: "POST",
-            body: JSON.stringify(duplicateCreateRequest(source)),
-          })
-            .then(({ bot }) =>
-              api(`/api/bots/${bot.id}`, {
-                method: "PATCH",
-                body: JSON.stringify(duplicateProfile),
-              }).then(({ bot: patched }) =>
-                rawDispatch({ type: "botAdded", bot: { ...bot, ...patched, messages: bot.messages } }),
-              ),
-            )
-            .catch(showError);
+          void duplicateBot(source, api).then((bot) => rawDispatch({ type: "botAdded", bot })).catch(showError);
           break;
         }
         case "deleteBot":
@@ -3187,7 +3173,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           rawDispatch({ type: "threadActive", threadId: frame.threadId, activeLeafId: frame.activeLeafId });
           break;
         case "bot": {
-          const bot = frame.bot as BotAnnouncement;
+          const bot = fromDevice(frame.bot as BotAnnouncement);
           const selected = stateRef.current.bots.find((candidate) => candidate.id === bot.id);
           const shown = selected?.switchingTo ?? selected?.threadId;
           const selectedTask = bot.tasks?.find((task) => task.threadId === shown);
@@ -3398,7 +3384,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [botPatchQueue],
   );
   const value = useMemo(
-    () => ({ state: withStartedWorkWaits(state), dispatch, flushBotPatches, refreshInstances, refreshModels }),
+    () => ({ state: withStartedWorkWaits(withoutOfflineWork(state)), dispatch, flushBotPatches, refreshInstances, refreshModels }),
     [state, dispatch, flushBotPatches, refreshInstances, refreshModels],
   );
   const ref = useMemo(() => ({ dispatch, state: () => stateRef.current }), [dispatch]);

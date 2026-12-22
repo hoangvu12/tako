@@ -3,7 +3,7 @@ import { AnimatePresence } from "motion/react";
 import { createPortal } from "react-dom";
 import { Check, Copy } from "../../icons";
 
-import { useBotFollowUps, type FollowUp } from "@/lib/bot-follow-ups";
+import { followUpWhen, useBotFollowUps, type FollowUp } from "@/lib/bot-follow-ups";
 import { automationSentence, automationsFrom, automationStatus, AUTOMATION_FIX_LABEL, lastWhen, nextWhen, plainWhen, runLine, runUnderway, type Automation, type AutomationFix } from "@/lib/automations";
 import { botAccentScope } from "@/lib/bot-accent";
 import { cn } from "@/lib/cn";
@@ -160,7 +160,6 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
 function FollowUpRow({ item, color, onCancel }: { item: FollowUp; color: Bot["color"]; onCancel: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const hint = upperFirst(item.at !== undefined ? nextWhen(item.at) : t("botPanel.followUp.until", { when: nextWhen(item.kind === "wait" ? item.until : item.at) }));
   const cancel = () => {
     setBusy(true);
     setError(null);
@@ -169,7 +168,7 @@ function FollowUpRow({ item, color, onCancel }: { item: FollowUp; color: Bot["co
   return (
     <div data-panel-follow-up={item.id} className="rounded-lg">
       <div className={rowCls}>
-        <RowText title={<span className="block truncate">{item.name}</span>} hint={<span className="block truncate">{hint}</span>} />
+        <RowText title={<span className="block truncate">{item.name}</span>} hint={<span className="block truncate">{followUpWhen(item)}</span>} />
         <BotSwitch color={color} checked={!busy} disabled={busy} aria-label={t("botPanel.followUp.cancel", { name: item.name })} onClick={cancel} />
       </div>
       {error && <p role="alert" className="m-0 px-2 pb-1.5 text-[12px] leading-4 text-danger">{error}</p>}

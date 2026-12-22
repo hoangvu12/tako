@@ -31,6 +31,7 @@ import { openKeySettings } from "../keys/key-focus";
 import type { ConnectorScope, ConnectorScopes } from "../../../../../packages/shared/connector-scopes";
 import type { useBotSettingsDerived } from "./useBotSettingsDerived";
 import { friendlyError } from "@/lib/plain-error";
+import { useOtherDevice } from "@/lib/other-device";
 
 /**
  * Claude keeps sessions per project folder, so the server pins each task's folder on its first turn. PATCHed directly,
@@ -41,7 +42,8 @@ export function useWorkingFolder(bot: Pick<Bot, "id" | "cwd">) {
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const canPick = Boolean(window.duskDesktop?.pickFolder);
+  const elsewhere = useOtherDevice() !== null;
+  const canPick = !elsewhere && Boolean(window.duskDesktop?.pickFolder);
 
   const save = async (cwd: string | null): Promise<string | null> => {
     setSaving(true);

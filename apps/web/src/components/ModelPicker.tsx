@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight, X } from "../icons";
+import { apiOf, deviceOffers, readDeviceInstances } from "@/lib/device-facts";
+import { useDeviceApi } from "@/lib/other-device";
 import { nudgeModelLists } from "@/lib/model-lists-fresh";
-import { api, useStore, currentTaskBot, type Bot, type InstanceInfo, type ModelSelection } from "@/state/store";
+import { useStore, currentTaskBot, type Bot, type InstanceInfo, type ModelSelection } from "@/state/store";
 import type { EffortLevel } from "../../../../packages/shared/wire";
 import type { ModelVariantOption } from "../../../../packages/shared/runtime-events";
 import { configuredModelInstances, isCustomOnly, modelsAwaitEngine, signInRefusedHere } from "@/lib/engine-rail";
@@ -255,6 +257,12 @@ export function ModelPicker({
     selection: ModelSelection; updateBotDefault: boolean; name: string; toast?: string;
     /** every bot at once: the pick, applied to each when confirmed */
     all?: { instance: InstanceInfo; model: string; variant?: string } } | null>(null);
+  const request = useDeviceApi();
+  const otherDevices = JSON.stringify([...new Set(state.bots.filter((one) => one.device?.id !== bot.device?.id && !one.deviceOffline).map((one) => one.device?.id ?? null))]);
+  useEffect(() => {
+    if (scope !== "all") return;
+    for (const device of JSON.parse(otherDevices) as Array<string | null>) void readDeviceInstances(device ?? undefined, { fresh: false }).catch(() => {});
+  }, [scope, otherDevices]);
   const [handoff, setHandoff] = useState<{ tile: AiTileId; scope: PickerScope } | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: "done" | "error" } | null>(null);
   const [disconnecting, setDisconnecting] = useState<{ instance: InstanceInfo; provider: string; busy?: boolean } | null>(null);
@@ -352,7 +360,7 @@ export function ModelPicker({
   // An engine with no models listed yet, or only a list it never confirmed, is asked for them, then they are shown.
   useEffect(() => {
     if (!open) return;
-    nudgeModelLists();
+    nudgeModelLists(request);
     const listsModels = Boolean(active?.snapshot.chatgptPlan || active?.models.options.some((option) => !option.custom)) || isCustomOnly(active);
     if (listsModels && !modelsAwaitEngine(active)) refreshLocalInstances();
     else refreshModels(active?.instanceId);
@@ -442,7 +450,9 @@ export function ModelPicker({
 
   /** Every bot on the pick, and new bots too; a bot with its own different model changes as well, since that's the ask. */
   const applyAll = (instance: InstanceInfo, model: string, variant: string | undefined, confirmed: boolean): "applied" | "asked" => {
-    const bots = state.bots.length > 0 ? state.bots : [profile];
+    const everyBot = state.bots.length > 0 ? state.bots : [profile];
+    const bots = everyBot.filter((one) => one.device?.id === bot.device?.id || (!one.deviceOffline && deviceOffers(one.device?.id, instance.instanceId, model)));
+    const kept = everyBot.filter((one) => !bots.includes(one));
     const plan = bots.map((one) => {
       const thread = one.id === bot.id ? threadId ?? bot.threadId : one.threadId;
       const next = modelSelectionForPick(one.modelSelection, instance, model);
@@ -450,7 +460,7 @@ export function ModelPicker({
       return { one, thread, next, ask: asksFor(currentTaskBot(one, thread), instance) || asksFor(one, instance) };
     });
     const name = modelName(instance, model, variant);
-    const text = switchedText(plan.map((step) => step.one), name);
+    const text = [switchedText(plan.map((step) => step.one), name), ...(kept.length ? [t("model.picker.keptTheirs", { names: shortNames(kept) })] : [])].join(" ");
     // a bot in the middle of a reply switches when that reply ends; it never holds the others back
     if (!confirmed && plan.some((step) => step.ask)) {
       setPendingSwitch({ botId: bot.id, threadId: threadId ?? bot.threadId, selection: plan[0]!.next, updateBotDefault: true, name, toast: text,
@@ -462,7 +472,8 @@ export function ModelPicker({
         ...(ask ? { resetApprovalToAsk: true } : {}), ...(one.busy ? { nextTurn: true } : {}) });
     }
     const fresh: ModelSelection = { instanceId: instance.instanceId, model, ...(variant !== undefined ? { variant } : {}) };
-    void api("/api/config", { method: "PATCH", body: JSON.stringify({ defaultModelSelection: fresh }) })
+    const devices = [...new Set([bot.device?.id, ...bots.map((one) => one.device?.id)])];
+    void Promise.all(devices.map((device) => apiOf(device)("/api/config", { method: "PATCH", body: JSON.stringify({ defaultModelSelection: fresh }) })))
       .then(() => setToast({ text, tone: "done" }), () => setToast({ text: t("model.picker.allFailed"), tone: "error" }));
     return "applied";
   };
@@ -782,7 +793,7 @@ export function ModelPicker({
           if (!disconnecting || disconnecting.busy) return;
           const { instance, provider } = disconnecting;
           setDisconnecting({ ...disconnecting, busy: true });
-          void api(`/api/instances/${encodeURIComponent(instance.instanceId)}`, { method: "PATCH", body: JSON.stringify({ hidden: true }) })
+          void request(`/api/instances/${encodeURIComponent(instance.instanceId)}`, { method: "PATCH", body: JSON.stringify({ hidden: true }) })
             .then(() => {
               setToast({ text: t("model.picker.disconnected", { name: provider }), tone: "done" });
               return refreshInstances().catch(() => {});
@@ -820,11 +831,14 @@ export function ModelPicker({
 
 const NAMED = 4;
 
+function shortNames(bots: ReadonlyArray<Pick<Bot, "name">>): string {
+  const names = bots.slice(0, NAMED).map((one) => one.name).join(", ");
+  return bots.length > NAMED ? t("model.picker.namesMore", { names, count: bots.length - NAMED }) : names;
+}
+
 /** Which bots a pick for every bot switched, by name, and which of them switch once their current reply ends. */
 export function switchedText(bots: ReadonlyArray<Pick<Bot, "name" | "busy">>, model: string): string {
   if (bots.length === 1) return t("model.picker.allNowUseOne", { model });
-  const names = bots.slice(0, NAMED).map((one) => one.name).join(", ");
-  const shown = bots.length > NAMED ? t("model.picker.namesMore", { names, count: bots.length - NAMED }) : names;
   const busy = bots.filter((one) => one.busy).length;
-  return [t("model.picker.allNowUseNamed", { count: bots.length, model, names: shown }), ...(busy === 1 ? [t("model.picker.afterReply.one")] : busy ? [t("model.picker.afterReply", { count: busy })] : [])].join(" ");
+  return [t("model.picker.allNowUseNamed", { count: bots.length, model, names: shortNames(bots) }), ...(busy === 1 ? [t("model.picker.afterReply.one")] : busy ? [t("model.picker.afterReply", { count: busy })] : [])].join(" ");
 }

@@ -119,7 +119,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     }
   };
 
-  const shown = ({ owner, ...row }: ListedRow): Wire => ({ ...elsewhere(row, owner), chiefOfStaff: undefined, deviceOffline: !isOnline(owner), fromIndex: true });
+  const deviceName = (id: string) => [...link.devices(), ...index.lastRead()?.devices ?? []].find((device) => device.id === id)?.name ?? id;
+  const shown = ({ owner, ...row }: ListedRow): Wire => ({ ...elsewhere(row, owner), chiefOfStaff: undefined, device: { id: owner, name: deviceName(owner) }, deviceOffline: !isOnline(owner), fromIndex: true });
   const remoteBots = (view: IndexView | null) => (view?.bots ?? []).filter((row) => row.owner !== link.id && !here(row.id));
   const remoteGroups = (view: IndexView | null) => (view?.groups ?? []).filter((row) => row.owner !== link.id);
   const inOrder = <T extends { id: string }>(bots: readonly T[], view: IndexView | null) => reorderStable(bots, view?.order ?? []);

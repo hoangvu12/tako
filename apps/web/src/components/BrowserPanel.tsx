@@ -3,6 +3,7 @@ import { Globe, Hand, Loader2, LockKeyhole, Moon, X } from "../icons";
 import { browserUnavailableReason } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
 import { usePageVisible } from "@/lib/page-visible";
+import { useDeviceApi } from "@/lib/other-device";
 import { api, useStore, type Bot } from "@/state/store";
 import { askConfirm } from "./ConfirmDialog";
 import { BrowserProfilesManager } from "./BrowserProfilesManager";
@@ -377,6 +378,7 @@ export function LiveBrowser({ bot, signIn }: { bot: Bot; signIn?: BrowserSignIn 
 export function BrowserPanel({ bot, signIn }: { bot: Bot; signIn?: BrowserSignIn }) {
   const { state } = useStore();
   const engine = state.config?.browserEngine;
+  const request = useDeviceApi();
   const [requested, setRequested] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [admin, setAdmin] = useState<boolean | null>(null);
@@ -384,7 +386,7 @@ export function BrowserPanel({ bot, signIn }: { bot: Bot; signIn?: BrowserSignIn
   const installing = requested || engine?.installing === true;
   const install = async () => {
     setError(null); setRequested(true);
-    try { await api("/api/browser-engine/install", { method: "POST" }); }
+    try { await request("/api/browser-engine/install", { method: "POST" }); }
     catch (cause) { setError(friendlyError(cause)); }
     finally { setRequested(false); }
   };
