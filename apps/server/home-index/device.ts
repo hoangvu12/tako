@@ -18,6 +18,7 @@ export function indexHome(link: Pick<DeviceLink, "devices">, chosen: string | nu
 export interface HomeIndex {
   lastRead(): IndexView | null;
   gap(): SharedListGap;
+  readNow(): Promise<void>;
   writeOwnRowsSoon(): void;
   placeBotsKeepingOthers(botIds: string[]): Promise<void>;
 }
@@ -35,6 +36,7 @@ export function startHomeIndex(deps: {
   let written: { home: string; rows: string } | null = null;
   let writing = false;
   let writeAgain = false;
+  let readingNow: Promise<unknown> | null = null;
 
   const take = (view: IndexView | null) => {
     const before = mirror;
@@ -119,6 +121,12 @@ export function startHomeIndex(deps: {
     gap() {
       const home = deps.home();
       return !home || reachedHome === home ? null : "home-unreachable";
+    },
+    async readNow() {
+      const home = deps.home();
+      if (!home) return;
+      readingNow ??= read(home, 0, 0).finally(() => { readingNow = null; });
+      await readingNow;
     },
     writeOwnRowsSoon,
     async placeBotsKeepingOthers(botIds) {

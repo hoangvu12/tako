@@ -568,7 +568,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   }
 
   const places = createPlaces({
-    selfId: link.id, devices: link.devices, home: deps.home, listsUnread: () => listGap() !== null, automations, guestHere: hostedHere.hosts, madeThere: (id) => madeThere.get(id),
+    selfId: link.id, devices: link.devices, home: deps.home, listsUnread: () => listGap() !== null, readLists: index.readNow, automations, guestHere: hostedHere.hosts, madeThere: (id) => madeThere.get(id),
     lastHolder(subject, id) {
       if (subject === "room") return store.group(id) ? link.id : owners.groups.get(id);
       if (subject === "thread") return hostedHere.botOf(id) || here(threadBots.get(id) ?? id) ? link.id : owners.threads.get(id);
