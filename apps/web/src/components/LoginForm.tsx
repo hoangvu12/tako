@@ -119,6 +119,9 @@ export function LoginBotPicker({ value, onChange, bots, disabled = false }: {
 }) {
   const name = useId();
   const chosen = value === "all" ? [] : value;
+  const [savedElsewhere] = useState(() => chosen.filter((id) => !bots.some((bot) => bot.id === id)));
+  const unlisted = savedElsewhere.filter((id) => !bots.some((bot) => bot.id === id));
+  const choices = [...bots, ...unlisted.map((id) => ({ id, name: t("settings.logins.unlistedBot") }))];
   return (
     <fieldset className="flex flex-col gap-1.5" disabled={disabled}>
       <legend className="mb-1 text-[12px] font-medium text-ink-secondary">{t("settings.logins.whoCanUse")}</legend>
@@ -131,8 +134,8 @@ export function LoginBotPicker({ value, onChange, bots, disabled = false }: {
         {t("settings.logins.onlyThese")}
       </label>
       {value !== "all" && (
-        <div className={cn("ms-6 flex flex-col gap-1", bots.length > 6 && "max-h-40 overflow-y-auto")}>
-          {bots.map((bot) => (
+        <div className={cn("ms-6 flex flex-col gap-1", choices.length > 6 && "max-h-40 overflow-y-auto")}>
+          {choices.map((bot) => (
             <label key={bot.id} className="flex items-center gap-2 text-[13px] text-ink">
               <input type="checkbox" checked={chosen.includes(bot.id)}
                 onChange={(event) => onChange(event.target.checked ? [...chosen, bot.id] : chosen.filter((id) => id !== bot.id))} />

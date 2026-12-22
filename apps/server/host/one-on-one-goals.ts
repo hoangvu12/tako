@@ -75,7 +75,7 @@ export function createOneOnOneGoals(deps: OneOnOneGoalDeps) {
       const cap = setTimeout(() => done("timed_out"), remainingMs);
       cap.unref?.();
       const unsubscribe = store.onChange((change) => {
-        if ((change.type === "bot" || change.type === "bot.deleted") && change.botId === bot.id) check();
+        if ((change.type === "bot" || change.type === "bot.deleted" || change.type === "bot.left") && change.botId === bot.id) check();
       });
       function done(result: Availability) {
         if (settled) return;
@@ -207,7 +207,9 @@ export function createOneOnOneGoals(deps: OneOnOneGoalDeps) {
     return Boolean(goal && !goal.cancelled && goal.run.runId === runId);
   }
 
-  return { start, stop, isLive };
+  const runs = (botId: string): boolean => [...live.values()].some((goal) => goal.botId === botId);
+
+  return { start, stop, isLive, runs };
 }
 
 export type OneOnOneGoals = ReturnType<typeof createOneOnOneGoals>;

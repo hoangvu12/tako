@@ -210,7 +210,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
         }
       } catch (error) {
         for (const routine of createdRoutines) routines!.remove(routine.id);
-        store.deleteBot(bot.id);
+        store.deleteBot(bot.id, { livesElsewhere: kept.id !== undefined });
         throw error;
       }
       // Creation is complete: activation errors must not invite a duplicate retry or delete a bot whose routine may have run.

@@ -34,7 +34,7 @@ export function createBotNameClash(deps: BotNameClashDeps) {
   }
 
   const unsubscribe = store.onChange((change: StoreChange) => {
-    if (change.type === "bot.deleted") { seen.delete(change.botId); return; }
+    if (change.type === "bot.deleted" || change.type === "bot.left") { seen.delete(change.botId); return; }
     if (change.type !== "bot") return;
     const bot = store.bot(change.botId);
     if (!bot || seen.get(bot.id) === bot.name) return;

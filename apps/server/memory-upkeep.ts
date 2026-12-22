@@ -129,6 +129,7 @@ export interface MemoryUpkeep {
   forgetBot(botId: string): void;
   dream(botId: string): Promise<DreamReport>;
   updates(botId: string): Promise<UpdatesReport>;
+  writing(botId: string): boolean;
   /** The last dream's ideas while they are fresh, with how many chats it read. */
   ideas(botId: string): { ideas: string[]; conversations: number };
   status(botId: string): { lastDream?: DreamReport; lastUpdates?: UpdatesReport; modelSteps: boolean };
@@ -340,6 +341,7 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
     },
     dream,
     updates,
+    writing: (botId) => dreaming.has(botId) || updating.has(botId),
     ideas(botId) {
       const last = loaded().bots[botId]?.lastDream;
       return last && now().getTime() - last.at < IDEAS_FOR_MS ? { ideas: last.ideas, conversations: last.conversations } : { ideas: [], conversations: 0 };

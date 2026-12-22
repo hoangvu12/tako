@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export interface FakeNode { ip: string; user: number; host: string; online?: boolean; dataDirRoot?: string; peersReachItAt?: string; missing?: boolean }
+export interface FakeNode { ip: string; user: number; host: string; online?: boolean; dataDirRoot?: string; peersReachItAt?: string; missing?: boolean; signedOut?: boolean }
 
 const [command, ...rest] = process.argv.slice(2);
 const nodes = (JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "tailnet.json"), "utf8")) as { nodes: FakeNode[] }).nodes;
@@ -12,7 +12,7 @@ const view = (node: FakeNode, ip = node.ip) => ({ HostName: node.host, UserID: n
 
 if (command === "status" && rest.includes("--json")) {
   const self = nodes.find((node) => node.dataDirRoot && dataDir.startsWith(node.dataDirRoot));
-  if (!self) {
+  if (!self || self.signedOut) {
     console.log(JSON.stringify({ BackendState: "NeedsLogin" }));
     process.exit(0);
   }

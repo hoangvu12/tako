@@ -116,6 +116,20 @@ describe.skipIf(process.platform === "win32")("The Vault by reference", () => {
     expect(saved.bots).toEqual([onLaptop]);
   }, 60_000);
 
+  it("keeps a bot's saved secret when the bot moves to another Device, and drops it once the bot is deleted there", async () => {
+    const bot = (await api(laptopC, "/api/bots", { method: "POST", body: { name: "Mover" } })).body.bot.id;
+    expect((await api(laptopC, "/api/saved-secrets", { method: "POST", body: { label: "Mover's key", bots: [bot], value: "fake-mover-key" } })).status).toBe(200);
+    const grants = async () => (await api(laptopC, "/api/saved-secrets")).body.secrets.filter((secret: any) => secret.label === "Mover's key").map((secret: any) => secret.bots);
+    expect(await grants()).toEqual([[bot]]);
+
+    expect((await api(laptopC, `/api/device-moves/${bot}`, { method: "POST", body: { deviceId: home.id } })).status).toBe(202);
+    await expect.poll(async () => (await api(laptopC, `/api/device-moves/${bot}`)).body.move?.state, { timeout: 40_000 }).toBe("moved");
+    for (const reread of [1, 2, 3]) expect(await grants(), `read ${reread}`).toEqual([[bot]]);
+
+    await api(home, `/api/bots/${bot}`, { method: "DELETE" });
+    await expect.poll(grants, { timeout: 20_000 }).toEqual([]);
+  }, 90_000);
+
   it("reads no login or secret on another Device while Home is stopped", async () => {
     await home.stop();
     await expect.poll(async () => (await api<HomeView>(laptopC, "/api/home")).body.reachable, { timeout: 20_000 }).toBe(false);

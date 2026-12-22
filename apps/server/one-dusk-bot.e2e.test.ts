@@ -57,6 +57,7 @@ describe("one dusk bot, on Home", () => {
     oldThread = serverADusk.threadId;
     expect((await api(serverA, "POST", `/api/bots/${serverADusk.id}/messages`, { text: OLD_CHAT, threadId: oldThread })).status).toBeLessThan(300);
     await expect.poll(() => texts(serverA, serverADusk.id, oldThread), POLL).toContain(OLD_CHAT);
+    expect((await api(serverA, "POST", `/api/bots/${serverADusk.id}/tasks`, { title: "Future work" })).status).toBeLessThan(300);
     expect((await api(serverA, "POST", "/api/saved-secrets", { label: "Shop API key", bots: [serverADusk.id], value: "fake-shop-key-7c2e" })).status).toBe(200);
     expect((await api(serverA, "POST", "/api/logins", { site: "example.com", username: "owner", password: "fake-password-5d1a", bots: [serverADusk.id] })).status).toBe(201);
     homeDusk = (await ownRecords(home)).find((bot) => bot.defaultBot)!.id;
@@ -67,6 +68,7 @@ describe("one dusk bot, on Home", () => {
     for (const server of [home, laptopC, serverA]) {
       await expect.poll(async () => (await shown(server)).find((bot) => bot.id === homeDusk)?.tasks?.find((task) => task.threadId === oldThread), POLL)
         .toMatchObject({ hostedOn: serverA.id, archivedAt: expect.any(Number) });
+      expect((await shown(server)).find((bot) => bot.id === homeDusk)?.tasks).toContainEqual(expect.objectContaining({ title: "Future work", hostedOn: serverA.id, archivedAt: expect.any(Number) }));
       expect(await opened(server, homeDusk, oldThread)).toMatchObject({ bot: { id: homeDusk, threadId: oldThread }, texts: expect.arrayContaining([OLD_CHAT]) });
     }
     expect((await api(home, "GET", "/api/saved-secrets")).body.secrets).toMatchObject([{ label: "Shop API key", bots: [homeDusk] }]);
@@ -127,13 +129,17 @@ describe("one dusk bot, on Home", () => {
       const { nodes } = JSON.parse(readFileSync(tailnet, "utf8")) as { nodes: Array<{ host: string; online?: boolean }> };
       writeFileSync(tailnet, JSON.stringify({ nodes: nodes.map((node) => (node.host === laptopC.host ? { ...node, online } : node)) }));
     };
+    const { webhook } = (await api(home, "POST", "/api/webhooks", { name: "Garden sensor", prompt: "Read it.", botId: homeDusk })).body;
+    const planned = await api(serverA, "GET", `/api/home/plan?home=${laptopC.id}`);
+    expect(planned).toMatchObject({ status: 200, body: { moves: expect.any(String), staysBehind: expect.arrayContaining([{ kind: "webhook", names: [webhook.name] }]) } });
     const homeRecord = (JSON.parse(readFileSync(join(home.dataDir, "bots.json"), "utf8")) as Listed[]).find((bot) => bot.id === homeDusk)!;
     await laptopC.stop();
     writeFileSync(laptopCBots, JSON.stringify([...JSON.parse(before), { ...homeRecord, defaultBot: undefined, chiefOfStaff: undefined, name: "Same id" }]));
     await laptopC.start();
     await expect.poll(async () => (await devices(home)).find((device) => device.id === laptopC.id)?.online, POLL).toBe(true);
 
-    expect((await api(home, "PUT", "/api/home", { home: laptopC.id })).status).toBe(200);
+    const { confirm } = (await api(serverA, "GET", `/api/home/plan?home=${laptopC.id}`)).body;
+    expect((await api(home, "PUT", "/api/home", { home: laptopC.id, confirm })).status).toBe(200);
     await expect.poll(async () => (await api(home, "GET", `/api/device-moves/${homeDusk}`)).body.move, { ...POLL, timeout: 60_000 }).toMatchObject({ state: "failed" });
     await new Promise((resolve) => setTimeout(resolve, 8_000));
     expect(failedMoves(home)).toHaveLength(1);
@@ -152,5 +158,7 @@ describe("one dusk bot, on Home", () => {
       expect(await texts(server, homeDusk, oldThread)).toContain(OLD_CHAT);
     }
     expect((await ownRecords(home)).find((bot) => bot.id === homeDusk)).toBeUndefined();
+    const { notifications } = (await api(laptopC, "GET", "/api/notifications")).body as { notifications: Array<{ botId: string; kind: string; body: string }> };
+    expect(notifications.filter((one) => one.botId === homeDusk && one.kind === "notice" && one.body.includes("Garden sensor"))).toHaveLength(1);
   }, 180_000);
 });

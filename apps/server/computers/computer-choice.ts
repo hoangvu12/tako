@@ -32,6 +32,11 @@ export function createComputerChoice(deps: { dataDir: string; computers(): WireC
   return {
     alias: (botId: string, threadId: string): string | null => chosen(botId, threadId)?.alias ?? null,
     chosenByThreadsOf: (botId: string): Set<string> => new Set(Object.entries(load()).filter(([pinned]) => pinned.startsWith(`${botId} `)).map(([, id]) => id)),
+    of: (botId: string): Record<string, string> => Object.fromEntries(Object.entries(load()).filter(([pinned]) => pinned.startsWith(`${botId} `)).map(([pinned, id]) => [pinned.slice(botId.length + 1), id])),
+    keep(botId: string, choices: Record<string, string>): void {
+      const pinned = Object.fromEntries(Object.entries(choices).map(([threadId, id]) => [key(botId, threadId), id]));
+      writeFileAtomicIfChanged(file, `${JSON.stringify({ ...load(), ...pinned }, null, 2)}\n`);
+    },
     async route(ctx: ComputerChoiceContext): Promise<typeof PASS | void> {
       if (ctx.path !== CHOICE) return PASS;
       const computers = deps.computers();
