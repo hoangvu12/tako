@@ -101,7 +101,11 @@ function noteCheck(event: RuntimeEvent): void {
 }
 
 function readAllAgain(): void {
-  for (const one of followed.values()) void read(one);
+  for (const one of followed.values()) {
+    one.checks.clear();
+    update(one, { isChecking: false });
+    void read(one);
+  }
 }
 
 listenLiveFrames({

@@ -57,6 +57,7 @@ import { NewDeviceThreadDialog } from "@/components/DeviceMenu";
 import { PANEL_DOCKS_AT, SideColumn } from "@/components/SideColumn";
 import { CanvasStage } from "@/components/designs/CanvasStage";
 import { closeCanvas, useOpenCanvas } from "@/components/designs/open-canvas";
+import { usePanelLink } from "@/components/bot-panel/panel-link";
 import { PanelPlaceholder } from "@/components/bot-panel/PanelPlaceholder";
 import { TitleTooltips } from "@/components/TitleTooltips";
 import { botCycleStep, shouldOpenKeyboardShortcuts } from "@/lib/keyboard-shortcuts";
@@ -89,7 +90,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useInboxLoader(`${inboxVersion(state.bots) ?? ""}|${needsYou}`);
   const inboxReady = useInboxReady();
   const inboxSupported = useInboxSupport() !== "no";
-  const inboxShown = useInboxPanel().open && (inboxReady || inboxSupported);
+  const inbox = useInboxPanel();
+  const inboxShown = inbox.open && (inboxReady || inboxSupported);
   // A Switch AI pick lands once its stopped turn's chat is idle, wherever the person is by then.
   useAiSwitchKeeper({ bots: state.bots, dispatch });
   useWarmChatImages(state.bots);
@@ -157,9 +159,10 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useBrowserPanelReveal({ bot, active: panelMayShow, panel: state.settingsOpen ? state.botSettingsSection ?? null : null, dispatch });
   useComputerPanelActivity({ bot, active: panelMayShow, settingsOpen: state.settingsOpen, targetKey: `${bot?.vpsAlias}:${bot?.section}:${state.config?.vps?.sshAlias}:${state.config?.vps?.mode}:${state.config?.vps?.independentScreens}`, dispatch });
   const roomPanelOpen = useRoomPanelShown({ group, state, simple: !remoteClient });
+  const panelLink = usePanelLink();
   useEffect(() => {
     if (state.settingsOpen || roomPanelOpen || inboxShown) queueMicrotask(closeCanvas);
-  }, [state.settingsOpen, roomPanelOpen, inboxShown]);
+  }, [state.settingsOpen, roomPanelOpen, inboxShown, inbox, panelLink]);
   const phoneLayout = useMediaQuery(PHONE_LAYOUT, false);
   useEdgeSwipeOpen(phoneLayout && !drawerOpen, () => setDrawerOpen(true));
   usePhoneViewport(phoneLayout);

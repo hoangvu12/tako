@@ -57,6 +57,9 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     const dragged = await view();
     expect(dragged.x - first.x).toBeCloseTo(-120, 0);
     expect(dragged.y - first.y).toBeCloseTo(60, 0);
+    await app.drag({ x: surface.x + 8, y: middle.y }, { x: surface.x - 200, y: middle.y });
+    for (const x of [40, 160]) await app.move(surface.x + x, middle.y);
+    expect(await view()).toEqual(dragged);
 
     await app.wheel(middle, { x: 40, y: 90 });
     await expect.poll(async () => Math.round((await view()).y - dragged.y)).toBe(-90);
@@ -274,6 +277,22 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await closed();
     expect(await app.evaluate(`document.querySelector('${PILL}').getAttribute("aria-expanded")`)).toBe("true");
     expect(await app.box("[data-panel-slot]")).toEqual(panel);
+  }, 120_000);
+
+  it("makes room for the page of the bot's panel that a link opens, also with the panel already open behind it", async () => {
+    await app.load();
+    await app.click(PILL);
+    await app.settled();
+    for (const _link of ["the first time", "again"]) {
+      await open();
+      await app.press("k", "KeyK", true);
+      await app.until(`document.querySelector("[role=dialog] input")`, "the search");
+      await app.type("Bot settings");
+      await app.settled();
+      await app.press("Enter");
+      await closed();
+      expect(await visible("[data-panel-slot]")).toBe(true);
+    }
   }, 120_000);
 
   it("only shows its picture in the phone app", async () => {

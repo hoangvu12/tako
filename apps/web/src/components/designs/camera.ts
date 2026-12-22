@@ -4,7 +4,7 @@ import { between } from "./canvas-view";
 import type { PlayedPart } from "./playback";
 import type { DesignBox, DesignView } from "./renderer";
 
-export const MOVE_MS = 900;
+const MOVE_MS = 900;
 const HOLD_MS = 2400;
 const QUIET_MS = 3200;
 const RECENT_MS = 1800;

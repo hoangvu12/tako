@@ -1,6 +1,7 @@
 import { parentPort, workerData } from "node:worker_threads";
 import variant from "@jitl/quickjs-singlefile-mjs-release-sync";
 import { newQuickJSWASMModuleFromVariant, type QuickJSContext, type QuickJSHandle } from "quickjs-emscripten-core";
+import { inWrittenOrder } from "../../../packages/shared/design/canvas-order.ts";
 import type { Design } from "../../../packages/shared/design/design.ts";
 import { BLOCK_LIMITS, MAX_LIVE_CHANGE_CHARS, TOO_LONG, TOO_MUCH, type BlockJob, type BlockReply, type BlockResult, type NodeOrWholeDesign } from "./block.ts";
 import { DesignEdit, NotAllowed } from "./edit.ts";
@@ -133,7 +134,7 @@ async function run({ design: stored, copied, name, code, now, folder, copies, se
   Object.assign(design, { name: name ?? design.name, revision: design.revision + 1, updatedAt: now });
   const bytes = new TextEncoder().encode(JSON.stringify(design));
   if (bytes.length > BLOCK_LIMITS.designBytes) return { ok: false, error: `With this block ${TOO_BIG}` };
-  const screens = design.screens.map((id, index) => ({ id, name: design.nodes[id]!.name ?? `Screen ${index + 1}` }));
+  const screens = inWrittenOrder(design).map((id, index) => ({ id, name: design.nodes[id]!.name ?? `Screen ${index + 1}` }));
   const live = copied ? { nodes: design.nodes, screens: design.screens, parts: design.parts, variables: design.variables } : edit.change();
   const fits = JSON.stringify(live).length <= MAX_LIVE_CHANGE_CHARS;
   const change = {

@@ -4,7 +4,7 @@ import { leaveCaretInComposer } from "@/lib/composer-focus";
 import { t } from "@/lib/i18n";
 import { useOnScreen } from "@/lib/on-screen";
 import { phoneApp } from "@/lib/store-app";
-import type { DesignCardPayload } from "../../../../../packages/shared/design/card";
+import { hasItsLastPicture, type DesignCardPayload } from "../../../../../packages/shared/design/card";
 import { joinedCorners } from "../chat-bubble";
 import { useMotionReduced } from "../ui/SheetMotion";
 import { WorkingDots } from "../WorkingIndicator";
@@ -83,13 +83,13 @@ function CardLook({ design }: { design: DesignCardPayload }) {
   return (
     <>
       <span data-design-stage className="relative block aspect-[8/5] w-full overflow-hidden bg-canvas">
-        <CardPicture botId={botId} picture={isBehindTheStage ? undefined : picture} onShown={setShownFile} />
+        <CardPicture botId={botId} picture={isBehindTheStage ? undefined : picture} onShown={setShownFile} className="p-4" />
         {isLive && (
           <LiveLayer
             card={design}
             playsBlocksSince={waitsForStage ? cameUpAt - BLOCK_COMES_FIRST_MS : null}
             shownSince={cameUpAt}
-            hasPicture={picture !== undefined && shownFile === picture.file}
+            hasPicture={hasItsLastPicture(design) && shownFile === picture?.file}
             onCovers={onCovers}
             onWord={setWord}
             onOver={onOver}

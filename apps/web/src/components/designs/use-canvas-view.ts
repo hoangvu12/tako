@@ -121,6 +121,7 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
       onPointerMove: (event: PointerEvent<HTMLElement>) => {
         const was = fingers.current.get(event.pointerId);
         if (!was) return;
+        if (!event.buttons) { release(event); return; }
         const now = { x: event.clientX, y: event.clientY };
         const from = pressed.current;
         const other = [...fingers.current].find(([id]) => id !== event.pointerId)?.[1];

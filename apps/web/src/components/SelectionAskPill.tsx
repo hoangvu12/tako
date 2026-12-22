@@ -75,7 +75,10 @@ export function SelectionAskPill({ onAsk, enabled = true }: { onAsk: (text: stri
       if (event.defaultPrevented) return;
       if (asksAboutSelection(event, mac)) {
         if (quoteRef.current()) event.preventDefault();
-      } else if (event.key === "Escape") setPlace(null);
+      } else if (event.key === "Escape" && pillRef.current) {
+        event.preventDefault();
+        setPlace(null);
+      }
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("pointerup", onPointerUp, true);

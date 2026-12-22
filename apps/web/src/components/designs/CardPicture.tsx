@@ -12,7 +12,15 @@ interface Layer {
   isFirst: boolean;
 }
 
-export function CardPicture({ botId, picture, onShown }: { botId: string; picture: DesignPictureFile | undefined; onShown: (file: string) => void }) {
+interface CardPictureProps {
+  botId: string;
+  picture: DesignPictureFile | undefined;
+  onShown?: (file: string) => void;
+  loading?: "lazy";
+  className: string;
+}
+
+export function CardPicture({ botId, picture, onShown, loading, className }: CardPictureProps) {
   const reduced = useMotionReduced();
   const [layers, setLayers] = useState<Layer[]>(() => (picture ? [{ picture, state: "loading", isFirst: true }] : []));
   if (picture && layers.at(-1)?.picture.file !== picture.file) setLayers([...layers, { picture, state: "loading", isFirst: false }]);
@@ -37,10 +45,11 @@ export function CardPicture({ botId, picture, onShown }: { botId: string; pictur
         width={w}
         height={h}
         alt=""
+        loading={loading}
         draggable={false}
-        onLoad={() => { mark(own, "shown"); onShown(own); }}
+        onLoad={() => { mark(own, "shown"); onShown?.(own); }}
         onError={() => mark(own, "missing")}
-        className={cn("absolute inset-0 size-full object-contain p-4", !reduced && "transition-opacity duration-200", isOld && "delay-200", !isSeen && "opacity-0")}
+        className={cn("absolute inset-0 size-full object-contain", className, !reduced && "transition-opacity duration-200", isOld && "delay-200", !isSeen && "opacity-0")}
       />
     );
   });

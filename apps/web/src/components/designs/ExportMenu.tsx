@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { inWrittenOrder } from "../../../../../packages/shared/design/canvas-order";
 import type { Design } from "../../../../../packages/shared/design/design";
 import { DESIGN_EXPORT_FORMATS, DESIGN_EXPORT_SCALES, type DesignExportFormat, type DesignExportScale } from "../../../../../packages/shared/design/export";
 import { pillCls, pillPrimaryCls, rowCls, RowText, SelectRow } from "../ListRows";
@@ -41,7 +42,7 @@ export function ExportMenu({ botId, design, choice, onChoice, shown, open, motio
   useEffect(() => { if (open) menu.current?.focus({ preventScroll: true }); }, [open]);
 
   const { screens, nodes } = design;
-  const names = screens.map((id) => ({ value: id, label: nodes[id]?.name ?? t("design.pick.screen") }));
+  const names = inWrittenOrder(design).map((id) => ({ value: id, label: nodes[id]?.name ?? t("design.pick.screen") }));
   const options = screens.length > 1 ? [{ value: ALL_SCREENS, label: t("design.export.all", { count: screens.length }) }, ...names] : names;
   const screen = options.some(({ value }) => value === choice.screen) ? choice.screen : options[0]!.value;
   const isWorking = shown?.state === "working", hasFailed = shown?.state === "failed";

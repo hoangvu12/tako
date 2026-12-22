@@ -14,3 +14,6 @@ export interface DesignCardPayload {
   /** The server's picture of those Screens: the latest while working, the final one afterwards. */
   picture?: DesignPictureFile;
 }
+
+export const cardPictureFile = (messageId: string, revision: number): string => `${messageId}-${revision}.png`;
+export const hasItsLastPicture = ({ picture, revision }: DesignCardPayload): boolean => picture?.file.endsWith(cardPictureFile("", revision)) ?? false;

@@ -7,14 +7,15 @@ const EMPTY: Design = { v: 1, id: "dsg_00000001", botId: "ada", name: "Shop", re
 const SKY = "img_0123456789abcdef_80x60.png";
 const FILES = { folder: "", copies: { "sky.jpg": SKY }, seed: 1 };
 
-async function drawn(...blocks: string[]): Promise<{ design: Design; said: string; touched: string[] }> {
-  let design = EMPTY, said = "", touched: string[] = [];
+async function drawn(...blocks: string[]): Promise<{ design: Design; said: string; touched: string[]; screens: string[] }> {
+  let design = EMPTY, said = "", touched: string[] = [], screens: string[] = [];
   for (const code of blocks) {
     const result = await runBlock({ design: Buffer.from(JSON.stringify(design)), code, now: 2, ...FILES });
     if (!result.ok) throw new Error(result.error);
     if (result.change) design = JSON.parse(Buffer.from(result.change.design).toString()) as Design;
     said = result.said;
     touched = result.change?.touched ?? [];
+    screens = result.change?.screens.map(({ name }) => name) ?? [];
   }
   return { design, said, touched };
 }
@@ -77,11 +78,12 @@ describe("commands", () => {
 
   it("lists the Screens row by row and from the left, however they were added", async () => {
     const at = (name: string, left: number | string, top: number, more = "") => `Insert("canvas", { type: "frame", name: "${name}", left: ${left}, top: ${top}, width: 390, ${more} });`;
-    const { said, design } = await drawn(`SetVariables({ "--far": 980 });
+    const { said, design, screens } = await drawn(`SetVariables({ "--far": 980 });
       ${at("Fifth", 490, 950, "height: 844")} ${at("Third", '"var(--far)"', 0, "height: 844")} ${at("Fourth", -100, 800)}
       ${at("Second", 490, 60)} ${at("First", 0, 0, "height: 700")}
       return Get().map((screen) => screen.name);`);
     expect(said).toBe('Returned: ["First","Second","Third","Fourth","Fifth"]');
+    expect(screens).toEqual(["First", "Second", "Third", "Fourth", "Fifth"]);
     expect(design.screens.map((id) => design.nodes[id]!.name)).toEqual(["Fifth", "Third", "Fourth", "Second", "First"]);
   });
 

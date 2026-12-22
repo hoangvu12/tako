@@ -1,4 +1,4 @@
-import type { DesignCardPayload } from "../../../packages/shared/design/card.ts";
+import { cardPictureFile, type DesignCardPayload } from "../../../packages/shared/design/card.ts";
 import type { Message } from "../store.ts";
 import type { BlockChange } from "./block.ts";
 import type { DesignJob } from "./jobs.ts";
@@ -7,7 +7,7 @@ import type { DesignStore } from "./store.ts";
 
 const CARD_SIDE_IN_CHAT = 800;
 
-export const designCardText = ({ name, screens }: DesignCardPayload): string =>
+const designCardText = ({ name, screens }: DesignCardPayload): string =>
   `[Design] ${name}${screens.length ? `: ${screens.map((screen) => screen.name).join(", ")}` : ""}`;
 
 interface Card {
@@ -28,7 +28,7 @@ export interface DesignCardDeps {
   pictureOf: typeof pictureOf;
 }
 
-const pictureFile = (card: Card) => `${card.messageId}-${card.payload.revision}.png`;
+const pictureFile = (card: Card) => cardPictureFile(card.messageId, card.payload.revision);
 
 export class DesignCards {
   readonly #deps: DesignCardDeps;

@@ -21,7 +21,7 @@ export function insideOf(design: Design, part: DesignNode): InsideNode[] {
   return under(drawnFor(design, part));
 }
 
-export const isNameOfOne = (inside: readonly InsideNode[], name: string | undefined): boolean => inside.filter(({ node }) => node.name === name).length === 1;
+const isNameOfOne = (inside: readonly InsideNode[], name: string | undefined): boolean => inside.filter(({ node }) => node.name === name).length === 1;
 
 export const valuesOf = ({ changes = {}, ...values }: DesignDifference): Array<[name: string, value: unknown]> =>
   [...Object.entries(values), ...Object.values(changes).flatMap(valuesOf)];

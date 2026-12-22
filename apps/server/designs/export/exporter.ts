@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { inWrittenOrder } from "../../../../packages/shared/design/canvas-order.ts";
 import type { Design, DesignNode } from "../../../../packages/shared/design/design.ts";
 import type { DesignExportFormat, DesignExportScale, DesignPictureFormat } from "../../../../packages/shared/design/export.ts";
 import { plainDesign } from "../../../../packages/shared/design/plain.ts";
@@ -79,7 +80,7 @@ export function createExporter(dir: string) {
     if (node !== undefined && !screen) {
       throw new Error(Object.hasOwn(stored.nodes, node) ? `${node} is in a Shared part, which lies nowhere on the Canvas. Export a placement of it.` : `There is no node with the id ${JSON.stringify(node)} in ${name}.`);
     }
-    const screens = screen === undefined ? design.screens : [screen];
+    const screens = screen === undefined ? inWrittenOrder(design) : [screen];
     if (format !== "html") return yield* pictures(design, screens, { format, scale, node });
     if (screen !== node) throw new Error(`HTML is made of whole Screens, and ${JSON.stringify(node)} is a part of ${JSON.stringify(screen)}. Export that one, or this part as a picture.`);
     yield* pages(design, screens);

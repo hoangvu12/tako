@@ -8,7 +8,6 @@ import { DURATION, EASE_OUT, SPRING } from "@/lib/motion-presets";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useStore, type Bot } from "@/state/store";
 import type { DesignSummary } from "../../../../../packages/shared/design/design";
-import { designPicturePath } from "../../../../../packages/shared/design/routes";
 import { Ellipsis, Pencil, Trash2 } from "../../icons";
 import { buttonCls, Card, NoteRow, PanelEmpty } from "../bot-panel/rows";
 import { ELEVATED_FLOAT, ELEVATED_HOVER } from "../elevated";
@@ -17,13 +16,14 @@ import { SidebarPopoverMenu } from "../SidebarPopoverMenu";
 import { threadUpdatedLabel, useRelativeNow } from "../SidebarThreadRow";
 import { useMotionReduced } from "../ui/SheetMotion";
 import { DesignCanvas } from "./CanvasStage";
+import { CardPicture } from "./CardPicture";
 import { DeleteDesign, RenameDesign } from "./design-dialogs";
 import { readDesigns, useDesigns } from "./design-list";
 import { openCanvas } from "./open-canvas";
 import { whyUnread } from "./why-unread";
 
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(min(130px,calc(50%-6px)),1fr))] gap-x-3 gap-y-4";
-const TILE = "block aspect-[7/5] w-full overflow-hidden rounded-xl";
+const TILE = "relative block aspect-[7/5] w-full overflow-hidden rounded-xl";
 const FADE = {
   initial: { opacity: 0 },
   animate: { opacity: 1 },
@@ -113,7 +113,7 @@ const Tile = memo(function Tile({ botId, design, when, editable, onOpen, onRenam
         className="group/open flex w-full cursor-pointer flex-col text-start focus-visible:outline-none"
       >
         <span className={cn(TILE, "bg-canvas transition-colors duration-[120ms] group-hover:bg-[color-mix(in_srgb,var(--color-canvas),var(--color-ink)_10%)] group-focus-visible/open:ring-2 group-focus-visible/open:ring-focus")}>
-          <Picture botId={botId} design={design} />
+          {design.picture && <CardPicture botId={botId} picture={design.picture} loading="lazy" className="p-2" />}
         </span>
         <span dir="auto" data-tip-clipped={design.name} className="mt-2 max-w-full truncate px-0.5 text-[14px] font-medium leading-5 text-ink">{design.name}</span>
         <span className="max-w-full truncate px-0.5 text-[13px] leading-[18px] text-ink-secondary">{when}</span>
@@ -136,23 +136,3 @@ const Tile = memo(function Tile({ botId, design, when, editable, onOpen, onRenam
     </>
   );
 });
-
-function Picture({ botId, design: { picture } }: { botId: string; design: DesignSummary }) {
-  const [loaded, setLoaded] = useState(false);
-  const [missing, setMissing] = useState<string | null>(null);
-  if (!picture || missing === picture.file) return null;
-  return (
-    <img
-      ref={(image) => { if (image?.complete && image.naturalWidth) setLoaded(true); }}
-      src={designPicturePath(botId, picture.file)}
-      width={picture.w}
-      height={picture.h}
-      alt=""
-      loading="lazy"
-      draggable={false}
-      onLoad={() => setLoaded(true)}
-      onError={() => setMissing(picture.file)}
-      className={cn("size-full object-contain p-2 transition-opacity duration-200", !loaded && "opacity-0")}
-    />
-  );
-}

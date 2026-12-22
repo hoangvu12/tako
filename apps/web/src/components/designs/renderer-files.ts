@@ -3,6 +3,8 @@ import { filesOf, type DrawingFiles } from "../../../../../packages/shared/desig
 
 type ReadFile = (botId: string, file: string) => Promise<Uint8Array>;
 
+const ASKS_AGAIN_AFTER_MS = [1_000, 4_000, 15_000, 60_000];
+
 export function bringFiles(files: DrawingFiles, read: ReadFile, onArrival: (arrived: ReadonlySet<string>) => void) {
   const coming = new Set<string>();
   let arrived = new Set<string>();
@@ -16,7 +18,7 @@ export function bringFiles(files: DrawingFiles, read: ReadFile, onArrival: (arri
     onArrival(now);
   }
 
-  async function bring(botId: string, file: string): Promise<void> {
+  async function bring(botId: string, file: string, waits = ASKS_AGAIN_AFTER_MS): Promise<void> {
     coming.add(file);
     try {
       const bytes = await read(botId, file);
@@ -24,10 +26,12 @@ export function bringFiles(files: DrawingFiles, read: ReadFile, onArrival: (arri
       if (!files.has(file)) files.add(file, bytes);
       if (!arrived.size) next = requestAnimationFrame(tell);
       arrived.add(file);
+      coming.delete(file);
     } catch (error) {
       console.warn("[designs] an image or a font could not be loaded", error);
-    } finally {
-      coming.delete(file);
+      const [wait, ...later] = waits;
+      if (wait === undefined) coming.delete(file);
+      else setTimeout(() => { if (!isClosed) void bring(botId, file, later); }, wait);
     }
   }
 
