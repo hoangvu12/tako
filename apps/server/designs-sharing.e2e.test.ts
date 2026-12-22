@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
@@ -328,6 +328,7 @@ it("lets a bot take pictures, details and web pages of another bot's Design into
   for (const name of ["logo.png", FONT_FILE]) expect(existsSync(join(page!, "../files", name)), name).toBe(true);
   expect(refused[0]).toContain('There is no node with the id "nothing" in "Shop app".');
   expect(refused[1]).toContain("You have no Design with the id or name");
+  expect(readdirSync(join(page!, "../..")).sort()).toEqual(["shop-app", "shop-app-2"]);
 
   await turn(reader, [draw({ copy: original.id, name: "Market", code: "return 1;" })]);
   await api("DELETE", designPath(owner.id, original.id));

@@ -9,8 +9,8 @@ import { DEVICE_THREAD_CARD, DUSK_ACTION_CARD } from "../../packages/shared/ask-
 import type { DesignCardPayload } from "../../packages/shared/design/card.ts";
 import type { Design, DesignSummary } from "../../packages/shared/design/design.ts";
 import { designAfter, type DesignChangedFrame, type DesignFrame } from "../../packages/shared/design/live.ts";
-import { designFilePath, designPath, designPicturePath, designsPath } from "../../packages/shared/design/routes.ts";
-import { encodePng } from "../../scripts/testing/png.ts";
+import { designExportFilePath, designExportPath, designExportsPath, designFilePath, designPath, designPicturePath, designsPath } from "../../packages/shared/design/routes.ts";
+import { decodePng, encodePng } from "../../scripts/testing/png.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { openSse } from "./testing/sse.ts";
 
@@ -112,7 +112,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(() => linked?.close(), 60_000);
 
-it("keeps an app on another Device up with a Design, and lets it rename and delete it there", async () => {
+it("keeps an app on another Device up with a Design, and lets it export, rename and delete it there", async () => {
   const bot = await newBot(laptop, "Ada");
   const live = await openSse(`${home.url}/api/events`);
   try {
@@ -141,6 +141,10 @@ it("keeps an app on another Device up with a Design, and lets it rename and dele
     expect(design).toMatchObject({ name: "Corner shop", revision: opened.revision + 3 });
     await expect.poll(() => blocks().at(-1)?.design.revision, POLL).toBe(design.revision);
     expect(blocks().reduce<Design | null>((now, frame) => now && designAfter(now, frame), opened)).toEqual(design);
+
+    const { id: exportId } = await api(home, "POST", designExportsPath(bot.id, id), { format: "png", screen: design.screens[0] });
+    await expect.poll(async () => (await api(home, "GET", designExportPath(bot.id, id, exportId))).state, POLL).toBe("ready");
+    expect((await bytesAt(home, designExportFilePath(bot.id, id, exportId))).subarray(1, 4).toString()).toBe("PNG");
 
     await api(home, "DELETE", designPath(bot.id, id));
     await expect.poll(() => frames().at(-1), POLL).toMatchObject({ kind: "design.deleted", botId: bot.id, designId: id });
@@ -197,6 +201,31 @@ it("lets a helper on another Device draw in the Design, with a Shared part, a na
   } finally {
     live.close();
   }
+}, 180_000);
+
+it("saves what a helper on another Device exports in the bot's folder there, and not where the Design is", async () => {
+  const bot = await newBot(laptop, "Kay");
+  const exports = (args: Record<string, unknown>, more: Partial<Step> = {}): Step => ({ tool: "export_design", arguments: { design: "Shop app", ...args }, ...more });
+  script(laptop, bot, [
+    { key: "job", match: ["Draw the shop."], steps: [newDesign("Shop app"), start("Files", home)], reply: "A helper is on it." },
+    { key: "back", match: ["#Files"], reply: "All saved." },
+  ]);
+  script(home, bot, [{ key: "files", match: ["Do Files."], steps: [exports({ format: "png", scale: 2 }), exports({ format: "html" }), exports({ format: "png", node: "n99" }, { expectError: true })], reply: "Saved." }]);
+  await say(bot, "Draw the shop.");
+  const [picture, page, unknown] = contentOf(await turnOf(home, bot, "files")).map(([first]) => first!.text!);
+
+  const placeOn = (server: LinkedServer) => join(server.dataDir, "workspaces", bot.id, "files", "designs");
+  const [png, html] = [join(placeOn(home), "shop-app", "home@2x.png"), join(placeOn(home), "shop-app-2", "index.html")];
+  expect(picture).toContain(`\n${png} | 780 x 400`);
+  const { width, height } = decodePng(readFileSync(png));
+  expect([width, height]).toEqual([780, 400]);
+  expect(page).toContain(`\n${html}\n`);
+  expect(readFileSync(html, "utf8")).toContain("<title>Home</title>");
+  expect(readFileSync(join(dirname(html), "files", "InterVariable.woff2")).subarray(0, 4).toString()).toBe("wOF2");
+  expect(readFileSync(join(dirname(html), "styles.css"), "utf8")).toContain('url("files/InterVariable.woff2")');
+  expect(unknown).toContain('There is no node with the id "n99" in "Shop app".');
+  expect(readdirSync(placeOn(home)).sort()).toEqual(["shop-app", "shop-app-2"]);
+  expect(existsSync(placeOn(laptop))).toBe(false);
 }, 180_000);
 
 it("shows what a helper of a helper draws, two Devices away, and keeps the card working until it is done", async () => {
