@@ -112,7 +112,7 @@ export function startHomeIndex(deps: {
       const home = deps.home();
       if (home && written?.home !== home) writeOwnRowsSoon();
       const view = home ? await untilHomeMoves(home, read(home, mirror && reachedHome === home ? mirror.version : 0, WATCH_WAIT_MS)) : null;
-      if (view === "moved") continue;
+      if (deps.home() !== home) continue;
       for (const goOn of waitingForRead.splice(0)) goOn();
       if (view === null) await untilHomeMoves(home, new Promise<void>((resolve) => {
         retryNow = resolve;
