@@ -40,7 +40,14 @@ The person watches while you draw, so:
 - **Look at the whole** before you say it is done, with `checking.md`, and fix what is broken.
 - **Say it is done** in a sentence or two: what you drew and what you decided for them.
 
-For a change, read the part they mean, change only that, then look at the whole again.
+For a change, read the part they mean, change only that, then look at the whole again. If you see something else worth
+changing, say so and leave it.
+
+You start without a memory of your other Designs, so an idea that feels new may be the one you have every time. When
+nothing else decides a colour, a font or a layout, write down some that are far apart and let `Math.random()` pick.
+
+When they ask for options, put them side by side, each with a short name they can say back, such as 1a and 1b, and make
+them differ in more than colour. The next round gets new names, and the options from before stay where they are.
 
 ## References
 
