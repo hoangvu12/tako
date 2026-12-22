@@ -44,7 +44,7 @@ copy `duskbot.tgz` (the npm package `scripts/build-npm-package.mjs` assembles; `
 lacks one. For a release assembled by hand:
 
 ```sh
-node scripts/release-assets.ts 0.2.32 --dir release/gh --pack-cli --carry-apk   # or --apk ~/Desktop/dusk-android/dusk-bot-1.2.13.apk
+node scripts/release-assets.ts 0.2.32 --dir release/gh --pack-cli --apk ~/Desktop/dusk-android/dusk-bot-1.2.13.apk
 gh release upload v0.2.32 release/gh/* --repo DuskBotAI/duskbot --clobber
 ```
 
@@ -121,22 +121,27 @@ announces an older one. It never moves a file backwards and stops the deploy whe
 ### The Mac browser part
 
 The Mac installers leave out the bots' browser (agent-browser and Chromium's headless shell, about 92 MB zipped).
-`pnpm package:mac` runs `scripts/pack-browser-part.mjs`, which signs it with the release's Developer ID (hardened
-runtime), zips it as `<part id>.zip` in `release/`, and writes the `parts.json` the app
-ships, pinning the zip's size and SHA-256 and the signing team. Both release paths notarize the zip and upload it with
-the installers; `publish-downloads.sh` copies it to the public downloads release, where the app fetches it on its first
-open (`apps/server/app-parts.ts`) and uses it only after the size, SHA-256 and every Mach-O's signature check out. A release
-without these zips leaves new Mac installs without a browser. Windows and Linux still bundle the browser (Linux's
-AppArmor profile is bound to its install path).
+`scripts/pack-browser-part.mjs` signs it (ad hoc in the nightly), zips it as `<part id>.zip`
+(`agent-browser-<engine>_chrome-<version>_darwin-arm64.zip`) and writes the `parts.json` the app ships, pinning the
+zip's URL, size and SHA-256. The zip lives on the `browser-parts` release, not on each nightly, so the nightly cleanup
+never takes it away from apps that have not fetched it yet: the app downloads it on its first open
+(`apps/server/app-parts.ts`) from `https://github.com/hoangvu12/takodachi/releases/download/browser-parts/<part id>.zip`
+and uses it only after the size, SHA-256 and every Mach-O's signature check out.
+
+The `mac-desktop` job reuses the published zip when `browser-parts` already has one with that id
+(`pack-browser-part.mjs --reuse`), and packs a new one otherwise. `publish` uploads a new part before it creates the
+nightly release (`.github/nightly/browser-parts.sh`), and stops when the release already holds different bytes under
+that name, since shipped apps pin its SHA-256. Windows and Linux still bundle the browser (Linux's AppArmor profile is
+bound to its install path).
 
 ### How the Mac app updates itself
 
 `apps/desktop/app-update.mjs`, packaged Mac builds only:
 
-1. Every 30 minutes (plus up to 10 minutes of jitter, the first 20 seconds after start, and 30 seconds after a wake), reads `latest.json`, checks its signature, and when the version is newer reads
-   `https://dusk.bot/releases/<version>/SHA256SUMS` and checks it against the sha256 the signature vouches for.
-2. Downloads `DuskBot-<version>-<arch>.zip` from the public downloads release
-   (`https://github.com/DuskBotAI/duskbot-releases/releases/download/v<version>/...`) into
+1. Every 30 minutes (plus up to 10 minutes of jitter, the first 20 seconds after start, and 30 seconds after a wake), reads `latest.json` from the `feed` release, checks its signature, and when the version is newer reads
+   that version's `SHA256SUMS` and checks it against the sha256 the signature vouches for.
+2. Downloads `Takodachi-<version>-<arch>.zip` from the version's release
+   (`https://github.com/hoangvu12/takodachi/releases/download/v<version>/...`) into
    `~/Library/Application Support/<app>/app-update/` and checks it against `SHA256SUMS`.
 3. Hands the zip to Electron's `autoUpdater` (Squirrel.Mac) through a feed on `127.0.0.1` at a random path, open only
    for that one download. Squirrel.Mac unpacks it and refuses it unless it is signed with the same Developer ID as the

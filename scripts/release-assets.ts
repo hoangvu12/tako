@@ -1,7 +1,7 @@
-//   node scripts/release-assets.ts 0.2.32 --dir release/gh [--pack-cli] [--apk FILE | --carry-apk] [--dry-run] [--json]
+//   node scripts/release-assets.ts 0.2.32 --dir release/gh [--pack-cli] [--apk FILE] [--dry-run] [--json]
 //
 // --pack-cli builds duskbot-<version>.tgz and duskbot.tgz from dist-server/ and dist/ (pnpm build:server && pnpm exec
-// vite build first). --carry-apk takes Takodachi.apk from the downloads repo's latest release when this release built none.
+// vite build first).
 // The APK's version comes from aapt2 (Android SDK build-tools), or --apk-version 1.2.12 --apk-code 13.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -149,21 +149,17 @@ function table(version: string, check: Check, sizes: Map<string, number>, log: (
 
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-    dir: { type: "string" }, "pack-cli": { type: "boolean" }, apk: { type: "string" }, "carry-apk": { type: "boolean" },
+    dir: { type: "string" }, "pack-cli": { type: "boolean" }, apk: { type: "string" },
     "apk-version": { type: "string" }, "apk-code": { type: "string" }, "dry-run": { type: "boolean" }, json: { type: "boolean" } } });
   const version = positionals[0];
   if (!version || !/^\d+\.\d+\.\d+$/.test(version) || !values.dir) {
-    console.error("usage: release-assets.ts <x.y.z> --dir DIR [--pack-cli] [--apk FILE | --carry-apk] [--apk-version V --apk-code N] [--dry-run] [--json]");
+    console.error("usage: release-assets.ts <x.y.z> --dir DIR [--pack-cli] [--apk FILE] [--apk-version V --apk-code N] [--dry-run] [--json]");
     process.exit(2);
   }
   const dir = values.dir, dryRun = values["dry-run"] === true, log = values.json ? (line: string) => console.error(line) : (line: string) => console.log(line);
   mkdirSync(dir, { recursive: true });
   if (values["pack-cli"]) log(`packed ${packCli(dir, version)}`);
   if (values.apk) copyFileSync(values.apk, join(dir, "Takodachi.apk"));
-  else if (values["carry-apk"] && !existsSync(join(dir, "Takodachi.apk"))) {
-    execFileSync("gh", ["release", "download", "--repo", DOWNLOADS_REPO, "--pattern", "Takodachi.apk", "--dir", dir, "--clobber"], { stdio: "inherit" });
-    log(`carried Takodachi.apk forward from ${DOWNLOADS_REPO}'s latest release`);
-  }
   const apk = existsSync(join(dir, "Takodachi.apk"))
     ? apkVersion(join(dir, "Takodachi.apk"), { version: values["apk-version"], code: values["apk-code"] ? Number(values["apk-code"]) : undefined })
     : undefined;

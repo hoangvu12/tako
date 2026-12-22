@@ -291,6 +291,8 @@ jobs:
     if: needs.prepare.outputs.build == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    permissions:
+      contents: read
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
     steps:
@@ -335,6 +337,8 @@ jobs:
     if: needs.prepare.outputs.build == 'true'
     runs-on: macos-26
     timeout-minutes: 60
+    permissions:
+      contents: read
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
     steps:
@@ -344,13 +348,28 @@ jobs:
       - uses: ./src/.github/actions/nightly-tree
         with:
           version: ${{ needs.prepare.outputs.version }}
+      - name: the browser part's file name
+        working-directory: src
+        run: echo "PART=$(node --input-type=module -e 'import { partFileName } from "./scripts/pack-browser-part.mjs"; console.log(partFileName("darwin-arm64"))')" >> "$GITHUB_ENV"
+      - name: fetch the browser part if it is already published
+        id: published
+        working-directory: src
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          state=0
+          bash .github/nightly/browser-parts.sh find "$PART" release || state=$?
+          case $state in
+            0) echo "reuse=--reuse" >> "$GITHUB_OUTPUT" ;;
+            3) echo "reuse=" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$state" ;;
+          esac
       - name: package (unsigned, Apple silicon)
         working-directory: src
         env:
           ELECTRON_BUILDER_COMPRESSION_LEVEL: "3"
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           DUSK_CUA_ARCHES: arm64
           DUSK_CUA_ARCHES_PARTIAL: "1"
         run: |
@@ -359,14 +378,7 @@ jobs:
           node scripts/prepare-browser.mjs --target darwin-arm64
           pnpm build:speech
           pnpm build:cua
-          part=$(node --input-type=module -e 'import { partFileName } from "./scripts/pack-browser-part.mjs"; console.log(partFileName("darwin-arm64"))')
-          if gh release view browser-parts --json assets --jq '.assets[].name' | grep -qxF "$part"; then
-            gh release download browser-parts --pattern "$part" --dir release
-            node scripts/pack-browser-part.mjs --target darwin-arm64 --reuse
-          else
-            node scripts/pack-browser-part.mjs --target darwin-arm64
-          fi
-          echo "PART=$part" >> "$GITHUB_ENV"
+          node scripts/pack-browser-part.mjs --target darwin-arm64 ${{ steps.published.outputs.reuse }}
           pnpm exec electron-builder --config build/electron-builder.yml --mac dmg:arm64 zip:arm64 --publish never \
             -c.mac.identity=- -c.dmg.sign=false
       - name: install from the dmg and start the app
@@ -501,9 +513,8 @@ jobs:
     if: ${{ !(github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -513,8 +524,11 @@ jobs:
           path: dist
           merge-multiple: true
       - name: the files a release would upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          bash src/.github/nightly/browser-parts.sh dist plan
+          bash src/.github/nightly/browser-parts.sh plan dist
           bash src/.github/nightly/write-sums-list-uploads.sh dist src/LICENSE | xargs ls -l
           echo "plus dist/latest.json"
           cat dist/SHA256SUMS
@@ -541,7 +555,7 @@ jobs:
           path: dist
           merge-multiple: true
       - name: publish the Mac browser part before any app points at it
-        run: bash src/.github/nightly/browser-parts.sh dist publish
+        run: bash src/.github/nightly/browser-parts.sh publish dist
       - name: release
         env:
           DUSK_RELEASE_SIGNING_KEY: ${{ secrets.DUSK_RELEASE_SIGNING_KEY }}
