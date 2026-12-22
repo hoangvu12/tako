@@ -87,7 +87,7 @@ describe.skipIf(!enabled).each([
     expect(await loadedFiles()).toBeGreaterThan(0);
   });
 
-  it("draws without a font and an image until they come, tells which boxes changed, and tries a failed one again after a change", async () => {
+  it("draws without a font and an image until they come, tells which boxes changed, and brings a missing one by itself once it can", async () => {
     const letCome = holdFiles(), told = await call("timesTold");
     const photoPixel = async () => decodePng(await chrome.capture({ x: 0, y: 0, width: 600, height: 300 })).pixel(PLACE_OF_LATE_PHOTO.x * ratio, PLACE_OF_LATE_PHOTO.y * ratio);
     missing.add(LATE_PHOTO);
@@ -102,8 +102,7 @@ describe.skipIf(!enabled).each([
     expect(await photoPixel()).toEqual([255, 255, 255]);
 
     missing.clear();
-    await call("changeOnlyTheRevision", "late");
-    expect(await photoPixel()).toEqual([228, 40, 40]);
+    await expect.poll(photoPixel, { timeout: 10_000 }).toEqual([228, 40, 40]);
     expect(await call("timesTold")).toBe(told + 1);
   });
 

@@ -10,6 +10,7 @@ if (!enabled) console.log("skipping the Canvas: set DUSK_UI_E2E=1 to run it in a
 
 const CLOSE = '[aria-label="Close the canvas"]';
 const PILL = "[data-chathead-pill]";
+const BOT_SETTINGS = '[data-palette-row="cmd:bot-settings"]';
 const DRAWING_FILES = /\.wasm$/;
 const [TODAY_TO_TRIP, SCREEN_W, SCREEN_H] = [470, 390, 844];
 
@@ -286,10 +287,10 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     for (const _link of ["the first time", "again"]) {
       await open();
       await app.press("k", "KeyK", true);
-      await app.until(`document.querySelector("[role=dialog] input")`, "the search");
+      await app.until(`document.querySelector("[data-command-palette]")`, "the search");
       await app.type("Bot settings");
-      await app.settled();
-      await app.press("Enter");
+      await app.until(`document.querySelector('${BOT_SETTINGS}')`, "the found page");
+      await app.evaluate(`document.querySelector('${BOT_SETTINGS}').click()`);
       await closed();
       expect(await visible("[data-panel-slot]")).toBe(true);
     }

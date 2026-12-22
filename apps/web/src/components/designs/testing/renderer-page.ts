@@ -165,12 +165,6 @@ const page = {
 
   timesTold: (): number => timesTold,
 
-  async changeOnlyTheRevision(name: string): Promise<void> {
-    SAMPLES[name] = { ...SAMPLES[name]!, revision: SAMPLES[name]!.revision + 1 };
-    renderer.draw(SAMPLES[name], view);
-    await settled();
-  },
-
   close(): void { renderer.close(); },
 
   async openAndCloseAnother(): Promise<void> {
