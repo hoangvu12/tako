@@ -40,7 +40,7 @@ async function until<T>(ms: number, read: () => Promise<T>, done: (value: T) => 
 const botsOn = async (server: LinkedServer, id: string, headers?: Record<string, string>) => ((await api(server, "GET", "/api/bots", undefined, headers)).body.bots as any[]).filter((bot) => bot.id === id);
 const botOn = async (server: LinkedServer, id: string, headers?: Record<string, string>) => (await botsOn(server, id, headers))[0];
 const lines = async (server: LinkedServer, threadId: string) => ((await api(server, "GET", `/api/threads/${threadId}/messages`)).body?.messages ?? []) as any[];
-const routinesOn = async (server: LinkedServer) => (await api(server, "GET", "/api/routines")).body as { routines: any[]; runs: any[] };
+const routinesOn = async (server: LinkedServer) => (await api(server, "GET", "/api/routines", undefined, OWN_ONLY)).body as { routines: any[]; runs: any[] };
 const move = async (botId: string) => (await api(laptopC, "GET", `/api/device-moves/${botId}`)).body.move;
 const memory = async (server: LinkedServer, botId: string) => JSON.stringify((await api(server, "GET", `/api/bots/${botId}/library`)).body?.facts ?? []);
 

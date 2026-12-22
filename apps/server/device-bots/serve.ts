@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { pipeline } from "node:stream";
 import { z } from "zod";
 
+import type { BotQueuedMessages } from "../../../packages/shared/wire.ts";
 import type { DeviceLink, RawHandler } from "../device-link/link.ts";
 import { linkRoute } from "../device-link/route.ts";
 import { LINK_PERSON_HEADER } from "../request-auth.ts";
@@ -89,24 +90,26 @@ export function ownRequest(own: Loopback, input: z.output<typeof appRequest.inpu
   });
 }
 
-function ownFrames(own: Loopback) {
+function ownFrames(own: Loopback, ownQueues: () => BotQueuedMessages) {
   const stream = randomUUID();
   const frames: z.output<typeof frame>[] = [];
   const waiting = new Set<() => void>();
   let next = 0;
   let lastPoll = 0;
   let open: ReturnType<typeof request> | null = null;
+  let opening = Promise.resolve();
 
   const add = (payload: Record<string, unknown>) => {
     if (payload.kind === "hello" || payload.kind === "ping" || payload[RELAYED_FIELD]) return;
-    frames.push({ n: ++next, payload });
+    frames.push({ n: ++next, payload: payload.kind === "bot.queued" ? { ...payload, queues: ownQueues() } : payload });
     if (frames.length > KEPT_FRAMES) frames.shift();
     for (const wake of waiting) wake();
   };
 
-  const connect = () => {
+  const connect = () => new Promise<void>((opened) => {
     let buffered = "";
     const req = request({ host: "127.0.0.1", port: own.port, path: "/api/events?screens=off", headers: headersFor(own) }, (res) => {
+      opened();
       res.setEncoding("utf8");
       res.on("data", (chunk: string) => {
         buffered += chunk;
@@ -119,10 +122,13 @@ function ownFrames(own: Loopback) {
       });
       res.on("close", () => { if (open === req) open = null; });
     });
-    req.on("error", () => { if (open === req) open = null; });
+    req.on("error", () => {
+      if (open === req) open = null;
+      opened();
+    });
     req.end();
     open = req;
-  };
+  });
 
   setInterval(() => {
     if (open && Date.now() - lastPoll > IDLE_CLOSE_MS) {
@@ -134,7 +140,8 @@ function ownFrames(own: Loopback) {
   return async ({ stream: theirs, after, waitMs }: z.output<typeof appEvents.input>): Promise<z.input<typeof appEvents.output>> => {
     lastPoll = Date.now();
     const reset = theirs !== stream || !open || (frames.length > 0 && frames[0]!.n > after + 1);
-    if (!open) connect();
+    if (!open) opening = connect();
+    await opening;
     if (reset) return { stream, reset: true, last: next, frames: [] };
     if (next <= after) {
       await new Promise<void>((resolve) => {
@@ -147,8 +154,8 @@ function ownFrames(own: Loopback) {
   };
 }
 
-export function serveOwnApp(link: DeviceLink, own: Loopback): void {
+export function serveOwnApp(link: DeviceLink, own: Loopback, ownQueues: () => BotQueuedMessages): void {
   link.handle(appRequest, (input) => ownRequest(own, input));
-  link.handle(appEvents, ownFrames(own));
+  link.handle(appEvents, ownFrames(own, ownQueues));
   link.handleRawRequest(APP_STREAM, ownStream(own));
 }

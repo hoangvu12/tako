@@ -3223,6 +3223,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         case "group.deleted":
           rawDispatch({ type: "groupDeleted", groupId: frame.groupId });
           break;
+        case "automations.stale":
+          for (const part of peripheralParts) if (part.key === "routines" || part.key === "webhooks") void loadPeripheral(part, true).catch((error) => schedulePeripheralRetry(part, error));
+          break;
         case "routine":
           rawDispatch({ type: "routinePatched", routine: frame.routine });
           break;
