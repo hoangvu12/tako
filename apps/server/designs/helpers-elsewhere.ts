@@ -49,7 +49,7 @@ export function createHelpersElsewhere({ link, store, families, owesResult }: He
   }
 
   async function working(helpers: readonly StartedHelper[]): Promise<Set<string>> {
-    const devices = new Set(helpers.map(({ deviceId }) => deviceId).filter(online));
+    const devices = new Set(helpers.map(({ deviceId }) => deviceId));
     const answers = await Promise.all([...devices].map(async (device) => {
       const threadIds = helpers.filter(({ deviceId }) => deviceId === device).map(({ threadId }) => threadId);
       try {

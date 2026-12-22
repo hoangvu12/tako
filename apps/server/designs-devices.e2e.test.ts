@@ -359,7 +359,7 @@ it("moves every Design, image and card picture with its bot, loses nothing when 
   await expect.poll(() => moveState(laptop, bot), POLL).toBe("moved");
   expect(filesOf(desktop, bot)).toEqual(before.files);
   expect(filesOf(laptop, bot)).toEqual({});
-  const [aside] = readdirSync(join(laptop.dataDir, "set-aside-bots")).filter((name) => name.startsWith(bot.id));
+  const [aside] = readdirSync(join(laptop.dataDir, "set-aside-bots")).filter((name) => name.startsWith("Gil "));
   expect(existsSync(join(laptop.dataDir, "set-aside-bots", aside!, "designs", bot.id, "files", "letters.woff2"))).toBe(true);
 
   await expect.poll(async () => (await ask(home, "GET", designsPath(bot.id))).body.designs, POLL).toEqual(before.list);
