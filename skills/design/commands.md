@@ -37,52 +37,144 @@ under that id. With `bot`, a bot's name or id, it does the same with that bot's 
 
 - `type` is `"frame"`, a box that holds other nodes, or `"text"`.
 - `name` says what the part is. The person sees the names of Screens, and names help you find a part again.
-- `text` is what a text node says. `children` are the nodes in a frame, in order.
+- `text` is what a text node says. `children` are the nodes in a frame, in order, or the parts of a text.
 - Every other key is a property from the table below, on the node itself. There is no `style` object.
-- Nothing is inherited: each text node has its own colour, font and size.
+- A frame passes nothing on: each text node has its own colour, font and size.
 - The server gives each node its `id`.
 - Frames go at most 50 levels deep, and one text has at most 10,000 characters.
 
-A frame lays out its children like a CSS flex container: in a row, or in a column with `flexDirection: "column"`. A
-frame in `"canvas"` is a Screen. `left` and `top` say where it is on the Canvas. Without a `height` it is as tall as its
-content, so give an empty one a `height`, and set that to `null` once a long page has its content.
+A frame lays out its children like a CSS flex container: in a row, or in a column with `flexDirection: "column"`. With
+`display: "grid"` it is a CSS grid. A frame in `"canvas"` is a Screen. `left` and `top` say where it is on the Canvas.
+Without a `height` it is as tall as its content, so give an empty one a `height`, and set that to `null` once a long page
+has its content.
 
 ## Properties
 
-These are all of them, with their CSS names and meanings. Any other property or value is an error, and so is one on a node
-it isn't for: a text with a background is a text in a frame that has it.
+These are all of them, with their CSS names, values and meanings. Any other property or value is an error, and so is one
+on a node it isn't for: a text with a background is a text in a frame that has it.
 
 What a property accepts:
 
-- **size**: a number of pixels, a percentage such as `"50%"`, or `"auto"`
-- **length**: a number of pixels
-- **lengths**: one length for all sides, or two to four in the CSS order, such as `"12px 24px"`
-- **number**: a plain number
-- **color**: a CSS colour, such as `"#1f2937"`
+- **size**: a number of pixels, a percentage such as "50%", or "auto"
+- **limit**: a number of pixels, or a percentage such as "50%"
+- **offset**: a number of pixels or a percentage, also below 0, or "auto"
+- **length**: a number of pixels above 0
+- **lengths**: one to four numbers of pixels or percentages, such as "12px 24px"
+- **margins**: one to four numbers of pixels or percentages, also below 0, or "auto", such as "0 auto"
+- **gaps**: a number of pixels, or two for rows and columns, such as "8px 16px"
+- **corners**: one to four numbers of pixels or percentages, from the top left corner on, such as "16px 16px 0 0"
+- **number**: a number, 0 or more
+- **share**: a number from 0 to 1
+- **whole**: a whole number
+- **count**: a whole number, 1 or more
+- **weight**: a number from 1 to 1000
+- **ratio**: a number, or a ratio such as "16 / 9"
+- **tracks**: sizes in pixels, "%", "fr", "auto", "min-content", "max-content", "minmax()" and "repeat()", such as "240px 1fr" or "repeat(3, 1fr)"
+- **autoTracks**: sizes in pixels, "%", "fr", "auto", "min-content", "max-content" and "minmax()", such as "80px" or "minmax(80px, auto)"
+- **span**: a line number, "span 2", or a start and an end such as "1 / 3" or "1 / -1"
+- **color**: a CSS colour, such as "#1f2937"
+- **background**: a CSS colour, or "linear-gradient()", "radial-gradient()" and "conic-gradient()", such as "linear-gradient(135deg, #f97316, #db2777)"
+- **border**: a width, "solid", "dashed" or "dotted", and a colour, such as "1px solid #e5e7eb"
+- **shadows**: shadows such as "0 8px 24px #0000001f", with a comma between two; "inset" puts one inside
+- **textShadows**: shadows such as "0 1px 2px #00000066", with a comma between two
+- **blur**: "blur()" with a number of pixels, such as "blur(12px)"
+- **transform**: "rotate()", "translate()", "scale()" and "skew()", such as "rotate(-4deg)"
+- **lineHeight**: a number of times the font size below 10, such as 1.4, or pixels such as "24px"
+- **spacing**: a number of pixels, or a share of the font size such as "-0.02em"
 - otherwise, one of the words listed
+
+Pixels are written as `12` or `"12px"`, and `rem` is 16 of them. There is no `calc()`, `vw`, `vh` or `var()`: work a
+number out in the block. Colours are hex, `rgb()`, `hsl()` or a CSS name.
 
 | Property | Accepts | On | What it is |
 |---|---|---|---|
-| `left` | length | Screens | Its place on the Canvas, from the left |
-| `top` | length | Screens | Its place on the Canvas, from the top |
-| `width` | size | all | |
-| `height` | size | all | |
-| `flexGrow` | number | all | The share of the free space it takes |
-| `flexDirection` | `row`, `column` | frames | Which way it lays out its children |
-| `justifyContent` | `flex-start`, `center`, `flex-end`, `space-between`, `space-around`, `space-evenly` | frames | Its children along that direction |
-| `alignItems` | `stretch`, `flex-start`, `center`, `flex-end` | frames | Its children across it |
-| `gap` | length | frames | Space between its children |
+| `position` | `relative`, `absolute` | all | `absolute` takes a node out of the row or grid and places it in the frame it is directly in; `relative` moves it from its place |
+| `left` | offset | all | On a Screen its place on the Canvas, in pixels. Elsewhere it needs a `position`, as do the three below |
+| `top` | offset | all | |
+| `right` | offset | all but Screens | |
+| `bottom` | offset | all but Screens | |
+| `zIndex` | whole | all but Screens | Which of the nodes in one frame lies on top. Without it, the later one |
+| `width` | size | all | Includes padding and border, as every size here |
+| `height` | size | all | Without one, as tall as the content |
+| `minWidth` | limit | all | |
+| `minHeight` | limit | all | |
+| `maxWidth` | limit | all | |
+| `maxHeight` | limit | all | |
+| `aspectRatio` | ratio | frames | Width over height |
+| `margin` | margins | all but Screens | `"auto"` takes the free space |
+| `flexGrow` | number | all but Screens | The share of the free space it takes |
+| `flexShrink` | number | all but Screens | 1 without one. 0 keeps its size when there is too little room |
+| `flexBasis` | size | all but Screens | Its size before it grows or shrinks |
+| `alignSelf` | `stretch`, `flex-start`, `center`, `flex-end` | all but Screens | Its own `alignItems` |
+| `justifySelf` | `stretch`, `flex-start`, `center`, `flex-end` | all but Screens | In a grid: its own `justifyItems` |
+| `gridColumn` | span | all but Screens | In a grid |
+| `gridRow` | span | all but Screens | In a grid |
+| `display` | `flex`, `grid` | frames | `flex` without one. The five for grid columns, rows and flow, and `justifyItems`, need `grid` |
+| `flexDirection` | `row`, `column` | frames | `row` without one. A grid has no use for it, nor for `flexWrap` |
+| `flexWrap` | `nowrap`, `wrap` | frames | |
+| `justifyContent` | `flex-start`, `center`, `flex-end`, `space-between`, `space-around`, `space-evenly` | frames | Its children along the direction |
+| `alignItems` | `stretch`, `flex-start`, `center`, `flex-end` | frames | Its children across the direction, or up and down in a grid |
+| `alignContent` | `stretch`, `flex-start`, `center`, `flex-end`, `space-between`, `space-around`, `space-evenly` | frames | The lines, when they wrap |
+| `justifyItems` | `stretch`, `flex-start`, `center`, `flex-end` | frames | |
+| `gridTemplateColumns` | tracks | frames | |
+| `gridTemplateRows` | tracks | frames | |
+| `gridAutoColumns` | autoTracks | frames | The columns past the template |
+| `gridAutoRows` | autoTracks | frames | The rows past the template |
+| `gridAutoFlow` | `row`, `column`, `row dense`, `column dense` | frames | |
+| `gap` | gaps | frames | Space between its children |
 | `padding` | lengths | frames | Space inside its edges |
-| `background` | color | frames | |
-| `borderRadius` | length | frames | |
-| `color` | color | texts | The colour of the letters |
-| `fontFamily` | `Inter`, `Geist`, `Geist Mono` | texts | `Inter` without one |
-| `fontSize` | length | texts | |
-| `fontWeight` | number | texts | 400 is regular, 700 is bold |
-| `lineHeight` | number | texts | Times the font size, such as 1.4 |
+| `overflow` | `visible`, `hidden` | frames | `hidden` cuts off what sticks out, also at round corners. A Screen always does |
+| `background` | background | frames | The first one lies on top, a colour comes last |
+| `border` | border | frames | All four sides. `null` on one side leaves that one out |
+| `borderTop` | border | frames | |
+| `borderRight` | border | frames | |
+| `borderBottom` | border | frames | |
+| `borderLeft` | border | frames | |
+| `borderRadius` | corners | frames | `"50%"` makes a circle of a square |
+| `boxShadow` | shadows | frames but Screens | |
+| `backdropFilter` | blur | frames but Screens | Blurs what lies under it, for glass |
+| `opacity` | share | all | |
+| `filter` | blur | all but Screens | Blurs the node with everything in it |
+| `transform` | transform | all but Screens | Around its middle, after the layout: nothing else moves |
+| `color` | color | texts and inner texts | |
+| `fontFamily` | `Inter`, `Geist`, `Geist Mono` | texts and inner texts | `Inter` without one |
+| `fontSize` | length | texts and inner texts | 16 without one |
+| `fontWeight` | weight | texts and inner texts | 400 is regular, 700 is bold |
+| `fontStyle` | `normal`, `italic` | texts and inner texts | |
+| `letterSpacing` | spacing | texts and inner texts | |
+| `textTransform` | `none`, `uppercase`, `lowercase`, `capitalize` | texts and inner texts | |
+| `textDecoration` | `none`, `underline`, `line-through` | texts and inner texts | |
+| `textShadow` | textShadows | texts | |
+| `lineHeight` | lineHeight | texts | |
 | `textAlign` | `left`, `center`, `right` | texts | |
+| `whiteSpace` | `pre-wrap`, `nowrap` | texts | `nowrap` keeps it on one line. A line break in the text always counts otherwise |
+| `lineClamp` | count | texts | The most lines it shows. "…" ends the last one when words are left out |
 
-A Screen is a frame too, and takes everything a frame takes.
+A Screen is a frame too, but one that lies on the Canvas: it has no margin, shadow or place in a row, and its sizes and
+padding are pixels, not percentages.
+
+These CSS names work as well, and `Get` returns them under the names above: `flex`, `inset`, `placeItems`, `rowGap`,
+`columnGap`, `paddingTop`, `paddingRight`, `paddingBottom`, `paddingLeft`, `marginTop`, `marginRight`, `marginBottom`,
+`marginLeft`, `borderTopLeftRadius`, `borderTopRightRadius`, `borderBottomRightRadius`, `borderBottomLeftRadius`,
+`backgroundColor` and `backgroundImage`.
+
+A Design is a still picture. It has no animations, transitions, media queries or pseudo-classes such as `:hover`: draw
+each state and each screen size as its own Screen or frame.
+
+### Words that look different in one text
+
+A text can have `children` instead of `text`, each a text too, for a word in another colour, weight or size:
+
+```js
+({ type: "text", fontSize: 18, color: "#1c1b19", children: [
+  { type: "text", text: "You saved " },
+  { type: "text", text: "49 euros", fontWeight: 700, color: "#15803d" },
+  { type: "text", text: " this week" },
+] })
+```
+
+They run on in the same lines, so the spaces between them are part of their `text`. An inner text takes the colour, font
+and other letter properties of the text around it unless it has its own.
 
 ## Examples
 

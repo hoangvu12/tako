@@ -72,6 +72,54 @@ describe("commands", () => {
     expect(said).toBe('Returned: [["Cart","Home"],["First","Open until nine","Header"]]');
   });
 
+  it.each([
+    [{ width: "390px", height: "2rem", gap: "8px 8px", padding: "8px 16px 8px 16px" }, { width: 390, height: 32, gap: 8, padding: "8px 16px" }],
+    [{ flex: 1 }, { flexGrow: 1, flexShrink: 1, flexBasis: "0%" }],
+    [{ flex: "0 0 240px" }, { flexGrow: 0, flexShrink: 0, flexBasis: 240 }],
+    [{ padding: 8, paddingBottom: 20, marginTop: -4 }, { padding: "8px 8px 20px", margin: "-4px 0px 0px" }],
+    [{ position: "absolute", inset: "auto 0 0" }, { position: "absolute", top: "auto", right: 0, bottom: 0, left: 0 }],
+    [{ border: "solid 1px red", borderTop: "none" }, { borderRight: "1px solid #ff0000", borderBottom: "1px solid #ff0000", borderLeft: "1px solid #ff0000" }],
+    [{ borderTopLeftRadius: 8, borderTopRightRadius: "50%" }, { borderRadius: "8px 50% 0px 0px" }],
+    [{ background: "linear-gradient(to right, rgba(0, 0, 0, .5), transparent)", backgroundColor: "white" }, { background: "linear-gradient(90deg, #00000080, #00000000), #ffffff" }],
+    [{ boxShadow: "rgb(0 0 0 / 10%) 0 10px 15px -3px, inset 0 1px #fff" }, { boxShadow: "0px 10px 15px -3px #0000001a, inset 0px 1px 0px #ffffff" }],
+    [{ transform: "translateX(-50%) rotate(.5turn) scale(1.1)" }, { transform: "translate(-50%, 0px) rotate(180deg) scale(1.1, 1.1)" }],
+    [{ display: "grid", placeItems: "start center", gridTemplateColumns: "repeat(2, minmax(0, 1fr)) 80px" }, { display: "grid", alignItems: "flex-start", justifyItems: "center", gridTemplateColumns: "repeat(2, minmax(0px, 1fr)) 80px" }],
+    [{ maxWidth: "none", border: 0, boxShadow: "none", filter: "none", transform: "none", background: "none" }, {}],
+    [{ type: "text", text: "Hi", fontWeight: "bold", letterSpacing: "-0.02em", lineHeight: "140%", textAlign: "start" }, { text: "Hi", fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.4, textAlign: "left" }],
+    [{ type: "text", text: "Hi", lineHeight: "24px", textShadow: "0 1px 2px rgba(0,0,0,.4)" }, { text: "Hi", lineHeight: "24px", textShadow: "0px 1px 2px #00000066" }],
+  ])("keeps %j in one form", async (written, kept) => {
+    const { design } = await drawn(`Insert("canvas", { type: "frame", children: [${JSON.stringify({ type: "frame", ...written })}] });`);
+    const { id: _id, type: _type, children: _children, ...values } = design.nodes[design.nodes[design.screens[0]!]!.children![0]!]!;
+    expect(values).toEqual(kept);
+  });
+
+  it("changes one side of what is there, and takes a shorthand away again", async () => {
+    const { said } = await drawn(`
+      const id = Insert("canvas", { type: "frame", padding: 8, border: "1px solid black", background: "linear-gradient(red, blue)" });
+      Update(id, { paddingLeft: 24, borderBottom: null, backgroundColor: "white" });
+      const { padding, border, borderTop, borderBottom, background } = Get(id);
+      Update(id, { padding: null, border: null, backgroundImage: null });
+      return [padding, border ?? null, borderTop, borderBottom ?? null, background, Get(id)];`);
+    expect(JSON.parse(said.slice("Returned: ".length))).toEqual([
+      "8px 8px 8px 24px", null, "1px solid #000000", null, "linear-gradient(180deg, #ff0000, #0000ff), #ffffff", { id: "a1", type: "frame", background: "#ffffff", children: [] },
+    ]);
+  });
+
+  it("takes texts in a text, and drops what an inner text can't have when one moves in", async () => {
+    const { design, said } = await drawn(`
+      const screen = Insert("canvas", { type: "frame", children: [
+        { type: "text", name: "Price", fontSize: 20, children: [{ type: "text", text: "49 ", fontWeight: 700 }, { type: "text", text: "euros" }] },
+        { type: "text", text: " a month", width: 80, textAlign: "center", color: "gray" },
+      ] });
+      const [price, month] = Get(screen).children;
+      Move(month.id, price.id);
+      Update(price.children[1].id, { text: "dollars" });
+      Delete(price.children[0].id);
+      return Get(price.id).children.map(({ id, type, ...rest }) => rest);`);
+    expect(said).toBe('Returned: [{"text":"dollars"},{"text":" a month","color":"#808080"}]');
+    expect(design.nodes[design.screens[0]!]!.children).toHaveLength(1);
+  });
+
   it("drops a Screen's place on the Canvas when it goes into a frame", async () => {
     const { design } = await drawn(TWO_SCREENS, `${FIND} Move(cart.id, home.id);`);
     expect(Object.values(design.nodes).find((node) => node.name === "Cart")).not.toHaveProperty("left");
@@ -98,20 +146,34 @@ describe("commands", () => {
 
 describe("refusals", () => {
   it.each([
-    ["a misspelled property", `{ type: "text", text: "Hi", fontWieght: 700 }`, `text "Hi" (children[0] of frame "Home") has "fontWieght", which isn't supported. Did you mean "fontWeight"?\nA text takes width, height, flexGrow, color, fontFamily, fontSize, fontWeight, lineHeight, textAlign.`],
+    ["a misspelled property", `{ type: "text", text: "Hi", fontWieght: 700 }`, `text "Hi" (children[0] of frame "Home") has "fontWieght", which isn't supported. Did you mean "fontWeight"?\nA text takes position, `],
     ["a word that isn't one of the values", `{ type: "frame", name: "Row", alignItems: "centre" }`, `frame "Row" (children[0] of frame "Home") has alignItems: "centre". It takes "stretch", "flex-start", "center" or "flex-end". Did you mean "center"?`],
     ["a negative size", `{ type: "frame", width: -4 }`, `has width: -4. It takes a number of pixels, a percentage such as "50%", or "auto".`],
-    ["a number that isn't one", `{ type: "frame", gap: 0 / 0 }`, `has gap: "NaN". It takes a number of pixels, 0 or more.`],
-    ["five lengths", `{ type: "frame", padding: "1 2 3 4 5" }`, `It takes a number of pixels, or two to four such as "12px 24px".`],
-    ["an unknown colour", `{ type: "frame", background: "brand" }`, `It takes a CSS colour such as "#1f2937".`],
+    ["a number that isn't one", `{ type: "frame", gap: 0 / 0 }`, `has gap: "NaN". It takes a number of pixels, or two for rows and columns`],
+    ["five lengths", `{ type: "frame", padding: "1 2 3 4 5" }`, `It takes one to four numbers of pixels or percentages, such as "12px 24px".`],
+    ["an unknown colour", `{ type: "text", text: "Hi", color: "brand" }`, `has color: "brand". It takes a CSS colour, such as "#1f2937".`],
     ["a font there isn't", `{ type: "text", text: "Hi", fontFamily: "Inter, sans-serif" }`, `It takes "Inter", "Geist" or "Geist Mono". Did you mean "Inter"?`],
     ["a book in one text", `{ type: "text", text: "word ".repeat(3000) }`, `has a text of 15000 characters. It takes at most 10000: split it into several texts.`],
     ["a style object", `{ type: "frame", style: { gap: 4 } }`, `There is no style object: each property goes on the node itself.`],
     ["text looks on a frame", `{ type: "frame", color: "red" }`, `has "color", which only a text takes.`],
-    ["a place inside a frame", `{ type: "frame", left: 4 }`, `has "left", which only a Screen takes.`],
+    ["looks of a frame on a text", `{ type: "text", text: "Hi", padding: 4 }`, `has "padding", which only a frame takes. Put the text in a frame that has it.`],
+    ["a place in a row", `{ type: "frame", left: 4, top: 4 }`, `needs position: "absolute" for "left", "top".`],
+    ["columns without a grid", `{ type: "frame", gridTemplateColumns: "1fr 1fr" }`, `needs display: "grid" for "gridTemplateColumns".`],
+    ["a grid in a direction", `{ type: "frame", display: "grid", flexDirection: "column" }`, `has display: "grid", which has no use for "flexDirection".`],
+    ["an animation", `{ type: "frame", animation: "spin 1s" }`, `has "animation", which isn't supported. Nothing moves in a Design: draw the moment to show.`],
+    ["a transition", `{ type: "frame", transition: "all 1s" }`, `Nothing moves in a Design`],
+    ["a media query", `{ type: "frame", "@media (min-width: 800px)": { gap: 4 } }`, `A Design has no media queries: draw a Screen for each size.`],
+    ["a pseudo-class", `{ type: "frame", ":hover": { gap: 4 } }`, `A Design has no pseudo-classes: draw that state, or that part, as a node of its own.`],
+    ["a filter that isn't blur", `{ type: "frame", filter: "grayscale(1)" }`, `has filter: "grayscale(1)". It takes "blur()" with a number of pixels, such as "blur(12px)".`],
+    ["half a shorthand", `{ type: "frame", border: "1px solid" }`, `It takes a width, a style and a colour, such as "1px solid #e5e7eb".`],
+    ["pixels for a number of times", `{ type: "text", text: "Hi", lineHeight: 24 }`, `has lineHeight: 24. It takes a number of times the font size below 10, such as 1.4, or pixels such as "24px".`],
+    ["a name every object has", `{ type: "frame", margin: "constructor" }`, `has margin: "constructor". It takes`],
+    ["a frame in a text", `{ type: "text", children: [{ type: "frame", name: "Icon" }] }`, `frame "Icon" (children[0] of a text without a name) can't go in a text: only texts can.`],
+    ["a size on an inner text", `{ type: "text", children: [{ type: "text", text: "Hi", width: 40 }] }`, `has "width", which only the text around it takes.`],
+    ["a book in the parts of one text", `{ type: "text", children: [{ type: "text", text: "x".repeat(6000) }, { type: "text", text: "x".repeat(6000) }] }`, `has a text of 12000 characters. It takes at most 10000`],
     ["a frame's text", `{ type: "frame", text: "Buy" }`, `Put it in a text node among its children.`],
     ["a text without words", `{ type: "text" }`, `has no text.`],
-    ["a text with children", `{ type: "text", text: "Hi", children: [] }`, `Only a frame holds other nodes.`],
+    ["a text with words and parts", `{ type: "text", text: "Hi", children: [] }`, `has a text and children. Put all its words in the children, each a text.`],
     ["a child that is no node", `"Buy"`, `children[0] of frame "Home" is "Buy", not a node`],
     ["an unknown type", `{ type: "button" }`, `has type: "button". It takes "frame" or "text".`],
     ["an id of its own", `{ type: "frame", id: "header" }`, `The server gives each node its id`],
@@ -123,6 +185,12 @@ describe("refusals", () => {
 
   it.each([
     ["a text on the Canvas", `Insert("canvas", { type: "text", text: "Hi" });`, `can't lie on the Canvas`],
+    ["a Screen that is nowhere on the Canvas", `Insert("canvas", { type: "frame", left: "50%" });`, `has left: "50%". It takes pixels on a Screen`],
+    ["a share on a Screen", `Insert("canvas", { type: "frame", width: "100%", paddingTop: "5%" });`, `has width: "100%". It takes pixels on a Screen, which lies in nothing it could take a share of.\na frame without a name has paddingTop: "5%".`],
+    ["a Screen in a row", `Insert("canvas", { type: "frame", margin: 4 });`, `has "margin", which only a frame inside a Screen or a text takes.`],
+    ["a frame that moves into a text", `const id = Insert("canvas", { type: "frame", children: [{ type: "text", children: [{ type: "text", text: "Hi" }] }, { type: "frame" }] }); const [text, frame] = Get(id).children; Move(frame.id, text.id);`, `can't go in a text: only texts can.`],
+    ["a move that makes one text too long", `const id = Insert("canvas", { type: "frame", children: [{ type: "text", name: "Story", children: [{ type: "text", text: "x".repeat(6000) }] }, { type: "text", text: "x".repeat(6000) }] }); const [story, more] = Get(id).children; Move(more.id, story.id);`, `text "Story" (a2) has a text of 12000 characters.`],
+    ["words for a text made of texts", `const id = Insert("canvas", { type: "frame", children: [{ type: "text", children: [{ type: "text", text: "Hi" }] }] }); Update(Get(id).children[0].id, { text: "Bye" });`, `says what the texts in it say. Change those.`],
     ["a parent that can't hold nodes", `const id = Insert("canvas", { type: "frame", children: [{ type: "text", text: "Hi" }] }); Insert(Get(id).children[0].id, { type: "frame" });`, `can't hold other nodes`],
     ["a frame inside itself", `const id = Insert("canvas", { type: "frame", children: [{ type: "frame" }] }); Move(id, Get(id).children[0].id);`, `can't go inside itself`],
     ["frames inside frames without end", `let node = { type: "frame", name: "Innermost" }; for (let n = 0; n < 50; n++) node = { type: "frame", children: [node] }; Insert("canvas", node);`, `frame "Innermost" (children[0] of a frame without a name) is more than 50 levels deep. Use fewer frames inside frames.`],

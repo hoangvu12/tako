@@ -3,7 +3,6 @@ import type { Design, DesignNode } from "../design/design.ts";
 import { drawScreen } from "./drawing.ts";
 import { layOut } from "./layout.ts";
 import type { Texts } from "./text.ts";
-import type { DesignValues } from "./values.ts";
 
 export interface DrawnScreen {
   boxOnCanvas: { x: number; y: number; w: number; h: number };
@@ -38,8 +37,8 @@ export function createScreens(CK: CanvasKit, texts: Texts) {
     const recorder = new CK.PictureRecorder();
     try {
       const placed = layOut(design, id, texts.measure);
-      const { left = 0, top = 0 } = placed.node as DesignValues;
-      drawScreen(CK, recorder.beginRecording(CK.XYWHRect(0, 0, placed.w, placed.h), true), placed, texts);
+      const { left = 0, top = 0 } = placed.node as { left?: number; top?: number };
+      drawScreen(CK, recorder.beginRecording(CK.XYWHRect(0, 0, placed.w, placed.h), true), design, placed, texts);
       return { boxOnCanvas: { x: left, y: top, w: placed.w, h: placed.h }, drawing: recorder.finishRecordingAsPicture() };
     } finally {
       recorder.delete();

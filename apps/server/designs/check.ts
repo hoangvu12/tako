@@ -1,28 +1,29 @@
-import type { DesignNodeType } from "../../../packages/shared/design/design.ts";
-import { DESIGN_PROPERTIES, type DesignProperty, type DesignValueKind } from "../../../packages/shared/design/properties.ts";
+import type { DesignNodeType, DesignStyle } from "../../../packages/shared/design/design.ts";
+import { DESIGN_PROPERTIES, DESIGN_PROPERTY_PLACES, DESIGN_VALUE_KINDS, type DesignPlace, type DesignProperty, type DesignValueKind } from "../../../packages/shared/design/properties.ts";
 import { closeNames } from "../close-names.ts";
-import { cssColor } from "./color.ts";
+import { SHORTHANDS, type Changes } from "./shorthands.ts";
+import { stored } from "./values.ts";
 
-export type NodePlace = "screen" | "frame" | "text";
-
-const ONLY_ON: Partial<Record<DesignProperty, readonly NodePlace[]>> = {
-  left: ["screen"], top: ["screen"],
-  ...Object.fromEntries((["flexDirection", "justifyContent", "alignItems", "gap", "padding", "background", "borderRadius"] as const)
-    .map((property) => [property, ["screen", "frame"]])),
-  ...Object.fromEntries((["color", "fontFamily", "fontSize", "fontWeight", "lineHeight", "textAlign"] as const)
-    .map((property) => [property, ["text"]])),
-};
-const WHOSE: Record<NodePlace, string> = { screen: "a Screen", frame: "a frame", text: "a text" };
+const A_NODE: Record<DesignPlace, string> = { screen: "A Screen", frame: "A frame", text: "A text", innerText: "A text inside a text" };
 const PROPERTIES = Object.keys(DESIGN_PROPERTIES) as DesignProperty[];
 
-export const placeOf = (type: DesignNodeType, onCanvas: boolean): NodePlace => (type === "text" ? "text" : onCanvas ? "screen" : "frame");
+export function placeOf(type: DesignNodeType, parentType: DesignNodeType | null): DesignPlace {
+  if (type === "text") return parentType === "text" ? "innerText" : "text";
+  return parentType ? "frame" : "screen";
+}
 
-export const fits = (property: DesignProperty, place: NodePlace): boolean => ONLY_ON[property]?.includes(place) ?? true;
+export const fits = (property: DesignProperty, place: DesignPlace): boolean => DESIGN_PROPERTY_PLACES[property].includes(place);
 
 export const isProperty = (name: string): name is DesignProperty => Object.hasOwn(DESIGN_PROPERTIES, name);
 
-export function allowedFor(place: NodePlace): string {
-  return `${WHOSE[place][0]!.toUpperCase()}${WHOSE[place].slice(1)} takes ${PROPERTIES.filter((property) => fits(property, place)).join(", ")}.`;
+const placesOf = (name: string): readonly DesignPlace[] | null => {
+  const property = isProperty(name) ? name : SHORTHANDS.get(name)?.storedAs[0];
+  return property ? DESIGN_PROPERTY_PLACES[property] : null;
+};
+const namesFor = (place: DesignPlace): string[] => [...PROPERTIES, ...SHORTHANDS.keys()].filter((name) => placesOf(name)!.includes(place));
+
+export function allowedFor(place: DesignPlace): string {
+  return `${A_NODE[place]} takes ${PROPERTIES.filter((property) => fits(property, place)).join(", ")}.`;
 }
 
 const list = (words: readonly string[], join: string) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} ${join} ${words.at(-1)}`);
@@ -33,67 +34,77 @@ function meant(wanted: string, names: readonly string[]): string {
   return closest ? ` Did you mean ${JSON.stringify(closest)}?` : "";
 }
 
-const NOT_A_PROPERTY = new Map([
-  ["style", "There is no style object: each property goes on the node itself."],
-  ["id", "The server gives each node its id: keep what Insert returns."],
-]);
-
-export function nameProblem(name: string, place: NodePlace): string | null {
-  if (!isProperty(name)) {
-    const why = NOT_A_PROPERTY.get(name);
-    if (why) return `has "${name}". ${why}`;
-    return `has "${name}", which isn't supported.${meant(name, PROPERTIES.filter((property) => fits(property, place)))}`;
-  }
-  if (fits(name, place)) return null;
-  const owners = list(ONLY_ON[name]!.map((owner) => WHOSE[owner]), "or");
-  return `has "${name}", which only ${owners} takes.${place === "text" ? " Put the text in a frame that has it." : ""}`;
+function ownersOf(places: readonly DesignPlace[], asked: DesignPlace): string {
+  if (asked === "innerText" && places.includes("text")) return "the text around it";
+  const frames = places.includes("frame") ? [places.includes("screen") ? "a frame" : "a frame inside a Screen"] : places.includes("screen") ? ["a Screen"] : [];
+  return list([...frames, ...(places.includes("text") ? ["a text"] : [])], "or");
 }
 
-const PIXELS = /^(-?(?:\d+\.?\d*|\.\d+))(?:px)?$/;
-const PERCENT = /^(?:\d+\.?\d*|\.\d+)%$/;
+const WHAT_WORKS_INSTEAD: ReadonlyArray<[names: RegExp, instead: string]> = [
+  [/^style$/, "There is no style object: each property goes on the node itself."],
+  [/^id$/, "The server gives each node its id: keep what Insert returns."],
+  [/^(animation|transition|willChange)/, "Nothing moves in a Design: draw the moment to show."],
+  [/^@/, "A Design has no media queries: draw a Screen for each size."],
+  [/^&?:/, "A Design has no pseudo-classes: draw that state, or that part, as a node of its own."],
+  [/^(cursor|pointerEvents|userSelect|scroll.*|resize)$/, "A Design is only looked at: leave it out."],
+  [/^border(Color|Width|Style)$/, 'Write the whole border, such as border: "1px solid #e5e7eb".'],
+  [/^outline/, 'Use border, or boxShadow: "0 0 0 2px #2563eb" for a line around it.'],
+  [/^(textOverflow|WebkitLineClamp|WebkitBoxOrient|wordBreak|overflowWrap)$/, "A text breaks between words by itself; lineClamp ends it with … after that many lines."],
+  [/^(overflowX|overflowY)$/, 'Use overflow: "hidden".'],
+  [/^(objectFit|objectPosition)$/, "It is for images."],
+  [/^(backgroundClip|WebkitBackgroundClip|WebkitTextFillColor)$/, "Letters have one colour: use color."],
+  [/^float$/, 'Use a frame with flexDirection: "row".'],
+  [/^visibility$/, "Delete what isn't shown, or use opacity."],
+  [/^boxSizing$/, "Leave it out: a size always includes padding and border."],
+];
 
-function pixels(value: unknown): number | null {
-  if (typeof value === "number") return Number.isFinite(value) ? value : null;
-  const match = typeof value === "string" ? PIXELS.exec(value.trim()) : null;
-  return match ? Number(match[1]) : null;
+export function nameProblem(name: string, place: DesignPlace): { problem: string; listAllowed: boolean } | null {
+  const places = placesOf(name);
+  if (places?.includes(place)) return null;
+  if (places) return { listAllowed: false, problem: `has "${name}", which only ${ownersOf(places, place)} takes.${place === "text" ? " Put the text in a frame that has it." : ""}` };
+  const instead = WHAT_WORKS_INSTEAD.find(([names]) => names.test(name))?.[1];
+  return { listAllowed: !instead, problem: `has "${name}", which isn't supported.${instead ? ` ${instead}` : meant(name, namesFor(place))}` };
 }
 
-const positive = (value: number | null): number | null => (value !== null && value >= 0 ? value : null);
-
-function lengths(value: unknown): string | number | null {
-  const parts = typeof value === "string" ? value.trim().split(/\s+/).map(pixels) : [pixels(value)];
-  if (parts.length > 4 || parts.some((part) => positive(part) === null)) return null;
-  return parts.length === 1 ? parts[0]! : parts.map((part) => `${part}px`).join(" ");
-}
-
-function size(value: unknown): string | number | null {
-  if (typeof value === "string" && (value === "auto" || PERCENT.test(value))) return value;
-  return positive(pixels(value));
-}
-
-const ACCEPTS: Record<Extract<DesignValueKind, string>, string> = {
-  size: 'a number of pixels, a percentage such as "50%", or "auto"',
-  length: "a number of pixels",
-  lengths: 'a number of pixels, or two to four such as "12px 24px"',
-  number: "a number",
-  color: 'a CSS colour such as "#1f2937"',
+const VALUE_HINTS: Partial<Record<DesignProperty, ReadonlyMap<string, string>>> = {
+  alignItems: new Map([["baseline", " Words that share a line are one text with children."]]),
+  overflow: new Map([["auto", " Nothing scrolls in a Design."], ["scroll", " Nothing scrolls in a Design."]]),
+  display: new Map([["block", ' Things go under each other with flexDirection: "column".'], ["none", " Delete what isn't shown."]]),
 };
 
-export function checkedValue(property: DesignProperty, value: unknown): { value: string | number } | { problem: string } {
-  const kind: DesignValueKind = DESIGN_PROPERTIES[property];
-  const anywhere = property === "left" || property === "top";
-  const read = (): string | number | null => {
-    if (typeof kind !== "string") return kind.includes(value as string) ? value as string : null;
-    switch (kind) {
-      case "size": return size(value);
-      case "length": return anywhere ? pixels(value) : positive(pixels(value));
-      case "lengths": return lengths(value);
-      case "number": return positive(typeof value === "string" && value.trim().endsWith("px") ? null : pixels(value));
-      case "color": return typeof value === "string" ? cssColor(value) : null;
-    }
+const SHARES_OF_THE_PARENT = new Set<DesignProperty>(["left", "top", "width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight", "padding"]);
+
+export const isShareOfNothing = (property: DesignProperty, value: unknown, place: DesignPlace): boolean =>
+  place === "screen" && SHARES_OF_THE_PARENT.has(property) && String(value).includes("%");
+
+export function changesOf(name: string, value: unknown, node: DesignStyle, place: DesignPlace): { changes: Changes } | { problem: string } {
+  const shorthand = SHORTHANDS.get(name);
+  const property = name as DesignProperty;
+  const refuse = (takes: string, hint = "") => ({ problem: `has ${name}: ${JSON.stringify(value) ?? String(value)}. It takes ${takes}.${hint}` });
+  const taken = (changes: Changes) => {
+    const share = Object.entries(changes).some(([name, next]) => isShareOfNothing(name as DesignProperty, next, place));
+    return share ? refuse("pixels on a Screen, which lies in nothing it could take a share of") : { changes };
   };
-  const stored = read();
-  if (stored !== null) return { value: stored };
-  const accepts = typeof kind === "string" ? `${ACCEPTS[kind]}${kind === "length" && !anywhere || kind === "number" ? ", 0 or more" : ""}` : list(quoted(kind), "or");
-  return { problem: `has ${property}: ${JSON.stringify(value) ?? String(value)}. It takes ${accepts}.${typeof kind === "string" || typeof value !== "string" ? "" : meant(value, kind)}` };
+  if (shorthand) {
+    const changes = shorthand.changes(value, node);
+    return changes ? taken(changes) : refuse(shorthand.takes);
+  }
+  if (value === null) return { changes: { [property]: undefined } };
+  const next = stored(property, value), kind: DesignValueKind = DESIGN_PROPERTIES[property];
+  if (place === "screen" && (property === "left" || property === "top") && next === "auto") return refuse("a number of pixels: its place on the Canvas");
+  if (next !== null) return taken({ [property]: next });
+  if (typeof kind === "string") return refuse(DESIGN_VALUE_KINDS[kind]);
+  return refuse(list(quoted(kind), "or"), typeof value === "string" ? VALUE_HINTS[property]?.get(value) ?? meant(value, kind) : "");
+}
+
+const IN_A_GRID = new Set<DesignProperty>(["gridTemplateColumns", "gridTemplateRows", "gridAutoColumns", "gridAutoRows", "gridAutoFlow", "justifyItems"]);
+const IN_LINES = new Set<DesignProperty>(["flexDirection", "flexWrap"]);
+const PLACED = new Set<DesignProperty>(["left", "top", "right", "bottom"]);
+
+export function idleProblem(property: DesignProperty, node: DesignStyle, place: DesignPlace): string | null {
+  const isGrid = node.display === "grid";
+  if (IN_A_GRID.has(property) && !isGrid) return 'needs display: "grid" for';
+  if (IN_LINES.has(property) && isGrid) return 'has display: "grid", which has no use for';
+  if (PLACED.has(property) && place !== "screen" && !node.position) return 'needs position: "absolute" for';
+  return null;
 }
