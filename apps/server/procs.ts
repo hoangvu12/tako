@@ -9,6 +9,7 @@ import {
   type ExecFileOptions,
   type SpawnOptions,
 } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { closeSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import type { Readable, Writable } from "node:stream";
 import { basename } from "node:path";
@@ -135,11 +136,14 @@ function signalLinuxDescendants(child: ChildProcess, value: NodeJS.Signals): voi
 }
 
 const MAX_ENDED_SESSIONS = 4_096;
-const engineSessions = { live: new Set<number>(), ended: new Set<number>() };
+/** Set on every process that does a bot's work, and inherited by all it starts. An engine gives each shell command a
+ * session of its own, so a dev server started there no longer has the engine's session. */
+export const BOT_WORK_ENV = { DUSK_BOT_WORK: randomUUID() } as const;
+const engineSessions = { live: new Set<number>(), ended: new Set<number>(), mark: `DUSK_BOT_WORK=${BOT_WORK_ENV.DUSK_BOT_WORK}` };
 
-/** POSIX session ids of the engines that run bots' turns (each leads its own session). A server opened by any
- * process in one counts as the bot's, even after the shell that started it exits. */
-export function botEngineSessions(): { live: ReadonlySet<number>; ended: ReadonlySet<number> } {
+/** How to tell a bot's process: it carries `mark` in its environment, or its POSIX session is one an engine leads. An
+ * engine may start its MCP servers with an environment of its own choosing, without the mark. */
+export function botEngineSessions(): { live: ReadonlySet<number>; ended: ReadonlySet<number>; mark: string } {
   return engineSessions;
 }
 
@@ -208,6 +212,7 @@ export function spawnCli(
   const start = () => spawn(boxed?.command ?? resolved.command, boxed?.args ?? resolved.args, {
     ...spawnOpts,
     ...(boxed ? { env: boxed.env, stdio } : {}),
+    ...(owner === "bot" ? { env: { ...(boxed?.env ?? spawnOpts.env ?? process.env), ...BOT_WORK_ENV } } : {}),
     // POSIX: own group so kill(-pid) reaps child MCP servers; Windows: taskkill /T does it.
     ...(process.platform === "win32" ? { windowsHide: true } : { detached: true }),
   }) as ChildProcessByStdio<Writable, Readable, Readable>;

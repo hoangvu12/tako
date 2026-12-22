@@ -10,6 +10,7 @@ import { resolveProxy } from "../proxy-paths.ts";
 import type { BoxRequest } from "../bot-box/plan.ts";
 import type { WrappedSpawn } from "../bot-box/box.ts";
 import { BOX_ENV_NEVER, BOX_ENV_NEVER_PREFIXES } from "../bot-box/env.ts";
+import { BOT_WORK_ENV } from "../procs.ts";
 import { JobRefusal, type JobProcess, type JobRecord } from "./supervisor.ts";
 
 export const JOB_NOTIFY_PATH = "/api/internal/jobs/notify";
@@ -88,7 +89,7 @@ export function createJobLauncher(deps: LaunchDeps) {
     const base: Record<string, string> = {};
     for (const name of BASE_NAMES) if (env[name]) base[name] = env[name]!;
     const childEnv: Record<string, string> = {
-      ...base, ...job.env, ...secrets,
+      ...base, ...job.env, ...secrets, ...BOT_WORK_ENV,
       PATH: jobPath(bin, env.PATH),
       PYTHONUNBUFFERED: "1",
       ELECTRON_RUN_AS_NODE: "1",
