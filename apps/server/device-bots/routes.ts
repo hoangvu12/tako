@@ -119,7 +119,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     }
   };
 
-  const shown = ({ owner, ...row }: ListedRow): Wire => ({ ...elsewhere(row, owner), chiefOfStaff: undefined, deviceOffline: !isOnline(owner), fromIndex: true });
+  const shown = ({ owner, ...row }: ListedRow): Wire => ({ ...elsewhere(row, owner), chiefOfStaff: undefined, deviceOffline: !isOnline(owner), deviceId: owner, fromIndex: true });
   const remoteBots = (view: IndexView | null) => (view?.bots ?? []).filter((row) => row.owner !== link.id && !here(row.id));
   const remoteGroups = (view: IndexView | null) => (view?.groups ?? []).filter((row) => row.owner !== link.id);
   const inOrder = <T extends { id: string }>(bots: readonly T[], view: IndexView | null) => reorderStable(bots, view?.order ?? []);
@@ -209,7 +209,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       if (here(bot.id) || !runsOn(bot, deviceId)) return;
       owners.bots.set(bot.id, deviceId);
       for (const id of threadIds(bot)) { owners.threads.set(id, deviceId); threadBots.set(id, bot.id); }
-      broadcast({ ...payload, bot: { ...elsewhere(bot, deviceId), chiefOfStaff: undefined, deviceOffline: false }, [RELAYED_FIELD]: deviceId });
+      broadcast({ ...payload, bot: { ...elsewhere(bot, deviceId), chiefOfStaff: undefined, deviceOffline: false, deviceId }, [RELAYED_FIELD]: deviceId });
       return;
     }
     const listedOwner = kind === "bot.deleted" ? owners.bots.get(String(payload.botId)) : undefined;

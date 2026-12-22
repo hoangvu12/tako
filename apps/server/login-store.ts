@@ -296,9 +296,18 @@ export class LoginStore {
   }
 
   handOver(from: string, to: string): void {
+    this.replaceBot(from, [to]);
+  }
+
+  /** A deleted bot loses its logins and 1Password vaults; one that was only for it is for no bot now, never for all. */
+  forgetBot(botId: string): void {
+    this.replaceBot(botId, []);
+  }
+
+  private replaceBot(from: string, by: string[]): void {
     const data = this.read();
     const holds = (bots: LoginBots): bots is string[] => bots !== "all" && bots.includes(from);
-    const moved = (bots: LoginBots) => holds(bots) ? [...new Set(bots.map((bot) => bot === from ? to : bot))] : bots;
+    const moved = (bots: LoginBots) => holds(bots) ? [...new Set(bots.flatMap((bot) => bot === from ? by : bot))] : bots;
     const grants = data.onePasswordGrants;
     if (!data.logins.some((login) => holds(login.bots)) && !Object.values(grants ?? {}).some(holds)) return;
     const at = this.now();

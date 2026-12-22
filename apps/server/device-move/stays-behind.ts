@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 
 import type { DeviceMovePlan, StaysBehind, StaysBehindKind } from "../../../packages/shared/device-move.ts";
+import type { MessengerPlatform } from "../../../packages/shared/messengers.ts";
 import { browserProfileDirectory } from "../browser-engine.ts";
 import type { EngineRow } from "../device-engines.ts";
 import type { BotRecord, GroupRecord } from "../store.ts";
@@ -28,7 +29,7 @@ export interface StaysBehindDeps {
   groups(): readonly Pick<GroupRecord, "name" | "memberIds" | "dm">[];
   roomRoutines(botId: string): readonly Named[];
   jobs(botId: string): readonly string[];
-  messengers(botId: string): readonly string[];
+  messengers(botId: string): readonly MessengerPlatform[];
   botApi(botId: string): boolean;
   toolServers(): Record<string, unknown>;
   commands(botId: string): readonly string[];
@@ -37,6 +38,7 @@ export interface StaysBehindDeps {
   dataDir: string;
 }
 
+const APPS: Record<MessengerPlatform, string> = { telegram: "Telegram", discord: "Discord", sms: "SMS" };
 const ownedBy = (server: unknown, botId: string) => typeof server === "object" && server !== null && "bot" in server && server.bot === botId;
 
 export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceId: string): Promise<StaysBehind[]> {
@@ -51,7 +53,7 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
   named("room", names(deps.groups().filter((group) => !group.dm && group.memberIds.includes(bot.id))));
   named("roomRoutine", names(deps.roomRoutines(bot.id)));
   named("job", deps.jobs(bot.id));
-  named("messenger", deps.messengers(bot.id));
+  named("messenger", deps.messengers(bot.id).map((platform) => APPS[platform]));
   whole("botApi", deps.botApi(bot.id));
   named("toolServer", Object.entries(deps.toolServers()).filter(([, server]) => ownedBy(server, bot.id)).map(([name]) => name));
   named("command", deps.commands(bot.id));

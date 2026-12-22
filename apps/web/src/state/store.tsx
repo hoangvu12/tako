@@ -319,7 +319,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" |
   avatarFocusX?: number;
   avatarFocusY?: number;
   unread: boolean;
-  deviceOffline?: boolean; fromIndex?: true;
+  deviceOffline?: boolean; deviceId?: string; fromIndex?: true;
   busy?: boolean;
   activity?: "working" | "waiting-on-you" | "idle" | "no-signal" | "dead" | "parked.computer";
   turnStartedAt?: number | null;

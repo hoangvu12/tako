@@ -1543,7 +1543,7 @@ export class Store {
     for (const g of rooms) this.emit({ type: "group", groupId: g.id });
     return true;
   }
-
+  deletedElsewhere(botId: string): void { this.emit({ type: "bot.deleted", botId }); }
   patchBot(id: string, patch: Partial<BotRecord>): BotRecord | null {
     const bot = this.bot(id);
     if (!bot) return null;

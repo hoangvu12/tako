@@ -90,7 +90,7 @@ export interface SecretCardsDeps {
     /** The person's own address, the likeliest mailbox when the bot names none. */
     profileAddress(): string | undefined;
   };
-  savedSecrets?: Pick<Vault<VaultOps>, "secretLabels" | "secretFind" | "secretSave" | "secretUsed" | "secretFlag" | "secretRemove" | "secretForgetBot">;
+  savedSecrets?: Pick<Vault<VaultOps>, "secretLabels" | "secretFind" | "secretSave" | "secretUsed" | "secretFlag" | "secretRemove">;
   sealer?: CardSealer;
   /** Website logins typed into a login card: kept for fill_login, in the Vault or for this bot's next fills only. */
   logins?: {
@@ -234,11 +234,6 @@ export function createSecretCards(deps: SecretCardsDeps) {
   setInterval(sweep, SWEEP_MS).unref();
   store.onChange((change) => {
     if (change.type === "thread.deleted" || change.type === "bot.deleted" || change.type === "bot.left" || change.type === "group.deleted") sweep();
-    if (change.type === "bot.deleted" && savedSecrets) {
-      savedSecrets.secretForgetBot(change.botId).catch((error: unknown) => {
-        console.warn(`saved secrets: could not drop a deleted bot's access: ${error instanceof Error ? error.message : String(error)}`);
-      });
-    }
   });
 
   /** Keeps a custom card's value where its delivery says, and marks when; never touches the card's other fields. */

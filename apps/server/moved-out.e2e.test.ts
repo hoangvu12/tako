@@ -29,7 +29,8 @@ const ownBot = async (server: LinkedServer, id: string) => ((await api(server, "
 const said = async (server: LinkedServer, threadId: string) => ((await api(server, "GET", `/api/threads/${threadId}/messages`)).body?.messages ?? []).map((line: { text?: string }) => line.text);
 
 async function move(bot: Bot, from: LinkedServer, to: LinkedServer): Promise<void> {
-  expect((await api(from, "POST", `/api/device-moves/${bot.id}`, { deviceId: to.id })).status).toBe(202);
+  const { confirm } = (await api(from, "GET", `/api/device-moves/${bot.id}/plan?deviceId=${to.id}`)).body;
+  expect((await api(from, "POST", `/api/device-moves/${bot.id}`, { deviceId: to.id, confirm })).status).toBe(202);
   await vi.waitFor(async () => { if ((await api(from, "GET", `/api/device-moves/${bot.id}`)).body.move?.state !== "moved") throw new Error(`${bot.name} has not moved yet`); }, POLL);
 }
 

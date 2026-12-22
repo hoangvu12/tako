@@ -20,6 +20,7 @@ export function movedOutEntries(dataDir: string) {
       const entry = entries.get(botId);
       return entry ? { id: botId, name: entry.name, moved: true } : null;
     },
+    all: (): MovedOut[] => [...entries].map(([botId, entry]) => ({ botId, ...entry })),
     add({ botId, ...entry }: MovedOut): void {
       entries.set(botId, entry);
       save();
