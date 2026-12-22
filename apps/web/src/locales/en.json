@@ -3887,6 +3887,7 @@
   "botPanel.screen.resting": "Computer is asleep",
   "botPanel.none": "None",
   "botPanel.tab.computer": "Computer",
+  "botPanel.tab.designs": "Designs",
   "botPanel.tab.details": "Details",
   "botPanel.tab.library": "Library",
   "botPanel.tab.advanced": "Advanced",
@@ -9331,5 +9332,19 @@
   "design.canvas.gone": "This design was deleted",
   "design.canvas.goneHint": "Its picture stays in the chat.",
   "design.canvas.unread": "Couldn't open {name}",
-  "design.canvas.undrawable": "The canvas couldn't be drawn on this device"
+  "design.canvas.undrawable": "The canvas couldn't be drawn on this device",
+  "design.list.reading": "Loading designs",
+  "design.list.failed": "Couldn't load the designs.",
+  "design.list.empty": "No designs yet",
+  "design.list.emptyHint": "Ask {name} in the chat to design something, like an app screen or a poster.",
+  "design.list.menu": "More for {name}",
+  "design.list.rename": "Rename",
+  "design.rename.title": "Rename design",
+  "design.rename.name": "Name",
+  "design.rename.failed": "Couldn't rename it. Try again.",
+  "design.delete.title": "Delete design?",
+  "design.delete.body": "“{name}” can't be brought back. Its cards in the chat keep their pictures.",
+  "design.delete.failed": "Couldn't delete it. Try again.",
+  "design.switcher.open": "{name}, switch design",
+  "design.switcher.menu": "Designs"
 }

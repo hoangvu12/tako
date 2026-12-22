@@ -183,7 +183,7 @@ export function RoomPanel({ group, overlay = false, initialTab = "details" }: { 
   const reduced = prefersReduced || (typeof document !== "undefined" && document.documentElement.dataset.reducedMotion === "true");
   const viewKey = page === null ? "tabs" : `1:${page}`;
   const backLabel = t(TAB_LABEL[tab]);
-  const order = panelTabs();
+  const order = panelTabs("room");
   const tabMove = useRef({ tab, direction: 1, span: 1 });
   if (tabMove.current.tab !== tab) {
     const delta = order.indexOf(tab) - order.indexOf(tabMove.current.tab);
@@ -220,7 +220,7 @@ export function RoomPanel({ group, overlay = false, initialTab = "details" }: { 
             label={t("room.panel.open")}
             value={tab}
             onChange={openTab}
-            tabs={panelTabs().map((id) => ({ value: id, label: t(TAB_LABEL[id]) }))}
+            tabs={panelTabs("room").map((id) => ({ value: id, label: t(TAB_LABEL[id]) }))}
             slide={phone ? (reduced ? null : feel.soft) : undefined}
           />
         </div>

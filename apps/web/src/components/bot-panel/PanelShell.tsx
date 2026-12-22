@@ -29,6 +29,7 @@ export const PanelAdvancedTab = lazyScreen("BotPanelAdvanced", async () => (awai
 export const PanelAvatarEditor = lazyScreen("BotPanelAvatar", async () => (await import("./AvatarEditorCard")).AvatarEditorCard);
 export const PanelPageBody = lazyScreen("BotPanelPages", async () => (await import("./pages")).PageBody);
 export const PanelComputerTab = lazyScreen("BotPanelComputer", async () => (await import("./ComputerTab")).ComputerTab);
+const PanelDesignsTab = lazyScreen("BotPanelDesigns", async () => (await import("../designs/DesignsTab")).DesignsTab);
 
 function initialTarget(section: BotSettingsSection | null, link: PanelLink | null): PanelTarget {
   return section ? resolveTarget(linkTarget(section, link)) : { tab: "details" };
@@ -150,6 +151,7 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
     <>
       {tab === "details" && <PanelDetailsTab bot={bot} derived={derived} onOpen={openPage} />}
       {tab === "computer" && screenViewAllowed() && <TabBoundary name={bot.name}><PanelComputerTab bot={bot} derived={derived} /></TabBoundary>}
+      {tab === "designs" && <PanelDesignsTab bot={bot} />}
       {tab === "advanced" && <PanelAdvancedTab bot={bot} derived={derived} onOpen={openPage} />}
     </>
   );
@@ -211,6 +213,7 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
             onChange={openTab}
             tabs={panelTabs().map((id) => ({ value: id, label: t(TAB_LABEL[id]) }))}
             slide={phone ? (reduced ? null : feel.soft) : undefined}
+            className="-mx-3 min-w-0 @max-[264px]:[&>button]:px-1"
           />
         </div>
       </div>
