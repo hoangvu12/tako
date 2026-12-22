@@ -331,7 +331,7 @@ export class DesignEdit {
   #parent(id: unknown): DesignNode | null {
     if (id === CANVAS) return null;
     const parent = this.#node(id);
-    if (!parent.children) throw new NotAllowed(`${this.#label(parent)} can't hold other nodes. The parent is a frame's id, a text made of texts, or "canvas" for a Screen.`);
+    if (!parent.children) throw new NotAllowed(`${this.#label(parent)} can't hold other nodes. The parent is a frame's id, a text made of texts, "canvas" for a Screen, or "parts" for a Shared part.`);
     return parent;
   }
 

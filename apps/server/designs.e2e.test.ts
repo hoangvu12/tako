@@ -350,16 +350,18 @@ it("keeps an app up with Shared parts and named values, reads them back, and giv
     expect(design).toMatchObject({ variables: { "--accent": "#15803d" }, parts: [expect.any(String)] });
 
     const label = `${placement}-${design.nodes[design.parts![0]!]!.children![0]}`;
-    const [whole, part, sizes, copied] = await turn(other, [
+    const [whole, part, sizes, onNoScreen, copied] = await turn(other, [
       { tool: "read_design", arguments: { bot: "Kit", design: design.id } },
       { tool: "read_design", arguments: { bot: "Kit", design: design.id, node: label } },
       { tool: "read_design", arguments: { bot: "Kit", design: design.id, node: placement, show: "sizes" } },
+      { tool: "read_design", arguments: { bot: "Kit", design: design.id, node: design.parts![0], show: "sizes" }, expectError: true },
       draw({ copy: design.id, code: `SetVariables({ "--accent": "blue" }); return Get("parts").map((part) => part.name);` }),
     ]);
     const lines = whole!.split("\n").slice(1);
     expect(lines).toEqual([`variables: {"--accent":"#15803d"}`, "parts:", expect.stringContaining(`"name":"Button"`), "canvas:", expect.stringContaining(`"name":"Home"`), expect.stringContaining(`"name":"Cart"`)]);
     expect(JSON.parse(part!.split("\n")[1]!)).toEqual({ id: label, type: "text", name: "Label", text: "Buy" });
     expect(sizes).toContain(`${label} text "Label" "Buy"`);
+    expect(onNoScreen).toContain(`${design.parts![0]} is in a Shared part, which lies nowhere on the Canvas.`);
     expect(copied).toContain(`Returned: ["Button"]`);
     expect(await theDesign(other)).toMatchObject({ variables: { "--accent": "blue" }, parts: design.parts });
     expect(await theDesign(bot)).toEqual(design);

@@ -10,25 +10,27 @@ const FILES = { folder: "", copies: { "sky.jpg": "img_0123456789abcdef_80x60.png
 
 interface Drawn { design: Design; returned: unknown; touched: string[]; live: DesignChange | undefined }
 
-async function drawnOn(before: Design, ...blocks: string[]): Promise<Drawn> {
-  let drawn: Drawn = { design: before, returned: undefined, touched: [], live: undefined };
-  for (const code of blocks) {
-    const result = await runBlock({ design: Buffer.from(JSON.stringify(drawn.design)), code, now: 2, ...FILES });
-    if (!result.ok) throw new Error(`${result.error}\n${code}`);
-    const { said, change } = result;
-    drawn = {
-      design: change ? JSON.parse(Buffer.from(change.design).toString()) as Design : drawn.design,
-      returned: said.startsWith("Returned: ") ? JSON.parse(said.slice("Returned: ".length)) : undefined,
-      touched: change?.touched ?? [], live: change?.live,
-    };
-  }
-  return drawn;
+const together = (blocks: readonly string[]) => blocks.map((block) => `{ ${block} }`).join("\n");
+
+async function drawnOn(design: Design, code: string): Promise<Drawn> {
+  const result = await runBlock({ design: Buffer.from(JSON.stringify(design)), code, now: 2, ...FILES });
+  if (!result.ok) throw new Error(`${result.error}\n${code}`);
+  const { said, change } = result;
+  return {
+    design: change ? JSON.parse(Buffer.from(change.design).toString()) as Design : design,
+    returned: said.startsWith("Returned: ") ? JSON.parse(said.slice("Returned: ".length)) : undefined,
+    touched: change?.touched ?? [], live: change?.live,
+  };
 }
 
-const drawn = (...blocks: string[]) => drawnOn(EMPTY, ...blocks);
+/** What the last block did, after one with all those before it. */
+async function drawn(...blocks: string[]): Promise<Drawn> {
+  const before = blocks.length > 1 ? (await drawnOn(EMPTY, together(blocks.slice(0, -1)))).design : EMPTY;
+  return drawnOn(before, blocks.at(-1)!);
+}
 
-async function refused(...code: string[]): Promise<string> {
-  const result = await runBlock({ design: Buffer.from(JSON.stringify(EMPTY)), code: code.map((part) => `{ ${part} }`).join("\n"), now: 2, ...FILES });
+async function refused(...blocks: string[]): Promise<string> {
+  const result = await runBlock({ design: Buffer.from(JSON.stringify(EMPTY)), code: together(blocks), now: 2, ...FILES });
   expect(result.ok, JSON.stringify(result)).toBe(false);
   return result.ok ? "" : result.error;
 }
@@ -86,11 +88,11 @@ describe("a Shared part", () => {
   });
 
   it("reads back as the name of its part and what differs, and as ordinary nodes inside", async () => {
-    const { returned } = await drawn(BUTTON, THREE_PLACES, `${FIND} return [plain, pay, Get("b3-a3"), Get(pay.id + "-" + label.id).text, Get("parts").length];`);
+    const { returned } = await drawn(BUTTON, THREE_PLACES, `${FIND} return [plain, pay, Get("a6-a3"), Get(pay.id + "-" + label.id).text, Get("parts").length];`);
     expect(returned).toEqual([
-      { id: "b2", type: "part", part: "Button" },
-      { id: "b3", type: "part", part: "Button", name: "Pay", background: "#e4572e", changes: { Label: { text: "Pay", fontWeight: 700 }, Icon: { display: "none" } } },
-      { id: "b3-a3", type: "text", name: "Label", text: "Pay", color: "#ffffff", fontWeight: 700 },
+      { id: "a5", type: "part", part: "Button" },
+      { id: "a6", type: "part", part: "Button", name: "Pay", background: "#e4572e", changes: { Label: { text: "Pay", fontWeight: 700 }, Icon: { display: "none" } } },
+      { id: "a6-a3", type: "text", name: "Label", text: "Pay", color: "#ffffff", fontWeight: 700 },
       "Pay", 1,
     ]);
   });
@@ -101,11 +103,11 @@ describe("a Shared part", () => {
       Update(plain.id + "-" + label.id, { text: "More" });
       return [Get(plain.id), Get(pay.id)];`);
     expect(returned).toEqual([
-      { id: "b2", type: "part", part: "Button", changes: { Label: { text: "More" } } },
-      { id: "b3", type: "part", part: "Button", name: "Pay", padding: "4px 8px", changes: { Label: { text: "Pay", color: "#ff0000" } } },
+      { id: "a5", type: "part", part: "Button", changes: { Label: { text: "More" } } },
+      { id: "a6", type: "part", part: "Button", name: "Pay", padding: "4px 8px", changes: { Label: { text: "Pay", color: "#ff0000" } } },
     ]);
     expect(placed(design)[1]).toMatchObject({ background: "#111111", padding: "4px 8px", children: [{ icon: "lucide:plus" }, { text: "Pay", color: "#ff0000" }] });
-    expect((await drawnOn(design, `${FIND} Update(pay.id, { padding: null, changes: null, name: null }); return Get(pay.id);`)).returned).toEqual({ id: "b3", type: "part", part: "Button" });
+    expect((await drawnOn(design, `${FIND} Update(pay.id, { padding: null, changes: null, name: null }); return Get(pay.id);`)).returned).toEqual({ id: "a6", type: "part", part: "Button" });
   });
 
   it("can lose in one placement what it has: a side, a colour under a gradient, a border, a limit", async () => {
@@ -143,7 +145,7 @@ describe("a Shared part", () => {
     const [plain, party] = fonts(design);
     expect(plain).toBeUndefined();
     expect(party).toContain("emoji");
-    const { design: changed, returned } = await drawnOn(design, `Update(Get("parts")[0].children[0].id, { text: "Wow 🎉" }); Update("b3", { changes: { Label: { text: "New" } } }); return Get()[0].children[1];`.replace("b3", Object.values(design.nodes).filter(({ type }) => type === "part")[1]!.id));
+    const { design: changed, returned } = await drawnOn(design, `Update(Get("parts")[0].children[0].id, { text: "Wow 🎉" }); Update(Get()[0].children[1].id, { changes: { Label: { text: "New" } } }); return Get()[0].children[1];`);
     expect(fonts(changed)[0]).toContain("emoji");
     expect(fonts(changed)[1]).not.toContain("emoji");
     expect(returned).toMatchObject({ changes: { Label: { text: "New" } } });
@@ -151,7 +153,7 @@ describe("a Shared part", () => {
 
   it("forgets what placements said about a node that leaves the part", async () => {
     const { returned, design } = await drawn(BUTTON, THREE_PLACES, `${FIND} Delete(icon.id); Move(label.id, about.id); return Get(home.id).children;`);
-    expect(returned).toEqual([{ id: "b2", type: "part", part: "Button" }, { id: "b3", type: "part", part: "Button", name: "Pay", background: "#e4572e" }]);
+    expect(returned).toEqual([{ id: "a5", type: "part", part: "Button" }, { id: "a6", type: "part", part: "Button", name: "Pay", background: "#e4572e" }]);
     expect(placed(design)[1]!.children).toEqual([]);
     expect(placed(design, 2)[1]).toMatchObject({ type: "text", text: "Add" });
   });

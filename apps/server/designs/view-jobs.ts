@@ -52,7 +52,7 @@ export function createViews(CK: CanvasKit, screens: ReturnType<typeof createScre
     withAllIn(pathTo(design, id, screen).at(-1)!).map(({ part, level }) => `${"  ".repeat(level)}${sizeLine(design, part)}`));
 
   return ({ view, stored, dir }) => {
-    const design = plainDesign(JSON.parse(new TextDecoder().decode(stored)) as Design);
+    const { nodes, ...rest } = JSON.parse(new TextDecoder().decode(stored)) as Design, design = plainDesign({ ...rest, nodes });
     const load = (some: Design) => loadFiles(some, filesFolder(dir, design.botId));
     load(design);
     if (view.kind === "check") return { warnings: warningsFor(design, view.screens) };
@@ -62,6 +62,7 @@ export function createViews(CK: CanvasKit, screens: ReturnType<typeof createScre
       return { sizes: design.screens.flatMap((id) => sizesOf(design, id, id)).join("\n"), warnings: warningsFor(design, design.screens) };
     }
     const id = view.node ?? design.screens[0]!, screenId = screenWith(design, id);
+    if (!screenId && Object.hasOwn(nodes, id)) return { problem: `${id} is in a Shared part, which lies nowhere on the Canvas. A placement of it has a picture and sizes.` };
     if (!screenId) return { problem: `There is no node with the id ${JSON.stringify(id)} in ${JSON.stringify(design.name)}.` };
     if (view.kind === "picture") return partOf(design, screenId, id);
     return { sizes: sizesOf(design, screenId, id).join("\n"), warnings: warningsFor(design, [id]) };
