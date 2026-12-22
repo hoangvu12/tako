@@ -96,6 +96,12 @@ describe("a Shared part", () => {
     ]);
   });
 
+  it("comes along, with its differences, in a copy of a Screen made from what Get returned", async () => {
+    const { design } = await drawn(BUTTON, THREE_PLACES, `${FIND} Insert("canvas", { ...Get(home.id), name: "Second", left: 1200 });`);
+    expect(placed(design, 3)).toEqual(placed(design));
+    expect(design.nodes[design.screens[3]!]!.children).not.toEqual(design.nodes[design.screens[0]!]!.children);
+  });
+
   it("takes a difference by name, by id or on the node inside, adds it to the ones before, and takes it back with null", async () => {
     const { design, returned } = await drawn(BUTTON, THREE_PLACES, `${FIND}
       Update(pay.id, { background: null, padding: "4px 8px", changes: { [label.id]: { color: "red", fontWeight: null }, Icon: null } });
@@ -201,9 +207,9 @@ describe("a Shared part", () => {
   });
 });
 
-const VALUES = `SetVariables({ "--accent": "rgb(228 87 46)", "--space": 12, "--line": "1px solid var(--accent)", "--face": "Inter" });`;
+const VALUES = `SetVariables({ "--accent": "rgb(228 87 46)", "--space": 12, "--line": "1px solid var(--accent)", "--face": "'Inter Variable', sans-serif" });`;
 const USES = `
-  Insert("canvas", { type: "frame", name: "Home", padding: "var(--space) 24px", border: "var(--line)", children: [{ type: "text", text: "Hi", color: "var(--accent)", fontSize: "var(--space)", fontFamily: "var(--face)" }] });
+  Insert("canvas", { type: "frame", name: "Home", padding: "var(--space) 24px", border: "var(--line)", children: [{ type: "text", text: "Hi", color: "var(--accent)", fontSize: "var(--space)", fontFamily: "var(--face), serif" }] });
   Insert("canvas", { type: "frame", name: "Cart", left: 400, background: "linear-gradient(red, var( --accent ))", boxShadow: null });
   Insert("canvas", { type: "frame", name: "About", left: 800, background: "white" });`;
 
@@ -241,6 +247,7 @@ describe("a named value", () => {
     ["a name there isn't", `Insert("canvas", { type: "frame", background: "var(--acent)" });`, `has background: "var(--acent)", and there is no --acent. Did you mean "--accent"?`],
     ["a value that doesn't fit", `Insert("canvas", { type: "frame", background: "var(--space)" });`, `has background: "var(--space)"`],
     ["a new value that doesn't fit where it is used", `SetVariables({ "--accent": 12 });`, `text "Hi" (a2) has color: "var(--accent)". It takes a CSS colour, such as "#1f2937". --accent is 12.`],
+    ["a font there isn't", `SetVariables({ "--face": "Popins, sans-serif" });`, `--face is "Popins, sans-serif". Close to it: "Poppins"`],
     ["removing one still in use", `SetVariables({ "--accent": null });`, `--line is "1px solid var(--accent)", and there is no --accent.`],
     ["values that go round", `SetVariables({ "--accent": "var(--line)" });`, `would be made from itself: --accent uses --line uses --accent.`],
     ["a name without dashes", `SetVariables({ accent: "red" });`, `"accent" can't be a name. One starts with two dashes, such as "--accent".`],

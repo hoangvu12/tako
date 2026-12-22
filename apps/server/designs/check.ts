@@ -110,10 +110,11 @@ function hintFor(name: string, value: unknown): string {
 
 const HOLD_NO_NAMED_VALUE = new Set<DesignProperty>(["src", "icon", "d", "viewBox"]);
 
-function namedValuesHint(property: DesignProperty, used: readonly string[], variables: DesignVariables): string {
+function namedValuesHint(property: DesignProperty, value: string, variables: DesignVariables): string {
+  const used = variablesIn(value);
   if (HOLD_NO_NAMED_VALUE.has(property)) return " A named value can't stand for it.";
   if (!used.length) return " var() takes one name, such as var(--accent).";
-  return ` ${used.map((name) => `${name} is ${shown(variables[name])}.`).join(" ")}`;
+  return ` ${used.map((name) => `${name} is ${shown(variables[name])}.`).join(" ")}${hintFor(property, withVariables(value, variables))}`;
 }
 
 function shown(value: unknown): string {
@@ -126,12 +127,12 @@ export function changesOf(name: string, value: unknown, node: DesignStyle, place
   const property = name as DesignProperty, kind: DesignValueKind = DESIGN_PROPERTIES[property];
   const takes = shorthand?.takes ?? (typeof kind === "string" ? DESIGN_VALUE_KINDS[kind] : list(quoted(kind), "or"));
   const refuse = (what: string, hint = "") => ({ problem: `has ${name}: ${shown(value)}. It takes ${what}.${hint}` });
-  const used = variablesIn(value), missing = used.find((variable) => !Object.hasOwn(variables, variable));
+  const missing = variablesIn(value).find((variable) => !Object.hasOwn(variables, variable));
   if (missing) return { problem: `has ${name}: ${shown(value)}, and there is no ${missing}.${meant(missing, Object.keys(variables)) || ` SetVariables({ ${JSON.stringify(missing)}: ... }) makes one.`}` };
   const stored = storedWith(variables);
   const next = shorthand || value === null ? undefined : stored(property, value);
   const changes = shorthand ? shorthand.changes(value, node, stored) : next === null ? null : { [property]: next };
-  if (!changes) return refuse(takes, usesVariables(value) ? namedValuesHint(property, used, variables) : hintFor(name, value));
+  if (!changes) return refuse(takes, usesVariables(value) ? namedValuesHint(property, value, variables) : hintFor(name, value));
   if (value === null && NEEDED[place]?.includes(property)) return { problem: `needs its ${name}. Delete the node to remove it.` };
   const onScreen = place !== "screen" ? [] : Object.entries(changes).map(([changed, to]) => [changed, usesVariables(to) ? cssValue(changed as DesignProperty, withVariables(to, variables)) : to] as const);
   if (onScreen.some(([changed, to]) => (changed === "left" || changed === "top") && to === "auto")) return refuse("a number of pixels: its place on the Canvas");

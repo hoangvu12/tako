@@ -42,4 +42,7 @@ section. Draw one section per block. A picture of a whole page is small, so take
 - An image keeps its own size in a row and pushes the rest out, so give it a `width` and a `height` in pixels that you
   worked out from the row. See `images-and-fonts.md` for photos.
 - For booking or buying, draw the page and then the steps after the button, as Screens with real choices filled in.
+- An e-mail is one column, 600 wide. Most mail programs show Arial, Georgia and the like instead of a web font, so draw
+  it with `Arimo` or `Gelasio`. Many people see it without its pictures first, so the words can't be in them. A Design
+  shows how it looks and doesn't become the e-mail itself.
 - Write as this business would: its services, prices, street and hours. A line that fits any business says nothing.

@@ -12,6 +12,8 @@ const KEPT_IMAGE = /^img_[\da-f]{16}_\d+x\d+\.(?:png|jpg|gif|webp)$/;
 
 export const isKeptImage = (name: string): boolean => KEPT_IMAGE.test(name);
 
+export const svgItWasDrawnFrom = (png: string): string => png.replace(/\.png$/, ".svg");
+
 const modified = (file: string): number | undefined => statSync(file, { throwIfNoEntry: false })?.mtimeMs;
 
 export const isKept = (folder: string, name: string): boolean => modified(join(folder, name)) !== undefined;
@@ -24,7 +26,8 @@ export function keptSheet(folder: string, family: string): FontSheet | undefined
 export function keptFilesOf(design: Design): Set<string> {
   const files = Object.values(plainDesignWithParts(design).nodes).flatMap(filesOf);
   const fonts = files.filter(isKeptFont);
-  return new Set([...files.filter(isKeptImage), ...fonts, ...fonts.map(sheetFileOfFont)]);
+  const images = files.filter(isKeptImage);
+  return new Set([...images, ...images.map(svgItWasDrawnFrom), ...fonts, ...fonts.map(sheetFileOfFont)]);
 }
 
 export const filesFolder = (dir: string, botId: string): string => join(dir, botId, "files");

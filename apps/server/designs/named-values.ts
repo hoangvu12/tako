@@ -4,7 +4,7 @@ import { variablesIn } from "../../../packages/shared/design/variables.ts";
 import { changesOf, meant, type Known } from "./check.ts";
 import { isRecord, short } from "./node-values.ts";
 import { valuesOf } from "./parts.ts";
-import { firstKnownFamily } from "./web-fonts.ts";
+import { familyIn } from "./web-fonts.ts";
 
 const NAME = /^--[\w-]+$/;
 
@@ -25,7 +25,7 @@ export function variablesAfter(design: Design, given: unknown, images: Known["im
   for (const [name, value] of Object.entries(given)) {
     if (!NAME.test(name)) problems.push(`${short(name)} can't be a name. One starts with two dashes, such as "--accent".`);
     else if (value === null) delete variables[name];
-    else if (typeof value === "string") variables[name] = firstKnownFamily(value) ?? value.trim();
+    else if (typeof value === "string") variables[name] = familyIn(value) ?? value.trim();
     else if (typeof value === "number") variables[name] = value;
     else problems.push(`${name} is ${short(value)}. It takes a number or a string.`);
   }

@@ -1,7 +1,7 @@
 # Checking the work
 
-This is for what is broken, not for taste: something odd that you meant stays. You are done when one full pass over
-every Screen finds nothing to fix. A pass has three looks.
+This is for what is broken, not for taste: something odd that you meant stays. There are three looks: at the whole, at
+each Screen from close, and at the warnings. A Screen you have looked at since its last change needs no second one.
 
 ## 1. The whole
 
@@ -13,6 +13,7 @@ first.
 - What do you see first on each Screen, and is that what the Screen is for?
 - Do the Screens belong together, and does the same part look the same everywhere?
 - Is any part empty that you didn't mean to leave empty?
+- With references: is a name, logo, photo or example figure of the other product left in it?
 
 ## 2. Each Screen, close
 
@@ -30,6 +31,8 @@ word in the picture.
 | A total that isn't the sum of what is listed, or one fact with two values on two Screens | Content written Screen by Screen | Decide the value once and change every place |
 | Text that ends in "…" or is cut, a word broken in two, one word alone on a last line | Too little room | Fewer words first, then more width or a smaller size |
 | A grey box, a broken or stretched picture, an icon that means nothing here | A missing or wrong image | Put in the real picture with `objectFit: "cover"`, or leave the part out |
+| A screenshot, logo, chart or map without its edges | `cover` cuts them off | `contain` |
+| A cursor in a field on a phone, and no keyboard | The keyboard covers the lower 336 of 844 | Draw it, with what the person needs next above it |
 | A wrong letter shape or a box among the letters, accents that sit off | The font lacks these letters | Take a font that has them, for the whole text |
 
 ## 3. Warnings and sizes
@@ -43,5 +46,6 @@ If you can't see pictures, go by the sizes and warnings alone, and say so in you
 
 ## Then
 
-Fix everything you found in as few blocks as you can, and start the pass again from the whole. In your last message
-say what you drew and what you decided for them, without the list of what you fixed.
+Fix everything you found in as few blocks as you can. A fix can only break the Screens it touched, so look at those
+again, and once at the whole before you say it is done. In your last message say what you drew and what you decided for
+them, without the list of what you fixed.

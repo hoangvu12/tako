@@ -29,7 +29,14 @@ it("the command guide's examples run, one after another, on one Design", async (
     design = JSON.parse(Buffer.from(result.change!.design).toString()) as Design;
   }
   expect(design.screens.map((id) => design.nodes[id]!.name)).toEqual(["First", "Second", "Third"]);
-  expect(design.nodes[design.screens[0]!]!.children!.map((id) => design.nodes[id]!.text ?? design.nodes[id]!.name)).toEqual(["New title", "Row three", "Row one"]);
+  const shownOn = (screen: string) => design.nodes[screen]!.children!.map((id) => design.nodes[id]!.text ?? design.nodes[id]!.name);
+  expect(shownOn(design.screens[0]!)).toEqual(["New title", "Row three", "Row one"]);
+  const copying = /`(Insert\("canvas", \{ \.\.\.Get\(id\).+?)`/.exec(guide)![1]!;
+  const copied = await runBlock({ design: Buffer.from(JSON.stringify(design)), code: `const id = Get()[0].id;\n${copying};`, now: 3, ...NO_FILES });
+  if (!copied.ok) throw new Error(copied.error);
+  design = JSON.parse(Buffer.from(copied.change!.design).toString()) as Design;
+  expect(new Set(design.screens).size).toBe(4);
+  expect(shownOn(design.screens[3]!)).toEqual(shownOn(design.screens[0]!));
   for (const [, node] of guide.slice(0, guide.indexOf("## Examples")).matchAll(/```js\n([\s\S]*?)```/g)) {
     expect(await runBlock({ design: Buffer.from(JSON.stringify(design)), code: `Insert(Get()[0].id, ${node!.trim()});`, now: 3, ...NO_FILES }), node).toMatchObject({ ok: true });
   }

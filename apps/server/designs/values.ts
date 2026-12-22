@@ -6,7 +6,7 @@ import { all, numberIn, split } from "../../../packages/shared/design-drawing/cs
 import { layerOf } from "../../../packages/shared/design-drawing/files.ts";
 import { iconNamed } from "./icons.ts";
 import { withNumbersApart } from "./svg-path.ts";
-import { firstKnownFamily } from "./web-fonts.ts";
+import { familyIn } from "./web-fonts.ts";
 
 const URL_CALL = /^url\(\s*(?:"([^"]+)"|'([^']+)'|([^"'()\s]+))\s*\)$/s;
 
@@ -22,7 +22,7 @@ function viewBox(text: string): Stored | null {
 }
 
 const READERS: Partial<Record<keyof typeof DESIGN_VALUE_KINDS, (text: string) => Stored | null>> = {
-  font: firstKnownFamily,
+  font: familyIn,
   image: (text) => (text && !URL_CALL.test(text) ? text : null),
   imageLayer,
   icon: (text) => iconNamed(text)?.name ?? null,
@@ -42,8 +42,8 @@ export type StoredValue = typeof stored;
 export const storedWith = (variables: DesignVariables): StoredValue => (property, value) => {
   if (!usesVariables(value)) return stored(property, value);
   if (property === "fontFamily") {
-    const family = split(value, ",").find((one) => firstKnownFamily(withVariables(one, variables))) ?? "";
-    return usesVariables(family) ? family : firstKnownFamily(family);
+    const [first = ""] = split(value, ","), family = familyIn(withVariables(first, variables));
+    return family && usesVariables(first) ? first : family;
   }
   return cssValue(property, withVariables(value, variables)) === null ? null : value.trim().replace(/\s+/g, " ");
 };

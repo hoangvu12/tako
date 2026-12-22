@@ -25,13 +25,55 @@ violet ee82ee wheat f5deb3 white ffffff whitesmoke f5f5f5 yellow ffff00 yellowgr
 `.trim().split(/\n/).flatMap((line) => line.match(/\S+ \S+/g)!).map((pair) => pair.split(" ") as [string, string]));
 
 const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/;
-const CHANNELS = /^(rgb|hsl)a?\(\s*(-?[\d.]+)(%|deg)?[\s,]+([\d.]+)(%)?[\s,]+([\d.]+)(%)?(?:\s*[,/]\s*([\d.]+)(%)?)?\s*\)$/;
+const CALL = /^([a-z]+)\(\s*([^\s,/()]+)[\s,]+([^\s,/()]+)[\s,]+([^\s,/()]+)(?:\s*[,/]\s*([^\s,/()]+))?\s*\)$/;
+const AMOUNT = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(%|deg)?$/;
 
 const byte = (share: number) => Math.round(Math.min(1, Math.max(0, share)) * 255).toString(16).padStart(2, "0");
 
-function hslChannel(hue: number, saturation: number, lightness: number, offset: number): number {
-  const k = (((offset + hue / 30) % 12) + 12) % 12;
-  return lightness - saturation * Math.min(lightness, 1 - lightness) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+type Channels = [number, number, number];
+
+function fromHsl(hue: number, saturation: number, lightness: number): Channels {
+  const [s, l] = [saturation / 100, lightness / 100];
+  return [0, 8, 4].map((offset) => {
+    const k = (((offset + hue / 30) % 12) + 12) % 12;
+    return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  }) as Channels;
+}
+
+const times = (rows: Channels[], [x, y, z]: Channels): Channels => rows.map(([a, b, c]) => a * x + b * y + c * z) as Channels;
+
+const fromLinear = (light: Channels): Channels =>
+  light.map((channel) => (channel <= 0.0031308 ? channel * 12.92 : 1.055 * channel ** (1 / 2.4) - 0.055)) as Channels;
+
+const OKLAB_TO_LMS: Channels[] = [[1, 0.3963377774, 0.2158037573], [1, -0.1055613458, -0.0638541728], [1, -0.0894841775, -1.291485548]];
+const LMS_TO_LINEAR: Channels[] = [[4.0767416621, -3.3077115913, 0.2309699292], [-1.2684380046, 2.6097574011, -0.3413193965], [-0.0041960863, -0.7034186147, 1.707614701]];
+const XYZ_D50_TO_LINEAR: Channels[] = [[3.1341359570, -1.6173863322, -0.4906619460], [-0.9787955029, 1.9162545673, 0.0334427312], [0.0719553799, -0.2289768264, 1.4053860583]];
+const WHITE_D50: Channels = [0.9642956764, 1, 0.8251046025];
+
+const fromOklab = (...lab: Channels): Channels => fromLinear(times(LMS_TO_LINEAR, times(OKLAB_TO_LMS, lab).map((cone) => cone ** 3) as Channels));
+
+function fromLab(lightness: number, a: number, b: number): Channels {
+  const y = (lightness + 16) / 116;
+  const xyz = [y + a / 500, y, y - b / 200].map((f, at) => (f > 6 / 29 ? f ** 3 : (116 * f - 16) * 27 / 24389) * WHITE_D50[at]!);
+  return fromLinear(times(XYZ_D50_TO_LINEAR, xyz as Channels));
+}
+
+const byHue = (from: (...lab: Channels) => Channels) => (lightness: number, chroma: number, hue: number): Channels =>
+  from(lightness, chroma * Math.cos(hue * Math.PI / 180), chroma * Math.sin(hue * Math.PI / 180));
+
+const SPACES = new Map<string, { full: Channels; toSrgb: (...channels: Channels) => Channels }>([
+  ["rgb", { full: [255, 255, 255], toSrgb: (r, g, b) => [r / 255, g / 255, b / 255] }],
+  ["hsl", { full: [360, 100, 100], toSrgb: fromHsl }],
+  ["oklab", { full: [1, 0.4, 0.4], toSrgb: fromOklab }],
+  ["oklch", { full: [1, 0.4, 360], toSrgb: byHue(fromOklab) }],
+  ["lab", { full: [100, 125, 125], toSrgb: fromLab }],
+  ["lch", { full: [100, 150, 360], toSrgb: byHue(fromLab) }],
+  ["srgb", { full: [1, 1, 1], toSrgb: (...channels) => channels }],
+]);
+
+function amountIn(text: string, full: number): number {
+  const [, number, unit] = AMOUNT.exec(text) ?? [];
+  return text === "none" ? 0 : Number(number) * (unit === "%" ? full / 100 : 1);
 }
 
 export function cssColor(value: string): string | null {
@@ -39,13 +81,11 @@ export function cssColor(value: string): string | null {
   const named = NAMED.get(color);
   if (named) return `#${named}`;
   if (HEX.test(color)) return color.length > 5 ? color : color.replace(/[0-9a-f]/g, "$&$&");
-  const match = CHANNELS.exec(color);
-  if (!match) return null;
-  const [, space, first, , second, secondPercent, third, thirdPercent, alpha, alphaPercent] = match;
-  const channels = space === "hsl"
-    ? [0, 8, 4].map((offset) => hslChannel(Number(first), Number(second) / 100, Number(third) / 100, offset))
-    : [[first, match[3]], [second, secondPercent], [third, thirdPercent]].map(([channel, percent]) => Number(channel) / (percent ? 100 : 255));
-  const opacity = alpha === undefined ? 1 : Number(alpha) / (alphaPercent ? 100 : 1);
+  const [, space, first, second, third, alpha = "1"] = CALL.exec(color.replace(/^(rgb|hsl)a\(/, "$1(").replace(/^color\(\s*srgb\s/, "srgb(")) ?? [];
+  const { full, toSrgb } = SPACES.get(space ?? "") ?? {};
+  if (!full || !toSrgb) return null;
+  const channels = toSrgb(...[first!, second!, third!].map((text, at) => amountIn(text, full[at]!)) as Channels);
+  const opacity = amountIn(alpha, 1);
   if ([...channels, opacity].some(Number.isNaN)) return null;
   return `#${channels.map(byte).join("")}${opacity < 1 ? byte(opacity) : ""}`;
 }

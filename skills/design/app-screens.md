@@ -8,6 +8,7 @@ than an empty first day.
 | For | Screen | Edges | Letters |
 |---|---|---|---|
 | Phone | 390 x 844 | 20 at the sides; 54 at the top for the status bar; 34 at the bottom for the home bar | title 28 to 34, body 16 or 17, second line 13 to 15, tab label 11 |
+| Android phone | 412 x 892 | 16 at the sides; 40 at the top for the status bar; 24 at the bottom for the line you swipe | title 22 to 28, body 14 or 16, tab label 12 |
 | Tablet | 820 x 1180 | 32 | as the phone |
 | Desktop or web app | 1440 x 900 | side bar 240 to 264, top bar 64, 32 around the content | page title 24 to 28, body 14, table and label 12 or 13 |
 
@@ -36,6 +37,9 @@ at the tab bar, which shows that it scrolls. End such a list in the middle of a 
 
 ## Worth knowing
 
+- On an iPhone the home bar is a line of 139 x 5, 8 from the bottom, over everything else.
+- A field someone is typing in has the keyboard under it: the lower 336 of 844, home bar included. What they need next
+  lies above it.
 - What comes back on every Screen, such as bars, rows and buttons, is one function you reuse or a Shared part, so
   it is the same everywhere. The current tab is marked. A Screen reached by going deeper has a way back.
 - Order on the Canvas is the order of use, left to right: the Screen someone opens first, then what a tap leads to.

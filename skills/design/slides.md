@@ -31,7 +31,8 @@ return slide("2 Second", 1, [
 
 ## Worth knowing
 
+- A size in points is meant as in PowerPoint, where a slide is 960 points wide: double it here.
 - What the speaker will say stays off the slide.
-- Read only the titles, one after the other: do they tell the story the person asked for?
+- Read only the titles, in order: is a step missing, or do two say the same?
 - What repeats, such as the page number, stays at the same place.
 - Numbers have a source when the person gave them. Numbers you make up are named in your last message.
