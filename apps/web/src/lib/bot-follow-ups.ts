@@ -15,8 +15,8 @@ export type FollowUp =
   | { kind: "wait"; id: string; botId: string; name: string; at?: number; until: number }
   | { kind: "again"; id: string; botId: string; name: string; at: number };
 
-interface OpenWaits { waits: readonly BotWaitView[]; missing: readonly DeviceName[] }
-let open: OpenWaits = { waits: [], missing: [] };
+interface OpenWaits { waits: readonly BotWaitView[]; missing: readonly DeviceName[]; failed: boolean }
+let open: OpenWaits = { waits: [], missing: [], failed: false };
 let loading: Promise<void> | null = null;
 let again = false;
 const listeners = new Set<() => void>();
@@ -24,8 +24,8 @@ const listeners = new Set<() => void>();
 function load(): Promise<void> {
   if (loading) { again = true; return loading; }
   loading = api<{ waits?: unknown } & MissingDevices>("/api/waits")
-    .then(({ waits, missingDevices = [] }) => { open = { waits: Array.isArray(waits) ? waits as BotWaitView[] : [], missing: missingDevices }; })
-    .catch(() => {})
+    .then(({ waits, missingDevices = [] }) => { open = { waits: Array.isArray(waits) ? waits as BotWaitView[] : [], missing: missingDevices, failed: false }; })
+    .catch(() => { open = { ...open, failed: true }; })
     .finally(() => {
       loading = null;
       for (const listener of listeners) listener();
@@ -67,11 +67,11 @@ export function followUpWhen(item: FollowUp): string {
   return upperFirst(item.kind === "wait" && item.at === undefined ? t("botPanel.followUp.until", { when: nextWhen(item.until) }) : nextWhen(item.at!));
 }
 
-export function useBotFollowUps(whose: string | typeof EVERY_BOT, runs: readonly RoutineRun[]): { followUps: FollowUp[]; missing: readonly DeviceName[]; cancel: (item: FollowUp) => Promise<void> } {
-  const { waits, missing } = useSyncExternalStore(subscribe, current, current);
+export function useBotFollowUps(whose: string | typeof EVERY_BOT, runs: readonly RoutineRun[]): { followUps: FollowUp[]; missing: readonly DeviceName[]; failed: boolean; retry: () => Promise<void>; cancel: (item: FollowUp) => Promise<void> } {
+  const { waits, missing, failed } = useSyncExternalStore(subscribe, current, current);
   const cancel = useCallback(async (item: FollowUp) => {
     await api(item.kind === "wait" ? `/api/waits/${item.id}/cancel` : `/api/routine-runs/${item.id}/cancel`, { method: "POST" });
     if (item.kind === "wait") await load();
   }, []);
-  return { followUps: followUpsFor(whose, waits, runs), missing, cancel };
+  return { followUps: followUpsFor(whose, waits, runs), missing, failed, retry: load, cancel };
 }

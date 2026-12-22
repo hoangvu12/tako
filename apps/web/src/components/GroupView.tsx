@@ -112,6 +112,7 @@ import { mdPrimaryCls, mdSecondaryCls, textAreaCls, textFieldCls } from "./ui/Gr
 import { useChatFindRequests } from "@/lib/chat-find";
 import { simpleRoomHeader } from "@/lib/room-panel";
 import { friendlyError } from "@/lib/plain-error";
+import { useFolderPicker } from "@/lib/other-device";
 
 export function RoomToolChip({ message, roomId, threadId, live = false }: { message: Message; roomId?: string; threadId?: string; live?: boolean }) {
   const { state, dispatch } = useStore();
@@ -550,6 +551,7 @@ export const Transcript = memo(function Transcript({
 
 function RoomSetup({ group }: { group: Group }) {
   const { dispatch } = useStore();
+  const chooseFolder = useFolderPicker();
   const [folder, setFolder] = useState(group.cwd ?? "");
   const [instructions, setInstructions] = useState(group.bulletin);
   const [saving, setSaving] = useState(false);
@@ -586,7 +588,7 @@ function RoomSetup({ group }: { group: Group }) {
   };
 
   const pickFolder = async () => {
-    const chosen = await window.duskDesktop?.pickFolder?.(folder || group.cwd);
+    const chosen = await chooseFolder?.(folder || group.cwd);
     if (chosen) setFolder(chosen);
   };
 
@@ -617,7 +619,7 @@ function RoomSetup({ group }: { group: Group }) {
               placeholder={t("room.folder.own")}
               className={cn(textFieldCls, "flex-1")}
             />
-            {window.duskDesktop?.pickFolder && (
+            {chooseFolder && (
               <button
                 type="button"
                 onClick={() => void pickFolder()}

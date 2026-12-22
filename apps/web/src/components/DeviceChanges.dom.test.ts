@@ -1,0 +1,233 @@
+// @vitest-environment happy-dom
+import { act, createElement, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { setLocale } from "@/lib/i18n";
+import type { Routine } from "@/lib/routines";
+import { RoutinesSheet } from "@/mobile/sheets/RoutinesSheet";
+import { BotEditorStore, initialState, type Action, type AppState, type Bot, type Group } from "@/state/store";
+import { BrowserProfilesManager } from "./BrowserProfilesManager";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { FromOwner } from "./FromOwner";
+import { GroupView } from "./GroupView";
+import { ManageMembersPanel } from "./ManageMembersPanel";
+import { OffWhileOffline } from "./OfflineDevice";
+import { OnBotDevice } from "./OnBotDevice";
+import { NewRoomPanel } from "./SidebarNewRoomPanel";
+import { FolderPathDialog } from "./bot-panel/modals/FolderModal";
+import { useBotApps } from "./bot-settings/useBotApps";
+import { BotRoutines } from "./routines/BotRoutines";
+import { StoragePane } from "./storage/StoragePane";
+import { SelectPill } from "./ui/SelectPill";
+import { BatteryCard } from "./usage/BatteryCard";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+
+const LAPTOP = { id: "laptop-c", name: "laptop-c" };
+const SERVER = { id: "server-a", name: "server-a" };
+const juniper: Bot = { id: "juniper", threadId: "thread", name: "Juniper", title: "", description: "", color: "green", device: LAPTOP, deviceOffline: false,
+  modelSelection: { instanceId: "x", model: "x" }, notifications: true, unread: false, messages: [] };
+const here = (id: string, name: string): Bot => ({ ...juniper, id, threadId: `${id}-thread`, name, device: undefined, deviceOffline: undefined });
+const atlas = here("atlas", "Atlas"), sage = here("sage", "Sage"), moss = here("moss", "Moss");
+const away = { ...juniper, deviceOffline: true };
+const routine = { id: "r1", name: "Morning summary", prompt: "Summarize", target: "bot", botId: juniper.id, runOn: "maus", enabled: true, durationMinutes: 30, createdAt: 1, updatedAt: 1,
+  schedule: { type: "daily", time: "09:00", weekdays: [0, 1, 2, 3, 4, 5, 6] }, nextRunAt: Date.now() + 3_600_000 } as Routine;
+
+let root: Root | undefined;
+let answers: Record<string, unknown>;
+let asked: string[];
+let dispatched: Action[];
+beforeEach(() => {
+  setLocale("en");
+  answers = { "GET /api/auth/session": { kind: "loopback" }, "GET /api/devices": { devices: [] }, "GET /api/instances": { instances: [] } };
+  asked = [];
+  dispatched = [];
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
+    const ask = `${init?.method ?? "GET"} ${String(input)}`;
+    asked.push(ask);
+    const answer = answers[ask] ?? answers[ask.split("?")[0]!];
+    return answer === "down" ? new Response('{"error":"not now"}', { status: 503 }) : new Response(JSON.stringify(answer ?? {}));
+  }));
+});
+afterEach(() => { act(() => root?.unmount()); root = undefined; vi.unstubAllGlobals(); delete window.duskDesktop; document.body.innerHTML = ""; });
+
+const settle = (ms = 0) => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, ms)); });
+async function show(screen: ReactNode, state: Partial<AppState> = {}) {
+  root ??= createRoot(document.body.appendChild(document.createElement("div")));
+  const value = { state: { ...initialState, connected: true, bots: [atlas, sage, moss, juniper], routinesLoadState: "ready" as const, ...state },
+    dispatch: (action: Action) => { dispatched.push(action); }, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  await act(async () => root!.render(createElement(BotEditorStore, { value, children: screen })));
+  await settle();
+}
+const text = () => document.body.textContent ?? "";
+const button = (name: string | RegExp) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((one) => (typeof name === "string" ? one.textContent?.trim() === name || one.getAttribute("aria-label") === name : name.test(one.textContent ?? "")))!;
+const usable = (one: Element) => !one.matches(":disabled") && !one.closest("fieldset:disabled");
+const click = async (one: HTMLElement) => { await act(async () => { if (usable(one)) one.click(); }); await settle(); };
+const press = (name: string | RegExp) => click(button(name));
+async function type(field: HTMLInputElement, value: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle();
+}
+
+it("saves a shared browser profile, and reads its sign-ins, on the device of the bot it was opened from", async () => {
+  answers["GET /api/config"] = { browserProfiles: [{ id: "work", name: "Work" }] };
+  answers["PATCH /api/config"] = answers["GET /api/config"];
+  answers["GET /api/browser-sites"] = { running: false, sites: [] };
+  await show(createElement(OnBotDevice, { of: juniper, children: createElement(BrowserProfilesManager, { bot: { ...juniper, browserProfile: "work" } }) }), { bots: [{ ...juniper, browserProfile: "work" }] });
+  asked = [];
+  await type(document.querySelector<HTMLInputElement>("form input")!, "Research");
+  await press("Create profile");
+  expect(asked.filter((ask) => ask.startsWith("PATCH"))).toEqual(["PATCH /api/config?onDevice=laptop-c"]);
+  await act(async () => { for (const one of document.querySelectorAll("details")) { one.open = true; one.dispatchEvent(new Event("toggle")); } });
+  await settle();
+  const sites = asked.filter((ask) => ask.includes("/api/browser-sites"));
+  expect(sites.length).toBeGreaterThan(0);
+  for (const ask of sites) expect(ask).toContain("onDevice=laptop-c");
+});
+
+describe("what was open in a bot's screen when its device went offline", () => {
+  const inScreen = (bot: Bot, children: ReactNode) => createElement(OnBotDevice, { of: bot, children: createElement(OffWhileOffline, null, children) });
+
+  it("a dialog keeps what was typed, says why it can't save, and saves once the device is back", async () => {
+    const onSave = vi.fn(async () => null);
+    const dialog = createElement(FolderPathDialog, { title: "Working folder", initial: "/old", saving: false, error: null, onSave, onClose() {} });
+    await show(inScreen(juniper, dialog));
+    const field = document.querySelector<HTMLInputElement>("input")!;
+    await type(field, "/changed");
+    await show(inScreen(away, dialog));
+    await press("Save");
+    expect(onSave).not.toHaveBeenCalled();
+    expect(usable(field)).toBe(false);
+    expect(usable(button("Close"))).toBe(true);
+    expect(text()).toContain("laptop-c is offline");
+
+    await show(inScreen(juniper, dialog));
+    await press("Save");
+    expect(onSave).toHaveBeenCalledWith("/changed");
+    expect(text()).not.toContain("laptop-c is offline");
+  });
+
+  it("a question can be left but not confirmed", async () => {
+    const onConfirm = vi.fn(), onCancel = vi.fn();
+    const question = createElement(ConfirmDialog, { open: true, title: "Delete it?", confirmLabel: "Delete", onConfirm, onCancel });
+    await show(inScreen(juniper, question));
+    await show(inScreen(away, question));
+    await press("Delete");
+    expect(onConfirm).not.toHaveBeenCalled();
+    await press("Cancel");
+    expect(onCancel).toHaveBeenCalled();
+  });
+
+  it("a menu closes", async () => {
+    const menu = createElement(SelectPill, { value: "a", label: "Voice", options: [{ value: "a", label: "First" }, { value: "b", label: "Second" }], onChange() {} } as unknown as Parameters<typeof SelectPill>[0]);
+    await show(inScreen(juniper, menu));
+    await click(document.querySelector<HTMLElement>("[aria-haspopup]")!);
+    expect(document.querySelector("[role=listbox]")).not.toBeNull();
+    await show(inScreen(away, menu));
+    await vi.waitFor(async () => { await settle(50); expect(document.querySelector("[role=listbox]")).toBeNull(); });
+  });
+
+  it("a routine on the phone can't be run or copied", async () => {
+    const sheet = createElement(RoutinesSheet, { sheet: { kind: "routines" }, open: true, onClose() {}, onOpenChat() {}, onOpenSheet() {} } as unknown as Parameters<typeof RoutinesSheet>[0]);
+    await show(sheet, { routines: [routine] });
+    await press(/Morning summary/);
+    expect([button("Run now"), button("Duplicate")].map(usable)).toEqual([true, true]);
+    await show(sheet, { routines: [routine], bots: [atlas, away] });
+    expect([button("Run now"), button("Duplicate")].map(usable)).toEqual([false, false]);
+  });
+});
+
+it("turns off cleaning up the chat folders of an offline device only", async () => {
+  const chat = (title: string) => ({ chatId: title, title, lastUsedAt: 1, contents: { bytes: 4096, items: [], otherCount: 0, otherBytes: 0 } });
+  answers["GET /api/storage/bot-files"] = { folder: "/here", measuring: false, bots: [
+    { botId: juniper.id, name: "Juniper", device: LAPTOP, ownFolder: null, chats: [chat("Far chat")] }, { botId: atlas.id, name: "Atlas", device: { id: "desk-a", name: "desk-a" }, ownFolder: null, chats: [chat("Near chat")] }] };
+  await show(createElement(StoragePane), { bots: [atlas, away] });
+  await press(/Juniper/);
+  expect(usable(button("Clean up Far chat"))).toBe(false);
+  await press(/Atlas/);
+  expect(usable(button("Clean up Near chat"))).toBe(true);
+});
+
+it("turns off the weekly cap of an offline device's bot only", async () => {
+  const row = (bot: Bot) => ({ kind: "bot", id: bot.id, name: bot.name, usd: 0, tokens: 2500, share: 0.5 });
+  answers["GET /api/usage/battery"] = { from: "", to: "", basis: "tokens", totalUsd: 0, totalTokens: 5000, rows: [row(juniper), row(atlas)] };
+  await show(createElement(BatteryCard, { version: 1 }), { bots: [atlas, away] });
+  const cap = async (name: RegExp, id: string) => { await press(name); return usable(document.querySelector(`[data-spend-cap="${id}"] button`)!); };
+  expect(await cap(/Juniper/, juniper.id)).toBe(false);
+  expect(await cap(/Atlas/, atlas.id)).toBe(true);
+});
+
+it("the first setup of a group on another device has no folder window of this computer", async () => {
+  window.duskDesktop = { pickFolder: async () => "/this/computer" } as unknown as typeof window.duskDesktop;
+  const room: Group = { id: "desk", threadId: "desk-thread", name: "Desk", memberIds: [juniper.id], messages: [], defaultResponder: { kind: "mentions" }, bulletin: "", unread: false, createdAt: 1, setupCompletedAt: null, setupSkippedAt: null };
+  const names = () => [...document.querySelectorAll("button")].map((one) => one.textContent?.trim());
+  await show(createElement(FromOwner, { group: room, children: createElement(GroupView, { group: room }) }), { groups: [room] });
+  expect(names()).toContain("Choose");
+  const there = { ...room, device: LAPTOP, deviceOffline: false };
+  answers["GET /api/groups/desk"] = { group: there };
+  await show(createElement(FromOwner, { group: there, children: createElement(GroupView, { group: there }) }), { groups: [there] });
+  await vi.waitFor(async () => { await settle(); expect(text()).toContain("Set up"); });
+  expect(names()).not.toContain("Choose");
+});
+
+describe("a bot that moves to another device while it is ticked", () => {
+  const tick = async (name: string) => { await click(document.querySelector<HTMLElement>(`[data-bot-id="${name}"]`)!); };
+  const gone = { ...sage, device: LAPTOP, deviceOffline: false };
+
+  it("is not put in a new group", async () => {
+    const panel = createElement(NewRoomPanel, { onClose() {} });
+    await show(panel);
+    await tick("atlas");
+    await tick("sage");
+    await show(panel, { bots: [atlas, gone, moss] });
+    expect(usable(button("Create group chat"))).toBe(false);
+    expect(text()).toContain("Pick at least two bots.");
+    await tick("moss");
+    await press("Create group chat");
+    expect(dispatched).toEqual([expect.objectContaining({ type: "createGroup", memberIds: ["atlas", "moss"] })]);
+  });
+
+  it("is not added to a group, and members stay", async () => {
+    const room = { id: "desk", threadId: "desk-thread", name: "Desk", memberIds: ["atlas"], messages: [] } as unknown as Group;
+    const panel = createElement(ManageMembersPanel, { group: room, onClose() {} });
+    await show(panel);
+    await tick("sage");
+    await tick("moss");
+    await show(panel, { bots: [{ ...atlas, device: LAPTOP }, gone, moss] });
+    await press("Save");
+    expect(dispatched).toEqual([{ type: "patchGroup", groupId: "desk", patch: { memberIds: ["atlas", "moss"] } }]);
+  });
+});
+
+it("lists only the apps of the device a bot moved to, also when that device's email can't be read", async () => {
+  answers["GET /api/connectors/connected?onDevice=laptop-c"] = { services: { slack: { connected: true } } };
+  answers["GET /api/email?onDevice=laptop-c"] = { state: "connected" };
+  answers["GET /api/connectors/connected?onDevice=server-a"] = { services: {} };
+  answers["GET /api/email?onDevice=server-a"] = "down";
+  function Apps({ bot }: { bot: Bot }) { const { phase, apps } = useBotApps(bot); return createElement("p", null, `${phase}: ${apps.map((app) => app.label).join()}`); }
+  await show(createElement(Apps, { bot: juniper }));
+  expect(text()).toBe("ready: Email,Slack");
+  await show(createElement(Apps, { bot: { ...juniper, device: SERVER } }));
+  expect(text()).toBe("ready: ");
+});
+
+it.each<[string, () => ReactNode, string]>([
+  ["the panel", () => createElement(BotRoutines, { bot: juniper }), "Routines are recurring tasks"],
+  ["the phone", () => createElement(RoutinesSheet, { sheet: { kind: "routines", botId: juniper.id }, open: true, onClose() {}, onOpenChat() {}, onOpenSheet() {} } as unknown as Parameters<typeof RoutinesSheet>[0]), "No routines yet"],
+])("%s says the list didn't load when the one-time sends can't be read, and tries again", async (_where, screen, empty) => {
+  answers["GET /api/waits"] = "down";
+  await show(screen());
+  expect(text()).toContain("Couldn't load routines");
+  expect(text()).not.toContain(empty);
+  const at = Date.now() + 3_600_000;
+  answers["GET /api/waits"] = { waits: [{ id: "w1", botId: juniper.id, label: "Friday report", at, until: at }] };
+  answers["GET /api/routines"] = { routines: [], runs: [] };
+  await press("Try again");
+  expect(text()).toContain("Friday report");
+  expect(text()).not.toContain("Couldn't load routines");
+});

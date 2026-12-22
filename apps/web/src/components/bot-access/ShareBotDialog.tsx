@@ -18,6 +18,7 @@ import "../../styles/settings.css";
 import { accessOfBot, addablePeople, canShare, levelWhenAdded, nameOf, personOf, saveAccess, saveOwner, withPerson } from "./access";
 import { choiceItem, EntryFace, PersonMenu, QuietMenu } from "./ShareControls";
 import { friendlyError } from "@/lib/plain-error";
+import { StaysOff } from "../OfflineDevice";
 
 export interface AccessChange { before: BotAccess; after: BotAccess; text: string }
 
@@ -207,17 +208,19 @@ export function ShareBotDialog({ bot, teamName, onClose, onChanged, headerMenu, 
             </header>
             {adding && team && (
               <div className="relative z-10 shrink-0 px-6 pb-1 pt-2">
-                <AddPerson team={team} access={access} owner={botOwner(bot)} disabled={busy}
-                  onAdd={(person, level) => void apply(withPerson(access, person.email, level), t("botAccess.toast.addedPlain", { name: person.name }))} />
+                <StaysOff><AddPerson team={team} access={access} owner={botOwner(bot)} disabled={busy}
+                  onAdd={(person, level) => void apply(withPerson(access, person.email, level), t("botAccess.toast.addedPlain", { name: person.name }))} /></StaysOff>
               </div>
             )}
             <div className="settings-scroll">
               <div className="settings-pane" style={{ gap: 24, paddingTop: 12, paddingBottom: 12 }}>
+                <StaysOff>
                 <SettingsGroup label={t("botAccess.people")} footnote={t("botAccess.admins")}>
                   <div className={cn(SIMPLE_CARD, "px-2")}>{peopleList}</div>
                 </SettingsGroup>
                 {general}
                 {error && <p role="alert" className="m-0 px-3 text-[13px] leading-[18px] text-danger">{error}</p>}
+                </StaysOff>
               </div>
             </div>
             <footer className={cn("flex shrink-0 justify-end px-6 pb-5 pt-1", SIMPLE_BUTTONS)}>

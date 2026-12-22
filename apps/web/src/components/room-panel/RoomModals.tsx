@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AnimatePresence } from "motion/react";
 
 import { t } from "@/lib/i18n";
-import { useOtherDevice } from "@/lib/other-device";
+import { useFolderPicker } from "@/lib/other-device";
 import { shortPath } from "@/lib/short-path";
 import { api, useStore, type Group } from "@/state/store";
 import { FolderPathDialog } from "../bot-panel/modals/FolderModal";
@@ -60,8 +60,8 @@ export function RoomInstructionsModal({ group }: { group: Group; onClose: () => 
 export function RoomFolderModal({ group }: { group: Group; onClose: () => void }) {
   const { capabilities } = useDesktopCapabilities();
   const home = capabilities.host?.homeDir;
-  const elsewhere = useOtherDevice() !== null;
-  const canPick = !elsewhere && typeof window !== "undefined" && Boolean(window.duskDesktop?.pickFolder);
+  const pickFolder = useFolderPicker();
+  const canPick = pickFolder !== undefined;
   const cwd = group.cwd;
   const keepsOther = chatKeepsOtherFolder(group);
   const [typing, setTyping] = useState(false);
@@ -83,7 +83,7 @@ export function RoomFolderModal({ group }: { group: Group; onClose: () => void }
     }
   };
   const pick = async () => {
-    const path = await window.duskDesktop?.pickFolder?.(group.cwd);
+    const path = await pickFolder?.(group.cwd);
     if (path) void save(path);
   };
 

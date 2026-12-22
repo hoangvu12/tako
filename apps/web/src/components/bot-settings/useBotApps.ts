@@ -77,25 +77,24 @@ export function botAppsFrom(
   return { phase: "ready", apps, connectedSlugs };
 }
 
-export function useBotApps(bot: Bot): BotApps {
-  const [inventory, setInventory] = useState<ConnectorInventory | null>(null);
-  const [cards, setCards] = useState<ReadonlyMap<string, ToolkitCard>>(() => new Map());
-  const [email, setEmail] = useState<EmailStatus | null>(null);
+interface AppsRead { inventory: ConnectorInventory | null; cards: ReadonlyMap<string, ToolkitCard>; email: EmailStatus | null }
+interface DeviceApps extends AppsRead { deviceId: string }
+const NOTHING_READ: AppsRead = { inventory: null, cards: new Map(), email: null };
 
+export function useBotApps(bot: Bot): BotApps {
   const deviceId = bot.device?.id ?? THIS_DEVICE;
+  const [read, setRead] = useState<DeviceApps>({ deviceId, ...NOTHING_READ });
   useEffect(() => {
     let cancelled = false;
-    void connectedAppsOn(deviceId).then((result) => {
-      if (!cancelled) setInventory(result);
-    });
-    void loadAppCards(deviceId).then((result) => {
-      if (!cancelled) setCards(result);
-    });
-    void apiOf(deviceId)("/api/email").then((result: EmailStatus) => { if (!cancelled) setEmail(result); }).catch(() => {});
+    const note = (part: Partial<DeviceApps>) => { if (!cancelled) setRead((last) => ({ ...(last.deviceId === deviceId ? last : { deviceId, ...NOTHING_READ }), ...part })); };
+    void connectedAppsOn(deviceId).then((inventory) => note({ inventory }));
+    void loadAppCards(deviceId).then((cards) => note({ cards }));
+    void apiOf(deviceId)("/api/email").then((email: EmailStatus) => note({ email })).catch(() => {});
     return () => {
       cancelled = true;
     };
   }, [deviceId]);
 
+  const { inventory, cards, email } = read.deviceId === deviceId ? read : NOTHING_READ;
   return botAppsFrom(bot, inventory, cards, email);
 }

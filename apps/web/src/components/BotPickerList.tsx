@@ -1,11 +1,16 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import type { Bot } from "@/state/store";
+import type { Bot, Group } from "@/state/store";
 import { teamBotName, useTeamPeople } from "@/state/team-people";
 import { BotAvatar } from "./Avatar";
 import { CheckRow } from "./ListRows";
 import { rowHintCls } from "./ui/GrokDialog";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+
+/** The ticked bots a group can still take: a bot may move to another device, or leave, while its picker is open. */
+export function stillPickable(ticked: ReadonlySet<string>, bots: readonly Bot[], room?: Pick<Group, "device" | "memberIds">): Set<string> {
+  return new Set(bots.filter((bot) => ticked.has(bot.id) && (bot.device?.id === room?.device?.id || room?.memberIds.includes(bot.id))).map((bot) => bot.id));
+}
 
 /** Bots to pick as rows: the face, the name and Grok's small check on the chosen ones. A long list scrolls without a bar,
  * fading out at the edge that has more. */

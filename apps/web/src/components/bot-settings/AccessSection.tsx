@@ -32,7 +32,7 @@ import { openKeySettings } from "../keys/key-focus";
 import type { ConnectorScope, ConnectorScopes } from "../../../../../packages/shared/connector-scopes";
 import type { useBotSettingsDerived } from "./useBotSettingsDerived";
 import { friendlyError } from "@/lib/plain-error";
-import { useOtherDevice } from "@/lib/other-device";
+import { useFolderPicker } from "@/lib/other-device";
 
 /**
  * Claude keeps sessions per project folder, so the server pins each task's folder on its first turn. PATCHed directly,
@@ -43,8 +43,8 @@ export function useWorkingFolder(bot: Pick<Bot, "id" | "cwd">) {
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const elsewhere = useOtherDevice() !== null;
-  const canPick = !elsewhere && Boolean(window.duskDesktop?.pickFolder);
+  const pickFolder = useFolderPicker();
+  const canPick = pickFolder !== undefined;
 
   const save = async (cwd: string | null): Promise<string | null> => {
     setSaving(true);
@@ -62,7 +62,7 @@ export function useWorkingFolder(bot: Pick<Bot, "id" | "cwd">) {
     }
   };
   const pick = async () => {
-    const chosen = await window.duskDesktop?.pickFolder?.(bot.cwd);
+    const chosen = await pickFolder?.(bot.cwd);
     if (chosen) void save(chosen);
   };
   return { draft, setDraft, error, saving, canPick, save, pick };
@@ -740,7 +740,7 @@ export function AccessSection({
         {connectedAppsEnabled && inventoryReady && (
           <>
             {!draft && <ConnectorScopesControl connectedSlugs={connectedSlugs} labels={appLabels} scopes={bot.connectorScopes} onChange={(connectorScopes) => patch({ connectorScopes })} />}
-            <ConnectorToolsGrants bot={bot} patch={patch} slugs={connectedSlugs} />
+            <ConnectorToolsGrants key={bot.device?.id ?? THIS_DEVICE} bot={bot} patch={patch} slugs={connectedSlugs} />
           </>
         )}
         {connectedAppsEnabled && connectedAppsConfigured && (

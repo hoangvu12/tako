@@ -53,7 +53,7 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
     webhooks: remote ? [] : state.webhooks.filter((webhook) => webhook.botId === bot.id),
     runs: state.routineRuns,
   }), [state.routines, state.webhooks, state.routineRuns, bot.id, remote]);
-  const { followUps, missing: missingFollowUps, cancel: cancelFollowUp } = useBotFollowUps(bot.id, state.routineRuns);
+  const { followUps, missing: missingFollowUps, failed: followUpsFailed, retry: readFollowUps, cancel: cancelFollowUp } = useBotFollowUps(bot.id, state.routineRuns);
   const missing = !bot.deviceOffline && bot.device && [...state.routinesMissing, ...missingFollowUps].some((device) => device.id === bot.device!.id) ? [bot.device] : [];
 
   // a chat card, a notice or a run's chat names a routine: open it here, or straight into its form
@@ -118,12 +118,12 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
     </SheetPush>
   ) : null;
 
-  const loadFailed = state.routinesLoadState === "error";
+  const loadFailed = state.routinesLoadState === "error" || (followUpsFailed && !bot.deviceOffline);
   if (automations.length === 0 && followUps.length === 0 && editing !== "new") {
     return (
       <>
         {loadFailed
-          ? <RoutinesLoadFailed />
+          ? <RoutinesLoadFailed readFollowUps={readFollowUps} />
           : state.routinesLoadState === "ready"
             ? bot.deviceOffline ? null : missing.length ? <Card><MissingDevicesLine devices={missing} /></Card> : <PanelEmpty data-panel-empty="routines">{t("botPanel.routines.empty")}</PanelEmpty>
             : <PanelEmpty data-panel-empty="routines-loading">{t("botPanel.routines.loading")}</PanelEmpty>}
@@ -134,7 +134,7 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
   return (
     <>
       <Card label={label ? t("botPanel.ui.botSettingsSimpleRoutines") : undefined} anchor="routines">
-        {loadFailed && <RoutinesLoadFailed />}
+        {loadFailed && <RoutinesLoadFailed readFollowUps={readFollowUps} />}
         {automations.map((automation) => (
           <AutomationRow
             key={automation.id}
@@ -179,15 +179,15 @@ function FollowUpRow({ item, color, onCancel }: { item: FollowUp; color: Bot["co
   );
 }
 
-function RoutinesLoadFailed() {
+function RoutinesLoadFailed({ readFollowUps }: { readFollowUps: () => Promise<void> }) {
   const { dispatch } = useStore();
   const [trying, setTrying] = useState(false);
   const retry = () => {
     const since = Date.now() - ROUTINE_RUNS_WINDOW_MS;
     setTrying(true);
-    void api<RoutinesAnswer>(`/api/routines?since=${since}`)
-      .then(({ routines, runs, missingDevices }) => dispatch({ type: "routinesHydrated", routines, runs, since, missingDevices }), () => {})
-      .finally(() => setTrying(false));
+    const routines = api<RoutinesAnswer>(`/api/routines?since=${since}`)
+      .then(({ routines, runs, missingDevices }) => dispatch({ type: "routinesHydrated", routines, runs, since, missingDevices }), () => {});
+    void Promise.all([routines, readFollowUps()]).finally(() => setTrying(false));
   };
   return (
     <div role="alert" data-panel-empty="routines-error" className="flex flex-col items-center gap-2.5 px-4 py-4">

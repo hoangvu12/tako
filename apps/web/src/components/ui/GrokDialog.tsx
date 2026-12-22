@@ -10,6 +10,7 @@ import { sheetsUp, useChrome } from "@/mobile/chrome";
 import { closesOnBack, Sheet } from "@/mobile/Sheet";
 import { SheetPush } from "@/mobile/SheetPush";
 import { Icon, type IconName } from "../Icon";
+import { OffReason, StaysOff, useOff } from "../OfflineDevice";
 import { useIsPresent, usePresence } from "motion/react";
 import { dialogMotion, phoneDialogMotion } from "@/lib/motion-presets";
 import { ScrimMotion, SheetMotion, useMotionReduced } from "./SheetMotion";
@@ -89,7 +90,7 @@ export function useDialogKeys(sheet: RefObject<HTMLElement | null>, onClose: () 
         close.current();
         return;
       }
-      const controls = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((element) => element.getClientRects().length > 0);
+      const controls = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((element) => !element.matches(":disabled") && element.getClientRects().length > 0);
       const head = controls[0];
       const tail = controls.at(-1);
       if (!head || !tail) { event.preventDefault(); box.focus(); return; }
@@ -161,6 +162,7 @@ function PaneView({ title, description: _description, art: _art, footer, childre
 
 function NativeSheetView({ title, description, art, onClose, footer, nativeAction, children, ...rest }: DialogProps) {
   const [isPresent, safeToRemove] = usePresence();
+  const off = useOff();
   const inSystemSheet = useRef(sheetsUp.system);
   const plainTitle = plainDialogText(title)?.trim() || undefined;
   const pageId = rest["data-panel-modal"] ?? "dialog";
@@ -178,8 +180,11 @@ function NativeSheetView({ title, description, art, onClose, footer, nativeActio
       {art && <div className="flex justify-center pt-2">{art}</div>}
       {!plainTitle && <h2 className="m-0 text-[18px] font-semibold leading-6 text-ink">{title}</h2>}
       {description && <p className="m-0 text-[15px] leading-5 text-ink-secondary text-pretty">{description}</p>}
-      <div className="flex flex-col gap-3">{children}</div>
-      {footer && !nativeAction && <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{footer}</div>}
+      <OffReason />
+      <StaysOff>
+        <div className="flex flex-col gap-3">{children}</div>
+        {footer && !nativeAction && <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{footer}</div>}
+      </StaysOff>
     </div>
   );
 
@@ -206,7 +211,7 @@ function NativeSheetView({ title, description, art, onClose, footer, nativeActio
         label: nativeAction.label,
         title: nativeAction.label,
         role: nativeAction.role ?? "confirm",
-        disabled: nativeAction.disabled,
+        disabled: nativeAction.disabled || off,
         onPress: nativeAction.onPress,
       }] : undefined}
       full
@@ -281,9 +286,10 @@ function SheetView({ title, description, art, width = 440, onClose, footer, chil
         </header>
         <div className={cn(formBodyCls, "flex flex-col", notice && "pt-0", !footer && "pb-4")}>
           {description && <p id={descriptionId} className={cn(rowHintCls, "m-0 mb-3 px-2.5 text-pretty")}>{description}</p>}
-          {children}
+          <OffReason />
+          <StaysOff>{children}</StaysOff>
         </div>
-        {footer && <div className={formFooterCls}>{footer}</div>}
+        {footer && <div className={formFooterCls}><StaysOff>{footer}</StaysOff></div>}
       </SheetMotion>
     </div>,
     portalRoot,

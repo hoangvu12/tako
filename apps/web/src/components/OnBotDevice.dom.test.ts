@@ -105,13 +105,16 @@ describe("a model for all bots", () => {
   const shared = engine("shared", "Shared AI", "old-model");
   shared.models.options.push({ id: "new-model", label: "new-model" });
 
-  it("changes the bots of every device that answers, each on its own device, and names the ones that kept theirs", async () => {
+  it("changes the bots of every device that answers, each on its own device and also when one lists its models late, and names the ones that kept theirs", async () => {
     const writes: string[] = [];
+    let laptopAnswers = () => {};
+    const laptopReads = new Promise<void>((resolve) => { laptopAnswers = resolve; });
     vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
       const path = String(input);
       if (init?.method === "PATCH") writes.push(`${path} ${String(init.body)}`);
       if (path === "/api/auth/session") return new Response('{"kind":"loopback"}');
       if (path === "/api/devices") return new Response('{"devices":[]}');
+      if (path === "/api/instances?onDevice=laptop-c") await laptopReads;
       if (path.startsWith("/api/instances")) return new Response(JSON.stringify({ instances: [shared] }));
       if (init?.method === "PATCH") return new Response("{}");
       return path.startsWith("/api/bots") || path.startsWith("/api/boot") ? new Promise<Response>(() => {}) : new Response("{}");
@@ -135,6 +138,8 @@ describe("a model for all bots", () => {
     };
     await press("All bots");
     await press("new-model");
+    expect(document.body.textContent).not.toContain("Kept their model");
+    laptopAnswers();
     await vi.waitFor(async () => { await settle(); expect(document.body.textContent).toContain("Kept their model"); });
 
     expect(document.body.textContent).toMatch(/All 2 bots now use .*new-model: Atlas, Juniper\./);

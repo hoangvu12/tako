@@ -1,13 +1,14 @@
 import { useEffect, useId, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { Globe, Plus, Trash2 } from "../icons";
-import { api, ApiError, useStore, type Bot, type BotAnnouncement, type BrowserProfile, type ConfigStatus } from "@/state/store";
+import { ApiError, useStore, type Bot, type BotAnnouncement, type BrowserProfile, type ConfigStatus } from "@/state/store";
 import { browserProfileDeletionBlockReason, browserProfilesMutation, newBrowserProfileId } from "@/lib/browser-profiles";
 import { isOwnerOrAdmin, readSessionState } from "@/lib/session";
 import { t } from "@/lib/i18n";
 import { askConfirm } from "./ConfirmDialog";
 import { SignedInSites } from "./SignedInSites";
 import { Select } from "./Select";
+import { useDeviceApi } from "@/lib/other-device";
 import { browserScope } from "@/lib/team-browser";
 import { Card as RowsCard, FormDialog, FormField, ItemRow, NavRow, NoteRow, useSubPage } from "./ListRows";
 import { SettingRow } from "./SettingsPrimitives";
@@ -25,6 +26,7 @@ export function BrowserProfilesManager({ bot, onProfileChanged, disabled = false
   folded?: boolean;
 }) {
   const { state, dispatch, flushBotPatches } = useStore();
+  const api = useDeviceApi();
   const profiles = state.config?.browserProfiles ?? [];
   const myChrome = state.config?.browserEngine?.myChrome === true;
   const bots = state.bots ?? [];

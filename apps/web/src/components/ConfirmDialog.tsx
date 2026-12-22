@@ -11,6 +11,7 @@ import { plainDialogText, systemDialogs } from "@/lib/system-dialog";
 import { closesOnBack } from "@/mobile/Sheet";
 import { rowButtonCls, rowDangerCls, rowHintCls, rowPrimaryCls } from "./ui/GrokDialog";
 import { ScrimMotion, SheetMotion, useMotionReduced } from "./ui/SheetMotion";
+import { useOff } from "./OfflineDevice";
 
 export type ConfirmTone = "danger" | "neutral";
 
@@ -55,6 +56,8 @@ function NativeConfirmDialog(props: ConfirmDialogProps & { message: string }) {
   const latest = useRef(props);
   latest.current = props;
   const presented = useRef(false);
+  const off = useRef(false);
+  off.current = useOff();
 
   useEffect(() => {
     if (!open) {
@@ -76,7 +79,8 @@ function NativeConfirmDialog(props: ConfirmDialogProps & { message: string }) {
       tone,
     }).then((outcome) => {
       if (!alive) return;
-      if (outcome === "confirm") latest.current.onConfirm();
+      if (off.current) latest.current.onCancel();
+      else if (outcome === "confirm") latest.current.onConfirm();
       else if (outcome === "alternative") latest.current.alternative?.onClick();
       else latest.current.onCancel();
       latest.current.onClosed?.();
@@ -216,6 +220,7 @@ export function ConfirmDialogCard({
   /** the way in and out it plays, in place of the stylesheet's way in */
   enter?: HTMLMotionProps<"div">;
 }) {
+  const off = useOff();
   const danger = tone === "danger";
   const Root = animated ? SheetMotion : "div";
   const played = animated && enter ? { ...enter, "data-raw-dialog": "" } : {};
@@ -248,9 +253,9 @@ export function ConfirmDialogCard({
         <button ref={cancelRef} type="button" onClick={onCancel} disabled={pending} className={`${rowButtonCls} flex-1`}>
           {cancelLabel}
         </button>
-        {alternative && <button type="button" data-confirm-alternative onClick={alternative.onClick} disabled={pending}
+        {alternative && <button type="button" data-confirm-alternative onClick={alternative.onClick} disabled={pending || off}
           className={`${rowButtonCls} flex-1`}>{alternative.label}</button>}
-        <button ref={confirmRef} type="button" onClick={onConfirm} disabled={pending} className={`${danger ? rowDangerCls : rowPrimaryCls} flex-1`}>
+        <button ref={confirmRef} type="button" onClick={onConfirm} disabled={pending || off} className={`${danger ? rowDangerCls : rowPrimaryCls} flex-1`}>
           {confirmLabel}
         </button>
       </div>

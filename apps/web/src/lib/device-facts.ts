@@ -29,13 +29,14 @@ export function apiOf(deviceId: string): typeof api {
   return request;
 }
 
-export async function readDeviceInstances(deviceId: string, how: { fresh: boolean }): Promise<void> {
+export async function readDeviceInstances(deviceId: string, how: { fresh: boolean }): Promise<InstanceInfo[]> {
   const { instances } = await apiOf(deviceId)<{ instances: InstanceInfo[] }>(how.fresh ? "/api/instances?fresh=1" : "/api/instances", { timeoutMs: 120_000 });
   noteDeviceFacts(deviceId, { instances });
+  return instances;
 }
 
-export function deviceOffers(deviceId: string, instanceId: string, model: string): boolean {
-  return known.get(deviceId)?.instances.some((instance) => instance.instanceId === instanceId && instance.models.options.some((option) => option.id === model)) ?? false;
+export function offersModel(instances: readonly InstanceInfo[], instanceId: string, model: string): boolean {
+  return instances.some((instance) => instance.instanceId === instanceId && instance.models.options.some((option) => option.id === model));
 }
 
 export function useDeviceFacts(deviceId: string): DeviceFacts {
