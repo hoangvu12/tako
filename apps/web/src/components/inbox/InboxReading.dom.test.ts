@@ -11,11 +11,12 @@ vi.mock("../../state/api", () => ({
   api: vi.fn(async (path: string, init?: RequestInit) => {
     server.calls.push({ path, method: init?.method ?? "GET", ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) });
     if (/^\/api\/threads\/[\w-]+\/messages\?/.test(path)) return { messages: server.context };
+    if (path.startsWith("/api/devices")) return { devices: [] };
     return null;
   }),
 }));
 
-import { initialState, StoreContext, type AppState } from "@/state/store";
+import { initialState, StoreContext, type AppState, type Bot } from "@/state/store";
 import { closeInbox, currentInboxPanel, currentInbox, openInbox, readInboxLine, setInboxView } from "@/state/inbox";
 import type { InboxRow, InboxView } from "../../../../../packages/shared/inbox";
 import { InboxPanel } from "./InboxPanel";
@@ -49,9 +50,10 @@ const placeView = (rows: InboxRow[]): InboxView => ({ botId: null, threadId: nul
 
 let root: Root;
 const dispatch = vi.fn();
-const mount = () => act(async () => {
+const reporter = { id: "reporter", threadId: "rep-daily", name: "Reporter", title: "", description: "", color: "green", notifications: true, unread: false, messages: [], modelSelection: { instanceId: "x", model: "x" } } as Bot;
+const mount = (bots: Bot[] = []) => act(async () => {
   root.render(createElement(StoreContext.Provider,
-    { value: { state: { ...initialState, bots: [] } as AppState, dispatch, flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn() } as never }, createElement(InboxPanel)));
+    { value: { state: { ...initialState, bots } as AppState, dispatch, flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn() } as never }, createElement(InboxPanel)));
 });
 const click = (selector: string) => act(async () => { document.querySelector<HTMLElement>(selector)!.click(); });
 const type = (element: HTMLInputElement | HTMLTextAreaElement, value: string) => act(async () => {
@@ -198,13 +200,50 @@ describe("a line read in full", () => {
       { ...base, id: "co", connector: { label: "Gmail", description: "read mail", resumeKey: "r1", status: "required" } as InboxRow["connector"] },
     ];
     setInboxView(placeView(rows));
-    await mount();
+    await mount([reporter]);
     for (const [id, kind, words] of [["pw", "password", "Stripe key"], ["si", "sign-in", "shop.test"], ["co", "connect", "Gmail"]] as const) {
       await act(async () => { readInboxLine(id); });
       const answer = document.querySelector<HTMLElement>(`[data-inbox-reading="${id}"] [data-inbox-answer-kind]`)!;
       expect(answer.dataset.inboxAnswerKind).toBe(kind);
       expect(answer.textContent, kind).toContain(words);
     }
+  });
+
+  describe("starts every request with an empty answer", () => {
+    const field = () => document.querySelector<HTMLInputElement | HTMLTextAreaElement>("[data-inbox-answer-kind] input, [data-inbox-answer-kind] textarea")!;
+    const from = (bot: Bot, id: string, rest: Partial<InboxRow>): InboxRow => ({ ...news, kind: "ask", tab: "needs-you", from: { name: bot.name, botId: bot.id }, origin: { botId: bot.id, threadId: bot.threadId, title: "", messageId: id }, ...rest, id });
+    const planner = { ...reporter, id: "planner", threadId: "plan-thread", name: "Planner", device: { id: "laptop-c", name: "laptop-c" } } as Bot;
+    const key = (bot: Bot, id: string) => from(bot, id, { secret: { target: "ttsKey", label: `Key ${id}`, description: "", placeholder: "", helpUrl: "", requestKey: id } as unknown as InboxRow["secret"] });
+    const pairs: [string, InboxRow, InboxRow][] = [
+      ["keys for two bots", key(reporter, "a"), key(planner, "b")],
+      ["keys for two bots, the other way round", key(planner, "a"), key(reporter, "b")],
+      ["two keys for one bot", key(reporter, "a"), key(reporter, "b")],
+      ["questions", from(reporter, "a", { card: hoster.card }), from(reporter, "b", { card: { ...hoster.card!, requestId: "req-b" } })],
+      ["forms with several questions", ...(["a", "b"] as const).map((id) => from(reporter, id, { card: { ...hoster.card!, requestId: `req-${id}`, questionRequest: { version: 1, questions: [{ question: "Which city?", header: "City", options: [] }, { question: "Which day?", header: "Day", options: [] }] } } })) as [InboxRow, InboxRow]],
+      ["news to reply to", from(reporter, "a", { kind: "message", tab: "info", replies: true }), from(planner, "b", { kind: "message", tab: "info", replies: true })],
+    ];
+    it.each(pairs)("%s", async (_, first, second) => {
+      setInboxView(placeView([first, second]));
+      await act(async () => { readInboxLine(first.id); });
+      await mount([reporter, planner]);
+      await type(field(), "typed for the first");
+      if (document.querySelector("[data-inbox-option]")) await click("[data-inbox-option]");
+      await click('[aria-label="Next"]');
+      expect(document.querySelector(`[data-inbox-reading="${second.id}"]`)).not.toBeNull();
+      expect(field().value).toBe("");
+      expect(document.querySelector("[data-inbox-option][aria-checked=true]")).toBeNull();
+      if (document.querySelector("[data-inbox-send]")) await click("[data-inbox-send]");
+      expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest" }));
+      await click('[aria-label="Previous"]');
+      expect(field().value).toBe("");
+    });
+  });
+
+  it("asks for a password only when it knows the bot, whose device keeps it", async () => {
+    setInboxView(placeView([{ ...news, kind: "ask", tab: "needs-you", id: "pw", from: { name: "Gone", botId: "gone" }, secret: { target: "openaiApiKey", label: "OpenAI API key", description: "", placeholder: "", helpUrl: "", requestKey: "k" } as unknown as InboxRow["secret"] }]));
+    await mount();
+    await act(async () => { readInboxLine("pw"); });
+    expect(document.querySelector("input[type=password]")).toBeNull();
   });
 
   it("reads news with Done, which moves on to what is left", async () => {

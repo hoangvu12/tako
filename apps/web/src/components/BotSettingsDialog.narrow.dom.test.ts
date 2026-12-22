@@ -9,7 +9,7 @@ import { composerField } from "@/lib/composer-focus";
 const dispatch = vi.hoisted(() => vi.fn());
 vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), useStore: () => ({ state: initialState, dispatch }) }));
 vi.mock("./bot-settings/useBotSettingsDerived", () => ({ useBotSettingsDerived: () => ({}) }));
-vi.mock("./bot-panel/PanelShell", () => ({ BotPanel: () => createElement("button", { type: "button" }, "close") }));
+vi.mock("./bot-panel/PanelShell", async (original) => ({ ...await original<typeof import("./bot-panel/PanelShell")>(), BotPanel: () => createElement("button", { type: "button" }, "close") }));
 
 import { BotSettingsDialog } from "./BotSettingsDialog";
 

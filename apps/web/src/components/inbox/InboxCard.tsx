@@ -44,7 +44,7 @@ function Answers({ row, view }: { row: InboxRow; view: InboxView }) {
   const pick = (choice: string) => {
     setFailed(false);
     setSending(choice);
-    answer(row, choiceResponse(row, choice), () => { setSending(null); setFailed(true); });
+    answer(row, choiceResponse(row, choice), { showInCard: () => { setSending(null); setFailed(true); } });
   };
   return (
     <div>

@@ -33,11 +33,20 @@ function mountHome(bots: Bot[]) {
   };
 }
 
-it("marks a bot whose device is offline the way the sidebar does, and says Offline in place of its newest line", () => {
-  const home = mountHome([bot("here", "Atlas"), bot("away", "Juniper", { deviceOffline: true, fromIndex: true })]);
+it("marks a bot whose device is offline the way the sidebar does, and names the device in place of its newest line", () => {
+  const home = mountHome([bot("here", "Atlas"), bot("away", "Juniper", { device: { id: "laptop-c", name: "laptop-c" }, deviceOffline: true, fromIndex: true })]);
   expect(home.row("Juniper")?.querySelector("[data-testid=offline-mark]")).not.toBeNull();
-  expect(home.row("Juniper")?.textContent).toContain("Offline");
+  expect(home.row("Juniper")?.textContent).toContain("laptop-c is offline");
   expect(home.row("Atlas")?.querySelector("[data-testid=offline-mark]")).toBeNull();
+});
+
+it("holds back what a bot's offline device would have to save, and still opens its profile", async () => {
+  const home = mountHome([bot("here", "Atlas"), bot("away", "Juniper", { device: { id: "laptop-c", name: "laptop-c" }, deviceOffline: true, fromIndex: true })]);
+  const usable = () => [...document.querySelectorAll<HTMLButtonElement>("[role=menu] button")].filter((one) => !one.disabled).map((one) => one.textContent);
+  await act(async () => { home.row("Juniper")!.querySelector("button")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
+  await vi.waitFor(() => expect(usable()).toContain("Profile"));
+  expect(usable()).not.toContain("Pin");
+  expect(usable()).not.toContain("Mark as unread");
 });
 
 it("says once at the top that Home can't be reached while the shared list has a gap, and stops when it closes", () => {

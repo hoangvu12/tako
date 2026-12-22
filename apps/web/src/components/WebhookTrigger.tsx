@@ -1,6 +1,7 @@
 // The editor for an automation that runs when another app sends something: who does it and what it does, with the
 // rest under More. The words a person sees never say webhook, endpoint or payload.
 import { ModalLayer } from "./ui/ModalLayer";
+import { OffReason, StaysOff } from "./OfflineDevice";
 import { useRef, useState } from "react";
 import { Cloud, Laptop, Loader2 } from "../icons";
 
@@ -70,7 +71,9 @@ export function WebhookEditor({ webhook, bots, initialBotId, onClose, onCredenti
             </div>
           <button type="button" onClick={onClose} aria-label={t("automations.newBox.cancel")} className={formCloseCls}><Icon name="close" size={16} /></button>
         </div>
-        <div className={cn(formBodyCls, "space-y-4")}>
+        <div className={formBodyCls}>
+          <OffReason />
+          <StaysOff><div className="space-y-4">
           <div>
             <div className={cn(fieldLabelCls, "mb-1")}>{t("automations.editor.app.who")}</div>
             <div className="grid grid-cols-2 gap-0.5 rounded-[10px] border border-transparent p-1 sm:grid-cols-3">{bots.map((bot) => (
@@ -99,10 +102,11 @@ export function WebhookEditor({ webhook, bots, initialBotId, onClose, onCredenti
             </div>
           </details>
           {error && <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{error}</p>}
+          </div></StaysOff>
         </div>
         <div className={formFooterCls}>
           <button type="button" onClick={onClose} className={rowButtonCls}>{t("automations.newBox.cancel")}</button>
-          <button type="button" disabled={saving || !botId} onClick={() => void save()} className={cn(rowPrimaryCls, "gap-1.5")}>{saving && <Loader2 size={14} className="animate-spin" />}{webhook ? t("automations.editor.app.save") : t("automations.editor.app.create")}</button>
+          <StaysOff><button type="button" disabled={saving || !botId} onClick={() => void save()} className={cn(rowPrimaryCls, "gap-1.5")}>{saving && <Loader2 size={14} className="animate-spin" />}{webhook ? t("automations.editor.app.save") : t("automations.editor.app.create")}</button></StaysOff>
         </div>
       </div>
     </div></ModalLayer>

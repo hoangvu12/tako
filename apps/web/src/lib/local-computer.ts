@@ -31,12 +31,14 @@ export function localComputerDisabledReason({
   capabilities,
   providerSupportsLocal,
   winuse,
+  device,
 }: {
   capabilities: DesktopCapabilities;
   providerSupportsLocal: boolean;
   winuse?: ConfigStatus["thisComputerWinuse"];
+  device?: { name: string } | null;
 }): string | null {
-  if (!providerSupportsLocal) return t("computer.problem.localAiCannot");
+  if (!providerSupportsLocal) return device ? t("computer.problem.deviceAiCannot", { device: device.name }) : t("computer.problem.localAiCannot");
   if (capabilities.localComputer.available) return null;
   if (capabilities.localComputer.reasonCode === "remote-server") return t("computer.problem.localRemoteServer");
   if (capabilities.host.platform === "linux") {

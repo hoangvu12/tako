@@ -5,6 +5,7 @@ import { effectivePlace, type EffectivePlace, type Place } from "@/lib/place";
 import { usePageVisible } from "@/lib/page-visible";
 import { api, useStore, type Bot } from "@/state/store";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
+import { useOtherDevice } from "@/lib/other-device";
 import { screenFramePreview } from "../ScreenFrame";
 import { LIVE_FPS, liveScreenPossible, useLiveScreen } from "./local-screen-stream";
 
@@ -58,7 +59,8 @@ export function useBotScreen(bot: Bot, { visible = true }: { visible?: boolean }
   }, [chosen, autoKey, bot.id, bot.threadId, flushBotPatches]);
 
   const platform = capabilities.host.platform;
-  const capturesHere = place === "local" && typeof window !== "undefined" && Boolean(window.duskDesktop?.screenFrame)
+  const elsewhere = useOtherDevice() !== null;
+  const capturesHere = place === "local" && !elsewhere && typeof window !== "undefined" && Boolean(window.duskDesktop?.screenFrame)
     && (platform === "darwin" || platform === "win32");
   const showing = capturesHere && pageVisible && visible;
   const live = useLiveScreen(showing, LIVE_FPS.preview);

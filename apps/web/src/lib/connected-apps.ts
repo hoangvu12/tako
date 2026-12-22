@@ -1,4 +1,5 @@
 import { api } from "@/state/store";
+import { apiOf, THIS_DEVICE } from "@/lib/device-facts";
 import { unlessRefused } from "@/lib/admin-scope";
 import { readCachedInventory, writeCachedInventory } from "@/lib/connected-apps-cache";
 import type { ConnectorStatus } from "@/lib/connector-status";
@@ -23,6 +24,9 @@ export interface ConnectorInventory {
   refused?: true;
 }
 
+interface ConnectedAnswer { services?: Record<string, ConnectorStatus>; credentialStore?: string; inventoryComplete?: boolean; composioConnect?: string[] }
+const isWhole = (answer: ConnectedAnswer) => answer.credentialStore !== "unavailable" && answer.inventoryComplete !== false;
+
 const REFUSED_INVENTORY: ConnectorInventory = { services: {}, authoritative: true, refused: true };
 
 export function preloadConnectedApps(force = false, background = false): Promise<ConnectorInventory> { // background: apps/web/src/state/api.ts
@@ -34,14 +38,13 @@ export function preloadConnectedApps(force = false, background = false): Promise
     });
   }
   if (connectorStatusRequest) return connectorStatusRequest;
-  type ConnectedAnswer = { services?: Record<string, ConnectorStatus>; credentialStore?: string; inventoryComplete?: boolean; composioConnect?: string[] };
   connectorStatusRequest = unlessRefused<ConnectedAnswer | null>("/api/connectors/connected", () => api("/api/connectors/connected", background ? { background: true } : undefined), null)
     .then((response): ConnectorInventory => {
       if (!response) return REFUSED_INVENTORY;
       const services: Record<string, ConnectorStatus> = response.services ?? {};
       const composioConnect = response.composioConnect ?? [];
       cachedThroughComposioConnect = composioConnect;
-      if (response.credentialStore === "unavailable" || response.inventoryComplete === false) {
+      if (!isWhole(response)) {
         cachedConnectorStatusAuthoritative = false;
         return { services: readCachedInventory()?.services ?? services, authoritative: false, composioConnect };
       }
@@ -56,6 +59,12 @@ export function preloadConnectedApps(force = false, background = false): Promise
       connectorStatusRequest = null;
     });
   return connectorStatusRequest;
+}
+
+export function connectedAppsOn(deviceId: string): Promise<ConnectorInventory> {
+  if (deviceId === THIS_DEVICE) return preloadConnectedApps();
+  return apiOf(deviceId)<ConnectedAnswer>("/api/connectors/connected")
+    .then((answer) => ({ services: answer.services ?? {}, authoritative: isWhole(answer) }), () => ({ services: {}, authoritative: false }));
 }
 
 /** What the Apps panel starts from: the last answer this page holds, if any. */

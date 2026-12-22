@@ -1,4 +1,5 @@
 // Wire shapes of the usage trace view, shared by the server's builder and the renderer.
+import type { MissingDevices } from "./device-link.ts";
 import { TOOL_NAMESPACE, toolSurfaceKind } from "./tool-surface.ts";
 import { isConnectedAppsServer, OWN_APPS_SERVER } from "./own-apps.ts";
 
@@ -133,7 +134,7 @@ export interface TraceRootSummary extends TraceTotals {
   usageStatus: TraceUsageStatus;
 }
 
-export interface TraceList {
+export interface TraceList extends MissingDevices {
   from: string;
   to: string;
   totals: TraceTotals;

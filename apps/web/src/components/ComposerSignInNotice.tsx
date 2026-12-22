@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { t } from "@/lib/i18n";
+import { useOtherDevice } from "@/lib/other-device";
 import { botEngine, signedOutWithoutBackup } from "@/lib/failed-turn";
 import { useStore, type Bot, type ConfigStatus, type InstanceInfo } from "@/state/store";
 import { freeFallback } from "../../../../packages/shared/ai-ranking";
@@ -23,6 +24,7 @@ export function freeBackupAnswering(bot: Bot, instances: readonly InstanceInfo[]
 export function ComposerSignInNotice({ bot }: { bot: Bot }) {
   const { state, dispatch } = useStore();
   const { capabilities } = useDesktopCapabilities();
+  const device = useOtherDevice();
   const [connecting, setConnecting] = useState(false);
   const engine = signedOutWithoutBackup(bot, state.instances, state.config?.automaticRecovery);
   const backup = !engine && bot.messages?.some((message) => message.role === "user") ? freeBackupAnswering(bot, state.instances) : undefined;
@@ -42,7 +44,7 @@ export function ComposerSignInNotice({ bot }: { bot: Bot }) {
     );
   }
   if (!engine) return null;
-  const line = t(aiRunsOnServer(state.config, capabilities) ? "failedReply.signedOutServer" : "failedReply.signedOutHere", { engine: engine.displayName });
+  const line = device ? t("failedReply.signedOutDevice", { engine: engine.displayName, device: device.name }) : t(aiRunsOnServer(state.config, capabilities) ? "failedReply.signedOutServer" : "failedReply.signedOutHere", { engine: engine.displayName });
   return (
     <div className="w-full px-5" data-sign-in-notice="">
       <div role="status" className={`mb-2 ${NOTICE_LINE} text-ink-secondary`}>

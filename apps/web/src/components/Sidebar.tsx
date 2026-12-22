@@ -168,14 +168,14 @@ export function GroupListItem({
       title={density === "icons" ? group.name : undefined}
       aria-label={density === "icons" ? group.name : undefined}
     >
-      <span data-morph={`group:${group.id}`} className="relative flex shrink-0"><GroupAvatar members={members} you={you} size={railTile ? 36 : 40} />{group.deviceOffline && <OfflineAvatarMark />}</span>
+      <span data-morph={`group:${group.id}`} className="relative flex shrink-0"><GroupAvatar members={members} you={you} size={railTile ? 36 : 40} />{group.deviceOffline && <OfflineAvatarMark device={group.device} />}</span>
       <div data-row-words className={cn("min-w-0 flex-1", density === "icons" && "hidden")}>
         <div className={cn("flex items-baseline justify-between gap-2", simpleRow && (slot ? "pr-11" : "pr-7"))}>
           <span className={cn("truncate text-[14px] text-ink", simpleRow ? `${group.unread ? "font-semibold" : "font-medium"} leading-5` : "font-semibold")}>{group.name}</span>
           {simpleRow && (slot ? <ShortcutBadge n={slot} /> : group.unread && <RowDot />)}
         </div>
         <div className={cn("flex items-center justify-between gap-2", slot && "pr-11")}>
-          <span className={cn("truncate", simpleRow && group.unread ? "text-ink" : "text-ink-secondary", simpleRow ? "text-[13px] leading-[18px]" : "text-[11px]")}>{group.deviceOffline ? t("sidebar.bot.offline") : group.description || groupPreview(group, state.bots, state.instances)}</span>
+          <span className={cn("truncate", simpleRow && group.unread ? "text-ink" : "text-ink-secondary", simpleRow ? "text-[13px] leading-[18px]" : "text-[11px]")}>{group.deviceOffline ? t("otherDevice.offline.row", { device: group.device?.name ?? "" }) : group.description || groupPreview(group, state.bots, state.instances)}</span>
           {!simpleRow && group.unread && <span className="size-2 shrink-0 rounded-full bg-accent" />}
         </div>
         {simpleRow && <RowStatusText unread={group.unread} />}
@@ -348,7 +348,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
           idleBeats={SIDEBAR_IDLE_BEATS}
         />
         {/* Bottom-left, clear of the status dots on the right and of the row's hover actions. */}
-        {simpleRow && <AvatarActivityDot activity={rowActivity} />}{bot.deviceOffline && <OfflineAvatarMark />}
+        {simpleRow && <AvatarActivityDot activity={rowActivity} />}{bot.deviceOffline && <OfflineAvatarMark device={bot.device} />}
         {!simpleRow && working && (
           <span
             data-testid="working-dot"
@@ -444,7 +444,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
               ) : working && !waiting && !teammateWait && !queued ? (
                 <SidebarWorkingWord bot={bot} last={last} />
               ) : (
-                <span dir="auto" className="truncate">{bot.deviceOffline ? t("sidebar.bot.offline") : preview}</span>
+                <span dir="auto" className="truncate">{bot.deviceOffline ? t("otherDevice.offline.row", { device: bot.device?.name ?? "" }) : preview}</span>
               )}
             </span>
           )}
@@ -1165,7 +1165,7 @@ export function Sidebar({ open, onClose }: {
           }}
         />
       <ConfirmDialog
-        open={deletingRoom !== undefined}
+        open={deletingRoom !== undefined} offWithDeviceOf={deletingRoom}
         {...roomDeleteCopy(deletingRoom ?? { name: "" })}
         returnFocusRef={sidebarRef}
         onCancel={() => setDeletingRoomId(null)}
@@ -1190,7 +1190,7 @@ export function Sidebar({ open, onClose }: {
         <ArchivedBotsPanel
           bots={archivedBots}
           onClose={() => setArchivedBotsOpen(false)}
-          onRestored={(message) => setTeamFeedback({ error: false, text: message })}
+          onDone={(message) => setTeamFeedback({ error: false, text: message })}
         />
       )}
       {!remoteClient && teamLibraryOpen && (

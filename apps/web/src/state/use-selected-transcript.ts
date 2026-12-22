@@ -108,7 +108,7 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
 
   const selected = state.bots.find((bot) => bot.id === state.selectedId) ?? state.groups.find((group) => group.id === state.selectedId);
   const threadId = selected?.threadId;
-  const missing = needsPage(selected);
+  const missing = !selected?.deviceOffline && needsPage(selected);
   useEffect(() => {
     if (!state.hydrated || state.activeView !== "chat" || !threadId || !missing) return;
     let stopped = false;

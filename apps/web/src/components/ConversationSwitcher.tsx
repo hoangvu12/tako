@@ -9,6 +9,7 @@ import { t } from "@/lib/i18n";
 import { compactsWhenIdle, compactThread, openCompactableChat, ownCompactIdleAfterToggle } from "@/lib/thread-compaction";
 import { openBotThread } from "@/state/thread-navigation";
 import { useStore, type Bot } from "@/state/store";
+import { useAskOnBotDevice } from "./AskConfirm";
 import { confirmConversationDelete, ConversationRows } from "./ConversationRows";
 import { useNewDeviceThread } from "./DeviceMenu";
 import { MENU_ITEM_SEPARATOR, MENU_LABEL, MENU_SHEET } from "./menu-recipe";
@@ -41,6 +42,7 @@ export function ConversationSwitcher({ bot, open, onClose, anchor }: {
   anchor: RefObject<HTMLElement | null>;
 }) {
   const { state, dispatch } = useStore();
+  const askConfirm = useAskOnBotDevice();
   const motion = useMenuMotion(open);
   const newOnDevice = useNewDeviceThread();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -114,7 +116,7 @@ export function ConversationSwitcher({ bot, open, onClose, anchor }: {
           onSetMain={canEdit ? (threadId) => setMainConversation(dispatch, bot.id, threadId) : undefined}
           onDelete={canEdit ? (conversation) => {
             onClose(true);
-            void confirmConversationDelete(conversation).then((confirmed) => {
+            void confirmConversationDelete(askConfirm, conversation).then((confirmed) => {
               if (confirmed) dispatch({ type: "deleteTask", botId: bot.id, threadId: conversation.threadId });
             });
           } : undefined}
@@ -136,7 +138,7 @@ export function ConversationSwitcher({ bot, open, onClose, anchor }: {
                 </button>
               </>
             )}
-            <button type="button" role="menuitem" data-conversation-reset="" onClick={() => { onClose(false); void resetConversation(bot.id, bot.threadId, dispatch); }} className={NEW_ITEM}>
+            <button type="button" role="menuitem" data-conversation-reset="" onClick={() => { onClose(false); void resetConversation(askConfirm, bot.id, bot.threadId, dispatch); }} className={NEW_ITEM}>
               <RotateCcw size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
               <span className="truncate">{t("chat.reset.menu")}</span>
             </button>

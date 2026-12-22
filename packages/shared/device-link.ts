@@ -32,6 +32,13 @@ export interface DeviceSettings {
   alwaysOn?: boolean;
 }
 
+export type DeviceName = Pick<WireDevice, "id" | "name">;
+
+/** On an answer put together from several Devices: the ones whose part is not in it. */
+export interface MissingDevices {
+  missingDevices?: DeviceName[];
+}
+
 export const ON_DEVICE_PARAM = "onDevice";
 export const UPLOAD_THREAD_PARAM = "threadId";
 

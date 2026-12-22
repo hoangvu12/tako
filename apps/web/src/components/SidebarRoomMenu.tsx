@@ -9,6 +9,7 @@ import { nextRename } from "@/lib/rename";
 import { useHeldMenuMotion } from "./MenuMotion";
 import { MENU_ITEM, MENU_SHEET } from "./menu-recipe";
 import { navigateThreadMenu } from "./BotProjects";
+import { OfflineInMenu, OffWhen } from "./OfflineDevice";
 
 export function RoomContextMenu({
   menu,
@@ -80,6 +81,8 @@ export function RoomContextMenu({
       style={{ top, left }}
       className={cn("fixed z-40 w-[228px] overflow-hidden", MENU_SHEET, motion.className)} {...motion.exitProps}
     >
+      {group.deviceOffline && <OfflineInMenu of={group} />}
+      <OffWhen off={group.deviceOffline}>
       {!remoteClient && describing ? (
         <div className="flex items-center gap-1 px-2 py-1">
           <input
@@ -200,6 +203,7 @@ export function RoomContextMenu({
           {t("sidebar.grok.moveTo")}
         </button>
       )}
+      </OffWhen>
       <button
         role="menuitem"
         onClick={() => {
@@ -211,7 +215,7 @@ export function RoomContextMenu({
         <ClipboardCopy size={16} className="text-ink-secondary" />
         {t("sidebar.copyConversationId")}
       </button>
-      {!remoteClient && <button
+      {!remoteClient && <OffWhen off={group.deviceOffline}><button
         role="menuitem"
         onClick={() => {
           onClose();
@@ -221,7 +225,7 @@ export function RoomContextMenu({
       >
         <Trash2 size={16} />
         {isBotChat ? t("sidebar.room.deleteBotChat") : t("sidebar.room.deleteChannel")}
-      </button>}
+      </button></OffWhen>}
     </div>,
     document.body,
   );

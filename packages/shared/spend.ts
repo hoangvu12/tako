@@ -1,6 +1,8 @@
 /** Spend wire shapes: the Battery view, a routine's cost forecast and the weekly caps, all in US dollars over the last
  * seven days. A share is of what every bot spent in that window, or of tokens while nothing there has a price. */
 
+import type { DeviceName, MissingDevices } from "./device-link.ts";
+
 export interface BatteryRow {
   kind: "bot" | "routine";
   id: string;
@@ -14,7 +16,7 @@ export interface BatteryRow {
   capUsd?: number;
 }
 
-export interface BatteryReport {
+export interface BatteryReport extends MissingDevices {
   from: string;
   to: string;
   /** "usd" when anything in the window has a price, else "tokens". */
@@ -22,6 +24,8 @@ export interface BatteryReport {
   totalUsd: number;
   totalTokens: number;
   rows: BatteryRow[];
+  /** Each Device's part of the total, when there is more than one. */
+  devices?: Array<DeviceName & { usd: number; tokens: number }>;
 }
 
 export type ForecastWarning = "frequent" | "costly" | "spike";
@@ -124,7 +128,7 @@ export interface DailyUsageSeries {
 }
 
 /** Use per day, oldest first, on the viewer's own calendar days. */
-export interface DailyUsageReport {
+export interface DailyUsageReport extends MissingDevices {
   /** YYYY-MM-DD, oldest first, ending today. */
   days: string[];
   /** "usd" when anything in the range has a price, else "tokens". */

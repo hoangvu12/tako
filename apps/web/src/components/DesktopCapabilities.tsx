@@ -6,7 +6,7 @@ type DesktopState = {
   ready: boolean;
 };
 
-const DesktopContext = createContext<DesktopState>({
+export const DesktopContext = createContext<DesktopState>({
   capabilities: initialDesktopCapabilities(),
   ready: typeof window === "undefined" || !window.duskDesktop,
 });
