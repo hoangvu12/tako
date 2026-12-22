@@ -12,7 +12,10 @@ Matches Claude Desktop 19.46022 with Claude Code 2.1.353.
   Enter (no explicit Queue or Send now), with no files or images, not opening
   with a slash command (`/name` or a plugin's `/plugin:command`). Never in
   rooms, for apps, teammates, routines, relayed lines, calls, or a turn waiting
-  on the person.
+  on the person. A message the person types on one of their devices to a bot
+  that lives on another (a server made their home) is their own there too.
+- A message that gets no quick reply leaves one log line saying why
+  (`quick reply: none in THREAD (REASON)`), never its text.
 - The route is chosen once the session's `initialize` control response has
   come (or after 5 s without one, or when the session closes). Claude Code that
   lists `quick_reply_v1` there:
@@ -84,4 +87,6 @@ bubble. With `FAKE_CLAUDE_QUICK_REPLY_MS` longer than the turn's next step the
 row never gets `quickReply`.
 
 The permanent form is in `apps/server/steer-e2e.test.ts` (the quick reply
-cases) and `apps/server/host/quick-replies.test.ts`.
+cases), `apps/server/quick-reply-other-device.e2e.test.ts` (a bot on another
+of the person's devices, reached over the device link) and
+`apps/server/host/quick-replies.test.ts`.

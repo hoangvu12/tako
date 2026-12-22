@@ -30,7 +30,7 @@ import { messageTextRefusal } from "../message-text.ts";
 import { stopReachesLiveTurn } from "../person-stops.ts";
 import type { PhoneSecretSubmissionRegistry } from "../phone-secret.ts";
 import type { ReplyTarget } from "../replies.ts";
-import type { RequestAuth } from "../request-auth.ts";
+import { madeByPerson, type RequestAuth } from "../request-auth.ts";
 import type { RoutineManager } from "../routines.ts";
 import { acceptedSendMatch, parseSendId } from "../send-idempotency.ts";
 import type { DirectSendInput, DirectSendReceipt } from "../direct-send.ts";
@@ -348,9 +348,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           }
         : undefined;
       if (phone && sendId) notePhoneSend(sendId);
-      // The bot's own shell reaches this route on a headless server (loopback is the owner), so only a
-      // paired session or the desktop capability proves a person and lifts the webhook block.
-      const personPresent = auth.kind === "session" || DESKTOP_MANAGED;
+      const personPresent = madeByPerson(auth, DESKTOP_MANAGED);
       if (personPresent && sendId && !guarded && !onCard && !appSent) noteTypedSend(threadId, sendId, text);
       if (pressKey) sendIdOfPressInFlight.set(pressKey, sendId);
       try {
@@ -426,7 +424,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           steered === "indeterminate" && current) &&
         store.taskByThread(bot.id, bot.threadId)
       ) {
-        if (auth.kind === "session" || DESKTOP_MANAGED) clearUnattended(bot.threadId);
+        if (madeByPerson(auth, DESKTOP_MANAGED)) clearUnattended(bot.threadId);
         const messages = held.items.map((item) => store.appendMessage(bot.threadId, {
           role: "user",
           kind: "text",

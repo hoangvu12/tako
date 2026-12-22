@@ -10,7 +10,7 @@ import { ATTACHMENTS_DIR, FILE_MIMES, imageMimeOf } from "../attachments.ts";
 import { onJsonBody } from "../harness/http.ts";
 import { runsOn } from "../bot-moves.ts";
 import { livesOn, type MovedOut } from "../device-move/moved-out.ts";
-import { ownerOrAdmin } from "../request-auth.ts";
+import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteContext, type RouteHandler } from "../routes/table.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { notifyPhones, phoneFrame } from "../mobile/link.ts";
@@ -64,7 +64,7 @@ function rawBody(req: IncomingMessage): Promise<Buffer> {
 
 export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payload: Record<string, unknown>, options?: { adminOnly?: boolean }) => void; here: (botId: string) => boolean;
   store: Pick<Store, "bots" | "reorderBots" | "onChange">; own: Loopback; home(): string | null; chosenHome(): string | null;
-  hostedHere: HostedHere; localBot(id: string): object | null; movedOut(botId: string): MovedOut | null }):
+  hostedHere: HostedHere; localBot(id: string): object | null; movedOut(botId: string): MovedOut | null; person(auth: RequestAuth): boolean }):
   { routes: RouteHandler; index: HomeIndex; botsElsewhere(): BotRow[]; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
   const { link, broadcast, here, store, hostedHere } = deps;
   const onlineOthers = () => new Set(link.devices().filter((device) => !device.self && device.online).map((device) => device.id));
@@ -264,9 +264,9 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   setInterval(() => index.writeOwnRowsSoon(), REWRITE_MS).unref();
   tick();
 
-  async function sendStream(deviceId: string, method: string, path: string, headers: IncomingMessage["headers"], body?: Readable) {
+  async function sendStream(deviceId: string, method: string, path: string, headers: IncomingMessage["headers"], body?: Readable, person = false) {
     try {
-      return await link.rawRequest(deviceId, APP_STREAM, { headers: appStreamRequest(method, path, headers), body });
+      return await link.rawRequest(deviceId, APP_STREAM, { headers: appStreamRequest(method, path, headers, person), body });
     } catch (error) {
       body?.destroy();
       throw error;
@@ -295,14 +295,14 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     return text === message.text ? body : Buffer.from(JSON.stringify({ ...message, text }));
   }
 
-  async function forward(deviceId: string, { req, res, url, method }: RouteContext, read?: Buffer): Promise<void> {
+  async function forward(deviceId: string, { req, res, url, method, auth }: RouteContext, read?: Buffer): Promise<void> {
     try {
       const hasBody = method !== "GET" && method !== "HEAD";
       const message = hasBody && url.pathname.endsWith("/messages") && String(req.headers["content-type"]).startsWith("application/json");
       const raw = read ?? (message ? await rawBody(req) : undefined);
       const sent = raw && message ? await withAttachmentsThere(deviceId, raw) : raw;
       const body = sent ? Readable.from(sent) : hasBody ? req : undefined;
-      const answer = await sendStream(deviceId, method, `${url.pathname}${url.search}`, sent ? { ...req.headers, "content-length": String(sent.length) } : req.headers, body);
+      const answer = await sendStream(deviceId, method, `${url.pathname}${url.search}`, sent ? { ...req.headers, "content-length": String(sent.length) } : req.headers, body, deps.person(auth));
       relayAnswer(answer, res);
     } catch (error) {
       if (res.headersSent) throw error;
@@ -449,7 +449,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   }
 
   async function answerHere(ctx: RouteContext, path: string, body: Buffer | undefined, botId?: string): Promise<void> {
-    const answer = await ownRequest(deps.own, { method: ctx.method, path, ...(ctx.req.headers["content-type"] ? { type: ctx.req.headers["content-type"] } : {}), ...(body?.length ? { body: body.toString("base64") } : {}) }, true);
+    const answer = await ownRequest(deps.own, { method: ctx.method, path, ...(ctx.req.headers["content-type"] ? { type: ctx.req.headers["content-type"] } : {}), ...(body?.length ? { body: body.toString("base64") } : {}) }, true, deps.person(ctx.auth));
     let bytes = Buffer.from(answer.body, "base64");
     if (botId && answer.type.startsWith("application/json")) {
       const { bot, ...rest } = JSON.parse(bytes.toString("utf8")) as { bot?: Wire };
