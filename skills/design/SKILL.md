@@ -82,7 +82,7 @@ draw shows on the card of the job. When a job has many Screens:
    Screen.
 3. End your turn. Their results wake you. Look at the whole then, and fix where the parts differ.
 
-Start them without `device`: a thread on another device can't reach your Designs yet.
+A thread on another device (`device`) draws in your Designs the same way, with image files from that device too.
 
 ## Another bot's Design
 

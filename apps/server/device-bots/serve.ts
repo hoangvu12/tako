@@ -23,6 +23,7 @@ export const appEvents = linkRoute("app-events",
 
 export const EXPORTS_CHOSEN_BOTS = "exports-chosen-bots";
 export const MOVES_WHOLE_BOTS = "moves-all-places-of-bots";
+export const KEEPS_DESIGNS = "keeps-designs";
 const appFeatures = linkRoute("app-features", z.object({}), z.object({ features: z.array(z.string()) }));
 
 export async function deviceSupports(link: Pick<DeviceLink, "call">, deviceId: string, feature: string, timeoutMs: number): Promise<boolean> {
@@ -170,7 +171,7 @@ function ownFrames(own: Loopback, ownQueues: () => BotQueuedMessages) {
 
 export function serveOwnApp(link: DeviceLink, own: Loopback, ownQueues: () => BotQueuedMessages): void {
   link.handle(appRequest, (input) => ownRequest(own, input));
-  link.handle(appFeatures, async () => ({ features: [EXPORTS_CHOSEN_BOTS, MOVES_WHOLE_BOTS] }));
+  link.handle(appFeatures, async () => ({ features: [EXPORTS_CHOSEN_BOTS, MOVES_WHOLE_BOTS, KEEPS_DESIGNS] }));
   link.handle(appEvents, ownFrames(own, ownQueues));
   link.handleRawRequest(APP_STREAM, ownStream(own));
 }

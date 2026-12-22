@@ -5,6 +5,10 @@ import { DatabaseSync } from "node:sqlite";
 import { gzipSync } from "node:zlib";
 import { afterAll, afterEach, beforeAll, expect, it } from "vite-plus/test";
 
+import { designFilePath, designPath, designPicturePath } from "../../packages/shared/design/routes.ts";
+import { tripsDesign } from "../../scripts/testing/chat-gallery/design-samples.ts";
+import { KeptFiles } from "./designs/kept-files.ts";
+import { DesignStore, summaryOf } from "./designs/store.ts";
 import { BOT_PLACES, foldersOf } from "./device-move/places.ts";
 import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
 import type { BotRecord, Message, TaskRecord } from "./store.ts";
@@ -337,6 +341,13 @@ it("knows every place that holds something of a bot, and brings along what goes 
   put("command-allowlist.json", JSON.stringify({ version: 1, rules: [{ id: "00000000-0000-4000-8000-000000000001", botId: bot.id, command: "make seeds", cwd: "/srv/garden", providerInstanceId: "claude" }] }));
   put("profile-learned.json", JSON.stringify({ learned: [{ id: "l1", text: "Likes tea", line: "- 2026-11-02 \u00b7 learned by Linnet \u00b7 Likes tea", botId: bot.id, botName: "Linnet", at: AT }], removed: [] }));
   writeFileSync(join(laptopC.dataDir, "memory-journal", `${bot.id}.rotated.ndjson.gz`), gzipSync("an earlier change\n"));
+  const design = tripsDesign(bot.id), designs = new DesignStore(join(laptopC.dataDir, "designs")), designFiles = new KeptFiles(join(laptopC.dataDir, "designs"));
+  const [picture, image, font] = [`${design.id}-${design.revision}.png`, "img_0123456789abcdef_1x1.png", "lora_5.2.8_400-normal_latin.woff2"];
+  designs.save(bot.id, Buffer.from(JSON.stringify(design)), summaryOf(design));
+  designs.savePicture(bot.id, picture, PNG);
+  designs.setPicture(bot.id, design.id, { file: picture, w: 1, h: 1 });
+  designFiles.save(bot.id, image, PNG);
+  designFiles.save(bot.id, font, Buffer.from("a font"));
   const db = new DatabaseSync(join(laptopC.dataDir, "messages.db"));
   db.prepare("INSERT INTO library_digests (scope, period, start, end, version, spans, written_at) VALUES (?, 'day', '2026-11-02', '2026-11-02', 1, ?, ?)").run(`bot:${bot.id}`, JSON.stringify([{ text: "Planned the beds.", threadId: bot.threadId }]), AT);
   const notice = db.prepare("INSERT INTO notification_log (id, at, kind, bot_id, bot_name, thread_id, title, body, for_person, read) VALUES (?, ?, 'done', ?, 'Linnet', ?, 'Linnet', 'The beds are ready.', 'person-1', 1)");
@@ -353,6 +364,8 @@ it("knows every place that holds something of a bot, and brings along what goes 
     const page = (await messagesOn(server, bot.threadId)).find((message) => message.kind === "app");
     return {
       document: await ok(server, "GET", `bots/${bot.id}/documents/${document.id}`),
+      design: await (await fetch(server.url + designPath(bot.id, design.id))).json(),
+      designFiles: await Promise.all([designPicturePath(bot.id, picture), designFilePath(bot.id, image), designFilePath(bot.id, font)].map(async (path) => Buffer.from(await (await fetch(server.url + path)).arrayBuffer()))),
       page: (await ok(server, "GET", `threads/${bot.threadId}/messages/${page.id}/app`)).srcdoc.includes("<h1>Beds</h1>"),
       data: await ok(server, "GET", `bots/${bot.id}/data`),
       rows: (await ok(server, "POST", `bots/${bot.id}/data/page`, { table: "sales", offset: 0, limit: 10 })).rows,
@@ -364,7 +377,7 @@ it("knows every place that holds something of a bot, and brings along what goes 
     };
   };
   const before = await shows(laptopC);
-  expect(before).toMatchObject({ document: { content: "Water at dawn.", by: "person", versions: [{ version: 1, by: "bot" }] }, page: true, data: { tables: [{ name: "sales", rowCount: 2 }], sheet: { cards: [{ title: "By region" }] } }, chart: 200, skillUse: { digging: { uses: 3, pinned: true } }, reviewSteps: [4], digests: [{ spans: [{ text: "Planned the beds." }] }] });
+  expect(before).toMatchObject({ document: { content: "Water at dawn.", by: "person", versions: [{ version: 1, by: "bot" }] }, page: true, design, designFiles: [PNG, PNG, Buffer.from("a font")], data: { tables: [{ name: "sales", rowCount: 2 }], sheet: { cards: [{ title: "By region" }] } }, chart: 200, skillUse: { digging: { uses: 3, pinned: true } }, reviewSteps: [4], digests: [{ spans: [{ text: "Planned the beds." }] }] });
   expect(before.history).toEqual(expect.arrayContaining([expect.objectContaining({ field: "soul", before: "Water the beds.", canRestore: true })]));
   expect(before.rows).toHaveLength(2);
 
@@ -372,7 +385,7 @@ it("knows every place that holds something of a bot, and brings along what goes 
   const places = placesHolding(laptopC.dataDir, bot.id, chats);
   expect(places.filter((place) => !BOT_PLACES[place])).toEqual([]);
   const goingAlong = places.filter((place) => BOT_PLACES[place]!.startsWith("goes along"));
-  expect(goingAlong).toEqual(expect.arrayContaining(["workspaces/<bot>", "bots/<bot>", "bot-documents/<bot>", "box-uploads/<bot>", "messages.db messages", "waits.json", "spend-caps.json", "connector-accounts.json", "messages.db tracked_tasks", "routines.json", "messages.db library_files"]));
+  expect(goingAlong).toEqual(expect.arrayContaining(["workspaces/<bot>", "bots/<bot>", "bot-documents/<bot>", "designs/<bot>", "box-uploads/<bot>", "messages.db messages", "waits.json", "spend-caps.json", "connector-accounts.json", "messages.db tracked_tasks", "routines.json", "messages.db library_files"]));
   const { staysBehind } = await ok(laptopC, "GET", `device-moves/${bot.id}/plan?deviceId=${desktopF.id}`);
   expect(staysBehind.map((one: { kind: string }) => one.kind)).toEqual(["webhook", "botApi", "browserSteps", "command"]);
 

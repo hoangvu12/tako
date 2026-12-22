@@ -8,6 +8,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "./control-dusk.ts";
 import { waitForExit } from "../apps/server/testing/cleanup.ts";
 import { escapeAttribute } from "../apps/web/src/lib/composer-attachments.ts";
+import { KeptFiles } from "../apps/server/designs/kept-files.ts";
+import { DesignStore, summaryOf } from "../apps/server/designs/store.ts";
+import { designFilePath, designPath, designPicturePath, designsPath } from "../packages/shared/design/routes.ts";
+import { tripsDesign } from "./testing/chat-gallery/design-samples.ts";
+import { encodePng } from "./testing/png.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PASSWORD = "fixture-backup-password-only";
@@ -134,6 +139,20 @@ export async function verifyWorkspaceBackup(report: (event: unknown) => void = (
     assert.equal((await api(source, "PATCH", `/api/bots/${bot.id}/skills/backup-check`, { enabled: true })).status, 200);
     const sourceSkills = (await api(source, "GET", `/api/bots/${bot.id}/skills`)).body;
     assert.equal(sourceSkills.skills[0].enabled, true);
+    const design = tripsDesign(bot.id), pixels = encodePng(4, 3, () => [20, 120, 80]), image = "img_0123456789abcdef_4x3.png";
+    const picture = { file: `${design.id}-${design.revision}.png`, w: 4, h: 3 }, designsDir = join(source.info.dataDir, "designs");
+    const designStore = new DesignStore(designsDir);
+    designStore.save(bot.id, Buffer.from(JSON.stringify(design)), summaryOf(design));
+    designStore.savePicture(bot.id, picture.file, pixels);
+    designStore.setPicture(bot.id, design.id, picture);
+    new KeptFiles(designsDir).save(bot.id, image, pixels);
+    const opened = async (fixture: VerificationServer) => ({
+      list: (await api(fixture, "GET", designsPath(bot.id))).body,
+      design: (await api(fixture, "GET", designPath(bot.id, design.id))).body,
+      files: await Promise.all([designPicturePath(bot.id, picture.file), designFilePath(bot.id, image)].map(async (path) => Buffer.from(await (await fetch(`${fixture.info.url}${path}`)).arrayBuffer()))),
+    });
+    const sourceDesigns = await opened(source);
+    assert.deepEqual(sourceDesigns, { list: { designs: [{ ...summaryOf(design), picture }] }, design, files: [pixels, pixels] });
     const attachment = Buffer.from("Full workspace attachment ✓\n", "utf8");
     const uploaded = await fetch(`${source.info.url}/api/files?name=backup-note.txt`, {
       method: "POST", headers: { "content-type": "text/plain" }, body: attachment,
@@ -209,6 +228,7 @@ export async function verifyWorkspaceBackup(report: (event: unknown) => void = (
     assert.equal(readFileSync(join(destination.info.dataDir, "workspaces", bot.id, "MEMORY.md"), "utf8"), memory);
     assert.equal((await api(destination, "GET", `/api/bots/${bot.id}/skills/backup-check`)).body.text, skill);
     assert.deepEqual((await api(destination, "GET", `/api/bots/${bot.id}/skills`)).body, sourceSkills);
+    assert.deepEqual(await opened(destination), sourceDesigns);
     const restoredConfig = JSON.parse(readFileSync(join(destination.info.dataDir, "config.json"), "utf8"));
     assert.equal(restoredConfig.profile.name, "Workspace backup fixture");
     assert.deepEqual(restoredConfig.tts, destinationConfig.tts);
@@ -226,7 +246,7 @@ export async function verifyWorkspaceBackup(report: (event: unknown) => void = (
     const continued = (await api(destination, "GET", "/api/bots?messages=200")).body.bots.find((candidate: { id: string }) => candidate.id === bot.id);
     assert.ok(continued.messages.length > restored.messages.length);
     for (const message of restored.messages) assert.deepEqual(continued.messages.find((candidate: { id: string }) => candidate.id === message.id), message);
-    const result = { ok: true, identicalIds: true, transcriptPreserved: true, conversationContinued: true, attachmentBytesPreserved: true, skillAndProfilePreserved: true, sourceCredentialsExcluded: true, destinationCredentialsUnchanged: true, clientStateAllowlisted: true, oldDataSafetyCopy: true, evidencePath, logs: [source.info.logPath, destination.info.logPath] };
+    const result = { ok: true, identicalIds: true, transcriptPreserved: true, conversationContinued: true, attachmentBytesPreserved: true, skillAndProfilePreserved: true, designsPreserved: true, sourceCredentialsExcluded: true, destinationCredentialsUnchanged: true, clientStateAllowlisted: true, oldDataSafetyCopy: true, evidencePath, logs: [source.info.logPath, destination.info.logPath] };
     record(result);
     return result;
   } finally {

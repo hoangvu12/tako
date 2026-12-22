@@ -18,6 +18,7 @@ import { closeCanvas, type CanvasTarget } from "./open-canvas";
 import { useCanvasView } from "./use-canvas-view";
 import { usePlayedDesign, type PlayedDesign } from "./use-played-design";
 import { useRenderer } from "./use-renderer";
+import { whyUnread } from "./why-unread";
 import { WorkerCursors } from "./WorkerCursors";
 
 const ENDS_SOFTLY = "transition-opacity duration-200 ease-out motion-reduce:transition-none";
@@ -28,7 +29,7 @@ export function DesignCanvas({ target }: { target: CanvasTarget }) {
   const { noDragStyle } = useCaptionChrome();
   const chat = state.bots.find((bot) => bot.id === target.openedFromChatId);
   const played = usePlayedDesign(target.botId, target.designId, latestRevision(chat?.messages, target));
-  const { design, problem, retry } = played;
+  const { design, problem, reason, retry } = played;
   const name = played.name ?? target.name;
   return (
     <section
@@ -46,7 +47,7 @@ export function DesignCanvas({ target }: { target: CanvasTarget }) {
       </div>
       <Surface key={target.designId} played={played} target={target} name={name} picksGoTo={chat?.id === target.botId ? chat.threadId : null} />
       {problem === "gone" && <Says title={t("design.canvas.gone")}>{t("design.canvas.goneHint")}</Says>}
-      {problem === "unread" && !design && <Says title={t("design.canvas.unread", { name })} onRetry={retry} />}
+      {problem === "unread" && !design && <Says title={t("design.canvas.unread", { name })} onRetry={retry}>{whyUnread(state.bots.find((bot) => bot.id === target.botId), reason)}</Says>}
       {!problem && !design && <Opening key={target.designId} name={name} />}
     </section>
   );
