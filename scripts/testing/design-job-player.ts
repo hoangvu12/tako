@@ -34,7 +34,7 @@ export function startJob(app: DesignsApp, job: DesignJob, cardId: string): Playe
     store.save(botId, Buffer.from(JSON.stringify(design)), summaryOf(design));
   };
   serve(job.design);
-  const serverJob: ServerJob = { chat: app.threadId, askedIn: undefined, botId, drawing: new Set(), endsAs: "done" };
+  const serverJob: ServerJob = { chat: app.threadId, askedIn: undefined, botId, openedAt: Date.now(), drawing: new Set(), endsAs: "done", over: () => undefined };
   let said: Promise<object> = Promise.resolve({});
   const deps: DesignCardDeps = {
     store,
@@ -46,6 +46,7 @@ export function startJob(app: DesignsApp, job: DesignJob, cardId: string): Playe
     patch(threadId, _messageId, message) { said = said.then(async (before) => { await send({ kind: "message.patch", threadId, message: { ...before, ...message } }); return { ...before, ...message }; }); },
     cardsOf: () => [],
     jobEnded: () => undefined,
+    during: (_botId, work) => work(),
     pictureOf,
   };
   const cards = new DesignCards(deps);
