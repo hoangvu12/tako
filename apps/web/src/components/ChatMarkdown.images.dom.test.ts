@@ -197,7 +197,7 @@ describe("one viewer for the whole conversation", () => {
   const picture = (name: string) => `![${name}](/workspace/${name}.png)`;
   const conversation = (messages: Record<string, string>, id = "chat-1", loaded = Object.keys(messages)) => {
     const transcript = createRef<HTMLDivElement>();
-    return createElement("div", { key: id, ref: transcript }, createElement(ConversationImageViewer, { conversation: id, transcript, messages: loaded.map((messageId) => ({ id: messageId })), children: Object.entries(messages).map(([messageId, text]) =>
+    return createElement("div", { ref: transcript }, createElement(ConversationImageViewer, { conversation: id, transcript, messages: loaded.map((messageId) => ({ id: messageId })), children: Object.entries(messages).map(([messageId, text]) =>
       createElement("div", { key: messageId, "data-mid": messageId }, createElement(MessageImageViewer, null, createElement(ChatMarkdown, { text, message: { threadId: "thread-1", messageId } })))) }));
   };
   const strip = () => [...document.querySelectorAll<HTMLImageElement>("[role=dialog] button[aria-label^='View media'] img")].map((image) => /messages\/(\w+)\//.exec(image.src)?.[1]);
@@ -290,9 +290,9 @@ describe("one viewer for the whole conversation", () => {
 
   it("keeps a loaded message's picture when another chat on the page draws a row with the same id", async () => {
     const other = conversation({ two: "Only words." }, "chat-2");
-    await show([conversation({ one: picture("a"), two: picture("b") }), other]);
+    await show(createElement("div", null, conversation({ one: picture("a"), two: picture("b") }), other));
     await click("Open image full screen", "one");
-    await show([conversation({ one: picture("a") }, "chat-1", ["one", "two"]), other]);
+    await show(createElement("div", null, conversation({ one: picture("a") }, "chat-1", ["one", "two"]), other));
     expect(strip()).toEqual(["one", "two"]);
   });
 
