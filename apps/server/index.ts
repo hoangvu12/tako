@@ -5111,12 +5111,12 @@ bus.subscribe((event: RuntimeEvent) => {
       idleCompaction.usage(event.threadId, event);
       if (event.contextTokens !== undefined) compactionRows.usage(event.threadId, event.contextTokens);
     } else if (event.type === "turn.started") {
-      idleCompaction.turnStarted(event.threadId);
+      idleCompaction.turnStarted(event.threadId, compactingTurns.has(event.threadId));
       if (compactingTurns.has(event.threadId) && event.turnId) compactionTurnIds.add(event.turnId);
     } else if (event.type === "turn.completed") {
-      const compaction = compactingTurns.delete(event.threadId);
+      compactingTurns.delete(event.threadId);
       compactionRows.turnEnded(event.threadId);
-      const { cacheExpiresAt } = idleCompaction.turnEnded(event.threadId, compaction);
+      const { cacheExpiresAt } = idleCompaction.turnEnded(event.threadId);
       const bot = store.botByThread(event.threadId);
       if (bot && cacheExpiresAt !== undefined && compactableChat(bot.id, event.threadId) && store.taskByThread(bot.id, event.threadId)?.cacheExpiresAt !== cacheExpiresAt) {
         store.patchTask(bot.id, event.threadId, { cacheExpiresAt });

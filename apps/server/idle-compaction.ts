@@ -37,6 +37,7 @@ interface Clock {
   requestStartedAt?: number;
   ttlSeconds?: number;
   contextTokens?: number;
+  compacting?: boolean;
 }
 
 export interface IdleCompactionDeps {
@@ -62,9 +63,10 @@ export function createIdleCompaction(deps: IdleCompactionDeps) {
     const expiry = expiresAt(clock);
     return expiry !== undefined && (clock?.ttlSeconds ?? 0) >= HOUR_TTL_SECONDS ? expiry - COMPACT_LEAD_MS : undefined;
   };
-  const armable = (threadId: string): boolean => {
-    const facts = deps.facts(threadId), clock = clocks.get(threadId);
-    return Boolean(facts) && !idleSkip({ ...facts!, contextTokens: clock?.contextTokens ?? facts!.contextTokens, busy: false, awaitingAnswer: false, backgroundRunning: false, queued: false }, false);
+  const armsAt = (threadId: string): number | undefined => {
+    const facts = deps.facts(threadId), clock = clocks.get(threadId), expiry = expiresAt(clock), at = fireAt(clock);
+    if (!facts || clock?.compacting || at === undefined || expiry === undefined || deps.now() >= expiry) return undefined;
+    return idleSkip({ ...facts, contextTokens: clock?.contextTokens ?? facts.contextTokens, busy: false, awaitingAnswer: false, backgroundRunning: false, queued: false }, false) ? undefined : at;
   };
   const fire = (threadId: string) => {
     armed.delete(threadId);
@@ -82,18 +84,21 @@ export function createIdleCompaction(deps: IdleCompactionDeps) {
       clocks.set(threadId, clock);
     },
 
-    turnStarted: disarm,
-
-    turnEnded(threadId: string, compaction: boolean): { cacheExpiresAt: number | undefined } {
-      const clock = clocks.get(threadId), expiry = expiresAt(clock), at = fireAt(clock);
-      if (!compaction && at !== undefined && armable(threadId)) armed.set(threadId, deps.after(Math.max(0, at - deps.now()), () => fire(threadId)));
-      return { cacheExpiresAt: expiry };
+    turnStarted(threadId: string, compaction: boolean): void {
+      disarm(threadId);
+      clocks.set(threadId, { ...clocks.get(threadId), compacting: compaction });
     },
 
-    compactsWhenIdle: armable,
+    turnEnded(threadId: string): { cacheExpiresAt: number | undefined } {
+      const at = armsAt(threadId);
+      if (at !== undefined) armed.set(threadId, deps.after(Math.max(0, at - deps.now()), () => fire(threadId)));
+      return { cacheExpiresAt: expiresAt(clocks.get(threadId)) };
+    },
+
+    compactsWhenIdle: (threadId: string): boolean => armsAt(threadId) !== undefined,
 
     settingsChanged(): void {
-      for (const threadId of armed.keys()) if (!armable(threadId)) disarm(threadId);
+      for (const threadId of armed.keys()) if (armsAt(threadId) === undefined) disarm(threadId);
     },
   };
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { createCacheKeepWarm, type KeepWarmTarget } from "./cache-keepwarm.ts";
 import { createIdleCompaction, type IdleFacts } from "./idle-compaction.ts";
 
 const HOUR = 60 * 60_000;
@@ -34,9 +35,9 @@ function harness(facts: Partial<IdleFacts> = {}) {
   };
   const turn = (startedAt: number, usage: { cacheTtlSeconds?: number; contextTokens?: number } = { cacheTtlSeconds: 3600 }, compaction = false) => {
     now = startedAt;
-    idle.turnStarted("t1");
+    idle.turnStarted("t1", compaction);
     idle.usage("t1", { requestStartedAt: startedAt, contextTokens: 250_000, ...usage });
-    return idle.turnEnded("t1", compaction).cacheExpiresAt;
+    return idle.turnEnded("t1").cacheExpiresAt;
   };
   return { idle, turn, advanceTo, compacted, setFacts: (over: Partial<IdleFacts>) => { current = idleThread(over); } };
 }
@@ -130,5 +131,73 @@ describe("idle compaction", () => {
     h.turn(0);
     h.advanceTo(2 * HOUR);
     expect(h.compacted).toEqual([]);
+  });
+});
+
+describe("keep-warm beside idle compaction", () => {
+  const target: KeepWarmTarget = { threadId: "t1", botId: "b1", instanceId: "claude" };
+
+  function chat() {
+    let now = 0;
+    let timers: { at: number; fire: () => void; live: boolean }[] = [];
+    const after = (ms: number, fire: () => void) => {
+      const timer = { at: now + ms, fire, live: true };
+      timers.push(timer);
+      return { cancel: () => { timer.live = false; } };
+    };
+    const compacted: string[] = [], pings: string[] = [];
+    const idle = createIdleCompaction({ now: () => now, after, facts: () => idleThread(), compact: (threadId) => compacted.push(threadId) });
+    const keepWarm = createCacheKeepWarm({
+      now: () => now, after,
+      windowMs: () => 3 * HOUR,
+      ineligible: ({ threadId }) => idle.compactsWhenIdle(threadId) ? "this chat compacts when idle instead" : null,
+      busy: () => false,
+      ping: async ({ threadId }) => { pings.push(threadId); return { ok: true, input: 4, cacheRead: 240_000, cacheWrite: 30, output: 2, costUsd: 0.05, model: null }; },
+      hold: () => {}, book: () => {}, changed: () => {},
+    });
+    const turn = (usage: { cacheTtlSeconds?: number }, compaction = false) => {
+      keepWarm.noteTurnStarted("t1");
+      idle.turnStarted("t1", compaction);
+      idle.usage("t1", { requestStartedAt: now, contextTokens: 240_000, ...usage });
+      keepWarm.noteTurnCompleted(target, { ok: true, contextTokens: 240_000 });
+      idle.turnEnded("t1");
+    };
+    const firstHour = async () => {
+      const end = now + HOUR;
+      for (let next; (next = timers.filter((t) => t.live && t.at <= end).sort((a, b) => a.at - b.at)[0]);) {
+        now = next.at;
+        next.live = false;
+        next.fire();
+        for (let i = 0; i < 10; i++) await Promise.resolve();
+      }
+      timers = timers.filter((t) => t.live);
+      now = end;
+      return { idleCompacted: compacted.length > 0, keepWarmPinged: pings.length > 0 };
+    };
+    return { turn, firstHour };
+  }
+
+  const firstHourAfter = async (usage: { cacheTtlSeconds?: number }, compaction = false) => {
+    const c = chat();
+    c.turn(usage, compaction);
+    return c.firstHour();
+  };
+
+  it("keeps a 240k chat warm unless idle compaction arms for it, and then only compacts it", async () => {
+    expect({
+      unknownTtl: await firstHourAfter({}),
+      fiveMinutes: await firstHourAfter({ cacheTtlSeconds: 300 }),
+      oneHour: await firstHourAfter({ cacheTtlSeconds: 3600 }),
+      oneHourAfterItsOwnCompaction: await firstHourAfter({ cacheTtlSeconds: 3600 }, true),
+    }).toEqual({
+      unknownTtl: { idleCompacted: false, keepWarmPinged: true },
+      fiveMinutes: { idleCompacted: false, keepWarmPinged: true },
+      oneHour: { idleCompacted: true, keepWarmPinged: false },
+      oneHourAfterItsOwnCompaction: { idleCompacted: false, keepWarmPinged: true },
+    });
+  });
+
+  it("keeps a chat warm when the first request after a restart only read the cache, so no expiry is known yet", async () => {
+    expect(await firstHourAfter({ cacheTtlSeconds: undefined })).toEqual({ idleCompacted: false, keepWarmPinged: true });
   });
 });
