@@ -22,6 +22,7 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
 }));
 
 import { setLocale } from "@/lib/i18n";
+import { loadSidebarDensity } from "@/lib/sidebar-preferences";
 import { tilesClearCorner } from "./SidebarTiles";
 import { WindowFrameBar } from "./WindowFrameBar";
 
@@ -59,7 +60,7 @@ describe("the window frame's top bar", () => {
     expect(bar()!.hasAttribute("data-window-drag"), "the drag region every header marks (window-drag-regions.test.ts)").toBe(true);
     expect(host.querySelector("[data-frame-bar-start]")!.className).toContain("pl-20");
     const buttons = [...bar()!.querySelectorAll("button")].map((button) => button.getAttribute("aria-label"));
-    expect(buttons, "the app's settings alone: no rail button, and no update while there is none").toEqual(["App settings"]);
+    expect(buttons, "no update while there is none").toEqual(["Collapse sidebar", "App settings"]);
   });
 
   it("spans the window under its rail, so the place it names sits in the window's middle with equal sides", async () => {
@@ -131,6 +132,17 @@ describe("the window frame's top bar", () => {
     await act(async () => root!.render(createElement(WindowFrameBar)));
     expect(bar()).not.toBeNull();
     expect(fixture.frameDrawn).toHaveBeenLastCalledWith(true);
+  });
+
+  it("collapses the sidebar to its avatars and expands it again, and keeps the choice", async () => {
+    await mount(createElement(WindowFrameBar));
+    const toggle = () => act(async () => bar()!.querySelector<HTMLButtonElement>("[data-sidebar-toggle]")!.click());
+    await toggle();
+    expect(bar()!.querySelector("[aria-label='Expand sidebar'][aria-expanded='false']")).not.toBeNull();
+    expect(loadSidebarDensity()).toBe("icons");
+    await toggle();
+    expect(bar()!.querySelector("[aria-label='Collapse sidebar'][aria-expanded='true']")).not.toBeNull();
+    expect(loadSidebarDensity()).toBe("comfortable");
   });
 
   it("opens the app's settings", async () => {

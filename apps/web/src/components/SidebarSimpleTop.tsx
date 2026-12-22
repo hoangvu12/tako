@@ -17,8 +17,8 @@ export const GROK_HOVER_TINT = "hover:bg-[linear-gradient(rgba(28,28,28,0.035),r
 const SIMPLE_TOP_TINT = GROK_HOVER_TINT;
 const SIMPLE_TOP_FOCUS = GROK_FOCUS;
 export const SIMPLE_TOP_BUTTON = `${SIMPLE_TOP} ${SIMPLE_TOP_TINT} aria-expanded:bg-[linear-gradient(rgba(28,28,28,0.06),rgba(28,28,28,0.06))] ${SIMPLE_TOP_FOCUS}`;
-/** The same round control for the button of the window's rail, which is shown most of the time: its aria-expanded never
- * wears the tint of an open menu. */
+/** The same round control for the button that collapses the sidebar: its aria-expanded never wears the tint of an open
+ * menu. */
 export const SIMPLE_TOP_TOGGLE = `${SIMPLE_TOP} ${SIMPLE_TOP_TINT} ${SIMPLE_TOP_FOCUS}`;
 
 /** Search and New in the top corner of Simple's sidebar in a framed window: plain icons, each its own button. */
