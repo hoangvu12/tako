@@ -40,7 +40,7 @@ export function startScreens(deps: { link: DeviceLink; app: Pick<DesktopApp, "as
     if ("error" in reply.body) throw new DeviceLinkError(reply.status, reply.body.error);
     return reply.body.state as never;
   };
-  for (const action of Object.keys(ROUTES) as ScreenAction[]) link.handle(ROUTES[action], answerHere(action));
+  for (const action of Object.keys(ROUTES) as ScreenAction[]) link.handle(ROUTES[action] as typeof ROUTES.watch, answerHere(action));
 
   return async ({ req, res, path: asked, method, auth, json, readBody }) => {
     const [, deviceId, action] = /^\/api\/screens\/([\w-]+)\/(open|still|watch|sharing)$/.exec(asked) ?? [];
