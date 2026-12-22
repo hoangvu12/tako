@@ -3,8 +3,9 @@ import { Globe, Hand, Loader2, LockKeyhole, Moon, X } from "../icons";
 import { browserUnavailableReason } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
 import { usePageVisible } from "@/lib/page-visible";
+import { useDeviceApi } from "@/lib/other-device";
 import { api, useStore, type Bot } from "@/state/store";
-import { askConfirm } from "./ConfirmDialog";
+import { useAskOnBotDevice } from "./AskConfirm";
 import { BrowserProfilesManager } from "./BrowserProfilesManager";
 import { ChromeRow, type BrowserNav, type BrowserTab } from "./browser/ChromeRow";
 import { MoreMenu } from "./browser/MoreMenu";
@@ -40,6 +41,7 @@ function tabsOf(value: unknown): BrowserTab[] {
  * hold: one of the same person's, when none of their views uses it or when they take it over here.
  */
 export function LiveBrowser({ bot, signIn }: { bot: Bot; signIn?: BrowserSignIn }) {
+  const askConfirm = useAskOnBotDevice();
   const { state } = useStore();
   const [fallback, setFallback] = useState(false);
   const stream = state.config?.browserEngine?.engine === "chrome" && !fallback;
@@ -377,6 +379,7 @@ export function LiveBrowser({ bot, signIn }: { bot: Bot; signIn?: BrowserSignIn 
 export function BrowserPanel({ bot, signIn }: { bot: Bot; signIn?: BrowserSignIn }) {
   const { state } = useStore();
   const engine = state.config?.browserEngine;
+  const request = useDeviceApi();
   const [requested, setRequested] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [admin, setAdmin] = useState<boolean | null>(null);
@@ -384,7 +387,7 @@ export function BrowserPanel({ bot, signIn }: { bot: Bot; signIn?: BrowserSignIn
   const installing = requested || engine?.installing === true;
   const install = async () => {
     setError(null); setRequested(true);
-    try { await api("/api/browser-engine/install", { method: "POST" }); }
+    try { await request("/api/browser-engine/install", { method: "POST" }); }
     catch (cause) { setError(friendlyError(cause)); }
     finally { setRequested(false); }
   };

@@ -108,7 +108,7 @@ export function InboxReading({ view, row, now, position, onStep }: {
           <div className="min-w-0 flex-1 space-y-2">
             <div className="text-[13px] font-semibold text-ink">{t("inbox.you")}</div>
             {row.tab === "done" && <p className="flex items-center gap-1.5 text-[13px] text-ink-secondary"><Check size={14} aria-hidden="true" />{settledLabel(row)}</p>}
-            <InboxAnswer kind={kind} view={view} row={row} asker={asker} />
+            <InboxAnswer key={row.id} kind={kind} view={view} row={row} asker={asker} />
           </div>
         </section>
       </div>

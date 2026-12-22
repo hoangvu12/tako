@@ -6,6 +6,7 @@ import { popoverClosesOnKey, usePopoverDismiss } from "@/hooks/use-popover-dismi
 import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { copyMessage } from "@/lib/message-copy";
+import { useOtherDevice } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { MENU_ITEM, MENU_SHEET } from "./menu-recipe";
 import { EASE_OUT, REDUCED, SPRING } from "@/lib/motion-presets";
@@ -260,6 +261,7 @@ export function MessageActions({
 }
 
 export function ReplyAction({ onReply, own = false }: { onReply: () => void; own?: boolean }) {
+  if (useOtherDevice()?.offline) return null;
   return (
     <button type="button" onClick={onReply} aria-label={t("chat.replyToMessage")} title={t("chat.replyToMessage")} className={messageActionClass}>
       <Icon name={own ? "arrow-u-up-right" : "arrow-u-up-left"} size={14} />

@@ -14,7 +14,7 @@ import { KeyCheckNote } from "./KeyCheckNote";
 import { FormDialog } from "../ListRows";
 import { fieldLabelCls, smallButtonCls } from "../ui/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
-import { askConfirm } from "../ConfirmDialog";
+import { useAskOnBotDevice } from "../AskConfirm";
 
 /** A key field: the panel's quiet hairline box, no fill, unchanged on hover and focus (the caret marks it). */
 export const KEY_FIELD = "h-7 w-full min-w-0 rounded-lg border border-transparent bg-transparent px-2.5 font-mono text-[12px] leading-7 text-ink placeholder:font-sans placeholder:text-ink-tertiary outline-none disabled:opacity-60";
@@ -153,6 +153,7 @@ export function KeyRow({
   children?: ReactNode;
 }) {
   const { state, dispatch, refreshInstances } = useStore();
+  const askConfirm = useAskOnBotDevice();
   const titleId = useId();
   const [draft, setDraft] = useState("");
   const [shown, setShown] = useState(false);

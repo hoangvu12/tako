@@ -42,9 +42,9 @@ describe("ArchivedBotRow", () => {
   });
 
   it("spells out that Delete all permanently removes every archived bot", () => {
-    const copy = archivedDeleteAllCopy();
+    const copy = archivedDeleteAllCopy([waffle()]);
     expect(copy.title).toBe("Delete all archived bots?");
-    expect(copy.body).toMatch(/can't be undone/i);
+    expect(copy.body).toMatch(/^To be deleted: Waffle\. .*can't be undone/i);
     expect(copy.confirmLabel).toBe("Delete all");
     expect(copy.tone).toBe("danger");
   });

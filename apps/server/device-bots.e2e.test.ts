@@ -25,8 +25,8 @@ let writer: { id: string };
 let scout: { id: string; threadId: string };
 let scouts: string;
 
-type ListedBot = { id: string; threadId: string; name: string; approvalMode?: string; section?: string; deviceOffline?: boolean; unread?: boolean; defaultBot?: unknown; sidebarHidden?: boolean; tasks?: Array<{ threadId: string; activity?: string; unread?: boolean }> };
-type ListedGroup = { id: string; name: string; deviceOffline?: boolean };
+type ListedBot = { id: string; threadId: string; name: string; approvalMode?: string; section?: string; device?: { id: string; name: string }; deviceOffline?: boolean; unread?: boolean; defaultBot?: unknown; sidebarHidden?: boolean; teamCopyOf?: string; tasks?: Array<{ threadId: string; activity?: string; unread?: boolean }> };
+type ListedGroup = { id: string; name: string; device?: { id: string; name: string }; deviceOffline?: boolean };
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
 async function api(server: RestartableServer, method: string, path: string, body?: unknown): Promise<any> {
@@ -88,6 +88,20 @@ describe("one bot list across Devices", () => {
     await expect.poll(async () => (await bot(serverA, writer.id))?.name, POLL).toBe("Writer");
     const boot = await api(desktopD, "GET", `/api/boot?messages=20&selected=${scout.id}`);
     expect(boot.chat.bots.map((one: ListedBot) => one.id)).toContain(scout.id);
+  });
+
+  it("marks a team copy on the other Device as one, so a picker can offer the bot once", async () => {
+    const copy = (await listed(serverA)).bots.find((one) => one.teamCopyOf === scout.id);
+    expect(copy).toBeDefined();
+    await expect.poll(async () => (await bot(desktopD, copy!.id))?.teamCopyOf, POLL).toBe(scout.id);
+  });
+
+  it("names the Device each bot and room of the other one lives on, from either side, and none for its own", async () => {
+    expect((await bot(desktopD, scout.id))?.device).toEqual({ id: serverA.id, name: "server-a" });
+    expect((await group(desktopD, scouts))?.device).toEqual({ id: serverA.id, name: "server-a" });
+    expect((await bot(serverA, writer.id))?.device).toEqual({ id: desktopD.id, name: "desktop-d" });
+    expect((await bot(desktopD, writer.id))?.device).toBeUndefined();
+    expect((await group(serverA, scouts))?.device).toBeUndefined();
   });
 
   it("opens a bot on the other Device, shows its card and its unread reply, and clears both from desktop-d", async () => {
@@ -171,14 +185,15 @@ describe("one bot list across Devices", () => {
     } finally {
       live.close();
     }
-    expect(await bot(desktopD, scout.id)).toMatchObject({ name: "Scout", section: "Team", deviceOffline: true });
-    expect(await group(desktopD, scouts)).toMatchObject({ name: "Scouts", deviceOffline: true });
+    const device = { id: serverA.id, name: "server-a" };
+    expect(await bot(desktopD, scout.id)).toMatchObject({ name: "Scout", section: "Team", device, deviceOffline: true });
+    expect(await group(desktopD, scouts)).toMatchObject({ name: "Scouts", device, deviceOffline: true });
     expect(await api(desktopD, "GET", `/api/threads/${scout.threadId}/messages`)).toMatchObject({ status: 503, error: expect.stringMatching(recentlyOfflineError("server-a", ".")) });
 
     await desktopD.stop();
     await desktopD.start();
-    await expect.poll(() => bot(desktopD, scout.id), POLL).toMatchObject({ name: "Scout", deviceOffline: true });
-    expect(await group(desktopD, scouts)).toMatchObject({ name: "Scouts", deviceOffline: true });
+    await expect.poll(() => bot(desktopD, scout.id), POLL).toMatchObject({ name: "Scout", device, deviceOffline: true });
+    expect(await group(desktopD, scouts)).toMatchObject({ name: "Scouts", device, deviceOffline: true });
 
     await serverA.start();
     await expect.poll(async () => (await bot(desktopD, scout.id))?.deviceOffline, POLL).toBe(false);

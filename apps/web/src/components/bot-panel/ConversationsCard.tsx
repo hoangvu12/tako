@@ -6,6 +6,7 @@ import { t } from "@/lib/i18n";
 import { usePhoneLayout } from "@/lib/use-media-query";
 import { useStore, type Bot } from "@/state/store";
 import { openBotThread } from "@/state/thread-navigation";
+import { useAskOnBotDevice } from "../AskConfirm";
 import { confirmConversationDelete, ConversationRows } from "../ConversationRows";
 import { Card, LabelAction } from "./rows";
 
@@ -85,6 +86,7 @@ export function ConversationsList({ name, conversations, onOpen, onSetMain, onRe
 /** The bot's conversations in its panel, once it has more than one: the same rows as the header switcher. */
 export function ConversationsCard({ bot }: { bot: Bot }) {
   const { dispatch } = useStore();
+  const askConfirm = useAskOnBotDevice();
   const phone = usePhoneLayout();
   const readOnly = bot.yourAccess === "view";
   return (
@@ -98,7 +100,7 @@ export function ConversationsCard({ bot }: { bot: Bot }) {
       onSetMain={readOnly ? undefined : (threadId) => setMainConversation(dispatch, bot.id, threadId)}
       onRename={readOnly ? undefined : (threadId, title) => dispatch({ type: "renameTask", botId: bot.id, threadId, title })}
       onArchive={readOnly ? undefined : (threadId) => dispatch({ type: "updateTask", botId: bot.id, threadId, patch: { archivedAt: Date.now() } })}
-      onDelete={readOnly ? undefined : (conversation) => void confirmConversationDelete(conversation).then((confirmed) => {
+      onDelete={readOnly ? undefined : (conversation) => void confirmConversationDelete(askConfirm, conversation).then((confirmed) => {
         if (confirmed) dispatch({ type: "deleteTask", botId: bot.id, threadId: conversation.threadId });
       })}
     />

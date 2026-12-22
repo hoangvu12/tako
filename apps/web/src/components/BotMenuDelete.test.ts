@@ -41,6 +41,20 @@ describe("delete all threads", () => {
     expect(dispatch).toHaveBeenLastCalledWith({ type: "notice", notice: { kind: "note", botName: null, text: "Deleted: 1. Kept because they are running: 1." } });
   });
 
+  it("sends long lists in parts, stops at a failed part and says what already went", async () => {
+    const post = vi.mocked(api);
+    post.mockReset();
+    post.mockResolvedValueOnce({ deleted: Array.from({ length: 200 }, (_, i) => `t${i}`), refused: [], bot: { id: "maus" } });
+    post.mockRejectedValueOnce(new Error("The device is offline"));
+    const dispatch = vi.fn();
+
+    await deleteAllThreads({ ...bot, tasks: Array.from({ length: 450 }, (_, i) => ({ threadId: `t${i}`, title: "Chat", createdAt: i })) }, dispatch);
+
+    expect(post.mock.calls.map(([, init]) => JSON.parse(String(init!.body)).threadIds.length)).toEqual([200, 200]);
+    expect(dispatch).toHaveBeenCalledWith({ type: "error", message: "The device is offline" });
+    expect(dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ type: "notice", notice: expect.objectContaining({ text: expect.stringMatching(/^Deleted: 200\..*The device is offline/) }) }));
+  });
+
   it("says nothing when every thread went", async () => {
     vi.mocked(api).mockResolvedValueOnce({ deleted: ["open", "pinned"], refused: [], bot: { id: "maus" } });
     const dispatch = vi.fn();

@@ -57,6 +57,7 @@ export interface SimpleModelMenuProps extends SimpleMenuActions {
   notConnected?: { rows: readonly NotConnectedRow[]; onConnect: (row: NotConnectedRow) => void };
   /** Whether a pick is for this bot or every bot; left out where there is no choice. */
   scope?: { value: PickerScope; onChange: (value: PickerScope) => void };
+  waitingStarKey?: string | null;
   /** Where these models run, when that is not the person's own computer (a dusk cloud lists only its own AIs). */
   where?: string;
 }
@@ -75,7 +76,7 @@ function RowLines({ label, children }: { label: ReactNode; children?: ReactNode 
 }
 
 /** `provider` names the row's provider by its mark, where rows of several providers share a list. */
-function MenuModel({ instance, row, provider, onPick, onToggleStar, reorderable }: { instance: InstanceInfo; row: MenuModelRow; provider?: string; onPick: SimpleMenuActions["onPick"]; onToggleStar?: SimpleMenuActions["onToggleStar"]; reorderable?: boolean }) {
+function MenuModel({ instance, row, provider, waiting, onPick, onToggleStar, reorderable }: { waiting: boolean; instance: InstanceInfo; row: MenuModelRow; provider?: string; onPick: SimpleMenuActions["onPick"]; onToggleStar?: SimpleMenuActions["onToggleStar"]; reorderable?: boolean }) {
   const { option } = row;
   const reason = row.blocked ? t("model.orgBlocked") : undefined;
   const name = row.label;
@@ -87,6 +88,7 @@ function MenuModel({ instance, row, provider, onPick, onToggleStar, reorderable 
         data-org-blocked={row.blocked || undefined}
         disabled={row.blocked}
         aria-pressed={row.current}
+        aria-busy={waiting || undefined}
         aria-keyshortcuts={reorderable ? REORDER_KEYS : undefined}
         aria-label={[option.label, option.provider, provider, reason].filter(Boolean).join(" · ")}
         title={[option.label, option.provider, provider, reason ?? modelBlurb(option)].filter(Boolean).join(" · ")}
@@ -99,7 +101,8 @@ function MenuModel({ instance, row, provider, onPick, onToggleStar, reorderable 
           {row.route && <span data-simple-route className={SIMPLE_MENU_META}>{row.route}</span>}
           {reason && <span data-simple-org-blocked className={SIMPLE_MENU_META}>{reason}</span>}
         </RowLines>
-        {row.current && <Check size={14} className="shrink-0 text-accent" aria-hidden="true" />}
+        {waiting ? <Loader2 size={14} className="shrink-0 animate-spin text-ink-tertiary" aria-hidden="true" />
+          : row.current && <Check size={14} className="shrink-0 text-accent" aria-hidden="true" />}
       </button>
       {!row.blocked && !row.auto && onToggleStar && (
         <button
@@ -169,7 +172,7 @@ function GroupBody({ group, props, reorderable }: { group: MenuGroup; props: Sim
           {body.rows.map((row, index) => (
             <div key={row.option.id} className="contents">
               {index === body.localFrom && <div className={cn(MENU_LABEL, "pl-8 font-normal")}>{t("model.localModels")}</div>}
-              <MenuModel instance={instance} row={row} onPick={props.onPick} onToggleStar={props.onToggleStar} reorderable={reorderable} />
+              <MenuModel instance={instance} row={row} waiting={props.waitingStarKey === row.star} onPick={props.onPick} onToggleStar={props.onToggleStar} reorderable={reorderable} />
             </div>
           ))}
           {body.probing && (
@@ -360,7 +363,7 @@ export function SimpleModelMenu(props: SimpleModelMenuProps) {
                   <AnimatePresence initial={false}>
                     {menu.starred.map(({ instance, provider, row }) => (
                       <Unfold key={row.star} still={still}>
-                        <MenuModel instance={instance} row={row} provider={menu.groups.length > 1 ? provider : undefined} onPick={props.onPick} onToggleStar={props.onToggleStar} />
+                        <MenuModel instance={instance} row={row} waiting={props.waitingStarKey === row.star} provider={menu.groups.length > 1 ? provider : undefined} onPick={props.onPick} onToggleStar={props.onToggleStar} />
                       </Unfold>
                     ))}
                   </AnimatePresence>
@@ -376,7 +379,7 @@ export function SimpleModelMenu(props: SimpleModelMenuProps) {
                 <span className="min-w-0 truncate">{t("model.picker.recent")}</span>
               </div>
               {menu.recent.map(({ instance, provider, row }) => (
-                <MenuModel key={row.star} instance={instance} row={row} provider={menu.groups.length > 1 ? provider : undefined} onPick={props.onPick} onToggleStar={props.onToggleStar} />
+                <MenuModel key={row.star} instance={instance} row={row} waiting={props.waitingStarKey === row.star} provider={menu.groups.length > 1 ? provider : undefined} onPick={props.onPick} onToggleStar={props.onToggleStar} />
               ))}
             </div>
           )}

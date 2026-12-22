@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { saveWebhookCredential, webhookCredentialStore } from "@/lib/webhook-credentials";
 import { api, ApiError, useStore, type OptionCardData } from "@/state/store";
 import { useAutomationActions } from "./automations/actions";
+import { useOtherDevice } from "@/lib/other-device";
 import { friendlyError } from "@/lib/plain-error";
 
 const WebhookEditor = lazy(async () => ({ default: (await import("./WebhookTrigger")).WebhookEditor }));
@@ -21,6 +22,7 @@ export function TriggerCard({ card, threadId }: { card: OptionCardData; threadId
   const [editing, setEditing] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const [error, setError] = useState<string>();
+  const device = useOtherDevice();
   const ref = cardAutomation(card);
   if (!ref) return null;
   const automation = automationFor(ref, { routines: state.routines, webhooks: state.webhooks, runs: state.routineRuns, bots: state.bots });
@@ -28,10 +30,11 @@ export function TriggerCard({ card, threadId }: { card: OptionCardData; threadId
 
   if (card.undone || !automation) {
     if (!card.undone && ref.kind === "schedule" && state.routinesLoadState === "loading") return null;
+    const unread = device?.offline || state.routinesMissing.some(({ id }) => id === device?.id);
     return (
       <div data-trigger-card={ref.id} className="flex w-full max-w-[840px] items-center gap-2 text-[13px] text-ink-tertiary">
         {card.undone ? <Undo2 size={13} /> : <Zap size={13} />}
-        <span>{card.undone ? t("automations.card.removed") : `${t("automations.card.gone")} · ${fallbackName}`}</span>
+        <span>{card.undone ? t("automations.card.removed") : unread ? fallbackName : `${t("automations.card.gone")} · ${fallbackName}`}</span>
       </div>
     );
   }

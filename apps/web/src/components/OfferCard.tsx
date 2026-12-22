@@ -5,6 +5,7 @@ import { Loader2 } from "../icons";
 
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
+import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { openThread } from "@/state/thread-navigation";
 import { api, useStore, type Message } from "@/state/store";
 import type { OfferAnswer } from "../../../../packages/shared/offer";
@@ -15,6 +16,7 @@ import { cn } from "@/lib/cn";
 
 export function OfferCard({ threadId, message }: { threadId?: string; message: Message }) {
   const { state, dispatch } = useStore();
+  const answerFailed = useAnswerFailed();
   const [saving, setSaving] = useState<OfferAnswer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const offer = message.offer;
@@ -29,7 +31,7 @@ export function OfferCard({ threadId, message }: { threadId?: string; message: M
     try {
       await api("/api/offers/answer", { method: "POST", body: JSON.stringify({ threadId, messageId: message.id, offerId: offer.id, answer }) });
     } catch (cause) {
-      setError(friendlyError(cause));
+      answerFailed({ name: offer.botName, threadId, messageId: message.id }, () => setError(friendlyError(cause)));
     } finally {
       setSaving(null);
     }

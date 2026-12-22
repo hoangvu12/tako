@@ -1,7 +1,9 @@
 // A copy's restrictions go in the request that creates it: a later patch that failed would leave it unrestricted.
 import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks";
 import { helperModelAllowed } from "../../../../packages/shared/wire";
+import type { api } from "@/state/api";
 import type { Bot } from "@/state/store";
+import { onDevice } from "./on-device";
 
 export type RestrictedSource = Pick<Bot, "visibility" | "toolScope" | "helperModel">;
 
@@ -57,4 +59,17 @@ export function duplicateBotProfile(source: Bot) {
     avatarFocusX: source.avatarFocusX,
     avatarFocusY: source.avatarFocusY,
   };
+}
+
+async function fullSettings(listed: Bot, request: typeof api): Promise<Bot> {
+  return listed.fromIndex ? { ...listed, ...(await request<{ bot: Bot }>(`/api/bots/${listed.id}`)).bot } : listed;
+}
+
+export async function duplicateBot(listed: Bot, here: typeof api): Promise<Bot> {
+  const { device } = listed;
+  const request = device ? onDevice(here, device.id) : here;
+  const source = await fullSettings(listed, request);
+  const { bot } = await request<{ bot: Bot }>("/api/bots", { method: "POST", body: JSON.stringify(duplicateCreateRequest(source)) });
+  const { bot: patched } = await request<{ bot: Bot }>(`/api/bots/${bot.id}`, { method: "PATCH", body: JSON.stringify(duplicateBotProfile(source)) });
+  return { ...bot, ...patched, messages: bot.messages, ...(device ? { device, deviceOffline: false } : {}) };
 }

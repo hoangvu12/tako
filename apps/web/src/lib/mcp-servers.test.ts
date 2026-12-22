@@ -1,14 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const fixture = vi.hoisted(() => ({ api: vi.fn(), effects: [] as Array<() => void> }));
-vi.mock("@/state/store", () => ({ api: fixture.api }));
-vi.mock("react", async (importOriginal) => ({
-  ...await importOriginal<typeof import("react")>(),
-  useEffect: (effect: () => void) => { fixture.effects.push(effect); },
-  useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot(),
-}));
+import { OtherDeviceContext, type OtherDevice } from "./other-device";
+import { claudeCodeFor, mcpServerLabel, mcpServersForBot, mcpServersOfBot, updateMcpServers, useMcpServers } from "./mcp-servers";
 
-import { claudeCodeFor, mcpServerLabel, mcpServersForBot, mcpServersOfBot } from "./mcp-servers";
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe("mcpServersForBot", () => {
   const all = [
@@ -49,68 +47,77 @@ describe("the person's Claude Code servers", () => {
   });
 });
 
-describe("shared MCP inventory", () => {
-  beforeEach(() => { vi.resetModules(); fixture.api.mockReset(); fixture.effects = []; });
+describe("the tool servers a screen shows", () => {
   const notes = { name: "notes", enabled: true };
   const changed = { name: "notes", enabled: false };
+  let roots: Root[] = [];
+  let asks: Array<{ path: string; answer: (body: object, status?: number) => Promise<void> }> = [];
 
-  it("renders cached inventory immediately and revalidates when Access mounts", async () => {
-    fixture.api.mockResolvedValue({ servers: [changed] });
-    const { updateMcpServers, useMcpServers } = await import("./mcp-servers");
+  beforeEach(() => {
+    asks = [];
     updateMcpServers([notes]);
-    expect(useMcpServers().servers).toEqual([notes]);
-    expect(fixture.api).not.toHaveBeenCalled();
-    fixture.effects[0]();
-    await vi.waitFor(() => expect(useMcpServers().servers).toEqual([changed]));
-    expect(fixture.api).toHaveBeenCalledOnce();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((path) => new Promise((resolve) => {
+      asks.push({ path: String(path), answer: (body, status = 200) => act(async () => {
+        resolve(new Response(JSON.stringify(body), { status }));
+        for (let i = 0; i < 10; i++) await Promise.resolve();
+      }) });
+    })));
+  });
+  afterEach(() => { act(() => { for (const root of roots) root.unmount(); }); roots = []; vi.unstubAllGlobals(); });
+
+  async function open(device: OtherDevice | null = null) {
+    const shown = {} as { now: ReturnType<typeof useMcpServers> };
+    function Screen() { shown.now = useMcpServers(); return null; }
+    const root = createRoot(document.createElement("div"));
+    roots.push(root);
+    await act(async () => root.render(createElement(OtherDeviceContext, { value: device }, createElement(Screen))));
+    return shown;
+  }
+
+  it("are the last known ones at once, then the server's answer", async () => {
+    const screen = await open();
+    expect(screen.now.servers).toEqual([notes]);
+    await asks[0]!.answer({ servers: [changed] });
+    expect(screen.now.servers).toEqual([changed]);
   });
 
-  it("does not let an older read replace a forced refresh", async () => {
-    const pending: Array<(result: { servers: typeof notes[] }) => void> = [];
-    fixture.api.mockImplementation(() => new Promise((resolve) => pending.push(resolve)));
-    const { loadMcpServers, useMcpServers } = await import("./mcp-servers");
-    const old = loadMcpServers();
-    const fresh = loadMcpServers(true);
-    expect(fixture.api).toHaveBeenCalledTimes(2);
-    pending[1]({ servers: [changed] });
-    await fresh;
-    pending[0]({ servers: [notes] });
-    await old;
-    expect(useMcpServers().servers).toEqual([changed]);
+  it("never go back to an answer older than a later read", async () => {
+    const screen = await open();
+    act(() => { void screen.now.refresh(); });
+    await asks[1]!.answer({ servers: [changed] });
+    await asks[0]!.answer({ servers: [notes] });
+    expect(screen.now.servers).toEqual([changed]);
   });
 
-  it("publishes mutation results and ignores reads started before the write", async () => {
-    let resolve!: (result: { servers: typeof notes[] }) => void;
-    fixture.api.mockImplementation(() => new Promise((done) => { resolve = done; }));
-    const { loadMcpServers, updateMcpServers, useMcpServers } = await import("./mcp-servers");
-    const old = loadMcpServers();
-    updateMcpServers([changed]);
-    resolve({ servers: [notes] });
-    await old;
-    expect(await loadMcpServers()).toEqual([changed]);
-    expect(fixture.api).toHaveBeenCalledOnce();
-    expect(useMcpServers().error).toBe(false);
+  it("keep a change made while a read was on its way", async () => {
+    const screen = await open();
+    act(() => updateMcpServers([changed]));
+    await asks[0]!.answer({ servers: [notes] });
+    expect(screen.now).toMatchObject({ servers: [changed], error: false });
   });
 
-  it("keeps the person's Claude Code servers from the last read when a save replaces the servers", async () => {
-    fixture.api.mockResolvedValue({ servers: [notes], claudeCode: ["claude-code:github"] });
-    const { loadMcpServers, updateMcpServers, useMcpServers } = await import("./mcp-servers");
-    await loadMcpServers(true);
-    updateMcpServers([changed]);
-    expect(useMcpServers()).toMatchObject({ servers: [changed], claudeCode: ["claude-code:github"] });
+  it("keep the person's Claude Code servers when a save replaces the others", async () => {
+    const screen = await open();
+    await asks[0]!.answer({ servers: [notes], claudeCode: ["claude-code:github"] });
+    act(() => updateMcpServers([changed]));
+    expect(screen.now).toMatchObject({ servers: [changed], claudeCode: ["claude-code:github"] });
   });
 
-  it("settles failures as errors and allows a retry without discarding known servers", async () => {
-    fixture.api.mockRejectedValueOnce(new Error("offline"));
-    const { loadMcpServers, updateMcpServers, useMcpServers } = await import("./mcp-servers");
-    await loadMcpServers();
-    expect(useMcpServers()).toMatchObject({ servers: null, error: true });
-    updateMcpServers([notes]);
-    fixture.api.mockRejectedValueOnce(new Error("offline"));
-    await loadMcpServers(true);
-    expect(useMcpServers()).toMatchObject({ servers: [notes], error: true });
-    fixture.api.mockResolvedValueOnce({ servers: [changed] });
-    await loadMcpServers();
-    expect(useMcpServers()).toMatchObject({ servers: [changed], error: false });
+  it("stay on screen when a read fails, and a retry clears the error", async () => {
+    const screen = await open();
+    await asks[0]!.answer({ error: "no" }, 400);
+    expect(screen.now).toMatchObject({ servers: [notes], error: true });
+    act(() => { void screen.now.refresh(); });
+    await asks[1]!.answer({ servers: [changed] });
+    expect(screen.now).toMatchObject({ servers: [changed], error: false });
+  });
+
+  it("are the bot's own device's for a bot on another device, and leave this device's list alone", async () => {
+    const there = await open({ id: "laptop-c", name: "laptop-c", offline: false });
+    expect(there.now.servers).toBeNull();
+    expect(asks[0]!.path).toBe("/api/mcp/servers?onDevice=laptop-c");
+    await asks[0]!.answer({ servers: [{ name: "blender", enabled: true }] });
+    expect(there.now.servers).toEqual([{ name: "blender", enabled: true }]);
+    expect((await open()).now.servers).toEqual([notes]);
   });
 });

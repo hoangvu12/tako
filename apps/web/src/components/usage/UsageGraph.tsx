@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from "motion/react";
 
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
+import { missingDevicesText } from "@/lib/missing-devices";
 import { MASCOT_INK } from "@/lib/mascot";
 import { EASE } from "@/lib/motion-presets";
 import { fetchDaily, type DailyUsageReport, type DailyUsageSeries } from "@/lib/spend";
@@ -150,7 +151,7 @@ export function UsageGraph({ version = 0 }: { version?: number }) {
           className="relative rounded-[9px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           tabIndex={empty ? -1 : 0}
           role="group"
-          aria-label={empty ? t("usage.graph.empty") : t("usage.graph.label", { amount: amount(report.total) })}
+          aria-label={empty ? report.missingDevices?.length ? missingDevicesText(report.missingDevices) : t("usage.graph.empty") : t("usage.graph.label", { amount: amount(report.total) })}
           onPointerMove={pick}
           onPointerLeave={() => setAt(null)}
           onKeyDown={key}
@@ -190,7 +191,7 @@ export function UsageGraph({ version = 0 }: { version?: number }) {
             )}
           </svg>
           {empty && (
-            <p className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 px-6 text-center text-[13px] leading-[18px] text-ink-secondary">{t("usage.graph.empty")}</p>
+            <p className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 px-6 text-center text-[13px] leading-[18px] text-ink-secondary">{report.missingDevices?.length ? missingDevicesText(report.missingDevices) : t("usage.graph.empty")}</p>
           )}
           <p className="sr-only" aria-live="polite">
             {at !== null ? `${longDay(days[at]!)}: ${t("usage.graph.dayTotal", { amount: amount(report.totals[at] ?? 0) })}. ${shown.map(({ one }) => `${nameOf(one)} ${amount(one.values[at] ?? 0)}`).join(", ")}` : ""}

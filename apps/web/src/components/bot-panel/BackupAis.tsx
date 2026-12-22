@@ -20,6 +20,7 @@ import { SIMPLE_POPOVER_WIDTH } from "../ModelPicker";
 import { InstanceProviderMark } from "../ProviderIcons";
 import { SimpleModelMenu } from "../SimpleModelMenu";
 import { buttonCls, Card, ColRow, RowIcon, RowText, TrashButton } from "./rows";
+import { useCloseWhenOff } from "../OfflineDevice";
 
 export type Backup = NonNullable<Bot["fallback"]>[number];
 
@@ -100,6 +101,7 @@ export function BackupChooser({ bot, current, exclude, onPick, label, title, but
     setOpen(false);
     if (refocus) triggerRef.current?.focus({ preventScroll: true });
   };
+  useCloseWhenOff(open, close);
   const openMenu = () => {
     setQuery("");
     setExpanded(new Set());

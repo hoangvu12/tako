@@ -12,18 +12,25 @@ import { phoneApp } from "@/lib/store-app";
 import { useOwnerRecord } from "@/lib/owner-record";
 import { t } from "@/lib/i18n";
 import { OwnerRecordNotice } from "./FromOwner";
+import { OnBotDevice } from "./OnBotDevice";
 import { Icon } from "./Icon";
 import { roundButtonCls } from "./bot-panel/rows";
 
 /** What the panel that just unmounted would have handed focus back to, taken by the next bot's panel when it mounts. */
 let focusHandoff: HTMLElement | null = null;
 
-export function BotSettingsDialog({ bot, overlay = false, slideIn = true }: {
+interface BotSettingsProps {
   bot: Bot;
   overlay?: boolean;
   /** as an overlay, it slides in; false when it takes over from another bot's overlay already open */
   slideIn?: boolean;
-}) {
+}
+
+export function BotSettingsDialog(props: BotSettingsProps) {
+  return <OnBotDevice of={props.bot}><BotSettingsPanel {...props} /></OnBotDevice>;
+}
+
+function BotSettingsPanel({ bot, overlay = false, slideIn = true }: BotSettingsProps) {
   const { state, dispatch } = useStore();
   const section = state.botSettingsSection;
   const derived = useBotSettingsDerived(bot);
@@ -112,7 +119,7 @@ export function BotSettingsDialog({ bot, overlay = false, slideIn = true }: {
             <Icon name="close" size={16} />
           </button>
         </div>
-        <OwnerRecordNotice record={record} name={bot.name} />
+        <OwnerRecordNotice record={record} of={bot} />
       </div>}
     </Aside>
     </>

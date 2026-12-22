@@ -4,6 +4,7 @@ import { ChevronDown, Send, ShieldCheck, TriangleAlert } from "../icons";
 import { useStore, type Bot, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t, tFromServer } from "@/lib/i18n";
+import { useAnswerFailed } from "@/lib/use-answer-failed";
 import type { LocaleKey } from "@/locales";
 import { SkillRequestPreview } from "@/components/SkillRequestPreview";
 import { RevealedText } from "@/components/RevealedText";
@@ -324,6 +325,7 @@ export function PendingApprovalActions({
   tag?: string;
 }) {
   const { dispatch } = useStore();
+  const answerFailed = useAnswerFailed();
   const ownerOrAdmin = useOwnerOrAdmin();
   const isRoutineRequest = isRoutineApproval(pending);
   const isSkillRequest = isSkillApproval(pending);
@@ -349,6 +351,7 @@ export function PendingApprovalActions({
       always: always && !pending.allowKey && (pending.allowSession || pending.allowTask) ? true : undefined,
       rememberCommand: rememberCommand || undefined,
       edits,
+      onError: (_, showBanner) => answerFailed({ botId: bot?.id, threadId, messageId: pending.message.id }, showBanner),
     });
 
   // grok's permission answers: Allow once in ink, Always allow a quiet fill, Deny bare text, all 32px

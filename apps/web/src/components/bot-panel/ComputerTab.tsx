@@ -5,9 +5,11 @@ import { builtInBrowserEnabled } from "@/lib/feature-flags";
 import { writeComputerPanelView, type ComputerPanelView } from "@/lib/computer-panel-view";
 import { t } from "@/lib/i18n";
 import { ownsCloudDesktop, type Place } from "@/lib/place";
+import { useOtherDevice } from "@/lib/other-device";
 import { useOtherServerName } from "@/lib/other-server";
 import { placeHasIssue } from "@/lib/place-view";
 import { useStore, type Bot } from "@/state/store";
+import { OnBotDevice } from "../OnBotDevice";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { LocalComputerAutoWarning } from "../LocalComputerAutoWarning";
 import { usePlaceViews } from "../PlaceChip";
@@ -52,6 +54,7 @@ export function usePlaceChoices(bot: Bot) {
   const { state } = useStore();
   const { capabilities } = useDesktopCapabilities();
   const platform = capabilities.host?.platform ?? "other";
+  const device = useOtherDevice();
   const placeViews = usePlaceViews(bot);
   const [computers] = useComputers();
   const onComputer = bot.computer === "cloud" ? computers?.find((computer) => computer.alias === bot.vpsAlias) : undefined;
@@ -60,7 +63,7 @@ export function usePlaceChoices(bot: Bot) {
   const myChrome = state.config?.browserEngine?.myChrome === true
     && (state.config?.browserProfiles ?? []).some((profile) => profile.id === bot.browserProfile && profile.browser === "chrome");
   const placeLabel = (place: Place) => (place === "browser" && myChrome ? t("botPanel.ui.settingsProfilesMyChrome")
-    : place === "local" ? t(platform === "darwin" ? "botPanel.place.thisMac" : platform === "win32" ? "botPanel.place.thisPc" : "botPanel.place.thisComputer") : t(PANEL_PLACE_LABEL[place]));
+    : place === "local" ? device?.name ?? t(platform === "darwin" ? "botPanel.place.thisMac" : platform === "win32" ? "botPanel.place.thisPc" : "botPanel.place.thisComputer") : t(PANEL_PLACE_LABEL[place]));
   const choice = (place: Place): PlaceOption => {
     const { view, reachable } = placeViews[place];
     return { value: place, label: placeLabel(place), disabled: !reachable, hint: !reachable || placeHasIssue(view) ? view.line : undefined };
@@ -233,7 +236,7 @@ export function ComputerTab({ bot, derived }: { bot: Bot; derived: Derived }) {
           <LingeringScreen botId={bot.id} releaseNow={state.computerControl[bot.id]?.held === true}>
             <TabBoundary name={bot.name}>
               <Suspense fallback={<AsleepScreen bot={bot} off={current === "off"} waking={wakesOnOpen} />}>
-                <ComputerPanel bot={bot} inline visible={onScreen} addComputer={addComputer} onReport={onReport} />
+                <OnBotDevice of={bot}><ComputerPanel bot={bot} inline visible={onScreen} addComputer={addComputer} onReport={onReport} /></OnBotDevice>
               </Suspense>
             </TabBoundary>
           </LingeringScreen>
