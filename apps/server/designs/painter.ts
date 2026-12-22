@@ -1,6 +1,7 @@
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { Worker } from "node:worker_threads";
+import "./wasm-crash-fix.ts";
 
 const START_MS = 30_000;
 const JOB_MS = 15_000;
