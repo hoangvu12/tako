@@ -9,9 +9,10 @@ import { createListPictures } from "./list-pictures.ts";
 import { createOtherBots, type OtherBotsDeps } from "./other-bots.ts";
 import { pictureOf } from "./picture.ts";
 import { DesignStore } from "./store.ts";
+import { createViews, type ViewsDeps } from "./views.ts";
 import { createDesignWriter } from "./writer.ts";
 
-export interface DesignHostDeps extends Pick<DesignRouteDeps, "chat" | "fromOutside" | "decided">, Pick<DesignJobsDeps, "busy" | "hasWorkLeft">, Omit<OtherBotsDeps, "designs"> {
+export interface DesignHostDeps extends Pick<DesignRouteDeps, "chat" | "fromOutside" | "decided">, Pick<DesignJobsDeps, "busy" | "hasWorkLeft">, Omit<OtherBotsDeps, "designs">, ViewsDeps {
   dataDir: string;
   store: DesignJobsDeps["store"] & Pick<Store, "appendMessage" | "patchMessage" | "onChange">;
   broadcast(frame: DesignFrame): void;
@@ -40,6 +41,6 @@ export function createDesigns(deps: DesignHostDeps) {
       if (event.type !== "turn.completed" || event.subagentId) return;
       jobs.turnEnded(event.threadId, event.ok && !deps.stopped(event.threadId, event.turnId) ? "done" : "stopped");
     },
-    ...createDesignRoutes({ store: designs, writer: createDesignWriter({ store: designs, cards, broadcast }), otherBots: createOtherBots({ ...deps, designs }), bot: (id) => deps.store.bot(id), otherDeviceOf: deps.otherDeviceOf, chat: deps.chat, fromOutside: deps.fromOutside, decided: deps.decided }),
+    ...createDesignRoutes({ store: designs, writer: createDesignWriter({ store: designs, cards, broadcast }), otherBots: createOtherBots({ ...deps, designs }), views: createViews(deps), bot: (id) => deps.store.bot(id), otherDeviceOf: deps.otherDeviceOf, chat: deps.chat, fromOutside: deps.fromOutside, decided: deps.decided }),
   };
 }
