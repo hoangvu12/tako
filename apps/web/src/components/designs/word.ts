@@ -1,7 +1,7 @@
 import type { DesignCardPayload } from "../../../../../packages/shared/design/card";
 import type { PlayedPart } from "./playback";
 
-export const WORD_MS = 900;
+const WORD_MS = 900;
 const STILL_AT_IT_MS = 1600;
 const TOGETHER_MS = 10_000;
 

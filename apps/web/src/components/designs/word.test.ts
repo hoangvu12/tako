@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import { ferryJob, teamJob, type DesignJob } from "../../../../../scripts/testing/design-jobs";
 import { momentsOf } from "./testing/played-job";
-import { nextWord, wantedWord, WORD_MS, type HeldWord } from "./word";
+import { nextWord, wantedWord, type HeldWord } from "./word";
+
+const LONG_ENOUGH_TO_READ_MS = 900;
 
 function wordsOver(job: DesignJob): Array<{ word: string; since: number }> {
   let held: HeldWord = { word: { says: "working" }, since: 0 };
@@ -19,7 +21,7 @@ function wordsOver(job: DesignJob): Array<{ word: string; since: number }> {
 describe("the card's word", () => {
   it.each([ferryJob("design", "bot"), teamJob("design", "bot")])("stays long enough to read, the first one too: $name", (job) => {
     const said = wordsOver(job);
-    for (const [turn, { since }] of said.slice(1).entries()) expect(since - said[turn]!.since).toBeGreaterThanOrEqual(WORD_MS);
+    for (const [turn, { since }] of said.slice(1).entries()) expect(since - said[turn]!.since).toBeGreaterThanOrEqual(LONG_ENOUGH_TO_READ_MS);
     expect(said.at(-1)!.word).toBe("done");
   });
 

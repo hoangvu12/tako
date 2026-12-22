@@ -286,14 +286,16 @@ by `apps/server/mcp-selection.e2e.test.ts` against disposable fake-engine server
 ## The Design card, the Canvas and the columns' move
 
 ```sh
-DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/design-canvas.e2e.test.ts scripts/testing/column-glide.e2e.test.ts
+DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/design-canvas.e2e.test.ts scripts/testing/design-live-card.e2e.test.ts scripts/testing/column-glide.e2e.test.ts
 ```
 
 The first opens a Design from its card in the whole app and moves around in it
-by mouse and keyboard. The second records where the sidebar, the chat and the
-column beside it are drawn in every frame, ten times slower than a person sees
-it, and fails on a jump. With `DUSK_UI_EVIDENCE_DIR=<dir>` it also keeps a
-picture of every 20 ms there.
+by mouse and keyboard. The second lets a recorded job draw through the live
+events and follows its card until it rests on the stored picture; the jobs are
+in `scripts/testing/design-jobs.ts`. The third records where the sidebar, the
+chat and the column beside it are drawn in every frame, ten times slower than a
+person sees it, and fails on a jump. With `DUSK_UI_EVIDENCE_DIR=<dir>` it also
+keeps a picture of every 20 ms there.
 
 ## Cleanup
 

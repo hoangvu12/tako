@@ -12,6 +12,7 @@ export type DesignProblem = "gone" | "unread";
 
 export interface LiveDesign {
   play: Play | null;
+  name: string | null;
   problem: DesignProblem | null;
   workers: readonly string[];
   isAtWork: boolean;
@@ -30,7 +31,7 @@ interface Followed {
 
 const LATE_MS = 500;
 const RECENT_MS = 15_000;
-const NOT_READ_YET: LiveDesign = { play: null, problem: null, workers: [], isAtWork: false, isChecking: false };
+const NOT_READ_YET: LiveDesign = { play: null, name: null, problem: null, workers: [], isAtWork: false, isChecking: false };
 
 const followed = new Map<string, Followed>();
 let recent: Array<{ frame: DesignChangedFrame; at: number }> = [];
@@ -65,13 +66,14 @@ async function read(one: Followed): Promise<void> {
   const answer = await api<Design>(designPath(one.botId, one.designId)).catch((error: unknown) => error);
   one.isReading = false;
   if (followed.get(one.designId) !== one) return;
-  if (answer instanceof ApiError && answer.status === 404) return update(one, { play: null, problem: "gone" });
+  if (answer instanceof ApiError && answer.status === 404) return update(one, { problem: "gone" });
   if (answer instanceof Error) return update(one, { problem: "unread" });
   readAs(one, answer as Design);
   for (const frame of one.unapplied.splice(0)) take(one, frame);
 }
 
 function readAs(one: Followed, design: Design): void {
+  if (one.now.name === null) update(one, { name: design.name });
   const { play } = one.now, last = one.unapplied.findLast((frame) => frame.design.revision <= design.revision);
   if (!play) return update(one, { play: { design, parts: [], since: performance.now() }, problem: null, ...withWorker(one.now, last) });
   if (design.revision <= play.design.revision) return update(one, { problem: null });
@@ -95,10 +97,12 @@ listenLiveFrames({
       const now = performance.now();
       recent = [...recent.filter(({ at }) => now - at < RECENT_MS), { frame, at: now }];
       const one = followed.get(frame.design.id);
-      if (one) take(one, frame);
+      if (!one) return;
+      if (one.now.name !== frame.design.name) update(one, { name: frame.design.name });
+      take(one, frame);
     } else if (frame.kind === "design.deleted") {
       const one = followed.get(frame.designId);
-      if (one) update(one, { play: null, problem: "gone" });
+      if (one) update(one, { problem: "gone" });
     } else if (frame.kind === "message" || frame.kind === "message.patch") {
       const card = frame.message.design, one = card && card.state !== "working" ? followed.get(card.designId) : undefined;
       if (one?.now.isAtWork) update(one, { isAtWork: false });

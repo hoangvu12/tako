@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import { DESIGN_ID, tripsCard } from "./chat-gallery/design-samples.ts";
 import { startJob } from "./design-job-player.ts";
-import { changeJob, ferryJob } from "./design-jobs.ts";
+import { changeJob, ferryJob, stepsOf } from "./design-jobs.ts";
 import { CANVAS, CARD, openDesignsApp, SURFACE, type DesignsApp, type Frame } from "./designs-app.ts";
 
 const enabled = process.env.DUSK_UI_E2E === "1";
@@ -160,6 +160,33 @@ describe.skipIf(!enabled)("the card of a Design a bot works on", () => {
     expect(after.x - before.x).toBeCloseTo(90, 0);
     expect(after.y - before.y).toBeCloseTo(90, 0);
     expect(after.width).toBeCloseTo(before.width, 3);
+  }, 120_000);
+
+  it("keeps a Design on the open Canvas until the next one can be drawn", async () => {
+    await app.load();
+    await app.click(CARD);
+    await app.until(`document.querySelector('${CANVAS} [data-canvas-screen=today]')`, "the Design on the Canvas");
+    const { design } = ferryJob("ferry", app.bot.id);
+    app.moreDesigns.set("ferry", stepsOf(ferryJob("ferry", app.bot.id)).findLast(({ block }) => block)!.block!.design);
+    await app.say("ferry", { kind: "design", role: "bot", design: { ...tripsCard(app.bot.id, "done"), designId: "ferry", name: design.name, screens: [] } });
+    await app.until(`document.querySelector('[data-design-card="ferry"]')`, "the next card");
+    await app.settled();
+    await app.evaluate(`(() => {
+      window.__empty = 0;
+      (function look() { if (!document.querySelector("[data-design-canvas] [data-canvas-screen]")) window.__empty++; requestAnimationFrame(look); })();
+      document.querySelector('[data-design-card="ferry"]').click();
+    })()`);
+    await app.until(`document.querySelector('${CANVAS} [data-canvas-screen]') && !document.querySelector("[data-canvas-screen=today]")`, "the next Design alone");
+    expect(await app.evaluate("window.__empty")).toBe(0);
+    expect(await app.evaluate(`document.querySelector("[data-design-canvas]").getAttribute("aria-label")`)).toContain(design.name);
+  }, 120_000);
+
+  it("tells on the open Canvas at once that a Design was deleted", async () => {
+    await app.load();
+    await app.click(CARD);
+    await app.until(`document.querySelector('${CANVAS} [data-canvas-screen]')`, "the Design on the Canvas");
+    await app.send({ kind: "design.deleted", botId: app.bot.id, designId: DESIGN_ID });
+    await app.until(`document.querySelector('${CANVAS}').innerText.includes("This design was deleted")`, "word of the deleted Design");
   }, 120_000);
 
   it("opens the Canvas at its own Screens, and says when one is gone", async () => {

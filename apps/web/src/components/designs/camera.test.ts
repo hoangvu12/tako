@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import { changeJob, ferryJob, stepsOf, teamJob } from "../../../../../scripts/testing/design-jobs";
-import { around, cameraOn, follow, HOLD_MS, QUIET_MS, showsAll, type Camera } from "./camera";
+import { around, cameraOn, follow, showsAll, type Camera } from "./camera";
 import type { DesignBox } from "./renderer";
 import { momentsOf } from "./testing/played-job";
 
 const STAGE = { width: 480, height: 300 };
 const TICK_MS = 120;
+const BETWEEN_MOVES_MS = 2400;
+const QUIET_BEFORE_GOING_BACK_MS = 3200;
 const SCREENS = new Map<string, DesignBox>(["a", "b", "c", "d", "e", "f"].map((id, place) => [id, { x: place * 470, y: 0, w: 390, h: 844 }]));
 const boxOf = (...ids: string[]) => around(ids.map((id) => SCREENS.get(id)!));
 const every = (ms: number, screens: string[], from: number, until: number, worker = "bot") =>
@@ -49,13 +51,13 @@ describe("the card's camera", () => {
     const work = every(300, ["b"], 0, 5_000), last = work.at(-1)!.at;
     const [, back, ...more] = watch(work, 20_000);
     expect(back!.to).toEqual(boxOf(...SCREENS.keys()));
-    expect(back!.at - last).toBeGreaterThan(QUIET_MS);
-    expect(back!.at - last).toBeLessThanOrEqual(QUIET_MS + TICK_MS);
+    expect(back!.at - last).toBeGreaterThan(QUIET_BEFORE_GOING_BACK_MS);
+    expect(back!.at - last).toBeLessThanOrEqual(QUIET_BEFORE_GOING_BACK_MS + TICK_MS);
     expect(more).toEqual([]);
   });
 
   it("doesn't move while a whole block plays in over all Screens", () => {
-    const start: Camera = cameraOn(boxOf(...SCREENS.keys()), -HOLD_MS);
+    const start: Camera = cameraOn(boxOf(...SCREENS.keys()), -BETWEEN_MOVES_MS);
     const parts = [...SCREENS.keys()].flatMap((screen, place) => every(20, [screen], place * 200, place * 200 + 200));
     for (let now = 0; now < 1200; now += TICK_MS) expect(follow(start, { parts, boxes: SCREENS, isOver: false, stage: STAGE }, now)).toBe(start);
   });
@@ -64,7 +66,7 @@ describe("the card's camera", () => {
     const [first, back] = watch(every(300, ["b"], 0, 3_000), 10_000, 2_700);
     expect(first!.at).toBeLessThan(2_700);
     expect(back!.to).toEqual(boxOf(...SCREENS.keys()));
-    expect(back!.at - first!.at).toBeGreaterThanOrEqual(HOLD_MS);
+    expect(back!.at - first!.at).toBeGreaterThanOrEqual(BETWEEN_MOVES_MS);
   });
 
   const ferry = ferryJob("design", "bot");
@@ -77,7 +79,7 @@ describe("the card's camera", () => {
       camera = next;
       isWhole = showsAll(camera, boxes);
     }
-    for (const [turn, at] of movedAt.entries()) expect(at - (movedAt[turn - 1] ?? 0)).toBeGreaterThanOrEqual(HOLD_MS);
+    for (const [turn, at] of movedAt.entries()) expect(at - (movedAt[turn - 1] ?? 0)).toBeGreaterThanOrEqual(BETWEEN_MOVES_MS);
     expect(isWhole).toBe(true);
   });
 });

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { borrowSidebarRoom } from "@/lib/sidebar-preferences";
 import type { DesignCardPayload } from "../../../../../packages/shared/design/card";
 import { glideColumns } from "../column-glide";
+import { copyOf } from "../glide";
 import { keepBox, releaseBox } from "../SideColumn";
 
 export interface CanvasTarget {
@@ -14,7 +15,7 @@ export interface CanvasTarget {
   returnFocusTo: HTMLElement | null;
 }
 
-export type OpenCanvas = { target: CanvasTarget; phase: "open" | "leaving" };
+export type OpenCanvas = { target: CanvasTarget; phase: "open" | "leaving"; oldLook?: HTMLElement };
 
 let canvas: OpenCanvas | null = null;
 const listeners = new Set<() => void>();
@@ -33,9 +34,22 @@ export function useOpenCanvas(): OpenCanvas | null {
 
 const column = () => document.querySelector<HTMLElement>("[data-canvas-column]");
 
+function lookNow(): HTMLElement | undefined {
+  const shown = column()?.querySelector<HTMLElement>("[data-design-canvas]");
+  if (!shown) return undefined;
+  const look = copyOf(shown);
+  look.querySelector("[data-canvas-bar]")?.remove();
+  return look;
+}
+
+export function forgetOldLook(): void {
+  if (canvas?.oldLook) set({ ...canvas, oldLook: undefined });
+}
+
 export function openCanvas(target: CanvasTarget): void {
+  const oldLook = canvas && canvas.target.designId !== target.designId ? lookNow() : undefined;
   glideColumns(() => {
-    set({ target, phase: "open" });
+    set({ target, phase: "open", oldLook });
     borrowSidebarRoom(true);
     releaseBox(column());
   }, { turnsSidebar: true });

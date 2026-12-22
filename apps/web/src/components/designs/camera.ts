@@ -5,8 +5,8 @@ import type { PlayedPart } from "./playback";
 import type { DesignBox, DesignView } from "./renderer";
 
 export const MOVE_MS = 900;
-export const HOLD_MS = 2400;
-export const QUIET_MS = 3200;
+const HOLD_MS = 2400;
+const QUIET_MS = 3200;
 const RECENT_MS = 1800;
 const SOON_MS = 1500;
 const FRESH_MS = 500;
