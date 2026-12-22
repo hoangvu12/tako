@@ -7,7 +7,7 @@ import { Readable } from "node:stream";
 import { text } from "node:stream/consumers";
 
 import { ATTACHMENTS_DIR, FILE_MIMES, imageMimeOf } from "../attachments.ts";
-import { onJsonBody } from "../harness/http.ts";
+import { onJsonBody, peekBody, peekedBody } from "../harness/http.ts";
 import { runsOn } from "../bot-moves.ts";
 import { livesOn, type MovedOut } from "../device-move/moved-out.ts";
 import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
@@ -22,6 +22,8 @@ import type { NotificationLogEntry } from "../../../packages/shared/notification
 import { startHomeIndex, type HomeIndex } from "../home-index/device.ts";
 import { botRow, groupRow, type BotRow, type IndexView, type ListedRow, type OwnRows, type ThreadRow } from "../home-index/rows.ts";
 import type { BotRecord, Store, StoreChange } from "../store.ts";
+import { createRemoteAutomations, type AutomationsHere } from "./automations.ts";
+import { policyFor, type Named, type RoutePolicy } from "./policy.ts";
 import { APP_STREAM, appEvents, appRequest, appStreamRequest, ownRequest, OWN_ONLY_HEADER, RELAYED_FIELD, relayAnswer, THREAD_ROUTED_HEADER, type Loopback } from "./serve.ts";
 
 type Wire = Record<string, unknown> & { id: string };
@@ -34,7 +36,6 @@ const RETRY_MS = 2_000;
 const REWRITE_MS = 30_000;
 const KNOWN_NOTIFICATIONS = 2_000;
 const INDEXED_CHANGES = new Set<StoreChange["type"]>(["bot", "bot.deleted", "group", "group.deleted", "thread.deleted"]);
-const JSON_BODY_BYTES = 1_000_000;
 const ATTACHED = /<attached-(?:image|file) path="([^"]+)" name="([^"]*)"/g;
 
 type Task = { threadId?: unknown; hostedOn?: unknown };
@@ -48,23 +49,9 @@ export interface HostedHere {
   threads(): Array<{ botId: string; task: { threadId: string; title: string } }>;
 }
 
-function rawBody(req: IncomingMessage): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let bytes = 0;
-    req.on("data", (chunk: Buffer) => {
-      bytes += chunk.length;
-      if (bytes > JSON_BODY_BYTES) reject(Object.assign(new Error("too large to send to another device"), { status: 413 }));
-      else chunks.push(chunk);
-    });
-    req.on("end", () => resolve(Buffer.concat(chunks)));
-    req.on("error", reject);
-  });
-}
-
 export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payload: Record<string, unknown>, options?: { adminOnly?: boolean }) => void; here: (botId: string) => boolean;
   store: Pick<Store, "bots" | "reorderBots" | "onChange">; own: Loopback; home(): string | null; chosenHome(): string | null;
-  hostedHere: HostedHere; localBot(id: string): object | null; movedOut(botId: string): MovedOut | null; person(auth: RequestAuth): boolean }):
+  hostedHere: HostedHere; localBot(id: string): object | null; movedOut(botId: string): MovedOut | null; automations: AutomationsHere; person(auth: RequestAuth): boolean }):
   { routes: RouteHandler; index: HomeIndex; botsElsewhere(): BotRow[]; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
   const { link, broadcast, here, store, hostedHere } = deps;
   const onlineOthers = () => new Set(link.devices().filter((device) => !device.self && device.online).map((device) => device.id));
@@ -74,6 +61,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   const following = new Set<string>();
   const owners = { bots: new Map<string, string>(), groups: new Map<string, string>(), threads: new Map<string, string>() };
   const threadBots = new Map<string, string>();
+  const lastOwner = new Map<string, string>();
   const inboxLines = new Map<string, string>();
   const notificationOwners = new Map<string, string>();
   const holders = new Map<string, string>();
@@ -81,6 +69,15 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   const hostedTasks = new Map<string, Task[]>();
 
   const elsewhere = (bot: Wire, owner: string): Wire => bot.defaultBot && owner !== deps.chosenHome() ? { ...bot, defaultBot: undefined, sidebarHidden: true } : bot;
+
+  const automations = createRemoteAutomations({
+    here: deps.automations, devices: () => link.devices().filter((device) => !device.self), read: askJson,
+    hasBots: (deviceId) => remoteBots(index.lastRead()).some((bot) => bot.owner === deviceId),
+  });
+  const automationsStale = (deviceId: string) => {
+    broadcast({ kind: "automations.stale", [RELAYED_FIELD]: deviceId });
+    broadcast({ kind: "waits", [RELAYED_FIELD]: deviceId });
+  };
 
   const hostedMap = (view: IndexView | null) => {
     const byBot = new Map<string, Task[]>();
@@ -149,6 +146,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       const was = before?.bots.find((one) => one.id === row.id);
       if (JSON.stringify(was) !== JSON.stringify(row)) broadcast({ kind: "bot", bot: shown(row), [RELAYED_FIELD]: row.owner });
     }
+    for (const deviceId of new Set(view.bots.filter((row) => lastOwner.has(row.id) && lastOwner.get(row.id) !== row.owner).map((row) => row.owner))) automationsStale(deviceId);
+    for (const row of view.bots) lastOwner.set(row.id, row.owner);
     if (JSON.stringify(view.order) !== JSON.stringify(before?.order)) showOrder(everyBot(view).map((bot) => bot.id));
     if (JSON.stringify(view.sections) !== JSON.stringify(before?.sections)) broadcast({ kind: "sections", sections: view.sections });
   }
@@ -201,6 +200,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
 
   function relay(deviceId: string, payload: Record<string, unknown>): void {
     const kind = String(payload.kind);
+    const automation = automations.relayed(deviceId, payload);
+    if (automation !== undefined) return void (automation && broadcast({ ...automation, [RELAYED_FIELD]: deviceId }));
     if (listGap()) return;
     if (kind === "notify") return relayNotify(deviceId, payload);
     if (!RELAYED_KINDS.has(kind)) return;
@@ -230,6 +231,11 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
           await link.call(deviceId, appEvents, { stream, after, waitMs: POLL_WAIT_MS }, { timeoutMs: POLL_WAIT_MS + 5_000 });
         stream = answer.stream;
         after = answer.last;
+        if (answer.reset) {
+          await automations.sync(deviceId);
+          automationsStale(deviceId);
+          broadcast({ kind: "bot.queued", queues: automations.queued(), [RELAYED_FIELD]: deviceId });
+        }
         for (const frame of answer.frames) relay(deviceId, frame.payload);
       } catch {
         stream = null;
@@ -295,11 +301,11 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     return text === message.text ? body : Buffer.from(JSON.stringify({ ...message, text }));
   }
 
-  async function forward(deviceId: string, { req, res, url, method, auth }: RouteContext, read?: Buffer): Promise<void> {
+  async function forward(deviceId: string, { req, res, url, method, auth }: RouteContext): Promise<void> {
     try {
       const hasBody = method !== "GET" && method !== "HEAD";
       const message = hasBody && url.pathname.endsWith("/messages") && String(req.headers["content-type"]).startsWith("application/json");
-      const raw = read ?? (message ? await rawBody(req) : undefined);
+      const raw = message ? await peekBody(req) : peekedBody(req);
       const sent = raw && message ? await withAttachmentsThere(deviceId, raw) : raw;
       const body = sent ? Readable.from(sent) : hasBody ? req : undefined;
       const answer = await sendStream(deviceId, method, `${url.pathname}${url.search}`, sent ? { ...req.headers, "content-length": String(sent.length) } : req.headers, body, deps.person(auth));
@@ -310,7 +316,9 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       const status = Number(Reflect.get(Object(error), "status")) || 502;
       const why = whyNotOnline(link.devices().find((device) => device.id === deviceId) ?? { name: "That device" });
       const offline = status >= 502;
-      const offlineReason = method === "GET" || method === "HEAD" ? why : `${why.slice(0, -1)}, so nothing was changed.`;
+      const read = method === "GET" || method === "HEAD";
+      const offlineReason = read ? why : status === 504 ? `${error instanceof Error ? error.message.slice(0, -1) : "That device did not answer"}, so this may or may not have gone through. Check before trying again.`
+        : `${why.slice(0, -1)}, so nothing was changed.`;
       res.writeHead(status === 413 ? 413 : offline ? 503 : 502, { "content-type": "application/json" });
       res.end(JSON.stringify({ error: offline ? offlineReason : error instanceof Error ? error.message : String(error) }));
     }
@@ -336,6 +344,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
         groups: [...(chat.groups ?? []), ...remoteGroups(view).map((row) => ({ ...shown(row), ...emptyTranscript }))],
         sections: view?.sections ?? chat.sections,
         sharedList: gap,
+        botQueuedMessages: automations.queued(),
       };
     });
     return PASS;
@@ -469,19 +478,81 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     let body: Buffer | undefined;
     if (threadId === undefined) {
       if (ctx.method === "GET" || ctx.method === "HEAD" || !String(ctx.req.headers["content-type"]).startsWith("application/json")) return PASS;
-      body = await rawBody(ctx.req);
+      body = await peekBody(ctx.req);
       try { threadId = (JSON.parse(body.toString("utf8")) as { threadId?: unknown }).threadId; } catch {}
     }
     const host = typeof threadId === "string" ? hostOf(botId, threadId) : undefined;
     const ownOnly = Boolean(ctx.req.headers[OWN_ONLY_HEADER]);
     if (host === link.id) return answerHere(ctx, `${ctx.path}${ctx.url.search}`, body, botId);
-    if (host && !ownOnly) return forward(host, ctx, body);
+    if (host && !ownOnly) return forward(host, ctx);
     if (!body) return PASS;
     const owner = ownOnly || here(botId) ? undefined : owners.bots.get(botId);
-    return owner ? forward(owner, ctx, body) : answerHere(ctx, `${ctx.path}${ctx.url.search}`, body);
+    return owner ? forward(owner, ctx) : answerHere(ctx, `${ctx.path}${ctx.url.search}`, body);
+  }
+
+  const NOT_HERE = Symbol("not here");
+  async function holderOf({ subject }: Named, id: string): Promise<string | null | typeof NOT_HERE | { notAsked: Array<{ id: string }> }> {
+    if (subject === "bot") return here(id) ? null : owners.bots.get(id) ?? movedAway(id)?.to ?? NOT_HERE;
+    if (subject === "room") return owners.groups.get(id) ?? null;
+    if (subject === "thread") return owners.threads.get(id) ?? null;
+    return automations.holderOf(subject, id);
+  }
+
+  async function namedIn(fields: readonly Named[], ctx: RouteContext, params: Record<string, string>): Promise<Array<{ field: Named; id: string }>> {
+    let body: Record<string, unknown> = {};
+    if (fields.some((field) => field.in === "body") && String(ctx.req.headers["content-type"]).startsWith("application/json")) {
+      try { body = Object(JSON.parse((await peekBody(ctx.req)).toString("utf8"))) as Record<string, unknown>; } catch (error) { if (!(error instanceof SyntaxError)) throw error; }
+    }
+    return fields.flatMap((field) => {
+      const id = field.in === "path" ? decodeURIComponent(params[field.field]!) : field.in === "query" ? ctx.url.searchParams.get(field.field) : body[field.field];
+      return typeof id === "string" && id.trim() ? [{ field, id: id.trim() }] : [];
+    });
+  }
+
+  async function toOwner(policy: Extract<RoutePolicy, { to: "owner" }>, ctx: RouteContext, params: Record<string, string>): Promise<typeof PASS | void> {
+    const [asked] = await namedIn(policy.by, ctx, params);
+    if (!asked) return PASS;
+    const holder = await holderOf(asked.field, asked.id);
+    if (holder === NOT_HERE) return PASS;
+    if (typeof holder === "object" && holder) {
+      const away = link.devices().filter((device) => holder.notAsked.some(({ id }) => id === device.id));
+      return away.length ? ctx.json(ctx.res, 404, { error: `No device that answered has this ${asked.field.subject}. ${away.map(whyNotOnline).join(" ")}` }) : PASS;
+    }
+    const [next] = await namedIn(policy.staysWith ?? [], ctx, params);
+    const goesTo = next ? await holderOf(next.field, next.id) : holder;
+    if ((goesTo === null || typeof goesTo === "string") && goesTo !== holder) {
+      const name = (deviceId: string | null) => link.devices().find((device) => device.id === (deviceId ?? link.id))?.name ?? "another device";
+      return ctx.json(ctx.res, 409, { error: `This ${asked.field.subject} is on ${name(holder)}, and that ${next!.field.subject} is on ${name(goesTo)}. Make a new one there instead; nothing was changed.` });
+    }
+    return holder && holder !== link.id ? forward(holder, ctx) : PASS;
+  }
+
+  async function seenAll(ctx: RouteContext): Promise<typeof PASS> {
+    const answers = await Promise.all(automations.others().map(async (device) => {
+      const answer = device.online ? await ask(device.id, "POST", ctx.path).catch(() => null) : null;
+      return { device, runs: answer?.status === 200 ? (JSON.parse(answer.bytes.toString("utf8")) as { runs: unknown[] }).runs : null };
+    }));
+    onJsonBody(ctx.res, (body) => ({ ...(body as object), runs: [...((body as { runs?: unknown[] }).runs ?? []), ...answers.flatMap(({ runs }) => runs ?? [])],
+      missingDevices: answers.filter(({ runs }) => !runs).map(({ device: { id, name } }) => ({ id, name })) }));
+    return PASS;
+  }
+
+  async function byPolicy(ctx: RouteContext): Promise<typeof PASS | void> {
+    const found = policyFor(ctx.method, ctx.path);
+    if (!found) return PASS;
+    const chosen = ctx.url.searchParams.get(ON_DEVICE_PARAM);
+    if (chosen) return chosen === link.id ? PASS : forward(chosen, ctx);
+    if (found.policy.to === "owner") return toOwner(found.policy, ctx, found.params);
+    if (found.policy.answer === "seen-all") return seenAll(ctx);
+    onJsonBody(ctx.res, await automations.merged(ctx.path, ctx.url.searchParams));
+    return PASS;
   }
 
   function shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null {
+    if (!payload[RELAYED_FIELD]) {
+      if (automations.heldElsewhere(payload)) return null;
+      if (payload.kind === "bot.queued") return { ...payload, queues: automations.queued() };
+    }
     if (payload.kind === "bot.deleted" && !payload[RELAYED_FIELD] && movedAway(String(payload.botId))) {
       const row = listGap() ? undefined : remoteBots(index.lastRead()).find((one) => one.id === payload.botId);
       return row ? { kind: "bot", bot: withHosted(shown(row)), [RELAYED_FIELD]: row.owner } : null;
@@ -506,6 +577,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     if (!path.startsWith("/api/") || !ownerOrAdmin(auth)) return PASS;
     if (!req.headers[THREAD_ROUTED_HEADER] && (await routeByThread(ctx)) !== PASS) return;
     if (req.headers[OWN_ONLY_HEADER]) return livesElsewhere(ctx);
+    if (policyFor(method, path)) return byPolicy(ctx);
     const stored = /^\/api\/attachments\/([\w.-]+)$/.exec(path)?.[1];
     if (stored && (method === "GET" || method === "HEAD") && !existsSync(join(ATTACHMENTS_DIR, stored))) return fromHolder(stored, ctx);
     const uploading = method === "POST" && (path === "/api/attachments" || path === "/api/files");
