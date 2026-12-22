@@ -106,6 +106,23 @@ describe.each([
     }
   }, 60_000);
 
+  it("shows a delivery to a webhook of that bot as it arrives, with the run it started", async () => {
+    const live = await openSse(`${here().url}/api/events`);
+    try {
+      const { webhook, credential } = await api(here(), "POST", "webhooks", { name: "Orders", prompt: "Read it", botId: bot().id });
+      const delivered = await fetch(credential.url, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": "order-1" }, body: JSON.stringify({ order: 1 }) });
+      expect(delivered.status).toBe(202);
+      const { runId } = await delivered.json() as { runId: string };
+      const { attempt } = await live.until((frame) => frame.kind === "webhook.attempt" && frame.attempt.webhookId === webhook.id && frame.attempt.runId === runId);
+      await live.until((frame) => frame.kind === "routine.run" && frame.run.id === runId && frame.run.status === "completed");
+      expect(ids((await api(here(), "GET", "webhooks")).attempts)).toContain(attempt.id);
+      expect(ids((await api(here(), "GET", "routines")).runs)).toContain(runId);
+      await api(here(), "DELETE", `webhooks/${webhook.id}`);
+    } finally {
+      live.close();
+    }
+  }, 60_000);
+
   it("creates and manages a webhook where its bot lives, live on both", async () => {
     const live = await openSse(`${here().url}/api/events`);
     try {
