@@ -27,7 +27,7 @@ let store: ReturnType<typeof useStore>;
 let root: Root;
 let frames: number;
 let answerDelete: (response: Response) => void;
-const closed = vi.fn();
+const closed = vi.fn(), ownerGone = vi.fn();
 
 const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
 const send = async (frame: object) => { FixtureEventSource.opened.at(-1)!.onmessage!({ data: JSON.stringify(frame), lastEventId: `run:${frames++}` }); await settle(); };
@@ -35,7 +35,7 @@ const dispatch = async (action: Parameters<typeof store.dispatch>[0]) => { await
 
 function Screen({ sheet }: { sheet: MobileSheet | null }) {
   store = useStore();
-  return [createElement(ChatNotice, { key: "notice", notice: store.state.notice }), createElement(SheetHost, { key: "sheet", sheet, open: Boolean(sheet), onClose: closed, onOpenSheet() {}, onOpenChat() {} })];
+  return [createElement(ChatNotice, { key: "notice", notice: store.state.notice }), createElement(SheetHost, { key: "sheet", sheet, open: Boolean(sheet), onClose: closed, onOwnerGone: ownerGone, onOpenSheet() {}, onOpenChat() {} })];
 }
 async function start(sheet: MobileSheet | null = null) {
   root = createRoot(document.body.appendChild(document.createElement("div")));
@@ -50,6 +50,7 @@ beforeEach(() => {
   localStorage.clear();
   frames = 0;
   closed.mockClear();
+  ownerGone.mockClear();
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", (path: string, init?: RequestInit) => init?.method === "DELETE"
     ? new Promise<Response>((resolve) => { answerDelete = resolve; })
@@ -109,9 +110,21 @@ it("says nothing about a bot deleted here", async () => {
   expect(document.body.textContent).not.toContain("no longer available");
 });
 
+it("forgets that a bot's device was gone once the bot is back and then deleted here", async () => {
+  await start();
+  await send({ kind: "bot.deleted", botId: "away" });
+  expect(store.state.lostRows.away).toEqual({ name: "Juniper", device: "laptop-c" });
+  await send({ kind: "bot", bot: { ...bots[0], deviceOffline: false } });
+  await dispatch({ type: "deleteBot", botId: "away" });
+  await send({ kind: "bot.deleted", botId: "away" });
+  expect(store.state.bots.map((bot) => bot.id)).not.toContain("away");
+  expect(store.state.lostRows.away).toBeUndefined();
+});
+
 it.each<MobileSheet>([{ kind: "profile", id: "away" }, { kind: "computer", botId: "away" }, { kind: "routines", botId: "away" }])("closes the phone's $kind sheet of a bot whose device is gone", async (sheet) => {
   await start(sheet);
   expect(closed).not.toHaveBeenCalled();
   await send({ kind: "bot.deleted", botId: "away" });
   expect(closed).toHaveBeenCalled();
+  expect(ownerGone.mock.calls).toEqual([["away"]]);
 });

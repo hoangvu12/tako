@@ -189,6 +189,15 @@ describe("a model for all bots", () => {
     expect(document.body.textContent).not.toContain("All 2 bots");
   });
 
+  it.each<[string, string[]]>([["settings are saved", []], ["settings are refused too", ["/api/config", "/api/config?onDevice=laptop-c"]]])("says no bot changed when each refuses with 409 and the %s", async (_what, settings) => {
+    const no = () => new Response('{"error":"Still working on something."}', { status: 409 });
+    await pickForAll([atlas, near], Object.fromEntries(["/api/bots/atlas/tasks/atlas-thread", "/api/bots/juniper/tasks/thread", ...settings].map((path) => [path, no()])));
+    laptopAnswers();
+    await vi.waitFor(async () => { await settle(); expect(document.body.textContent).toContain("Not changed: Atlas, Juniper. Still working on something."); });
+    expect(document.body.textContent).not.toMatch(/now uses? |Every bot/);
+    expect(document.body.textContent!.includes("New bots don't start on it.")).toBe(settings.length > 0);
+  });
+
   it("sends nothing once the bot it was opened from is deleted", async () => {
     await pickForAll([atlas, near]);
     await hydrate([near]);

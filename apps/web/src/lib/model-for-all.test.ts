@@ -62,6 +62,19 @@ describe("one model for every bot", () => {
       text: "2 bots now use OpenAI new-model: Atlas, Sage. Not changed: Juniper. laptop-c is offline, so nothing was changed. New bots don't start on it. laptop-c is offline." });
   });
 
+  it("claims no bot when the settings were saved but every bot's own change was refused", async () => {
+    const run = person([atlas, juniper], { saves: { Atlas: refused("Atlas is replying."), Juniper: refused("Juniper is replying.") } });
+    await run.answer("laptop-c");
+    expect(await run.outcome).toEqual({ result: "answered", text: "Not changed: Atlas. Atlas is replying. Not changed: Juniper. Juniper is replying.", anySaved: false, allSaved: false });
+  });
+
+  it("claims nothing when the bots' changes and the settings were all refused", async () => {
+    const no = refused("Try again later.");
+    const run = person([atlas, juniper], { saves: { Atlas: no, Juniper: no, "new:": no, "new:laptop-c": no } });
+    await run.answer("laptop-c");
+    expect(await run.outcome).toEqual({ result: "answered", text: "Not changed: Atlas, Juniper. Try again later. New bots don't start on it. Try again later.", anySaved: false, allSaved: false });
+  });
+
   it("claims no bot when every save was refused", async () => {
     const run = person([atlas], { saves: { Atlas: refused("Try again later.") } });
     expect(await run.outcome).toEqual({ result: "answered", text: "Not changed: Atlas. Try again later.", anySaved: false, allSaved: false });

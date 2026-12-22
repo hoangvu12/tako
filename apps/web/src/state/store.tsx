@@ -578,6 +578,7 @@ export interface AppState {
   computerStarts: Record<string, ComputerStart>;
   browserPart: BrowserPart | null;
   deletingBots: Record<string, true>;
+  lostRows: Record<string, LostRow | undefined>;
   computerControl: Record<string, ComputerControlState>;
   dataSheets: Record<string, DataSheet>;
   dataTables: Record<string, DataTable[]>;
@@ -665,7 +666,7 @@ export type Action =
       since: AppState["transcriptGeneration"];
       heldAtStart: readonly Message[];
     }
-  | { type: "groupDeleted"; groupId: string }
+  | { type: "groupDeleted"; groupId: string; lost?: LostRow }
   | { type: "createGroup"; memberIds: string[]; name?: string; section?: string }
   | {
       type: "sendGroup";
@@ -759,7 +760,7 @@ export type Action =
   | { type: "deleteProject"; botId: string; projectId: string; onDeleted?: () => void; onError?: (message: string) => void }
   | { type: "reorderProjects"; botId: string; projectIds: string[]; onSaved?: () => void; onError?: (message: string) => void }
   | { type: "botAdded"; bot: Bot; preserveSelection?: boolean }
-  | { type: "deleteBot"; botId: string }
+  | { type: "deleteBot"; botId: string; lost?: LostRow }
   | { type: "botDeletionPending"; botId: string; on: boolean }
   | { type: "duplicateBot"; botId: string }
   | { type: "markUnread"; botId: string }
@@ -880,6 +881,9 @@ function dismissOnboardingCard(state: AppState, botId: string): AppState {
   return quiz ? patchCard(state, botId, quiz.id, { dismissed: true }) : state;
 }
 
+export type LostRow = { name: string; device: string };
+const lostRow = (row: Bot | Group | undefined): LostRow | undefined => row?.device && { name: row.name, device: row.device.name };
+
 export function reducer(state: AppState, action: Action): AppState {
   if (action.type === "messageAdded" || action.type === "messagePatched" || action.type === "threadActive" || action.type === "optimisticMessageRemoved") {
     const owner = state.bots.find((bot) => (bot.threadId !== action.threadId || bot.awaitingThreadSnapshot) && bot.tasks?.some((task) => task.threadId === action.threadId));
@@ -919,6 +923,7 @@ export function reducer(state: AppState, action: Action): AppState {
         }),
         sections: action.sections ?? [],
         sharedList: action.sharedList ?? null,
+        lostRows: { ...state.lostRows, ...Object.fromEntries([...state.bots, ...state.groups].filter(({ id }) => !known(id) && !state.deletingBots[id]).map((row) => [row.id, lostRow(row)])) },
         computerControl: action.computerControl,
         selectedId,
         hydrated: true as const, source: "fresh" as const,
@@ -1095,7 +1100,7 @@ export function reducer(state: AppState, action: Action): AppState {
     case "groupDeleted": {
       const groups = state.groups.filter((g) => g.id !== action.groupId);
       const selectedId = state.selectedId === action.groupId ? ((state.bots.find((b) => !b.hidden) ?? state.bots[0])?.id ?? "") : state.selectedId;
-      return { ...state, groups, selectedId };
+      return { ...state, lostRows: { ...state.lostRows, [action.groupId]: action.lost }, groups, selectedId };
     }
     case "instances":
       return { ...state, instances: action.instances };
@@ -1187,7 +1192,7 @@ export function reducer(state: AppState, action: Action): AppState {
       const selectedId =
         state.selectedId === action.botId ? (bots.find((b) => !b.hidden)?.id ?? bots[0]?.id ?? "") : state.selectedId;
       const { [action.botId]: _deleted, ...deletingBots } = state.deletingBots;
-      return reconcileModelVariantSessions({ ...state, bots, selectedId, deletingBots });
+      return reconcileModelVariantSessions({ ...state, lostRows: { ...state.lostRows, [action.botId]: action.lost }, bots, selectedId, deletingBots });
     }
     case "botDeletionPending": {
       if (action.on) {
@@ -1892,6 +1897,7 @@ export const initialState: AppState = {
   computerStarts: {},
   browserPart: null,
   deletingBots: {},
+  lostRows: {},
   computerControl: {},
   dataSheets: {},
   dataTables: {},
@@ -2923,8 +2929,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     const lifecycle = new AbortController();
-    const sayOpenChatIsGone = (row: Bot | Group | undefined) => {
-      if (row?.device && row.id === stateRef.current.selectedId) dispatch({ type: "notice", notice: { kind: "note", botName: null, text: t("otherDevice.gone", { name: row.name, device: row.device.name }) } });
+    const sayOpenChatIsGone = (id: string, lost: LostRow | undefined) => {
+      if (lost && id === stateRef.current.selectedId) dispatch({ type: "notice", notice: { kind: "note", botName: null, text: t("otherDevice.gone", lost) } });
     };
     const readSnapshot = <T,>(path: string, signal = lifecycle.signal) => api<T>(path, { signal, timeoutMs: 30_000 });
     type PeripheralKey = "instances" | "config" | "routines" | "webhooks" | "notifications";
@@ -3220,10 +3226,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           rawDispatch({ type: "notificationsRead", ids: frame.ids });
           withdrawNotifications(frame.ids);
           break;
-        case "group.deleted":
-          if (!groupsDeletedHere.current.delete(frame.groupId)) sayOpenChatIsGone(stateRef.current.groups.find((group) => group.id === frame.groupId));
-          rawDispatch({ type: "groupDeleted", groupId: frame.groupId });
+        case "group.deleted": {
+          const lost = groupsDeletedHere.current.delete(frame.groupId) ? undefined : lostRow(stateRef.current.groups.find((group) => group.id === frame.groupId));
+          sayOpenChatIsGone(frame.groupId, lost);
+          rawDispatch({ type: "groupDeleted", groupId: frame.groupId, lost });
           break;
+        }
         case "lists.stale":
           for (const part of peripheralParts) if (part.key === "notifications") void loadPeripheral(part, true).catch((error) => schedulePeripheralRetry(part, error));
           void refreshInbox();
@@ -3283,11 +3291,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         case "data":
           rawDispatch({ type: "dataSheet", sheet: frame.sheet });
           break;
-        case "bot.deleted":
+        case "bot.deleted": {
           botPatchQueue.cancel(frame.botId);
-          if (!stateRef.current.deletingBots[frame.botId]) sayOpenChatIsGone(stateRef.current.bots.find((bot) => bot.id === frame.botId));
-          rawDispatch({ type: "deleteBot", botId: frame.botId });
+          const lost = stateRef.current.deletingBots[frame.botId] ? undefined : lostRow(stateRef.current.bots.find((bot) => bot.id === frame.botId));
+          sayOpenChatIsGone(frame.botId, lost);
+          rawDispatch({ type: "deleteBot", botId: frame.botId, lost });
           break;
+        }
         case "live.call": {
           const framed = liveCallFromFrame(frame);
           // Rendered at once: the next bot frame decides auto-speak from stateRef.
