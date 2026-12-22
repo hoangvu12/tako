@@ -37,6 +37,8 @@ export interface Look { width?: number; height?: number; skin?: string; sidebar?
 export interface DesignsApp {
   design: Design | null;
   unreadable: boolean;
+  readonly botId: string;
+  readonly dataDir: string;
   readonly request: GalleryTab["request"];
   evaluate(expression: string): Promise<any>;
   until(expression: string, what: string): Promise<void>;
@@ -44,6 +46,7 @@ export interface DesignsApp {
   reload(): Promise<void>;
   resize(width: number, height: number): Promise<void>;
   change(changes: Partial<DesignCardPayload>): Promise<void>;
+  frame(value: object): Promise<void>;
   box(selector: string): Promise<{ x: number; y: number; width: number; height: number }>;
   move(x: number, y: number): Promise<void>;
   click(selector: string): Promise<void>;
@@ -154,7 +157,9 @@ export async function openDesignsApp(): Promise<DesignsApp> {
     const app: DesignsApp = {
       design: tripsDesign(pepper.id),
       unreadable: false,
-      request, evaluate, until, box, reload, errors, close,
+      botId: pepper.id,
+      dataDir,
+      request, evaluate, until, box, reload, frame, errors, close,
       asked: (address) => requests.some((one) => address.test(one)),
       async load({ width = 1440, height = 900, skin = "grok", sidebar = "comfortable", reducedMotion = false, phone = false } = {}) {
         reduced = reducedMotion;
