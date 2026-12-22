@@ -11,7 +11,6 @@ const DESK = { id: "desk", name: "desktop-f", online: true, alwaysOn: false, sel
 const KESTREL = { id: "kestrel", name: "Kestrel" };
 const plan = (confirm: string, names: string[]): DeviceMovePlan => ({ confirm, staysBehind: [{ kind: "webhook", names }] });
 
-/** A server that answers each POST in turn and keeps what it was sent. */
 function server(...answers: Array<[status: number, body: unknown]>) {
   const sent: unknown[] = [];
   vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
@@ -35,7 +34,7 @@ afterEach(() => {
 
 it("moves at once when nothing stays behind", async () => {
   const sent = server([202, { move: null }]);
-  await expect(moveBotToDevice(KESTREL, DESK)).resolves.toBe(true);
+  await moveBotToDevice(KESTREL, DESK);
   expect(sent).toEqual([{ deviceId: "desk" }]);
 });
 
@@ -48,7 +47,7 @@ it("names what stays, asks again when that changed, and confirms only the list t
   await press("Move bot");
   expect(dialog()!.textContent).toContain("Orders");
   await press("Move bot");
-  await expect(moving).resolves.toBe(true);
+  await moving;
   expect(sent).toEqual([{ deviceId: "desk" }, { deviceId: "desk", confirm: "one" }, { deviceId: "desk", confirm: "two" }]);
 });
 
@@ -57,7 +56,7 @@ it("does not move when the person cancels, and passes on any other refusal", asy
   const moving = moveBotToDevice(KESTREL, DESK);
   await settle();
   await press("Cancel");
-  await expect(moving).resolves.toBe(false);
+  await moving;
   expect(sent).toHaveLength(1);
 
   server([409, { error: "Kestrel is moving to laptop-c." }]);

@@ -98,7 +98,7 @@ describe("Settings → Logins routes", () => {
   it("saves a login and a vault that still name a bot no device lists, keeps that bot, and lets it be taken off, but never added", async () => {
     const { store, call } = await serve();
     const { id } = store.create({ site: "example.com", hosts: ["example.com"], exactHost: false, username: "a", password: PASSWORD, totp: null, source: "settings", bots: ["pepper", "ghost"] });
-    expect((await call("PATCH", `/api/logins/${id}`, { password: NEW_PASSWORD, bots: ["pepper", "ghost"] })).body.login.bots).toEqual(["pepper", "ghost"]);
+    expect(await call("PATCH", `/api/logins/${id}`, { password: NEW_PASSWORD, bots: ["pepper", "ghost"] })).toMatchObject({ status: 200, body: { login: { bots: ["pepper", "ghost"] } } });
     expect(store.get(id)?.password).toBe(NEW_PASSWORD);
     expect((await call("PATCH", `/api/logins/${id}`, { bots: ["pepper", "stranger"] })).body).toEqual({ error: LOGIN_ERRORS.bots });
     expect((await call("PATCH", `/api/logins/${id}`, { bots: ["pepper"] })).body.login.bots).toEqual(["pepper"]);

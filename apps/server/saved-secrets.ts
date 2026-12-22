@@ -326,7 +326,7 @@ export class SavedSecretStore {
   }
 
   /** A deleted bot loses its access; a secret no bot may use any more goes with it. */
-  forgetBot(botId: string): void {
+  revokeBot(botId: string): void {
     const data = this.read();
     if (!data.secrets.some((record) => record.bots.includes(botId))) return;
     const secrets = data.secrets.map((record) => ({ ...record, bots: record.bots.filter((bot) => bot !== botId) })).filter((record) => record.bots.length > 0);

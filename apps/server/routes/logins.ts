@@ -64,7 +64,6 @@ export function parseLoginFields(body: Record<string, unknown>, options: { passw
   return { ok: true, value: { ...(username === undefined ? {} : { username: username.trim() }), ...(password === undefined ? {} : { password }) } };
 }
 
-/** A bot already `saved` stays allowed when no reachable Device lists it: its Device may only be offline. */
 function parseBots(value: unknown, exists: (id: string) => boolean, saved: LoginBots = []): Parsed<LoginBots | undefined> {
   if (value === undefined) return { ok: true, value: undefined };
   if (value === "all") return { ok: true, value: "all" };

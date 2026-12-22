@@ -7,7 +7,6 @@ import { ApiError } from "@/state/api";
 import type { DevicesView, WireDevice } from "../../../../packages/shared/device-link";
 import type { DeviceMovePlan, StaysBehind } from "../../../../packages/shared/device-move";
 
-/** Where this bot can move: every online device but the one it is on. */
 export function useMoveTargets(bot: Pick<Bot, "deviceId" | "deviceOffline"> | undefined): WireDevice[] {
   const [devices, setDevices] = useState<WireDevice[]>([]);
   const open = bot !== undefined;
@@ -41,13 +40,12 @@ function StaysBehindList({ items }: { items: StaysBehind[] }) {
   );
 }
 
-/** Starts the move once the person agreed to exactly what stays behind; false when they did not. */
-export async function moveBotToDevice(bot: Pick<Bot, "id" | "name">, device: WireDevice): Promise<boolean> {
+export async function moveBotToDevice(bot: Pick<Bot, "id" | "name">, device: WireDevice): Promise<void> {
   let confirm: string | undefined;
   for (;;) {
     try {
       await api(`/api/device-moves/${bot.id}`, { method: "POST", body: JSON.stringify({ deviceId: device.id, confirm }) });
-      return true;
+      return;
     } catch (error) {
       const plan = planIn(error);
       if (!plan) throw error;
@@ -56,7 +54,7 @@ export async function moveBotToDevice(bot: Pick<Bot, "id" | "name">, device: Wir
         body: <StaysBehindList items={plan.staysBehind} />,
         confirmLabel: t("moveDevice.confirm"),
         tone: "neutral",
-      })) return false;
+      })) return;
       confirm = plan.confirm;
     }
   }

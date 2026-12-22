@@ -71,8 +71,7 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
 export const movePlan = (list: StaysBehind[]): DeviceMovePlan =>
   ({ staysBehind: list, confirm: createHash("sha256").update(JSON.stringify(list)).digest("hex").slice(0, 32) });
 
-/** What stays now that the person was not told of. */
-export function untold(list: readonly StaysBehind[], told: readonly StaysBehind[]): StaysBehind[] {
+export function notYetTold(list: readonly StaysBehind[], told: readonly StaysBehind[]): StaysBehind[] {
   return list.flatMap(({ kind, names }) => {
     const known = told.find((one) => one.kind === kind);
     if (!known) return [{ kind, names }];

@@ -40,7 +40,6 @@ async function move(bot: Bot, from: LinkedServer, to: LinkedServer): Promise<voi
   await expect.poll(async () => (await api(from, "GET", `/api/device-moves/${bot.id}`)).body.move?.state, POLL).toBe("moved");
 }
 
-/** The other device holds a partly received copy, and the move waits for the bot's turn to end. */
 async function moveHalfway(bot: Bot, from: LinkedServer, to: LinkedServer): Promise<void> {
   rmSync(TURNS_END_ONCE_THIS_EXISTS, { force: true });
   expect((await api(from, "POST", `/api/bots/${bot.id}/messages`, { text: "Keep working." })).status).toBe(202);

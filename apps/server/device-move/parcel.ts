@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { writeFileAtomic } from "../atomic.ts";
 import { ACCOUNT_ID } from "../connector-account-pick.ts";
-import { readAccountChoices, setBotAccounts } from "../connector-account-choice.ts";
+import { readAccountChoices, replaceBotAccounts } from "../connector-account-choice.ts";
 import type { RoutineGuard } from "../host/routine-guard.ts";
 import type { RoutineManager } from "../routines.ts";
 import type { Spend } from "../spend.ts";
@@ -12,8 +12,7 @@ import type { BotRecord, Store } from "../store.ts";
 import { exportBotLedger, mergeBotLedger } from "../tracked-task-move.ts";
 import { waitRecordSchema, type WaitManager, type WaitRecord } from "../waits.ts";
 
-/** What a bot's record holds that means the same on every Device and the copied parts leave out. */
-const FIELDS = [
+const SAME_ON_EVERY_DEVICE = [
   "autoStartVps", "cloudBackend", "createdBy", "limitMode", "mascotFaceColor", "modelChosen", "peers", "pinnedMessageId",
   "readsOtherChats", "reportsTo", "suggestions", "visibility",
 ] as const satisfies ReadonlyArray<keyof BotRecord>;
@@ -23,7 +22,7 @@ const BOT_FILES = [["skill-state", "imported-skills.json"], ["skill-state", "thr
 const cap = z.number().positive().nullable();
 const pause = z.union([z.object({ by: z.literal("cap"), capUsd: z.number(), at: z.number() }), z.object({ by: z.literal("failures"), error: z.string(), at: z.number() })]);
 const parcelSchema = z.object({
-  fields: z.partialRecord(z.enum(FIELDS), z.unknown()),
+  fields: z.partialRecord(z.enum(SAME_ON_EVERY_DEVICE), z.unknown()),
   files: z.array(z.string().nullable()).length(BOT_FILES.length),
   accounts: z.record(z.string(), z.string().regex(ACCOUNT_ID)),
   threadComputers: z.record(z.string(), z.string()),
@@ -39,7 +38,7 @@ export interface ParcelDeps {
   dataDir: string;
   store: Pick<Store, "ownBot" | "patchBot">;
   routines(): Pick<RoutineManager, "listRoutines"> | null;
-  waits(): Pick<WaitManager, "all" | "adopt" | "settle"> | null;
+  waits(): Pick<WaitManager, "all" | "adoptArrived" | "closeCardAsCancelled"> | null;
   waitTravels(wait: WaitRecord, deviceId: string): boolean;
   spend: Pick<Spend, "caps" | "setCap">;
   routineGuard: Pick<RoutineGuard, "pauseOf" | "keepPause">;
@@ -53,8 +52,6 @@ const read = (path: string): string | null => {
   }
 };
 
-/** What the copy of a bot does not hold: packed on the Device it leaves, unpacked where it arrives. Unpacking the same
- * parcel twice gives the same bot. */
 export function createParcels(deps: ParcelDeps) {
   const path = (botId: string, [folder, name]: (typeof BOT_FILES)[number]) => join(deps.dataDir, folder, botId, name);
   return {
@@ -63,7 +60,7 @@ export function createParcels(deps: ParcelDeps) {
       const waits = (deps.waits()?.all() ?? []).filter((wait) => wait.botId === botId);
       const caps = deps.spend.caps();
       return parcelSchema.parse({
-        fields: Object.fromEntries(FIELDS.filter((name) => bot[name] !== undefined).map((name) => [name, bot[name]])),
+        fields: Object.fromEntries(SAME_ON_EVERY_DEVICE.filter((name) => bot[name] !== undefined).map((name) => [name, bot[name]])),
         files: BOT_FILES.map((file) => read(path(botId, file))),
         accounts: readAccountChoices(deps.dataDir).bots[botId] ?? {},
         threadComputers: deps.threadComputers().of(botId),
@@ -84,7 +81,7 @@ export function createParcels(deps: ParcelDeps) {
         mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
         writeFileAtomic(file, text, { mode: 0o600 });
       });
-      setBotAccounts(botId, parcel.accounts, deps.dataDir);
+      replaceBotAccounts(botId, parcel.accounts, deps.dataDir);
       deps.threadComputers().keep(botId, parcel.threadComputers);
       deps.spend.setCap({ kind: "bot", id: botId, usd: parcel.cap });
       for (const [id, routine] of Object.entries(parcel.routines)) {
@@ -92,8 +89,8 @@ export function createParcels(deps: ParcelDeps) {
         if (routine.pause) deps.routineGuard.keepPause(id, routine.pause);
       }
       if (parcel.ledger && !mergeBotLedger(botId, parcel.ledger)) throw new Error("The bot's tasks could not be read.");
-      deps.waits()?.adopt(parcel.waits as WaitRecord[]);
-      for (const wait of parcel.waitsLeft as WaitRecord[]) deps.waits()?.settle(wait);
+      deps.waits()?.adoptArrived(parcel.waits as WaitRecord[]);
+      for (const wait of parcel.waitsLeft as WaitRecord[]) deps.waits()?.closeCardAsCancelled(wait);
     },
   };
 }

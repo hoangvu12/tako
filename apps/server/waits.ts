@@ -56,8 +56,7 @@ export interface WaitProbes { page(url: string): Promise<PageResult>; stamp(path
 export interface WaitManagerOptions {
   file?: string; now?: () => number; probes?: Partial<WaitProbes>;
   sourceAlive(botId: string, threadId: string): boolean;
-  /** The bot is on its way to another Device, which its waits go to: nothing here may fire them meanwhile. */
-  leaving?(botId: string): boolean;
+  onItsWayElsewhere?(botId: string): boolean;
   /** Undefined once that bot no longer exists. */
   botBusy(botId: string): boolean | undefined;
   /** False while a turn runs in the chat: try again next tick. */
@@ -268,24 +267,22 @@ export class WaitManager {
     const wait = this.waits.find((w) => w.id === id && w.botId === botId);
     if (!wait) return null;
     this.commit(() => { this.waits = this.waits.filter((w) => w !== wait); });
-    this.settle(wait);
+    this.closeCardAsCancelled(wait);
     return cloneWait(wait);
   }
 
-  /** Waits of a bot that arrived from another Device; one already here by its id is replaced. */
-  adopt(arriving: readonly WaitRecord[]): void {
+  adoptArrived(arriving: readonly WaitRecord[]): void {
     if (!arriving.length) return;
     const ids = new Set(arriving.map((wait) => wait.id));
     this.commit(() => { this.waits = [...this.waits.filter((w) => !ids.has(w.id)), ...arriving.map(cloneWait)]; });
   }
 
-  /** Closes the card of a wait that stayed on the Device its bot left. */
-  settle(wait: WaitRecord): void {
+  closeCardAsCancelled(wait: WaitRecord): void {
     if (wait.cardMessageId) this.safely(() => this.options.settleCard(wait, "cancelled"));
   }
 
   private get awake(): WaitRecord[] {
-    return this.waits.filter((w) => !this.options.leaving?.(w.botId));
+    return this.waits.filter((w) => !this.options.onItsWayElsewhere?.(w.botId));
   }
 
   owners(): string[] {

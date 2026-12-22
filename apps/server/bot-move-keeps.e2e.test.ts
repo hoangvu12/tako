@@ -15,8 +15,7 @@ let linked: LinkedServers;
 let laptopC: LinkedServer;
 let desktopF: LinkedServer;
 
-/** A bot that never moves, on each device: setting its cap answers with every cap there. */
-const resident = new Map<LinkedServer, string>();
+const capProbeBots = new Map<LinkedServer, string>();
 type Bot = { id: string; threadId: string };
 
 async function api(server: LinkedServer, method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; body: any }> {
@@ -39,12 +38,13 @@ const cardOf = async (server: LinkedServer, bot: Bot, label: string) =>
 const moveOf = async (server: LinkedServer, bot: Bot) => (await ok(server, "GET", `/api/device-moves/${bot.id}`)).move;
 
 type Step = { tool: string; arguments: object; delayMs?: number; expectError?: true; anyOutcome?: true };
-/** The person writes to the bot, and its turn takes these steps. */
 async function says(server: LinkedServer, bot: Bot, text: string, steps: Step[]): Promise<void> {
   writeFileSync(server.planPath, JSON.stringify({ [bot.id]: { script: [{ key: text, match: [text], steps, reply: "Done." }] } }));
   await ok(server, "POST", `/api/bots/${bot.id}/messages`, { text });
 }
 const idle = (server: LinkedServer, bot: Bot) => expect.poll(async () => (await recordOn(server, bot)).busy, POLL).toBe(false);
+
+const capsOn = (server: LinkedServer) => ok(server, "PUT", "/api/usage/caps", { kind: "bot", id: capProbeBots.get(server), usd: null }, OWN_ONLY);
 
 async function kept(server: LinkedServer, bot: Bot) {
   const { limitMode, readsOtherChats, peers, suggestions } = await recordOn(server, bot);
@@ -53,7 +53,7 @@ async function kept(server: LinkedServer, bot: Bot) {
   return {
     record: { limitMode, readsOtherChats, peers, suggestions },
     accounts: picks[bot.id],
-    cap: (await ok(server, "PUT", "/api/usage/caps", { kind: "bot", id: resident.get(server), usd: null }, OWN_ONLY)).bots[bot.id],
+    cap: (await capsOn(server)).bots[bot.id],
     waits: (await waitsOn(server, bot)).filter((wait) => wait.label !== "the export"),
     tasks: tasks.map(({ key, title, status }) => ({ key, title, status })),
   };
@@ -67,7 +67,7 @@ async function moved(bot: Bot, from: LinkedServer, to: LinkedServer, confirm?: s
 beforeAll(async () => {
   linked = await launchLinkedServers(["laptop-c", "desktop-f"], { scripted: true });
   [laptopC, desktopF] = linked.servers as [LinkedServer, LinkedServer];
-  for (const server of linked.servers) resident.set(server, (await ok(server, "POST", "/api/bots", { name: "Resident" })).bot.id);
+  for (const server of linked.servers) capProbeBots.set(server, (await ok(server, "POST", "/api/bots", { name: "Cap probe" })).bot.id);
 }, 120_000);
 
 afterAll(async () => {

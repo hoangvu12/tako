@@ -11,11 +11,11 @@ import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { BotRecord } from "../store.ts";
-import { moveAbandon, moveBegin, moveDone, movePart, moveRequest, PARCEL } from "./link-routes.ts";
+import { moveAbandon, moveBegin, moveDone, movePart, moveRequest, PARCEL_UPLOAD } from "./link-routes.ts";
 import type { Parcels } from "./parcel.ts";
 import { leaveForGood, type LeaveDeps, type MovedOutEntries } from "./moved-out.ts";
 import { openSelfApi, type SelfSessions } from "./self-api.ts";
-import { movePlan, staysBehindText, untold } from "./stays-behind.ts";
+import { movePlan, staysBehindText, notYetTold } from "./stays-behind.ts";
 
 export interface SendDeps extends Omit<BotMovesDeps, "now" | "store" | "waits"> {
   store: BotMovesDeps["store"] & LeaveDeps["store"];
@@ -148,8 +148,8 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     const team = { id: move.to, name: move.name };
     const self = openSelfApi(deps.loopbackUrl, deps.sessions);
     try {
-      const { parcels } = await deps.link.call(move.to, moveBegin, { bot }, { timeoutMs: REQUEST_MS });
-      if (!parcels) throw new Error(`Update Takodachi on ${team.name} first. Its version would lose some of what this bot has.`);
+      const { acceptsParcel } = await deps.link.call(move.to, moveBegin, { bot }, { timeoutMs: REQUEST_MS });
+      if (!acceptsParcel) throw new Error(`Update Takodachi on ${team.name} first. Its version would lose some of what this bot has.`);
       const link = failFastSession(move.to, bot);
       const engine = createCloudSend({
         local: (route, init) => self.fetch(init?.method ?? "GET", route),
@@ -167,7 +167,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       const gone = link.lost();
       if (gone) throw gone;
       await hold(bot, team);
-      const news = told ? untold(await deps.staysBehind(deps.store.bot(bot)!, move.to), told) : [];
+      const news = told ? notYetTold(await deps.staysBehind(deps.store.bot(bot)!, move.to), told) : [];
       if (news.length) throw new Error(`Something new would not move along, so the bot stayed. Start the move again to see it: ${staysBehindText(news)}`);
       await engine.send({ reason: "move", final: true });
       let report = await engine.check();
@@ -176,7 +176,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
         report = await engine.check();
       }
       if (!report.ok) throw new Error(`Some of the bot did not reach ${team.name}.`);
-      await link.stage(PARCEL, Buffer.from(JSON.stringify(deps.parcels.pack(bot, move.to))));
+      await link.stage(PARCEL_UPLOAD, Buffer.from(JSON.stringify(deps.parcels.pack(bot, move.to))));
     } catch (error) {
       return failed(bot, error);
     } finally {

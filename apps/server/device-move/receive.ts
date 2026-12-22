@@ -10,7 +10,7 @@ import type { RoutineManager } from "../routines.ts";
 import type { Store } from "../store.ts";
 import type { WebhookManager } from "../webhooks.ts";
 import { moveInRefusal } from "../team-move-in.ts";
-import { moveAbandon, moveBegin, moveDone, movePart, moveRequest, PARCEL } from "./link-routes.ts";
+import { moveAbandon, moveBegin, moveDone, movePart, moveRequest, PARCEL_UPLOAD } from "./link-routes.ts";
 import type { MovedOutEntries } from "./moved-out.ts";
 import type { Parcels } from "./parcel.ts";
 import { openSelfApi, type SelfApi, type SelfSessions } from "./self-api.ts";
@@ -94,11 +94,11 @@ export function startReceiving(deps: ReceiveDeps): void {
 
   deps.link.handle(moveBegin, async ({ bot }, caller) => {
     const arrival = arrivals.get(bot);
-    if (arrival?.state === "arriving" && arrival.from === caller.id) return { parcels: true as const };
+    if (arrival?.state === "arriving" && arrival.from === caller.id) return { acceptsParcel: true as const };
     if (deps.store.ownBot(bot)) throw new DeviceLinkError(409, `${selfName()} already has this bot.`);
     arrivals.set(bot, { from: caller.id, state: "arriving", at: Date.now() });
     save();
-    return { parcels: true as const };
+    return { acceptsParcel: true as const };
   });
 
   deps.link.handle(movePart, async ({ bot, upload, offset, data }, caller) => {
@@ -139,7 +139,7 @@ export function startReceiving(deps: ReceiveDeps): void {
       arrivals.set(bot, { from: caller.id, state: "done", at: Date.now() });
       save();
     }
-    const parcel = staged(bot, PARCEL);
+    const parcel = staged(bot, PARCEL_UPLOAD);
     if (existsSync(parcel)) deps.parcels.unpack(bot, readFileSync(parcel, "utf8"));
     let switched = 0;
     const routines = deps.routines();

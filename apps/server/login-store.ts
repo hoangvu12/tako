@@ -299,8 +299,7 @@ export class LoginStore {
     this.replaceBot(from, [to]);
   }
 
-  /** A deleted bot loses its logins and 1Password vaults; one that was only for it is for no bot now, never for all. */
-  forgetBot(botId: string): void {
+  revokeBot(botId: string): void {
     this.replaceBot(botId, []);
   }
 

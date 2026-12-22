@@ -22,12 +22,9 @@ export interface DeletedBotsDeps {
   link: Pick<DeviceLink, "call" | "handle" | "devices">;
   store: Pick<Store, "ownBot" | "onChange" | "deletedElsewhere">;
   movedOut: Pick<MovedOutEntries, "get" | "all">;
-  /** Rejects while Home can't take it. */
   forgetOnHome(botId: string): Promise<void>;
 }
 
-/** The bots deleted here, kept so that Home hears of each one however long it is offline, and so that a Device a bot
- * once left can ask what became of it. Only a recorded deletion counts: a Device that doesn't answer says nothing. */
 export function startDeletedBots(deps: DeletedBotsDeps): void {
   const file = join(deps.dataDir, "deleted-bots.json");
   const deleted = new Map(Object.entries(readSavedStateOrEmpty(file, fileSchema, {})));
@@ -48,7 +45,7 @@ export function startDeletedBots(deps: DeletedBotsDeps): void {
     }
   }
 
-  async function wasDeleted(bot: string, first: string): Promise<boolean> {
+  async function confirmedDeleted(bot: string, first: string): Promise<boolean> {
     const asked = new Set<string>();
     for (let device: string | undefined = first; device && !asked.has(device);) {
       asked.add(device);
@@ -65,7 +62,7 @@ export function startDeletedBots(deps: DeletedBotsDeps): void {
     running = true;
     try {
       await tellHome();
-      for (const { botId, to } of deps.movedOut.all()) if (await wasDeleted(botId, to)) deps.store.deletedElsewhere(botId);
+      for (const { botId, to } of deps.movedOut.all()) if (await confirmedDeleted(botId, to)) deps.store.deletedElsewhere(botId);
     } finally {
       running = false;
     }

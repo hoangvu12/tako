@@ -55,12 +55,16 @@ export function setAccountChoice(input: { slug: string; accountId: string | null
   return choices;
 }
 
-/** A bot's own picks as a whole; none removes them. */
-export function setBotAccounts(botId: string, accounts: Record<string, string>, dir = DATA_DIR): void {
+export function replaceBotAccounts(botId: string, accounts: Record<string, string>, dir = DATA_DIR): void {
+  if (!Object.keys(accounts).length) return forgetBotAccounts(botId, dir);
   const choices = readAccountChoices(dir);
-  const { [botId]: held, ...others } = choices.bots;
-  if (!held && !Object.keys(accounts).length) return;
-  writeAccountChoices({ ...choices, bots: Object.keys(accounts).length ? { ...others, [botId]: accounts } : others }, dir);
+  writeAccountChoices({ ...choices, bots: { ...choices.bots, [botId]: accounts } }, dir);
+}
+
+export function forgetBotAccounts(botId: string, dir = DATA_DIR): void {
+  const choices = readAccountChoices(dir);
+  const { [botId]: held, ...bots } = choices.bots;
+  if (held) writeAccountChoices({ ...choices, bots }, dir);
 }
 
 /** A removed account is nobody's default or pick any more. */
