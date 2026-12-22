@@ -83,6 +83,20 @@ export const SAMPLES: Record<string, Design> = {
     { height: 30, background: LINE, children: [{ flexGrow: 1, aspectRatio: 4, background: TINTS[3], children: [label("In a low row", { color: "#ffffff" })] }] },
     { width: 160, maxWidth: "50%", background: LINE, children: [label(LONG.slice(0, 60), { margin: "4px 8px", maxWidth: 120 })] },
   ] }),
+  asWideAsWords: designOf({ width: 360, flexDirection: "column", gap: 10, padding: 16, background: PAPER, children: [
+    { flexDirection: "column", alignItems: "flex-start", gap: 6, children: [
+      { padding: "8px 12px", borderRadius: 16, background: "#ffffff", children: [label(LONG)] },
+      { padding: "8px 12px", borderRadius: 16, background: "#ffffff", children: [label("On my way")] },
+      { alignSelf: "flex-end", padding: "8px 12px", borderRadius: 16, background: TINTS[3], children: [label(LONG, { maxWidth: 200 })] },
+      { alignSelf: "flex-end", maxWidth: "80%", padding: "8px 12px", borderRadius: 16, background: TINTS[3], children: [{ width: 16, height: 16, flexShrink: 0, background: INK }, label(LONG)] },
+      { margin: "0px 0px 0px 40px", padding: "8px 12px", borderRadius: 16, background: "#ffffff", children: [label(LONG, { lineClamp: 1, maxWidth: 120 })] },
+      { flexDirection: "column", alignItems: "center", padding: 8, background: LINE, children: [{ padding: 6, background: "#ffffff", children: [label(LONG)] }] },
+    ] },
+    { display: "grid", gridTemplateColumns: "1fr 2fr", gap: 8, justifyItems: "center", background: LINE, children: [{ position: "absolute", right: 4, top: 4, width: 8, height: 8, background: TINTS[0] }, ...["Short", LONG].map((text): SampleNode => ({ padding: 6, background: "#ffffff", children: [label(text)] })), { gridColumn: "1 / -1", padding: 6, background: "#ffffff", children: [label(LONG)] }] },
+    { height: 70, background: LINE, children: [{ position: "absolute", left: 60, top: 8, padding: 6, background: INK, children: [label(LONG, { color: "#ffffff" })] }] },
+    { height: 40, flexDirection: "column", alignItems: "center", background: LINE, children: [{ children: [{ width: 380, height: 20, flexShrink: 0, background: TINTS[2] }] }] },
+    { background: LINE, children: [{ alignItems: "flex-start", children: [{ aspectRatio: 1, padding: 6, background: "#ffffff", children: [label("Two words")] }] }] },
+  ] }),
   places: designOf({ width: 400, height: 330, background: PAPER, position: "relative", children: [
     { position: "absolute", left: 20, top: 20, width: 160, height: 120, background: LINE, children: [
       { position: "absolute", right: -8, top: -8, width: 24, height: 24, borderRadius: 12, background: TINTS[0] },

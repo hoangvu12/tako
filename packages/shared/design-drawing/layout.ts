@@ -4,9 +4,10 @@ import {
 } from "taffy-layout/wasm";
 import type { Design, DesignNode } from "../design/design.ts";
 import type { DesignProperty } from "../design/properties.ts";
+import { layOutAsBrowsersDo, ratioOf, type LaidOutBox } from "./corrections.ts";
 import { borderIn } from "./css/border.ts";
 import { gridSpanIn, tracksIn } from "./css/grid.ts";
-import { four, lengthsIn, split, type Length, type LengthOrAuto } from "./css/lengths.ts";
+import { four, lengthsIn, type Length, type LengthOrAuto } from "./css/lengths.ts";
 import type { DesignValues } from "./values.ts";
 
 export interface PlacedNode {
@@ -31,16 +32,10 @@ const LINES = {
 const ACROSS = { stretch: AlignItems.Stretch, "flex-start": AlignItems.FlexStart, center: AlignItems.Center, "flex-end": AlignItems.FlexEnd };
 const ITSELF = { stretch: AlignSelf.Stretch, "flex-start": AlignSelf.FlexStart, center: AlignSelf.Center, "flex-end": AlignSelf.FlexEnd };
 const FLOW = { row: GridAutoFlow.Row, column: GridAutoFlow.Column, "row dense": GridAutoFlow.RowDense, "column dense": GridAutoFlow.ColumnDense };
-const CLIPPED = { overflow: { x: Overflow.Hidden, y: Overflow.Hidden } };
 
 function sides(value: number | string): Rect<LengthOrAuto> {
   const [top, right, bottom, left] = four(lengthsIn(String(value), 4, { percent: true, auto: true, negative: true })!);
   return { top, right, bottom, left };
-}
-
-function ratioOf(value: number | string): number {
-  const [across, down = 1] = split(String(value), "/").map(Number);
-  return across! / down;
 }
 
 const widthOf = (border: string) => borderIn(border)!.width;
@@ -79,13 +74,11 @@ const LAYOUT: { [Property in DesignProperty]?: (value: NonNullable<DesignValues[
     return { rowGap, columnGap };
   },
   padding: (padding) => ({ padding: sides(padding) as Rect<Length> }),
-  overflow: (value) => (value === "hidden" ? CLIPPED : {}),
   border: (border) => ({ border: sides(widthOf(border)) as Rect<Length> }),
   borderTop: (border) => ({ borderTop: widthOf(border) }),
   borderRight: (border) => ({ borderRight: widthOf(border) }),
   borderBottom: (border) => ({ borderBottom: widthOf(border) }),
   borderLeft: (border) => ({ borderLeft: widthOf(border) }),
-  lineClamp: () => CLIPPED,
 };
 
 function placeOf({ position, left = "auto", top = "auto", right = "auto", bottom = "auto" }: DesignValues): Partial<StylePropertyValues> {
@@ -93,57 +86,43 @@ function placeOf({ position, left = "auto", top = "auto", right = "auto", bottom
   return { position: position === "absolute" ? Position.Absolute : Position.Relative, inset: { left, top, right, bottom } };
 }
 
-function styleOf(node: DesignNode, isScreen: boolean, change: Partial<StylePropertyValues> = {}): Style {
-  const setters = LAYOUT as Record<string, ((value: unknown) => Partial<StylePropertyValues>) | undefined>;
-  return new Style(Object.assign(placeOf(isScreen ? {} : node as DesignValues), ...Object.entries(node).map(([name, value]) => setters[name]?.(value)), change));
+/** taffy-layout 4.1.1 forgets the `maxWidth` of what is cut off, unless it is the smallest size that says so. */
+function cutOff({ overflow, lineClamp, maxWidth }: DesignValues): Partial<StylePropertyValues> {
+  if (overflow !== "hidden" && lineClamp === undefined) return {};
+  return maxWidth === undefined ? { overflow: { x: Overflow.Hidden, y: Overflow.Hidden } } : { minWidth: 0, minHeight: 0 };
 }
 
-const isInLines = ({ display = "flex", flexDirection = "row" }: DesignValues) => display === "flex" && flexDirection === "row";
+function styleOf(node: DesignNode, isScreen: boolean, change: Partial<StylePropertyValues> = {}): Style {
+  const setters = LAYOUT as Record<string, ((value: unknown) => Partial<StylePropertyValues>) | undefined>;
+  return new Style(Object.assign(cutOff(node as DesignValues), placeOf(isScreen ? {} : node as DesignValues), ...Object.entries(node).map(([name, value]) => setters[name]?.(value)), change));
+}
 
 export function layOut(design: Design, screen: string, measureText: MeasureText): PlacedNode {
   const tree = new TaffyTree();
+  const root = design.nodes[screen]!;
   const ids = new Map<DesignNode, bigint>();
+  const changes = new Map<DesignNode, Partial<StylePropertyValues>>();
   const childrenOf = (node: DesignNode) => (node.type === "text" ? [] : node.children ?? []).map((id) => design.nodes[id]!);
 
-  function add(node: DesignNode): bigint {
-    const children = childrenOf(node).map(add);
-    const style = styleOf(node, node === design.nodes[screen]);
-    const id = node.type === "text" ? tree.newLeafWithContext(style, node) : tree.newWithChildren(style, children);
+  function add(node: DesignNode): void {
+    const children = childrenOf(node);
+    children.forEach(add);
+    const style = styleOf(node, node === root);
+    ids.set(node, node.type === "text" ? tree.newLeafWithContext(style, node) : tree.newWithChildren(style, children.map((child) => ids.get(child)!)));
     style.free();
-    ids.set(node, id);
-    return id;
   }
 
-  function boxOf(node: DesignNode): { x: number; y: number; w: number; h: number } {
+  function boxOf(node: DesignNode): LaidOutBox {
     const layout = tree.getLayout(ids.get(node)!);
-    const { x, y, width: w, height: h } = layout;
+    const { x, y, width: w, height: h, borderLeft, borderRight, paddingLeft, paddingRight } = layout;
     layout.free();
-    return { x, y, w, h };
+    return { x, y, w, h, borders: borderLeft + borderRight, paddings: paddingLeft + paddingRight };
   }
 
-  function setStyle(node: DesignNode, change?: Partial<StylePropertyValues>): void {
-    const style = styleOf(node, false, change);
-    tree.setStyle(ids.get(node)!, style);
+  const compute = (node: DesignNode, width: AvailableSpace) => tree.computeLayoutWithMeasure(ids.get(node)!, { width, height: "max-content" }, (known, available, _id, text: DesignNode | undefined, style) => {
     style.free();
-  }
-
-  /** taffy-layout 4.1.1 reads the height of a flex item from `aspectRatio` before it grows or shrinks the item, not after. */
-  function keepRatios(compute: () => void): void {
-    const wrong = [...ids.keys()].filter((node) => isInLines(node as DesignValues)).flatMap((parent) => childrenOf(parent).flatMap((node) => {
-      const { aspectRatio, height = "auto", minHeight, maxHeight } = node as DesignValues;
-      if (aspectRatio === undefined || height !== "auto" || minHeight !== undefined || maxHeight !== undefined) return [];
-      const { w, h } = boxOf(node), wanted = w / ratioOf(aspectRatio);
-      return Math.abs(h - wanted) > 0.01 ? [{ node, parent, wanted }] : [];
-    }));
-    if (!wrong.length) return;
-    for (const { node, wanted } of wrong) setStyle(node, { aspectRatio: undefined, minHeight: wanted });
-    compute();
-    const stretched = wrong.filter(({ node, parent, wanted }) =>
-      boxOf(parent).h < wanted && ((node as DesignValues).alignSelf ?? (parent as DesignValues).alignItems ?? "stretch") === "stretch");
-    if (!stretched.length) return;
-    for (const { node } of stretched) setStyle(node);
-    compute();
-  }
+    return text ? measureText(design, text, known, available) : { width: known.width ?? 0, height: known.height ?? 0 };
+  });
 
   function place(node: DesignNode, left: number, top: number): PlacedNode {
     const { x, y, w, h } = boxOf(node);
@@ -152,13 +131,24 @@ export function layOut(design: Design, screen: string, measureText: MeasureText)
 
   try {
     tree.disableRounding();
-    const root = design.nodes[screen]!, rootId = add(root);
-    const compute = () => tree.computeLayoutWithMeasure(rootId, { width: "max-content", height: "max-content" }, (known, available, _id, node: DesignNode | undefined, style) => {
-      style.free();
-      return node ? measureText(design, node, known, available) : { width: known.width ?? 0, height: known.height ?? 0 };
+    add(root);
+    layOutAsBrowsersDo({
+      screen: root,
+      childrenOf,
+      boxOf,
+      gridOf: (node) => tree.detailedLayoutInfo(ids.get(node)!),
+      widthForContent(node, content) {
+        compute(node, content);
+        return boxOf(node).w;
+      },
+      restyle(node, change) {
+        changes.set(node, { ...changes.get(node), ...change });
+        const style = styleOf(node, false, changes.get(node));
+        tree.setStyle(ids.get(node)!, style);
+        style.free();
+      },
+      layOut: () => compute(root, "max-content"),
     });
-    compute();
-    keepRatios(compute);
     return place(root, 0, 0);
   } finally {
     tree.free();
