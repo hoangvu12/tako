@@ -22,6 +22,7 @@ export function waitTravels(wait: Pick<WaitRecord, "condition">, livesThere: (bo
   }
 }
 
+const SHOWN_IN_ORDER: readonly StaysBehindKind[] = [...STOPS_WORKING, ...SET_UP_AGAIN];
 interface Named { name: string }
 export interface StaysBehindDeps {
   waits(): readonly WaitRecord[];
@@ -66,7 +67,7 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
   whole("computer", bot.computer === "local" || bot.computer === "vm");
   named("command", deps.commands(bot.id));
   whole("customAccess", bot.approvalMode === "custom");
-  return out;
+  return out.sort((a, b) => SHOWN_IN_ORDER.indexOf(a.kind) - SHOWN_IN_ORDER.indexOf(b.kind));
 }
 
 export const movePlan = (list: StaysBehind[]): DeviceMovePlan =>

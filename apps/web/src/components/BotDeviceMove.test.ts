@@ -69,7 +69,7 @@ it("puts what stops working before what is set up again on the new device, and c
   const moving = moveBotToDevice(KESTREL, DESK);
   await settle();
   const shown = dialog()!.textContent!;
-  const order = ["Stops working", "Sales form", "Set up again on desktop-f", "API, with a new key", "Allowed commands 2"].map((text) => shown.indexOf(text));
+  const order = ["Stops working", "Sales form", "Set up again on desktop-f", "API, with a new key", "Allowed commands2"].map((text) => shown.indexOf(text));
   expect(order).toEqual([...order].sort((a, b) => a - b));
   expect(order).not.toContain(-1);
   expect(shown).not.toContain("make deploy");

@@ -33,12 +33,12 @@ function StaysBehindGroup({ heading, kinds, items }: { heading: string; kinds: r
   const names = new Intl.ListFormat(activeLocale(), { type: "conjunction" });
   return (
     <section>
-      <h3 className="m-0 text-[13px] font-normal leading-[18px]">{heading}</h3>
+      <h3 className="m-0 text-[13px] font-medium leading-[18px] text-ink">{heading}</h3>
       <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
         {shown.map((item) => (
-          <li key={item.kind} className="[overflow-wrap:anywhere]">
-            <span className="font-medium text-ink">{t(`server.moves.stays.${item.kind}`)}</span>
-            {item.names.length > 0 && <> {item.kind === "command" ? item.names.length : names.format(item.names)}</>}
+          <li key={item.kind} className="grid grid-cols-[8.5rem_1fr] gap-x-3">
+            <span className="text-ink">{t(`server.moves.stays.${item.kind}`)}</span>
+            {item.names.length > 0 && <span className="[overflow-wrap:anywhere]">{item.kind === "command" ? item.names.length : names.format(item.names)}</span>}
           </li>
         ))}
       </ul>

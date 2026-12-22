@@ -126,7 +126,12 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     console.warn(`device move: ${bot} did not move to ${move.name}: ${sentence(error)}`);
     outcomes.set(bot, { state: "failed", device: { id: move.to, name: move.name }, error: sentence(error) });
     const record = deps.store.bot(bot);
-    if (record) deps.tell(bot, serverLine(conversationLanguage(record.threadId), "server.moves.failed", { bot: record.name, device: move.name, here: nameHere(deps.link), why: sentence(error) }));
+    if (record) {
+      const language = conversationLanguage(record.threadId);
+      const unanswered = error instanceof DeviceLinkError && (error.status === 503 || error.status === 504);
+      const why = unanswered ? serverLine(language, "server.moves.unanswered", { device: move.name }) : sentence(error);
+      deps.tell(bot, serverLine(language, "server.moves.failed", { bot: record.name, device: move.name, here: nameHere(deps.link), why }));
+    }
     await abandon(bot);
   }
 

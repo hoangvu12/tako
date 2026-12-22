@@ -35,8 +35,13 @@ async function botWithSecret(server: LinkedServer, name: string): Promise<Bot> {
   return { id, label };
 }
 
+async function startMove(bot: Bot, from: LinkedServer, to: LinkedServer): Promise<void> {
+  const { confirm } = (await api(from, "GET", `/api/device-moves/${bot.id}/plan?deviceId=${to.id}`)).body;
+  expect((await api(from, "POST", `/api/device-moves/${bot.id}`, { deviceId: to.id, confirm })).status).toBe(202);
+}
+
 async function move(bot: Bot, from: LinkedServer, to: LinkedServer): Promise<void> {
-  expect((await api(from, "POST", `/api/device-moves/${bot.id}`, { deviceId: to.id })).status).toBe(202);
+  await startMove(bot, from, to);
   await expect.poll(async () => (await api(from, "GET", `/api/device-moves/${bot.id}`)).body.move?.state, POLL).toBe("moved");
 }
 
@@ -106,20 +111,49 @@ describe.skipIf(process.platform === "win32")("what a bot may use, while it move
     writeFileSync(path, JSON.stringify(change(JSON.parse(readFileSync(path, "utf8")))));
   };
 
-  it("finishes arriving on the next try when the device it came back to could not save all of it at first", async () => {
+  it("keeps its saved secret when the device it arrives on fails while making it", async () => {
+    const bot = await botWithSecret(laptopC, "Curlew");
+    const defaults = async (skills: object[]) => {
+      await home.stop();
+      rewrite(home, "config.json", (config) => ({ ...config, newBotDefaults: { profile: {}, memory: {}, skills, routines: [] } }));
+      await home.start();
+    };
+    await defaults([{ name: "tidy-desk", description: "", warnings: [], source: "test", text: "---\nname: another-name\ndescription: Tidies.\n---\nTidy.", enabled: false }]);
+    expect((await api(home, "POST", "/api/bots", { id: bot.id, name: "Curlew" }, OWN_ONLY)).body.error).toContain("Skill name does not match");
+    await defaults([]);
+    expect(await hasCopy(home, bot)).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    expect(await grants(bot.label)).toEqual([[bot.id]]);
+    await deletedForReal(laptopC, bot);
+  }, 120_000);
+
+  it("starts nothing on the device it comes back to until all of it has arrived, then finishes on the next try", async () => {
     const bot = await botWithSecret(laptopC, "Dunlin");
     expect((await api(laptopC, "PUT", "/api/connectors/gmail/account-choice", { accountId: "ca_work", botId: bot.id })).status).toBe(200);
+    const { webhook, credential } = (await api(laptopC, "POST", "/api/webhooks", { name: "Dunlin form", prompt: "Read it.", botId: bot.id })).body;
+    const post = (key: string) => fetch(credential.url, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": key }, body: "{}" });
     await move(bot, laptopC, home);
+    const { routine } = (await api(home, "POST", "/api/routines", { name: "Dunlin digest", prompt: "Sum up.", botId: bot.id, schedule: { type: "daily", time: "09:00", weekdays: [1] } })).body;
+    const starters = async () => ({
+      message: (await api(laptopC, "POST", `/api/bots/${bot.id}/messages`, { text: "Awake?" }, OWN_ONLY)).status,
+      webhook: ((await api(laptopC, "GET", "/api/webhooks", undefined, OWN_ONLY)).body.webhooks as any[]).find((one) => one.id === webhook.id).enabled,
+      routine: ((await api(laptopC, "GET", "/api/routines", undefined, OWN_ONLY)).body.routines as any[]).find((one) => one.id === routine.id)?.enabled,
+    });
     const choices = join(laptopC.dataDir, "connector-accounts.json");
     rmSync(choices, { force: true });
     mkdirSync(choices);
-    expect((await api(home, "POST", `/api/device-moves/${bot.id}`, { deviceId: laptopC.id })).status).toBe(202);
+    await startMove(bot, home, laptopC);
     await expect.poll(() => JSON.parse(readFileSync(join(laptopC.dataDir, "device-moves-in.json"), "utf8"))[bot.id]?.state, POLL).toBe("done");
     await new Promise((resolve) => setTimeout(resolve, 1_000));
     expect(await livesOn(laptopC, bot)).toBe(false);
+    expect(await starters()).toEqual({ message: 409, webhook: false, routine: false });
+    expect((await post("early")).status).not.toBe(202);
     rmSync(choices, { recursive: true });
     await expect.poll(async () => (await api(home, "GET", `/api/device-moves/${bot.id}`)).body.move?.state, POLL).toBe("moved");
     expect(await livesOn(laptopC, bot)).toBe(true);
+    expect(await starters()).toEqual({ message: 202, webhook: true, routine: true });
+    expect((await post("late")).status).toBe(202);
+    await expect.poll(async () => ((await api(laptopC, "GET", "/api/bots?messages=0", undefined, OWN_ONLY)).body.bots as any[]).find((one) => one.id === bot.id).busy, POLL).toBe(false);
     expect((await api(laptopC, "GET", "/api/connectors/account-choices", undefined, OWN_ONLY)).body.bots[bot.id]).toEqual({ gmail: "ca_work" });
     expect(await grants(bot.label)).toEqual([[bot.id]]);
     await deletedForReal(laptopC, bot);

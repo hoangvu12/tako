@@ -138,6 +138,7 @@
   "server.uiCard.fallback": "[UI card]",
   "server.moves.webhookMoved": "Now that I live on {place}, my webhook \"{name}\" has a new address. Open automations, choose copy address on \"{name}\", and paste it into the app that sends to it.",
   "server.moves.failed": "{bot} didn't move to {device} and is still on {here}. {why}",
+  "server.moves.unanswered": "{device} stopped answering.",
   "server.moves.stayedBehind": "{bot} moved to {here}, the new home device. Some things didn't come along.\n{list}",
   "server.moves.stops": "Stops working",
   "server.moves.setUpAgain": "Set up again",

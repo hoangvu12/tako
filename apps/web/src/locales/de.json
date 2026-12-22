@@ -135,6 +135,7 @@
   "server.uiCard.fallback": "[UI-Karte]",
   "server.moves.webhookMoved": "Jetzt, wo ich auf {place} lebe, hat mein Webhook „{name}“ eine neue Adresse. Öffne Automatisierungen, wähle bei „{name}“ die Option „Adresse kopieren“ und füge sie in die App ein, die Daten dorthin sendet.",
   "server.moves.failed": "{bot} ist nicht auf {device} umgezogen und bleibt auf {here}. {why}",
+  "server.moves.unanswered": "{device} hat nicht mehr geantwortet.",
   "server.moves.stayedBehind": "{bot} ist auf {here} umgezogen, das neue Home-Gerät. Einiges ist nicht mitgekommen.\n{list}",
   "server.moves.stops": "Funktioniert nicht mehr",
   "server.moves.setUpAgain": "Neu einrichten",

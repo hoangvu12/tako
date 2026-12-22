@@ -142,7 +142,7 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     try {
       await expect.poll(async () => (await moveOf(laptopC, bot))?.state, { ...POLL, timeout: 150_000 }).toBe("failed");
       const { notifications } = await ok(laptopC, "GET", "/api/notifications");
-      const told = "Osprey didn't move to desktop-f and is still on laptop-c.";
+      const told = "Osprey didn't move to desktop-f and is still on laptop-c. desktop-f stopped answering.";
       expect((notifications as any[]).filter((one) => one.botId === bot.id && one.body.startsWith(told))).toHaveLength(1);
       expect(JSON.stringify((await ok(laptopC, "GET", `/api/threads/${bot.threadId}/messages?limit=100`)).messages)).toContain(told);
       expect(await waitsOn(laptopC, bot)).toMatchObject([{ label: "the report" }]);
