@@ -5,8 +5,7 @@ import { activeLocale, t } from "@/lib/i18n";
 import { api, type Bot } from "@/state/store";
 import { ApiError } from "@/state/api";
 import type { DevicesView, WireDevice } from "../../../../packages/shared/device-link";
-import { viewersDefaultBot } from "../../../../packages/shared/default-bot";
-import { SET_UP_AGAIN, STOPS_WORKING, type DeviceMovePlan, type StaysBehind, type StaysBehindKind } from "../../../../packages/shared/device-move";
+import { SET_UP_AGAIN, STOPS_WORKING, type DeviceMovePlan, type HomePlan, type StaysBehind, type StaysBehindKind } from "../../../../packages/shared/device-move";
 
 export function useMoveTargets(bot: Pick<Bot, "deviceId" | "deviceOffline"> | undefined): WireDevice[] {
   const [devices, setDevices] = useState<WireDevice[]>([]);
@@ -62,13 +61,11 @@ function confirmStaysBehind(items: StaysBehind[], device: string, words: Pick<Co
   });
 }
 
-export async function confirmMainBotMove(bots: readonly Bot[], home: Pick<WireDevice, "id" | "name" | "self">): Promise<boolean> {
-  const bot = viewersDefaultBot(bots);
-  if (!bot || bot.deviceOffline || (bot.deviceOffline === undefined ? home.self : bot.deviceId === home.id)) return true;
-  const { staysBehind } = await api<DeviceMovePlan>(`/api/device-moves/${bot.id}/plan?deviceId=${home.id}`);
+export async function confirmNewHome(home: Pick<WireDevice, "id" | "name">): Promise<boolean> {
+  const { staysBehind, moves } = await api<HomePlan>(`/api/home/plan?home=${home.id}`);
   return !staysBehind.length || confirmStaysBehind(staysBehind, home.name, {
     title: t("moveDevice.mainBot.title", { device: home.name }),
-    body: t("moveDevice.mainBot.body", { bot: bot.name }),
+    body: moves ? t("moveDevice.mainBot.body", { bot: moves }) : t("moveDevice.mainBot.joins"),
     confirmLabel: t("moveDevice.mainBot.confirm"),
   });
 }

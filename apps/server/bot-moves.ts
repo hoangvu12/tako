@@ -38,6 +38,17 @@ export function assertBotHere(bot: Pick<BotRecord, "name" | "movedTo"> | null | 
 export const runsOn = (bot: Pick<BotRecord, "movedTo">, deviceId: string): boolean =>
   bot.movedTo?.state !== "moved" && bot.movedTo?.team.id !== deviceId;
 
+const SOON_MS = 5_000;
+
+export function switchRoutineOn(routines: Pick<RoutineManager, "listRoutines" | "update"> | null, id: string): boolean {
+  const routine = routines?.listRoutines().find((held) => held.id === id);
+  if (!routine || routine.enabled) return false;
+  const { schedule } = routine;
+  const cameDueDuringTheMove = schedule.type === "once" && schedule.at <= Date.now();
+  routines!.update(id, { enabled: true, ...(cameDueDuringTheMove ? { schedule: { ...schedule, at: Date.now() + SOON_MS } } : {}) });
+  return true;
+}
+
 export function createBotMoves(deps: BotMovesDeps) {
   const now = deps.now ?? Date.now;
   const automations = (botId: string) => [
@@ -46,7 +57,8 @@ export function createBotMoves(deps: BotMovesDeps) {
   ];
   async function switchTo(key: string, on: boolean): Promise<void> {
     const [kind, id] = key.split(":") as [string, string];
-    if (kind === "routine") deps.routines()?.update(id, { enabled: on });
+    if (kind === "routine" && on) switchRoutineOn(deps.routines(), id);
+    else if (kind === "routine") deps.routines()?.update(id, { enabled: false });
     else if (kind === "webhook") deps.webhooks()?.update(id, { enabled: on });
   }
   const cancelWaits = (botId: string) => {

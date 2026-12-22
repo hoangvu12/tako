@@ -21,6 +21,9 @@ const NAMED_BY_SEGMENT: Readonly<Record<string, NamedKind>> = {
   computers: "computer", devices: "device", instances: "engine account",
 };
 
+const NAMED_BY_FIELD: Readonly<Record<string, NamedKind>> = { home: "device", deviceId: "device" };
+const PLAN_SHOWN_FIRST: Readonly<Record<string, string>> = { "device-move.start": "device-move.plan", "home.set": "home.plan" };
+
 const bodySchema = z.union([
   z.strictObject({ search: z.string().min(1).max(200) }),
   z.strictObject({ action: z.string().min(1).max(80), input: z.record(z.string(), z.unknown()).default({}), device: z.string().min(1).max(128).optional() }),
@@ -84,11 +87,12 @@ export function createDuskActions(deps: DuskActionsDeps) {
       if (writes && deps.workspaceMoving()) return ctx.json(ctx.res, 409, { error: "Takodachi is moving or restoring this workspace; try again when it is done." });
       const kinds = kindsByParam(action.path);
       const line = (name: string, value: unknown) => {
-        const kind = kinds.get(name);
+        const kind = kinds.get(name) ?? NAMED_BY_FIELD[name];
         const named = kind && typeof value === "string" ? deps.nameOf(kind, value) : undefined;
         return named ? `${kind}: ${named}` : shown(name, value);
       };
-      const plan = action.id === "device-move.start" ? await deps.answer(acting.auth, routeCall(findAction("device-move.plan")!, input.data, device?.id)) : null;
+      const planAction = findAction(PLAN_SHOWN_FIRST[action.id] ?? "");
+      const plan = planAction ? await deps.answer(acting.auth, routeCall(planAction, input.data, device?.id)) : null;
       if (plan && plan.status !== 200) return ctx.json(ctx.res, plan.status, { error: `${action.title}: ${errorOf(plan)}` });
       const { staysBehind, confirm } = (plan?.body ?? { staysBehind: [] }) as Partial<DeviceMovePlan> & Pick<DeviceMovePlan, "staysBehind">;
       const change = [...Object.entries(input.data).map(([name, value]) => line(name, value)), ...(device ? [`on: ${device.name}`] : []), ...(staysBehind.length ? [`does not move along:\n${staysBehindText(staysBehind)}`] : [])].join("\n");

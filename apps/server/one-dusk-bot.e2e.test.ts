@@ -128,8 +128,8 @@ describe("one dusk bot, on Home", () => {
       writeFileSync(tailnet, JSON.stringify({ nodes: nodes.map((node) => (node.host === laptopC.host ? { ...node, online } : node)) }));
     };
     const { webhook } = (await api(home, "POST", "/api/webhooks", { name: "Garden sensor", prompt: "Read it.", botId: homeDusk })).body;
-    const planned = await api(serverA, "GET", `/api/device-moves/${homeDusk}/plan?deviceId=${laptopC.id}`);
-    expect(planned).toMatchObject({ status: 200, body: { staysBehind: expect.arrayContaining([{ kind: "webhook", names: [webhook.name] }]) } });
+    const planned = await api(serverA, "GET", `/api/home/plan?home=${laptopC.id}`);
+    expect(planned).toMatchObject({ status: 200, body: { moves: expect.any(String), staysBehind: expect.arrayContaining([{ kind: "webhook", names: [webhook.name] }]) } });
     const homeRecord = (JSON.parse(readFileSync(join(home.dataDir, "bots.json"), "utf8")) as Listed[]).find((bot) => bot.id === homeDusk)!;
     await laptopC.stop();
     writeFileSync(laptopCBots, JSON.stringify([...JSON.parse(before), { ...homeRecord, defaultBot: undefined, chiefOfStaff: undefined, name: "Same id" }]));

@@ -204,7 +204,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "which device is Home",
     routes: [
-      "GET /api/home", "PUT /api/home",
+      "GET /api/home", "PUT /api/home", "GET /api/home/plan",
     ],
   },
   {

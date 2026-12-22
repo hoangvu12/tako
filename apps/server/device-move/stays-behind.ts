@@ -36,6 +36,9 @@ export interface StaysBehindDeps {
   toolServers(): Record<string, unknown>;
   commands(botId: string): readonly string[];
   engines(deviceId: string): Promise<readonly EngineRow[]>;
+  skills(bot: BotRecord): readonly string[];
+  hasTasks(botId: string): boolean;
+  spendingCap(botId: string): number | null;
   browserSession(bot: BotRecord): string;
   dataDir: string;
 }
@@ -43,13 +46,16 @@ export interface StaysBehindDeps {
 const APPS: Record<MessengerPlatform, string> = { telegram: "Telegram", discord: "Discord", sms: "SMS" };
 const ownedBy = (server: unknown, botId: string) => typeof server === "object" && server !== null && "bot" in server && server.bot === botId;
 
-export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceId: string): Promise<StaysBehind[]> {
+const SET_BY_THE_PERSON = ["title", "description", "avatarUrl", "modelChosen", "alwaysAllow", "connectorTools", "connectorScopes", "toolScope", "mcpServers", "projects"] as const satisfies ReadonlyArray<keyof BotRecord>;
+const isSet = (value: unknown) => (value !== null && typeof value === "object" ? Object.keys(value).length > 0 : Boolean(value));
+export const hasOwnSettings = (bot: BotRecord, spendingCap: number | null) => spendingCap !== null || SET_BY_THE_PERSON.some((name) => isSet(bot[name]));
+
+export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceId: string, joinsMainBot = false): Promise<StaysBehind[]> {
   const out: StaysBehind[] = [];
   const named = (kind: StaysBehindKind, names: readonly string[]) => { if (names.length) out.push({ kind, names: [...names].sort() }); };
   const whole = (kind: StaysBehindKind, is: boolean) => { if (is) out.push({ kind, names: [] }); };
   const names = (list: readonly Named[]) => list.map(({ name }) => name);
   const waits = deps.waits().filter((wait) => !wait.ending);
-  const ready = new Set((await deps.engines(deviceId)).filter((engine) => engine.connected).map((engine) => engine.id));
   named("messenger", deps.messengers(bot.id).map((platform) => APPS[platform]));
   named("webhook", names(deps.webhooks(bot.id)));
   named("room", names(deps.groups().filter((group) => !group.dm && group.memberIds.includes(bot.id))));
@@ -59,7 +65,15 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
   named("otherWait", waits.filter(({ botId, condition }) => botId !== bot.id && condition.kind === "bot_idle" && condition.botId === bot.id).map((wait) => wait.label));
   named("toolServer", Object.entries(deps.toolServers()).filter(([, server]) => ownedBy(server, bot.id)).map(([name]) => name));
   whole("macControl", bot.macControl === true);
-  named("model", [bot.modelSelection, ...(bot.fallback ?? [])].filter(({ instanceId }) => !ready.has(instanceId)).map(({ model }) => model));
+  if (joinsMainBot) {
+    whole("instructions", Boolean(bot.soul?.trim()));
+    named("skill", deps.skills(bot));
+    whole("task", deps.hasTasks(bot.id));
+    whole("ownSettings", hasOwnSettings(bot, deps.spendingCap(bot.id)));
+  } else {
+    const ready = new Set((await deps.engines(deviceId)).filter((engine) => engine.connected).map((engine) => engine.id));
+    named("model", [bot.modelSelection, ...(bot.fallback ?? [])].filter(({ instanceId }) => !ready.has(instanceId)).map(({ model }) => model));
+  }
   whole("botApi", deps.botApi(bot.id));
   whole("browser", existsSync(browserProfileDirectory(deps.browserSession(bot), deps.dataDir)));
   whole("phone", Object.keys(bot.phoneApps ?? {}).length > 0);
@@ -100,6 +114,10 @@ const LINE: Record<StaysBehindKind, ServerLineKey> = {
   computer: "server.moves.stays.computer",
   command: "server.moves.stays.command",
   customAccess: "server.moves.stays.customAccess",
+  instructions: "server.moves.stays.instructions",
+  skill: "server.moves.stays.skill",
+  task: "server.moves.stays.task",
+  ownSettings: "server.moves.stays.ownSettings",
 };
 export function staysBehindText(list: readonly StaysBehind[], language?: string): string {
   const part = (heading: ServerLineKey, kinds: readonly StaysBehindKind[]) => {

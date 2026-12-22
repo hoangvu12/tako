@@ -3,8 +3,7 @@ import { act } from "react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import type { DeviceMovePlan } from "../../../../packages/shared/device-move";
-import type { Bot } from "@/state/store";
-import { confirmMainBotMove, moveBotToDevice } from "./BotDeviceMove";
+import { confirmNewHome, moveBotToDevice } from "./BotDeviceMove";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -77,25 +76,22 @@ it("puts what stops working before what is set up again on the new device, and c
   await moving;
 });
 
-const MAIN = { id: "tako", name: "Tako", defaultBot: {} } as Bot;
-
-it("shows what the main bot leaves behind before Home changes, and passes on the person's answer", async () => {
-  for (const [label, answer] of [["Cancel", false], ["Change home", true]] as const) {
-    const sent = server([200, plan("one", ["Sales form"])]);
-    const asked = confirmMainBotMove([MAIN], DESK);
+it("shows what stays behind before Home changes, says who moves or who takes over, and passes on the person's answer", async () => {
+  for (const [label, answer, moves, said] of [["Cancel", false, "Tako", "Tako moves there too."], ["Change home", true, null, "The main bot there takes over"]] as const) {
+    const sent = server([200, { moves, staysBehind: [{ kind: "webhook", names: ["Sales form"] }] }]);
+    const asked = confirmNewHome(DESK);
     await settle();
     expect(dialog()!.textContent).toContain("Make desktop-f the home device?");
+    expect(dialog()!.textContent).toContain(said);
     expect(dialog()!.textContent).toContain("Sales form");
     await press(label);
     expect(await asked).toBe(answer);
-    expect(sent).toEqual(["/api/device-moves/tako/plan?deviceId=desk"]);
+    expect(sent).toEqual(["/api/home/plan?home=desk"]);
   }
 });
 
-it("lets Home change without asking when the main bot leaves nothing behind, already lives there, or can't be reached", async () => {
-  server([200, { staysBehind: [], confirm: "none" }]);
-  expect(await confirmMainBotMove([MAIN], DESK)).toBe(true);
-  expect(await confirmMainBotMove([{ ...MAIN, deviceId: "desk", deviceOffline: false } as Bot], DESK)).toBe(true);
-  expect(await confirmMainBotMove([{ ...MAIN, deviceId: "laptop", deviceOffline: true } as Bot], DESK)).toBe(true);
+it("lets Home change without asking when nothing stays behind", async () => {
+  server([200, { moves: "Tako", staysBehind: [] }]);
+  expect(await confirmNewHome(DESK)).toBe(true);
   expect(dialog()).toBeUndefined();
 });

@@ -109,7 +109,7 @@ function rawBody(req: IncomingMessage, limit: number): Promise<Buffer | null> {
 }
 
 /** Each folder from the data folder down to the file's is a real folder, made when missing: never a link. */
-async function realFolders(dataDir: string, path: string): Promise<boolean> {
+export async function realFolders(dataDir: string, path: string): Promise<boolean> {
   let at = dataDir;
   for (const part of dirname(path).split("/")) {
     at = join(at, part);

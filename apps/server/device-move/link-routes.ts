@@ -9,7 +9,7 @@ const answer = z.object({ status: z.number().int(), body: z.unknown() });
 
 export const nameHere = (link: Pick<DeviceLink, "devices">): string => link.devices().find((device) => device.self)?.name ?? "this device";
 
-export const moveBegin = linkRoute("bot-move-begin", z.object({ bot: botId }), z.object({ acceptsParcel: z.literal(true).optional() }));
+export const moveBegin = linkRoute("bot-move-begin", z.object({ bot: botId }), z.object({ acceptsParcel: z.literal(true).optional(), joinsMainBot: z.literal(true).optional() }));
 
 export const PARCEL_UPLOAD = "parcel";
 
@@ -34,5 +34,7 @@ const carriedComputer = z.object({
 
 export const moveDone = linkRoute("bot-move-done", z.object({ bot: botId, on: z.array(z.string().max(200)).max(500), computer: carriedComputer.optional(), stayedBehind: z.string().optional() }),
   z.object({ switched: z.number().int() }));
+
+export const moveJoin = linkRoute("bot-move-join", z.object({ bot: botId, into: botId, on: z.array(z.string().max(200)).max(500), stayedBehind: z.string() }), z.object({}));
 
 export const moveAbandon = linkRoute("bot-move-abandon", z.object({ bot: botId }), z.object({}));

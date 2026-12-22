@@ -1,0 +1,121 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { afterAll, beforeAll, expect, it } from "vite-plus/test";
+
+import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
+import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+
+const OWN_ONLY = { [OWN_ONLY_HEADER]: "1" };
+const POLL = { timeout: 60_000, interval: 250 };
+const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
+
+let linked: LinkedServers;
+let home: LinkedServer;
+let serverA: LinkedServer;
+let laptopC: LinkedServer;
+let old: { id: string; threadId: string };
+let main: { id: string; threadId: string };
+
+async function ok(server: LinkedServer, method: string, path: string, body?: unknown): Promise<any> {
+  const response = await fetch(`${server.url}${path}`, { method, headers: { ...OWN_ONLY, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const text = await response.text();
+  expect(response.status, `${method} ${path}: ${text}`).toBeLessThan(300);
+  return text ? JSON.parse(text) : null;
+}
+const mainBots = async (server: LinkedServer) => ((await ok(server, "GET", "/api/bots?messages=0")).bots as any[]).filter((bot) => bot.defaultBot);
+const routines = async (server: LinkedServer) => Object.fromEntries(((await ok(server, "GET", "/api/routines")).routines as any[]).filter((one) => one.name.startsWith("Seeds")).map((one) => [one.name, { bot: one.botId, on: one.enabled }]));
+const waits = async (server: LinkedServer) => ((await ok(server, "GET", "/api/waits")).waits as any[]).map((wait) => `${wait.label} ${wait.botId}`);
+const memory = async (server: LinkedServer, bot: string) => {
+  const { files, library } = await ok(server, "GET", `/api/cloud-send/memory?bot=${bot}`);
+  return { files: Object.fromEntries((files as any[]).map((file) => [file.path, file.text])), facts: (library as any[]).map((fact) => fact.text) };
+};
+const inFolder = (server: LinkedServer, bot: string, path: string) => join(server.dataDir, "workspaces", bot, path);
+const write = (server: LinkedServer, bot: string, path: string, text: string) => {
+  mkdirSync(dirname(inFolder(server, bot, path)), { recursive: true });
+  writeFileSync(inFolder(server, bot, path), text);
+};
+const chat = async (server: LinkedServer, threadId: string) => ((await ok(server, "GET", `/api/threads/${threadId}/messages?limit=100`)).messages as any[]);
+const told = async () => ((await ok(home, "GET", "/api/notifications")).notifications as any[]).filter((one) => one.botId === main.id && one.body.includes("took over")).map((one) => one.body as string);
+const moveState = async () => (await ok(serverA, "GET", `/api/device-moves/${old.id}`)).move?.state;
+
+beforeAll(async () => {
+  process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
+  linked = await launchLinkedServers(["home", "server-a", "laptop-c"], { scripted: true, wires: true });
+  [home, serverA, laptopC] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
+  [[main], [old]] = await Promise.all([mainBots(home), mainBots(serverA)]) as [[typeof main], [typeof old]];
+}, 120_000);
+
+afterAll(async () => {
+  await linked?.close();
+  if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
+  else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
+}, 60_000);
+
+it("hands an old main bot's routines, waits and memory to the main bot on Home once, and keeps the old bot as it was until Home has all of it", async () => {
+  const schedule = { type: "daily", time: "09:00", weekdays: [1] };
+  await ok(serverA, "POST", "/api/routines", { name: "Seeds on", prompt: `Read ${inFolder(serverA, old.id, "plans/beds.txt")}`, botId: old.id, schedule });
+  await ok(serverA, "POST", "/api/routines", { name: "Seeds off", prompt: "Rest.", botId: old.id, schedule, enabled: false });
+  await ok(serverA, "POST", "/api/webhooks", { name: "Garden sensor", prompt: "Read it.", botId: old.id });
+  await ok(serverA, "PATCH", `/api/bots/${old.id}`, { soul: "Always talk about tomatoes." });
+  await ok(serverA, "POST", `/api/bots/${old.id}/library/facts`, { type: "world", fact: "Sam drinks green tea.", meta: { kind: "person", name: "Sam" } });
+  write(serverA, old.id, "plans/beds.txt", "Bed one: basil");
+  write(serverA, old.id, "empty.txt", "");
+  write(serverA, old.id, "MEMORY.md", "# Garden\n\nThe gate code is on the fridge.\n");
+  write(serverA, old.id, "memory/plants.md", "- 2026-11-02 · Basil likes sun\n");
+  write(home, main.id, "MEMORY.md", "# House\n\nBins go out on Monday.\n");
+  write(home, main.id, "memory/plants.md", "- 2026-10-01 · Mint spreads\n");
+  writeFileSync(serverA.planPath, JSON.stringify({ [old.id]: { script: [{ key: "wait", match: ["Wait for lunch"], reply: "Done.", steps: [
+    { tool: "wait_until", arguments: { label: "lunch", kind: "time", minutes: 2 } },
+    { tool: "wait_until", arguments: { label: "the export", kind: "file_exists", path: join(serverA.dataDir, "never.csv") } },
+  ] }] } }));
+  await ok(serverA, "POST", `/api/bots/${old.id}/messages`, { text: "Wait for lunch" });
+  await expect.poll(async () => (await waits(serverA)).length, POLL).toBe(2);
+  await expect.poll(async () => (await mainBots(serverA))[0].busy, POLL).toBe(false);
+
+  const { staysBehind, moves } = await ok(home, "GET", `/api/home/plan?home=${home.id}`);
+  expect(moves).toBeNull();
+  expect(staysBehind).toEqual([{ kind: "webhook", names: ["Garden sensor"] }, { kind: "wait", names: ["the export"] }, { kind: "instructions", names: [] }]);
+  const before = { routines: await routines(serverA), waits: await waits(serverA), memory: await memory(serverA, old.id) };
+  expect(before.routines).toEqual({ "Seeds on": { bot: old.id, on: true }, "Seeds off": { bot: old.id, on: false } });
+
+  const letThrough = linked.wires[0]!.answerInstead(({ route }) => route === "bot-move-part", { status: 503, error: "Gone." });
+  await ok(home, "PUT", "/api/home", { home: home.id });
+  await expect.poll(moveState, POLL).toBe("failed");
+  expect({ routines: await routines(serverA), waits: await waits(serverA), memory: await memory(serverA, old.id) }).toEqual(before);
+  expect((await mainBots(serverA))[0]).toMatchObject({ id: old.id });
+  expect((await mainBots(serverA))[0].movedTo).toBeUndefined();
+  expect(((await ok(serverA, "GET", "/api/webhooks")).webhooks as any[]).map((hook) => hook.enabled)).toEqual([true]);
+  expect(await routines(home)).toEqual({});
+
+  letThrough();
+  const answerArrives = linked.wires[0]!.replaceAnswer(({ route }) => route === "bot-move-join", { status: 504, error: "Too slow." });
+  await home.stop();
+  await home.start();
+  await expect.poll(() => routines(home), POLL).toEqual({ "Seeds on": { bot: main.id, on: true }, "Seeds off": { bot: main.id, on: false } });
+  expect((await mainBots(serverA)).map((bot) => bot.id)).toEqual([old.id]);
+  expect((await routines(serverA))["Seeds on"]).toEqual({ bot: old.id, on: false });
+  answerArrives();
+  for (const server of [serverA, laptopC]) await expect.poll(() => mainBots(server), POLL).toEqual([]);
+
+  expect(await routines(serverA)).toEqual({});
+  const folder = "From server-a";
+  const prompt = ((await ok(home, "GET", "/api/routines")).routines as any[]).find((one) => one.name === "Seeds on").prompt;
+  expect(prompt).toBe(`Read ${inFolder(home, main.id, `${folder}/Files/plans/beds.txt`)}`);
+  expect(readFileSync(inFolder(home, main.id, `${folder}/Files/plans/beds.txt`), "utf8")).toBe("Bed one: basil");
+  expect(readFileSync(inFolder(home, main.id, `${folder}/Files/empty.txt`), "utf8")).toBe("");
+  expect(readFileSync(inFolder(home, main.id, `${folder}/Instructions.md`), "utf8")).toBe("Always talk about tomatoes.");
+  expect(existsSync(inFolder(home, main.id, `${folder} 2`))).toBe(false);
+  expect(await memory(home, main.id)).toEqual({
+    files: {
+      "MEMORY.md": "# House\n\nBins go out on Monday.\n",
+      "memory/From server-a MEMORY.md": "# Garden\n\nThe gate code is on the fridge.\n",
+      "memory/plants.md": "- 2026-10-01 · Mint spreads\n- 2026-11-02 · Basil likes sun\n",
+    },
+    facts: expect.arrayContaining(["Sam drinks green tea."]),
+  });
+  expect(await told()).toEqual([expect.stringContaining("Webhooks (Garden sensor)")]);
+
+  const saidLunch = async () => (await chat(home, main.threadId)).filter((message) => message.wait?.status === "fired").length;
+  await expect.poll(saidLunch, { ...POLL, timeout: 130_000 }).toBe(1);
+  expect(await waits(home)).toEqual([]);
+}, 270_000);

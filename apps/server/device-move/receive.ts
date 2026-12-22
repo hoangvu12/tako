@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { readSavedStateOrEmpty, writeFileAtomic } from "../atomic.ts";
+import { switchRoutineOn } from "../bot-moves.ts";
 import type { AutoChoice } from "../computers/auto-computer.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
@@ -11,26 +12,29 @@ import { conversationLanguage, serverLine } from "../server-lines.ts";
 import type { Store } from "../store.ts";
 import type { WebhookManager } from "../webhooks.ts";
 import { moveInRefusal } from "../team-move-in.ts";
-import { moveAbandon, moveBegin, moveDone, movePart, moveRequest, nameHere, PARCEL_UPLOAD } from "./link-routes.ts";
+import { workspaceDir } from "../workspace.ts";
+import { moveAbandon, moveBegin, moveDone, moveJoin, movePart, moveRequest, nameHere, PARCEL_UPLOAD } from "./link-routes.ts";
 import type { MovedOutEntries } from "./moved-out.ts";
+import { takeInMainBot, unusedFolder } from "./join-main-bot.ts";
+import { mainBotParcelSchema } from "./main-bot-parcel.ts";
 import type { Parcels } from "./parcel.ts";
 import { openSelfApi, type SelfApi, type SelfSessions } from "./self-api.ts";
 
 export interface ReceiveDeps {
   link: Pick<DeviceLink, "id" | "devices" | "handle">;
   store: Pick<Store, "ownBot" | "patchBot" | "deleteBot" | "arriving">;
-  routines(): Pick<RoutineManager, "listRoutines" | "update"> | null;
+  routines(): Pick<RoutineManager, "listRoutines" | "update" | "remove"> | null;
   webhooks(): Pick<WebhookManager, "update"> | null;
   sessions: SelfSessions;
   loopbackUrl: string;
   dataDir: string;
   keepAutoChoice(botId: string, choice: AutoChoice): void;
   movedOut: Pick<MovedOutEntries, "get" | "remove">;
-  parcels: Pick<Parcels, "unpack">;
+  parcels: Pick<Parcels, "unpack" | "takeOver">;
   tell(botId: string, text: string): void;
 }
 
-const arrivalSchema = z.object({ from: z.string(), state: z.enum(["arriving", "done"]), at: z.number() });
+const arrivalSchema = z.object({ from: z.string(), state: z.enum(["arriving", "done"]), at: z.number(), joins: z.object({ into: z.string(), folder: z.string() }).optional() });
 const fileSchema = z.record(z.string(), arrivalSchema);
 type Arrival = z.infer<typeof arrivalSchema>;
 const REPEATED_DONE_ANSWERED_MS = 7 * 24 * 60 * 60 * 1000;
@@ -77,6 +81,8 @@ export function startReceiving(deps: ReceiveDeps): void {
 
   function remove(bot: string): void {
     if (stillArriving(bot)) deps.store.deleteBot(bot, { livesElsewhere: true });
+    const joins = arrivals.get(bot)?.joins;
+    if (joins) rmSync(join(workspaceDir(joins.into), joins.folder), { recursive: true, force: true });
     closeApi(bot);
     for (const name of readdirSync(staging, { withFileTypes: true }).filter((entry) => entry.name.startsWith(`${bot}-`))) rmSync(join(staging, name.name), { force: true });
     arrivals.delete(bot);
@@ -93,13 +99,14 @@ export function startReceiving(deps: ReceiveDeps): void {
   mkdirSync(staging, { recursive: true, mode: 0o700 });
   discardUnfinishedArrivals();
 
+  const ready = { acceptsParcel: true, joinsMainBot: true } as const;
   deps.link.handle(moveBegin, async ({ bot }, caller) => {
     const arrival = arrivals.get(bot);
-    if (arrival?.state === "arriving" && arrival.from === caller.id) return { acceptsParcel: true as const };
+    if (arrival?.state === "arriving" && arrival.from === caller.id) return ready;
     if (deps.store.ownBot(bot)) throw new DeviceLinkError(409, `${nameHere(deps.link)} already has this bot.`);
     arrivals.set(bot, { from: caller.id, state: "arriving", at: Date.now() });
     save();
-    return { acceptsParcel: true as const };
+    return ready;
   });
 
   deps.link.handle(movePart, async ({ bot, upload, offset, data }, caller) => {
@@ -128,6 +135,9 @@ export function startReceiving(deps: ReceiveDeps): void {
     return { status: response.status, body: parsed };
   });
 
+  const routinesOf = (bot: string, on: readonly string[]) =>
+    (deps.routines()?.listRoutines() ?? []).filter((routine) => routine.botId === bot && on.includes(`routine:${routine.id}`)).map((routine) => routine.id);
+
   deps.link.handle(moveDone, async ({ bot, on, computer, stayedBehind }, caller) => {
     const arrival = arrivals.get(bot);
     const accepted = arrival?.state === "done" && arrival.from === caller.id;
@@ -141,12 +151,7 @@ export function startReceiving(deps: ReceiveDeps): void {
     const parcel = staged(bot, PARCEL_UPLOAD);
     if (existsSync(parcel)) deps.parcels.unpack(bot, readFileSync(parcel, "utf8"));
     let switched = 0;
-    const routines = deps.routines();
-    for (const key of on) {
-      const id = /^routine:([\w-]{1,128})$/u.exec(key)?.[1];
-      const routine = id ? routines?.listRoutines().find((held) => held.id === id && held.botId === bot) : undefined;
-      if (routine && !routine.enabled && routines!.update(routine.id, { enabled: true })) switched++;
-    }
+    for (const id of routinesOf(bot, on)) if (switchRoutineOn(deps.routines(), id)) switched++;
     for (const key of deps.movedOut.get(bot)?.held ?? []) {
       const [kind, id] = key.split(":") as [string, string];
       if (kind === "webhook") deps.webhooks()?.update(id, { enabled: true });
@@ -162,6 +167,51 @@ export function startReceiving(deps: ReceiveDeps): void {
     }
     closeApi(bot);
     return { switched };
+  });
+
+  const joining = new Map<string, Promise<void>>();
+
+  async function takeInto(bot: string, into: string, on: readonly string[], stayedBehind: string, from: string): Promise<void> {
+    const file = staged(bot, PARCEL_UPLOAD);
+    const known = arrivals.get(bot);
+    const accepted = known?.state === "done" && known.from === from;
+    if (accepted && !existsSync(file)) return;
+    if (!accepted) arriving(bot, from);
+    const main = deps.store.ownBot(into);
+    const routines = deps.routines();
+    if (!main?.defaultBot || main.movedTo || !routines) throw new DeviceLinkError(accepted || !routines ? 503 : 409, `The main bot on ${nameHere(deps.link)} can't take this in now.`);
+    const device = deps.link.devices().find((one) => one.id === from)?.name ?? from;
+    const joins = arrivals.get(bot)!.joins ?? { into, folder: unusedFolder(into, device) };
+    arrivals.set(bot, { ...arrivals.get(bot)!, joins });
+    save();
+    const takeIn = async () => {
+      const parcel = mainBotParcelSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+      await takeInMainBot({ dataDir: deps.dataDir, routines, self: api(bot), staged: (upload) => staged(bot, upload) }, { bot, ...joins, on: new Set(on), parcel });
+      return parcel;
+    };
+    const parcel = await takeIn().catch((error: Error) => { throw accepted ? error : new DeviceLinkError(409, error.message); });
+    arrivals.set(bot, { from, state: "done", at: Date.now(), joins });
+    save();
+    deps.parcels.takeOver(main, parcel);
+    for (const id of routinesOf(into, on)) switchRoutineOn(routines, id);
+    const { files, journal, library } = parcel.memory;
+    if (stayedBehind || [parcel.automations, parcel.waits, parcel.files, files, journal, library].some((carried) => carried.length)) {
+      const language = conversationLanguage(main.threadId);
+      deps.tell(into, [
+        serverLine(language, "server.moves.joined", { bot: main.name, device }),
+        ...(parcel.files.length ? [serverLine(language, "server.moves.joinedFiles", { folder: joins.folder })] : []),
+        ...(stayedBehind ? [serverLine(language, "server.moves.joinedWithout", { list: stayedBehind })] : []),
+      ].join("\n"));
+    }
+    rmSync(file, { force: true });
+    closeApi(bot);
+  }
+
+  deps.link.handle(moveJoin, async ({ bot, into, on, stayedBehind }, caller) => {
+    const going = joining.get(bot) ?? takeInto(bot, into, on, stayedBehind, caller.id).finally(() => joining.delete(bot));
+    joining.set(bot, going);
+    await going;
+    return {};
   });
 
   deps.link.handle(moveAbandon, async ({ bot }, caller) => {

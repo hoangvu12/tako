@@ -85,6 +85,18 @@ describe("tako_action", () => {
     expect((await ownBots(laptopC)).find((bot) => bot.id === scout.id)).toMatchObject({ browser: true });
   }, 120_000);
 
+  it("shows what the main bot leaves behind on the card that asks to change Home, and changes nothing when the person says no", async () => {
+    expect((await api(serverA, "POST", "/api/webhooks", { name: "Garden sensor", prompt: "Read it.", botId: duskBot.id })).status).toBeLessThan(300);
+    const turn = duskBotTurn("T30-HOME", [{ tool: "tako_action", arguments: { action: "home.set", input: { home: laptopC.id } }, expectError: true }]);
+    await expect.poll(openCard, { timeout: 60_000 }).toBeDefined();
+    const card = (await openCard())!;
+    expect(card.subtitle).toContain("device: laptop-c");
+    expect(card.subtitle).toContain("Webhooks (Garden sensor)");
+    expect((await api(serverA, "POST", `/api/threads/${duskBot.threadId}/respond`, { requestId: card.requestId, behavior: "deny" })).status).toBeLessThan(300);
+    expect((await turn)[0]).toContain("did not allow this");
+    expect((await api(serverA, "GET", "/api/home")).body.home).toBe(serverA.id);
+  }, 120_000);
+
   it("renames a thread on another Device at once, with no card", async () => {
     const threadId: string = (await api(laptopC, "POST", `/api/bots/${scout.id}/tasks`, { title: "Draft" })).body.task.threadId;
     const [renamed] = await duskBotTurn("T30-RENAME", [

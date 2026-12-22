@@ -21,7 +21,7 @@ const BOT_FILES = [["skill-state", "imported-skills.json"], ["skill-state", "thr
 
 const cap = z.number().positive().nullable();
 const pause = z.union([z.object({ by: z.literal("cap"), capUsd: z.number(), at: z.number() }), z.object({ by: z.literal("failures"), error: z.string(), at: z.number() })]);
-const parcelSchema = z.object({
+export const parcelSchema = z.object({
   fields: z.partialRecord(z.enum(SAME_ON_EVERY_DEVICE), z.unknown()),
   files: z.array(z.string().nullable()).length(BOT_FILES.length),
   accounts: z.record(z.string(), z.string().regex(ACCOUNT_ID)),
@@ -54,6 +54,12 @@ const read = (path: string): string | null => {
 
 export function createParcels(deps: ParcelDeps) {
   const path = (botId: string, [folder, name]: (typeof BOT_FILES)[number]) => join(deps.dataDir, folder, botId, name);
+  const keepRoutineLimits = (routines: Parcel["routines"]) => {
+    for (const [id, { cap: usd, pause: why }] of Object.entries(routines)) {
+      deps.spend.setCap({ kind: "routine", id, usd });
+      if (why) deps.routineGuard.keepPause(id, why);
+    }
+  };
   return {
     pack(botId: string, deviceId: string): Parcel {
       const bot = deps.store.ownBot(botId)!;
@@ -84,13 +90,14 @@ export function createParcels(deps: ParcelDeps) {
       replaceBotAccounts(botId, parcel.accounts, deps.dataDir);
       deps.threadComputers().keep(botId, parcel.threadComputers);
       deps.spend.setCap({ kind: "bot", id: botId, usd: parcel.cap });
-      for (const [id, routine] of Object.entries(parcel.routines)) {
-        deps.spend.setCap({ kind: "routine", id, usd: routine.cap });
-        if (routine.pause) deps.routineGuard.keepPause(id, routine.pause);
-      }
+      keepRoutineLimits(parcel.routines);
       if (parcel.ledger && !mergeBotLedger(botId, parcel.ledger)) throw new Error("The bot's tasks could not be read.");
       deps.waits()?.adoptArrived(parcel.waits as WaitRecord[]);
       for (const wait of parcel.waitsLeft as WaitRecord[]) deps.waits()?.closeCardAsCancelled(wait);
+    },
+    takeOver({ id: botId, threadId }: Pick<BotRecord, "id" | "threadId">, { routines, waits }: Pick<Parcel, "routines" | "waits">): void {
+      keepRoutineLimits(routines);
+      deps.waits()?.adoptArrived((waits as WaitRecord[]).map(({ cardMessageId: _inTheOldChat, ...wait }) => ({ ...wait, botId, threadId })));
     },
   };
 }
