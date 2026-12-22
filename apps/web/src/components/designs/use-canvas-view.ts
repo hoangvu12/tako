@@ -4,7 +4,7 @@ import { between, fit, pan, resized, zoomAt } from "./canvas-view";
 import type { DesignBox, DesignView } from "./renderer";
 
 const GLIDE_MS = 300;
-const DRAG_FROM = 4;
+export const DRAG_FROM = 4;
 const ARROW_STEP = 64;
 const ZOOM_STEP = 1.35;
 const SCREEN_ZOOM = 1.5;

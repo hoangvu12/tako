@@ -7,6 +7,7 @@ import { DesignCards } from "./cards.ts";
 import { DesignJobs, type DesignJobsDeps } from "./jobs.ts";
 import { createListPictures } from "./list-pictures.ts";
 import { createOtherBots, type OtherBotsDeps } from "./other-bots.ts";
+import { createPicks } from "./picks.ts";
 import { pictureOf } from "./picture.ts";
 import { DesignStore } from "./store.ts";
 import { createViews, type ViewsDeps } from "./views.ts";
@@ -37,6 +38,7 @@ export function createDesigns(deps: DesignHostDeps) {
     if (change.type === "bot.deleted" && change.botId && !deps.keepsDesigns(change.botId)) designs.removeBot(change.botId);
   });
   return {
+    picks: createPicks(designs),
     onEvent(event: RuntimeEvent): void {
       if (event.type !== "turn.completed" || event.subagentId) return;
       jobs.turnEnded(event.threadId, event.ok && !deps.stopped(event.threadId, event.turnId) ? "done" : "stopped");

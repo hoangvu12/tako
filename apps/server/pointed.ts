@@ -1,11 +1,13 @@
-// What the person pointed at in a bot's page, handed to the bot with their message. Every field is the page's own
-// word (its scripts can describe any element any way), so it reaches the model only inside a records block.
+// What the person pointed at in a bot's page or Design, handed to the bot with their message. Every field of a page's
+// part is the page's own word (its scripts can describe any element any way), so it reaches the model only inside a
+// records block.
 import { z } from "zod";
 
-import type { AppPointedRef } from "../../packages/shared/app.ts";
 import { POINT_LIMITS, pointedLabel } from "../../packages/shared/app-frame/point.ts";
+import { isDesignPick, type PointedRef } from "../../packages/shared/design/pick.ts";
 import { appRow } from "./chat-apps.ts";
 import type { AgentCardStore } from "./chat-widgets.ts";
+import { designPick, type DesignPicks } from "./designs/picks.ts";
 import { clean, recordsBlock } from "./records-block.ts";
 
 const part = z.object({
@@ -17,20 +19,30 @@ const part = z.object({
   selector: z.string().min(1).max(POINT_LIMITS.selector * 2),
   html: z.string().max(POINT_LIMITS.html * 2),
 }).strict();
-const parts = z.array(part).min(1).max(POINT_LIMITS.perMessage);
+const parts = z.array(z.union([part, designPick])).min(1).max(POINT_LIMITS.perMessage);
 
-const BAD = `pointed must list 1 to ${POINT_LIMITS.perMessage} parts of a page in this conversation.`;
+const BAD = `pointed must list 1 to ${POINT_LIMITS.perMessage} parts of a page or Design in this conversation.`;
 const NOTE = "While writing this message the person pointed at parts of your page. To change them, call show_html with that page's app_id.";
 
-export type Pointed = { ok: true; block: string; refs: AppPointedRef[] } | { ok: false; status: 400 | 404; error: string };
+export type Pointed = { ok: true; pagesNote: string; refs: PointedRef[] } | { ok: false; status: 400 | 404; error: string };
 
 /** Security invariant: a pick's words reach the model only through recordsBlock. null when nothing was pointed at. */
-export function preparePointed(store: Pick<AgentCardStore, "messagesFor">, threadId: string, value: unknown): Pointed | null {
+export function preparePointed(store: Pick<AgentCardStore, "messagesFor">, designPicks: Pick<DesignPicks, "checked">, botId: string, threadId: string, value: unknown): Pointed | null {
   if (value === undefined || value === null) return null;
   const parsed = parts.safeParse(value);
   if (!parsed.success) return { ok: false, status: 400, error: BAD };
   const byPage = new Map<string, Array<z.infer<typeof part>>>();
-  for (const each of parsed.data) byPage.set(each.appId, [...(byPage.get(each.appId) ?? []), each]);
+  const refs: PointedRef[] = [];
+  for (const each of parsed.data) {
+    if (isDesignPick(each)) {
+      const checked = designPicks.checked(botId, each);
+      if (!checked) return { ok: false, status: 404, error: "This bot has no such Design. Remove what you pointed at in it." };
+      refs.push(checked);
+      continue;
+    }
+    byPage.set(each.appId, [...(byPage.get(each.appId) ?? []), each]);
+    refs.push({ appId: each.appId, label: pointedLabel(each) ?? `<${each.tag}>` });
+  }
   const blocks: string[] = [];
   for (const [appId, picks] of byPage) {
     const row = appRow(store, threadId, appId);
@@ -45,9 +57,5 @@ export function preparePointed(store: Pick<AgentCardStore, "messagesFor">, threa
       recordsBlock(`the page "${title}", describing what the person pointed at`, lines),
     ].join("\n"));
   }
-  return {
-    ok: true,
-    block: `${NOTE}\n${blocks.join("\n")}\n\n`,
-    refs: parsed.data.map((pick) => ({ appId: pick.appId, label: pointedLabel(pick) ?? `<${pick.tag}>` })),
-  };
+  return { ok: true, pagesNote: blocks.length ? `${NOTE}\n${blocks.join("\n")}\n\n` : "", refs };
 }

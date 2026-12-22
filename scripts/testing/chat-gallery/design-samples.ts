@@ -1,7 +1,7 @@
 import type { DesignCardPayload } from "../../../packages/shared/design/card.ts";
 import type { Design, DesignNode, DesignStyle } from "../../../packages/shared/design/design.ts";
 
-export const DESIGN_ID = "design-trips";
+export const DESIGN_ID = "dsg_7a1b5e00";
 export const TRIPS_PICTURE = { file: "trips.png", w: 960, h: 609 };
 
 type Drawn = DesignStyle & { name?: string; text?: string; children?: Drawn[] };

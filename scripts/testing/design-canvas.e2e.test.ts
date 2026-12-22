@@ -80,6 +80,8 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await expect.poll(async () => { const now = await view(); return Math.abs(now.x + (TODAY_TO_TRIP + SCREEN_W / 2) * now.zoom - middle.x); }).toBeLessThan(1);
 
     await app.press("Escape");
+    expect(await visible(CANVAS)).toBe(true);
+    await app.press("Escape");
     await closed();
     expect(await app.evaluate(`document.activeElement === document.querySelector('${COMPOSER}')`)).toBe(true);
   }, 120_000);

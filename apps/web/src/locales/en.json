@@ -9364,5 +9364,8 @@
   "design.delete.body": "“{name}” can't be brought back. Its cards in the chat keep their pictures.",
   "design.delete.failed": "Couldn't delete it. Try again.",
   "design.switcher.open": "{name}, switch design",
-  "design.switcher.menu": "Designs"
+  "design.switcher.menu": "Designs",
+  "design.pick.screen": "A screen",
+  "design.pick.part": "A part of the design",
+  "design.pick.partOfScreen": "{part} in {screen}"
 }

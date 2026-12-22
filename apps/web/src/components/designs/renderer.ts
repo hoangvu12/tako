@@ -2,6 +2,7 @@ import type { CanvasKit } from "canvaskit-wasm";
 import canvaskitWasm from "canvaskit-wasm/bin/canvaskit.wasm?url";
 import type { Design } from "../../../../../packages/shared/design/design";
 import { FONT_FILES } from "../../../../../packages/shared/design-drawing/fonts";
+import type { partsOf, SeenPart } from "../../../../../packages/shared/design-drawing/parts";
 import type { Texts } from "../../../../../packages/shared/design-drawing/text";
 import type { Tuning } from "./renderer-frames";
 
@@ -15,6 +16,7 @@ export interface DesignRenderer {
   screens(design: Design): Map<string, DesignBox>;
   /** `view` is the Canvas point at the top left corner, and CSS pixels per Canvas pixel. */
   draw(design: Design, view: DesignView): void;
+  parts(design: Design, screen: string): SeenPart;
   close(): void;
 }
 
@@ -25,7 +27,7 @@ const FONT_URLS = import.meta.glob<string>([
   "../../../../../node_modules/twemoji-colr-font/twemoji.woff2",
 ], { eager: true, query: "?url", import: "default", exhaustive: true });
 
-interface Engine extends Pick<typeof import("./renderer-frames"), "openFrames" | "TUNING"> { CK: CanvasKit; texts: Texts }
+interface Engine extends Pick<typeof import("./renderer-frames"), "openFrames" | "TUNING"> { CK: CanvasKit; texts: Texts; partsOf: typeof partsOf }
 
 async function bytesOf(url: string): Promise<Uint8Array> {
   const response = await fetch(url);
@@ -34,14 +36,15 @@ async function bytesOf(url: string): Promise<Uint8Array> {
 }
 
 async function loadEngine(): Promise<Engine> {
-  const [CK, { createTexts }, { openFrames, TUNING }, fonts] = await Promise.all([
+  const [CK, { createTexts }, { openFrames, TUNING }, { partsOf }, fonts] = await Promise.all([
     import("canvaskit-wasm").then(({ default: start }) => start({ locateFile: () => canvaskitWasm })),
     import("../../../../../packages/shared/design-drawing/text"),
     import("./renderer-frames"),
+    import("../../../../../packages/shared/design-drawing/parts"),
     Promise.all(FONT_FILES.map(async (file) => [file, await bytesOf(FONT_URLS[NODE_MODULES + file]!)] as const)),
     import("taffy-layout/wasm").then(({ default: start }) => start()),
   ]);
-  return { CK, texts: createTexts(CK, new Map(fonts)), openFrames, TUNING };
+  return { CK, texts: createTexts(CK, new Map(fonts)), openFrames, TUNING, partsOf };
 }
 
 let engine: Promise<Engine> | undefined;
@@ -63,13 +66,14 @@ function returnEngine(): void {
 export const openRenderer = (canvas: HTMLCanvasElement): Promise<DesignRenderer> => openTunedRenderer(canvas, {});
 
 export async function openTunedRenderer(canvas: HTMLCanvasElement, tuning: Partial<Tuning>): Promise<DesignRenderer> {
-  const { CK, texts, openFrames, TUNING } = await borrowEngine().catch((error: unknown) => {
+  const { CK, texts, openFrames, TUNING, partsOf } = await borrowEngine().catch((error: unknown) => {
     returnEngine();
     throw error;
   });
   const frames = openFrames(CK, texts, canvas, { ...TUNING, ...tuning });
   return {
     ...frames,
+    parts: (design, screen) => partsOf(CK, texts, design, screen),
     close() {
       frames.close();
       returnEngine();
