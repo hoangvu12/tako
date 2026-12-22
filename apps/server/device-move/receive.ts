@@ -73,7 +73,7 @@ export function startReceiving(deps: ReceiveDeps): void {
   };
 
   function remove(bot: string): void {
-    if (stillArriving(bot)) deps.store.deleteBot(bot);
+    if (stillArriving(bot)) deps.store.deleteBot(bot, { livesElsewhere: true });
     closeApi(bot);
     for (const name of readdirSync(staging, { withFileTypes: true }).filter((entry) => entry.name.startsWith(`${bot}-`))) rmSync(join(staging, name.name), { force: true });
     arrivals.delete(bot);

@@ -43,5 +43,5 @@ export function leaveForGood(deps: LeaveDeps, bot: BotRecord, to: string, at: nu
   const held = (bot.movedTo?.held ?? []).filter((key) => !key.startsWith("routine:"));
   deps.movedOut.add({ botId: bot.id, name: bot.name, to, at, held });
   if (bot.defaultBot) deps.store.patchBot(bot.id, { defaultBot: undefined, chiefOfStaff: undefined });
-  deps.store.deleteBot(bot.id);
+  deps.store.deleteBot(bot.id, { livesElsewhere: true });
 }

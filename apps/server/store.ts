@@ -135,7 +135,7 @@ export type StoreChange =
   | { type: "thread"; threadId: string; activeLeafId: string }
   | { type: "thread.deleted"; threadId: string }
   | { type: "bot"; botId: string }
-  | { type: "bot.deleted"; botId: string }
+  | { type: "bot.deleted" | "bot.left"; botId: string }
   /** The fleet was reordered as a whole; the broadcast carries every id in its new place. */
   | { type: "bots.order" }
   | { type: "group"; groupId: string }
@@ -1495,7 +1495,7 @@ export class Store {
     return next;
   }
 
-  deleteBot(id: string, setupRequest?: TeamSetupRequest): boolean {
+  deleteBot(id: string, { setupRequest, livesElsewhere = false }: { setupRequest?: TeamSetupRequest; livesElsewhere?: boolean } = {}): boolean {
     const bot = this.ownBot(id);
     if (!bot) return false;
     const kept = defaultBotRefusal(bot, this.bots);
@@ -1539,7 +1539,7 @@ export class Store {
       rmSync(join(DATA_DIR, "skill-state", id), { recursive: true, force: true });
     } catch {}
     removeBotFolder(id);
-    this.emit({ type: "bot.deleted", botId: id });
+    this.emit({ type: livesElsewhere ? "bot.left" : "bot.deleted", botId: id });
     for (const g of rooms) this.emit({ type: "group", groupId: g.id });
     return true;
   }

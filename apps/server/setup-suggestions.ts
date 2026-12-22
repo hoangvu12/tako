@@ -321,7 +321,7 @@ export function createSetupSuggestions(deps: SetupSuggestionsDeps) {
   }
 
   deps.store.onChange((change) => {
-    if (change.type === "bot.deleted") {
+    if (change.type === "bot.deleted" || change.type === "bot.left") {
       called.delete(change.botId);
       drop(change.botId);
     } else if (change.type === "message" && change.message.role === "user") {

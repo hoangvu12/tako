@@ -14,8 +14,8 @@ interface Bots {
   onChange(listener: (change: { type: string; botId?: string }) => void): unknown;
 }
 
-function removeFor(botId: string, automations: Automations, movedOut: boolean): void {
-  const webhooks = movedOut ? [] : [() => automations.webhooks.removeForBot(botId)];
+function removeFor(botId: string, automations: Automations, livesElsewhere: boolean): void {
+  const webhooks = livesElsewhere ? [] : [() => automations.webhooks.removeForBot(botId)];
   for (const remove of [() => automations.routines.removeForBot(botId), ...webhooks, () => automations.waits?.removeForBot(botId)]) {
     // A save that fails here leaves an orphan that never runs; the next start removes it.
     try { remove(); } catch (error) { console.error(`automations: could not remove deleted bot ${botId}'s automations yet`, error); }
@@ -30,6 +30,6 @@ export function tieAutomationsToBots(store: Bots, automations: Automations, move
     for (const botId of new Set([...owners.map((owner) => owner.botId), ...automations.waits?.owners() ?? []])) if (!store.bot(botId)) removeFor(botId, automations, movedOut(botId));
   }
   store.onChange((change) => {
-    if (change.type === "bot.deleted" && change.botId) removeFor(change.botId, automations, movedOut(change.botId));
+    if ((change.type === "bot.deleted" || change.type === "bot.left") && change.botId) removeFor(change.botId, automations, change.type === "bot.left");
   });
 }
