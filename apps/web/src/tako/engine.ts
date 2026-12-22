@@ -5,6 +5,7 @@ import { takoMarkup, type TakoPaint } from "./draw.ts";
 import { faceLook, stateFace } from "./faces.ts";
 import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks.ts";
 import { loadedMove, type MoveName } from "./moves/index.ts";
+import { between, createNonRepeatingPick, type Choices, type NonRepeatingPick } from "./pick.ts";
 import { REST } from "./puppet/rest.ts";
 import { blinkShows } from "./puppet/tako.ts";
 import { ANY_ROOM, FULL_TRAVEL, fitFor, shiftInRoom, type Fit, type Room } from "./room.ts";
@@ -14,9 +15,9 @@ const DRAW_BUDGET_MS = 6;
 const FIT_PULL = 0.12;
 const MEASURE_EVERY_TICKS = 15;
 const KEPT_AFTER_LAST_HOLD_MS = 250;
-const BEAT_WAIT_MS = 6000;
-const BEAT_IS_A_BLINK = 0.45;
-const BEAT_IS_A_JELLY = 0.75;
+const BEAT_WAIT_MS = [4000, 20000] as const;
+const BEATS: Choices<"blink" | "glance" | MoveName> = [["blink", 16], ["jelly", 10], ["glance", 8], ["hop", 1], ["looks-behind", 1]];
+const HELLOS: Choices<MoveName> = [["fast-bounce", 3], ["hop", 3], ["jelly", 3], ["jump-flip", 1]];
 const GLANCE_MS = 700;
 const GLANCES: LookWay[] = ["left", "right", "up"];
 const BEATS_AT_ONCE = 2;
@@ -35,6 +36,7 @@ export const SIDEBAR_IDLE_BEATS = true;
 export interface TakoHold {
   setState(state: MarkState): void;
   play(move: MoveName): void;
+  greet(): void;
   blink(): void;
   setGaze(gaze: Gaze | null): void;
   setHovered(hovered: boolean): void;
@@ -47,6 +49,7 @@ interface Live {
   node: SVGGElement;
   animator: Animator;
   director: Director;
+  pick: NonRepeatingPick;
   paint: TakoPaint;
   states: Map<object, MarkState>;
   asleep: boolean;
@@ -209,21 +212,21 @@ function awaitBeat(live: Live) {
       awaitBeat(live);
       return;
     }
-    const roll = Math.random();
-    if (roll < BEAT_IS_A_BLINK && !blinkShowsOn(live)) {
+    const beat = live.pick(BEATS);
+    if (beat === "blink" && !blinkShowsOn(live)) {
       awaitBeat(live);
       return;
     }
     live.inBeat = true;
-    if (roll < BEAT_IS_A_BLINK) live.animator.blink();
-    else if (roll < BEAT_IS_A_JELLY) live.director.play("jelly");
+    if (beat === "blink") live.animator.blink();
+    else if (beat !== "glance") live.director.play(beat);
     else {
       live.animator.look(GLANCES[Math.floor(Math.random() * GLANCES.length)]!);
       live.glancing = true;
       live.beat = setTimeout(() => stopBeats(live), GLANCE_MS);
     }
     stir(live);
-  }, BEAT_WAIT_MS + Math.round(Math.random() * BEAT_WAIT_MS));
+  }, between(BEAT_WAIT_MS));
 }
 
 function beatsPlaying() {
@@ -273,7 +276,7 @@ function tick(now: number) {
   }
   let moving = false;
   for (const live of ticked) {
-    live.asleep = !live.stale && live.animator.status().settled && !live.director.pending;
+    live.asleep = !live.stale && live.animator.status().settled && !live.director.needsAdvance;
     if (!live.asleep) moving = true;
     else {
       if (!live.glancing) live.inBeat = false;
@@ -308,7 +311,7 @@ function born(who: string, state: MarkState, paint: TakoPaint): Live {
   stageNode().appendChild(node);
   const animator = createAnimator(stateFace(state));
   const live: Live = {
-    node, animator, director: createDirector(animator, state), paint, states: new Map(), asleep: false, surfaces: new Set(), seen: new Set(), rooms: new Map(), roomAim: ANY_ROOM, room: ANY_ROOM, roomStale: false, measuredAt: 0, playing: null, aim: FULL_TRAVEL, fit: FULL_TRAVEL,
+    node, animator, director: createDirector(animator, state), pick: createNonRepeatingPick(), paint, states: new Map(), asleep: false, surfaces: new Set(), seen: new Set(), rooms: new Map(), roomAim: ANY_ROOM, room: ANY_ROOM, roomStale: false, measuredAt: 0, playing: null, aim: FULL_TRAVEL, fit: FULL_TRAVEL,
     drawn: "", drawnAt: 0, drawnStanding: true, stale: false, beating: new Set(), hovering: new Set(), gazes: new Map(), glancing: false, inBeat: false,
   };
   lives.set(who, live);
@@ -338,6 +341,10 @@ export function holdTako(who: string, options: { state: MarkState; paint: TakoPa
     },
     play(move) {
       live.director.play(move);
+      stir(live);
+    },
+    greet() {
+      live.director.play(live.pick(HELLOS));
       stir(live);
     },
     blink() {

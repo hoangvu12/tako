@@ -1,16 +1,20 @@
 import type { MarkState } from "../components/mascot-engine.ts";
 import type { Animator } from "./animator.ts";
 import { loadMove, loadedMove, type MoveName } from "./moves/index.ts";
+import { between, createNonRepeatingPick, type Choices } from "./pick.ts";
 
 interface StateRule {
-  move?: MoveName;
+  move?: MoveName | Choices<MoveName>;
   once?: true;
+  onePassMoves?: Choices<MoveName>;
   next?: MarkState;
   holdSeconds?: number;
 }
 
-const WORK: StateRule = { move: "head-bob" };
-const LOOKING: StateRule = { move: "looks-behind" };
+const SECONDS_TO_A_CHANGE = [8, 18] as const;
+const WORK: StateRule = { move: "head-bob", onePassMoves: [["jelly", 1], ["fast-bounce", 1], ["looks-behind", 1]] };
+const LOOKING: StateRule = { move: "looks-behind", onePassMoves: [["head-bob", 1], ["jelly", 1]] };
+const DONE: Choices<MoveName> = [["hop", 1], ["fast-bounce", 1], ["jump-flip", 1]];
 
 const RULES: Record<MarkState, StateRule> = {
   idle: {},
@@ -26,7 +30,7 @@ const RULES: Record<MarkState, StateRule> = {
   controlling: WORK,
   waiting: WORK,
   blocked: { move: "sway", next: "drowsy", holdSeconds: 120 },
-  finished: { move: "hop", once: true },
+  finished: { move: DONE, once: true },
   failed: { move: "flops-over", once: true },
   sleeping: {},
   waking: { next: "idle", holdSeconds: 1.6 },
@@ -84,8 +88,7 @@ export function seedOf(text: string): number {
 
 export interface Director {
   readonly state: MarkState;
-  /** Something still has to happen without being asked: a move to finish loading, or a state to pass on to its next. */
-  readonly pending: boolean;
+  readonly needsAdvance: boolean;
   setState(state: MarkState): void;
   /** Plays a move once, then goes back to what the state plays. */
   play(move: MoveName): void;
@@ -97,6 +100,12 @@ export interface Director {
 export function createDirector(animator: Animator, first: MarkState): Director {
   let state = first, heldFor = 0, played = false, failed = false;
   let loading: { move: MoveName; once: boolean } | null = null;
+  let own: MoveName | null = null, change: MoveName | null = null, changeAt = Infinity;
+  const pick = createNonRepeatingPick();
+  const awaitChange = () => {
+    change = null;
+    changeAt = RULES[state].onePassMoves ? heldFor + between(SECONDS_TO_A_CHANGE) : Infinity;
+  };
 
   const start = (name: MoveName, once: boolean) => {
     const move = loadedMove(name);
@@ -110,19 +119,22 @@ export function createDirector(animator: Animator, first: MarkState): Director {
     loadMove(name).catch(() => {
       if (loading !== asked) return;
       loading = null;
-      if (name !== RULES[state].move) return;
+      if (name !== own) return;
       failed = true;
       animator.stand();
     });
   };
 
   const enter = (next: MarkState) => {
+    const rule = RULES[next];
     state = next;
     heldFor = 0;
     played = false;
     failed = false;
-    const rule = RULES[state];
-    if (rule.move) start(rule.move, rule.once === true);
+    awaitChange();
+    for (const [move] of rule.onePassMoves ?? []) loadMove(move).catch(() => {});
+    own = typeof rule.move === "object" ? pick(rule.move) : rule.move ?? null;
+    if (own) start(own, rule.once === true);
     else {
       loading = null;
       animator.stand();
@@ -131,25 +143,39 @@ export function createDirector(animator: Animator, first: MarkState): Director {
 
   enter(first);
 
+  const ownMoveDue = () => own !== null && !failed && !(RULES[state].once && played);
+
   return {
     get state() { return state; },
-    get pending() { return loading !== null || RULES[state].next !== undefined; },
+    get needsAdvance() { return loading !== null || ownMoveDue() || RULES[state].next !== undefined; },
     setState(next) {
-      if (next !== state) enter(next);
+      if (RULES[next] === RULES[state]) state = next;
+      else enter(next);
     },
     play(move) {
+      awaitChange();
       start(move, true);
     },
     dropUnloaded() {
-      if (loading && loading.move !== RULES[state].move) loading = null;
+      if (loading && loading.move !== own) loading = null;
     },
     advance(seconds) {
       heldFor += seconds;
       const rule = RULES[state];
       if (rule.next && rule.holdSeconds !== undefined && heldFor >= rule.holdSeconds) enter(rule.next);
       else if (loading && loadedMove(loading.move)) start(loading.move, loading.once);
-      else if (rule.move && !loading && !failed && animator.status().move === null && !(rule.once && played)) start(rule.move, rule.once === true);
-      if (animator.status().move === rule.move) played = true;
+      else if (ownMoveDue() && !loading && animator.status().standing) {
+        start(change ?? own!, change !== null || rule.once === true);
+        change = null;
+      } else if (rule.onePassMoves && heldFor >= changeAt) {
+        awaitChange();
+        const next = pick(rule.onePassMoves);
+        if (loadedMove(next)) {
+          change = next;
+          animator.stand();
+        }
+      }
+      if (animator.status().move === own) played = true;
     },
   };
 }

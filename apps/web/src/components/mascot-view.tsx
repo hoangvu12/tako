@@ -6,7 +6,7 @@ import { holdTako, stillTakoMarkup, takoSourceId, type TakoHold } from "@/tako/e
 import type { MoveName } from "@/tako/moves";
 import { roomAround } from "@/tako/room";
 import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks";
-import { EXPRESSION_STATES, type MarkGaze, type MarkPoke, type MarkReaction } from "./mascot-engine";
+import { EXPRESSION_STATES, type MarkGaze, type MarkReaction } from "./mascot-engine";
 import { usePrefersReducedMotion } from "./mascot-clock";
 import { onMascotCue } from "./mascot-events";
 
@@ -14,7 +14,6 @@ const useClientLayoutEffect = typeof document === "undefined" ? useEffect : useL
 
 const WATCH_MS = 1400;
 const COMPOSER_GAZE = { x: 0.15, y: 0.75 };
-const POKED: Record<MarkPoke, MoveName> = { spin: "jump-flip", bounce: "fast-bounce", nod: "head-bob" };
 const REACTION: Record<MarkReaction, MoveName> = {
   hop: "hop", greet: "head-bob", startle: "fast-bounce", cheer: "jump-flip", nod: "head-bob", spin: "jump-flip", wiggle: "jelly", lookAround: "looks-behind", open: "fast-bounce", tap: "fast-bounce",
 };
@@ -43,8 +42,7 @@ export interface DuskMarkHandle {
   blink: () => void;
   spin: () => void;
   setExpression: (index: number) => void;
-  /** No kind plays the tap reaction. */
-  poke: (kind?: MarkPoke) => void;
+  greet: () => void;
   react: (kind: MarkReaction) => void;
 }
 
@@ -115,12 +113,11 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
     return () => { off(); clearTimeout(timer); watching.current = false; applyGaze(); };
   }, [botId]);
 
-  const poke = (kind?: MarkPoke) => hold.current?.play(kind ? POKED[kind] : REACTION.tap);
   useImperativeHandle(ref, () => ({
     blink: () => hold.current?.blink(),
-    spin: () => hold.current?.play(POKED.spin),
+    spin: () => hold.current?.play(REACTION.spin),
     setExpression: (index: number) => setHeld(expressionState(index)),
-    poke,
+    greet: () => hold.current?.greet(),
     react: (kind: MarkReaction) => hold.current?.play(REACTION[kind]),
   }), []);
 
@@ -139,7 +136,7 @@ export const DuskMark = forwardRef<DuskMarkHandle, DuskMarkProps>(function DuskM
       aria-hidden={label ? undefined : true}
       className={className}
       style={{ display: "inline-block", position: "relative", width: size, height: size, flexShrink: 0, ...style }}
-      onDoubleClick={animated ? () => poke() : undefined}
+      onDoubleClick={animated ? () => hold.current?.play(REACTION.tap) : undefined}
     >
       <svg
         ref={svg}

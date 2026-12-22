@@ -31,6 +31,7 @@ export interface TakoFrame {
 export interface AnimatorStatus {
   /** The move playing, or waiting for the one playing to end; null when the tako stands. */
   move: MoveName | null;
+  standing: boolean;
   /** Nothing left to draw: standing, no blink, glance or change of face under way. */
   settled: boolean;
 }
@@ -188,7 +189,8 @@ export function createAnimator(first: TakoFace): Animator {
     status() {
       const want = aim();
       const gazeSettled = want ? gazeHold === 1 && gaze[0] === want[0] && gaze[1] === want[1] : gazeHold === 0;
-      return { move: playing?.move.name ?? null, settled: !playing && !blend && !faceChange && blinking === null && gazeSettled };
+      const standing = !playing && !blend;
+      return { move: playing?.move.name ?? null, standing, settled: standing && !faceChange && blinking === null && gazeSettled };
     },
     look(way) {
       glance = way === "center" ? null : GLANCES[way];

@@ -50,9 +50,25 @@ describe("frame pacing", () => {
   });
 });
 
+describe("a working tako", () => {
+  it("keeps moving through its changes of move", async () => {
+    await Promise.all([loadMove("head-bob"), loadMove("jelly"), loadMove("fast-bounce"), loadMove("looks-behind")]);
+    const hold = holdTako("long-work", { state: "working", paint: { ink: "#ff8a00" } });
+    const drawing = document.getElementById(takoSourceId("long-work"))!;
+    let last = drawing.innerHTML, still = 0, longestStill = 0;
+    showFrames(60, 60 * 60, () => {
+      still = drawing.innerHTML === last ? still + 1 : 0;
+      longestStill = Math.max(longestStill, still);
+      last = drawing.innerHTML;
+    });
+    hold.release();
+    expect(longestStill).toBeLessThan(60);
+  }, 30_000);
+});
+
 describe("idle beats", () => {
   it("lets no more than two of thirty idle takos move at once, and none under the pointer", async () => {
-    await loadMove("jelly");
+    await Promise.all([loadMove("jelly"), loadMove("hop"), loadMove("looks-behind")]);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const names = Array.from({ length: 30 }, (_, i) => `idle-${i}`);
     const holds = names.map((who) => holdTako(who, { state: "idle", paint: { ink: "#ff8a00" } }));
@@ -105,7 +121,7 @@ describe("blinks", () => {
 
 describe("takos scrolled out of sight", () => {
   it("end their beat, so the takos still on screen keep theirs, and hold no timer until they come back standing", async () => {
-    await loadMove("jelly");
+    await Promise.all([loadMove("jelly"), loadMove("hop"), loadMove("looks-behind")]);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const paint = { ink: "#ff8a00", look: "wide-eyes" };
     const names = Array.from({ length: 30 }, (_, i) => `scrolled-${i}`);
@@ -159,7 +175,7 @@ describe("room", () => {
     const holds = [holdTako("two-marks", { state: "idle", paint, surface: onScreen, room: plenty }), holdTako("two-marks", { state: "idle", paint, surface: outOfSight, room: none })];
     scrolled(outOfSight, false);
     showFrames(60, 10);
-    for (const hold of holds) hold.setState("finished");
+    for (const hold of holds) hold.setState("happy");
     const drawing = document.getElementById(takoSourceId("two-marks"))!, shifts: number[] = [];
     showFrames(60, 150, () => {
       const shift = /^<g transform="translate\(([^)]*)\) translate/.exec(drawing.innerHTML)?.[1];
