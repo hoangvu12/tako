@@ -88,7 +88,7 @@ import { LiveToolsContext, useLiveToolIds } from "@/hooks/use-live-tool-ids";
 import { VoiceNoteBubble, type VoiceNoteAttachment } from "./VoiceNoteBubble";
 import { ThreadChip } from "./ThreadChip";
 import { HandoffChip } from "./HandoffReply"; import { TeammateChip } from "./TeammateChip"; import { useTeammates } from "@/state/team-people"; import type { MentionPeer } from "@/lib/mentions";
-import { DeviceOfflineInstead, NewConversationInstead } from "./NewConversationInstead";
+import { DeviceOfflineInstead, NewConversationInstead } from "./NewConversationInstead"; import { asksPerson, OffWhileOffline } from "./OfflineDevice"; import { useOtherDevice } from "@/lib/other-device";
 import { useColorUserBubbles } from "@/lib/user-bubble-preference";
 import { grokAccentText, userBubbleStyle } from "@/lib/user-bubble-tone";
 import { ToolActivity } from "./ToolActivity";
@@ -379,7 +379,7 @@ const Bubble = memo(function Bubble({
   onReply: (message: Message) => void;
 }) {
   const { botId, threadId, botName, voiceId, tts, localVoice, bots, mentionPeers, mentionPerson, focus, dispatch, bubbleStyle, conversational, canReact, openedAt, speakerViewer } = useChatRows(), busy = onRegenerate || versions ? use(ChatBusyContext) : false;
-  const remoteClient = window.duskDesktop?.remoteClient?.active === true, replyTarget = useQuotedMessage(threadId, message.replyToId, loadedReplyTarget);
+  const remoteClient = window.duskDesktop?.remoteClient?.active === true, offline = useOtherDevice()?.offline, replyTarget = useQuotedMessage(threadId, message.replyToId, loadedReplyTarget);
   const peer = peerLine(message) ?? peerRequest(message, botId);
   const user = message.role === "user" && !peer;
   const speaker = user ? otherSpeaker(message, speakerViewer ?? null) : null;
@@ -400,12 +400,12 @@ const Bubble = memo(function Bubble({
     tts,
     localVoice,
     canSpeak: message.kind === "text" && !peer,
-    onRegenerate: !busy ? onRegenerate : undefined,
+    onRegenerate: !busy && !offline ? onRegenerate : undefined,
     onTruncate: peer ? undefined : truncate,
-    pin: remoteClient ? undefined : {
+    pin: remoteClient || offline ? undefined : {
       pinned,
       onToggle: () => dispatch({ type: "updateTask", botId, threadId, patch: { pinnedMessageId: pinned ? "" : message.id } }),
-    }, onStopSending: message.automation && !remoteClient ? () => void api("/api/proactive/stop", { method: "POST", body: JSON.stringify({ threadId, messageId: message.id }) }).catch(() => {}) : undefined,
+    }, onStopSending: message.automation && !remoteClient && !offline ? () => void api("/api/proactive/stop", { method: "POST", body: JSON.stringify({ threadId, messageId: message.id }) }).catch(() => {}) : undefined,
   });
   noteMediaSizes(message.media);
   const attached = useMemo(() => splitMessageAttachments(message.attachments), [message.attachments]);
@@ -500,10 +500,10 @@ const Bubble = memo(function Bubble({
             menu={[
               ...copyItem(visibleText),
               ...userMessageMenu({
-                onEdit: !speaker && message.kind === "text" && !webhookView && !hasAttachments && !message.id.startsWith("optimistic-")
+                onEdit: !offline && !speaker && message.kind === "text" && !webhookView && !hasAttachments && !message.id.startsWith("optimistic-")
                   ? () => onStartEdit(message.id) : undefined,
                 onTruncate: !speaker ? truncate : undefined,
-                pin: remoteClient ? undefined : { pinned, onToggle: togglePin },
+                pin: remoteClient || offline ? undefined : { pinned, onToggle: togglePin },
               }),
             ]}
           >
@@ -991,7 +991,7 @@ const MessagesList = memo(function MessagesList({
             {dividerRow}
             {stamp}
             {m.inbox && <InboxCaption message={m} />}
-            {row}{(shows.model || shows.usage || shows.timing) && details.has(m.id) && <ReplyDetails digest={details.get(m.id)!} model={shows.model} usage={shows.usage} timing={shows.timing} modelLabel={shows.modelLabel} />}{m.inbox?.answers && <InboxAnswers message={m} />}{m.inbox && <InboxCardSlot threadId={threadId} messageId={m.id} />}{m.setupOffer && <SetupOffer botId={botId} threadId={threadId} message={m} transcript={transcript} />}
+            {asksPerson(m) ? <OffWhileOffline>{row}</OffWhileOffline> : row}{(shows.model || shows.usage || shows.timing) && details.has(m.id) && <ReplyDetails digest={details.get(m.id)!} model={shows.model} usage={shows.usage} timing={shows.timing} modelLabel={shows.modelLabel} />}{m.inbox?.answers && <InboxAnswers message={m} />}{m.inbox && <InboxCardSlot threadId={threadId} messageId={m.id} />}{m.setupOffer && <OffWhileOffline><SetupOffer botId={botId} threadId={threadId} message={m} transcript={transcript} /></OffWhileOffline>}
           </div>
         );
       })}
@@ -1013,7 +1013,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
   const simpleHead = !remoteClient;
   const currentTask = bot.tasks?.find((task) => task.threadId === bot.threadId), subagent = currentTask?.subagent;
   const busy = Boolean(bot.busy) || subagent?.status === "running";
-  const writable = useCanWriteIn(bot.threadId, bot.yourAccess), canWrite = subagent ? false : writable;
+  const writable = useCanWriteIn(bot.threadId, bot.yourAccess), canWrite = subagent || bot.deviceOffline ? false : writable;
 
   const browserPart = browserPartFor(state.browserPart, bot.id);
   const computerStarting = computerStartLine(state.computerStarts[bot.id], bot.name); useScreensWhile(Boolean(computerStarting));
@@ -1241,7 +1241,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
     return ids;
   }, [trailing, turnBusy, messages]);
   const clearLimitError = useCallback(() => dispatch({ type: "error", message: null }), [dispatch]);
-  const { retry: routineRetry, known: routineRetryKnown, canRetry: canRegenerate } = useRoutineRetry(lastUserMessage, state.routines, state.routinesLoadState);
+  const { retry: routineRetry, known: routineRetryKnown, canRetry } = useRoutineRetry(lastUserMessage, state.routines, bot.deviceOffline ? undefined : state.routinesLoadState), canRegenerate = canRetry && !bot.deviceOffline;
   const regenerate = useCallback(() => {
     if (bot.busy) return;
     if (routineRetry) { const routineId = routineToRun(routineRetry); if (routineId) dispatch({ type: "runRoutine", routineId }); return; }
@@ -1360,7 +1360,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
         onJump={(messageId) =>
           dispatch({ type: "focusMessage", threadId: bot.threadId, messageId })
         }
-        onUnpin={remoteClient ? undefined : () =>
+        onUnpin={remoteClient || bot.deviceOffline ? undefined : () =>
           dispatch({ type: "updateTask", botId: bot.id, threadId: bot.threadId, patch: { pinnedMessageId: "" } })
         }
       />

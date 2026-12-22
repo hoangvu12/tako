@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useOtherDevice } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { plainCauseReason } from "../../../../packages/shared/failure-plan";
@@ -79,6 +80,7 @@ export function ChatErrorCard({ tone = "danger", icon, title, details, children,
   onDismiss?: () => void;
   className?: string;
 }) {
+  const offline = useOtherDevice()?.offline;
   return (
     <div role={tone === "danger" ? "alert" : "status"} data-chat-error="" className={`${CARD} ${className}`}>
       <NoticeGlyph tone={tone} icon={icon} />
@@ -86,7 +88,7 @@ export function ChatErrorCard({ tone = "danger", icon, title, details, children,
         <span className="block font-medium">{title}</span>
         {details && <ErrorDetailsCopy details={details} />}
         {children}
-        {actions && <div className="mt-2 flex flex-wrap items-center gap-1.5">{actions}</div>}
+        {actions && !offline && <div className="mt-2 flex flex-wrap items-center gap-1.5">{actions}</div>}
       </div>
       {onDismiss && (
         <button

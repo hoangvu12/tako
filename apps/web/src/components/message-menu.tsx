@@ -14,7 +14,7 @@ export function copyItem(text: string): MessageMenuItem[] {
 }
 
 export function roomPin(group: Group, message: Message, dispatch: ReturnType<typeof useStore>["dispatch"]): PinAction | undefined {
-  if (window.duskDesktop?.remoteClient?.active) return undefined;
+  if (window.duskDesktop?.remoteClient?.active || group.deviceOffline) return undefined;
   const pinned = group.pinnedMessageId === message.id;
   return {
     pinned,

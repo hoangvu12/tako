@@ -206,7 +206,7 @@ function RoomPanelBody({ group, overlay = false, initialTab = "details" }: RoomP
   const shownRoomDialog = dialog ?? lastRoomDialog.current;
 
   const rowProps = { group, members, onOpen: open, onMembers: openMembers, membersRef: membersRowRef };
-  const tabContent = record !== "here" ? <OwnerRecordNotice record={record} of={group} /> : (
+  const tabContent = record !== "here" ? !group.deviceOffline && <OwnerRecordNotice record={record} of={group} /> : (
     <OffWhileOffline>
       {tab === "details" && <RoomDetailsTab {...rowProps} />}
       {tab === "computer" && screenViewAllowed() && <TabBoundary name={group.name}><RoomComputerTab members={members} /></TabBoundary>}
@@ -218,7 +218,7 @@ function RoomPanelBody({ group, overlay = false, initialTab = "details" }: RoomP
       <div data-panel-head className="contents">
         <div className="relative pb-3 pt-2">
           <OffWhileOffline><RoomHero group={group} members={members} /></OffWhileOffline>
-          {record === "here" && <OfflineLine name={group.name} />}
+          <OfflineLine name={group.name} />
         </div>
         <div
           data-panel-tabs

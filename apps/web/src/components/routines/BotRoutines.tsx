@@ -14,7 +14,7 @@ import { routineRunsOn } from "@/lib/routine-display";
 import { fetchForecast, forecastLine, forecastWarning, lessOften, pauseLine, periodLine, useLoaded, useLoadedState } from "@/lib/spend";
 import { phoneApp } from "@/lib/store-app";
 import { formatCost } from "@/lib/usage-trace";
-import { isRoutineProblemRun, isPassedOnceRoutine, type Routine, type RoutineRun, type RoutineRunOn } from "@/lib/routines";
+import { isRoutineProblemRun, isPassedOnceRoutine, type Routine, type RoutineRunOn, type RoutinesAnswer } from "@/lib/routines";
 import { hoursLine, probeLine } from "@/lib/routine-display";
 import { saveWebhookCredential, webhookCredentialStore } from "@/lib/webhook-credentials";
 import { recentDeliveries } from "@/lib/webhooks";
@@ -24,6 +24,7 @@ import { ROUTINE_RUNS_WINDOW_MS } from "@/state/routine-runs";
 import { useAutomationActions } from "../automations/actions";
 import { WebhookEditor } from "../WebhookTrigger";
 import { BotSwitch, buttonCls, Card, PanelEmpty, rowCls, RowText } from "../bot-panel/rows";
+import { MissingDevicesLine } from "../MissingDevicesLine";
 import { RoutineForm } from "./RoutineForm";
 import { SpendCap } from "../usage/SpendCap";
 import { GrokDialog } from "../ui/GrokDialog";
@@ -52,7 +53,8 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
     webhooks: remote ? [] : state.webhooks.filter((webhook) => webhook.botId === bot.id),
     runs: state.routineRuns,
   }), [state.routines, state.webhooks, state.routineRuns, bot.id, remote]);
-  const { followUps, cancel: cancelFollowUp } = useBotFollowUps(bot.id, state.routineRuns);
+  const { followUps, missing: missingFollowUps, cancel: cancelFollowUp } = useBotFollowUps(bot.id, state.routineRuns);
+  const missing = bot.device && (bot.deviceOffline || [...state.routinesMissing, ...missingFollowUps].some((device) => device.id === bot.device!.id)) ? [bot.device] : [];
 
   // a chat card, a notice or a run's chat names a routine: open it here, or straight into its form
   const focus = state.routinesFocus;
@@ -123,7 +125,7 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
         {loadFailed
           ? <RoutinesLoadFailed />
           : state.routinesLoadState === "ready"
-            ? <PanelEmpty data-panel-empty="routines">{t("botPanel.routines.empty")}</PanelEmpty>
+            ? missing.length ? <Card><MissingDevicesLine devices={missing} /></Card> : <PanelEmpty data-panel-empty="routines">{t("botPanel.routines.empty")}</PanelEmpty>
             : <PanelEmpty data-panel-empty="routines-loading">{t("botPanel.routines.loading")}</PanelEmpty>}
         {phonePush}
       </>
@@ -150,6 +152,7 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
         ))}
         {followUps.map((item) => <FollowUpRow key={`${item.kind}:${item.id}`} item={item} color={bot.color} onCancel={() => cancelFollowUp(item)} />)}
         {add}
+        <MissingDevicesLine devices={missing} />
       </Card>
       {phonePush}
     </>
@@ -182,8 +185,8 @@ function RoutinesLoadFailed() {
   const retry = () => {
     const since = Date.now() - ROUTINE_RUNS_WINDOW_MS;
     setTrying(true);
-    void api<{ routines: Routine[]; runs: RoutineRun[] }>(`/api/routines?since=${since}`)
-      .then(({ routines, runs }) => dispatch({ type: "routinesHydrated", routines, runs, since }), () => {})
+    void api<RoutinesAnswer>(`/api/routines?since=${since}`)
+      .then(({ routines, runs, missingDevices }) => dispatch({ type: "routinesHydrated", routines, runs, since, missingDevices }), () => {})
       .finally(() => setTrying(false));
   };
   return (

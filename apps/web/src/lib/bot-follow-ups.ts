@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 
+import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link";
 import type { BotWaitView } from "../../../../packages/shared/waits";
 import { nextWhen } from "./automations";
 import { t } from "./i18n";
@@ -14,15 +15,16 @@ export type FollowUp =
   | { kind: "wait"; id: string; botId: string; name: string; at?: number; until: number }
   | { kind: "again"; id: string; botId: string; name: string; at: number };
 
-let waits: readonly BotWaitView[] = [];
+interface OpenWaits { waits: readonly BotWaitView[]; missing: readonly DeviceName[] }
+let open: OpenWaits = { waits: [], missing: [] };
 let loading: Promise<void> | null = null;
 let again = false;
 const listeners = new Set<() => void>();
 
 function load(): Promise<void> {
   if (loading) { again = true; return loading; }
-  loading = api<{ waits?: unknown }>("/api/waits")
-    .then(({ waits: listed }) => { waits = Array.isArray(listed) ? listed as BotWaitView[] : []; })
+  loading = api<{ waits?: unknown } & MissingDevices>("/api/waits")
+    .then(({ waits, missingDevices = [] }) => { open = { waits: Array.isArray(waits) ? waits as BotWaitView[] : [], missing: missingDevices }; })
     .catch(() => {})
     .finally(() => {
       loading = null;
@@ -33,11 +35,12 @@ function load(): Promise<void> {
 }
 
 let unlisten: (() => void) | null = null;
+const WAITS_CHANGED: ReadonlySet<string> = new Set(["waits", "automations.stale"]);
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   if (listeners.size === 1) {
-    unlisten = listenLiveFrames({ onFrame: (frame) => { if ((frame as { kind: string }).kind === "waits") void load(); }, onMissedFrames: () => void load() });
+    unlisten = listenLiveFrames({ onFrame: (frame) => { if (WAITS_CHANGED.has(frame.kind)) void load(); }, onMissedFrames: () => void load() });
     void load();
   }
   return () => {
@@ -45,7 +48,7 @@ const subscribe = (listener: () => void) => {
     if (!listeners.size) { unlisten?.(); unlisten = null; }
   };
 };
-const current = () => waits;
+const current = () => open;
 
 export const EVERY_BOT = Symbol("every bot");
 
@@ -64,11 +67,11 @@ export function followUpWhen(item: FollowUp): string {
   return upperFirst(item.kind === "wait" && item.at === undefined ? t("botPanel.followUp.until", { when: nextWhen(item.until) }) : nextWhen(item.at!));
 }
 
-export function useBotFollowUps(whose: string | typeof EVERY_BOT, runs: readonly RoutineRun[]): { followUps: FollowUp[]; cancel: (item: FollowUp) => Promise<void> } {
-  const open = useSyncExternalStore(subscribe, current, current);
+export function useBotFollowUps(whose: string | typeof EVERY_BOT, runs: readonly RoutineRun[]): { followUps: FollowUp[]; missing: readonly DeviceName[]; cancel: (item: FollowUp) => Promise<void> } {
+  const { waits, missing } = useSyncExternalStore(subscribe, current, current);
   const cancel = useCallback(async (item: FollowUp) => {
     await api(item.kind === "wait" ? `/api/waits/${item.id}/cancel` : `/api/routine-runs/${item.id}/cancel`, { method: "POST" });
     if (item.kind === "wait") await load();
   }, []);
-  return { followUps: followUpsFor(whose, open, runs), cancel };
+  return { followUps: followUpsFor(whose, waits, runs), missing, cancel };
 }

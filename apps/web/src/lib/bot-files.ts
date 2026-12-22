@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { activeLocale } from "@/lib/i18n";
+import { apiOf, THIS_DEVICE } from "@/lib/device-facts";
 import { api } from "@/state/api";
 import type { BotFiles, BotFilesCleaned, BotFilesReport } from "../../../../packages/shared/storage-api";
 
@@ -18,8 +19,8 @@ export function formatSize(bytes: number): string {
 
 export const botBytes = (bot: BotFiles) => bot.chats.reduce((sum, chat) => sum + (chat.contents?.bytes ?? 0), 0) + (bot.ownFolder?.bytes ?? 0);
 
-export const cleanChatFolder = (botId: string, chatId: string) =>
-  api<BotFilesCleaned>(`/api/storage/bot-files/${encodeURIComponent(botId)}/${encodeURIComponent(chatId)}`, { method: "DELETE" });
+export const cleanChatFolder = ({ botId, device }: BotFiles, chatId: string) =>
+  apiOf(device?.id ?? THIS_DEVICE)<BotFilesCleaned>(`/api/storage/bot-files/${encodeURIComponent(botId)}/${encodeURIComponent(chatId)}`, { method: "DELETE" });
 
 export function useBotFiles(): { report: BotFilesReport | null; failed: boolean; reload: () => void } {
   const [report, setReport] = useState<BotFilesReport | null>(null);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BotAvatar } from "@/components/Avatar";
+import { MissingDevicesLine } from "@/components/MissingDevicesLine";
 import { WorkingDots } from "@/components/WorkingIndicator";
 import { EVERY_BOT, followUpWhen, useBotFollowUps, type FollowUp } from "@/lib/bot-follow-ups";
 import { t } from "@/lib/i18n";
@@ -9,7 +10,7 @@ import { routineDateTime, routineNextLabel, routineRunLabel, routineRunTime } fr
 import { upperFirst } from "@/lib/lower-first";
 import { scheduleLabel } from "@/lib/schedule-label";
 import { duplicateRoutineInput } from "@/lib/routine-duplicate";
-import type { Routine, RoutineRun } from "@/lib/routines";
+import type { Routine, RoutineRun, RoutinesAnswer } from "@/lib/routines";
 import { api, useStore } from "@/state/store";
 import { botOpensTo } from "@/state/thread-navigation";
 import { Sheet } from "../Sheet";
@@ -33,7 +34,9 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
   const selected = state.routines.find((routine) => routine.id === selectedId);
   const bot = state.bots.find((entry) => entry.id === sheet.botId);
   const routines = state.routines.filter((routine) => !sheet.botId || routine.botId === sheet.botId);
-  const { followUps, cancel } = useBotFollowUps(sheet.botId ?? EVERY_BOT, state.routineRuns);
+  const { followUps, missing: missingFollowUps, cancel } = useBotFollowUps(sheet.botId ?? EVERY_BOT, state.routineRuns);
+  const unread = [...new Map([...state.routinesMissing, ...missingFollowUps, ...(bot?.deviceOffline && bot.device ? [bot.device] : [])].map((device) => [device.id, device])).values()];
+  const missing = sheet.botId ? unread.filter((device) => device.id === bot?.device?.id) : unread;
   const cancelFollowUp = async (item: FollowUp) => {
     if (pending.current.has(item.id)) return;
     pending.current.add(item.id);
@@ -49,8 +52,8 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
     setError(null);
     const since = Date.now() - 7 * 24 * 60 * 60 * 1000;
     try {
-      const answer = await api<{ routines: Routine[]; runs: RoutineRun[] }>(`/api/routines?since=${since}`);
-      if (version === requestVersion.current) dispatch({ type: "routinesHydrated", routines: answer.routines, runs: answer.runs, since });
+      const answer = await api<RoutinesAnswer>(`/api/routines?since=${since}`);
+      if (version === requestVersion.current) dispatch({ type: "routinesHydrated", routines: answer.routines, runs: answer.runs, since, missingDevices: answer.missingDevices });
     } catch {
       if (version === requestVersion.current) { setError(t("mobile.routines.loadError")); haptic("error"); }
     } finally { if (version === requestVersion.current) setLoading(false); }
@@ -102,7 +105,7 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
         setArmed(null);
         if (selectedId === routine.id) setSelectedId(null);
       }
-    } catch { setError(t(`mobile.routines.${action}Error`)); haptic("error"); }
+    } catch (cause) { setError(friendlyError(cause, t(`mobile.routines.${action}Error`))); haptic("error"); }
     finally { pending.current.delete(routine.id); setBusy([...pending.current]); }
   };
   const back = () => { setSelectedId(null); setArmed(null); setError(null); setNotice(false); };
@@ -141,7 +144,8 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
               <button type="button" disabled={busy.includes(item.id)} aria-label={t("botPanel.followUp.cancel", { name: item.name })} onClick={() => void cancelFollowUp(item)} className="mobile-press h-11 shrink-0 rounded-full bg-ink/[0.05] px-4 text-[15px] font-medium text-ink disabled:opacity-40">{t("common.cancel")}</button>
             </li>;
           })}</ul>
-        ) : !error && state.routinesLoadState === "ready" ? <EmptyState art="clock" title={t("mobile.routines.empty")} body={t("mobile.routines.emptyHint")} action={askBot ? { label: t("mobile.routines.ask", { name: askBot.name }), onClick: () => { onClose(); onOpenChat(askBot.id); } } : undefined} className="pt-16" /> : null}
+        ) : !error && !missing.length && state.routinesLoadState === "ready" ? <EmptyState art="clock" title={t("mobile.routines.empty")} body={t("mobile.routines.emptyHint")} action={askBot ? { label: t("mobile.routines.ask", { name: askBot.name }), onClick: () => { onClose(); onOpenChat(askBot.id); } } : undefined} className="pt-16" /> : null}
+        {!loadFailed && <MissingDevicesLine devices={missing} className="px-3 py-3 text-[15px] leading-5" />}
       </div>
       <SheetPush open={Boolean(selected)} onClose={back} title={shown?.name}>
         {shown && (

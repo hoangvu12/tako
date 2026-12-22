@@ -1,3 +1,5 @@
+import type { DeviceName, MissingDevices } from "./device-link.ts";
+
 /** One thing using the app's disk, biggest first in a report. */
 export interface StorageItem {
   /** cache: package managers' and the app's caches; browserCache: a browser profile's caches; temp: old temporary files;
@@ -39,6 +41,8 @@ export interface BotFilesChat {
   room?: true;
 }
 export interface BotFiles {
+  /** the Device that holds these files, when it is another one */
+  device?: DeviceName;
   botId: string;
   /** absent when the bot was removed and its folders remain */
   name?: string;
@@ -48,7 +52,7 @@ export interface BotFiles {
   chats: BotFilesChat[];
 }
 /** GET /api/storage/bot-files (admin only). Answers within a few seconds with what is measured so far. */
-export interface BotFilesReport {
+export interface BotFilesReport extends MissingDevices {
   /** the folder that holds every chat's work folder */
   folder: string;
   /** biggest first */

@@ -19,6 +19,7 @@ import { GmailCard, gmailCard } from "./GmailCard";
 import type { Primary } from "./PrimaryButton";
 import { ConnectBlock } from "./ConnectBlock";
 import type { ConnectorAccount } from "@/lib/connector-status";
+import { MissingDevicesLine } from "../MissingDevicesLine";
 import { activeAccounts, defaultAccount, nextAccountName, useAccountChoices } from "./account-choices";
 import type { RemoteAccount } from "./use-remote-apps";
 
@@ -251,6 +252,7 @@ export function AppPage({ model }: { model: AppPageModel }) {
               );
             })}
           </div>
+          <MissingDevicesLine devices={choices.missingDevices} />
         </div>
       )}
       {choiceFailed && <p role="alert" className="ca-notice" data-tone="danger">{t("connectApps.account.choiceFailed")}</p>}
@@ -396,6 +398,7 @@ export function RemoteAccounts({ remote, name, accounts }: { remote: NonNullable
               );
             })}
           </div>
+          <MissingDevicesLine devices={choices.missingDevices} />
         </div>
       )}
       {failed && <p role="alert" className="ca-notice" data-tone="danger">{t("connectApps.account.choiceFailed")}</p>}

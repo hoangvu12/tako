@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { browserUnavailableReason, phoneAppEnabled } from "@/lib/feature-flags";
 import { ChevronDown, ChevronRight, FolderOpen, Plus } from "../../icons";
 
-import { api, useStore, type Bot, type ConfigStatus } from "@/state/store";
+import { apiOf, THIS_DEVICE } from "@/lib/device-facts";
+import { useStore, type Bot, type ConfigStatus } from "@/state/store";
 import { useBotEditor } from "./BotEditorContext";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -207,25 +208,23 @@ export interface ToolListing {
   description?: string;
 }
 
-let connectorToolsCache: { at: number; services: Record<string, ToolListing[]> } | null = null;
-let connectorToolsRequest: Promise<Record<string, ToolListing[]>> | null = null;
+interface DeviceConnectorTools { listed?: { at: number; services: Record<string, ToolListing[]> }; request?: Promise<Record<string, ToolListing[]>> }
+const connectorTools = new Map<string, DeviceConnectorTools>();
 const CONNECTOR_TOOLS_CACHE_MS = 60_000;
 
-export function preloadConnectorTools(force = false): Promise<Record<string, ToolListing[]>> {
-  if (!force && connectorToolsCache && Date.now() - connectorToolsCache.at < CONNECTOR_TOOLS_CACHE_MS) {
-    return Promise.resolve(connectorToolsCache.services);
-  }
-  if (connectorToolsRequest) return connectorToolsRequest;
-  connectorToolsRequest = api<{ configured?: boolean; services?: Record<string, ToolListing[]> }>("/api/connectors/tools")
+export function preloadConnectorTools(deviceId: string, force = false): Promise<Record<string, ToolListing[]>> {
+  const known = connectorTools.get(deviceId) ?? {};
+  connectorTools.set(deviceId, known);
+  if (!force && known.listed && Date.now() - known.listed.at < CONNECTOR_TOOLS_CACHE_MS) return Promise.resolve(known.listed.services);
+  const request = known.request ?? apiOf(deviceId)<{ configured?: boolean; services?: Record<string, ToolListing[]> }>("/api/connectors/tools")
     .then((response) => {
       const services = response.services ?? {};
-      if (response.configured) connectorToolsCache = { at: Date.now(), services };
+      if (response.configured) known.listed = { at: Date.now(), services };
       return services;
     })
-    .finally(() => {
-      connectorToolsRequest = null;
-    });
-  return connectorToolsRequest;
+    .finally(() => { known.request = undefined; });
+  known.request = request;
+  return request;
 }
 
 export const VERB_ORDER: ConnectorVerb[] = ["read", "draft", "send", "modify", "delete"];
@@ -250,6 +249,7 @@ export function ConnectorToolsGrants({
   patch: ReturnType<typeof useBotSettingsDerived>["patch"];
   slugs: string[];
 }) {
+  const deviceId = bot.device?.id ?? THIS_DEVICE;
   const [openSlug, setOpenSlug] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [tools, setTools] = useState<Record<string, ToolListing[]> | null>(null);
@@ -259,7 +259,7 @@ export function ConnectorToolsGrants({
   useEffect(() => {
     if (!openSlug || tools || toolsError) return;
     let cancelled = false;
-    preloadConnectorTools()
+    preloadConnectorTools(deviceId)
       .then((services) => {
         if (!cancelled) setTools(services);
       })
@@ -269,7 +269,7 @@ export function ConnectorToolsGrants({
     return () => {
       cancelled = true;
     };
-  }, [openSlug, tools, toolsError]);
+  }, [deviceId, openSlug, tools, toolsError]);
 
   const record = bot.connectorTools;
   const recordExists = record !== undefined && record !== null;
@@ -397,7 +397,7 @@ export function ConnectorToolsGrants({
                             onClick={() => {
                               setToolsError(null);
                               setTools(null);
-                              void preloadConnectorTools(true).then(() => undefined).catch(() => undefined);
+                              void preloadConnectorTools(deviceId, true).then(() => undefined).catch(() => undefined);
                             }}
                           >
                             {t("botAccess.grants.retry")}

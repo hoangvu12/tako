@@ -15,6 +15,7 @@ import { flushSync } from "react-dom";
 import type { BotMovedTo, BotVisibility, CardAnswerer, CloudBackend, ConnectorToolGrant, EffortLevel, InstalledPackageMetadata, LiveCallState, ServerFrame, GroupThreadUsage, SteerQueueReason, WireBot, WireGroup, WireTask, OptionCardData as WireOptionCard } from "../../../../packages/shared/wire";
 import { movesThreadToTop } from "../../../../packages/shared/wire"; import type { DefaultBotFields } from "../../../../packages/shared/default-bot";
 import { reorderStable } from "../../../../packages/shared/bot-order"; import { withStartedWorkWaits } from "@/lib/started-work";
+import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link"; import type { RoutinesAnswer } from "@/lib/routines"; import { missingDevicesText } from "@/lib/missing-devices";
 import type { SharedListGap } from "../../../../packages/shared/home";
 import { withOneChief } from "../../../../packages/shared/bot-owner";
 import { DATA_ROUTES, type DataSheet, type DataTable } from "../../../../packages/shared/data-surface";
@@ -548,7 +549,7 @@ export interface AppState {
   activeView: "chat" | "files";
   routines: Routine[];
   routineRuns: RoutineRun[];
-  routinesLoadState: "loading" | "ready" | "error"; routineRunsSince: number | null;
+  routinesLoadState: "loading" | "ready" | "error"; routineRunsSince: number | null; routinesMissing: DeviceName[];
   /** The routine the bot panel opens next, and whether straight into its form. */
   routinesFocus: { routineId?: string; edit?: boolean; nonce: number };
   webhooks: WebhookTrigger[];
@@ -638,7 +639,7 @@ export type Action =
   | { type: "sectionDeleted"; section: string; sections: string[] }
   | { type: "openRoutine"; routineId: string; botId?: string; edit?: boolean }
   | { type: "showChat" }
-  | { type: "routinesHydrated"; routines: Routine[]; runs: RoutineRun[]; since?: number }
+  | { type: "routinesHydrated"; routines: Routine[]; runs: RoutineRun[]; since?: number; missingDevices?: DeviceName[] }
   | { type: "routinesLoadFailed" } | { type: "routineRunsLoaded"; runs: RoutineRun[]; from?: number; to?: number }
   | { type: "routinePatched"; routine: Routine }
   | { type: "routineDeleted"; routineId: string }
@@ -1032,7 +1033,7 @@ export function reducer(state: AppState, action: Action): AppState {
     case "showChat":
       return state.activeView === "chat" ? state : { ...state, activeView: "chat" };
     case "routinesHydrated":
-      return { ...state, routines: action.routines, routineRuns: trimRoutineRuns(action.runs), routineRunsSince: action.since ?? null, routinesLoadState: "ready" };
+      return { ...state, routines: action.routines, routineRuns: trimRoutineRuns(action.runs), routineRunsSince: action.since ?? null, routinesMissing: action.missingDevices ?? [], routinesLoadState: "ready" };
     case "routinesLoadFailed":
       return { ...state, routinesLoadState: "error" };
     case "routinePatched": {
@@ -1863,7 +1864,7 @@ export const initialState: AppState = {
   selectedId: "",
   activeView: "chat",
   routines: [],
-  routineRuns: [], routineRunsSince: null,
+  routineRuns: [], routineRunsSince: null, routinesMissing: [],
   routinesLoadState: "loading",
   routinesFocus: { nonce: 0 },
   webhooks: [],
@@ -2382,7 +2383,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           api(`/api/routine-runs/${action.runId}/seen`, { method: "POST" }).catch(showError);
           break;
         case "markAllRoutineRunsSeen":
-          api("/api/routine-runs/seen-all", { method: "POST" }).catch(showError);
+          api<MissingDevices>("/api/routine-runs/seen-all", { method: "POST" })
+            .then(({ missingDevices }) => { if (missingDevices?.length) wrapped({ type: "notice", notice: { kind: "note", botName: null, text: missingDevicesText(missingDevices) } }); })
+            .catch(showError);
           break;
         case "cancelQueued":
           void api(`/api/bots/${action.botId}/queue/${action.queueId}`, { method: "DELETE", body: JSON.stringify({ threadId: action.threadId }) })
@@ -2954,8 +2957,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       {
         key: "routines",
         request: async ({ read, since }) => {
-          const { routines, runs } = snapshotArrays(await read<{ routines: Routine[]; runs: RoutineRun[] }>(`/api/routines?since=${since}`), "routines", "runs");
-          return () => rawDispatch({ type: "routinesHydrated", routines, runs, since });
+          const { routines, runs, missingDevices } = snapshotArrays(await read<RoutinesAnswer>(`/api/routines?since=${since}`), "routines", "runs");
+          return () => rawDispatch({ type: "routinesHydrated", routines, runs, since, missingDevices });
         },
       },
       {

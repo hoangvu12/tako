@@ -35,6 +35,8 @@ export function BotPickerList({
     setMore((current) => (current.above === above && current.below === below ? current : { above, below }));
   };
   useLayoutEffect(measure, [bots.length, inline]);
+  const elsewhere = (b: Bot) => b.device?.id !== roomDevice?.id;
+  const turnedOff = (b: Bot) => elsewhere(b) && !picked.has(b.id);
   const rows = (
     <>
       {bots.length === 0 && <div className="px-2 py-4 text-center text-[13px] leading-[18px] text-ink/68">{emptyHint}</div>}
@@ -45,15 +47,15 @@ export function BotPickerList({
           aria-label={teamBotName(b, team)}
           leading={<BotAvatar bot={b} size={20} animated={false} />}
           title={<span className="block truncate">{teamBotName(b, team)}</span>}
-          hint={b.device?.id === roomDevice?.id ? undefined : b.device ? t("room.members.onDevice", { device: b.device.name }) : t("room.members.onThisDevice")}
-          disabled={b.device?.id !== roomDevice?.id && !picked.has(b.id)}
+          hint={!elsewhere(b) ? undefined : b.device ? t("room.members.onDevice", { device: b.device.name }) : t("room.members.onThisDevice")}
+          disabled={turnedOff(b)}
           checked={picked.has(b.id)}
           onClick={() => onToggle(b.id)}
         />
       ))}
     </>
   );
-  const note = bots.some((b) => b.device?.id !== roomDevice?.id) && <p className={`px-2 pt-1.5 ${rowHintCls}`}>{t("room.members.oneDevice")}</p>;
+  const note = bots.some(turnedOff) && <p className={`px-2 pt-1.5 ${rowHintCls}`}>{t("room.members.oneDevice")}</p>;
   if (inline) return <>{rows}{note}</>;
   return (
     <>
