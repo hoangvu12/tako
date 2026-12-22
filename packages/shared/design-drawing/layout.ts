@@ -86,7 +86,7 @@ function placeOf({ position, left = "auto", top = "auto", right = "auto", bottom
   return { position: position === "absolute" ? Position.Absolute : Position.Relative, inset: { left, top, right, bottom } };
 }
 
-/** taffy-layout 4.1.1 forgets the `maxWidth` of what is cut off, unless it is the smallest size that says so. */
+/** taffy-layout 4.1.1 leaves `maxWidth` out of the parent's width when `overflow` is hidden. A smallest size of 0 means the same and keeps it. */
 function cutOff({ overflow, lineClamp, maxWidth }: DesignValues): Partial<StylePropertyValues> {
   if (overflow !== "hidden" && lineClamp === undefined) return {};
   return maxWidth === undefined ? { overflow: { x: Overflow.Hidden, y: Overflow.Hidden } } : { minWidth: 0, minHeight: 0 };

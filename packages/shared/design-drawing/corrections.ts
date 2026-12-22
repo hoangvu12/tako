@@ -5,7 +5,6 @@ import type { DesignValues } from "./values.ts";
 
 export interface LaidOutBox { x: number; y: number; w: number; h: number; borders: number; paddings: number }
 
-/** A Screen with its layout, which can be laid out again with other styles. */
 export interface LayoutTree {
   screen: DesignNode;
   childrenOf(node: DesignNode): DesignNode[];
