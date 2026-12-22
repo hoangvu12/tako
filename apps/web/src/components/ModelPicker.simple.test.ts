@@ -706,7 +706,7 @@ describe("the model picker in Simple mode", () => {
     const pepper: Bot = { ...bot(undefined, "claude", "claude-haiku-4-5-20251001"), id: "pepper", threadId: "thread-pepper", name: "Pepper" };
     const scoutBot = bot();
     fixture.bots = [scoutBot, pepper];
-    fixture.dispatch = vi.fn((...[action]: unknown[]) => { (action as { onSettled?: (refusal: string | null) => void }).onSettled?.(null); });
+    fixture.dispatch = vi.fn((...[action]: unknown[]) => { (action as { onSettled?: (answer: { saved: true }) => void }).onSettled?.({ saved: true }); });
     fixture.instances = [claude(), cursor];
     const opened = open(scoutBot);
     pane(opened)!.props.scope!.onChange("all");

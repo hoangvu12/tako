@@ -24,13 +24,12 @@ export function CardHint({ id }: { id: keyof typeof COPY }) {
   const record = store?.state.config?.onboarding;
   const [show] = useState(() => Boolean(dispatch) && Boolean(record?.completedAt) && !hintSeen(record, id) && !shownHere.has(id));
   useEffect(() => {
-    if (!show) return;
+    if (!show || shownHere.has(id)) return;
     shownHere.add(id);
     const patch = hintSeenPatch(record, id);
     if (!patch) return;
     void save(patch).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [show]);
+  }, [show, id, record, save]);
   if (!show) return null;
   return <p data-card-hint={id} className="text-[12px] leading-4 text-ink-secondary">{t(COPY[id])}</p>;
 }

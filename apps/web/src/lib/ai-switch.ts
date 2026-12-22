@@ -83,14 +83,14 @@ export function resetAiSwitch(): void {
 const sameAi = (a: SetModel["selection"], b: SetModel["selection"]) => a.instanceId === b.instanceId && a.model === b.model;
 
 function refuse(action: SetModel, message: string, dispatch: (action: Action) => void): void {
-  if (action.onSettled) action.onSettled(message);
+  if (action.onSettled) action.onSettled({ saved: false, reason: message });
   else dispatch({ type: "error", message });
 }
 
 function beginSwitch(held: Held, action: SetModel, dispatch: (action: Action) => void): void {
   intent = null;
   const key = pendingKey(held);
-  pending.get(key)?.action.onSettled?.(t("model.picker.pickedAgain"));
+  pending.get(key)?.action.onSettled?.({ saved: false, reason: t("model.picker.pickedAgain") });
   const starts = turnStartCount(held.threadId);
   setPending(key, { intent: held, action, stopped: null, starts, refused: 0 });
   const mine = () => pending.get(key)?.intent === held;
@@ -130,12 +130,12 @@ export function useAiSwitch(input: {
       bot: busy ? { ...bot, busy: false } : bot,
       dispatch: (action: Action) => {
         const ours = action.type === "setModel" && action.botId === mine.botId && (action.threadId ?? bot.threadId) === mine.threadId;
+        const takesEffectNextTurn = action.type === "setModel" && action.nextTurn;
         const switching = ours && !sameAi(action.selection, bot.modelSelection);
         // Leaving Custom needs the desktop bridge (a paired desktop has none): the host would refuse it after the Stop.
         if (switching && busy && leavesCustomWithoutBridge(action, bot)) refuse(action, t("model.customSwitchOnHost"), dispatch);
         else if (switching && busy) beginSwitch(mine, action, dispatch);
-        // The same AI mid-turn (a thinking level, say): the server refuses any change until the turn ends.
-        else if (ours && busy && !action.nextTurn) return;
+        else if (ours && busy && !takesEffectNextTurn) return;
         else dispatch(action);
         // The turn ended before the pick: an ordinary switch, and the picker is ordinary again.
         if (switching && !busy) releaseAiSwitchIntent(mine);
@@ -227,7 +227,7 @@ export function useAiSwitchKeeper(input: { bots: readonly Bot[]; dispatch: (acti
       void saveSwitch(entry.action).then((saved) => {
         if (pending.get(key) !== entry) return;
         setPending(key, null);
-        entry.action.onSettled?.(null);
+        entry.action.onSettled?.({ saved: true });
         if (saved) latest.current.dispatch({ type: "botPatched", bot: saved as never });
         if (again?.text) latest.current.dispatch({ type: "editMessage", botId: entry.intent.botId, threadId: entry.intent.threadId, messageId: again.id, text: again.text });
       }, (error: unknown) => {

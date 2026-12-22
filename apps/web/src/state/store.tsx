@@ -23,7 +23,7 @@ import { withOneChief } from "../../../../packages/shared/bot-owner";
 import { DATA_ROUTES, type DataSheet, type DataTable } from "../../../../packages/shared/data-surface";
 import type { NotificationLogEntry } from "../../../../packages/shared/notification";
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
-import { clearableSettings, clearDeviceOfOwnBot } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
+import type { SaveAnswer } from "@/lib/model-for-all"; import { clearableSettings, clearDeviceOfOwnBot } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
 import { bumpThreadUpdatedAt, mergeTaskStamps, previewOtherThread, rewindThreadUpdatedAt, withTaskSettings } from "./thread-stamps";
 import { botOpensTo, openBot } from "./thread-navigation";
 import { patchGroupTask } from "./thread-edits";
@@ -775,7 +775,7 @@ export type Action =
   | { type: "modelVariantRuntime"; event: RuntimeEvent }
   /** `nextTurn`: picked while the thread works, so the running reply keeps its model and the next message uses this one. */
   | ({ type: "setModel"; botId: string; selection: ModelSelection; updateBotDefault?: boolean; resetApprovalToAsk?: boolean; nextTurn?: boolean }
-    & ({ threadId?: string; onSettled?: undefined } | { threadId: string; onSettled: (refusal: string | null) => void }))
+    & ({ threadId?: string; onSettled?: undefined } | { threadId: string; onSettled: (answer: SaveAnswer) => void }))
   | { type: "interrupt"; botId: string; threadId?: string; onError?: () => void }
   | { type: "connected"; value: boolean }
   | { type: "loadFailed" }
@@ -2207,7 +2207,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (threadId) await taskWrites.get(threadId)?.execution;
     };
 
-    const persistTaskPatch = (botId: string, threadId: string, patch: TaskUpdatePatch, onSettled?: (refusal: string | null) => void) => {
+    const persistTaskPatch = (botId: string, threadId: string, patch: TaskUpdatePatch, onSettled?: (answer: SaveAnswer) => void) => {
       const previous = taskWrites.get(threadId);
       const defaults = patch.updateBotDefault || patch.approvalMode !== undefined
         ? [...taskWrites.values()].filter((write) => write.botId === botId) : [];
@@ -2224,12 +2224,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const pending = { botId, updatesDefault: Boolean(patch.updateBotDefault || previous?.updatesDefault), patch: { ...previous?.patch, ...patch }, promise, execution };
       taskWrites.set(threadId, pending);
       void pending.promise.then((bot) => {
-        onSettled?.(null);
+        onSettled?.({ saved: true });
         if (taskWrites.get(threadId) !== pending) return;
         taskWrites.delete(threadId);
         if (bot) rawDispatch({ type: "botPatched", bot: withTaskWrites(bot) });
       }).catch((error) => {
-        if (onSettled) onSettled(friendlyError(error));
+        if (onSettled) onSettled({ saved: false, reason: friendlyError(error) });
         else showError(error);
         // Keep blocking sends while reconciliation fails or a newer write owns this lane.
         if (taskWrites.get(threadId) === pending) {

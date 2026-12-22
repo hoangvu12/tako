@@ -485,7 +485,7 @@ export function ModelPicker({
           ...(resetsApproval ? { resetApprovalToAsk: true } : {}), ...(one.busy ? { nextTurn: true } : {}) });
       }),
       saveForNewBots: (device, defaultModelSelection) => apiOf(device)("/api/config", { method: "PATCH", body: JSON.stringify({ defaultModelSelection }) })
-        .then(() => null, friendlyError),
+        .then(() => ({ saved: true as const }), (error: unknown) => ({ saved: false as const, reason: friendlyError(error) })),
       closed: run.signal,
     }, confirmed);
     setWaitingStarKey(null);
@@ -503,7 +503,6 @@ export function ModelPicker({
     if (!run.signal.aborted) done(outcome.anySaved ? "applied" : "asked");
   };
 
-  /** Puts the pick where the scope says: this bot (or a guest's own conversation), or every bot. */
   const commit = (instance: InstanceInfo, model: string, variant: string | undefined, to: PickerScope, done: (outcome: PickOutcome) => void, toastText?: string) => {
     if (to === "all" && mayChangeBot) return void applyAll({ instance, model, variant, pickedFrom: { device: bot.device?.id ?? THIS_DEVICE, models: state.instances } }, false, done);
     const nextSelection = modelSelectionForPick(selection, instance, model);

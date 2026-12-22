@@ -9,7 +9,6 @@ import type { Action } from "@/state/store";
 type ConfigPatch = Record<string, unknown>;
 type DesktopCredential = Parameters<NonNullable<NonNullable<typeof window.duskDesktop>["setCredential"]>>[0];
 
-/** Saves settings on the device the screen reads them from, and keeps the answer as that device's settings. */
 export function useConfigSaver(dispatch: Dispatch<Action> | undefined) {
   const other = useOtherDevice();
   const deviceOf = (patch: ConfigPatch) => (other && !Object.keys(patch).every(isOwnChoice) ? other.id : THIS_DEVICE);

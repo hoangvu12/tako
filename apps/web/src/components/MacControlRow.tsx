@@ -6,7 +6,6 @@ import { NoteRow, SwitchRow } from "./ListRows";
 
 const POLL_MS = 10_000;
 
-/** GET /api/mac of the bot's device, polled while mounted; null until it answers or when this server has none. */
 export function useMacControl(): [MacControlStatus | null, (next: MacControlStatus) => void] {
   const [status, setStatus] = useState<MacControlStatus | null>(null);
   const request = useDeviceApi();

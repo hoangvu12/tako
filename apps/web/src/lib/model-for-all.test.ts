@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Bot, InstanceInfo } from "@/state/store";
-import { switchEveryBot, type DeviceModels, type Refusal } from "./model-for-all";
+import { switchEveryBot, type DeviceModels, type SaveAnswer } from "./model-for-all";
 
 const ai = (...models: string[]) => ({
   instanceId: "shared", driverKind: "codex", displayName: "Shared AI", enabled: true, status: "ready",
@@ -12,11 +12,13 @@ const bot = (name: string, device?: string, more: Partial<Bot> = {}): Bot => ({
   id: name.toLowerCase(), threadId: `${name.toLowerCase()}-thread`, name, messages: [], modelSelection: { instanceId: "shared", model: "old-model" },
   ...(device ? { device: { id: device, name: device }, deviceOffline: false } : {}), ...more,
 }) as unknown as Bot;
+const SAVED: SaveAnswer = { saved: true };
+const refused = (reason: string): SaveAnswer => ({ saved: false, reason });
 const atlas = bot("Atlas");
 const juniper = bot("Juniper", "laptop-c");
 const moss = bot("Moss", "server-a");
 
-function person(bots: Bot[], { opened = bots[0]!, saves = {}, confirmed = false }: { opened?: Bot; saves?: Record<string, Refusal | Promise<Refusal>>; confirmed?: boolean } = {}) {
+function person(bots: Bot[], { opened = bots[0]!, saves = {}, confirmed = false }: { opened?: Bot; saves?: Record<string, SaveAnswer | Promise<SaveAnswer>>; confirmed?: boolean } = {}) {
   const asked: string[] = [];
   const answers = new Map<string, (models: DeviceModels) => void>();
   const sent: string[] = [];
@@ -26,8 +28,8 @@ function person(bots: Bot[], { opened = bots[0]!, saves = {}, confirmed = false 
     opened: { botId: opened.id, threadId: opened.threadId },
     bots: () => now.bots,
     modelsOf: (device) => { asked.push(device); return new Promise((resolve) => { answers.set(device, resolve); }); },
-    save: async ({ bot: { name } }) => { sent.push(name); return saves[name] ?? null; },
-    saveForNewBots: async (device) => { sent.push(`new bots on ${device || "this device"}`); return saves[`new:${device}`] ?? null; },
+    save: async ({ bot: { name } }) => { sent.push(name); return saves[name] ?? SAVED; },
+    saveForNewBots: async (device) => { sent.push(`new bots on ${device || "this device"}`); return saves[`new:${device}`] ?? SAVED; },
     closed: picker.signal,
   }, confirmed);
   const answer = async (device: string, models: DeviceModels = [shared]) => {
@@ -39,7 +41,7 @@ function person(bots: Bot[], { opened = bots[0]!, saves = {}, confirmed = false 
 
 describe("one model for every bot", () => {
   it("waits for a device's models, sends to its bots, and reports them once each is saved", async () => {
-    let saved!: (refusal: Refusal) => void;
+    let saved!: (answer: SaveAnswer) => void;
     const run = person([atlas, juniper], { saves: { Juniper: new Promise((resolve) => { saved = resolve; }) } });
     await expect.poll(() => run.asked).toContain("laptop-c");
     expect(run.sent).toEqual([]);
@@ -49,19 +51,19 @@ describe("one model for every bot", () => {
     void run.outcome.then(() => { reported = true; });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(reported).toBe(false);
-    saved(null);
+    saved(SAVED);
     expect(await run.outcome).toEqual({ result: "answered", text: "All 2 bots now use OpenAI new-model: Atlas, Juniper.", anySaved: true, allSaved: true });
   });
 
   it("says which save was refused and why, and counts only the bots that were saved", async () => {
-    const run = person([atlas, juniper, bot("Sage")], { saves: { Juniper: "laptop-c is offline, so nothing was changed.", "new:laptop-c": "laptop-c is offline." } });
+    const run = person([atlas, juniper, bot("Sage")], { saves: { Juniper: refused("laptop-c is offline, so nothing was changed."), "new:laptop-c": refused("laptop-c is offline.") } });
     await run.answer("laptop-c");
     expect(await run.outcome).toEqual({ result: "answered", anySaved: true, allSaved: false,
       text: "2 bots now use OpenAI new-model: Atlas, Sage. Not changed: Juniper. laptop-c is offline, so nothing was changed. New bots don't start on it. laptop-c is offline." });
   });
 
   it("claims no bot when every save was refused", async () => {
-    const run = person([atlas], { saves: { Atlas: "Try again later." } });
+    const run = person([atlas], { saves: { Atlas: refused("Try again later.") } });
     expect(await run.outcome).toEqual({ result: "answered", text: "Not changed: Atlas. Try again later.", anySaved: false, allSaved: false });
   });
 

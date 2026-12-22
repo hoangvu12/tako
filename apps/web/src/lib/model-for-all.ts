@@ -6,8 +6,7 @@ import { currentTaskBot, type Bot, type InstanceInfo, type ModelSelection } from
 import { approvalModeFor, modelSwitchNeedsAsk } from "../../../../packages/shared/approval-mode";
 
 export type DeviceModels = readonly InstanceInfo[] | "unanswered";
-/** Why a save was refused, or null once it is saved. */
-export type Refusal = string | null;
+export type SaveAnswer = { saved: true } | { saved: false; reason: string };
 
 export interface ModelPick {
   instance: InstanceInfo;
@@ -27,8 +26,8 @@ export interface EveryBot {
   opened: { botId: string; threadId: string };
   bots: () => readonly Bot[];
   modelsOf: (device: string) => Promise<DeviceModels>;
-  save: (change: BotSave) => Promise<Refusal>;
-  saveForNewBots: (device: string, selection: ModelSelection) => Promise<Refusal>;
+  save: (change: BotSave) => Promise<SaveAnswer>;
+  saveForNewBots: (device: string, selection: ModelSelection) => Promise<SaveAnswer>;
   closed: AbortSignal;
 }
 
@@ -65,24 +64,24 @@ export async function switchEveryBot(pick: ModelPick, every: EveryBot, confirmed
 
   const forNewBots: ModelSelection = { instanceId: pick.instance.instanceId, model: pick.model, ...(pick.variant !== undefined ? { variant: pick.variant } : {}) };
   const [answers, newBots] = await Promise.all([
-    Promise.all(changes.map(async (change) => ({ bot: change.bot, refusal: await every.save(change) }))),
+    Promise.all(changes.map(async (change) => ({ bot: change.bot, answer: await every.save(change) }))),
     Promise.all([...new Set(changing.map(deviceOf))].map((device) => every.saveForNewBots(device, forNewBots))),
   ]);
 
-  const saved = answers.filter((answer) => answer.refusal === null).map((answer) => answer.bot);
+  const saved = answers.filter(({ answer }) => answer.saved).map(({ bot }) => bot);
   const stillReplying = (bot: Bot) => every.bots().some((now) => now.id === bot.id && now.busy);
   const refused = [
-    ...answers.flatMap(({ bot, refusal }) => (refusal === null ? [] : [{ bot, reason: refusal }])),
+    ...answers.flatMap(({ bot, answer }) => (answer.saved ? [] : [{ bot, reason: answer.reason }])),
     ...unanswered.map((bot) => ({ bot, reason: bot.device ? t("model.picker.noAnswer", { device: bot.device.name }) : t("model.picker.noAnswerHere") })),
   ];
-  const newBotsRefusal = newBots.find((refusal) => refusal !== null);
+  const newBotsRefused = newBots.find((answer) => !answer.saved);
   const text = [
     ...(saved.length ? [switchedText(saved.map((bot) => ({ name: bot.name, busy: stillReplying(bot) })), modelName(pick.instance, pick.model, pick.variant), kept.length + refused.length === 0)] : []),
     ...(kept.length ? [t("model.picker.keptTheirs", { names: shortNames(kept) })] : []),
     ...[...Map.groupBy(refused, (one) => one.reason)].map(([reason, group]) => t("model.picker.notChanged", { names: shortNames(group.map((one) => one.bot)), reason })),
-    ...(newBotsRefusal ? [t("model.picker.newBotsNotSet", { reason: newBotsRefusal })] : []),
+    ...(newBotsRefused ? [t("model.picker.newBotsNotSet", { reason: newBotsRefused.reason })] : []),
   ].map(asSentence).join(" ");
-  return { result: "answered", text, anySaved: saved.length > 0, allSaved: refused.length === 0 && !newBotsRefusal };
+  return { result: "answered", text, anySaved: saved.length > 0, allSaved: refused.length === 0 && !newBotsRefused };
 }
 
 function changeFor(bot: Bot, threadId: string, { instance, model, variant }: ModelPick, there: DeviceModels | undefined): BotSave {
@@ -103,7 +102,6 @@ function shortNames(bots: ReadonlyArray<Pick<Bot, "name">>): string {
 
 const asSentence = (text: string, _at: number, all: readonly string[]) => (all.length === 1 || /[.!?…。]$/.test(text) ? text : `${text}.`);
 
-/** Which bots a pick for every bot switched, by name, and which of them switch once their current reply ends. */
 export function switchedText(saved: ReadonlyArray<{ name: string; busy: boolean }>, model: string, everyone: boolean): string {
   if (saved.length === 1) return everyone ? t("model.picker.allNowUseOne", { model }) : t("model.picker.nowUses", { name: saved[0]!.name, model });
   const busy = saved.filter((one) => one.busy).length;

@@ -188,7 +188,6 @@ export function SecretRequestCardBody({
       if (!savedLocally && secret.target !== CUSTOM_SECRET_TARGET) {
         const next = value.trim();
         const target = secret.target;
-        // The 1Password token goes to this server's Logins, which checks it with 1Password first, never the settings file.
         if (isConfigCredentialTarget(target)) await saveKey(desktopCredentialSlot(target), next, credentialConfigPatch(target, next) as Record<string, unknown>);
         else await connectOnePassword(next, request);
         setValue("");
