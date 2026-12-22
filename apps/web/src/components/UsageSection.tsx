@@ -9,7 +9,10 @@ import { api, useStore } from "@/state/store";
 import type { LocaleKey } from "@/locales";
 import type { TraceList, TraceRootSummary } from "../../../../packages/shared/usage-trace";
 import { BotAvatar } from "./Avatar";
+import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link";
+import { MissingDevicesLine } from "./MissingDevicesLine";
 import { PlanUsage } from "./PlanUsage";
+import { DeviceSplit } from "./usage/DeviceSplit";
 import { SettingsSelect } from "./SettingsSelect";
 import { Card as RowsCard, ItemRow, NavRow, NoteRow, RowText, rowCls } from "./ListRows";
 import { TraceView } from "./usage/TraceView";
@@ -30,9 +33,11 @@ export interface UsageGroup {
   costUsd: number | null;
 }
 
-interface UsageSummary {
+interface UsageSummary extends MissingDevices {
   groupBy: UsageGroupBy;
   groups: UsageGroup[];
+  total: UsageGroup;
+  devices?: Array<DeviceName & { total: UsageGroup }>;
 }
 
 const GROUP_LABEL_KEYS: Record<UsageGroupBy, LocaleKey> = {
@@ -78,10 +83,16 @@ function useUsageGroups(range: { from: string; to: string }, groupBy: UsageGroup
   return summary;
 }
 
-export function GroupBars({ groupBy, groups }: { groupBy: UsageGroupBy; groups: readonly UsageGroup[] }) {
+function usageAmount(group: UsageGroup): string {
+  const tokens = formatTokens(headlineTokens(group));
+  return hasFiniteCost(group.costUsd) && group.costUsd > 0 ? `${tokens} · ${formatCost(group.costUsd)}` : tokens;
+}
+
+export function GroupBars({ groupBy, groups, missing }: { groupBy: UsageGroupBy; groups: readonly UsageGroup[]; missing?: readonly DeviceName[] }) {
   const { state } = useStore();
   const top = [...groups].sort((a, b) => headlineTokens(b) - headlineTokens(a)).slice(0, 6);
   const max = Math.max(...top.map(headlineTokens), 0);
+  if ((!top.length || max <= 0) && missing?.length) return <MissingDevicesLine devices={missing} />;
   if (!top.length || max <= 0) return <ArtState data-art-state="where" art="coins" title={t("empty.where.title")} className="py-6">{t("empty.where.hint")}</ArtState>;
   return (
     <ul className="contents">
@@ -97,8 +108,7 @@ export function GroupBars({ groupBy, groups }: { groupBy: UsageGroupBy; groups: 
               <span className="block h-full rounded-full bg-ink/40" style={{ width: `${Math.max(2, (headlineTokens(group) / max) * 100)}%` }} />
             </span>
             <span className="min-w-[4.5rem] text-end tabular-nums text-ink-secondary">
-              {formatTokens(headlineTokens(group))}
-              {hasFiniteCost(group.costUsd) && group.costUsd > 0 && ` · ${formatCost(group.costUsd)}`}
+              {usageAmount(group)}
             </span>
           </li>
         );
@@ -114,7 +124,7 @@ function WhereItWent({ range, version }: { range: { from: string; to: string }; 
   return (
     <>
       <RowsCard label={t("usage.page.where")}>
-        {byBot ? <GroupBars groupBy="bot" groups={byBot.groups} /> : <NoteRow>{t("common.checking")}</NoteRow>}
+        {byBot ? <>{byBot.devices && <ul className="contents"><DeviceSplit total={usageAmount(byBot.total)} devices={byBot.devices.map((device) => ({ ...device, amount: usageAmount(device.total) }))} /></ul>}<GroupBars groupBy="bot" groups={byBot.groups} missing={byBot.missingDevices} /></> : <NoteRow>{t("common.checking")}</NoteRow>}
       </RowsCard>
       <RowsCard label={t(GROUP_LABEL_KEYS[other])} action={(
         <div role="tablist" aria-label={t("usage.history.groupBy")} className="flex flex-wrap justify-end gap-0.5">
@@ -126,7 +136,7 @@ function WhereItWent({ range, version }: { range: { from: string; to: string }; 
           ))}
         </div>
       )}>
-        {byOther?.groupBy === other ? <GroupBars groupBy={other} groups={byOther.groups} /> : <NoteRow>{t("common.checking")}</NoteRow>}
+        {byOther?.groupBy === other ? <GroupBars groupBy={other} groups={byOther.groups} missing={byOther.missingDevices} /> : <NoteRow>{t("common.checking")}</NoteRow>}
       </RowsCard>
     </>
   );
@@ -213,6 +223,7 @@ export function UsageSection() {
           <a href={usageExportHref(range)} download className="ui-button">{t("usage.history.export")}</a>
         </div>
         {error && <NoteRow tone="danger">{error}</NoteRow>}
+        <MissingDevicesLine devices={list?.missingDevices} />
       </RowsCard>
       {open ? (
         <TraceView id={open.id} at={open.at} actions={(
@@ -232,7 +243,8 @@ export function UsageSection() {
           <WhereItWent range={range} version={version} />
           <section aria-label={t("usage.page.runs")} className="contents">
             <RowsCard label={t("usage.page.runs")} footnote={untimed ? t("usage.page.untimedNote") : undefined}>
-              {list && !list.roots.length && <ArtState data-art-state="runs" art="receipt" title={t("empty.runs.title")} className="py-6">{t("empty.runs.hint")}</ArtState>}
+              {list && !list.roots.length && <MissingDevicesLine devices={list.missingDevices} />}
+              {list && !list.roots.length && !list.missingDevices?.length && <ArtState data-art-state="runs" art="receipt" title={t("empty.runs.title")} className="py-6">{t("empty.runs.hint")}</ArtState>}
               <ul className="contents">
                 {list?.roots.map((root) => <RunRow key={root.id} root={root} onOpen={() => setOpen({ id: root.id, at: root.startedAt })} />)}
               </ul>

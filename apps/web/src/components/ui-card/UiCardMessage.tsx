@@ -8,6 +8,7 @@ import { friendlyError } from "@/lib/plain-error";
 import { randomUuid } from "@/lib/random-uuid";
 import { openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
+import { useAnswerFailed, type AnswerFailed } from "@/lib/use-answer-failed";
 import {
   UI_INPUTS, UI_ROOT_SCOPE, uiAccessibleLabel, uiButtonLabel, uiButtonLink, uiChildIds, uiChildren, uiFailedCheck, uiHeading, uiInputWrite, uiString, type UiCardPayload, type UiComponent, type UiScope,
 } from "../../../../../packages/shared/ui-card";
@@ -279,10 +280,11 @@ function UiCarousel({ id, scope, at }: Place) {
 }
 
 export function UiCardMessage({ botId, threadId, message }: { botId: string; threadId?: string; message: Message }) {
+  const answerFailed = useAnswerFailed();
   const [refusal, setRefusal] = useState<{ version: number; text: string }>();
   if (!message.ui) return null;
   const notice = refusal?.version === message.ui.version ? refusal.text : undefined;
-  return <UiCard key={message.ui.version} botId={botId} threadId={threadId} messageId={message.id} card={message.ui} name={message.text?.split("\n")[0]} notice={notice} onStale={setRefusal} />;
+  return <UiCard key={message.ui.version} botId={botId} threadId={threadId} messageId={message.id} card={message.ui} name={message.text?.split("\n")[0]} notice={notice} onStale={setRefusal} answerFailed={answerFailed} />;
 }
 
 const SAVE_AFTER_MS = 400;
@@ -308,8 +310,8 @@ const entered = (card: UiCardPayload, entries: readonly Entry[]): UiCardPayload 
   }, card.dataModel),
 });
 
-function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStale }: {
-  botId: string; threadId?: string; messageId: string; card: UiCardPayload; name?: string; notice?: string; onStale(refusal: { version: number; text: string }): void;
+function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStale, answerFailed }: {
+  botId: string; threadId?: string; messageId: string; card: UiCardPayload; name?: string; notice?: string; onStale(refusal: { version: number; text: string }): void; answerFailed: AnswerFailed;
 }) {
   const { state, dispatch } = useStore();
   const bot = state.bots?.find((candidate) => candidate.id === botId);
@@ -420,13 +422,14 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
       body: JSON.stringify({ threadId, sendId: randomUuid(), uiAction: { messageId, componentId, version: card.version, ...(scope.path ? { scope: scope.path } : {}) } }),
     }).then(() => undefined, failed)).then((failure) => {
       sending.current = false;
-      if (!mounted.current) return;
       if (failure === undefined) {
         setAccepted(true);
         return;
       }
-      setPending(undefined);
-      setProblem(failure);
+      answerFailed({ botId, threadId: owner ?? null, messageId }, () => {
+        setPending(undefined);
+        setProblem(failure);
+      });
     });
     return true;
   };

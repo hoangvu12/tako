@@ -5,8 +5,9 @@ import { cloudAsleep, cloudWaking } from "@/lib/cloud-power";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { installFailedText } from "@/lib/install-failure";
+import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import { trail } from "@/lib/trail";
-import { api, useStore, type InstanceInfo } from "@/state/store";
+import { useStore, type InstanceInfo } from "@/state/store";
 import { StageSwap } from "./ConnectMotion";
 import { ConnectFlow, measured, type ConnectInstance, type ConnectState, type ConnectTarget, type InstallProgress } from "./connect-flow";
 
@@ -30,10 +31,15 @@ export function siteName(driverKind: string): string {
 /** One connect at a time for a whole grid: a new one cancels the running one, and leaving the grid cancels it too. */
 export function useConnectFlow() {
   const { dispatch, refreshModels } = useStore();
+  const request = useDeviceApi();
+  const elsewhere = useOtherDevice() !== null;
   const flow = useMemo(() => new ConnectFlow({
-    api: (path, init) => api(path, init),
+    api: async (path, init) => {
+      const answer = await request(path, init);
+      return elsewhere && answer?.sameMachine ? { ...answer, sameMachine: false } : answer;
+    },
     refresh: async () => {
-      const { instances } = await api<{ instances: InstanceInfo[] }>("/api/instances?fresh=1", { timeoutMs: 120_000 });
+      const { instances } = await request<{ instances: InstanceInfo[] }>("/api/instances?fresh=1", { timeoutMs: 120_000 });
       if (Array.isArray(instances)) dispatch({ type: "instances", instances });
       return (instances ?? []) as unknown as ConnectInstance[];
     },
@@ -41,7 +47,7 @@ export function useConnectFlow() {
     ...(window.duskDesktop?.authRelay ? { relay: window.duskDesktop.authRelay } : {}),
     trail: (ev, fields) => trail(ev, fields),
     waking: () => cloudAsleep() || cloudWaking(),
-  }), [dispatch]);
+  }), [dispatch, request, elsewhere]);
   const [state, setState] = useState<ConnectState>(flow.state);
   const models = useRef(refreshModels);
   models.current = refreshModels;

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { hintSeen, hintSeenPatch } from "@/lib/onboarding";
-import { api, useStore } from "@/state/store";
+import { useOwnConfigSaver } from "@/lib/config-saver";
+import { useStore } from "@/state/store";
 
 const COPY = { "spot.approval": "onboarding.hint.approval", "spot.connector": "onboarding.hint.connector" } as const;
 const shownHere = new Set<string>();
@@ -19,18 +20,16 @@ function useStoreIfAny(): ReturnType<typeof useStore> | null {
 export function CardHint({ id }: { id: keyof typeof COPY }) {
   const store = useStoreIfAny();
   const dispatch = store?.dispatch;
+  const { save } = useOwnConfigSaver(dispatch);
   const record = store?.state.config?.onboarding;
   const [show] = useState(() => Boolean(dispatch) && Boolean(record?.completedAt) && !hintSeen(record, id) && !shownHere.has(id));
   useEffect(() => {
-    if (!show) return;
+    if (!show || shownHere.has(id)) return;
     shownHere.add(id);
     const patch = hintSeenPatch(record, id);
     if (!patch) return;
-    void api("/api/config", { method: "PUT", body: JSON.stringify(patch) })
-      .then((config) => dispatch?.({ type: "configStatus", config }))
-      .catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [show]);
+    void save(patch).catch(() => {});
+  }, [show, id, record, save]);
   if (!show) return null;
   return <p data-card-hint={id} className="text-[12px] leading-4 text-ink-secondary">{t(COPY[id])}</p>;
 }

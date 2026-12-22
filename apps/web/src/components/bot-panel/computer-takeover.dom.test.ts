@@ -10,7 +10,8 @@ const f = vi.hoisted(() => ({
   browser: false,
 }));
 
-vi.mock("@/state/store", () => ({
+vi.mock("@/state/store", async (original) => ({
+  ...await original<typeof import("@/state/store")>(),
   useStore: () => ({
     state: {
       config: { cloudHome: f.cloudHome, browserEngine: { engine: "chrome" }, features: { browser: f.browser } },
@@ -21,7 +22,8 @@ vi.mock("@/state/store", () => ({
   }),
   api: vi.fn(async () => ({ computers: [] })),
 }));
-vi.mock("../DesktopCapabilities", () => ({
+vi.mock("../DesktopCapabilities", async (original) => ({
+  ...await original<typeof import("../DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { host: { platform: "linux" } } }),
 }));
 vi.mock("../PlaceChip", () => ({
@@ -70,7 +72,7 @@ describe("ComputerTab browser sign-in takeover on server/cloud bots", () => {
   it("shows the computer screen normally when a cloud bot is on auto", async () => {
     await render();
     expect(host.querySelector("[data-stub-local-browser]")).toBeNull();
-    expect(host.querySelector("[data-panel-screen-of]")).not.toBeNull();
+    expect(host.querySelector("[data-stub-computer-panel]")).not.toBeNull();
   });
 
   it("shows the live built-in browser when a browser sign-in takeover is requested for a cloud bot", async () => {

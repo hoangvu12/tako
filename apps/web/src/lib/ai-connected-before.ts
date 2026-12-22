@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { engineReady } from "@/components/EngineLibrary";
+import { useOtherDevice } from "@/lib/other-device";
 import type { InstanceInfo } from "@/state/store";
 
 // The AIs this device has seen connected, by instance id: one that signs out or stops answering later keeps its place
@@ -50,7 +51,8 @@ export function disconnectedAi(instance: InstanceInfo, before: ReadonlySet<strin
 }
 
 export function useConnectedBefore(): ReadonlySet<string> {
-  return useSyncExternalStore(subscribe, snapshot, () => NONE);
+  const here = useSyncExternalStore(subscribe, snapshot, () => NONE);
+  return useOtherDevice() ? NONE : here;
 }
 
 /** Keeps the record of AIs seen connected current with the store's list. */

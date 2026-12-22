@@ -11,6 +11,8 @@ import { plainDialogText, systemDialogs } from "@/lib/system-dialog";
 import { closesOnBack } from "@/mobile/Sheet";
 import { rowButtonCls, rowDangerCls, rowHintCls, rowPrimaryCls } from "./ui/GrokDialog";
 import { ScrimMotion, SheetMotion, useMotionReduced } from "./ui/SheetMotion";
+import type { Bot, Group } from "@/state/store";
+import { useOff, useOffReason } from "./OfflineDevice";
 
 export type ConfirmTone = "danger" | "neutral";
 
@@ -27,6 +29,7 @@ export interface ConfirmDialogProps {
   /** A gentler way to the same end, offered beside the confirm button ("Archive instead"). */
   alternative?: { label: string; onClick: () => void };
   pending?: boolean;
+  offWithDeviceOf?: Pick<Bot | Group, "device" | "deviceOffline">;
   returnFocusRef?: RefObject<HTMLElement | null>;
   /** Where it sits among open dialogs, when another one above the usual layer asked it. */
   layer?: string;
@@ -34,6 +37,12 @@ export interface ConfirmDialogProps {
   art?: ReactNode;
   /** Its way out has finished playing after `open` turned false. */
   onClosed?: () => void;
+}
+
+function useOffFor(of: ConfirmDialogProps["offWithDeviceOf"]): { off: boolean; reason: string | null } {
+  const around = useOff();
+  const reason = useOffReason();
+  return of?.deviceOffline ? { off: true, reason: t("otherDevice.offline.row", { device: of.device?.name ?? "" }) } : { off: around, reason };
 }
 
 /**
@@ -55,6 +64,8 @@ function NativeConfirmDialog(props: ConfirmDialogProps & { message: string }) {
   const latest = useRef(props);
   latest.current = props;
   const presented = useRef(false);
+  const off = useRef(false);
+  off.current = useOffFor(props.offWithDeviceOf).off;
 
   useEffect(() => {
     if (!open) {
@@ -76,7 +87,8 @@ function NativeConfirmDialog(props: ConfirmDialogProps & { message: string }) {
       tone,
     }).then((outcome) => {
       if (!alive) return;
-      if (outcome === "confirm") latest.current.onConfirm();
+      if (off.current) latest.current.onCancel();
+      else if (outcome === "confirm") latest.current.onConfirm();
       else if (outcome === "alternative") latest.current.alternative?.onClick();
       else latest.current.onCancel();
       latest.current.onClosed?.();
@@ -98,6 +110,7 @@ function ConfirmDialogInner(props: ConfirmDialogProps) {
   const { open, onCancel, returnFocusRef } = props;
   const dialogRef = useRef<HTMLDivElement>(null);
   const opensOn = useRef<HTMLButtonElement>(null);
+  const { off } = useOffFor(props.offWithDeviceOf);
   const opensOnCancel = (props.tone ?? "danger") === "danger";
   const cancelAction = useRef(onCancel);
   cancelAction.current = onCancel;
@@ -138,9 +151,9 @@ function ConfirmDialogInner(props: ConfirmDialogProps) {
   // Capture the opener above before moving focus on open or pending changes.
   useEffect(() => {
     if (!open) return;
-    if (props.pending) dialogRef.current?.focus();
+    if (props.pending || off) dialogRef.current?.focus();
     else opensOn.current?.focus();
-  }, [open, props.pending]);
+  }, [open, props.pending, off]);
 
   const reduced = useMotionReduced();
   const phone = phoneApp();
@@ -207,6 +220,7 @@ export function ConfirmDialogCard({
   animated = false,
   enter,
   art,
+  offWithDeviceOf,
 }: ConfirmDialogProps & {
   ref?: React.Ref<HTMLDivElement>;
   confirmRef?: React.Ref<HTMLButtonElement>;
@@ -216,6 +230,7 @@ export function ConfirmDialogCard({
   /** the way in and out it plays, in place of the stylesheet's way in */
   enter?: HTMLMotionProps<"div">;
 }) {
+  const { off, reason } = useOffFor(offWithDeviceOf);
   const danger = tone === "danger";
   const Root = animated ? SheetMotion : "div";
   const played = animated && enter ? { ...enter, "data-raw-dialog": "" } : {};
@@ -243,14 +258,15 @@ export function ConfirmDialogCard({
             {body}
           </div>
         )}
+        {reason && <p role="status" className={`m-0 ${rowHintCls}`}>{reason}</p>}
       </div>
       <div className="flex flex-wrap justify-end gap-2 px-6 pb-5 pt-3">
         <button ref={cancelRef} type="button" onClick={onCancel} disabled={pending} className={`${rowButtonCls} flex-1`}>
           {cancelLabel}
         </button>
-        {alternative && <button type="button" data-confirm-alternative onClick={alternative.onClick} disabled={pending}
+        {alternative && <button type="button" data-confirm-alternative onClick={alternative.onClick} disabled={pending || off}
           className={`${rowButtonCls} flex-1`}>{alternative.label}</button>}
-        <button ref={confirmRef} type="button" onClick={onConfirm} disabled={pending} className={`${danger ? rowDangerCls : rowPrimaryCls} flex-1`}>
+        <button ref={confirmRef} type="button" onClick={onConfirm} disabled={pending || off} className={`${danger ? rowDangerCls : rowPrimaryCls} flex-1`}>
           {confirmLabel}
         </button>
       </div>

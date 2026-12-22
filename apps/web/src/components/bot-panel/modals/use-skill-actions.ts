@@ -7,7 +7,7 @@ import { useStore, type Bot } from "@/state/store";
 import { useBotEditor } from "../../bot-settings/BotEditorContext";
 import { useManagedSkills, type ManagedSkill } from "../../bot-settings/SkillsSection";
 import { friendlyError } from "@/lib/plain-error";
-import { askConfirm } from "../../ConfirmDialog";
+import { useAskOnBotDevice } from "../../AskConfirm";
 
 const SKILLS_SITE = "https://skills.sh";
 
@@ -18,6 +18,7 @@ function errorText(error: unknown, fallback: string): string {
 /** A bot's skills with what the panel does to them: switch, remove after asking, add from a link, browse for more. */
 export function useSkillActions(bot: Bot) {
   const { request: api } = useBotEditor();
+  const askConfirm = useAskOnBotDevice();
   const { state, dispatch } = useStore();
   const skills = useManagedSkills(bot);
   const [source, setSource] = useState("");

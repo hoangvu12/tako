@@ -8,7 +8,7 @@ import type { DevicesView, WireDevice } from "../../../../packages/shared/device
 import type { HomeView } from "../../../../packages/shared/home";
 import { NOT_CHECKED, SET_UP_AGAIN, STOPS_WORKING, type DeviceMovePlan, type HomePlan, type StaysBehind, type StaysBehindKind } from "../../../../packages/shared/device-move";
 
-export function useMoveTargets(bot: Pick<Bot, "deviceId" | "deviceOffline"> | undefined): WireDevice[] {
+export function useMoveTargets(bot: Pick<Bot, "device" | "deviceOffline"> | undefined): WireDevice[] {
   const [devices, setDevices] = useState<WireDevice[]>([]);
   const open = bot !== undefined;
   useEffect(() => {
@@ -21,7 +21,7 @@ export function useMoveTargets(bot: Pick<Bot, "deviceId" | "deviceOffline"> | un
     return () => { live = false; };
   }, [open]);
   if (!bot || bot.deviceOffline) return [];
-  return devices.filter((device) => (bot.deviceOffline === undefined ? !device.self : device.id !== bot.deviceId));
+  return devices.filter((device) => (bot.deviceOffline === undefined ? !device.self : device.id !== bot.device?.id));
 }
 
 const planIn = <Plan extends DeviceMovePlan | HomePlan>(error: unknown): Plan | null =>

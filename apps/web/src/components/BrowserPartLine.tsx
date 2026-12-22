@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api } from "@/state/store";
+import { useDeviceApi } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import type { BrowserPart } from "@/lib/browser-part";
@@ -9,6 +9,7 @@ const QUIET = "min-h-8 rounded-full px-3 text-[13px] leading-[18px] text-ink-sec
 
 /** One quiet line in the chat while the bot's browser downloads, the onboarding install look; a failed try offers another. */
 export function BrowserPartLine({ part }: { part: BrowserPart }) {
+  const api = useDeviceApi();
   const [asked, setAsked] = useState(false);
   const [retryFailed, setRetryFailed] = useState<string | null>(null);
   if (part.phase === "failed") {

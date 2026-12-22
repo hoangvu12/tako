@@ -10,6 +10,7 @@ export type {
   RoutineRunStatus,
   Routine,
   RoutineRun,
+  RoutinesAnswer,
   RoutineInput,
   RoutineProbe,
   RoutineStripEntry,

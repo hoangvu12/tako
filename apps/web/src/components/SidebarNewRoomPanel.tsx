@@ -1,7 +1,7 @@
 import { useId, useState, type KeyboardEvent } from "react";
 import { useStore } from "@/state/store";
 import { activeLocale, t } from "@/lib/i18n";
-import { BotPickerList } from "./BotPickerList";
+import { BotPickerList, stillPickable } from "./BotPickerList";
 import { fieldLabelCls, GrokDialog, mdPrimaryCls, mdSecondaryCls, rowHintCls, textFieldCls } from "./ui/GrokDialog";
 
 const MIN_GROUP_BOTS = 2;
@@ -20,8 +20,9 @@ export function roomPickable<T extends { id: string; hidden?: boolean; teamCopyO
 export function NewRoomPanel({ onClose }: { onClose: () => void }) {
   const { state, dispatch } = useStore();
   const [name, setName] = useState("");
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [ticked, setPicked] = useState<Set<string>>(new Set());
   const bots = roomPickable(state.bots);
+  const picked = stillPickable(ticked, bots);
   const toggle = (id: string) =>
     setPicked((prev) => {
       const next = new Set(prev);
@@ -64,9 +65,9 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
           <span className={fieldLabelCls}>{t("sidebar.newChannel.botsLabel")}</span>
           <div className="rounded-[10px] border border-transparent p-1">
             <BotPickerList bots={bots} picked={picked} onToggle={toggle} emptyHint={t("sidebar.newChannel.emptyHint")} />
+            {needsMore && <p id={hintId} className={`px-2 pt-1.5 ${rowHintCls}`}>{t("sidebar.newChannel.pickTwo")}</p>}
+            <p className={`px-2 pt-1.5 ${rowHintCls}`}>{t("sidebar.newChannel.teamNote")}</p>
           </div>
-          {needsMore && <p id={hintId} className={`px-1 ${rowHintCls}`}>{t("sidebar.newChannel.pickTwo")}</p>}
-          <p className={`px-1 ${rowHintCls}`}>{t("sidebar.newChannel.teamNote")}</p>
         </div>
       </div>
     </GrokDialog>

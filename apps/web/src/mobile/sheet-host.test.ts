@@ -22,7 +22,7 @@ afterEach(() => { if (root) act(() => root!.unmount()); root = undefined; });
 function Host({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [state, dispatch] = useReducer(reduce, { settingsOpen: false, bots: [{ id: "b", name: "Quill" }], groups: [] });
   current = { state, dispatch };
-  return createElement(SheetHost, { sheet: { kind: "profile", id: "b" }, open, onClose, onOpenSheet: () => {}, onOpenChat: () => {} });
+  return createElement(SheetHost, { sheet: { kind: "profile", id: "b" }, open, onClose, onOwnerGone: () => {}, onOpenSheet: () => {}, onOpenChat: () => {} });
 }
 
 it("opens the bot's sheet again after it was closed from the phone", async () => {

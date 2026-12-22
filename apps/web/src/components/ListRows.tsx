@@ -13,6 +13,7 @@ import { DialogPane, fieldLabelCls, GrokDialog, rowButtonCls, rowPrimaryCls } fr
 import { SelectPill, type SelectPillOption } from "./ui/SelectPill";
 import { Toggle } from "./ui/Toggle";
 import { ArtState, type ArtName } from "./ui/Art";
+import { useOffReason } from "./OfflineDevice";
 
 /* The one row list the side panel, Settings and the settings sheets all draw: a small grey label over a white 12px card,
    30px rows inside it with the name on the left in ink, the value on the right in secondary ink, a small chevron, and a
@@ -619,12 +620,10 @@ export function FormDialog({ title, description, saveLabel, cancelLabel, canSave
           disabled: Boolean(onSave) && (!canSave || busy),
           onPress: runSave,
         }}
-        footer={(
-          <>
-            {onSave && <button type="button" className={rowButtonCls} onClick={onClose}>{cancelLabel ?? t("common.cancel")}</button>}
-            <button type="submit" form={formId} disabled={Boolean(onSave) && (!canSave || busy)} className={rowPrimaryCls}>{onSave ? saveLabel ?? t("common.save") : t("common.done")}</button>
-          </>
-        )}
+        alwaysOnFooter={onSave
+          ? <button type="button" className={rowButtonCls} onClick={onClose}>{cancelLabel ?? t("common.cancel")}</button>
+          : <button type="submit" form={formId} className={rowPrimaryCls}>{t("common.done")}</button>}
+        footer={onSave && <button type="submit" form={formId} disabled={!canSave || busy} className={rowPrimaryCls}>{saveLabel ?? t("common.save")}</button>}
       >
         <form id={formId} onSubmit={submit} className="flex flex-col gap-3">
           {children}
@@ -645,14 +644,15 @@ function NativeFormDialog({ title, description, saveLabel, cancelLabel, nativeFo
   };
   onClose: () => void;
 }) {
-  const latest = useRef({ nativeForm, onClose });
-  latest.current = { nativeForm, onClose };
+  const offReason = useOffReason();
+  const latest = useRef({ nativeForm, onClose, offReason });
+  latest.current = { nativeForm, onClose, offReason };
 
   useEffect(() => {
     const dialogs = systemDialogs();
     if (!dialogs) return;
     let alive = true;
-    const { onSaved: _, onSubmit, fields, requireChange } = latest.current.nativeForm;
+    const { fields, requireChange } = latest.current.nativeForm;
     void dialogs.form({
       title,
       description,
@@ -660,7 +660,7 @@ function NativeFormDialog({ title, description, saveLabel, cancelLabel, nativeFo
       cancelLabel,
       fields,
       requireChange,
-      ...(onSubmit ? { onSubmit: (values) => latest.current.nativeForm.onSubmit?.(values) } : {}),
+      onSubmit: (values) => latest.current.offReason ?? latest.current.nativeForm.onSubmit?.(values),
     }).then((result) => {
       if (!alive) return;
       if (result.saved) latest.current.nativeForm.onSaved?.(result.values);

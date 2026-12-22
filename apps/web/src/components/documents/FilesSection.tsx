@@ -18,6 +18,7 @@ import { anchoredMenuPosition, MenuRows, menuOrigin, nextMenuIndex, type Sidebar
 import {
   documentApi, documentShapeLine, downloadDocument, glyphName, setOpenDocument, useBotDocuments, type DocumentMeta,
 } from "./document-data";
+import { useCloseWhenOff } from "../OfflineDevice";
 
 const PREVIEW = 3;
 
@@ -143,6 +144,7 @@ function FileRowMenu({ open, anchorRef, label, items, onClose }: {
   const [place, setPlace] = useState<{ left: number; top: number; origin: ReturnType<typeof menuOrigin> } | null>(null);
   const insideRef = useRef({ contains: (target: unknown) => Boolean(menuRef.current?.contains(target as Node)) });
   usePopoverDismiss(open, insideRef, () => onClose(true));
+  useCloseWhenOff(open, onClose);
 
   useLayoutEffect(() => {
     if (!motion.shown) { setPlace(null); return; }

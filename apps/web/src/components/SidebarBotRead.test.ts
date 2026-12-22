@@ -73,7 +73,7 @@ describe("Simple mode's bot menu", () => {
   const move = () => document.querySelector<HTMLElement>("[data-bot-menu-move]")!;
   const flyout = () => document.querySelector('[role="menu"][aria-label="Move to"]');
   const point = (target: Element, y: number) => target.dispatchEvent(new MouseEvent("pointerover", { bubbles: true, clientX: 60, clientY: y }));
-  const words = () => [...sheet().children].map((node) => node.getAttribute("role") === "separator" ? "|" : text(node));
+  const words = () => [...sheet().querySelectorAll('[role^="menuitem"], [role="separator"]')].map((node) => node.getAttribute("role") === "separator" ? "|" : text(node));
   beforeEach(() => { mode.advanced = false; });
 
   it("is grok's menu word for word: Pin and Mark as Read, Rename Bot, Copy conversation ID, Bot Settings, then Archive and Delete", () => {
