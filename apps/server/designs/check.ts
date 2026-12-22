@@ -108,6 +108,19 @@ function hintFor(name: string, value: unknown): string {
   return typeof kind === "string" ? "" : VALUE_HINTS[name]?.get(value) ?? meant(value, kind);
 }
 
+export const MOST_VALUE_CHARS = 2000;
+export const TOO_LONG_WITH_NAMED_VALUES = `is longer than ${MOST_VALUE_CHARS} characters with the named values it uses filled in.`;
+
+export function charsWithNamedValues(variables: DesignVariables): (value: unknown) => number {
+  const known = new Map<string, number>();
+  const charsOf = (value: unknown): number => variablesIn(value).reduce((sum, name) => {
+    const chars = known.get(name) ?? charsOf(variables[name]);
+    known.set(name, chars);
+    return sum + chars;
+  }, String(value).length);
+  return charsOf;
+}
+
 const HOLD_NO_NAMED_VALUE = new Set<DesignProperty>(["src", "icon", "d", "viewBox"]);
 
 function namedValuesHint(property: DesignProperty, value: string, variables: DesignVariables): string {
@@ -129,6 +142,7 @@ export function changesOf(name: string, value: unknown, node: DesignStyle, place
   const refuse = (what: string, hint = "") => ({ problem: `has ${name}: ${shown(value)}. It takes ${what}.${hint}` });
   const missing = variablesIn(value).find((variable) => !Object.hasOwn(variables, variable));
   if (missing) return { problem: `has ${name}: ${shown(value)}, and there is no ${missing}.${meant(missing, Object.keys(variables)) || ` SetVariables({ ${JSON.stringify(missing)}: ... }) makes one.`}` };
+  if (usesVariables(value) && charsWithNamedValues(variables)(value) > MOST_VALUE_CHARS) return { problem: `has ${name}: ${shown(value)}, which ${TOO_LONG_WITH_NAMED_VALUES}` };
   const stored = storedWith(variables);
   const next = shorthand || value === null ? undefined : stored(property, value);
   const changes = shorthand ? shorthand.changes(value, node, stored) : next === null ? null : { [property]: next };

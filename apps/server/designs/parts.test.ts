@@ -194,7 +194,7 @@ describe("a Shared part", () => {
   });
 
   it("refuses to go while it is still placed, and says where", async () => {
-    expect(await refused(BUTTON, THREE_PLACES, `Delete(Get("parts")[0].id);`)).toMatch(/^Line \d+: Delete: frame "Button" \(a1\) is a Shared part that is still placed: a5 in "Home" \(a4\), a6 in "Home" \(a4\) and a9 in "Cart" \(a7\)\. Delete those first\.$/);
+    expect(await refused(BUTTON, THREE_PLACES, `Delete(Get("parts")[0].id);`)).toMatch(/^Line \d+: Delete: frame "Button" \(a1\) is a Shared part that is still placed: a5 in "Home" \(a4\), a6 in "Home" \(a4\) and a9 in "Cart" \(a7\)\. Delete those first\.\n/);
   });
 
   it("refuses to lose a node in one placement with Delete, and says what does it", async () => {
@@ -250,6 +250,8 @@ describe("a named value", () => {
     ["a font there isn't", `SetVariables({ "--face": "Popins, sans-serif" });`, `--face is "Popins, sans-serif". Close to it: "Poppins"`],
     ["removing one still in use", `SetVariables({ "--accent": null });`, `--line is "1px solid var(--accent)", and there is no --accent.`],
     ["values that go round", `SetVariables({ "--accent": "var(--line)" });`, `would be made from itself: --accent uses --line uses --accent.`],
+    ["values that double at every step", `SetVariables(Object.fromEntries(Array.from({ length: 60 }, (_, n) => ["--v" + n, n ? \`var(--v\${n - 1}) var(--v\${n - 1})\` : "0 0 1px red"])));`, `--v7 is longer than 2000 characters with the named values it uses filled in.`],
+    ["a value with a long one in it many times", `Insert("canvas", { type: "frame", boxShadow: "var(--line) ".repeat(60) });`, `is longer than 2000 characters with the named values it uses filled in.`],
     ["a name without dashes", `SetVariables({ accent: "red" });`, `"accent" can't be a name. One starts with two dashes, such as "--accent".`],
     ["a value that is a list", `SetVariables({ "--accent": ["red"] });`, `--accent is ["red"]. It takes a number or a string.`],
     ["values that aren't an object", `SetVariables("--accent", "red");`, `the values are "--accent". Give an object`],
