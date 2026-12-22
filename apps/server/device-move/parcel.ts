@@ -14,23 +14,21 @@ import type { BotRecord, Store } from "../store.ts";
 import { exportBotLedger, mergeBotLedger } from "../tracked-task-move.ts";
 import { waitRecordSchema, type WaitManager, type WaitRecord } from "../waits.ts";
 
-type Where = "parcel" | "part" | "own way" | "named" | "device" | "derived";
+type Where = "parcel" | "cloud-send part" | "own step" | "named beforehand" | "this device only" | "worked out again";
 
-/** "part": a part of cloud-send. "own way": carried by its own step of the move. "named": the list before the move names it.
- * "device": this device's own state. "derived": worked out again from the rest. */
 const BOT_FIELDS: Record<keyof BotRecord, Where> = {
   access: "parcel", autoStartVps: "parcel", cloudBackend: "parcel", createdAt: "parcel", createdBy: "parcel", limitMode: "parcel", mainThreadChoice: "parcel", mascotFaceColor: "parcel",
   modelChosen: "parcel", onlyPeopleAdded: "parcel", packageBase: "parcel", peers: "parcel", readsOtherChats: "parcel", reportsTo: "parcel", suggestions: "parcel", visibility: "parcel",
-  alwaysAllow: "part", approvalMode: "part", approvePeerComms: "parcel", assignedSkills: "part", avatarCrop: "parcel", avatarFocusX: "parcel", avatarFocusY: "parcel", avatarUrl: "part", avatarZoom: "parcel",
-  browser: "parcel", cacheKeepWarm: "parcel", chiefOfStaff: "part", color: "parcel", composio: "parcel", connectorScopes: "parcel", connectorTools: "parcel", defaultBot: "part", description: "parcel",
-  fallback: "part", helperModel: "parcel", hidden: "part", installedPackage: "part", look: "parcel", mascotBody: "parcel", mascotExpression: "parcel", mcpServers: "part", memoryEnabled: "parcel",
-  memoryUpkeep: "parcel", modelSelection: "part", name: "part", notifications: "parcel", outbound: "parcel", parkDirectMessages: "parcel", pinned: "parcel", playbooks: "parcel", projects: "parcel",
-  recordBrowserSteps: "parcel", replyStyle: "parcel", section: "parcel", sidebarHidden: "parcel", soul: "part", speakReplies: "parcel", takoBody: "parcel", teamBot: "part", teamCopyOf: "part", title: "parcel",
+  alwaysAllow: "cloud-send part", approvalMode: "cloud-send part", approvePeerComms: "parcel", assignedSkills: "cloud-send part", avatarCrop: "parcel", avatarFocusX: "parcel", avatarFocusY: "parcel", avatarUrl: "cloud-send part", avatarZoom: "parcel",
+  browser: "parcel", cacheKeepWarm: "parcel", chiefOfStaff: "cloud-send part", color: "parcel", composio: "parcel", connectorScopes: "parcel", connectorTools: "parcel", defaultBot: "cloud-send part", description: "parcel",
+  fallback: "cloud-send part", helperModel: "parcel", hidden: "cloud-send part", installedPackage: "cloud-send part", look: "parcel", mascotBody: "parcel", mascotExpression: "parcel", mcpServers: "cloud-send part", memoryEnabled: "parcel",
+  memoryUpkeep: "parcel", modelSelection: "cloud-send part", name: "cloud-send part", notifications: "parcel", outbound: "parcel", parkDirectMessages: "parcel", pinned: "parcel", playbooks: "parcel", projects: "parcel",
+  recordBrowserSteps: "parcel", replyStyle: "parcel", section: "parcel", sidebarHidden: "parcel", soul: "cloud-send part", speakReplies: "parcel", takoBody: "parcel", teamBot: "cloud-send part", teamCopyOf: "cloud-send part", title: "parcel",
   toolScope: "parcel", voice: "parcel", voiceNotes: "parcel", welcomed: "parcel", xResearch: "parcel",
-  id: "own way", threadId: "own way", tasks: "own way", pinnedMessageId: "own way", rewound: "own way", unread: "own way", computer: "own way", vpsAlias: "own way", movedTo: "own way",
-  browserProfile: "named", cwd: "named", macControl: "named", phoneApps: "named",
-  activity: "device", approvalGrant: "device", busy: "device", lastProfileRequestId: "device", lastTeamSetupReceipt: "device", resumeCursors: "device", soulDrift: "device", soulHash: "device",
-  autoApprove: "derived", mainThreadId: "derived", waitingForTeammates: "derived", yourAccess: "derived",
+  id: "own step", threadId: "own step", tasks: "own step", pinnedMessageId: "own step", rewound: "own step", unread: "own step", computer: "own step", vpsAlias: "own step", movedTo: "own step",
+  browserProfile: "named beforehand", cwd: "named beforehand", macControl: "named beforehand", phoneApps: "named beforehand",
+  activity: "this device only", approvalGrant: "this device only", busy: "this device only", lastProfileRequestId: "this device only", lastTeamSetupReceipt: "this device only", resumeCursors: "this device only", soulDrift: "this device only", soulHash: "this device only",
+  autoApprove: "worked out again", mainThreadId: "worked out again", waitingForTeammates: "worked out again", yourAccess: "worked out again",
 };
 const inParcel = (record: object) => Object.fromEntries(Object.entries(record).filter(([name, value]) => value !== undefined && BOT_FIELDS[name as keyof BotRecord] === "parcel"));
 

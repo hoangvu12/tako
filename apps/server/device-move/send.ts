@@ -191,15 +191,16 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       ? whileThere(move.to, moveJoin, { bot, into: move.into, folder, stayedBehind }, { timeoutMs: REQUEST_MS })
       : whileThere(move.to, moveDone, { bot, folder, on, computer, stayedBehind }, { timeoutMs: REQUEST_MS })));
     const { id, name, threadId } = record;
+    const routines = (deps.routines()?.listRoutines() ?? []).filter((routine) => routine.botId === bot);
     const aside = `${name.replace(/[^\p{L}\p{N} _-]/gu, "-").slice(0, 60)} ${randomUUID().slice(0, 8)}`;
     writeAside(deps.dataDir, aside, {
       bot: record,
       chats: (record.tasks ?? []).map((chat) => ({ threadId: chat.threadId, title: chat.title, messages: deps.store.messagesFor(chat.threadId) })),
-      routines: (deps.routines()?.listRoutines() ?? []).filter((routine) => routine.botId === bot),
+      routines,
       memory: libraryRows(botScope(bot)),
       rest: parcel,
     });
-    journal.set(bot, { ...move, phase: "left", at: Date.now(), bot: { id, name, threadId }, things: [...(record.tasks ?? []).map((chat) => chat.threadId), ...parcel.waits.map((wait) => wait.id)], aside });
+    journal.set(bot, { ...move, phase: "left", at: Date.now(), bot: { id, name, threadId }, things: [...(record.tasks ?? []).map((chat) => chat.threadId), ...[...parcel.waits, ...routines].map((one) => one.id)], aside });
     save();
   }
 

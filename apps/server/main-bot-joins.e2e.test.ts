@@ -103,7 +103,7 @@ it("hands an old main bot's routines, waits and memory to the main bot on Home o
   const answerArrives = linked.wires[0]!.replaceAnswer(({ route }) => route === "bot-move-join", { status: 504, error: "Too slow." });
   await home.stop();
   await home.start();
-  const asked = (route: string) => linked.wires[0]!.passed.filter((one) => one.route === route && one.ended).length;
+  const asked = (route: string) => linked.wires[0]!.passed.filter((one) => one.route === route && one.from === serverA.address && one.ended).length;
   await expect.poll(() => asked("bot-move-join"), POLL).toBeGreaterThan(0);
   expect({ routines: await routines(home), waits: await waits(home), memory: await memory(home, main.id), folder: existsSync(inFolder(home, main.id, "From server-a")) }).toEqual({ routines: {}, waits: [], memory: homeBefore, folder: false });
   expect((await mainBots(serverA)).map((bot) => bot.id)).toEqual([old.id]);

@@ -203,6 +203,7 @@ it("brings a file along that was attached before the move and sent after it, and
   const upload = async (name: string) => (await ok(serverA, "POST", `files?name=${name}&threadId=${bot.threadId}`, Buffer.from(`${name} text`), { "content-type": "text/plain" })).path as string;
   const [memo, later] = [await upload("memo.txt"), await upload("later.txt")];
   await moved(bot.id, laptopC, desktopF);
+  await expect.poll(async () => (await api(serverA, "GET", `threads/${bot.threadId}/messages?limit=1`)).status, POLL).toBe(200);
   const send = (text: string) => api(serverA, "POST", `bots/${bot.id}/messages`, { text });
   const attached = (path: string, name: string) => `Read it.\n\n<attached-file path="${path}" name="${name}" />`;
 

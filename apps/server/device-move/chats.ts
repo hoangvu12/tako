@@ -9,9 +9,8 @@ import { ATTACHMENT_NAME, attachmentNames } from "../cloud-chat-merge.ts";
 import { taskCountsAsBotUnread, type BotRecord, type Message, type Store, type TaskRecord } from "../store.ts";
 import { restorePaths } from "../workspace-backup-paths.ts";
 
-type Where = "travels" | "device" | "derived";
+type Where = "travels" | "this device only" | "worked out again";
 
-/** "device": this device's own engine session, or what runs here now. "derived": worked out again wherever the chat is shown. */
 const CHAT_FIELDS: Record<keyof TaskRecord, Where> = {
   threadId: "travels", title: "travels", titleFromFirstMessage: "travels", createdAt: "travels", updatedAt: "travels", lastThreadOrderAt: "travels", askedAt: "travels",
   openedBy: "travels", closedBy: "travels", archivedAt: "travels", pinned: "travels", pinnedMessageId: "travels", snoozedUntil: "travels", projectId: "travels",
@@ -19,9 +18,9 @@ const CHAT_FIELDS: Record<keyof TaskRecord, Where> = {
   parent: "travels", subagent: "travels", side: "travels", background: "travels", routineRunId: "travels", outside: "travels", botApi: "travels", private: "travels", inbox: "travels",
   modelSelection: "travels", modelChosen: "travels", fallback: "travels", approvalMode: "travels", autoApprove: "travels", alwaysAllow: "travels",
   surface: "travels", surfaceSource: "travels", cwd: "travels", usage: "travels", compactIdle: "travels", setupRequest: "travels",
-  busy: "device", activity: "device", turnStartedAt: "device", resumeCursors: "device", lastInstanceId: "device", handedMessages: "device", appliedCompactionId: "device",
-  contextFloor: "device", lastContextModel: "device", cacheExpiresAt: "device", cacheKeepWarm: "device", jobs: "device", hostedOn: "device",
-  waitingForTeammates: "derived", sharedChat: "derived", openAsks: "derived", inboxChangedAt: "derived",
+  busy: "this device only", activity: "this device only", turnStartedAt: "this device only", resumeCursors: "this device only", lastInstanceId: "this device only", handedMessages: "this device only", appliedCompactionId: "this device only",
+  contextFloor: "this device only", lastContextModel: "this device only", cacheExpiresAt: "this device only", cacheKeepWarm: "this device only", jobs: "this device only", hostedOn: "this device only",
+  waitingForTeammates: "worked out again", sharedChat: "worked out again", openAsks: "worked out again", inboxChangedAt: "worked out again",
 };
 
 const only = (record: object, fits: (where: Where | undefined) => boolean) =>
