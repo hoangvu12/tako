@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { mkdirSync, renameSync } from "node:fs";
@@ -22,6 +22,7 @@ export interface SkillManifest {
   defaultEnabled: boolean;
   triggerTerms: string[];
   requiredCapabilities: string[];
+  readOnDemand?: boolean;
 }
 
 export interface BundledSkill {
@@ -59,6 +60,7 @@ export function parseSkillManifest(value: unknown, directory: string): SkillMani
     defaultEnabled: raw.defaultEnabled,
     triggerTerms,
     requiredCapabilities,
+    readOnDemand: raw.readOnDemand === true,
   };
 }
 
@@ -100,6 +102,14 @@ export function loadUserSkills(root: string): BundledSkill[] {
     }
   }
   return skills;
+}
+
+export function skillPages(directory: string): Array<{ path: string; content: string }> {
+  return readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".md") && entry.name !== "SKILL.md")
+    .map((entry) => join(entry.parentPath, entry.name))
+    .sort()
+    .map((file) => ({ path: relative(directory, file).split(sep).join("/"), content: readFileSync(file, "utf8") }));
 }
 
 export function mergeSkills(bundled: readonly BundledSkill[], user: readonly BundledSkill[]): BundledSkill[] {
