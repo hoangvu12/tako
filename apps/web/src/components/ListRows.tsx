@@ -620,7 +620,7 @@ export function FormDialog({ title, description, saveLabel, cancelLabel, canSave
           disabled: Boolean(onSave) && (!canSave || busy),
           onPress: runSave,
         }}
-        leave={onSave
+        alwaysOnFooter={onSave
           ? <button type="button" className={rowButtonCls} onClick={onClose}>{cancelLabel ?? t("common.cancel")}</button>
           : <button type="submit" form={formId} className={rowPrimaryCls}>{t("common.done")}</button>}
         footer={onSave && <button type="submit" form={formId} disabled={!canSave || busy} className={rowPrimaryCls}>{saveLabel ?? t("common.save")}</button>}

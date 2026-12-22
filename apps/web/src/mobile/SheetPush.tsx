@@ -100,13 +100,12 @@ export interface SheetPushProps {
   swipeBack?: boolean;
   onBack?: () => void;
   contentRef?: (el: HTMLDivElement | null) => void;
-  /** The page turns its own changes off while the bot's device is offline, and keeps its way out working. */
-  ownOff?: boolean;
+  childrenHandleOffline?: boolean;
 }
 
-export function SheetPush({ ownOff = false, children, ...rest }: SheetPushProps) {
+export function SheetPush({ childrenHandleOffline = false, children, ...rest }: SheetPushProps) {
   const chrome = useChrome();
-  const props = { ...rest, children: ownOff ? children : <StaysOff>{children}</StaysOff> };
+  const props = { ...rest, children: childrenHandleOffline ? children : <StaysOff>{children}</StaysOff> };
   if (chrome?.beginPush && chrome.commitPush && chrome.popPage) {
     return <NativeSheetPush chrome={chrome} {...props} />;
   }

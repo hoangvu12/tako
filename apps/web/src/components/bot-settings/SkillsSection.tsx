@@ -318,7 +318,7 @@ export function SkillReviewSheet({
       onClose={() => { if (!working) onCancel(); }}
       title={`Review ${shown.skill.name}`}
       pageId="skill-review"
-      ownOff
+      childrenHandleOffline
     >
       <div className="flex flex-col gap-4 px-4 pb-8 pt-2">
         <div className="rounded-[26px] bg-(--m-ios-card,var(--color-menu)) p-4">

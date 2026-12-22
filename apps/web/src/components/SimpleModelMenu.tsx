@@ -57,8 +57,7 @@ export interface SimpleModelMenuProps extends SimpleMenuActions {
   notConnected?: { rows: readonly NotConnectedRow[]; onConnect: (row: NotConnectedRow) => void };
   /** Whether a pick is for this bot or every bot; left out where there is no choice. */
   scope?: { value: PickerScope; onChange: (value: PickerScope) => void };
-  /** The pressed model, by its starKey, while the other devices are asked for theirs. */
-  waiting?: string | null;
+  waitingStarKey?: string | null;
   /** Where these models run, when that is not the person's own computer (a dusk cloud lists only its own AIs). */
   where?: string;
 }
@@ -173,7 +172,7 @@ function GroupBody({ group, props, reorderable }: { group: MenuGroup; props: Sim
           {body.rows.map((row, index) => (
             <div key={row.option.id} className="contents">
               {index === body.localFrom && <div className={cn(MENU_LABEL, "pl-8 font-normal")}>{t("model.localModels")}</div>}
-              <MenuModel instance={instance} row={row} waiting={props.waiting === row.star} onPick={props.onPick} onToggleStar={props.onToggleStar} reorderable={reorderable} />
+              <MenuModel instance={instance} row={row} waiting={props.waitingStarKey === row.star} onPick={props.onPick} onToggleStar={props.onToggleStar} reorderable={reorderable} />
             </div>
           ))}
           {body.probing && (
@@ -364,7 +363,7 @@ export function SimpleModelMenu(props: SimpleModelMenuProps) {
                   <AnimatePresence initial={false}>
                     {menu.starred.map(({ instance, provider, row }) => (
                       <Unfold key={row.star} still={still}>
-                        <MenuModel instance={instance} row={row} waiting={props.waiting === row.star} provider={menu.groups.length > 1 ? provider : undefined} onPick={props.onPick} onToggleStar={props.onToggleStar} />
+                        <MenuModel instance={instance} row={row} waiting={props.waitingStarKey === row.star} provider={menu.groups.length > 1 ? provider : undefined} onPick={props.onPick} onToggleStar={props.onToggleStar} />
                       </Unfold>
                     ))}
                   </AnimatePresence>
@@ -380,7 +379,7 @@ export function SimpleModelMenu(props: SimpleModelMenuProps) {
                 <span className="min-w-0 truncate">{t("model.picker.recent")}</span>
               </div>
               {menu.recent.map(({ instance, provider, row }) => (
-                <MenuModel key={row.star} instance={instance} row={row} waiting={props.waiting === row.star} provider={menu.groups.length > 1 ? provider : undefined} onPick={props.onPick} onToggleStar={props.onToggleStar} />
+                <MenuModel key={row.star} instance={instance} row={row} waiting={props.waitingStarKey === row.star} provider={menu.groups.length > 1 ? provider : undefined} onPick={props.onPick} onToggleStar={props.onToggleStar} />
               ))}
             </div>
           )}

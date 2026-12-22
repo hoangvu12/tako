@@ -73,7 +73,7 @@ export function ManageMembersPanel({
       description={group.name}
       width={360}
       onClose={onClose}
-      leave={<button type="button" onClick={onClose} className={mdSecondaryCls}>{t("common.cancel")}</button>}
+      alwaysOnFooter={<button type="button" onClick={onClose} className={mdSecondaryCls}>{t("common.cancel")}</button>}
       footer={<button type="button" onClick={save} disabled={!memberIds.length} className={mdPrimaryCls}>{t("sheet.rows.members.save")}</button>}
     >
       <div className="-mx-2 flex min-h-0 flex-col">

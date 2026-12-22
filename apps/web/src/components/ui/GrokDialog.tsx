@@ -130,11 +130,9 @@ interface DialogProps {
   art?: ReactNode;
   width?: number;
   onClose: () => void;
-  /** The footer's way out (Cancel, Done), before `footer`: it works while the bot's device is offline. */
-  leave?: ReactNode;
+  alwaysOnFooter?: ReactNode;
   footer?: ReactNode;
-  /** The children turn their own changes off while the bot's device is offline, and keep their way out working. */
-  ownOff?: boolean;
+  childrenHandleOffline?: boolean;
   /** Native iOS navigation bar primary action (Save / Done) when presented as a pushed iOS sheet page. */
   nativeAction?: { label: string; role?: "done" | "confirm"; disabled?: boolean; onPress: () => void };
   children: ReactNode;
@@ -151,7 +149,7 @@ const titleCls = "m-0 min-w-0 truncate pl-2 text-[17px] font-medium leading-6 tr
 
 /** The same dialog as one pane of a railed sheet: Settings' header and scrolling body, the footer right under its content.
  * Grok's panes carry a title and nothing under it, so a description is left to the dialog on its own. */
-function PaneView({ title, description: _description, art: _art, leave, footer, ownOff: _ownOff, children, onClose: _onClose, width: _width, animated: _animated, notice: _notice, ...rest }: DialogProps) {
+function PaneView({ title, description: _description, art: _art, alwaysOnFooter, footer, childrenHandleOffline: _childrenHandleOffline, children, onClose: _onClose, width: _width, animated: _animated, notice: _notice, ...rest }: DialogProps) {
   const titleId = useId();
   return (
     <section {...rest} aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
@@ -160,13 +158,13 @@ function PaneView({ title, description: _description, art: _art, leave, footer, 
       </header>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-8 pb-7 pt-[22px] [scrollbar-width:none]">
         {children}
-        {(leave || footer) && <div className="mt-3 flex shrink-0 items-center justify-end gap-2">{leave}{footer}</div>}
+        {(alwaysOnFooter || footer) && <div className="mt-3 flex shrink-0 items-center justify-end gap-2">{alwaysOnFooter}{footer}</div>}
       </div>
     </section>
   );
 }
 
-function NativeSheetView({ title, description, art, onClose, leave, footer, ownOff = false, nativeAction, children, ...rest }: DialogProps) {
+function NativeSheetView({ title, description, art, onClose, alwaysOnFooter, footer, childrenHandleOffline = false, nativeAction, children, ...rest }: DialogProps) {
   const [isPresent, safeToRemove] = usePresence();
   const off = useOff();
   const nativeOff = nativeAction?.disabled || (off && nativeAction?.role !== "done");
@@ -188,8 +186,8 @@ function NativeSheetView({ title, description, art, onClose, leave, footer, ownO
       {!plainTitle && <h2 className="m-0 text-[18px] font-semibold leading-6 text-ink">{title}</h2>}
       {description && <p className="m-0 text-[15px] leading-5 text-ink-secondary text-pretty">{description}</p>}
       <OffReason />
-      <div className="flex flex-col gap-3">{ownOff ? children : <StaysOff>{children}</StaysOff>}</div>
-      {(leave || footer) && !nativeAction && <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{leave}<StaysOff>{footer}</StaysOff></div>}
+      <div className="flex flex-col gap-3">{childrenHandleOffline ? children : <StaysOff>{children}</StaysOff>}</div>
+      {(alwaysOnFooter || footer) && !nativeAction && <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{alwaysOnFooter}<StaysOff>{footer}</StaysOff></div>}
     </div>
   );
 
@@ -201,7 +199,7 @@ function NativeSheetView({ title, description, art, onClose, leave, footer, ownO
         title={plainTitle}
         pageId={pageId}
         primaryAction={nativeAction && { ...nativeAction, disabled: nativeOff }}
-        ownOff
+        childrenHandleOffline
       >
         {body}
       </SheetPush>
@@ -227,7 +225,7 @@ function NativeSheetView({ title, description, art, onClose, leave, footer, ownO
   );
 }
 
-function SheetView({ title, description, art, width = 440, onClose, leave, footer, ownOff = false, children, animated = true, notice = false, ...rest }: DialogProps) {
+function SheetView({ title, description, art, width = 440, onClose, alwaysOnFooter, footer, childrenHandleOffline = false, children, animated = true, notice = false, ...rest }: DialogProps) {
   const sheet = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -290,12 +288,12 @@ function SheetView({ title, description, art, width = 440, onClose, leave, foote
             <Icon name="close" size={16} />
           </button>
         </header>
-        <div className={cn(formBodyCls, "flex flex-col", notice && "pt-0", !leave && !footer && "pb-4")}>
+        <div className={cn(formBodyCls, "flex flex-col", notice && "pt-0", !alwaysOnFooter && !footer && "pb-4")}>
           {description && <p id={descriptionId} className={cn(rowHintCls, "m-0 mb-3 px-2.5 text-pretty")}>{description}</p>}
           <OffReason />
-          {ownOff ? children : <StaysOff>{children}</StaysOff>}
+          {childrenHandleOffline ? children : <StaysOff>{children}</StaysOff>}
         </div>
-        {(leave || footer) && <div className={formFooterCls}>{leave}<StaysOff>{footer}</StaysOff></div>}
+        {(alwaysOnFooter || footer) && <div className={formFooterCls}>{alwaysOnFooter}<StaysOff>{footer}</StaysOff></div>}
       </SheetMotion>
     </div>,
     portalRoot,

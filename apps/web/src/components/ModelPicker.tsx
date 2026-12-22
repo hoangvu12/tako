@@ -264,7 +264,7 @@ export function ModelPicker({
   const modelReads = useRef(new Map<string, Promise<DeviceModels>>());
   const readModels = (device: string): Promise<DeviceModels> => {
     const reads = modelReads.current;
-    const read = reads.get(device) ?? readDeviceInstances(device, { fresh: false }).catch(() => { reads.delete(device); return null; });
+    const read = reads.get(device) ?? readDeviceInstances(device, { fresh: false }).catch(() => { reads.delete(device); return "unanswered" as const; });
     reads.set(device, read);
     return read;
   };
@@ -273,7 +273,7 @@ export function ModelPicker({
     modelReads.current = new Map();
     (JSON.parse(otherDevices) as string[]).forEach(readModels);
   }, [scope, otherDevices]);
-  const [waiting, setWaiting] = useState<string | null>(null);
+  const [waitingStarKey, setWaitingStarKey] = useState<string | null>(null);
   const storeRef = useContext(StoreRefContext);
   const [handoff, setHandoff] = useState<{ tile: AiTileId; scope: PickerScope } | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: "done" | "error" } | null>(null);
@@ -468,11 +468,11 @@ export function ModelPicker({
       const listed = storeRef?.state().bots ?? state.bots;
       const unasked = onlineDevicesBeside(bot, listed).filter((device) => !asked.has(device));
       if (unasked.length === 0) {
-        setWaiting(null);
+        setWaitingStarKey(null);
         done(switchAll(picked, listed.length > 0 ? listed : [profile], asked, confirmed));
         return;
       }
-      setWaiting(starKey(picked.instance.instanceId, picked.model, picked.variant));
+      setWaitingStarKey(starKey(picked.instance.instanceId, picked.model, picked.variant));
       void Promise.all(unasked.map(async (device) => { asked.set(device, await readModels(device)); })).then(askThenSwitch);
     };
     askThenSwitch();
@@ -480,9 +480,10 @@ export function ModelPicker({
 
   const switchAll = ({ instance, model, variant }: ModelPick, everyBot: readonly Bot[], asked: ReadonlyMap<string, DeviceModels>, confirmed: boolean): PickOutcome => {
     const modelsOf = (one: Bot) => asked.get(one.device?.id ?? THIS_DEVICE);
-    const bots = everyBot.filter((one) => one.device?.id === bot.device?.id || (!one.deviceOffline && offersModel(modelsOf(one) ?? [], instance.instanceId, model)));
+    const offers = (models: DeviceModels | undefined) => Array.isArray(models) && offersModel(models, instance.instanceId, model);
+    const bots = everyBot.filter((one) => one.device?.id === bot.device?.id || (!one.deviceOffline && offers(modelsOf(one))));
     const others = everyBot.filter((one) => !bots.includes(one) && !one.teamBot);
-    const kept = others.filter((one) => one.deviceOffline || modelsOf(one));
+    const kept = others.filter((one) => one.deviceOffline || Array.isArray(modelsOf(one)));
     const unanswered = others.filter((one) => !kept.includes(one));
     const plan = bots.map((one) => {
       const thread = one.id === bot.id ? threadId ?? bot.threadId : one.threadId;
@@ -535,7 +536,7 @@ export function ModelPicker({
   };
 
   const pick = (instance: InstanceInfo, model: string, variant?: string) => {
-    if (waiting !== null) return;
+    if (waitingStarKey !== null) return;
     const to = mayChangeBot ? scope : "bot";
     const was = selection.instanceId ? [starKey(selection.instanceId, selection.model, selection.variant)] : [];
     commit(instance, model, variant, to, (outcome) => {
@@ -728,7 +729,7 @@ export function ModelPicker({
       onResetVariant={resetVariant}
       onDisconnect={mayChangeBot ? (instance, provider) => { close(false); setDisconnecting({ instance, provider }); } : undefined}
       scope={mayChangeBot ? { value: scope, onChange: setScope } : undefined}
-      waiting={waiting}
+      waitingStarKey={waitingStarKey}
       where={state.config?.cloudHome ? t("model.picker.onCloud") : undefined}
       notConnected={connectRows.length > 0 ? { rows: connectRows, onConnect: connect } : undefined}
     />
@@ -868,8 +869,7 @@ const NAMED = 4;
 
 type ModelPick = { instance: InstanceInfo; model: string; variant?: string };
 type PickOutcome = "applied" | "asked";
-/** null: the device was asked and did not answer. */
-type DeviceModels = readonly InstanceInfo[] | null;
+type DeviceModels = readonly InstanceInfo[] | "unanswered";
 
 function onlineDevicesBeside(bot: Bot, bots: readonly Bot[]): string[] {
   return [...new Set(bots.filter((one) => one.device?.id !== bot.device?.id && !one.deviceOffline).map((one) => one.device?.id ?? THIS_DEVICE))];

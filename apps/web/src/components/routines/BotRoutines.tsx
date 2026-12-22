@@ -107,7 +107,7 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
           onClose={() => setEditing(null)}
           title={t("automations.edit")}
           pageId="routine-edit"
-          ownOff
+          childrenHandleOffline
         >
           <div {...botAccentScope(bot.color)} className="px-4 pb-8 pt-2">
             <RoutineForm bot={bot} routine={shown.routine} onDone={() => setEditing(null)} {...routineFormMore(shown.automation, shown.routine, actions)} />
@@ -256,7 +256,7 @@ function AutomationRow({ bot, automation, routine, open, editing, phone, onOpen,
       {!phone && (
         <>
           <AnimatePresence>{open && !(editing && automation.kind !== "schedule") && (
-            <GrokDialog key="routine" data-panel-modal="routine" title={name} ownOff onClose={() => { setBackFromForm(false); onClose(); }}>
+            <GrokDialog key="routine" data-panel-modal="routine" title={name} childrenHandleOffline onClose={() => { setBackFromForm(false); onClose(); }}>
               {editing && routine
                 ? <RoutineForm bot={bot} routine={routine} onDone={() => { setBackFromForm(true); onEdit(false); }} {...routineFormMore(automation, routine, actions)} />
                 : <StaysOff><AutomationDetail id={detailId} bot={bot} automation={automation} routine={routine} actions={actions} focusEdit={backFromForm} onEdit={() => onEdit(true)} onDuplicated={(copy) => { setBackFromForm(false); onDuplicated(copy); }} /></StaysOff>}
