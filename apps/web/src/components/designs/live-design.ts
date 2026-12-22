@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { motionReduced } from "@/lib/ghost-exit";
 import { listenLiveFrames } from "@/lib/live-events";
+import { friendlyError } from "@/lib/plain-error";
 import { api, ApiError } from "@/state/store";
 import type { Design } from "../../../../../packages/shared/design/design";
 import { designAfter, type DesignChangedFrame } from "../../../../../packages/shared/design/live";
@@ -15,6 +16,7 @@ export interface LiveDesign {
   play: Play | null;
   name: string | null;
   problem: DesignProblem | null;
+  reason: string;
   workers: readonly string[];
   isAtWork: boolean;
   isChecking: boolean;
@@ -33,7 +35,7 @@ interface Followed {
 
 const LATE_MS = 500;
 const RECENT_MS = 15_000;
-const NOT_READ_YET: LiveDesign = { play: null, name: null, problem: null, workers: [], isAtWork: false, isChecking: false };
+const NOT_READ_YET: LiveDesign = { play: null, name: null, problem: null, reason: "", workers: [], isAtWork: false, isChecking: false };
 
 const followed = new Map<string, Followed>();
 let recent: Array<{ frame: DesignChangedFrame; at: number }> = [];
@@ -74,7 +76,7 @@ async function read(one: Followed): Promise<void> {
   one.isReading = false;
   if (followed.get(one.designId) !== one) return;
   if (answer instanceof ApiError && answer.status === 404) return update(one, { problem: "gone" });
-  if (answer instanceof Error) return update(one, { problem: "unread" });
+  if (answer instanceof Error) return update(one, { problem: "unread", reason: friendlyError(answer, "") });
   readAs(one, answer as Design);
   for (const frame of one.unapplied.splice(0)) take(one, frame);
 }
@@ -98,6 +100,10 @@ function noteCheck(event: RuntimeEvent): void {
   }
 }
 
+function readAllAgain(): void {
+  for (const one of followed.values()) void read(one);
+}
+
 listenLiveFrames({
   onFrame(frame) {
     if (frame.kind === "design.changed") {
@@ -114,10 +120,9 @@ listenLiveFrames({
       const card = frame.message.design, one = card && card.state !== "working" ? followed.get(card.designId) : undefined;
       if (one?.now.isAtWork) update(one, { isAtWork: false });
     } else if (frame.kind === "runtime") noteCheck(frame.event);
+    else if (frame.kind === "lists.stale") readAllAgain();
   },
-  onMissedFrames() {
-    for (const one of followed.values()) void read(one);
-  },
+  onMissedFrames: readAllAgain,
 });
 
 function follow(botId: string, designId: string, follower: () => void): () => void {

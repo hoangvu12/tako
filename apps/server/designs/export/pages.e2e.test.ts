@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -10,7 +10,8 @@ import { ALLOWED_DIFFERENCES, designOf, SAMPLES, type SampleNode } from "../../.
 import { CHROME_PATH, openHeadlessChrome, type HeadlessPage } from "../../../../scripts/testing/headless-chrome.ts";
 import { decodePng, encodePng } from "../../../../scripts/testing/png.ts";
 import { filesFolder, svgItWasDrawnFrom } from "../kept-files.ts";
-import { createExporter, type MadeFile } from "./exporter.ts";
+import { createExporter } from "./exporter.ts";
+import { saveIn, type SavedScreen } from "./saving.ts";
 
 const enabled = process.env.DUSK_UI_E2E === "1" || existsSync(CHROME_PATH);
 if (!enabled) console.info("skipping the exported pages e2e: no Chrome at DUSK_CDP_CHROME");
@@ -78,12 +79,10 @@ describe.skipIf(!enabled)("a Design exported as web pages", () => {
     rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   });
 
-  async function exported(design: Design, name: string, format: "png" | "html"): Promise<Array<MadeFile & { url: string }>> {
+  async function exported(design: Design, name: string, format: "png" | "html"): Promise<Array<SavedScreen & { url: string }>> {
     const into = join(root, `${name}-${format}`);
-    mkdirSync(into);
-    const made = await exporter.export(design, { format, scale: 1 }, { into, wanted: () => true });
-    if (!("files" in made)) throw new Error(JSON.stringify(made));
-    return made.files.map((file) => ({ ...file, url: pathToFileURL(join(into, file.name)).href }));
+    const saved = await saveIn(into, exporter(design, { format, scale: 1 }), () => true);
+    return saved!.map((file) => ({ ...file, url: pathToFileURL(join(into, file.name)).href }));
   }
 
   async function open(url: string, w: number, h: number): Promise<Buffer> {

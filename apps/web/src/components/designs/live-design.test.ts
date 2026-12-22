@@ -105,6 +105,13 @@ it("ends on the server's Design after the connection was gone for the rest of th
   await vi.waitFor(() => { expect(shown.play!.design).toEqual(blocks.at(-1)!.design); });
 });
 
+it("ends on the server's Design after the Device that keeps it was away", async () => {
+  await land(first);
+  onServer = blocks.at(-1)!.design;
+  await send({ kind: "lists.stale", relayedFrom: "laptop" });
+  await vi.waitFor(() => { expect(shown.play!.design).toEqual(blocks.at(-1)!.design); });
+});
+
 it("shows a change of a Shared part and of a named value in every placement", async () => {
   const [placed, taller, recolored] = stepsOf(sharedPartsJob("ferry", "bot")).flatMap(({ block }) => block ?? []).slice(1) as [LandedBlock, LandedBlock, LandedBlock];
   const buttons = () => Object.values(shown.play!.design.nodes).filter(({ name }) => name === "Button").map(({ height, background }) => [height, background]);

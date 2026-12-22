@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { Design, DesignNode } from "../../../../packages/shared/design/design.ts";
 import type { DesignExportFormat, DesignExportScale, DesignPictureFormat } from "../../../../packages/shared/design/export.ts";
@@ -17,19 +17,11 @@ import { createUniqueNames, fileName, webName } from "./names.ts";
 import { STYLES_FILE, stylesFor } from "./page.ts";
 
 export interface ExportOrder { format: DesignExportFormat; scale: DesignExportScale; node?: string }
-export interface MadeFile { name: string; w?: number; h?: number }
-export type Exported = { files: MadeFile[] } | { problem: string } | { cancelled: true };
-
-interface Progress {
-  into: string;
-  wanted(): boolean;
-  finished?(screens: number): void;
-}
+export interface ExportedFile { name: string; bytes: Uint8Array | string; /** Only on the file a Screen became. */ screen?: { w?: number; h?: number } }
 
 const SCREEN_MS = 120_000;
 const FILES = "files";
 const EXTENSIONS: Record<DesignPictureFormat, string> = { png: "png", jpeg: "jpg", webp: "webp" };
-const PRIVATE_FILE = { mode: 0o600 }, PRIVATE_FOLDER = { recursive: true, mode: 0o700 };
 
 function nodesIn(design: Design, id: string): DesignNode[] {
   const node = design.nodes[id]!;
@@ -43,66 +35,54 @@ export function createExporter(dir: string) {
   const order = <Kind extends "picture" | "page">(design: Design, screen: string, exports: ExportJob["exports"]) =>
     paintBesideTheChats<ExportReply<Kind>>({ exports, design: onlyScreen(design, screen), folder: filesFolder(dir, design.botId) } satisfies ExportJob);
 
-  async function pictures(design: Design, screens: readonly string[], { format, scale, node }: ExportOrder & { format: DesignPictureFormat }, { into, wanted, finished }: Progress): Promise<Exported> {
-    const unique = createUniqueNames(), files: MadeFile[] = [];
+  async function* pictures(design: Design, screens: readonly string[], { format, scale, node }: ExportOrder & { format: DesignPictureFormat }): AsyncGenerator<ExportedFile> {
+    const unique = createUniqueNames();
     const ending = `${scale === 1 ? "" : `@${scale}x`}.${EXTENSIONS[format]}`;
     for (const [nth, screen] of screens.entries()) {
-      if (!wanted()) return { cancelled: true };
       const id = node ?? screen, { name, type } = design.nodes[id]!;
       const reply = await order<"picture">(design, screen, { as: format, scale, node: id });
-      if ("problem" in reply) return reply;
-      const file = `${unique(fileName(name, id === screen ? `screen-${nth + 1}` : type))}${ending}`;
-      await writeFile(join(into, file), reply.bytes, PRIVATE_FILE);
-      files.push({ name: file, w: reply.w, h: reply.h });
-      finished?.(files.length);
+      if ("problem" in reply) throw new Error(reply.problem);
+      const { bytes, w, h } = reply;
+      yield { name: `${unique(fileName(name, id === screen ? `screen-${nth + 1}` : type))}${ending}`, bytes, screen: { w, h } };
     }
-    return { files };
   }
 
-  async function pages(design: Design, screens: readonly string[], { into, wanted, finished }: Progress): Promise<Exported> {
+  async function* pages(design: Design, screens: readonly string[]): AsyncGenerator<ExportedFile> {
     const kept = filesFolder(dir, design.botId), nodes = screens.flatMap((id) => nodesIn(design, id));
     const unique = createUniqueNames(), urls: Record<string, string> = {}, pixelsAcross: Record<string, number> = {};
     const { css, fontFiles } = stylesFor(nodes, (family) => keptSheet(kept, family), (file) => `${FILES}/${basename(file)}`);
-    await mkdir(join(into, FILES), PRIVATE_FOLDER);
     for (const file of new Set(fontFiles)) {
       const from = isBundled(file) ? drawingFile(file) : join(kept, file);
-      if (existsSync(from)) await copyFile(from, join(into, FILES, basename(file)));
+      if (existsSync(from)) yield { name: `${FILES}/${basename(file)}`, bytes: await readFile(from) };
     }
     for (const node of nodes) {
       for (const file of filesOf(node).filter((one) => isKeptImage(one) && !urls[one])) {
         const image = await pageImage(kept, file);
         urls[file] = `${FILES}/${unique(webName(node.name, "image"))}${image.extension}`;
         if (image.pixelsAcross) pixelsAcross[file] = image.pixelsAcross;
-        if (image.bytes) await writeFile(join(into, urls[file]), image.bytes, PRIVATE_FILE);
+        if (image.bytes) yield { name: urls[file], bytes: image.bytes };
       }
     }
-    await writeFile(join(into, STYLES_FILE), css, PRIVATE_FILE);
+    yield { name: STYLES_FILE, bytes: css };
 
-    const files: MadeFile[] = [], uniquePage = createUniqueNames(), withEmoji = hasEmoji(nodes);
+    const uniquePage = createUniqueNames(), withEmoji = hasEmoji(nodes);
     for (const [nth, screen] of screens.entries()) {
-      if (!wanted()) return { cancelled: true };
       const { html } = await order<"page">(design, screen, { as: "html", urls, pixelsAcross, withEmoji });
-      const name = `${screens.length === 1 ? "index" : uniquePage(webName(design.nodes[screen]!.name, `screen-${nth + 1}`))}.html`;
-      await writeFile(join(into, name), html, PRIVATE_FILE);
-      files.push({ name });
-      finished?.(files.length);
+      yield { name: `${screens.length === 1 ? "index" : uniquePage(webName(design.nodes[screen]!.name, `screen-${nth + 1}`))}.html`, bytes: html, screen: {} };
     }
-    return { files };
   }
 
-  return {
-    async export(stored: Design, { format, scale, node }: ExportOrder, progress: Progress): Promise<Exported> {
-      const design = plainDesign(stored), name = JSON.stringify(design.name);
-      if (!design.screens.length) return { problem: `${name} has no Screens yet.` };
-      const screen = node === undefined ? undefined : screenWith(design, node);
-      if (node !== undefined && !screen) {
-        return { problem: Object.hasOwn(stored.nodes, node) ? `${node} is in a Shared part, which lies nowhere on the Canvas. Export a placement of it.` : `There is no node with the id ${JSON.stringify(node)} in ${name}.` };
-      }
-      const screens = screen === undefined ? design.screens : [screen];
-      if (format !== "html") return pictures(design, screens, { format, scale, node }, progress);
-      if (screen !== node) return { problem: `HTML is made of whole Screens, and ${JSON.stringify(node)} is a part of ${JSON.stringify(screen)}. Export that one, or this part as a picture.` };
-      return pages(design, screens, progress);
-    },
+  return async function* exported(stored: Design, { format, scale, node }: ExportOrder): AsyncGenerator<ExportedFile> {
+    const design = plainDesign(stored), name = JSON.stringify(design.name);
+    if (!design.screens.length) throw new Error(`${name} has no Screens yet.`);
+    const screen = node === undefined ? undefined : screenWith(design, node);
+    if (node !== undefined && !screen) {
+      throw new Error(Object.hasOwn(stored.nodes, node) ? `${node} is in a Shared part, which lies nowhere on the Canvas. Export a placement of it.` : `There is no node with the id ${JSON.stringify(node)} in ${name}.`);
+    }
+    const screens = screen === undefined ? design.screens : [screen];
+    if (format !== "html") return yield* pictures(design, screens, { format, scale, node });
+    if (screen !== node) throw new Error(`HTML is made of whole Screens, and ${JSON.stringify(node)} is a part of ${JSON.stringify(screen)}. Export that one, or this part as a picture.`);
+    yield* pages(design, screens);
   };
 }
 

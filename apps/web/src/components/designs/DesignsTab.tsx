@@ -20,6 +20,7 @@ import { DesignCanvas } from "./CanvasStage";
 import { DeleteDesign, RenameDesign } from "./design-dialogs";
 import { readDesigns, useDesigns } from "./design-list";
 import { openCanvas } from "./open-canvas";
+import { whyUnread } from "./why-unread";
 
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(min(130px,calc(50%-6px)),1fr))] gap-x-3 gap-y-4";
 const TILE = "block aspect-[7/5] w-full overflow-hidden rounded-xl";
@@ -40,7 +41,8 @@ export function DesignsTab({ bot }: { bot: Bot }) {
     if (!besideTheChat) dispatch({ type: "toggleSettings", open: false });
     openCanvas({ openedFromChatId: bot.id, botId: bot.id, designId: id, name, revision, screensToShowFirst: [], returnFocusTo: event.detail === 0 ? event.currentTarget : null });
   }, [bot.id, besideTheChat, dispatch]);
-  const shows = read === null ? "reading" : read === "failed" ? "failed" : read.length ? "designs" : "empty";
+  const shows = read === null ? "reading" : "failedBecause" in read ? "failed" : read.length ? "designs" : "empty";
+  const why = read && "failedBecause" in read ? whyUnread(bot, read.failedBecause) : "";
 
   return (
     <div className="relative">
@@ -50,6 +52,7 @@ export function DesignsTab({ bot }: { bot: Bot }) {
           {shows === "failed" && (
             <Card>
               <NoteRow tone="danger">{t("design.list.failed")}</NoteRow>
+              {why && <NoteRow>{why}</NoteRow>}
               <button type="button" onClick={() => readDesigns(bot.id)} className={cn(buttonCls, "mx-2 mb-1 self-start")}>{t("common.tryAgain")}</button>
             </Card>
           )}

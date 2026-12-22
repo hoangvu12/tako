@@ -5,7 +5,7 @@ import type { DesignStore } from "./store.ts";
 const BLOCK_SAVES_WITHIN_MS = 60 * 60_000;
 const AFTER_START_MS = 60_000;
 
-export function createTidying({ store, files }: { store: DesignStore; files: KeptFiles }) {
+export function createTidying({ store, files, during }: { store: DesignStore; files: KeptFiles; during<T>(botId: string, work: () => Promise<T>): Promise<T> }) {
   const planned = new Set<string>();
 
   async function tidy(botId: string): Promise<void> {
@@ -24,7 +24,7 @@ export function createTidying({ store, files }: { store: DesignStore; files: Kep
     planned.add(botId);
     setTimeout(() => {
       planned.delete(botId);
-      if (files.botsWithFiles().includes(botId)) tidy(botId).catch((error: Error) => console.warn(`designs: the unused images and fonts of ${botId} weren't removed: ${error.message}`));
+      if (files.botsWithFiles().includes(botId)) during(botId, () => tidy(botId)).catch((error: Error) => console.warn(`designs: the unused images and fonts of ${botId} weren't removed: ${error.message}`));
     }, after).unref();
   }
 

@@ -496,10 +496,10 @@ export function workingDesignCards(): Array<{ threadId: string; message: Message
   return rows.map((row) => ({ threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
 }
 
-export function designCards(designId: string): Array<{ threadId: string; message: Message }> {
+export function designCards(of: "designId" | "botId", id: string): Array<{ threadId: string; message: Message }> {
   const rows = db()
-    .prepare("SELECT thread_id, json FROM messages WHERE kind = 'design' AND json_extract(json, '$.design.designId') = ?")
-    .all(designId) as Array<{ thread_id: string; json: string }>;
+    .prepare("SELECT thread_id, json FROM messages WHERE kind = 'design' AND json_extract(json, '$.design.' || ?) = ?")
+    .all(of, id) as Array<{ thread_id: string; json: string }>;
   return rows.map((row) => ({ threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
 }
 

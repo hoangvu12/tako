@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readdir, rm, stat } from "node:fs/promises";
+import { readdir, rm, stat } from "node:fs/promises";
 import { join, relative } from "node:path";
 import type { Design } from "../../../../packages/shared/design/design.ts";
 import type { DesignExport } from "../../../../packages/shared/design/export.ts";
 import type { Exporter, ExportOrder } from "./exporter.ts";
 import { fileName } from "./names.ts";
+import { saveIn } from "./saving.ts";
 import type { ZipEntry } from "./zip-stream.ts";
 
 const KEPT_AFTER_THE_END_MS = 15 * 60_000;
@@ -35,10 +36,8 @@ export function createDownloads(exporter: Exporter, dir: string) {
     const forgetLater = () => void setTimeout(() => (download.beingSent ? forgetLater() : forget()), KEPT_AFTER_THE_END_MS).unref();
     try {
       await leftoversGone;
-      await mkdir(folder, { recursive: true, mode: 0o700 });
-      const made = await exporter.export(design, order, { into: folder, wanted: () => !download.cancelled, finished: (done) => { download.shown = { ...download.shown, done }; } });
-      if ("cancelled" in made || download.cancelled) return forget();
-      if ("problem" in made) throw new Error(made.problem);
+      const isAllThere = await saveIn(folder, exporter(design, order), () => !download.cancelled, (done) => { download.shown = { ...download.shown, done }; });
+      if (!isAllThere) return forget();
       download.files = await allFilesIn(folder);
       download.shown = { id, done: of, of, state: "ready", file: download.files.length === 1 ? download.files[0]!.name : `${fileName(design.name, "design")}.zip` };
     } catch (error) {

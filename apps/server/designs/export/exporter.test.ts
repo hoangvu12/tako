@@ -8,7 +8,8 @@ import { designOf, type SampleNode } from "../../../../packages/shared/design-dr
 import { decodePng, type DecodedPng } from "../../../../scripts/testing/png.ts";
 import { runBlock } from "../block.ts";
 import { filesFolder } from "../kept-files.ts";
-import { createExporter, type Exported, type ExportOrder } from "./exporter.ts";
+import { createExporter, type ExportOrder } from "./exporter.ts";
+import { saveIn, type SavedScreen } from "./saving.ts";
 
 const root = mkdtempSync(join(tmpdir(), "dusk-design-export-"));
 const dir = join(root, "designs"), kept = filesFolder(dir, "pepper");
@@ -19,16 +20,16 @@ beforeAll(() => { mkdirSync(kept, { recursive: true }); });
 afterAll(() => { rmSync(root, { recursive: true, force: true }); });
 
 let exports = 0;
-async function exported(design: Design, order: ExportOrder, wanted = () => true): Promise<{ into: string; made: Exported }> {
+async function exported(design: Design, order: ExportOrder, isWanted = () => true): Promise<{ into: string; made: SavedScreen[] | { problem: string } | null }> {
   const into = join(root, `export-${exports += 1}`);
   mkdirSync(into);
-  return { into, made: await exporter.export(design, order, { into, wanted }) };
+  return { into, made: await saveIn(into, exporter(design, order), isWanted).catch((error: Error) => ({ problem: error.message })) };
 }
 
 async function filesOf(design: Design, order: ExportOrder) {
   const { into, made } = await exported(design, order);
-  if (!("files" in made)) throw new Error(JSON.stringify(made));
-  return made.files.map((file) => ({ ...file, path: join(into, file.name) }));
+  if (!Array.isArray(made)) throw new Error(JSON.stringify(made));
+  return made.map((file) => ({ ...file, path: join(into, file.name) }));
 }
 
 async function onARedPage({ path, w, h }: { path: string; w?: number; h?: number }): Promise<DecodedPng> {
@@ -121,7 +122,7 @@ describe("a Design exported as pictures", () => {
 
     let screens = 0;
     const { into, made } = await exported(named("One", "Two", "Three"), { format: "jpeg", scale: 1 }, () => (screens += 1) < 3);
-    expect(made).toEqual({ cancelled: true });
+    expect(made).toBeNull();
     expect(readdirSync(into)).toEqual(["one.jpg", "two.jpg"]);
   });
 });
