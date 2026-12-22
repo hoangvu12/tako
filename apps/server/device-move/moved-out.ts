@@ -9,19 +9,23 @@ export type MovedOut = z.infer<typeof entrySchema> & { botId: string };
 
 export function movedOutEntries(dataDir: string) {
   const file = join(dataDir, "moved-out.json");
-  const entries: Record<string, z.infer<typeof entrySchema>> = readSavedStateOrEmpty(file, z.record(z.string(), entrySchema), {});
-  const save = () => writeFileAtomic(file, `${JSON.stringify(entries)}\n`, { mode: 0o600 });
+  const entries = new Map(Object.entries(readSavedStateOrEmpty(file, z.record(z.string(), entrySchema), {})));
+  const save = () => writeFileAtomic(file, `${JSON.stringify(Object.fromEntries(entries))}\n`, { mode: 0o600 });
   return {
-    get: (botId: string): MovedOut | null => (entries[botId] ? { botId, ...entries[botId] } : null),
-    bot: (botId: string) => (entries[botId] ? { id: botId, name: entries[botId].name, moved: true } : null),
+    get(botId: string): MovedOut | null {
+      const entry = entries.get(botId);
+      return entry ? { botId, ...entry } : null;
+    },
+    bot(botId: string) {
+      const entry = entries.get(botId);
+      return entry ? { id: botId, name: entry.name, moved: true } : null;
+    },
     add({ botId, ...entry }: MovedOut): void {
-      entries[botId] = entry;
+      entries.set(botId, entry);
       save();
     },
     remove(botId: string): void {
-      if (!entries[botId]) return;
-      delete entries[botId];
-      save();
+      if (entries.delete(botId)) save();
     },
   };
 }

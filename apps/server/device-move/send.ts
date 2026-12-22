@@ -32,15 +32,14 @@ const RETRY_MS = 30_000;
 const DEVICE_SEEN_MS = 2_000;
 
 const journalSchema = z.record(z.string(), z.object({ to: z.string(), name: z.string(), phase: z.enum(["copy", "switch", "abandon"]) }));
-type Journal = z.infer<typeof journalSchema>;
 export type MoveView = { state: "moving" | "moved" | "failed"; device: { id: string; name: string }; error?: string };
 
 const sentence = (error: unknown) => (error instanceof Error && error.message.trim() ? error.message.trim().slice(0, 300) : "The move stopped.");
 
 export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; moveDuskTo(bot: string, deviceId: string): void } {
   const file = join(deps.dataDir, "device-moves-out.json");
-  const journal: Journal = readSavedStateOrEmpty(file, journalSchema, {});
-  const save = () => writeFileAtomic(file, `${JSON.stringify(journal)}\n`, { mode: 0o600 });
+  const journal = new Map(Object.entries(readSavedStateOrEmpty(file, journalSchema, {})));
+  const save = () => writeFileAtomic(file, `${JSON.stringify(Object.fromEntries(journal))}\n`, { mode: 0o600 });
   const outcomes = new Map<string, MoveView>();
   const running = new Set<string>();
   const duskFailedTo = new Map<string, string>();
@@ -91,25 +90,25 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
   }
 
   function settle(bot: string, view: MoveView): void {
-    delete journal[bot];
+    journal.delete(bot);
     save();
     outcomes.set(bot, view);
   }
 
   async function abandon(bot: string): Promise<void> {
-    const move = journal[bot]!;
+    const move = journal.get(bot)!;
     try {
       await deps.link.call(move.to, moveAbandon, { bot }, { timeoutMs: REQUEST_MS });
-      delete journal[bot];
+      journal.delete(bot);
       save();
     } catch {
-      journal[bot] = { ...move, phase: "abandon" };
+      journal.set(bot, { ...move, phase: "abandon" });
       save();
     }
   }
 
   async function failed(bot: string, error: unknown): Promise<void> {
-    const move = journal[bot]!;
+    const move = journal.get(bot)!;
     await moves.release(bot);
     console.warn(`device move: ${bot} did not move to ${move.name}: ${sentence(error)}`);
     outcomes.set(bot, { state: "failed", device: { id: move.to, name: move.name }, error: sentence(error) });
@@ -117,7 +116,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
   }
 
   async function finish(bot: string): Promise<void> {
-    const move = journal[bot]!;
+    const move = journal.get(bot)!;
     const team = { id: move.to, name: move.name };
     const record = deps.store.bot(bot);
     const on = (record?.movedTo?.held ?? []).filter((key) => key.startsWith("routine:"));
@@ -134,7 +133,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
   }
 
   async function run(bot: string): Promise<void> {
-    const move = journal[bot]!;
+    const move = journal.get(bot)!;
     const team = { id: move.to, name: move.name };
     const self = openSelfApi(deps.loopbackUrl, deps.sessions);
     try {
@@ -168,7 +167,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     } finally {
       self.close();
     }
-    journal[bot] = { ...move, phase: "switch" };
+    journal.set(bot, { ...move, phase: "switch" });
     save();
     await finish(bot);
   }
@@ -179,7 +178,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     void work().catch((error: unknown) => console.error(`device move: ${sentence(error)}`)).finally(() => running.delete(bot));
   };
 
-  for (const [bot, move] of Object.entries(journal)) {
+  for (const [bot, move] of journal) {
     if (move.phase !== "copy") continue;
     go(bot, async () => { await moves.release(bot); await abandon(bot); });
   }
@@ -187,19 +186,19 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     for (const [bot, deviceId] of duskFailedTo) if (!deps.link.devices().some((device) => device.id === deviceId && device.online)) duskFailedTo.delete(bot);
   }, DEVICE_SEEN_MS).unref();
   setInterval(() => {
-    for (const [bot, move] of Object.entries(journal)) {
+    for (const [bot, move] of journal) {
       if (move.phase === "abandon") go(bot, () => abandon(bot));
       else if (move.phase === "switch") go(bot, () => finish(bot));
     }
   }, RETRY_MS).unref();
 
   const view = (bot: string): MoveView | null => {
-    const move = journal[bot];
+    const move = journal.get(bot);
     return move && move.phase !== "abandon" ? { state: "moving", device: { id: move.to, name: move.name } } : outcomes.get(bot) ?? null;
   };
 
   const begin = (bot: string, device: { id: string; name: string }, after = () => {}) => {
-    journal[bot] = { to: device.id, name: device.name, phase: "copy" };
+    journal.set(bot, { to: device.id, name: device.name, phase: "copy" });
     save();
     outcomes.delete(bot);
     go(bot, async () => { await run(bot); after(); });
@@ -208,7 +207,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
   const moveDuskTo = (bot: string, deviceId: string) => {
     if (duskFailedTo.get(bot) === deviceId) return;
     const device = deps.link.devices().find((candidate) => candidate.id === deviceId && candidate.online);
-    if (device && !journal[bot] && !running.has(bot)) begin(bot, device, () => { if (outcomes.get(bot)?.state === "failed") duskFailedTo.set(bot, deviceId); });
+    if (device && !journal.has(bot) && !running.has(bot)) begin(bot, device, () => { if (outcomes.get(bot)?.state === "failed") duskFailedTo.set(bot, deviceId); });
   };
 
   const routes: RouteHandler = async ({ req, res, path, method, json, readBody }) => {
@@ -225,7 +224,8 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     if (device.self) return json(res, 400, { error: `${record.name} is on ${device.name} already.` });
     if (!device.online) return json(res, 409, { error: `${whyNotOnline(device)} A bot moves only to a device dusk can reach.` });
     if (record.defaultBot) return json(res, 409, { error: `${record.name} is this device's own bot, so it stays here.` });
-    const refusal = journal[bot] && journal[bot].phase !== "abandon" ? `${record.name} is moving to ${journal[bot].name}.` : botMoveRefusal(record);
+    const under = journal.get(bot);
+    const refusal = under && under.phase !== "abandon" ? `${record.name} is moving to ${under.name}.` : botMoveRefusal(record);
     if (refusal) return json(res, 409, { error: refusal });
     begin(bot, device);
     return json(res, 202, { move: view(bot) });
