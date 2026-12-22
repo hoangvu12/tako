@@ -495,7 +495,7 @@ jobs:
           merge-multiple: true
       - name: the files a release would upload
         run: |
-          bash src/.github/nightly/stage-release.sh dist src/LICENSE | xargs ls -l
+          bash src/.github/nightly/write-sums-list-uploads.sh dist src/LICENSE | xargs ls -l
           echo "plus dist/latest.json"
           cat dist/SHA256SUMS
 
@@ -524,7 +524,7 @@ jobs:
           DUSK_RELEASE_SIGNING_KEY: ${{ secrets.DUSK_RELEASE_SIGNING_KEY }}
           ANDROID_CODE: ${{ needs.android.outputs.code }}
         run: |
-          files=$(bash src/.github/nightly/stage-release.sh dist src/LICENSE)
+          files=$(bash src/.github/nightly/write-sums-list-uploads.sh dist src/LICENSE)
           node --input-type=module -e '
             import { readFileSync, writeFileSync } from "node:fs";
             import { releaseManifest } from "./src/scripts/release-manifest.ts";

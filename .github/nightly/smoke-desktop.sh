@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# usage: smoke-desktop.sh <log file> <command...>
 set -u
 log=$1
 shift
