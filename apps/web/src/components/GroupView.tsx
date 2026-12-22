@@ -112,7 +112,7 @@ import { mdPrimaryCls, mdSecondaryCls, textAreaCls, textFieldCls } from "./ui/Gr
 import { useChatFindRequests } from "@/lib/chat-find";
 import { simpleRoomHeader } from "@/lib/room-panel";
 import { friendlyError } from "@/lib/plain-error";
-import { useFolderPicker } from "@/lib/other-device";
+import { useThisComputerFolderPicker } from "@/lib/other-device";
 
 export function RoomToolChip({ message, roomId, threadId, live = false }: { message: Message; roomId?: string; threadId?: string; live?: boolean }) {
   const { state, dispatch } = useStore();
@@ -551,7 +551,7 @@ export const Transcript = memo(function Transcript({
 
 function RoomSetup({ group }: { group: Group }) {
   const { dispatch } = useStore();
-  const chooseFolder = useFolderPicker();
+  const chooseFolder = useThisComputerFolderPicker();
   const [folder, setFolder] = useState(group.cwd ?? "");
   const [instructions, setInstructions] = useState(group.bulletin);
   const [saving, setSaving] = useState(false);

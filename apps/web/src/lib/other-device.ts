@@ -19,8 +19,7 @@ export function useDeviceApi(): typeof api {
   return apiOf(useOtherDevice()?.id ?? THIS_DEVICE);
 }
 
-/** This computer's folder window, for a bot or group that lives on it; none for one that lives elsewhere. */
-export function useFolderPicker(): ((current?: string) => Promise<string | null>) | undefined {
+export function useThisComputerFolderPicker(): ((current?: string) => Promise<string | null>) | undefined {
   const elsewhere = useOtherDevice() !== null;
   return elsewhere || typeof window === "undefined" ? undefined : window.duskDesktop?.pickFolder;
 }

@@ -32,7 +32,7 @@ import { openKeySettings } from "../keys/key-focus";
 import type { ConnectorScope, ConnectorScopes } from "../../../../../packages/shared/connector-scopes";
 import type { useBotSettingsDerived } from "./useBotSettingsDerived";
 import { friendlyError } from "@/lib/plain-error";
-import { useFolderPicker } from "@/lib/other-device";
+import { useThisComputerFolderPicker } from "@/lib/other-device";
 
 /**
  * Claude keeps sessions per project folder, so the server pins each task's folder on its first turn. PATCHed directly,
@@ -43,7 +43,7 @@ export function useWorkingFolder(bot: Pick<Bot, "id" | "cwd">) {
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const pickFolder = useFolderPicker();
+  const pickFolder = useThisComputerFolderPicker();
   const canPick = pickFolder !== undefined;
 
   const save = async (cwd: string | null): Promise<string | null> => {

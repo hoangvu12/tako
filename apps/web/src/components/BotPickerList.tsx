@@ -7,9 +7,11 @@ import { rowHintCls } from "./ui/GrokDialog";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 
-/** The ticked bots a group can still take: a bot may move to another device, or leave, while its picker is open. */
-export function stillPickable(ticked: ReadonlySet<string>, bots: readonly Bot[], room?: Pick<Group, "device" | "memberIds">): Set<string> {
-  return new Set(bots.filter((bot) => ticked.has(bot.id) && (bot.device?.id === room?.device?.id || room?.memberIds.includes(bot.id))).map((bot) => bot.id));
+type RoomPlace = Pick<Group, "device" | "memberIds">;
+const canBeInRoom = (bot: Bot, room: RoomPlace | undefined) => bot.device?.id === room?.device?.id || room?.memberIds.includes(bot.id);
+
+export function stillPickable(ticked: ReadonlySet<string>, bots: readonly Bot[], room?: RoomPlace): Set<string> {
+  return new Set(bots.filter((bot) => ticked.has(bot.id) && canBeInRoom(bot, room)).map((bot) => bot.id));
 }
 
 /** Bots to pick as rows: the face, the name and Grok's small check on the chosen ones. A long list scrolls without a bar,

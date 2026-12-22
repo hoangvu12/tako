@@ -3,7 +3,7 @@ import { Folder, FolderOpen } from "../icons";
 import { api, type Group } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { useFolderPicker } from "@/lib/other-device";
+import { useThisComputerFolderPicker } from "@/lib/other-device";
 import { shortPath } from "@/lib/short-path";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { friendlyError } from "@/lib/plain-error";
@@ -18,7 +18,7 @@ export function RoomWorkingFolder({ group, heading = true }: { group: Group; hea
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const pickFolder = useFolderPicker();
+  const pickFolder = useThisComputerFolderPicker();
   const canPick = pickFolder !== undefined;
 
   const save = async (cwd: string | null) => {

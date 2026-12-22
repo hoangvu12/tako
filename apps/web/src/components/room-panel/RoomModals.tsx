@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AnimatePresence } from "motion/react";
 
 import { t } from "@/lib/i18n";
-import { useFolderPicker } from "@/lib/other-device";
+import { useThisComputerFolderPicker } from "@/lib/other-device";
 import { shortPath } from "@/lib/short-path";
 import { api, useStore, type Group } from "@/state/store";
 import { FolderPathDialog } from "../bot-panel/modals/FolderModal";
@@ -60,7 +60,7 @@ export function RoomInstructionsModal({ group }: { group: Group; onClose: () => 
 export function RoomFolderModal({ group }: { group: Group; onClose: () => void }) {
   const { capabilities } = useDesktopCapabilities();
   const home = capabilities.host?.homeDir;
-  const pickFolder = useFolderPicker();
+  const pickFolder = useThisComputerFolderPicker();
   const canPick = pickFolder !== undefined;
   const cwd = group.cwd;
   const keepsOther = chatKeepsOtherFolder(group);
