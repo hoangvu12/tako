@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # usage: browser-parts.sh <dist> plan|publish
-# A Mac app pins its browser part's SHA-256, so a published part is never replaced; the nightly cleanup skips this tag.
 set -euo pipefail
 shopt -s failglob
 dist=$1
@@ -15,7 +14,7 @@ for part in "$dist"/agent-browser-*.zip; do
   name=${part##*/}
   if grep -qxF "$name" <<< "$published"; then
     gh release download "$tag" --pattern "$name" --dir "$RUNNER_TEMP/published" --clobber
-    cmp -s "$part" "$RUNNER_TEMP/published/$name" || { echo "::error::$tag already has a different $name"; exit 1; }
+    cmp -s "$part" "$RUNNER_TEMP/published/$name" || { echo "::error::$tag already has a different $name; Mac apps pin its SHA-256, so a published part is never replaced"; exit 1; }
     echo "$name: already on $tag, same bytes"
   elif [ "$mode" = publish ]; then
     gh release upload "$tag" "$part"
