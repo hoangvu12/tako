@@ -4,7 +4,7 @@ import { openMessageFile, type OpenedMessageFile } from "../message-file.ts";
 import { botFileSource, type BotFolders } from "../pages/bundle.ts";
 import { selfContainedSvg } from "../site-icons.ts";
 import { fetchPublicPage, type PageFetchOptions } from "../wait-probes.ts";
-import type { KeptFiles } from "./kept-files.ts";
+import { svgItWasDrawnFrom, type KeptFiles } from "./kept-files.ts";
 import type { ImageLook, imageLook } from "./picture.ts";
 import { readFont, readSheet, sheetFile, uprightOf } from "./web-fonts.ts";
 
@@ -96,7 +96,7 @@ export function createBlockMedia({ files, imageLook, web, fontsFrom = FONTS_FROM
     return LINK.test(address) ? download(address, IMAGE_BYTES, IMAGE_TYPES) : fileBytes(address, sources);
   }
 
-  async function lookAt(bytes: Buffer): Promise<ImageLook & { bytes: Uint8Array; extension: string }> {
+  async function lookAt(bytes: Buffer): Promise<ImageLook & { bytes: Uint8Array; extension: string; svg: string | null }> {
     const mime = imageMimeOf(bytes);
     const head = mime ? "" : bytes.toString("utf8", 0, HEAD_CHARS);
     if (!mime && !SVG.test(head)) throw new NotCopied(PAGE.test(head) ? `${NOT_AN_IMAGE} but a web page` : NOT_AN_IMAGE);
@@ -106,13 +106,14 @@ export function createBlockMedia({ files, imageLook, web, fontsFrom = FONTS_FROM
     if (!look) throw new NotCopied("it is broken and can't be drawn");
     const megapixels = look.w * look.h / MEGAPIXEL;
     if (megapixels > MOST_MEGAPIXELS) throw new NotCopied(`it has ${Math.round(megapixels)} megapixels, and ${MOST_MEGAPIXELS} is the most`);
-    return { ...look, bytes: look.svgAsPng ?? bytes, extension: mime ? EXTENSIONS[mime]! : "png" };
+    return { ...look, svg, bytes: look.svgAsPng ?? bytes, extension: mime ? EXTENSIONS[mime]! : "png" };
   }
 
   async function copyImage(botId: string, address: string, sources: ImageSources): Promise<string> {
-    const { bytes, extension, w, h } = await lookAt(await bytesFrom(address, sources));
+    const { bytes, extension, svg, w, h } = await lookAt(await bytesFrom(address, sources));
     const name = `img_${createHash("sha256").update(bytes).digest("hex").slice(0, 16)}_${w}x${h}.${extension}`;
     files.save(botId, name, bytes);
+    if (svg) files.save(botId, svgItWasDrawnFrom(name), Buffer.from(svg));
     return name;
   }
 

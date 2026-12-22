@@ -7,7 +7,8 @@ logged, warnings, and the pictures the block asked for.
 
 `read_design` takes nothing to list your Designs, `design` to read one, by id or name, and `node` to read only the part
 under that id. With `show: "picture"` you see it, and with `show: "sizes"` you get the place and size of every node in it.
-With `bot`, a bot's name or id, it does the same with that bot's Designs.
+With `bot`, a bot's name or id, it does the same with that bot's Designs. To find an id in a large Design, the sizes are
+a much shorter answer than the nodes.
 
 `delete_design` deletes the Design with the id `design`, for good; the person may be asked first.
 
@@ -29,6 +30,10 @@ With `bot`, a bot's name or id, it does the same with that bot's Designs.
 | `TakeScreenshot(id?)` | Adds a picture of a node to the answer, or of the whole Design without an id |
 
 `index` is the place among the parent's children, from 0. Without it the node goes last.
+
+A node keeps its id through `Update` and `Move`, and what the person points at is remembered by that id. `Insert` always
+gives new ids, so `Insert("canvas", { ...Get(id), name: "Second", left: 490 })` makes a copy of a Screen. There is no undo:
+what a block changed is gone, unless you copied it before.
 
 ## Pictures and warnings
 
@@ -99,7 +104,8 @@ What a property accepts:
 - otherwise, one of the words listed
 
 Pixels are written as `12` or `"12px"`, and `rem` is 16 of them. There is no `calc()`, `vw`, `vh` or `var()`: work a
-number out in the block. Colours are hex, `rgb()`, `hsl()` or a CSS name.
+number out in the block. Colours are hex, a CSS name, `rgb()`, `hsl()`, `oklch()`, `oklab()`, `lch()`, `lab()` or
+`color(srgb ...)`, and are kept as hex.
 
 | Property | Accepts | On | What it is |
 |---|---|---|---|

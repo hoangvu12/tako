@@ -149,7 +149,7 @@ it("changes nothing when a block fails, and says where and what is allowed", asy
     draw({ name: "Empty", code: "return 1;" }, { expectError: true }),
     draw({ code: HOME }, { expectError: true }),
   ]);
-  expect(errors[0]).toBe("Nothing was changed. Line 2: TypeError: cannot read property 'id' of undefined");
+  expect(errors[0]).toMatch(/^Nothing was changed\. Line 2: TypeError: cannot read property 'id' of undefined\nThat line: /);
   expect(errors[1]).toBe("Nothing was changed. The block ran for more than 3 seconds and was stopped, at line 2 or after it.");
   expect(errors[2]).toBe("Nothing was changed. The block used more than 64 MB of memory and was stopped, at line 3 or after it.");
   expect(errors[3]).toMatch(/^Nothing was changed\. Line 2: Update: text "Title" \(\w+\) has "fontWieght", which isn't supported\. Did you mean "fontWeight"\?\nA text takes .*fontSize, fontWeight, /);

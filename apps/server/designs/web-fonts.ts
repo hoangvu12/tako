@@ -5,23 +5,23 @@ import names from "./font-names.json" with { type: "json" };
 const FAMILIES = new Map([...names.variable, ...names.static].map((family) => [family.toLowerCase(), family]));
 const VARIABLE = new Set(names.variable);
 
-export function firstKnownFamily(list: string): string | null {
-  for (const name of list.split(",")) {
-    const family = FAMILIES.get(name.trim().replace(/^(["'])(.*)\1$/, "$2").toLowerCase());
-    if (family) return family;
-  }
-  return null;
-}
+const namesIn = (list: string): string[] => list.split(",").map((name) => name.replace(/["']/g, "").trim().toLowerCase().replace(/ variable$/, ""));
+
+export const familyIn = (list: string): string | null => FAMILIES.get(namesIn(list)[0]!) ?? null;
 
 const OPEN_EQUIVALENTS = new Map([
-  ["arial", "Arimo"], ["helvetica", "Arimo"], ["helvetica neue", "Arimo"], ["times new roman", "Tinos"], ["times", "Tinos"], ["courier new", "Cousine"],
-  ["georgia", "Gelasio"], ["calibri", "Carlito"], ["cambria", "Caladea"], ["sf pro", "Inter"], ["sf pro display", "Inter"], ["sf pro text", "Inter"],
+  ["arial", "Arimo"], ["helvetica", "Arimo"], ["helvetica neue", "Arimo"], ["times new roman", "Tinos"], ["times", "Tinos"], ["serif", "Tinos"], ["courier new", "Cousine"],
+  ["georgia", "Gelasio"], ["calibri", "Carlito"], ["cambria", "Caladea"], ["verdana", "DejaVu Sans"], ["consolas", "Inconsolata"],
+  ...["sf pro", "sf pro display", "sf pro text", "system-ui", "ui-sans-serif", "-apple-system", "blinkmacsystemfont", "segoe ui", "sans-serif"].map((name) => [name, "Inter"] as const),
+  ...["ui-monospace", "sf mono", "sfmono-regular", "menlo", "monaco", "monospace"].map((name) => [name, "DejaVu Mono"] as const),
 ]);
 
 export function familiesLike(list: string): string[] {
-  const name = list.split(",")[0]!.replace(/["']/g, "").trim();
-  const open = OPEN_EQUIVALENTS.get(name.toLowerCase());
-  return open ? [open] : closeNames(name, [...FAMILIES.values()], 4);
+  const [name, ...others] = namesIn(list);
+  const open = OPEN_EQUIVALENTS.get(name!);
+  if (open) return [open];
+  const nextInList = others.map((other) => FAMILIES.get(other)).find((family) => family !== undefined);
+  return [...new Set([...(nextInList ? [nextInList] : []), ...closeNames(name!, [...FAMILIES.values()], 4)])];
 }
 
 const packageOf = (family: string) => `@fontsource${VARIABLE.has(family) ? "-variable" : ""}/${fontId(family)}`;

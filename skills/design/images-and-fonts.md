@@ -18,13 +18,15 @@ nothing changes.
 - an SVG you write: `"data:image/svg+xml,<svg xmlns=...>...</svg>"`
 
 PNG, JPEG, WebP, GIF and SVG work, up to 20 MB and 50 megapixels. A GIF shows its first picture. An SVG has to hold
-everything it needs, and letters in it aren't drawn unless they are paths.
+everything it needs, and letters in it aren't drawn unless they are paths. One from a project often has `currentColor`
+in it: an image takes no colour from the Design, so write the colour into the file, or use its `d` in a `path`.
 
 `Get` returns the name of the copy as `src`, such as `"img_3f9c0a5be1d27746_1600x900.jpg"`, with the size of the image in
 it. Use that name to show the same image again, in this Design or another of yours.
 
 Without a `width` and `height` an image has its own size, and with one of them the other follows. Give both together with
-`objectFit: "cover"` to fill a box without stretching the image.
+`objectFit: "cover"` to fill a box without stretching the image. That cuts its edges off, so a screenshot, a logo, a
+chart or a map takes `"contain"`.
 
 An image behind other nodes goes on their frame:
 
@@ -34,6 +36,12 @@ An image behind other nodes goes on their frame:
 
 `url("...")` takes what `src` takes. To darken the image under white letters, lay a frame with a gradient on it, with
 `position: "absolute"` and `inset: 0`.
+
+A map of a real place is an image too, since streets and coasts drawn from memory come out wrong. Streets: the map tiles
+of OpenStreetMap, 256 x 256 images laid edge to edge in a frame that cuts them off, with "© OpenStreetMap contributors"
+on the map. Countries and regions: an SVG you make in your folder from map data, such as Natural Earth, whose 110m files
+are for the whole world and the 50m and 10m ones for a single country. Such data takes a side on disputed borders and
+islands: check them for the people who will see the map. Names and pins go on top as nodes.
 
 ## Icons
 
@@ -56,11 +64,16 @@ Icons come by name from two sets, 24 by 24 pixels without a size. A wrong name i
 A path is one SVG path. `viewBox` is the part of its drawing that fits in the node, as in an `<svg>`. Without a `fill` it is
 black, and without a `stroke` it has none.
 
+A path is cut at the edge of its node, so leave room for half its stroke and for the head of an arrow, which is more of
+the same path. It has no dashes: a straight dashed line is a frame with a dashed `borderTop`. An arrow doesn't follow
+what it points at. Boxes with a `left`, `top`, `width` and `height` of their own give you its ends; for others,
+`read_design` with `show: "sizes"` has where they came to lie.
+
 ## Fonts
 
 `fontFamily` takes the name of any web font with an open licence, all of Google Fonts among them: `"Playfair Display"`,
 `"Space Grotesk"`, `"JetBrains Mono"`. A wrong name is an error with close ones. Fonts such as Helvetica, Arial and SF Pro
-aren't open: `"Arimo"` has Arial's widths, and `"Inter"` is close to SF Pro.
+aren't open: `"Arimo"` has Arial's widths, and `"Inter"` is close to SF Pro. Of a list with commas the first name counts.
 
 A font that comes in few weights shows the one nearest to `fontWeight`. `fontStyle: "italic"` shows the font's own italic, or
 slanted letters when it has none.
