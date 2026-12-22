@@ -185,9 +185,11 @@ describe("refusals", () => {
 
   it.each([
     ["a text on the Canvas", `Insert("canvas", { type: "text", text: "Hi" });`, `can't lie on the Canvas`],
-    ["a Screen that is nowhere on the Canvas", `Insert("canvas", { type: "frame", left: "50%" });`, `has left: "50%". It takes a number of pixels: its place on the Canvas.`],
+    ["a Screen that is nowhere on the Canvas", `Insert("canvas", { type: "frame", left: "50%" });`, `has left: "50%". It takes pixels on a Screen`],
+    ["a share on a Screen", `Insert("canvas", { type: "frame", width: "100%", paddingTop: "5%" });`, `has width: "100%". It takes pixels on a Screen, which lies in nothing it could take a share of.\na frame without a name has paddingTop: "5%".`],
     ["a Screen in a row", `Insert("canvas", { type: "frame", margin: 4 });`, `has "margin", which only a frame inside a Screen or a text takes.`],
     ["a frame that moves into a text", `const id = Insert("canvas", { type: "frame", children: [{ type: "text", children: [{ type: "text", text: "Hi" }] }, { type: "frame" }] }); const [text, frame] = Get(id).children; Move(frame.id, text.id);`, `can't go in a text: only texts can.`],
+    ["a move that makes one text too long", `const id = Insert("canvas", { type: "frame", children: [{ type: "text", name: "Story", children: [{ type: "text", text: "x".repeat(6000) }] }, { type: "text", text: "x".repeat(6000) }] }); const [story, more] = Get(id).children; Move(more.id, story.id);`, `text "Story" (a2) has a text of 12000 characters.`],
     ["words for a text made of texts", `const id = Insert("canvas", { type: "frame", children: [{ type: "text", children: [{ type: "text", text: "Hi" }] }] }); Update(Get(id).children[0].id, { text: "Bye" });`, `says what the texts in it say. Change those.`],
     ["a parent that can't hold nodes", `const id = Insert("canvas", { type: "frame", children: [{ type: "text", text: "Hi" }] }); Insert(Get(id).children[0].id, { type: "frame" });`, `can't hold other nodes`],
     ["a frame inside itself", `const id = Insert("canvas", { type: "frame", children: [{ type: "frame" }] }); Move(id, Get(id).children[0].id);`, `can't go inside itself`],

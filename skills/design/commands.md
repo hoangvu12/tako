@@ -98,7 +98,7 @@ number out in the block. Colours are hex, `rgb()`, `hsl()` or a CSS name.
 | `minHeight` | limit | all | |
 | `maxWidth` | limit | all | |
 | `maxHeight` | limit | all | |
-| `aspectRatio` | ratio | all | Width over height |
+| `aspectRatio` | ratio | frames | Width over height |
 | `margin` | margins | all but Screens | `"auto"` takes the free space |
 | `flexGrow` | number | all but Screens | The share of the free space it takes |
 | `flexShrink` | number | all but Screens | 1 without one. 0 keeps its size when there is too little room |
@@ -148,7 +148,8 @@ number out in the block. Colours are hex, `rgb()`, `hsl()` or a CSS name.
 | `whiteSpace` | `pre-wrap`, `nowrap` | texts | `nowrap` keeps it on one line. A line break in the text always counts otherwise |
 | `lineClamp` | count | texts | The most lines it shows. "…" ends the last one when words are left out |
 
-A Screen is a frame too, but one that lies on the Canvas: it has no margin, shadow or place in a row.
+A Screen is a frame too, but one that lies on the Canvas: it has no margin, shadow or place in a row, and its sizes and
+padding are pixels, not percentages.
 
 These CSS names work as well, and `Get` returns them under the names above: `flex`, `inset`, `placeItems`, `rowGap`,
 `columnGap`, `paddingTop`, `paddingRight`, `paddingBottom`, `paddingLeft`, `marginTop`, `marginRight`, `marginBottom`,

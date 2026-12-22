@@ -108,10 +108,10 @@ const places = <Property extends DesignProperty>(on: readonly DesignPlace[], ...
 
 /** The places a property counts in, as CSS has it. Anywhere else it is an error. */
 export const DESIGN_PROPERTY_PLACES: Record<DesignProperty, readonly DesignPlace[]> = {
-  ...places(["screen", "frame", "text"], "left", "top", "width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight", "aspectRatio", "position", "opacity"),
+  ...places(["screen", "frame", "text"], "left", "top", "width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight", "position", "opacity"),
   ...places(["frame", "text"], "right", "bottom", "zIndex", "margin", "flexGrow", "flexShrink", "flexBasis", "alignSelf", "justifySelf", "gridColumn", "gridRow", "filter", "transform"),
   ...places(["screen", "frame"], "display", "flexDirection", "flexWrap", "justifyContent", "alignItems", "alignContent", "justifyItems",
-    "gridTemplateColumns", "gridTemplateRows", "gridAutoColumns", "gridAutoRows", "gridAutoFlow", "gap", "padding", "overflow",
+    "gridTemplateColumns", "gridTemplateRows", "gridAutoColumns", "gridAutoRows", "gridAutoFlow", "gap", "padding", "overflow", "aspectRatio",
     "background", "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius"),
   ...places(["frame"], "boxShadow", "backdropFilter"),
   ...places(["text"], "textShadow", "lineHeight", "textAlign", "whiteSpace", "lineClamp"),

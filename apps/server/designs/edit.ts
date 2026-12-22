@@ -1,7 +1,7 @@
 import type { Design, DesignNode, DesignNodeType, DesignStyle } from "../../../packages/shared/design/design.ts";
 import type { DesignChange } from "../../../packages/shared/design/live.ts";
 import type { DesignPlace } from "../../../packages/shared/design/properties.ts";
-import { allowedFor, changesOf, fits, idleProblem, isProperty, nameProblem, placeOf } from "./check.ts";
+import { allowedFor, changesOf, fits, idleProblem, isProperty, isShareOfNothing, nameProblem, placeOf } from "./check.ts";
 
 export class NotAllowed extends Error {}
 
@@ -140,7 +140,9 @@ export class DesignEdit {
       this.#parents.set(node.id, parent.id);
       this.touched.delete(node.id);
     } else this.#parents.delete(node.id);
-    if (before !== after) for (const key of Object.keys(node)) if (isProperty(key) && (!fits(key, after) || key === "left" || key === "top")) delete node[key];
+    if (before !== after) for (const key of Object.keys(node).filter(isProperty)) {
+      if (!fits(key, after) || isShareOfNothing(key, node[key], after) || key === "left" || key === "top") delete node[key];
+    }
     this.#touch(node.id);
   }
 

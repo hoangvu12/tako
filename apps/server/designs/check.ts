@@ -72,18 +72,27 @@ const VALUE_HINTS: Partial<Record<DesignProperty, ReadonlyMap<string, string>>> 
   display: new Map([["block", ' Things go under each other with flexDirection: "column".'], ["none", " Delete what isn't shown."]]),
 };
 
+const SHARES_OF_THE_PARENT = new Set<DesignProperty>(["left", "top", "width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight", "padding"]);
+
+export const isShareOfNothing = (property: DesignProperty, value: unknown, place: DesignPlace): boolean =>
+  place === "screen" && SHARES_OF_THE_PARENT.has(property) && String(value).includes("%");
+
 export function changesOf(name: string, value: unknown, node: DesignStyle, place: DesignPlace): { changes: Changes } | { problem: string } {
   const shorthand = SHORTHANDS.get(name);
   const property = name as DesignProperty;
   const refuse = (takes: string, hint = "") => ({ problem: `has ${name}: ${JSON.stringify(value) ?? String(value)}. It takes ${takes}.${hint}` });
+  const taken = (changes: Changes) => {
+    const share = Object.entries(changes).some(([name, next]) => isShareOfNothing(name as DesignProperty, next, place));
+    return share ? refuse("pixels on a Screen, which lies in nothing it could take a share of") : { changes };
+  };
   if (shorthand) {
     const changes = shorthand.changes(value, node);
-    return changes ? { changes } : refuse(shorthand.takes);
+    return changes ? taken(changes) : refuse(shorthand.takes);
   }
   if (value === null) return { changes: { [property]: undefined } };
   const next = stored(property, value), kind: DesignValueKind = DESIGN_PROPERTIES[property];
-  if (place === "screen" && (property === "left" || property === "top") && typeof next !== "number") return refuse("a number of pixels: its place on the Canvas");
-  if (next !== null) return { changes: { [property]: next } };
+  if (place === "screen" && (property === "left" || property === "top") && next === "auto") return refuse("a number of pixels: its place on the Canvas");
+  if (next !== null) return taken({ [property]: next });
   if (typeof kind === "string") return refuse(DESIGN_VALUE_KINDS[kind]);
   return refuse(list(quoted(kind), "or"), typeof value === "string" ? VALUE_HINTS[property]?.get(value) ?? meant(value, kind) : "");
 }
