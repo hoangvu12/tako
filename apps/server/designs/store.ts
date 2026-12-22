@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Design, DesignPictureFile, DesignSummary } from "../../../packages/shared/design/design.ts";
@@ -95,6 +95,14 @@ export class DesignStore {
 
   dropPicture(botId: string, file: string): void {
     rmSync(this.#picture(botId, file), { force: true });
+  }
+
+  takeIn(botId: string, folder: string): void {
+    cpSync(folder, join(this.#dir, botId), { recursive: true });
+    for (const file of readdirSync(folder).filter((name) => DESIGN_FILE.test(name))) {
+      const design: Design = { ...JSON.parse(readFileSync(join(folder, file), "utf8")) as Design, botId };
+      writeFileAtomic(this.#file(botId, design.id), JSON.stringify(design), { mode: 0o600 });
+    }
   }
 
   removeBot(botId: string): void {

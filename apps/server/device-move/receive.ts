@@ -7,6 +7,7 @@ import { switchRoutineOn } from "../bot-moves.ts";
 import type { AutoChoice } from "../computers/auto-computer.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
+import { DesignStore } from "../designs/store.ts";
 import type { RoutineManager } from "../routines.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
 import type { Store } from "../store.ts";
@@ -21,7 +22,7 @@ import { mainBotParcelSchema } from "./main-bot-parcel.ts";
 import { parcelSchema, type Parcels } from "./parcel.ts";
 import { openSelfApi, type SelfApi, type SelfSessions } from "./self-api.ts";
 import { savedById } from "./saved-by-id.ts";
-import { documentsFolder, foldersOf, PAGES_FOLDER, singleFilesOf } from "./places.ts";
+import { designsFolder, documentsFolder, foldersOf, PAGES_FOLDER, singleFilesOf } from "./places.ts";
 import { asideFolder, asideName, putFoldersBack, setFoldersAside } from "./set-aside.ts";
 import { finishFolder, isExactly, missingFiles, placeFiles, removeExtras, wholeFolderSchema, type Destination, type WholeFolder } from "./whole-folder.ts";
 
@@ -202,6 +203,7 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
 
   const besideMainBot = (bot: string) => `tmp/device-move/${bot}-joins`;
   const documentsBeside = (bot: string) => `tmp/device-move/${bot}-documents`;
+  const designsBeside = (bot: string) => `tmp/device-move/${bot}-designs`;
 
   const destination = (bot: string): Destination => {
     const workspace = `workspaces/${bot}`;
@@ -209,7 +211,7 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
     return {
       dataDir: deps.dataDir,
       arriving: staged(bot, "placing"),
-      folders: from ? new Map([[workspace, `${from}/${OWN_FILES}`], [documentsFolder(bot), documentsBeside(bot)]]) : new Map(foldersOf(bot).map((folder) => [folder, folder])),
+      folders: from ? new Map([[workspace, `${from}/${OWN_FILES}`], [documentsFolder(bot), documentsBeside(bot)], [designsFolder(bot), designsBeside(bot)]]) : new Map(foldersOf(bot).map((folder) => [folder, folder])),
       files: from ? [] : singleFilesOf(bot),
       sharedFolder: PAGES_FOLDER,
       realNamesIn: from ?? workspace,
@@ -313,6 +315,8 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
     await once("files", () => takeInFiles(deps.dataDir, { from: besideMainBot(bot), to: `workspaces/${into}/${folder}`, parcel, staged: (upload) => staged(bot, upload) }));
     const documents = join(deps.dataDir, documentsBeside(bot));
     await once("documents", () => { if (existsSync(documents)) new BotDocuments(join(deps.dataDir, "bot-documents")).takeIn(into, documents); });
+    const designs = join(deps.dataDir, designsBeside(bot));
+    await once("designs", () => { if (existsSync(designs)) new DesignStore(join(deps.dataDir, "designs")).takeIn(into, designs); });
     for (const automation of parcel.automations) await once(`routine:${automation.id}`, () => takeInRoutine({ routines, self: api(bot) }, { bot, into, folder, parcel }, automation));
     await once("memory", async () => { joins!.notes = await joinMemory(into, folder, parcel.memory); });
     await once("waits", () => deps.parcels.takeOver(main, parcel));
