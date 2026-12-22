@@ -9,7 +9,7 @@ import { DESIGN_FONTS, designOf, SAMPLES, withFonts, type SampleNode } from "../
 import type { DesignValues } from "../../../packages/shared/design-drawing/values.ts";
 import { decodePng, type DecodedPng } from "../../../scripts/testing/png.ts";
 import { runBlock } from "./block.ts";
-import { nested } from "./edit.ts";
+import { nested } from "./parts.ts";
 import { pictureOf } from "./picture.ts";
 
 const APPROVED = join(import.meta.dirname, "../../../packages/shared/design-drawing/testing/approved");
@@ -43,11 +43,15 @@ const same = (a: DecodedPng, b: DecodedPng): boolean => {
 
 const withoutValue = (node: DesignNode, property: DesignProperty) => Object.fromEntries(Object.entries(node).filter(([name]) => name !== property)) as unknown as DesignNode;
 
-async function drawnByABot(design: Design): Promise<Design> {
-  const screens = design.screens.map((id) => JSON.stringify(nested(design, id, Infinity), (key, value) => (key === "id" ? undefined : value)));
-  const result = await runBlock({ design: Buffer.from(JSON.stringify({ ...design, screens: [], nodes: {} })), code: screens.map((screen) => `Insert("canvas", ${screen});`).join("\n"), now: 1, folder, copies: {} });
+async function drawnBy(code: string, design = designOf()): Promise<Design> {
+  const result = await runBlock({ design: Buffer.from(JSON.stringify(design)), code, now: 1, folder, copies: {} });
   if (!result.ok) throw new Error(result.error);
   return JSON.parse(Buffer.from(result.change!.design).toString()) as Design;
+}
+
+function drawnByABot(design: Design): Promise<Design> {
+  const screens = design.screens.map((id) => JSON.stringify(nested(design, id, Infinity), (key, value) => (key === "id" ? undefined : value)));
+  return drawnBy(screens.map((screen) => `Insert("canvas", ${screen});`).join("\n"), { ...design, screens: [], nodes: {} });
 }
 
 describe("pictureOf", () => {
@@ -79,6 +83,17 @@ describe("pictureOf", () => {
   it("shows nothing past a Screen's edges", async () => {
     const screens = designOf({ width: 100, height: 100, flexDirection: "column", background: RED, children: [{ width: 300, height: 50, background: BLUE }] }, { left: 150, width: 100, height: 100, background: RED });
     expect((await pictured(screens, 250)).pixel(125, 20)).toEqual([0, 0, 0]);
+  });
+
+  it("draws Shared parts and named values as the same nodes written out", async () => {
+    const [written, placed] = await Promise.all([`
+      const chip = (text, more, icon) => ({ type: "frame", alignItems: "center", gap: 6, padding: "8px 14px", background: "#29335c", borderRadius: 99, ...more, children: [...icon ? [{ type: "icon", icon, width: 16, height: 16, color: "#ffffff" }] : [], { type: "text", text, fontSize: 14, color: "#ffffff" }] });
+      Insert("canvas", { type: "frame", width: 300, padding: 20, gap: 8, background: "#f7f5f0", children: [chip("New", {}, "lucide:star"), chip("Sold 🎉", { background: "#e4572e" }, "lucide:check"), chip("Last", { borderRadius: 4 })] });`, `
+      SetVariables({ "--ink": "#29335c", "--pad": "8px 14px", "--paper": "#f7f5f0" });
+      Insert("parts", { type: "frame", name: "Chip", alignItems: "center", gap: 6, padding: "var(--pad)", background: "var(--ink)", borderRadius: 99, children: [{ type: "icon", name: "Icon", icon: "lucide:star", width: 16, height: 16, color: "#ffffff" }, { type: "text", name: "Label", text: "New", fontSize: 14, color: "#ffffff" }] });
+      Insert("canvas", { type: "frame", width: 300, padding: 20, gap: 8, background: "var(--paper)", children: [{ type: "part", part: "Chip" }, { type: "part", part: "Chip", background: "#e4572e", changes: { Icon: { icon: "lucide:check" }, Label: { text: "Sold 🎉" } } }, { type: "part", part: "Chip", borderRadius: 4, changes: { Icon: { display: "none" }, Label: { text: "Last" } } }] });`,
+    ].map(async (code) => pictured(await drawnBy(code), 300)));
+    expect(same(written!, placed!)).toBe(true);
   });
 
   it("makes only the asked Screens, as they lie on the Canvas", async () => {

@@ -1,5 +1,6 @@
 import type { CanvasKit } from "canvaskit-wasm";
 import type { Design } from "../../../packages/shared/design/design.ts";
+import { plainDesign } from "../../../packages/shared/design/plain.ts";
 import type { PlacedNode } from "../../../packages/shared/design-drawing/layout.ts";
 import type { createScreens } from "../../../packages/shared/design-drawing/screens.ts";
 import type { Texts } from "../../../packages/shared/design-drawing/text.ts";
@@ -51,7 +52,7 @@ export function createViews(CK: CanvasKit, screens: ReturnType<typeof createScre
     withAllIn(pathTo(design, id, screen).at(-1)!).map(({ part, level }) => `${"  ".repeat(level)}${sizeLine(design, part)}`));
 
   return ({ view, stored, dir }) => {
-    const design = JSON.parse(new TextDecoder().decode(stored)) as Design;
+    const design = plainDesign(JSON.parse(new TextDecoder().decode(stored)) as Design);
     const load = (some: Design) => loadFiles(some, filesFolder(dir, design.botId));
     load(design);
     if (view.kind === "check") return { warnings: warningsFor(design, view.screens) };

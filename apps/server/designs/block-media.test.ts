@@ -222,19 +222,20 @@ it("keeps the images and fonts of a Design that another bot copied, after the or
 it("removes copies that no Design has any more, and only those", async () => {
   const [HOUR, now] = [60 * 60, Date.now() / 1000];
   const { tidy } = createTidying({ store, files });
-  const sources = [image(1, 1, RED), image(2, 2, RED), image(3, 3, RED), image(4, 4, RED)];
+  const sources = [image(1, 1, RED), image(2, 2, RED), image(3, 3, RED), image(4, 4, RED), image(5, 5, RED), image(6, 6, RED)];
   sources.forEach((body, i) => { answers[`/${i + 1}.png`] = { body }; });
   offerFont("/lobster-two", { latin: "U+0-FF" });
   answers["/npm/@fontsource/lobster-two@5.9.1/files/lobster-two-latin-400-normal.woff2"] = { body: fontFile };
 
   const shop = await drawn(screen(`{ type: "image", src: "${link}/1.png" }`, `{ type: "image", src: "${link}/2.png" }`, `{ type: "text", text: "Hi", fontFamily: "Lobster Two" }`));
   const other = await drawn(screen(`{ type: "image", src: "${link}/1.png" }`, `{ type: "image", src: "${link}/3.png" }`));
-  await drawn(`const [one, two] = Get()[0].children; Delete(two.id);`, shop.id);
+  await drawn(`const [home] = Get(); Delete(home.children[1].id);
+    Insert("parts", { type: "image", name: "Logo", src: "${link}/5.png" }); Insert(home.id, { type: "part", part: "Logo", src: "${link}/6.png" });`, shop.id);
   store.remove("ada", other.id);
   for (const name of keptNames()) utimesSync(join(files.folder("ada"), name), now, now - 2 * HOUR);
   await drawn(screen(`{ type: "image", src: "${link}/4.png" }`));
   store.remove("ada", store.list("ada").find(({ id }) => id !== shop.id)!.id);
 
   await tidy("ada");
-  expect(keptNames().map((name) => name.replace(/_[\da-f]{16}_/, " ")).sort()).toEqual(["img 1x1.png", "img 4x4.png", "lobster-two.font.json", "lobster-two_5.9.1_400-normal_latin.woff2"]);
+  expect(keptNames().map((name) => name.replace(/_[\da-f]{16}_/, " ")).sort()).toEqual(["img 1x1.png", "img 4x4.png", "img 5x5.png", "img 6x6.png", "lobster-two.font.json", "lobster-two_5.9.1_400-normal_latin.woff2"]);
 });

@@ -2,6 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync } fr
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Design } from "../../../packages/shared/design/design.ts";
+import { plainDesignWithParts } from "../../../packages/shared/design/plain.ts";
 import { filesOf } from "../../../packages/shared/design-drawing/files.ts";
 import type { FontSheet } from "../../../packages/shared/design-drawing/font-choice.ts";
 import { writeFileAtomic } from "../atomic.ts";
@@ -21,7 +22,7 @@ export function keptSheet(folder: string, family: string): FontSheet | undefined
 }
 
 export function keptFilesOf(design: Design): Set<string> {
-  const files = Object.values(design.nodes).flatMap(filesOf);
+  const files = Object.values(plainDesignWithParts(design).nodes).flatMap(filesOf);
   const fonts = files.filter(isKeptFont);
   return new Set([...files.filter(isKeptImage), ...fonts, ...fonts.map(sheetFileOfFont)]);
 }
