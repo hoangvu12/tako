@@ -66,7 +66,7 @@ import { armIdleClose, engineIdleMs, sessionIdlePolicy, stopIdleClose } from "./
 import { promptHalves, withVolatileNote } from "./prompt-split.ts"; import { CLAUDE_OWN_MEMORY_OFF } from "./claude-own-memory.ts";
 import { versionAtLeast } from "./acp/version-probe.ts";
 import { applyClaudeEffort, claudeEffortByControl } from "./claude-effort.ts";
-import { claudeCostSnapshot, readCostHistory, recordCostState, restoredCostBase, turnCostFromRunningTotal } from "./claude-cost-history.ts";
+import { claudeCostSnapshot, claudeReportedWindow, readCostHistory, recordCostState, restoredCostBase, turnCostFromRunningTotal } from "./claude-cost-history.ts";
 export { claudeCostSnapshot, restoredCostBase, turnCostFromRunningTotal, type ClaudeCostSnapshot } from "./claude-cost-history.ts";
 import { CLAUDE_FLAG_FLOORS, claudeCliSupports, parseClaudeCliVersion, type ClaudeCliVersion } from "./claude-cli-version.ts";
 export { CLAUDE_FLAG_FLOORS, claudeCliSupports, parseClaudeCliVersion, type ClaudeCliVersion } from "./claude-cli-version.ts";
@@ -1583,6 +1583,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               cacheWrite: o.usage?.cache_creation_input_tokens || 0,
               output: o.usage?.output_tokens || 0,
             });
+            const contextWindow = claudeReportedWindow(session.turn?.input.model, o.modelUsage);
+            if (contextWindow) emit({ ...base(threadId, currentTurnId()), type: "thread.token-usage.updated", input: 0, output: 0, contextWindow });
             const native: NativeTurnResult = {
               ok: o.is_error !== true,
                 // An error result's stop_reason ("stop_sequence" or none) says nothing; its
