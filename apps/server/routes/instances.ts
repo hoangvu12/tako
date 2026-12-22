@@ -121,8 +121,17 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
         return json(res, 415, { error: "content-type must be application/json" });
       }
-      void registry.freshenModelLists?.(PICKER_FRESHEN).catch(() => {});
-      return json(res, 202, { ok: true });
+      const { instanceIds } = (await readBody(req, 16 * 1024) ?? {}) as { instanceIds?: unknown };
+      if (instanceIds === undefined) {
+        void registry.freshenModelLists?.(PICKER_FRESHEN).catch(() => {});
+        return json(res, 202, { ok: true });
+      }
+      if (!Array.isArray(instanceIds) || !instanceIds.every((id) => typeof id === "string")) {
+        return json(res, 400, { error: "instanceIds must be a list of engine ids" });
+      }
+      const refreshed = await Promise.allSettled(instanceIds.map((id) => registry.refreshModels(id)));
+      const failed = instanceIds.filter((_, index) => refreshed[index].status === "rejected");
+      return json(res, 200, { instances: await describeInstances(), failed });
     }
     const companyMutation = /^\/api\/instances\/(company\.[\w.-]+)(?:\/|$)/.exec(path);
     if (companyMutation && method !== "GET") return json(res, 403, { error: "Company accounts are read-only here. Manage this connection in desktop Settings." });

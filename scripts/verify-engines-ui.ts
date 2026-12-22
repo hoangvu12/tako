@@ -114,6 +114,13 @@ try {
           chatgptPlan.models = connected ? { default: "gpt-6.1-sol", options: [{ id: "gpt-6.1-sol", label: "GPT-6.1 Sol" }] } : { default: "", options: [] };
           return json({ ok: true });
         }
+        if (path === "/api/instances/refresh-models" && req.method === "POST") {
+          for (const [instanceId, id, label] of [["claude", "claude-opus-6", "Claude Opus 6"], ["codex", "gpt-6.2", "GPT-6.2"]]) {
+            const models = instances.find((instance) => instance.instanceId === instanceId)!.models;
+            if (!models.options.some((option) => option.id === id)) models.options = [{ id, label }, ...models.options];
+          }
+          return json({ instances, failed: [] });
+        }
         if (path === "/api/cli-candidates") return json({ candidates: ["/preview/bin/claude"] });
         if (path?.startsWith("/api/instances/") || path === "/api/cli-test") {
           return json({ error: "Preview only: no real account or installation is changed." }, 400);

@@ -43,9 +43,9 @@ export function CardLabel({ children, action, id }: { children: ReactNode; actio
   );
 }
 
-export function LabelAction({ children, onClick, ...rest }: { children: ReactNode; onClick: () => void; "aria-label"?: string; "data-panel-action"?: string; "data-panel-page"?: string }) {
+export function LabelAction({ children, onClick, ...rest }: { children: ReactNode; onClick: () => void; disabled?: boolean; "aria-label"?: string; "data-panel-action"?: string; "data-panel-page"?: string }) {
   return (
-    <button type="button" {...rest} onClick={onClick} className="-my-px shrink-0 rounded-md px-1.5 py-px text-[13px] leading-[18px] text-ink-secondary transition-colors duration-100 hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+    <button type="button" {...rest} onClick={onClick} className="-my-px shrink-0 rounded-md px-1.5 py-px text-[13px] leading-[18px] text-ink-secondary transition-colors duration-100 enabled:hover:bg-ink/[0.06] enabled:hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50">
       {children}
     </button>
   );

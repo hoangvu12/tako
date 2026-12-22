@@ -28,7 +28,9 @@ if (args.includes("text")) {
   process.stdin.resume();
   process.stdin.on("end", () => console.log(auth.email));
 } else {
-  createInterface({ input: process.stdin }).on("line", () => {
+  createInterface({ input: process.stdin }).on("line", (line) => {
+    const sent = JSON.parse(line);
+    if (sent.type === "control_request") return out({ type: "control_response", response: { subtype: "success", request_id: sent.request_id, response: { models: [] } } });
     out({ type: "system", subtype: "init", session_id: auth.email });
     out({ type: "assistant", message: { content: [{ type: "text", text: auth.email }] } });
     out({ type: "result", subtype: "success", result: auth.email, session_id: auth.email, usage: {} });
@@ -112,7 +114,7 @@ describe("Claude account configuration", () => {
       recorder.stop();
       expect(await provider.reviewPermission?.("review fixture only")).toBe(`${name}@example.test`);
       const recorded = calls(dirs[index]!);
-      expect(recorded).toHaveLength(4);
+      expect(recorded).toHaveLength(5);
       for (const call of recorded) {
         expect(call.configDir).toBe(dirs[index]);
         expect(call.home).toBe(process.env.HOME);

@@ -19,6 +19,7 @@ import { botSettingsFor, compactionSettingsFor, userInstructionsFor, userSetting
 import { claudeBilling, claudeCallUsage } from "./claude-billing.ts";
 import { claudeAuthFailure, claudeAuthRecovery } from "./claude-auth-recovery.ts";
 import { claudeModelExtras } from "./claude-model-extras.ts";
+import { probeClaudeModels, withListedClaudeModels } from "./claude-model-discovery.ts";
 import { claudeToolSearchSetting } from "./claude-tool-search.ts"; import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts"; import { unusableBuiltIns } from "./claude-unusable-tools.ts"; import { EMAIL_READ_TOOL_NAMES } from "../../../packages/shared/email.ts";
 import { cliExitCode } from "../../../packages/shared/usage-signals.ts";
 import { claudeElicitations } from "./claude-elicitation.ts";
@@ -636,7 +637,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
     const refreshModels = async () => {
       if (config.managed) return;
       try {
-        const resolved = await mergeLocalInject(readClaudeModelCatalog(catalogEnv), catalogEnv);
+        const listed = await probeClaudeModels(config.cli, catalogEnv);
+        const configured = readClaudeModelCatalog(catalogEnv);
+        const resolved = await mergeLocalInject(listed ? withListedClaudeModels(configured, listed) : configured, catalogEnv);
         if (resolved.options.length) models = resolved; else unconfirmedModelCatalog(models);
         await orgBlocks.refresh(true);
       } catch { unconfirmedModelCatalog(models); }

@@ -26,6 +26,7 @@
 //   FAKE_CLAUDE_QUICK_REPLY  text: `initialize` lists quick_reply_v1, and a message steered in with quick_reply true gets a
 //     system/quick_reply frame with this text after FAKE_CLAUDE_QUICK_REPLY_MS (default 0), as 2.1.353 does;
 //     FAKE_CLAUDE_INITIALIZE_MS holds the `initialize` answer that long
+//   FAKE_CLAUDE_MODELS_FILE  path of the JSON `models` array `initialize` answers with (2.1.322's shape), read on each answer
 //   FAKE_CLAUDE_EXIT_AFTER_TURN  1: exit once the turn is answered, so later turns relaunch with --resume
 //   FAKE_CLAUDE_AUTH_AFTER_TURN  1: from the second turn, answer as not-logged-in; FAKE_CLAUDE_AUTH_AFTER_WORK  1: not-logged-in
 //     calls a tool first
@@ -699,9 +700,10 @@ const readLaunchFiles = (): Record<string, unknown> => {
     } catch {}
   }
   const systemPromptPath = argAfter("--append-system-prompt-file");
-  const settingsPath = argAfter("--settings");
-  const settings = settingsPath ? JSON.parse(readFileSync(settingsPath, "utf8")) : null;
-  const settingsMode = settingsPath ? statSync(settingsPath).mode & 0o777 : null;
+  const settingsArg = argAfter("--settings");
+  const inlineSettings = settingsArg?.trimStart().startsWith("{");
+  const settings = settingsArg ? JSON.parse(inlineSettings ? settingsArg : readFileSync(settingsArg, "utf8")) : null;
+  const settingsMode = settingsArg && !inlineSettings ? statSync(settingsArg).mode & 0o777 : null;
   let systemPrompt: string | null = null;
   if (systemPromptPath) {
     try {
@@ -1584,6 +1586,10 @@ process.stdin.on("data", (c) => {
       else if (request.request?.subtype === "initialize" && process.env.FAKE_CLAUDE_QUICK_REPLY) {
         const answer = { type: "control_response", response: { subtype: "success", request_id: request.request_id, response: { capabilities: ["quick_reply_v1"] } } };
         setTimeout(() => out(answer), Number(process.env.FAKE_CLAUDE_INITIALIZE_MS ?? 0));
+      }
+      else if (request.request?.subtype === "initialize" && process.env.FAKE_CLAUDE_MODELS_FILE && existsSync(process.env.FAKE_CLAUDE_MODELS_FILE)) {
+        const models = JSON.parse(readFileSync(process.env.FAKE_CLAUDE_MODELS_FILE, "utf8"));
+        out({ type: "control_response", response: { subtype: "success", request_id: request.request_id, response: { models } } });
       }
       else out({ type: "control_response", response: { subtype: "success", request_id: request.request_id } });
       continue;

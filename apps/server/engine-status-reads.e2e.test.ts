@@ -84,6 +84,35 @@ it("probes the engine's CLI once on a later start while the model lists arrive a
   expect(probeCount(probes, "auth")).toBe(1);
 }, 60_000);
 
+it("lists a model an updated Claude Code adds once the engine's models are refreshed", async () => {
+  const home = freshHome();
+  const listed = join(home, "claude-models.json");
+  const cliLists = (rows: Array<{ value: string; resolvedModel?: string; displayName: string }>) => writeFileSync(listed, JSON.stringify(rows));
+  cliLists([{ value: "default", resolvedModel: "claude-opus-5-5", displayName: "Default (recommended)" }, { value: "opus", resolvedModel: "claude-opus-5-5", displayName: "Opus 5.5" }]);
+  const server = await boot(home, { FAKE_CLAUDE_MODELS_FILE: listed });
+  const claudeIds = (body: { instances: Array<{ instanceId: string; models: { options: Array<{ id: string }> } }> }) =>
+    body.instances.find((instance) => instance.instanceId === "claude")!.models.options.map((option) => option.id);
+  expect(claudeIds(await server.call("GET", "/api/instances"))).not.toContain("claude-opus-9");
+
+  cliLists([
+    { value: "default", resolvedModel: "claude-opus-9", displayName: "Default (recommended)" },
+    { value: "opus", resolvedModel: "claude-opus-9", displayName: "Opus 9" },
+    { value: "sonnet", displayName: "Sonnet" },
+    { value: "claude-haiku-9", resolvedModel: "claude-haiku-9", displayName: "Haiku 9 Preview" },
+    { value: "claude-sonnet-5-5-20261201", displayName: "Sonnet 5.5" },
+  ]);
+  const refreshed = await server.call("POST", "/api/instances/refresh-models", { instanceIds: ["claude"] });
+  expect(refreshed.failed).toEqual([]);
+  const options: Array<{ id: string; label: string }> = refreshed.instances.find((instance: { instanceId: string }) => instance.instanceId === "claude").models.options;
+  const ids = options.map((option) => option.id);
+  expect(options.find((option) => option.id === "claude-opus-9")).toEqual({ id: "claude-opus-9", label: "Claude Opus 9" });
+  expect(options.find((option) => option.id === "claude-haiku-9")).toEqual({ id: "claude-haiku-9", label: "Claude Haiku 9 Preview" });
+  expect(ids.indexOf("claude-opus-9")).toBeLessThan(ids.indexOf("claude-opus-5-5"));
+  expect(ids.filter((id) => id.startsWith("claude-sonnet-5-5"))).toEqual(["claude-sonnet-5-5"]);
+  expect(ids).not.toContain("sonnet");
+  expect(claudeIds(await server.call("GET", "/api/instances"))).toContain("claude-opus-9");
+}, 60_000);
+
 it("probes again after a sign-out, a model refresh, a saved key and a Claude update, and reuses the last read otherwise", async () => {
   const home = freshHome();
   const signIn = () => {
