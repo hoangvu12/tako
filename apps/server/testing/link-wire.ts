@@ -1,12 +1,15 @@
 import { createServer, request, type IncomingMessage, type ServerResponse } from "node:http";
-import { buffer } from "node:stream/consumers";
+import { buffer, json } from "node:stream/consumers";
 
-export interface LinkRequest { route: string; method?: string; path?: string }
+export interface LinkRequest { route: string; method?: string; path?: string; ended?: true }
 export interface Answer { status: number; error: string }
 type Matches = (sent: LinkRequest) => boolean;
 interface Rule { matches: Matches; apply: "hold" | { answerInstead: Answer } | { answerAfterwards: Answer }; released: Promise<void> }
 
 export interface LinkWire {
+  address: string;
+  leadTo(server: string): void;
+  actAsCurrentRelease(on: boolean): void;
   passed: LinkRequest[];
   open(): number;
   hold(matches: Matches): () => void;
@@ -26,6 +29,8 @@ export async function startLinkWire(options: { listenOn: string; server: string;
   const rules = new Set<Rule>();
   const passed: LinkRequest[] = [];
   let open = 0;
+  let server = options.server;
+  let currentRelease = false;
   const add = (matches: Matches, apply: Rule["apply"]) => {
     let release = () => {};
     const rule: Rule = { matches, apply, released: new Promise<void>((resolve) => { release = resolve; }) };
@@ -44,14 +49,20 @@ export async function startLinkWire(options: { listenOn: string; server: string;
     const sent = sentBy(req, body);
     passed.push(sent);
     open++;
-    res.once("close", () => { open--; });
+    res.once("close", () => { open--; sent.ended = true; });
     const rule = [...rules].find((one) => one.matches(sent));
     if (rule?.apply === "hold") await rule.released;
     if (rule && typeof rule.apply === "object" && "answerInstead" in rule.apply) return reply(res, sent, rule.apply.answerInstead);
     if (res.destroyed) return;
     const instead = rule && typeof rule.apply === "object" && "answerAfterwards" in rule.apply ? rule.apply.answerAfterwards : null;
-    const out = request({ host: options.server, port: options.port, path: req.url, method: req.method, headers: req.headers, localAddress: req.socket.remoteAddress }, (answer) => {
+    const headers = { ...req.headers };
+    if (currentRelease) delete headers["x-dusk-for-device"];
+    const out = request({ host: server, port: options.port, path: req.url, method: req.method, headers, localAddress: req.socket.remoteAddress }, (answer) => {
       if (instead) return void answer.resume().on("end", () => reply(res, sent, instead));
+      if (currentRelease && sent.route === "identity") return void json(answer).then((body) => {
+        const { checksRecipient: _, ...identity } = body as { checksRecipient?: boolean };
+        res.writeHead(answer.statusCode!, { "content-type": "application/json" }).end(JSON.stringify(identity));
+      });
       res.writeHead(answer.statusCode!, answer.headers);
       answer.pipe(res);
     });
@@ -61,6 +72,9 @@ export async function startLinkWire(options: { listenOn: string; server: string;
   });
   await new Promise<void>((resolve, reject) => proxy.once("error", reject).listen(options.port, options.listenOn, resolve));
   return {
+    address: options.listenOn,
+    leadTo: (next) => { server = next; },
+    actAsCurrentRelease: (on) => { currentRelease = on; },
     passed,
     open: () => open,
     hold: (matches) => add(matches, "hold"),
