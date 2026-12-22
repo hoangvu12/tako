@@ -8,7 +8,9 @@ export function isConversational(style: ReplyStyle | undefined): boolean {
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const LIST_OR_TABLE = /^ {0,3}([-*+]\s|\d{1,3}[.)]\s|\|)/;
-const IMAGE_LINE = /^ {0,3}(?:!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])?[ \t]*)+$/;
+const DESTINATION = String.raw`(?:\([^)]*\)|\[[^\]]*\])`;
+const IMAGE = String.raw`!\[[^\]]*\]${DESTINATION}?`;
+const IMAGE_LINE = new RegExp(String.raw`^ {0,3}(?:(?:${IMAGE}|\[${IMAGE}\]${DESTINATION})[ \t]*)+$`);
 const imagesOnly = (part: string) => part.split("\n").every((line) => !line.trim() || IMAGE_LINE.test(line));
 
 export interface ReplyPart {

@@ -50,27 +50,19 @@ function TextViewer({ text, open, onClose }: { text: string; open: boolean; onCl
  * app open in the in-app browser. */
 export function ViewerHost({ rootRef }: { rootRef: RefObject<HTMLElement | null> }) {
   const platform = usePlatform();
-  const [shown, setShown] = useState<{ view: PhoneView; onClose?: () => void; key: number } | null>(null);
-  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState<{ view: PhoneView; onClose?: () => void; key: number; open: boolean } | null>(null);
   const exit = useRef(0);
 
   const openView = useRef<PhoneBridge["view"]>(() => {});
   openView.current = (view, onClose) => {
     window.clearTimeout(exit.current);
     setShown((before) => {
-      if (before && onClose && before.onClose === onClose) return { view, onClose, key: before.key };
+      if (before && onClose && before.onClose === onClose) return { view, onClose, key: before.key, open: true };
       before?.onClose?.();
-      return { view, onClose, key: (before?.key ?? 0) + 1 };
+      return { view, onClose, key: (before?.key ?? 0) + 1, open: true };
     });
-    setOpen(true);
   };
-  const showing = useRef(shown);
-  showing.current = shown;
-  const dismiss = (onClose: () => void) => {
-    if (showing.current?.onClose !== onClose) return;
-    setShown(null);
-    setOpen(false);
-  };
+  const dismiss = (onClose: () => void) => setShown((now) => (now?.onClose === onClose ? null : now));
   const bridge = useMemo(() => ({ ...bridgeFor(platform, (view, onClose) => openView.current(view, onClose)), dismiss }), [platform]);
   useLayoutEffect(() => setPhoneBridge(bridge), [bridge]);
 
@@ -91,15 +83,16 @@ export function ViewerHost({ rootRef }: { rootRef: RefObject<HTMLElement | null>
   }, [rootRef, platform]);
 
   const close = () => {
-    setOpen(false);
     const done = shown;
+    const closing = (now: typeof shown) => now !== null && now.key === done?.key;
+    setShown((now) => (closing(now) ? { ...now!, open: false } : now));
     window.clearTimeout(exit.current);
-    exit.current = window.setTimeout(() => { setShown((now) => now === done ? null : now); done?.onClose?.(); }, done?.view.kind === "images" ? 0 : SHEET_EXIT_MS);
+    exit.current = window.setTimeout(() => { setShown((now) => (closing(now) && !now!.open ? null : now)); done?.onClose?.(); }, done?.view.kind === "images" ? 0 : SHEET_EXIT_MS);
   };
   useEffect(() => () => window.clearTimeout(exit.current), []);
 
   if (!shown) return null;
-  const { view, key } = shown;
+  const { view, key, open } = shown;
   if (view.kind === "images") return <ImageViewer key={key} images={view.images} initialIndex={view.index} bridge={bridge} onClose={close} />;
   if (view.kind === "code") return <CodeViewer key={key} code={view.code} lang={view.lang} open={open} onClose={close} />;
   if (view.kind === "table") return <TableViewer key={key} columns={view.columns} rows={view.rows} name={view.name} direction={view.direction} open={open} onClose={close} />;

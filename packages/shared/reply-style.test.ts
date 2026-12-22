@@ -52,6 +52,11 @@ describe("splitConversationalReply", () => {
     for (const part of parts) expect(text.slice(part.start, part.start + part.text.length)).toBe(part.text);
   });
 
+  it("keeps a run of linked pictures together", () => {
+    const text = "Two links:\n\n[![a](/workspace/a.png)](https://example.org/a)\n\n[![b](/workspace/b.png)](https://example.org/b)\n\nDone.";
+    expect(texts(text)).toEqual(["Two links:", "[![a](/workspace/a.png)](https://example.org/a)\n\n[![b](/workspace/b.png)](https://example.org/b)", "Done."]);
+  });
+
   it("keeps the indentation of an indented code block", () => {
     expect(texts("Run this:\n\n    npm test\n\nDone?")).toEqual(["Run this:", "    npm test", "Done?"]);
   });
