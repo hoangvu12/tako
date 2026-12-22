@@ -52,7 +52,7 @@ const powerOfTwoBelow = (value: number): number => 2 ** Math.floor(Math.log2(val
 
 interface Frame { design: Design; view: DesignView }
 
-export interface Frames extends DesignRenderer {
+export interface Frames extends Omit<DesignRenderer, "parts"> {
   drawAgainWith(files: ReadonlySet<string>): void;
 }
 
