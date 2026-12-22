@@ -50,6 +50,22 @@ describe("frame pacing", () => {
   });
 });
 
+describe("a working tako", () => {
+  it("keeps moving through its changes of move", async () => {
+    await Promise.all([loadMove("head-bob"), loadMove("jelly"), loadMove("fast-bounce"), loadMove("looks-behind")]);
+    const hold = holdTako("long-work", { state: "working", paint: { ink: "#ff8a00" } });
+    const drawing = document.getElementById(takoSourceId("long-work"))!;
+    let last = drawing.innerHTML, still = 0, longestStill = 0;
+    showFrames(60, 60 * 60, () => {
+      still = drawing.innerHTML === last ? still + 1 : 0;
+      longestStill = Math.max(longestStill, still);
+      last = drawing.innerHTML;
+    });
+    hold.release();
+    expect(longestStill).toBeLessThan(60);
+  }, 30_000);
+});
+
 describe("idle beats", () => {
   it("lets no more than two of thirty idle takos move at once, and none under the pointer", async () => {
     await Promise.all([loadMove("jelly"), loadMove("hop"), loadMove("looks-behind")]);

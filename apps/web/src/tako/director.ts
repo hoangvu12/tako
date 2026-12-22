@@ -89,7 +89,7 @@ export function seedOf(text: string): number {
 
 export interface Director {
   readonly state: MarkState;
-  /** Something still has to happen without being asked: a move to finish loading, or a state to pass on to its next. */
+  /** Something still has to happen without being asked: a move to load or to start, or a state to pass on to its next. */
   readonly pending: boolean;
   setState(state: MarkState): void;
   /** Plays a move once, then goes back to what the state plays. */
@@ -142,9 +142,11 @@ export function createDirector(animator: Animator, first: MarkState): Director {
 
   enter(first);
 
+  const ownMoveDue = () => own !== null && !failed && !(RULES[state].once && played);
+
   return {
     get state() { return state; },
-    get pending() { return loading !== null || RULES[state].next !== undefined; },
+    get pending() { return loading !== null || ownMoveDue() || RULES[state].next !== undefined; },
     setState(next) {
       if (RULES[next] === RULES[state]) state = next;
       else enter(next);
@@ -160,8 +162,8 @@ export function createDirector(animator: Animator, first: MarkState): Director {
       const rule = RULES[state];
       if (rule.next && rule.holdSeconds !== undefined && heldFor >= rule.holdSeconds) enter(rule.next);
       else if (loading && loadedMove(loading.move)) start(loading.move, loading.once);
-      else if (own && !loading && !failed && animator.status().standing && !(rule.once && played)) {
-        start(change ?? own, change !== null || rule.once === true);
+      else if (ownMoveDue() && !loading && animator.status().standing) {
+        start(change ?? own!, change !== null || rule.once === true);
         change = null;
       } else if (rule.changes && heldFor >= changeAt) {
         changeAt = heldFor + between(SECONDS_TO_A_CHANGE);
