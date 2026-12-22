@@ -43,7 +43,6 @@ export interface ChannelRouteDeps {
     | "createGroupTask" | "appendMessage">;
   /** What people's lines are called in this conversation (replies.ts PersonName). */
   userName(threadId: string): PersonName;
-  /** The desktop app owns this server, so a loopback caller is its owner. */
   broadcast(payload: Record<string, unknown>): void;
   actorKey(auth: RequestAuth & { kind: "session" }): string;
   threadStarters: Pick<ThreadStarters, "set">;

@@ -74,14 +74,30 @@ describe.skipIf(process.platform === "win32")("parallel room threads", () => {
       }
 
       rmSync(gate);
+      const zane = (await control("new-bot", "--name", "Zane")).bot;
       const pair = (await control("new-channel", "--name", "Pair room", "--members", `${xena.id},${yuri.id}`)).channel;
       yuri.id = (await room(pair.id)).memberIds[1];
+      const side = (await control("new-channel", "--name", "Side room", "--members", zane.id)).channel;
+      zane.id = (await room(side.id)).memberIds[0];
+      const sideThread = side.activeTaskId as string;
       const pairFirst = pair.activeTaskId as string;
-      const pairSecond = await newThread(pair.id, "Yuri's thread");
+      const pairSecond = await newThread(pair.id, "Second pair thread");
+      const busy = async (ids: string[]) => {
+        const bots = (await fleet()).bots;
+        return ids.map((id) => bots.find((bot) => bot.id === id)?.busy === true);
+      };
+      const waitingIn = async (threadId: string) => (await messages(threadId))
+        .filter((message) => message.kind === "activity" && message.tool?.name?.includes("is finishing another conversation"))
+        .map((message) => message.from?.botId).sort();
+
       await send(pair.id, pairFirst, "Take the first thread");
-      await expect.poll(async () => (await fleet()).bots.filter((bot) => bot.id === xena.id || bot.id === yuri.id).every((bot) => bot.busy), POLL).toBe(true);
+      await send(side.id, sideThread, "Take the side room");
+      for (const [threadId, botId] of [[pairFirst, xena.id], [pairFirst, yuri.id], [sideThread, zane.id]] as const) {
+        await expect.poll(() => replied(threadId, botId), POLL).toBe(true);
+      }
+      expect(await busy([xena.id, yuri.id, zane.id])).toEqual([true, true, true]);
       await send(pair.id, pairSecond, "Take the second thread");
-      await expect.poll(async () => (await task(pair.id, pairSecond))?.working, POLL).toBe(true);
+      await expect.poll(() => waitingIn(pairSecond), POLL).toEqual([xena.id, yuri.id].sort());
 
       await api("POST", `/api/groups/${pair.id}/interrupt`, { threadId: pairFirst });
       await expect.poll(async () => (await task(pair.id, pairFirst))?.working, POLL).toBe(false);

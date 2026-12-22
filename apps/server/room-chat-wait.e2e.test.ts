@@ -71,6 +71,16 @@ beforeAll(async () => {
         FAKE_CLAUDE_REPLIES: JSON.stringify(["Let me pull in @Bee for this."]),
         FAKE_CLAUDE_REPLY_STATE: join(home, "summoner-replies.txt"),
       }),
+      follower: fixture("Following-up fixture", {
+        FAKE_CLAUDE_MODE: "happy",
+        FAKE_CLAUDE_REPLIES: JSON.stringify(["@Dov one more thing: which file?"]),
+        FAKE_CLAUDE_REPLY_STATE: join(home, "follower-replies.txt"),
+      }),
+      passer: fixture("Passing fixture", {
+        FAKE_CLAUDE_MODE: "happy",
+        FAKE_CLAUDE_REPLIES: JSON.stringify(["", "The main config file."]),
+        FAKE_CLAUDE_REPLY_STATE: join(home, "passer-replies.txt"),
+      }),
     },
   }));
   const port = await freePortBlock([0, 1]);
@@ -244,6 +254,22 @@ describe("chat rooms wait for a member busy elsewhere", { timeout: 45_000 }, () 
       expect(await directReply(bee.id, "Bee, finish this first")).toBe(true);
     } finally {
       await cleanup(room?.id, [ace.id, bee.id]);
+    }
+  });
+
+  it("gives a member that passed one more turn when a teammate's reply @mentions it", async () => {
+    const cleo = await createBot("Cleo", "follower");
+    const dov = await createBot("Dov", "passer");
+    const room = await createRoom("Follow-up chat", [cleo, dov]);
+
+    try {
+      expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "@Dov say hi, then @Cleo ask Dov what you need" })).status).toBe(202);
+      await expect.poll(async () => {
+        const { room: current, messages } = await snapshot(room.id);
+        return { working: current?.working, speakers: roundSummary(messages, dov.id).speakers };
+      }, { timeout: 15_000 }).toEqual({ working: false, speakers: ["Cleo", "Dov"] });
+    } finally {
+      await cleanup(room?.id, [cleo.id, dov.id]);
     }
   });
 });
