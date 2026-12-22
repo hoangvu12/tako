@@ -87,7 +87,7 @@ function CardLook({ design }: { design: DesignCardPayload }) {
         {isLive && (
           <LiveLayer
             card={design}
-            playsSince={waitsForStage ? cameUpAt - BLOCK_COMES_FIRST_MS : null}
+            playsBlocksSince={waitsForStage ? cameUpAt - BLOCK_COMES_FIRST_MS : null}
             shownSince={cameUpAt}
             hasPicture={picture !== undefined && shownFile === picture.file}
             onCovers={onCovers}

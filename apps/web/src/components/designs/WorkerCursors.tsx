@@ -36,7 +36,7 @@ function teamOf(bots: readonly Bot[], botId: string, workers: readonly string[])
 
 function findPart(id: string, part: SeenPart): SeenPart | undefined {
   if (part.node.id === id) return part;
-  for (const child of part.children) {
+  for (const child of part.childrenBackToFront) {
     const found = findPart(id, child);
     if (found) return found;
   }
@@ -54,8 +54,8 @@ export function WorkerCursors({ live: { play, workers, isAtWork }, now, view, re
     const seen = new Map<string, SeenPart>();
     return ({ id, screen }: PlayedPart) => {
       if (!seen.has(screen)) seen.set(screen, renderer.parts(design!, screen));
-      const root = seen.get(screen)!, [start, end, , foot] = (findPart(id, root) ?? root).corners as [Point, Point, Point, Point];
-      const [low, , high] = root.corners as [Point, Point, Point, Point];
+      const root = seen.get(screen)!, [start, end, , foot] = (findPart(id, root) ?? root).cornersOnCanvas as [Point, Point, Point, Point];
+      const [low, , high] = root.cornersOnCanvas as [Point, Point, Point, Point];
       const x = start.x + (end.x - start.x) * 0.62 + (foot.x - start.x) * 0.6, y = start.y + (end.y - start.y) * 0.62 + (foot.y - start.y) * 0.6;
       return { x: Math.min(high.x, Math.max(low.x, x)), y: Math.min(high.y, Math.max(low.y, y)) };
     };

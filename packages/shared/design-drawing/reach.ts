@@ -8,7 +8,7 @@ import type { DesignValues } from "./values.ts";
 export type Reach = [left: number, top: number, right: number, bottom: number];
 
 const SIGMAS_UNTIL_A_BLUR_IS_GONE = 3;
-const fadedAfter = (sigma: number) => sigma * SIGMAS_UNTIL_A_BLUR_IS_GONE;
+export const fadedAfter = (sigma: number) => sigma * SIGMAS_UNTIL_A_BLUR_IS_GONE;
 
 const wider = ([left, top, right, bottom]: Reach, by: number): Reach => [left - by, top - by, right + by, bottom + by];
 

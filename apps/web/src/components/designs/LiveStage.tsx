@@ -15,8 +15,7 @@ const PICTURE_SETTLES_MS = 1500;
 
 export interface LiveStageProps {
   card: DesignCardPayload;
-  /** When the card came up, if its first block hasn't been seen yet. */
-  playsSince: number | null;
+  playsBlocksSince: number | null;
   shownSince: number;
   hasPicture: boolean;
   mustLeave: boolean;
@@ -44,7 +43,7 @@ function useSize(ref: RefObject<HTMLElement | null>): StageSize | null {
   return size;
 }
 
-export function LiveStage({ card, playsSince, shownSince, hasPicture, mustLeave, onCovers, onWord, onOver, onLeft }: LiveStageProps) {
+export function LiveStage({ card, playsBlocksSince, shownSince, hasPicture, mustLeave, onCovers, onWord, onOver, onLeft }: LiveStageProps) {
   const reduced = useMotionReduced();
   const drawing = useRef<HTMLCanvasElement>(null);
   const { renderer, failed } = useRenderer(drawing);
@@ -59,9 +58,9 @@ export function LiveStage({ card, playsSince, shownSince, hasPicture, mustLeave,
   const isReady = renderer !== null && play !== null;
   useLayoutEffect(() => {
     if (!isReady || hasStarted) return;
-    if (playsSince !== null) playSince(playsSince);
+    if (playsBlocksSince !== null) playSince(playsBlocksSince);
     setStarted(true);
-  }, [isReady, hasStarted, playsSince, playSince]);
+  }, [isReady, hasStarted, playsBlocksSince, playSince]);
 
   const design = useMemo(() => (hasStarted && live.design ? onlyScreensOf(live.design, card) : null), [hasStarted, live.design, card]);
   const boxes = useMemo(() => (renderer && design ? renderer.screens(design) : null), [renderer, design]);
