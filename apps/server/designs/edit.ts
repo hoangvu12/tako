@@ -35,8 +35,8 @@ function idPrefixFor(revision: number): string {
   return word;
 }
 
-export const revisionThatMade = (id: string): number =>
-  [.../^[a-z]*/.exec(id)![0]].reduce((revision, letter) => revision * 26 + letter.charCodeAt(0) - 96, 0);
+export const revisionThatMade = (id: string): number => Math.max(...id.split("-").map((made) =>
+  [.../^[a-z]*/.exec(made)![0]].reduce((revision, letter) => revision * 26 + letter.charCodeAt(0) - 96, 0)));
 
 interface Spot { level: number; parent: DesignNodeType | null; insidePart?: string; words: TextSoFar; where?: string }
 
