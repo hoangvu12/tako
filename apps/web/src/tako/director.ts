@@ -1,20 +1,19 @@
 import type { MarkState } from "../components/mascot-engine.ts";
 import type { Animator } from "./animator.ts";
 import { loadMove, loadedMove, type MoveName } from "./moves/index.ts";
-import { between, createPick, type Choices } from "./pick.ts";
+import { between, createNonRepeatingPick, type Choices } from "./pick.ts";
 
 interface StateRule {
   move?: MoveName | Choices<MoveName>;
   once?: true;
-  /** Moves a state that plays one over and over changes to for one pass, now and then. */
-  changes?: Choices<MoveName>;
+  onePassMoves?: Choices<MoveName>;
   next?: MarkState;
   holdSeconds?: number;
 }
 
 const SECONDS_TO_A_CHANGE = [8, 18] as const;
-const WORK: StateRule = { move: "head-bob", changes: [["jelly", 1], ["fast-bounce", 1], ["looks-behind", 1]] };
-const LOOKING: StateRule = { move: "looks-behind", changes: [["head-bob", 1], ["jelly", 1]] };
+const WORK: StateRule = { move: "head-bob", onePassMoves: [["jelly", 1], ["fast-bounce", 1], ["looks-behind", 1]] };
+const LOOKING: StateRule = { move: "looks-behind", onePassMoves: [["head-bob", 1], ["jelly", 1]] };
 const DONE: Choices<MoveName> = [["hop", 1], ["fast-bounce", 1], ["jump-flip", 1]];
 
 const RULES: Record<MarkState, StateRule> = {
@@ -89,8 +88,7 @@ export function seedOf(text: string): number {
 
 export interface Director {
   readonly state: MarkState;
-  /** Something still has to happen without being asked: a move to load or to start, or a state to pass on to its next. */
-  readonly pending: boolean;
+  readonly needsAdvance: boolean;
   setState(state: MarkState): void;
   /** Plays a move once, then goes back to what the state plays. */
   play(move: MoveName): void;
@@ -103,10 +101,10 @@ export function createDirector(animator: Animator, first: MarkState): Director {
   let state = first, heldFor = 0, played = false, failed = false;
   let loading: { move: MoveName; once: boolean } | null = null;
   let own: MoveName | null = null, change: MoveName | null = null, changeAt = Infinity;
-  const pick = createPick();
+  const pick = createNonRepeatingPick();
   const awaitChange = () => {
     change = null;
-    changeAt = RULES[state].changes ? heldFor + between(SECONDS_TO_A_CHANGE) : Infinity;
+    changeAt = RULES[state].onePassMoves ? heldFor + between(SECONDS_TO_A_CHANGE) : Infinity;
   };
 
   const start = (name: MoveName, once: boolean) => {
@@ -134,7 +132,7 @@ export function createDirector(animator: Animator, first: MarkState): Director {
     played = false;
     failed = false;
     awaitChange();
-    for (const [move] of rule.changes ?? []) loadMove(move).catch(() => {});
+    for (const [move] of rule.onePassMoves ?? []) loadMove(move).catch(() => {});
     own = typeof rule.move === "object" ? pick(rule.move) : rule.move ?? null;
     if (own) start(own, rule.once === true);
     else {
@@ -149,7 +147,7 @@ export function createDirector(animator: Animator, first: MarkState): Director {
 
   return {
     get state() { return state; },
-    get pending() { return loading !== null || ownMoveDue() || RULES[state].next !== undefined; },
+    get needsAdvance() { return loading !== null || ownMoveDue() || RULES[state].next !== undefined; },
     setState(next) {
       if (RULES[next] === RULES[state]) state = next;
       else enter(next);
@@ -169,9 +167,9 @@ export function createDirector(animator: Animator, first: MarkState): Director {
       else if (ownMoveDue() && !loading && animator.status().standing) {
         start(change ?? own!, change !== null || rule.once === true);
         change = null;
-      } else if (rule.changes && heldFor >= changeAt) {
+      } else if (rule.onePassMoves && heldFor >= changeAt) {
         awaitChange();
-        const next = pick(rule.changes);
+        const next = pick(rule.onePassMoves);
         if (loadedMove(next)) {
           change = next;
           animator.stand();

@@ -10,7 +10,7 @@ export const MARK_STATES = [
 ] as const;
 export type MarkState = (typeof MARK_STATES)[number];
 
-/** App moments a mark answers with a short move. `open`: its bot was chosen. `tap`: the mark itself was double-clicked. */
+/** App moments a mark answers with a short move. `open`: its bot was chosen. `tap`: the mark itself was pressed. */
 export type MarkReaction = "hop" | "greet" | "startle" | "cheer" | "nod" | "spin" | "wiggle" | "lookAround" | "open" | "tap";
 export type MarkGaze = { x: number; y: number };
 

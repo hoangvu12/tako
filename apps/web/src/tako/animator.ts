@@ -31,7 +31,6 @@ export interface TakoFrame {
 export interface AnimatorStatus {
   /** The move playing, or waiting for the one playing to end; null when the tako stands. */
   move: MoveName | null;
-  /** In the standing drawing, with no move playing or being left. */
   standing: boolean;
   /** Nothing left to draw: standing, no blink, glance or change of face under way. */
   settled: boolean;

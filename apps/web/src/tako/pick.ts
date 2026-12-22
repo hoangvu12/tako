@@ -1,8 +1,7 @@
 export type Choices<T> = readonly (readonly [choice: T, weight: number])[];
-export type Pick = <T>(choices: Choices<T>) => T;
+export type NonRepeatingPick = <T>(choices: Choices<T>) => T;
 
-/** Picks by weight, and from the same choices never the one it picked last. */
-export function createPick(): Pick {
+export function createNonRepeatingPick(): NonRepeatingPick {
   const last = new Map<Choices<unknown>, unknown>();
   return (choices) => {
     const fresh = choices.filter(([choice]) => choice !== last.get(choices));

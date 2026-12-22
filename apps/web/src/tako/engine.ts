@@ -5,7 +5,7 @@ import { takoMarkup, type TakoPaint } from "./draw.ts";
 import { faceLook, stateFace } from "./faces.ts";
 import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks.ts";
 import { loadedMove, type MoveName } from "./moves/index.ts";
-import { between, createPick, type Choices, type Pick } from "./pick.ts";
+import { between, createNonRepeatingPick, type Choices, type NonRepeatingPick } from "./pick.ts";
 import { REST } from "./puppet/rest.ts";
 import { blinkShows } from "./puppet/tako.ts";
 import { ANY_ROOM, FULL_TRAVEL, fitFor, shiftInRoom, type Fit, type Room } from "./room.ts";
@@ -36,7 +36,6 @@ export const SIDEBAR_IDLE_BEATS = true;
 export interface TakoHold {
   setState(state: MarkState): void;
   play(move: MoveName): void;
-  /** Plays one of a few moves, for a bot the person just opened. */
   greet(): void;
   blink(): void;
   setGaze(gaze: Gaze | null): void;
@@ -50,7 +49,7 @@ interface Live {
   node: SVGGElement;
   animator: Animator;
   director: Director;
-  pick: Pick;
+  pick: NonRepeatingPick;
   paint: TakoPaint;
   states: Map<object, MarkState>;
   asleep: boolean;
@@ -277,7 +276,7 @@ function tick(now: number) {
   }
   let moving = false;
   for (const live of ticked) {
-    live.asleep = !live.stale && live.animator.status().settled && !live.director.pending;
+    live.asleep = !live.stale && live.animator.status().settled && !live.director.needsAdvance;
     if (!live.asleep) moving = true;
     else {
       if (!live.glancing) live.inBeat = false;
@@ -312,7 +311,7 @@ function born(who: string, state: MarkState, paint: TakoPaint): Live {
   stageNode().appendChild(node);
   const animator = createAnimator(stateFace(state));
   const live: Live = {
-    node, animator, director: createDirector(animator, state), pick: createPick(), paint, states: new Map(), asleep: false, surfaces: new Set(), seen: new Set(), rooms: new Map(), roomAim: ANY_ROOM, room: ANY_ROOM, roomStale: false, measuredAt: 0, playing: null, aim: FULL_TRAVEL, fit: FULL_TRAVEL,
+    node, animator, director: createDirector(animator, state), pick: createNonRepeatingPick(), paint, states: new Map(), asleep: false, surfaces: new Set(), seen: new Set(), rooms: new Map(), roomAim: ANY_ROOM, room: ANY_ROOM, roomStale: false, measuredAt: 0, playing: null, aim: FULL_TRAVEL, fit: FULL_TRAVEL,
     drawn: "", drawnAt: 0, drawnStanding: true, stale: false, beating: new Set(), hovering: new Set(), gazes: new Map(), glancing: false, inBeat: false,
   };
   lives.set(who, live);
