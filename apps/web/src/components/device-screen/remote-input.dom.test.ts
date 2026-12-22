@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { ScreenInput } from "../../../../../packages/shared/screens";

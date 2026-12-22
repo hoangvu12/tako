@@ -5481,7 +5481,7 @@
   "deviceScreen.refused.admin": "Only {name} itself can use this administrator window",
   "deviceScreen.refused.prompt": "Windows is asking for permission. Answer on {name}.",
   "deviceScreen.sendKeys": "Send keys",
-  "deviceScreen.altTab": "Alt + Tab",
+  "deviceScreen.altTab": "Alt+Tab",
   "deviceScreen.windowsKey": "Windows key",
   "deviceScreen.giveBack": "Give back",
   "deviceScreen.stop": "Stop",
