@@ -63,8 +63,6 @@ export const COMPUTERS: readonly Action[] = [
   action("web-panel.framing", "GET /api/web-panels/framing", "Check whether a page can show in a web panel", { url: z.string(), origin: z.string().optional() }, { risk: "everyday" }),
   action("device.list", "GET /api/devices", "See your devices", {}, { risk: "everyday" }),
   action("device.bot-devices", "GET /api/bots/:id/devices", "See the devices a bot can start work on", {}, { risk: "everyday" }),
-  action("phone.list", "GET /api/phones", "See paired phones and their apps", {}, { risk: "everyday" }),
-  action("phone.remove", "DELETE /api/phones/:key", "Remove a phone", {}, { risk: "approval" }),
   action("mobile.pairing", "POST /api/mobile/pairing", "Pair a phone with this computer", {}, { risk: "approval" }),
   action("mobile.devices", "GET /api/mobile/devices", "See paired mobile devices", {}, { risk: "everyday" }),
   action("mobile.unpair", "DELETE /api/mobile/devices/:id", "Unpair a phone", {}, { risk: "approval" }),

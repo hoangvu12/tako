@@ -1,10 +1,16 @@
-// Whose turn may use the desktop owner's phones, off a Cloud home: the Cloud owner test with
-// the desktop's owner in place of the Cloud owner. The owner is whoever works at this machine or holds an admin session;
+// Whose turn may use the desktop owner's Mac. The owner is whoever works at this machine or holds an admin session;
 // a bot's ask counts only as this turn's own request, and only while the work it carries came from the user; a routine's
 // run and its reports are the owner's only while the owner wrote it and nobody else has changed it since; a webhook's
 // payload and an outside event's run stay someone else's words.
-import type { CloudOwnerTurn } from "../cloud-owner-turns.ts";
-import type { LoopbackTrust } from "../request-auth.ts";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
+import { createCloudRoutineAuthors, ownerTurnRefusal, type CloudOwnerTurn } from "../cloud-owner-turns.ts";
+import { personKey } from "../person-key.ts";
+import type { LoopbackTrust, RequestAuth } from "../request-auth.ts";
+import type { Routine } from "../routines.ts";
+import type { SessionRegistry } from "../sessions.ts";
+import type { Store } from "../store.ts";
 
 type Line = CloudOwnerTurn["thread"][number];
 /** The lines as the store keeps them: what they say about where their words came from, beyond the owner test's fields. */
@@ -32,8 +38,8 @@ export interface DesktopOwnerDeps {
 export const NOT_THE_OWNER = "not-the-owner";
 
 /** One desktop owner exists only where one person uses this server: never where sign-in lets several people in (each
- * admin would reach every admin's phones), and never where a request from this machine is a service, not the owner. */
-export function desktopPhonesOffered(server: { sharedMembership: boolean; loopbackTrust: LoopbackTrust }): boolean {
+ * admin would reach every admin's Mac), and never where a request from this machine is a service, not the owner. */
+export function oneDesktopOwner(server: { sharedMembership: boolean; loopbackTrust: LoopbackTrust }): boolean {
   return !server.sharedMembership && server.loopbackTrust !== "service";
 }
 
@@ -86,6 +92,49 @@ export function desktopOwnerTurn(base: DesktopTurn, deps: DesktopOwnerDeps): Clo
     routineRun: () => {
       const run = base.routineRun();
       return run && { ...run, ownerStarted: run.triggerSource === "manual" ? run.ownerStarted : run.triggerSource !== "webhook" };
+    },
+  };
+}
+
+type Turn = { botId: string; threadId: string; generation: string };
+
+export function createDesktopOwner(deps: {
+  dataDir: string;
+  offered(): boolean;
+  store: Pick<Store, "messagesFor">;
+  sessions: Pick<SessionRegistry, "list">;
+  routines(): { listRoutines(): Routine[] } | null;
+  ownerOrAdmin(auth: RequestAuth): boolean;
+  cloudOwnerTurn(turn: Turn): CloudOwnerTurn;
+  originIsUser(turn: Turn): boolean;
+}) {
+  const file = join(deps.dataDir, "owner-routines.json");
+  const recordsExisted = existsSync(file);
+  const routineAuthors = createCloudRoutineAuthors(file);
+  return {
+    routineAuthors,
+    ownsTurn(turn: Turn): boolean {
+      if (!deps.offered()) return false;
+      return ownerTurnRefusal(desktopOwnerTurn({ ...deps.cloudOwnerTurn(turn), thread: deps.store.messagesFor(turn.threadId) }, {
+        adminPersons: () => new Set(deps.sessions.list().filter((session) => session.scopes.includes("admin")).map((session) => personKey(session))),
+        originIsUser: () => deps.originIsUser(turn),
+        ownerWrote: (id) => {
+          const routine = deps.routines()?.listRoutines().find((candidate) => candidate.id === id);
+          return Boolean(routine && routineAuthors.authored(routine.id, routine));
+        },
+      })) === null;
+    },
+    adoptRoutines() {
+      adoptExistingRoutines({
+        recordsExisted, offered: deps.offered(),
+        otherPeople: deps.sessions.list().some((session) => !session.scopes.includes("admin")),
+        routines: deps.routines()?.listRoutines() ?? [],
+        record: (routine) => routineAuthors.record(routine.id, routine), persist: () => routineAuthors.persist(),
+      });
+    },
+    routineEdited(auth: RequestAuth, routine: Routine, ownersAgain: boolean) {
+      if (!deps.ownerOrAdmin(auth)) routineAuthors.forget(routine.id);
+      else if (ownersAgain) routineAuthors.record(routine.id, routine);
     },
   };
 }

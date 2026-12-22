@@ -401,7 +401,7 @@ export function trimmedToolsNotice(trimmed: readonly TrimmedChatMcpServer[]): st
 
 const BUILT_IN_NAMES: Readonly<Record<string, string>> = {
   browser: "its browser", composio: "your connected apps", [OWN_APPS_SERVER]: "your own apps", [HOST_SHELL_SERVER]: "this computer's command line",
-  data: "Data", email: "Email", device: "your phone's apps", computer: "its computer",
+  data: "Data", email: "Email", device: "your Mac", computer: "its computer",
 };
 
 /** What the person hears about a turn's MCP servers before the model runs, one line each. */

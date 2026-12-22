@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { browserUnavailableReason, phoneAppEnabled } from "@/lib/feature-flags";
+import { browserUnavailableReason } from "@/lib/feature-flags";
 import { ChevronDown, ChevronRight, FolderOpen, Plus } from "../../icons";
 
 import { apiOf, THIS_DEVICE } from "@/lib/device-facts";
@@ -14,7 +14,6 @@ import { shortPath } from "@/lib/short-path";
 import { isOwnThreadFolder } from "../../../../../packages/shared/thread-folder";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { Switch } from "../SettingsPrimitives";
-import { PhoneAppsCard } from "./PhoneAppsCard";
 import { MacAccessCard } from "./MacAccessCard";
 import { ProposalStatus } from "./ProposalStatus";
 import { ToolSelectionCard } from "./ToolSelectionCard";
@@ -756,7 +755,6 @@ export function AccessSection({
         )}
       </div>}
 
-      {shows("phone") && phoneAppEnabled() && <PhoneAppsCard bot={bot} patch={patch} />}
       {!draft && shows("phone") && <MacAccessCard bot={bot} patch={patch} />}
       {shows("mcp") && <McpServersCard bot={bot} patch={patch} />}
       {shows("tools") && <ToolSelectionCard key={bot.id} bot={bot} engineKind={derived.engine?.driverKind} />}

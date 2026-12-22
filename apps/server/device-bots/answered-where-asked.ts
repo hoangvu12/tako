@@ -281,9 +281,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "PUT /api/mobile/activity", "DELETE /api/mobile/activity", "PUT /api/mobile/activity-start", "DELETE /api/mobile/activity-start", "PUT /api/mobile/desktop",
       "GET /api/mobile/device", "POST /api/mobile/device", "GET /api/mobile/devices", "DELETE /api/mobile/devices/([\\w-]{1,64})", "DELETE /api/mobile/devices/[\\w-]+",
       "POST /api/mobile/pairing", "PUT /api/mobile/presence", "POST /api/mobile/push", "GET /api/mobile/push", "PUT /api/mobile/push", "DELETE /api/mobile/push",
-      "POST /api/mobile/push/test", "POST /api/mobile/redeem", "GET /api/mobile/routes", "GET /api/phones", "DELETE /api/phones/([^/]+)", "GET /api/phones/self",
-      "PUT /api/phones/self", "DELETE /api/phones/self", "GET /api/phones/self/jobs", "POST /api/phones/self/jobs/([\\w-]+)/(lease|result)",
-      "POST /api/phones/self/jobs/[\\w-]+/(?:lease|result)",
+      "POST /api/mobile/push/test", "POST /api/mobile/redeem", "GET /api/mobile/routes",
     ],
   },
   {

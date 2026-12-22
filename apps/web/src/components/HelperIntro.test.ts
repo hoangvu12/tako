@@ -12,13 +12,12 @@ import { rememberConnectorStatus } from "@/lib/connected-apps";
 
 const f = vi.hoisted(() => ({
   state: {} as Record<string, unknown>, dispatch: vi.fn(), local: false, reduced: false,
-  services: {} as Record<string, { connected: boolean }>, phones: [] as unknown[], found: null as unknown, detect: vi.fn(),
+  services: {} as Record<string, { connected: boolean }>, found: null as unknown, detect: vi.fn(),
   followups: [] as unknown[], saves: true, bots: 0, routines: 0,
 }));
 vi.mock("@/state/store", () => ({
   useStore: () => ({ state: f.state, dispatch: f.dispatch }),
   api: async (path: string, init?: { body?: string }) => {
-    if (path === "/api/phones") return { phones: f.phones };
     if (path.endsWith("/helper-followup")) {
       const body = JSON.parse(init?.body ?? "{}");
       f.followups.push(body);
@@ -80,7 +79,6 @@ beforeEach(() => {
   f.local = false;
   f.reduced = false;
   f.services = {};
-  f.phones = [];
   f.found = null;
   f.followups = [];
   f.saves = true;

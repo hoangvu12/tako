@@ -60,7 +60,6 @@ const ENTRY_POINTS = [
   "harness-mcp-proxy.ts",
   "drivers/agents-proxy.ts",
   "drivers/dweb-proxy.ts",
-  "drivers/phone-proxy.ts",
   // the built-in voice's ONNX Runtime, apart from the harness
   "local-voice/voice-worker.ts",
   // the bot box (apps/server/bot-box): the in-box bridge, the probe the self-check runs inside a box, and the check by hand

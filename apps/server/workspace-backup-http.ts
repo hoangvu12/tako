@@ -1,4 +1,3 @@
-import { isLongPollPath } from "./routes/phones.ts";
 import { randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, lstatSync, mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -32,7 +31,7 @@ export function isWorkspaceBackupSessionControl(method: string, path: string): b
 
 export function tracksWorkspaceRequest(method: string, path: string): boolean {
   return path.startsWith("/api/") && path !== "/api/events" && path !== "/api/health" && path !== "/api/sync/changes"
-    && !isLongPollPath(path) && !isWorkspaceBackupSessionControl(method, path);
+    && path !== "/api/mac/self/jobs" && !isWorkspaceBackupSessionControl(method, path);
 }
 
 /** Admin-only; passwords and raw credential metadata never appear in URLs, responses, logs or broadcasts. */

@@ -20,18 +20,18 @@ const turn = { botId: "nova", threadId: "t1", generation: "g1" };
 
 let dir: string, server: Server, base: string, mac: MacControl;
 let bots: Record<string, { id: string; name: string; macControl?: boolean }>;
-let enabled: boolean, owner: string | null, auths: Record<string, RequestAuth>;
+let enabled: boolean, ownersTurn: boolean, auths: Record<string, RequestAuth>;
 
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "dusk-mac-host-"));
   bots = { nova: { id: "nova", name: "Nova" } };
   enabled = true;
-  owner = "owner";
+  ownersTurn = true;
   auths = { mac: MAC, phone: session({ cookieOnly: true }), member: session({ teamRole: "member" }), guest: session({}, ["client"]), loopback: { kind: "loopback", scopes: ["admin", "client"] } };
   mac = createMacControl({
     dataDir: dir, offered: () => true, enabled: () => enabled, setEnabled: (on) => { enabled = on; },
     ownerOrAdmin: (auth) => auth.kind === "loopback" || auth.scopes.includes("admin"), live: () => true,
-    bot: (id) => bots[id], turnOwner: () => owner, active: () => true,
+    bot: (id) => bots[id], ownsTurn: () => ownersTurn, active: () => true,
     openFile: async (_turn, source) => ({ name: source.split("/").pop()!, bytes: 5, open: () => Readable.from([Buffer.from("hello")]) }),
     computerFile: async () => { throw new Error("there is no such file on your cloud computer"); },
   });
@@ -87,7 +87,7 @@ describe("the owner's Mac", () => {
     enabled = false;
     expect(mac.tools(turn)).toEqual([]);
     enabled = true;
-    owner = null;
+    ownersTurn = false;
     expect(mac.tools(turn)).toEqual([]);
     expect((await mac.call({ name: "mac_exec", arguments: { command: "ls" } }, turn, () => {})).content[0]).toMatchObject({ text: expect.stringContaining("only the owner's own turns") });
     mac.close();

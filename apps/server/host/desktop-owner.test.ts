@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { ownerTurnRefusal, type CloudOwnerTurn } from "../cloud-owner-turns.ts";
-import { adoptExistingRoutines, desktopOwnerTurn, desktopPhonesOffered, NOT_THE_OWNER, type DesktopTurn } from "./owner.ts";
+import { adoptExistingRoutines, desktopOwnerTurn, NOT_THE_OWNER, oneDesktopOwner, type DesktopTurn } from "./desktop-owner.ts";
 
 const ADMIN = "p_admin", MEMBER = "p_member", ROUTINE = "routine-1", WEBHOOK = "webhook-1";
 const said = (id: string, extra: Record<string, unknown> = {}) => ({ id, role: "user", ...extra });
@@ -21,7 +21,7 @@ const deps = (overrides: { originIsUser?: boolean; written?: string[] } = {}) =>
 });
 const owners = (turn: DesktopTurn, d = deps()) => ownerTurnRefusal(desktopOwnerTurn(turn, d)) === null;
 
-describe("whose turn may use the desktop owner's phones", () => {
+describe("whose turn may use the desktop owner's Mac", () => {
   it("a line typed at this machine, with no person on it, is the owner's", () => {
     expect(owners(base())).toBe(true);
   });
@@ -105,14 +105,13 @@ describe("whose turn may use the desktop owner's phones", () => {
   });
 });
 
-describe("where the desktop owner's phones are offered", () => {
+describe("whether one person owns this desktop", () => {
   it("only where one person uses the server and a local request is the owner", () => {
-    expect(desktopPhonesOffered({ sharedMembership: false, loopbackTrust: "owner" })).toBe(true);
-    // Sign-in lets several people in: each admin would reach every admin's phones.
-    expect(desktopPhonesOffered({ sharedMembership: true, loopbackTrust: "owner" })).toBe(false);
+    expect(oneDesktopOwner({ sharedMembership: false, loopbackTrust: "owner" })).toBe(true);
+    expect(oneDesktopOwner({ sharedMembership: true, loopbackTrust: "owner" })).toBe(false);
     // A request from this machine is a service (a hosted workspace's or a headless server's shell), not the owner.
-    expect(desktopPhonesOffered({ sharedMembership: false, loopbackTrust: "service" })).toBe(false);
-    expect(desktopPhonesOffered({ sharedMembership: true, loopbackTrust: "service" })).toBe(false);
+    expect(oneDesktopOwner({ sharedMembership: false, loopbackTrust: "service" })).toBe(false);
+    expect(oneDesktopOwner({ sharedMembership: true, loopbackTrust: "service" })).toBe(false);
   });
 });
 
@@ -135,7 +134,7 @@ describe("routines that were already there when authorship started being recorde
     expect(run({ routines: [] })).toEqual({ adopted: 0, recorded: [], persisted: 1 });
   });
 
-  it("are never adopted once records exist, where phones are not offered, or while any other person has a session here", () => {
+  it("are never adopted once records exist, where several people sign in, or while any other person has a session here", () => {
     expect(run({ recordsExisted: true })).toEqual({ adopted: 0, recorded: [], persisted: 0 });
     expect(run({ offered: false })).toEqual({ adopted: 0, recorded: [], persisted: 0 });
     expect(run({ otherPeople: true })).toEqual({ adopted: 0, recorded: [], persisted: 0 });

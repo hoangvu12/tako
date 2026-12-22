@@ -11,36 +11,36 @@ import { loadBundledSkills, loadUserSkills, mergeSkills, parseSkillManifest, ren
 const instructionsFor = (text: string, capabilities: string[], skills: BundledSkill[], options?: { includeRoot?: boolean }) =>
   renderSkillInstructions(selectBundledSkills(text, capabilities, skills), options);
 
-const phone: BundledSkill = {
-  directory: "/skills/phone-harness",
-  instructions: "---\nname: phone-harness\ndescription: test\n---\nUse phone tools.",
+const notes: BundledSkill = {
+  directory: "/skills/meeting-notes",
+  instructions: "---\nname: meeting-notes\ndescription: test\n---\nUse notes tools.",
   manifest: {
-    id: "phone-harness",
-    name: "Phone Harness",
+    id: "meeting-notes",
+    name: "Meeting notes",
     version: "0.1.0",
-    description: "Control a phone",
+    description: "Write up a meeting",
     defaultEnabled: true,
-    triggerTerms: ["android", "phone"],
-    requiredCapabilities: ["phoneMcp"],
+    triggerTerms: ["minutes", "meeting"],
+    requiredCapabilities: ["notesMcp"],
   },
 };
 
 describe("bundled skill library", () => {
   it("selects a skill only when both its trigger and capability are present", () => {
-    const rendered = instructionsFor("Open Uber on my Android", ["phoneMcp"], [phone]);
-    expect(rendered).toContain("Use phone tools");
-    expect(rendered).not.toContain('root="/skills/phone-harness"');
-    expect(instructionsFor("Open Uber on my Android", ["phoneMcp"], [phone], { includeRoot: true }))
-      .toContain('root="/skills/phone-harness"');
-    expect(instructionsFor("Open Uber on my Android", [], [phone])).toBe("");
-    expect(instructionsFor("Write a poem", ["phoneMcp"], [phone])).toBe("");
+    const rendered = instructionsFor("Write up the meeting", ["notesMcp"], [notes]);
+    expect(rendered).toContain("Use notes tools");
+    expect(rendered).not.toContain('root="/skills/meeting-notes"');
+    expect(instructionsFor("Write up the meeting", ["notesMcp"], [notes], { includeRoot: true }))
+      .toContain('root="/skills/meeting-notes"');
+    expect(instructionsFor("Write up the meeting", [], [notes])).toBe("");
+    expect(instructionsFor("Write a poem", ["notesMcp"], [notes])).toBe("");
   });
 
   it("requires the manifest id to match its isolated folder", () => {
     expect(() => parseSkillManifest({
-      ...phone.manifest,
+      ...notes.manifest,
       id: "other-skill",
-    }, "/skills/phone-harness")).toThrow(/invalid id/);
+    }, "/skills/meeting-notes")).toThrow(/invalid id/);
   });
 
   it("loads a user skill without letting a broken sibling disable it", () => {
@@ -61,7 +61,7 @@ describe("bundled skill library", () => {
   });
 
   it("does not let a user skill shadow a bundled skill id", () => {
-    expect(mergeSkills([phone], [{ ...phone, instructions: "user replacement" }])).toEqual([phone]);
+    expect(mergeSkills([notes], [{ ...notes, instructions: "user replacement" }])).toEqual([notes]);
   });
 
   it("treats a non-directory user skill root as empty", () => {

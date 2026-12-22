@@ -2,12 +2,9 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
-import { DEVICE_PROXY_TIMEOUT_MS, HARNESS_PROXY_TIMEOUT_MS, MAC_CALL_BUDGET_MS, PHONE_SEND_BUDGET_MS } from "./harness-budget.ts";
+import { DEVICE_PROXY_TIMEOUT_MS, HARNESS_PROXY_TIMEOUT_MS } from "./harness-budget.ts";
 import { MAC_EXEC_MAX_SECONDS, macJobTimeoutMs } from "./mac-control/tools.ts";
 import { MAC_TOOL_NAMES } from "../../packages/shared/mac-control.ts";
-import { OUTBOUND_HOLD_MS } from "./outbound-hold.ts";
-import { PHONE_RECOVERY } from "./phones/instructions.ts";
-import { PHONE_RECONNECT_WAIT_MS, PHONE_SEND_TIMEOUT_MS } from "./phones/jobs.ts";
 import { harnessMcpRequest } from "./harness-mcp-proxy.ts";
 import { TOOL_SCHEMA_PROFILE_ENV, toolSchemaProfile } from "./tool-schema-profile.ts";
 
@@ -59,17 +56,17 @@ describe("harness MCP capability proxy", () => {
     await expect(harnessMcpRequest(frame("tools/call", { name: "agent_browser_snapshot" }), connection())).resolves.toMatchObject({ result: { content: [{ type: "image", data: "jpeg" }] } });
   });
 
-  it("forwards device calls to /api/internal/device/mcp with the phone recovery text", async () => {
+  it("forwards device calls to /api/internal/device/mcp with the Mac recovery text", async () => {
     status = 200;
-    payload = { result: { tools: [{ name: "phone_send" }] } };
+    payload = { result: { tools: [{ name: "mac_exec" }] } };
     await harnessMcpRequest(frame("tools/list"), connection("device"));
     expect(requests.at(-1)).toEqual({ path: "/api/internal/device/mcp", auth: "Bearer scoped-capability", body: { method: "tools/list", params: {} } });
-    await expect(harnessMcpRequest(frame("initialize"), connection("device"))).resolves.toMatchObject({ result: { instructions: expect.stringContaining("phone") } });
+    await expect(harnessMcpRequest(frame("initialize"), connection("device"))).resolves.toMatchObject({ result: { instructions: expect.stringContaining("Mac") } });
     status = 503;
-    payload = { error: "no phone is connected" };
-    const refused = await harnessMcpRequest(frame("tools/call", { name: "phone_send", arguments: {} }), connection("device")) as any;
+    payload = { error: "no Mac is connected" };
+    const refused = await harnessMcpRequest(frame("tools/call", { name: "mac_exec", arguments: {} }), connection("device")) as any;
     expect(refused.result.isError).toBe(true);
-    expect(refused.result.content[0].text).toContain(PHONE_RECOVERY.trim());
+    expect(refused.result.content[0].text).toContain("check there before repeating it");
   });
 
   it("sends the cloud computer's calls to its own harness route", async () => {
@@ -129,15 +126,13 @@ describe("harness MCP capability proxy", () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it("reports the device call's own timeout, not the default: the larger of a phone send's and a Mac call's budget", async () => {
-    expect(PHONE_SEND_BUDGET_MS).toBe(OUTBOUND_HOLD_MS + PHONE_SEND_TIMEOUT_MS + PHONE_RECONNECT_WAIT_MS + 30_000);
+  it("reports the device call's own timeout, not the default: the longest Mac call's budget", async () => {
     const longest = Math.max(...MAC_TOOL_NAMES.map((name) => macJobTimeoutMs(name, name === "mac_exec" ? { timeoutSeconds: MAC_EXEC_MAX_SECONDS } : {})));
-    expect(MAC_CALL_BUDGET_MS).toBe(longest + 20_000);
-    expect(DEVICE_PROXY_TIMEOUT_MS).toBe(Math.max(PHONE_SEND_BUDGET_MS, MAC_CALL_BUDGET_MS));
+    expect(DEVICE_PROXY_TIMEOUT_MS).toBe(longest + 20_000);
     vi.stubGlobal("fetch", vi.fn(async () => { throw new DOMException("The operation was aborted due to timeout", "TimeoutError"); }));
     try {
-      const answer = await harnessMcpRequest(frame("tools/call", { name: "phone_send", arguments: {} }), connection("device")) as { result: { content: Array<{ text: string }> } };
-      expect(answer.result.content[0]!.text).toContain("within 705 seconds");
+      const answer = await harnessMcpRequest(frame("tools/call", { name: "mac_exec", arguments: {} }), connection("device")) as { result: { content: Array<{ text: string }> } };
+      expect(answer.result.content[0]!.text).toContain("within 650 seconds");
     } finally { vi.unstubAllGlobals(); }
   });
 
