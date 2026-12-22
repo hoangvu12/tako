@@ -48,8 +48,8 @@ function refusal(bot: string, method: string, route: string): string | null {
 export function startReceiving(deps: ReceiveDeps): void {
   const file = join(deps.dataDir, "device-moves-in.json");
   const staging = join(deps.dataDir, "tmp", "device-move");
-  const arrivals: Record<string, Arrival> = readSavedStateOrEmpty(file, fileSchema, {});
-  const save = () => writeFileAtomic(file, `${JSON.stringify(arrivals)}\n`, { mode: 0o600 });
+  const arrivals = new Map(Object.entries(readSavedStateOrEmpty(file, fileSchema, {})));
+  const save = () => writeFileAtomic(file, `${JSON.stringify(Object.fromEntries(arrivals))}\n`, { mode: 0o600 });
   const apis = new Map<string, SelfApi>();
   const selfName = () => deps.link.devices().find((device) => device.self)?.name ?? "this device";
 
@@ -62,24 +62,28 @@ export function startReceiving(deps: ReceiveDeps): void {
   const staged = (bot: string, upload: string) => join(staging, `${bot}-${upload}.part`);
 
   const arriving = (bot: string, from: string): Arrival => {
-    const arrival = arrivals[bot];
+    const arrival = arrivals.get(bot);
     if (arrival?.state !== "arriving" || arrival.from !== from) throw new DeviceLinkError(409, "This bot is not moving here from that device.");
     return arrival;
   };
 
+  const stillArriving = (bot: string): boolean => {
+    const movedTo = deps.store.ownBot(bot)?.movedTo;
+    return movedTo?.state === "moving" && movedTo.team.id === deps.link.id;
+  };
+
   function remove(bot: string): void {
-    const held = deps.store.ownBot(bot);
-    if (held?.movedTo?.state === "moving" && held.movedTo.team.id === deps.link.id) deps.store.deleteBot(bot);
+    if (stillArriving(bot)) deps.store.deleteBot(bot);
     closeApi(bot);
     for (const name of readdirSync(staging, { withFileTypes: true }).filter((entry) => entry.name.startsWith(`${bot}-`))) rmSync(join(staging, name.name), { force: true });
-    delete arrivals[bot];
+    arrivals.delete(bot);
     save();
   }
 
   function discardUnfinishedArrivals(): void {
-    for (const [bot, arrival] of Object.entries(arrivals)) {
+    for (const [bot, arrival] of arrivals) {
       if (arrival.state === "arriving") remove(bot);
-      else if (Date.now() - arrival.at > REPEATED_DONE_ANSWERED_MS) { delete arrivals[bot]; save(); }
+      else if (!stillArriving(bot) && Date.now() - arrival.at > REPEATED_DONE_ANSWERED_MS) { arrivals.delete(bot); save(); }
     }
   }
 
@@ -87,9 +91,10 @@ export function startReceiving(deps: ReceiveDeps): void {
   discardUnfinishedArrivals();
 
   deps.link.handle(moveBegin, async ({ bot }, caller) => {
-    if (arrivals[bot]?.state === "arriving" && arrivals[bot].from === caller.id) return {};
+    const arrival = arrivals.get(bot);
+    if (arrival?.state === "arriving" && arrival.from === caller.id) return {};
     if (deps.store.ownBot(bot)) throw new DeviceLinkError(409, `${selfName()} already has this bot.`);
-    arrivals[bot] = { from: caller.id, state: "arriving", at: Date.now() };
+    arrivals.set(bot, { from: caller.id, state: "arriving", at: Date.now() });
     save();
     return {};
   });
@@ -123,10 +128,15 @@ export function startReceiving(deps: ReceiveDeps): void {
   });
 
   deps.link.handle(moveDone, async ({ bot, on, computer }, caller) => {
-    const arrival = arrivals[bot];
-    if (arrival?.state === "done" && arrival.from === caller.id) return { switched: 0 };
-    arriving(bot, caller.id);
-    if (!deps.store.ownBot(bot)) throw new DeviceLinkError(409, "This bot did not arrive here.");
+    const arrival = arrivals.get(bot);
+    const accepted = arrival?.state === "done" && arrival.from === caller.id;
+    if (accepted && !stillArriving(bot)) return { switched: 0 };
+    if (!accepted) {
+      arriving(bot, caller.id);
+      if (!deps.store.ownBot(bot)) throw new DeviceLinkError(409, "This bot did not arrive here.");
+      arrivals.set(bot, { from: caller.id, state: "done", at: Date.now() });
+      save();
+    }
     let switched = 0;
     const routines = deps.routines();
     for (const key of on) {
@@ -138,18 +148,16 @@ export function startReceiving(deps: ReceiveDeps): void {
       const [kind, id] = key.split(":") as [string, string];
       if (kind === "webhook") deps.webhooks()?.update(id, { enabled: true });
     }
+    deps.movedOut.remove(bot);
+    if (computer?.auto) deps.keepAutoChoice(bot, computer.auto);
     const machineLeftBehind = computer?.computer === "local" || computer?.computer === "vm";
     deps.store.patchBot(bot, { movedTo: undefined, computer: machineLeftBehind ? undefined : computer?.computer, vpsAlias: computer?.vpsAlias });
-    if (computer?.auto) deps.keepAutoChoice(bot, computer.auto);
-    arrivals[bot] = { ...arrival!, state: "done", at: Date.now() };
-    save();
-    deps.movedOut.remove(bot);
     closeApi(bot);
     return { switched };
   });
 
   deps.link.handle(moveAbandon, async ({ bot }, caller) => {
-    const arrival = arrivals[bot];
+    const arrival = arrivals.get(bot);
     if (arrival?.from === caller.id && arrival.state === "done") throw new DeviceLinkError(409, "This bot already lives here.");
     if (arrival?.from === caller.id) remove(bot);
     return {};
