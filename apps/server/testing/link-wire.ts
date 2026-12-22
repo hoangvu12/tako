@@ -1,7 +1,7 @@
 import { createServer, request, type IncomingMessage, type ServerResponse } from "node:http";
 import { buffer, json } from "node:stream/consumers";
 
-export interface LinkRequest { route: string; method?: string; path?: string; ended?: true }
+export interface LinkRequest { route: string; from?: string; method?: string; path?: string; ended?: true }
 export interface Answer { status: number; error: string }
 type Matches = (sent: LinkRequest) => boolean;
 type Rewrites = (input: any) => object;
@@ -49,7 +49,7 @@ export async function startLinkWire(options: { listenOn: string; server: string;
 
   const proxy = createServer(async (req, res) => {
     const body = await buffer(req);
-    const sent = sentBy(req, body);
+    const sent = { ...sentBy(req, body), from: req.socket.remoteAddress };
     passed.push(sent);
     open++;
     res.once("close", () => { open--; sent.ended = true; });

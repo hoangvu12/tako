@@ -36,7 +36,13 @@ beforeAll(async () => {
 afterAll(async () => { await linked?.close(); }, 60_000);
 
 describe.each([["this release", false], ["the current release, which does not check who a request is for", true]])("with other devices on %s", (_, currentRelease) => {
-  beforeAll(() => { for (const wire of linked.wires) wire.actAsCurrentRelease(currentRelease); });
+  beforeAll(async () => {
+    for (const wire of linked.wires) wire.actAsCurrentRelease(currentRelease);
+    await Promise.all([oldDesk, oldLaptop].map((wire) => {
+      const asked = wire.passed.length;
+      return vi.waitFor(() => expect(wire.passed.slice(asked)).toContainEqual(expect.objectContaining({ route: "identity", from: home.address, ended: true })), POLL);
+    }));
+  }, 30_000);
 
   it("nothing meant for a device reaches the one that got its last address, before and after the next read", async () => {
     await vi.waitFor(async () => expect(await seenFromHome()).toEqual({ "home-a": true, "desk-b": true, "laptop-c": true }), POLL);
@@ -66,7 +72,7 @@ describe.each([["this release", false], ["the current release, which does not ch
     await vi.waitFor(async () => expect((await createOnDesk("Settled")).status).toBe(201), POLL);
     expect((await namesOn(desk)).includes("Early")).toBe(early === 201);
     for (const name of ["Early", "Settled"]) expect(await namesOn(laptop)).not.toContain(name);
-    expect(await api(home, "POST", on(laptop, "bots"), { name: "For the laptop" })).toMatchObject({ status: 201 });
+    await vi.waitFor(async () => expect(await api(home, "POST", on(laptop, "bots"), { name: "For the laptop" })).toMatchObject({ status: 201 }), POLL);
     expect(await namesOn(laptop)).toContain("For the laptop");
   }, 60_000);
 
