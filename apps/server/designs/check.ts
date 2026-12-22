@@ -77,7 +77,6 @@ const ACCEPTS: Record<Extract<DesignValueKind, string>, string> = {
   lengths: 'a number of pixels, or two to four such as "12px 24px"',
   number: "a number",
   color: 'a CSS colour such as "#1f2937"',
-  font: "the name of a font family",
 };
 
 export function checkedValue(property: DesignProperty, value: unknown): { value: string | number } | { problem: string } {
@@ -91,7 +90,6 @@ export function checkedValue(property: DesignProperty, value: unknown): { value:
       case "lengths": return lengths(value);
       case "number": return positive(typeof value === "string" && value.trim().endsWith("px") ? null : pixels(value));
       case "color": return typeof value === "string" ? cssColor(value) : null;
-      case "font": return typeof value === "string" && value.trim() ? value.trim() : null;
     }
   };
   const stored = read();

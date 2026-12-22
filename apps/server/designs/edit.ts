@@ -10,6 +10,9 @@ export type NestedNode = Omit<DesignNode, "children"> & { children?: Array<Neste
 const CANVAS = "canvas";
 const SHOWN_PROBLEMS = 5;
 const SHOWN_CHARS = 60;
+const MAX_LEVELS = 50;
+const MAX_TEXT_CHARS = 10_000;
+const TOO_DEEP = `is more than ${MAX_LEVELS} levels deep. Use fewer frames inside frames.`;
 const MADE_BY_SERVER = /^[a-z]+\d+$/;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -65,7 +68,7 @@ export class DesignEdit {
     const at = this.#index(index, siblings.length);
     const problems: Problems = { found: [], places: new Set() };
     const nodes: DesignNode[] = [];
-    const id = this.#read(input, { onCanvas: !parent, where: "the node" }, nodes, problems);
+    const id = this.#read(input, { level: this.#level(parent) + 1, where: "the node" }, nodes, problems);
     this.#refuse(problems);
     this.#drew(parent?.id);
     for (const node of nodes) {
@@ -106,6 +109,7 @@ export class DesignEdit {
     for (let above: string | undefined = parent?.id; above; above = this.#parents.get(above)) {
       if (above === node.id) throw new NotAllowed(`${this.#label(node)} can't go inside itself.`);
     }
+    if (this.#level(parent) + this.#levelsOf(node) > MAX_LEVELS) throw new NotAllowed(`${this.#label(node)} ${TOO_DEEP}`);
     const from = this.#siblings(node.id);
     const to = parent ? parent.children! : this.design.screens;
     const at = this.#index(index, from === to ? to.length - 1 : to.length);
@@ -154,6 +158,16 @@ export class DesignEdit {
     this.changed = true;
   }
 
+  #level(node: DesignNode | null): number {
+    let level = 0;
+    for (let id = node?.id; id; id = this.#parents.get(id)) level += 1;
+    return level;
+  }
+
+  #levelsOf({ children = [] }: DesignNode): number {
+    return 1 + Math.max(0, ...children.map((id) => this.#levelsOf(this.design.nodes[id]!)));
+  }
+
   #siblings(id: string): string[] {
     const parent = this.#parents.get(id);
     return parent ? this.design.nodes[parent]!.children! : this.design.screens;
@@ -188,7 +202,7 @@ export class DesignEdit {
     throw new NotAllowed([...found.slice(0, SHOWN_PROBLEMS), ...more, ...[...places].map(allowedFor)].join("\n"));
   }
 
-  #read(input: unknown, { onCanvas, where }: { onCanvas: boolean; where: string }, nodes: DesignNode[], problems: Problems): string | null {
+  #read(input: unknown, { level, where }: { level: number; where: string }, nodes: DesignNode[], problems: Problems): string | null {
     if (!isRecord(input)) {
       problems.found.push(`${where} is ${short(input)}, not a node such as { type: "text", text: "Hello" }.`);
       return null;
@@ -198,8 +212,13 @@ export class DesignEdit {
       problems.found.push(`${where} has ${type === undefined ? "no type" : `type: ${short(type)}`}. It takes "frame" or "text".`);
       return null;
     }
+    const onCanvas = level === 1;
     const name = called(type, input.name, input.text);
     const label = onCanvas || where === "the node" ? name : `${name} (${where})`;
+    if (level > MAX_LEVELS) {
+      problems.found.push(`${label} ${TOO_DEEP}`);
+      return null;
+    }
     if (onCanvas && type === "text") problems.found.push(`${label} can't lie on the Canvas. Put it in a frame there, a Screen.`);
     if (type === "text" && (input.text === undefined || input.text === null)) problems.found.push(`${label} has no text. A text node needs one, as a string.`);
     if (type === "text" && children !== undefined) problems.found.push(`${label} has children. Only a frame holds other nodes.`);
@@ -213,13 +232,14 @@ export class DesignEdit {
     if (type === "text") return id;
     if (children !== undefined && !Array.isArray(children)) problems.found.push(`${label} has children: ${short(children)}. It takes a list of nodes.`);
     node.children = (Array.isArray(children) ? children : [])
-      .map((child, index) => this.#read(child, { onCanvas: false, where: `children[${index}] of ${name}` }, nodes, problems));
+      .map((child, index) => this.#read(child, { level: level + 1, where: `children[${index}] of ${name}` }, nodes, problems));
     return id;
   }
 
   #set(node: Record<string, unknown>, key: string, value: unknown, place: NodePlace, label: string, problems: Problems): void {
     if (key === "name" || (key === "text" && place === "text")) {
       if (value === null) delete node[key];
+      else if (key === "text" && String(value).length > MAX_TEXT_CHARS) problems.found.push(`${label} has a text of ${String(value).length} characters. It takes at most ${MAX_TEXT_CHARS}: split it into several texts.`);
       else if (typeof value === "string" || typeof value === "number") node[key] = String(value);
       else problems.found.push(`${label} has ${key}: ${short(value)}. It takes a string.`);
       return;

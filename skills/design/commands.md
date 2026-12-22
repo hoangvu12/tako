@@ -39,6 +39,7 @@ with it. It answers with the Design's id, its revision, what the block returned 
 - Every other key is a property from the table below, on the node itself. There is no `style` object.
 - Nothing is inherited: each text node has its own colour, font and size.
 - The server gives each node its `id`.
+- Frames go at most 50 levels deep, and one text has at most 10,000 characters.
 
 A frame lays out its children like a CSS flex container: in a row, or in a column with `flexDirection: "column"`. A
 frame in `"canvas"` is a Screen. `left` and `top` say where it is on the Canvas. Without a `height` it is as tall as its
@@ -56,7 +57,6 @@ What a property accepts:
 - **lengths**: one length for all sides, or two to four in the CSS order, such as `"12px 24px"`
 - **number**: a plain number
 - **color**: a CSS colour, such as `"#1f2937"`
-- **font**: the name of a font family
 - otherwise, one of the words listed
 
 | Property | Accepts | On | What it is |
@@ -74,7 +74,7 @@ What a property accepts:
 | `background` | color | frames | |
 | `borderRadius` | length | frames | |
 | `color` | color | texts | The colour of the letters |
-| `fontFamily` | font | texts | |
+| `fontFamily` | `Inter`, `Geist`, `Geist Mono` | texts | `Inter` without one |
 | `fontSize` | length | texts | |
 | `fontWeight` | number | texts | 400 is regular, 700 is bold |
 | `lineHeight` | number | texts | Times the font size, such as 1.4 |

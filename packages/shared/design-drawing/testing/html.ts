@@ -1,6 +1,7 @@
 import type { Design, DesignNode } from "../../design/design.ts";
 import { DESIGN_PROPERTIES, type DesignProperty } from "../../design/properties.ts";
 import { DEFAULT_FONT, FONT_FILES, fontStack } from "../fonts.ts";
+import type { DesignValues } from "../values.ts";
 
 const PLAIN = new Set<DesignProperty>(["flexGrow", "fontWeight", "lineHeight"]);
 const FRAME = "display: flex; box-sizing: border-box;";
@@ -12,7 +13,7 @@ const escaped = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt
 function styleOf(node: DesignNode): string {
   const own = (Object.keys(DESIGN_PROPERTIES) as DesignProperty[]).filter((name) => node[name] !== undefined && name !== "fontFamily")
     .map((name) => `${css(name)}: ${typeof node[name] === "number" && !PLAIN.has(name) ? `${node[name]}px` : node[name]};`);
-  const family = fontStack(String(node.fontFamily ?? DEFAULT_FONT)).map((file) => `'${file}'`).join(", ");
+  const family = fontStack((node as DesignValues).fontFamily ?? DEFAULT_FONT).map((file) => `'${file}'`).join(", ");
   return [node.type === "text" ? `${TEXT} font-family: ${family};` : FRAME, ...own].join(" ");
 }
 

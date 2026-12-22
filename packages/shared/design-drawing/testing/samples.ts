@@ -1,4 +1,5 @@
 import type { Design, DesignNode } from "../../design/design.ts";
+import { DESIGN_FONTS } from "../fonts.ts";
 import type { DesignValues } from "../values.ts";
 
 export type SampleNode = DesignValues & { type?: "frame" | "text"; name?: string; text?: string; children?: SampleNode[] };
@@ -21,7 +22,6 @@ const bars = (sizes: [number, number][], more: SampleNode = {}): SampleNode[] =>
 
 const JUSTIFY = ["flex-start", "center", "flex-end", "space-between", "space-around", "space-evenly"] as const;
 const ALIGN = ["stretch", "flex-start", "center", "flex-end"] as const;
-const FAMILIES = ["Inter", "Geist", "Geist Mono"];
 const LONG = "Every habit starts small. Read twenty pages, walk around the block, play the piano for ten minutes, and write down how it went.";
 
 export const SAMPLES: Record<string, Design> = {
@@ -51,19 +51,19 @@ export const SAMPLES: Record<string, Design> = {
     })),
     { height: 52, borderRadius: 26, background: INK, alignItems: "center", justifyContent: "center", children: [{ text: "Add a habit →", color: "#ffffff", fontSize: 16, fontWeight: 500 }] },
   ] }),
-  texts: designOf({ width: 640, flexDirection: "column", gap: 14, padding: 24, background: "#ffffff", children: FAMILIES.flatMap((fontFamily): SampleNode[] => [
+  texts: designOf({ width: 640, flexDirection: "column", gap: 14, padding: 24, background: "#ffffff", children: DESIGN_FONTS.flatMap((fontFamily): SampleNode[] => [
     { text: `${fontFamily} Hamburgefonstiv 0123`, fontFamily, fontSize: 28, fontWeight: 700 },
     { text: LONG, fontFamily, fontSize: 15, lineHeight: 1.45, color: "#44403c" },
     { gap: 16, children: (["left", "center", "right"] as const).map((textAlign): SampleNode => ({ width: 180, text: "Short lines that wrap a few times", fontFamily, fontSize: 13, textAlign, lineHeight: 1.35 })) },
   ]) }),
   letters: designOf({ width: 460, flexDirection: "column", gap: 10, padding: 20, background: "#ffffff", children: [
-    ...FAMILIES.map((fontFamily): SampleNode => ({ text: "Tiếng Việt: Bữa sáng đã xong, đường phố ồn ào. Ưu đãi 50.000₫", fontFamily, fontSize: 18 })),
+    ...DESIGN_FONTS.map((fontFamily): SampleNode => ({ text: "Tiếng Việt: Bữa sáng đã xong, đường phố ồn ào. Ưu đãi 50.000₫", fontFamily, fontSize: 18 })),
     { text: "Party 🎉 at 7 👍🏽 with the family 👨‍👩‍👧 in 🇻🇳 ❤️ and more ✅", fontSize: 18 },
     { text: "Русский, Ελληνικά, → ← ↗ ✓ ★ ≥ ≤ ● ■ ⌘ €", fontSize: 18, fontFamily: "Geist" },
     { text: "Two\nlines", fontSize: 18, fontWeight: 300 },
   ] }),
   weights: designOf({ width: 360, flexDirection: "column", padding: 20, background: "#ffffff", children: [100, 300, 400, 500, 600, 700, 900].flatMap((fontWeight) =>
-    FAMILIES.map((fontFamily): SampleNode => ({ text: `${fontFamily} ${fontWeight}`, fontFamily, fontWeight, fontSize: 17 }))) }),
+    DESIGN_FONTS.map((fontFamily): SampleNode => ({ text: `${fontFamily} ${fontWeight}`, fontFamily, fontWeight, fontSize: 17 }))) }),
   canvas: designOf(
     { left: -100, top: 40, width: 120, height: 200, flexDirection: "column", background: TINTS[0], children: [{ width: 300, height: 60, background: TINTS[2] }] },
     { left: 60, width: 160, height: 120, background: "#29335c80" },
