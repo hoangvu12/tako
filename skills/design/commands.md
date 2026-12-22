@@ -5,6 +5,8 @@ with it. It answers with the Design's id, its revision, what the block returned 
 
 `read_design` takes nothing to list your Designs, `design` to read one, and `node` to read only the part under that id.
 
+`delete_design` deletes the Design with the id `design`, for good; the person may be asked first.
+
 ## A block
 
 - Ordinary JavaScript: variables, functions and loops all work. Commands answer at once, so nothing needs `await`.

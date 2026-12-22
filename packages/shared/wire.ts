@@ -1057,7 +1057,7 @@ export type ServerFrame =
   | { kind: "computer-pointer"; botId: string; threadId: string; x: number; y: number; phase: "move" | "click" }
   /** A bot's data sheet changed. Whole sheet each time. */
   | DataBroadcast
-  | { kind: "bot.deleted"; botId: string }
+  | { kind: "bot.deleted"; botId: string } | import("./design/live.ts").DesignFrame
   /** The whole fleet in its new order (PUT /api/bots/order); a member is sent only the bots they see. */
   | { kind: "bots.order"; botIds: string[] }
   | { kind: "live.call"; botId: string; threadId: string; call: LiveCallState | null }

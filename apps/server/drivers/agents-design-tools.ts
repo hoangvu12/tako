@@ -1,7 +1,7 @@
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 
-const ACTIONS: Readonly<Record<string, "draw" | "read">> = { draw_design: "draw", read_design: "read" };
+const ACTIONS: Readonly<Record<string, "draw" | "read" | "delete">> = { draw_design: "draw", read_design: "read", delete_design: "delete" };
 export const DESIGN_TOOL_NAMES: ReadonlySet<string> = new Set(Object.keys(ACTIONS));
 
 export async function callDesignTool(name: string, args: Json, context: ToolCallContext): Promise<ToolCallResult> {
@@ -38,5 +38,10 @@ export const DESIGN_TOOL_DEFINITIONS = [
       additionalProperties: false,
       properties: { design: DESIGN_ID, node: { type: "string", description: "A node's id." } },
     },
+  },
+  {
+    name: "delete_design",
+    description: "Delete one of your Designs for good, with everything in it. Its cards in the chat keep their pictures.",
+    inputSchema: { type: "object", additionalProperties: false, properties: { design: DESIGN_ID }, required: ["design"] },
   },
 ];

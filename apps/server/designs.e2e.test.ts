@@ -3,11 +3,14 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import type { DesignCardPayload } from "../../packages/shared/design/card.ts";
-import type { Design } from "../../packages/shared/design/design.ts";
+import { DUSK_ACTION_CARD } from "../../packages/shared/ask-first.ts";
+import type { Design, DesignSummary } from "../../packages/shared/design/design.ts";
+import { designAfter, type DesignChangedFrame, type DesignFrame } from "../../packages/shared/design/live.ts";
 import { designPath, designPicturePath, designsPath } from "../../packages/shared/design/routes.ts";
 import { runControlDusk } from "../../scripts/control-dusk.ts";
 import { connectMcp } from "./testing/mounted-mcp.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
+import { openSse } from "./testing/sse.ts";
 
 let server: RestartableServer;
 beforeAll(async () => { server = await launchRestartableServer({ scripted: true }); }, 90_000);
@@ -63,9 +66,22 @@ async function openTurn(bot: Bot, steps: Step[], name: string): Promise<{ finish
 
 const cards = async (threadId: string): Promise<Array<{ id: string; text: string; design: DesignCardPayload }>> =>
   (await api("GET", `/api/threads/${threadId}/messages`)).messages.filter((message: any) => message.kind === "design");
-const designsOf = async (bot: Bot) => (await api("GET", designsPath(bot.id))).designs;
-const theDesign = async (bot: Bot): Promise<Design> => api("GET", designPath(bot.id, (await designsOf(bot))[0].id));
+const designsOf = async (bot: Bot): Promise<DesignSummary[]> => (await api("GET", designsPath(bot.id))).designs;
+const theDesign = async (bot: Bot): Promise<Design> => api("GET", designPath(bot.id, (await designsOf(bot))[0]!.id));
 const pictured = (threadId: string, revision: number) => expect.poll(async () => (await cards(threadId)).at(-1)?.design.picture?.file, { timeout: 15_000 }).toMatch(new RegExp(`-${revision}\\.png$`));
+
+const pictureStatus = async (bot: Bot, file: string) => (await fetch(server.url + designPicturePath(bot.id, file), { headers: { origin: server.url } })).status;
+
+async function whileLive<T>(bot: Bot, use: (live: { frames: () => DesignFrame[]; blocks: () => DesignChangedFrame[] }) => Promise<T>): Promise<T> {
+  const live = await openSse(`${server.url}/api/events`);
+  const frames = () => live.frames.filter((frame): frame is DesignFrame => String(frame.kind).startsWith("design.") && frame.botId === bot.id);
+  try {
+    return await use({ frames, blocks: () => frames().filter((frame): frame is DesignChangedFrame => frame.kind === "design.changed" && Boolean(frame.change)) });
+  } finally {
+    live.close();
+  }
+}
+const follow = (design: Design, frames: readonly DesignChangedFrame[]) => frames.reduce<Design | null>((now, frame) => now && designAfter(now, frame), design);
 
 const cutOffTurnResumed = (bot: Bot) => expect.poll(() => turnsOf(bot.id).some((one) => !answers(one).length), { timeout: 40_000 }).toBe(true);
 
@@ -191,11 +207,11 @@ it("keeps a bot's Designs from other bots, and deletes them with the bot", async
   const said = await turn(other, [
     draw({ design: design.id, code: `Delete(Get()[0].id);` }, { expectError: true }),
     { tool: "read_design", arguments: { design: design.id }, expectError: true },
+    { tool: "delete_design", arguments: { design: design.id }, expectError: true },
     { tool: "read_design", arguments: {} },
   ]);
-  expect(said[0]).toContain(`You have no Design with the id "${design.id}".`);
-  expect(said[1]).toContain(`You have no Design with the id "${design.id}".`);
-  expect(said[2]).toBe("You have no Designs yet.");
+  for (const refusal of said.slice(0, 3)) expect(refusal).toContain(`You have no Design with the id "${design.id}".`);
+  expect(said[3]).toBe("You have no Designs yet.");
   expect(await theDesign(owner)).toEqual(design);
   await api("GET", designPath(other.id, design.id), undefined, 404);
 
@@ -206,21 +222,187 @@ it("keeps a bot's Designs from other bots, and deletes them with the bot", async
   expect(existsSync(join(server.dataDir, "designs", owner.id))).toBe(false);
 }, 120_000);
 
-it("refuses to draw in a room and for work that came in from outside", async () => {
+it("refuses to draw and to delete in a room and for work that came in from outside", async () => {
   const bot = await newBot("Hal");
   const { group } = await api("POST", "/api/groups", { name: "Studio", memberIds: [bot.id], setup: { bulletin: "" } }, 201);
   const member = group.memberIds[0];
-  plan(member, [draw({ name: "Shared", code: HOME }, { expectError: true }), { internal: "/api/internal/designs", arguments: { action: "draw", name: "Shared", code: HOME }, expectError: true }]);
+  plan(member, [draw({ name: "Shared", code: HOME }, { expectError: true }), ...["draw", "delete"].map((action) => ({ internal: "/api/internal/designs", arguments: { action, name: "Shared", code: HOME }, expectError: true }))]);
   await runControlDusk(["send-channel", "--channel", group.id, "--text", "Draw us a poster.", "--url", server.url]);
   await expect.poll(() => turnsOf(member).length, { timeout: 40_000 }).toBe(1);
   const [room] = turnsOf(member);
   expect(room.evidence[0].result.tools.map((tool: any) => tool.name)).not.toContain("draw_design");
-  expect(answers(room)[1]).toContain("Drawing doesn't work in a room.");
+  for (const refusal of answers(room).slice(1)) expect(refusal).toContain("Drawing doesn't work in a room.");
 
-  plan(bot.id, [draw({ name: "Lead", code: HOME }, { expectError: true }), { tool: "read_design", arguments: {}, expectError: true }]);
+  plan(bot.id, [draw({ name: "Lead", code: HOME }, { expectError: true }), { tool: "read_design", arguments: {}, expectError: true }, { tool: "delete_design", arguments: { design: "dsg_00000000" }, expectError: true }]);
   const { credential } = await api("POST", "/api/webhooks", { name: "Leads", prompt: "Draw the lead.", botId: bot.id }, 201);
   expect((await fetch(credential.url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lead: "Ada" }) })).status).toBe(202);
   await expect.poll(() => turnsOf(bot.id).length, { timeout: 40_000 }).toBe(1);
   for (const answer of answers(turnsOf(bot.id)[0])) expect(answer).toContain("aren't available for work that came in from outside");
   expect(await designsOf(bot)).toEqual([]);
+}, 120_000);
+
+it("sends one live event for each block that landed, with what it drew in order, and none for one that failed or changed nothing", async () => {
+  const bot = await newBot("Ida");
+  await whileLive(bot, async ({ blocks }) => {
+    await turn(bot, [
+      draw({ name: "Shop app", code: `${CART} ${HOME}` }, KEEP_ID),
+      draw({ design: "{{design}}", code: `${CART} throw new Error("no");` }, { expectError: true }),
+      draw({ design: "{{design}}", code: `return Get();` }),
+      draw({ design: "{{design}}", code: `const [cart, home] = Get(); Update(home.children[0].id, { text: "Corner shop" }); Delete(cart.id);` }),
+    ]);
+    const design = await theDesign(bot);
+    await expect.poll(() => blocks().map((frame) => frame.design.revision)).toEqual([1, 2]);
+    const [first, second] = blocks() as [DesignChangedFrame, DesignChangedFrame];
+    expect(first).toMatchObject({ botId: bot.id, design: { id: design.id, name: "Shop app", screens: 2 }, by: { threadId: bot.threadId } });
+    expect(Object.values(first.change!.nodes).map((node) => node!.name)).toEqual(["Cart", "Home", "Title"]);
+    const [cart, home] = first.change!.screens!;
+    const title = design.nodes[home!]!.children![0]!;
+    expect(second.design).toMatchObject({ revision: 2, updatedAt: design.updatedAt, screens: 1 });
+    expect(Object.entries(second.change!.nodes)).toEqual([[title, design.nodes[title]], [cart, null]]);
+    expect(second.change!.screens).toEqual([home]);
+  });
+}, 120_000);
+
+it("lets an app that has the Design keep up with a long job, and tells it when it missed something", async () => {
+  const bot = await newBot("Jo");
+  await whileLive(bot, async ({ blocks }) => {
+    const open = await openTurn(bot, [draw({ name: "Shop app", code: `${CART} ${HOME}` })], "long-job");
+    const opened = await theDesign(bot);
+    const said = await withTools(async (drawNow) => {
+      const answers: string[] = [];
+      for (const args of [
+        { code: `const [cart, home] = Get(); for (let row = 0; row < 40; row++) Insert(cart.id, { type: "frame", name: "Row " + row, padding: 8, children: [{ type: "text", text: "Item " + row }, { type: "text", text: row + " euro" }] }); Update(home.id, { background: "#fafafa" });` },
+        { code: `const [cart, home] = Get(); Move(cart.children[3].id, home.id, 0); Move(home.id, "canvas", 0); Move(cart.children[5].children[1].id, cart.children[6].id, 0);` },
+        { code: `const [home, cart] = Get(); for (const row of cart.children.slice(10, 20)) Delete(row.id); Delete(Insert(home.id, { type: "text", text: "Soon" })); Update(home.children[1].id, { text: "Corner shop", color: "red" });` },
+        { code: `Insert(Get()[0].id, { type: "text", text: "Lost" }); Update("nothing", {});` },
+        { code: `return 1;`, name: "Corner shop" },
+        { code: `const [, cart] = Get(); Update(cart.id, { background: null, height: null, name: "Basket" }); Move(cart.children[0].id, "canvas");` },
+      ]) answers.push(await drawNow({ design: opened.id, ...args }));
+      return answers;
+    });
+    expect(said.map((answer) => /is now at revision (\d+)/.exec(answer)?.[1] ?? answer)).toEqual(["2", "3", "4", expect.stringContaining("Nothing was changed."), "5", "6"]);
+    await api("PATCH", designPath(bot.id, opened.id), { name: "Grocer" });
+    await withTools((drawNow) => drawNow({ design: opened.id, code: `Delete(Get()[2].id);` }));
+    await open.finish();
+
+    const design = await theDesign(bot);
+    expect(design).toMatchObject({ name: "Grocer", revision: 8 });
+    await expect.poll(() => blocks().length).toBe(8);
+    expect(follow(opened, blocks())).toEqual(design);
+    for (const old of blocks()) expect(designAfter(design, old)).toBe(design);
+    for (const missed of blocks().slice(1, -1)) expect(follow(opened, blocks().filter((frame) => frame !== missed))).toBeNull();
+  });
+}, 120_000);
+
+it("tells an app to fetch the Design again after a block that changed more than an event carries", async () => {
+  const bot = await newBot("Kim");
+  await whileLive(bot, async ({ frames, blocks }) => {
+    const open = await openTurn(bot, [draw({ name: "Long page", code: HOME })], "big-block");
+    const opened = await theDesign(bot);
+    await withTools((drawNow) => drawNow({ design: opened.id, code: `Insert("canvas", { type: "frame", children: Array.from({ length: 4000 }, () => ({ type: "text", text: "x".repeat(80) })) });` }));
+    const fetched = await theDesign(bot);
+    await withTools((drawNow) => drawNow({ design: opened.id, code: CART }));
+    await open.finish();
+    await expect.poll(() => blocks().map((frame) => frame.design.revision)).toEqual([1, 3]);
+    const big = frames().find((frame): frame is DesignChangedFrame => frame.kind === "design.changed" && frame.design.revision === 2)!;
+    expect(designAfter(opened, big)).toBeNull();
+    expect(follow(fetched, [big, ...blocks()])).toEqual(await theDesign(bot));
+  });
+}, 120_000);
+
+it("shows a name the person gave a Design in the list, on its cards and to the bot, also while a block runs", async () => {
+  const bot = await newBot("Lou");
+  await turn(bot, [draw({ name: "Draft", code: HOME })]);
+  await pictured(bot.threadId, 1);
+  const { id } = await theDesign(bot);
+  await whileLive(bot, async ({ blocks }) => {
+    const open = await openTurn(bot, [draw({ design: id, code: CART })], "renamed");
+    const slow = withTools((drawNow) => drawNow({ design: id, code: `const until = Date.now() + 1500; while (Date.now() < until); ${CART}` }));
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const renamed = await api("PATCH", designPath(bot.id, id), { name: "  Corner\n shop " });
+    expect(await slow).toBe(`"Draft" (${id}) is now at revision 3.`);
+    expect(renamed).toMatchObject({ id, name: "Corner shop", revision: 4, screens: 3 });
+    expect(await designsOf(bot)).toEqual([renamed]);
+    expect((await cards(bot.threadId)).map(({ text, design }) => [text, design.name])).toEqual([["[Design] Corner shop: Home", "Corner shop"], ["[Design] Corner shop: Cart, Cart", "Corner shop"]]);
+    await expect.poll(() => blocks().at(-1)).toEqual({ kind: "design.changed", botId: bot.id, design: renamed, change: { nodes: {} }, seq: expect.any(Number) });
+    await open.finish();
+  });
+  await pictured(bot.threadId, 3);
+  expect((await cards(bot.threadId)).map(({ design }) => [design.name, design.state])).toEqual([["Corner shop", "done"], ["Corner shop", "done"]]);
+  expect((await turn(bot, [{ tool: "read_design", arguments: {} }]))[0]).toContain(`${id} | Corner shop | 3 Screens | revision 4 |`);
+
+  await api("PATCH", designPath(bot.id, id), { name: " " }, 400);
+  await api("PATCH", designPath(bot.id, id), { name: "x".repeat(121) }, 400);
+  await api("PATCH", designPath(bot.id, "dsg_00000000"), { name: "Gone" }, 404);
+  expect((await theDesign(bot)).name).toBe("Corner shop");
+}, 120_000);
+
+it("deletes a Design for the person, also while a block runs, and leaves its cards their picture", async () => {
+  const bot = await newBot("Max");
+  await turn(bot, [draw({ name: "Old", code: HOME })]);
+  await pictured(bot.threadId, 1);
+  const { id } = await theDesign(bot);
+  await whileLive(bot, async ({ frames }) => {
+    const open = await openTurn(bot, [], "deleted");
+    const slow = withTools((drawNow) => drawNow({ design: id, code: `const until = Date.now() + 1500; while (Date.now() < until); ${CART}` }));
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await api("DELETE", designPath(bot.id, id));
+    expect(await slow).toContain("is now at revision 2.");
+    await expect.poll(() => frames().at(-1)).toMatchObject({ kind: "design.deleted", botId: bot.id, designId: id });
+    await open.finish();
+  });
+  expect(await designsOf(bot)).toEqual([]);
+  await api("GET", designPath(bot.id, id), undefined, 404);
+  await api("DELETE", designPath(bot.id, id), undefined, 404);
+  expect((await turn(bot, [draw({ design: id, code: CART }, { expectError: true })]))[0]).toContain(`You have no Design with the id "${id}".`);
+  const [first] = await cards(bot.threadId);
+  expect(first).toMatchObject({ text: "[Design] Old: Home", design: { state: "done" } });
+  expect(await pictureStatus(bot, first!.design.picture!.file)).toBe(200);
+}, 120_000);
+
+it("deletes a Design for the bot once the person allows it", async () => {
+  const bot = await newBot("Ned");
+  await turn(bot, [draw({ name: "Old", code: HOME })]);
+  const { id } = await theDesign(bot);
+  await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask", applyToAllThreads: true });
+  const answering = async (behavior: "allow" | "deny") => {
+    const turnEnd = turn(bot, [{ tool: "delete_design", arguments: { design: id }, expectError: behavior === "deny" }]);
+    const openCard = async () => (await api("GET", `/api/threads/${bot.threadId}/messages`)).messages.map((message: any) => message.card).find((card: any) => card?.tool === DUSK_ACTION_CARD && !card.answered);
+    await expect.poll(openCard, { timeout: 40_000 }).toMatchObject({ title: "Delete a Design", subtitle: expect.stringContaining('"Old", 1 Screen') });
+    expect(await designsOf(bot)).toHaveLength(1);
+    await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId: (await openCard()).requestId, behavior });
+    return (await turnEnd)[0];
+  };
+  await whileLive(bot, async ({ frames }) => {
+    expect(await answering("deny")).toContain("The person did not allow this, so nothing changed.");
+    expect(await designsOf(bot)).toHaveLength(1);
+    expect(frames()).toEqual([]);
+    expect(await answering("allow")).toBe('"Old" is deleted. Its cards in the chat keep their pictures.');
+    expect(await designsOf(bot)).toEqual([]);
+    await expect.poll(frames).toMatchObject([{ kind: "design.deleted", botId: bot.id, designId: id }]);
+  });
+}, 120_000);
+
+it("lists each Design with a picture made when a job ends, and keeps it over the next job and a restart", async () => {
+  const bot = await newBot("Ola");
+  await whileLive(bot, async ({ frames }) => {
+    const first = await openTurn(bot, [draw({ name: "Shop app", code: HOME })], "first-job");
+    expect((await designsOf(bot))[0]).not.toHaveProperty("picture");
+    await first.finish();
+    await expect.poll(async () => (await designsOf(bot))[0]!.picture?.file, { timeout: 15_000 }).toMatch(/-1\.png$/);
+    await expect.poll(async () => frames().at(-1)).toMatchObject({ kind: "design.changed", design: (await designsOf(bot))[0] });
+  });
+  const [before] = await designsOf(bot);
+  expect(await pictureStatus(bot, before!.picture!.file)).toBe(200);
+
+  const second = await openTurn(bot, [draw({ design: before!.id, code: CART })], "second-job");
+  expect((await designsOf(bot))[0]).toMatchObject({ revision: 2, screens: 2, picture: before!.picture });
+  await second.finish();
+  await expect.poll(async () => (await designsOf(bot))[0]!.picture?.file, { timeout: 15_000 }).toMatch(/-2\.png$/);
+  expect(await pictureStatus(bot, before!.picture!.file)).toBe(404);
+
+  const listed = await designsOf(bot);
+  await server.stop();
+  await server.start();
+  expect(await designsOf(bot)).toEqual(listed);
 }, 120_000);

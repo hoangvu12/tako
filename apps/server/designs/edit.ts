@@ -1,4 +1,5 @@
 import type { Design, DesignNode, DesignNodeType, DesignStyle } from "../../../packages/shared/design/design.ts";
+import type { DesignChange } from "../../../packages/shared/design/live.ts";
 import type { DesignProperty } from "../../../packages/shared/design/properties.ts";
 import { allowedFor, checkedValue, fits, isProperty, nameProblem, placeOf, type NodePlace } from "./check.ts";
 
@@ -36,14 +37,26 @@ export class DesignEdit {
   readonly design: Design;
   readonly touched = new Set<string>();
   changed = false;
+  readonly #drawn = new Set<string>();
+  readonly #before: { nodes: ReadonlySet<string>; screens: string };
   readonly #parents = new Map<string, string>();
   readonly #idPrefix: string;
   #made = 0;
 
   constructor(design: Design) {
     this.design = design;
+    this.#before = { nodes: new Set(Object.keys(design.nodes)), screens: String(design.screens) };
     this.#idPrefix = idPrefixFor(design.revision + 1);
     for (const node of Object.values(design.nodes)) for (const child of node.children ?? []) this.#parents.set(child, node.id);
+  }
+
+  change(): DesignChange {
+    const { nodes, screens } = this.design;
+    const drawn = [...this.#drawn].filter((id) => nodes[id] || this.#before.nodes.has(id));
+    return {
+      nodes: Object.fromEntries(drawn.map((id) => [id, nodes[id] ?? null])),
+      ...(String(screens) === this.#before.screens ? {} : { screens }),
+    };
   }
 
   insert(parentId: unknown, input: unknown, index: unknown): string {
@@ -54,7 +67,9 @@ export class DesignEdit {
     const nodes: DesignNode[] = [];
     const id = this.#read(input, { onCanvas: !parent, where: "the node" }, nodes, problems);
     this.#refuse(problems);
+    this.#drew(parent?.id);
     for (const node of nodes) {
+      this.#drew(node.id);
       this.design.nodes[node.id] = node;
       for (const child of node.children ?? []) this.#parents.set(child, node.id);
     }
@@ -80,6 +95,7 @@ export class DesignEdit {
     this.#refuse(problems);
     if (Object.keys({ ...next, ...node }).every((key) => next[key] === (node as Record<string, unknown>)[key])) return;
     this.design.nodes[node.id] = next as DesignNode;
+    this.#drew(node.id);
     this.#touch(node.id);
   }
 
@@ -94,6 +110,7 @@ export class DesignEdit {
     const to = parent ? parent.children! : this.design.screens;
     const at = this.#index(index, from === to ? to.length - 1 : to.length);
     this.#touch(node.id);
+    this.#drew(this.#parents.get(node.id), parent?.id, node.id);
     from.splice(from.indexOf(node.id), 1);
     to.splice(at, 0, node.id);
     if (parent) {
@@ -107,6 +124,7 @@ export class DesignEdit {
   delete(id: unknown): void {
     const node = this.#node(id);
     this.#touch(node.id);
+    this.#drew(this.#parents.get(node.id));
     const siblings = this.#siblings(node.id);
     siblings.splice(siblings.indexOf(node.id), 1);
     this.touched.delete(node.id);
@@ -114,6 +132,7 @@ export class DesignEdit {
     for (let next = gone.pop(); next; next = gone.pop()) {
       gone.push(...this.design.nodes[next]!.children ?? []);
       delete this.design.nodes[next];
+      this.#drew(next);
       this.#parents.delete(next);
     }
   }
@@ -122,6 +141,10 @@ export class DesignEdit {
     if (depth !== null && (typeof depth !== "number" || !Number.isInteger(depth) || depth < 0)) throw new NotAllowed(`the depth is ${short(depth)}. It takes a whole number, 0 or more.`);
     if (id === null || id === CANVAS) return this.design.screens.map((screen) => nested(this.design, screen, depth ?? Infinity));
     return nested(this.design, this.#node(id).id, depth ?? Infinity);
+  }
+
+  #drew(...ids: Array<string | undefined>): void {
+    for (const id of ids) if (id) this.#drawn.add(id);
   }
 
   #touch(id: string): void {

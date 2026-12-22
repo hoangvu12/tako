@@ -1,10 +1,13 @@
 import type { ServerResponse } from "node:http";
 import type { Design, DesignSummary } from "../../../packages/shared/design/design.ts";
+import { DUSK_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
 import { redactSecretsInText } from "../../../packages/shared/redact.ts";
-import type { createDraw } from "../designs/draw.ts";
+import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
 import { nested } from "../designs/edit.ts";
 import type { DesignStore } from "../designs/store.ts";
+import type { DesignWriter } from "../designs/writer.ts";
 import type { json as sendJson } from "../harness/http.ts";
+import type { ActionDecision } from "../host/dusk-actions.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 const DESIGNS_INTERNAL = "/api/internal/designs";
@@ -12,10 +15,11 @@ const MASKED_NOTE = "\nSomething in the block read as a secret and was masked be
 
 export interface DesignRouteDeps {
   store: DesignStore;
-  draw: ReturnType<typeof createDraw>;
-  bot(id: string): unknown;
+  writer: DesignWriter;
+  bot(id: string): { name: string } | null;
   chat(botId: string, threadId: string): "own" | "room" | null;
   fromOutside(threadId: string): boolean;
+  decided(row: ActionDecision): void;
 }
 
 export interface DesignInternalContext {
@@ -28,8 +32,11 @@ export interface DesignInternalContext {
   readBody: () => Promise<Record<string, unknown>>;
   active(): boolean;
   authored(messageId: string): void;
+  ask(request: AskFirstRequest): Promise<AskFirstOutcome>;
 }
 
+const DELETED = { error: "This Design was deleted." };
+const unknownTo = (designId: string | undefined) => `You have no Design with the id ${JSON.stringify(designId)}. Without design, read_design lists yours.`;
 const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim() ? value : undefined);
 const counted = (screens: number) => `${screens} ${screens === 1 ? "Screen" : "Screens"}`;
 
@@ -42,7 +49,7 @@ function readOut(design: Design, node: string | undefined): { text: string } | {
   return { text: `${JSON.stringify(design.name)} (${design.id}), revision ${design.revision}, ${counted(design.screens.length)}\n${parts.map((id) => JSON.stringify(nested(design, id, Infinity))).join("\n")}` };
 }
 
-export function createDesignRoutes({ store, draw, bot, chat, fromOutside }: DesignRouteDeps) {
+export function createDesignRoutes({ store, writer, bot, chat, fromOutside, decided }: DesignRouteDeps) {
   const internal = async (ctx: DesignInternalContext): Promise<typeof PASS | void> => {
     if (ctx.method !== "POST" || ctx.path !== DESIGNS_INTERNAL) return PASS;
     const refuse = (status: number, error: string) => ctx.json(ctx.res, status, { error });
@@ -58,28 +65,47 @@ export function createDesignRoutes({ store, draw, bot, chat, fromOutside }: Desi
         return ctx.json(ctx.res, 200, { text: all.length ? `Newest first (id | name | Screens | revision | changed):\n${all.map(listLine).join("\n")}` : "You have no Designs yet." });
       }
       const design = store.design(ctx.botId, designId);
-      if (!design) return refuse(404, `You have no Design with the id ${JSON.stringify(designId)}. Without design, read_design lists yours.`);
+      if (!design) return refuse(404, unknownTo(designId));
       const read = readOut(design, text(body.node));
       return "error" in read ? refuse(404, read.error) : ctx.json(ctx.res, 200, read);
     }
 
     if (where === "room") return refuse(409, "Drawing doesn't work in a room. Offer to do it in your own chat with the person.");
+
+    if (body.action === "delete") {
+      const design = store.summary(ctx.botId, designId ?? "");
+      if (!design) return refuse(404, unknownTo(designId));
+      const which = `${JSON.stringify(design.name)}, ${counted(design.screens)}`;
+      const asked = await ctx.ask({ tool: DUSK_ACTION_CARD, subject: "Delete a Design", change: which });
+      if (asked === "deny") return refuse(403, NOT_ALLOWED);
+      if (!await writer.remove(ctx.botId, design.id)) return refuse(404, unknownTo(designId));
+      decided({ threadId: ctx.threadId, botId: ctx.botId, botName: bot(ctx.botId)!.name, tool: "delete_design", summary: `Delete a Design: ${which}`, asked });
+      return ctx.json(ctx.res, 200, { text: `${JSON.stringify(design.name)} is deleted. Its cards in the chat keep their pictures.` });
+    }
+
     const written = text(body.code);
     if (!written) return refuse(400, "code is the block of JavaScript to run.");
     const code = redactSecretsInText(written);
     const name = text(body.name);
-    const drawn = await draw({ botId: ctx.botId, threadId: ctx.threadId, designId, name: name && redactSecretsInText(name), code, active: ctx.active });
+    const drawn = await writer.draw({ botId: ctx.botId, threadId: ctx.threadId, designId, name: name && redactSecretsInText(name), code, active: ctx.active });
     if (!drawn.ok) return refuse(drawn.status, drawn.error);
     if (drawn.card?.added) ctx.authored(drawn.card.messageId);
     const what = `${JSON.stringify(drawn.name)} (${drawn.id}) ${drawn.card ? "is now at" : "wasn't changed and is still at"} revision ${drawn.revision}.`;
     return ctx.json(ctx.res, 200, { text: `${what}${drawn.said && `\n${drawn.said}`}${code === written ? "" : MASKED_NOTE}` });
   };
 
-  const routes: RouteHandler = async ({ res, path, method, json }) => {
+  const routes: RouteHandler = async ({ req, res, path, method, json, readBody }) => {
     const match = /^\/api\/bots\/([\w-]+)\/designs(?:\/pictures\/([\w.-]+)|\/(\w+))?$/.exec(path);
-    if (!match || method !== "GET") return PASS;
+    if (!match) return PASS;
     const [, botId, file, designId] = match as unknown as [string, string, string | undefined, string | undefined];
     if (!bot(botId)) return json(res, 404, { error: "No such bot." });
+    if (designId && method === "PATCH") {
+      const { name } = await readBody(req) as { name?: unknown };
+      const renamed = await writer.rename(botId, designId, text(name) ?? "");
+      return renamed.ok ? json(res, 200, renamed.design) : json(res, renamed.status, { error: renamed.error });
+    }
+    if (designId && method === "DELETE") return await writer.remove(botId, designId) ? json(res, 200, { ok: true }) : json(res, 404, DELETED);
+    if (method !== "GET") return PASS;
     if (file) {
       const picture = await store.picture(botId, file);
       if (!picture) return json(res, 404, { error: "This picture is gone." });
@@ -88,7 +114,7 @@ export function createDesignRoutes({ store, draw, bot, chat, fromOutside }: Desi
     }
     if (!designId) return json(res, 200, { designs: store.list(botId) });
     const design = store.design(botId, designId);
-    return design ? json(res, 200, design) : json(res, 404, { error: "This Design was deleted." });
+    return design ? json(res, 200, design) : json(res, 404, DELETED);
   };
 
   return { internal, routes };

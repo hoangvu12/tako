@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { Worker } from "node:worker_threads";
 import type { DesignCardPayload } from "../../../packages/shared/design/card.ts";
+import type { DesignChange } from "../../../packages/shared/design/live.ts";
 
 export const BLOCK_LIMITS = {
   ms: 3_000,
@@ -8,6 +9,7 @@ export const BLOCK_LIMITS = {
   outputChars: 20_000,
   designBytes: 4 * 1024 * 1024,
 } as const;
+export const MAX_LIVE_CHANGE_CHARS = 256 * 1024;
 export const TOO_LONG = `The block ran for more than ${BLOCK_LIMITS.ms / 1000} seconds and was stopped`;
 export const TOO_MUCH = `The block used more than ${BLOCK_LIMITS.memoryMb} MB of memory and was stopped`;
 
@@ -27,6 +29,7 @@ export interface BlockChange {
   design: Uint8Array;
   screens: DesignCardPayload["screens"];
   touched: string[];
+  live: DesignChange | undefined;
 }
 
 export type BlockResult = { ok: false; error: string } | { ok: true; said: string; name: string; revision: number; change: BlockChange | null };

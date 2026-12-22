@@ -7,6 +7,7 @@ import { turnWaitedOnPerson } from "./waiting-on-person.ts";
 
 export type AskFirstAnswer = "allow" | "deny";
 export type AskFirstOutcome = AskFirstAnswer | "allowed-by-full-access";
+export const NOT_ALLOWED = "The person did not allow this, so nothing changed. Do not ask again in chat unless they bring it up.";
 
 export interface AskFirstBus {
   store: Store;

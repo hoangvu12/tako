@@ -21,13 +21,20 @@ export interface Design {
   id: string;
   botId: string;
   name: string;
-  /** Goes up by one with each block of code that changed something. */
+  /** Goes up by one with each block of code that changed something, and when the person renames it. */
   revision: number;
   createdAt: number;
+  /** When a block last changed it. */
   updatedAt: number;
   /** Ids of the top-level frames, back to front. Their `left` and `top` place them on the Canvas. */
   screens: string[];
   nodes: Record<string, DesignNode>;
 }
 
-export type DesignSummary = Pick<Design, "id" | "name" | "revision" | "updatedAt"> & { screens: number };
+export interface DesignPictureFile { file: string; w: number; h: number }
+
+export interface DesignSummary extends Pick<Design, "id" | "name" | "revision" | "updatedAt"> {
+  screens: number;
+  /** All Screens as they were when the last job ended. Absent before the first one has, and when there was no Screen then. */
+  picture?: DesignPictureFile;
+}

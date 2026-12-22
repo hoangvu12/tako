@@ -3,8 +3,8 @@ const designs = (botId: string) => `/api/bots/${encodeURIComponent(botId)}/desig
 /** GET: `{ designs: DesignSummary[] }`, newest first. */
 export const designsPath = designs;
 
-/** GET: the Design. */
+/** GET: the Design. PATCH `{ name }`: renames it and answers with its DesignSummary. DELETE: deletes it. All answer 404 once it is deleted. */
 export const designPath = (botId: string, designId: string) => `${designs(botId)}/${encodeURIComponent(designId)}`;
 
-/** GET: a picture a Design card names. It stays when the Design is deleted. */
+/** GET: a picture that a Design card or a DesignSummary names. The one of a card stays when the Design is deleted. */
 export const designPicturePath = (botId: string, file: string) => `${designs(botId)}/pictures/${encodeURIComponent(file)}`;

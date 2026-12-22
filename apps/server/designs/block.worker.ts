@@ -2,7 +2,7 @@ import { parentPort, workerData } from "node:worker_threads";
 import variant from "@jitl/quickjs-singlefile-mjs-release-sync";
 import { newQuickJSWASMModuleFromVariant, type QuickJSContext, type QuickJSHandle } from "quickjs-emscripten-core";
 import type { Design } from "../../../packages/shared/design/design.ts";
-import { BLOCK_LIMITS, TOO_LONG, TOO_MUCH, type BlockJob, type BlockReply, type BlockResult } from "./block.ts";
+import { BLOCK_LIMITS, MAX_LIVE_CHANGE_CHARS, TOO_LONG, TOO_MUCH, type BlockJob, type BlockReply, type BlockResult } from "./block.ts";
 import { DesignEdit, NotAllowed } from "./edit.ts";
 
 const FILE = "block.js";
@@ -109,7 +109,9 @@ async function run({ design: stored, name, code, now }: BlockJob): Promise<Block
   const bytes = new TextEncoder().encode(JSON.stringify(design));
   if (bytes.length > BLOCK_LIMITS.designBytes) return { ok: false, error: `With this block ${TOO_BIG}` };
   const screens = design.screens.map((id, index) => ({ id, name: design.nodes[id]!.name ?? `Screen ${index + 1}` }));
-  return { ok: true, said: String(said), name: design.name, revision: design.revision, change: { design: bytes, screens, touched: [...edit.touched] } };
+  const live = edit.change();
+  const fits = JSON.stringify(live).length <= MAX_LIVE_CHANGE_CHARS;
+  return { ok: true, said: String(said), name: design.name, revision: design.revision, change: { design: bytes, screens, touched: [...edit.touched], live: fits ? live : undefined } };
 }
 
 parentPort!.postMessage(await run(workerData as BlockJob) satisfies BlockReply);

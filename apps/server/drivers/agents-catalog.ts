@@ -905,7 +905,7 @@ const CHIEF_ONLY_TOOL_NAMES = new Set([
 const CHIEF_TARGET_TOOL_NAMES = new Set(["propose_profile", "propose_model"]);
 const WATCHER_TOOL_NAMES = new Set(["create_options_card"]);
 
-const ROOM_REFUSED_TOOL_NAMES = new Set(["request_credential", "use_secret", "request_sign_in", "fill_login", "request_screen_access", "mcp_server", "connect_ai_key", "manage_tako", "get_bot", "tako_action", "show_widget", "show_ui", "show_html", "show_products", "draw_design", REACT_TOOL, ...WAIT_TOOL_NAMES, JOB_TOOL]);
+const ROOM_REFUSED_TOOL_NAMES = new Set(["request_credential", "use_secret", "request_sign_in", "fill_login", "request_screen_access", "mcp_server", "connect_ai_key", "manage_tako", "get_bot", "tako_action", "show_widget", "show_ui", "show_html", "show_products", "draw_design", "delete_design", REACT_TOOL, ...WAIT_TOOL_NAMES, JOB_TOOL]);
 
 export function hiddenInRooms(name: string): boolean {
   return ROOM_REFUSED_TOOL_NAMES.has(name) || BOT_SETUP_TOOL_NAMES.has(name);

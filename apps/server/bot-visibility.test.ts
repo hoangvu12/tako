@@ -440,6 +440,10 @@ describe("a Team Cloud's audiences", () => {
       .toEqual({ kind: "computer-control", botId: "pub", held: true, helpReason: null });
     const teams = { kind: "computer-control", botId: "pub", held: true, helpReason: "Sign in", help: { botId: "pub", threadId: "t-pub", site: "x.test" } };
     expect(frameForMember(teams, ctx, seen)).toBe(teams);
+    const drawn = { kind: "design.changed", botId: "pub", design: { id: "dsg_1" }, change: { nodes: {} } };
+    expect(frameForMember({ ...drawn, by: { threadId: "t-pub-2" } }, ctx, seen)).toEqual(drawn);
+    const drawnInShared = { ...drawn, by: { threadId: "t-pub" } };
+    expect(frameForMember(drawnInShared, ctx, seen)).toBe(drawnInShared);
     expect(routineRunVisible({ botId: "pub", threadId: "t-pub-2" }, admin)).toBe(false);
     expect(routineRunVisible({ botId: "pub", threadId: "t-pub", resultsThreadId: "t-pub-2" }, admin)).toBe(false);
     expect(routineRunVisible({ botId: "pub", threadId: "t-pub" }, admin)).toBe(true);

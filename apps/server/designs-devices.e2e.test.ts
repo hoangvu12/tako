@@ -1,0 +1,69 @@
+import { writeFileSync } from "node:fs";
+import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
+
+import type { Design, DesignSummary } from "../../packages/shared/design/design.ts";
+import { designAfter, type DesignChangedFrame, type DesignFrame } from "../../packages/shared/design/live.ts";
+import { designPath, designsPath } from "../../packages/shared/design/routes.ts";
+import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { openSse } from "./testing/sse.ts";
+
+const POLL = { timeout: 40_000, interval: 250 };
+
+let linked: LinkedServers;
+let home: LinkedServer;
+let laptop: LinkedServer;
+let bot: { id: string; threadId: string };
+
+async function api(server: LinkedServer, method: string, path: string, body?: unknown): Promise<any> {
+  const response = await fetch(server.url + path, { method, headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const answer = await response.json();
+  expect(response.ok, `${method} ${path}: ${JSON.stringify(answer)}`).toBe(true);
+  return answer;
+}
+
+beforeAll(async () => {
+  linked = await launchLinkedServers(["home-a", "laptop-c"], { scripted: true });
+  [home, laptop] = linked.servers as [LinkedServer, LinkedServer];
+  await api(home, "PUT", "/api/home", { home: home.id });
+  bot = (await api(laptop, "POST", "/api/bots", { name: "Ada" })).bot;
+  await vi.waitFor(async () => expect((await api(home, "GET", "/api/bots?messages=0")).bots.map((one: { id: string }) => one.id)).toContain(bot.id), POLL);
+}, 120_000);
+afterAll(() => linked?.close(), 60_000);
+
+it("keeps an app on another Device up with a Design, and lets it rename and delete it there", async () => {
+  const live = await openSse(`${home.url}/api/events`);
+  try {
+    const frames = () => live.frames.filter((frame): frame is DesignFrame => String(frame.kind).startsWith("design.") && frame.botId === bot.id);
+    const blocks = () => frames().filter((frame): frame is DesignChangedFrame => frame.kind === "design.changed" && Boolean(frame.change));
+    const listed = async (): Promise<DesignSummary[]> => (await api(home, "GET", designsPath(bot.id))).designs;
+    const drawTurn = async (...blocksOfCode: Array<Record<string, unknown>>) => {
+      const before = (await listed())[0]?.revision ?? 0;
+      const steps = blocksOfCode.map((args) => ({ tool: "draw_design", arguments: args }));
+      writeFileSync(laptop.planPath, JSON.stringify({ [bot.id]: { steps, resumeSteps: steps, reply: "Done.", resumeReply: "Done." } }));
+      await api(home, "POST", `/api/bots/${bot.id}/messages`, { text: "Draw it.", threadId: bot.threadId });
+      await expect.poll(async () => (await listed())[0]?.picture?.file, POLL).toMatch(new RegExp(`-${before + steps.length}\\.png$`));
+    };
+    await drawTurn({ name: "Shop app", code: `Insert("canvas", { type: "frame", name: "Home" });` });
+    const [{ id }] = await listed() as [DesignSummary];
+
+    let names = 0;
+    await expect.poll(async () => {
+      await api(home, "PATCH", designPath(bot.id, id), { name: `Shop app ${names += 1}` });
+      return blocks().length;
+    }, POLL).toBeGreaterThan(0);
+    const opened: Design = await api(home, "GET", designPath(bot.id, id));
+
+    await drawTurn({ design: id, code: `Insert(Get()[0].id, { type: "text", text: "Shop" });` }, { design: id, code: `Insert("canvas", { type: "frame", name: "Cart" });` });
+    await api(home, "PATCH", designPath(bot.id, id), { name: "Corner shop" });
+    const design: Design = await api(home, "GET", designPath(bot.id, id));
+    expect(design).toMatchObject({ name: "Corner shop", revision: opened.revision + 3 });
+    await expect.poll(() => blocks().at(-1)?.design.revision, POLL).toBe(design.revision);
+    expect(blocks().reduce<Design | null>((now, frame) => now && designAfter(now, frame), opened)).toEqual(design);
+
+    await api(home, "DELETE", designPath(bot.id, id));
+    await expect.poll(() => frames().at(-1), POLL).toMatchObject({ kind: "design.deleted", botId: bot.id, designId: id });
+    expect((await api(laptop, "GET", designsPath(bot.id))).designs).toEqual([]);
+  } finally {
+    live.close();
+  }
+}, 180_000);
