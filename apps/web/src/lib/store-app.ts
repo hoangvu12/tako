@@ -22,6 +22,7 @@ export function screenViewAllowed(): boolean {
 }
 
 /** The bot and room panel tabs this app shows. */
-export function panelTabs(): readonly PanelTab[] {
-  return screenViewAllowed() ? PANEL_TABS : PANEL_TABS.filter((tab) => tab !== "computer");
+export function panelTabs(of: "bot" | "room" = "bot"): readonly PanelTab[] {
+  const shown: Partial<Record<PanelTab, boolean>> = { computer: screenViewAllowed(), designs: of === "bot" && !phoneApp() };
+  return PANEL_TABS.filter((tab) => shown[tab] !== false);
 }
