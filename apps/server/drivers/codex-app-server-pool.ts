@@ -163,7 +163,6 @@ export class CodexAppServer {
     }
   }
 
-  /** Codex reports one compaction both as a contextCompaction item and as thread/compacted, in either order. */
   private compactionPhase(message: any): "started" | "ended" | null {
     const params = message?.params;
     if (message?.id !== undefined || typeof params?.threadId !== "string") return null;
