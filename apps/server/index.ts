@@ -6872,7 +6872,8 @@ bus.subscribe((event: RuntimeEvent) => {
     case "thread.token-usage.updated":
       turnUsage.set(event.threadId, { input: event.input, output: event.output, cachedInput: event.cachedInput });
       if (event.contextTokens !== undefined || event.contextWindow !== undefined) {
-        turnContext.set(event.threadId, { tokens: event.contextTokens, window: event.contextWindow });
+        const last = turnContext.get(event.threadId);
+        turnContext.set(event.threadId, { tokens: event.contextTokens ?? last?.tokens, window: event.contextWindow ?? last?.window });
       }
       break;
     case "turn.completed": {
