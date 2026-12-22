@@ -3,6 +3,7 @@ import type { Design, DesignSummary } from "../../../packages/shared/design/desi
 import { DUSK_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
 import { redactSecretsInText } from "../../../packages/shared/redact.ts";
 import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
+import type { ImageSources } from "../designs/block-media.ts";
 import { nested } from "../designs/edit.ts";
 import type { createOtherBots } from "../designs/other-bots.ts";
 import type { DesignStore } from "../designs/store.ts";
@@ -27,7 +28,7 @@ export interface DesignRouteDeps {
   decided(row: ActionDecision): void;
 }
 
-export interface DesignInternalContext {
+export interface DesignInternalContext extends ImageSources {
   method: string;
   path: string;
   res: ServerResponse;
@@ -119,8 +120,8 @@ export function createDesignRoutes({ store, writer, otherBots, views, bot, other
     if (copyId && designId) return refuse(400, "Give design to go on with one of your Designs, or copy to start a new one from a copy, not both.");
     const copyOf = copyId ? otherBots.toCopy(ctx.botId, copyId) : undefined;
     if (copyId && !copyOf) return refuse(404, `There is no Design with the id ${JSON.stringify(copyId)} to copy. read_design lists yours, and with bot another bot's.`);
-    const drawn = await writer.draw({ botId: ctx.botId, threadId: ctx.threadId, designId, copyOf, name: name && redactSecretsInText(name), code, active: ctx.active });
-    if (!drawn.ok) return refuse(drawn.status, drawn.error);
+    const drawn = await writer.draw({ botId: ctx.botId, threadId: ctx.threadId, designId, copyOf, name: name && redactSecretsInText(name), code, sources: ctx, active: ctx.active });
+    if (!drawn.ok) return refuse(drawn.status, `${drawn.error}${code === written ? "" : MASKED_NOTE}`);
     if (drawn.card?.addedHere) ctx.authored(drawn.card.messageId);
     const what = `${JSON.stringify(drawn.name)} (${drawn.id}) ${drawn.card ? "is now at" : "wasn't changed and is still at"} revision ${drawn.revision}.`;
     const seen = await views.afterBlock(ctx, drawn);

@@ -8,14 +8,18 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { drawingBytes, drawingFile } from "../../../../apps/server/designs/drawing-files.ts";
 import { CHROME_PATH, openHeadlessChrome, type HeadlessPage } from "../../../../scripts/testing/headless-chrome.ts";
 import type { Design } from "../../design/design.ts";
-import { FONT_FILES } from "../fonts.ts";
+import { createFiles, filesOf } from "../files.ts";
+import { INTER, isBundled } from "../fonts.ts";
 import { layOut, type PlacedNode } from "../layout.ts";
 import { createTexts, type Texts } from "../text.ts";
 import { htmlOf } from "./html.ts";
+import { sampleFile } from "./sample-files.ts";
 import { SAMPLES } from "./samples.ts";
 
 const enabled = process.env.DUSK_UI_E2E === "1" || existsSync(CHROME_PATH);
 if (!enabled) console.info("skipping the design layout e2e: no Chrome at DUSK_CDP_CHROME");
+
+const bytesOf = (file: string): Uint8Array => (isBundled(file) ? drawingBytes(file) : sampleFile(file)!);
 
 type Boxes = Record<string, [x: number, y: number, w: number, h: number]>;
 
@@ -35,7 +39,10 @@ describe.skipIf(!enabled)("the layout of a Design", () => {
 
   beforeAll(async () => {
     const startCanvasKit = createRequire(import.meta.url)(drawingFile("canvaskit-wasm/bin/canvaskit.js")) as (options: CanvasKitInitOptions) => Promise<CanvasKit>;
-    texts = createTexts(await startCanvasKit({ locateFile: () => drawingFile("canvaskit-wasm/bin/canvaskit.wasm") }), new Map(FONT_FILES.map((file) => [file, drawingBytes(file)])));
+    const CK = await startCanvasKit({ locateFile: () => drawingFile("canvaskit-wasm/bin/canvaskit.wasm") });
+    const files = createFiles(CK);
+    for (const file of new Set([INTER, ...Object.values(SAMPLES).flatMap(({ nodes }) => Object.values(nodes).flatMap(filesOf))])) files.add(file, bytesOf(file));
+    texts = createTexts(CK, files);
     initSync({ module: drawingBytes("taffy-layout/pkg/taffy_wasm_bg.wasm") });
     chrome = await openHeadlessChrome(profile, ["--window-size=1400,1400"]);
   }, 120_000);
@@ -46,10 +53,10 @@ describe.skipIf(!enabled)("the layout of a Design", () => {
   });
 
   async function boxesInChrome(design: Design): Promise<Boxes> {
-    const html = htmlOf(design, (file) => `data:font/woff2;base64,${Buffer.from(drawingBytes(file)).toString("base64")}`);
+    const html = htmlOf(design, (file) => `data:${file.endsWith(".woff2") ? "font/woff2" : "image/png"};base64,${Buffer.from(bytesOf(file)).toString("base64")}`);
     const { frameTree } = await chrome.send("Page.getFrameTree");
     await chrome.send("Page.setDocumentContent", { frameId: frameTree.frame.id, html: `<!doctype html>${html}` });
-    return chrome.evaluate(`document.fonts.ready.then(() => Object.fromEntries([...document.querySelectorAll("[id]")].map((node) => {
+    return chrome.evaluate(`Promise.all([document.fonts.ready, ...[...document.images].map((image) => image.decode())]).then(() => Object.fromEntries([...document.querySelectorAll("[id]")].map((node) => {
       const { x, y, width, height } = node.getBoundingClientRect();
       return [node.id, [x + scrollX, y + scrollY, width, height]];
     })))`);

@@ -7,7 +7,7 @@ const PLAIN = {
   letterSpacing: 0, textTransform: "none", textDecoration: "none",
 } as const satisfies DesignValues;
 
-export type Letters = Required<Pick<DesignValues, keyof typeof PLAIN>> & { letterSpacing: number };
+export type Letters = Required<Pick<DesignValues, keyof typeof PLAIN>> & { letterSpacing: number } & Pick<DesignNode, "fonts">;
 
 export interface Run { text: string; letters: Letters }
 
@@ -20,12 +20,14 @@ const CASES = {
 
 export function lettersOf(node: DesignNode, around: Letters = PLAIN): Letters {
   const own = Object.fromEntries(Object.keys(PLAIN).filter((name) => name in node).map((name) => [name, node[name as keyof typeof PLAIN]]));
-  const letters = { ...around, ...own } as Letters;
+  const letters = { ...around, ...own, fonts: node.fonts } as Letters;
   return { ...letters, letterSpacing: typeof letters.letterSpacing === "string" ? parseFloat(letters.letterSpacing) * letters.fontSize : letters.letterSpacing };
 }
+
+export const wordsAsDrawn = ({ text = "" }: DesignNode, { textTransform }: Letters): string => CASES[textTransform](text);
 
 export function runsOf(design: Design, node: DesignNode, around?: Letters): Run[] {
   const letters = lettersOf(node, around);
   if (node.children) return node.children.flatMap((id) => runsOf(design, design.nodes[id]!, letters));
-  return [{ text: CASES[letters.textTransform](node.text ?? ""), letters }];
+  return [{ text: wordsAsDrawn(node, letters), letters }];
 }

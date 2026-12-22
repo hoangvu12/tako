@@ -1,11 +1,15 @@
 import type { Design, DesignNode, DesignNodeType, DesignStyle } from "../../../packages/shared/design/design.ts";
 import type { DesignChange } from "../../../packages/shared/design/live.ts";
-import type { DesignPlace } from "../../../packages/shared/design/properties.ts";
-import { allowedFor, changesOf, fits, idleProblem, isProperty, isShareOfNothing, nameProblem, placeOf } from "./check.ts";
+import { NEEDED, type DesignPlace } from "../../../packages/shared/design/properties.ts";
+import { chooseFonts, type SheetOf } from "../../../packages/shared/design-drawing/font-choice.ts";
+import type { BlockImages } from "./block-images.ts";
+import { allowedFor, changesOf, fits, idleProblem, isNodeType, isProperty, isShareOfNothing, nameProblem, oneOf, placeOf, TYPES_OF_NODES } from "./check.ts";
+import { iconNamed } from "./icons.ts";
 
 export class NotAllowed extends Error {}
 
-export type NestedNode = Omit<DesignNode, "children"> & { children?: Array<NestedNode | string> };
+type SetByServer = "fonts" | "outline";
+export type NestedNode = Omit<DesignNode, "children" | SetByServer> & { children?: Array<NestedNode | string> };
 
 const CANVAS = "canvas";
 const SHOWN_PROBLEMS = 5;
@@ -26,7 +30,7 @@ const short = (value: unknown) => {
 };
 const called = (type: DesignNodeType, name: unknown, text: unknown) => {
   const words = name ?? (type === "text" ? text : undefined);
-  return words === undefined ? `a ${type} without a name` : `${type} ${short(words)}`;
+  return words === undefined ? `${oneOf(type)} without a name` : `${type} ${short(words)}`;
 };
 
 const charsIn = (design: Design, { text = "", children = [] }: DesignNode): number =>
@@ -47,6 +51,7 @@ interface Spot { level: number; parent: DesignNodeType | null; words: TextSoFar;
 
 export class DesignEdit {
   readonly design: Design;
+  readonly images: BlockImages;
   readonly touched = new Set<string>();
   changed = false;
   readonly #drawn = new Set<string>();
@@ -55,11 +60,18 @@ export class DesignEdit {
   readonly #idPrefix: string;
   #made = 0;
 
-  constructor(design: Design) {
+  constructor(design: Design, images: BlockImages) {
     this.design = design;
+    this.images = images;
     this.#before = { nodes: new Set(Object.keys(design.nodes)), screens: String(design.screens) };
     this.#idPrefix = idPrefixFor(design.revision + 1);
     for (const node of Object.values(design.nodes)) for (const child of node.children ?? []) this.#parents.set(child, node.id);
+  }
+
+  chooseFonts(sheetOf: SheetOf): { unread: string[] } {
+    const { changed, unread } = chooseFonts(this.design, sheetOf);
+    this.#drew(...changed);
+    return { unread };
   }
 
   change(): DesignChange {
@@ -118,7 +130,7 @@ export class DesignEdit {
   move(id: unknown, parentId: unknown, index: unknown): void {
     const node = this.#node(id);
     const parent = this.#parent(parentId);
-    if (!parent && node.type === "text") throw new NotAllowed(`${this.#label(node)} can't lie on the Canvas. Put it in a frame there, a Screen.`);
+    if (!parent && node.type !== "frame") throw new NotAllowed(`${this.#label(node)} can't lie on the Canvas. Put it in a frame there, a Screen.`);
     if (parent?.type === "text" && node.type !== "text") throw new NotAllowed(`${this.#label(node)} ${NOT_IN_A_TEXT}`);
     for (let above: string | undefined = parent?.id; above; above = this.#parents.get(above)) {
       if (above === node.id) throw new NotAllowed(`${this.#label(node)} can't go inside itself.`);
@@ -243,8 +255,8 @@ export class DesignEdit {
       return null;
     }
     const { type, id: given, children, ...rest } = input;
-    if (type !== "frame" && type !== "text") {
-      problems.found.push(`${where} has ${type === undefined ? "no type" : `type: ${short(type)}`}. It takes "frame" or "text".`);
+    if (!isNodeType(type)) {
+      problems.found.push(`${where} has ${type === undefined ? "no type" : `type: ${short(type)}`}. It takes ${TYPES_OF_NODES}.`);
       return null;
     }
     const name = called(type, input.name, input.text);
@@ -253,20 +265,23 @@ export class DesignEdit {
       problems.found.push(`${label} ${TOO_DEEP}`);
       return null;
     }
-    const parts = type === "text" && isNothing(children) ? undefined : children ?? [];
+    const place = placeOf(type, parent);
+    const parts = type === "frame" ? children ?? [] : type === "text" && !isNothing(children) ? children : undefined;
     const problem = (what: string) => problems.found.push(`${label} ${what}`);
-    if (!parent && type === "text") problem("can't lie on the Canvas. Put it in a frame there, a Screen.");
+    if (!parent && type !== "frame") problem("can't lie on the Canvas. Put it in a frame there, a Screen.");
     if (parent === "text" && type !== "text") problem(NOT_IN_A_TEXT);
     if (type === "text" && isNothing(input.text) && !(Array.isArray(parts) && parts.length)) problem("has no text. A text node needs one, as a string, or texts as its children.");
     if (type === "text" && !isNothing(input.text) && parts) problem("has a text and children. Put all its words in the children, each a text.");
     if (parts && !Array.isArray(parts)) problem(`has children: ${short(parts)}. It takes a list of nodes.`);
+    if (type !== "frame" && type !== "text" && !isNothing(children)) problem("has children. Only a frame and a text hold other nodes.");
+    for (const needed of NEEDED[place] ?? []) if (isNothing(input[needed])) problem(`has no ${needed}. It needs one.`);
 
     const id = `${this.#idPrefix}${++this.#made}`;
     const node: Record<string, unknown> = { id, type };
     nodes.push(node as unknown as DesignNode);
     const madeUpId = typeof given === "string" && !MADE_BY_SERVER.test(given);
     const values = Object.entries({ ...(madeUpId ? { id: given } : {}), ...rest }).filter(([, value]) => value !== null);
-    this.#set(node, values, { place: placeOf(type, parent), label, words }, problems);
+    this.#set(node, values, { place, label, words }, problems);
     if (parts) node.children = (Array.isArray(parts) ? parts : []).map((child, index) =>
       this.#read(child, { level: level + 1, parent: type, words: type === "text" ? words : { chars: 0 }, where: `children[${index}] of ${name}` }, nodes, problems));
     return id;
@@ -286,12 +301,13 @@ export class DesignEdit {
         if (words.chars > MAX_TEXT_CHARS) problem(tooLong(words.chars));
       } else {
         const wrongName = nameProblem(key, place);
-        const changed = wrongName ?? changesOf(key, value, node, place);
+        const changed = wrongName ?? changesOf(key, value, node, place, this.images);
         if (wrongName?.listAllowed) problems.places.add(place);
         if ("problem" in changed) problem(changed.problem);
         else for (const [property, next] of Object.entries(changed.changes)) {
           if (next === undefined) delete node[property];
           else node[property] = next;
+          if (property === "icon") node.outline = iconNamed(String(next))!.outline;
         }
       }
     }
@@ -305,7 +321,7 @@ export class DesignEdit {
 }
 
 export function nested(design: Design, id: string, depth: number): NestedNode {
-  const { children, ...node } = design.nodes[id]! as DesignNode & DesignStyle;
+  const { children, fonts: _fonts, outline: _outline, ...node } = design.nodes[id]! as DesignNode & DesignStyle;
   if (!children) return node;
   return { ...node, children: depth > 0 ? children.map((child) => nested(design, child, depth - 1)) : children };
 }

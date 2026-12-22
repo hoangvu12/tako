@@ -61,10 +61,10 @@ function Surface({ played, target, name, picksGoTo }: { played: PlayedDesign; ta
   const isGone = problem === "gone";
   const surface = useRef<HTMLDivElement>(null);
   const drawing = useRef<HTMLCanvasElement>(null);
-  const { renderer, failed, retry } = useRenderer(drawing);
+  const { renderer, boxesRead, failed, retry } = useRenderer(drawing);
   const canvas = useCanvasView(surface);
   const { view } = canvas;
-  const boxes = useMemo(() => new Map(design && renderer ? renderer.screens(design) : []), [design, renderer]);
+  const boxes = useMemo(() => new Map(design && renderer ? renderer.screens(design) : []), [design, renderer, boxesRead]);
   const lookedAt = useRef<CanvasTarget | null>(null);
 
   useLayoutEffect(() => {

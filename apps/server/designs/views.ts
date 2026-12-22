@@ -11,6 +11,7 @@ export interface Caller { botId: string; threadId: string }
 interface Viewed { text: string; images: McpImage[] }
 
 export interface ViewsDeps {
+  dir: string;
   fileUnlessSeen(caller: Caller, png: Uint8Array): string | null;
 }
 
@@ -18,10 +19,10 @@ const paintForWarnings = createPainter();
 
 const warningLines = (warnings: readonly string[]) => (warnings.length ? `\nWarnings:\n${warnings.map((warning) => `- ${warning}`).join("\n")}` : "");
 
-const viewOf = <Kind extends View["kind"]>(view: View & { kind: Kind }, stored: Uint8Array, painter = paint) =>
-  painter<ViewReply<Kind>>({ view, stored } satisfies ViewJob);
+export function createViews({ dir, fileUnlessSeen }: ViewsDeps) {
+  const viewOf = <Kind extends View["kind"]>(view: View & { kind: Kind }, stored: Uint8Array, painter = paint) =>
+    painter<ViewReply<Kind>>({ view, stored, dir } satisfies ViewJob);
 
-export function createViews({ fileUnlessSeen }: ViewsDeps) {
   async function pictures(caller: Caller, stored: Uint8Array, asked: readonly NodeOrWholeDesign[]): Promise<Viewed> {
     const images: McpImage[] = [], lines: string[] = [];
     for (const [at, node] of asked.entries()) {

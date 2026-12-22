@@ -27,7 +27,7 @@ function directionIn(text: string): number | Corner | null {
   return SIDES.get(words.join(" ")) ?? CORNERS.find((corner) => corner === words.join(" ") || corner === [...words].reverse().join(" ")) ?? null;
 }
 
-function positionIn(text: string): Position | null {
+export function positionIn(text: string): Position | null {
   const words = split(text, " ");
   if (words.length > 2) return null;
   const upright = words[0] === "top" || words[0] === "bottom" || words[1] === "left" || words[1] === "right";

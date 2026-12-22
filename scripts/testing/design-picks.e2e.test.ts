@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import type { DesignNode } from "../../packages/shared/design/design.ts";
 import { CANVAS, CARD, COMPOSER, openDesignsApp, SURFACE, type DesignsApp } from "./designs-app.ts";
@@ -13,12 +15,18 @@ const NEAR_THE_BOTTOM = { x: 195, y: 800 };
 
 describe.skipIf(!enabled)("picking on the Canvas", () => {
   let app: DesignsApp;
-  beforeAll(async () => { app = await openDesignsApp(); }, 180_000);
+  let designs: string;
+  beforeAll(async () => {
+    app = await openDesignsApp();
+    designs = join(app.dataDir, "designs", app.botId);
+  }, 180_000);
   afterAll(async () => { await app?.close(); }, 60_000);
   afterEach(() => { expect(app.errors.splice(0)).toEqual([]); });
 
   const open = async () => {
     await app.load();
+    mkdirSync(designs, { recursive: true });
+    writeFileSync(join(designs, `${app.design!.id}.json`), JSON.stringify(app.design));
     await app.click(CARD);
     await app.until(`document.querySelector('${CANVAS} [data-canvas-screen]')`, "the Design on the Canvas");
     await app.settled();

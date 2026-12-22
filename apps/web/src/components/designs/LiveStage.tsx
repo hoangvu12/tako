@@ -46,7 +46,7 @@ function useSize(ref: RefObject<HTMLElement | null>): StageSize | null {
 export function LiveStage({ card, playsBlocksSince, shownSince, hasPicture, mustLeave, onCovers, onWord, onOver, onLeft }: LiveStageProps) {
   const reduced = useMotionReduced();
   const drawing = useRef<HTMLCanvasElement>(null);
-  const { renderer, failed } = useRenderer(drawing);
+  const { renderer, boxesRead, failed } = useRenderer(drawing);
   const live = usePlayedDesign(card.botId, card.designId, card.revision);
   const { play, problem, playsNow, playSince, isChecking } = live;
   const size = useSize(drawing);
@@ -63,7 +63,7 @@ export function LiveStage({ card, playsBlocksSince, shownSince, hasPicture, must
   }, [isReady, hasStarted, playsBlocksSince, playSince]);
 
   const design = useMemo(() => (hasStarted && live.design ? onlyScreensOf(live.design, card) : null), [hasStarted, live.design, card]);
-  const boxes = useMemo(() => (renderer && design ? renderer.screens(design) : null), [renderer, design]);
+  const boxes = useMemo(() => (renderer && design ? new Map(renderer.screens(design)) : null), [renderer, design, boxesRead]);
   const isOver = card.state !== "working";
   useLayoutEffect(() => {
     if (!boxes?.size || !size) return;

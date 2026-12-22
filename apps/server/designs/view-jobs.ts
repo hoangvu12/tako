@@ -4,12 +4,13 @@ import type { PlacedNode } from "../../../packages/shared/design-drawing/layout.
 import type { createScreens } from "../../../packages/shared/design-drawing/screens.ts";
 import type { Texts } from "../../../packages/shared/design-drawing/text.ts";
 import { warningsIn, wordsOf } from "../../../packages/shared/design-drawing/warnings.ts";
+import { filesFolder } from "./kept-files.ts";
 import { overlapWarning } from "./overlaps.ts";
 import { createWhilePlaced, pathTo, placeOnCanvas, screenWith, sizeOf, tenth, withAllIn, type Size } from "./placing.ts";
 import { createPictures, type ViewPicture } from "./view-pictures.ts";
 
 export type View = { kind: "picture" | "sizes"; node?: string } | { kind: "check"; screens: readonly string[] };
-export interface ViewJob { view: View; stored: Uint8Array }
+export interface ViewJob { view: View; stored: Uint8Array; dir: string }
 
 interface Replies {
   picture: { pictures: ViewPicture[]; note?: string } | { problem: string };
@@ -30,7 +31,7 @@ function sizeLine(design: Design, { node, xInScreen, yInScreen, w, h }: PlacedNo
     : [id, type, ...words, `${tenth(xInScreen)},${tenth(yInScreen)}`, size].join(" ");
 }
 
-export function createViews(CK: CanvasKit, screens: ReturnType<typeof createScreens>, texts: Texts): (job: ViewJob) => ViewReply {
+export function createViews(CK: CanvasKit, screens: ReturnType<typeof createScreens>, texts: Texts, loadFiles: (design: Design, folder: string) => void): (job: ViewJob) => ViewReply {
   const whilePlaced = createWhilePlaced(texts);
   const { overviewOf, partOf } = createPictures(CK, screens, whilePlaced);
 
@@ -49,12 +50,14 @@ export function createViews(CK: CanvasKit, screens: ReturnType<typeof createScre
   const sizesOf = (design: Design, screenId: string, id: string) => whilePlaced(design, screenId, (screen) =>
     withAllIn(pathTo(design, id, screen).at(-1)!).map(({ part, level }) => `${"  ".repeat(level)}${sizeLine(design, part)}`));
 
-  return ({ view, stored }) => {
+  return ({ view, stored, dir }) => {
     const design = JSON.parse(new TextDecoder().decode(stored)) as Design;
+    const load = (some: Design) => loadFiles(some, filesFolder(dir, design.botId));
+    load(design);
     if (view.kind === "check") return { warnings: warningsFor(design, view.screens) };
     if (!design.screens.length) return { problem: `${JSON.stringify(design.name)} has no Screens yet.` };
     if (view.node === undefined && design.screens.length > 1) {
-      if (view.kind === "picture") return overviewOf(design);
+      if (view.kind === "picture") return overviewOf(design, load);
       return { sizes: design.screens.flatMap((id) => sizesOf(design, id, id)).join("\n"), warnings: warningsFor(design, design.screens) };
     }
     const id = view.node ?? design.screens[0]!, screenId = screenWith(design, id);

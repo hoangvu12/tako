@@ -1,21 +1,30 @@
-import { DESIGN_PROPERTIES } from "../design/properties.ts";
+const slicesOf = (family: string, names: string[]) => Object.fromEntries(names.flatMap((name) => [
+  [`${family}-${name}`, `@fontsource-variable/${family}/files/${family}-${name}-wght-normal.woff2`],
+  [`${family}-${name}-italic`, `@fontsource-variable/${family}/files/${family}-${name}-wght-italic.woff2`],
+]));
 
-export const DESIGN_FONTS = DESIGN_PROPERTIES.fontFamily;
-export type DesignFont = (typeof DESIGN_FONTS)[number];
-
-const slices = (family: string, names: string[]) => names.map((name) => `@fontsource-variable/${family}/files/${family}-${name}-wght-normal.woff2`);
-
-const FILES_IN_LOOKUP_ORDER: Record<DesignFont, readonly string[]> = {
-  Inter: ["inter-ui/variable/InterVariable.woff2"],
-  Geist: slices("geist", ["latin", "latin-ext", "vietnamese", "cyrillic", "cyrillic-ext"]),
-  "Geist Mono": slices("geist-mono", ["latin", "latin-ext", "vietnamese", "cyrillic", "cyrillic-ext", "symbols2"]),
+export const BUNDLED_FONTS: Readonly<Record<string, string>> = {
+  inter: "inter-ui/variable/InterVariable.woff2",
+  "inter-italic": "inter-ui/variable/InterVariable-Italic.woff2",
+  ...slicesOf("geist", ["latin", "latin-ext", "vietnamese", "cyrillic", "cyrillic-ext"]),
+  ...slicesOf("geist-mono", ["latin", "latin-ext", "vietnamese", "cyrillic", "cyrillic-ext", "symbols2"]),
+  emoji: "twemoji-colr-font/twemoji.woff2",
+  math: "@fontsource/noto-sans-math/files/noto-sans-math-latin-400-normal.woff2",
+  "symbols-2": "@fontsource/noto-sans-symbols-2/files/noto-sans-symbols-2-symbols-400-normal.woff2",
+  symbols: "@fontsource-variable/noto-sans-symbols/files/noto-sans-symbols-symbols-wght-normal.woff2",
 };
 
-export const DEFAULT_FONT: DesignFont = "Inter";
-export const EMOJI_FONT = "twemoji-colr-font/twemoji.woff2";
+export const DEFAULT_FONT = "Inter";
+export const DEFAULT_FONTS = "inter";
+export const EMOJI_FONT = BUNDLED_FONTS.emoji!;
+export const INTER = BUNDLED_FONTS.inter!;
 
-export const FONT_FILES: readonly string[] = [...Object.values(FILES_IN_LOOKUP_ORDER).flat(), EMOJI_FONT];
+const BUNDLED_FILES = new Set(Object.values(BUNDLED_FONTS));
+export const isBundled = (file: string): boolean => BUNDLED_FILES.has(file);
 
-export function fontStack(family: DesignFont): string[] {
-  return [...new Set([...FILES_IN_LOOKUP_ORDER[family], ...FILES_IN_LOOKUP_ORDER[DEFAULT_FONT], EMOJI_FONT])];
+export function fontFiles(fonts = DEFAULT_FONTS): string[] {
+  return fonts.split(" ").flatMap((entry) => {
+    const [face, slices] = entry.split(":");
+    return slices ? slices.split(",").map((slice) => `${face}_${slice}.woff2`) : BUNDLED_FONTS[face!] ?? [];
+  });
 }

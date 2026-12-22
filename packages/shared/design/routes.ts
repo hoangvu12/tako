@@ -8,3 +8,6 @@ export const designPath = (botId: string, designId: string) => `${designs(botId)
 
 /** GET: a picture that a Design card or a DesignSummary names. The one of a card stays when the Design is deleted. */
 export const designPicturePath = (botId: string, file: string) => `${designs(botId)}/pictures/${encodeURIComponent(file)}`;
+
+/** GET: an image or a font that nodes of the bot's Designs name. What a name stands for never changes. */
+export const designFilePath = (botId: string, file: string) => `${designs(botId)}/files/${encodeURIComponent(file)}`;

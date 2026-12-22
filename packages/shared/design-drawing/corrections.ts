@@ -1,6 +1,6 @@
 import type { DetailedLayoutInfo, StylePropertyValues } from "taffy-layout/wasm";
 import type { DesignNode } from "../design/design.ts";
-import { four, lengthsIn, pixelsOf, split, type Length, type LengthOrAuto } from "./css/lengths.ts";
+import { four, lengthsIn, pixelsOf, ratioIn, type Length, type LengthOrAuto } from "./css/lengths.ts";
 import type { DesignValues } from "./values.ts";
 
 export interface LaidOutBox { x: number; y: number; w: number; h: number; borders: number; paddings: number }
@@ -19,11 +19,6 @@ const MOST_ROUNDS = 5;
 const isClose = (one: number, other: number) => Math.abs(one - other) < 0.01;
 const isAuto = (length: LengthOrAuto | undefined) => length === undefined || length === "auto";
 const pixels = (length: LengthOrAuto | undefined, whole: number) => (isAuto(length) ? 0 : pixelsOf(length as Length, whole));
-
-export function ratioOf(value: number | string): number {
-  const [across, down = 1] = split(String(value), "/").map(Number);
-  return across! / down;
-}
 
 function sideMargins({ margin = 0 }: DesignValues): [left: LengthOrAuto, right: LengthOrAuto] {
   const [, right, , left] = four(lengthsIn(String(margin), 4, { percent: true, auto: true, negative: true })!);
@@ -84,7 +79,7 @@ function keepRatios({ screen, childrenOf, boxOf, restyle, layOut }: LayoutTree):
   const isARow = ({ display = "flex", flexDirection = "row" }: DesignValues) => display === "flex" && flexDirection === "row";
   const items = everyFrame(screen).filter((node) => isARow(node as DesignValues)).flatMap((parent) => childrenOf(parent).flatMap((node) => {
     const { aspectRatio, height, minHeight, maxHeight } = node as DesignValues;
-    return aspectRatio !== undefined && isAuto(height) && minHeight === undefined && maxHeight === undefined ? [{ node, parent, ratio: ratioOf(aspectRatio) }] : [];
+    return aspectRatio !== undefined && isAuto(height) && minHeight === undefined && maxHeight === undefined ? [{ node, parent, ratio: ratioIn(String(aspectRatio)) }] : [];
   }));
   const heights = new Map<DesignNode, number>();
   for (let round = 0; round < MOST_ROUNDS; round += 1) {
