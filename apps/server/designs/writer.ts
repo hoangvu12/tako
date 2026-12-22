@@ -1,6 +1,6 @@
 import type { Design, DesignSummary } from "../../../packages/shared/design/design.ts";
 import type { DesignFrame } from "../../../packages/shared/design/live.ts";
-import { runBlock } from "./block.ts";
+import { runBlock, type NodeOrWholeDesign } from "./block.ts";
 import type { DesignCards } from "./cards.ts";
 import { oneAtATimePerDesign } from "./in-turn.ts";
 import { newDesignId, summaryOf, type DesignStore } from "./store.ts";
@@ -19,9 +19,10 @@ export interface DrawCall {
 }
 
 type Refused = { ok: false; status: 400 | 401 | 404; error: string };
+export interface Drawn { stored: Uint8Array; touched: string[]; pictures: NodeOrWholeDesign[] }
 export type DrawResult =
   | Refused
-  | { ok: true; id: string; name: string; revision: number; said: string; card: { messageId: string; addedHere: boolean } | null };
+  | { ok: true; id: string; name: string; revision: number; said: string; card: { messageId: string; addedHere: boolean } | null } & Drawn;
 export type RenameResult = Refused | { ok: true; design: DesignSummary };
 
 export interface DesignWriterDeps {
@@ -44,13 +45,13 @@ export function createDesignWriter({ store, cards, broadcast }: DesignWriterDeps
     if (!call.active()) return refused(401, "Nothing was changed: the turn this block came from is over.");
     const { change, ...drawn } = result;
     if (!change && !call.designId) return refused(400, "The block drew nothing, so no Design was made. Put a Screen on the Canvas with Insert.");
-    if (!change) return { ...drawn, id, card: null };
+    if (!change) return { ...drawn, id, card: null, stored: design, touched: [] };
     const nameBefore = store.summary(botId, id)?.name;
     const summary = store.save(botId, change.design, { id, name: drawn.name, revision: drawn.revision, updatedAt: now, screens: change.screens.length });
     broadcast({ kind: "design.changed", botId, design: summary, change: change.live, by: { threadId } });
     const card = cards.drew(threadId, botId, { ...drawn, ...change, id });
     if (nameBefore && nameBefore !== drawn.name) cards.rename(id, drawn.name);
-    return { ...drawn, id, card };
+    return { ...drawn, id, card, stored: change.design, touched: change.touched };
   }
 
   async function draw(call: DrawCall): Promise<DrawResult> {

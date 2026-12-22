@@ -543,7 +543,7 @@
     },
     {
       "name": "read_design",
-      "description": "Read-only: your Designs, or another bot's, newest first; with design, everything in it; with node, only that part.",
+      "description": "Read-only: your Designs, or another bot's, newest first; with design, everything in it, its sizes or a picture; with node, only that part.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -559,6 +559,15 @@
           "node": {
             "type": "string",
             "description": "A node's id."
+          },
+          "show": {
+            "type": "string",
+            "enum": [
+              "nodes",
+              "sizes",
+              "picture"
+            ],
+            "description": "nodes if left out."
           }
         }
       },

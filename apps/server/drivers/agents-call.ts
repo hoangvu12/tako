@@ -67,9 +67,11 @@ export interface ToolCallContext {
 export interface ToolCallResult {
   text: string;
   isError?: boolean;
-  passthrough?: Json;
+  images?: McpImage[];
   structured?: Json;
 }
+
+export interface McpImage { type: "image"; mimeType: string; data: string }
 
 export function toolCallContextFromEnv(env: NodeJS.ProcessEnv, stop?: AbortSignal): ToolCallContext {
   const profile = catalogProfileFromEnv(env);
