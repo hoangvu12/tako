@@ -57,6 +57,7 @@ describe("one dusk bot, on Home", () => {
     oldThread = serverADusk.threadId;
     expect((await api(serverA, "POST", `/api/bots/${serverADusk.id}/messages`, { text: OLD_CHAT, threadId: oldThread })).status).toBeLessThan(300);
     await expect.poll(() => texts(serverA, serverADusk.id, oldThread), POLL).toContain(OLD_CHAT);
+    expect((await api(serverA, "POST", `/api/bots/${serverADusk.id}/tasks`, { title: "Future work" })).status).toBeLessThan(300);
     expect((await api(serverA, "POST", "/api/saved-secrets", { label: "Shop API key", bots: [serverADusk.id], value: "fake-shop-key-7c2e" })).status).toBe(200);
     expect((await api(serverA, "POST", "/api/logins", { site: "example.com", username: "owner", password: "fake-password-5d1a", bots: [serverADusk.id] })).status).toBe(201);
     homeDusk = (await ownRecords(home)).find((bot) => bot.defaultBot)!.id;
@@ -67,6 +68,7 @@ describe("one dusk bot, on Home", () => {
     for (const server of [home, laptopC, serverA]) {
       await expect.poll(async () => (await shown(server)).find((bot) => bot.id === homeDusk)?.tasks?.find((task) => task.threadId === oldThread), POLL)
         .toMatchObject({ hostedOn: serverA.id, archivedAt: expect.any(Number) });
+      expect((await shown(server)).find((bot) => bot.id === homeDusk)?.tasks).toContainEqual(expect.objectContaining({ title: "Future work", hostedOn: serverA.id, archivedAt: expect.any(Number) }));
       expect(await opened(server, homeDusk, oldThread)).toMatchObject({ bot: { id: homeDusk, threadId: oldThread }, texts: expect.arrayContaining([OLD_CHAT]) });
     }
     expect((await api(home, "GET", "/api/saved-secrets")).body.secrets).toMatchObject([{ label: "Shop API key", bots: [homeDusk] }]);

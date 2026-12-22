@@ -208,7 +208,7 @@ export function pruneRoomHolds(group: Pick<GroupRecord, "memberIds" | "holds" | 
   }
 }
 
-function taskCountsAsBotUnread(task: { unread?: boolean; routineRunId?: string; background?: true }): boolean {
+export function taskCountsAsBotUnread(task: { unread?: boolean; routineRunId?: string; background?: true }): boolean {
   return Boolean(task.unread) && !apartThread(task);
 }
 

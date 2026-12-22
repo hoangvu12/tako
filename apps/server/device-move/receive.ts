@@ -12,19 +12,20 @@ import type { Store } from "../store.ts";
 import type { WebhookManager } from "../webhooks.ts";
 import { moveInRefusal } from "../team-move-in.ts";
 import { workspaceDir } from "../workspace.ts";
-import { carriedComputer, moveAbandon, moveBegin, moveDone, moveFiles, moveJoin, moveLive, movePart, moveRequest, nameHere, PARCEL_UPLOAD, UNANSWERED_MS, updateFirst } from "./link-routes.ts";
+import { carriedComputer, moveAbandon, moveBegin, moveChats, moveDone, moveFiles, moveJoin, moveLive, movePart, moveRequest, nameHere, PARCEL_UPLOAD, UNANSWERED_MS, updateFirst } from "./link-routes.ts";
 import type { MovedOutEntries } from "./moved-out.ts";
-import { joinMemory, OWN_FILES, takeInMainBot, unusedFolder } from "./join-main-bot.ts";
+import { attachmentsMissing, carriedChatsSchema, chatsThatDiffer, placeChats, placeTranscript } from "./chats.ts";
+import { checkRoutines, joinMemory, OWN_FILES, takeInFiles, takeInRoutine, unusedFolder } from "./join-main-bot.ts";
 import { mainBotParcelSchema } from "./main-bot-parcel.ts";
 import { parcelSchema, type Parcels } from "./parcel.ts";
 import { openSelfApi, type SelfApi, type SelfSessions } from "./self-api.ts";
 import { savedById } from "./saved-by-id.ts";
-import { finishFolder, foldersOf, missingFiles, placeFiles, wholeFolderSchema, type Destination, type WholeFolder } from "./whole-folder.ts";
+import { finishFolder, foldersOf, isExactly, missingFiles, placeFiles, removeExtras, wholeFolderSchema, type Destination, type WholeFolder } from "./whole-folder.ts";
 
 export interface ReceiveDeps {
   link: Pick<DeviceLink, "id" | "devices" | "handle">;
-  store: Pick<Store, "ownBot" | "patchBot" | "deleteBot" | "arriving">;
-  routines(): Pick<RoutineManager, "listRoutines" | "update" | "remove"> | null;
+  store: Pick<Store, "ownBot" | "patchBot" | "deleteBot" | "arriving"> & Parameters<typeof placeChats>[0];
+  routines(): Pick<RoutineManager, "listRoutines" | "update"> | null;
   webhooks(): Pick<WebhookManager, "update"> | null;
   sessions: SelfSessions;
   loopbackUrl: string;
@@ -40,7 +41,7 @@ const arrivalSchema = z.object({
   from: z.string(),
   state: z.enum(["arriving", "ready", "done"]),
   at: z.number(),
-  joins: z.object({ into: z.string(), folder: z.string(), routines: z.array(z.string()) }).optional(),
+  joins: z.object({ into: z.string(), folder: z.string().optional(), notes: z.array(z.string()).optional(), done: z.array(z.string()) }).optional(),
   goes: z.object({ on: z.array(z.string()), computer: carriedComputer, stayedBehind: z.string() }).optional(),
   told: z.literal(true).optional(),
 });
@@ -89,11 +90,6 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
 
   function remove(bot: string): void {
     if (stillArriving(bot)) deps.store.deleteBot(bot, { livesElsewhere: true });
-    const joins = arrivals.get(bot)?.joins;
-    if (joins) {
-      for (const id of joins.routines) deps.routines()?.remove(id);
-      rmSync(join(workspaceDir(joins.into), joins.folder), { recursive: true, force: true });
-    }
     arrivals.delete(bot);
     save();
     cleanUp(bot);
@@ -101,7 +97,7 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
 
   function cleanUp(bot: string): void {
     closeApi(bot);
-    for (const name of readdirSync(staging).filter((entry) => entry.startsWith(`${bot}-`))) rmSync(join(staging, name), { force: true });
+    for (const name of readdirSync(staging).filter((entry) => entry.startsWith(`${bot}-`))) rmSync(join(staging, name), { recursive: true, force: true });
   }
 
   function discardUnfinishedArrivals(): void {
@@ -171,10 +167,11 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
 
   const listed = (bot: string, upload: string): WholeFolder => wholeFolderSchema.parse(JSON.parse(readFileSync(staged(bot, upload), "utf8")));
 
+  const besideMainBot = (bot: string) => `tmp/device-move/${bot}-joins`;
+
   const destination = (bot: string): Destination => {
-    const joins = arrivals.get(bot)!.joins;
     const [workspace, chats] = foldersOf(bot) as [string, string];
-    const from = joins && `workspaces/${joins.into}/${joins.folder}`;
+    const from = arrivals.get(bot)!.joins && besideMainBot(bot);
     return {
       dataDir: deps.dataDir,
       arriving: staged(bot, "placing"),
@@ -187,14 +184,35 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
     arriving(bot, caller.id);
     if (into && !arrivals.get(bot)!.joins) {
       mainBotHere(into);
-      keep(bot, { joins: { into, folder: unusedFolder(into, nameOf(caller.id)), routines: [] } });
+      keep(bot, { joins: { into, done: [] } });
     }
     const list = listed(bot, folder);
+    await removeExtras(destination(bot), list);
     if (sent) {
       await placeFiles(destination(bot), list, sent.files, staged(bot, sent.upload));
       rmSync(staged(bot, sent.upload), { force: true });
     }
     return { missing: await missingFiles(destination(bot), list) };
+  });
+
+  const arrivedFolder = async (bot: string, folder: string) => {
+    const list = listed(bot, folder);
+    if (!await isExactly(destination(bot), list)) throw new DeviceLinkError(409, "The bot's files are not the same on both devices.");
+    await finishFolder(destination(bot), list);
+  };
+
+  deps.link.handle(moveChats, async ({ bot, chats, sent = [] }, caller) => {
+    arriving(bot, caller.id);
+    if (!stillArriving(bot)) throw new DeviceLinkError(409, "This bot did not arrive here.");
+    const carried = carriedChatsSchema.parse(JSON.parse(readFileSync(staged(bot, chats), "utf8")));
+    for (const { threadId, upload } of sent) {
+      placeTranscript(deps.store, bot, deps.dataDir, carried, threadId, JSON.parse(readFileSync(staged(bot, upload), "utf8")));
+      rmSync(staged(bot, upload), { force: true });
+    }
+    const differ = chatsThatDiffer(deps.store, deps.dataDir, carried);
+    const attachments = await attachmentsMissing(carried);
+    if (!differ.length && !attachments.length) placeChats(deps.store, bot, deps.dataDir, carried);
+    return { differ, attachments };
   });
 
   const arrived = (bot: string, from: string, work: () => Promise<Pick<Arrival, "goes">>) => once(`arrive ${bot}`, async () => {
@@ -209,20 +227,16 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
 
   deps.link.handle(moveDone, ({ bot, folder, ...goes }, caller) => arrived(bot, caller.id, async () => {
     if (!deps.store.ownBot(bot)) throw new DeviceLinkError(409, "This bot did not arrive here.");
-    await finishFolder(destination(bot), listed(bot, folder));
+    await arrivedFolder(bot, folder);
     deps.parcels.unpack(bot, readFileSync(staged(bot, PARCEL_UPLOAD), "utf8"));
     return { goes };
   }));
 
   deps.link.handle(moveJoin, ({ bot, into, folder, stayedBehind }, caller) => arrived(bot, caller.id, async () => {
-    const { routines } = mainBotHere(into);
+    mainBotHere(into);
     const parcel = mainBotParcelSchema.parse(JSON.parse(readFileSync(staged(bot, PARCEL_UPLOAD), "utf8")));
-    await finishFolder(destination(bot), listed(bot, folder));
-    const joins = arrivals.get(bot)!.joins!;
-    await takeInMainBot({
-      dataDir: deps.dataDir, routines, self: api(bot), staged: (upload) => staged(bot, upload),
-      taken: (id) => { joins.routines.push(id); save(); },
-    }, { bot, into, folder: joins.folder, parcel });
+    checkRoutines(parcel);
+    await arrivedFolder(bot, folder);
     return { goes: { on: parcel.on, computer: {}, stayedBehind } };
   }));
 
@@ -233,7 +247,7 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
   function wake(bot: string, { on, computer, stayedBehind }: NonNullable<Arrival["goes"]>): void {
     if (!deps.store.ownBot(bot)) throw new DeviceLinkError(409, "This bot is no longer here.");
     if (!stillArriving(bot)) return;
-    deps.parcels.startWaiting(parcelSchema.parse(JSON.parse(readFileSync(staged(bot, PARCEL_UPLOAD), "utf8"))));
+    deps.parcels.startWaiting(bot, parcelSchema.parse(JSON.parse(readFileSync(staged(bot, PARCEL_UPLOAD), "utf8"))));
     switchOn(bot, on);
     for (const key of deps.movedOut.get(bot)?.held ?? []) {
       const [kind, id] = key.split(":") as [string, string];
@@ -250,12 +264,23 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
   }
 
   async function wakeInMainBot(bot: string, { from, joins, goes }: Arrival): Promise<void> {
-    const { into, folder } = joins!;
-    const { main } = mainBotHere(into);
+    const { into, done } = joins!;
+    const { main, routines } = mainBotHere(into);
     const parcel = mainBotParcelSchema.parse(JSON.parse(readFileSync(staged(bot, PARCEL_UPLOAD), "utf8")));
-    const onlyInFolder = await joinMemory(into, folder, parcel.memory);
-    deps.parcels.takeOver(main, parcel);
-    switchOn(into, parcel.on);
+    const once = async (step: string, work: () => unknown) => {
+      if (done.includes(step)) return;
+      await work();
+      done.push(step);
+      save();
+    };
+    const folder = joins!.folder ??= unusedFolder(into, nameOf(from));
+    save();
+    await once("files", () => takeInFiles(deps.dataDir, { from: besideMainBot(bot), to: `workspaces/${into}/${folder}`, parcel, staged: (upload) => staged(bot, upload) }));
+    for (const automation of parcel.automations) await once(`routine:${automation.id}`, () => takeInRoutine({ routines, self: api(bot) }, { bot, into, folder, parcel }, automation));
+    await once("memory", async () => { joins!.notes = await joinMemory(into, folder, parcel.memory); });
+    await once("waits", () => deps.parcels.takeOver(main, parcel));
+    await once("on", () => switchOn(into, parcel.on));
+    const onlyInFolder = joins!.notes ?? [];
     const files = existsSync(join(workspaceDir(into), folder));
     const { stayedBehind } = goes!;
     if (!files && !stayedBehind && !parcel.automations.length && !parcel.waits.length && !parcel.memory.library.length) return;

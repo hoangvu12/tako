@@ -43,6 +43,8 @@ export async function peekBody(req: IncomingMessage, limit = 1_000_000): Promise
   return bytes;
 }
 
+export const replacePeekedBody = (req: IncomingMessage, bytes: Buffer): void => void peekedBodies.set(req, bytes);
+
 export const peekedBody = (req: IncomingMessage): Buffer | undefined => peekedBodies.get(req);
 
 function collectBody(req: IncomingMessage, limit: number): Promise<Buffer> {

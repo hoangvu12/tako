@@ -476,6 +476,24 @@ describe("an unattended run only its owner can fix", () => {
     expect(h.deferred[1]!.alert?.detail).toMatch(/^This bot's AI is still at its usage limit\. This run starts again at /);
   });
 
+  it("keeps a run that waits for its usage limit through a move that fails, and runs it once at its time", async () => {
+    let movingSince: number | undefined;
+    const h = harness({ movingSince: () => movingSince });
+    const routine = h.routine();
+    const run = await h.start(routine.id);
+    h.fail("thread-1", "This Claude account has reached its 5-hour limit.", { stopReason: "quota", limitResetsAt: START + 3_600_000 });
+    const waiting = h.run(run.id);
+    movingSince = h.now();
+    h.manager.update(routine.id, { enabled: false });
+    await h.advance(MINUTE);
+    h.manager.update(routine.id, { enabled: true });
+    movingSince = undefined;
+    expect(h.run(run.id)).toEqual(waiting);
+    await h.advance(3_600_000);
+    await h.advance(MINUTE);
+    expect(h.started.map((turn) => turn.threadId)).toEqual(["thread-1", "thread-1"]);
+  });
+
   it("re-queues a usage limit with no reset time to check again in 15 minutes, backing off, and gives up after MAX_LIMIT_WAITS", async () => {
     const h = harness();
     const run = await h.start(h.routine().id);

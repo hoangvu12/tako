@@ -27,6 +27,7 @@ export const CHATS_BODY_MAX = 64 * 1024 * 1024;
 /** A check of a move's chats asks about at most this many row ids of a conversation, and of its path, at a time. */
 export const VERIFY_IDS = 5_000;
 const PREFIX = "/api/cloud-send/chats";
+export const CHAT_ATTACHMENT = `${PREFIX}/attachment/`;
 const ROOM_NAME_MAX = 100, ROOM_MEMBERS_MAX = 200, ROOM_BULLETIN_MAX = 12_000;
 
 /** A bot's conversation (`bot`) or a room's (`room`). */

@@ -106,6 +106,30 @@ it("a restart of the old device before the bot is handed over leaves the bot the
   await expect.poll(() => botOn(desktopF, bot.id), POLL).toBeUndefined();
 }, 120_000);
 
+it("a run set for later still happens at its time, once, when the move fails before the hand-over", async () => {
+  const { bot } = await ok(laptopC, "POST", "bots", { name: "Redshank" });
+  const { routine } = await ok(laptopC, "POST", "routines", { name: "Morning note", prompt: "Say good morning.", botId: bot.id, schedule: { type: "daily", time: "09:00", weekdays: [1], timezone: "UTC" } });
+  const script = (key: string, reply: string, steps: unknown[]) => writeFileSync(laptopC.planPath, JSON.stringify({ [bot.id]: { script: [{ key, match: ["Say good morning"], reply, steps }] } }));
+  const runs = async () => ((await ok(laptopC, "GET", "routines")).runs as any[]).filter((run) => run.routineId === routine.id);
+  const later = async () => (await runs()).filter((run) => run.againOf);
+  script("first", "Again in a minute.", [{ tool: "trigger", arguments: { action: "again", in_minutes: 1 } }]);
+  await ok(laptopC, "POST", `routines/${routine.id}/run`);
+  await expect.poll(async () => (await runs()).map((run) => run.status).sort(), POLL).toEqual(["completed", "queued"]);
+  const [{ retryAt }] = await later();
+  script("second", "Good morning.", []);
+
+  gone(desktopF, ["bot-move-done"]);
+  const { status, body } = await api(laptopC, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id });
+  expect(status).toBe(409);
+  await ok(laptopC, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id, confirm: body.confirm });
+  await expect.poll(() => moveState(bot.id), POLL).toBe("failed");
+
+  await expect.poll(async () => (await later()).map((run) => run.status), { timeout: 120_000, interval: 250 }).toEqual(["completed"]);
+  const [run] = await later();
+  expect(run.startedAt).toBeGreaterThanOrEqual(retryAt);
+  expect(await runs()).toHaveLength(2);
+}, 240_000);
+
 async function stopsMidMove(bot: { id: string }, route: string): Promise<() => void> {
   const letThrough = wireTo(desktopF).hold((asked) => asked.route === route);
   lettingThrough.push(letThrough);
@@ -177,12 +201,13 @@ it("once handed over the bot lives nowhere twice: the old copy is set aside, thr
   expect(readFileSync(join(folder, "workspaces", bot.id, "plan.txt"), "utf8")).toBe("dig");
   const chats = JSON.parse(readFileSync(join(folder, "chats.json"), "utf8")) as Array<{ messages: any[] }>;
   expect(chats.flatMap(({ messages }) => messages.map((message) => message.text))).toContain("Wait for lunch");
-  await expect.poll(async () => (await heard(laptopC, bot.id)).find((body) => body.startsWith("desktop-f isn't answering, so Wren hasn't started there yet.")), POLL).toContain(folder);
+  await expect.poll(async () => (await heard(laptopC, bot.id)).find((body) => body.startsWith("desktop-f hasn't confirmed yet that Wren started there.")), POLL).toContain(folder);
   expect((await api(laptopC, "PATCH", `bots/${bot.id}`, { name: "Renamed" })).status).toBe(409);
 
   back();
   await expect.poll(() => livesOn(bot.id), POLL).toEqual(["desktop-f"]);
   await expect.poll(() => asideOn(laptopC), POLL).toEqual([]);
+  expect(await heard(laptopC, bot.id)).toContain("Wren started on desktop-f. The old copy on laptop-c is gone.");
   expect(await routineOn(desktopF, bot.id)).toEqual([true]);
   expect(await waitsOn(desktopF, bot.id)).toEqual(["lunch"]);
   expect(readFileSync(join(desktopF.dataDir, "workspaces", bot.id, "plan.txt"), "utf8")).toBe("dig");

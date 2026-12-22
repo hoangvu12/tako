@@ -98,6 +98,7 @@ it.runIf(process.platform === "linux")("copies the old main bot's whole folder t
   await ok(serverA, "PUT", "connectors/gmail/account-choice", { accountId: "ca_work", botId: old.id });
   await ok(serverA, "PATCH", `bots/${old.id}`, { suggestions: false, readsOtherChats: false, limitMode: "ask" });
 
+  const { routine } = await ok(serverA, "POST", "routines", { name: "Morning note", prompt: "Say good morning.", botId: old.id, schedule: { type: "daily", time: "09:00", weekdays: [1] } });
   const blocker = folderOf(home, main.id, "memory/short.md");
   write(serverA, old.id, "memory/short.md", "Only on server-a\n");
   mkdirSync(blocker);
@@ -110,10 +111,12 @@ it.runIf(process.platform === "linux")("copies the old main bot's whole folder t
   const earlier = askedToGoLive();
   await expect.poll(askedToGoLive, POLL).toBeGreaterThan(earlier + 1);
   expect(await memoryOf(home, main.id)).toEqual(before);
+  await ok(home, "PATCH", `routines/${routine.id}`, { name: "Later note" });
   chmodSync(folderOf(home, main.id, "memory"), 0o700);
   await expect.poll(async () => await mainBot(serverA), POLL).toBeUndefined();
   await expect.poll(() => moveState(serverA, old.id), POLL).toBe("moved");
 
+  expect(((await ok(home, "GET", "routines")).routines as any[]).filter((one) => one.id === routine.id)).toMatchObject([{ name: "Later note", botId: main.id, enabled: true }]);
   const copy = filesIn(folderOf(home, main.id, "From server-a/Files"));
   delete sent[SECRET];
   expect(Object.keys(copy).sort()).toEqual([...Object.keys(sent), "memory/short.md"].sort());
