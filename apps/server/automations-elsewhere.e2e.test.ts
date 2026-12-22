@@ -8,6 +8,7 @@ import { agentsEnv } from "./testing/mounted-mcp.ts";
 import { openSse } from "./testing/sse.ts";
 
 const POLL = { timeout: 20_000, interval: 250 };
+const RUN_AND_RETRY = { timeout: 45_000, interval: 250 };
 const LATER = () => Date.now() + 3_600_000;
 interface Bot { id: string; threadId: string }
 
@@ -28,8 +29,7 @@ const once = (botId: string, name: string) => ({ name, prompt: "Say hello", botI
 const newBot = async (server: LinkedServer, name: string): Promise<Bot> => (await api(server, "POST", "bots", { name })).bot;
 const knows = async (server: LinkedServer, id: string) => ids((await api(server, "GET", "bots?messages=0")).bots).includes(id);
 
-/** Until `here` hears a routine made on `there` as it is made. */
-async function relays(here: LinkedServer, there: LinkedServer, botId: string): Promise<void> {
+async function untilRelaying(here: LinkedServer, there: LinkedServer, botId: string): Promise<void> {
   const live = await openSse(`${here.url}/api/events`);
   try {
     await vi.waitFor(async () => {
@@ -42,7 +42,8 @@ async function relays(here: LinkedServer, there: LinkedServer, botId: string): P
   }
 }
 
-/** The token of a turn this bot is on, as its engine was handed it. */
+const keepMainThreadOutOfTheQueue = async (server: LinkedServer, bot: Bot) => expect((await api(server, "PATCH", `bots/${bot.id}`, { mainThreadChoice: bot.threadId })).status).toBe(200);
+
 async function turnToken(server: LinkedServer, { id, threadId }: Bot): Promise<string> {
   const dump = join(server.dataDir, "fake-claude-dump.json");
   rmSync(dump, { force: true });
@@ -59,7 +60,7 @@ beforeAll(async () => {
   await api(home, "PUT", "home", { home: home.id });
   homeBot = await newBot(home, "Writer");
   laptopBot = await newBot(laptop, "Scout");
-  await Promise.all([[home, laptop, laptopBot], [laptop, home, homeBot]].map(([here, there, bot]) => relays(here as LinkedServer, there as LinkedServer, (bot as Bot).id)));
+  await Promise.all([[home, laptop, laptopBot], [laptop, home, homeBot]].map(([here, there, bot]) => untilRelaying(here as LinkedServer, there as LinkedServer, (bot as Bot).id)));
   await vi.waitFor(async () => { if (!await knows(home, laptopBot.id) || !await knows(laptop, homeBot.id)) throw new Error("the devices do not list each other's bots yet"); }, POLL);
 }, 120_000);
 
@@ -102,6 +103,23 @@ describe.each([
       expect((await api(here(), "DELETE", `routines/${mine}`)).status).toBe(200);
     } finally {
       writeFileSync(gate, "");
+      live.close();
+    }
+  }, 60_000);
+
+  it("shows a delivery to a webhook of that bot as it arrives, with the run it started", async () => {
+    const live = await openSse(`${here().url}/api/events`);
+    try {
+      const { webhook, credential } = await api(here(), "POST", "webhooks", { name: "Orders", prompt: "Read it", botId: bot().id });
+      const delivered = await fetch(credential.url, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": "order-1" }, body: JSON.stringify({ order: 1 }) });
+      expect(delivered.status).toBe(202);
+      const { runId } = await delivered.json() as { runId: string };
+      const { attempt } = await live.until((frame) => frame.kind === "webhook.attempt" && frame.attempt.webhookId === webhook.id && frame.attempt.runId === runId);
+      await live.until((frame) => frame.kind === "routine.run" && frame.run.id === runId && frame.run.status === "completed");
+      expect(ids((await api(here(), "GET", "webhooks")).attempts)).toContain(attempt.id);
+      expect(ids((await api(here(), "GET", "routines")).runs)).toContain(runId);
+      await api(here(), "DELETE", `webhooks/${webhook.id}`);
+    } finally {
       live.close();
     }
   }, 60_000);
@@ -159,8 +177,7 @@ describe.each([
   it("shows its queued message, live and in a fresh list, until it is sent", async () => {
     expect((await api(there(), "PATCH", "config", { threads: { maxConcurrentPerBot: 1 } })).status).toBe(200);
     const [busy, waiting] = [(await api(there(), "POST", `bots/${bot().id}/tasks`, { title: "Busy" })).task, (await api(there(), "POST", `bots/${bot().id}/tasks`, { title: "Waiting" })).task];
-    // The main chat never waits for a slot.
-    expect((await api(there(), "PATCH", `bots/${bot().id}`, { mainThreadChoice: bot().threadId })).status).toBe(200);
+    await keepMainThreadOutOfTheQueue(there(), bot());
     const live = await openSse(`${here().url}/api/events`);
     rmSync(gate, { force: true });
     try {
@@ -182,8 +199,7 @@ it("marks the runs on every device seen", async () => {
   writeFileSync(gate, "fail");
   const { run } = await api(laptop, "POST", `routines/${routine.id}/run`, {});
   const row = async () => (await api(laptop, "GET", "routines")).runs.find((one: { id: string }) => one.id === run.id);
-  // A failed run is tried once more before it counts as failed.
-  await expect.poll(async () => (await row())?.status, { timeout: 45_000, interval: 250 }).toBe("failed");
+  await expect.poll(async () => (await row())?.status, RUN_AND_RETRY).toBe("failed");
   expect((await api(home, "POST", "routine-runs/seen-all", {})).status).toBe(200);
   expect((await row()).seenAt).toBeGreaterThan(0);
   writeFileSync(gate, "");

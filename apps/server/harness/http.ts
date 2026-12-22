@@ -37,7 +37,6 @@ export function json(res: ServerResponse, status: number, body: unknown) {
 
 const peekedBodies = new WeakMap<IncomingMessage, Buffer>();
 
-/** Reads the body before the route that owns it does: that route's `readBody` still answers it, under its own limit and checks. */
 export async function peekBody(req: IncomingMessage, limit = 1_000_000): Promise<Buffer> {
   const bytes = peekedBodies.get(req) ?? await collectBody(req, limit);
   peekedBodies.set(req, bytes);
@@ -77,7 +76,6 @@ function collectBody(req: IncomingMessage, limit: number): Promise<Buffer> {
 }
 
 export async function readBody(req: IncomingMessage, limit = 1_000_000): Promise<any> {
-  // Decode once: a character split across two chunks turns into U+FFFD when each is decoded alone.
   const data = (await collectBody(req, limit)).toString("utf8");
   let body: any;
   try {

@@ -21,6 +21,7 @@ const FIELDS = { routine: "routines", run: "runs", wait: "waits", webhook: "webh
 const KINDS = Object.keys(FIELDS) as RowKind[];
 
 export function createRemoteAutomations(deps: {
+  selfId: string;
   here: AutomationsHere;
   devices(): WireDevice[];
   read<T>(deviceId: string, path: string): Promise<T>;
@@ -60,13 +61,12 @@ export function createRemoteAutomations(deps: {
   };
 
   const holdsAny = (deviceId: string) => deps.hasBots(deviceId) || Object.values(rowsOf(deviceId)).some((rows) => rows.size > 0);
-  /** The other Devices worth asking or naming: an offline one that is not known to hold anything is neither. */
-  const others = () => deps.devices().filter((device) => device.online || holdsAny(device.id));
+  const onlineOrHolding = () => deps.devices().filter((device) => device.online || holdsAny(device.id));
 
   async function readAll(path: string, query = new URLSearchParams()): Promise<{ lists: Lists[]; missing: WireDevice[] }> {
     const search = query.size ? `?${query}` : "";
     const missing: WireDevice[] = [];
-    const lists = await Promise.all(others().map(async (device) => {
+    const lists = await Promise.all(onlineOrHolding().map(async (device) => {
       const answer = device.online ? await deps.read<Lists>(device.id, `${path}${search}`).catch(() => null) : null;
       if (answer) {
         learn(device.id, answer);
@@ -82,7 +82,7 @@ export function createRemoteAutomations(deps: {
 
   return {
     queued,
-    others,
+    onlineOrHolding,
     async merged(path: string, query: URLSearchParams): Promise<(body: unknown) => unknown> {
       const { lists, missing } = await readAll(path, query);
       return (body) => {
@@ -98,9 +98,8 @@ export function createRemoteAutomations(deps: {
         return together;
       };
     },
-    /** The Device holding this one, null when it is this Device, or the Devices that could not be asked. */
-    async holderOf(kind: AutomationKind, id: string): Promise<string | null | { notAsked: WireDevice[] }> {
-      if (deps.here.has(kind, id)) return null;
+    async holderOf(kind: AutomationKind, id: string): Promise<string | { notAsked: WireDevice[] }> {
+      if (deps.here.has(kind, id)) return deps.selfId;
       const found = holder(kind, id);
       if (found) return found;
       const { missing } = await readAll(LIST_OF[kind]);
@@ -112,18 +111,17 @@ export function createRemoteAutomations(deps: {
       if (chat!.botQueuedMessages) queues.set(deviceId, chat!.botQueuedMessages);
       for (const list of lists) learn(deviceId, list);
     },
-    /** What this Device's apps are told of another Device's frame, null for nothing, undefined when it is no automation's. */
-    relayed(deviceId: string, payload: Record<string, unknown>): Record<string, unknown> | null | undefined {
+    relayed(deviceId: string, payload: Record<string, unknown>): Record<string, unknown> | "drop" | "not-an-automation" {
       const rows = rowsOf(deviceId);
       const changed = (kind: RowKind, field: string) => {
         const row = payload[field] as Row;
-        if (kind !== "attempt" && deps.here.has(kind, row.id)) return null;
+        if (kind !== "attempt" && deps.here.has(kind, row.id)) return "drop";
         keep(rows[kind], row);
         return payload;
       };
       const gone = (kind: AutomationKind, id: unknown) => {
         rows[kind].delete(String(id));
-        return deps.here.has(kind, String(id)) || holder(kind, String(id)) ? null : payload;
+        return deps.here.has(kind, String(id)) || holder(kind, String(id)) ? "drop" : payload;
       };
       switch (payload.kind) {
         case "waits": return payload;
@@ -136,11 +134,10 @@ export function createRemoteAutomations(deps: {
         case "bot.queued":
           queues.set(deviceId, payload.queues as BotQueuedMessages);
           return { ...payload, queues: queued() };
-        default: return undefined;
+        default: return "not-an-automation";
       }
     },
-    /** This Device deleted its copy of a routine that another Device holds now, as after a move. */
-    heldElsewhere: (payload: Record<string, unknown>) =>
+    isDeletionOfMovedAutomation: (payload: Record<string, unknown>) =>
       (payload.kind === "routine.deleted" && Boolean(holder("routine", String(payload.routineId)))) || (payload.kind === "webhook.deleted" && Boolean(holder("webhook", String(payload.webhookId)))),
   };
 }
