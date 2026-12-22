@@ -46,8 +46,7 @@ much larger than a long one. The sizes above are where to start. Two things to s
 - Split unevenly: two thirds against one third, never halves. The largest block of a Screen holds a headline and
   nothing else, or a headline with one small block set into a corner beside its shortest line.
 - Lists are full-width rows: a number in `Anton` 40 at the left, the name in `Anton` 32, the value at the right in the
-  same; 56 for all three on a web page. The
-  chosen row is black with flood letters.
+  same; 56 for all three on a web page. The chosen row is black with flood letters.
 - A poster is two or three stacked blocks. The date or the main word takes more than half the height.
 
 ## Shapes
