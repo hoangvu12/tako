@@ -98,19 +98,28 @@ it("hands an old main bot's routines, waits and memory to the main bot on Home o
   expect(((await ok(serverA, "GET", "/api/webhooks")).webhooks as any[]).map((hook) => hook.enabled)).toEqual([true]);
   expect(await routines(home)).toEqual({});
 
+  const homeBefore = await memory(home, main.id);
   letThrough();
   const answerArrives = linked.wires[0]!.replaceAnswer(({ route }) => route === "bot-move-join", { status: 504, error: "Too slow." });
   await home.stop();
   await home.start();
-  await expect.poll(async () => Object.keys(await routines(home)).length, POLL).toBe(2);
-  expect(await routines(home)).toEqual({ "Seeds on": { bot: main.id, on: false }, "Seeds off": { bot: main.id, on: false } });
+  const asked = (route: string) => linked.wires[0]!.passed.filter((one) => one.route === route && one.ended).length;
+  await expect.poll(() => asked("bot-move-join"), POLL).toBeGreaterThan(0);
+  expect({ routines: await routines(home), waits: await waits(home), memory: await memory(home, main.id), folder: existsSync(inFolder(home, main.id, "From server-a")) }).toEqual({ routines: {}, waits: [], memory: homeBefore, folder: false });
   expect((await mainBots(serverA)).map((bot) => bot.id)).toEqual([old.id]);
-  await expect.poll(() => routines(home), POLL).toEqual({});
-  await expect.poll(() => existsSync(inFolder(home, main.id, "From server-a")), POLL).toBe(false);
+  await expect.poll(moveState, POLL).toBe("failed");
   expect({ routines: await routines(serverA), waits: await waits(serverA), memory: await memory(serverA, old.id) }).toEqual(before);
+  expect(await memory(home, main.id)).toEqual(homeBefore);
   answerArrives();
+  const goesLive = linked.wires[0]!.answerInstead(({ route }) => route === "bot-move-live", { status: 503, error: "Gone." });
   await home.stop();
   await home.start();
+  await expect.poll(() => mainBots(serverA), POLL).toEqual([]);
+  await expect.poll(() => asked("bot-move-live"), POLL).toBeGreaterThan(0);
+  expect(await routines(home)).toEqual({});
+  await home.stop();
+  await home.start();
+  goesLive();
   for (const server of [serverA, laptopC]) await expect.poll(() => mainBots(server), POLL).toEqual([]);
   await expect.poll(() => routines(home), POLL).toEqual({ "Seeds on": { bot: main.id, on: true }, "Seeds off": { bot: main.id, on: false } });
 

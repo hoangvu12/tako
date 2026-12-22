@@ -7,6 +7,7 @@ import type { MessengerPlatform } from "../../../packages/shared/messengers.ts";
 import { browserProfileDirectory } from "../browser-engine.ts";
 import { readAccountChoices } from "../connector-account-choice.ts";
 import type { HeldTurn } from "../host/limit-hold.ts";
+import { folderElsewhere } from "./chats.ts";
 import { foldersOf, notCopied } from "./whole-folder.ts";
 import { serverLine, type ServerLineKey } from "../server-lines.ts";
 import type { BotRecord, GroupRecord } from "../store.ts";
@@ -69,6 +70,7 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
   const out: StaysBehind[] = [];
   const named = (kind: StaysBehindKind, names: readonly string[]) => { if (names.length) out.push({ kind, names: [...names].sort() }); };
   const whole = (kind: StaysBehindKind, is: boolean) => { if (is) out.push({ kind, names: [] }); };
+  const chats = joinsMainBot ? [] : bot.tasks ?? [];
   const names = (list: readonly Named[]) => list.map(({ name }) => name);
   const waits = deps.waits().filter((wait) => !wait.ending);
   named("messenger", deps.messengers(bot.id).map((platform) => APPS[platform]));
@@ -92,15 +94,15 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
     whole("task", deps.hasTasks(bot.id));
     whole("ownSettings", hasOwnSettings(bot, deps.spendingCap(bot.id), readAccountChoices(deps.dataDir).bots[bot.id] ?? {}));
   } else {
-    named("model", [bot.modelSelection, ...(bot.fallback ?? [])].filter(({ instanceId }) => !ready.has(instanceId)).map(({ model }) => model));
+    named("model", [...new Map([bot, ...chats].flatMap((one) => [...(one.modelSelection ? [one.modelSelection] : []), ...(one.fallback ?? [])]).map((model) => [`${model.instanceId} ${model.model}`, model])).values()].filter(({ instanceId }) => !ready.has(instanceId)).map(({ model }) => model));
   }
   whole("botApi", deps.botApi(bot.id));
   whole("browser", existsSync(browserProfileDirectory(deps.browserSession(bot), deps.dataDir)));
   whole("phone", Object.keys(bot.phoneApps ?? {}).length > 0);
-  named("folder", bot.cwd ? [bot.cwd] : []);
-  whole("computer", bot.computer === "local" || bot.computer === "vm");
+  named("folder", [...new Set([...(bot.cwd ? [bot.cwd] : []), ...chats.flatMap(({ cwd }) => (cwd && folderElsewhere(cwd, deps.dataDir) ? [cwd] : []))])]);
+  whole("computer", bot.computer === "local" || bot.computer === "vm" || chats.some(({ surface, surfaceSource }) => surfaceSource !== "auto" && (surface === "local" || surface === "vm")));
   named("command", deps.commands(bot.id));
-  whole("customAccess", bot.approvalMode === "custom");
+  whole("customAccess", [bot, ...chats].some(({ approvalMode }) => approvalMode === "custom"));
   return out.sort((a, b) => SHOWN_IN_ORDER.indexOf(a.kind) - SHOWN_IN_ORDER.indexOf(b.kind));
 }
 

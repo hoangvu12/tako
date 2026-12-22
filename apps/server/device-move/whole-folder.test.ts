@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { removeTempDir } from "../testing/cleanup.ts";
-import { bytesOf, finishFolder, missingFiles, namesThere, placeFiles, wholeFolder } from "./whole-folder.ts";
+import { bytesOf, finishFolder, isExactly, missingFiles, namesThere, placeFiles, removeExtras, wholeFolder } from "./whole-folder.ts";
 
 const WINDOWS = { windows: true, foldsCase: true };
 const scratch: string[] = [];
@@ -68,4 +68,33 @@ it.skipIf(process.platform === "win32")("sends only what is missing, says so whi
 
   const through = { files: [{ ...folder.files[0]!, path: "workspaces/old/again/a.txt" }], links: [] };
   await expect(placeFiles(there, through, [0], join(to, "bundle"))).rejects.toThrow("is not a folder");
+});
+
+it.skipIf(process.platform === "win32")("leaves exactly the listed files in the arriving copy, and nothing beside it touched", async () => {
+  const [from, to] = [temp(), temp()];
+  const put = (root: string, path: string, text: string) => { mkdirSync(join(root, path, ".."), { recursive: true }); writeFileSync(join(root, path), text); };
+  put(from, "workspaces/old/kept.txt", "kept");
+  put(from, "workspaces/old/was-a-folder", "a file now");
+  put(from, "workspaces/old/was-a-file/inside.txt", "a folder now");
+  const folder = await wholeFolder(from, ["workspaces/old"]);
+  const there = { dataDir: to, arriving: join(to, "placing"), folders: new Map([["workspaces/old", "staged/Files"]]), realNamesIn: "staged" };
+  put(to, "staged/Files/kept.txt", "kept");
+  put(to, "staged/Files/deleted/later.txt", "gone since");
+  put(to, "staged/Files/was-a-folder/inside.txt", "old");
+  put(to, "staged/Files/was-a-file", "old");
+  put(to, "workspaces/main/own.txt", "the other bot's");
+
+  await removeExtras(there, folder);
+  const missing = await missingFiles(there, folder);
+  const parts: Buffer[] = [];
+  for await (const part of bytesOf(from, missing.map((index) => folder.files[index]!), 2)) parts.push(part);
+  writeFileSync(join(to, "bundle"), Buffer.concat(parts));
+  expect(await isExactly(there, folder)).toBe(false);
+  await placeFiles(there, folder, missing, join(to, "bundle"));
+  expect(await isExactly(there, folder)).toBe(true);
+  expect(readFileSync(join(to, "staged/Files/was-a-folder"), "utf8")).toBe("a file now");
+  expect(readFileSync(join(to, "workspaces/main/own.txt"), "utf8")).toBe("the other bot's");
+
+  put(to, "staged/Files/extra.txt", "not listed");
+  expect(await isExactly(there, folder)).toBe(false);
 });

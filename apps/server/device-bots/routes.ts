@@ -7,8 +7,9 @@ import { Readable } from "node:stream";
 import { buffer, text } from "node:stream/consumers";
 import { z } from "zod";
 
-import { ATTACHMENTS_DIR, FILE_MIMES, imageMimeOf } from "../attachments.ts";
-import { onJsonBody, peekBody, peekedBody } from "../harness/http.ts";
+import { ATTACHMENTS_DIR, FILE_MIMES, imageMimeOf, saveNamedAttachment } from "../attachments.ts";
+import { CHAT_ATTACHMENT } from "../cloud-send-chats.ts";
+import { onJsonBody, peekBody, peekedBody, replacePeekedBody } from "../harness/http.ts";
 import { runsOn } from "../bot-moves.ts";
 import { livesOn, type MovedOut } from "../device-move/moved-out.ts";
 import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
@@ -44,6 +45,7 @@ const MOVING_ASK_MS = 3_000;
 const movingNow = linkRoute("moving-now", z.object({ ids: z.array(z.string().max(200)).max(500) }), z.object({ refusal: z.string().nullable() }));
 const INDEXED_CHANGES = new Set<StoreChange["type"]>(["bot", "bot.deleted", "bot.left", "group", "group.deleted", "thread.deleted"]);
 const GONE_FROM_A_LIST = new Set(["routine.deleted", "webhook.deleted", "waits"]);
+const IN_AN_ATTACHMENTS_FOLDER = /[\\/]attachments[\\/]([A-Za-z0-9-]{1,80}\.[A-Za-z0-9]{1,10})$/;
 const ATTACHED = /<attached-(?:image|file) path="([^"]+)" name="([^"]*)"/g;
 
 type Task = { threadId?: unknown; hostedOn?: unknown };
@@ -335,6 +337,35 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     let text = message.text;
     for (const [tag, local, name] of message.text.matchAll(ATTACHED)) text = text.replace(tag, tag.replace(local!, await handOver(deviceId, local!, name!)));
     return text === message.text ? body : Buffer.from(JSON.stringify({ ...message, text }));
+  }
+
+  async function bringAttachment(stored: string, name: string): Promise<void> {
+    const others = link.devices().filter((device) => !device.self);
+    const unanswered: string[] = [];
+    for (const device of others.filter(({ online }) => online)) {
+      const answer = await sendStream(device.id, "GET", `${CHAT_ATTACHMENT}${stored}`, {}, undefined, true).catch(() => null);
+      if (answer?.statusCode === 200) return void await saveNamedAttachment(stored, answer);
+      answer?.resume();
+      if (answer?.statusCode !== 404) unanswered.push(device.name);
+    }
+    const mayHaveIt = [...unanswered, ...others.filter(({ online }) => !online).map((device) => device.name)];
+    const where = mayHaveIt.length === 1 ? `is on ${mayHaveIt[0]}, which isn't answering` : mayHaveIt.length ? `is on one of these devices, which aren't answering: ${mayHaveIt.join(", ")}` : "isn't on any of your devices any more";
+    throw Object.assign(new Error(`${name} ${where}. Nothing was sent.`), { status: 409 });
+  }
+
+  async function withAttachmentsHere(req: IncomingMessage): Promise<void> {
+    if (!link.devices().some((device) => !device.self)) return;
+    const message = await bodyOf(req);
+    if (typeof message.text !== "string") return;
+    let text = message.text;
+    for (const [tag, path, name] of message.text.matchAll(ATTACHED)) {
+      const stored = IN_AN_ATTACHMENTS_FOLDER.exec(path!)?.[1];
+      if (!stored) continue;
+      const here = join(ATTACHMENTS_DIR, stored);
+      if (!existsSync(here)) await bringAttachment(stored, name!);
+      text = text.replace(tag, tag.replace(path!, here));
+    }
+    if (text !== message.text) replacePeekedBody(req, Buffer.from(JSON.stringify({ ...message, text })));
   }
 
   const nameOf = (deviceId: string) => link.devices().find((device) => device.id === deviceId)?.name ?? "That device";
@@ -696,7 +727,9 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     const place = await (req.headers[OWN_ONLY_HEADER] ? places.forThisDeviceOnly(found, ctx) : places.placeOf(found, ctx));
     if ("refused" in place) return ctx.json(ctx.res, place.refused.status, { error: place.refused.error });
     if ("answer" in place) return several(place.answer, ctx, place.holders);
-    return place.device === link.id ? livesElsewhere(ctx) : forward(place.device, ctx);
+    if (place.device !== link.id) return forward(place.device, ctx);
+    if (ctx.method === "POST" && path.endsWith("/messages")) await withAttachmentsHere(req);
+    return livesElsewhere(ctx);
   };
   return { routes, index, shapeFrame, hasBot: (id) => places.holderNow("bot", id) !== undefined, botsElsewhere: () => (listGap() ? [] : remoteBots(index.lastRead())) };
 }

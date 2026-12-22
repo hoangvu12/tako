@@ -8,21 +8,37 @@ import { readAccountChoices, replaceBotAccounts } from "../connector-account-cho
 import type { LimitHold } from "../host/limit-hold.ts";
 import type { RoutineGuard } from "../host/routine-guard.ts";
 import type { RoutineManager } from "../routines.ts";
+import type { SkillReview } from "../skill-review.ts";
 import { carriedCapSchema, type Spend } from "../spend.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { exportBotLedger, mergeBotLedger } from "../tracked-task-move.ts";
 import { waitRecordSchema, type WaitManager, type WaitRecord } from "../waits.ts";
 
-const SAME_ON_EVERY_DEVICE = [
-  "autoStartVps", "cloudBackend", "createdBy", "limitMode", "mascotFaceColor", "modelChosen", "peers", "pinnedMessageId",
-  "readsOtherChats", "reportsTo", "suggestions", "visibility",
-] as const satisfies ReadonlyArray<keyof BotRecord>;
+type Where = "parcel" | "part" | "own way" | "named" | "device" | "derived";
+
+/** "part": a part of cloud-send. "own way": carried by its own step of the move. "named": the list before the move names it.
+ * "device": this device's own state. "derived": worked out again from the rest. */
+const BOT_FIELDS: Record<keyof BotRecord, Where> = {
+  access: "parcel", autoStartVps: "parcel", cloudBackend: "parcel", createdAt: "parcel", createdBy: "parcel", limitMode: "parcel", mainThreadChoice: "parcel", mascotFaceColor: "parcel",
+  modelChosen: "parcel", onlyPeopleAdded: "parcel", packageBase: "parcel", peers: "parcel", readsOtherChats: "parcel", reportsTo: "parcel", suggestions: "parcel", visibility: "parcel",
+  alwaysAllow: "part", approvalMode: "part", approvePeerComms: "parcel", assignedSkills: "part", avatarCrop: "parcel", avatarFocusX: "parcel", avatarFocusY: "parcel", avatarUrl: "part", avatarZoom: "parcel",
+  browser: "parcel", cacheKeepWarm: "parcel", chiefOfStaff: "part", color: "parcel", composio: "parcel", connectorScopes: "parcel", connectorTools: "parcel", defaultBot: "part", description: "parcel",
+  fallback: "part", helperModel: "parcel", hidden: "part", installedPackage: "part", look: "parcel", mascotBody: "parcel", mascotExpression: "parcel", mcpServers: "part", memoryEnabled: "parcel",
+  memoryUpkeep: "parcel", modelSelection: "part", name: "part", notifications: "parcel", outbound: "parcel", parkDirectMessages: "parcel", pinned: "parcel", playbooks: "parcel", projects: "parcel",
+  recordBrowserSteps: "parcel", replyStyle: "parcel", section: "parcel", sidebarHidden: "parcel", soul: "part", speakReplies: "parcel", takoBody: "parcel", teamBot: "part", teamCopyOf: "part", title: "parcel",
+  toolScope: "parcel", voice: "parcel", voiceNotes: "parcel", welcomed: "parcel", xResearch: "parcel",
+  id: "own way", threadId: "own way", tasks: "own way", pinnedMessageId: "own way", rewound: "own way", unread: "own way", computer: "own way", vpsAlias: "own way", movedTo: "own way",
+  browserProfile: "named", cwd: "named", macControl: "named", phoneApps: "named",
+  activity: "device", approvalGrant: "device", busy: "device", lastProfileRequestId: "device", lastTeamSetupReceipt: "device", resumeCursors: "device", soulDrift: "device", soulHash: "device",
+  autoApprove: "derived", mainThreadId: "derived", waitingForTeammates: "derived", yourAccess: "derived",
+};
+const inParcel = (record: object) => Object.fromEntries(Object.entries(record).filter(([name, value]) => value !== undefined && BOT_FIELDS[name as keyof BotRecord] === "parcel"));
 
 const BOT_FILES = [["skill-state", "imported-skills.json"], ["skill-state", "thread-skills.json"], ["mcp-state", "thread-servers.json"]] as const;
 
 const pause = z.union([z.object({ by: z.literal("cap"), capUsd: z.number(), at: z.number() }), z.object({ by: z.literal("failures"), error: z.string(), at: z.number() })]);
 export const parcelSchema = z.object({
-  fields: z.partialRecord(z.enum(SAME_ON_EVERY_DEVICE), z.unknown()),
+  fields: z.record(z.string(), z.unknown()),
   files: z.array(z.string().nullable()).length(BOT_FILES.length),
   accounts: z.record(z.string(), z.string().regex(ACCOUNT_ID)),
   threadComputers: z.record(z.string(), z.string()),
@@ -33,6 +49,7 @@ export const parcelSchema = z.object({
   heldTurns: z.array(z.unknown()),
   heldTurnsLeft: z.array(z.string()),
   ledger: z.unknown(),
+  reviewSteps: z.record(z.string(), z.number()),
 });
 export type Parcel = z.infer<typeof parcelSchema>;
 
@@ -47,6 +64,7 @@ export interface ParcelDeps {
   enginesReady(deviceId: string): Promise<ReadonlySet<string>>;
   spend: Pick<Spend, "carriedCap" | "keepCarriedCap">;
   routineGuard: Pick<RoutineGuard, "pauseOf" | "keepPause">;
+  skillReview: Pick<SkillReview, "status" | "noteTurn">;
   threadComputers(): { of(botId: string): Record<string, string>; keep(botId: string, choices: Record<string, string>): void };
 }
 
@@ -72,7 +90,7 @@ export function createParcels(deps: ParcelDeps) {
       const bot = deps.store.ownBot(botId)!;
       const waits = (deps.waits()?.all() ?? []).filter((wait) => wait.botId === botId);
       return parcelSchema.parse({
-        fields: Object.fromEntries(SAME_ON_EVERY_DEVICE.filter((name) => bot[name] !== undefined).map((name) => [name, bot[name]])),
+        fields: inParcel(bot),
         files: BOT_FILES.map((file) => read(path(botId, file))),
         accounts: readAccountChoices(deps.dataDir).bots[botId] ?? {},
         threadComputers: deps.threadComputers().of(botId),
@@ -84,11 +102,12 @@ export function createParcels(deps: ParcelDeps) {
         heldTurns: held.filter((turn) => ready.has(turn.engine)),
         heldTurnsLeft: held.filter((turn) => !ready.has(turn.engine)).map((turn) => turn.threadId),
         ledger: exportBotLedger(botId),
+        reviewSteps: Object.fromEntries((bot.tasks ?? []).map(({ threadId }) => [threadId, deps.skillReview.status(botId, threadId).steps])),
       });
     },
     unpack(botId: string, raw: string): Parcel {
       const parcel = parcelSchema.parse(JSON.parse(raw));
-      deps.store.patchBot(botId, parcel.fields as Partial<BotRecord>);
+      deps.store.patchBot(botId, inParcel(parcel.fields) as Partial<BotRecord>);
       parcel.files.forEach((text, index) => {
         if (text === null) return;
         const file = path(botId, BOT_FILES[index]!);
@@ -102,7 +121,8 @@ export function createParcels(deps: ParcelDeps) {
       if (parcel.ledger && !mergeBotLedger(botId, parcel.ledger)) throw new Error("The bot's tasks could not be read.");
       return parcel;
     },
-    startWaiting(parcel: Parcel): void {
+    startWaiting(botId: string, parcel: Parcel): void {
+      for (const [threadId, steps] of Object.entries(parcel.reviewSteps)) deps.skillReview.noteTurn(botId, threadId, steps);
       deps.waits()?.adoptArrived(parcel.waits as WaitRecord[]);
       for (const wait of parcel.waitsLeft as WaitRecord[]) deps.waits()?.closeCardAsCancelled(wait);
       deps.heldTurns.adopt(parcel.heldTurns, parcel.heldTurnsLeft);

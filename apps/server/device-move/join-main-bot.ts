@@ -3,6 +3,7 @@ import { dirname, join, relative, sep } from "node:path";
 
 import { ATTACHMENTS_DIR } from "../attachments.ts";
 import { realFolders } from "../cloud-send-files.ts";
+import { routineSchema } from "../cloud-send-kinds.ts";
 import { addsOnlyDatedEntriesWithinBudget, adoptLibrary, memoryFiles, mergeMemoryText } from "../cloud-send-memory.ts";
 import { WATCH_NAME, watchAsMade } from "../host/default-watch.ts";
 import { adoptMemoryJournal, recordMemoryChange, type MemoryJournalEntry } from "../memory-journal.ts";
@@ -77,27 +78,28 @@ export async function joinMemory(botId: string, folder: string, { files, journal
   return left.sort();
 }
 
-export async function takeInMainBot(deps: { dataDir: string; routines: Pick<RoutineManager, "listRoutines">; self: SelfApi; staged(upload: string): string; taken(routineId: string): void },
-  { bot, into, folder, parcel }: { bot: string; into: string; folder: string; parcel: MainBotParcel }): Promise<void> {
-  const call = async (method: string, route: string, body?: unknown) => {
-    const response = await deps.self.fetch(method, route, body === undefined ? undefined : { data: JSON.stringify(body), type: "application/json" });
-    const answer = await response.json() as any;
-    if (!response.ok) throw new Error(answer.error ?? `${route} answered ${response.status}.`);
-  };
-  const place = async (path: string, put: (full: string) => void) => {
-    if (!await realFolders(deps.dataDir, path)) throw new Error(`${dirname(path)} is not a folder.`);
-    put(join(deps.dataDir, path));
-  };
-  for (const { name, text } of parcel.written) await place(`workspaces/${into}/${folder}/${name}`, (full) => writeFileSync(full, text, { mode: 0o600 }));
-  for (const { name, upload } of parcel.attachments) if (!existsSync(join(ATTACHMENTS_DIR, name))) await place(`attachments/${name}`, (full) => renameSync(deps.staged(upload), full));
+export function checkRoutines({ automations }: MainBotParcel): void {
+  for (const { record } of automations) if (!routineSchema.safeParse(record).success) throw new Error(`The routine "${String(record.name)}" can't be read here.`);
+}
 
-  const before = deps.routines.listRoutines();
-  const watched = before.some((routine) => routine.botId === into && routine.name === WATCH_NAME);
-  for (const { id, record, runs } of parcel.automations) {
-    if (watched && watchAsMade({ ...record, enabled: parcel.on.includes(`routine:${id}`) } as unknown as Routine)) continue;
-    const moved = JSON.parse(JSON.stringify({ record, runs }).replaceAll(`workspaces/${bot}/`, `workspaces/${into}/${folder}/${OWN_FILES}/`)) as Pick<typeof parcel.automations[number], "record" | "runs">;
-    const { sourceThreadId: _source, resultsThreadId: _results, ...routine } = moved.record;
-    if (!before.some((routine) => routine.id === id)) deps.taken(id);
-    await call("PUT", "/api/cloud-send/kind", { v: 1, key: `routine:${id}`, dataDir: parcel.dataDir, record: { ...routine, botId: into }, runs: moved.runs.map((run) => ({ ...run, botId: into })) });
-  }
+export async function takeInFiles(dataDir: string, { from, to, parcel, staged }: { from: string; to: string; parcel: MainBotParcel; staged(upload: string): string }): Promise<void> {
+  const place = async (path: string, put: (full: string) => void) => {
+    if (!await realFolders(dataDir, path)) throw new Error(`${dirname(path)} is not a folder.`);
+    put(join(dataDir, path));
+  };
+  for (const { name, upload } of parcel.attachments) if (!existsSync(join(ATTACHMENTS_DIR, name))) await place(`attachments/${name}`, (full) => renameSync(staged(upload), full));
+  if (existsSync(join(dataDir, to))) return;
+  for (const { name, text } of parcel.written) await place(`${from}/${name}`, (full) => writeFileSync(full, text, { mode: 0o600 }));
+  if (existsSync(join(dataDir, from))) await place(to, (full) => renameSync(join(dataDir, from), full));
+}
+
+export async function takeInRoutine({ routines, self }: { routines: Pick<RoutineManager, "listRoutines">; self: SelfApi },
+  { bot, into, folder, parcel }: { bot: string; into: string; folder: string; parcel: MainBotParcel }, { id, record, runs }: MainBotParcel["automations"][number]): Promise<void> {
+  const watched = routines.listRoutines().some((routine) => routine.botId === into && routine.name === WATCH_NAME && routine.id !== id);
+  if (watched && watchAsMade({ ...record, enabled: parcel.on.includes(`routine:${id}`) } as unknown as Routine)) return;
+  const moved = JSON.parse(JSON.stringify({ record, runs }).replaceAll(`workspaces/${bot}/`, `workspaces/${into}/${folder}/${OWN_FILES}/`)) as { record: Record<string, unknown>; runs: Array<Record<string, unknown>> };
+  const { sourceThreadId: _source, resultsThreadId: _results, ...routine } = moved.record;
+  const body = { v: 1, key: `routine:${id}`, dataDir: parcel.dataDir, record: { ...routine, botId: into }, runs: moved.runs.map((run) => ({ ...run, botId: into })) };
+  const response = await self.fetch("PUT", "/api/cloud-send/kind", { data: JSON.stringify(body), type: "application/json" });
+  if (!response.ok) throw new Error((await response.json() as { error?: string }).error ?? `The routine "${String(record.name)}" did not arrive.`);
 }

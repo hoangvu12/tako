@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdtempSync, readlinkSync, rmSync, symlinkSync } from "node:fs";
-import { chmod, lstat, readdir, rename, writeFile } from "node:fs/promises";
+import { chmod, lstat, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { z } from "zod";
@@ -156,6 +156,33 @@ function placed({ arriving, folders }: Destination, { files, links }: WholeFolde
     for (const [inside, name] of namesThere(own, rules)) there.set(`${from}/${inside}`, `${to}/${name}`);
   }
   return there;
+}
+
+async function extras(to: Destination, folder: WholeFolder): Promise<string[]> {
+  const kept = new Set<string>();
+  const holds = new Set<string>();
+  const keep = (path: string) => {
+    kept.add(path);
+    for (let at = posix.dirname(path); at !== "."; at = posix.dirname(at)) holds.add(at);
+  };
+  for (const path of placed(to, folder).values()) keep(path);
+  const found: Array<{ path: string; folder: boolean }> = [];
+  for (const root of to.folders.values()) {
+    for (const entry of await readdir(join(to.dataDir, root), { recursive: true, withFileTypes: true }).catch(() => [])) {
+      const path = `${root}/${relative(join(to.dataDir, root), join(entry.parentPath, entry.name)).split(sep).join("/")}`;
+      if (entry.isSymbolicLink() && MADE_BY_THE_APP.test(path)) keep(path);
+      else found.push({ path, folder: entry.isDirectory() });
+    }
+  }
+  return found.filter((one) => !(one.folder ? holds : kept).has(one.path)).map(({ path }) => path);
+}
+
+export async function removeExtras(to: Destination, folder: WholeFolder): Promise<void> {
+  for (const path of await extras(to, folder)) await rm(join(to.dataDir, path), { recursive: true, force: true });
+}
+
+export async function isExactly(to: Destination, folder: WholeFolder): Promise<boolean> {
+  return !(await missingFiles(to, folder)).length && !(await extras(to, folder)).length;
 }
 
 export async function missingFiles(to: Destination, folder: WholeFolder): Promise<number[]> {

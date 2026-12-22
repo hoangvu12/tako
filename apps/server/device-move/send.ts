@@ -1,11 +1,14 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 
 import type { StaysBehind } from "../../../packages/shared/device-move.ts";
 import { createCloudSend, type CloudSendSession } from "../../desktop/cloud-send.mjs";
 import { botMoveRefusal, createBotMoves, type BotMovesDeps } from "../bot-moves.ts";
+import { CHAT_ATTACHMENT } from "../cloud-send-chats.ts";
 import { libraryRows } from "../cloud-send-memory.ts";
+import { ATTACHMENTS_DIR } from "../attachments.ts";
 import type { AutoChoice } from "../computers/auto-computer.ts";
 import type { MovingBot } from "../device-bots/moving-bots.ts";
 import { deviceSupports, MOVES_WHOLE_BOTS } from "../device-bots/serve.ts";
@@ -15,7 +18,8 @@ import { botScope } from "../memory-library.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
-import { moveAbandon, moveBegin, moveDone, moveFiles, moveJoin, moveLive, movePart, moveRequest, nameHere, PARCEL_UPLOAD, UNANSWERED_MS, updateFirst } from "./link-routes.ts";
+import { moveAbandon, moveBegin, moveChats, moveDone, moveFiles, moveJoin, moveLive, movePart, moveRequest, nameHere, PARCEL_UPLOAD, UNANSWERED_MS, updateFirst } from "./link-routes.ts";
+import { chatsToCarry } from "./chats.ts";
 import { stageMainBot } from "./main-bot-parcel.ts";
 import type { Parcels } from "./parcel.ts";
 import { leaveForGood, type LeaveDeps, type MovedOutEntries } from "./moved-out.ts";
@@ -26,7 +30,7 @@ import { asideFolder, removeAside, setFoldersAside, writeAside } from "./set-asi
 import { bytesOf, foldersOf, wholeFolder } from "./whole-folder.ts";
 
 export interface SendDeps extends Omit<BotMovesDeps, "now" | "store" | "waits"> {
-  store: BotMovesDeps["store"] & LeaveDeps["store"] & Pick<Store, "messagesFor">;
+  store: BotMovesDeps["store"] & LeaveDeps["store"] & Pick<Store, "messagesFor" | "activeLeaf">;
   movedOut: MovedOutEntries;
   link: Pick<DeviceLink, "id" | "devices" | "call">;
   sessions: SelfSessions;
@@ -203,7 +207,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     const move = journal.get(bot);
     if (move?.phase !== "left") return;
     const team = { id: move.to, name: move.name };
-    const say = (line: "server.moves.leftUnanswered" | "server.moves.leftLost") => deps.notify(move.bot, serverLine(conversationLanguage(move.bot.threadId), line, { bot: move.bot.name, device: move.name, here: nameHere(deps.link), folder: asideFolder(deps.dataDir, move.aside) }));
+    const say = (line: "server.moves.leftUnanswered" | "server.moves.leftConfirmed" | "server.moves.leftLost") => deps.notify(move.bot, serverLine(conversationLanguage(move.bot.threadId), line, { bot: move.bot.name, device: move.name, here: nameHere(deps.link), folder: asideFolder(deps.dataDir, move.aside) }));
     const settle = (view: MoveView) => { journal.delete(bot); save(); outcomes.set(bot, view); };
     try {
       const record = deps.store.bot(bot);
@@ -224,6 +228,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       return save();
     }
     settle({ state: "moved", device: team });
+    if (move.told) say("server.moves.leftConfirmed");
     removeAside(deps.dataDir, move.aside);
   }
 
@@ -252,6 +257,24 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       sent = { upload: randomUUID(), files: missing };
       await link.stage(sent.upload, bytesOf(deps.dataDir, missing.map((index) => list.files[index]!), PART_BYTES));
     }
+  }
+
+  async function sendChats(bot: string, team: Team, link: MoveSession): Promise<void> {
+    const list = await chatsToCarry(deps.store, deps.store.bot(bot)!, deps.dataDir);
+    const chats = randomUUID();
+    await link.stage(chats, Buffer.from(JSON.stringify(list)));
+    const send = (sent?: Array<{ threadId: string; upload: string }>) => whileThere(team.id, moveChats, { bot, chats, sent }, { timeoutMs: FILES_MS });
+    const { differ, attachments } = await send();
+    if (!differ.length && !attachments.length) return;
+    for (const name of attachments) await link.upload(`${CHAT_ATTACHMENT}${name}`, await readFile(join(ATTACHMENTS_DIR, name)), "application/octet-stream");
+    const sent = [];
+    for (const threadId of differ) {
+      const upload = randomUUID();
+      await link.stage(upload, Buffer.from(JSON.stringify(deps.store.messagesFor(threadId))));
+      sent.push({ threadId, upload });
+    }
+    const still = await send(sent);
+    if (still.differ.length || still.attachments.length) throw new Error(`Some of the bot's chats did not reach ${team.name} as they are.`);
   }
 
   async function copiedParcel(bot: string, team: Team, link: MoveSession, self: SelfApi, told: readonly StaysBehind[]) {
@@ -283,6 +306,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       report = await engine.check();
     }
     if (!report.ok) throw new Error(`Some of the bot did not reach ${team.name}.`);
+    await sendChats(bot, team, link);
     return { parcel: await deps.parcels.pack(bot, team.id), folder: await sendFolder(bot, team, link) };
   }
 

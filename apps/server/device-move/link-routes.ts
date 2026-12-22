@@ -28,6 +28,12 @@ export const moveFiles = linkRoute("bot-move-files", z.object({
   sent: z.object({ upload: uploadName, files: z.array(z.number().int().min(0)) }).optional(),
 }), z.object({ missing: z.array(z.number().int()) }));
 
+export const moveChats = linkRoute("bot-move-chats", z.object({
+  bot: botId,
+  chats: uploadName,
+  sent: z.array(z.object({ threadId: z.string(), upload: uploadName })).optional(),
+}), z.object({ differ: z.array(z.string()), attachments: z.array(z.string()) }));
+
 export const moveRequest = linkRoute("bot-move-request", z.object({
   bot: botId,
   method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),

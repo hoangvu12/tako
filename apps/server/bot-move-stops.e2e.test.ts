@@ -201,12 +201,13 @@ it("once handed over the bot lives nowhere twice: the old copy is set aside, thr
   expect(readFileSync(join(folder, "workspaces", bot.id, "plan.txt"), "utf8")).toBe("dig");
   const chats = JSON.parse(readFileSync(join(folder, "chats.json"), "utf8")) as Array<{ messages: any[] }>;
   expect(chats.flatMap(({ messages }) => messages.map((message) => message.text))).toContain("Wait for lunch");
-  await expect.poll(async () => (await heard(laptopC, bot.id)).find((body) => body.startsWith("desktop-f isn't answering, so Wren hasn't started there yet.")), POLL).toContain(folder);
+  await expect.poll(async () => (await heard(laptopC, bot.id)).find((body) => body.startsWith("desktop-f hasn't confirmed yet that Wren started there.")), POLL).toContain(folder);
   expect((await api(laptopC, "PATCH", `bots/${bot.id}`, { name: "Renamed" })).status).toBe(409);
 
   back();
   await expect.poll(() => livesOn(bot.id), POLL).toEqual(["desktop-f"]);
   await expect.poll(() => asideOn(laptopC), POLL).toEqual([]);
+  expect(await heard(laptopC, bot.id)).toContain("Wren started on desktop-f. The old copy on laptop-c is gone.");
   expect(await routineOn(desktopF, bot.id)).toEqual([true]);
   expect(await waitsOn(desktopF, bot.id)).toEqual(["lunch"]);
   expect(readFileSync(join(desktopF.dataDir, "workspaces", bot.id, "plan.txt"), "utf8")).toBe("dig");

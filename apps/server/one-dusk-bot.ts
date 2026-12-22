@@ -6,6 +6,7 @@ import type { ApprovedLists } from "./home/home.ts";
 import type { HomeIndex } from "./home-index/device.ts";
 import type { HostedBot } from "./remote-threads/persona.ts";
 import type { BotRecord, Store } from "./store.ts";
+import { UNTITLED_THREAD } from "./thread-title.ts";
 import type { WaitManager, WaitRecord } from "./waits.ts";
 
 export const homeElsewhere = (chosenHome: string | null, self: string): boolean => chosenHome !== null && chosenHome !== self;
@@ -42,7 +43,7 @@ export async function leaveToHomesMainBot(deps: {
   await deps.handOver(botId, main.botId);
   const own = store.bot(botId)!;
   for (const wait of deps.waits.all()) if (wait.botId === botId && !deps.waitTravels(wait, main.ownerDeviceId)) deps.waits.closeCardAsCancelled(wait);
-  const used = (own.tasks ?? []).filter((task) => store.messagesFor(task.threadId).some((message) => !message.helperIntro)).map((task) => task.threadId);
+  const used = (own.tasks ?? []).filter((task) => task.title !== UNTITLED_THREAD || store.messagesFor(task.threadId).some((message) => !message.helperIntro)).map((task) => task.threadId);
   deps.keepUnder(main, own, used);
   const left = store.bot(botId)!;
   store.patchBot(botId, { defaultBot: undefined, chiefOfStaff: undefined, sidebarHidden: undefined, threadId: left.tasks?.[0]?.threadId ?? randomUUID() });
