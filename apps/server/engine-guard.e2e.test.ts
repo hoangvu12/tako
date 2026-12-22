@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, expect, it } from "vite-plus/test";
 
+import { CLAUDE_MODEL_PROBE_ARGS } from "./drivers/claude-model-probe-args.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { freePortBlock } from "./testing/ports.ts";
 
@@ -19,8 +20,8 @@ it("a test fixture that would launch a real engine CLI stops at its first attemp
   const dataDir = join(home, ".duskbot");
   mkdirSync(dataDir, { recursive: true });
   mkdirSync(installed, { recursive: true });
-  // the read-only probes (version, help, sign-in status) may run; anything else leaves the mark
-  writeFileSync(join(installed, "cli.js"), `#!/usr/bin/env node\nconst [first] = process.argv.slice(2);\nif (["--version", "--help", "auth"].includes(first)) { console.log("2.1.200 (Claude Code)"); process.exit(0); }\nrequire("node:fs").writeFileSync(${JSON.stringify(marker)}, "ran");\n`, { mode: 0o755 });
+  // the read-only probes (version, help, sign-in status, listed models) may run; anything else leaves the mark
+  writeFileSync(join(installed, "cli.js"), `#!/usr/bin/env node\nconst [first] = process.argv.slice(2);\nif (process.argv.slice(2).join(" ") === ${JSON.stringify(CLAUDE_MODEL_PROBE_ARGS.join(" "))}) process.exit(0);\nif (["--version", "--help", "auth"].includes(first)) { console.log("2.1.200 (Claude Code)"); process.exit(0); }\nrequire("node:fs").writeFileSync(${JSON.stringify(marker)}, "ran");\n`, { mode: 0o755 });
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({ instances: {
     ...Object.fromEntries(["codex", "cursor", "githubCopilot", "openaiCompat", "qwen", "hermes", "pi"].map((id) => [id, { driver: "not-a-real-driver" }])),
     claude: { driver: "claudeAgent", displayName: "Claude", config: { cli: join(installed, "cli.js") } },
