@@ -43,8 +43,7 @@ afterEach(async () => { await act(async () => root?.unmount()); root = null; hos
 
 it("names what the place on screen is: this computer, a Cloud (My Cloud, a team's, home) or a server connected by hand", () => {
   expect(placeKind({ local: true })).toBe("computer");
-  expect(placeKind(null, { cloudHome: true })).toBe("cloud");
-  expect(placeKind({ local: false }, { cloudHome: true })).toBe("cloud");
+  expect(placeKind(null)).toBe("computer");
   expect(placeKind({ local: false, role: "member" })).toBe("cloud");
   expect(placeKind({ local: false }, { team: true })).toBe("cloud");
   expect(placeKind({ local: false, home: true })).toBe("cloud");
@@ -109,16 +108,6 @@ it("My Cloud as home with nothing else still shows the place button, a cloud, wh
   await mount();
   expect(host.querySelector("[data-sidebar-place]")).toBeNull();
   expect(switchPlaceCommand()).toBeNull();
-});
-
-it("this computer shows the laptop, a cloud window the cloud", async () => {
-  await mount();
-  expect(button()!.getAttribute("data-place-kind")).toBe("computer");
-  await act(async () => root?.unmount());
-  current = { local: false, name: "My Cloud" };
-  store.state = { ...store.state, config: { cloudHome: true } };
-  await mount();
-  expect(button()!.getAttribute("data-place-kind")).toBe("cloud");
 });
 
 it("⌘K finds it as switch place, or by typing workspace, and opens the same native list", async () => {

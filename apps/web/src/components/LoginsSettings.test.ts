@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const fixture = vi.hoisted(() => ({ api: vi.fn(), admin: true as boolean | null, config: null as { cloudHome?: boolean } | null }));
+const fixture = vi.hoisted(() => ({ api: vi.fn(), admin: true as boolean | null, config: null }));
 vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),
   api: fixture.api,
@@ -231,7 +231,6 @@ describe("Settings → Logins with My Cloud", () => {
     act(() => root.unmount());
     root = createRoot(host);
     delete (window as { duskDesktop?: unknown }).duskDesktop;
-    fixture.config = { cloudHome: true };
     fixture.api.mockResolvedValueOnce({ logins: [SHARED_LOGIN], onePassword: OFF });
     await render();
     expect(document.body.textContent).not.toContain("come along when you move your bots here");

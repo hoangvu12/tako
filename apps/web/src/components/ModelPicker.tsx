@@ -663,7 +663,6 @@ export function ModelPicker({
   const aiOrder = useAiOrder();
   const simpleMenu = simpleModelMenu({
     instances,
-    cloudHome: state.config?.cloudHome === true,
     listed: pickerInstances,
     selection,
     bot: { name: profile.name, selection: profile.modelSelection, follows },
@@ -721,7 +720,6 @@ export function ModelPicker({
       onDisconnect={mayChangeBot ? (instance, provider) => { close(false); setDisconnecting({ instance, provider }); } : undefined}
       scope={mayChangeBot ? { value: scope, onChange: setScope } : undefined}
       waitingStarKey={waitingStarKey}
-      where={state.config?.cloudHome ? t("model.picker.onCloud") : undefined}
       notConnected={connectRows.length > 0 ? { rows: connectRows, onConnect: connect } : undefined}
     /></fieldset>
   );

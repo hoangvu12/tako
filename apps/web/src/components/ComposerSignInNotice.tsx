@@ -2,15 +2,15 @@ import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { useOtherDevice } from "@/lib/other-device";
 import { botEngine, signedOutWithoutBackup } from "@/lib/failed-turn";
-import { useStore, type Bot, type ConfigStatus, type InstanceInfo } from "@/state/store";
+import { useStore, type Bot, type InstanceInfo } from "@/state/store";
 import { freeFallback } from "../../../../packages/shared/ai-ranking";
 import { engineReady } from "./EngineLibrary";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
 import { NOTICE_LINE } from "./ChatErrorBanner";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 
-export function aiRunsOnServer(config: ConfigStatus | null | undefined, capabilities: ReturnType<typeof useDesktopCapabilities>["capabilities"]): boolean {
-  return window.duskDesktop?.remoteClient?.active === true || config?.cloudHome === true || capabilities.localComputer?.reasonCode === "remote-server";
+export function aiRunsOnServer(capabilities: ReturnType<typeof useDesktopCapabilities>["capabilities"]): boolean {
+  return window.duskDesktop?.remoteClient?.active === true || capabilities.localComputer?.reasonCode === "remote-server";
 }
 
 /** The bot answers with OpenCode's free model: what a newcomer's bots get until an AI of their own is connected. */
@@ -44,7 +44,7 @@ export function ComposerSignInNotice({ bot }: { bot: Bot }) {
     );
   }
   if (!engine) return null;
-  const line = device ? t("failedReply.signedOutDevice", { engine: engine.displayName, device: device.name }) : t(aiRunsOnServer(state.config, capabilities) ? "failedReply.signedOutServer" : "failedReply.signedOutHere", { engine: engine.displayName });
+  const line = device ? t("failedReply.signedOutDevice", { engine: engine.displayName, device: device.name }) : t(aiRunsOnServer(capabilities) ? "failedReply.signedOutServer" : "failedReply.signedOutHere", { engine: engine.displayName });
   return (
     <div className="w-full px-5" data-sign-in-notice="">
       <div role="status" className={`mb-2 ${NOTICE_LINE} text-ink-secondary`}>

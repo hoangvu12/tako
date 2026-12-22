@@ -14,9 +14,9 @@ import { SIMPLE_TOP_BUTTON } from "./SidebarSimpleTop";
 export type PlaceKind = "computer" | "cloud" | "server";
 export type PlaceStatus = "online" | "asleep" | "offline";
 
-export function placeKind(current: { local: boolean; home?: boolean; role?: string } | null, { cloudHome = false, team = false } = {}): PlaceKind {
-  if (current?.local !== false) return cloudHome && !current ? "cloud" : "computer";
-  return cloudHome || team || current.home || current.role ? "cloud" : "server";
+export function placeKind(current: { local: boolean; home?: boolean; role?: string } | null, { team = false } = {}): PlaceKind {
+  if (current?.local !== false) return "computer";
+  return team || current.home || current.role ? "cloud" : "server";
 }
 
 const ICON = { computer: "laptop", cloud: "cloud", server: "server" } as const;
@@ -65,15 +65,14 @@ export function switchPlaceCommand(): (() => void) | null {
  * learns only the place it is on (cloud-rail.mjs); only this app's own page draws the list itself (PlaceMenu). */
 export function SidebarPlaceButton() {
   const { state } = useStore();
-  const cloudHome = state.config?.cloudHome === true;
-  const place = useWorkspacePlace({ cloudHome });
+  const place = useWorkspacePlace();
   const status = usePlaceStatus();
   const [seen, setSeen] = useState(placeDotSeen);
   if (!place.bridge) return null;
   const openMenu = () => { if (!seen) { markPlaceDotSeen(); setSeen(true); } place.openMenu(); };
   const dot = status !== "online" || !seen;
-  const kind = placeKind(place.current, { cloudHome, team: Boolean(state.config?.team) });
-  const name = place.current?.name ?? (cloudHome ? state.config?.team?.name || t("cloudSetup.myCloud") : t("rail.thisComputer"));
+  const kind = placeKind(place.current, { team: Boolean(state.config?.team) });
+  const name = place.current?.name ?? t("rail.thisComputer");
   const said = `${name} · ${t(WORD[status])}`;
   const title = place.current?.origin ? `${said} · ${place.current.origin}` : said;
   const face = <>

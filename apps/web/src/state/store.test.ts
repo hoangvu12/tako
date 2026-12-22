@@ -2552,11 +2552,6 @@ describe("live config frames", () => {
     expect(configStatusFromFrame(baseFrame)).not.toHaveProperty("team");
   });
 
-  it("keeps a dusk bot Cloud home's flag through live config refreshes, and adds none elsewhere", () => {
-    expect(configStatusFromFrame({ ...baseFrame, cloudHome: true }).cloudHome).toBe(true);
-    expect(configStatusFromFrame(baseFrame)).not.toHaveProperty("cloudHome");
-  });
-
   it("keeps saved provider keys after a config SSE frame lands after a save's own response", () => {
     const saved = reducer(initialState, {
       type: "configStatus",

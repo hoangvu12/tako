@@ -311,7 +311,7 @@ function AutomationDetail({ id, bot, automation, routine, actions, focusEdit, on
   const runs = automation.runs.filter((run) => run.status !== "queued" || Boolean(run.attention?.trim())).slice(0, RECENT_RUNS);
   const deliveries = useMemo(() => automation.kind === "webhook" ? recentDeliveries(state.webhookAttempts, automation.id) : null, [automation.kind, automation.id, state.webhookAttempts]);
   const roomGoal = routine?.target === "room-goal";
-  const worksOn = routineRunsOn({ roomGoal, runOn: routine?.runOn, computer: bot.computer, cloudHome: state.config?.cloudHome === true });
+  const worksOn = routineRunsOn({ roomGoal, runOn: routine?.runOn, computer: bot.computer });
   const notes = [
     status.state === "needs-you" ? status.reason : null,
     routine?.warning,

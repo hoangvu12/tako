@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { removePlace, usePlaces, type RailPlace } from "@/lib/places";
@@ -115,9 +114,8 @@ export function withThisComputer(places: RailPlace[], desktop: boolean): RailPla
 }
 
 export function WorkspacesGroup({ onAdd }: { onAdd: () => void }) {
-  const { state } = useStore();
   const rail = usePlaces();
-  const here = useWorkspacePlace({ cloudHome: state.config?.cloudHome === true });
+  const here = useWorkspacePlace();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const mine = rail.places[0]?.group;

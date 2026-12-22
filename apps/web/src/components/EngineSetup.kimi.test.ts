@@ -21,9 +21,9 @@ const desktop = { platform: "darwin", openInstallTerminal: vi.fn(async () => tru
 
 let host: HTMLDivElement;
 let root: Root;
-function render(engine: InstanceInfo, duskDesktop: object | undefined, cloudHome = false): string {
+function render(engine: InstanceInfo, duskDesktop: object | undefined): string {
   vi.stubGlobal("duskDesktop", duskDesktop);
-  const store = { state: { config: cloudHome ? { cloudHome: true } : {} }, dispatch: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn() } as unknown as ReturnType<typeof useStore>;
+  const store = { state: { config: {} }, dispatch: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn() } as unknown as ReturnType<typeof useStore>;
   flushSync(() => root.render(createElement(BotEditorStore, { value: store, children: createElement(EngineSetup, { instance: engine }) })));
   return host.innerHTML;
 }
@@ -40,9 +40,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Kimi on My Cloud, which has no terminal", () => {
+describe("Kimi on a server's page, which has no terminal", () => {
   it("installs in place, with no command to copy", () => {
-    const html = render(missing, desktop, true);
+    const html = render(missing, undefined);
     expect(html).toContain("Install Kimi here");
     expect(html).not.toContain("Prefer a terminal?");
     expect(html).not.toContain(CURL);
@@ -50,7 +50,7 @@ describe("Kimi on My Cloud, which has no terminal", () => {
   });
 
   it("signs in with Kimi's code on the server's page, with no terminal command", () => {
-    const html = render(signedOut, desktop, true);
+    const html = render(signedOut, undefined);
     expect(html).toContain('data-device-sign-in="kimi"');
     expect(html).toContain("Sign in with your Kimi Code membership so your bots can use Kimi");
     expect(html).toContain("Sign in to Kimi");

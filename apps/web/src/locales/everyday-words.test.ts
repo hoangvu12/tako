@@ -54,7 +54,7 @@ const EVERYDAY_KEYS: Record<string, readonly string[]> = {
   ],
   "the Settings pages Simple mode shows": [
     "settings.diagnostics.subtitle", "settings.diagnostics.elsewhere", "settings.import.appsSubtitle", "settings.profiles.temporaryHint",
-    "settings.profiles.myChromeUnavailable", "remote.serverPairing.cloudPersonal", "remote.serverPairing.error",
+    "settings.profiles.myChromeUnavailable", "remote.serverPairing.error",
   ],
 };
 

@@ -51,7 +51,6 @@ import { SidebarProfileMenu } from "./SidebarProfileMenu";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { GlassBar, GlassScrollFrame, GlassScroller } from "./GlassScrollFrame";
 import { SidebarPlaceButton } from "./SidebarPlaceButton";
-import { useCloudOwner } from "./CloudOwner";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { SectionRows } from "./SidebarSectionRows";
 import { Icon } from "./Icon";
@@ -530,7 +529,6 @@ export function Sidebar({ open, onClose }: {
   onClose: () => void;
 }) {
   const { state, dispatch } = useStore();
-  const cloudOwner = useCloudOwner(state.config?.cloudHome === true);
   const remoteClient = window.duskDesktop?.remoteClient?.active === true;
   const { capabilities } = useDesktopCapabilities();
   const phone = useMediaQuery(PHONE_LAYOUT, false);
@@ -1092,10 +1090,9 @@ export function Sidebar({ open, onClose }: {
       />}
 
       {rail ? <SimpleRailFooter
-        owner={cloudOwner}
         archived={archivedEntry}
         plus={<div className="relative flex" style={windowNoDragStyle}>{plusControl}</div>}
-      /> : phone ? <SidebarPhoneBar query={query} onQuery={setQuery} /> : <SidebarFooter owner={cloudOwner} archived={archivedEntry} />}
+      /> : phone ? <SidebarPhoneBar query={query} onQuery={setQuery} /> : <SidebarFooter archived={archivedEntry} />}
       </GlassBar>
       </GlassScrollFrame>
 

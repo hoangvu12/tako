@@ -335,12 +335,10 @@ describe("the bot panel in Simple mode", () => {
     expect(rendered.html).not.toContain(">Advanced features<");
   });
 
-  it("has no Where it works row under Access, on a desktop or on dusk cloud", () => {
+  it("has no Where it works row under Access, on a desktop", () => {
     const bot = makeBot();
     expect(settingsPage(bot).html).not.toContain('data-panel-page="where"');
     expect(settingsPage(bot).html).toContain('data-panel-page="tools"');
-    fixture.storeState = { ...fixture.storeState, config: { cloudHome: true } };
-    expect(settingsPage(bot).html).not.toContain('data-panel-page="where"');
   });
 
   it("drills into a page and back, naming where Back goes", () => {
@@ -764,7 +762,6 @@ describe("the Computer tab", () => {
   it("on a server a bot with no computer shows its browser, never an add-a-computer screen or the move to dusk cloud", () => {
     const first = computer(makeBot());
     const panel = first.nodes.find((node) => node.props.inline === true);
-    expect(panel?.props.addComputer, "only dusk cloud offers to add one").toBe(false);
     (panel!.props.onReport as (report: unknown) => void)({ stage: "asleep", detail: null, noComputer: true });
     const rendered = computer(makeBot());
     const section = rendered.nodes.find((node) => node.type === LocalBrowserSection);
@@ -772,15 +769,6 @@ describe("the Computer tab", () => {
     expect(rendered.nodes.some((node) => node.props.onlyWhileOpen === true)).toBe(false);
     expect(rendered.nodes.find((node) => node.props.inline === true), "kept mounted for a computer it gets later").toBeDefined();
     expect(rendered.html).not.toContain('data-panel-screen-of=""');
-  });
-
-  it("on dusk cloud a bot with no computer keeps the screen that adds one", () => {
-    fixture.otherServer = null;
-    fixture.storeState = { ...fixture.storeState, config: { cloudHome: true } };
-    const rendered = computer(makeBot());
-    expect(rendered.nodes.find((node) => node.props.inline === true)?.props.addComputer).toBe(true);
-    expect(rendered.html).toContain("Scout&#x27;s cloud computer");
-    expect(rendered.nodes.some((node) => node.type === LocalBrowserSection)).toBe(false);
   });
 
   it("on this computer shows the screen of a cloud desktop the person already has, not the browser", () => {
@@ -823,12 +811,6 @@ describe("the Computer tab", () => {
     expect(rendered.html).toContain('data-computer-waking=""');
     expect(rendered.html).toContain(">Scout&#x27;s screen<");
     expect(has(rendered, "data-local-browser-first")).toBe(false);
-  });
-
-  it("on dusk cloud has no Where it works row either", () => {
-    fixture.otherServer = null;
-    fixture.storeState = { ...fixture.storeState, config: { ...(fixture.storeState.config as object), cloudHome: true } };
-    expect(has(computer(makeBot()), "data-panel-page", "where")).toBe(false);
   });
 
   it.each([["this computer", null], ["a server", "Studio VPS"]] as const)("on %s has no Where it works row", (_where, server) => {

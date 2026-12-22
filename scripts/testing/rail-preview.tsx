@@ -13,7 +13,7 @@ import "../../apps/web/src/styles.css";
 import "../../apps/web/src/styles/overlays.css";
 import "../../apps/web/src/styles/motion.css";
 
-// Served only by scripts/verify-cloud-rail.ts: the real app, as a Cloud's page in the desktop window sees it, with the
+// Served only by scripts/verify-window-frame.ts: the real app, as a Cloud's page in the desktop window sees it, with the
 // desktop bridge a hosted Cloud's page gets (its rail and add-a-Cloud sheet answered here). ?skin= picks the skin,
 // ?mode=simple Simple mode, ?sheet=add|server|cloud|name|connect opens ＋'s sheet there (?adding=setting_up: a Cloud
 // being bought; connect: a signed-in server's), ?places=many the list past eight (?more opens it), ?places=servers the

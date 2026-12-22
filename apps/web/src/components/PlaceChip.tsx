@@ -19,7 +19,7 @@ export type PlaceAvailability = Record<Place, boolean>;
 export function usePlaceViews(bot: Bot): Record<Place, { view: PlaceView; reachable: boolean; offered: boolean }> {
   const { state } = useStore();
   const { capabilities } = useDesktopCapabilities();
-  const seat = usePlaceSeat(state.config, capabilities.host.platform);
+  const seat = usePlaceSeat(capabilities.host.platform);
   const providerSupportsLocal = instanceSupportsLocalComputer(state.instances, bot);
   const device = useOtherDevice();
   const local = {

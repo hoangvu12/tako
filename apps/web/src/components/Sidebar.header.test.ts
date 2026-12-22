@@ -84,7 +84,6 @@ describe("sidebar top row", () => {
     lights: row.indexOf("data-traffic-light-space"),
     slot: row.indexOf("data-sidebar-top-slot"),
     spacer: row.indexOf("data-sidebar-top-spacer"),
-    switcher: row.indexOf('data-workspace-switcher="inline"'),
     buttons: row.indexOf("data-sidebar-top-buttons"),
   });
 
@@ -96,7 +95,6 @@ describe("sidebar top row", () => {
     const row = topRow(html);
     expect(row, "the bot tiles rise into the rest of the corner: no drag region, no clicks but the buttons'").toMatch(/^data-sidebar-top-row="corner" class="[^"]*\bpointer-events-none\b[^"]*\bh-\[34px\][^"]*\bitems-start\b[^"]*">/);
     expect(classesOf(row, "data-sidebar-top-row")).toEqual(expect.arrayContaining(["justify-end", "px-1.5", "pt-1.5"]));
-    expect(row).not.toContain("data-workspace-switcher");
     expect(html).not.toContain("switch server:");
     const { lights, slot, buttons } = order(row);
     expect(lights).toBe(-1);
@@ -128,7 +126,6 @@ describe("sidebar top row", () => {
     const top = html.slice(html.indexOf("data-sidebar-top-row"), html.indexOf("data-sidebar-rail-footer"));
     expect(top).not.toContain("data-traffic-light-space");
     expect(top).not.toContain("data-sidebar-top-buttons");
-    expect(top).not.toContain("data-workspace-switcher");
     expect(top).not.toContain("data-sidebar-rail-top");
     expect(top).not.toContain('aria-label="New or share"');
     expect(html).not.toContain('aria-label="Search bots and messages"');
@@ -147,7 +144,6 @@ describe("sidebar top row", () => {
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     expect(foot).toMatch(/aria-label="New or share" class="(?=[^"]*\bsize-10\b)(?=[^"]*\brounded-full\b)/);
     expect(foot).toMatch(/data-tour="nav-apps" data-sidebar-nav="apps"[^>]*aria-label="Connect apps"[^>]*class="[^"]*\bh-10\b[^"]*\bmin-w-10\b[^"]*">(<[^>]*>)*<svg [^>]*class="[^"]*\bui-icon\b[^"]*" data-icon-name="grid-plus"/);
-    expect(foot).not.toContain("data-workspace-switcher");
     expect(foot).not.toContain('data-sidebar-nav="automations"');
     expect(foot).not.toContain('data-sidebar-nav="team-map"');
     expect(html).not.toContain("switch server:");

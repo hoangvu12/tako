@@ -85,7 +85,7 @@ function useLookAround(deep: boolean): Look {
       .then(([inventory, cards]) => Object.entries(inventory.services).filter(([, status]) => status.connected)
         .map(([slug]) => ({ slug, label: cards.get(slug)?.label ?? slug })))
       .catch(() => null);
-    const look = deep && localSetupImport(false) ? detectSetupWithin(setupImportApi) : null;
+    const look = deep && localSetupImport() ? detectSetupWithin(setupImportApi) : null;
     const timer = setTimeout(() => { if (active) setFound((now) => ({ ...now, settled: true })); }, LOOK_MS);
     void Promise.all([apps, look?.found ?? null]).then(([connected, detection]) => {
       if (active) setFound({ apps: connected?.map((app) => app.label) ?? null, slugs: connected?.map((app) => app.slug), importFound: Boolean(detection), settled: true });

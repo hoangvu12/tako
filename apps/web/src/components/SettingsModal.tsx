@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { AnimatePresence, useIsPresent } from "motion/react";
 import { useStore, type AppSettingsSection } from "@/state/store";
 import { t } from "@/lib/i18n";
@@ -16,7 +16,7 @@ import { KeysPage } from "./keys/KeysPage";
 import { useKeyFocus } from "./keys/key-focus";
 import { CompanionSection } from "./CompanionSection";
 import { ServerPairingCard } from "./ServerPairingCard";
-import { MobilePairingCard, type PhoneParts } from "./MobilePairingCard";
+import { MobilePairingCard } from "./MobilePairingCard";
 import { RemoteComputerSection } from "./RemoteComputerSection";
 import { Icon } from "./Icon";
 import { SIMPLE_BUTTONS } from "./SettingsPrimitives";
@@ -109,7 +109,6 @@ export function SettingsModal() {
   const present = useIsPresent();
   const remoteActive = window.duskDesktop?.remoteClient?.active === true;
   const ownerOrAdmin = useOwnerOrAdmin();
-  const cloudHome = state.config?.cloudHome === true;
 
   const offered: Record<AppSettingsSection, boolean> = {
     general: true, appearance: true, texting: true, companion: true, remote: true, computer: true, logins: true, updates: true,
@@ -245,13 +244,13 @@ export function SettingsModal() {
   }, [dispatch]);
 
   const phoneFocus = state.appSettingsPhonePairing;
-  const computerPairs = currentPhonePairingTarget(cloudHome) === "computer";
+  const computerPairs = currentPhonePairingTarget() === "computer";
   const remoteAccess: RemoteAccessCards = {
     client: <RemoteComputerSection hideWhenUnavailable />,
     // Security: the server decides who may pair (an owner or admin session), not this gate.
-    pairing: <PhoneLinking remote={remoteActive} cloudHome={cloudHome}>{(phone) => <ServerPairingCard phone={phone} cloudHome={cloudHome} focusRequest={computerPairs ? 0 : phoneFocus} simple />}</PhoneLinking>,
-    desktopPairing: phoneAppEnabled() || state.config?.team ? null : <ServerPairingCard phone={null} cloudHome={cloudHome} simple />,
-    elsewhere: <ServerPairingCard phone={null} cloudHome={cloudHome} elsewhere={{ connect: <RemoteComputerSection hideWhenUnavailable simple /> }} />,
+    pairing: <MobilePairingCard remote={remoteActive}>{(phone) => <ServerPairingCard phone={phone} focusRequest={computerPairs ? 0 : phoneFocus} simple />}</MobilePairingCard>,
+    desktopPairing: phoneAppEnabled() || state.config?.team ? null : <ServerPairingCard phone={null} simple />,
+    elsewhere: <ServerPairingCard phone={null} elsewhere={{ connect: <RemoteComputerSection hideWhenUnavailable simple /> }} />,
     companion: remoteActive ? null : <CompanionSection focusRequest={computerPairs ? phoneFocus : 0} />,
   };
 
@@ -413,11 +412,6 @@ export function SettingsModal() {
       </MotionDiv>
     </div>
   );
-}
-
-/** Linking a phone; the caller lays out the pieces. */
-function PhoneLinking({ remote, cloudHome, children }: { remote: boolean; cloudHome: boolean; children: (phone: PhoneParts | null) => ReactNode }) {
-  return <MobilePairingCard remote={remote} cloudHome={cloudHome}>{children}</MobilePairingCard>;
 }
 
 const PHONE_SETTINGS = "(max-width: 639.98px)";

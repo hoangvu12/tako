@@ -3,7 +3,7 @@ import { REACTIONS, reactorBotId, type Reaction } from "../../../../packages/sha
 import { messageActionClass } from "@/components/MessageActions";
 import { Icon } from "./Icon";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
-import { useCanWriteIn, useReactor } from "@/lib/cloud-guest";
+import { useReactor } from "@/lib/cloud-guest";
 import { cn } from "@/lib/cn";
 import { useOtherDevice } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
@@ -164,9 +164,9 @@ export function ReactAction({ threadId, message }: { threadId: string; message: 
   );
 }
 
-export function useCanReact(threadId: string): boolean {
+export function useCanReact(): boolean {
   const offline = useOtherDevice()?.offline;
-  return useCanWriteIn(threadId) !== false && !offline;
+  return !offline;
 }
 
 /** `float`: grok's tapbacks, white pills riding the bubble's top corner instead of a row under it. */

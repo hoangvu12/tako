@@ -147,9 +147,6 @@ export interface ConfigStatus {
   browserEngine?: BrowserEngineSummary;
   /** Named browser sessions any bot can be pointed at. */
   browserProfiles?: BrowserProfile[];
-  /** This server is a dusk bot Cloud home: it offers no "this computer" and no
-   * Local VM (server/cloud-home.ts). Absent everywhere else. */
-  cloudHome?: boolean;
   /** False on a Linux server the desktop app did not launch: it has no screen to offer as "this computer". */
   offersThisComputer?: boolean;
   /** Present on a Windows server whose "this computer" is winuse, because no computer-use driver was handed to it;

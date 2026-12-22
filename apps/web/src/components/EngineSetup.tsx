@@ -28,8 +28,8 @@ export function notInstalledYet(reason: string | undefined): boolean {
   return Boolean(reason && /CLI not found$|isn't installed, or isn't on this app's PATH/.test(reason));
 }
 
-export function serverTerminal(cloudHome: boolean): boolean {
-  return Boolean(window.duskDesktop?.openInstallTerminal) && window.duskDesktop?.remoteClient?.active !== true && !cloudHome;
+export function serverTerminal(): boolean {
+  return Boolean(window.duskDesktop?.openInstallTerminal) && window.duskDesktop?.remoteClient?.active !== true;
 }
 
 export function grokKeyInstead(instance: InstanceInfo): boolean {
@@ -40,16 +40,14 @@ export function CommandRow({
   command,
   actionLabel,
   compact = false,
-  allowTerminal = true,
 }: {
   command: string;
   actionLabel: string;
   compact?: boolean;
-  allowTerminal?: boolean;
 }) {
   const [status, setStatus] = useState<"copied" | "failed" | "opened" | null>(null);
   const [noTerminal, setNoTerminal] = useState(false);
-  const canOpen = typeof window !== "undefined" && allowTerminal && serverTerminal(false) && !noTerminal;
+  const canOpen = typeof window !== "undefined" && serverTerminal() && !noTerminal;
 
   const settle = (next: "copied" | "failed" | "opened") => {
     setStatus(next);
@@ -665,10 +663,8 @@ export function EngineSetup({
   autoSignIn?: boolean;
   onAutoSignIn?: () => void;
 }) {
-  const { state } = useStore();
   const device = useOtherDevice();
   const [checked, setChecked] = useState(false);
-  const cloudHome = state.config?.cloudHome === true;
   const install = instance.install;
   const unavailable = instance.snapshot.state === "unavailable" ? instance.snapshot.reason : undefined;
   const reason = unavailable && (checked || !notInstalledYet(unavailable)) ? unavailable : undefined;
@@ -748,7 +744,7 @@ export function EngineSetup({
 
   if (rows && !deviceSignIn && !browserSignIn && !pasteSignIn && !install.managed && !managedSignIn) {
     return <EngineSetupRows instance={instance} title={title} description={description} command={command ?? null}
-      signInOnly={signInOnly} cloudHome={cloudHome} />;
+      signInOnly={signInOnly} />;
   }
 
   return (
@@ -783,7 +779,7 @@ export function EngineSetup({
       ) : install.managed || managedSignIn ? (
         <ManagedEngineSetup key={instance.instanceId} instance={instance} signInOnly={signInOnly} autoStart={autoSignIn} onAutoStart={onAutoSignIn} />
       ) : command ? (
-        <CommandRow command={command} actionLabel={t("engineSetup.openSignIn")} allowTerminal={!cloudHome} />
+        <CommandRow command={command} actionLabel={t("engineSetup.openSignIn")} />
       ) : null}
 
       {signInOnly && signInCommand && !deviceSignIn && !browserSignIn && !pasteSignIn && !install.managed && !managedSignIn && (
@@ -808,13 +804,12 @@ export function EngineSetup({
 
 /** An engine's install or terminal sign-in as rows of one Settings card: what it needs in a line and its one action as a
  * pill (install here); a terminal sign-in adds its command to copy, Check again and the guide. */
-function EngineSetupRows({ instance, title, description, command, signInOnly, cloudHome }: {
+function EngineSetupRows({ instance, title, description, command, signInOnly }: {
   instance: InstanceInfo;
   title: string;
   description: string;
   command: string | null;
   signInOnly: boolean;
-  cloudHome: boolean;
 }) {
   const { refreshInstances } = useStore();
   const [checking, setChecking] = useState(false);
@@ -822,7 +817,7 @@ function EngineSetupRows({ instance, title, description, command, signInOnly, cl
   const [opened, setOpened] = useState<boolean | null>(null);
   const [checked, setChecked] = useState(false);
   const install = instance.install!;
-  const canOpen = Boolean(command) && !cloudHome && serverTerminal(false) && opened !== false;
+  const canOpen = Boolean(command) && serverTerminal() && opened !== false;
   const unavailable = instance.snapshot.state === "unavailable" ? instance.snapshot.reason : undefined;
   const reason = unavailable && (checked || !notInstalledYet(unavailable)) ? unavailable : undefined;
   const check = async () => {

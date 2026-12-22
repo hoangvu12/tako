@@ -3,7 +3,7 @@ import { browserUnavailableReason } from "@/lib/feature-flags";
 import { ChevronDown, ChevronRight, FolderOpen, Plus } from "../../icons";
 
 import { apiOf, THIS_DEVICE } from "@/lib/device-facts";
-import { useStore, type Bot, type ConfigStatus } from "@/state/store";
+import { useStore, type Bot } from "@/state/store";
 import { useBotEditor } from "./BotEditorContext";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -524,10 +524,6 @@ function RecordStepsRow({ on, browserOn, myChrome, onChange }: { on: boolean; br
   );
 }
 
-export function cloudPreferenceShown(bot: Pick<Bot, "computer">, config: { cloudHome?: boolean } | null | undefined): boolean {
-  return (!bot.computer || bot.computer === "cloud") && !config?.cloudHome;
-}
-
 /**
  * A bot's own VPS server. PATCHed directly, not via updateBot: the server refuses
  * a move while the bot's computer still lives on the old host.
@@ -594,21 +590,15 @@ export function VpsAliasField({ bot }: { bot: Bot }) {
 
 /** A saved bot's own server, offered wherever the person picks where it works: before any server is named the cloud row
  * cannot be chosen, so the field shows whatever the bot's place is. */
-export function vpsAliasOffered(bot: Pick<Bot, "yourAccess">, config: Pick<ConfigStatus, "cloudHome"> | null | undefined): boolean {
-  return !config?.cloudHome && bot.yourAccess !== "view";
-}
-
 export function BotServerField({ bot }: { bot: Bot }) {
-  const { state } = useStore();
   const { draft } = useBotEditor();
-  if (draft || !vpsAliasOffered(bot, state.config)) return null;
+  if (draft || bot.yourAccess === "view") return null;
   return <VpsAliasField bot={bot} />;
 }
 
 export function CloudPreference({ bot, patch }: { bot: Bot; patch: ReturnType<typeof useBotSettingsDerived>["patch"] }) {
-  const { state } = useStore();
   const { draft } = useBotEditor();
-  if (!cloudPreferenceShown(bot, state.config)) return null;
+  if (bot.computer && bot.computer !== "cloud") return null;
   return (
     <>
       {!bot.computer && (
@@ -666,7 +656,7 @@ export function AccessSection({
   } = derived;
   const browserInstallable = state.config?.browserEngine?.installable === true;
   const { capabilities } = useDesktopCapabilities();
-  const placeSeat = usePlaceSeat(state.config, capabilities.host?.platform ?? "other");
+  const placeSeat = usePlaceSeat(capabilities.host?.platform ?? "other");
   const worksOn = placeViewFor(placeFacts({
     bot, place: bot.computer ?? "auto", seat: placeSeat, config: state.config, instances: state.instances,
   }));

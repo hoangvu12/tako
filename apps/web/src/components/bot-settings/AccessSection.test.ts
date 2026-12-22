@@ -210,8 +210,6 @@ describe("AccessSection Works on", () => {
   it("offers no paid provider choice on any workspace", () => {
     expect(render(makeBot())).not.toContain("cloud backend");
     expect(render(makeBot())).not.toContain("\x42oat");
-    fixture.config = { cloudHome: true } as Partial<ConfigStatus>;
-    expect(render(makeBot())).not.toContain("cloud backend");
     expect(render(makeBot({ computer: "cloud" }))).not.toContain("\x42oat");
   });
 });
@@ -313,16 +311,14 @@ describe("a bot's own server where it works", () => {
     expect(await renderField(makeBot({ computer: "local", vpsAlias: "nas-vm" }))).toContain('value="nas-vm"');
   });
 
-  it("is not offered to a viewer, on dusk cloud, or in a draft", async () => {
+  it("is not offered to a viewer or in a draft", async () => {
     expect(await renderField(makeBot({ yourAccess: "view" }))).toBe("");
     expect(await renderField(makeBot(), true)).toBe("");
-    fixture.config = { cloudHome: true } as Partial<ConfigStatus>;
-    expect(await renderField(makeBot())).toBe("");
   });
 
   it("lets the cloud desktop be chosen once the bot has its own server", async () => {
     const { placeFacts } = await import("@/lib/place-view");
-    const seat = { server: "pc" as const, plan: false, role: "admin" as const, mode: "simple" as const };
+    const seat = { server: "pc" as const, role: "admin" as const, mode: "simple" as const };
     const config = { vps: { configured: false, sshAlias: "" } } as ConfigStatus;
     expect(placeFacts({ bot: makeBot(), place: "cloud", seat, config, instances: [] }).vpsConfigured).toBe(false);
     expect(placeFacts({ bot: makeBot({ vpsAlias: "nas-vm" }), place: "cloud", seat, config, instances: [] }).vpsConfigured).toBe(true);

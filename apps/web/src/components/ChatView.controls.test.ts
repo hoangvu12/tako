@@ -10,7 +10,7 @@ import { failedTurnTool } from "../../../../packages/shared/failed-turn";
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
-  return { menus: [] as { ariaLabel: string; items: { key: string; disabled?: boolean; heading?: string; active?: boolean }[] }[], dispatch: vi.fn(), canWrite: null as boolean | null, showToolCalls: false, platform: "other", localReasonCode: "cua-driver-unavailable", localMessage: "", model: null as ComponentProps<typeof ModelPicker> | null,
+  return { menus: [] as { ariaLabel: string; items: { key: string; disabled?: boolean; heading?: string; active?: boolean }[] }[], dispatch: vi.fn(), showToolCalls: false, platform: "other", localReasonCode: "cua-driver-unavailable", localMessage: "", model: null as ComponentProps<typeof ModelPicker> | null,
     approval: null as ComponentProps<typeof ApprovalModeSelector> | null };
 });
 vi.mock("@/state/store", async (importOriginal) => {
@@ -34,7 +34,7 @@ vi.mock("./SidebarPopoverMenu", async (importOriginal) => ({
     return props.renderTrigger({ open: false });
   },
 }));
-vi.mock("@/lib/cloud-guest", () => ({ useCanWriteIn: () => fixture.canWrite, useReactor: () => "user" }));
+vi.mock("@/lib/cloud-guest", () => ({ useReactor: () => "user" }));
 vi.mock("./ModelPicker", () => ({ ModelPicker: (props: ComponentProps<typeof ModelPicker>) => {
   fixture.model = props;
   return createElement("span", { "data-test-model-control": true });
@@ -46,7 +46,6 @@ vi.mock("./ApprovalModeSelector", () => ({ ApprovalModeSelector: (props: Compone
 
 const { ChatView, ErrorRow, FailedTurnRow } = await import("./ChatView");
 const { claudeUpdateTarget } = await import("@/lib/failed-turn");
-const { NewConversationInstead } = await import("./NewConversationInstead");
 const { activityPreview } = await import("@/lib/failed-turn");
 await (await import("./lazy-screens")).EngineSetupCard.preload();
 afterAll(() => vi.unstubAllGlobals());
@@ -550,28 +549,14 @@ describe("screen reader announcements", () => {
   });
 });
 
-describe("a guest's composer on a Cloud home", () => {
-  it("offers a new conversation in one click, with no dialog", () => {
-    const onNew = vi.fn();
-    const markup = renderToStaticMarkup(createElement(NewConversationInstead, { onNew }));
-    expect(markup).toContain("You can only write in conversations you started on this cloud.");
-    expect(markup).toContain(">New conversation<");
-    expect(markup).not.toContain("<textarea");
-    const tree = NewConversationInstead({ onNew }) as { props: { children: Array<{ type: string; props: { onClick?: () => void } }> } };
-    tree.props.children.find((child) => child.type === "button")!.props.onClick!();
-    expect(onNew).toHaveBeenCalledOnce();
-  });
-
-  it("takes the composer's place only where the device may not write", () => {
-    fixture.canWrite = false;
-    const refused = renderToStaticMarkup(createElement(ChatView, { bot }));
-    expect(refused).toContain('data-testid="cloud-guest-composer"');
+describe("a bot this person can only view", () => {
+  it("takes the composer's place only where the person may not write", () => {
+    const refused = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, yourAccess: "view" } }));
+    expect(refused).toContain('data-testid="view-only-composer"');
     expect(refused).not.toContain("<textarea");
-    fixture.canWrite = true;
     const allowed = renderToStaticMarkup(createElement(ChatView, { bot }));
-    expect(allowed).not.toContain('data-testid="cloud-guest-composer"');
+    expect(allowed).not.toContain('data-testid="view-only-composer"');
     expect(allowed).toContain("<textarea");
-    fixture.canWrite = null;
   });
 });
 
@@ -581,14 +566,12 @@ describe("a subagent's view", () => {
   });
 
   it("has no composer, even where the device may write, and says the subagent is read-only", () => {
-    fixture.canWrite = true;
     const working = renderToStaticMarkup(createElement(ChatView, { bot: subagentView("running") }));
     expect(working).not.toContain("<textarea");
     expect(working).toContain("The subagent is working. You can watch but not write here.");
     const done = renderToStaticMarkup(createElement(ChatView, { bot: subagentView("done") }));
     expect(done).not.toContain("<textarea");
     expect(done).toContain("The subagent is done. You can read its work but not write here.");
-    fixture.canWrite = null;
   });
 });
 

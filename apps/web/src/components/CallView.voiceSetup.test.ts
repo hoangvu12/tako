@@ -162,15 +162,6 @@ describe("setting up a voice from the call button", () => {
     expect(fixture.startCall).toHaveBeenCalledWith("pepper");
   });
 
-  it("says plainly what a dusk cloud with no voice of its own can do", () => {
-    fixture.config = { cloudHome: true, tts: { configured: false, ready: false } };
-    click(find(render(), "data-call-button"));
-    const help = render();
-    expect(help.html).toContain("Your dusk cloud has no voice of its own. Call from the Takodachi app on a Mac or PC, or add a voice service like ElevenLabs.");
-    expect(help.html).toContain("Set up voice");
-    expect(fixture.startCall).not.toHaveBeenCalled();
-  });
-
   it("closes the pop-up and leaves the call button as it was", () => {
     openVoiceSetup();
     (fixture.dialog!.onClose as () => void)();
@@ -262,9 +253,9 @@ describe("setting up a voice from the call button", () => {
     expect(fixture.dialog).toBeNull();
   });
 
-  it("calls a dusk cloud with no voice at once from the phone app: the phone's own voice speaks and its recognizer hears", () => {
+  it("calls a server with no voice at once from the phone app: the phone's own voice speaks and its recognizer hears", () => {
     fixture.deviceVoice = true;
-    fixture.config = { cloudHome: true, tts: { configured: false, ready: false } };
+    fixture.config = { tts: { configured: false, ready: false } };
     const bridge = { speechStart: async () => {}, speechStop: async () => {}, onSpeechTranscript: () => () => {}, onSpeechEnd: () => () => {} };
     vi.stubGlobal("window", {});
     registerPhoneVoice({ os: "ios", speech: bridge, voice: { speak: async () => "done", stop: () => {} }, secrets: { get: async () => null, set: async () => {}, remove: async () => {} } });
@@ -277,7 +268,7 @@ describe("setting up a voice from the call button", () => {
 
   it("still offers Set up voice in a phone app build without its own voice", () => {
     fixture.deviceVoice = true;
-    fixture.config = { cloudHome: true, tts: { configured: false, ready: false } };
+    fixture.config = { tts: { configured: false, ready: false } };
     const bridge = { speechStart: async () => {}, speechStop: async () => {}, onSpeechTranscript: () => () => {}, onSpeechEnd: () => () => {} };
     vi.stubGlobal("window", { speechSynthesis: { getVoices: () => [] }, SpeechSynthesisUtterance: class {} });
     registerPhoneVoice({ os: "ios", speech: bridge, secrets: { get: async () => null, set: async () => {}, remove: async () => {} } });
@@ -286,9 +277,9 @@ describe("setting up a voice from the call button", () => {
     expect(fixture.startCall).not.toHaveBeenCalled();
   });
 
-  it("calls a dusk cloud with no voice at once from a browser that can hear and speak", () => {
+  it("calls a server with no voice at once from a browser that can hear and speak", () => {
     fixture.deviceVoice = true;
-    fixture.config = { cloudHome: true, tts: { configured: false, ready: false } };
+    fixture.config = { tts: { configured: false, ready: false } };
     const speak = vi.fn();
     vi.stubGlobal("window", {
       webkitSpeechRecognition: class {},

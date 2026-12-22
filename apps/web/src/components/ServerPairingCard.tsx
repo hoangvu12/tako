@@ -45,14 +45,10 @@ export function pairingBlockedReason(state: SessionState | null): "chat-only" | 
   return state?.kind === "session" && !state.scopes.includes("admin") ? "chat-only" : null;
 }
 
-export function shownDevices(devices: PairedDevice[], cloudHome: boolean): PairedDevice[] {
-  return cloudHome ? devices.filter((device) => device.scopes.includes("admin")) : devices;
-}
-
 const button = "ui-button ui-button-primary";
 const quiet = "ui-button";
 
-export function ServerPairingCard({ initialSession = null, cloudHome = false, focusRequest = 0, simple = false, phone, elsewhere }: { initialSession?: SessionState | null; cloudHome?: boolean; focusRequest?: number; simple?: boolean; phone?: PhoneParts | null;
+export function ServerPairingCard({ initialSession = null, focusRequest = 0, simple = false, phone, elsewhere }: { initialSession?: SessionState | null; focusRequest?: number; simple?: boolean; phone?: PhoneParts | null;
   /** Settings > Computer > Connect from elsewhere: this computer's code, the row that connects to another computer, and
    * who a code lets in */
   elsewhere?: { connect: ReactNode } }) {
@@ -157,7 +153,6 @@ export function ServerPairingCard({ initialSession = null, cloudHome = false, fo
     );
   }
   const expired = offer ? offer.expiresAt <= now : false;
-  const listed = shownDevices(devices, cloudHome);
 
   async function create() {
     setBusy(true);
@@ -165,7 +160,7 @@ export function ServerPairingCard({ initialSession = null, cloudHome = false, fo
     setCopied("idle");
     try {
       if (!(await requireUserPresence())) return;
-      const body: PairingOffer = await api("/api/auth/pairing", { method: "POST", body: JSON.stringify({ scopes: scope === "admin" || cloudHome ? ["admin", "client"] : ["client"] }) });
+      const body: PairingOffer = await api("/api/auth/pairing", { method: "POST", body: JSON.stringify({ scopes: scope === "admin" ? ["admin", "client"] : ["client"] }) });
       setOffer(body);
       setNow(Date.now());
     } catch (e) {
@@ -233,8 +228,7 @@ export function ServerPairingCard({ initialSession = null, cloudHome = false, fo
           )}
         </div>
   ) : null;
-  // Loaded with the config; a personal cloud has no computer of its own to name.
-  const nameRow = (className: string) => !cloudHome && computerName !== null
+  const nameRow = (className: string) => computerName !== null
     ? <div className={className}><ComputerNameRow saved={computerName} onSaved={setComputerName} /></div> : null;
   const scopeName = (device: PairedDevice) => t(device.scopes.includes("admin") ? "remote.serverPairing.scope.admin" : "remote.serverPairing.scope.client");
 
@@ -267,18 +261,16 @@ export function ServerPairingCard({ initialSession = null, cloudHome = false, fo
             </div>
             {error ? <p role="alert" className="m-0 text-[13px] leading-[18px] text-danger">{error}</p> : null}
           </div>
-          {!cloudHome && (
-            <ItemRow icon={Shield} title={t("settings.s2.pairing.access")} hint={t("settings.mobile.accessHint")}>
-              <SettingsSelect data-settings-select="pairing-scope" value={scope} aria-label={t("settings.s2.pairing.access")}
-                options={[{ value: "admin", label: t("remote.serverPairing.scope.admin") }, { value: "client", label: t("remote.serverPairing.scope.client") }]}
-                onChange={(event) => setScope(event.target.value === "client" ? "client" : "admin")} />
-            </ItemRow>
-          )}
+          <ItemRow icon={Shield} title={t("settings.s2.pairing.access")} hint={t("settings.mobile.accessHint")}>
+            <SettingsSelect data-settings-select="pairing-scope" value={scope} aria-label={t("settings.s2.pairing.access")}
+              options={[{ value: "admin", label: t("remote.serverPairing.scope.admin") }, { value: "client", label: t("remote.serverPairing.scope.client") }]}
+              onChange={(event) => setScope(event.target.value === "client" ? "client" : "admin")} />
+          </ItemRow>
         </RowsCard>
         {elsewhere.connect}
-        {(listed.length > 0 || sessionError) && (
+        {(devices.length > 0 || sessionError) && (
           <RowsCard label={t("remote.serverPairing.signedInDevices")} data-settings-block="paired-sessions">
-            {listed.map((device) => (
+            {devices.map((device) => (
               <ItemRow key={device.id} icon={Globe} title={device.label}
                 hint={`${scopeName(device)} · ${t("remote.serverPairing.seen", { when: lastSeen(device.lastSeenAt, now) })}${device.id === current ? ` · ${t("remote.serverPairing.thisBrowser")}` : ""}`}>
                 {device.id === current ? null : (
@@ -304,7 +296,7 @@ export function ServerPairingCard({ initialSession = null, cloudHome = false, fo
               </div>
             ) : (
               <p className="m-0 text-[13px] leading-[18px] text-ink-secondary">
-                {expired ? t("remote.serverPairing.expired") : cloudHome ? t("settings.mobile.codeHintCloud") : t("settings.mobile.codeHint")}
+                {expired ? t("remote.serverPairing.expired") : t("settings.mobile.codeHint")}
               </p>
             )}
             <div className="flex flex-wrap items-center gap-2">
@@ -337,12 +329,11 @@ export function ServerPairingCard({ initialSession = null, cloudHome = false, fo
         </div>
       </div>
     );
-    // who a computer's code lets in, and who is signed in, below. A cloud's phone page leads to signing in only: a
-    // code there was what people typed into the phone app
+    // who a computer's code lets in, and who is signed in, below.
     // while the phone flow is on screen it is the only thing there; the rest waits for the linked phones
     if (phone?.stepping) return phonePage(null, null);
-    return phonePage(cloudHome && phone ? null : computerPair, <>
-      {!cloudHome && computerName !== null && (
+    return phonePage(computerPair, <>
+      {computerName !== null && (
         <RowsCard label={t("settings.mobile.thisComputer")} data-settings-block="pair-code">
           <ComputerNameRow saved={computerName} onSaved={setComputerName} />
           <ItemRow icon={Shield} title={t("settings.s2.pairing.access")} hint={t("settings.mobile.accessHint")}>
@@ -354,9 +345,9 @@ export function ServerPairingCard({ initialSession = null, cloudHome = false, fo
       )}
       {/* "Signed-in" either way: the desktop's own paired phones are listed under "phones" on the same page */}
       <RowsCard label={t("remote.serverPairing.signedInDevices")} data-settings-block="paired-sessions">
-        {listed.length === 0 ? (
+        {devices.length === 0 ? (
           <NoteRow>{t("remote.serverPairing.noDevices")}</NoteRow>
-        ) : listed.map((device) => (
+        ) : devices.map((device) => (
           <ItemRow key={device.id} icon={Globe} title={device.label}
             hint={`${scopeName(device)} · ${t("remote.serverPairing.seen", { when: lastSeen(device.lastSeenAt, now) })}${device.id === current ? ` · ${t("remote.serverPairing.thisBrowser")}` : ""}`}>
             {device.id === current ? null : (
@@ -372,30 +363,27 @@ export function ServerPairingCard({ initialSession = null, cloudHome = false, fo
   return (
     <div ref={root} tabIndex={-1} data-phone-pairing="server" className="scroll-mt-4 rounded-xl focus:outline-none">
     <Card title={t("remote.serverPairing.title")} subtitle={t("remote.serverPairing.subtitle")}>
-      {cloudHome ? <p data-server-pairing-personal className="mt-3 text-[13px] text-ink-secondary">{t("remote.serverPairing.cloudPersonal")}</p> : null}
       {nameRow("mt-3")}
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        {cloudHome ? null : <>
-          <label className="flex items-center gap-1.5 text-[13px] text-ink">
-            <input type="radio" name="server-pairing-scope" checked={scope === "admin"} onChange={() => setScope("admin")} />
-            {t("remote.serverPairing.scope.admin")}
-          </label>
-          <label className="flex items-center gap-1.5 text-[13px] text-ink">
-            <input type="radio" name="server-pairing-scope" checked={scope === "client"} onChange={() => setScope("client")} />
-            {t("remote.serverPairing.scope.client")}
-          </label>
-        </>}
+        <label className="flex items-center gap-1.5 text-[13px] text-ink">
+          <input type="radio" name="server-pairing-scope" checked={scope === "admin"} onChange={() => setScope("admin")} />
+          {t("remote.serverPairing.scope.admin")}
+        </label>
+        <label className="flex items-center gap-1.5 text-[13px] text-ink">
+          <input type="radio" name="server-pairing-scope" checked={scope === "client"} onChange={() => setScope("client")} />
+          {t("remote.serverPairing.scope.client")}
+        </label>
         <button type="button" data-phone-pairing-action onClick={() => void create()} disabled={busy} className={button}>
           {busy ? t("remote.serverPairing.creating") : t("remote.serverPairing.create")}
         </button>
       </div>
       {offerPanel}
       <div className="mt-5 text-[13px] font-medium text-ink">{t("remote.serverPairing.devices")}</div>
-      {listed.length === 0 ? (
+      {devices.length === 0 ? (
         <p className="mt-1 text-[13px] text-ink-secondary">{t("remote.serverPairing.noDevices")}</p>
       ) : (
         <ul className="mt-1 divide-y divide-transparent">
-          {listed.map((device) => (
+          {devices.map((device) => (
             <li key={device.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[13px]">
               <span className="text-ink">
                 {device.label}

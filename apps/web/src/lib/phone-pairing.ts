@@ -3,7 +3,7 @@ import type { Action } from "@/state/store";
 import { isOwnerOrAdmin, readSessionState, type SessionState } from "./session";
 import { PHONE_PAIRING_ACTION as PHONE_PAIRING_WIDGET_ACTION, type WidgetNode, type WidgetRoot } from "../../../../packages/shared/widget";
 
-export type PhonePairingTarget = "computer" | "cloud" | "server";
+export type PhonePairingTarget = "computer" | "server";
 
 export const phonePairingSettingsAction = (): Extract<Action, { type: "toggleAppSettings" }> => ({
   type: "toggleAppSettings",
@@ -12,14 +12,9 @@ export const phonePairingSettingsAction = (): Extract<Action, { type: "toggleApp
   phonePairing: true,
 });
 
-export function currentPhonePairingTarget(cloudHome: boolean): PhonePairingTarget {
+export function currentPhonePairingTarget(): PhonePairingTarget {
   const duskDesktop = typeof window === "undefined" ? undefined : (window.duskDesktop as { companion?: unknown; remoteClient?: { active?: boolean } } | undefined);
-  return phonePairingTarget({ companion: Boolean(duskDesktop?.companion), remoteClient: duskDesktop?.remoteClient?.active === true, cloudHome });
-}
-
-export function phonePairingTarget(input: { companion: boolean; remoteClient: boolean; cloudHome: boolean }): PhonePairingTarget {
-  if (input.cloudHome) return "cloud";
-  return input.companion && !input.remoteClient ? "computer" : "server";
+  return duskDesktop?.companion && !duskDesktop.remoteClient?.active ? "computer" : "server";
 }
 
 export interface PhonePairingAccess {
@@ -36,7 +31,6 @@ export interface ConnectPhoneEntry {
 
 const SUBTITLE: Record<PhonePairingTarget, LocaleKey> = {
   computer: "sidebar.menu.connectPhone.computer",
-  cloud: "sidebar.menu.connectPhone.cloud",
   server: "sidebar.menu.connectPhone.server",
 };
 

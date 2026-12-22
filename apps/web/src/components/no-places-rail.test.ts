@@ -32,9 +32,9 @@ it("the switcher stays on the page even when main (an older app) lists places to
   const { DesktopWorkspaceSwitcher } = await import("./DesktopWorkspaceSwitcher");
   const host = document.createElement("div"); document.body.append(host);
   root = createRoot(host);
-  await act(async () => { await refreshPlaces(); root!.render(createElement(DesktopWorkspaceSwitcher, { inline: true })); });
+  await act(async () => { await refreshPlaces(); root!.render(createElement(DesktopWorkspaceSwitcher)); });
   await act(async () => { await Promise.resolve(); });
-  const button = host.querySelector<HTMLButtonElement>("[data-workspace-switcher] button");
+  const button = host.querySelector<HTMLButtonElement>("button");
   expect(button?.getAttribute("aria-label")).toBe("Switch server: My Cloud");
   expect(button?.closest(".hidden, [class*='md:hidden']")).toBeNull();
   await act(async () => { button!.click(); await Promise.resolve(); });

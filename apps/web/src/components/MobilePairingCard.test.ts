@@ -70,11 +70,6 @@ describe("mobile workspace pairing", () => {
     expect(source).toContain('method: "POST", body: JSON.stringify(request)');
   });
 
-  it("hands the phone page's pieces to server pairing, with the active workspace flag", () => {
-    const source = readFileSync(new URL("./SettingsModal.tsx", import.meta.url), "utf8");
-    expect(source).toMatch(/pairing: <PhoneLinking remote=\{remoteActive\} cloudHome=\{cloudHome\}>\{\(phone\) => <ServerPairingCard phone=\{phone\}/);
-  });
-
   it("sends an iPhone to the App Store app, never to a Home Screen page the qr cannot open", () => {
     // the qr is a duskbot://pair link only the app opens: a phone without it gets nothing from the camera
     const words = en as Record<string, string>;

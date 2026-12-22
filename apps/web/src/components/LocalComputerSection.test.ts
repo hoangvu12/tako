@@ -345,14 +345,6 @@ describe("Settings → Computers on a dusk bot Cloud home", () => {
     expect(titles).not.toContain("Private desktop");
     expect(titles).not.toContain("Setup and options");
   });
-
-  it("shows no Local VM, and no steps to install one, where it cannot exist", () => {
-    storeFixture.config = { cloudHome: true };
-    const titles = cards();
-    expect(titles).toContain("Your VPS");
-    expect(titles).not.toContain("Private desktop");
-    expect(titles).not.toContain("Setup and options");
-  });
 });
 
 describe("Local VM idle timeout setting", () => {

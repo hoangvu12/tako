@@ -31,10 +31,6 @@ export interface EnvironmentDescriptor {
     minMobile: number;
     /** Pairing and sessions are available (this build). */
     remoteSessions: true;
-    /** A person's own dusk cloud home. */
-    cloudHome?: true;
-    /** A team's Cloud home: `label` is the team's name. */
-    cloudTeam?: true;
     /** A Cloud home, or a server one person owns, that takes the one-time move from that person's computer: by-row chats,
      * the manifest, the chats and credentials checks, and lines its owner wrote there stamped as the owner's. Whether a
      * session is that person, /api/auth/session says (`own`). */

@@ -5,7 +5,7 @@ export interface EnvironmentDescriptor {
   label: string;
   platform: string;
   version: string;
-  capabilities: { api?: number; remoteSessions: true; selfUpdate: "desktop-managed" | "operator"; cloudHome?: true; cloudTeam?: true };
+  capabilities: { api?: number; remoteSessions: true; selfUpdate: "desktop-managed" | "operator" };
 }
 
 /** A Team Cloud's session: the team and this person's role in it (owner, admin or member). */
@@ -13,13 +13,13 @@ export interface TeamSession { id: string; name: string; role: string }
 
 export type SessionState =
   | { kind: "loopback"; trust?: "service" }
-  | { kind: "session"; id: string; label: string; email?: string; scopes: string[]; expiresAt: number; cloudGuest?: true; openedThreads?: string[]; reactor?: string; team?: TeamSession }
+  | { kind: "session"; id: string; label: string; email?: string; scopes: string[]; expiresAt: number; openedThreads?: string[]; reactor?: string; team?: TeamSession }
   | { kind: "unauthenticated"; error: string }
   | { kind: "unreachable"; error: string };
 
 type SessionProfile = { name?: string; email?: string; avatarUrl?: string; accountFace?: import("../../../../packages/shared/user-avatar").SyncedAccountFace };
 
-/** The sidebar's "you". The configured profile is the owner's: an admin (the owner on a My Cloud) keeps it, and a Team
+/** The sidebar's "you". The configured profile is the owner's: an admin keeps it, and a Team
  * Cloud already sends each person their own. Anyone else sees their own email, never the owner's name or picture. */
 export function profileForSession(profile: SessionProfile | undefined, sessionState: SessionState | null): SessionProfile | undefined {
   if (!sessionState) return undefined;
@@ -65,10 +65,6 @@ async function fetchSessionState(fetchImpl: typeof fetch): Promise<SessionState>
       expiresAt: typeof record.expiresAt === "number" ? record.expiresAt : 0,
       ...(typeof record.reactor === "string" ? { reactor: record.reactor } : {}),
       ...(teamSessionOf(record.team) ? { team: teamSessionOf(record.team)!, openedThreads: Array.isArray(record.openedThreads) ? record.openedThreads.filter((id): id is string => typeof id === "string") : [] } : {}),
-      ...(record.cloudGuest === true ? {
-        cloudGuest: true as const,
-        openedThreads: Array.isArray(record.openedThreads) ? record.openedThreads.filter((id): id is string => typeof id === "string") : [],
-      } : {}),
     };
   }
   return record.trust === "service" ? { kind: "loopback", trust: "service" } : { kind: "loopback" };
@@ -157,11 +153,6 @@ export async function previewBrowserSignIn(credential: string, fetchImpl: typeof
 
 export function signInWithBrowserGrant(credential: string, attemptId: string, fetchImpl: typeof fetch = fetch): Promise<{ ok: true } | { ok: false; error: string }> {
   return pairWithCode({ code: credential, label: defaultDeviceLabel(), attemptId, browser: true }, fetchImpl);
-}
-
-export function cloudOwnerOf(session: unknown): string | null {
-  const record = Object(session) as { cloudHome?: unknown; owner?: unknown };
-  return record.cloudHome === true && typeof record.owner === "string" && record.owner ? record.owner : null;
 }
 
 export function reasonWorthShowing(reason: string | undefined): string | null {
