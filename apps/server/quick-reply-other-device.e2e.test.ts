@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
@@ -16,10 +16,10 @@ let home: LinkedServer;
 let gates: string;
 let release: string;
 
-const api = async (server: LinkedServer, method: string, path: string, body?: unknown, token?: string): Promise<{ status: number; body: any }> => {
+const api = async (server: LinkedServer, method: string, path: string, body?: unknown, token?: string, headers: Record<string, string> = {}): Promise<{ status: number; body: any }> => {
   const res = await fetch(`${server.url}${path}`, {
     method,
-    headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    headers: { ...headers, ...(body === undefined ? {} : { "content-type": "application/json" }), ...(token ? { authorization: `Bearer ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   return { status: res.status, body: await res.json().catch(() => ({})) };
@@ -65,20 +65,24 @@ afterAll(async () => {
   await removeTempDir(gates);
 }, 60_000);
 
+const busyBotOnHome = async (name: string, token?: string): Promise<{ id: string; threadId: string }> => {
+  const { id } = (await runControlDusk(["new-bot", "--name", name, "--url", home.url]) as { bot: { id: string } }).bot;
+  const threadId = await vi.waitFor(async () => {
+    const listed = (await api(desktop, "GET", "/api/bots?messages=0")).body.bots?.find((bot: { id: string }) => bot.id === id);
+    if (!listed) throw new Error("the desktop does not list the home's bot yet");
+    return listed.threadId as string;
+  }, POLL);
+  expect((await api(desktop, "POST", `/api/bots/${id}/messages`, { text: "find that chat on my PC", threadId }, token)).status).toBe(202);
+  await vi.waitFor(async () => {
+    if (!(await messages(home, threadId)).some((message) => message.kind === "activity" && /run_command/.test(message.tool?.name ?? ""))) throw new Error("the long tool has not started");
+  }, POLL);
+  return { id, threadId };
+};
+
 describe("reply while working, for a bot on another of the person's devices", () => {
   it("a message the person sends from this device while the bot runs a long tool gets its quick reply under it", async () => {
-    const { id } = (await runControlDusk(["new-bot", "--name", "Koi", "--url", home.url]) as { bot: { id: string } }).bot;
-    const threadId = await vi.waitFor(async () => {
-      const listed = (await api(desktop, "GET", "/api/bots?messages=0")).body.bots?.find((bot: { id: string }) => bot.id === id);
-      if (!listed) throw new Error("the desktop does not list the home's bot yet");
-      return listed.threadId as string;
-    }, POLL);
     const person = await pairedPerson(desktop);
-
-    expect((await api(desktop, "POST", `/api/bots/${id}/messages`, { text: "find that chat on my PC", threadId }, person)).status).toBe(202);
-    await vi.waitFor(async () => {
-      if (!(await messages(home, threadId)).some((message) => message.kind === "activity" && /run_command/.test(message.tool?.name ?? ""))) throw new Error("the long tool has not started");
-    }, POLL);
+    const { id, threadId } = await busyBotOnHome("Koi", person);
 
     const asked = await api(desktop, "POST", `/api/bots/${id}/messages`, { text: "whats taking so long?", threadId }, person);
     expect(asked.status).toBe(202);
@@ -86,5 +90,17 @@ describe("reply while working, for a bot on another of the person's devices", ()
     const row = async () => (await messages(desktop, threadId)).find((message) => message.id === asked.body.message.id);
     await expect.poll(async () => (await row())?.quickReply, { timeout: 15_000, interval: 250 }).toMatch(/^Going by what I read: /);
     expect((await api(desktop, "GET", "/api/bots?messages=0")).body.bots.find((bot: { id: string }) => bot.id === id).busy).toBe(true);
+  }, 90_000);
+
+  it("a message from a program on this headless device is steered in with no quick reply, even when it claims to be the person", async () => {
+    const { id, threadId } = await busyBotOnHome("Pip");
+
+    const asked = await api(desktop, "POST", `/api/bots/${id}/messages`, { text: "are you done yet?", threadId }, undefined, { "x-dusk-person": "1" });
+    expect(asked.status).toBe(202);
+    expect(asked.body.steered).toBe(true);
+    await vi.waitFor(() => {
+      if (!readFileSync(home.logPath, "utf8").includes(`quick reply: none in ${threadId} (not the person's own typed message)`)) throw new Error("the home has not decided on a quick reply yet");
+    }, POLL);
+    expect((await messages(desktop, threadId)).find((message) => message.id === asked.body.message.id)?.quickReply).toBeUndefined();
   }, 90_000);
 });
