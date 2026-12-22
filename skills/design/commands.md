@@ -33,7 +33,8 @@ with it. It answers with the Design's id, its revision, what the block returned 
 ] })
 ```
 
-- `type` is `"frame"`, a box that holds other nodes, or `"text"`.
+- `type` is `"frame"`, a box that holds other nodes, or `"text"`. There are also `"image"`, `"icon"` and `"path"`: read
+  `images-and-fonts.md` for them.
 - `name` says what the part is. The person sees the names of Screens, and names help you find a part again.
 - `text` is what a text node says. `children` are the nodes in a frame, in order.
 - Every other key is a property from the table below, on the node itself. There is no `style` object.
@@ -47,8 +48,8 @@ content, so give an empty one a `height`, and set that to `null` once a long pag
 
 ## Properties
 
-These are all of them, with their CSS names and meanings. Any other property or value is an error, and so is one on a node
-it isn't for: a text with a background is a text in a frame that has it.
+These are all of them, except those of images, icons and paths, with their CSS names and meanings. Any other property or
+value is an error, and so is one on a node it isn't for: a text with a background is a text in a frame that has it.
 
 What a property accepts:
 
@@ -72,9 +73,9 @@ What a property accepts:
 | `gap` | length | frames | Space between its children |
 | `padding` | lengths | frames | Space inside its edges |
 | `background` | color | frames | |
-| `borderRadius` | length | frames | |
-| `color` | color | texts | The colour of the letters |
-| `fontFamily` | `Inter`, `Geist`, `Geist Mono` | texts | `Inter` without one |
+| `borderRadius` | length | frames, images | |
+| `color` | color | texts, icons | The colour of the letters or lines |
+| `fontFamily` | the name of a web font | texts | `Inter` without one. `images-and-fonts.md` says which there are |
 | `fontSize` | length | texts | |
 | `fontWeight` | number | texts | 400 is regular, 700 is bold |
 | `lineHeight` | number | texts | Times the font size, such as 1.4 |

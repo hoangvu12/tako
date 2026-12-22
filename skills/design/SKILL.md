@@ -44,3 +44,4 @@ Open the ones this job needs, with `read_skill`, name `design` and the file.
 | File | Read it |
 |---|---|
 | `commands.md` | Before your first block: every command and property, what each accepts, and examples |
+| `images-and-fonts.md` | For images, icons, drawn shapes, or a font other than Inter |
