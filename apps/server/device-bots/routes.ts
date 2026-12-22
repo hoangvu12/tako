@@ -26,7 +26,7 @@ import { bodyOf, createAnswers, mayHaveGoneThrough } from "./answers.ts";
 import { createRemoteAutomations, type AutomationsHere } from "./automations.ts";
 import { AT_ONCE_HEADER, createDeviceReads, READ_MS, within } from "./reads.ts";
 import { policyFor, type Named, type RoutePolicy } from "./policy.ts";
-import { APP_DID_NOT_ANSWER, APP_STREAM, appEvents, appFeatures, appRequest, appStreamRequest, ownRequest, OWN_ONLY_HEADER, RELAYED_FIELD, relayAnswer, THREAD_ROUTED_HEADER, type Loopback } from "./serve.ts";
+import { APP_DID_NOT_ANSWER, APP_STREAM, appEvents, appRequest, appStreamRequest, deviceSupports, ownRequest, OWN_ONLY_HEADER, RELAYED_FIELD, relayAnswer, THREAD_ROUTED_HEADER, type Loopback } from "./serve.ts";
 
 type Wire = Record<string, unknown> & { id: string };
 interface Chat { bots?: Wire[]; groups?: Wire[]; sections?: string[] }
@@ -629,14 +629,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       const { status, type, bytes } = await ask(deviceId, method, path, method === "GET" ? READ_MS : undefined, body);
       return { status, type, bytes };
     },
-    async supports(deviceId, feature) {
-      try {
-        return (await link.call(deviceId, appFeatures, {}, { timeoutMs: READ_MS })).features.includes(feature);
-      } catch (error) {
-        if (error instanceof DeviceLinkError && error.status === 404) return false;
-        throw error;
-      }
-    },
+    supports: (deviceId, feature) => deviceSupports(link, deviceId, feature, READ_MS),
     changedThere: reads.changedThere,
     async own(ctx, method, path, body) {
       const answer = await ownRequest(deps.own, { method, path, ...(body ? { type: "application/json", body: body.toString("base64") } : {}) }, false, deps.person(ctx.auth));

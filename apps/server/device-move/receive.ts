@@ -101,15 +101,14 @@ export function startReceiving(deps: ReceiveDeps): void {
 
   const nameOf = (deviceId: string) => deps.link.devices().find((device) => device.id === deviceId)?.name ?? deviceId;
 
-  const ready = { acceptsParcel: true, joinsMainBot: true } as const;
   deps.link.handle(moveBegin, async ({ bot, sendsParcel }, caller) => {
     if (!sendsParcel) throw new DeviceLinkError(409, updateFirst(nameOf(caller.id)));
     const arrival = arrivals.get(bot);
-    if (arrival?.state === "arriving" && arrival.from === caller.id) return ready;
+    if (arrival?.state === "arriving" && arrival.from === caller.id) return {};
     if (deps.store.ownBot(bot)) throw new DeviceLinkError(409, `${nameHere(deps.link)} already has this bot.`);
     arrivals.set(bot, { from: caller.id, state: "arriving", at: Date.now() });
     save();
-    return ready;
+    return {};
   });
 
   deps.link.handle(movePart, async ({ bot, upload, offset, data }, caller) => {

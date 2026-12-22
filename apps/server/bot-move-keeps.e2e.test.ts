@@ -149,6 +149,21 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     await moved(bot, laptopC, desktopF);
   }, 120_000);
 
+  it("refuses at once, on the plan and on the move, to send a bot to a device whose version would lose some of it", async () => {
+    const bot = await made("Dunlin");
+    const receiverIsCurrentAgain = linked.wires[1]!.answerInstead(({ route }) => route === "app-features", { status: 404, error: "No such device link route." });
+    try {
+      const refused = { status: 409, body: { error: "Update Takodachi on desktop-f first. Its version would lose some of what this bot has." } };
+      expect(await api(laptopC, "GET", `/api/device-moves/${bot.id}/plan?deviceId=${desktopF.id}`)).toEqual(refused);
+      expect(await api(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id })).toEqual(refused);
+      expect(await moveOf(laptopC, bot)).toBeNull();
+      expect((await recordOn(laptopC, bot)).movedTo).toBeUndefined();
+      expect(await recordOn(desktopF, bot)).toBeUndefined();
+    } finally {
+      receiverIsCurrentAgain();
+    }
+  }, 60_000);
+
   it("keeps every wait on the device it was leaving when the move stops halfway, they still fire there, and the person hears why it did not move", async () => {
     const bot = await made("Osprey");
     const report = join(scratch, "report.txt");

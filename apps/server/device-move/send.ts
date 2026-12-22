@@ -7,6 +7,7 @@ import { createCloudSend, type CloudSendSession } from "../../desktop/cloud-send
 import { readSavedStateOrEmpty, writeFileAtomic } from "../atomic.ts";
 import { botMoveRefusal, createBotMoves, type BotMovesDeps } from "../bot-moves.ts";
 import type { AutoChoice } from "../computers/auto-computer.ts";
+import { deviceSupports, MOVES_WHOLE_BOTS } from "../device-bots/serve.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
@@ -33,6 +34,7 @@ export interface SendDeps extends Omit<BotMovesDeps, "now" | "store" | "waits"> 
   tell(botId: string, text: string): void;
 }
 
+const VERSION_MS = 10_000;
 const PART_BYTES = 512 * 1024;
 const REQUEST_MS = 120_000;
 const CHECK_PASSES = 3;
@@ -164,6 +166,10 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
   }
 
   type Team = { id: string; name: string };
+  async function refuseOlder(team: Team): Promise<void> {
+    if (!await deviceSupports(deps.link, team.id, MOVES_WHOLE_BOTS, VERSION_MS)) throw new Error(updateFirst(team.name));
+  }
+
   type MoveSession = ReturnType<typeof failFastSession>;
 
   async function copiedParcel(bot: string, team: Team, link: MoveSession, self: SelfApi, told?: readonly StaysBehind[]) {
@@ -206,8 +212,8 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     const team = { id: move.to, name: move.name };
     const self = openSelfApi(deps.loopbackUrl, deps.sessions);
     try {
-      const { acceptsParcel, joinsMainBot } = await deps.link.call(move.to, moveBegin, { bot, sendsParcel: true }, { timeoutMs: REQUEST_MS });
-      if (!(move.into ? joinsMainBot : acceptsParcel)) throw new Error(updateFirst(team.name));
+      await refuseOlder(team);
+      await deps.link.call(move.to, moveBegin, { bot, sendsParcel: true }, { timeoutMs: REQUEST_MS });
       const link = failFastSession(move.to, bot);
       const parcel = move.into ? await joinedParcel(bot, team, link, self) : await copiedParcel(bot, team, link, self, told);
       await link.stage(PARCEL_UPLOAD, Buffer.from(JSON.stringify(parcel)));
@@ -281,6 +287,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     };
     const early = refusal();
     if (early) return json(res, early.status, { error: early.error });
+    try { await refuseOlder(deps.link.devices().find((candidate) => candidate.id === deviceId)!); } catch (error) { return json(res, 409, { error: sentence(error) }); }
     const plan = movePlan(await deps.staysBehind(deps.store.bot(bot)!, deviceId));
     if (plans) return json(res, 200, plan);
     const late = refusal();
