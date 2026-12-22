@@ -24,7 +24,7 @@ it("a turn carries one line of the design skill whatever it is about, and its pa
       await agents.request("initialize", { protocolVersion: "2024-11-05" });
       const read = async (args: object) => (await agents.request("tools/call", { name: "read_skill", arguments: args })).result!;
       const main = await read({ name: "design" });
-      expect(main.content![0]!.text).toMatch(/^---\nname: design\n[\s\S]*Open the ones this job needs[\s\S]*read one with read_skill and file\): commands\.md/);
+      expect(main.content![0]!.text).toMatch(/^---\nname: design\n[\s\S]*Open the ones this job needs[\s\S]*read one with read_skill and file\): app-screens\.md, checking\.md, commands\.md, /);
       const commands = await read({ name: "design", file: "commands.md" });
       expect(commands.content![0]!.text).toMatch(/^# Commands and properties\n[\s\S]*Delete\(walk\.id\);\n```\n$/);
     } finally {
