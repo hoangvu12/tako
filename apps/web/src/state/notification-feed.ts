@@ -3,7 +3,7 @@ import type { NotificationLogEntry } from "../../../../packages/shared/notificat
 export const NOTIFICATION_FEED_LIMIT = 500;
 
 export type NotificationFeedAction =
-  | { type: "notificationsHydrated"; notifications: NotificationLogEntry[] }
+  | { type: "notificationsHydrated"; notifications: NotificationLogEntry[]; replaces: readonly string[] }
   | { type: "notificationReceived"; entry: NotificationLogEntry }
   | { type: "notificationRead"; id: string }
   | { type: "notificationsRead"; ids: string[] }
@@ -18,12 +18,12 @@ export function isNotificationFeedAction(action: { type: string }): action is No
   return FEED_ACTIONS.has(action.type);
 }
 
-/** Newest first. Hydration takes the server's copy of each entry it returns and keeps live entries it has not seen yet. */
+/** Newest first. Hydration takes the server's copy of each entry it returns and drops the `replaces` ids it left out. */
 export function reduceNotificationFeed(feed: NotificationLogEntry[], action: NotificationFeedAction): NotificationLogEntry[] {
   switch (action.type) {
     case "notificationsHydrated": {
-      const served = new Set(action.notifications.map((entry) => entry.id));
-      return [...feed.filter((entry) => !served.has(entry.id)), ...action.notifications]
+      const answered = new Set([...action.replaces, ...action.notifications.map((entry) => entry.id)]);
+      return [...feed.filter((entry) => !answered.has(entry.id)), ...action.notifications]
         .sort((a, b) => b.at - a.at)
         .slice(0, NOTIFICATION_FEED_LIMIT);
     }
