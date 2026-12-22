@@ -5,6 +5,7 @@ import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { api } from "@/state/store";
 import type { DevicesView, WireDevice } from "../../../../packages/shared/device-link";
+import type { ScreenSharing } from "../../../../packages/shared/screens";
 import { FormDialog, FormField, NavRow, NoteRow, SwitchRow } from "./ListRows";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { textFieldCls } from "./ui/GrokDialog";
@@ -32,17 +33,25 @@ export function DevicesGroup() {
   const [editing, setEditing] = useState<WireDevice | null>(null);
   const [name, setName] = useState("");
   const [alwaysOn, setAlwaysOn] = useState(false);
+  const [sharedScreens, setSharedScreens] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!view) return null;
 
-  const edit = (device: WireDevice) => { setEditing(device); setName(device.name); setAlwaysOn(device.alwaysOn); setError(null); };
+  const askSharing = (deviceId: string, change: Partial<ScreenSharing>) => api<ScreenSharing>(`/api/screens/${deviceId}/sharing`, { method: "POST", body: JSON.stringify(change) });
+  const shareScreen = (deviceId: string, on: boolean) => setSharedScreens((shared) => ({ ...shared, [deviceId]: on }));
+  const edit = (device: WireDevice) => {
+    setEditing(device); setName(device.name); setAlwaysOn(device.alwaysOn); setError(null);
+    if (device.platform === "win32") void askSharing(device.id, {}).then(({ on }) => shareScreen(device.id, on), () => {});
+  };
+  const screenShared = editing ? sharedScreens[editing.id] : undefined;
   async function save() {
     if (!editing || saving) return;
     setSaving(true);
     setError(null);
     try {
       const saved = await api<WireDevice>(`/api/devices/${editing.id}`, { method: "PATCH", body: JSON.stringify({ name: name.trim(), alwaysOn }) });
+      if (screenShared !== undefined) await askSharing(editing.id, { on: screenShared });
       setView({ ...view!, devices: view!.devices.map((device) => (device.id === saved.id ? saved : device)) });
       setEditing(null);
     } catch (e) {
@@ -68,6 +77,8 @@ export function DevicesGroup() {
             <input autoFocus value={name} disabled={saving} maxLength={60} onChange={(event) => setName(event.target.value)} className={textFieldCls} />
           </FormField>
           <SwitchRow title={t("settings.devices.alwaysOn")} hint={t("settings.devices.alwaysOnHint")} checked={alwaysOn} disabled={saving} onChange={() => setAlwaysOn(!alwaysOn)} />
+          {editing.platform === "win32" && <SwitchRow title={t("settings.devices.screenShared")} hint={t("settings.devices.screenSharedHint")} checked={screenShared ?? true}
+            disabled={saving || screenShared === undefined} onChange={() => shareScreen(editing.id, !screenShared)} />}
         </FormDialog>
       )}</AnimatePresence>
     </SettingsGroup>

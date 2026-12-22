@@ -44,6 +44,7 @@ export interface ParentPort {
   postMessage(message: object): void;
 }
 
+export type DesktopApp = ReturnType<typeof createDesktopApp>;
 type Reply = { ok: true; state: unknown } | { ok: false; error: string };
 
 export function createDesktopApp(deps: { port: ParentPort | undefined; deviceName: () => string }) {
@@ -52,7 +53,7 @@ export function createDesktopApp(deps: { port: ParentPort | undefined; deviceNam
   const commands: readonly DesktopAppCommand[] = Object.values(DESKTOP_APP_COMMANDS);
   const notRunning = () => `the app on ${deps.deviceName()} isn't running`;
 
-  function ask(command: string, input: unknown): Promise<Reply | null> {
+  function send(command: string, input: unknown): Promise<Reply | null> {
     const requestId = randomUUID();
     return new Promise((resolve) => {
       const timer = setTimeout(() => { waiting.delete(requestId); resolve(null); }, ANSWER_WITHIN_MS);
@@ -65,17 +66,21 @@ export function createDesktopApp(deps: { port: ParentPort | undefined; deviceNam
     });
   }
 
+  async function ask(name: string, input: unknown): Promise<{ status: number; body: { state: unknown } | { error: string } }> {
+    if (!offered) return { status: 503, body: { error: notRunning() } };
+    if (!offered.has(name)) return { status: 409, body: { error: `the app on ${deps.deviceName()} doesn't have this setting` } };
+    const reply = await send(name, input);
+    if (!reply) return { status: 504, body: { error: `the app on ${deps.deviceName()} didn't answer` } };
+    return reply.ok ? { status: 200, body: { state: reply.state } } : { status: 409, body: { error: reply.error } };
+  }
+
   const routes: RouteHandler = async ({ req, res, path, method, json, readBody }) => {
     const command = commands.find((one) => one.path === path && one.method === method);
     if (!command) return PASS;
-    const name = path.slice(PREFIX.length);
-    if (!offered) return json(res, 503, { error: notRunning() });
-    if (!offered.has(name)) return json(res, 409, { error: `the app on ${deps.deviceName()} doesn't have this setting` });
     const input = z.strictObject(command.fields).safeParse(await readBody(req));
     if (!input.success) return json(res, 400, { error: z.prettifyError(input.error) });
-    const reply = await ask(name, input.data);
-    if (!reply) return json(res, 504, { error: `the app on ${deps.deviceName()} didn't answer` });
-    return reply.ok ? json(res, 200, { state: reply.state }) : json(res, 409, { error: reply.error });
+    const { status, body } = await ask(path.slice(PREFIX.length), input.data);
+    return json(res, status, body);
   };
 
   function receive(raw: unknown) {
@@ -90,5 +95,5 @@ export function createDesktopApp(deps: { port: ParentPort | undefined; deviceNam
   deps.port?.on("message", (event) => receive(event.data));
   deps.port?.postMessage({ type: DESKTOP_COMMANDS_WANTED });
 
-  return { routes };
+  return { routes, ask };
 }

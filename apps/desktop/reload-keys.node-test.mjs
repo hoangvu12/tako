@@ -40,3 +40,18 @@ test("the press is swallowed and reloads the window's page without cache, once p
   page.emit("before-input-event", other, press({ key: "k" }));
   assert.equal(other.prevented, false);
 });
+
+test("a page that holds the keys gets the press itself, until it gives them back or another page loads", () => {
+  const app = new EventEmitter();
+  const page = contents();
+  installReloadKeys({ app, fromContents: () => null, platform: "win32" });
+  app.emit("web-contents-created", {}, page);
+  const reloads = () => { page.reloads = 0; page.emit("before-input-event", { preventDefault() {} }, press({ meta: false, control: true })); return page.reloads === 1; };
+  page.emit("ipc-message", {}, "keys:hold", true);
+  assert.equal(reloads(), false);
+  page.emit("ipc-message", {}, "keys:hold", false);
+  assert.equal(reloads(), true);
+  page.emit("ipc-message", {}, "keys:hold", true);
+  page.emit("did-navigate");
+  assert.equal(reloads(), true);
+});
