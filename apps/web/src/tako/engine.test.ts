@@ -35,14 +35,17 @@ const ownStep = (name: MoveName) => largestStep(Array.from({ length: Math.round(
 
 function tako(first: MarkState) {
   const animator = createAnimator(stateFace(first)), director = createDirector(animator, first), outlines: Point[][] = [];
+  const playing = () => animator.status().move, seen = new Set<MoveName>();
   const run = (seconds: number) => {
     for (let left = Math.round(seconds / FRAME); left > 0; left -= 1) {
       director.advance(FRAME);
       animator.advance(FRAME);
       outlines.push(animator.frame().key.outline);
+      const move = playing();
+      if (move) seen.add(move);
     }
   };
-  return { animator, director, run, outlines, playing: () => animator.status().move };
+  return { animator, director, run, outlines, playing, seen };
 }
 
 describe("tako bodies", () => {
@@ -136,7 +139,7 @@ describe("a tako's moves", () => {
 
   it("plays the move each state asks for", () => {
     const plays: [MarkState, MoveName | null][] = [
-      ["idle", null], ["sleeping", null], ["working", "head-bob"], ["thinking", "head-bob"], ["blocked", "sway"], ["finished", "hop"],
+      ["idle", null], ["sleeping", null], ["working", "head-bob"], ["thinking", "head-bob"], ["blocked", "sway"],
       ["celebrate", "jump-flip"], ["failed", "flops-over"], ["curious", "looks-behind"], ["searching", "looks-behind"],
     ];
     for (const [state, move] of plays) {
@@ -146,14 +149,42 @@ describe("a tako's moves", () => {
     }
   });
 
-  it("plays a finished bot's hop once and then stands, while a working bot keeps bobbing", () => {
-    const done = tako("finished");
-    done.run(moves.hop.seconds + 0.5);
-    expect(done.playing()).toBeNull();
-    expect(done.animator.frame().key.outline).toEqual(REST.outline);
-    const busy = tako("working");
-    busy.run(10);
-    expect(busy.playing()).toBe("head-bob");
+  it("plays one move for a finished bot and then stands", () => {
+    const { animator, run, seen } = tako("finished");
+    run(6);
+    expect(seen.size).toBe(1);
+    expect(animator.frame().key.outline).toEqual(REST.outline);
+  });
+
+  it("finishes with another move than the time before", () => {
+    const { director, run, seen } = tako("idle");
+    let before: MoveName | undefined;
+    for (let turn = 0; turn < 12; turn += 1) {
+      seen.clear();
+      director.setState("finished");
+      run(3);
+      const [move] = seen;
+      expect(move).not.toBe(before);
+      before = move;
+      director.setState("idle");
+      run(1);
+    }
+  });
+
+  it("changes a long working bot to other moves now and then, through standing, and bobs most of the time", () => {
+    const { animator, director, run, seen } = tako("working");
+    let bobbing = 0, was: MoveName | null = null;
+    for (let f = 0; f < 120 * 60; f += 1) {
+      if (f % 180 === 0) director.setState(f % 360 ? "reading" : "coding");
+      const stood = animator.status().standing;
+      run(FRAME);
+      const move = animator.status().move;
+      if (move && move !== was) expect(stood, `${was} → ${move} at frame ${f}`).toBe(f > 0);
+      if (move) was = move;
+      if (move === "head-bob") bobbing += 1;
+    }
+    expect(seen.size).toBeGreaterThan(2);
+    expect(bobbing).toBeGreaterThan(60 * 60);
   });
 
   it("goes back to what its state plays after a reaction", () => {
@@ -167,7 +198,7 @@ describe("a tako's moves", () => {
   it("loops with no seam: a long run never steps further than one pass of its move", () => {
     for (const [state, move] of [["working", "head-bob"], ["blocked", "sway"], ["curious", "looks-behind"]] as const) {
       const { run, outlines } = tako(state);
-      run(12);
+      run(7);
       expect(largestStep(outlines), state).toBeLessThanOrEqual(ownStep(move) + 0.1);
     }
   });
@@ -196,14 +227,13 @@ describe("a tako's moves", () => {
       ["working", "idle"], ["working", "finished"], ["blocked", "working"], ["curious", "idle"], ["failed", "idle"], ["failed", "working"],
       ["celebrate", "idle"], ["finished", "failed"], ["blocked", "celebrate"],
     ];
-    const moveOf = (state: MarkState) => tako(state).playing();
     for (const [from, to] of changes) {
       for (const after of [0.3, 0.8, 1.4, 2.2]) {
-        const { director, run, outlines } = tako(from);
+        const { director, run, outlines, seen } = tako(from);
         run(after);
         director.setState(to);
         run(7);
-        const own = Math.max(...[moveOf(from), moveOf(to)].map((m) => (m ? ownStep(m) : 0)));
+        const own = Math.max(...[...seen].map(ownStep));
         expect(largestStep(outlines), `${from} → ${to} after ${after} s`).toBeLessThanOrEqual(own + 1);
         if (to === "idle") expect(outlines.at(-1), `${from} → ${to} after ${after} s`).toEqual(REST.outline);
       }

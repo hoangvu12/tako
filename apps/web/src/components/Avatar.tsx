@@ -11,18 +11,17 @@ import {
 import { cn } from "@/lib/cn";
 import { MASCOT_INK, type MausColor, type MausMotion, type MausState } from "@/lib/mascot";
 import { DuskMark, type DuskMarkHandle } from "./mascot-view";
-import { hoverGaze, type MarkPoke } from "./mascot-engine";
+import { hoverGaze } from "./mascot-engine";
 import { avatarCropRadius, botAvatarProfile, clampAvatarFocus, clampAvatarZoom, mascotFaceInk, type BotAvatarCrop, type MascotFaceColor } from "../../../../packages/shared/bot-avatar";
 
 export const EYE_SCALE = 1.12;
 export const MOUTH_WEIGHT = 11;
 
-const MOTION_BEAT: Partial<Record<Exclude<MausMotion, "none">, "blink" | MarkPoke>> = {
+const MOTION_BEAT: Partial<Record<Exclude<MausMotion, "none">, "blink" | "spin" | "greet">> = {
   arrive: "spin",
-  switch: "bounce",
+  switch: "greet",
   customize: "blink",
   success: "blink",
-  celebrate: "spin",
   blink: "blink",
   surprise: "blink",
 };
@@ -39,7 +38,7 @@ export function roomAvatarGradient(color: MausColor): [string, string, string] {
   ];
 }
 
-export type MausAvatarHandle = Pick<DuskMarkHandle, "blink" | "spin" | "setExpression"> & Partial<Pick<DuskMarkHandle, "poke" | "react">>;
+export type MausAvatarHandle = Pick<DuskMarkHandle, "blink" | "spin" | "setExpression"> & Partial<Pick<DuskMarkHandle, "greet" | "react">>;
 
 export type MausAvatarProps = {
   color: MausColor;
@@ -93,17 +92,16 @@ function MausAvatarComponent(
     blink: () => inner.current?.blink(),
     spin: () => inner.current?.spin(),
     setExpression: (index: number) => inner.current?.setExpression(index),
-    poke: (kind) => inner.current?.poke(kind),
+    greet: () => inner.current?.greet(),
     react: (kind) => inner.current?.react(kind),
   }));
 
-  const animatedNow = useRef(animated);
-  animatedNow.current = animated;
+  const alive = useRef(false);
+  alive.current = animated || idleBeats === true;
   useEffect(() => {
-    if (motion === "none" || !animatedNow.current) return;
+    if (motion === "none" || !alive.current) return;
     const beat = MOTION_BEAT[motion];
-    if (beat === "blink") inner.current?.blink();
-    else if (beat) inner.current?.poke(beat);
+    if (beat) inner.current?.[beat]();
   }, [motion, motionKey]);
 
   // the mark turns toward a pointer on it

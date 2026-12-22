@@ -12,7 +12,6 @@ export type MarkState = (typeof MARK_STATES)[number];
 
 /** App moments a mark answers with a short move. `open`: its bot was chosen. `tap`: the mark itself was double-clicked. */
 export type MarkReaction = "hop" | "greet" | "startle" | "cheer" | "nod" | "spin" | "wiggle" | "lookAround" | "open" | "tap";
-export type MarkPoke = "spin" | "bounce" | "nod";
 export type MarkGaze = { x: number; y: number };
 
 export const EXPRESSION_STATES: MarkState[] = ["idle", "happy", "surprised", "sad", "sleeping", "confused", "happy", "listening", "confused"];
