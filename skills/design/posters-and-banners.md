@@ -24,15 +24,15 @@ up the heights (lines times size times line height, plus the gaps and edges): th
 ## A poster
 
 ```js
-const ink = "#1a1410", paper = "#f4e9d8", accent = "#e2572b";
+const ink = "#000000", paper = "#ffffff", accent = "#0000ff";
 const text = (words, fontSize, fontWeight = 400, color = ink, more = {}) => ({ type: "text", text: words, fontSize, fontWeight, color, ...more });
 return Insert("canvas", { type: "frame", name: "Poster", left: 0, top: 0, width: 1080, height: 1528, flexDirection: "column",
   justifyContent: "space-between", padding: 80, background: accent, children: [
-  text("FRIDAY 14 AUGUST  ·  FROM 6 PM", 40, 700, paper, { letterSpacing: "0.08em" }),
-  text("STREET\nFOOD\nNIGHT", 260, 900, paper, { lineHeight: 0.86, letterSpacing: "-0.03em" }),
+  text("Day, date and time", 40, 700, paper, { letterSpacing: "0.08em" }),
+  text("THE\nMAIN\nLINE", 260, 900, paper, { lineHeight: 0.86, letterSpacing: "-0.03em" }),
   { type: "frame", name: "Facts", justifyContent: "space-between", alignItems: "flex-end", children: [
-    text("Old Tram Depot\n12 Canal Street", 44, 600, ink, { lineHeight: 1.2 }),
-    text("Free entry", 44, 600, ink) ] },
+    text("Name of the place\nStreet and number", 44, 600, paper, { lineHeight: 1.2 }),
+    text("Price", 44, 600, paper) ] },
 ] });
 ```
 

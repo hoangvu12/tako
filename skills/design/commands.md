@@ -44,7 +44,7 @@ goes on past the edge, put it in a frame with `overflow: "hidden"`.
 
 ```js
 ({ type: "frame", name: "Card", flexDirection: "column", gap: 8, background: "#ffffff", children: [
-  { type: "text", text: "Morning walk", fontSize: 17, fontWeight: 600, color: "#1c1b19" },
+  { type: "text", text: "Title", fontSize: 17, fontWeight: 600, color: "#000000" },
 ] })
 ```
 
@@ -181,10 +181,10 @@ each state and each screen size as its own Screen or frame.
 A text can have `children` instead of `text`, each a text too, for a word in another colour, weight or size:
 
 ```js
-({ type: "text", fontSize: 18, color: "#1c1b19", children: [
-  { type: "text", text: "You saved " },
-  { type: "text", text: "49 euros", fontWeight: 700, color: "#15803d" },
-  { type: "text", text: " this week" },
+({ type: "text", fontSize: 18, color: "#000000", children: [
+  { type: "text", text: "Some words, " },
+  { type: "text", text: "words that stand out", fontWeight: 700, color: "#0000ff" },
+  { type: "text", text: " and more words" },
 ] })
 ```
 
@@ -193,38 +193,39 @@ and other letter properties of the text around it unless it has its own.
 
 ## Examples
 
-Three blocks for one Design, in this order.
+Three blocks for one Design, in this order. Here and in the other guides, the words, colours and sizes in the code are
+stand-ins that show how to write it. Yours come from the job.
 
 Place the Screens:
 
 ```js
-return ["Today", "Habit", "Progress"].map((name, i) => Insert("canvas", {
+return ["First", "Second", "Third"].map((name, i) => Insert("canvas", {
   type: "frame", name, left: i * 490, top: 0, width: 390, height: 844,
-  flexDirection: "column", gap: 12, padding: "64px 24px 32px", background: "#f7f5f0",
+  flexDirection: "column", gap: 12, padding: "64px 24px 32px", background: "#ffffff",
 }));
 ```
 
 Fill one, with a function for the part that repeats:
 
 ```js
-const { id } = Get().find((screen) => screen.name === "Today");
-const text = (words, fontSize, fontWeight, color = "#1c1b19") => ({ type: "text", text: words, fontSize, fontWeight, color });
-const habit = (name, days) => ({
+const { id } = Get().find((screen) => screen.name === "First");
+const text = (words, fontSize, fontWeight, color = "#000000") => ({ type: "text", text: words, fontSize, fontWeight, color });
+const row = (name, value) => ({
   type: "frame", name, justifyContent: "space-between", alignItems: "center",
-  padding: "14px 16px", background: "#ffffff", borderRadius: 16,
-  children: [text(name, 17, 600), text(`${days} days`, 14, 400, "#6f6b62")],
+  padding: "14px 16px", background: "#eeeeee", borderRadius: 8,
+  children: [text(name, 17, 600), text(value, 14, 400, "#666666")],
 });
-Insert(id, text("Today", 34, 700));
-for (const [name, days] of [["Read 20 pages", 12], ["Morning walk", 5], ["Piano", 31]]) Insert(id, habit(name, days));
+Insert(id, text("Title", 34, 700));
+for (const [name, value] of [["Row one", "1"], ["Row two", "2"], ["Row three", "3"]]) Insert(id, row(name, value));
 ```
 
 Change what is there:
 
 ```js
-const today = Get().find((screen) => screen.name === "Today");
-const [title, reading, walk, piano] = today.children;
-Update(title.id, { text: "Good morning", fontSize: 30 });
-Update(reading.id, { background: "#e4f2e7", borderRadius: null });
-Move(piano.id, today.id, 1);
-Delete(walk.id);
+const first = Get().find((screen) => screen.name === "First");
+const [title, one, two, three] = first.children;
+Update(title.id, { text: "New title", fontSize: 30 });
+Update(one.id, { background: "#dddddd", borderRadius: null });
+Move(three.id, first.id, 1);
+Delete(two.id);
 ```

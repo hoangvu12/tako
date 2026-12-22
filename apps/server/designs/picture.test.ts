@@ -45,7 +45,7 @@ const withoutValue = (node: DesignNode, property: DesignProperty) => Object.from
 
 async function drawnByABot(design: Design): Promise<Design> {
   const screens = design.screens.map((id) => JSON.stringify(nested(design, id, Infinity), (key, value) => (key === "id" ? undefined : value)));
-  const result = await runBlock({ design: Buffer.from(JSON.stringify({ ...design, screens: [], nodes: {} })), code: screens.map((screen) => `Insert("canvas", ${screen});`).join("\n"), now: 1, folder, copies: {} });
+  const result = await runBlock({ design: Buffer.from(JSON.stringify({ ...design, screens: [], nodes: {} })), code: screens.map((screen) => `Insert("canvas", ${screen});`).join("\n"), now: 1, folder, copies: {}, seed: 1 });
   if (!result.ok) throw new Error(result.error);
   return JSON.parse(Buffer.from(result.change!.design).toString()) as Design;
 }

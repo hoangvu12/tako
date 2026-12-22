@@ -27,6 +27,7 @@ export interface BlockJob {
   now: number;
   folder: string;
   copies: Readonly<Record<string, string>>;
+  seed: number;
 }
 
 export interface BlockChange {
