@@ -32,7 +32,8 @@ An image behind other nodes goes on their frame:
 ({ type: "frame", name: "Hero", height: 320, padding: 24, backgroundImage: 'url("photos/hero.jpg")', backgroundSize: "cover", backgroundPosition: "center" })
 ```
 
-`url("...")` takes what `src` takes. The image lies on the frame's `background`.
+`url("...")` takes what `src` takes. To darken the image under white letters, lay a frame with a gradient on it, with
+`position: "absolute"` and `inset: 0`.
 
 ## Icons
 
@@ -63,7 +64,8 @@ black, and without a `stroke` it has none.
 `"Space Grotesk"`, `"JetBrains Mono"`. A wrong name is an error with close ones. Fonts such as Helvetica, Arial and SF Pro
 aren't open: `"Arimo"` has Arial's widths, and `"Inter"` is close to SF Pro.
 
-A font that comes in few weights shows the one nearest to `fontWeight`.
+A font that comes in few weights shows the one nearest to `fontWeight`. `fontStyle: "italic"` shows the font's own italic, or
+slanted letters when it has none.
 
 Letters that a font lacks come from another by themselves: emoji, signs such as ✕ and ☰, Chinese, Japanese, Korean, Arabic,
 Hebrew, Thai and the Indian scripts. Chinese characters without other Japanese or Korean letters beside them get their
@@ -71,25 +73,33 @@ simplified Chinese shapes, so name `"Noto Sans JP"`, `"Noto Sans KR"` or `"Noto 
 
 ## Properties
 
+These come on top of the ones in `commands.md`. An image, an icon and a path also take every property that is for all nodes
+there, an image borders, corners and a shadow too, and an icon `color`.
+
+- **image**: a link, a file in your folder, a file attached to the chat, or a "data:" address
+- **imageLayer**: one image, such as url("https://example.com/sky.jpg")
+- **spot**: one or two of "left", "center", "right", "top", "bottom", pixels and percentages, such as "center" or "50% 0%"
+- **coverage**: "cover", "contain", or a width with or without a height, such as "40px" or "100% auto"
+- **icon**: the name of a Lucide or Phosphor icon, such as "lucide:arrow-right" or "phosphor:heart-fill"
+- **outline**: an SVG path, such as "M4 12h16"
+- **viewBox**: four numbers, such as "0 0 24 24"
+- **paint**: a CSS colour, or "none"
+
 | Property | Accepts | On | What it is |
 |---|---|---|---|
 | `src` | image | images | The image, see above |
 | `objectFit` | `fill`, `contain`, `cover`, `none`, `scale-down` | images | How it fills its box. `fill` without one, which stretches it |
-| `objectPosition` | place | images | Where it lies in the box. The middle without one |
-| `backgroundImage` | `url("...")` | frames | |
-| `backgroundSize` | `cover`, `contain`, or a width with or without a height | frames | The image's own size without one |
-| `backgroundPosition` | place | frames | The top left corner without one |
+| `objectPosition` | spot | images | Where it lies in the box. The middle without one |
+| `backgroundImage` | imageLayer | frames | It lies on the `background`. A gradient written here goes into `background` instead |
+| `backgroundSize` | coverage | frames | The image's own size without one |
+| `backgroundPosition` | spot | frames | The top left corner without one |
 | `backgroundRepeat` | `repeat`, `repeat-x`, `repeat-y`, `no-repeat` | frames | `repeat` without one |
-| `icon` | name | icons | |
-| `d` | path | paths | |
-| `viewBox` | four numbers | paths | |
-| `fill` | color, or `none` | paths | |
+| `icon` | icon | icons | |
+| `d` | outline | paths | |
+| `viewBox` | viewBox | paths | |
+| `fill` | paint | paths | |
 | `fillRule` | `nonzero`, `evenodd` | paths | |
-| `stroke` | color, or `none` | paths | |
+| `stroke` | paint | paths | |
 | `strokeWidth` | number | icons, paths | In the units of the drawing, 1 without one on a path |
 | `strokeLinecap` | `butt`, `round`, `square` | paths | |
 | `strokeLinejoin` | `miter`, `round`, `bevel` | paths | |
-
-A place is one or two of `left`, `center`, `right`, `top`, `bottom`, pixels and percentages, such as `"center"` or
-`"50% 0%"`. An image, an icon and a path also take `width`, `height` and `flexGrow`, an image `borderRadius`, and an icon
-`color`.

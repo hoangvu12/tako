@@ -522,9 +522,14 @@
             "pattern": "^dsg_[0-9a-f]{8}$",
             "description": "The Design to go on with; without it, a new one."
           },
+          "copy": {
+            "type": "string",
+            "pattern": "^dsg_[0-9a-f]{8}$",
+            "description": "Start the new one as a copy of this Design, yours or another bot's."
+          },
           "name": {
             "type": "string",
-            "description": "Needed for a new Design; for one you have, its new name."
+            "description": "Needed for a new Design that isn't a copy; for one you have, its new name."
           },
           "code": {
             "type": "string",
@@ -538,14 +543,18 @@
     },
     {
       "name": "read_design",
-      "description": "Read-only: your Designs, newest first; with design, everything in it; with node, only that part.",
+      "description": "Read-only: your Designs, or another bot's, newest first; with design, everything in it; with node, only that part.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "bot": {
+            "type": "string",
+            "description": "Another bot, by name or id."
+          },
           "design": {
             "type": "string",
-            "pattern": "^dsg_[0-9a-f]{8}$"
+            "description": "A Design's id or name."
           },
           "node": {
             "type": "string",

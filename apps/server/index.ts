@@ -5077,9 +5077,9 @@ const compactionRows = createCompactionRows({
 compactionRows.stopLeftRunning(runningCompactionMessages());
 const logDecided = ({ asked, ...row }: ActionDecision) => appendDecision(DATA_DIR, { ...row, decision: asked === "allow" ? "user-approved" : "auto-approved", source: asked === "allow" ? "user" : asked === "allowed-by-full-access" ? "full-access" : "level" });
 const designs = createDesigns({
-  dataDir: DATA_DIR, store, busy: threadBusy, leftWorking: workingDesignCards(),
+  dataDir: DATA_DIR, store, busy: threadBusy, leftWorking: workingDesignCards(), hasWorkLeft: (botId, threadId) => threadBusy(botId, threadId) || turnSends.owesResume(threadId) || cutOffContinue.carryOnPending(threadId) || hasQueuedSteeredMessages(botId, threadId) || resultWakes.waiting(threadId) || threadResults.owed(threadId),
   stopped: (threadId, turnId) => personStops.stopped(threadId, turnId),
-  keepsDesigns: (botId) => movedOut.get(botId) !== null,
+  keepsDesigns: (botId) => movedOut.get(botId) !== null, otherDeviceOf: (botId) => runsHere(botId) ? null : teammateAway(botId)?.device ?? "another device", botsHere: () => botsHere(), botAnywhere: teammateWho, botNamed: async (from, raw) => (await botDirectory.resolver(from, placesElsewhere.explain, () => null))(raw),
   chat: (botId, threadId) => { const chat = connectorThread(botId, threadId); return chat && (chat.group ? "room" : "own"); },
   fromOutside: outsideDrivenThread, broadcast: (frame) => broadcast({ ...frame }), cardsOf: designCards, decided: logDecided,
 });

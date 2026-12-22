@@ -66,7 +66,7 @@ const isPromise = (context: QuickJSContext, value: QuickJSHandle) => {
   return state.type !== "fulfilled" || !state.notAPromise;
 };
 
-async function run({ design: stored, name, code, now, folder, copies }: BlockJob): Promise<BlockResult> {
+async function run({ design: stored, copied, name, code, now, folder, copies }: BlockJob): Promise<BlockResult> {
   const design = JSON.parse(new TextDecoder().decode(stored)) as Design;
   const edit = new DesignEdit(design, { folder, copies, uncopied: new Set() });
   const said = new Said();
@@ -105,7 +105,7 @@ async function run({ design: stored, name, code, now, folder, copies }: BlockJob
     said.add(`Returned: ${context.getString(returned.value)}`);
   }
   if (survived) said.add(`A command failed and the block went on: ${survived}`);
-  if (!edit.changed && (name ?? design.name) === design.name) return { ok: true, said: String(said), name: design.name, revision: design.revision, change: null };
+  if (!copied && !edit.changed && (name ?? design.name) === design.name) return { ok: true, said: String(said), name: design.name, revision: design.revision, change: null };
 
   const { unread } = edit.chooseFonts((family) => keptSheet(folder, family));
   const needed = [...keptFilesOf(design)];
@@ -116,9 +116,16 @@ async function run({ design: stored, name, code, now, folder, copies }: BlockJob
   const bytes = new TextEncoder().encode(JSON.stringify(design));
   if (bytes.length > BLOCK_LIMITS.designBytes) return { ok: false, error: `With this block ${TOO_BIG}` };
   const screens = design.screens.map((id, index) => ({ id, name: design.nodes[id]!.name ?? `Screen ${index + 1}` }));
-  const live = edit.change();
+  const live = copied ? { nodes: design.nodes, screens: design.screens } : edit.change();
   const fits = JSON.stringify(live).length <= MAX_LIVE_CHANGE_CHARS;
-  return { ok: true, said: String(said), name: design.name, revision: design.revision, change: { design: bytes, screens, touched: [...edit.touched], live: fits ? live : undefined, keptFiles: needed.filter((file) => isKept(folder, file)) } };
+  const change = {
+    design: bytes,
+    screens,
+    touched: copied ? design.screens : [...edit.touched],
+    live: fits ? live : undefined,
+    keptFiles: needed.filter((file) => isKept(folder, file)),
+  };
+  return { ok: true, said: String(said), name: design.name, revision: design.revision, change };
 }
 
 parentPort!.postMessage(await run(workerData as BlockJob) satisfies BlockReply);

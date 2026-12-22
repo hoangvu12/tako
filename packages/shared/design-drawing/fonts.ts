@@ -1,8 +1,11 @@
-const slicesOf = (family: string, names: string[]) =>
-  Object.fromEntries(names.map((name) => [`${family}-${name}`, `@fontsource-variable/${family}/files/${family}-${name}-wght-normal.woff2`]));
+const slicesOf = (family: string, names: string[]) => Object.fromEntries(names.flatMap((name) => [
+  [`${family}-${name}`, `@fontsource-variable/${family}/files/${family}-${name}-wght-normal.woff2`],
+  [`${family}-${name}-italic`, `@fontsource-variable/${family}/files/${family}-${name}-wght-italic.woff2`],
+]));
 
 export const BUNDLED_FONTS: Readonly<Record<string, string>> = {
   inter: "inter-ui/variable/InterVariable.woff2",
+  "inter-italic": "inter-ui/variable/InterVariable-Italic.woff2",
   ...slicesOf("geist", ["latin", "latin-ext", "vietnamese", "cyrillic", "cyrillic-ext"]),
   ...slicesOf("geist-mono", ["latin", "latin-ext", "vietnamese", "cyrillic", "cyrillic-ext", "symbols2"]),
   emoji: "twemoji-colr-font/twemoji.woff2",

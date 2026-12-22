@@ -10,6 +10,7 @@ import { BUNDLED_FONTS } from "../../../packages/shared/design-drawing/fonts.ts"
 import { decodePng, encodePng } from "../../../scripts/testing/png.ts";
 import { createBlockMedia, IMAGE_BYTES, type BlockMediaDeps } from "./block-media.ts";
 import { DesignCards } from "./cards.ts";
+import type { DesignJob } from "./jobs.ts";
 import { KeptFiles } from "./kept-files.ts";
 import { imageLook, pictureOf as drawPicture } from "./picture.ts";
 import { DesignStore } from "./store.ts";
@@ -54,14 +55,15 @@ afterEach(async () => {
 const pictureOf: typeof drawPicture = (design, options) => drawPicture(design, { ...options, folder: files.folder(design.botId) });
 
 function writerWith(deps: Partial<BlockMediaDeps> = { web: { allow: () => true }, fontsFrom: `${link}/npm/` }) {
-  const cards = new DesignCards({ store, pictureOf, busy: () => false, cardsOf: () => [], jobEnded: () => undefined, append: () => "m1", patch: () => undefined });
+  const jobOf = (botId: string, threadId: string): DesignJob => ({ botId, chat: threadId, askedIn: undefined, drawing: new Set(), endsAs: "done" });
+  const cards = new DesignCards({ store, pictureOf, jobOf, cardsOf: () => [], jobEnded: () => undefined, append: () => "m1", patch: () => undefined });
   return createDesignWriter({ store, cards, files, media: createBlockMedia({ files, imageLook, ...deps }), broadcast: () => undefined });
 }
 
-const draw = (code: string, designId?: string, writer = writerWith()): Promise<DrawResult> => writer.draw({
-  botId: "ada", threadId: "t1", designId, name: designId ? undefined : "Shop", code, active: () => true,
-  sources: { folders: async () => ({ roots: [folder], vmWorkspace: null }), openAttachment: async () => null },
-});
+const CALL = { botId: "ada", threadId: "t1", active: () => true, sources: { folders: async () => ({ roots: [folder], vmWorkspace: null }), openAttachment: async () => null } };
+
+const draw = (code: string, designId?: string, writer = writerWith()): Promise<DrawResult> =>
+  writer.draw({ ...CALL, designId, name: designId ? undefined : "Shop", code });
 
 async function drawn(code: string, designId?: string, writer?: ReturnType<typeof writerWith>): Promise<Design> {
   const result = await draw(code, designId, writer);
@@ -73,6 +75,14 @@ const screen = (...children: string[]) => `return Insert("canvas", { type: "fram
 const only = (design: Design, type: DesignNode["type"]) => Object.values(design.nodes).find((node) => node.type === type)!;
 const pixelOf = async (design: Design, x: number, y: number) =>
   decodePng((await pictureOf(design, { screens: design.screens, maxSide: 100 })).bytes).pixel(x, y);
+
+function offerFont(path: string, slices: Record<string, string>, weights = [400], styles = ["normal"]): void {
+  const at = (file: string) => `/npm/@fontsource${path}@5.9.1/${file}`;
+  answers[`/npm/@fontsource${path}@5/package.json`] = { body: JSON.stringify({ version: "5.9.1" }) };
+  answers[at("metadata.json")] = { body: JSON.stringify({ weights, styles }) };
+  answers[at("unicode.json")] = { body: JSON.stringify(slices) };
+}
+
 const keptNames = () => readdirSync(files.folder("ada")).sort();
 
 describe("images", () => {
@@ -152,16 +162,10 @@ describe("images", () => {
 });
 
 describe("web fonts", () => {
-  function offer(path: string, slices: Record<string, string>, weights = [400]): void {
-    const at = (file: string) => `/npm/@fontsource${path}@5.9.1/${file}`;
-    answers[`/npm/@fontsource${path}@5/package.json`] = { body: JSON.stringify({ version: "5.9.1" }) };
-    answers[at("metadata.json")] = { body: JSON.stringify({ weights, styles: ["normal"] }) };
-    answers[at("unicode.json")] = { body: JSON.stringify(slices) };
-  }
   const fontsAsked = () => asked.filter((path) => path.endsWith(".woff2")).map((path) => path.split("/").at(-1)).sort();
 
   it("keeps the parts of a font that have a text's letters, and draws with them after they are gone", async () => {
-    offer("/lobster-two", { "latin-ext": "U+100-2FF", latin: "U+0-FF", "[7]": "U+2600-26FF" }, [400, 700]);
+    offerFont("/lobster-two", { "latin-ext": "U+100-2FF", latin: "U+0-FF", "[7]": "U+2600-26FF" }, [400, 700]);
     for (const slice of ["latin", "7"]) answers[`/npm/@fontsource/lobster-two@5.9.1/files/lobster-two-${slice}-700-normal.woff2`] = { body: fontFile };
     const design = await drawn(screen(`{ type: "text", text: "Sun ☼", fontFamily: "'lobster two', cursive", fontWeight: 600 }`));
 
@@ -174,8 +178,18 @@ describe("web fonts", () => {
     await drawn(`Update(Get()[0].children[0].id, { text: "Sunny ☀" });`, design.id);
   });
 
+  it("leans the upright letters when a family has no italic in a weight", async () => {
+    offerFont("/lobster-two", { latin: "U+0-FF", "[7]": "U+2600-26FF" }, [400, 700], ["italic", "normal"]);
+    for (const slice of ["latin", "7"]) answers[`/npm/@fontsource/lobster-two@5.9.1/files/lobster-two-${slice}-700-normal.woff2`] = { body: fontFile };
+    const pictures = await Promise.all(["italic", "normal"].map(async (fontStyle) => {
+      const design = await drawn(screen(`{ type: "text", text: "☼", fontFamily: "Lobster Two", fontWeight: 700, fontStyle: "${fontStyle}" }`));
+      return (await pictureOf(design, { screens: design.screens, maxSide: 100 })).bytes;
+    }));
+    expect(pictures[0]!.equals(pictures[1]!)).toBe(false);
+  });
+
   it("finds a font by itself for letters that no font here has", async () => {
-    offer("-variable/noto-sans-jp", { "[1]": "U+65E5", "[2]": "U+672C,U+3067", "[3]": "U+4E00", latin: "U+0-FF" });
+    offerFont("-variable/noto-sans-jp", { "[1]": "U+65E5", "[2]": "U+672C,U+3067", "[3]": "U+4E00", latin: "U+0-FF" });
     for (const slice of [1, 2]) answers[`/npm/@fontsource-variable/noto-sans-jp@5.9.1/files/noto-sans-jp-${slice}-wght-normal.woff2`] = { body: fontFile };
     await drawn(screen(`{ type: "text", text: "日本で 1" }`));
     expect(fontsAsked()).toEqual(["noto-sans-jp-1-wght-normal.woff2", "noto-sans-jp-2-wght-normal.woff2"]);
@@ -183,11 +197,26 @@ describe("web fonts", () => {
 
   it("changes nothing when a font can't be copied", async () => {
     expect(await draw(screen(`{ type: "text", text: "Hi", fontFamily: "Lobster Two" }`))).toEqual({ ok: false, status: 400, error: `Nothing was changed. The font "Lobster Two" can't be used: the link answered 404.` });
-    offer("/lobster-two", { latin: "U+0-FF" });
+    offerFont("/lobster-two", { latin: "U+0-FF" });
     answers["/npm/@fontsource/lobster-two@5.9.1/files/lobster-two-latin-400-normal.woff2"] = { body: "<html>Sorry</html>" };
     expect(await draw(screen(`{ type: "text", text: "Hi", fontFamily: "Lobster Two" }`))).toMatchObject({ ok: false, error: expect.stringContaining("the link has no font") });
     expect(store.list("ada")).toEqual([]);
   });
+});
+
+it("keeps the images and fonts of a Design that another bot copied, after the original is gone", async () => {
+  answers["/photo.png"] = { body: image(40, 20, RED) };
+  offerFont("/lobster-two", { latin: "U+0-FF" });
+  answers["/npm/@fontsource/lobster-two@5.9.1/files/lobster-two-latin-400-normal.woff2"] = { body: fontFile };
+  const original = await drawn(screen(`{ type: "image", src: "${link}/photo.png" }`, `{ type: "text", text: "Hi", fontFamily: "Lobster Two" }`));
+  const look = (await pictureOf(original, { screens: original.screens, maxSide: 100 })).bytes;
+  answers = {};
+
+  const copy = await writerWith().draw({ ...CALL, botId: "bea", copyOf: original, code: `Update(Get()[0].children[1].id, { text: "Hi!" }); Update(Get()[0].children[1].id, { text: "Hi" });` });
+  if (!copy.ok) throw new Error(copy.error);
+  rmSync(files.folder("ada"), { recursive: true });
+  const copied = store.design("bea", copy.id)!;
+  expect((await pictureOf(copied, { screens: copied.screens, maxSide: 100 })).bytes.equals(look)).toBe(true);
 });
 
 it("removes copies that no Design has any more, and only those", async () => {
@@ -195,9 +224,7 @@ it("removes copies that no Design has any more, and only those", async () => {
   const { tidy } = createTidying({ store, files });
   const sources = [image(1, 1, RED), image(2, 2, RED), image(3, 3, RED), image(4, 4, RED)];
   sources.forEach((body, i) => { answers[`/${i + 1}.png`] = { body }; });
-  answers["/npm/@fontsource/lobster-two@5/package.json"] = { body: JSON.stringify({ version: "5.9.1" }) };
-  answers["/npm/@fontsource/lobster-two@5.9.1/metadata.json"] = { body: JSON.stringify({ weights: [400], styles: ["normal"] }) };
-  answers["/npm/@fontsource/lobster-two@5.9.1/unicode.json"] = { body: JSON.stringify({ latin: "U+0-FF" }) };
+  offerFont("/lobster-two", { latin: "U+0-FF" });
   answers["/npm/@fontsource/lobster-two@5.9.1/files/lobster-two-latin-400-normal.woff2"] = { body: fontFile };
 
   const shop = await drawn(screen(`{ type: "image", src: "${link}/1.png" }`, `{ type: "image", src: "${link}/2.png" }`, `{ type: "text", text: "Hi", fontFamily: "Lobster Two" }`));

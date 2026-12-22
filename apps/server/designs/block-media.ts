@@ -6,7 +6,7 @@ import { selfContainedSvg } from "../site-icons.ts";
 import { fetchPublicPage, type PageFetchOptions } from "../wait-probes.ts";
 import type { KeptFiles } from "./kept-files.ts";
 import type { ImageLook, imageLook } from "./picture.ts";
-import { readFont, readSheet, sheetFile } from "./web-fonts.ts";
+import { readFont, readSheet, sheetFile, uprightOf } from "./web-fonts.ts";
 
 export interface Uncopied {
   images: string[];
@@ -42,6 +42,7 @@ const NOT_AN_IMAGE = "it isn't a PNG, JPEG, WebP, GIF or SVG image";
 const OUTSIDE = "only files in your working folder or attached to this chat can be used. Save it there first";
 
 export class NotCopied extends Error {}
+class NotThere extends NotCopied {}
 
 const shown = (address: string) => JSON.stringify(address.length > SHOWN_CHARS ? `${address.slice(0, SHOWN_CHARS)}...` : address);
 const asClause = (sentence: string) => sentence.replace(/^The page/, "the link").replace(/^That/, "that").replace(/\.$/, "");
@@ -65,6 +66,7 @@ export function createBlockMedia({ files, imageLook, web, fontsFrom = FONTS_FROM
     const page = await fetchPublicPage(link, { ...web, accept, maxBytes: maxBytes + 1, timeoutMs: FETCH_MS, userAgent: USER_AGENT });
     if (page.ok && page.body.length > maxBytes) throw new NotCopied(tooBig(maxBytes));
     if (page.ok) return page.body;
+    if (page.status === 404) throw new NotThere(asClause(page.error));
     throw new NotCopied(page.refused ? "only a link to a public address, without sign-in details, can be used" : asClause(page.error));
   }
 
@@ -121,7 +123,11 @@ export function createBlockMedia({ files, imageLook, web, fontsFrom = FONTS_FROM
   }
 
   async function copyFont(botId: string, file: string): Promise<void> {
-    const bytes = Buffer.from(await readFont(file, readPackageFile));
+    const upright = uprightOf(file);
+    const bytes = Buffer.from(await readFont(file, readPackageFile).catch((error: unknown) => {
+      if (upright && error instanceof NotThere) return readFont(upright, readPackageFile);
+      throw error;
+    }));
     if (bytes.toString("latin1", 0, 4) !== "wOF2") throw new NotCopied("the link has no font");
     files.save(botId, file, bytes);
   }

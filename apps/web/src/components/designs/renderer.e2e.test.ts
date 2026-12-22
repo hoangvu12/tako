@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { sampleFile, writeSampleFiles } from "../../../../../packages/shared/design-drawing/testing/sample-files";
-import { SAMPLES } from "../../../../../packages/shared/design-drawing/testing/samples";
+import { ALLOWED_DIFFERENCES, SAMPLES } from "../../../../../packages/shared/design-drawing/testing/samples";
 import { CHROME_PATH, openHeadlessChrome, type HeadlessPage } from "../../../../../scripts/testing/headless-chrome";
 import { mountPreview, type MountedPreview, type PreviewRoute } from "../../../../../scripts/testing/preview-fixture";
 import { pictureOf } from "../../../../server/designs/picture";
@@ -13,7 +13,7 @@ const enabled = process.env.DUSK_UI_E2E === "1" || existsSync(CHROME_PATH);
 if (!enabled) console.info("skipping the design renderer e2e: no Chrome at DUSK_CDP_CHROME");
 const names = Object.keys(SAMPLES);
 /** A graphics card smooths their edges in its own way. */
-const CURVES = new Set(["icons", "paths"]);
+const CURVES = new Set(["icons", "paths", "placedMedia", "dressedMedia"]);
 const NO_SERVER = "http://127.0.0.1:1";
 const SAMPLE_ROUTE: PreviewRoute = {
   path: /^\/api\/bots\/pepper\/designs\/files\/[^/]+$/, method: "GET",
@@ -82,7 +82,7 @@ describe.skipIf(!enabled).each([
     const { bytes } = await pictureOf(SAMPLES[name]!, { screens: SAMPLES[name]!.screens, maxSide, folder });
     const pictures = [shown.toString("base64"), bytes.toString("base64")] as const;
     if (CURVES.has(name)) expect(await call("misplaced", ...pictures)).toBeLessThan(0.0001);
-    else expect(await call("difference", ...pictures)).toBeLessThan(0.002);
+    else expect(await call("difference", ...pictures)).toBeLessThan(ALLOWED_DIFFERENCES.betweenDrawings[name] ?? 0.002);
   });
 
   // Chrome rounds an unset line height to the screen's pixels, so its lines sit elsewhere at other ratios
@@ -91,7 +91,7 @@ describe.skipIf(!enabled).each([
     await call("write", name);
     const { w, h } = await call("coverOf", name);
     const written = await chrome.capture({ x: 0, y: 0, width: Math.round(w), height: Math.round(h) });
-    expect(await call("misplaced", shown.toString("base64"), written.toString("base64"))).toBeLessThan(0.0001);
+    expect(await call("misplaced", shown.toString("base64"), written.toString("base64"))).toBeLessThan(ALLOWED_DIFFERENCES.fromAWebPage[name] ?? 0.0001);
   });
 
   it("keeps drawing after the graphics process is gone", async () => {

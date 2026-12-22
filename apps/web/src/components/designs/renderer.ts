@@ -24,8 +24,8 @@ export interface DesignRenderer {
 
 const NODE_MODULES = "../../../../../node_modules/";
 const FONT_URLS = import.meta.glob<string>([
-  "../../../../../node_modules/inter-ui/variable/InterVariable.woff2",
-  "../../../../../node_modules/@fontsource-variable/{geist,geist-mono}/files/*-wght-normal.woff2",
+  "../../../../../node_modules/inter-ui/variable/{InterVariable,InterVariable-Italic}.woff2",
+  "../../../../../node_modules/@fontsource-variable/{geist,geist-mono}/files/*-wght-{normal,italic}.woff2",
   "../../../../../node_modules/twemoji-colr-font/twemoji.woff2",
   "../../../../../node_modules/@fontsource/noto-sans-math/files/noto-sans-math-latin-400-normal.woff2",
   "../../../../../node_modules/@fontsource/noto-sans-symbols-2/files/noto-sans-symbols-2-symbols-400-normal.woff2",

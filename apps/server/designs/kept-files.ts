@@ -52,6 +52,12 @@ export class KeptFiles {
     writeFileAtomic(join(this.folder(botId), name), bytes, { mode: 0o600 });
   }
 
+  async copyFilesOf(design: Design, toBotId: string): Promise<void> {
+    for (const name of keptFilesOf(design)) {
+      if (!this.touch(toBotId, [name]) && isKept(this.folder(design.botId), name)) this.save(toBotId, name, await readFile(join(this.folder(design.botId), name)));
+    }
+  }
+
   touch(botId: string, names: Iterable<string>): boolean {
     const files = [...names].map((name) => join(this.folder(botId), name)), now = new Date();
     if (files.some((file) => modified(file) === undefined)) return false;

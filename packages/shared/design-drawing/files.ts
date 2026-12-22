@@ -3,7 +3,7 @@ import type { DesignNode } from "../design/design.ts";
 import { fontFiles } from "./fonts.ts";
 import type { DesignValues } from "./values.ts";
 
-const LAYER = /^url\("(.+)"\)$/;
+const LAYER = /^url\("(.+)"\)$/s;
 export const layerOf = (file: string): string => `url("${file}")`;
 export const imageOfLayer = (layer: string): string => LAYER.exec(layer)![1]!;
 

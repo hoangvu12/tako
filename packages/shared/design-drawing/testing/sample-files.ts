@@ -2,9 +2,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { encodePng } from "../../../../scripts/testing/png.ts";
 import { filesOf } from "../files.ts";
+import { fontId } from "../font-choice.ts";
 import { isBundled } from "../fonts.ts";
 import { LOGO, PHOTO } from "./media-samples.ts";
-import { SAMPLES } from "./samples.ts";
+import { INSTALLED_WEB_FONTS, SAMPLES } from "./samples.ts";
 
 const QUARTERS: Array<[number, number, number]> = [[228, 40, 40], [40, 160, 70], [40, 80, 220], [240, 200, 40]];
 const inQuarters = (width: number, height: number) => encodePng(width, height, (x, y) => QUARTERS[(x < width / 2 ? 0 : 1) + (y < height / 2 ? 0 : 2)]!);
@@ -22,4 +23,5 @@ export function writeSampleFiles(folder: string): void {
   mkdirSync(folder, { recursive: true });
   const files = new Set(Object.values(SAMPLES).flatMap(({ nodes }) => Object.values(nodes).flatMap(filesOf)).filter((file) => !isBundled(file)));
   for (const file of files) writeFileSync(join(folder, file), sampleFile(file)!);
+  for (const [family, sheet] of Object.entries(INSTALLED_WEB_FONTS)) writeFileSync(join(folder, `${fontId(family)}.font.json`), JSON.stringify(sheet));
 }

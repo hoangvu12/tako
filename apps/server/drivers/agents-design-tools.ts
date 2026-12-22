@@ -24,7 +24,8 @@ export const DESIGN_TOOL_DEFINITIONS = [
       additionalProperties: false,
       properties: {
         design: { ...DESIGN_ID, description: "The Design to go on with; without it, a new one." },
-        name: { type: "string", description: "Needed for a new Design; for one you have, its new name." },
+        copy: { ...DESIGN_ID, description: "Start the new one as a copy of this Design, yours or another bot's." },
+        name: { type: "string", description: "Needed for a new Design that isn't a copy; for one you have, its new name." },
         code: { type: "string", description: "The block. When it fails, nothing changes." },
       },
       required: ["code"],
@@ -32,11 +33,15 @@ export const DESIGN_TOOL_DEFINITIONS = [
   },
   {
     name: "read_design",
-    description: "Read-only: your Designs, newest first; with design, everything in it; with node, only that part.",
+    description: "Read-only: your Designs, or another bot's, newest first; with design, everything in it; with node, only that part.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
-      properties: { design: DESIGN_ID, node: { type: "string", description: "A node's id." } },
+      properties: {
+        bot: { type: "string", description: "Another bot, by name or id." },
+        design: { type: "string", description: "A Design's id or name." },
+        node: { type: "string", description: "A node's id." },
+      },
     },
   },
   {

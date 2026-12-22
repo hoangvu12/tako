@@ -34,9 +34,9 @@ export async function readSheet(family: string, read: ReadPackageFile): Promise<
   const from = packageOf(family);
   const { version } = json(await read(`${from}@5/package.json`)) as { version: string };
   const [about, ranges] = await Promise.all(["metadata.json", "unicode.json"].map((file) => read(`${from}@${version}/${file}`)));
-  const { weights, styles } = json(about!) as { weights: number[]; styles: string[] };
+  const { weights, styles } = json(about!) as Pick<FontSheet, "styles"> & { weights: number[] };
   const slices = Object.entries(json(ranges!) as Record<string, string>).map(([slice, letters]) => [slice.replace(/[[\]]/g, ""), letters]);
-  return { version, weights: VARIABLE.has(family) ? "variable" : weights, italic: styles.includes("italic"), slices: Object.fromEntries(slices) };
+  return { version, weights: VARIABLE.has(family) ? "variable" : weights, styles, slices: Object.fromEntries(slices) };
 }
 
 const KEPT_FONT = /^([a-z\d-]+)_([\w.-]+)_((?:wght|\d+)-(?:normal|italic))_([\w-]+)\.woff2$/;
@@ -44,6 +44,9 @@ const KEPT_FONT = /^([a-z\d-]+)_([\w.-]+)_((?:wght|\d+)-(?:normal|italic))_([\w-
 export const isKeptFont = (file: string): boolean => KEPT_FONT.test(file);
 export const sheetFile = (family: string): string => `${fontId(family)}.font.json`;
 export const sheetFileOfFont = (file: string): string => `${KEPT_FONT.exec(file)![1]}.font.json`;
+
+/** Some families have an italic in a few of their weights only. */
+export const uprightOf = (file: string): string | null => (file.includes("-italic_") ? file.replace("-italic_", "-normal_") : null);
 
 export function readFont(file: string, read: ReadPackageFile): Promise<Uint8Array> {
   const [, id, version, look, slice] = KEPT_FONT.exec(file)!;

@@ -16,6 +16,7 @@ export interface DrawCall {
   threadId: string;
   designId?: string;
   name?: string;
+  copyOf?: Design;
   code: string;
   sources: ImageSources;
   active(): boolean;
@@ -24,7 +25,7 @@ export interface DrawCall {
 type Refused = { ok: false; status: 400 | 401 | 404; error: string };
 export type DrawResult =
   | Refused
-  | { ok: true; id: string; name: string; revision: number; said: string; card: { messageId: string; added: boolean } | null };
+  | { ok: true; id: string; name: string; revision: number; said: string; card: { messageId: string; addedHere: boolean } | null };
 export type RenameResult = Refused | { ok: true; design: DesignSummary };
 
 export interface DesignWriterDeps {
@@ -47,7 +48,7 @@ export function createDesignWriter({ store, cards, files, media, broadcast }: De
   async function run(call: DrawCall, copies: Record<string, string>, id: string, design: Uint8Array, name?: string): Promise<DrawResult | { uncopied: Uncopied }> {
     const { botId, threadId } = call;
     const now = Date.now();
-    const result = await runBlock({ design, name, code: call.code, now, folder: files.folder(botId), copies });
+    const result = await runBlock({ design, copied: Boolean(call.copyOf), name, code: call.code, now, folder: files.folder(botId), copies });
     if (!result.ok && result.uncopied) return { uncopied: result.uncopied };
     if (!result.ok) return refused(400, `Nothing was changed. ${result.error}`);
     if (!call.active()) return refused(401, "Nothing was changed: the turn this block came from is over.");
@@ -64,17 +65,18 @@ export function createDesignWriter({ store, cards, files, media, broadcast }: De
   }
 
   async function draw(call: DrawCall): Promise<DrawResult> {
-    const { botId, designId } = call;
+    const { botId, designId, copyOf } = call;
     const name = tidied(call.name ?? "") || undefined;
     if (name && name.length > NAME_MAX) return refused(400, NAME_TOO_LONG);
-    if (!designId && !name) return refused(400, "A new Design needs a name. To go on with one you have, give its id as design; read_design lists yours.");
+    if (!designId && !name && !copyOf) return refused(400, "A new Design needs a name. To go on with one you have, give its id as design; read_design lists yours.");
 
     const at = Date.now();
     const id = designId ?? newDesignId();
-    const empty: Design = { v: 1, id, botId, name: name ?? "", revision: 0, createdAt: at, updatedAt: at, screens: [], nodes: {} };
+    const started: Design = { v: 1, revision: 0, screens: [], nodes: {}, ...copyOf, id, botId, name: name ?? copyOf?.name ?? "", createdAt: at, updatedAt: at };
+    if (copyOf) await files.copyFilesOf(copyOf, botId);
     const copies: Record<string, string> = {};
     const runOnce = () => inTurn(id, async () => {
-      const design = designId ? store.bytes(botId, designId) : Buffer.from(JSON.stringify(empty));
+      const design = designId ? store.bytes(botId, designId) : Buffer.from(JSON.stringify(started));
       return design ? run(call, copies, id, design, name)
         : refused(404, `You have no Design with the id ${JSON.stringify(designId)}. read_design lists yours; without design, a block starts a new one.`);
     });

@@ -1,8 +1,10 @@
 import type { Canvas, CanvasKit, Paragraph, StrutStyle, TextStyle } from "canvaskit-wasm";
-import type { DesignNode } from "../design/design.ts";
+import type { Design, DesignNode } from "../design/design.ts";
 import type { DrawingFiles } from "./files.ts";
 import { EMOJI_FONT, fontFiles, INTER } from "./fonts.ts";
 import type { MeasureText, PlacedNode } from "./layout.ts";
+import { lettersOf, runsOf, type Letters, type Run } from "./letters.ts";
+import type { Reach } from "./reach.ts";
 import type { DesignValues } from "./values.ts";
 
 /** Chrome and Safari place lines in 64ths of a pixel, Skia rounds their height to a whole unit: paragraphs are 64 times as large. */
@@ -12,26 +14,47 @@ const ANY_WIDTH = 1e9;
 /** What the emoji variation selector asks for, such as ❤️: text fonts have some of these too, as plain signs. */
 const AS_EMOJI = /(.\uFE0F\u20E3?(?:\u200D.\uFE0F?)*)/su;
 
+const HALF_A_LETTER = /[\uD800-\uDBFF]$/;
+
 interface SetText {
   paragraph: Paragraph;
-  lineHeight: number;
+  runs: Run[];
+  wraps: boolean;
+  mostLines: number;
+  evenLineHeight?: number;
   widest: number;
   narrowest: number;
+  setAgain(runs: Run[]): Paragraph;
 }
 
 export interface Texts {
   files: DrawingFiles;
   measure: MeasureText;
-  draw(canvas: Canvas, placed: PlacedNode): void;
+  draw(canvas: Canvas, design: Design, placed: PlacedNode): void;
+  reach(design: Design, placed: PlacedNode): Reach;
   freeParagraphs(): void;
   close(): void;
+}
+
+function cutAfter(runs: readonly Run[], chars: number): Run[] {
+  let left = chars;
+  return runs.map(({ text, letters }) => {
+    const kept = text.slice(0, Math.max(0, left)).replace(HALF_A_LETTER, "");
+    left -= text.length;
+    return { text: kept, letters };
+  });
 }
 
 export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
   const collection = CK.FontCollection.Make();
   collection.setDefaultFontManager(files.fonts);
   const ALIGN = { left: CK.TextAlign.Left, center: CK.TextAlign.Center, right: CK.TextAlign.Right };
+  const DECORATION = { none: CK.NoDecoration, underline: CK.UnderlineDecoration, "line-through": CK.LineThroughDecoration };
+  const SLANT = { normal: CK.FontSlant.Upright, italic: CK.FontSlant.Italic };
   const live = new Map<DesignNode, SetText>();
+  const made: Paragraph[] = [];
+
+  const stackOf = ({ fonts }: Letters) => [...new Set([...fontFiles(fonts), INTER])].filter(files.has);
 
   /** `line-height: normal`, rounded as Chrome and Safari do. */
   function normalLineHeight(file: string, fontSize: number): number {
@@ -43,60 +66,125 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
     return Math.round(-ascent) + Math.round(descent) + Math.round(leading);
   }
 
-  function set(node: DesignNode): SetText {
-    const { color = "#000000", fontSize = 16, fontWeight = 400, lineHeight: times, textAlign = "left" } = node as DesignValues;
-    const fonts = [...new Set([...fontFiles(node.fonts), INTER])].filter(files.has);
-    const lineHeight = times === undefined ? normalLineHeight(fonts[0]!, fontSize) : Math.floor(times * fontSize * UNITS) / UNITS;
-    const line = { fontSize: fontSize * UNITS, heightMultiplier: lineHeight / fontSize, halfLeading: true } satisfies TextStyle & StrutStyle;
-    const style: TextStyle = { ...line, color: CK.parseColorString(color), fontFamilies: fonts, fontVariations: [{ axis: "wght", value: fontWeight }] };
-    const builder = CK.ParagraphBuilder.MakeFromFontCollection(new CK.ParagraphStyle({
-      applyRoundingHack: false,
-      textAlign: ALIGN[textAlign],
-      textStyle: style,
-      strutStyle: { ...line, strutEnabled: true, forceStrutHeight: true, fontFamilies: [fonts[0]!] },
-    }), collection);
-    for (const [i, part] of (node.text ?? "").split(AS_EMOJI).entries()) {
-      builder.pushStyle(new CK.TextStyle(i % 2 ? { ...style, fontFamilies: [EMOJI_FONT, ...fonts].filter(files.has) } : style));
-      builder.addText(part);
-      builder.pop();
+  function set(design: Design, node: DesignNode): SetText {
+    const { lineHeight: asked, textAlign = "left", whiteSpace, lineClamp = Infinity, opacity = 1 } = node as DesignValues;
+    const wraps = whiteSpace !== "nowrap";
+    const outer = lettersOf(node);
+    const runs = runsOf(design, node).map((run) => (wraps ? run : { ...run, text: run.text.replace(/\s+/g, " ") }));
+    const linesAlike = runs.every(({ letters }) => letters.fontSize === outer.fontSize && letters.fontFamily === outer.fontFamily);
+
+    function lineHeightOf(letters: Letters): number {
+      if (asked === undefined) return normalLineHeight(stackOf(letters)[0]!, letters.fontSize);
+      return typeof asked === "string" ? parseFloat(asked) : Math.floor(asked * letters.fontSize * UNITS) / UNITS;
     }
-    const paragraph = builder.build();
-    builder.delete();
+    const lineOf = (letters: Letters) =>
+      ({ fontSize: letters.fontSize * UNITS, heightMultiplier: lineHeightOf(letters) / letters.fontSize, halfLeading: true }) satisfies TextStyle & StrutStyle;
+
+    function faded(color: string): Float32Array {
+      const [red, green, blue, alpha] = CK.parseColorString(color);
+      return CK.Color4f(red, green, blue, alpha! * opacity);
+    }
+
+    const styleOf = (letters: Letters): TextStyle => ({
+      ...lineOf(letters),
+      color: faded(letters.color),
+      fontFamilies: stackOf(letters),
+      fontStyle: { slant: SLANT[letters.fontStyle] },
+      fontVariations: [{ axis: "wght", value: letters.fontWeight }],
+      letterSpacing: letters.letterSpacing * UNITS,
+      decoration: DECORATION[letters.textDecoration],
+      decorationColor: faded(letters.color),
+    });
+
+    function setAgain(parts: Run[]): Paragraph {
+      const builder = CK.ParagraphBuilder.MakeFromFontCollection(new CK.ParagraphStyle({
+        applyRoundingHack: false,
+        textAlign: ALIGN[textAlign],
+        textStyle: styleOf(outer),
+        strutStyle: { ...lineOf(outer), strutEnabled: true, forceStrutHeight: linesAlike, fontFamilies: [stackOf(outer)[0]!] },
+      }), collection);
+      for (const { text, letters } of parts) {
+        const style = styleOf(letters);
+        for (const [i, part] of text.split(AS_EMOJI).entries()) {
+          builder.pushStyle(new CK.TextStyle(i % 2 ? { ...style, fontFamilies: [EMOJI_FONT, ...style.fontFamilies!].filter(files.has) } : style));
+          builder.addText(part);
+          builder.pop();
+        }
+      }
+      const paragraph = builder.build();
+      builder.delete();
+      made.push(paragraph);
+      return paragraph;
+    }
+
+    const paragraph = setAgain(runs);
     paragraph.layout(ANY_WIDTH);
-    return { paragraph, lineHeight, widest: Math.ceil(paragraph.getMaxIntrinsicWidth()) / UNITS, narrowest: Math.ceil(paragraph.getMinIntrinsicWidth()) / UNITS };
+    const widest = Math.ceil(paragraph.getMaxIntrinsicWidth()) / UNITS;
+    return {
+      paragraph, runs, wraps, mostLines: lineClamp, setAgain, widest,
+      narrowest: wraps ? Math.ceil(paragraph.getMinIntrinsicWidth()) / UNITS : widest,
+      ...(linesAlike ? { evenLineHeight: lineHeightOf(outer) } : {}),
+    };
   }
 
-  function textOf(node: DesignNode): SetText {
-    const text = live.get(node) ?? set(node);
+  function textOf(design: Design, node: DesignNode): SetText {
+    const text = live.get(node) ?? set(design, node);
     live.set(node, text);
     return text;
   }
 
   /** A unit wider than asked, so a width that lost its last bits in the layout doesn't push a word to the next line. */
-  const breakLines = (paragraph: Paragraph, width: number) => paragraph.layout(width * UNITS + 1);
+  const breakLines = (paragraph: Paragraph, { wraps, widest }: SetText, width: number) => paragraph.layout((wraps ? width : Math.max(width, widest)) * UNITS + 1);
+
+  function heightOf({ paragraph, mostLines, evenLineHeight }: SetText): number {
+    if (evenLineHeight !== undefined) return Math.min(paragraph.getNumberOfLines(), mostLines) * evenLineHeight;
+    return paragraph.getLineMetrics().slice(0, mostLines).reduce((height, line) => height + line.height, 0) / UNITS;
+  }
+
+  function clamped(text: SetText, width: number): Paragraph {
+    const { paragraph, runs, wraps, widest, mostLines, setAgain } = text;
+    const fits = paragraph.getNumberOfLines() <= mostLines && (wraps || widest <= width);
+    if (fits) return paragraph;
+    const lastLine = paragraph.getLineMetricsAt(mostLines - 1);
+    let kept = wraps ? lastLine!.endIndex : paragraph.getGlyphPositionAtCoordinate(width * UNITS, 0).pos;
+    for (;;) {
+      const cut = cutAfter(runs, kept);
+      cut.push({ text: "…", letters: (cut.findLast((run) => run.text) ?? runs[0]!).letters });
+      const shorter = setAgain(cut);
+      shorter.layout(width * UNITS + 1);
+      if (shorter.getNumberOfLines() <= mostLines || kept <= 0) return shorter;
+      kept -= 1;
+    }
+  }
 
   function freeParagraphs(): void {
-    for (const { paragraph } of live.values()) paragraph.delete();
+    for (const paragraph of made.splice(0)) paragraph.delete();
     live.clear();
   }
 
   return {
     files,
-    measure(node, known, available) {
-      const { paragraph, lineHeight, widest, narrowest } = textOf(node);
+    measure(design, node, known, available) {
+      const text = textOf(design, node);
+      const { widest, narrowest } = text;
       const room = available.width === "max-content" ? widest : available.width === "min-content" ? narrowest : available.width;
       const width = known.width ?? Math.min(widest, Math.max(narrowest, room));
-      breakLines(paragraph, width);
-      return { width, height: known.height ?? paragraph.getNumberOfLines() * lineHeight };
+      breakLines(text.paragraph, text, width);
+      return { width, height: known.height ?? heightOf(text) };
     },
-    draw(canvas, { node, xInScreen, yInScreen, w }) {
-      const { paragraph } = textOf(node);
-      breakLines(paragraph, w);
+    draw(canvas, design, { node, xInScreen, yInScreen, w }) {
+      const text = textOf(design, node);
+      breakLines(text.paragraph, text, w);
       canvas.save();
-      canvas.translate(xInScreen, yInScreen);
+      // Skia puts half of the letter spacing before each letter, browsers put all of it after
+      canvas.translate(xInScreen - lettersOf(node).letterSpacing / 2, yInScreen);
       canvas.scale(1 / UNITS, 1 / UNITS);
-      canvas.drawParagraph(paragraph, 0, 0);
+      canvas.drawParagraph(text.mostLines === Infinity ? text.paragraph : clamped(text, w), 0, 0);
       canvas.restore();
+    },
+    reach(design, { node, xInScreen: x, yInScreen: y, w, h }) {
+      const { narrowest } = textOf(design, node);
+      return [x - h, y - h, x + Math.max(w, narrowest) + h, y + 2 * h];
     },
     freeParagraphs,
     close() {
