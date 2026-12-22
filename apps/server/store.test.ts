@@ -2873,10 +2873,10 @@ describe("soul", () => {
       deletion: { botId: bot.id, name: bot.name, expectedRevision: "fixture" } };
     const save = vi.spyOn(store as unknown as { saveBots(bots: BotRecord[]): void }, "saveBots")
       .mockImplementationOnce(() => { throw new Error("disk full"); });
-    expect(() => store.deleteBot(bot.id, request)).toThrow("disk full");
+    expect(() => store.deleteBot(bot.id, { setupRequest: request })).toThrow("disk full");
     expect(store.bot(bot.id)).toBe(bot); expect(store.bot(chief.id)?.lastTeamSetupReceipt).toBeUndefined();
     expect(existsSync(soulFile(bot.id))).toBe(true); expect(store.messagesFor(bot.threadId)).toHaveLength(1);
-    save.mockRestore(); expect(store.deleteBot(bot.id, request)).toBe(true);
+    save.mockRestore(); expect(store.deleteBot(bot.id, { setupRequest: request })).toBe(true);
     const reloaded = new Store(selection);
     expect(reloaded.bot(bot.id)).toBeNull();
     expect(reloaded.bot(chief.id)?.lastTeamSetupReceipt).toMatchObject({ requestId: request.requestId, result: { state: "applied" } });
@@ -2898,5 +2898,15 @@ describe("soul", () => {
     } finally {
       rmSync(folder, { force: true });
     }
+  });
+
+  it("marks a bot that is moving in as moving from the first change anyone hears", () => {
+    const store = new Store(selection);
+    const movedTo = { team: { id: "laptop-c", name: "laptop-c" }, state: "moving" as const, at: 1 };
+    const heard: unknown[] = [];
+    store.onChange((change) => { if (change.type === "bot") heard.push(store.ownBot("wren-arriving")?.movedTo); });
+    store.arriving.set("wren-arriving", movedTo);
+    store.createBot({ name: "Wren" }, { id: "wren-arriving" });
+    expect(heard[0]).toEqual(movedTo);
   });
 });

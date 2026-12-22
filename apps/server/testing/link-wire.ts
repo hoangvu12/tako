@@ -1,10 +1,11 @@
 import { createServer, request, type IncomingMessage, type ServerResponse } from "node:http";
 import { buffer, json } from "node:stream/consumers";
 
-export interface LinkRequest { route: string; method?: string; path?: string; ended?: true }
+export interface LinkRequest { route: string; from?: string; method?: string; path?: string; ended?: true }
 export interface Answer { status: number; error: string }
 type Matches = (sent: LinkRequest) => boolean;
-interface Rule { matches: Matches; apply: "hold" | { answerInstead: Answer } | { answerAfterwards: Answer }; released: Promise<void> }
+type Rewrites = (input: any) => object;
+interface Rule { matches: Matches; apply: "hold" | { slowMs: number } | { answerInstead: Answer } | { answerAfterwards: Answer } | { sendInstead: Rewrites }; released: Promise<void> }
 
 export interface LinkWire {
   address: string;
@@ -13,8 +14,10 @@ export interface LinkWire {
   passed: LinkRequest[];
   open(): number;
   hold(matches: Matches): () => void;
+  slowDown(matches: Matches, ms: number): () => void;
   answerInstead(matches: Matches, answer: Answer): () => void;
   replaceAnswer(matches: Matches, answer: Answer): () => void;
+  replaceInput(matches: Matches, rewrites: Rewrites): () => void;
 }
 
 export const appTraffic: Matches = ({ route }) => route.startsWith("app-");
@@ -46,16 +49,19 @@ export async function startLinkWire(options: { listenOn: string; server: string;
 
   const proxy = createServer(async (req, res) => {
     const body = await buffer(req);
-    const sent = sentBy(req, body);
+    const sent = { ...sentBy(req, body), from: req.socket.remoteAddress };
     passed.push(sent);
     open++;
     res.once("close", () => { open--; sent.ended = true; });
     const rule = [...rules].find((one) => one.matches(sent));
     if (rule?.apply === "hold") await rule.released;
+    const slow = rule && typeof rule.apply === "object" && "slowMs" in rule.apply ? rule.apply.slowMs : 0;
+    if (slow) await new Promise((resolve) => setTimeout(resolve, slow));
     if (rule && typeof rule.apply === "object" && "answerInstead" in rule.apply) return reply(res, sent, rule.apply.answerInstead);
     if (res.destroyed) return;
     const instead = rule && typeof rule.apply === "object" && "answerAfterwards" in rule.apply ? rule.apply.answerAfterwards : null;
-    const headers = { ...req.headers };
+    const passedOn = rule && typeof rule.apply === "object" && "sendInstead" in rule.apply ? Buffer.from(JSON.stringify(rule.apply.sendInstead(JSON.parse(body.toString("utf8"))))) : body;
+    const headers: IncomingMessage["headers"] = { ...req.headers, "content-length": String(passedOn.length) };
     if (currentRelease) delete headers["x-dusk-for-device"];
     const out = request({ host: server, port: options.port, path: req.url, method: req.method, headers, localAddress: req.socket.remoteAddress }, (answer) => {
       if (instead) return void answer.resume().on("end", () => reply(res, sent, instead));
@@ -68,7 +74,7 @@ export async function startLinkWire(options: { listenOn: string; server: string;
     });
     out.on("error", () => res.destroy());
     res.on("close", () => out.destroy());
-    out.end(body);
+    out.end(passedOn);
   });
   await new Promise<void>((resolve, reject) => proxy.once("error", reject).listen(options.port, options.listenOn, resolve));
   return {
@@ -78,8 +84,10 @@ export async function startLinkWire(options: { listenOn: string; server: string;
     passed,
     open: () => open,
     hold: (matches) => add(matches, "hold"),
+    slowDown: (matches, ms) => add(matches, { slowMs: ms }),
     answerInstead: (matches, answer) => add(matches, { answerInstead: answer }),
     replaceAnswer: (matches, answer) => add(matches, { answerAfterwards: answer }),
+    replaceInput: (matches, rewrites) => add(matches, { sendInstead: rewrites }),
     close: async () => {
       proxy.closeAllConnections();
       await new Promise<void>((resolve) => proxy.close(() => resolve()));

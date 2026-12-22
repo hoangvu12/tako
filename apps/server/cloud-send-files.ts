@@ -41,7 +41,7 @@ export function movedFilePath(path: string): boolean {
 }
 
 const hashes = new Map<string, string>();
-async function fileSha256(full: string, size: number, mtimeMs: number): Promise<string> {
+export async function fileSha256(full: string, size: number, mtimeMs: number): Promise<string> {
   const key = `${full}\0${size}\0${mtimeMs}`;
   const known = hashes.get(key);
   if (known) return known;
@@ -109,7 +109,7 @@ function rawBody(req: IncomingMessage, limit: number): Promise<Buffer | null> {
 }
 
 /** Each folder from the data folder down to the file's is a real folder, made when missing: never a link. */
-async function realFolders(dataDir: string, path: string): Promise<boolean> {
+export async function realFolders(dataDir: string, path: string): Promise<boolean> {
   let at = dataDir;
   for (const part of dirname(path).split("/")) {
     at = join(at, part);

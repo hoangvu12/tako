@@ -2,11 +2,13 @@ import type { ServerResponse } from "node:http";
 import { z } from "zod";
 
 import { DUSK_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
+import type { DeviceMovePlan } from "../../../packages/shared/device-move.ts";
 import { describeAction, routeCall, searchActions } from "../action-catalog/call.ts";
 import { findAction } from "../action-catalog/index.ts";
 import type { RouteAnswer, RouteCall } from "../answer-as.ts";
 import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
 import { DUSK_ACTION_PATH } from "../drivers/agents-manage-tool.ts";
+import { staysBehindText } from "../device-move/stays-behind.ts";
 import { PASS } from "../routes/table.ts";
 import type { RequestAuth } from "../request-auth.ts";
 
@@ -18,6 +20,9 @@ const NAMED_BY_SEGMENT: Readonly<Record<string, NamedKind>> = {
   bots: "bot", "bot-moves": "bot", "device-moves": "bot", groups: "room", threads: "conversation", tasks: "conversation",
   computers: "computer", devices: "device", instances: "engine account",
 };
+
+const NAMED_BY_FIELD: Readonly<Record<string, NamedKind>> = { home: "device", deviceId: "device" };
+const PLAN_SHOWN_FIRST: Readonly<Record<string, string>> = { "device-move.start": "device-move.plan", "home.set": "home.plan" };
 
 const bodySchema = z.union([
   z.strictObject({ search: z.string().min(1).max(200) }),
@@ -83,14 +88,18 @@ export function createDuskActions(deps: DuskActionsDeps) {
       if (writes && deps.workspaceMoving()) return ctx.json(ctx.res, 409, { error: "Takodachi is moving or restoring this workspace; try again when it is done." });
       const kinds = kindsByParam(action.path);
       const line = (name: string, value: unknown) => {
-        const kind = kinds.get(name);
+        const kind = kinds.get(name) ?? NAMED_BY_FIELD[name];
         const named = kind && typeof value === "string" ? deps.nameOf(kind, value) : undefined;
         return named ? `${kind}: ${named}` : shown(name, value);
       };
-      const change = [...Object.entries(input.data).map(([name, value]) => line(name, value)), ...(device ? [`on: ${device.name}`] : [])].join("\n");
-      const asked = action.asksFirst(input.data) ? await ctx.ask({ tool: DUSK_ACTION_CARD, subject: action.title, change }) : undefined;
+      const planAction = findAction(PLAN_SHOWN_FIRST[action.id] ?? "");
+      const plan = planAction ? await deps.answer(acting.auth, routeCall(planAction, input.data, device?.id)) : null;
+      if (plan && plan.status !== 200) return ctx.json(ctx.res, plan.status, { error: `${action.title}: ${errorOf(plan)}` });
+      const { staysBehind, confirm } = (plan?.body ?? { staysBehind: [] }) as Partial<DeviceMovePlan> & Pick<DeviceMovePlan, "staysBehind">;
+      const change = [...Object.entries(input.data).map(([name, value]) => line(name, value)), ...(device ? [`on: ${device.name}`] : []), ...(staysBehind.length ? [`does not move along:\n${staysBehindText(staysBehind)}`] : [])].join("\n");
+      const asked = action.asksFirst(input.data) ? await ctx.ask({ tool: DUSK_ACTION_CARD, subject: action.title, change, ...(staysBehind.length ? { evenWithFullAccess: true } : {}) }) : undefined;
       if (asked === "deny") return ctx.json(ctx.res, 403, { error: NOT_ALLOWED });
-      const answer = await deps.answer(acting.auth, routeCall(action, input.data, device?.id));
+      const answer = await deps.answer(acting.auth, routeCall(action, { ...input.data, ...(confirm ? { confirm } : {}) }, device?.id));
       if (answer.status < 200 || answer.status >= 300) return ctx.json(ctx.res, answer.status, { error: `${action.title}: ${errorOf(answer)}` });
       if (writes) deps.decided({ threadId: ctx.threadId, botId: ctx.bot.id, botName: ctx.bot.name, tool: "tako_action", summary: `${action.title}: ${change.replace(/\n/g, "; ")}`, asked });
       return ctx.json(ctx.res, 200, { text: `${action.title}: done.${action.done ? ` ${action.done}` : ""}\n${answerText(answer)}` });

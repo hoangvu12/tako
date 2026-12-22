@@ -17,6 +17,7 @@ export const DEVICES: readonly Action[] = [
   action("device.set-name", "PATCH /api/devices/:id", "Rename a device", { name: z.string() }, { risk: "borderline", otherDevice: true }),
   action("device.set-always-on", "PATCH /api/devices/:id", "Mark a device always on", { alwaysOn: z.boolean() }, { risk: "approval", otherDevice: true }),
   action("home.set", "PUT /api/home", "Choose which device is Home", { home: z.string() }, { risk: "approval", otherDevice: true }),
+  action("home.plan", "GET /api/home/plan", "See what the main bots would leave behind if a device became Home", { home: z.string() }, { risk: "everyday", otherDevice: true }),
   action("device.engines", "GET /api/engines", "See which AI engines a device has installed, enabled and signed in, asked live", {}, { risk: "everyday" }),
   action("device.engine-models", "GET /api/engines/:id/models", "See the model ids one of a device's AI engines offers, default first, asked live", {}, { risk: "everyday" }),
   action("home.get", "GET /api/home", "See whether Home can be reached", {}, { risk: "everyday" }),

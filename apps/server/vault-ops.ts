@@ -78,7 +78,6 @@ export function vaultOps(deps: { logins: LoginStore; onePassword: OnePasswordLog
     secretUsed: (id: string) => secrets.markUsed(id),
     secretFlag: (id: string) => secrets.flag(id),
     secretRemove: (id: string) => secrets.remove(id),
-    secretForgetBot: (botId: string) => secrets.forgetBot(botId),
     handOverBot(from: string, to: string) {
       secrets.handOver(from, to);
       logins.handOver(from, to);

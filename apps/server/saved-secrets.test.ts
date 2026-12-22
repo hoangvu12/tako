@@ -24,6 +24,23 @@ function homes() {
 }
 
 describe("saved secrets at rest", () => {
+  it("takes a deleted bot off only the secrets it could use when it was deleted", () => {
+    const { dataDir, keyFile } = homes();
+    const key = fileSavedSecretsKey(dataDir, keyFile);
+    let now = 1_000;
+    const store = new SavedSecretStore({ dataDir, key, now: () => now });
+    for (const label of ["Only its own", "Saved again", "Moved in again"]) store.save({ label, botId: "heron", value: CANARY });
+    store.adopt({ label: "Shared", bots: ["heron", "egret"], value: CANARY });
+    now = 3_000;
+    store.save({ label: "Saved again", botId: "heron", value: CANARY });
+    store.adopt({ label: "Moved in again", bots: ["heron"], value: CANARY });
+    store.save({ label: "Made after", botId: "heron", value: CANARY });
+    new SavedSecretStore({ dataDir, key, now: () => 4_000 }).revokeBot("heron", 2_000);
+    expect(new SavedSecretStore({ dataDir, key }).list().map(({ label, bots }) => [label, bots])).toEqual([
+      ["Made after", ["heron"]], ["Moved in again", ["heron"]], ["Saved again", ["heron"]], ["Shared", ["egret"]],
+    ]);
+  });
+
   it("a headless server from before the rename keeps its Vault: the old key file is found and copied, never replaced", () => {
     const root = mkdtempSync(join(tmpdir(), "dusk-saved-secrets-legacy-"));
     const previous = process.env.XDG_CONFIG_HOME;

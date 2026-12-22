@@ -4,7 +4,9 @@ import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { api } from "@/state/store";
 import type { HomeView } from "../../../../packages/shared/home";
-import { NoteRow, SelectRow } from "./ListRows";
+import type { HomePlan } from "../../../../packages/shared/device-move";
+import { changeHome } from "./BotDeviceMove";
+import { NavRow, NoteRow, SelectRow } from "./ListRows";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 
 const POLL_MS = 3_000;
@@ -13,6 +15,7 @@ const NONE = "none";
 export function HomeGroup() {
   const [view, setView] = useState<HomeView | null>(null);
   const [saving, setSaving] = useState(false);
+  const [waits, setWaits] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -21,15 +24,24 @@ export function HomeGroup() {
     const timer = setInterval(read, POLL_MS);
     return () => { live = false; clearInterval(timer); };
   }, []);
+  const chosen = view?.home;
+  useEffect(() => {
+    if (!chosen || saving) return;
+    let live = true;
+    void api<HomePlan>(`/api/home/plan?home=${chosen}`, { background: true }).then((plan) => { if (live) setWaits(Boolean(plan.confirm)); }, () => {});
+    return () => { live = false; };
+  }, [chosen, saving]);
   if (!view || view.devices.length < 2) return null;
 
-  const homeName = view.devices.find((device) => device.id === view.home)?.name;
+  const { home: currentHome, devices } = view;
+  const homeName = devices.find((device) => device.id === currentHome)?.name;
   async function pick(home: string) {
     if (home === NONE || saving) return;
     setSaving(true);
     setError(null);
     try {
-      setView(await api<HomeView>("/api/home", { method: "PUT", body: JSON.stringify({ home }) }));
+      const changed = await changeHome(devices.find((device) => device.id === home)!);
+      if (changed) setView(changed);
     } catch (e) {
       setError(t("settings.home.saveError", { error: friendlyError(e) }));
     } finally {
@@ -45,6 +57,7 @@ export function HomeGroup() {
     <SettingsGroup label={t("settings.home.title")} hint={t("settings.home.hint")} block="home">
       <SettingsRows>
         <SelectRow data-panel-row="home" title={t("settings.home.device")} value={view.home ?? NONE} options={options} disabled={saving} onChange={(home) => void pick(home)} />
+        {view.home && waits && <NavRow data-panel-row="home-waits" title={t("settings.home.waits")} value={t("settings.home.review")} disabled={saving} onClick={() => void pick(view.home!)} />}
         {view.home && !view.reachable && <NoteRow tone="warn">{t("settings.home.unreachable", { name: homeName ?? t("settings.home.unknown") })}</NoteRow>}
         {error && <NoteRow tone="danger">{error}</NoteRow>}
       </SettingsRows>

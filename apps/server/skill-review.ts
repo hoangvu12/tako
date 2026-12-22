@@ -383,6 +383,7 @@ export interface SkillReview {
   dropThread(threadId: string): void;
   status(botId: string, threadId: string): { steps: number; reviewing: boolean; waiting: boolean };
   run(botId: string, threadId: string): Promise<ReviewReport>;
+  writing(botId: string): boolean;
   stop(): void;
   idle(): Promise<void>;
 }
@@ -679,6 +680,7 @@ export function createSkillReview(deps: SkillReviewDeps): SkillReview {
       };
     },
     run,
+    writing: (botId) => running.has(botId),
     stop() {
       stopped = true;
       for (const entry of running.values()) entry.controller.abort();

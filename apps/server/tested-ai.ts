@@ -262,7 +262,7 @@ export function createTestedAi(deps: TestedAiDeps) {
     unsubscribe = store.onChange((change) => {
       const follower = saved.follower;
       if (!follower) return;
-      if (change.type === "bot.deleted" && change.botId === follower.botId) return clearFollower();
+      if ((change.type === "bot.deleted" || change.type === "bot.left") && change.botId === follower.botId) return clearFollower();
       // a message alone ends nothing: follow() lets go once the bot's AI is one that answers
       if (change.type === "message") return;
       if (change.type !== "bot" || change.botId !== follower.botId) return;

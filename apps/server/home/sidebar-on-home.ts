@@ -1,6 +1,7 @@
 import { existsSync, rmSync } from "node:fs";
 import { z } from "zod";
 
+import { botMoveRefusal } from "../bot-moves.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { linkRoute } from "../device-link/route.ts";
 import { FILE_SECTIONS, SECTION_CONTEXTS_FILE } from "../section-context.ts";
@@ -18,6 +19,7 @@ const name = z.string().trim().min(1).max(60);
 const names = z.array(name).max(500);
 const prefName = z.enum(SIDEBAR_PREFS);
 const sectionsFollow = linkRoute("sections-follow", z.object({ name, nextName: name.nullable() }), z.object({}));
+const sectionMoving = linkRoute("section-moving", z.object({ name }), z.object({ refusal: z.string().nullable() }));
 
 type Changed = { sections: string[]; refused?: { status: 404 | 409; error: string } };
 type Prefs = Record<string, { value: string | null; at: number }>;
@@ -36,7 +38,7 @@ export function startSidebarOnHome(deps: {
   link: DeviceLink;
   home: HomeVault;
   state(): HomeState;
-  store: Pick<Store, "sections" | "keepSectionsIn" | "rememberSections" | "renameSection" | "deleteSection" | "changeEmptySection" | "followSection">;
+  store: Pick<Store, "bots" | "sections" | "keepSectionsIn" | "rememberSections" | "renameSection" | "deleteSection" | "changeEmptySection" | "followSection">;
   teamComputers: TeamComputers;
   settings: Pick<SettingsSync, "ui" | "setUi" | "touch">;
   indexedSections(): string[] | null;
@@ -50,13 +52,16 @@ export function startSidebarOnHome(deps: {
   const outcomeOf = (error: string | undefined): Changed =>
     ({ sections: store.sections, ...(error ? { refused: { status: error === "No such section" ? 404 : 409, error } } : {}) });
 
+  const movingFrom = (section: string) => botMoveRefusal(store.bots.find((bot) => bot.section?.trim() === section && bot.movedTo?.state === "moving"));
+
   async function changeHere(section: string, nextName: string | null): Promise<Changed> {
+    const others = deps.state().isHome ? link.devices().filter((device) => !device.self && device.online) : [];
+    const there = await Promise.all(others.map((device) => link.call(device.id, sectionMoving, { name: section }, { timeoutMs: FOLLOW_MS }).catch(() => null)));
+    const refusal = movingFrom(section) ?? there.find((answer) => answer?.refusal)?.refusal;
+    if (refusal) return outcomeOf(refusal);
     const error = nextName === null ? store.deleteSection(section) : store.renameSection(section, nextName, deps.teamComputers);
     if (error) return outcomeOf(error);
-    if (deps.state().isHome) {
-      const others = link.devices().filter((device) => !device.self && device.online);
-      await Promise.allSettled(others.map((device) => link.call(device.id, sectionsFollow, { name: section, nextName }, { timeoutMs: FOLLOW_MS })));
-    }
+    await Promise.allSettled(others.map((device) => link.call(device.id, sectionsFollow, { name: section, nextName }, { timeoutMs: FOLLOW_MS })));
     return { sections: store.sections };
   }
 
@@ -75,6 +80,7 @@ export function startSidebarOnHome(deps: {
     sidebarOrderPlace: (pref: string, value: string | null, at: number) => deps.settings.setUi(prefName.parse(pref), value, at),
   });
 
+  link.handle(sectionMoving, async ({ name: section }) => ({ refusal: movingFrom(section) }));
   link.handle(sectionsFollow, async ({ name: section, nextName }) => {
     if (!ownedHere()) store.followSection(section, nextName);
     return {};

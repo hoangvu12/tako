@@ -321,7 +321,7 @@ export function createSetupSuggestions(deps: SetupSuggestionsDeps) {
   }
 
   deps.store.onChange((change) => {
-    if (change.type === "bot.deleted") {
+    if (change.type === "bot.deleted" || change.type === "bot.left") {
       called.delete(change.botId);
       drop(change.botId);
     } else if (change.type === "message" && change.message.role === "user") {
@@ -339,6 +339,7 @@ export function createSetupSuggestions(deps: SetupSuggestionsDeps) {
   });
 
   return {
+    writing: (botId: string) => jobs.has(botId),
     /** Marks the card as waiting before it returns, so the new bot's first transcript carries the mark. */
     personalise(botId: string): void {
       try {

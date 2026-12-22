@@ -1,3 +1,4 @@
+import { UPLOAD_THREAD_PARAM } from "../../../packages/shared/device-link.ts";
 import type { AnswerName } from "./answers.ts";
 import { EXPORTS_CHOSEN_BOTS } from "./serve.ts";
 
@@ -33,9 +34,9 @@ export const FIRST_MATCHING_POLICY: ReadonlyArray<readonly [route: string, polic
   ["* /api/threads/:id/*", owner(path("thread", "id"))],
   ["GET /api/transcripts", several("transcripts")],
   ["GET /api/search", { to: "owner", by: [query("thread", "threadId")], otherwise: "search" }],
-  ["* /api/attachments", several("attachment")],
-  ["* /api/attachments/:name", several("attachment")],
-  ["* /api/files", several("attachment")],
+  ["* /api/attachments", several("attachment", query("thread", UPLOAD_THREAD_PARAM))],
+  ["* /api/attachments/:name", several("attachment", query("thread", UPLOAD_THREAD_PARAM))],
+  ["* /api/files", several("attachment", query("thread", UPLOAD_THREAD_PARAM))],
   ["GET /api/inbox", several("inbox")],
   ["GET /api/inbox/count", several("inbox")],
   ["POST /api/inbox/:id/read", several("inbox-line")],
@@ -74,6 +75,7 @@ export const FIRST_MATCHING_POLICY: ReadonlyArray<readonly [route: string, polic
   ["PUT /api/connectors/:slug/account-choice", several("account-choice", body("bot", "botId"))],
   ["GET /api/browser-sites", owner(query("bot", "bot"))],
   ["POST /api/browser-sites/sign-out", owner(body("bot", "bot"))],
+  ["GET /api/device-moves/:botId/plan", owner(path("bot", "botId"))],
   ["GET /api/device-moves/:botId", several("device-move")],
   ["POST /api/device-moves/:botId", several("device-move", path("bot", "botId"))],
   ["POST /api/sidebar-sections", several("sections", body("bot", "botIds"))],
