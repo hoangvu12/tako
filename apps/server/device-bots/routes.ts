@@ -5,6 +5,7 @@ import { open } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { Readable } from "node:stream";
 import { buffer, text } from "node:stream/consumers";
+import { z } from "zod";
 
 import { ATTACHMENTS_DIR, FILE_MIMES, imageMimeOf } from "../attachments.ts";
 import { onJsonBody, peekBody, peekedBody } from "../harness/http.ts";
@@ -14,7 +15,7 @@ import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteContext, type RouteHandler } from "../routes/table.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { notifyPhones, phoneFrame } from "../mobile/link.ts";
-import { DeviceLinkError } from "../device-link/route.ts";
+import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
 import { reorderStable } from "../../../packages/shared/bot-order.ts";
 import { UPLOAD_THREAD_PARAM } from "../../../packages/shared/device-link.ts";
 import type { SharedListGap } from "../../../packages/shared/home.ts";
@@ -39,6 +40,8 @@ const RETRY_MS = 2_000;
 const REWRITE_MS = 30_000;
 const KNOWN_NOTIFICATIONS = 2_000;
 const KEPT_NEW = 500;
+const MOVING_ASK_MS = 3_000;
+const movingNow = linkRoute("moving-now", z.object({ ids: z.array(z.string().max(200)).max(500) }), z.object({ refusal: z.string().nullable() }));
 const INDEXED_CHANGES = new Set<StoreChange["type"]>(["bot", "bot.deleted", "bot.left", "group", "group.deleted", "thread.deleted"]);
 const GONE_FROM_A_LIST = new Set(["routine.deleted", "webhook.deleted", "waits"]);
 const ATTACHED = /<attached-(?:image|file) path="([^"]+)" name="([^"]*)"/g;
@@ -56,7 +59,7 @@ export interface HostedHere {
 
 export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payload: Record<string, unknown>, options?: { adminOnly?: boolean }) => void; here: (botId: string) => boolean;
   store: Pick<Store, "bots" | "group" | "reorderBots" | "onChange">; own: Loopback; home(): string | null; chosenHome(): string | null;
-  hostedHere: HostedHere; localBot(id: string): object | null; movedOut(botId: string): MovedOut | null; automations: AutomationsHere; person(auth: RequestAuth): boolean }):
+  hostedHere: HostedHere; localBot(id: string): object | null; movedOut(botId: string): MovedOut | null; movingRefusal(ids: readonly string[]): string | null; automations: AutomationsHere; person(auth: RequestAuth): boolean }):
   { routes: RouteHandler; index: HomeIndex; botsElsewhere(): BotRow[]; hasBot(botId: string): boolean; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
   const { link, broadcast, here, store, hostedHere } = deps;
   const onlineOthers = () => new Set(link.devices().filter((device) => !device.self && device.online).map((device) => device.id));
@@ -576,7 +579,14 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     return holder === link.id ? answerHere(ctx, `${ctx.path}${ctx.url.search}`, body) : forward(holder, ctx);
   }
 
+  link.handle(movingNow, async ({ ids }) => ({ refusal: deps.movingRefusal(ids) }));
+  async function movingRefusal(ids: readonly string[]): Promise<string | null> {
+    const said = await Promise.all([...onlineOthers()].map((device) => link.call(device, movingNow, { ids: [...ids] }, { timeoutMs: MOVING_ASK_MS }).catch(() => null)));
+    return said.find((answer) => answer?.refusal)?.refusal ?? null;
+  }
+
   const places = createPlaces({
+    movingRefusal,
     selfId: link.id, devices: link.devices, home: deps.home, listsUnread: () => listGap() !== null, automations, guestHere: hostedHere.hosts, madeThere: (id) => madeThere.get(id),
     lastHolder(subject, id) {
       if (subject === "room") return store.group(id) ? link.id : owners.groups.get(id);

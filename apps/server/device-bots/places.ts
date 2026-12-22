@@ -22,6 +22,7 @@ export function createPlaces(deps: {
   listsUnread(): boolean;
   guestHere(botId: string): boolean;
   madeThere(id: string): string | undefined;
+  movingRefusal(ids: readonly string[]): Promise<string | null>;
   lastHolder(subject: "bot" | "room" | "thread", id: string): string | undefined;
   automations: Pick<ReturnType<typeof createRemoteAutomations>, "holderOf">;
 }) {
@@ -61,6 +62,12 @@ export function createPlaces(deps: {
     refused(409, `This ${field.subject} is on ${nameOf(device!)}, not on ${nameOf(asked)}${isRead(method) ? "." : ", so nothing was changed."}`);
   const writtenForNobody = (named: readonly Held[], method: string) => (isRead(method) ? undefined : named.find(({ field, device }) => !device && field.in === "body" && field.subject !== "thread"));
 
+  async function nobodysButMoving(named: readonly Held[], method: string): Promise<Place | undefined> {
+    const ids = isRead(method) ? [] : named.filter(({ device }) => !device).map(({ id }) => id);
+    const refusal = ids.length ? await deps.movingRefusal(ids) : null;
+    return refusal ? refused(409, refusal) : undefined;
+  }
+
   async function homeOrHere({ req }: RouteContext): Promise<Place> {
     const { bots } = await bodyOf(req);
     const home = deviceOf(deps.home() ?? "");
@@ -81,6 +88,8 @@ export function createPlaces(deps: {
       if (policy.to === "owner" && policy.onDeviceDecides && chosen) return { device: chosen };
 
       const named = await namedIn(policy.to === "owner" ? policy.by : policy.names ?? [], ctx, params);
+      const moving = await nobodysButMoving(named, ctx.method);
+      if (moving) return moving;
       const nobodys = writtenForNobody(named, ctx.method);
       if (nobodys) return unknown(nobodys);
       const known = named.filter(({ device }) => device);

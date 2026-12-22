@@ -7,6 +7,7 @@ import { createCloudSend, type CloudSendSession } from "../../desktop/cloud-send
 import { botMoveRefusal, createBotMoves, type BotMovesDeps } from "../bot-moves.ts";
 import { libraryRows } from "../cloud-send-memory.ts";
 import type { AutoChoice } from "../computers/auto-computer.ts";
+import type { MovingBot } from "../device-bots/moving-bots.ts";
 import { deviceSupports, MOVES_WHOLE_BOTS } from "../device-bots/serve.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
@@ -54,7 +55,7 @@ const DEVICE_SEEN_MS = 2_000;
 const going = { to: z.string(), name: z.string(), into: z.string().optional() };
 const journalSchema = z.discriminatedUnion("phase", [
   z.object({ ...going, phase: z.literal("copy") }),
-  z.object({ ...going, phase: z.literal("left"), at: z.number(), bot: z.object({ id: z.string(), name: z.string(), threadId: z.string() }), aside: z.string(), told: z.literal(true).optional() }),
+  z.object({ ...going, phase: z.literal("left"), at: z.number(), bot: z.object({ id: z.string(), name: z.string(), threadId: z.string() }), things: z.array(z.string()), aside: z.string(), told: z.literal(true).optional() }),
   z.object({ ...going, phase: z.literal("abandon"), bot: z.string() }),
 ]);
 const foldersMoved = (bot: string, into?: string) => (into ? foldersOf(bot).slice(0, 1) : foldersOf(bot));
@@ -64,7 +65,7 @@ export type MoveView = { state: "moving" | "moved" | "failed"; device: { id: str
 
 const sentence = (error: unknown) => (error instanceof Error && error.message.trim() ? error.message.trim().slice(0, 300) : "The move stopped.");
 
-export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; moveDuskTo(bot: string, deviceId: string, approved: { at: number; list: readonly StaysBehind[] }, into?: string): void; start(): void } {
+export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; moveDuskTo(bot: string, deviceId: string, approved: { at: number; list: readonly StaysBehind[] }, into?: string): void; start(): void; leaving(): MovingBot[] } {
   const { entries: journal, save } = savedById(join(deps.dataDir, "device-moves-out.json"), journalSchema);
   const outcomes = new Map<string, MoveView>();
   const running = new Set<string>();
@@ -175,7 +176,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     }
   }
 
-  async function handOver(bot: string, folder: string, parcel: unknown): Promise<void> {
+  async function handOver(bot: string, folder: string, parcel: { waits: ReadonlyArray<{ id: string }> }): Promise<void> {
     const move = journal.get(bot)!;
     const record = deps.store.bot(bot)!;
     const list = record.defaultBot ? await deps.staysBehind(record, move.to, move.into !== undefined) : [];
@@ -194,7 +195,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       memory: libraryRows(botScope(bot)),
       rest: parcel,
     });
-    journal.set(bot, { ...move, phase: "left", at: Date.now(), bot: { id, name, threadId }, aside });
+    journal.set(bot, { ...move, phase: "left", at: Date.now(), bot: { id, name, threadId }, things: [...(record.tasks ?? []).map((chat) => chat.threadId), ...parcel.waits.map((wait) => wait.id)], aside });
     save();
   }
 
@@ -399,5 +400,8 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     go(bot, () => run(bot, plan.staysBehind));
     return json(res, 202, { move: view(bot) });
   };
-  return { routes, moveDuskTo, start };
+  const leaving = (): MovingBot[] => [...journal.values()].flatMap((move) => (move.phase === "left"
+    ? [{ id: move.bot.id, name: move.bot.name, things: move.things, movedTo: { state: "moving" as const, team: { id: move.to, name: move.name }, at: move.at } }] : []));
+
+  return { routes, moveDuskTo, start, leaving };
 }

@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
 
-import { assertBotHere } from "../bot-moves.ts";
+import { assertBotHere, botMoveRefusal } from "../bot-moves.ts";
 import { MOVE_SESSION_LABEL } from "../device-move/self-api.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { RouteContext } from "../routes/table.ts";
@@ -16,13 +16,21 @@ const MOVES_A_BOT = /^\/api\/device-moves\//;
 type Write = Pick<RouteContext, "req" | "url" | "method" | "path" | "auth">;
 const madeByTheMove = (auth: RequestAuth) => auth.kind === "session" && auth.session.label === MOVE_SESSION_LABEL;
 
+export type MovingBot = Pick<BotRecord, "id" | "name" | "movedTo"> & { things: readonly string[] };
+
 export function createMovingBots(deps: {
   bots(): readonly BotRecord[];
+  leaving(): readonly MovingBot[];
   botOfThread(threadId: string): string | undefined;
   botOfAutomation(subject: Exclude<Subject, "bot" | "room" | "thread">, id: string): string | undefined;
 }) {
   const underWay = new Map<string, number>();
-  const all = () => deps.bots().filter(({ movedTo }) => movedTo?.state === "moving");
+  const all = (): MovingBot[] => {
+    const leaving = deps.leaving();
+    const here = deps.bots().filter(({ id, movedTo }) => movedTo?.state === "moving" && !leaving.some((bot) => bot.id === id));
+    return [...leaving, ...here.map((bot) => ({ ...bot, things: (bot.tasks ?? []).map((task) => task.threadId) }))];
+  };
+  const moving = (id: string) => all().find((bot) => bot.id === id || bot.things.includes(id));
 
   function assertStays(botId: string): void {
     assertBotHere(all().find((bot) => bot.id === botId));
@@ -44,7 +52,7 @@ export function createMovingBots(deps: {
   function ownerOf({ subject }: Named, id: string): string | undefined {
     if (subject === "bot") return id;
     if (subject === "room") return undefined;
-    return subject === "thread" ? deps.botOfThread(id) : deps.botOfAutomation(subject, id);
+    return (subject === "thread" ? deps.botOfThread(id) : deps.botOfAutomation(subject, id)) ?? moving(id)?.id;
   }
 
   async function namedByPolicy({ req, url, method, path }: Write): Promise<string[] | null> {
@@ -61,15 +69,16 @@ export function createMovingBots(deps: {
   }
 
   async function movingInBody(req: IncomingMessage, byName = false): Promise<string[]> {
-    const moving = all();
+    const candidates = all();
     const length = Number(req.headers["content-length"] ?? 0);
-    if (!moving.length || !length || length > NAMED_BODY_BYTES) return [];
+    if (!candidates.length || !length || length > NAMED_BODY_BYTES) return [];
     const said = new Set(Object.values(await bodyOf(req, NAMED_BODY_BYTES)).flat());
-    return moving.filter((bot) => [bot.id, ...(byName ? [bot.name] : []), ...(bot.tasks ?? []).map((task) => task.threadId)].some((name) => said.has(name))).map((bot) => bot.id);
+    return candidates.filter((bot) => [bot.id, ...(byName ? [bot.name] : []), ...bot.things].some((name) => said.has(name))).map((bot) => bot.id);
   }
 
   return {
     holds: (botId: string) => all().some((bot) => bot.id === botId),
+    refusalFor: (ids: readonly string[]) => ids.map((id) => botMoveRefusal(moving(id))).find((refusal) => refusal !== null) ?? null,
     any: () => all().length > 0,
     assertStays,
     changing: (botId: string) => underWay.has(botId),
