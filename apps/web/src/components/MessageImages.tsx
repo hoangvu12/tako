@@ -28,7 +28,6 @@ const ImageSetContext = createContext<ImageSet | null>(null);
 
 const before = (a: HTMLElement, b: HTMLElement) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
 const messageOf = (element: HTMLElement) => element.closest<HTMLElement>("[data-mid]")?.dataset.mid;
-const isDrawn = (messageId: string) => document.querySelector(`[data-mid="${CSS.escape(messageId)}"]`) !== null;
 
 export function MessageImageViewer({ children }: { children: ReactNode }) {
   const outer = useContext(ImageSetContext);
@@ -39,9 +38,10 @@ export function WithheldImages({ children }: { children: ReactNode }) {
   return <ImageSetContext.Provider value={null}>{children}</ImageSetContext.Provider>;
 }
 
-export function ConversationImageViewer({ conversation, messages, children }: {
+export function ConversationImageViewer({ conversation, messages, transcript, children }: {
   conversation?: string;
   messages?: readonly { id: string }[];
+  transcript?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
   const tiles = useRef(new Map<HTMLElement, Tile>());
@@ -80,7 +80,7 @@ export function ConversationImageViewer({ conversation, messages, children }: {
     const mayShow = ({ src, messageId }: ViewerImage) => {
       const drawn = [...tiles.current].filter(([element, tile]) => tile.image.src === src && messageOf(element) === messageId);
       if (drawn.length) return drawn.some(([, tile]) => !tile.failed);
-      return messageId !== undefined && Boolean(messages?.some(({ id }) => id === messageId)) && !isDrawn(messageId);
+      return messageId !== undefined && Boolean(messages?.some(({ id }) => id === messageId)) && !transcript?.current?.querySelector(`[data-mid="${CSS.escape(messageId)}"]`);
     };
     for (const image of viewing.images) if (!mayShow(image)) lost.current.add(image);
     const images = viewing.images.filter((image) => image.id === viewing.onScreen || !lost.current.has(image));

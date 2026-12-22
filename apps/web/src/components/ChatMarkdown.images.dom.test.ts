@@ -9,6 +9,7 @@ import { splitReplyBlocks } from "@/lib/formatted-reply";
 import { splitConversationalReply } from "../../../../packages/shared/reply-style";
 import { messageImageTargetAt } from "../../../server/message-file";
 import { ConversationImageViewer, MessageImageViewer } from "./MessageImages";
+import { setPhoneBridge } from "@/lib/phone-bridge";
 import { PlatformContext, type MobilePlatform } from "@/mobile/platform";
 import { ViewerHost } from "@/mobile/viewers/ViewerHost";
 
@@ -194,8 +195,11 @@ describe("one viewer for a whole message", () => {
 
 describe("one viewer for the whole conversation", () => {
   const picture = (name: string) => `![${name}](/workspace/${name}.png)`;
-  const conversation = (messages: Record<string, string>, id = "chat-1", loaded = Object.keys(messages)) => createElement(ConversationImageViewer, { conversation: id, messages: loaded.map((messageId) => ({ id: messageId })), children: Object.entries(messages).map(([messageId, text]) =>
-    createElement("div", { key: messageId, "data-mid": messageId }, createElement(MessageImageViewer, null, createElement(ChatMarkdown, { text, message: { threadId: "thread-1", messageId } })))) });
+  const conversation = (messages: Record<string, string>, id = "chat-1", loaded = Object.keys(messages)) => {
+    const transcript = createRef<HTMLDivElement>();
+    return createElement("div", { key: id, ref: transcript }, createElement(ConversationImageViewer, { conversation: id, transcript, messages: loaded.map((messageId) => ({ id: messageId })), children: Object.entries(messages).map(([messageId, text]) =>
+      createElement("div", { key: messageId, "data-mid": messageId }, createElement(MessageImageViewer, null, createElement(ChatMarkdown, { text, message: { threadId: "thread-1", messageId } })))) }));
+  };
   const strip = () => [...document.querySelectorAll<HTMLImageElement>("[role=dialog] button[aria-label^='View media'] img")].map((image) => /messages\/(\w+)\//.exec(image.src)?.[1]);
   const thumbs = () => strip().length;
 
@@ -284,6 +288,14 @@ describe("one viewer for the whole conversation", () => {
     expect(strip()).toEqual(["one", "two", "three"]);
   });
 
+  it("keeps a loaded message's picture when another chat on the page draws a row with the same id", async () => {
+    const other = conversation({ two: "Only words." }, "chat-2");
+    await show([conversation({ one: picture("a"), two: picture("b") }), other]);
+    await click("Open image full screen", "one");
+    await show([conversation({ one: picture("a") }, "chat-1", ["one", "two"]), other]);
+    expect(strip()).toEqual(["one", "two"]);
+  });
+
   it.each([["was revealed", `~~${picture("b")}~~`], ["was plain", picture("b")]])("drops a picture that %s once its row is drawn again as a spoiler, for good", async (_, first) => {
     const chat = { one: picture("a"), two: first, three: picture("c") };
     const all = Object.keys(chat);
@@ -357,6 +369,19 @@ describe("one viewer for the whole conversation", () => {
     await phone({ three: picture("c"), four: picture("d") });
     expect(shown()).toBe("Preview c");
     expect(strip()).toEqual(["three", "four"]);
+  });
+
+  it("tells the phone where the picture on screen is each time its list changes", async () => {
+    const sent: string[] = [];
+    const release = setPhoneBridge({ haptic: () => {}, openLink: () => {}, view: (view) => { if (view.kind === "images") sent.push(`${view.images[view.index]?.name} of ${view.images.length}`); } });
+    try {
+      await show(conversation({ one: picture("a"), two: picture("b"), three: picture("c") }));
+      await click("Open image full screen", "three");
+      await show(conversation({ three: picture("c") }));
+      expect(sent).toEqual(["c of 3", "c of 1"]);
+    } finally {
+      release();
+    }
   });
 
   it("settles the next picture in the phone's viewer when a thumbnail is tapped as a pulled one springs back", async () => {

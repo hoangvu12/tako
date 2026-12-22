@@ -93,10 +93,9 @@ export function AttachmentPreviewDialog(props: PreviewDialogProps) {
   const onClose = useRef(props.onClose);
   onClose.current = props.onClose;
   const [closePhone] = useState(() => () => onClose.current());
-  const [firstIndex] = useState(initialIndex);
   useEffect(() => {
-    phone?.view({ kind: "images", images: items, index: firstIndex, onShow }, closePhone);
-  }, [phone, items, firstIndex, onShow, closePhone]);
+    phone?.view({ kind: "images", images: items, index: initialIndex, onShow }, closePhone);
+  }, [phone, items, initialIndex, onShow, closePhone]);
   useEffect(() => () => phone?.dismiss?.(closePhone), [phone, closePhone]);
   return phone ? null : <PreviewDialog {...props} />;
 }
