@@ -88,8 +88,6 @@ export async function openDesignsApp(): Promise<DesignsApp> {
     for (const name of ["Writer", "Travel", "Recipes"]) await api("PATCH", `/api/bots/${named(name).id}`, { pinned: true });
     await api("POST", "/api/sidebar-sections", { name: "Work", botIds: [named("Research").id, named("Notes").id] });
     const pepper = named("Pepper");
-    const designs = join(dataDir, "designs", pepper.id);
-    mkdirSync(designs, { recursive: true });
 
     preview = await mountPreview(fixture, {
       entry: "/scripts/testing/designs-preview.tsx", route: "/__designs.html", title: "Designs", logLevel: "warn", hmr: false,
@@ -169,7 +167,6 @@ export async function openDesignsApp(): Promise<DesignsApp> {
       async load({ width = 1440, height = 900, skin = "grok", sidebar = "comfortable", reducedMotion = false, phone = false } = {}) {
         reduced = reducedMotion;
         app.design = tripsDesign(pepper.id);
-        writeFileSync(join(designs, `${DESIGN_ID}.json`), JSON.stringify(app.design));
         await request("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" }] });
         await app.resize(WIDTH_WITH_BOT_LIST, height);
         await request("Page.navigate", { url: `${preview!.previewUrl}?skin=${skin}${phone ? "&phone=1" : ""}` });
